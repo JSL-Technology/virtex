@@ -233,6 +233,16 @@ export class UsersController {
       }
   }
 
+  @Delete('profile/avatar')
+  @AuthenticatedOnly(
+    'Acts on the caller\'s own profile, like uploading the avatar above.',
+  )
+  @ApiOperation({ summary: 'Remove the current user\'s avatar' })
+  async removeAvatar(@CurrentUser() user: AuthenticatedUser) {
+    const updatedUser = await this.usersService.removeAvatar(user.id, user.organizationId);
+    return { avatarUrl: updatedUser.avatarUrl ?? null };
+  }
+
   @Get(':id')
   @HasPermission(PERMISSIONS.USERS_VIEW)
   @ApiOperation({ summary: 'Get user by ID' })

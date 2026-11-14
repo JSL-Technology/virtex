@@ -199,11 +199,27 @@
         [iconOnly]="true"
         [showLabel]="true"
         (clicked)="onLoginWithPasskey()"
-        [loading]="isLoggingIn()"></app-passkey-button>
+        [loading]="isLoggingIn() || handoff.status() === 'waiting'"></app-passkey-button>
       <app-social-auth-buttons
         class="provider-cell provider-cell--social"
         (login)="socialLogin($event)"></app-social-auth-buttons>
     </section>
+
+    <!-- Desktop passkey handoff: the ceremony is completing in the system browser. -->
+    @if (handoff.status() === 'waiting') {
+      <section class="passkey-handoff" aria-live="polite">
+        <p class="passkey-handoff__lead">{{ 'login.desktop_passkey_waiting' | translate }}</p>
+        @if (handoff.userCode(); as code) {
+          <p class="passkey-handoff__hint">{{ 'login.desktop_passkey_code' | translate }}</p>
+          <div class="passkey-handoff__code">{{ code }}</div>
+        }
+        <button type="button" class="passkey-handoff__cancel" (click)="handoff.cancel()">
+          {{ 'common.cancel' | translate }}
+        </button>
+      </section>
+    } @else if (handoff.status() === 'expired' || handoff.status() === 'error') {
+      <p class="passkey-handoff__error" role="alert">{{ 'login.desktop_passkey_failed' | translate }}</p>
+    }
 
     }
 

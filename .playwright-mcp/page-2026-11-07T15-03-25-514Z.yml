@@ -1,0 +1,17 @@
+- generic [ref=f16e2]:
+  - heading "Light" [level=3] [ref=f16e3]
+  - generic [ref=f16e4]:
+    - generic [ref=f16e5]: virtex
+    - generic [ref=f16e10]: apple
+    - generic [ref=f16e15]: windows
+    - generic [ref=f16e20]: android
+    - generic [ref=f16e25]: linux
+    - generic [ref=f16e30]: chrome
+  - heading "Dark" [level=3] [ref=f16e35]
+  - generic [ref=f16e36]:
+    - generic [ref=f16e37]: virtex
+    - generic [ref=f16e42]: apple
+    - generic [ref=f16e47]: windows
+    - generic [ref=f16e52]: android
+    - generic [ref=f16e57]: linux
+    - generic [ref=f16e62]: chrome

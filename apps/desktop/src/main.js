@@ -26,6 +26,12 @@ const PORTAL_URL = targets.portalUrl;
 const POS_URL = targets.posUrl;
 const ALLOWED_ORIGINS = targets.allowedOrigins;
 
+// El armazón se identifica en el User-Agent con un testigo propio, `VirtexDesktop/<versión>`. El
+// backend guarda ese UA con cada sesión y el cliente lo reconoce para mostrar «Virtex Desktop» en
+// lugar de «Electron» —lo que `bowser` saca por defecto— en «Sesiones activas». Se añade al UA en
+// vez de reemplazarlo para no perder la plataforma (macOS/Windows/Linux), que se sigue leyendo igual.
+app.userAgentFallback = `${app.userAgentFallback} VirtexDesktop/${app.getVersion()}`;
+
 /** Hand a link to the operating system only if its scheme is one we allow (https, mailto). */
 function openExternally(url) {
   if (policy.mayOpenExternally(url)) {
@@ -214,6 +220,22 @@ function applyLanguage(language) {
 ipcMain.on('virtex:language', (event, language) => {
   if (!fromTrustedFrame(event)) return;
   applyLanguage(String(language ?? ''));
+});
+
+//  Abrir el inicio de sesión de la llave de acceso en el NAVEGADOR del sistema.
+//
+//  Electron no tiene autenticador de plataforma, así que la ceremonia WebAuthn no puede correr aquí;
+//  el navegador del sistema sí la soporta. El renderer sólo puede pedir abrir una URL de PRIMERA
+//  PARTE —el propio portal, en la ruta de handoff—; cualquier otra cosa se rechaza, de modo que un
+//  renderer comprometido no puede usar esto para abrir enlaces arbitrarios en el navegador.
+ipcMain.handle('virtex:open-sign-in', (event, rawUrl) => {
+  if (!fromTrustedFrame(event)) return false;
+  const url = String(rawUrl ?? '');
+  let path = '';
+  try { path = new URL(url).pathname; } catch { return false; }
+  if (!policy.isTrustedSender(url, ALLOWED_ORIGINS) || !path.startsWith('/desktop-auth')) return false;
+  shell.openExternal(url);
+  return true;
 });
 
 //  Controles de ventana del topbar. La acción la ejecuta SIEMPRE el proceso

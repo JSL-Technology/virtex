@@ -1,0 +1,529 @@
+- generic [ref=f16e1]:
+  - generic [ref=f16e3]:
+    - link "Saltar al contenido principal" [ref=f16e4] [cursor=pointer]:
+      - /url: "#main-content"
+    - generic [ref=f16e5]:
+      - navigation "Módulos" [ref=f16e7]:
+        - button "Mi trabajo" [pressed] [ref=f16e8] [cursor=pointer]
+        - button "Ventas" [ref=f16e16] [cursor=pointer]
+        - button "Compras" [ref=f16e22] [cursor=pointer]
+        - button "Inventario" [ref=f16e29] [cursor=pointer]
+        - button "Tesorería" [ref=f16e36] [cursor=pointer]
+        - button "Contabilidad" [ref=f16e44] [cursor=pointer]
+        - button "RR.HH. y nómina" [ref=f16e49] [cursor=pointer]
+        - button "Análisis" [ref=f16e56] [cursor=pointer]
+      - complementary [ref=f16e60]:
+        - button "V Virtex Dev Empresa actual" [ref=f16e64] [cursor=pointer]:
+          - generic [ref=f16e65]: V
+          - generic [ref=f16e67]:
+            - generic [ref=f16e68]: Virtex Dev
+            - generic [ref=f16e69]: Empresa actual
+        - navigation "Secciones del módulo" [ref=f16e75]:
+          - heading "Mi trabajo" [level=2] [ref=f16e76]
+          - generic [ref=f16e77]:
+            - generic [ref=f16e78]:
+              - heading "Bandeja" [level=3] [ref=f16e79]
+              - generic [ref=f16e80]:
+                - link "Inicio" [ref=f16e81] [cursor=pointer]:
+                  - /url: /e/virtex-dev/overview
+                - button "Añadir a favoritos" [ref=f16e87] [cursor=pointer]
+              - generic [ref=f16e91]:
+                - link "Aprobaciones" [ref=f16e92] [cursor=pointer]:
+                  - /url: /e/virtex-dev/approvals
+                - button "Añadir a favoritos" [ref=f16e98] [cursor=pointer]
+              - generic [ref=f16e102]:
+                - link "Mis tareas" [ref=f16e103] [cursor=pointer]:
+                  - /url: /e/virtex-dev/workflow-tasks
+                - button "Añadir a favoritos" [ref=f16e109] [cursor=pointer]
+            - generic [ref=f16e113]:
+              - heading "Documentos" [level=3] [ref=f16e114]
+              - generic [ref=f16e115]:
+                - link "Todos los documentos" [ref=f16e116] [cursor=pointer]:
+                  - /url: /e/virtex-dev/documents/repository
+                - button "Añadir a favoritos" [ref=f16e122] [cursor=pointer]
+            - generic [ref=f16e126]:
+              - heading "Configuración" [level=3] [ref=f16e127]
+              - generic [ref=f16e128]:
+                - link "Flujos de trabajo" [ref=f16e129] [cursor=pointer]:
+                  - /url: /e/virtex-dev/workflows
+                - button "Añadir a favoritos" [ref=f16e136] [cursor=pointer]
+              - generic [ref=f16e140]:
+                - link "Ejecuciones" [ref=f16e141] [cursor=pointer]:
+                  - /url: /e/virtex-dev/workflow-instances
+                - button "Añadir a favoritos" [ref=f16e148] [cursor=pointer]
+        - separator "Cambiar el ancho de la navegación" [ref=f16e152]
+      - banner [ref=f16e153]:
+        - link "Virtex" [ref=f16e154] [cursor=pointer]:
+          - /url: /overview
+        - group "Historial de navegación" [ref=f16e162]:
+          - button "Volver" [ref=f16e163] [cursor=pointer]
+          - button "Avanzar" [ref=f16e167] [cursor=pointer]
+        - generic [ref=f16e171]:
+          - textbox "Búsqueda global" [ref=f16e179]:
+            - /placeholder: Buscar facturas, clientes, productos…
+          - generic [ref=f16e180]:
+            - generic [ref=f16e181]:
+              - button "Crear nuevo" [ref=f16e183] [cursor=pointer]
+              - button "Asistente del ERP" [ref=f16e187] [cursor=pointer]
+              - button "Notificaciones" [ref=f16e193] [cursor=pointer]
+              - button "Activar tema oscuro" [ref=f16e199] [cursor=pointer]
+            - button "Dev User Administrador" [ref=f16e205] [cursor=pointer]:
+              - generic [ref=f16e211]:
+                - generic [ref=f16e212]: Dev User
+                - generic [ref=f16e213]: Administrador
+      - main [ref=f16e217]:
+        - generic [ref=f16e239]:
+          - generic [ref=f16e240]:
+            - button "Buscar pestañas" [ref=f16e244] [cursor=pointer]
+            - tablist [ref=f16e249]:
+              - tab "Inicio" [selected] [ref=f16e250] [cursor=pointer]:
+                - generic "Inicio" [ref=f16e252]:
+                  - button [aria-hidden] [ref=f16e260]
+              - tab "Aprobaciones" [ref=f16e265] [cursor=pointer]:
+                - generic "Aprobaciones" [ref=f16e267]:
+                  - button [aria-hidden] [ref=f16e275]
+              - tab "Mis tareas" [ref=f16e280] [cursor=pointer]:
+                - generic "Mis tareas" [ref=f16e282]:
+                  - button [aria-hidden] [ref=f16e290]
+              - tab "Ajustes de inventario" [ref=f16e295] [cursor=pointer]:
+                - generic "Ajustes de inventario" [ref=f16e297]:
+                  - button [aria-hidden] [ref=f16e306]
+              - tab "Productos" [ref=f16e311] [cursor=pointer]:
+                - generic "Productos" [ref=f16e313]:
+                  - button [aria-hidden] [ref=f16e322]
+              - tab "Categorías" [ref=f16e327] [cursor=pointer]:
+                - generic "Categorías" [ref=f16e329]:
+                  - button [aria-hidden] [ref=f16e339]
+              - tab "Facturas de proveedor" [ref=f16e344] [cursor=pointer]:
+                - generic "Facturas de proveedor" [ref=f16e346]:
+                  - button [aria-hidden] [ref=f16e354]
+              - tab "Pagos a proveedores" [ref=f16e359] [cursor=pointer]:
+                - generic "Pagos a proveedores" [ref=f16e361]:
+                  - button [aria-hidden] [ref=f16e369]
+            - generic [ref=f16e375]:
+              - generic [ref=f16e376]: "4"
+              - button "Sacar a ventana" [ref=f16e383] [cursor=pointer]
+          - generic [ref=f16e393]:
+            - generic [ref=f16e394]:
+              - generic [ref=f16e395]:
+                - heading "Buenas tardes, Dev" [level=1] [ref=f16e396]:
+                  - text: Buenas tardes, Dev
+                  - generic [aria-hidden] [ref=f16e397]: 👋
+                - paragraph [ref=f16e398]:
+                  - generic [ref=f16e399]: viernes, 30 de octubre
+                  - generic [aria-hidden] [ref=f16e400]: ·
+                  - generic [ref=f16e401]: Aquí tienes un resumen de tu día.
+              - button "Nueva factura" [ref=f16e403] [cursor=pointer]
+            - region [ref=f16e409]:
+              - heading "Accesos rápidos" [level=2] [ref=f16e410]
+              - generic [ref=f16e411]:
+                - button "Nueva factura" [ref=f16e412] [cursor=pointer]
+                - button "Nueva cotización" [ref=f16e422] [cursor=pointer]
+                - button "Nuevo cliente" [ref=f16e432] [cursor=pointer]
+                - button "Nuevo producto" [ref=f16e442] [cursor=pointer]
+                - button "Ver facturas" [ref=f16e453] [cursor=pointer]
+                - button "Reportes" [ref=f16e463] [cursor=pointer]
+            - generic [ref=f16e473]:
+              - region [ref=f16e474]:
+                - generic [ref=f16e475]:
+                  - heading "Actividad reciente" [level=2] [ref=f16e480]
+                  - button "Actualizar" [ref=f16e481] [cursor=pointer]
+                - list [ref=f16e489]:
+                  - listitem [ref=f16e490] [cursor=pointer]:
+                    - generic [ref=f16e497]:
+                      - generic [ref=f16e498]: Producto «dfasdf» añadido al catálogo
+                      - generic [ref=f16e499]: hace 6 días
+                  - listitem [ref=f16e500] [cursor=pointer]:
+                    - generic [ref=f16e507]:
+                      - generic [ref=f16e508]: Producto «dfasdf» actualizado
+                      - generic [ref=f16e509]: hace 6 días
+                  - listitem [ref=f16e510] [cursor=pointer]:
+                    - generic [ref=f16e515]:
+                      - generic [ref=f16e516]: Asiento GENERAL-2026-000001 contabilizado
+                      - generic [ref=f16e517]: "Inventario inicial: dfasdf · Dev User · hace 6 días"
+                  - listitem [ref=f16e518] [cursor=pointer]:
+                    - generic [ref=f16e525]:
+                      - generic [ref=f16e526]: Producto «producto» añadido al catálogo
+                      - generic [ref=f16e527]: hace 2 semanas
+              - region [ref=f16e529]:
+                - heading "Próximos vencimientos" [level=2] [ref=f16e535]
+                - list [ref=f16e537]:
+                  - listitem [ref=f16e538] [cursor=pointer]:
+                    - generic [ref=f16e539]: 31 oct
+                    - generic [ref=f16e540]:
+                      - paragraph [ref=f16e541]: Cierre del período «octubre de 2026»
+                      - paragraph [ref=f16e542]:
+                        - generic [ref=f16e543]: Cierre contable
+            - region "Indicadores del negocio" [ref=f16e544]:
+              - generic [ref=f16e546]:
+                - generic [ref=f16e547]:
+                  - generic [ref=f16e549]:
+                    - heading "Indicadores del negocio" [level=2] [ref=f16e550]
+                    - paragraph [ref=f16e551]: Un resumen de la actividad de tu negocio. Arrastra y ajusta los widgets a tu gusto.
+                  - button "Editar diseño" [ref=f16e553] [cursor=pointer]
+                - generic [ref=f16e560]:
+                  - generic [ref=f16e564]:
+                    - generic [ref=f16e569]: EBITDA
+                    - generic [ref=f16e571]: RD$0.00
+                    - generic [ref=f16e573]: vs presupuesto
+                  - generic [ref=f16e578]:
+                    - generic [ref=f16e585]: Margen neto
+                    - generic [ref=f16e587]: 0.00%
+                    - generic [ref=f16e589]: vs año anterior
+                  - generic [ref=f16e594]:
+                    - generic [ref=f16e600]: Flujo de caja libre
+                    - generic [ref=f16e602]: RD$0.00
+                    - generic [ref=f16e604]: vs presupuesto
+                  - generic [ref=f16e609]:
+                    - generic [ref=f16e616]: Apalancamiento (D/E)
+                    - generic [ref=f16e618]: "0.00"
+                    - generic [ref=f16e620]: vs trimestre anterior
+                  - generic [ref=f16e624]:
+                    - heading "Presupuesto vs. Real (últimos 12 meses)" [level=3] [ref=f16e626]
+                    - paragraph [ref=f16e633]: No hay presupuesto definido para este período.
+                  - generic [ref=f16e636]:
+                    - generic [ref=f16e637]:
+                      - heading "Flujo de efectivo consolidado" [level=3] [ref=f16e638]
+                      - button "Exportar" [ref=f16e641] [cursor=pointer]
+                    - region "Flujo de efectivo del período. Highcharts interactive chart." [ref=f16e645]:
+                      - generic [ref=f16e646]:
+                        - heading "Flujo de efectivo del período" [level=6] [ref=f16e647]
+                        - generic [ref=f16e648]: Chart with 7 data points. A waterfall chart is a column chart where each column contributes towards a total end value.
+                        - generic [ref=f16e649]: The chart has 1 X axis displaying categories.
+                        - generic [ref=f16e650]: The chart has 1 Y axis displaying Monto ($). Data ranges from -0.5 to 0.5.
+                      - img "Interactive chart" [ref=f16e656]:
+                        - generic [ref=f16e662]: Monto ($)
+                        - generic:
+                          - generic:
+                            - img "Saldo inicial, 0. Flujo de efectivo."
+                            - img "Ingresos operativos, 0. Flujo de efectivo."
+                            - img "Costo de ventas, 0. Flujo de efectivo."
+                            - img "Gastos operativos, 0. Flujo de efectivo."
+                            - img "Inversiones, 0. Flujo de efectivo."
+                            - img "Financiación, 0. Flujo de efectivo."
+                            - img "Saldo final, 0. Flujo de efectivo."
+                        - generic [aria-hidden] [ref=f16e663]: Flujo de efectivo del período
+                        - generic [aria-hidden] [ref=f16e664]:
+                          - generic [ref=f16e666]:
+                            - generic [ref=f16e667]: 0k
+                            - text: 0k
+                          - generic [ref=f16e669]:
+                            - generic [ref=f16e670]: 0k
+                            - text: 0k
+                          - generic [ref=f16e672]:
+                            - generic [ref=f16e673]: 0k
+                            - text: 0k
+                          - generic [ref=f16e675]:
+                            - generic [ref=f16e676]: 0k
+                            - text: 0k
+                          - generic [ref=f16e678]:
+                            - generic [ref=f16e679]: 0k
+                            - text: 0k
+                          - generic [ref=f16e681]:
+                            - generic [ref=f16e682]: 0k
+                            - text: 0k
+                          - generic [ref=f16e684]:
+                            - generic [ref=f16e685]: 0k
+                            - text: 0k
+                        - generic [aria-hidden] [ref=f16e686]:
+                          - generic [ref=f16e687]: Saldo inicial
+                          - generic [ref=f16e688]: Ingresos operativos
+                          - generic [ref=f16e689]: Costo de ventas
+                          - generic [ref=f16e690]: Gastos operativos
+                          - generic [ref=f16e691]: Inversiones
+                          - generic [ref=f16e692]: Financiación
+                          - generic [ref=f16e693]: Saldo final
+                        - generic [ref=f16e695]: "0"
+                      - generic: End of interactive chart.
+                  - generic [ref=f16e700]:
+                    - heading "Indicadores financieros clave" [level=3] [ref=f16e702]
+                    - generic [ref=f16e704]:
+                      - generic [ref=f16e705]:
+                        - generic [ref=f16e706]:
+                          - generic [ref=f16e707]: ROE (retorno s/ patrimonio)
+                          - generic "Rentabilidad generada sobre la inversión de los accionistas." [ref=f16e708]
+                        - generic [ref=f16e711]: 0%
+                      - generic [ref=f16e712]:
+                        - generic [ref=f16e713]:
+                          - generic [ref=f16e714]: ROA (retorno s/ activos)
+                          - generic "Eficiencia de la empresa para generar ganancias con sus activos." [ref=f16e715]
+                        - generic [ref=f16e718]: 0%
+                      - generic [ref=f16e719]:
+                        - generic [ref=f16e720]:
+                          - generic [ref=f16e721]: Liquidez corriente
+                          - generic "Capacidad de cubrir deudas a corto plazo (ideal > 1,5)." [ref=f16e722]
+                        - generic [ref=f16e725]: "0.00"
+                      - generic [ref=f16e726]:
+                        - generic [ref=f16e727]:
+                          - generic [ref=f16e728]: Prueba ácida
+                          - generic "Capacidad de cubrir deudas a corto plazo sin vender inventario (ideal > 1)." [ref=f16e729]
+                        - generic [ref=f16e732]: "0.00"
+                      - generic [ref=f16e733]:
+                        - generic [ref=f16e734]:
+                          - generic [ref=f16e735]: Capital de trabajo
+                          - generic "Recursos disponibles para la operación diaria (activo corriente − pasivo corriente)." [ref=f16e736]
+                        - generic [ref=f16e739]: RD$809,105,956,320.00
+                  - generic [ref=f16e742]:
+                    - heading "Alertas tempranas" [level=3] [ref=f16e744]
+                    - list [ref=f16e746]:
+                      - listitem [ref=f16e747]:
+                        - generic [ref=f16e751]:
+                          - paragraph [ref=f16e752]: 1 producto(s) agotados.
+                          - link "Revisar" [ref=f16e753] [cursor=pointer]:
+                            - /url: /inventory
+                  - generic [ref=f16e756]:
+                    - heading "Actividad reciente" [level=3] [ref=f16e758]
+                    - list [ref=f16e760]:
+                      - listitem [ref=f16e761]:
+                        - link [ref=f16e769] [cursor=pointer]:
+                          - /url: /inventory/products/4b09e5ba-85ca-465e-a694-3a12fc4a47ce/edit
+                          - paragraph [ref=f16e770]: Producto «dfasdf» añadido al catálogo
+                          - text: hace 6 días
+                      - listitem [ref=f16e771]:
+                        - link [ref=f16e779] [cursor=pointer]:
+                          - /url: /inventory/products/4b09e5ba-85ca-465e-a694-3a12fc4a47ce/edit
+                          - paragraph [ref=f16e780]: Producto «dfasdf» actualizado
+                          - text: hace 6 días
+                      - listitem [ref=f16e781]:
+                        - link [ref=f16e787] [cursor=pointer]:
+                          - /url: /accounting/journal-entries/60f0e34e-8ca5-487a-a46e-ed35789ee152/edit
+                          - paragraph [ref=f16e788]: Asiento GENERAL-2026-000001 contabilizado
+                          - text: hace 6 días
+                      - listitem [ref=f16e789]:
+                        - link [ref=f16e797] [cursor=pointer]:
+                          - /url: /inventory/products/13817a48-f40d-4f9f-9cf1-db836f8a895f/edit
+                          - paragraph [ref=f16e798]: Producto «producto» añadido al catálogo
+                          - text: hace 2 semanas
+      - status [ref=f16e800]:
+        - generic [ref=f16e801]: Virtex Dev
+        - generic [ref=f16e807]: Periodo 2026-10 abierto
+        - generic [ref=f16e812]: Conectado
+  - dialog [active] [ref=f16e821]:
+    - banner [ref=f16e822]:
+      - generic [ref=f16e823]:
+        - heading "Atajos de teclado" [level=2] [ref=f16e824]
+        - paragraph [ref=f16e825]: Trabaja más rápido sin soltar el teclado.
+      - button "Cerrar" [ref=f16e826] [cursor=pointer]
+    - generic [ref=f16e832]:
+      - generic [ref=f16e833]:
+        - generic [ref=f16e834]:
+          - generic [ref=f16e835]: Usar atajos de otras apps
+          - generic [ref=f16e836]:
+            - combobox "Usar atajos de otras apps" [ref=f16e837] [cursor=pointer]:
+              - option "Virtex (predeterminado)" [selected]
+            - button "Aplicar" [ref=f16e838] [cursor=pointer]
+        - searchbox "Filtrar atajos" [ref=f16e844]
+      - generic [ref=f16e845]:
+        - button "Crear" [expanded] [ref=f16e846] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f16e851]: "4"
+        - generic [ref=f16e852]:
+          - generic [ref=f16e853]:
+            - generic [ref=f16e854]: Nueva factura
+            - button "Editar atajo" [ref=f16e855] [cursor=pointer]
+            - img "Option Shift I" [ref=f16e861]:
+              - generic [aria-hidden] [ref=f16e862]: ⌥
+              - generic [aria-hidden] [ref=f16e863]: ⇧
+              - generic [aria-hidden] [ref=f16e864]: I
+          - generic [ref=f16e865]:
+            - generic [ref=f16e866]: Nueva cotización
+            - button "Editar atajo" [ref=f16e867] [cursor=pointer]
+            - img "Option Shift Q" [ref=f16e873]:
+              - generic [aria-hidden] [ref=f16e874]: ⌥
+              - generic [aria-hidden] [ref=f16e875]: ⇧
+              - generic [aria-hidden] [ref=f16e876]: Q
+          - generic [ref=f16e877]:
+            - generic [ref=f16e878]: Nuevo cliente
+            - button "Editar atajo" [ref=f16e879] [cursor=pointer]
+            - img "Option Shift C" [ref=f16e885]:
+              - generic [aria-hidden] [ref=f16e886]: ⌥
+              - generic [aria-hidden] [ref=f16e887]: ⇧
+              - generic [aria-hidden] [ref=f16e888]: C
+          - generic [ref=f16e889]:
+            - generic [ref=f16e890]: Nuevo producto
+            - button "Editar atajo" [ref=f16e891] [cursor=pointer]
+            - img "Option Shift P" [ref=f16e897]:
+              - generic [aria-hidden] [ref=f16e898]: ⌥
+              - generic [aria-hidden] [ref=f16e899]: ⇧
+              - generic [aria-hidden] [ref=f16e900]: P
+      - generic [ref=f16e901]:
+        - button "Pestañas" [expanded] [ref=f16e902] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f16e907]: "11"
+        - generic [ref=f16e908]:
+          - generic [ref=f16e909]:
+            - generic [ref=f16e910]: Cerrar la pestaña activa
+            - button "Editar atajo" [ref=f16e911] [cursor=pointer]
+            - img "Option Shift W" [ref=f16e917]:
+              - generic [aria-hidden] [ref=f16e918]: ⌥
+              - generic [aria-hidden] [ref=f16e919]: ⇧
+              - generic [aria-hidden] [ref=f16e920]: W
+          - generic [ref=f16e921]:
+            - generic [ref=f16e922]: Cerrar las demás
+            - button "Editar atajo" [ref=f16e923] [cursor=pointer]
+            - img "Option Shift O" [ref=f16e929]:
+              - generic [aria-hidden] [ref=f16e930]: ⌥
+              - generic [aria-hidden] [ref=f16e931]: ⇧
+              - generic [aria-hidden] [ref=f16e932]: O
+          - generic [ref=f16e933]:
+            - generic [ref=f16e934]: Cerrar las de la derecha
+            - button "Editar atajo" [ref=f16e935] [cursor=pointer]
+            - img "Option Shift End" [ref=f16e941]:
+              - generic [aria-hidden] [ref=f16e942]: ⌥
+              - generic [aria-hidden] [ref=f16e943]: ⇧
+              - generic [aria-hidden] [ref=f16e944]: End
+          - generic [ref=f16e945]:
+            - generic [ref=f16e946]: Cerrar todas
+            - button "Editar atajo" [ref=f16e947] [cursor=pointer]
+            - img "Option Shift X" [ref=f16e953]:
+              - generic [aria-hidden] [ref=f16e954]: ⌥
+              - generic [aria-hidden] [ref=f16e955]: ⇧
+              - generic [aria-hidden] [ref=f16e956]: X
+          - generic [ref=f16e957]:
+            - generic [ref=f16e958]: Reabrir la última pestaña cerrada
+            - button "Editar atajo" [ref=f16e959] [cursor=pointer]
+            - img "Option Shift T" [ref=f16e965]:
+              - generic [aria-hidden] [ref=f16e966]: ⌥
+              - generic [aria-hidden] [ref=f16e967]: ⇧
+              - generic [aria-hidden] [ref=f16e968]: T
+          - generic [ref=f16e969]:
+            - generic [ref=f16e970]: Buscar pestañas
+            - button "Editar atajo" [ref=f16e971] [cursor=pointer]
+            - img "Option Shift A" [ref=f16e977]:
+              - generic [aria-hidden] [ref=f16e978]: ⌥
+              - generic [aria-hidden] [ref=f16e979]: ⇧
+              - generic [aria-hidden] [ref=f16e980]: A
+          - generic [ref=f16e981]:
+            - generic [ref=f16e982]: Duplicar
+            - button "Editar atajo" [ref=f16e983] [cursor=pointer]
+            - img "Option Shift D" [ref=f16e989]:
+              - generic [aria-hidden] [ref=f16e990]: ⌥
+              - generic [aria-hidden] [ref=f16e991]: ⇧
+              - generic [aria-hidden] [ref=f16e992]: D
+          - generic [ref=f16e993]:
+            - generic [ref=f16e994]: Fijar
+            - button "Editar atajo" [ref=f16e995] [cursor=pointer]
+            - img "Option Shift G" [ref=f16e1001]:
+              - generic [aria-hidden] [ref=f16e1002]: ⌥
+              - generic [aria-hidden] [ref=f16e1003]: ⇧
+              - generic [aria-hidden] [ref=f16e1004]: G
+          - generic [ref=f16e1005]:
+            - generic [ref=f16e1006]: Vista previa al abrir
+            - button "Editar atajo" [ref=f16e1007] [cursor=pointer]
+            - img "Option Shift V" [ref=f16e1013]:
+              - generic [aria-hidden] [ref=f16e1014]: ⌥
+              - generic [aria-hidden] [ref=f16e1015]: ⇧
+              - generic [aria-hidden] [ref=f16e1016]: V
+          - generic [ref=f16e1017]:
+            - generic [ref=f16e1018]: Siguiente pestaña
+            - img "Option Shift Page Down" [ref=f16e1020]:
+              - generic [aria-hidden] [ref=f16e1021]: ⌥
+              - generic [aria-hidden] [ref=f16e1022]: ⇧
+              - generic [aria-hidden] [ref=f16e1023]: Page Down
+          - generic [ref=f16e1024]:
+            - generic [ref=f16e1025]: Pestaña anterior
+            - img "Option Shift Page Up" [ref=f16e1027]:
+              - generic [aria-hidden] [ref=f16e1028]: ⌥
+              - generic [aria-hidden] [ref=f16e1029]: ⇧
+              - generic [aria-hidden] [ref=f16e1030]: Page Up
+      - generic [ref=f16e1031]:
+        - button "Ventanas" [expanded] [ref=f16e1032] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f16e1037]: "5"
+        - generic [ref=f16e1038]:
+          - generic [ref=f16e1039]:
+            - generic [ref=f16e1040]: Dividir a la derecha
+            - button "Editar atajo" [ref=f16e1041] [cursor=pointer]
+            - img "Option Shift S" [ref=f16e1047]:
+              - generic [aria-hidden] [ref=f16e1048]: ⌥
+              - generic [aria-hidden] [ref=f16e1049]: ⇧
+              - generic [aria-hidden] [ref=f16e1050]: S
+          - generic [ref=f16e1051]:
+            - generic [ref=f16e1052]: Dividir abajo
+            - button "Editar atajo" [ref=f16e1053] [cursor=pointer]
+            - img "Option Shift B" [ref=f16e1059]:
+              - generic [aria-hidden] [ref=f16e1060]: ⌥
+              - generic [aria-hidden] [ref=f16e1061]: ⇧
+              - generic [aria-hidden] [ref=f16e1062]: B
+          - generic [ref=f16e1063]:
+            - generic [ref=f16e1064]: Sacar a ventana flotante
+            - button "Editar atajo" [ref=f16e1065] [cursor=pointer]
+            - img "Option Shift F" [ref=f16e1071]:
+              - generic [aria-hidden] [ref=f16e1072]: ⌥
+              - generic [aria-hidden] [ref=f16e1073]: ⇧
+              - generic [aria-hidden] [ref=f16e1074]: F
+          - generic [ref=f16e1075]:
+            - generic [ref=f16e1076]: Sacar a ventana
+            - button "Editar atajo" [ref=f16e1077] [cursor=pointer]
+            - img "Option Shift U" [ref=f16e1083]:
+              - generic [aria-hidden] [ref=f16e1084]: ⌥
+              - generic [aria-hidden] [ref=f16e1085]: ⇧
+              - generic [aria-hidden] [ref=f16e1086]: U
+          - generic [ref=f16e1087]:
+            - generic [ref=f16e1088]: Maximizar
+            - button "Editar atajo" [ref=f16e1089] [cursor=pointer]
+            - img "Option Shift M" [ref=f16e1095]:
+              - generic [aria-hidden] [ref=f16e1096]: ⌥
+              - generic [aria-hidden] [ref=f16e1097]: ⇧
+              - generic [aria-hidden] [ref=f16e1098]: M
+      - generic [ref=f16e1099]:
+        - button "General" [expanded] [ref=f16e1100] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f16e1105]: "9"
+        - generic [ref=f16e1106]:
+          - generic [ref=f16e1107]:
+            - generic [ref=f16e1108]: Mostrar atajos de teclado
+            - button "Editar atajo" [ref=f16e1109] [cursor=pointer]
+            - img "Command ." [ref=f16e1115]:
+              - generic [aria-hidden] [ref=f16e1116]: ⌘
+              - generic [aria-hidden] [ref=f16e1117]: .
+          - generic [ref=f16e1118]:
+            - generic [ref=f16e1119]: Abrir búsqueda
+            - button "Editar atajo" [ref=f16e1120] [cursor=pointer]
+            - img "Command K" [ref=f16e1126]:
+              - generic [aria-hidden] [ref=f16e1127]: ⌘
+              - generic [aria-hidden] [ref=f16e1128]: K
+          - generic [ref=f16e1129]:
+            - generic [ref=f16e1130]: Configuración
+            - button "Editar atajo" [ref=f16e1131] [cursor=pointer]
+            - img "Option Shift ," [ref=f16e1137]:
+              - generic [aria-hidden] [ref=f16e1138]: ⌥
+              - generic [aria-hidden] [ref=f16e1139]: ⇧
+              - generic [aria-hidden] [ref=f16e1140]: ","
+          - generic [ref=f16e1141]:
+            - generic [ref=f16e1142]: Ayuda
+            - button "Editar atajo" [ref=f16e1143] [cursor=pointer]
+            - img "F1" [ref=f16e1149]:
+              - generic [aria-hidden] [ref=f16e1150]: F1
+          - generic [ref=f16e1151]:
+            - generic [ref=f16e1152]: Atrás
+            - button "Editar atajo" [ref=f16e1153] [cursor=pointer]
+            - img "Option Shift ←" [ref=f16e1159]:
+              - generic [aria-hidden] [ref=f16e1160]: ⌥
+              - generic [aria-hidden] [ref=f16e1161]: ⇧
+              - generic [aria-hidden] [ref=f16e1162]: ←
+          - generic [ref=f16e1163]:
+            - generic [ref=f16e1164]: Adelante
+            - button "Editar atajo" [ref=f16e1165] [cursor=pointer]
+            - img "Option Shift →" [ref=f16e1171]:
+              - generic [aria-hidden] [ref=f16e1172]: ⌥
+              - generic [aria-hidden] [ref=f16e1173]: ⇧
+              - generic [aria-hidden] [ref=f16e1174]: →
+          - generic [ref=f16e1175]:
+            - generic [ref=f16e1176]: Abrir el asistente
+            - button "Editar atajo" [ref=f16e1177] [cursor=pointer]
+            - img "Command J" [ref=f16e1183]:
+              - generic [aria-hidden] [ref=f16e1184]: ⌘
+              - generic [aria-hidden] [ref=f16e1185]: J
+          - generic [ref=f16e1186]:
+            - generic [ref=f16e1187]: Reportar un problema
+            - button "Editar atajo" [ref=f16e1188] [cursor=pointer]
+            - img "Option Shift R" [ref=f16e1194]:
+              - generic [aria-hidden] [ref=f16e1195]: ⌥
+              - generic [aria-hidden] [ref=f16e1196]: ⇧
+              - generic [aria-hidden] [ref=f16e1197]: R
+          - generic [ref=f16e1198]:
+            - generic [ref=f16e1199]: Cerrar menús y diálogos
+            - img "Esc" [ref=f16e1201]:
+              - generic [aria-hidden] [ref=f16e1202]: Esc
+    - contentinfo [ref=f16e1203]:
+      - generic [ref=f16e1205]:
+        - button "Ayuda" [ref=f16e1206] [cursor=pointer]
+        - generic [aria-hidden] [ref=f16e1207]: ·
+        - button "Reportar un problema" [ref=f16e1208] [cursor=pointer]

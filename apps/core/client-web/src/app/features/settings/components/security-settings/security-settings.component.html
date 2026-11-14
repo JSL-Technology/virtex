@@ -49,15 +49,99 @@
         <h3>{{ 'settings.security.passkey_title' | translate }}</h3>
         <p>{{ 'settings.security.passkey_description' | translate }}</p>
       </div>
-      <button
-        type="button"
-        class="security-header__action security-header__action--enable"
-        [disabled]="registeringPasskey()"
-        (click)="registerPasskey()"
-      >
-        {{ 'settings.security.passkey_add' | translate }}
-      </button>
+      @if (canAddPasskey) {
+        <button
+          type="button"
+          class="security-header__action security-header__action--enable"
+          [disabled]="registeringPasskey()"
+          (click)="registerPasskey()"
+        >
+          {{ 'settings.security.passkey_add' | translate }}
+        </button>
+      }
     </div>
+
+    @if (!canAddPasskey) {
+      <!-- The Electron shell has no authenticator backend, so a passkey is added from a browser. -->
+      <p class="passkeys__desktop-note">{{ 'settings.security.passkey_desktop_unavailable' | translate }}</p>
+    }
+
+    <!-- The registered credentials, so the owner can tell them apart and revoke the ones they no
+         longer recognise — the whole point of a credential that can sign in on its own. -->
+    @if (passkeysLoading() && passkeys().length === 0) {
+      <p class="passkeys__empty">{{ 'common.loading' | translate }}</p>
+    } @else if (passkeys().length === 0) {
+      <p class="passkeys__empty">{{ 'settings.security.passkey_empty' | translate }}</p>
+    } @else {
+      <ul class="passkeys" role="list">
+        @for (passkey of passkeys(); track passkey.id) {
+          <li class="passkey">
+            <span class="passkey__icon" aria-hidden="true">
+              <lucide-icon [img]="passkey.synced ? CloudIcon : HardDriveIcon" size="18"></lucide-icon>
+            </span>
+
+            <div class="passkey__body">
+              @if (editingPasskeyId() === passkey.id) {
+                <div class="passkey__rename">
+                  <input
+                    #renameInput
+                    type="text"
+                    class="passkey__rename-input"
+                    [attr.aria-label]="'settings.security.passkey_name_label' | translate"
+                    maxlength="100"
+                    [value]="editingPasskeyName()"
+                    (input)="editingPasskeyName.set($any($event.target).value)"
+                    (keydown.enter)="saveRenamePasskey(passkey)"
+                    (keydown.escape)="cancelRenamePasskey()"
+                  />
+                  <button type="button" class="passkey__icon-btn" [title]="'common.save' | translate"
+                          [attr.aria-label]="'common.save' | translate" (click)="saveRenamePasskey(passkey)">
+                    <lucide-icon [img]="CheckIcon" size="16"></lucide-icon>
+                  </button>
+                  <button type="button" class="passkey__icon-btn" [title]="'common.cancel' | translate"
+                          [attr.aria-label]="'common.cancel' | translate" (click)="cancelRenamePasskey()">
+                    <lucide-icon [img]="XIcon" size="16"></lucide-icon>
+                  </button>
+                </div>
+              } @else {
+                <div class="passkey__name-row">
+                  <span class="passkey__name">{{ passkeyLabel(passkey) }}</span>
+                  @if (passkey.synced) {
+                    <vx-badge tone="info">{{ 'settings.security.passkey_synced_badge' | translate }}</vx-badge>
+                  } @else {
+                    <vx-badge tone="neutral">{{ 'settings.security.passkey_device_badge' | translate }}</vx-badge>
+                  }
+                </div>
+                <div class="passkey__meta">
+                  <span>{{ 'settings.security.passkey_added' | translate }} {{ passkey.createdAt | vxDate: 'dateTimeLong' }}</span>
+                  <span aria-hidden="true">·</span>
+                  @if (passkey.lastUsedAt) {
+                    <span>{{ 'settings.security.passkey_last_used' | translate }} {{ passkey.lastUsedAt | vxDate: 'dateTimeLong' }}</span>
+                  } @else {
+                    <span>{{ 'settings.security.passkey_never_used' | translate }}</span>
+                  }
+                </div>
+              }
+            </div>
+
+            @if (editingPasskeyId() !== passkey.id) {
+              <div class="passkey__actions">
+                <button type="button" class="passkey__icon-btn" [title]="'settings.security.passkey_rename' | translate"
+                        [attr.aria-label]="'settings.security.passkey_rename' | translate" (click)="beginRenamePasskey(passkey)">
+                  <lucide-icon [img]="PencilIcon" size="16"></lucide-icon>
+                </button>
+                <button type="button" class="passkey__icon-btn passkey__icon-btn--danger"
+                        [disabled]="removingPasskeyId() === passkey.id"
+                        [title]="'settings.security.passkey_remove' | translate"
+                        [attr.aria-label]="'settings.security.passkey_remove' | translate" (click)="removePasskey(passkey)">
+                  <lucide-icon [img]="TrashIcon" size="16"></lucide-icon>
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
   </div>
 
   <!-- Active Sessions -->
@@ -78,79 +162,135 @@
 
       <div class="sessions-list__items">
         <!--
-          Grouped by device (browser + system + kind). 23 sessions listed one by one were 23 rows of
-          «Chrome en Windows» nobody could tell apart; a group shows its latest session and how many
-          more it holds, and expands on request.
+          Un grupo por cliente: un navegador (o la app de escritorio) sobre un sistema. Dos clientes
+          en el mismo equipo —p. ej. la app y Chrome— son dos grupos con su propio icono de marca, no
+          «dos dispositivos». La cabecera resume el cliente; si guarda varias sesiones, se despliega.
         -->
         @for (group of sessionGroups(); track group.key) {
-        <div class="sessions-group">
-        @if (group.sessions.length > 1) {
-          <button type="button" class="sessions-group__toggle" [attr.aria-expanded]="isGroupOpen(group.key)" (click)="toggleGroup(group.key)">
-            {{ 'settings.security.sessions_in_group' | translate: { count: group.sessions.length } }}
-            <span aria-hidden="true">{{ isGroupOpen(group.key) ? '▴' : '▾' }}</span>
-          </button>
-        }
-        @for (session of visibleSessions(group); track session.id) {
-          <div class="sessions-list__item" (click)="toggleSessionDetails(session)" tabindex="0" role="button" (keydown.enter)="toggleSessionDetails(session)" (keydown.space)="$event.preventDefault(); toggleSessionDetails(session)">
-            <div class="sessions-list__content">
-              <div class="sessions-list__info">
-                <div class="sessions-list__device-icon">
-                  @if (session.deviceType === 'mobile') {
-                    <lucide-icon [img]="SmartphoneIcon" class="w-5 h-5"></lucide-icon>
-                  } @else {
-                    <lucide-icon [img]="MonitorIcon" class="w-5 h-5"></lucide-icon>
+          @let primary = group.sessions[0];
+          @let multi = group.sessions.length > 1;
+          @let current = groupHasCurrent(group);
+          <div class="session-group" [class.is-open]="isGroupOpen(group.key)">
+
+            <div
+              class="session-group__head"
+              [class.is-interactive]="multi || !primary.isCurrent"
+              [attr.role]="multi ? 'button' : null"
+              [attr.tabindex]="multi ? 0 : null"
+              [attr.aria-expanded]="multi ? isGroupOpen(group.key) : null"
+              (click)="onGroupHeadClick(group)"
+              (keydown.enter)="onGroupHeadKeydown(group, $event)"
+              (keydown.space)="onGroupHeadKeydown(group, $event)"
+            >
+              <div class="session-group__icon">
+                <app-device-icon [icon]="deviceIcon(primary)"></app-device-icon>
+              </div>
+
+              <div class="session-group__body">
+                <div class="session-group__title">
+                  <span class="session-group__name">{{ 'settings.sessions.browser_on_os' | translate: {
+                    browser: deviceBrowserLabel(primary),
+                    os: known(primary.os) || ('settings.sessions.unknown_os' | translate)
+                  } }}</span>
+                  @if (current) {
+                    <vx-badge tone="accent" size="sm">{{ 'settings.security.current_session' | translate }}</vx-badge>
                   }
                 </div>
-                <div class="sessions-list__details">
-                  <div>
-                    {{ 'settings.sessions.browser_on_os' | translate: {
-                      browser: known(session.browser) || ('settings.sessions.unknown_browser' | translate),
-                      os: known(session.os) || ('settings.sessions.unknown_os' | translate)
-                    } }}
-                    @if (session.isCurrent) {
-                      <vx-badge tone="accent" size="sm">
-                        {{ 'settings.security.current_session' | translate }}
-                      </vx-badge>
-                    }
-                  </div>
-                  <div>
-                    <lucide-icon [img]="MapPinIcon" class="w-3 h-3"></lucide-icon>
-                    @if (session.city || session.country) {
-                      {{ session.city }}{{ session.city && session.country ? ', ' : '' }}{{ session.country }}
+                <div class="session-group__meta">
+                  <span class="session-group__loc">
+                    <lucide-icon [img]="MapPinIcon" class="session-group__meta-icon"></lucide-icon>
+                    @if (primary.city || primary.country) {
+                      {{ primary.city }}{{ primary.city && primary.country ? ', ' : '' }}{{ primary.country }}
                     } @else {
                       {{ 'settings.sessions.location_unknown' | translate }}
                     }
-                    <span class="mx-1.5 opacity-50">•</span>
-                    {{ session.lastActiveAt | vxDate: 'dateTimeLong' }}
-                  </div>
+                  </span>
+                  <span class="session-group__sep" aria-hidden="true">•</span>
+                  <span>{{ primary.lastActiveAt | vxDate: 'dateTimeLong' }}</span>
+                  @if (multi) {
+                    <span class="session-group__count">{{ 'settings.security.sessions_count' | translate: { count: group.sessions.length } }}</span>
+                  }
                 </div>
               </div>
 
-              @if (!session.isCurrent) {
-                <button
-                  class="sessions-list__revoke-btn"
-                  [title]="'settings.security_settings.revoke_session' | translate"
-                  (click)="revokeSession(session.id, $event)"
-                >
-                  <lucide-icon [img]="XIcon" class="w-5 h-5"></lucide-icon>
-                </button>
-              }
+              <div class="session-group__trail">
+                @if (multi) {
+                  <lucide-icon [img]="ChevronDownIcon" class="session-group__chevron" aria-hidden="true"></lucide-icon>
+                } @else if (!primary.isCurrent) {
+                  <button
+                    type="button"
+                    class="session-group__revoke"
+                    [title]="'settings.security_settings.revoke_session' | translate"
+                    (click)="revokeSession(primary.id, $event)"
+                  >
+                    <lucide-icon [img]="XIcon"></lucide-icon>
+                  </button>
+                }
+              </div>
             </div>
 
-            <!-- Expanded Details (Map) -->
-            @if (expandedSessionId() === session.id) {
-              <div class="sessions-list__map-container">
-                 <div class="sessions-list__map">
-                     <div #mapContainer [attr.data-session-id]="session.id" class="w-full h-full z-0"></div>
-                 </div>
-                 <div class="mt-2 text-xs text-gray-500 dark:text-gray-400 font-mono text-right">
-                     IP: {{ session.ipAddress }}
-                 </div>
+            <!-- Grupo de una sola sesión: su mapa se abre bajo la cabecera. -->
+            @if (!multi && expandedSessionId() === primary.id) {
+              <div class="session-group__map-wrap">
+                <div class="sessions-list__map">
+                  <div #mapContainer [attr.data-session-id]="primary.id" class="session-group__map-el"></div>
+                </div>
+                <div class="session-group__ip">IP: {{ primary.ipAddress }}</div>
+              </div>
+            }
+
+            <!-- Grupo con varias sesiones: panel desplegable con cada una (animado). -->
+            @if (multi) {
+              <div class="session-group__panel">
+                <div class="session-group__panel-inner">
+                  @for (session of group.sessions; track session.id) {
+                    <div class="session-subrow">
+                      <div
+                        class="session-subrow__main"
+                        tabindex="0"
+                        role="button"
+                        (click)="toggleSessionDetails(session)"
+                        (keydown.enter)="toggleSessionDetails(session)"
+                        (keydown.space)="$event.preventDefault(); toggleSessionDetails(session)"
+                      >
+                        <span class="session-subrow__dot" aria-hidden="true"></span>
+                        <span class="session-subrow__loc">
+                          @if (session.city || session.country) {
+                            {{ session.city }}{{ session.city && session.country ? ', ' : '' }}{{ session.country }}
+                          } @else {
+                            {{ 'settings.sessions.location_unknown' | translate }}
+                          }
+                        </span>
+                        <span class="session-group__sep" aria-hidden="true">•</span>
+                        <span class="session-subrow__time">{{ session.lastActiveAt | vxDate: 'dateTimeLong' }}</span>
+                        @if (session.isCurrent) {
+                          <vx-badge tone="accent" size="sm">{{ 'settings.security.current_session' | translate }}</vx-badge>
+                        }
+                      </div>
+                      @if (!session.isCurrent) {
+                        <button
+                          type="button"
+                          class="session-group__revoke"
+                          [title]="'settings.security_settings.revoke_session' | translate"
+                          (click)="revokeSession(session.id, $event)"
+                        >
+                          <lucide-icon [img]="XIcon"></lucide-icon>
+                        </button>
+                      }
+                      @if (expandedSessionId() === session.id) {
+                        <div class="session-group__map-wrap session-group__map-wrap--sub">
+                          <div class="sessions-list__map">
+                            <div #mapContainer [attr.data-session-id]="session.id" class="session-group__map-el"></div>
+                          </div>
+                          <div class="session-group__ip">IP: {{ session.ipAddress }}</div>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
               </div>
             }
           </div>
-        }
-        </div>
         }
       </div>
     </div>

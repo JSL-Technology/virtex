@@ -123,6 +123,21 @@ export class UsersService extends UserProfilePort {
     return saveIdentity(this.userRepository.manager, user);
   }
 
+  /**
+   * Clear the user's avatar, returning them to the default.
+   *
+   * The column is nulled explicitly (not via `updateProfile`, whose DTO validates `avatarUrl` as an
+   * https URL and so cannot carry an empty value). Setting `null` — rather than `undefined`, which
+   * TypeORM ignores on save — is what persists the removal. The stored file is left in place, as the
+   * upload path already does when it replaces an avatar; no row references it any longer.
+   */
+  async removeAvatar(id: string, organizationId: string): Promise<User> {
+    const user = await this.findOne(id, organizationId);
+    (user as { avatarUrl: string | null }).avatarUrl = null;
+    await this.userCacheService.clearUserSession(id);
+    return saveIdentity(this.userRepository.manager, user);
+  }
+
   // NOTE: the secure two-step email-change flow (requestEmailChange + confirmEmailChange)
   // is defined further below. The previous single-step variant was removed in favour of it.
 

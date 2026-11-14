@@ -244,3 +244,44 @@
     height: 3rem;
   }
 }
+
+/* Desktop passkey handoff: the ceremony is completing in the system browser. */
+.passkey-handoff {
+  margin-top: var(--space-4, 1rem);
+  padding: var(--space-4, 1rem);
+  border: 1px solid var(--border-subtle, var(--border-color));
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg-hover, rgba(0,0,0,0.03));
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+}
+
+.passkey-handoff__lead { margin: 0; color: var(--content-secondary); }
+.passkey-handoff__hint { margin: 0; font-size: var(--text-sm, 0.875rem); color: var(--content-tertiary); }
+
+.passkey-handoff__code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-xl, 1.25rem);
+  font-weight: var(--font-bold);
+  letter-spacing: 0.12em;
+  color: var(--content-primary);
+  user-select: all;
+}
+
+.passkey-handoff__cancel {
+  align-self: center;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-default, var(--border-color));
+  border-radius: var(--radius-md, 8px);
+  background: transparent;
+  color: var(--content-secondary);
+  cursor: pointer;
+}
+
+.passkey-handoff__error {
+  margin-top: var(--space-3, 0.75rem);
+  color: var(--error-text, var(--danger));
+  text-align: center;
+}

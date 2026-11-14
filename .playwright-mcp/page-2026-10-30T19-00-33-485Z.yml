@@ -1,0 +1,293 @@
+- generic [ref=f5e71]:
+  - link "Skip to main content" [ref=f5e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f5e72]:
+    - navigation "Modules" [ref=f5e74]:
+      - button "My work" [pressed] [ref=f5e75] [cursor=pointer]
+      - button "Sales" [ref=f5e83] [cursor=pointer]
+      - button "Purchasing" [ref=f5e89] [cursor=pointer]
+      - button "Inventory" [ref=f5e96] [cursor=pointer]
+      - button "Treasury" [ref=f5e103] [cursor=pointer]
+      - button "Accounting" [ref=f5e111] [cursor=pointer]
+      - button "HR & payroll" [ref=f5e116] [cursor=pointer]
+      - button "Analytics" [ref=f5e123] [cursor=pointer]
+    - complementary [ref=f5e127]:
+      - button "V Virtex Dev Current company" [ref=f5e131] [cursor=pointer]:
+        - generic [ref=f5e132]: V
+        - generic [ref=f5e134]:
+          - generic [ref=f5e135]: Virtex Dev
+          - generic [ref=f5e136]: Current company
+      - navigation "Module sections" [ref=f5e142]:
+        - heading "My work" [level=2] [ref=f5e143]
+        - generic [ref=f5e144]:
+          - generic [ref=f5e145]:
+            - heading "Inbox" [level=3] [ref=f5e146]
+            - generic [ref=f5e147]:
+              - link "Home" [ref=f5e148] [cursor=pointer]:
+                - /url: /e/virtex-dev/overview
+              - button "Add to favorites" [ref=f5e154] [cursor=pointer]
+            - generic [ref=f5e158]:
+              - link "Approvals" [ref=f5e159] [cursor=pointer]:
+                - /url: /e/virtex-dev/approvals
+              - button "Add to favorites" [ref=f5e165] [cursor=pointer]
+            - generic [ref=f5e169]:
+              - link "My tasks" [ref=f5e170] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflow-tasks
+              - button "Add to favorites" [ref=f5e176] [cursor=pointer]
+          - generic [ref=f5e180]:
+            - heading "Documents" [level=3] [ref=f5e181]
+            - generic [ref=f5e182]:
+              - link "All documents" [ref=f5e183] [cursor=pointer]:
+                - /url: /e/virtex-dev/documents/repository
+              - button "Add to favorites" [ref=f5e189] [cursor=pointer]
+          - generic [ref=f5e193]:
+            - heading "Configuration" [level=3] [ref=f5e194]
+            - generic [ref=f5e195]:
+              - link "Workflows" [ref=f5e196] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflows
+              - button "Add to favorites" [ref=f5e203] [cursor=pointer]
+            - generic [ref=f5e207]:
+              - link "Runs" [ref=f5e208] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflow-instances
+              - button "Add to favorites" [ref=f5e215] [cursor=pointer]
+      - separator "Resize navigation" [ref=f5e219]
+    - banner [ref=f5e220]:
+      - link "Virtex" [ref=f5e221] [cursor=pointer]:
+        - /url: /overview
+      - group "Navigation history" [ref=f5e229]:
+        - button "Back" [ref=f5e230] [cursor=pointer]
+        - button "Next" [ref=f5e234] [cursor=pointer]
+      - generic [ref=f5e238]:
+        - textbox "Global search" [ref=f5e246]:
+          - /placeholder: Search invoices, customers, products…
+        - generic [ref=f5e247]:
+          - generic [ref=f5e248]:
+            - button "Create new" [ref=f5e250] [cursor=pointer]
+            - button "ERP assistant" [ref=f5e254] [cursor=pointer]
+            - button "Notifications" [ref=f5e260] [cursor=pointer]
+            - button "Activar tema oscuro" [ref=f5e266] [cursor=pointer]
+          - button "Dev User Administrator" [ref=f5e272] [cursor=pointer]:
+            - generic [ref=f5e278]:
+              - generic [ref=f5e279]: Dev User
+              - generic [ref=f5e280]: Administrator
+    - main [ref=f5e284]:
+      - generic [ref=f5e306]:
+        - generic [ref=f5e307]:
+          - button "Search tabs" [ref=f5e311] [cursor=pointer]
+          - tablist [ref=f5e316]:
+            - tab "Home" [selected] [ref=f5e317] [cursor=pointer]:
+              - generic "Home" [ref=f5e319]:
+                - button [aria-hidden] [ref=f5e327]
+            - tab "Approvals" [ref=f5e332] [cursor=pointer]:
+              - generic "Approvals" [ref=f5e334]:
+                - button [aria-hidden] [ref=f5e342]
+            - tab "My tasks" [ref=f5e347] [cursor=pointer]:
+              - generic "My tasks" [ref=f5e349]:
+                - button [aria-hidden] [ref=f5e357]
+            - tab "Inventory adjustments" [ref=f5e362] [cursor=pointer]:
+              - generic "Inventory adjustments" [ref=f5e364]:
+                - button [aria-hidden] [ref=f5e373]
+            - tab "Products & services" [ref=f5e378] [cursor=pointer]:
+              - generic "Products & services" [ref=f5e380]:
+                - button [aria-hidden] [ref=f5e389]
+            - tab "Categories" [ref=f5e394] [cursor=pointer]:
+              - generic "Categories" [ref=f5e396]:
+                - button [aria-hidden] [ref=f5e406]
+          - generic [ref=f5e412]:
+            - generic [ref=f5e413]: "2"
+            - button "Pop out to a window" [ref=f5e420] [cursor=pointer]
+        - generic [ref=f5e430]:
+          - generic [ref=f5e431]:
+            - generic [ref=f5e432]:
+              - heading "Good afternoon, Dev" [level=1] [ref=f5e433]:
+                - text: Good afternoon, Dev
+                - generic [aria-hidden] [ref=f5e434]: 👋
+              - paragraph [ref=f5e435]:
+                - generic [ref=f5e436]: Friday, October 30
+                - generic [aria-hidden] [ref=f5e437]: ·
+                - generic [ref=f5e438]: Here's a snapshot of your day.
+            - button "New invoice" [ref=f5e440] [cursor=pointer]
+          - region [ref=f5e446]:
+            - heading "Quick actions" [level=2] [ref=f5e447]
+            - generic [ref=f5e448]:
+              - button "New invoice" [ref=f5e449] [cursor=pointer]
+              - button "New quote" [ref=f5e459] [cursor=pointer]
+              - button "New customer" [ref=f5e469] [cursor=pointer]
+              - button "New product" [ref=f5e479] [cursor=pointer]
+              - button "View invoices" [ref=f5e490] [cursor=pointer]
+              - button "Reports" [ref=f5e500] [cursor=pointer]
+          - generic [ref=f5e510]:
+            - region [ref=f5e511]:
+              - generic [ref=f5e512]:
+                - heading "Recent activity" [level=2] [ref=f5e517]
+                - button "Refresh" [ref=f5e518] [cursor=pointer]
+              - list [ref=f5e526]:
+                - listitem [ref=f5e527] [cursor=pointer]:
+                  - generic [ref=f5e534]:
+                    - generic [ref=f5e535]: Product “dfasdf” added to the catalogue
+                    - generic [ref=f5e536]: 6 days ago
+                - listitem [ref=f5e537] [cursor=pointer]:
+                  - generic [ref=f5e544]:
+                    - generic [ref=f5e545]: Product “dfasdf” updated
+                    - generic [ref=f5e546]: 6 days ago
+                - listitem [ref=f5e547] [cursor=pointer]:
+                  - generic [ref=f5e552]:
+                    - generic [ref=f5e553]: Entry GENERAL-2026-000001 posted
+                    - generic [ref=f5e554]: "Inventario inicial: dfasdf · Dev User · 6 days ago"
+                - listitem [ref=f5e555] [cursor=pointer]:
+                  - generic [ref=f5e562]:
+                    - generic [ref=f5e563]: Product “producto” added to the catalogue
+                    - generic [ref=f5e564]: 2 weeks ago
+            - region [ref=f5e566]:
+              - heading "What falls due" [level=2] [ref=f5e572]
+              - list [ref=f5e574]:
+                - listitem [ref=f5e575] [cursor=pointer]:
+                  - generic [ref=f5e576]: Oct 31
+                  - generic [ref=f5e577]:
+                    - paragraph [ref=f5e578]: Period “October 2026” closes
+                    - paragraph [ref=f5e579]:
+                      - generic [ref=f5e580]: Period close
+          - region "Business indicators" [ref=f5e581]:
+            - generic [ref=f5e583]:
+              - generic [ref=f5e584]:
+                - generic [ref=f5e586]:
+                  - heading "Business indicators" [level=2] [ref=f5e587]
+                  - paragraph [ref=f5e588]: A snapshot of your business activity. Drag and arrange widgets as you like.
+                - button "Edit layout" [ref=f5e590] [cursor=pointer]
+              - generic [ref=f5e597]:
+                - generic [ref=f5e601]:
+                  - generic [ref=f5e606]: EBITDA
+                  - generic [ref=f5e608]: DOP 0.00
+                  - generic [ref=f5e610]: vs budget
+                - generic [ref=f5e615]:
+                  - generic [ref=f5e622]: Net margin
+                  - generic [ref=f5e624]: 0.00%
+                  - generic [ref=f5e626]: vs prior year
+                - generic [ref=f5e631]:
+                  - generic [ref=f5e637]: Free cash flow
+                  - generic [ref=f5e639]: DOP 0.00
+                  - generic [ref=f5e641]: vs budget
+                - generic [ref=f5e646]:
+                  - generic [ref=f5e653]: Leverage (D/E)
+                  - generic [ref=f5e655]: "0.00"
+                  - generic [ref=f5e657]: vs prior quarter
+                - generic [ref=f5e661]:
+                  - heading "Budget vs. Actual (last 12 months)" [level=3] [ref=f5e663]
+                  - paragraph [ref=f5e670]: No budget is defined for this period.
+                - generic [ref=f5e673]:
+                  - generic [ref=f5e674]:
+                    - heading "Consolidated cash flow" [level=3] [ref=f5e675]
+                    - button "Export" [ref=f5e678] [cursor=pointer]
+                  - region "Period cash flow. Highcharts interactive chart." [ref=f5e682]:
+                    - generic [ref=f5e683]:
+                      - heading "Period cash flow" [level=6] [ref=f5e684]
+                      - generic [ref=f5e685]: Chart with 7 data points. A waterfall chart is a column chart where each column contributes towards a total end value.
+                      - generic [ref=f5e686]: The chart has 1 X axis displaying categories.
+                      - generic [ref=f5e687]: The chart has 1 Y axis displaying Amount ($). Data ranges from -0.5 to 0.5.
+                    - img "Interactive chart" [ref=f5e693]:
+                      - generic [ref=f5e699]: Amount ($)
+                      - generic:
+                        - generic:
+                          - img "Opening balance, 0. Cash flow."
+                          - img "Operating income, 0. Cash flow."
+                          - img "Cost of goods sold, 0. Cash flow."
+                          - img "Operating expenses, 0. Cash flow."
+                          - img "Investments, 0. Cash flow."
+                          - img "Financing, 0. Cash flow."
+                          - img "Ending balance, 0. Cash flow."
+                      - generic [aria-hidden] [ref=f5e700]: Period cash flow
+                      - generic [aria-hidden] [ref=f5e701]:
+                        - generic [ref=f5e703]:
+                          - generic [ref=f5e704]: 0k
+                          - text: 0k
+                        - generic [ref=f5e706]:
+                          - generic [ref=f5e707]: 0k
+                          - text: 0k
+                        - generic [ref=f5e709]:
+                          - generic [ref=f5e710]: 0k
+                          - text: 0k
+                        - generic [ref=f5e712]:
+                          - generic [ref=f5e713]: 0k
+                          - text: 0k
+                        - generic [ref=f5e715]:
+                          - generic [ref=f5e716]: 0k
+                          - text: 0k
+                        - generic [ref=f5e718]:
+                          - generic [ref=f5e719]: 0k
+                          - text: 0k
+                        - generic [ref=f5e721]:
+                          - generic [ref=f5e722]: 0k
+                          - text: 0k
+                      - generic [aria-hidden] [ref=f5e723]:
+                        - generic [ref=f5e724]: Opening balance
+                        - generic [ref=f5e725]: Operating income
+                        - generic [ref=f5e726]: Cost of goods sold
+                        - generic [ref=f5e727]: Operating expenses
+                        - generic [ref=f5e728]: Investments
+                        - generic [ref=f5e729]: Financing
+                        - generic [ref=f5e730]: Ending balance
+                      - generic [ref=f5e732]: "0"
+                    - generic: End of interactive chart.
+                - generic [ref=f5e737]:
+                  - heading "Key financial indicators" [level=3] [ref=f5e739]
+                  - generic [ref=f5e741]:
+                    - generic [ref=f5e742]:
+                      - generic [ref=f5e743]:
+                        - generic [ref=f5e744]: ROE (return on equity)
+                        - generic "Profit generated on the shareholders’ investment." [ref=f5e745]
+                      - generic [ref=f5e748]: 0%
+                    - generic [ref=f5e749]:
+                      - generic [ref=f5e750]:
+                        - generic [ref=f5e751]: ROA (return on assets)
+                        - generic "How efficiently the company turns its assets into profit." [ref=f5e752]
+                      - generic [ref=f5e755]: 0%
+                    - generic [ref=f5e756]:
+                      - generic [ref=f5e757]:
+                        - generic [ref=f5e758]: Current ratio
+                        - generic "Ability to cover short-term debt (ideally above 1.5)." [ref=f5e759]
+                      - generic [ref=f5e762]: "0.00"
+                    - generic [ref=f5e763]:
+                      - generic [ref=f5e764]:
+                        - generic [ref=f5e765]: Quick ratio
+                        - generic "Ability to cover short-term debt without selling inventory (ideally above 1)." [ref=f5e766]
+                      - generic [ref=f5e769]: "0.00"
+                    - generic [ref=f5e770]:
+                      - generic [ref=f5e771]:
+                        - generic [ref=f5e772]: Working capital
+                        - generic "What is available to run the business day to day (current assets − current liabilities)." [ref=f5e773]
+                      - generic [ref=f5e776]: DOP 809,105,956,320.00
+                - generic [ref=f5e779]:
+                  - heading "Early warnings" [level=3] [ref=f5e781]
+                  - list [ref=f5e783]:
+                    - listitem [ref=f5e784]:
+                      - generic [ref=f5e788]:
+                        - paragraph [ref=f5e789]: 1 product(s) out of stock.
+                        - link "Review" [ref=f5e790] [cursor=pointer]:
+                          - /url: /inventory
+                - generic [ref=f5e793]:
+                  - heading "Recent activity" [level=3] [ref=f5e795]
+                  - list [ref=f5e797]:
+                    - listitem [ref=f5e798]:
+                      - link [ref=f5e806] [cursor=pointer]:
+                        - /url: /inventory/products/4b09e5ba-85ca-465e-a694-3a12fc4a47ce/edit
+                        - paragraph [ref=f5e807]: Product “dfasdf” added to the catalogue
+                        - text: 6 days ago
+                    - listitem [ref=f5e808]:
+                      - link [ref=f5e816] [cursor=pointer]:
+                        - /url: /inventory/products/4b09e5ba-85ca-465e-a694-3a12fc4a47ce/edit
+                        - paragraph [ref=f5e817]: Product “dfasdf” updated
+                        - text: 6 days ago
+                    - listitem [ref=f5e818]:
+                      - link [ref=f5e824] [cursor=pointer]:
+                        - /url: /accounting/journal-entries/60f0e34e-8ca5-487a-a46e-ed35789ee152/edit
+                        - paragraph [ref=f5e825]: Entry GENERAL-2026-000001 posted
+                        - text: 6 days ago
+                    - listitem [ref=f5e826]:
+                      - link [ref=f5e834] [cursor=pointer]:
+                        - /url: /inventory/products/13817a48-f40d-4f9f-9cf1-db836f8a895f/edit
+                        - paragraph [ref=f5e835]: Product “producto” added to the catalogue
+                        - text: 2 weeks ago
+    - status [ref=f5e837]:
+      - generic [ref=f5e838]: Virtex Dev
+      - generic [ref=f5e844]: Period 2026-10 open
+      - generic [ref=f5e849]: Connected

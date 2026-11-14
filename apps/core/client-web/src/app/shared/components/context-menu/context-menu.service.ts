@@ -6,7 +6,7 @@ import { MenuContext, MenuSection } from './context-menu.types';
  * Se abstrae para que el servicio no dependa del componente y pueda testearse con un doble.
  */
 export interface ContextMenuHost {
-  openAt(x: number, y: number): void;
+  openAt(x: number, y: number, event: MouseEvent | KeyboardEvent): void;
   close(): void;
 }
 
@@ -35,12 +35,9 @@ export class ContextMenuService {
     this.sections.set(sections);
     this.context.set(context);
     const { x, y } = coordsOf(event);
-    const host = this.host;
-    // On the next task, not during the event: opened inside the `contextmenu` that asked for it,
-    // the overlay was still in that event's path, and the overlay's outside-click handler — seeing
-    // the same event reach the page — closed it before it painted. No row menu ever stayed open
-    // (QA R3-B08). Deferred, the event has finished before the menu exists.
-    setTimeout(() => host.openAt(x, y));
+    // The event is handed to the host so CDK can recognise a `contextmenu`-triggered open and skip
+    // the trailing `auxclick` of the same right-click (QA R3-B08). See `ContextMenuComponent`.
+    this.host.openAt(x, y, event);
   }
 
   close(): void {

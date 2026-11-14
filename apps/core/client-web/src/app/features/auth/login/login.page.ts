@@ -4,6 +4,8 @@ import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/services/auth';
+import { DesktopWindowService } from '../../../core/windows/desktop-window.service';
+import { DesktopHandoffService } from '../../../core/windows/desktop-handoff.service';
 import { LanguageService } from '../../../core/services/language';
 import { CountryService } from '../../../core/services/country.service';
 import { TranslateService } from '@ngx-translate/core';
@@ -67,6 +69,16 @@ export class LoginPage implements OnInit {
 
   public languageService = inject(LanguageService);
   public countryService = inject(CountryService);
+
+  /**
+   * Electron has no platform authenticator, so a passkey ceremony cannot run inside the desktop
+   * shell. Rather than hide the option, the desktop delegates it to the system browser (which has
+   * full passkey support) and polls for the result — see `DesktopHandoffService`. In a browser the
+   * passkey button runs the ceremony directly.
+   */
+  private readonly desktop = inject(DesktopWindowService);
+  protected readonly isDesktop = this.desktop.isDesktop;
+  protected readonly handoff = inject(DesktopHandoffService);
 
   // Icons
   readonly icons = {
@@ -238,6 +250,13 @@ export class LoginPage implements OnInit {
   }
 
   onLoginWithPasskey(): void {
+    // Desktop: the ceremony can't run in Electron — hand off to the system browser and poll.
+    if (this.isDesktop()) {
+      this.errorMessage.set(null);
+      void this.handoff.signInWithBrowser();
+      return;
+    }
+
     const email = this.loginForm.get('email')?.value;
     this.isLoggingIn.set(true);
     this.errorMessage.set(null);

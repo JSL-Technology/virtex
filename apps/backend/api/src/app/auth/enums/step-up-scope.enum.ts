@@ -25,6 +25,12 @@ export enum StepUpScope {
   /** Binding a new passkey adds a credential that can sign in on its own. */
   REGISTER_PASSKEY = 'register_passkey',
   /**
+   * Removing a passkey takes away a credential that can sign in on its own. An attacker on a live
+   * session could otherwise strip the owner's other factors to finish a takeover, so revocation
+   * demands a fresh proof exactly as disabling 2FA does.
+   */
+  REMOVE_PASSKEY = 'remove_passkey',
+  /**
    * Revealing the real IP address a session was opened from. Disclosure of personal data during an
    * incident investigation: irreversible once read, so it is single-use and audited.
    */
@@ -132,6 +138,7 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.IMPERSONATE,
   StepUpScope.REVOKE_SESSION,
   StepUpScope.REGISTER_PASSKEY,
+  StepUpScope.REMOVE_PASSKEY,
   StepUpScope.ENABLE_2FA,
   StepUpScope.MANAGE_ROLES,
   StepUpScope.REVEAL_SESSION_ORIGIN,

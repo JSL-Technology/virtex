@@ -15,7 +15,7 @@
           <li class="o-item" [class.o-item--current]="org.id === current()?.id">
             <div class="o-icon">
               @if (org.logoUrl) {
-                <img [src]="org.logoUrl" alt="" />
+                <img [src]="org.logoUrl | vxStorageUrl" alt="" />
               } @else {
                 <lucide-icon [img]="BuildingIcon" size="18" aria-hidden="true"></lucide-icon>
               }

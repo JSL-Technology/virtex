@@ -84,6 +84,17 @@ export const APP_ROUTES: Routes = [
       ),
   },
 
+  // 1c. Desktop passkey sign-in handoff (clean URL, NO :lang prefix). The desktop app opens this in
+  // the system browser; the signed-in browser authorises the desktop. Kept at the root so the URL
+  // the Electron main process allow-lists (`/desktop-auth`) matches exactly, and outside the
+  // authenticated shell so an unauthenticated visitor is sent to sign in and brought back.
+  {
+    path: 'desktop-auth',
+    title: 'auth.desktop.title',
+    loadComponent: () =>
+      import('./features/auth/desktop-auth/desktop-auth.page').then((m) => m.DesktopAuthPage),
+  },
+
   // 2. Payment Routes (public, no :lang prefix). Declared before the authenticated
   // shell so its `**` child never captures them.
   {

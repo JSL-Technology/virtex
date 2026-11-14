@@ -1,0 +1,305 @@
+- generic [ref=f32e71]:
+  - link "Saltar al contenido principal" [ref=f32e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f32e112]:
+    - navigation "Módulos" [ref=f32e114]:
+      - button "Mi trabajo" [pressed] [ref=f32e115] [cursor=pointer]
+      - button "Ventas" [ref=f32e123] [cursor=pointer]
+      - button "Compras" [ref=f32e129] [cursor=pointer]
+      - button "Inventario" [ref=f32e136] [cursor=pointer]
+      - button "Tesorería" [ref=f32e143] [cursor=pointer]
+      - button "Contabilidad" [ref=f32e151] [cursor=pointer]
+      - button "RR.HH. y nómina" [ref=f32e156] [cursor=pointer]
+      - button "Análisis" [ref=f32e163] [cursor=pointer]
+    - complementary [ref=f32e167]:
+      - button "V Virtex Dev Empresa actual" [ref=f32e171] [cursor=pointer]:
+        - generic [ref=f32e172]: V
+        - generic [ref=f32e174]:
+          - generic [ref=f32e175]: Virtex Dev
+          - generic [ref=f32e176]: Empresa actual
+      - navigation "Secciones del módulo" [ref=f32e182]:
+        - heading "Mi trabajo" [level=2] [ref=f32e183]
+        - generic [ref=f32e184]:
+          - generic [ref=f32e185]:
+            - heading "Bandeja" [level=3] [ref=f32e186]
+            - generic [ref=f32e187]:
+              - link "Inicio" [ref=f32e188] [cursor=pointer]:
+                - /url: /e/virtex-dev/overview
+              - button "Añadir a favoritos" [ref=f32e194] [cursor=pointer]
+            - generic [ref=f32e198]:
+              - link "Aprobaciones" [ref=f32e199] [cursor=pointer]:
+                - /url: /e/virtex-dev/approvals
+              - button "Añadir a favoritos" [ref=f32e205] [cursor=pointer]
+            - generic [ref=f32e209]:
+              - link "Mis tareas" [ref=f32e210] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflow-tasks
+              - button "Añadir a favoritos" [ref=f32e216] [cursor=pointer]
+          - generic [ref=f32e220]:
+            - heading "Documentos" [level=3] [ref=f32e221]
+            - generic [ref=f32e222]:
+              - link "Todos los documentos" [ref=f32e223] [cursor=pointer]:
+                - /url: /e/virtex-dev/documents/repository
+              - button "Añadir a favoritos" [ref=f32e229] [cursor=pointer]
+          - generic [ref=f32e233]:
+            - heading "Configuración" [level=3] [ref=f32e234]
+            - generic [ref=f32e235]:
+              - link "Flujos de trabajo" [ref=f32e236] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflows
+              - button "Añadir a favoritos" [ref=f32e243] [cursor=pointer]
+            - generic [ref=f32e247]:
+              - link "Ejecuciones" [ref=f32e248] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflow-instances
+              - button "Añadir a favoritos" [ref=f32e255] [cursor=pointer]
+      - separator "Cambiar el ancho de la navegación" [ref=f32e259]
+    - banner [ref=f32e260]:
+      - link "Virtex" [ref=f32e261] [cursor=pointer]:
+        - /url: /overview
+      - group "Historial de navegación" [ref=f32e269]:
+        - button "Volver" [ref=f32e270] [cursor=pointer]
+        - button "Avanzar" [ref=f32e274] [cursor=pointer]
+      - generic [ref=f32e278]:
+        - textbox "Búsqueda global" [ref=f32e286]:
+          - /placeholder: Buscar facturas, clientes, productos…
+        - generic [ref=f32e287]:
+          - generic [ref=f32e288]:
+            - button "Crear nuevo" [ref=f32e290] [cursor=pointer]
+            - button "Asistente del ERP" [ref=f32e294] [cursor=pointer]
+            - button "Notificaciones" [ref=f32e300] [cursor=pointer]
+            - button "Activar tema oscuro" [ref=f32e306] [cursor=pointer]
+          - button "Dev User Administrador" [ref=f32e312] [cursor=pointer]:
+            - generic [ref=f32e318]:
+              - generic [ref=f32e319]: Dev User
+              - generic [ref=f32e320]: Administrador
+    - main [ref=f32e324]:
+      - generic [ref=f32e346]:
+        - generic [ref=f32e347]:
+          - button "Buscar pestañas" [ref=f32e351] [cursor=pointer]
+          - tablist [ref=f32e356]:
+            - tab "Inicio" [selected] [ref=f32e357] [cursor=pointer]:
+              - generic "Inicio" [ref=f32e359]:
+                - button [aria-hidden] [ref=f32e367]
+            - tab "Aprobaciones" [ref=f32e372] [cursor=pointer]:
+              - generic "Aprobaciones" [ref=f32e374]:
+                - button [aria-hidden] [ref=f32e382]
+            - tab "Mis tareas" [ref=f32e387] [cursor=pointer]:
+              - generic "Mis tareas" [ref=f32e389]:
+                - button [aria-hidden] [ref=f32e397]
+            - tab "Ajustes de inventario" [ref=f32e402] [cursor=pointer]:
+              - generic "Ajustes de inventario" [ref=f32e404]:
+                - button [aria-hidden] [ref=f32e413]
+            - tab "Productos" [ref=f32e418] [cursor=pointer]:
+              - generic "Productos" [ref=f32e420]:
+                - button [aria-hidden] [ref=f32e429]
+            - tab "Categorías" [ref=f32e434] [cursor=pointer]:
+              - generic "Categorías" [ref=f32e436]:
+                - button [aria-hidden] [ref=f32e446]
+            - tab "Facturas de proveedor" [ref=f32e451] [cursor=pointer]:
+              - generic "Facturas de proveedor" [ref=f32e453]:
+                - button [aria-hidden] [ref=f32e461]
+            - tab "Pagos a proveedores" [ref=f32e466] [cursor=pointer]:
+              - generic "Pagos a proveedores" [ref=f32e468]:
+                - button [aria-hidden] [ref=f32e476]
+            - tab "Notas de débito" [ref=f32e481] [cursor=pointer]:
+              - generic "Notas de débito" [ref=f32e483]:
+                - button [aria-hidden] [ref=f32e491]
+            - tab "Órdenes de compra" [ref=f32e496] [cursor=pointer]:
+              - generic "Órdenes de compra" [ref=f32e498]:
+                - button [aria-hidden] [ref=f32e506]
+          - generic [ref=f32e512]:
+            - generic [ref=f32e513]: "6"
+            - button "Sacar a ventana" [ref=f32e520] [cursor=pointer]
+        - generic [ref=f32e530]:
+          - generic [ref=f32e531]:
+            - generic [ref=f32e532]:
+              - heading "Buenas tardes, Dev" [level=1] [ref=f32e533]:
+                - text: Buenas tardes, Dev
+                - generic [aria-hidden] [ref=f32e534]: 👋
+              - paragraph [ref=f32e535]:
+                - generic [ref=f32e536]: viernes, 30 de octubre
+                - generic [aria-hidden] [ref=f32e537]: ·
+                - generic [ref=f32e538]: Aquí tienes un resumen de tu día.
+            - button "Nueva factura" [ref=f32e540] [cursor=pointer]
+          - region [ref=f32e546]:
+            - heading "Accesos rápidos" [level=2] [ref=f32e547]
+            - generic [ref=f32e548]:
+              - button "Nueva factura" [ref=f32e549] [cursor=pointer]
+              - button "Nueva cotización" [ref=f32e559] [cursor=pointer]
+              - button "Nuevo cliente" [ref=f32e569] [cursor=pointer]
+              - button "Nuevo producto" [ref=f32e579] [cursor=pointer]
+              - button "Ver facturas" [ref=f32e590] [cursor=pointer]
+              - button "Reportes" [ref=f32e600] [cursor=pointer]
+          - generic [ref=f32e610]:
+            - region [ref=f32e611]:
+              - generic [ref=f32e612]:
+                - heading "Actividad reciente" [level=2] [ref=f32e617]
+                - button "Actualizar" [ref=f32e618] [cursor=pointer]
+              - list [ref=f32e626]:
+                - listitem [ref=f32e627] [cursor=pointer]:
+                  - generic [ref=f32e634]:
+                    - generic [ref=f32e635]: Producto «dfasdf» añadido al catálogo
+                    - generic [ref=f32e636]: hace 6 días
+                - listitem [ref=f32e637] [cursor=pointer]:
+                  - generic [ref=f32e644]:
+                    - generic [ref=f32e645]: Producto «dfasdf» actualizado
+                    - generic [ref=f32e646]: hace 6 días
+                - listitem [ref=f32e647] [cursor=pointer]:
+                  - generic [ref=f32e652]:
+                    - generic [ref=f32e653]: Asiento GENERAL-2026-000001 contabilizado
+                    - generic [ref=f32e654]: "Inventario inicial: dfasdf · Dev User · hace 6 días"
+                - listitem [ref=f32e655] [cursor=pointer]:
+                  - generic [ref=f32e662]:
+                    - generic [ref=f32e663]: Producto «producto» añadido al catálogo
+                    - generic [ref=f32e664]: hace 2 semanas
+            - region [ref=f32e666]:
+              - heading "Próximos vencimientos" [level=2] [ref=f32e672]
+              - list [ref=f32e674]:
+                - listitem [ref=f32e675] [cursor=pointer]:
+                  - generic [ref=f32e676]: 31 oct
+                  - generic [ref=f32e677]:
+                    - paragraph [ref=f32e678]: Cierre del período «octubre de 2026»
+                    - paragraph [ref=f32e679]:
+                      - generic [ref=f32e680]: Cierre contable
+          - region "Indicadores del negocio" [ref=f32e681]:
+            - generic [ref=f32e683]:
+              - generic [ref=f32e684]:
+                - generic [ref=f32e686]:
+                  - heading "Indicadores del negocio" [level=2] [ref=f32e687]
+                  - paragraph [ref=f32e688]: Un resumen de la actividad de tu negocio. Arrastra y ajusta los widgets a tu gusto.
+                - button "Editar diseño" [ref=f32e690] [cursor=pointer]
+              - generic [ref=f32e697]:
+                - generic [ref=f32e701]:
+                  - generic [ref=f32e706]: EBITDA
+                  - generic [ref=f32e708]: RD$0.00
+                  - generic [ref=f32e710]: vs presupuesto
+                - generic [ref=f32e715]:
+                  - generic [ref=f32e722]: Margen neto
+                  - generic [ref=f32e724]: 0.00%
+                  - generic [ref=f32e726]: vs año anterior
+                - generic [ref=f32e731]:
+                  - generic [ref=f32e737]: Flujo de caja libre
+                  - generic [ref=f32e739]: RD$0.00
+                  - generic [ref=f32e741]: vs presupuesto
+                - generic [ref=f32e746]:
+                  - generic [ref=f32e753]: Apalancamiento (D/E)
+                  - generic [ref=f32e755]: "0.00"
+                  - generic [ref=f32e757]: vs trimestre anterior
+                - generic [ref=f32e761]:
+                  - heading "Presupuesto vs. Real (últimos 12 meses)" [level=3] [ref=f32e763]
+                  - paragraph [ref=f32e770]: No hay presupuesto definido para este período.
+                - generic [ref=f32e773]:
+                  - generic [ref=f32e774]:
+                    - heading "Flujo de efectivo consolidado" [level=3] [ref=f32e775]
+                    - button "Exportar" [ref=f32e778] [cursor=pointer]
+                  - region "Flujo de efectivo del período. Highcharts interactive chart." [ref=f32e782]:
+                    - generic [ref=f32e783]:
+                      - heading "Flujo de efectivo del período" [level=6] [ref=f32e784]
+                      - generic [ref=f32e785]: Chart with 7 data points. A waterfall chart is a column chart where each column contributes towards a total end value.
+                      - generic [ref=f32e786]: The chart has 1 X axis displaying categories.
+                      - generic [ref=f32e787]: The chart has 1 Y axis displaying Monto ($). Data ranges from -0.5 to 0.5.
+                    - img "Interactive chart" [ref=f32e793]:
+                      - generic [ref=f32e799]: Monto ($)
+                      - generic:
+                        - generic:
+                          - img "Saldo inicial, 0. Flujo de efectivo."
+                          - img "Ingresos operativos, 0. Flujo de efectivo."
+                          - img "Costo de ventas, 0. Flujo de efectivo."
+                          - img "Gastos operativos, 0. Flujo de efectivo."
+                          - img "Inversiones, 0. Flujo de efectivo."
+                          - img "Financiación, 0. Flujo de efectivo."
+                          - img "Saldo final, 0. Flujo de efectivo."
+                      - generic [aria-hidden] [ref=f32e800]: Flujo de efectivo del período
+                      - generic [aria-hidden] [ref=f32e801]:
+                        - generic [ref=f32e803]:
+                          - generic [ref=f32e804]: 0k
+                          - text: 0k
+                        - generic [ref=f32e806]:
+                          - generic [ref=f32e807]: 0k
+                          - text: 0k
+                        - generic [ref=f32e809]:
+                          - generic [ref=f32e810]: 0k
+                          - text: 0k
+                        - generic [ref=f32e812]:
+                          - generic [ref=f32e813]: 0k
+                          - text: 0k
+                        - generic [ref=f32e815]:
+                          - generic [ref=f32e816]: 0k
+                          - text: 0k
+                        - generic [ref=f32e818]:
+                          - generic [ref=f32e819]: 0k
+                          - text: 0k
+                        - generic [ref=f32e821]:
+                          - generic [ref=f32e822]: 0k
+                          - text: 0k
+                      - generic [aria-hidden] [ref=f32e823]:
+                        - generic [ref=f32e824]: Saldo inicial
+                        - generic [ref=f32e825]: Ingresos operativos
+                        - generic [ref=f32e826]: Costo de ventas
+                        - generic [ref=f32e827]: Gastos operativos
+                        - generic [ref=f32e828]: Inversiones
+                        - generic [ref=f32e829]: Financiación
+                        - generic [ref=f32e830]: Saldo final
+                      - generic [ref=f32e832]: "0"
+                    - generic: End of interactive chart.
+                - generic [ref=f32e837]:
+                  - heading "Indicadores financieros clave" [level=3] [ref=f32e839]
+                  - generic [ref=f32e841]:
+                    - generic [ref=f32e842]:
+                      - generic [ref=f32e843]:
+                        - generic [ref=f32e844]: ROE (retorno s/ patrimonio)
+                        - generic "Rentabilidad generada sobre la inversión de los accionistas." [ref=f32e845]
+                      - generic [ref=f32e848]: 0%
+                    - generic [ref=f32e849]:
+                      - generic [ref=f32e850]:
+                        - generic [ref=f32e851]: ROA (retorno s/ activos)
+                        - generic "Eficiencia de la empresa para generar ganancias con sus activos." [ref=f32e852]
+                      - generic [ref=f32e855]: 0%
+                    - generic [ref=f32e856]:
+                      - generic [ref=f32e857]:
+                        - generic [ref=f32e858]: Liquidez corriente
+                        - generic "Capacidad de cubrir deudas a corto plazo (ideal > 1,5)." [ref=f32e859]
+                      - generic [ref=f32e862]: "0.00"
+                    - generic [ref=f32e863]:
+                      - generic [ref=f32e864]:
+                        - generic [ref=f32e865]: Prueba ácida
+                        - generic "Capacidad de cubrir deudas a corto plazo sin vender inventario (ideal > 1)." [ref=f32e866]
+                      - generic [ref=f32e869]: "0.00"
+                    - generic [ref=f32e870]:
+                      - generic [ref=f32e871]:
+                        - generic [ref=f32e872]: Capital de trabajo
+                        - generic "Recursos disponibles para la operación diaria (activo corriente − pasivo corriente)." [ref=f32e873]
+                      - generic [ref=f32e876]: RD$809,105,956,320.00
+                - generic [ref=f32e879]:
+                  - heading "Alertas tempranas" [level=3] [ref=f32e881]
+                  - list [ref=f32e883]:
+                    - listitem [ref=f32e884]:
+                      - generic [ref=f32e888]:
+                        - paragraph [ref=f32e889]: 1 producto(s) agotados.
+                        - link "Revisar" [ref=f32e890] [cursor=pointer]:
+                          - /url: /inventory
+                - generic [ref=f32e893]:
+                  - heading "Actividad reciente" [level=3] [ref=f32e895]
+                  - list [ref=f32e897]:
+                    - listitem [ref=f32e898]:
+                      - link [ref=f32e906] [cursor=pointer]:
+                        - /url: /inventory/products/4b09e5ba-85ca-465e-a694-3a12fc4a47ce/edit
+                        - paragraph [ref=f32e907]: Producto «dfasdf» añadido al catálogo
+                        - text: hace 6 días
+                    - listitem [ref=f32e908]:
+                      - link [ref=f32e916] [cursor=pointer]:
+                        - /url: /inventory/products/4b09e5ba-85ca-465e-a694-3a12fc4a47ce/edit
+                        - paragraph [ref=f32e917]: Producto «dfasdf» actualizado
+                        - text: hace 6 días
+                    - listitem [ref=f32e918]:
+                      - link [ref=f32e924] [cursor=pointer]:
+                        - /url: /accounting/journal-entries/60f0e34e-8ca5-487a-a46e-ed35789ee152/edit
+                        - paragraph [ref=f32e925]: Asiento GENERAL-2026-000001 contabilizado
+                        - text: hace 6 días
+                    - listitem [ref=f32e926]:
+                      - link [ref=f32e934] [cursor=pointer]:
+                        - /url: /inventory/products/13817a48-f40d-4f9f-9cf1-db836f8a895f/edit
+                        - paragraph [ref=f32e935]: Producto «producto» añadido al catálogo
+                        - text: hace 2 semanas
+    - status [ref=f32e937]:
+      - generic [ref=f32e938]: Virtex Dev
+      - generic [ref=f32e944]: Periodo 2026-10 abierto
+      - generic [ref=f32e949]: Conectado

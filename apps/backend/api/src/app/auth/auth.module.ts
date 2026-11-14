@@ -14,6 +14,8 @@ import { AuthSocialController } from './auth-social.controller';
 import { AuthStepUpController } from './auth-step-up.controller';
 import { AuthMfaController } from './auth-mfa.controller';
 import { AuthWebAuthnController } from './auth-webauthn.controller';
+import { AuthDesktopController } from './auth-desktop.controller';
+import { DesktopAuthService } from './services/desktop-auth.service';
 import { AuthSessionController } from './auth-session.controller';
 import { AuthService } from './auth.service';
 import { SessionSwitchPort } from './ports/session-switch.port';
@@ -171,6 +173,7 @@ import { KeyManagementModule } from './services/key-management.module';
     AuthStepUpController,
     AuthMfaController,
     AuthWebAuthnController,
+    AuthDesktopController,
     AuthSessionController,
   ],
   providers: [
@@ -191,6 +194,7 @@ import { KeyManagementModule } from './services/key-management.module';
     // Lifts a sign-in lockout from a link e-mailed to the owner (QA C-09).
     AccountUnlockService,
     WebAuthnService,
+    DesktopAuthService,
     ImpersonationService,
     JwtStrategy,
     SmsAbuseGuardService,

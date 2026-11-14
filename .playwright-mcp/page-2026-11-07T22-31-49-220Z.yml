@@ -1,0 +1,602 @@
+- generic [ref=f5e3]:
+  - link "Saltar al contenido principal" [ref=f5e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f5e5]:
+    - navigation "Módulos" [ref=f5e7]:
+      - button "Mi trabajo" [pressed] [ref=f5e8] [cursor=pointer]
+      - button "Ventas" [ref=f5e16] [cursor=pointer]
+      - button "Compras" [ref=f5e22] [cursor=pointer]
+      - button "Inventario" [ref=f5e29] [cursor=pointer]
+      - button "Tesorería" [ref=f5e36] [cursor=pointer]
+      - button "Contabilidad" [ref=f5e44] [cursor=pointer]
+      - button "RR.HH. y nómina" [ref=f5e49] [cursor=pointer]
+      - button "Análisis" [ref=f5e56] [cursor=pointer]
+    - complementary [ref=f5e60]:
+      - button "V Virtex Dev Empresa actual" [ref=f5e64] [cursor=pointer]:
+        - generic [ref=f5e65]: V
+        - generic [ref=f5e67]:
+          - generic [ref=f5e68]: Virtex Dev
+          - generic [ref=f5e69]: Empresa actual
+      - navigation "Secciones del módulo" [ref=f5e75]:
+        - heading "Mi trabajo" [level=2] [ref=f5e76]
+        - generic [ref=f5e77]:
+          - generic [ref=f5e78]:
+            - heading [level=3] [ref=f5e79]:
+              - button "Favoritos 3" [expanded] [ref=f5e80] [cursor=pointer]:
+                - generic [ref=f5e84]: Favoritos
+                - generic [ref=f5e85]: "3"
+            - generic [ref=f5e89]:
+              - generic [ref=f5e90]:
+                - link "Mis tareas" [ref=f5e91] [cursor=pointer]:
+                  - /url: /e/virtex-dev/workflow-tasks
+                - button "Quitar de favoritos" [ref=f5e97] [cursor=pointer]
+              - generic [ref=f5e101]:
+                - link "Todos los documentos" [ref=f5e102] [cursor=pointer]:
+                  - /url: /e/virtex-dev/documents/repository
+                - button "Quitar de favoritos" [ref=f5e108] [cursor=pointer]
+              - generic [ref=f5e112]:
+                - link "Transferencias Inventario" [ref=f5e113] [cursor=pointer]:
+                  - /url: /e/virtex-dev/inventory/transfers
+                  - generic [ref=f5e118]: Transferencias
+                  - generic [ref=f5e119]: Inventario
+                - button "Quitar de favoritos" [ref=f5e120] [cursor=pointer]
+          - generic [ref=f5e124]:
+            - heading "Bandeja" [level=3] [ref=f5e125]
+            - generic [ref=f5e126]:
+              - link "Inicio" [ref=f5e127] [cursor=pointer]:
+                - /url: /e/virtex-dev/overview
+              - button "Añadir a favoritos" [ref=f5e133] [cursor=pointer]
+            - generic [ref=f5e137]:
+              - link "Aprobaciones" [ref=f5e138] [cursor=pointer]:
+                - /url: /e/virtex-dev/approvals
+              - button "Añadir a favoritos" [ref=f5e144] [cursor=pointer]
+            - generic [ref=f5e148]:
+              - link "Mis tareas" [ref=f5e149] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflow-tasks
+              - button "Quitar de favoritos" [pressed] [ref=f5e155] [cursor=pointer]
+          - generic [ref=f5e159]:
+            - heading "Documentos" [level=3] [ref=f5e160]
+            - generic [ref=f5e161]:
+              - link "Todos los documentos" [ref=f5e162] [cursor=pointer]:
+                - /url: /e/virtex-dev/documents/repository
+              - button "Quitar de favoritos" [pressed] [ref=f5e168] [cursor=pointer]
+          - generic [ref=f5e172]:
+            - heading "Configuración" [level=3] [ref=f5e173]
+            - generic [ref=f5e174]:
+              - link "Flujos de trabajo" [ref=f5e175] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflows
+              - button "Añadir a favoritos" [ref=f5e182] [cursor=pointer]
+            - generic [ref=f5e186]:
+              - link "Ejecuciones" [ref=f5e187] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflow-instances
+              - button "Añadir a favoritos" [ref=f5e194] [cursor=pointer]
+      - separator "Cambiar el ancho de la navegación" [ref=f5e198]
+    - banner [ref=f5e199]:
+      - link "Virtex" [ref=f5e200] [cursor=pointer]:
+        - /url: /overview
+      - group "Historial de navegación" [ref=f5e208]:
+        - button "Volver" [ref=f5e209] [cursor=pointer]
+        - button "Avanzar" [ref=f5e213] [cursor=pointer]
+      - generic [ref=f5e217]:
+        - textbox "Búsqueda global" [ref=f5e225]:
+          - /placeholder: Buscar facturas, clientes, productos…
+        - generic [ref=f5e226]:
+          - generic [ref=f5e227]:
+            - button "Crear nuevo" [ref=f5e229] [cursor=pointer]
+            - button "Asistente del ERP" [ref=f5e233] [cursor=pointer]
+            - button "Notificaciones" [ref=f5e239] [cursor=pointer]
+            - button "Activar tema oscuro" [ref=f5e245] [cursor=pointer]
+          - button "Juan Poueriet Administrador" [ref=f5e251] [cursor=pointer]:
+            - generic [ref=f5e257]:
+              - generic [ref=f5e258]: Juan Poueriet
+              - generic [ref=f5e259]: Administrador
+    - main [ref=f5e263]:
+      - generic [ref=f5e285]:
+        - generic [ref=f5e286]:
+          - button "Buscar pestañas" [ref=f5e290] [cursor=pointer]
+          - tablist [ref=f5e295]:
+            - tab "Inicio" [selected] [ref=f5e296] [cursor=pointer]:
+              - generic "Inicio" [ref=f5e298]:
+                - button [aria-hidden] [ref=f5e306]
+            - tab "Ajustes de inventario" [ref=f5e311] [cursor=pointer]:
+              - generic "Ajustes de inventario" [ref=f5e313]:
+                - button [aria-hidden] [ref=f5e322]
+            - tab "Transferencias" [ref=f5e327] [cursor=pointer]:
+              - generic "Transferencias" [ref=f5e329]:
+                - button [aria-hidden] [ref=f5e337]
+            - tab "Facturas" [ref=f5e342] [cursor=pointer]:
+              - generic "Facturas" [ref=f5e344]:
+                - button [aria-hidden] [ref=f5e352]
+            - tab "Conciliación de cuentas" [ref=f5e357] [cursor=pointer]:
+              - generic "Conciliación de cuentas" [ref=f5e359]:
+                - button [aria-hidden] [ref=f5e367]
+            - tab "Tesorería" [ref=f5e372] [cursor=pointer]:
+              - generic "Tesorería" [ref=f5e374]:
+                - button [aria-hidden] [ref=f5e384]
+            - tab "Flujo de caja proyectado" [ref=f5e389] [cursor=pointer]:
+              - generic "Flujo de caja proyectado" [ref=f5e391]:
+                - button [aria-hidden] [ref=f5e399]
+            - tab "Mis tareas" [ref=f5e404] [cursor=pointer]:
+              - generic "Mis tareas" [ref=f5e406]:
+                - button [aria-hidden] [ref=f5e414]
+            - tab "Repositorio de documentos" [ref=f5e419] [cursor=pointer]:
+              - generic "Repositorio de documentos" [ref=f5e421]:
+                - button [aria-hidden] [ref=f5e429]
+            - tab "Flujos de trabajo" [ref=f5e434] [cursor=pointer]:
+              - generic "Flujos de trabajo" [ref=f5e436]:
+                - button [aria-hidden] [ref=f5e445]
+            - tab "Aprobaciones" [ref=f5e450] [cursor=pointer]:
+              - generic "Aprobaciones" [ref=f5e452]:
+                - button [aria-hidden] [ref=f5e460]
+            - tab "Aprobación de compras" [ref=f5e465] [cursor=pointer]:
+              - generic "Aprobación de compras" [ref=f5e467]:
+                - button [aria-hidden] [ref=f5e476]
+          - generic [ref=f5e482]:
+            - generic [ref=f5e483]: "5"
+            - button "Sacar a ventana" [ref=f5e490] [cursor=pointer]
+        - generic [ref=f5e500]:
+          - generic [ref=f5e501]:
+            - generic [ref=f5e502]:
+              - heading "Buenas tardes, Juan" [level=1] [ref=f5e503]:
+                - text: Buenas tardes, Juan
+                - generic [aria-hidden] [ref=f5e504]: 👋
+              - paragraph [ref=f5e505]:
+                - generic [ref=f5e506]: sábado, 7 de noviembre
+                - generic [aria-hidden] [ref=f5e507]: ·
+                - generic [ref=f5e508]: Aquí tienes un resumen de tu día.
+            - button "Nueva factura" [ref=f5e510] [cursor=pointer]
+          - region [ref=f5e516]:
+            - heading "Accesos rápidos" [level=2] [ref=f5e517]
+            - generic [ref=f5e518]:
+              - button "Nueva factura" [ref=f5e519] [cursor=pointer]
+              - button "Nueva cotización" [ref=f5e529] [cursor=pointer]
+              - button "Nuevo cliente" [ref=f5e539] [cursor=pointer]
+              - button "Nuevo producto" [ref=f5e549] [cursor=pointer]
+              - button "Ver facturas" [ref=f5e560] [cursor=pointer]
+              - button "Reportes" [ref=f5e570] [cursor=pointer]
+          - generic [ref=f5e580]:
+            - region [ref=f5e581]:
+              - generic [ref=f5e582]:
+                - heading "Actividad reciente" [level=2] [ref=f5e587]
+                - button "Actualizar" [ref=f5e588] [cursor=pointer]
+              - list [ref=f5e596]:
+                - listitem [ref=f5e597] [cursor=pointer]:
+                  - generic [ref=f5e603]:
+                    - generic [ref=f5e604]: Factura FAC-00000003 registrada
+                    - generic [ref=f5e605]:
+                      - text: Consumidor final ·
+                      - strong [ref=f5e606]: RD$5,310.00
+                      - text: · hace 34 minutos
+                - listitem [ref=f5e607] [cursor=pointer]:
+                  - generic [ref=f5e612]:
+                    - generic [ref=f5e613]: Cobro REC-2026-000002 modificado
+                    - generic [ref=f5e614]:
+                      - strong [ref=f5e615]: RD$2,767.10
+                      - text: · hace 6 días
+                - listitem [ref=f5e616] [cursor=pointer]:
+                  - generic [ref=f5e621]:
+                    - generic [ref=f5e622]: Cobro REC-2026-000002 registrado
+                    - generic [ref=f5e623]:
+                      - strong [ref=f5e624]: RD$2,767.10
+                      - text: · hace 6 días
+                - listitem [ref=f5e625] [cursor=pointer]:
+                  - generic [ref=f5e630]:
+                    - generic [ref=f5e631]: Asiento COBROS-2026-000002 contabilizado
+                    - generic [ref=f5e632]: Recibo de cobro REC-2026-000002 · Juan Poueriet · hace 6 días
+                - listitem [ref=f5e633] [cursor=pointer]:
+                  - generic [ref=f5e639]:
+                    - generic [ref=f5e640]: Factura FAC-00000002 actualizada
+                    - generic [ref=f5e641]:
+                      - text: Jose ·
+                      - strong [ref=f5e642]: RD$2,767.10
+                      - text: · hace 6 días
+                - listitem [ref=f5e643] [cursor=pointer]:
+                  - generic [ref=f5e650]:
+                    - generic [ref=f5e651]: Producto «Celular» actualizado
+                    - generic [ref=f5e652]: hace 6 días
+                - listitem [ref=f5e653] [cursor=pointer]:
+                  - generic [ref=f5e660]:
+                    - generic [ref=f5e661]: Producto «dfasdf» actualizado
+                    - generic [ref=f5e662]: hace 6 días
+                - listitem [ref=f5e663] [cursor=pointer]:
+                  - generic [ref=f5e670]:
+                    - generic [ref=f5e671]: Producto «Celular» actualizado
+                    - generic [ref=f5e672]: hace 6 días
+            - region [ref=f5e674]:
+              - heading "Próximos vencimientos" [level=2] [ref=f5e680]
+              - list [ref=f5e682]:
+                - listitem [ref=f5e683] [cursor=pointer]:
+                  - generic [ref=f5e684]: 31 oct
+                  - generic [ref=f5e685]:
+                    - paragraph [ref=f5e686]: El período «octubre de 2026» sigue abierto
+                    - paragraph [ref=f5e687]:
+                      - generic [ref=f5e688]: Cierre atrasado
+                - listitem [ref=f5e689] [cursor=pointer]:
+                  - generic [ref=f5e690]: 30 nov
+                  - generic [ref=f5e691]:
+                    - paragraph [ref=f5e692]: Cierre del período «noviembre de 2026»
+                    - paragraph [ref=f5e693]:
+                      - generic [ref=f5e694]: Cierre contable
+          - region "Indicadores del negocio" [ref=f5e695]:
+            - generic [ref=f5e697]:
+              - generic [ref=f5e698]:
+                - generic [ref=f5e700]:
+                  - heading "Indicadores del negocio" [level=2] [ref=f5e701]
+                  - paragraph [ref=f5e702]: Un resumen de la actividad de tu negocio. Arrastra y ajusta los widgets a tu gusto.
+                - button "Editar diseño" [ref=f5e704] [cursor=pointer]
+              - generic [ref=f5e711]:
+                - generic [ref=f5e715]:
+                  - generic [ref=f5e720]: EBITDA
+                  - generic [ref=f5e722]: RD$3,000.00
+                  - generic [ref=f5e724]: vs presupuesto
+                - generic [ref=f5e729]:
+                  - generic [ref=f5e736]: Margen neto
+                  - generic [ref=f5e738]: 43.83%
+                  - generic [ref=f5e740]: vs año anterior
+                - generic [ref=f5e745]:
+                  - generic [ref=f5e751]: Flujo de caja libre
+                  - generic [ref=f5e753]: RD$8,077.10
+                  - generic [ref=f5e755]: vs presupuesto
+                - generic [ref=f5e760]:
+                  - generic [ref=f5e767]: Apalancamiento (D/E)
+                  - generic [ref=f5e769]: "0.00"
+                  - generic [ref=f5e771]: vs trimestre anterior
+                - generic [ref=f5e775]:
+                  - heading "Presupuesto vs. Real (últimos 12 meses)" [level=3] [ref=f5e777]
+                  - paragraph [ref=f5e784]: No hay presupuesto definido para este período.
+                - generic [ref=f5e787]:
+                  - generic [ref=f5e788]:
+                    - heading "Flujo de efectivo consolidado" [level=3] [ref=f5e789]
+                    - button "Exportar" [ref=f5e792] [cursor=pointer]
+                  - region "Flujo de efectivo del período. Highcharts interactive chart." [ref=f5e796]:
+                    - generic [ref=f5e797]:
+                      - heading "Flujo de efectivo del período" [level=6] [ref=f5e798]
+                      - generic [ref=f5e799]: Chart with 7 data points. A waterfall chart is a column chart where each column contributes towards a total end value.
+                      - generic [ref=f5e800]: The chart has 1 X axis displaying categories.
+                      - generic [ref=f5e801]: The chart has 1 Y axis displaying Monto ($). Data ranges from -0.5 to 0.5.
+                    - img "Interactive chart" [ref=f5e807]:
+                      - generic [ref=f5e813]: Monto ($)
+                      - generic:
+                        - generic:
+                          - img "Saldo inicial, 0. Flujo de efectivo."
+                          - img "Ingresos operativos, 0. Flujo de efectivo."
+                          - img "Costo de ventas, 0. Flujo de efectivo."
+                          - img "Gastos operativos, 0. Flujo de efectivo."
+                          - img "Inversiones, 0. Flujo de efectivo."
+                          - img "Financiación, 0. Flujo de efectivo."
+                          - img "Saldo final, 0. Flujo de efectivo."
+                      - generic [aria-hidden] [ref=f5e814]: Flujo de efectivo del período
+                      - generic [aria-hidden] [ref=f5e815]:
+                        - generic [ref=f5e817]:
+                          - generic [ref=f5e818]: 0k
+                          - text: 0k
+                        - generic [ref=f5e820]:
+                          - generic [ref=f5e821]: 0k
+                          - text: 0k
+                        - generic [ref=f5e823]:
+                          - generic [ref=f5e824]: 0k
+                          - text: 0k
+                        - generic [ref=f5e826]:
+                          - generic [ref=f5e827]: 0k
+                          - text: 0k
+                        - generic [ref=f5e829]:
+                          - generic [ref=f5e830]: 0k
+                          - text: 0k
+                        - generic [ref=f5e832]:
+                          - generic [ref=f5e833]: 0k
+                          - text: 0k
+                        - generic [ref=f5e835]:
+                          - generic [ref=f5e836]: 0k
+                          - text: 0k
+                      - generic [aria-hidden] [ref=f5e837]:
+                        - generic [ref=f5e838]: Saldo inicial
+                        - generic [ref=f5e839]: Ingresos operativos
+                        - generic [ref=f5e840]: Costo de ventas
+                        - generic [ref=f5e841]: Gastos operativos
+                        - generic [ref=f5e842]: Inversiones
+                        - generic [ref=f5e843]: Financiación
+                        - generic [ref=f5e844]: Saldo final
+                      - generic [ref=f5e846]: "0"
+                    - generic: End of interactive chart.
+                - generic [ref=f5e851]:
+                  - heading "Indicadores financieros clave" [level=3] [ref=f5e853]
+                  - generic [ref=f5e855]:
+                    - generic [ref=f5e856]:
+                      - generic [ref=f5e857]:
+                        - generic [ref=f5e858]: ROE (retorno s/ patrimonio)
+                        - generic "Rentabilidad generada sobre la inversión de los accionistas." [ref=f5e859]
+                      - generic [ref=f5e862]: 0%
+                    - generic [ref=f5e863]:
+                      - generic [ref=f5e864]:
+                        - generic [ref=f5e865]: ROA (retorno s/ activos)
+                        - generic "Eficiencia de la empresa para generar ganancias con sus activos." [ref=f5e866]
+                      - generic [ref=f5e869]: 0%
+                    - generic [ref=f5e870]:
+                      - generic [ref=f5e871]:
+                        - generic [ref=f5e872]: Liquidez corriente
+                        - generic "Capacidad de cubrir deudas a corto plazo (ideal > 1,5)." [ref=f5e873]
+                      - generic [ref=f5e876]: 656,689,542.69
+                    - generic [ref=f5e877]:
+                      - generic [ref=f5e878]:
+                        - generic [ref=f5e879]: Prueba ácida
+                        - generic "Capacidad de cubrir deudas a corto plazo sin vender inventario (ideal > 1)." [ref=f5e880]
+                      - generic [ref=f5e883]: "29.56"
+                    - generic [ref=f5e884]:
+                      - generic [ref=f5e885]:
+                        - generic [ref=f5e886]: Capital de trabajo
+                        - generic "Recursos disponibles para la operación diaria (activo corriente − pasivo corriente)." [ref=f5e887]
+                      - generic [ref=f5e890]: RD$809,107,184,320.00
+                - generic [ref=f5e893]:
+                  - heading "Alertas tempranas" [level=3] [ref=f5e895]
+                  - list [ref=f5e897]:
+                    - listitem [ref=f5e898]:
+                      - generic [ref=f5e902]:
+                        - paragraph [ref=f5e903]: 1 producto(s) agotados.
+                        - link "Revisar" [ref=f5e904] [cursor=pointer]:
+                          - /url: /inventory
+                    - listitem [ref=f5e905]:
+                      - generic [ref=f5e909]:
+                        - paragraph [ref=f5e910]: El período «Octubre 2026» sigue abierto y su fecha de cierre ya pasó.
+                        - link "Revisar" [ref=f5e911] [cursor=pointer]:
+                          - /url: /accounting/periods
+                - generic [ref=f5e914]:
+                  - heading "Actividad reciente" [level=3] [ref=f5e916]
+                  - list [ref=f5e918]:
+                    - listitem [ref=f5e919]:
+                      - link [ref=f5e926] [cursor=pointer]:
+                        - /url: /invoices/006009f7-d89e-4f55-8355-785aaec2d392
+                        - paragraph [ref=f5e927]: Factura FAC-00000003 registrada
+                        - text: hace 34 minutos
+                    - listitem [ref=f5e928]:
+                      - link [ref=f5e935] [cursor=pointer]:
+                        - /url: /invoices/c24fc01c-7d61-45b5-9b77-ad3e692389b7
+                        - paragraph [ref=f5e936]: Factura FAC-00000002 actualizada
+                        - text: hace 6 días
+                    - listitem [ref=f5e937]:
+                      - link [ref=f5e943] [cursor=pointer]:
+                        - /url: /customer-receipts
+                        - paragraph [ref=f5e944]: Cobro REC-2026-000002 modificado
+                        - text: hace 6 días
+                    - listitem [ref=f5e945]:
+                      - link [ref=f5e951] [cursor=pointer]:
+                        - /url: /accounting/journal-entries/84285bb8-d012-4d57-89f1-0c2e73f4d9b5/edit
+                        - paragraph [ref=f5e952]: Asiento COBROS-2026-000002 contabilizado
+                        - text: hace 6 días
+                    - listitem [ref=f5e953]:
+                      - link [ref=f5e959] [cursor=pointer]:
+                        - /url: /customer-receipts
+                        - paragraph [ref=f5e960]: Cobro REC-2026-000002 registrado
+                        - text: hace 6 días
+                    - listitem [ref=f5e961]:
+                      - link [ref=f5e969] [cursor=pointer]:
+                        - /url: /inventory/products/8601c86c-1082-4ef4-a66b-ef01ccb0ba6b/edit
+                        - paragraph [ref=f5e970]: Producto «Celular» actualizado
+                        - text: hace 6 días
+    - status [ref=f5e972]:
+      - generic [ref=f5e973]: Virtex Dev
+      - generic [ref=f5e979]: Periodo 2026-11 abierto
+      - generic [ref=f5e984]: Conectado
+    - dialog [ref=f5e993]:
+      - generic [ref=f5e994]:
+        - heading "Configuración" [level=2] [ref=f5e995]
+        - button "Cerrar configuración" [ref=f5e996] [cursor=pointer]
+      - generic [ref=f5e1001]:
+        - complementary "Secciones de la configuración" [ref=f5e1002]:
+          - search [ref=f5e1003]:
+            - generic [ref=f5e1008]: Buscar en la configuración
+            - searchbox "Buscar en la configuración" [ref=f5e1009]
+          - paragraph [ref=f5e1010]
+          - navigation [ref=f5e1011]:
+            - generic [ref=f5e1012]:
+              - heading "Tu cuenta" [level=3] [ref=f5e1013]
+              - list "Tu cuenta" [ref=f5e1014]:
+                - listitem [ref=f5e1015]:
+                  - button "Mi perfil" [ref=f5e1016] [cursor=pointer]
+                - listitem [ref=f5e1023]:
+                  - button "Seguridad de la cuenta" [active] [ref=f5e1024] [cursor=pointer]
+                - listitem [ref=f5e1030]:
+                  - button "Preferencias" [ref=f5e1031] [cursor=pointer]
+                - listitem [ref=f5e1035]:
+                  - button "Mis empresas" [ref=f5e1036] [cursor=pointer]
+            - generic [ref=f5e1043]:
+              - heading "Empresa" [level=3] [ref=f5e1044]
+              - list "Empresa" [ref=f5e1045]:
+                - listitem [ref=f5e1046]:
+                  - button "Perfil de la empresa" [ref=f5e1047] [cursor=pointer]
+                - listitem [ref=f5e1053]:
+                  - button "Formato regional" [ref=f5e1054] [cursor=pointer]
+                - listitem [ref=f5e1061]:
+                  - button "Marca de la empresa" [ref=f5e1062] [cursor=pointer]
+                - listitem [ref=f5e1071]:
+                  - button "Estructura empresarial" [ref=f5e1072] [cursor=pointer]
+                - listitem [ref=f5e1079]:
+                  - button "Sucursales" [ref=f5e1080] [cursor=pointer]
+                - listitem [ref=f5e1086]:
+                  - button "Correo saliente" [ref=f5e1087] [cursor=pointer]
+                - listitem [ref=f5e1093]:
+                  - button "Plan y facturación" [ref=f5e1094] [cursor=pointer]
+            - generic [ref=f5e1099]:
+              - heading "Usuarios y acceso" [level=3] [ref=f5e1100]
+              - list "Usuarios y acceso" [ref=f5e1101]:
+                - listitem [ref=f5e1102]:
+                  - button "Usuarios" [ref=f5e1103] [cursor=pointer]
+                - listitem [ref=f5e1111]:
+                  - button "Roles y permisos" [ref=f5e1112] [cursor=pointer]
+                - listitem [ref=f5e1117]:
+                  - button "Política de seguridad" [ref=f5e1118] [cursor=pointer]
+                - listitem [ref=f5e1124]:
+                  - button "Pista de auditoría" [ref=f5e1125] [cursor=pointer]
+                - listitem [ref=f5e1131]:
+                  - button "Inicio de sesión único (SSO)" [ref=f5e1132] [cursor=pointer]
+                - listitem [ref=f5e1138]:
+                  - button "Integraciones" [ref=f5e1139] [cursor=pointer]
+                - listitem [ref=f5e1145]:
+                  - button "Inteligencia artificial" [ref=f5e1146] [cursor=pointer]
+                - listitem [ref=f5e1152]:
+                  - button "Extensiones" [ref=f5e1153] [cursor=pointer]
+            - generic [ref=f5e1158]:
+              - heading "Contabilidad e impuestos" [level=3] [ref=f5e1159]
+              - list "Contabilidad e impuestos" [ref=f5e1160]:
+                - listitem [ref=f5e1161]:
+                  - button "Cuentas predeterminadas" [ref=f5e1162] [cursor=pointer]
+                - listitem [ref=f5e1168]:
+                  - button "Políticas contables" [ref=f5e1169] [cursor=pointer]
+                - listitem [ref=f5e1176]:
+                  - button "Comprobantes fiscales" [ref=f5e1177] [cursor=pointer]
+                - listitem [ref=f5e1182]:
+                  - button "Retenciones" [ref=f5e1183] [cursor=pointer]
+                - listitem [ref=f5e1189]:
+                  - button "Numeración de documentos" [ref=f5e1190] [cursor=pointer]
+            - generic [ref=f5e1196]:
+              - heading "Operaciones" [level=3] [ref=f5e1197]
+              - list "Operaciones" [ref=f5e1198]:
+                - listitem [ref=f5e1199]:
+                  - button "Aprobaciones" [ref=f5e1200] [cursor=pointer]
+        - main [ref=f5e1207]:
+          - generic [ref=f5e1212]:
+            - generic [ref=f5e1215]:
+              - paragraph [ref=f5e1216]: Configuración › Tu cuenta
+              - heading "Seguridad de la cuenta" [level=1] [ref=f5e1217]
+              - paragraph [ref=f5e1218]: Contraseña, segundo factor, llaves de acceso y sesiones abiertas.
+              - generic [ref=f5e1219]: Solo para ti
+            - generic [ref=f5e1223]:
+              - generic [ref=f5e1224]:
+                - heading "Contraseña" [level=2] [ref=f5e1229]
+                - generic [ref=f5e1231]:
+                  - textbox: dev@virtex.local
+                  - generic [ref=f5e1232]:
+                    - generic [ref=f5e1233]: Contraseña actual *
+                    - textbox "Contraseña actual" [ref=f5e1234]
+                  - generic [ref=f5e1235]:
+                    - generic [ref=f5e1236]: Nueva contraseña *
+                    - textbox "Nueva contraseña" [ref=f5e1237]
+                  - generic [ref=f5e1238]:
+                    - generic [ref=f5e1239]: Confirmar contraseña *
+                    - textbox "Confirmar contraseña" [ref=f5e1240]
+                  - button "Actualizar contraseña" [ref=f5e1242] [cursor=pointer]
+              - generic [ref=f5e1244]:
+                - generic [ref=f5e1246]:
+                  - generic [ref=f5e1251]:
+                    - heading "Autenticación de dos factores (2FA)" [level=3] [ref=f5e1252]
+                    - paragraph [ref=f5e1253]: Agrega un segundo factor a tu inicio de sesión. Te pediremos un código además de tu contraseña.
+                    - generic [ref=f5e1254]: Desactivada
+                  - button "Activar" [ref=f5e1259] [cursor=pointer]
+                - generic [ref=f5e1261]:
+                  - generic [ref=f5e1267]:
+                    - heading "Llaves de acceso" [level=3] [ref=f5e1268]
+                    - paragraph [ref=f5e1269]: Inicia sesión con la huella, el rostro o el PIN de tu dispositivo, sin contraseña.
+                  - button "Agregar llave de acceso" [ref=f5e1270] [cursor=pointer]
+                - generic [ref=f5e1272]:
+                  - generic [ref=f5e1273]:
+                    - generic [ref=f5e1274]:
+                      - heading "Sesiones activas" [level=3] [ref=f5e1275]
+                      - paragraph [ref=f5e1276]: Dispositivos donde tu cuenta tiene la sesión abierta. Si no reconoces alguno, ciérralo.
+                    - button "Cerrar las demás sesiones (13)" [ref=f5e1277] [cursor=pointer]
+                  - generic [ref=f5e1278]:
+                    - generic [ref=f5e1279]:
+                      - button "Chrome en macOS Este dispositivo Ubicación desconocida 7 de noviembre de 2026 a las 6:31 p. m. 7 sesiones" [ref=f5e1280] [cursor=pointer]:
+                        - generic [ref=f5e1285]:
+                          - generic [ref=f5e1286]:
+                            - generic [ref=f5e1287]: Chrome en macOS
+                            - generic [ref=f5e1288]: Este dispositivo
+                          - generic [ref=f5e1289]:
+                            - generic [ref=f5e1290]: Ubicación desconocida
+                            - generic [aria-hidden] [ref=f5e1295]: •
+                            - generic [ref=f5e1296]: 7 de noviembre de 2026 a las 6:31 p. m.
+                            - generic [ref=f5e1297]: 7 sesiones
+                      - generic:
+                        - generic:
+                          - button "Ubicación desconocida 7 de noviembre de 2026 a las 6:31 p. m. Este dispositivo" [ref=f5e1303] [cursor=pointer]:
+                            - generic [ref=f5e1305]: Ubicación desconocida
+                            - generic [aria-hidden] [ref=f5e1306]: •
+                            - generic [ref=f5e1307]: 7 de noviembre de 2026 a las 6:31 p. m.
+                            - generic [ref=f5e1308]: Este dispositivo
+                          - generic [ref=f5e1309]:
+                            - button "Ubicación desconocida 7 de noviembre de 2026 a las 6:29 p. m." [ref=f5e1310] [cursor=pointer]:
+                              - generic [ref=f5e1312]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1313]: •
+                              - generic [ref=f5e1314]: 7 de noviembre de 2026 a las 6:29 p. m.
+                            - button "Revoke session" [ref=f5e1315] [cursor=pointer]
+                          - generic [ref=f5e1320]:
+                            - button "Ubicación desconocida 7 de noviembre de 2026 a las 6:23 p. m." [ref=f5e1321] [cursor=pointer]:
+                              - generic [ref=f5e1323]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1324]: •
+                              - generic [ref=f5e1325]: 7 de noviembre de 2026 a las 6:23 p. m.
+                            - button "Revoke session" [ref=f5e1326] [cursor=pointer]
+                          - generic [ref=f5e1331]:
+                            - button "Ubicación desconocida 7 de noviembre de 2026 a las 6:03 p. m." [ref=f5e1332] [cursor=pointer]:
+                              - generic [ref=f5e1334]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1335]: •
+                              - generic [ref=f5e1336]: 7 de noviembre de 2026 a las 6:03 p. m.
+                            - button "Revoke session" [ref=f5e1337] [cursor=pointer]
+                          - generic [ref=f5e1342]:
+                            - button "Ubicación desconocida 7 de noviembre de 2026 a las 5:44 p. m." [ref=f5e1343] [cursor=pointer]:
+                              - generic [ref=f5e1345]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1346]: •
+                              - generic [ref=f5e1347]: 7 de noviembre de 2026 a las 5:44 p. m.
+                            - button "Revoke session" [ref=f5e1348] [cursor=pointer]
+                          - generic [ref=f5e1353]:
+                            - button "Ubicación desconocida 30 de octubre de 2026 a las 2:29 p. m." [ref=f5e1354] [cursor=pointer]:
+                              - generic [ref=f5e1356]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1357]: •
+                              - generic [ref=f5e1358]: 30 de octubre de 2026 a las 2:29 p. m.
+                            - button "Revoke session" [ref=f5e1359] [cursor=pointer]
+                          - generic [ref=f5e1364]:
+                            - button "Ubicación desconocida 19 de octubre de 2026 a las 6:03 p. m." [ref=f5e1365] [cursor=pointer]:
+                              - generic [ref=f5e1367]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1368]: •
+                              - generic [ref=f5e1369]: 19 de octubre de 2026 a las 6:03 p. m.
+                            - button "Revoke session" [ref=f5e1370] [cursor=pointer]
+                    - generic [ref=f5e1375]:
+                      - button "Virtex Desktop en macOS Ubicación desconocida 7 de noviembre de 2026 a las 6:21 p. m. 7 sesiones" [ref=f5e1376] [cursor=pointer]:
+                        - generic [ref=f5e1381]:
+                          - generic [ref=f5e1382]: Virtex Desktop en macOS
+                          - generic [ref=f5e1384]:
+                            - generic [ref=f5e1385]: Ubicación desconocida
+                            - generic [aria-hidden] [ref=f5e1390]: •
+                            - generic [ref=f5e1391]: 7 de noviembre de 2026 a las 6:21 p. m.
+                            - generic [ref=f5e1392]: 7 sesiones
+                      - generic:
+                        - generic:
+                          - generic [ref=f5e1397]:
+                            - button "Ubicación desconocida 7 de noviembre de 2026 a las 6:21 p. m." [ref=f5e1398] [cursor=pointer]:
+                              - generic [ref=f5e1400]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1401]: •
+                              - generic [ref=f5e1402]: 7 de noviembre de 2026 a las 6:21 p. m.
+                            - button "Revoke session" [ref=f5e1403] [cursor=pointer]
+                          - generic [ref=f5e1408]:
+                            - button "Ubicación desconocida 7 de noviembre de 2026 a las 5:44 p. m." [ref=f5e1409] [cursor=pointer]:
+                              - generic [ref=f5e1411]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1412]: •
+                              - generic [ref=f5e1413]: 7 de noviembre de 2026 a las 5:44 p. m.
+                            - button "Revoke session" [ref=f5e1414] [cursor=pointer]
+                          - generic [ref=f5e1419]:
+                            - button "Ubicación desconocida 7 de noviembre de 2026 a las 3:18 p. m." [ref=f5e1420] [cursor=pointer]:
+                              - generic [ref=f5e1422]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1423]: •
+                              - generic [ref=f5e1424]: 7 de noviembre de 2026 a las 3:18 p. m.
+                            - button "Revoke session" [ref=f5e1425] [cursor=pointer]
+                          - generic [ref=f5e1430]:
+                            - button "Ubicación desconocida 7 de noviembre de 2026 a las 10:54 a. m." [ref=f5e1431] [cursor=pointer]:
+                              - generic [ref=f5e1433]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1434]: •
+                              - generic [ref=f5e1435]: 7 de noviembre de 2026 a las 10:54 a. m.
+                            - button "Revoke session" [ref=f5e1436] [cursor=pointer]
+                          - generic [ref=f5e1441]:
+                            - button "Ubicación desconocida 1 de noviembre de 2026 a las 7:22 p. m." [ref=f5e1442] [cursor=pointer]:
+                              - generic [ref=f5e1444]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1445]: •
+                              - generic [ref=f5e1446]: 1 de noviembre de 2026 a las 7:22 p. m.
+                            - button "Revoke session" [ref=f5e1447] [cursor=pointer]
+                          - generic [ref=f5e1452]:
+                            - button "Ubicación desconocida 31 de octubre de 2026 a las 8:57 p. m." [ref=f5e1453] [cursor=pointer]:
+                              - generic [ref=f5e1455]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1456]: •
+                              - generic [ref=f5e1457]: 31 de octubre de 2026 a las 8:57 p. m.
+                            - button "Revoke session" [ref=f5e1458] [cursor=pointer]
+                          - generic [ref=f5e1463]:
+                            - button "Ubicación desconocida 19 de octubre de 2026 a las 7:16 a. m." [ref=f5e1464] [cursor=pointer]:
+                              - generic [ref=f5e1466]: Ubicación desconocida
+                              - generic [aria-hidden] [ref=f5e1467]: •
+                              - generic [ref=f5e1468]: 19 de octubre de 2026 a las 7:16 a. m.
+                            - button "Revoke session" [ref=f5e1469] [cursor=pointer]

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewChild, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, ViewChild, computed, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { AuthService } from '../../../core/services/auth';
@@ -36,6 +36,7 @@ export class ContextMenuComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly navigation = inject(NavigationActionsService, { optional: true });
 
   @ViewChild(CdkContextMenuTrigger, { static: true }) private trigger!: CdkContextMenuTrigger;
@@ -54,7 +55,7 @@ export class ContextMenuComponent implements OnInit {
 
   ngOnInit(): void {
     this.service.registerHost({
-      openAt: (x, y) => this.trigger.open({ x, y }),
+      openAt: (x, y, event) => this.openAt(x, y, event),
       close: () => this.trigger.close(),
     });
     // Every table in the product has a menu: a row's own actions, the screen's commands on the
@@ -70,6 +71,35 @@ export class ContextMenuComponent implements OnInit {
       this.document.removeEventListener('contextmenu', onMenu);
       this.document.removeEventListener('keydown', onKey);
     });
+  }
+
+  /**
+   * Abre el overlay en (x, y) ENTREGANDO a CDK el evento que lo originó.
+   *
+   * El público `CdkContextMenuTrigger.open({x, y})` llama por dentro a `_open(null, coords)`: sin el
+   * evento, CDK no sabe que viene de un `contextmenu` y NO aplica su protección
+   * `auxClicks.pipe(skip(1))`, que descarta el `auxclick` final que el navegador emite al soltar el
+   * botón derecho. Ese `auxclick`, captado en fase de captura sobre `<body>` por el despachador de
+   * clics-fuera del overlay, cerraba el menú en el mismo instante en que se pintaba (QA R3-B08). Con
+   * el `setTimeout` anterior el arreglo dependía de ganarle la carrera al evento; según la máquina,
+   * el `auxclick` llegaba después de abrir y volvía a cerrarlo.
+   *
+   * Pasando el evento a `_open` reproducimos EXACTA la ruta nativa de CDK (`_openOnContextMenu`): el
+   * menú se abre de forma síncrona y su propia suscripción descarta el `auxclick` del gesto, sin
+   * carreras. El `open()` público, además de `_open`, hace `markForCheck`; al llamar a `_open`
+   * directamente lo replicamos aquí. Si una versión de CDK dejara de exponer `_open`, degradamos al
+   * `open()` público (reaparecería el cierre del auxclick, pero no romperíamos la compilación).
+   */
+  private openAt(x: number, y: number, event: MouseEvent | KeyboardEvent): void {
+    const trigger = this.trigger as unknown as {
+      _open?(userEvent: Event | null, coordinates: { x: number; y: number }): void;
+    };
+    if (typeof trigger._open === 'function') {
+      trigger._open(event, { x, y });
+      this.cdr.markForCheck();
+    } else {
+      this.trigger.open({ x, y });
+    }
   }
 
   private openForTable(event: MouseEvent | KeyboardEvent): void {

@@ -1950,6 +1950,11 @@
     "en": "What the product covers in {{country}}",
     "pt": "O que o produto cobre em {{country}}"
   },
+  "settings.profile.avatar_removed": {
+    "es": "Foto eliminada.",
+    "en": "Photo removed.",
+    "pt": "Foto removida."
+  },
   "settings.profile.avatar_updated": {
     "es": "Imagen actualizada exitosamente.",
     "en": "Picture updated.",
@@ -1964,6 +1969,11 @@
     "es": "Cambiar correo",
     "en": "Change email",
     "pt": "Alterar e-mail"
+  },
+  "settings.profile.remove_avatar": {
+    "es": "Eliminar foto",
+    "en": "Remove photo",
+    "pt": "Remover foto"
   },
   "settings.profile.confirm_password": {
     "es": "Confirmar contraseña",
@@ -1984,6 +1994,11 @@
     "es": "Si los datos son correctos, enviamos un enlace de confirmación al nuevo correo.",
     "en": "If the details are correct, we sent a confirmation link to the new address.",
     "pt": "Se os dados estiverem corretos, enviamos um link de confirmação para o novo e-mail."
+  },
+  "settings.profile.errors.avatar_remove": {
+    "es": "No se pudo eliminar la foto.",
+    "en": "We couldn't remove the photo.",
+    "pt": "Não foi possível remover a foto."
   },
   "settings.profile.errors.avatar_upload": {
     "es": "Error al subir la imagen.",
@@ -3090,6 +3105,16 @@
     "en": "That code isn't right.",
     "pt": "Código incorreto."
   },
+  "settings.security.errors.passkey_rename_failed": {
+    "es": "No se pudo renombrar la llave de acceso.",
+    "en": "The passkey could not be renamed.",
+    "pt": "Não foi possível renomear a chave de acesso."
+  },
+  "settings.security.errors.passkey_remove_failed": {
+    "es": "No se pudo eliminar la llave de acceso.",
+    "en": "The passkey could not be removed.",
+    "pt": "Não foi possível remover a chave de acesso."
+  },
   "settings.security.errors.revoke_failed": {
     "es": "No se pudo cerrar esa sesión.",
     "en": "That session could not be signed out.",
@@ -3235,6 +3260,76 @@
     "en": "Passkeys",
     "pt": "Chaves de acesso"
   },
+  "settings.security.passkey_empty": {
+    "es": "Aún no has añadido ninguna llave de acceso.",
+    "en": "You haven't added any passkeys yet.",
+    "pt": "Você ainda não adicionou nenhuma chave de acesso."
+  },
+  "settings.security.passkey_desktop_unavailable": {
+    "es": "Para añadir una llave de acceso, abre Virtex en tu navegador. La app de escritorio no puede usar el lector de huella, el rostro ni el PIN del dispositivo; aquí puedes gestionar las que ya tienes.",
+    "en": "To add a passkey, open Virtex in your browser. The desktop app can't use your device's fingerprint, face or PIN; here you can still manage the ones you already have.",
+    "pt": "Para adicionar uma chave de acesso, abra o Virtex no seu navegador. O aplicativo para desktop não pode usar a impressão digital, o rosto ou o PIN do dispositivo; aqui você pode gerenciar as que já tem."
+  },
+  "settings.security.passkey_added": {
+    "es": "Añadida el",
+    "en": "Added on",
+    "pt": "Adicionada em"
+  },
+  "settings.security.passkey_last_used": {
+    "es": "Último uso:",
+    "en": "Last used:",
+    "pt": "Último uso:"
+  },
+  "settings.security.passkey_never_used": {
+    "es": "Nunca usada",
+    "en": "Never used",
+    "pt": "Nunca usada"
+  },
+  "settings.security.passkey_rename": {
+    "es": "Renombrar",
+    "en": "Rename",
+    "pt": "Renomear"
+  },
+  "settings.security.passkey_remove": {
+    "es": "Eliminar llave de acceso",
+    "en": "Remove passkey",
+    "pt": "Remover chave de acesso"
+  },
+  "settings.security.passkey_name_label": {
+    "es": "Nombre de la llave de acceso",
+    "en": "Passkey name",
+    "pt": "Nome da chave de acesso"
+  },
+  "settings.security.passkey_renamed": {
+    "es": "Llave de acceso renombrada.",
+    "en": "Passkey renamed.",
+    "pt": "Chave de acesso renomeada."
+  },
+  "settings.security.passkey_removed": {
+    "es": "Llave de acceso eliminada.",
+    "en": "Passkey removed.",
+    "pt": "Chave de acesso removida."
+  },
+  "settings.security.passkey_synced": {
+    "es": "Llave de acceso sincronizada",
+    "en": "Synced passkey",
+    "pt": "Chave de acesso sincronizada"
+  },
+  "settings.security.passkey_device_bound": {
+    "es": "Llave de acceso de este dispositivo",
+    "en": "This device's passkey",
+    "pt": "Chave de acesso deste dispositivo"
+  },
+  "settings.security.passkey_synced_badge": {
+    "es": "Sincronizada",
+    "en": "Synced",
+    "pt": "Sincronizada"
+  },
+  "settings.security.passkey_device_badge": {
+    "es": "Este dispositivo",
+    "en": "This device",
+    "pt": "Este dispositivo"
+  },
   "settings.security.password_description": {
     "es": "Toda contraseña, al registrarse, restablecerla o cambiarla, debe cumplir estas reglas.",
     "en": "Every password, when signing up, resetting or changing it, must meet these rules.",
@@ -3300,10 +3395,10 @@
     "en": "Devices where your account is signed in. If you do not recognise one, sign it out.",
     "pt": "Dispositivos onde sua conta está conectada. Se você não reconhecer algum, encerre a sessão."
   },
-  "settings.security.sessions_in_group": {
-    "es": "{{count}} sesiones en este dispositivo",
-    "en": "{{count}} sessions on this device",
-    "pt": "{{count}} sessões neste dispositivo"
+  "settings.security.sessions_count": {
+    "es": "{{count}} sesiones",
+    "en": "{{count}} sessions",
+    "pt": "{{count}} sessões"
   },
   "settings.security.sessions_title": {
     "es": "Sesiones activas",
@@ -3489,6 +3584,11 @@
     "es": "Sesión actual",
     "en": "Current session",
     "pt": "Sessão atual"
+  },
+  "settings.sessions.desktop_app": {
+    "es": "Virtex Desktop",
+    "en": "Virtex Desktop",
+    "pt": "Virtex Desktop"
   },
   "settings.sessions.geolocation_denied": {
     "es": "No se pudo obtener la ubicación. Revisa los permisos del navegador.",

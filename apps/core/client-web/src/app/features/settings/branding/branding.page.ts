@@ -13,6 +13,7 @@ import { TranslateModule } from '@virteex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
 import { SettingsActionsDirective, SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
 import { RegionalFormatPage } from '../regional-format/regional-format.page';
+import { StorageUrlPipe } from '../../../shared/pipes/storage-url.pipe';
 
 /**
  * Two sections in one component, because they draw the same tokens: the person's own
@@ -37,6 +38,7 @@ import { RegionalFormatPage } from '../regional-format/regional-format.page';
     SettingsActionsDirective,
     SettingsSaveBarComponent,
     RegionalFormatPage,
+    StorageUrlPipe,
     ...VX_FORM_A11Y,
   ],
   templateUrl: './branding.page.html',

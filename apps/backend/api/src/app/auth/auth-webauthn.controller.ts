@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, UseGuards, Res } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Delete, Param, Body, Headers, UseGuards, HttpCode, HttpStatus, Res } from '@nestjs/common';
 import type { HttpResponse as Response } from '../common/http/http.types';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -6,6 +6,7 @@ import { plainToInstance } from 'class-transformer';
 import { AuthService } from './auth.service';
 import { AuthFacade } from './auth.facade';
 import { WebAuthnService } from './services/webauthn.service';
+import { SecurityAnalysisService } from './services/security-analysis.service';
 import { CookieService } from './services/cookie.service';
 import { StepUpGuard } from './guards/step-up.guard';
 import { StepUp } from './decorators/step-up.decorator';
@@ -17,7 +18,9 @@ import { AuthConfig } from './auth.config';
 import { UserResponseDto } from './dto/user-response.dto';
 import { VerifyWebAuthnAuthDto } from './dto/verify-webauthn-auth.dto';
 import { VerifyWebAuthnRegistrationDto } from './dto/security-audit.dto';
+import { RenamePasskeyDto } from './dto/manage-passkey.dto';
 import { WebAuthnLoginOptionsDto } from './dto/auth-payloads.dto';
+import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 
@@ -40,6 +43,7 @@ export class AuthWebAuthnController {
     private readonly authService: AuthService,
     private readonly authFacade: AuthFacade,
     private readonly webAuthnService: WebAuthnService,
+    private readonly securityAnalysis: SecurityAnalysisService,
     private readonly cookieService: CookieService,
   ) {}
 
@@ -55,8 +59,46 @@ export class AuthWebAuthnController {
   @StepUp(StepUpScope.REGISTER_PASSKEY)
   @ApiOperation({ summary: 'Verify WebAuthn registration' })
   @Throttle({ default: { limit: AuthConfig.THROTTLE_LIMIT, ttl: AuthConfig.THROTTLE_TTL } })
-  async verifyWebAuthnRegistration(@CurrentUser() user: AuthenticatedUser, @Body() body: VerifyWebAuthnRegistrationDto) {
-    return this.webAuthnService.verifyRegistration(user, body);
+  async verifyWebAuthnRegistration(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: VerifyWebAuthnRegistrationDto,
+    @Headers('user-agent') userAgent?: string,
+  ) {
+    // The default label is the browser/OS that created it («Chrome · macOS»): an accurate, editable
+    // starting point so a list of several passkeys is legible without asking the user to name each.
+    const { browser, os } = this.securityAnalysis.parseUserAgent(userAgent ?? '');
+    const label = [browser, os].filter((part) => part && part !== 'Unknown').join(' · ') || null;
+    return this.webAuthnService.verifyRegistration(user, body, label);
+  }
+
+  @Get('webauthn/credentials')
+  @ApiOperation({ summary: "List the current user's passkeys" })
+  listWebAuthnCredentials(@CurrentUser() user: AuthenticatedUser) {
+    return this.webAuthnService.listCredentials(user.id);
+  }
+
+  @Patch('webauthn/credentials/:id')
+  @ApiOperation({ summary: 'Rename one of the current user\'s passkeys' })
+  renameWebAuthnCredential(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() body: RenamePasskeyDto,
+  ) {
+    return this.webAuthnService.renameCredential(user.id, id, body.name);
+  }
+
+  // Revoking a sign-in factor is as sensitive as disabling 2FA: fresh re-authentication (step-up),
+  // single-use, so a live-session attacker cannot strip the owner's credentials to finish a takeover.
+  @Delete('webauthn/credentials/:id')
+  @UseGuards(StepUpGuard)
+  @StepUp(StepUpScope.REMOVE_PASSKEY)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Revoke one of the current user\'s passkeys' })
+  async deleteWebAuthnCredential(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', UuidParamPipe) id: string,
+  ) {
+    await this.webAuthnService.deleteCredential(user.id, id);
   }
 
   // H10 FIX: WebAuthn challenge generation must be rate-limited to prevent oracle/enumeration abuse.

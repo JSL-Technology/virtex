@@ -35,6 +35,7 @@ import {
   Image,
   Shield,
   Check,
+  Trash2,
 } from 'lucide-angular';
 import { AuthService } from '../../../core/services/auth';
 import { NotificationService } from '../../../core/services/notification';
@@ -53,6 +54,7 @@ import { phoneLikeValidator } from '../../../shared/validators/phone-like.valida
 import { toE164 } from '../../../shared/utils/phone.util';
 import { TranslateModule, LocaleStore } from '@virteex/shared/ui-i18n';
 import { PasswordStrengthComponent } from '../../../shared/components/password-strength/password-strength.component';
+import { StorageUrlPipe } from '../../../shared/pipes/storage-url.pipe';
 
 /** «Nueva» y «Confirmar» coinciden. El error vive en el grupo para poder decirlo junto a ambos. */
 const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
@@ -86,6 +88,7 @@ interface ProfileForm {
     PasswordStrengthComponent,
     RoleNamePipe,
     SettingsSaveBarComponent,
+    StorageUrlPipe,
     ...VX_FORM_A11Y,
   ],
   templateUrl: './my-profile.page.html',
@@ -136,11 +139,13 @@ export class MyProfilePage implements OnInit {
   protected readonly ImageIcon = Image;
   protected readonly ShieldIcon = Shield;
   protected readonly CheckIcon = Check;
+  protected readonly TrashIcon = Trash2;
 
   profileForm!: FormGroup<ProfileForm>;
 
   passwordForm!: FormGroup;
   avatarPreview = signal<string | ArrayBuffer | null>(null);
+  protected readonly removingAvatar = signal(false);
 
   currentUser = this.authService.currentUser;
   isLoading = false;
@@ -281,6 +286,29 @@ export class MyProfilePage implements OnInit {
           }
       });
     }
+  }
+
+  /** Removes the profile photo, returning the account to the default avatar. */
+  removeAvatar(): void {
+    if (this.removingAvatar()) return;
+    this.removingAvatar.set(true);
+    this.usersService
+      .removeAvatar()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.avatarPreview.set(null);
+          this.notificationService.showSuccess('settings.profile.avatar_removed');
+          this.authService.reloadSession().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+          this.removingAvatar.set(false);
+          this.cdr.markForCheck();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.notificationService.showHttpError(error, 'settings.profile.errors.avatar_remove');
+          this.removingAvatar.set(false);
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   openPhoneVerification() {

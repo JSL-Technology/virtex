@@ -21,6 +21,7 @@ interface VirtexDesktopBridge {
   isDesktop?: boolean;
   platform?: string;
   windowControls?: DesktopWindowControls;
+  openSignIn?: (url: string) => Promise<boolean>;
 }
 
 /**
@@ -80,6 +81,17 @@ export class DesktopWindowService {
       .then((state) => this.isMaximized.set(state))
       .catch(() => undefined);
     this.controls.onMaximized((state) => this.isMaximized.set(state));
+  }
+
+  /**
+   * Ask the shell to open a first-party sign-in URL in the SYSTEM BROWSER (for the passkey handoff —
+   * Electron has no authenticator of its own). Resolves false outside the desktop or if the shell
+   * refused the URL.
+   */
+  async openSignIn(url: string): Promise<boolean> {
+    const open = this.bridge?.openSignIn;
+    if (!open) return false;
+    try { return await open(url); } catch { return false; }
   }
 
   minimize(): void {

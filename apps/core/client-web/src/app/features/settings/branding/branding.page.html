@@ -73,7 +73,7 @@
             <div class="logo-row">
               <div class="logo-frame">
                 @if (brandingService.logoUrl(); as logo) {
-                  <img [src]="logo" [alt]="'settings.branding.logo_preview' | translate">
+                  <img [src]="logo | vxStorageUrl" [alt]="'settings.branding.logo_preview' | translate">
                 } @else {
                   <lucide-icon [img]="ImageIcon" size="28" aria-hidden="true" />
                 }

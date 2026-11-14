@@ -1,0 +1,73 @@
+- generic [ref=f32e71]:
+  - link "Saltar al contenido principal" [ref=f32e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f32e74]:
+    - banner [ref=f32e75]:
+      - link "Virtex" [ref=f32e76] [cursor=pointer]:
+        - /url: /
+      - button "Activar tema oscuro" [ref=f32e85] [cursor=pointer]
+    - main [ref=f32e3]:
+      - generic [ref=f32e6]:
+        - generic [ref=f32e7]:
+          - generic [ref=f32e8]:
+            - generic [ref=f32e10]: Virtex
+            - heading "Iniciar sesión" [level=1] [ref=f32e14]
+            - paragraph [ref=f32e15]: Accede a tu espacio de trabajo para continuar.
+          - generic [ref=f32e16]:
+            - generic [ref=f32e18]:
+              - generic [ref=f32e19]: Correo electrónico
+              - textbox "Correo electrónico" [ref=f32e23]:
+                - /placeholder: nombre@empresa.com
+                - text: dev@virtex.local
+            - generic [ref=f32e25]:
+              - generic [ref=f32e26]:
+                - generic [ref=f32e27]: Contraseña
+                - link "¿Olvidaste tu contraseña?" [ref=f32e28] [cursor=pointer]:
+                  - /url: /es/auth/forgot-password
+              - generic [ref=f32e30]:
+                - textbox "Contraseña" [ref=f32e31]:
+                  - /placeholder: Tu contraseña
+                  - text: 123458513Pp@
+                - button "Show password" [ref=f32e32] [cursor=pointer]
+            - generic [ref=f32e38] [cursor=pointer]:
+              - checkbox "Mantener la sesión iniciada" [checked] [active] [ref=f32e39]
+              - generic [ref=f32e44]: Mantener la sesión iniciada
+            - paragraph [ref=f32e45]: Solo en un equipo personal. Si no lo marcas, tu sesión se cierra al cerrar el navegador o tras 15 minutos de inactividad.
+            - button "Iniciar sesión" [ref=f32e47] [cursor=pointer]
+          - generic [ref=f32e52]: o
+          - region "Otras formas de iniciar sesión" [ref=f32e54]:
+            - button "Continuar con llave de acceso" [ref=f32e56] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f32e58]: Llave de acceso
+            - generic [ref=f32e60]:
+              - button "Continuar con Google" [ref=f32e61] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f32e62]: Google
+              - button "Continuar con Microsoft" [ref=f32e63] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f32e64]: Microsoft
+              - button "Continuar con SSO de empresa" [ref=f32e65] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f32e68]: SSO de empresa
+        - paragraph [ref=f32e69]:
+          - text: ¿No tienes una cuenta?
+          - link "Regístrate" [ref=f32e70] [cursor=pointer]:
+            - /url: /es/auth/choose-country
+    - contentinfo [ref=f32e90]:
+      - generic [ref=f32e91]:
+        - button "Elegir idioma" [ref=f32e94] [cursor=pointer]:
+          - generic [ref=f32e99]: Español
+        - navigation "Enlaces legales" [ref=f32e103]:
+          - link "Términos" [ref=f32e104] [cursor=pointer]:
+            - /url: /es/terms
+          - link "Privacidad" [ref=f32e105] [cursor=pointer]:
+            - /url: /es/privacy
+          - link "Seguridad" [ref=f32e106] [cursor=pointer]:
+            - /url: /es/security
+          - link "Contacto" [ref=f32e107] [cursor=pointer]:
+            - /url: /es/contact
+        - paragraph [ref=f32e108]: © 2026 Virtex. Todos los derechos reservados.
+        - paragraph [ref=f32e109]:
+          - text: Protegido por reCAPTCHA.
+          - link "Privacidad" [ref=f32e110] [cursor=pointer]:
+            - /url: https://policies.google.com/privacy
+          - text: "&"
+          - link "Términos" [ref=f32e111] [cursor=pointer]:
+            - /url: https://policies.google.com/terms
+          - text: .

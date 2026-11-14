@@ -1,0 +1,378 @@
+- generic [ref=e2]:
+  - link "Saltar al contenido principal" [ref=e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=e111]:
+    - navigation "Módulos" [ref=e113]:
+      - button "Mi trabajo" [pressed] [ref=e114] [cursor=pointer]
+      - button "Ventas" [ref=e122] [cursor=pointer]
+      - button "Compras" [ref=e128] [cursor=pointer]
+      - button "Inventario" [ref=e135] [cursor=pointer]
+      - button "Tesorería" [ref=e142] [cursor=pointer]
+      - button "Contabilidad" [ref=e150] [cursor=pointer]
+      - button "RR.HH. y nómina" [ref=e155] [cursor=pointer]
+      - button "Análisis" [ref=e162] [cursor=pointer]
+    - complementary [ref=e166]:
+      - button "V Virtex Dev Empresa actual" [ref=e170] [cursor=pointer]:
+        - generic [ref=e171]: V
+        - generic [ref=e173]:
+          - generic [ref=e174]: Virtex Dev
+          - generic [ref=e175]: Empresa actual
+      - navigation "Secciones del módulo" [ref=e181]:
+        - heading "Mi trabajo" [level=2] [ref=e182]
+        - generic [ref=e183]:
+          - generic [ref=e184]:
+            - heading [level=3] [ref=e185]:
+              - button "Favoritos 3" [expanded] [ref=e186] [cursor=pointer]:
+                - generic [ref=e190]: Favoritos
+                - generic [ref=e191]: "3"
+            - generic [ref=e195]:
+              - generic [ref=e196]:
+                - link "Mis tareas" [ref=e197] [cursor=pointer]:
+                  - /url: /e/virtex-dev/workflow-tasks
+                - button "Quitar de favoritos" [ref=e203] [cursor=pointer]
+              - generic [ref=e207]:
+                - link "Todos los documentos" [ref=e208] [cursor=pointer]:
+                  - /url: /e/virtex-dev/documents/repository
+                - button "Quitar de favoritos" [ref=e214] [cursor=pointer]
+              - generic [ref=e218]:
+                - link "Transferencias Inventario" [ref=e219] [cursor=pointer]:
+                  - /url: /e/virtex-dev/inventory/transfers
+                  - generic [ref=e224]: Transferencias
+                  - generic [ref=e225]: Inventario
+                - button "Quitar de favoritos" [ref=e226] [cursor=pointer]
+          - generic [ref=e230]:
+            - heading "Bandeja" [level=3] [ref=e231]
+            - generic [ref=e232]:
+              - link "Inicio" [ref=e233] [cursor=pointer]:
+                - /url: /e/virtex-dev/overview
+              - button "Añadir a favoritos" [ref=e239] [cursor=pointer]
+            - generic [ref=e243]:
+              - link "Aprobaciones" [ref=e244] [cursor=pointer]:
+                - /url: /e/virtex-dev/approvals
+              - button "Añadir a favoritos" [ref=e250] [cursor=pointer]
+            - generic [ref=e254]:
+              - link "Mis tareas" [ref=e255] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflow-tasks
+              - button "Quitar de favoritos" [pressed] [ref=e261] [cursor=pointer]
+          - generic [ref=e265]:
+            - heading "Documentos" [level=3] [ref=e266]
+            - generic [ref=e267]:
+              - link "Todos los documentos" [ref=e268] [cursor=pointer]:
+                - /url: /e/virtex-dev/documents/repository
+              - button "Quitar de favoritos" [pressed] [ref=e274] [cursor=pointer]
+          - generic [ref=e278]:
+            - heading "Configuración" [level=3] [ref=e279]
+            - generic [ref=e280]:
+              - link "Flujos de trabajo" [ref=e281] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflows
+              - button "Añadir a favoritos" [ref=e288] [cursor=pointer]
+            - generic [ref=e292]:
+              - link "Ejecuciones" [ref=e293] [cursor=pointer]:
+                - /url: /e/virtex-dev/workflow-instances
+              - button "Añadir a favoritos" [ref=e300] [cursor=pointer]
+      - separator "Cambiar el ancho de la navegación" [ref=e304]
+    - banner [ref=e305]:
+      - link "Virtex" [ref=e306] [cursor=pointer]:
+        - /url: /overview
+      - group "Historial de navegación" [ref=e314]:
+        - button "Volver" [ref=e315] [cursor=pointer]
+        - button "Avanzar" [ref=e319] [cursor=pointer]
+      - generic [ref=e323]:
+        - textbox "Búsqueda global" [ref=e331]:
+          - /placeholder: Buscar facturas, clientes, productos…
+        - generic [ref=e332]:
+          - generic [ref=e333]:
+            - button "Crear nuevo" [ref=e335] [cursor=pointer]
+            - button "Asistente del ERP" [ref=e339] [cursor=pointer]
+            - button "Notificaciones" [ref=e345] [cursor=pointer]
+            - button "Activar tema oscuro" [ref=e351] [cursor=pointer]
+          - button "Juan Poueriet Administrador" [ref=e357] [cursor=pointer]:
+            - generic [ref=e363]:
+              - generic [ref=e364]: Juan Poueriet
+              - generic [ref=e365]: Administrador
+    - main [ref=e369]:
+      - generic [ref=e391]:
+        - generic [ref=e392]:
+          - button "Buscar pestañas" [ref=e396] [cursor=pointer]
+          - tablist [ref=e401]:
+            - tab "Inicio" [selected] [ref=e402] [cursor=pointer]:
+              - generic "Inicio" [ref=e404]:
+                - button [aria-hidden] [ref=e412]
+            - tab "Ajustes de inventario" [ref=e417] [cursor=pointer]:
+              - generic "Ajustes de inventario" [ref=e419]:
+                - button [aria-hidden] [ref=e428]
+            - tab "Transferencias" [ref=e433] [cursor=pointer]:
+              - generic "Transferencias" [ref=e435]:
+                - button [aria-hidden] [ref=e443]
+            - tab "Facturas" [ref=e448] [cursor=pointer]:
+              - generic "Facturas" [ref=e450]:
+                - button [aria-hidden] [ref=e458]
+            - tab "Conciliación de cuentas" [ref=e463] [cursor=pointer]:
+              - generic "Conciliación de cuentas" [ref=e465]:
+                - button [aria-hidden] [ref=e473]
+            - tab "Tesorería" [ref=e478] [cursor=pointer]:
+              - generic "Tesorería" [ref=e480]:
+                - button [aria-hidden] [ref=e490]
+            - tab "Flujo de caja proyectado" [ref=e495] [cursor=pointer]:
+              - generic "Flujo de caja proyectado" [ref=e497]:
+                - button [aria-hidden] [ref=e505]
+            - tab "Mis tareas" [ref=e510] [cursor=pointer]:
+              - generic "Mis tareas" [ref=e512]:
+                - button [aria-hidden] [ref=e520]
+            - tab "Repositorio de documentos" [ref=e525] [cursor=pointer]:
+              - generic "Repositorio de documentos" [ref=e527]:
+                - button [aria-hidden] [ref=e535]
+            - tab "Flujos de trabajo" [ref=e540] [cursor=pointer]:
+              - generic "Flujos de trabajo" [ref=e542]:
+                - button [aria-hidden] [ref=e551]
+            - tab "Aprobaciones" [ref=e556] [cursor=pointer]:
+              - generic "Aprobaciones" [ref=e558]:
+                - button [aria-hidden] [ref=e566]
+            - tab "Aprobación de compras" [ref=e571] [cursor=pointer]:
+              - generic "Aprobación de compras" [ref=e573]:
+                - button [aria-hidden] [ref=e582]
+          - generic [ref=e588]:
+            - generic [ref=e589]: "4"
+            - button "Sacar a ventana" [ref=e596] [cursor=pointer]
+        - generic [ref=e606]:
+          - generic [ref=e607]:
+            - generic [ref=e608]:
+              - heading "Buenas tardes, Juan" [level=1] [ref=e609]:
+                - text: Buenas tardes, Juan
+                - generic [aria-hidden] [ref=e610]: 👋
+              - paragraph [ref=e611]:
+                - generic [ref=e612]: sábado, 7 de noviembre
+                - generic [aria-hidden] [ref=e613]: ·
+                - generic [ref=e614]: Aquí tienes un resumen de tu día.
+            - button "Nueva factura" [ref=e616] [cursor=pointer]
+          - region [ref=e622]:
+            - heading "Accesos rápidos" [level=2] [ref=e623]
+            - generic [ref=e624]:
+              - button "Nueva factura" [ref=e625] [cursor=pointer]
+              - button "Nueva cotización" [ref=e635] [cursor=pointer]
+              - button "Nuevo cliente" [ref=e645] [cursor=pointer]
+              - button "Nuevo producto" [ref=e655] [cursor=pointer]
+              - button "Ver facturas" [ref=e666] [cursor=pointer]
+              - button "Reportes" [ref=e676] [cursor=pointer]
+          - generic [ref=e686]:
+            - region [ref=e687]:
+              - generic [ref=e688]:
+                - heading "Actividad reciente" [level=2] [ref=e693]
+                - button "Actualizar" [ref=e694] [cursor=pointer]
+              - list [ref=e702]:
+                - listitem [ref=e703] [cursor=pointer]:
+                  - generic [ref=e709]:
+                    - generic [ref=e710]: Factura FAC-00000003 registrada
+                    - generic [ref=e711]:
+                      - text: Consumidor final ·
+                      - strong [ref=e712]: RD$5,310.00
+                      - text: · hace 34 minutos
+                - listitem [ref=e713] [cursor=pointer]:
+                  - generic [ref=e718]:
+                    - generic [ref=e719]: Cobro REC-2026-000002 modificado
+                    - generic [ref=e720]:
+                      - strong [ref=e721]: RD$2,767.10
+                      - text: · hace 6 días
+                - listitem [ref=e722] [cursor=pointer]:
+                  - generic [ref=e727]:
+                    - generic [ref=e728]: Cobro REC-2026-000002 registrado
+                    - generic [ref=e729]:
+                      - strong [ref=e730]: RD$2,767.10
+                      - text: · hace 6 días
+                - listitem [ref=e731] [cursor=pointer]:
+                  - generic [ref=e736]:
+                    - generic [ref=e737]: Asiento COBROS-2026-000002 contabilizado
+                    - generic [ref=e738]: Recibo de cobro REC-2026-000002 · Juan Poueriet · hace 6 días
+                - listitem [ref=e739] [cursor=pointer]:
+                  - generic [ref=e745]:
+                    - generic [ref=e746]: Factura FAC-00000002 actualizada
+                    - generic [ref=e747]:
+                      - text: Jose ·
+                      - strong [ref=e748]: RD$2,767.10
+                      - text: · hace 6 días
+                - listitem [ref=e749] [cursor=pointer]:
+                  - generic [ref=e756]:
+                    - generic [ref=e757]: Producto «Celular» actualizado
+                    - generic [ref=e758]: hace 6 días
+                - listitem [ref=e759] [cursor=pointer]:
+                  - generic [ref=e766]:
+                    - generic [ref=e767]: Producto «dfasdf» actualizado
+                    - generic [ref=e768]: hace 6 días
+                - listitem [ref=e769] [cursor=pointer]:
+                  - generic [ref=e776]:
+                    - generic [ref=e777]: Producto «Celular» actualizado
+                    - generic [ref=e778]: hace 6 días
+            - region [ref=e780]:
+              - heading "Próximos vencimientos" [level=2] [ref=e786]
+              - list [ref=e788]:
+                - listitem [ref=e789] [cursor=pointer]:
+                  - generic [ref=e790]: 31 oct
+                  - generic [ref=e791]:
+                    - paragraph [ref=e792]: El período «octubre de 2026» sigue abierto
+                    - paragraph [ref=e793]:
+                      - generic [ref=e794]: Cierre atrasado
+                - listitem [ref=e795] [cursor=pointer]:
+                  - generic [ref=e796]: 30 nov
+                  - generic [ref=e797]:
+                    - paragraph [ref=e798]: Cierre del período «noviembre de 2026»
+                    - paragraph [ref=e799]:
+                      - generic [ref=e800]: Cierre contable
+          - region "Indicadores del negocio" [ref=e801]:
+            - generic [ref=e803]:
+              - generic [ref=e804]:
+                - generic [ref=e806]:
+                  - heading "Indicadores del negocio" [level=2] [ref=e807]
+                  - paragraph [ref=e808]: Un resumen de la actividad de tu negocio. Arrastra y ajusta los widgets a tu gusto.
+                - button "Editar diseño" [ref=e810] [cursor=pointer]
+              - generic [ref=e817]:
+                - generic [ref=e821]:
+                  - generic [ref=e826]: EBITDA
+                  - generic [ref=e828]: RD$3,000.00
+                  - generic [ref=e830]: vs presupuesto
+                - generic [ref=e835]:
+                  - generic [ref=e842]: Margen neto
+                  - generic [ref=e844]: 43.83%
+                  - generic [ref=e846]: vs año anterior
+                - generic [ref=e851]:
+                  - generic [ref=e857]: Flujo de caja libre
+                  - generic [ref=e859]: RD$8,077.10
+                  - generic [ref=e861]: vs presupuesto
+                - generic [ref=e866]:
+                  - generic [ref=e873]: Apalancamiento (D/E)
+                  - generic [ref=e875]: "0.00"
+                  - generic [ref=e877]: vs trimestre anterior
+                - generic [ref=e881]:
+                  - heading "Presupuesto vs. Real (últimos 12 meses)" [level=3] [ref=e883]
+                  - paragraph [ref=e890]: No hay presupuesto definido para este período.
+                - generic [ref=e893]:
+                  - generic [ref=e894]:
+                    - heading "Flujo de efectivo consolidado" [level=3] [ref=e895]
+                    - button "Exportar" [ref=e898] [cursor=pointer]
+                  - region "Flujo de efectivo del período. Highcharts interactive chart." [ref=e902]:
+                    - generic [ref=e903]:
+                      - heading "Flujo de efectivo del período" [level=6] [ref=e904]
+                      - generic [ref=e905]: Chart with 7 data points. A waterfall chart is a column chart where each column contributes towards a total end value.
+                      - generic [ref=e906]: The chart has 1 X axis displaying categories.
+                      - generic [ref=e907]: The chart has 1 Y axis displaying Monto ($). Data ranges from -0.5 to 0.5.
+                    - img "Interactive chart" [ref=e913]:
+                      - generic [ref=e919]: Monto ($)
+                      - generic:
+                        - generic:
+                          - img "Saldo inicial, 0. Flujo de efectivo."
+                          - img "Ingresos operativos, 0. Flujo de efectivo."
+                          - img "Costo de ventas, 0. Flujo de efectivo."
+                          - img "Gastos operativos, 0. Flujo de efectivo."
+                          - img "Inversiones, 0. Flujo de efectivo."
+                          - img "Financiación, 0. Flujo de efectivo."
+                          - img "Saldo final, 0. Flujo de efectivo."
+                      - generic [aria-hidden] [ref=e920]: Flujo de efectivo del período
+                      - generic [aria-hidden] [ref=e921]:
+                        - generic [ref=e923]:
+                          - generic [ref=e924]: 0k
+                          - text: 0k
+                        - generic [ref=e926]:
+                          - generic [ref=e927]: 0k
+                          - text: 0k
+                        - generic [ref=e929]:
+                          - generic [ref=e930]: 0k
+                          - text: 0k
+                        - generic [ref=e932]:
+                          - generic [ref=e933]: 0k
+                          - text: 0k
+                        - generic [ref=e935]:
+                          - generic [ref=e936]: 0k
+                          - text: 0k
+                        - generic [ref=e938]:
+                          - generic [ref=e939]: 0k
+                          - text: 0k
+                        - generic [ref=e941]:
+                          - generic [ref=e942]: 0k
+                          - text: 0k
+                      - generic [aria-hidden] [ref=e943]:
+                        - generic [ref=e944]: Saldo inicial
+                        - generic [ref=e945]: Ingresos operativos
+                        - generic [ref=e946]: Costo de ventas
+                        - generic [ref=e947]: Gastos operativos
+                        - generic [ref=e948]: Inversiones
+                        - generic [ref=e949]: Financiación
+                        - generic [ref=e950]: Saldo final
+                      - generic [ref=e952]: "0"
+                    - generic: End of interactive chart.
+                - generic [ref=e957]:
+                  - heading "Indicadores financieros clave" [level=3] [ref=e959]
+                  - generic [ref=e961]:
+                    - generic [ref=e962]:
+                      - generic [ref=e963]:
+                        - generic [ref=e964]: ROE (retorno s/ patrimonio)
+                        - generic "Rentabilidad generada sobre la inversión de los accionistas." [ref=e965]
+                      - generic [ref=e968]: 0%
+                    - generic [ref=e969]:
+                      - generic [ref=e970]:
+                        - generic [ref=e971]: ROA (retorno s/ activos)
+                        - generic "Eficiencia de la empresa para generar ganancias con sus activos." [ref=e972]
+                      - generic [ref=e975]: 0%
+                    - generic [ref=e976]:
+                      - generic [ref=e977]:
+                        - generic [ref=e978]: Liquidez corriente
+                        - generic "Capacidad de cubrir deudas a corto plazo (ideal > 1,5)." [ref=e979]
+                      - generic [ref=e982]: 656,689,542.69
+                    - generic [ref=e983]:
+                      - generic [ref=e984]:
+                        - generic [ref=e985]: Prueba ácida
+                        - generic "Capacidad de cubrir deudas a corto plazo sin vender inventario (ideal > 1)." [ref=e986]
+                      - generic [ref=e989]: "29.56"
+                    - generic [ref=e990]:
+                      - generic [ref=e991]:
+                        - generic [ref=e992]: Capital de trabajo
+                        - generic "Recursos disponibles para la operación diaria (activo corriente − pasivo corriente)." [ref=e993]
+                      - generic [ref=e996]: RD$809,107,184,320.00
+                - generic [ref=e999]:
+                  - heading "Alertas tempranas" [level=3] [ref=e1001]
+                  - list [ref=e1003]:
+                    - listitem [ref=e1004]:
+                      - generic [ref=e1008]:
+                        - paragraph [ref=e1009]: 1 producto(s) agotados.
+                        - link "Revisar" [ref=e1010] [cursor=pointer]:
+                          - /url: /inventory
+                    - listitem [ref=e1011]:
+                      - generic [ref=e1015]:
+                        - paragraph [ref=e1016]: El período «Octubre 2026» sigue abierto y su fecha de cierre ya pasó.
+                        - link "Revisar" [ref=e1017] [cursor=pointer]:
+                          - /url: /accounting/periods
+                - generic [ref=e1020]:
+                  - heading "Actividad reciente" [level=3] [ref=e1022]
+                  - list [ref=e1024]:
+                    - listitem [ref=e1025]:
+                      - link [ref=e1032] [cursor=pointer]:
+                        - /url: /invoices/006009f7-d89e-4f55-8355-785aaec2d392
+                        - paragraph [ref=e1033]: Factura FAC-00000003 registrada
+                        - text: hace 34 minutos
+                    - listitem [ref=e1034]:
+                      - link [ref=e1041] [cursor=pointer]:
+                        - /url: /invoices/c24fc01c-7d61-45b5-9b77-ad3e692389b7
+                        - paragraph [ref=e1042]: Factura FAC-00000002 actualizada
+                        - text: hace 6 días
+                    - listitem [ref=e1043]:
+                      - link [ref=e1049] [cursor=pointer]:
+                        - /url: /customer-receipts
+                        - paragraph [ref=e1050]: Cobro REC-2026-000002 modificado
+                        - text: hace 6 días
+                    - listitem [ref=e1051]:
+                      - link [ref=e1057] [cursor=pointer]:
+                        - /url: /accounting/journal-entries/84285bb8-d012-4d57-89f1-0c2e73f4d9b5/edit
+                        - paragraph [ref=e1058]: Asiento COBROS-2026-000002 contabilizado
+                        - text: hace 6 días
+                    - listitem [ref=e1059]:
+                      - link [ref=e1065] [cursor=pointer]:
+                        - /url: /customer-receipts
+                        - paragraph [ref=e1066]: Cobro REC-2026-000002 registrado
+                        - text: hace 6 días
+                    - listitem [ref=e1067]:
+                      - link [ref=e1075] [cursor=pointer]:
+                        - /url: /inventory/products/8601c86c-1082-4ef4-a66b-ef01ccb0ba6b/edit
+                        - paragraph [ref=e1076]: Producto «Celular» actualizado
+                        - text: hace 6 días
+    - status [ref=e1078]:
+      - generic [ref=e1079]: Virtex Dev
+      - generic [ref=e1085]: Periodo 2026-11 abierto
+      - generic [ref=e1090]: Conectado

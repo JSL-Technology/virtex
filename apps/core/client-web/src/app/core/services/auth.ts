@@ -19,6 +19,7 @@ import { startRegistration, startAuthentication } from '@simplewebauthn/browser'
 import { API_URL } from '../tokens/api-url.token';
 import { RegisterPayload } from '../../shared/interfaces/register-payload.interface';
 import { User } from '../../shared/interfaces/user.interface';
+import { Passkey } from '../../shared/interfaces/passkey.interface';
 import { LoginCredentials } from '../../shared/interfaces/login-credentials.interface';
 import { AuthStatus } from '../../shared/enums/auth-status.enum';
 import { UserStatus } from '../../shared/enums/user-status.enum';
@@ -789,8 +790,11 @@ export class AuthService {
       // 2. Pass options to browser
       const credential = await startRegistration({ optionsJSON: options });
 
-      // 3. Send credential to backend
-      await firstValueFrom(this.http.post(`${this.apiUrl}/webauthn/register/verify`, credential));
+      // 3. Send credential to backend. It is wrapped in `{ credential }` to match
+      //    `VerifyWebAuthnRegistrationDto` (and the login-verify flow): the global ValidationPipe
+      //    runs `whitelist` + `forbidNonWhitelisted`, so a flat payload was rejected 400 — every
+      //    field «not allowed» and `credential` «missing».
+      await firstValueFrom(this.http.post(`${this.apiUrl}/webauthn/register/verify`, { credential }));
 
       this.notificationService.showSuccess('core.services.passkey_registered');
     } catch (error) {
@@ -798,6 +802,59 @@ export class AuthService {
       this.notificationService.showError('core.services.passkey_could_not_registered');
       throw error;
     }
+  }
+
+  /** The caller's registered passkeys, as the account-security screen lists them. */
+  listPasskeys(): Observable<Passkey[]> {
+    return this.http.get<Passkey[]>(`${this.apiUrl}/webauthn/credentials`);
+  }
+
+  /** Rename one of the caller's passkeys. */
+  renamePasskey(id: string, name: string): Observable<Passkey> {
+    return this.http.patch<Passkey>(`${this.apiUrl}/webauthn/credentials/${id}`, { name });
+  }
+
+  /** Revoke one of the caller's passkeys. Guarded by step-up at the route (`REMOVE_PASSKEY`). */
+  deletePasskey(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/webauthn/credentials/${id}`);
+  }
+
+  // ── Desktop browser-handoff sign-in ────────────────────────────────────────
+  // Electron cannot run a passkey ceremony (no platform authenticator), so the desktop delegates
+  // sign-in to the system browser and redeems the result here. See `DesktopHandoffService`.
+
+  /** Read a handoff's user code and status, for the browser consent screen. */
+  desktopHandoffInfo(handoffId: string): Observable<{ userCode: string; status: string }> {
+    return this.http.get<{ userCode: string; status: string }>(
+      `${this.apiUrl}/desktop/info`, { params: { handoff: handoffId } },
+    );
+  }
+
+  /** From the signed-in browser, authorise a desktop handoff after the user confirmed its code. */
+  approveDesktopHandoff(handoffId: string): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(`${this.apiUrl}/desktop/approve`, { handoffId }, { withCredentials: true });
+  }
+
+  /** Open a handoff. `codeChallenge` is the base64url SHA-256 of a PKCE verifier the caller holds. */
+  startDesktopHandoff(codeChallenge: string): Observable<{ handoffId: string; userCode: string; expiresInMs: number }> {
+    return this.http.post<{ handoffId: string; userCode: string; expiresInMs: number }>(
+      `${this.apiUrl}/desktop/start`, { codeChallenge },
+      { context: new HttpContext().set(IS_PUBLIC_API, true) },
+    );
+  }
+
+  /**
+   * Poll an approved handoff. While the browser has not approved, resolves `pending`; once approved,
+   * the server sets this desktop's session cookies and the signed-in user is applied here.
+   */
+  exchangeDesktopHandoff(handoffId: string, codeVerifier: string): Observable<'pending' | 'approved'> {
+    return this.http.post<{ status: 'pending' } | { status: 'approved'; user: User }>(
+      `${this.apiUrl}/desktop/exchange`, { handoffId, codeVerifier },
+      { context: new HttpContext().set(IS_PUBLIC_API, true), withCredentials: true },
+    ).pipe(map((res) => {
+      if (res.status === 'approved') { this.applyAuthenticated(res.user); return 'approved' as const; }
+      return 'pending' as const;
+    }));
   }
 
   async loginWithPasskey(email?: string): Promise<User | null> {

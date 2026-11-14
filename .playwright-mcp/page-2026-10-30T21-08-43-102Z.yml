@@ -1,0 +1,245 @@
+- generic [ref=f38e3]:
+  - link "Saltar al contenido principal" [ref=f38e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f38e5]:
+    - navigation "Módulos" [ref=f38e7]:
+      - button "Mi trabajo" [ref=f38e1096] [cursor=pointer]
+      - button "Ventas" [ref=f38e17] [cursor=pointer]
+      - button "Compras" [ref=f38e23] [cursor=pointer]
+      - button "Inventario" [ref=f38e30] [cursor=pointer]
+      - button "Tesorería" [ref=f38e37] [cursor=pointer]
+      - button "Contabilidad" [pressed] [ref=f38e45] [cursor=pointer]
+      - button "RR.HH. y nómina" [ref=f38e50] [cursor=pointer]
+      - button "Análisis" [ref=f38e57] [cursor=pointer]
+    - complementary [ref=f38e61]:
+      - button "V Virtex Dev Empresa actual" [ref=f38e65] [cursor=pointer]:
+        - generic [ref=f38e66]: V
+        - generic [ref=f38e68]:
+          - generic [ref=f38e69]: Virtex Dev
+          - generic [ref=f38e70]: Empresa actual
+      - navigation "Secciones del módulo" [ref=f38e76]:
+        - heading "Contabilidad" [level=2] [ref=f38e77]
+        - generic [ref=f38e85]:
+          - generic [ref=f38e86]:
+            - heading "Documentos" [level=3] [ref=f38e87]
+            - generic [ref=f38e88]:
+              - link "Asientos" [active] [ref=f38e89] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/journal-entries
+              - button "Añadir a favoritos" [ref=f38e94] [cursor=pointer]
+            - generic [ref=f38e98]:
+              - link "Asientos recurrentes" [ref=f38e99] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/recurring-entries
+              - button "Añadir a favoritos" [ref=f38e104] [cursor=pointer]
+            - generic [ref=f38e108]:
+              - link "Plantillas de asiento" [ref=f38e109] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/entry-templates
+              - button "Añadir a favoritos" [ref=f38e115] [cursor=pointer]
+            - generic [ref=f38e119]:
+              - link "Activos fijos" [ref=f38e120] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/fixed-assets
+              - button "Añadir a favoritos" [ref=f38e125] [cursor=pointer]
+            - generic [ref=f38e129]:
+              - link "Ejecutar depreciación" [ref=f38e130] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/fixed-assets/depreciation
+              - button "Añadir a favoritos" [ref=f38e137] [cursor=pointer]
+            - generic [ref=f38e141]:
+              - link "Presupuestos" [ref=f38e142] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/budgets
+              - button "Añadir a favoritos" [ref=f38e149] [cursor=pointer]
+            - generic [ref=f38e153]:
+              - link "Cierre — anual" [ref=f38e154] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/closing/annual-close
+              - button "Añadir a favoritos" [ref=f38e160] [cursor=pointer]
+            - generic [ref=f38e164]:
+              - link "Ajustes de auditoría" [ref=f38e165] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/audit-adjustments
+              - button "Añadir a favoritos" [ref=f38e171] [cursor=pointer]
+            - generic [ref=f38e175]:
+              - link "Cierre de período" [ref=f38e176] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/closing/checklist
+              - button "Añadir a favoritos" [ref=f38e182] [cursor=pointer]
+          - generic [ref=f38e186]:
+            - heading "Maestros" [level=3] [ref=f38e187]
+            - generic [ref=f38e188]:
+              - link "Plan de cuentas" [ref=f38e189] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/chart-of-accounts
+              - button "Añadir a favoritos" [ref=f38e195] [cursor=pointer]
+          - generic [ref=f38e199]:
+            - heading "Análisis" [level=3] [ref=f38e200]
+            - generic [ref=f38e201]:
+              - 'link "Libro: diario" [ref=f38e202] [cursor=pointer]':
+                - /url: /e/virtex-dev/accounting/daily-journal
+              - button "Añadir a favoritos" [ref=f38e207] [cursor=pointer]
+            - generic [ref=f38e211]:
+              - 'link "Libro: mayor" [ref=f38e212] [cursor=pointer]':
+                - /url: /e/virtex-dev/accounting/general-ledger
+              - button "Añadir a favoritos" [ref=f38e217] [cursor=pointer]
+            - generic [ref=f38e221]:
+              - link "Mayor de terceros" [ref=f38e222] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/partner-ledger
+              - button "Añadir a favoritos" [ref=f38e229] [cursor=pointer]
+            - generic [ref=f38e233]:
+              - link "Análisis de variaciones" [ref=f38e234] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/variance-analysis
+              - button "Añadir a favoritos" [ref=f38e244] [cursor=pointer]
+            - generic [ref=f38e248]:
+              - link "Balance general" [ref=f38e249] [cursor=pointer]:
+                - /url: /e/virtex-dev/reports/financial-statements/balance-sheet
+              - button "Añadir a favoritos" [ref=f38e256] [cursor=pointer]
+            - generic [ref=f38e260]:
+              - link "Estado de resultados" [ref=f38e261] [cursor=pointer]:
+                - /url: /e/virtex-dev/reports/financial-statements/income-statement
+              - button "Añadir a favoritos" [ref=f38e267] [cursor=pointer]
+            - generic [ref=f38e271]:
+              - link "Balanza de comprobación" [ref=f38e272] [cursor=pointer]:
+                - /url: /e/virtex-dev/reports/financial-statements/trial-balance
+              - button "Añadir a favoritos" [ref=f38e279] [cursor=pointer]
+            - generic [ref=f38e283]:
+              - link "Flujo de efectivo" [ref=f38e284] [cursor=pointer]:
+                - /url: /e/virtex-dev/reports/financial-statements/cash-flow
+              - button "Añadir a favoritos" [ref=f38e291] [cursor=pointer]
+            - generic [ref=f38e295]:
+              - link "Declaraciones fiscales" [ref=f38e296] [cursor=pointer]:
+                - /url: /e/virtex-dev/reports/fiscal-returns
+              - button "Añadir a favoritos" [ref=f38e302] [cursor=pointer]
+          - generic [ref=f38e306]:
+            - heading "Configuración" [level=3] [ref=f38e307]
+            - generic [ref=f38e308]:
+              - link "Dimensiones analíticas" [ref=f38e309] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/dimensions
+              - button "Añadir a favoritos" [ref=f38e317] [cursor=pointer]
+            - generic [ref=f38e321]:
+              - link "Multilibros" [ref=f38e322] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/ledgers
+              - button "Añadir a favoritos" [ref=f38e329] [cursor=pointer]
+            - generic [ref=f38e333]:
+              - link "Diarios" [ref=f38e334] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/journals
+              - button "Añadir a favoritos" [ref=f38e339] [cursor=pointer]
+            - generic [ref=f38e343]:
+              - link "Periodos contables" [ref=f38e344] [cursor=pointer]:
+                - /url: /e/virtex-dev/accounting/periods
+              - button "Añadir a favoritos" [ref=f38e349] [cursor=pointer]
+            - generic [ref=f38e353]:
+              - link "Impuestos" [ref=f38e354] [cursor=pointer]:
+                - /url: /e/virtex-dev/masters/taxes
+              - button "Añadir a favoritos" [ref=f38e361] [cursor=pointer]
+            - generic [ref=f38e365]:
+              - link "Monedas" [ref=f38e366] [cursor=pointer]:
+                - /url: /e/virtex-dev/masters/currencies
+              - button "Añadir a favoritos" [ref=f38e372] [cursor=pointer]
+            - generic [ref=f38e376]:
+              - link "Tipos de cambio" [ref=f38e377] [cursor=pointer]:
+                - /url: /e/virtex-dev/masters/currencies/exchange-rates
+              - button "Añadir a favoritos" [ref=f38e385] [cursor=pointer]
+            - generic [ref=f38e389]:
+              - link "Condiciones de pago" [ref=f38e390] [cursor=pointer]:
+                - /url: /e/virtex-dev/masters/payment-terms
+              - button "Añadir a favoritos" [ref=f38e396] [cursor=pointer]
+      - separator "Cambiar el ancho de la navegación" [ref=f38e400]
+    - banner [ref=f38e401]:
+      - link "Virtex" [ref=f38e402] [cursor=pointer]:
+        - /url: /overview
+      - group "Historial de navegación" [ref=f38e410]:
+        - button "Volver" [ref=f38e411] [cursor=pointer]
+        - button "Avanzar" [ref=f38e415] [cursor=pointer]
+      - generic [ref=f38e419]:
+        - textbox "Búsqueda global" [ref=f38e427]:
+          - /placeholder: Buscar facturas, clientes, productos…
+        - generic [ref=f38e428]:
+          - generic [ref=f38e429]:
+            - button "Crear nuevo" [ref=f38e431] [cursor=pointer]
+            - button "Asistente del ERP" [ref=f38e435] [cursor=pointer]
+            - button "Notificaciones" [ref=f38e441] [cursor=pointer]
+            - button "Activar tema oscuro" [ref=f38e447] [cursor=pointer]
+          - button "Dev User Administrador" [ref=f38e453] [cursor=pointer]:
+            - generic [ref=f38e459]:
+              - generic [ref=f38e460]: Dev User
+              - generic [ref=f38e461]: Administrador
+    - main [ref=f38e465]:
+      - generic [ref=f38e487]:
+        - generic [ref=f38e488]:
+          - button "Buscar pestañas" [ref=f38e492] [cursor=pointer]
+          - tablist [ref=f38e497]:
+            - tab "Inicio" [ref=f38e498] [cursor=pointer]:
+              - generic "Inicio" [ref=f38e500]:
+                - button [aria-hidden] [ref=f38e508]
+            - tab "Aprobaciones" [ref=f38e513] [cursor=pointer]:
+              - generic "Aprobaciones" [ref=f38e515]:
+                - button [aria-hidden] [ref=f38e523]
+            - tab "Mis tareas" [ref=f38e528] [cursor=pointer]:
+              - generic "Mis tareas" [ref=f38e530]:
+                - button [aria-hidden] [ref=f38e538]
+            - tab "Ajustes de inventario" [ref=f38e543] [cursor=pointer]:
+              - generic "Ajustes de inventario" [ref=f38e545]:
+                - button [aria-hidden] [ref=f38e554]
+            - tab "Productos" [ref=f38e559] [cursor=pointer]:
+              - generic "Productos" [ref=f38e561]:
+                - button [aria-hidden] [ref=f38e570]
+            - tab "Categorías" [ref=f38e575] [cursor=pointer]:
+              - generic "Categorías" [ref=f38e577]:
+                - button [aria-hidden] [ref=f38e587]
+            - tab "Facturas de proveedor" [ref=f38e592] [cursor=pointer]:
+              - generic "Facturas de proveedor" [ref=f38e594]:
+                - button [aria-hidden] [ref=f38e602]
+            - tab "Asientos contables" [selected] [ref=f38e1097] [cursor=pointer]:
+              - generic "Asientos contables" [ref=f38e1098]:
+                - button [aria-hidden] [ref=f38e617]
+            - tab "Notas de débito" [ref=f38e622] [cursor=pointer]:
+              - generic "Notas de débito" [ref=f38e624]:
+                - button [aria-hidden] [ref=f38e632]
+            - tab "Órdenes de compra" [ref=f38e637] [cursor=pointer]:
+              - generic "Órdenes de compra" [ref=f38e639]:
+                - button [aria-hidden] [ref=f38e647]
+          - generic [ref=f38e653]:
+            - generic [ref=f38e654]: "6"
+            - button "Sacar a ventana" [ref=f38e661] [cursor=pointer]
+        - generic [ref=f38e1105]:
+          - generic [ref=f38e1106]:
+            - generic [ref=f38e1108]:
+              - heading "Asientos contables" [level=1] [ref=f38e1109]
+              - generic "1 registros" [ref=f38e1110]: "1"
+            - link "Nuevo asiento" [ref=f38e1112] [cursor=pointer]:
+              - /url: /accounting/journal-entries/new
+          - table [ref=f38e1119]:
+            - rowgroup [ref=f38e1120]:
+              - row [ref=f38e1121]:
+                - columnheader [ref=f38e1122]:
+                  - button "Fecha" [ref=f38e1123] [cursor=pointer]
+                - columnheader [ref=f38e1129]:
+                  - button "N.º de asiento" [ref=f38e1130] [cursor=pointer]
+                - columnheader [ref=f38e1136]:
+                  - button "Descripción" [ref=f38e1137] [cursor=pointer]
+                - columnheader "Débito" [ref=f38e1143]
+                - columnheader "Crédito" [ref=f38e1144]
+                - columnheader [ref=f38e1145]:
+                  - button "Estado" [ref=f38e1146] [cursor=pointer]
+                - columnheader [ref=f38e1152]
+            - rowgroup [ref=f38e1153]:
+              - row [ref=f38e1154] [cursor=pointer]:
+                - cell "23/10/2026" [ref=f38e1155]
+                - cell [ref=f38e1156]:
+                  - link "GENERAL-2026-000001" [ref=f38e1157]:
+                    - /url: /accounting/journal-entries/60f0e34e-8ca5-487a-a46e-ed35789ee152/edit
+                - 'cell "Inventario inicial: dfasdf" [ref=f38e1158]'
+                - cell "RD$809,105,956,320.00" [ref=f38e1159]
+                - cell "RD$809,105,956,320.00" [ref=f38e1160]
+                - cell "Contabilizado" [ref=f38e1161]
+                - cell [ref=f38e1163]:
+                  - link "Más acciones" [ref=f38e1164]:
+                    - /url: /accounting/journal-entries/60f0e34e-8ca5-487a-a46e-ed35789ee152/edit
+          - navigation "Paginación" [ref=f38e1171]:
+            - paragraph [ref=f38e1172]: 1–1 de 1
+            - generic [ref=f38e1173]:
+              - button "Página anterior" [disabled] [ref=f38e1174]
+              - button "Página siguiente" [disabled] [ref=f38e1178]
+            - generic [ref=f38e1182]:
+              - generic [ref=f38e1183]: Filas por página
+              - combobox "Filas por página" [ref=f38e1184]:
+                - option "25"
+                - option "50" [selected]
+                - option "100"
+    - status [ref=f38e1078]:
+      - generic [ref=f38e1079]: Virtex Dev
+      - generic [ref=f38e1085]: Periodo 2026-10 abierto
+      - generic [ref=f38e1090]: Conectado

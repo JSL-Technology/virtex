@@ -69,15 +69,19 @@ describe('ContextMenuService', () => {
     const svc = new ContextMenuService();
     const calls: Array<{ x: number; y: number }> = [];
     svc.registerHost({ openAt: (x, y) => calls.push({ x, y }), close: () => undefined });
-    jest.useFakeTimers();
     svc.open(new MouseEvent('contextmenu', { clientX: 42, clientY: 7 }), [section], ctx);
-    // Not during the event that asked for it (QA R3-B08: the overlay closed itself on that event).
-    expect(calls).toEqual([]);
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
     expect(calls).toEqual([{ x: 42, y: 7 }]);
     expect(svc.sections()).toHaveLength(1);
     expect(svc.context()?.kind).toBe('row');
+  });
+
+  it('hands the triggering event to the host so CDK can skip the trailing auxclick', () => {
+    const svc = new ContextMenuService();
+    const events: Array<Event | undefined> = [];
+    svc.registerHost({ openAt: (_x, _y, event) => events.push(event), close: () => undefined });
+    const trigger = new MouseEvent('contextmenu', { clientX: 1, clientY: 2 });
+    svc.open(trigger, [section], ctx);
+    expect(events).toEqual([trigger]);
   });
 });
 
@@ -207,6 +211,35 @@ describe('ContextMenuComponent (overlay rendering)', () => {
       service.open(event, [{ id: 's', items: [{ id: 'a', label: 'Alpha' }] }], { kind: 'row', selection: [], event }),
     );
     target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.cdk-overlay-container .vx-ctx-trigger')).toHaveLength(1);
+    target.remove();
+  });
+
+  // QA R3-B08: releasing the right button fires a trailing `auxclick`, which the overlay's
+  // outside-click dispatcher catches in the capture phase on <body>. CDK drops that first auxclick
+  // only when the opening event reaches it; opened without it, the menu closed the instant it
+  // painted. The menu must survive the `auxclick` of the very gesture that opened it.
+  it('survives the trailing auxclick of the right-click that opened it', async () => {
+    TestBed.configureTestingModule({
+      imports: [HostApp],
+      providers: [{ provide: AuthService, useValue: { hasPermissions: () => true } }],
+    });
+    const fixture = TestBed.createComponent(HostApp);
+    fixture.detectChanges();
+    const service = TestBed.inject(ContextMenuService);
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    target.addEventListener('contextmenu', (event) =>
+      service.open(event, [{ id: 's', items: [{ id: 'a', label: 'Alpha' }] }], { kind: 'row', selection: [], event }),
+    );
+    target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.cdk-overlay-container .vx-ctx-trigger')).toHaveLength(1);
+
+    target.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
     expect(document.querySelectorAll('.cdk-overlay-container .vx-ctx-trigger')).toHaveLength(1);

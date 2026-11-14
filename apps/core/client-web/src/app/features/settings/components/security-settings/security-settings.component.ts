@@ -1,13 +1,16 @@
 
 import { Component, OnInit, ChangeDetectionStrategy, inject, signal, DestroyRef, ViewChildren, ViewChild, QueryList, ElementRef, Inject, PLATFORM_ID, ViewContainerRef, computed } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { LucideAngularModule, Shield, Smartphone, QrCode, Monitor, Laptop, Globe, AlertTriangle, CheckCircle, MapPin, Copy, Download, RefreshCw, X, ArrowRight, ImageIcon, User, Mail, Phone, Building, KeyRound } from 'lucide-angular';
+import { LucideAngularModule, Shield, QrCode, Laptop, Globe, AlertTriangle, CheckCircle, MapPin, Copy, Download, RefreshCw, X, ArrowRight, ImageIcon, User, Mail, Phone, Building, KeyRound, ChevronDown, Fingerprint, Pencil, Trash2, Check, Cloud, HardDrive } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../../../core/services/auth';
 import { SecurityService, Session } from '../../../../core/api/security.service';
 import { StepUpService, StepUpScope } from '../../../../core/services/step-up.service';
+import { DesktopWindowService } from '../../../../core/windows/desktop-window.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { from, firstValueFrom } from 'rxjs';
+import { Passkey } from '../../../../shared/interfaces/passkey.interface';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { FormsModule } from '@angular/forms';
 import { ConfirmationModalComponent } from '../../../../shared/components/confirmation-modal/confirmation-modal.component';
@@ -17,13 +20,15 @@ import { TranslateModule, FORMAT_PIPES } from '@virteex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { DeviceIconComponent } from './device-icon.component';
+import { DeviceIconId, deviceIconFor, isDesktopApp } from './device-presentation';
 
 type SetupStep = 'INTRO' | 'EMAIL_VERIFY' | 'QR_SETUP' | 'BACKUP_CODES';
 
 @Component({
   selector: 'app-security-settings',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, QRCodeComponent, FormsModule, ConfirmationModalComponent, OtpComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDialogComponent, VxBadgeComponent],
+  imports: [CommonModule, LucideAngularModule, TranslateModule, QRCodeComponent, FormsModule, ConfirmationModalComponent, OtpComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDialogComponent, VxBadgeComponent, DeviceIconComponent],
   templateUrl: './security-settings.component.html',
   styleUrls: ['./security-settings.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +37,23 @@ export class SecuritySettingsComponent implements OnInit {
   /** The server records an agent it cannot read as `'Unknown'`; that word is not for the screen. */
   protected known(value: string | null | undefined): string | null {
     return value && value !== 'Unknown' ? value : null;
+  }
+
+  /** The brand/form-factor icon for a session's device (see `device-presentation`). */
+  protected deviceIcon(session: Session): DeviceIconId {
+    return deviceIconFor(session);
+  }
+
+  /**
+   * El nombre del «navegador» para la fila de sesión. La app de escritorio llega como «Electron»
+   * desde `bowser`; a un usuario con la aplicación instalada eso no le dice nada, así que se muestra
+   * como «Virtex Desktop». Un navegador ilegible («Unknown») cae al texto neutro de siempre.
+   */
+  protected deviceBrowserLabel(session: Session): string {
+    if (isDesktopApp(session)) {
+      return this.translate.instant('settings.sessions.desktop_app');
+    }
+    return this.known(session.browser) ?? this.translate.instant('settings.sessions.unknown_browser');
   }
 
   private authService = inject(AuthService);
@@ -43,18 +65,25 @@ export class SecuritySettingsComponent implements OnInit {
   private stepUpService = inject(StepUpService);
   private viewContainerRef = inject(ViewContainerRef);
 
+  /**
+   * Whether a passkey can be ADDED here. Managing existing passkeys (list, rename, revoke) is a set
+   * of plain API calls and works anywhere; only the registration ceremony needs an authenticator,
+   * which the Electron desktop shell does not provide — so there the «Add» action is replaced with a
+   * note directing the user to a browser, rather than a button that silently does nothing.
+   */
+  protected readonly canAddPasskey = !inject(DesktopWindowService).isDesktop();
+
   @ViewChild(OtpComponent) otpComponent?: OtpComponent;
 
   // Icons
   protected readonly ShieldIcon = Shield;
-  protected readonly SmartphoneIcon = Smartphone;
   protected readonly QrCodeIcon = QrCode;
-  protected readonly MonitorIcon = Monitor;
   protected readonly LaptopIcon = Laptop;
   protected readonly GlobeIcon = Globe;
   protected readonly AlertTriangleIcon = AlertTriangle;
   protected readonly CheckCircleIcon = CheckCircle;
   protected readonly MapPinIcon = MapPin;
+  protected readonly ChevronDownIcon = ChevronDown;
   protected readonly CopyIcon = Copy;
   protected readonly DownloadIcon = Download;
   protected readonly RefreshIcon = RefreshCw;
@@ -69,18 +98,49 @@ export class SecuritySettingsComponent implements OnInit {
   currentUser = this.authService.currentUser;
 
   protected readonly PasskeyIcon = KeyRound;
+  protected readonly FingerprintIcon = Fingerprint;
+  protected readonly PencilIcon = Pencil;
+  protected readonly TrashIcon = Trash2;
+  protected readonly CheckIcon = Check;
+  protected readonly CloudIcon = Cloud;
+  protected readonly HardDriveIcon = HardDrive;
   readonly registeringPasskey = signal(false);
 
+  /** The account's registered passkeys, and the UI state for renaming/removing them. */
+  readonly passkeys = signal<Passkey[]>([]);
+  readonly passkeysLoading = signal(false);
+  readonly editingPasskeyId = signal<string | null>(null);
+  readonly editingPasskeyName = signal('');
+  readonly removingPasskeyId = signal<string | null>(null);
+
   /**
-   * Registers a passkey for this account. `AuthService` already reports success or failure to the
-   * reader; the rejection is caught here so a cancelled browser prompt is not an unhandled error.
+   * Registers a passkey for this account.
+   *
+   * Step-up is proven BEFORE the WebAuthn ceremony, like every other sensitive action here. The
+   * `verify` endpoint is `@StepUp(REGISTER_PASSKEY)`, and the server mints the registration
+   * challenge (`GET /webauthn/register/options`) with a ~1-minute TTL. If the proof were obtained
+   * reactively — the first `verify` 401s, the HTTP interceptor shows the password prompt, then
+   * replays — the interactive prompt would sit AFTER the ceremony, the challenge would expire while
+   * the user typed, and `verify` came back 400 (and every attempt wasted a ceremony on a guaranteed
+   * 401). Proving identity first keeps options → ceremony → verify back-to-back with a fresh
+   * challenge, so the interceptor's retry is never needed.
+   *
+   * `AuthService` already reports success or failure to the reader; a cancelled prompt completes
+   * without emitting and a failure rejects, both swallowed here so neither is an unhandled error.
    */
   async registerPasskey(): Promise<void> {
     this.registeringPasskey.set(true);
     try {
-      await this.authService.registerPasskey();
+      await firstValueFrom(
+        this.stepUpService.requireStepUp(StepUpScope.REGISTER_PASSKEY, this.viewContainerRef, () =>
+          from(this.authService.registerPasskey()),
+        ),
+        { defaultValue: undefined },
+      );
+      // A new credential was (or may have been) added; refresh the managed list either way.
+      this.loadPasskeys();
     } catch {
-      // Already reported by AuthService.
+      // Already reported by AuthService (or the step-up prompt).
     } finally {
       this.registeringPasskey.set(false);
     }
@@ -160,9 +220,28 @@ export class SecuritySettingsComponent implements OnInit {
     });
   }
 
-  /** A closed group shows its first (current or latest) session; open, all of them. */
-  visibleSessions(group: { key: string; sessions: Session[] }): Session[] {
-    return this.isGroupOpen(group.key) ? group.sessions : group.sessions.slice(0, 1);
+  /** Whether this device/client is the one the caller is signed in from right now. */
+  protected groupHasCurrent(group: { sessions: Session[] }): boolean {
+    return group.sessions.some((s) => s.isCurrent);
+  }
+
+  /**
+   * Un clic en la cabecera del grupo: si guarda varias sesiones, se despliega; si es una sola,
+   * abre (o cierra) su mapa de ubicación. Así un solo gesto hace lo esperado en cada caso.
+   */
+  protected onGroupHeadClick(group: { key: string; sessions: Session[] }): void {
+    if (group.sessions.length > 1) {
+      this.toggleGroup(group.key);
+    } else {
+      this.toggleSessionDetails(group.sessions[0]);
+    }
+  }
+
+  /** Teclado para la cabecera desplegable: Enter y Espacio la abren, como un botón. */
+  protected onGroupHeadKeydown(group: { key: string; sessions: Session[] }, event: Event): void {
+    if (group.sessions.length <= 1) return;
+    event.preventDefault();
+    this.toggleGroup(group.key);
   }
 
   /** Signs out every device but this one, behind the same step-up as revoking one. */
@@ -188,12 +267,79 @@ export class SecuritySettingsComponent implements OnInit {
   ngOnInit() {
     this.is2faEnabled.set(!!this.currentUser()?.isTwoFactorEnabled);
     this.loadSessions();
+    this.loadPasskeys();
   }
 
   loadSessions() {
     this.securityService.getActiveSessions()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(sessions => this.sessions.set(sessions));
+  }
+
+  // --- Passkeys ---
+
+  loadPasskeys() {
+    this.passkeysLoading.set(true);
+    this.authService.listPasskeys()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (passkeys) => { this.passkeys.set(passkeys); this.passkeysLoading.set(false); },
+        error: () => this.passkeysLoading.set(false),
+      });
+  }
+
+  /** The label to show: the owner's name, or a fallback derived from the sync state. */
+  passkeyLabel(passkey: Passkey): string {
+    if (passkey.name && passkey.name.trim().length > 0) return passkey.name;
+    return this.translate.instant(passkey.synced ? 'settings.security.passkey_synced' : 'settings.security.passkey_device_bound');
+  }
+
+  beginRenamePasskey(passkey: Passkey) {
+    this.editingPasskeyId.set(passkey.id);
+    this.editingPasskeyName.set(passkey.name ?? '');
+  }
+
+  cancelRenamePasskey() {
+    this.editingPasskeyId.set(null);
+    this.editingPasskeyName.set('');
+  }
+
+  saveRenamePasskey(passkey: Passkey) {
+    const name = this.editingPasskeyName().trim();
+    if (!name || name === passkey.name) { this.cancelRenamePasskey(); return; }
+    this.authService.renamePasskey(passkey.id, name)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.passkeys.update((list) => list.map((p) => (p.id === updated.id ? updated : p)));
+          this.cancelRenamePasskey();
+          this.notificationService.showSuccess('settings.security.passkey_renamed');
+        },
+        error: () => this.notificationService.showError('settings.security.errors.passkey_rename_failed'),
+      });
+  }
+
+  /**
+   * Revoke a passkey. Behind step-up (`REMOVE_PASSKEY`): removing a sign-in factor is as sensitive
+   * as disabling 2FA, so the server re-verifies identity before the credential is destroyed.
+   */
+  removePasskey(passkey: Passkey) {
+    this.removingPasskeyId.set(passkey.id);
+    this.stepUpService.requireStepUp(StepUpScope.REMOVE_PASSKEY, this.viewContainerRef, () =>
+      this.authService.deletePasskey(passkey.id),
+    ).pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe({
+      next: () => {
+        this.passkeys.update((list) => list.filter((p) => p.id !== passkey.id));
+        this.removingPasskeyId.set(null);
+        this.notificationService.showSuccess('settings.security.passkey_removed');
+      },
+      error: () => {
+        this.removingPasskeyId.set(null);
+        this.notificationService.showError('settings.security.errors.passkey_remove_failed');
+      },
+      complete: () => this.removingPasskeyId.set(null),
+    });
   }
 
   // --- 2FA Setup Flow ---
