@@ -90,6 +90,8 @@ describe('fixed-asset categories and the tax book', () => {
     capitalizationOffsetAccountId: 'acc-bank',
     bookValue: 120_000,
     accumulatedDepreciation: 0,
+    accumulatedImpairment: 0,
+    impairmentAccountId: null,
     openingAccumulatedDepreciation: 0,
     depreciatedThrough: null,
     status: 'IN_USE',

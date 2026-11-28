@@ -81,10 +81,15 @@
               </tr>
             </thead>
             <tbody>
-              @for (asset of list.rows; track asset.id) {
+              @for (asset of list.rows; track asset.id + (asset.eventId ?? '')) {
                 <tr>
                   <td><a class="table-link" [routerLink]="['/accounting/fixed-assets', asset.id]">{{ asset.number }}</a></td>
-                  <td>{{ asset.name }}</td>
+                  <td>
+                    {{ asset.name }}
+                    @if (asset.kind === 'ADDITION') {
+                      <br /><small>{{ 'fixed_assets.reconciliation.addition_of' | translate: { date: (asset.date | vxDate: 'date' : true) } }}</small>
+                    }
+                  </td>
                   <td>{{ codeOf(asset.accountId) }}</td>
                   <td class="numeric"><vx-amount [value]="asset.cost" /></td>
                   <td>
@@ -99,9 +104,14 @@
                   </td>
                   <td>
                     @if (correctable(asset)) {
-                      <a *appHasPermission="'fixed_assets:manage'" [routerLink]="['/accounting/fixed-assets', asset.id, 'capitalization']">
-                        {{ (asset.reason === 'NEVER_LINKED' ? 'fixed_assets.capitalization.link_now' : 'fixed_assets.capitalization.change') | translate }}
-                      </a>
+                      @if (asset.kind === 'ADDITION') {
+                        <!-- An addition is corrected from the asset's history of its value. -->
+                        <a [routerLink]="['/accounting/fixed-assets', asset.id]">{{ 'fixed_assets.reconciliation.open_asset' | translate }}</a>
+                      } @else {
+                        <a *appHasPermission="'fixed_assets:manage'" [routerLink]="['/accounting/fixed-assets', asset.id, 'capitalization']">
+                          {{ (asset.reason === 'NEVER_LINKED' ? 'fixed_assets.capitalization.link_now' : 'fixed_assets.capitalization.change') | translate }}
+                        </a>
+                      }
                     }
                   </td>
                 </tr>

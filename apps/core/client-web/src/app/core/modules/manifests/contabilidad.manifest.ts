@@ -459,6 +459,16 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       load: () => import('../../../features/accounting/fixed-assets/fixed-asset-capitalization.page').then((m) => m.FixedAssetCapitalizationPage),
     },
     {
+      // An addition, an impairment or its reversal (FINB-16): `?type=`.
+      path: 'fixed-assets/:id/events/new',
+      kind: WindowKind.DRAFT,
+      permission: 'fixed_assets:manage',
+      titleKey: 'page_titles.fixed_asset_event',
+      icon: 'FilePen',
+      entityKeyFn: (p, q) => `contabilidad:fixed-asset:${p['id']}:event:${q?.['type'] ?? 'ADDITION'}`,
+      load: () => import('../../../features/accounting/fixed-assets/fixed-asset-event.page').then((m) => m.FixedAssetEventPage),
+    },
+    {
       path: 'fixed-assets/:id/dispose',
       kind: WindowKind.DRAFT,
       permission: 'fixed_assets:dispose',

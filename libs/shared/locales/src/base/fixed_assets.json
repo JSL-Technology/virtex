@@ -829,6 +829,266 @@
     "en": "Asset {{number}} has been depreciated through {{through}} with this event applied: it can no longer be voided.",
     "pt": "O ativo {{number}} já foi depreciado até {{through}} com este evento aplicado: não pode mais ser anulado."
   },
+  "fixed_assets.events.add_to_tax_basis": {
+    "es": "Sumar también a la base del libro fiscal",
+    "en": "Add it to the tax book's basis too",
+    "pt": "Somar também à base do livro fiscal"
+  },
+  "fixed_assets.events.amount": {
+    "es": "Costo de la mejora",
+    "en": "Cost of the addition",
+    "pt": "Custo da melhoria"
+  },
+  "fixed_assets.events.carrying_after": {
+    "es": "Valor en libros después",
+    "en": "Carrying amount after",
+    "pt": "Valor contábil depois"
+  },
+  "fixed_assets.events.carrying_before": {
+    "es": "Valor en libros antes",
+    "en": "Carrying amount before",
+    "pt": "Valor contábil antes"
+  },
+  "fixed_assets.events.carrying_now": {
+    "es": "Valor en libros hoy: {{value}}.",
+    "en": "Carrying amount today: {{value}}.",
+    "pt": "Valor contábil hoje: {{value}}."
+  },
+  "fixed_assets.events.date": {
+    "es": "Fecha",
+    "en": "Date",
+    "pt": "Data"
+  },
+  "fixed_assets.events.date_hint": {
+    "es": "En un mes aún no depreciado, con los anteriores ya depreciados.",
+    "en": "In a month not yet depreciated, the months before it depreciated.",
+    "pt": "Em um mês ainda não depreciado, com os anteriores já depreciados."
+  },
+  "fixed_assets.events.extended_by": {
+    "es": "Amplía la vida {{count}} meses",
+    "en": "Extends the life by {{count}} months",
+    "pt": "Estende a vida em {{count}} meses"
+  },
+  "fixed_assets.events.extended_by_one": {
+    "es": "Amplía la vida {{count}} mes",
+    "en": "Extends the life by {{count}} month",
+    "pt": "Estende a vida em {{count}} mês"
+  },
+  "fixed_assets.events.history_empty": {
+    "es": "Sin mejoras ni deterioros desde el alta.",
+    "en": "No additions or impairments since it was registered.",
+    "pt": "Sem melhorias nem perdas desde a entrada."
+  },
+  "fixed_assets.events.history_title": {
+    "es": "Historia del valor",
+    "en": "History of the value",
+    "pt": "Histórico do valor"
+  },
+  "fixed_assets.events.income_account": {
+    "es": "Cuenta de ingreso por la reversión",
+    "en": "Reversal income account",
+    "pt": "Conta de receita pela reversão"
+  },
+  "fixed_assets.events.life_extension": {
+    "es": "Meses que amplía la vida útil",
+    "en": "Months it extends the useful life by",
+    "pt": "Meses que estende a vida útil"
+  },
+  "fixed_assets.events.life_extension_hint": {
+    "es": "Cero si la vida no cambia.",
+    "en": "Zero if the life does not change.",
+    "pt": "Zero se a vida não muda."
+  },
+  "fixed_assets.events.load_failed": {
+    "es": "No se pudo cargar la historia del valor.",
+    "en": "The history of the value could not be loaded.",
+    "pt": "Não foi possível carregar o histórico do valor."
+  },
+  "fixed_assets.events.loss_account": {
+    "es": "Cuenta de pérdida por deterioro",
+    "en": "Impairment loss account",
+    "pt": "Conta de perda por redução"
+  },
+  "fixed_assets.events.preview": {
+    "es": "Calcular",
+    "en": "Work it out",
+    "pt": "Calcular"
+  },
+  "fixed_assets.events.preview_failed": {
+    "es": "No se pudo calcular el evento.",
+    "en": "The event could not be worked out.",
+    "pt": "Não foi possível calcular o evento."
+  },
+  "fixed_assets.events.preview_title": {
+    "es": "Lo que registrará",
+    "en": "What it will record",
+    "pt": "O que vai registrar"
+  },
+  "fixed_assets.events.previewing": {
+    "es": "Calculando…",
+    "en": "Working it out…",
+    "pt": "Calculando…"
+  },
+  "fixed_assets.events.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "fixed_assets.events.reason_hint": {
+    "es": "Queda en la historia del activo y en su asiento.",
+    "en": "It stays on the asset's history and on its entry.",
+    "pt": "Fica no histórico do ativo e no seu lançamento."
+  },
+  "fixed_assets.events.record_addition": {
+    "es": "Registrar mejora",
+    "en": "Record an addition",
+    "pt": "Registrar melhoria"
+  },
+  "fixed_assets.events.record_impairment": {
+    "es": "Registrar deterioro",
+    "en": "Record an impairment",
+    "pt": "Registrar perda"
+  },
+  "fixed_assets.events.record_reversal": {
+    "es": "Revertir deterioro",
+    "en": "Reverse the impairment",
+    "pt": "Reverter a perda"
+  },
+  "fixed_assets.events.recorded_amount": {
+    "es": "Importe",
+    "en": "Amount",
+    "pt": "Valor"
+  },
+  "fixed_assets.events.recoverable": {
+    "es": "Importe recuperable",
+    "en": "Recoverable amount",
+    "pt": "Valor recuperável"
+  },
+  "fixed_assets.events.recoverable_hint": {
+    "es": "El mayor entre el valor razonable menos los costos de venta y el valor en uso (NIC 36).",
+    "en": "The higher of fair value less costs of disposal and value in use (IAS 36).",
+    "pt": "O maior entre o valor justo menos as despesas de venda e o valor em uso (CPC 01)."
+  },
+  "fixed_assets.events.recoverable_short": {
+    "es": "Recuperable: {{amount}}",
+    "en": "Recoverable: {{amount}}",
+    "pt": "Recuperável: {{amount}}"
+  },
+  "fixed_assets.events.residual": {
+    "es": "Valor residual revisado",
+    "en": "Revised residual value",
+    "pt": "Valor residual revisado"
+  },
+  "fixed_assets.events.residual_hint": {
+    "es": "Solo si el importe recuperable queda por debajo del residual actual.",
+    "en": "Only if the recoverable amount falls below the current residual value.",
+    "pt": "Só se o valor recuperável ficar abaixo do residual atual."
+  },
+  "fixed_assets.events.reversal_cap": {
+    "es": "Lo más que puede revertirse",
+    "en": "The most that can be reversed",
+    "pt": "O máximo que pode ser revertido"
+  },
+  "fixed_assets.events.save_failed": {
+    "es": "No se pudo registrar el evento.",
+    "en": "The event could not be recorded.",
+    "pt": "Não foi possível registrar o evento."
+  },
+  "fixed_assets.events.saved": {
+    "es": "Evento registrado en el activo {{number}}.",
+    "en": "Event recorded on asset {{number}}.",
+    "pt": "Evento registrado no ativo {{number}}."
+  },
+  "fixed_assets.events.subtitle.addition": {
+    "es": "Un costo posterior que forma parte del activo: se deprecia desde el mes siguiente sobre lo que queda de su vida.",
+    "en": "A later cost that is part of the asset: depreciated from the next month over what is left of its life.",
+    "pt": "Um custo posterior que faz parte do ativo: depreciado a partir do mês seguinte sobre o que resta da vida."
+  },
+  "fixed_assets.events.subtitle.impairment": {
+    "es": "El valor en libros baja al importe recuperable; la depreciación sigue sobre lo que queda.",
+    "en": "The carrying amount comes down to the recoverable amount; depreciation carries on over what is left.",
+    "pt": "O valor contábil desce ao valor recuperável; a depreciação continua sobre o que resta."
+  },
+  "fixed_assets.events.subtitle.impairment_reversal": {
+    "es": "El valor en libros sube, nunca por encima de lo que valdría el activo si no se hubiera deteriorado.",
+    "en": "The carrying amount goes back up, never above what the asset would carry had it never been impaired.",
+    "pt": "O valor contábil sobe, nunca acima do que o ativo valeria sem a perda."
+  },
+  "fixed_assets.events.title.addition": {
+    "es": "Registrar mejora",
+    "en": "Record an addition",
+    "pt": "Registrar melhoria"
+  },
+  "fixed_assets.events.title.impairment": {
+    "es": "Registrar deterioro",
+    "en": "Record an impairment",
+    "pt": "Registrar perda por redução"
+  },
+  "fixed_assets.events.title.impairment_reversal": {
+    "es": "Revertir deterioro",
+    "en": "Reverse an impairment",
+    "pt": "Reverter perda por redução"
+  },
+  "fixed_assets.events.type": {
+    "es": "Evento",
+    "en": "Event",
+    "pt": "Evento"
+  },
+  "fixed_assets.events.types.addition": {
+    "es": "Mejora",
+    "en": "Addition",
+    "pt": "Melhoria"
+  },
+  "fixed_assets.events.types.impairment": {
+    "es": "Deterioro",
+    "en": "Impairment",
+    "pt": "Perda por redução"
+  },
+  "fixed_assets.events.types.impairment_reversal": {
+    "es": "Reversión del deterioro",
+    "en": "Impairment reversal",
+    "pt": "Reversão da perda"
+  },
+  "fixed_assets.events.void": {
+    "es": "Anular",
+    "en": "Void",
+    "pt": "Anular"
+  },
+  "fixed_assets.events.void_failed": {
+    "es": "No se pudo anular el evento.",
+    "en": "The event could not be voided.",
+    "pt": "Não foi possível anular o evento."
+  },
+  "fixed_assets.events.void_message": {
+    "es": "Se revertirá el asiento del evento del {{date}} ({{amount}}) y el activo volverá a como estaba antes de él. ¿Por qué se anula?",
+    "en": "The entry of the event of {{date}} ({{amount}}) will be reversed and the asset will go back to how it stood before it. Why is it voided?",
+    "pt": "O lançamento do evento de {{date}} ({{amount}}) será estornado e o ativo voltará a como estava antes dele. Por que se anula?"
+  },
+  "fixed_assets.events.void_reason": {
+    "es": "Motivo de la anulación",
+    "en": "Reason for the void",
+    "pt": "Motivo da anulação"
+  },
+  "fixed_assets.events.void_title": {
+    "es": "Anular el evento",
+    "en": "Void the event",
+    "pt": "Anular o evento"
+  },
+  "fixed_assets.events.voided": {
+    "es": "Anulado el {{date}}: {{reason}}",
+    "en": "Voided on {{date}}: {{reason}}",
+    "pt": "Anulado em {{date}}: {{reason}}"
+  },
+  "fixed_assets.events.voided_ok": {
+    "es": "Evento del activo {{number}} anulado.",
+    "en": "Event of asset {{number}} voided.",
+    "pt": "Evento do ativo {{number}} anulado."
+  },
+  "fixed_assets.events.without_impairment": {
+    "es": "Valor en libros sin el deterioro",
+    "en": "Carrying amount without the impairment",
+    "pt": "Valor contábil sem a perda"
+  },
   "fixed_assets.fixed_asset_id_not_found": {
     "es": "Activo fijo con ID \"{{id}}\" no encontrado.",
     "en": "Fixed asset \"{{id}}\" was not found.",
@@ -1134,6 +1394,11 @@
     "en": "Accumulated depreciation",
     "pt": "Depreciação acumulada"
   },
+  "fixed_assets.page.accumulated_impairment": {
+    "es": "Deterioro acumulado",
+    "en": "Accumulated impairment",
+    "pt": "Perda acumulada"
+  },
   "fixed_assets.page.acquired": {
     "es": "Adquirido",
     "en": "Acquired",
@@ -1244,6 +1509,11 @@
     "en": "Account",
     "pt": "Conta"
   },
+  "fixed_assets.reconciliation.addition_of": {
+    "es": "Mejora del {{date}}",
+    "en": "Addition of {{date}}",
+    "pt": "Melhoria de {{date}}"
+  },
   "fixed_assets.reconciliation.amount": {
     "es": "Importe",
     "en": "Amount",
@@ -1314,6 +1584,11 @@
     "en": "Net carrying amount",
     "pt": "Valor contábil líquido"
   },
+  "fixed_assets.reconciliation.open_asset": {
+    "es": "Ver el activo",
+    "en": "Open the asset",
+    "pt": "Ver o ativo"
+  },
   "fixed_assets.reconciliation.reason": {
     "es": "Por qué",
     "en": "Why",
@@ -1378,6 +1653,11 @@
     "es": "Costo",
     "en": "Cost",
     "pt": "Custo"
+  },
+  "fixed_assets.reconciliation.roles.impairment": {
+    "es": "Deterioro acumulado",
+    "en": "Accumulated impairment",
+    "pt": "Perda acumulada"
   },
   "fixed_assets.reconciliation.source": {
     "es": "Compra",

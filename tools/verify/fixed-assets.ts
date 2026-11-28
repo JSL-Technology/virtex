@@ -29,6 +29,11 @@
  *    relinking one whose acquisition was posted here reverses it first. The reconciliation sets each
  *    account of the register against the ledger, and explains the difference to the cent — on any
  *    day; the close's checklist says what the close will depreciate and whether the register agrees.
+ *  - FINB-16 (events): a later cost added to an asset is posted, locked and leading to it, and its
+ *    preview is what it records; an impairment writes it down to the recoverable amount and its
+ *    reversal never above what it would carry had it never been impaired; the latest event is
+ *    voided — its entry reversed —; the register and the ledger still agree, that day and the day
+ *    before; and a disposal takes the impairment out with the asset.
  */
 import { DataSource } from 'typeorm';
 import { bootApplication, qaCompanySession } from './support/qa-company-session';
@@ -854,6 +859,127 @@ async function main() {
       explained(dayBefore.report) &&
       dayBefore.unlinked.rows.filter((row) => row.reason === 'SOURCE_LATER').map((row) => row.cost).sort((a, b) => a - b).join() === '1000,12000',
     `${JSON.stringify(dayBeforeCost)} ${JSON.stringify(dayBefore.unlinked.rows)}`,
+  );
+
+  // ── FINB-16: what happens to an asset's value after it is registered ───────────────────────
+  interface AssetEvent { id: string; type: string; amount: number; carryingAfter: number; journalEntryId: string | null; voidable: boolean; voidedAt: string | null }
+  interface Assessment { carryingBefore: number; amount: number; carryingAfter: number; carryingWithoutImpairment: number | null; reversalCap: number | null }
+  const compressorCall = await register({ name: 'QA-Compresor', acquisitionDate: `${month(-2)}-01`, cost: 36_000, usefulLifeMonths: 36 });
+  const compressor = compressorCall.json<Asset & { cost: number; accumulatedImpairment: number; bookValue: number }>();
+  const caughtUp = await company.call('POST', '/api/v1/fixed-assets/depreciation-runs', { period: ended.slice(0, 7) }, freshKey());
+  const eventsUrl = `/api/v1/fixed-assets/${compressor.id}/events`;
+  const addition = { type: 'ADDITION', date: today, reason: 'QA-Motor nuevo', amount: 6_000, capitalization: postedAgainstBank };
+  const additionPreview = await company.call('POST', `${eventsUrl}/preview`, addition);
+  const added = await company.call('POST', eventsUrl, addition, freshKey());
+  const addedEvent = added.json<AssetEvent>();
+  const additionEntry = (await company.call('GET', `/api/v1/journal-entries/${addedEvent.journalEntryId}`)).json<Entry>();
+  check(
+    'a later cost added to an asset is posted, locked and leading to the asset, and its preview is what it records (FINB-16)',
+    compressorCall.statusCode === 201 &&
+      caughtUp.statusCode === 201 &&
+      additionPreview.statusCode === 200 &&
+      additionPreview.json<Assessment>().carryingBefore === 33_000 &&
+      additionPreview.json<Assessment>().carryingAfter === 39_000 &&
+      added.statusCode === 201 &&
+      addedEvent.carryingAfter === 39_000 &&
+      additionEntry.systemReason === 'fixed-asset-event' &&
+      additionEntry.origin.locked === true &&
+      additionEntry.origin.document?.route === `/accounting/fixed-assets/${compressor.id}` &&
+      netOn(additionEntry, accounts['1210']) === 6_000 &&
+      netOn(additionEntry, accounts['1120']) === -6_000,
+    `HTTP ${compressorCall.statusCode}/${caughtUp.statusCode}/${additionPreview.statusCode}/${added.statusCode} ${added.statusCode !== 201 ? added.body.slice(0, 300) : JSON.stringify(additionPreview.json<Assessment>())}`,
+  );
+  const lateEvent = await company.call('POST', eventsUrl, { ...addition, date: ended }, freshKey());
+  check(
+    'an event in a month already depreciated is refused, saying through when',
+    lateEvent.statusCode === 409 && refusal(lateEvent).messageKey === 'fixed_assets.event_month_charged',
+    `HTTP ${lateEvent.statusCode} ${refusal(lateEvent).messageKey}`,
+  );
+
+  const impairment = { type: 'IMPAIRMENT', date: today, reason: 'QA-Caída del mercado', recoverableAmount: 30_000, counterAccountId: accounts['5900'] };
+  const impaired = await company.call('POST', eventsUrl, impairment, freshKey());
+  const impairedEvent = impaired.json<AssetEvent>();
+  const impairmentEntry = (await company.call('GET', `/api/v1/journal-entries/${impairedEvent.journalEntryId}`)).json<Entry>();
+  const afterImpairment = (await company.call('GET', `/api/v1/fixed-assets/${compressor.id}`)).json<{ accumulatedImpairment: number; bookValue: number }>();
+  check(
+    'an impairment writes the asset down to its recoverable amount: the loss in the result, against its accumulated account (IAS 36)',
+    impaired.statusCode === 201 &&
+      impairedEvent.amount === 9_000 &&
+      netOn(impairmentEntry, accounts['5900']) === 9_000 &&
+      netOn(impairmentEntry, accounts['1220']) === -9_000 &&
+      afterImpairment.accumulatedImpairment === 9_000 &&
+      afterImpairment.bookValue === 30_000,
+    `HTTP ${impaired.statusCode} ${impaired.statusCode !== 201 ? impaired.body.slice(0, 300) : JSON.stringify(afterImpairment)}`,
+  );
+  const reversalRequest = { type: 'IMPAIRMENT_REVERSAL', date: today, reason: 'QA-Recuperación', recoverableAmount: 35_000, counterAccountId: accounts['4900'] };
+  const reversed = await company.call('POST', eventsUrl, reversalRequest, freshKey());
+  const reversedEvent = reversed.json<AssetEvent>();
+  const capped = (await company.call('POST', `${eventsUrl}/preview`, { ...reversalRequest, recoverableAmount: 50_000 })).json<Assessment>();
+  check(
+    'its reversal writes back what the recoverable amount says — and no more than the asset would carry had it never been impaired (IAS 36.117)',
+    reversed.statusCode === 201 &&
+      reversedEvent.amount === 5_000 &&
+      capped.carryingWithoutImpairment === 39_000 &&
+      capped.reversalCap === 4_000 &&
+      capped.amount === 4_000,
+    `HTTP ${reversed.statusCode} ${JSON.stringify(capped)}`,
+  );
+
+  const voidedReversal = await company.call('POST', `${eventsUrl}/${reversedEvent.id}/void`, { reason: 'QA-Medición repetida' }, freshKey());
+  const [reversalUndone] = await company.query<{ is_reversed: boolean }>(`SELECT is_reversed FROM journal_entries WHERE id = $1`, [reversedEvent.journalEntryId]);
+  const notLatest = await company.call('POST', `${eventsUrl}/${addedEvent.id}/void`, { reason: 'QA' }, freshKey());
+  const history = (await company.call('GET', eventsUrl)).json<AssetEvent[]>();
+  check(
+    'the latest event is voided — its entry reversed, the asset as it was —, and only the latest',
+    voidedReversal.statusCode === 200 &&
+      reversalUndone?.is_reversed === true &&
+      notLatest.statusCode === 409 &&
+      refusal(notLatest).messageKey === 'fixed_assets.event_not_latest' &&
+      history.length === 3 &&
+      history.filter((row) => row.voidedAt).length === 1 &&
+      history.find((row) => row.voidable)?.id === impairedEvent.id,
+    `HTTP ${voidedReversal.statusCode}/${notLatest.statusCode} ${JSON.stringify(history.map((row) => [row.type, row.voidable, Boolean(row.voidedAt)]))}`,
+  );
+
+  const withEvents = await reconcile(today);
+  const withEventsBooks = await booksOn('1210', today);
+  check(
+    'with an addition, an impairment and a voided reversal, the register and the ledger still agree on every account, read apart',
+    withEvents.report.accounts.every((row) => row.difference === 0 && row.untraced === 0 && row.unlinked === 0) &&
+      rowOf(withEvents.report, '1210')?.register === withEventsBooks.register &&
+      rowOf(withEvents.report, '1210')?.ledger === withEventsBooks.ledger &&
+      explained(withEvents.report),
+    `${JSON.stringify(withEvents.report.accounts.map((row) => [row.code, row.register, row.ledger, row.difference, row.untraced, row.unlinked]))} / libros ${JSON.stringify(withEventsBooks)}`,
+  );
+  const eventsDayBefore = await reconcile(yesterday);
+  check(
+    'and on the day before, what happened today is in neither — everything still explained',
+    explained(eventsDayBefore.report) && rowOf(eventsDayBefore.report, '1220')?.difference === 0,
+    JSON.stringify(eventsDayBefore.report.accounts.map((row) => [row.code, row.difference, row.untraced, row.unlinked])),
+  );
+
+  const compressorSold = await company.call(
+    'POST',
+    `/api/v1/fixed-assets/${compressor.id}/dispose`,
+    { disposalDate: today, salePrice: 20_000, disposalReason: 'Venta', cashAccountId: accounts['1120'], gainOnDisposalAccountId: accounts['4900'], lossOnDisposalAccountId: accounts['5900'] },
+    freshKey(),
+  );
+  const compressorDisposal = (await company.call('GET', `/api/v1/journal-entries/${compressorSold.json<Asset>().disposalJournalEntryId}`)).json<Entry>();
+  const afterSaleEvent = await company.call('POST', eventsUrl, { ...addition, reason: 'QA-tarde' }, freshKey());
+  const reconciledAfterSale = await reconcile(today);
+  check(
+    'a disposal takes the impairment out with the asset: its carrying amount is net of it, and nothing more can happen to it',
+    compressorSold.statusCode === 201 &&
+      // 42 000 of cost out; 3 000 of depreciation and 9 000 of impairment back (the day's charge, by
+      // the company's convention, both in and out); 20 000 in. The loss and that charge together are
+      // the 10 000 the carrying amount, net of the impairment, stood above the price.
+      netOn(compressorDisposal, accounts['1210']) === -42_000 &&
+      netOn(compressorDisposal, accounts['1220']) === 12_000 &&
+      Math.round((netOn(compressorDisposal, accounts['5900']) + netOn(compressorDisposal, accounts['5500'])) * 100) === 1_000_000 &&
+      afterSaleEvent.statusCode === 409 &&
+      refusal(afterSaleEvent).messageKey === 'fixed_assets.event_asset_retired' &&
+      reconciledAfterSale.report.accounts.every((row) => row.difference === 0 && row.untraced === 0 && row.unlinked === 0),
+    `HTTP ${compressorSold.statusCode}/${afterSaleEvent.statusCode} pérdida ${netOn(compressorDisposal, accounts['5900'])} + cargo del día ${netOn(compressorDisposal, accounts['5500'])}`,
   );
 
   await app.close();

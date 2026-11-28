@@ -309,6 +309,11 @@
     "en": "Edit fixed asset",
     "pt": "Editar ativo imobilizado"
   },
+  "page_titles.fixed_asset_event": {
+    "es": "Evento del activo",
+    "en": "Asset event",
+    "pt": "Evento do ativo"
+  },
   "page_titles.fixed_asset_new": {
     "es": "Nuevo activo fijo",
     "en": "New fixed asset",

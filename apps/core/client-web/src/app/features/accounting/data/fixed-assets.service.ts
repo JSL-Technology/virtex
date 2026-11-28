@@ -61,7 +61,7 @@ export interface CapitalizationSourceQuery {
  * What an account of the register keeps: assets' cost, their accumulated depreciation, or both — a
  * register that credits depreciation to the asset account itself.
  */
-export type ReconciliationRole = 'COST' | 'ACCUMULATED' | 'BOTH';
+export type ReconciliationRole = 'COST' | 'ACCUMULATED' | 'IMPAIRMENT' | 'BOTH';
 
 /** One account of the register against the ledger on a day, in the sense the account keeps. */
 export interface ReconciliationAccount {
@@ -97,6 +97,11 @@ export interface UnlinkedAsset {
   id: string;
   number: string;
   name: string;
+  /** The asset's own cost, or a later one added to it (FINB-16). */
+  kind: 'ASSET' | 'ADDITION';
+  eventId: string | null;
+  /** When it was capitalized: the acquisition, or the addition. */
+  date: string;
   accountId: string | null;
   accumulatedAccountId: string | null;
   cost: number;
@@ -268,11 +273,15 @@ export interface FixedAsset {
   capitalizationOffsetAccountId: string | null;
   bookValue: number;
   accumulatedDepreciation: number;
+  /** What impairments wrote it down by, net of their reversals (IAS 36, FINB-16). */
+  accumulatedImpairment: number;
   openingAccumulatedDepreciation: number;
   depreciatedThrough: string | null;
   status: FixedAssetStatus;
   assetAccountId: string | null;
   accumulatedDepreciationAccountId: string | null;
+  /** Where its impairments are credited; its accumulated depreciation account when null. */
+  impairmentAccountId: string | null;
   depreciationExpenseAccountId: string | null;
   vendorBillId: string | null;
   disposalDate: string | null;
@@ -280,6 +289,73 @@ export interface FixedAsset {
   disposalReason: string | null;
   disposalJournalEntryId: string | null;
   createdAt: string;
+}
+
+/** What happened to an asset's value after it was registered (FINB-16). */
+export type FixedAssetEventType = 'ADDITION' | 'IMPAIRMENT' | 'IMPAIRMENT_REVERSAL';
+
+/** An event of an asset, as the register shows it. */
+export interface FixedAssetEvent {
+  id: string;
+  type: FixedAssetEventType;
+  date: string;
+  amount: number;
+  recoverableAmount: number | null;
+  lifeExtensionMonths: number;
+  taxBasisIncrease: number;
+  accountId: string;
+  capitalizationMethod: 'VENDOR_BILL' | 'JOURNAL_ENTRY' | 'POSTED' | null;
+  vendorBillId: string | null;
+  sourceEntryId: string | null;
+  counterAccountId: string | null;
+  journalEntryId: string | null;
+  journalEntryNumber: string | null;
+  costBefore: number;
+  accumulatedBefore: number;
+  impairmentBefore: number;
+  residualBefore: number;
+  residualAfter: number;
+  lifeBefore: number;
+  carryingAfter: number;
+  reason: string;
+  createdByUserId: string | null;
+  createdAt: string;
+  voidedAt: string | null;
+  voidedByUserId: string | null;
+  voidReason: string | null;
+  voidJournalEntryId: string | null;
+  voidJournalEntryNumber: string | null;
+  /** The one that can be voided now: the latest standing, with nothing charged since its month. */
+  voidable: boolean;
+}
+
+/** An event as the form states it; which fields it needs depends on its type. */
+export interface FixedAssetEventInput {
+  type: FixedAssetEventType;
+  date: string;
+  reason: string;
+  amount?: number;
+  lifeExtensionMonths?: number;
+  addToTaxBasis?: boolean;
+  capitalization?: Omit<CapitalizationInput, 'date'>;
+  recoverableAmount?: number;
+  residualValue?: number;
+  counterAccountId?: string;
+}
+
+/** What an event would record, worked out by the server the way recording it does. */
+export interface FixedAssetEventAssessment {
+  type: FixedAssetEventType;
+  date: string;
+  carryingBefore: number;
+  amount: number;
+  carryingAfter: number;
+  costAfter: number;
+  lifeAfter: number;
+  residualAfter: number;
+  impairmentAfter: number;
+  carryingWithoutImpairment: number | null;
+  reversalCap: number | null;
 }
 
 export interface FixedAssetInput {
@@ -488,6 +564,27 @@ export class FixedAssetsService {
   /** Record, or correct, how an asset's cost entered the ledger. */
   capitalize(id: string, input: CapitalizationInput): Observable<FixedAsset> {
     return this.http.post<FixedAsset>(`${this.base}/${id}/capitalization`, input);
+  }
+
+  // ── Events of an asset (FINB-16) ─────────────────────────────────────────────────────────
+
+  /** What happened to the asset's value after it was registered, oldest first. */
+  events(id: string): Observable<FixedAssetEvent[]> {
+    return this.http.get<FixedAssetEvent[]>(`${this.base}/${id}/events`);
+  }
+
+  /** What an event would record, without recording it. */
+  previewEvent(id: string, input: FixedAssetEventInput): Observable<FixedAssetEventAssessment> {
+    return this.http.post<FixedAssetEventAssessment>(`${this.base}/${id}/events/preview`, input);
+  }
+
+  recordEvent(id: string, input: FixedAssetEventInput): Observable<FixedAssetEvent> {
+    return this.http.post<FixedAssetEvent>(`${this.base}/${id}/events`, input);
+  }
+
+  /** Void the latest event, while nothing was charged after its month. */
+  voidEvent(id: string, eventId: string, reason: string): Observable<FixedAssetEvent> {
+    return this.http.post<FixedAssetEvent>(`${this.base}/${id}/events/${eventId}/void`, { reason });
   }
 
   /** The purchases and entries that debited a fixed-asset account and still have cost to register. */

@@ -40,6 +40,8 @@ describe('fixed assets', () => {
     capitalizationOffsetAccountId: 'acc-bank',
     bookValue: 120_000,
     accumulatedDepreciation: 0,
+    accumulatedImpairment: 0,
+    impairmentAccountId: null,
     openingAccumulatedDepreciation: 0,
     depreciatedThrough: null,
     status: 'IN_USE',
@@ -249,6 +251,7 @@ describe('fixed assets', () => {
 
   it('works out the carrying amount on the day of disposal from the months still to charge', () => {
     const schedule: FixedAssetSchedule = {
+      taxBook: null,
       posted: [],
       projected: [
         { periodEnd: '2026-01-31', amount: 2_000, accumulatedAfter: 2_000, bookValueAfter: 118_000 },

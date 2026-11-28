@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { Router, RouterLink } from '@angular/router';
 
 import { Ban, LucideAngularModule, Pencil, Trash2 } from 'lucide-angular';
-import { TranslateModule, FORMAT_PIPES, VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, FormatService, VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 import { DocumentShellComponent } from '../../../shared/components/gestures';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxBranchLabelComponent } from '../../../shared/components/branch-picker';
@@ -13,7 +13,7 @@ import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { BranchesService } from '../../../core/tenancy/branches.service';
-import { FixedAsset, FixedAssetSchedule, FixedAssetsService, ScheduledCharge, asPercent, hasBeenDepreciated } from '../data/fixed-assets.service';
+import { FixedAsset, FixedAssetEvent, FixedAssetSchedule, FixedAssetsService, ScheduledCharge, asPercent, hasBeenDepreciated } from '../data/fixed-assets.service';
 
 /** A fiscal year of a tax book: what it deducted, and where it left the book. */
 export interface TaxYear {
@@ -67,6 +67,8 @@ import { FIXED_ASSET_TONE } from './fixed-assets.page';
   imports: [RouterLink, TranslateModule, VxLocalizedNamePipe, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, VxAmountComponent, VxBranchLabelComponent, HasPermissionDirective],
   templateUrl: './fixed-asset.page.html',
   styleUrls: ['../../../shared/styles/document-form.scss', '../../../shared/styles/document-list.scss'],
+  // A voided event reads as struck through, as a voided line does elsewhere; why it was voided does not.
+  styles: [`tr.voided td { color: var(--content-tertiary); } tr.voided td:not(.event-reason) { text-decoration: line-through; }`],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetPage implements OnInit {
@@ -84,6 +86,7 @@ export class FixedAssetPage implements OnInit {
 
   private readonly assets = inject(FixedAssetsService);
   private readonly dialog = inject(DialogService);
+  private readonly format = inject(FormatService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly router = inject(Router);
@@ -98,6 +101,8 @@ export class FixedAssetPage implements OnInit {
 
   readonly asset = signal<FixedAsset | null>(null);
   readonly schedule = signal<FixedAssetSchedule | null>(null);
+  /** What happened to its value after it was registered (FINB-16), oldest first. */
+  readonly events = signal<FixedAssetEvent[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly busy = signal(false);
@@ -120,10 +125,12 @@ export class FixedAssetPage implements OnInit {
     const asset = this.asset();
     return !!asset && asset.status === 'IN_USE' && !hasBeenDepreciated(asset);
   });
+  /** Cost less depreciation and impairment: what it is carried at (IAS 36). */
   readonly carrying = computed(() => {
     const asset = this.asset();
-    return asset ? Math.round((asset.cost - asset.accumulatedDepreciation) * 100) / 100 : 0;
+    return asset ? Math.round((asset.cost - asset.accumulatedDepreciation - (asset.accumulatedImpairment ?? 0)) * 100) / 100 : 0;
   });
+  readonly impaired = computed(() => Math.round((this.asset()?.accumulatedImpairment ?? 0) * 100) > 0);
   /** What remains to charge, and the month the asset will be fully written down. */
   readonly remaining = computed(() => {
     const projected = this.schedule()?.projected ?? [];
@@ -146,6 +153,10 @@ export class FixedAssetPage implements OnInit {
         this.assets.schedule(asset.id).subscribe({
           next: (schedule) => this.schedule.set(schedule),
           error: (error: unknown) => this.notifications.showHttpError(error, 'fixed_assets.document.schedule_failed'),
+        });
+        this.assets.events(asset.id).subscribe({
+          next: (events) => this.events.set(events),
+          error: (error: unknown) => this.notifications.showHttpError(error, 'fixed_assets.events.load_failed'),
         });
       },
       error: (error: unknown) => {
@@ -180,6 +191,33 @@ export class FixedAssetPage implements OnInit {
       error: (error: unknown) => {
         this.busy.set(false);
         this.notifications.showHttpError(error, 'fixed_assets.document.delete_failed');
+      },
+    });
+  }
+
+  /** Void the latest event: why, for the record; its entry reversed and the asset as it was. */
+  async voidEvent(event: FixedAssetEvent): Promise<void> {
+    const asset = this.asset();
+    if (!asset) return;
+    const reason = await this.dialog.prompt({
+      title: 'fixed_assets.events.void_title',
+      message: 'fixed_assets.events.void_message',
+      messageParams: { date: this.format.date(event.date, 'date', { dateOnly: true }), amount: this.format.number(event.amount, '1.2-2') },
+      placeholder: 'fixed_assets.events.void_reason',
+      confirmText: 'fixed_assets.events.void',
+      variant: 'danger',
+    });
+    if (reason === null) return;
+    this.busy.set(true);
+    this.assets.voidEvent(asset.id, event.id, reason).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.notifications.showSuccess('fixed_assets.events.voided_ok', { number: asset.number });
+        this.load();
+      },
+      error: (error: unknown) => {
+        this.busy.set(false);
+        this.notifications.showHttpError(error, 'fixed_assets.events.void_failed');
       },
     });
   }

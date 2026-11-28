@@ -81,6 +81,12 @@
             <dt>{{ 'fixed_assets.page.accumulated' | translate }}</dt>
             <dd><vx-amount [value]="doc.accumulatedDepreciation" /></dd>
           </div>
+          @if (impaired()) {
+            <div>
+              <dt>{{ 'fixed_assets.page.accumulated_impairment' | translate }}</dt>
+              <dd><vx-amount [value]="doc.accumulatedImpairment" /></dd>
+            </div>
+          }
           <div>
             <dt>{{ 'fixed_assets.page.book_value' | translate }}</dt>
             <dd><vx-amount [value]="carrying()" /></dd>
@@ -143,6 +149,85 @@
             </div>
           }
         </dl>
+      </section>
+
+      <section class="doc-card" aria-labelledby="fa-history-title">
+        <h2 id="fa-history-title" class="form-section-title">{{ 'fixed_assets.events.history_title' | translate }}</h2>
+        @if (inUse()) {
+          <div class="doc-actions" *appHasPermission="'fixed_assets:manage'">
+            <a class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'ADDITION' }">
+              {{ 'fixed_assets.events.record_addition' | translate }}
+            </a>
+            <a class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'IMPAIRMENT' }">
+              {{ 'fixed_assets.events.record_impairment' | translate }}
+            </a>
+            @if (impaired()) {
+              <a class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'IMPAIRMENT_REVERSAL' }">
+                {{ 'fixed_assets.events.record_reversal' | translate }}
+              </a>
+            }
+          </div>
+        }
+        @if (events().length === 0) {
+          <p class="form-hint">{{ 'fixed_assets.events.history_empty' | translate }}</p>
+        } @else {
+          <div class="table-container">
+            <table class="data-table">
+              <caption class="visually-hidden">{{ 'fixed_assets.events.history_title' | translate }}</caption>
+              <thead>
+                <tr>
+                  <th>{{ 'fixed_assets.events.date' | translate }}</th>
+                  <th>{{ 'fixed_assets.events.type' | translate }}</th>
+                  <th class="numeric">{{ 'fixed_assets.events.recorded_amount' | translate }}</th>
+                  <th class="numeric">{{ 'fixed_assets.events.carrying_after' | translate }}</th>
+                  <th>{{ 'fixed_assets.document.entry' | translate }}</th>
+                  <th>{{ 'fixed_assets.events.reason' | translate }}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (event of events(); track event.id) {
+                  <tr [class.voided]="event.voidedAt">
+                    <td>{{ event.date | vxDate: 'date' : true }}</td>
+                    <td>
+                      {{ 'fixed_assets.events.types.' + event.type | translate }}
+                      @if (event.recoverableAmount !== null) {
+                        <br /><small>{{ 'fixed_assets.events.recoverable_short' | translate: ({ amount: event.recoverableAmount } | vxParams) }}</small>
+                      }
+                      @if (event.lifeExtensionMonths > 0) {
+                        <br /><small>{{ 'fixed_assets.events.extended_by' | translate: { count: event.lifeExtensionMonths } }}</small>
+                      }
+                    </td>
+                    <td class="numeric"><vx-amount [value]="event.amount" /></td>
+                    <td class="numeric"><vx-amount [value]="event.carryingAfter" /></td>
+                    <td>
+                      @if (entryLink(event.journalEntryId); as link) {
+                        <a [routerLink]="link">{{ event.journalEntryNumber ?? ('fixed_assets.document.view_entry' | translate) }}</a>
+                      } @else if (event.vendorBillId) {
+                        <a [routerLink]="['/accounts-payable', event.vendorBillId]">{{ 'fixed_assets.document.open_bill' | translate }}</a>
+                      } @else if (entryLink(event.sourceEntryId); as link) {
+                        <a [routerLink]="link">{{ 'fixed_assets.document.view_entry' | translate }}</a>
+                      }
+                    </td>
+                    <td class="event-reason">
+                      {{ event.reason }}
+                      @if (event.voidedAt) {
+                        <br /><small>{{ 'fixed_assets.events.voided' | translate: { date: (event.voidedAt | vxDate: 'date'), reason: event.voidReason } }}</small>
+                      }
+                    </td>
+                    <td>
+                      @if (event.voidable) {
+                        <button *appHasPermission="'fixed_assets:manage'" type="button" class="link-button" [disabled]="busy()" (click)="voidEvent(event)">
+                          {{ 'fixed_assets.events.void' | translate }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       </section>
 
       <section class="doc-card">

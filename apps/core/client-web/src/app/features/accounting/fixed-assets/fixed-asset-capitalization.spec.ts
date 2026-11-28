@@ -59,6 +59,8 @@ describe('fixed-asset capitalization', () => {
     capitalizationOffsetAccountId: null,
     bookValue: 7_000,
     accumulatedDepreciation: 0,
+    accumulatedImpairment: 0,
+    impairmentAccountId: null,
     openingAccumulatedDepreciation: 0,
     depreciatedThrough: null,
     status: 'IN_USE',
@@ -83,8 +85,8 @@ describe('fixed-asset capitalization', () => {
     counts: { unlinkedAssets: 2, untracedPostings: 1 },
   };
   const unlinkedRows: UnlinkedAsset[] = [
-    { id: 'fa-9', number: 'AF-2026-000009', name: 'QA-Antiguo', accountId: 'acc-equipment', accumulatedAccountId: 'acc-accum', cost: 7_000, openingAccumulated: 0, reason: 'NEVER_LINKED', entryId: null, entryNumber: null, entryDate: null, disposalDate: null },
-    { id: 'fa-3', number: 'AF-2026-000003', name: 'QA-Prensa', accountId: 'acc-equipment', accumulatedAccountId: 'acc-accum', cost: 100_000, openingAccumulated: 0, reason: 'SOURCE_LATER', entryId: 'je-bill', entryNumber: 'COMPRAS-2026-000004', entryDate: '2026-04-10', disposalDate: null },
+    { id: 'fa-9', number: 'AF-2026-000009', name: 'QA-Antiguo', kind: 'ASSET', eventId: null, date: '2026-01-15', accountId: 'acc-equipment', accumulatedAccountId: 'acc-accum', cost: 7_000, openingAccumulated: 0, reason: 'NEVER_LINKED', entryId: null, entryNumber: null, entryDate: null, disposalDate: null },
+    { id: 'fa-3', number: 'AF-2026-000003', name: 'QA-Prensa', kind: 'ASSET', eventId: null, date: '2026-02-01', accountId: 'acc-equipment', accumulatedAccountId: 'acc-accum', cost: 100_000, openingAccumulated: 0, reason: 'SOURCE_LATER', entryId: 'je-bill', entryNumber: 'COMPRAS-2026-000004', entryDate: '2026-04-10', disposalDate: null },
   ];
   const untracedRows: UntracedPosting[] = [{ entryId: 'je-stray', entryNumber: 'GENERAL-2026-000003', date: '2026-05-20', description: 'QA', accountId: 'acc-equipment', amount: 3_000 }];
 

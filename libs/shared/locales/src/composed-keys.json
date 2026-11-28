@@ -642,6 +642,21 @@
       "MID_MONTH",
       "DAILY"
     ],
+    "fixed_assets.events.subtitle": [
+      "ADDITION",
+      "IMPAIRMENT",
+      "IMPAIRMENT_REVERSAL"
+    ],
+    "fixed_assets.events.title": [
+      "ADDITION",
+      "IMPAIRMENT",
+      "IMPAIRMENT_REVERSAL"
+    ],
+    "fixed_assets.events.types": [
+      "ADDITION",
+      "IMPAIRMENT",
+      "IMPAIRMENT_REVERSAL"
+    ],
     "fixed_assets.methods": [
       "STRAIGHT_LINE",
       "DOUBLE_DECLINING_BALANCE",
@@ -657,6 +672,7 @@
     "fixed_assets.reconciliation.roles": [
       "COST",
       "ACCUMULATED",
+      "IMPAIRMENT",
       "BOTH"
     ],
     "fixed_assets.runs.trigger": [

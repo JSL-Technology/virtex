@@ -41,7 +41,7 @@ describe('analytic dimensions', () => {
   });
 
   it('says what the server would refuse before the round trip', () => {
-    const draft = { id: null, name: 'Proyecto', description: '', isActive: true, inUse: false, values: [] as Dimension['values'] };
+    const draft = { id: null, name: 'Proyecto', nameTranslations: {}, description: '', isActive: true, inUse: false, values: [] as Dimension['values'] };
     expect(validate({ ...draft, name: '' })).toBe('dimensions.page.name_required');
     expect(validate({ ...draft, name: 'Región' })).toBe('validation.constraints.dimension_name');
     expect(validate({ ...draft, values: [{ value: '', name: null, isActive: true, parent: null }] })).toBe('dimensions.page.code_required');

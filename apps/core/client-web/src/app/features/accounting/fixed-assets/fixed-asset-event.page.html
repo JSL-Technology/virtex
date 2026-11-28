@@ -1,0 +1,114 @@
+<vx-draft-shell
+  [title]="asset() ? asset()!.number + ' · ' + (titleKey() | translate) : (titleKey() | translate)"
+  [subtitle]="subtitleKey() | translate"
+  [dirty]="form.dirty"
+  [saving]="saving()"
+  [invalid]="form.invalid"
+  [problems]="problems()"
+  [form]="form"
+  (save)="save()"
+  (cancelled)="back()"
+>
+  <div class="form-body" [formGroup]="form">
+    @if (asset(); as doc) {
+      <p class="form-hint" role="status">
+        {{ 'fixed_assets.events.carrying_now' | translate: ({ value: doc.cost - doc.accumulatedDepreciation - doc.accumulatedImpairment } | vxParams) }}
+      </p>
+    }
+
+    <section class="form-section">
+      <div class="form-grid">
+        <label class="field" for="fae-date">
+          <span>{{ 'fixed_assets.events.date' | translate }} <span aria-hidden="true">*</span></span>
+          <vx-date-field inputId="fae-date" formControlName="date" />
+          <small class="form-hint">{{ 'fixed_assets.events.date_hint' | translate }}</small>
+        </label>
+
+        @if (type() === 'ADDITION') {
+          <label class="field" for="fae-amount">
+            <span>{{ 'fixed_assets.events.amount' | translate }} <span aria-hidden="true">*</span></span>
+            <input id="fae-amount" type="number" min="0.01" step="0.01" formControlName="amount" />
+          </label>
+          <label class="field" for="fae-extension">
+            <span>{{ 'fixed_assets.events.life_extension' | translate }}</span>
+            <input id="fae-extension" type="number" min="0" step="1" formControlName="lifeExtensionMonths" />
+            <small class="form-hint">{{ 'fixed_assets.events.life_extension_hint' | translate }}</small>
+          </label>
+          @if (hasTaxBook()) {
+            <label class="doc-check field--wide">
+              <input type="checkbox" formControlName="addToTaxBasis" />
+              {{ 'fixed_assets.events.add_to_tax_basis' | translate }}
+            </label>
+          }
+        } @else {
+          <label class="field" for="fae-recoverable">
+            <span>{{ 'fixed_assets.events.recoverable' | translate }} <span aria-hidden="true">*</span></span>
+            <input id="fae-recoverable" type="number" min="0" step="0.01" formControlName="recoverableAmount" />
+            <small class="form-hint">{{ 'fixed_assets.events.recoverable_hint' | translate }}</small>
+          </label>
+          @if (type() === 'IMPAIRMENT') {
+            <label class="field" for="fae-residual">
+              <span>{{ 'fixed_assets.events.residual' | translate }}</span>
+              <input id="fae-residual" type="number" min="0" step="0.01" formControlName="residualValue" />
+              <small class="form-hint">{{ 'fixed_assets.events.residual_hint' | translate }}</small>
+            </label>
+          }
+          <label class="field field--wide" for="fae-counter">
+            <span>{{ (type() === 'IMPAIRMENT' ? 'fixed_assets.events.loss_account' : 'fixed_assets.events.income_account') | translate }} <span aria-hidden="true">*</span></span>
+            <vx-select inputId="fae-counter" formControlName="counterAccountId" [search]="searchCounterAccounts"
+                       [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                       placeholderKey="fixed_assets.form.select_account" />
+          </label>
+        }
+
+        <label class="field field--wide" for="fae-reason">
+          <span>{{ 'fixed_assets.events.reason' | translate }} <span aria-hidden="true">*</span></span>
+          <textarea id="fae-reason" rows="2" maxlength="500" formControlName="reason"></textarea>
+          <small class="form-hint">{{ 'fixed_assets.events.reason_hint' | translate }}</small>
+        </label>
+      </div>
+    </section>
+
+    @if (type() === 'ADDITION') {
+      <section class="form-section">
+        <h2 class="form-section-title">{{ 'fixed_assets.capitalization.title' | translate }}</h2>
+        <app-capitalization-fields [group]="form.controls.capitalization" [assetAccountId]="asset()?.assetAccountId ?? null" [withDate]="false" idPrefix="fae-cap" />
+      </section>
+    }
+
+    <section class="form-section">
+      <h2 class="form-section-title">{{ 'fixed_assets.events.preview_title' | translate }}</h2>
+      <button type="button" class="secondary-button" [disabled]="previewing()" (click)="preview()">
+        {{ (previewing() ? 'fixed_assets.events.previewing' : 'fixed_assets.events.preview') | translate }}
+      </button>
+      @if (assessment(); as result) {
+        <dl class="doc-facts" role="status">
+          <div>
+            <dt>{{ 'fixed_assets.events.carrying_before' | translate }}</dt>
+            <dd><vx-amount [value]="result.carryingBefore" /></dd>
+          </div>
+          <div>
+            <dt>{{ 'fixed_assets.events.recorded_amount' | translate }}</dt>
+            <dd><strong><vx-amount [value]="result.amount" /></strong></dd>
+          </div>
+          <div>
+            <dt>{{ 'fixed_assets.events.carrying_after' | translate }}</dt>
+            <dd><vx-amount [value]="result.carryingAfter" /></dd>
+          </div>
+          @if (result.carryingWithoutImpairment !== null) {
+            <div>
+              <dt>{{ 'fixed_assets.events.without_impairment' | translate }}</dt>
+              <dd><vx-amount [value]="result.carryingWithoutImpairment" /></dd>
+            </div>
+          }
+          @if (result.reversalCap !== null) {
+            <div>
+              <dt>{{ 'fixed_assets.events.reversal_cap' | translate }}</dt>
+              <dd><vx-amount [value]="result.reversalCap" /></dd>
+            </div>
+          }
+        </dl>
+      }
+    </section>
+  </div>
+</vx-draft-shell>

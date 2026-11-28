@@ -83,11 +83,13 @@ export function capitalizationOf(value: Partial<CapitalizationControls>): { inpu
                      placeholderKey="fixed_assets.form.select_account" />
           <small class="form-hint">{{ 'fixed_assets.capitalization.offset_hint' | translate }}</small>
         </label>
-        <label class="field" [for]="idPrefix() + '-date'">
-          <span>{{ 'fixed_assets.capitalization.date' | translate }}</span>
-          <vx-date-field [inputId]="idPrefix() + '-date'" formControlName="date" />
-          <small class="form-hint">{{ 'fixed_assets.capitalization.date_hint' | translate }}</small>
-        </label>
+        @if (withDate()) {
+          <label class="field" [for]="idPrefix() + '-date'">
+            <span>{{ 'fixed_assets.capitalization.date' | translate }}</span>
+            <vx-date-field [inputId]="idPrefix() + '-date'" formControlName="date" />
+            <small class="form-hint">{{ 'fixed_assets.capitalization.date_hint' | translate }}</small>
+          </label>
+        }
       } @else {
         <label class="field field--wide" [for]="idPrefix() + '-source'">
           <span>{{ 'fixed_assets.capitalization.source' | translate }}</span>
@@ -112,6 +114,8 @@ export class CapitalizationFieldsComponent {
   /** The asset's account: the purchases offered are the ones that debited it. */
   readonly assetAccountId = input<string | null>(null);
   readonly idPrefix = input('fa-cap');
+  /** Whether the posting has a date of its own: an event's is the event's (FINB-16). */
+  readonly withDate = input(true);
 
   /** The mode chosen, as the group's control says it now and as it changes. */
   protected readonly mode = toSignal(
