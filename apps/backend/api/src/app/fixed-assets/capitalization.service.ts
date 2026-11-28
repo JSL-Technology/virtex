@@ -32,6 +32,15 @@ export interface CapitalizationRequest {
   date?: string;
 }
 
+/** A bill or an entry already in the books, checked as a source of cost: posted, and not the register's own. */
+export interface ResolvedSource {
+  vendorBillId: string | null;
+  /** The bill's entry, or the entry itself. */
+  entryId: string;
+  /** How a message names it: the supplier and the bill's number, or the entry's. */
+  label: string;
+}
+
 /** A purchase or an entry that debited a fixed-asset account, with what is left to register. */
 export interface CapitalizationSource {
   kind: 'VENDOR_BILL' | 'JOURNAL_ENTRY';
@@ -52,14 +61,15 @@ export interface CapitalizationSource {
 }
 
 /**
- * What an account of the register keeps: assets' cost, their accumulated depreciation, or both — a
- * register that credits depreciation to the asset account itself.
+ * What an account of the register keeps: assets' cost, their accumulated depreciation, their
+ * impairment, or cost and a contra account both — a register that credits them to the asset
+ * account itself.
  */
-export type ReconciliationRole = 'COST' | 'ACCUMULATED' | 'BOTH';
+export type ReconciliationRole = 'COST' | 'ACCUMULATED' | 'IMPAIRMENT' | 'BOTH';
 
 /**
  * One account of the register against the ledger on a day, in the sense the account keeps: a debit
- * for cost, a credit for accumulated depreciation.
+ * for cost, a credit for accumulated depreciation and impairment.
  */
 export interface ReconciliationAccount {
   accountId: string;
@@ -83,22 +93,31 @@ export interface ReconciliationReport {
   accounts: ReconciliationAccount[];
   /** Every account in debit terms: the register's net carrying amount against the ledger's. */
   totals: { register: number; ledger: number; difference: number; untraced: number; unlinked: number };
-  /** How many assets and ledger movements explain the difference — each listed apart, by page. */
+  /** How many costs and ledger movements explain the difference — each listed apart, by page. */
   counts: { unlinkedAssets: number; untracedPostings: number };
 }
 
 /**
- * Why an asset's cost is not in the ledger on the day: it never said how it got there; the bill or
- * entry it names is not posted, or was reversed — a bill voided — by then; or it was posted later,
- * as a bill that arrives after the asset entered service.
+ * Why a cost is not in the ledger on the day: nobody said how it got there; the bill or entry it
+ * names is not posted, or was reversed — a bill voided — by then; or it was posted later, as a bill
+ * that arrives after the asset entered service.
  */
 export type UnlinkedReason = 'NEVER_LINKED' | 'SOURCE_NOT_POSTED' | 'SOURCE_REVERSED' | 'SOURCE_LATER';
 
-/** An asset the register carries, or carried and disposed of, with no source in the ledger that day. */
+/**
+ * A cost the register carries, or carried and disposed of, with no source in the ledger that day:
+ * an asset's own, or one of its additions.
+ */
 export interface UnlinkedAsset {
   id: string;
   number: string;
   name: string;
+  /** The asset's own cost, or a later one added to it (FINB-16). */
+  kind: 'ASSET' | 'ADDITION';
+  /** The addition, for one. */
+  eventId: string | null;
+  /** When it was capitalized: the acquisition, or the addition. */
+  date: string;
   accountId: string | null;
   accumulatedAccountId: string | null;
   cost: number;
@@ -127,6 +146,8 @@ const REGISTER_REASONS_SQL = reasonsSql(REGISTER_REASONS);
 const TRACED_REASONS_SQL = reasonsSql(TRACED_REASONS);
 /** Bill statuses whose entry is in the books. */
 const UNPOSTED_BILL_STATUSES = new Set(['DRAFT', 'PENDING_APPROVAL', 'REJECTED', 'VOID']);
+/** No row has it: what an exclusion is compared against when there is nothing to exclude. */
+const NO_ID = '00000000-0000-0000-0000-000000000000';
 
 /**
  * How an asset's cost entered the ledger, and whether the register and the ledger agree (audit
@@ -135,9 +156,10 @@ const UNPOSTED_BILL_STATUSES = new Set(['DRAFT', 'PENDING_APPROVAL', 'REJECTED',
  * Registering an asset posted nothing and said nothing of how its cost had reached the books: the
  * register carried 122 800 of cost while the asset account stood at zero, and no report put them
  * side by side. Every asset now names its source — the supplier bill that bought it, an entry
- * already in the books, or the acquisition the register posts itself — and the source must have
- * debited its asset account by at least what is registered from it. The reconciliation puts each
- * account's register against its ledger balance, and names what explains the difference.
+ * already in the books, or the acquisition the register posts itself — and so does every cost
+ * added to it later (FINB-16). A source must have debited the asset account by at least what is
+ * registered from it. The reconciliation puts each account's register against its ledger balance,
+ * and names what explains the difference.
  */
 @Injectable()
 export class FixedAssetCapitalizationService {
@@ -150,43 +172,29 @@ export class FixedAssetCapitalizationService {
 
   /**
    * Record how `asset` entered the ledger: check a link to a bill or an entry, or post its
-   * acquisition. A capitalization the register posted before is reversed first.
+   * acquisition. A capitalization the register posted before is reversed first. What it covers is
+   * the asset's own cost — later additions have sources of their own.
    */
   async capitalize(manager: EntityManager, asset: FixedAsset, request: CapitalizationRequest, actorUserId: string | null): Promise<void> {
     const organizationId = asset.organizationId;
-    if (request.method === FixedAssetCapitalization.VENDOR_BILL) {
-      if (!request.vendorBillId) throw new BadRequestError('fixed_assets.capitalization_bill_required');
-      const bill = await this.billOf(manager, organizationId, request.vendorBillId);
-      if (!bill) throw new BadRequestError('fixed_assets.vendor_bill_not_found');
-      if (!bill.journalEntryId || UNPOSTED_BILL_STATUSES.has(bill.status)) {
-        throw new ConflictError('fixed_assets.capitalization_bill_not_posted', { bill: bill.label });
-      }
-      await this.assertAvailable(manager, asset, bill.journalEntryId, bill.label);
-      await this.release(manager, asset, 'ledger.fixed_asset.capitalization_replaced', actorUserId);
-      Object.assign(asset, {
-        capitalizationMethod: FixedAssetCapitalization.VENDOR_BILL,
-        vendorBillId: bill.id,
-        capitalizationEntryId: null,
-        capitalizationOffsetAccountId: null,
+    const own = await this.ownCost(manager, asset);
+    if (request.method === FixedAssetCapitalization.VENDOR_BILL || request.method === FixedAssetCapitalization.JOURNAL_ENTRY) {
+      const source = await this.resolveSource(manager, organizationId, request);
+      if (!asset.assetAccountId) throw new BadRequestError('fixed_assets.accounts_required');
+      await this.assertAvailable(manager, {
+        organizationId,
+        accountId: asset.assetAccountId,
+        entryId: source.entryId,
+        label: source.label,
+        amount: own,
+        excludeAssetId: asset.id ?? null,
+        excludeEventId: null,
       });
-      return;
-    }
-    if (request.method === FixedAssetCapitalization.JOURNAL_ENTRY) {
-      if (!request.journalEntryId) throw new BadRequestError('fixed_assets.capitalization_entry_required');
-      const entry = await this.entryOf(manager, organizationId, request.journalEntryId);
-      if (!entry) throw new BadRequestError('fixed_assets.capitalization_entry_not_found');
-      const label = entry.entryNumber ?? entry.id.slice(0, 8);
-      if (!entry.inLedger || entry.isReversed) throw new ConflictError('fixed_assets.capitalization_entry_not_posted', { entry: label });
-      // The register's own entries are its accounting, not a purchase an asset came from.
-      if (entry.systemReason && REGISTER_REASONS.includes(entry.systemReason as RegisterReason)) {
-        throw new BadRequestError('fixed_assets.capitalization_entry_of_register', { entry: label });
-      }
-      await this.assertAvailable(manager, asset, entry.id, label);
       await this.release(manager, asset, 'ledger.fixed_asset.capitalization_replaced', actorUserId);
       Object.assign(asset, {
-        capitalizationMethod: FixedAssetCapitalization.JOURNAL_ENTRY,
-        vendorBillId: null,
-        capitalizationEntryId: entry.id,
+        capitalizationMethod: request.method,
+        vendorBillId: source.vendorBillId,
+        capitalizationEntryId: request.method === FixedAssetCapitalization.JOURNAL_ENTRY ? source.entryId : null,
         capitalizationOffsetAccountId: null,
       });
       return;
@@ -200,7 +208,7 @@ export class FixedAssetCapitalizationService {
     if (date < toIsoDate(asset.acquisitionDate)) throw new BadRequestError('fixed_assets.capitalization_before_acquisition');
     const previous = asset.capitalizationMethod === FixedAssetCapitalization.POSTED ? asset.capitalizationEntryId : null;
     await this.release(manager, asset, 'ledger.fixed_asset.capitalization_replaced', actorUserId);
-    const entry = await this.postAcquisition(manager, asset, request.offsetAccountId, date, actorUserId, previous);
+    const entry = await this.postAcquisition(manager, asset, own, request.offsetAccountId, date, actorUserId, previous);
     Object.assign(asset, {
       capitalizationMethod: FixedAssetCapitalization.POSTED,
       vendorBillId: null,
@@ -223,15 +231,24 @@ export class FixedAssetCapitalizationService {
       await this.capitalize(manager, asset, { method: FixedAssetCapitalization.POSTED, offsetAccountId: asset.capitalizationOffsetAccountId, date }, actorUserId);
       return;
     }
-    if (asset.capitalizationMethod === FixedAssetCapitalization.VENDOR_BILL && asset.vendorBillId) {
-      const bill = await this.billOf(manager, asset.organizationId, asset.vendorBillId);
-      if (bill?.journalEntryId) await this.assertAvailable(manager, asset, bill.journalEntryId, bill.label);
-      return;
-    }
-    if (asset.capitalizationMethod === FixedAssetCapitalization.JOURNAL_ENTRY && asset.capitalizationEntryId) {
-      const entry = await this.entryOf(manager, asset.organizationId, asset.capitalizationEntryId);
-      if (entry) await this.assertAvailable(manager, asset, entry.id, entry.entryNumber ?? entry.id.slice(0, 8));
-    }
+    const sourced = asset.capitalizationMethod === FixedAssetCapitalization.VENDOR_BILL || asset.capitalizationMethod === FixedAssetCapitalization.JOURNAL_ENTRY;
+    if (!sourced || !asset.assetAccountId) return;
+    const bill =
+      asset.capitalizationMethod === FixedAssetCapitalization.VENDOR_BILL && asset.vendorBillId
+        ? await this.billOf(manager, asset.organizationId, asset.vendorBillId)
+        : null;
+    const entryId = bill ? bill.journalEntryId : asset.capitalizationEntryId;
+    if (!entryId) return;
+    const entry = bill ? null : await this.entryOf(manager, asset.organizationId, entryId);
+    await this.assertAvailable(manager, {
+      organizationId: asset.organizationId,
+      accountId: asset.assetAccountId,
+      entryId,
+      label: bill?.label ?? entry?.entryNumber ?? entryId.slice(0, 8),
+      amount: await this.ownCost(manager, asset),
+      excludeAssetId: asset.id,
+      excludeEventId: null,
+    });
   }
 
   /**
@@ -256,8 +273,87 @@ export class FixedAssetCapitalizationService {
   }
 
   /**
+   * A bill or an entry named as where a cost came from, checked: it exists, is posted and not
+   * reversed, and is not one of the register's own entries — its accounting, not a purchase.
+   */
+  async resolveSource(
+    manager: EntityManager,
+    organizationId: string,
+    request: { method: string; vendorBillId?: string | null; journalEntryId?: string | null },
+  ): Promise<ResolvedSource> {
+    if (request.method === FixedAssetCapitalization.VENDOR_BILL) {
+      if (!request.vendorBillId) throw new BadRequestError('fixed_assets.capitalization_bill_required');
+      const bill = await this.billOf(manager, organizationId, request.vendorBillId);
+      if (!bill) throw new BadRequestError('fixed_assets.vendor_bill_not_found');
+      if (!bill.journalEntryId || UNPOSTED_BILL_STATUSES.has(bill.status)) {
+        throw new ConflictError('fixed_assets.capitalization_bill_not_posted', { bill: bill.label });
+      }
+      return { vendorBillId: bill.id, entryId: bill.journalEntryId, label: bill.label };
+    }
+    if (!request.journalEntryId) throw new BadRequestError('fixed_assets.capitalization_entry_required');
+    const entry = await this.entryOf(manager, organizationId, request.journalEntryId);
+    if (!entry) throw new BadRequestError('fixed_assets.capitalization_entry_not_found');
+    const label = entry.entryNumber ?? entry.id.slice(0, 8);
+    if (!entry.inLedger || entry.isReversed) throw new ConflictError('fixed_assets.capitalization_entry_not_posted', { entry: label });
+    if (entry.systemReason && REGISTER_REASONS.includes(entry.systemReason as RegisterReason)) {
+      throw new BadRequestError('fixed_assets.capitalization_entry_of_register', { entry: label });
+    }
+    return { vendorBillId: null, entryId: entry.id, label };
+  }
+
+  /**
+   * The source has debited the account by at least what is registered from it there, `amount`
+   * included: one bill of 200 000 cannot capitalize two assets of 150 000 — nor an asset of 150 000
+   * and an addition of 60 000. What is being replaced is left out: the asset's own capitalization
+   * when it is linked again, the addition being checked.
+   */
+  async assertAvailable(
+    manager: EntityManager,
+    check: { organizationId: string; accountId: string; entryId: string; label: string; amount: number; excludeAssetId: string | null; excludeEventId: string | null },
+  ): Promise<void> {
+    const ledgerId = await this.defaultLedgerId(manager, check.organizationId);
+    const [{ debited }] = await manager.query<{ debited: string }[]>(
+      `SELECT COALESCE(SUM(v."debit" - v."credit"), 0)::text AS debited
+         FROM "journal_entry_lines" l
+         JOIN "journal_entry_line_valuations" v ON v."journal_entry_line_id" = l."id" AND v."ledger_id" = $3
+        WHERE l."journal_entry_id" = $1 AND l."account_id" = $2`,
+      [check.entryId, check.accountId, ledgerId],
+    );
+    const [account] = await manager.query<{ code: string }[]>(`SELECT "code" FROM "accounts" WHERE "id" = $1`, [check.accountId]);
+    if (toCents(Number(debited)) <= 0) {
+      throw new BadRequestError('fixed_assets.capitalization_source_not_on_account', { source: check.label, account: account?.code ?? '' });
+    }
+    const [{ registered }] = await manager.query<{ registered: string }[]>(
+      `SELECT COALESCE(SUM(c.amount), 0)::text AS registered
+         FROM (${capitalizationsSql(false)}) c
+        WHERE c.method IN ('VENDOR_BILL', 'JOURNAL_ENTRY') AND c.entry_id = $2 AND c.account_id = $3
+          AND NOT (c.kind = 'ASSET' AND c.asset_id = $4) AND NOT (c.kind = 'ADDITION' AND c.event_id = $5)`,
+      [check.organizationId, check.entryId, check.accountId, check.excludeAssetId ?? NO_ID, check.excludeEventId ?? NO_ID],
+    );
+    const available = roundAmount(Number(debited) - Number(registered));
+    if (toCents(check.amount) > toCents(available)) {
+      throw new ConflictError('fixed_assets.capitalization_exceeds_source', {
+        source: check.label,
+        account: account?.code ?? '',
+        available: Math.max(0, available),
+      });
+    }
+  }
+
+  /** The asset's own cost: its cost less what later additions brought, each with a source of its own. */
+  async ownCost(manager: EntityManager, asset: FixedAsset): Promise<number> {
+    if (!asset.id) return roundAmount(asset.cost);
+    const [{ added }] = await manager.query<{ added: string }[]>(
+      `SELECT COALESCE(SUM("amount"), 0)::text AS added FROM "fixed_asset_events"
+        WHERE "organization_id" = $1 AND "fixed_asset_id" = $2 AND "type" = 'ADDITION' AND "voided_at" IS NULL`,
+      [asset.organizationId, asset.id],
+    );
+    return roundAmount(asset.cost - Number(added));
+  }
+
+  /**
    * The purchases and entries that debited a fixed-asset account and still have cost to register:
-   * what is waiting to become an asset. Bills first by date, then entries.
+   * what is waiting to become an asset, or an addition to one. Bills first by date, then entries.
    */
   async sources(
     organizationId: string,
@@ -282,7 +378,12 @@ export class FixedAssetCapitalizationService {
          GROUP BY e."id", l."account_id"
         HAVING SUM(v."debit" - v."credit") > 0
       ),
-      registered AS (${REGISTERED_BY_SOURCE_SQL}),
+      registered AS (
+        SELECT c.entry_id, c.account_id, SUM(c.amount) AS registered
+          FROM (${capitalizationsSql(false)}) c
+         WHERE c.method IN ('VENDOR_BILL', 'JOURNAL_ENTRY') AND c.entry_id IS NOT NULL AND c.account_id IS NOT NULL
+         GROUP BY c.entry_id, c.account_id
+      ),
       source AS (
         SELECT d.*, COALESCE(r.registered, 0) AS registered, d.debited - COALESCE(r.registered, 0) AS available,
                b."id" AS bill_id, b."supplier_invoice_number", b."supplier_fiscal_number", s."name" AS supplier,
@@ -326,11 +427,12 @@ export class FixedAssetCapitalizationService {
   }
 
   /**
-   * The register against the ledger on `asOf`, account by account — every asset account and
-   * accumulated depreciation account the register or its categories use: what the register holds
-   * there that day (the assets acquired and not disposed of), what the ledger says, the difference,
-   * and what explains it to the cent — the register's costs with no source in the ledger that day,
-   * and the ledger's movements with no asset behind them. Those two are listed apart, by page.
+   * The register against the ledger on `asOf`, account by account — every asset, accumulated
+   * depreciation and impairment account the register or its categories use: what the register
+   * holds there that day (the assets acquired and not disposed of, with what was added to them,
+   * charged and impaired by then), what the ledger says, the difference, and what explains it to
+   * the cent — the register's costs with no source in the ledger that day, and the ledger's
+   * movements with no asset behind them. Those two are listed apart, by page.
    */
   async reconciliation(organizationId: string, asOf: IsoDate): Promise<ReconciliationReport> {
     const manager = this.dataSource.manager;
@@ -340,24 +442,30 @@ export class FixedAssetCapitalizationService {
     if (scope.length === 0) return { asOf, accounts: [], totals: { register: 0, ledger: 0, difference: 0, untraced: 0, unlinked: 0 }, counts };
     const accountIds = scope.map((account) => account.id);
 
-    // The register, in debit terms: each standing asset's cost on its asset account, its
+    // The register, in debit terms: each standing asset's capitalizations on its asset account; its
     // accumulated depreciation — the opening and every charge in the ledger by the day — on its
-    // accumulated account; and what of either has no source in the ledger that day.
+    // accumulated account; its impairment on the account each event credited; and what of any of
+    // them has no source in the ledger that day.
     const registerRows: Array<{ account_id: string; assets: number; register: string; unlinked: string }> = await manager.query(
       `${ASSETS_AS_OF}
        SELECT x.account_id, (COUNT(DISTINCT x.asset_id) FILTER (WHERE x.standing))::int AS assets,
               COALESCE(SUM(x.register), 0) AS register, COALESCE(SUM(x.unlinked), 0) AS unlinked
          FROM (
-           SELECT c."asset_account_id" AS account_id, c."id" AS asset_id, c.standing,
-                  CASE WHEN c.standing THEN c."cost" ELSE 0 END AS register,
-                  CASE WHEN c.unlinked_reason IS NOT NULL THEN c."cost" ELSE 0 END AS unlinked
-             FROM classified c WHERE c."asset_account_id" IS NOT NULL
+           SELECT c.account_id, c.asset_id, c.standing,
+                  CASE WHEN c.standing THEN c.amount ELSE 0 END AS register,
+                  CASE WHEN c.unlinked_reason IS NOT NULL THEN c.amount ELSE 0 END AS unlinked
+             FROM classified c WHERE c.account_id IS NOT NULL
            UNION ALL
-           SELECT c."accumulated_depreciation_account_id", c."id", c.standing,
-                  CASE WHEN c.standing THEN -(c."opening_accumulated_depreciation" + COALESCE(ch.amount, 0)) ELSE 0 END,
-                  CASE WHEN c.unlinked_reason IS NOT NULL THEN -c."opening_accumulated_depreciation" ELSE 0 END
-             FROM classified c LEFT JOIN charged ch ON ch."fixed_asset_id" = c."id"
-            WHERE c."accumulated_depreciation_account_id" IS NOT NULL
+           SELECT a."accumulated_depreciation_account_id", a."id", a.standing,
+                  CASE WHEN a.standing THEN -(a."opening_accumulated_depreciation" + COALESCE(ch.amount, 0)) ELSE 0 END,
+                  CASE WHEN own.unlinked_reason IS NOT NULL THEN -a."opening_accumulated_depreciation" ELSE 0 END
+             FROM held a
+             LEFT JOIN charged ch ON ch."fixed_asset_id" = a."id"
+             LEFT JOIN classified own ON own.asset_id = a."id" AND own.kind = 'ASSET'
+            WHERE a."accumulated_depreciation_account_id" IS NOT NULL
+           UNION ALL
+           SELECT i."account_id", i."fixed_asset_id", a.standing, CASE WHEN a.standing THEN -i.amount ELSE 0 END, 0
+             FROM impaired i JOIN held a ON a."id" = i."fixed_asset_id"
          ) x
         GROUP BY x.account_id`,
       [organizationId, asOf],
@@ -398,7 +506,7 @@ export class FixedAssetCapitalizationService {
       totals.ledger += debit.ledger;
       totals.untraced += debit.untraced;
       totals.unlinked += debit.unlinked;
-      const sign = account.role === 'ACCUMULATED' ? -1 : 1;
+      const sign = account.role === 'ACCUMULATED' || account.role === 'IMPAIRMENT' ? -1 : 1;
       accounts.push({
         accountId: account.id,
         code: account.code,
@@ -412,7 +520,7 @@ export class FixedAssetCapitalizationService {
         unlinked: fromCents(sign * debit.unlinked),
       });
     }
-    const order: Record<ReconciliationRole, number> = { COST: 0, BOTH: 1, ACCUMULATED: 2 };
+    const order: Record<ReconciliationRole, number> = { COST: 0, BOTH: 1, ACCUMULATED: 2, IMPAIRMENT: 3 };
     accounts.sort((a, b) => order[a.role] - order[b.role] || a.code.localeCompare(b.code));
     return {
       asOf,
@@ -429,18 +537,19 @@ export class FixedAssetCapitalizationService {
   }
 
   /**
-   * The assets whose cost is not in the ledger on `asOf` — held still, or disposed of since —, each
-   * with why: never linked, its source not posted or reversed by then, or posted later.
+   * The costs not in the ledger on `asOf` — of assets held still, or disposed of since —, each
+   * with why: never linked, its source not posted or reversed by then, or posted later. An asset's
+   * own cost and each addition to it are listed apart: each came in its own way.
    */
   async unlinkedAssets(organizationId: string, asOf: IsoDate, paging: Paging): Promise<Page<UnlinkedAsset>> {
     const manager = this.dataSource.manager;
     const rows: Array<Record<string, unknown>> = await manager.query(
       `${ASSETS_AS_OF}
-       SELECT c."id", c."number", c."name", c."asset_account_id", c."accumulated_depreciation_account_id", c."cost",
-              c."opening_accumulated_depreciation", c.unlinked_reason, c.entry_id, c.entry_number, c.entry_date::text AS entry_date,
-              CASE WHEN NOT c.standing THEN c."disposal_date"::text END AS disposal_date
+       SELECT c.asset_id, c."number", c."name", c.kind, c.event_id, c.date::text AS date, c.account_id, c.accumulated_account_id, c.amount,
+              CASE WHEN c.kind = 'ASSET' THEN c.opening ELSE 0 END AS opening, c.unlinked_reason, c.entry_id, c."entry_number",
+              c.entry_date::text AS entry_date, CASE WHEN NOT c.standing THEN c."disposal_date"::text END AS disposal_date
          FROM classified c WHERE c.unlinked_reason IS NOT NULL
-        ORDER BY c."number" LIMIT $3 OFFSET $4`,
+        ORDER BY c."number", c.date, c.event_id NULLS FIRST LIMIT $3 OFFSET $4`,
       [organizationId, asOf, paging.take, paging.skip],
     );
     const [{ total }] = await manager.query<{ total: number }[]>(
@@ -449,13 +558,16 @@ export class FixedAssetCapitalizationService {
     );
     return toPage(
       rows.map((row) => ({
-        id: String(row['id']),
+        id: String(row['asset_id']),
         number: String(row['number']),
         name: String(row['name']),
-        accountId: (row['asset_account_id'] as string | null) ?? null,
-        accumulatedAccountId: (row['accumulated_depreciation_account_id'] as string | null) ?? null,
-        cost: amount(row['cost']),
-        openingAccumulated: amount(row['opening_accumulated_depreciation']),
+        kind: row['kind'] as UnlinkedAsset['kind'],
+        eventId: (row['event_id'] as string | null) ?? null,
+        date: String(row['date']),
+        accountId: (row['account_id'] as string | null) ?? null,
+        accumulatedAccountId: (row['accumulated_account_id'] as string | null) ?? null,
+        cost: amount(row['amount']),
+        openingAccumulated: amount(row['opening']),
         reason: row['unlinked_reason'] as UnlinkedReason,
         entryId: (row['entry_id'] as string | null) ?? null,
         entryNumber: (row['entry_number'] as string | null) ?? null,
@@ -483,7 +595,7 @@ export class FixedAssetCapitalizationService {
       [...params, paging.take, paging.skip],
     );
     const [{ total }] = await manager.query<{ total: number }[]>(`${MOVEMENT_AS_OF} SELECT COUNT(*)::int AS total FROM untraced WHERE ${LISTED}`, params);
-    const signOf = new Map(scope.map((account) => [account.id, account.role === 'ACCUMULATED' ? -1 : 1]));
+    const signOf = new Map(scope.map((account) => [account.id, account.role === 'ACCUMULATED' || account.role === 'IMPAIRMENT' ? -1 : 1]));
     return toPage(
       rows.map((row) => ({
         entryId: String(row['entry_id']),
@@ -499,74 +611,46 @@ export class FixedAssetCapitalizationService {
   }
 
   /**
-   * The accounts the register keeps — those its assets and its categories use — with what each
-   * keeps: an account used for cost and for accumulated depreciation both is one row, in debit terms.
+   * The accounts the register keeps — those its assets, their events and its categories use — with
+   * what each keeps: an account used for cost and for a contra account both is one row, in debit
+   * terms.
    */
   private async accountScope(
     manager: EntityManager,
     organizationId: string,
   ): Promise<Array<{ id: string; code: string; name: LocalizedName; role: ReconciliationRole }>> {
-    const rows: Array<{ id: string; code: string; name: LocalizedName; for_cost: boolean; for_accumulated: boolean }> = await manager.query(
-      `SELECT a."id", a."code", a."name", bool_or(x.role = 'COST') AS for_cost, bool_or(x.role = 'ACCUMULATED') AS for_accumulated
-         FROM (
-           SELECT "asset_account_id" AS account_id, 'COST' AS role FROM "fixed_asset" WHERE "organization_id" = $1
-           UNION ALL SELECT "accumulated_depreciation_account_id", 'ACCUMULATED' FROM "fixed_asset" WHERE "organization_id" = $1
-           UNION ALL SELECT "asset_account_id", 'COST' FROM "fixed_asset_categories" WHERE "organization_id" = $1
-           UNION ALL SELECT "accumulated_depreciation_account_id", 'ACCUMULATED' FROM "fixed_asset_categories" WHERE "organization_id" = $1
-         ) x
-         JOIN "accounts" a ON a."id" = x.account_id
-        GROUP BY a."id", a."code", a."name"`,
-      [organizationId],
-    );
+    const rows: Array<{ id: string; code: string; name: LocalizedName; for_cost: boolean; for_accumulated: boolean; for_impairment: boolean }> =
+      await manager.query(
+        `SELECT a."id", a."code", a."name",
+                bool_or(x.role = 'COST') AS for_cost, bool_or(x.role = 'ACCUMULATED') AS for_accumulated, bool_or(x.role = 'IMPAIRMENT') AS for_impairment
+           FROM (
+             SELECT "asset_account_id" AS account_id, 'COST' AS role FROM "fixed_asset" WHERE "organization_id" = $1
+             UNION ALL SELECT "accumulated_depreciation_account_id", 'ACCUMULATED' FROM "fixed_asset" WHERE "organization_id" = $1
+             UNION ALL SELECT "impairment_account_id", 'IMPAIRMENT' FROM "fixed_asset" WHERE "organization_id" = $1
+             UNION ALL SELECT "asset_account_id", 'COST' FROM "fixed_asset_categories" WHERE "organization_id" = $1
+             UNION ALL SELECT "accumulated_depreciation_account_id", 'ACCUMULATED' FROM "fixed_asset_categories" WHERE "organization_id" = $1
+             UNION ALL SELECT "impairment_account_id", 'IMPAIRMENT' FROM "fixed_asset_categories" WHERE "organization_id" = $1
+             UNION ALL SELECT "account_id", CASE WHEN "type" = 'ADDITION' THEN 'COST' ELSE 'IMPAIRMENT' END
+                         FROM "fixed_asset_events" WHERE "organization_id" = $1
+           ) x
+           JOIN "accounts" a ON a."id" = x.account_id
+          GROUP BY a."id", a."code", a."name"`,
+        [organizationId],
+      );
     return rows.map((row) => ({
       id: row.id,
       code: row.code,
       name: row.name,
-      role: row.for_cost && row.for_accumulated ? 'BOTH' : row.for_cost ? 'COST' : 'ACCUMULATED',
+      role:
+        row.for_cost && (row.for_accumulated || row.for_impairment) ? 'BOTH' : row.for_cost ? 'COST' : row.for_accumulated ? 'ACCUMULATED' : 'IMPAIRMENT',
     }));
   }
 
-  /**
-   * The source has debited the asset's account by at least what is registered from it on that
-   * account, this asset included: one bill of 200 000 cannot capitalize two assets of 150 000.
-   */
-  private async assertAvailable(manager: EntityManager, asset: FixedAsset, entryId: string, label: string): Promise<void> {
-    if (!asset.assetAccountId) throw new BadRequestError('fixed_assets.accounts_required');
-    const ledgerId = await this.defaultLedgerId(manager, asset.organizationId);
-    const [{ debited }] = await manager.query<{ debited: string }[]>(
-      `SELECT COALESCE(SUM(v."debit" - v."credit"), 0)::text AS debited
-         FROM "journal_entry_lines" l
-         JOIN "journal_entry_line_valuations" v ON v."journal_entry_line_id" = l."id" AND v."ledger_id" = $3
-        WHERE l."journal_entry_id" = $1 AND l."account_id" = $2`,
-      [entryId, asset.assetAccountId, ledgerId],
-    );
-    const [account] = await manager.query<{ code: string }[]>(`SELECT "code" FROM "accounts" WHERE "id" = $1`, [asset.assetAccountId]);
-    if (toCents(Number(debited)) <= 0) {
-      throw new BadRequestError('fixed_assets.capitalization_source_not_on_account', { source: label, account: account?.code ?? '' });
-    }
-    const [{ registered }] = await manager.query<{ registered: string }[]>(
-      `SELECT COALESCE(SUM(fa."cost"), 0)::text AS registered
-         FROM "fixed_asset" fa
-         LEFT JOIN "vendor_bills" b ON b."id" = fa."vendor_bill_id"
-        WHERE fa."organization_id" = $1 AND fa."id" <> $2 AND fa."asset_account_id" = $3
-          AND ((fa."capitalization_method" = 'VENDOR_BILL' AND b."journal_entry_id" = $4)
-            OR (fa."capitalization_method" = 'JOURNAL_ENTRY' AND fa."capitalization_entry_id" = $4))`,
-      [asset.organizationId, asset.id ?? '00000000-0000-0000-0000-000000000000', asset.assetAccountId, entryId],
-    );
-    const available = roundAmount(Number(debited) - Number(registered));
-    if (toCents(asset.cost) > toCents(available)) {
-      throw new ConflictError('fixed_assets.capitalization_exceeds_source', {
-        source: label,
-        account: account?.code ?? '',
-        available: Math.max(0, available),
-      });
-    }
-  }
-
-  /** The acquisition, posted by the register: the cost in, the opening depreciation with it, the rest against `offsetAccountId`. */
+  /** The acquisition, posted by the register: `cost` in, the opening depreciation with it, the rest against `offsetAccountId`. */
   private async postAcquisition(
     manager: EntityManager,
     asset: FixedAsset,
+    cost: number,
     offsetAccountId: string,
     date: IsoDate,
     actorUserId: string | null,
@@ -595,11 +679,11 @@ export class FixedAssetCapitalizationService {
       ...(originDate ? { originDate } : {}),
       valuations: [{ ledgerId: ledger.id, debit, credit }],
     });
-    const lines: CreateJournalEntryLineDto[] = [line(asset.assetAccountId, roundAmount(asset.cost), 0, words.cost, acquired)];
+    const lines: CreateJournalEntryLineDto[] = [line(asset.assetAccountId, roundAmount(cost), 0, words.cost, acquired)];
     if (opening > 0 && asset.accumulatedDepreciationAccountId) {
       lines.push(line(asset.accumulatedDepreciationAccountId, 0, opening, words.accumulated, acquired));
     }
-    const net = roundAmount(asset.cost - opening);
+    const net = roundAmount(cost - opening);
     if (net > 0) lines.push(line(offsetAccountId, 0, net, words.offset));
     return this.assetPosting.createWithManager(
       manager,
@@ -669,36 +753,61 @@ const COST_ACCOUNTS_SQL = `
       OR (a."type" = 'ASSET' AND a."category" = 'NON_CURRENT_ASSET' AND a."nature" = 'DEBIT' AND a."isPostable" AND a."isActive"))`;
 
 /**
- * Every asset acquired by `$2`, with the entry it names as its source — its own acquisition, or its
- * bill's or entry's — and, when that source is not in the ledger that day, why. `standing`: not
- * disposed of by then. `charged`: each asset's depreciation in the ledger by then, on its entries'
- * dates — a month charged before its bill arrived counts from its month.
+ * Every cost that entered the register, with what brought it into the ledger (`$1` the company):
+ * each asset's own — its cost less what later additions brought — and each addition not voided, for
+ * its own amount (FINB-16). `entry_id` is the entry it names: the bill's, the entry itself, or the
+ * acquisition or the addition the register posted. With `byDay`, only what was capitalized by `$2`.
+ */
+function capitalizationsSql(byDay: boolean): string {
+  return `
+    SELECT fa."id" AS asset_id, NULL::uuid AS event_id, 'ASSET' AS kind, fa."acquisition_date" AS date,
+           fa."cost" - COALESCE(ad.total, 0) AS amount, fa."opening_accumulated_depreciation" AS opening,
+           fa."capitalization_method" AS method,
+           CASE WHEN fa."capitalization_method" = 'VENDOR_BILL' THEN b."journal_entry_id" ELSE fa."capitalization_entry_id" END AS entry_id,
+           fa."asset_account_id" AS account_id, fa."accumulated_depreciation_account_id" AS accumulated_account_id
+      FROM "fixed_asset" fa
+      LEFT JOIN "vendor_bills" b ON b."id" = fa."vendor_bill_id" AND fa."capitalization_method" = 'VENDOR_BILL'
+      LEFT JOIN (SELECT "fixed_asset_id", SUM("amount") AS total FROM "fixed_asset_events"
+                  WHERE "organization_id" = $1 AND "type" = 'ADDITION' AND "voided_at" IS NULL GROUP BY "fixed_asset_id") ad
+        ON ad."fixed_asset_id" = fa."id"
+     WHERE fa."organization_id" = $1${byDay ? ` AND fa."acquisition_date" <= $2::date` : ''}
+    UNION ALL
+    SELECT e."fixed_asset_id", e."id", 'ADDITION', e."date", e."amount", 0, e."capitalization_method",
+           CASE e."capitalization_method" WHEN 'VENDOR_BILL' THEN eb."journal_entry_id" WHEN 'JOURNAL_ENTRY' THEN e."source_entry_id" ELSE e."journal_entry_id" END,
+           e."account_id", fa."accumulated_depreciation_account_id"
+      FROM "fixed_asset_events" e
+      JOIN "fixed_asset" fa ON fa."id" = e."fixed_asset_id"
+      LEFT JOIN "vendor_bills" eb ON eb."id" = e."vendor_bill_id"
+     WHERE e."organization_id" = $1 AND e."type" = 'ADDITION' AND e."voided_at" IS NULL${byDay ? ` AND e."date" <= $2::date` : ''}`;
+}
+
+/**
+ * The register on `$2` (`$1` the company). `held`: every asset acquired by then, `standing` if not
+ * disposed of. `classified`: each of their capitalizations — the asset's own, each addition — with
+ * the entry it names and, when that source is not in the ledger that day, why. `charged`: each
+ * asset's depreciation in the ledger by then, on its entries' dates — a month charged before its
+ * bill arrived counts from its month. `impaired`: its impairment by then, net of reversals, on the
+ * account each event credited.
  */
 const ASSETS_AS_OF = `
-  WITH source AS (
-    SELECT fa."id", fa."number", fa."name", fa."cost", fa."opening_accumulated_depreciation", fa."acquisition_date", fa."disposal_date",
-           fa."asset_account_id", fa."accumulated_depreciation_account_id", fa."capitalization_method",
-           COALESCE(ce."id", be."id") AS entry_id,
-           COALESCE(ce."entry_number", be."entry_number") AS entry_number,
-           COALESCE(ce."date", be."date") AS entry_date,
-           COALESCE(ce."status", be."status") IN ${LEDGER_STATUSES_SQL} AS entry_posted
+  WITH held AS (
+    SELECT fa."id", fa."number", fa."name", fa."disposal_date", fa."asset_account_id", fa."accumulated_depreciation_account_id",
+           fa."opening_accumulated_depreciation", (fa."disposal_date" IS NULL OR fa."disposal_date" > $2::date) AS standing
       FROM "fixed_asset" fa
-      LEFT JOIN "journal_entries" ce ON ce."id" = fa."capitalization_entry_id"
-      LEFT JOIN "vendor_bills" b ON b."id" = fa."vendor_bill_id" AND fa."capitalization_method" = 'VENDOR_BILL'
-      LEFT JOIN "journal_entries" be ON be."id" = b."journal_entry_id"
      WHERE fa."organization_id" = $1 AND fa."acquisition_date" <= $2::date
   ),
   classified AS (
-    SELECT s.*,
-           (s."disposal_date" IS NULL OR s."disposal_date" > $2::date) AS standing,
+    SELECT c.*, h."number", h."name", h.standing, h."disposal_date", je."entry_number", je."date" AS entry_date,
            CASE
-             WHEN s."capitalization_method" = 'UNLINKED' THEN 'NEVER_LINKED'
-             WHEN s.entry_id IS NULL OR NOT COALESCE(s.entry_posted, false) THEN 'SOURCE_NOT_POSTED'
+             WHEN c.method = 'UNLINKED' THEN 'NEVER_LINKED'
+             WHEN c.entry_id IS NULL OR je."id" IS NULL OR je."status" NOT IN ${LEDGER_STATUSES_SQL} THEN 'SOURCE_NOT_POSTED'
              WHEN EXISTS (SELECT 1 FROM "journal_entries" r
-                           WHERE r."reverses_entry_id" = s.entry_id AND r."date" <= $2::date AND r."status" IN ${LEDGER_STATUSES_SQL}) THEN 'SOURCE_REVERSED'
-             WHEN s.entry_date > $2::date THEN 'SOURCE_LATER'
+                           WHERE r."reverses_entry_id" = c.entry_id AND r."date" <= $2::date AND r."status" IN ${LEDGER_STATUSES_SQL}) THEN 'SOURCE_REVERSED'
+             WHEN je."date" > $2::date THEN 'SOURCE_LATER'
            END AS unlinked_reason
-      FROM source s
+      FROM (${capitalizationsSql(true)}) c
+      JOIN held h ON h."id" = c.asset_id
+      LEFT JOIN "journal_entries" je ON je."id" = c.entry_id
   ),
   charged AS (
     SELECT d."fixed_asset_id", SUM(d."amount") AS amount
@@ -706,6 +815,12 @@ const ASSETS_AS_OF = `
       JOIN "journal_entries" e ON e."id" = d."journal_entry_id"
      WHERE d."organization_id" = $1 AND e."date" <= $2::date AND e."status" IN ${LEDGER_STATUSES_SQL}
      GROUP BY d."fixed_asset_id"
+  ),
+  impaired AS (
+    SELECT e."fixed_asset_id", e."account_id", SUM(CASE e."type" WHEN 'IMPAIRMENT' THEN e."amount" ELSE -e."amount" END) AS amount
+      FROM "fixed_asset_events" e
+     WHERE e."organization_id" = $1 AND e."type" IN ('IMPAIRMENT', 'IMPAIRMENT_REVERSAL') AND e."voided_at" IS NULL AND e."date" <= $2::date
+     GROUP BY e."fixed_asset_id", e."account_id"
   )`;
 
 /**
@@ -713,12 +828,13 @@ const ASSETS_AS_OF = `
  * entry and account by account, in debit terms — and what of each no asset is behind (`amount`):
  *
  *  - the register's own accounting is traced by construction: each asset's current acquisition,
- *    its disposal, its depreciation runs, and the reversal of any of them;
- *  - a bill or an entry still in the ledger is traced for what the assets acquired by then
- *    registered from it — their cost on the asset account, their opening depreciation on the
+ *    its events not voided, its disposal, its depreciation runs, and the reversal of any of them;
+ *  - a bill or an entry still in the ledger is traced for what was capitalized from it by then —
+ *    an asset's cost or an addition's on the asset account, an asset's opening depreciation on the
  *    accumulated one;
  *  - an entry reversed by then is nobody's source: it and its reversal cancel;
- *  - anything else — an acquisition replaced since, a purchase nobody registered — is untraced.
+ *  - anything else — an acquisition replaced since, an event voided, a purchase nobody registered —
+ *    is untraced.
  */
 const MOVEMENT_AS_OF = `
   WITH lines AS (
@@ -737,22 +853,19 @@ const MOVEMENT_AS_OF = `
      WHERE r."organization_id" = $1 AND r."reverses_entry_id" IN (SELECT entry_id FROM lines)
        AND r."date" <= $2::date AND r."status" IN ${LEDGER_STATUSES_SQL}
   ),
-  acquisitions AS (
+  posted_by_register AS (
     SELECT fa."capitalization_entry_id" AS "id" FROM "fixed_asset" fa
      WHERE fa."organization_id" = $1 AND fa."capitalization_method" = 'POSTED' AND fa."capitalization_entry_id" IS NOT NULL
+    UNION
+    SELECT e."journal_entry_id" FROM "fixed_asset_events" e
+     WHERE e."organization_id" = $1 AND e."voided_at" IS NULL AND e."journal_entry_id" IS NOT NULL
   ),
   registered AS (
     SELECT x.entry_id, x.account_id, SUM(x.amount) AS amount FROM (
-      SELECT COALESCE(fa."capitalization_entry_id", b."journal_entry_id") AS entry_id, fa."asset_account_id" AS account_id, fa."cost" AS amount
-        FROM "fixed_asset" fa
-        LEFT JOIN "vendor_bills" b ON b."id" = fa."vendor_bill_id" AND fa."capitalization_method" = 'VENDOR_BILL'
-       WHERE fa."organization_id" = $1 AND fa."capitalization_method" IN ('VENDOR_BILL', 'JOURNAL_ENTRY') AND fa."acquisition_date" <= $2::date
+      SELECT c.entry_id, c.account_id, c.amount FROM (${capitalizationsSql(true)}) c WHERE c.method IN ('VENDOR_BILL', 'JOURNAL_ENTRY')
       UNION ALL
-      SELECT COALESCE(fa."capitalization_entry_id", b."journal_entry_id"), fa."accumulated_depreciation_account_id", -fa."opening_accumulated_depreciation"
-        FROM "fixed_asset" fa
-        LEFT JOIN "vendor_bills" b ON b."id" = fa."vendor_bill_id" AND fa."capitalization_method" = 'VENDOR_BILL'
-       WHERE fa."organization_id" = $1 AND fa."capitalization_method" IN ('VENDOR_BILL', 'JOURNAL_ENTRY') AND fa."acquisition_date" <= $2::date
-         AND fa."opening_accumulated_depreciation" <> 0
+      SELECT c.entry_id, c.accumulated_account_id, -c.opening FROM (${capitalizationsSql(true)}) c
+       WHERE c.method IN ('VENDOR_BILL', 'JOURNAL_ENTRY') AND c.kind = 'ASSET' AND c.opening <> 0
     ) x
      WHERE x.entry_id IS NOT NULL AND x.account_id IS NOT NULL
      GROUP BY x.entry_id, x.account_id
@@ -761,7 +874,7 @@ const MOVEMENT_AS_OF = `
     SELECT l.*,
            CASE
              WHEN l."system_reason" IN ${TRACED_REASONS_SQL} OR l.reversed_reason IN ${TRACED_REASONS_SQL} THEN 0
-             WHEN l.entry_id IN (SELECT "id" FROM acquisitions) OR l."reverses_entry_id" IN (SELECT "id" FROM acquisitions) THEN 0
+             WHEN l.entry_id IN (SELECT "id" FROM posted_by_register) OR l."reverses_entry_id" IN (SELECT "id" FROM posted_by_register) THEN 0
              WHEN l.entry_id IN (SELECT "id" FROM reversed) THEN l.net
              ELSE l.net - COALESCE(r.amount, 0)
            END AS amount
@@ -774,14 +887,6 @@ const MOVEMENT_AS_OF = `
  * cent, and neither is listed — listed, they would read as two movements nobody explained.
  */
 const LISTED = `abs(untraced.amount) > 0.004 AND untraced."reverses_entry_id" IS NULL AND untraced.entry_id NOT IN (SELECT "id" FROM reversed)`;
-
-/** The cost registered from each source entry, on each asset account. */
-const REGISTERED_BY_SOURCE_SQL = `
-  SELECT COALESCE(fa."capitalization_entry_id", b."journal_entry_id") AS entry_id, fa."asset_account_id" AS account_id, SUM(fa."cost") AS registered
-    FROM "fixed_asset" fa
-    LEFT JOIN "vendor_bills" b ON b."id" = fa."vendor_bill_id" AND fa."capitalization_method" = 'VENDOR_BILL'
-   WHERE fa."organization_id" = $1 AND fa."capitalization_method" IN ('VENDOR_BILL', 'JOURNAL_ENTRY')
-   GROUP BY 1, 2`;
 
 function amount(value: unknown): number {
   return roundAmount(Number(value ?? 0)) || 0;

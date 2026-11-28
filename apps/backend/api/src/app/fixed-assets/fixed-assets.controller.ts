@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { FixedAssetsService } from './fixed-assets.service';
 import { DepreciationService } from './depreciation.service';
 import { FixedAssetCategoriesService } from './fixed-asset-categories.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
+import { FixedAssetEventsService } from './fixed-asset-events.service';
 import { TaxBookService } from './tax-book.service';
 import { resolvePaging } from '../common/pagination';
 import { DepreciationRunTrigger } from './entities/fixed-asset-depreciation-run.entity';
@@ -17,7 +18,9 @@ import {
   FixedAssetReconciliationListQueryDto,
   FixedAssetReconciliationQueryDto,
   FixedAssetsQueryDto,
+  RecordFixedAssetEventDto,
   TaxDepreciationReportQueryDto,
+  VoidFixedAssetEventDto,
   UpdateFixedAssetDto,
 } from './dto/fixed-asset.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -40,6 +43,7 @@ export class FixedAssetsController {
     private readonly categories: FixedAssetCategoriesService,
     private readonly taxBooks: TaxBookService,
     private readonly capitalization: FixedAssetCapitalizationService,
+    private readonly events: FixedAssetEventsService,
   ) {}
 
   /**
@@ -181,6 +185,42 @@ export class FixedAssetsController {
   @HasPermission(PERMISSIONS.FIXED_ASSETS_MANAGE)
   capitalize(@Param('id', UuidParamPipe) id: string, @Body() dto: CapitalizationDto, @CurrentUser() user: AuthenticatedUser) {
     return this.fixedAssetsService.capitalize(id, dto, user.organizationId, user.id);
+  }
+
+  /** What happened to the asset's value after it was registered: its additions, impairments and their reversals (FINB-16). */
+  @Get(':id/events')
+  @HasPermission(PERMISSIONS.FIXED_ASSETS_VIEW)
+  listEvents(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.events.list(id, user.organizationId);
+  }
+
+  /** What an event would record — the carrying amount before and after, and a reversal's cap —, without recording it. */
+  @Post(':id/events/preview')
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.FIXED_ASSETS_MANAGE)
+  previewEvent(@Param('id', UuidParamPipe) id: string, @Body() dto: RecordFixedAssetEventDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.events.preview(id, dto, user.organizationId);
+  }
+
+  @Post(':id/events')
+  @Idempotent()
+  @HasPermission(PERMISSIONS.FIXED_ASSETS_MANAGE)
+  recordEvent(@Param('id', UuidParamPipe) id: string, @Body() dto: RecordFixedAssetEventDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.events.record(id, dto, user.organizationId, user.id);
+  }
+
+  /** Void the latest event, while nothing was charged after its month: its entry reversed, the asset as it was. */
+  @Post(':id/events/:eventId/void')
+  @Idempotent()
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.FIXED_ASSETS_MANAGE)
+  voidEvent(
+    @Param('id', UuidParamPipe) id: string,
+    @Param('eventId', UuidParamPipe) eventId: string,
+    @Body() dto: VoidFixedAssetEventDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.events.void(id, eventId, dto.reason, user.organizationId, user.id);
   }
 
   @Delete(':id')

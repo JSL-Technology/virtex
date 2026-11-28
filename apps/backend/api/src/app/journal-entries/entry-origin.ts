@@ -48,6 +48,8 @@ const DOCUMENT_ROUTES: Readonly<Record<string, (id: string) => string | null>> =
   'fixed-asset-disposal': (id) => `/accounting/fixed-assets/${id}`,
   // The acquisition the register posted (FINB-15), and its reversal, lead to the asset.
   'fixed-asset-acquisition': (id) => `/accounting/fixed-assets/${id}`,
+  // An event of an asset (FINB-16): its key names the asset, then the event.
+  'fixed-asset-event': (id) => `/accounting/fixed-assets/${id}`,
 };
 
 export function describeEntryOrigin(entry: {

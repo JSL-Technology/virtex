@@ -94,6 +94,10 @@ interface Ref {
   `"accumulated_depreciation" >= 0 AND "accumulated_depreciation" <= "cost" - "residual_value"`,
 )
 @Check(
+  'CHK_fixed_asset_impairment',
+  `"accumulated_impairment" >= 0 AND "accumulated_depreciation" + "accumulated_impairment" <= "cost" - "residual_value"`,
+)
+@Check(
   'CHK_fixed_asset_method',
   `"depreciation_method" IN ('STRAIGHT_LINE', 'DOUBLE_DECLINING_BALANCE', 'SUM_OF_YEARS_DIGITS', 'DECLINING_BALANCE')`,
 )
@@ -206,6 +210,20 @@ export class FixedAsset {
   openingAccumulatedDepreciation: number;
 
   /**
+   * What impairments wrote the asset down by, less what their reversals wrote back (IAS 36) —
+   * apart from its depreciation, as the notes to the statements show them. The carrying amount is
+   * its cost less both; the depreciation after an impairment is charged on what is left.
+   */
+  @Column('decimal', {
+    name: 'accumulated_impairment',
+    precision: 18,
+    scale: 2,
+    default: 0,
+    transformer: numericTransformerNotNull,
+  })
+  accumulatedImpairment: number;
+
+  /**
    * The last month this asset has been depreciated through, as its last day.
    *
    * Nothing recorded this once, so the depreciation run had no way to tell what it had already
@@ -236,6 +254,14 @@ export class FixedAsset {
     foreignKeyConstraintName: 'FK_fixed_asset_accumulated_account',
   })
   accumulatedDepreciationAccount?: Ref | null;
+
+  /** The contra account an impairment is credited to; the accumulated depreciation one when null. */
+  @Column({ name: 'impairment_account_id', type: 'uuid', nullable: true })
+  impairmentAccountId: string | null;
+
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'impairment_account_id', foreignKeyConstraintName: 'FK_fixed_asset_impairment_account' })
+  impairmentAccount?: Ref | null;
 
   /**
    * The expense each month's charge is debited to. Null falls back to the company's default —

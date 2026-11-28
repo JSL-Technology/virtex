@@ -15,6 +15,8 @@ export const REGISTER_REASON = {
   depreciationRun: 'depreciation-run',
   /** The months a disposal's own run charged before the asset left. */
   disposalRun: 'asset-disposal',
+  /** An event of the asset (FINB-16): an addition posted here, an impairment, its reversal, a void of one. */
+  event: 'fixed-asset-event',
 } as const;
 
 export type RegisterReason = (typeof REGISTER_REASON)[keyof typeof REGISTER_REASON];
@@ -24,7 +26,8 @@ export const REGISTER_REASONS: readonly RegisterReason[] = Object.values(REGISTE
 
 /**
  * The register's entries traced whatever asset they name: its disposals and its depreciation. An
- * acquisition is traced only while it is its asset's current one — one replaced since is not.
+ * acquisition is traced only while it is its asset's current one — one replaced since is not —,
+ * and an event's entry only while the event stands: one voided since is not.
  */
 export const TRACED_REASONS: readonly RegisterReason[] = [REGISTER_REASON.disposal, REGISTER_REASON.depreciationRun, REGISTER_REASON.disposalRun];
 

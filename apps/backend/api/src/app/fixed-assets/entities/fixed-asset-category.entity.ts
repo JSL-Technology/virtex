@@ -102,6 +102,14 @@ export class FixedAssetCategory {
   @JoinColumn({ name: 'accumulated_depreciation_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_accumulated_account' })
   accumulatedDepreciationAccount?: Ref | null;
 
+  /** Where its assets' impairments are credited; their accumulated depreciation account when null. */
+  @Column({ name: 'impairment_account_id', type: 'uuid', nullable: true })
+  impairmentAccountId: string | null;
+
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'impairment_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_impairment_account' })
+  impairmentAccount?: Ref | null;
+
   @Column({ name: 'depreciation_expense_account_id', type: 'uuid', nullable: true })
   depreciationExpenseAccountId: string | null;
 

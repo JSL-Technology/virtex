@@ -1964,10 +1964,15 @@ export class AccountsPayableService {
       // A bill fixed assets were capitalized from (audit 2026-11-07, FINB-15): voiding it would take
       // their cost out of the ledger while the register kept them — or, for one already sold, take
       // it out twice. The assets are deleted, or linked to what really brought them in, first.
+      // An asset capitalized from it, or a later cost added to one from it (FINB-16).
       const capitalized: Array<{ number: string }> = await manager.query(
-        `SELECT "number" FROM "fixed_asset"
-          WHERE "vendor_bill_id" = $1 AND "organization_id" = $2 AND "capitalization_method" = 'VENDOR_BILL'
-          ORDER BY "number"`,
+        `SELECT DISTINCT fa."number" FROM "fixed_asset" fa
+          WHERE fa."organization_id" = $2
+            AND ((fa."vendor_bill_id" = $1 AND fa."capitalization_method" = 'VENDOR_BILL')
+              OR EXISTS (SELECT 1 FROM "fixed_asset_events" e
+                          WHERE e."fixed_asset_id" = fa."id" AND e."organization_id" = $2 AND e."type" = 'ADDITION'
+                            AND e."voided_at" IS NULL AND e."vendor_bill_id" = $1))
+          ORDER BY fa."number"`,
         [id, organizationId],
       );
       if (capitalized.length > 0) {

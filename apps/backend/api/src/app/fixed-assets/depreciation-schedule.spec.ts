@@ -385,5 +385,57 @@ describe('depreciation conventions', () => {
       expect(cents(april.filter((row) => row.periodEnd >= '2026-04-30' && row.periodEnd <= '2027-03-31').map((row) => row.amount))).toBe(3_500);
     });
   });
+
+  describe('after an event of the register (FINB-16): a later cost, an impairment', () => {
+    // 12 000 over 24 months, 500 a month; twelve months charged by the end of the first year.
+    const halfway = (overrides: Partial<DepreciableAsset> = {}) =>
+      asset({ cost: 12_000, usefulLifeMonths: 24, inServiceDate: '2026-01-01', accumulatedDepreciation: 6_000, depreciatedThrough: '2026-12-31', ...overrides });
+
+    it('an impairment is never depreciated: what is left after it is spread over the life that remains (IAS 36.63)', () => {
+      // Written down by 2 400 to 3 600: 300 a month for the twelve months left, not 500.
+      const schedule = remainingSchedule(halfway({ accumulatedImpairment: 2_400 }));
+      expect(schedule).toHaveLength(12);
+      expect(schedule.every((row) => row.amount === 300)).toBe(true);
+      expect(cents(schedule.map((row) => row.amount))).toBe(3_600);
+      // The carrying amount reads net of it, and ends at the residual value.
+      expect(schedule[0]).toMatchObject({ accumulatedAfter: 6_300, bookValueAfter: 3_300 });
+      expect(schedule.at(-1)).toMatchObject({ accumulatedAfter: 9_600, bookValueAfter: 0 });
+    });
+
+    it('a later cost is depreciated from the next month over what remains — or the life it extends to', () => {
+      // 2 400 added: (6 000 + 2 400) over the twelve months left is 700 a month.
+      expect(remainingSchedule(halfway({ cost: 14_400 })).map((row) => row.amount)).toEqual(Array(12).fill(700));
+      // Extending the life by twelve months: 8 400 over twenty-four, 350 a month.
+      const extended = remainingSchedule(halfway({ cost: 14_400, usefulLifeMonths: 36 }));
+      expect(extended).toHaveLength(24);
+      expect(extended.every((row) => row.amount === 350)).toBe(true);
+    });
+
+    it('the sum of the years\' digits starts its years again from what is left, instead of leaving the difference for the last month', () => {
+      const digits = { depreciationMethod: DepreciationMethod.SUM_OF_YEARS_DIGITS };
+      // On schedule: the first year of two takes 2/3 of 12 000.
+      const onSchedule = remainingSchedule(asset({ cost: 12_000, usefulLifeMonths: 24, inServiceDate: '2026-01-01', ...digits }));
+      expect(cents(onSchedule.slice(0, 12).map((row) => row.amount))).toBe(8_000);
+      // A year in, 2 000 added: the 6 000 left are weighed over the year that remains — evenly, as
+      // a one-year life is — with no spike in the last month.
+      const added = remainingSchedule(asset({ cost: 14_000, usefulLifeMonths: 24, inServiceDate: '2026-01-01', accumulatedDepreciation: 8_000, depreciatedThrough: '2026-12-31', ...digits }));
+      expect(added).toHaveLength(12);
+      expect(cents(added.map((row) => row.amount))).toBe(6_000);
+      expect(Math.max(...added.map((row) => row.amount)) - Math.min(...added.map((row) => row.amount))).toBeLessThanOrEqual(0.01);
+      // Impaired by 3 000 instead: the 1 000 left over the same year.
+      const impaired = remainingSchedule(asset({ cost: 12_000, usefulLifeMonths: 24, inServiceDate: '2026-01-01', accumulatedDepreciation: 8_000, accumulatedImpairment: 3_000, depreciatedThrough: '2026-12-31', ...digits }));
+      expect(cents(impaired.map((row) => row.amount))).toBe(1_000);
+    });
+
+    it('the double declining balance runs on the carrying amount net of the impairment', () => {
+      const ddb = { depreciationMethod: DepreciationMethod.DOUBLE_DECLINING_BALANCE, cost: 10_000, usefulLifeMonths: 60, inServiceDate: '2026-01-01' };
+      const plain = remainingSchedule(asset({ ...ddb, accumulatedDepreciation: 2_000, depreciatedThrough: '2026-12-31' }));
+      const impaired = remainingSchedule(asset({ ...ddb, accumulatedDepreciation: 2_000, accumulatedImpairment: 4_000, depreciatedThrough: '2026-12-31' }));
+      // Twice the straight-line rate on 8 000, then on 4 000: half the charge.
+      expect(plain[0].amount).toBeCloseTo((8_000 * 2) / 60, 2);
+      expect(impaired[0].amount).toBeCloseTo((4_000 * 2) / 60, 2);
+      expect(cents(impaired.map((row) => row.amount))).toBe(4_000);
+    });
+  });
 });
 

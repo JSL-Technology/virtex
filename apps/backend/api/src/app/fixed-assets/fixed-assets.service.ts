@@ -153,6 +153,7 @@ export class FixedAssetsService {
         // Null charges the company's default at each run, so it follows a change of that default.
         depreciationExpenseAccountId:
           dto.depreciationExpenseAccountId !== undefined ? dto.depreciationExpenseAccountId : (category?.depreciationExpenseAccountId ?? null),
+        impairmentAccountId: dto.impairmentAccountId !== undefined ? dto.impairmentAccountId : (category?.impairmentAccountId ?? null),
         vendorBillId: null as string | null,
         openingAccumulatedDepreciation: roundAmount(dto.openingAccumulatedDepreciation ?? 0),
       };
@@ -313,7 +314,12 @@ export class FixedAssetsService {
         throw new ConflictError('fixed_assets.asset_retired_cannot_edit', { number: asset.number });
       }
 
-      const charged = await this.chargedMonths(manager, organizationId, id);
+      // A month charged in either book, or an event of the asset, fixed what it is valued on: an
+      // addition and an impairment were measured against it.
+      const charged = (await this.chargedMonths(manager, organizationId, id)) + (await this.eventCount(manager, organizationId, id));
+      if (dto.impairmentAccountId !== undefined && dto.impairmentAccountId !== asset.impairmentAccountId && (await this.impaired(manager, organizationId, id))) {
+        throw new ConflictError('fixed_assets.impairment_account_locked', { number: asset.number });
+      }
       if (charged > 0) {
         const locked = VALUATION_FIELDS.filter((field) => dto[field] !== undefined && !sameValue(asset, field, dto));
         if (locked.length > 0) {
@@ -356,6 +362,7 @@ export class FixedAssetsService {
         accumulatedDepreciationAccountId: dto.accumulatedDepreciationAccountId ?? asset.accumulatedDepreciationAccountId,
         depreciationExpenseAccountId:
           dto.depreciationExpenseAccountId !== undefined ? dto.depreciationExpenseAccountId : asset.depreciationExpenseAccountId,
+        impairmentAccountId: dto.impairmentAccountId !== undefined ? dto.impairmentAccountId : asset.impairmentAccountId,
         vendorBillId: asset.vendorBillId,
         openingAccumulatedDepreciation:
           dto.openingAccumulatedDepreciation !== undefined
@@ -452,7 +459,7 @@ export class FixedAssetsService {
     await this.dataSource.transaction(async (manager) => {
       const asset = await manager.findOne(FixedAsset, { where: { id, organizationId }, lock: { mode: 'pessimistic_write' } });
       if (!asset) throw new NotFoundError('fixed_assets.fixed_asset_id_not_found', { id });
-      const charged = await this.chargedMonths(manager, organizationId, id);
+      const charged = (await this.chargedMonths(manager, organizationId, id)) + (await this.eventCount(manager, organizationId, id));
       if (charged > 0 || asset.status !== FixedAssetStatus.IN_USE) {
         throw new ConflictError('fixed_assets.asset_in_books_dispose_instead', { name: asset.name });
       }
@@ -507,7 +514,9 @@ export class FixedAssetsService {
       const depreciation = await this.depreciation.prepareDisposal(manager, asset, dto.disposalDate, actorUserId);
       const stub = depreciation.stub;
       const accumulatedOnTheDay = roundAmount(asset.accumulatedDepreciation + (stub?.amount ?? 0));
-      const carrying = roundAmount(asset.cost - accumulatedOnTheDay);
+      // What impairments wrote it down by leaves with it (IAS 36): its carrying amount is net of it.
+      const impairment = roundAmount(asset.accumulatedImpairment ?? 0);
+      const carrying = roundAmount(asset.cost - accumulatedOnTheDay - impairment);
       const result = roundAmount(salePrice - carrying);
 
       if (result > 0 && !dto.gainOnDisposalAccountId) throw new BadRequestError('fixed_assets.gain_account_required');
@@ -525,6 +534,7 @@ export class FixedAssetsService {
         header: { key: 'ledger.fixed_asset.disposal_entry', params: { asset: label, reason: dto.disposalReason } },
         proceeds: { key: 'ledger.fixed_asset.sale_proceeds', params: { asset: label } },
         accumulated: { key: 'ledger.fixed_asset.accumulated_reversal', params: { asset: label } },
+        impairment: { key: 'ledger.fixed_asset.impairment_reversal_on_disposal', params: { asset: label } },
         cost: { key: 'ledger.fixed_asset.cost_reversal', params: { asset: label } },
         gain: { key: 'ledger.fixed_asset.gain', params: { asset: label } },
         loss: { key: 'ledger.fixed_asset.loss', params: { asset: label } },
@@ -555,6 +565,9 @@ export class FixedAssetsService {
       if (accumulatedOnTheDay > 0) {
         lines.push(line(asset.accumulatedDepreciationAccountId, accumulatedOnTheDay, 0, words.accumulated, acquired));
       }
+      if (impairment > 0) {
+        lines.push(line(asset.impairmentAccountId ?? asset.accumulatedDepreciationAccountId, impairment, 0, words.impairment, acquired));
+      }
       lines.push(line(asset.assetAccountId, 0, asset.cost, words.cost, acquired));
       if (result > 0) lines.push(line(dto.gainOnDisposalAccountId as string, 0, result, words.gain));
       if (result < 0) lines.push(line(dto.lossOnDisposalAccountId as string, -result, 0, words.loss));
@@ -578,6 +591,25 @@ export class FixedAssetsService {
       asset.disposedByUserId = actorUserId;
       return manager.save(asset);
     });
+  }
+
+  /** The asset's events that stand: additions, impairments, reversals not voided (FINB-16). */
+  private async eventCount(manager: EntityManager, organizationId: string, assetId: string): Promise<number> {
+    const [row] = await manager.query<{ events: number }[]>(
+      `SELECT COUNT(*)::int AS events FROM "fixed_asset_events" WHERE "organization_id" = $1 AND "fixed_asset_id" = $2 AND "voided_at" IS NULL`,
+      [organizationId, assetId],
+    );
+    return Number(row?.events ?? 0);
+  }
+
+  /** Whether an impairment of the asset stands: its account is then fixed — the disposal debits it. */
+  private async impaired(manager: EntityManager, organizationId: string, assetId: string): Promise<boolean> {
+    const [row] = await manager.query<{ impaired: boolean }[]>(
+      `SELECT EXISTS (SELECT 1 FROM "fixed_asset_events" WHERE "organization_id" = $1 AND "fixed_asset_id" = $2
+                        AND "type" IN ('IMPAIRMENT', 'IMPAIRMENT_REVERSAL') AND "voided_at" IS NULL) AS impaired`,
+      [organizationId, assetId],
+    );
+    return Boolean(row?.impaired);
   }
 
   /** Months charged for the asset in either book: the accounting one and its tax book. */
@@ -670,6 +702,7 @@ export class FixedAssetsService {
       assetAccountId: string | null;
       accumulatedDepreciationAccountId: string | null;
       depreciationExpenseAccountId: string | null;
+      impairmentAccountId?: string | null;
       branchId: string | null;
       vendorBillId: string | null;
     },
@@ -678,6 +711,7 @@ export class FixedAssetsService {
       values.assetAccountId,
       values.accumulatedDepreciationAccountId,
       values.depreciationExpenseAccountId,
+      values.impairmentAccountId ?? null,
     ]) {
       if (accountId) await assertPostableAccount(manager, organizationId, accountId);
     }

@@ -14,6 +14,16 @@
     "en": "Name the asset account and the accumulated depreciation account.",
     "pt": "Indique a conta do ativo e a de depreciação acumulada."
   },
+  "fixed_assets.addition_amount_required": {
+    "es": "Indica el costo de la mejora.",
+    "en": "State the cost of the addition.",
+    "pt": "Informe o custo da melhoria."
+  },
+  "fixed_assets.addition_extension_invalid": {
+    "es": "La ampliación de la vida útil son meses enteros, cero o más.",
+    "en": "The extension of the useful life is whole months, zero or more.",
+    "pt": "A extensão da vida útil são meses inteiros, zero ou mais."
+  },
   "fixed_assets.asset_in_books_dispose_instead": {
     "es": "«{{name}}» ya está en los libros (tiene depreciación contabilizada o fue dado de baja), así que no se elimina: el mayor conserva su costo y su depreciación acumulada. Regístralo como baja o venta para retirarlo.",
     "en": "“{{name}}” is already in the books (it has posted depreciation or has been retired), so it cannot be deleted: the ledger still holds its cost and accumulated depreciation. Record a disposal or sale to retire it.",
@@ -759,6 +769,66 @@
     "en": "run",
     "pt": "execução"
   },
+  "fixed_assets.event_already_voided": {
+    "es": "Ese evento del activo {{number}} ya se anuló.",
+    "en": "That event of asset {{number}} has already been voided.",
+    "pt": "Esse evento do ativo {{number}} já foi anulado."
+  },
+  "fixed_assets.event_asset_retired": {
+    "es": "El activo {{number}} ya se dio de baja: no admite mejoras, deterioros ni anulaciones.",
+    "en": "Asset {{number}} has been retired: it takes no additions, impairments or voids.",
+    "pt": "O ativo {{number}} já foi baixado: não aceita melhorias, perdas por redução ao valor recuperável nem anulações."
+  },
+  "fixed_assets.event_before_service": {
+    "es": "La fecha no puede ser anterior al {{date}}.",
+    "en": "The date cannot be before {{date}}.",
+    "pt": "A data não pode ser anterior a {{date}}."
+  },
+  "fixed_assets.event_counter_is_register_account": {
+    "es": "La contrapartida no puede ser la cuenta del activo, de su depreciación acumulada ni de su deterioro.",
+    "en": "The counter account cannot be the asset's account, its accumulated depreciation account or its impairment account.",
+    "pt": "A contrapartida não pode ser a conta do ativo, da sua depreciação acumulada nem da sua perda por redução."
+  },
+  "fixed_assets.event_depreciation_due": {
+    "es": "Deprecia antes el activo {{number}} hasta el {{through}}: el evento se mide sobre el valor en libros que encuentra.",
+    "en": "Depreciate asset {{number}} through {{through}} first: the event is measured on the carrying amount it finds.",
+    "pt": "Deprecie antes o ativo {{number}} até {{through}}: o evento é medido sobre o valor contábil que encontra."
+  },
+  "fixed_assets.event_in_future": {
+    "es": "Un evento no puede tener fecha posterior a hoy ({{today}}).",
+    "en": "An event cannot be dated after today ({{today}}).",
+    "pt": "Um evento não pode ter data posterior a hoje ({{today}})."
+  },
+  "fixed_assets.event_month_charged": {
+    "es": "El activo {{number}} ya se depreció hasta el {{through}}: el evento debe caer en un mes posterior.",
+    "en": "Asset {{number}} has been depreciated through {{through}}: the event must fall in a later month.",
+    "pt": "O ativo {{number}} já foi depreciado até {{through}}: o evento deve cair em um mês posterior."
+  },
+  "fixed_assets.event_not_found": {
+    "es": "No se encontró el evento {{id}}.",
+    "en": "Event {{id}} was not found.",
+    "pt": "O evento {{id}} não foi encontrado."
+  },
+  "fixed_assets.event_not_latest": {
+    "es": "Solo se anula el último evento del activo {{number}}: anula antes los posteriores.",
+    "en": "Only the latest event of asset {{number}} can be voided: void the later ones first.",
+    "pt": "Só se anula o último evento do ativo {{number}}: anule antes os posteriores."
+  },
+  "fixed_assets.event_reason_required": {
+    "es": "Di por qué: queda en el registro del activo.",
+    "en": "Say why: it stays on the asset's record.",
+    "pt": "Diga por quê: fica no registro do ativo."
+  },
+  "fixed_assets.event_type_unknown": {
+    "es": "Ese tipo de evento no existe: mejora, deterioro o reversión del deterioro.",
+    "en": "That kind of event does not exist: addition, impairment or impairment reversal.",
+    "pt": "Esse tipo de evento não existe: melhoria, perda por redução ao valor recuperável ou reversão."
+  },
+  "fixed_assets.event_void_after_depreciation": {
+    "es": "El activo {{number}} ya se depreció hasta el {{through}} con este evento aplicado: ya no se puede anular.",
+    "en": "Asset {{number}} has been depreciated through {{through}} with this event applied: it can no longer be voided.",
+    "pt": "O ativo {{number}} já foi depreciado até {{through}} com este evento aplicado: não pode mais ser anulado."
+  },
   "fixed_assets.fixed_asset_id_not_found": {
     "es": "Activo fijo con ID \"{{id}}\" no encontrado.",
     "en": "Fixed asset \"{{id}}\" was not found.",
@@ -978,6 +1048,36 @@
     "es": "La venta supera el valor en libros: indica la cuenta de ganancia.",
     "en": "The sale exceeds the carrying amount: name the gain account.",
     "pt": "A venda supera o valor contábil: indique a conta de ganho."
+  },
+  "fixed_assets.impairment_account_locked": {
+    "es": "El activo {{number}} tiene deterioro registrado en su cuenta actual: esa cuenta ya no cambia.",
+    "en": "Asset {{number}} has an impairment recorded on its current account: that account no longer changes.",
+    "pt": "O ativo {{number}} tem perda registrada na sua conta atual: essa conta não muda mais."
+  },
+  "fixed_assets.impairment_below_residual": {
+    "es": "El importe recuperable ({{recoverable}}) queda por debajo del valor residual ({{residual}}): revisa con él el valor residual.",
+    "en": "The recoverable amount ({{recoverable}}) is below the residual value ({{residual}}): revise the residual value with it.",
+    "pt": "O valor recuperável ({{recoverable}}) fica abaixo do valor residual ({{residual}}): revise com ele o valor residual."
+  },
+  "fixed_assets.impairment_loss_account_required": {
+    "es": "Elige la cuenta de pérdida por deterioro.",
+    "en": "Choose the impairment loss account.",
+    "pt": "Escolha a conta de perda por redução ao valor recuperável."
+  },
+  "fixed_assets.impairment_not_below_carrying": {
+    "es": "El importe recuperable no está por debajo del valor en libros ({{carrying}}): no hay deterioro.",
+    "en": "The recoverable amount is not below the carrying amount ({{carrying}}): there is no impairment.",
+    "pt": "O valor recuperável não está abaixo do valor contábil ({{carrying}}): não há perda."
+  },
+  "fixed_assets.impairment_residual_above_recoverable": {
+    "es": "El valor residual no puede superar el importe recuperable ({{recoverable}}).",
+    "en": "The residual value cannot exceed the recoverable amount ({{recoverable}}).",
+    "pt": "O valor residual não pode superar o valor recuperável ({{recoverable}})."
+  },
+  "fixed_assets.impairment_residual_invalid": {
+    "es": "El valor residual no puede ser negativo.",
+    "en": "The residual value cannot be negative.",
+    "pt": "O valor residual não pode ser negativo."
   },
   "fixed_assets.in_service_before_acquisition": {
     "es": "La fecha de puesta en servicio no puede ser anterior a la de adquisición.",
@@ -1334,6 +1434,11 @@
     "en": "{{count}} purchase waiting to be registered as an asset",
     "pt": "{{count}} compra pendente de registro como ativo"
   },
+  "fixed_assets.recoverable_amount_required": {
+    "es": "Indica el importe recuperable medido: el mayor de su valor razonable menos los costos de venta y su valor en uso.",
+    "en": "State the recoverable amount measured: the higher of fair value less costs of disposal and value in use.",
+    "pt": "Informe o valor recuperável medido: o maior entre o valor justo menos as despesas de venda e o valor em uso."
+  },
   "fixed_assets.report_period_reversed": {
     "es": "El período termina ({{to}}) antes de empezar ({{from}}).",
     "en": "The period ends ({{to}}) before it starts ({{from}}).",
@@ -1348,6 +1453,26 @@
     "es": "Con ese valor residual, el activo {{number}} quedaría depreciado de más: como máximo puede ser {{maximum}}.",
     "en": "With that residual value, asset {{number}} would be over-depreciated: it can be at most {{maximum}}.",
     "pt": "Com esse valor residual, o ativo {{number}} ficaria depreciado em excesso: no máximo pode ser {{maximum}}."
+  },
+  "fixed_assets.reversal_capped": {
+    "es": "No queda nada que revertir: sin el deterioro el activo valdría {{without}}, y la reversión no puede superarlo.",
+    "en": "There is nothing left to reverse: without the impairment the asset would carry {{without}}, and a reversal cannot exceed it.",
+    "pt": "Não resta nada a reverter: sem a perda o ativo valeria {{without}}, e a reversão não pode superá-lo."
+  },
+  "fixed_assets.reversal_income_account_required": {
+    "es": "Elige la cuenta de ingreso por reversión del deterioro.",
+    "en": "Choose the impairment reversal income account.",
+    "pt": "Escolha a conta de receita pela reversão da perda."
+  },
+  "fixed_assets.reversal_not_above_carrying": {
+    "es": "El importe recuperable no supera el valor en libros ({{carrying}}): no hay nada que revertir.",
+    "en": "The recoverable amount does not exceed the carrying amount ({{carrying}}): there is nothing to reverse.",
+    "pt": "O valor recuperável não supera o valor contábil ({{carrying}}): não há nada a reverter."
+  },
+  "fixed_assets.reversal_without_impairment": {
+    "es": "El activo {{number}} no tiene deterioro que revertir.",
+    "en": "Asset {{number}} has no impairment to reverse.",
+    "pt": "O ativo {{number}} não tem perda a reverter."
   },
   "fixed_assets.run.amount": {
     "es": "Importe",
@@ -1623,6 +1748,11 @@
     "es": "Vendido",
     "en": "Sold",
     "pt": "Vendido"
+  },
+  "fixed_assets.tax_basis_below_deducted": {
+    "es": "La base fiscal del activo {{number}} no puede quedar por debajo de lo ya deducido ({{deducted}}).",
+    "en": "The tax basis of asset {{number}} cannot fall below what was already deducted ({{deducted}}).",
+    "pt": "A base fiscal do ativo {{number}} não pode ficar abaixo do já deduzido ({{deducted}})."
   },
   "fixed_assets.tax_book.basis": {
     "es": "Base fiscal",

@@ -34,6 +34,7 @@ const ACCOUNT_FIELDS = [
   'depreciationExpenseAccountId',
   'gainOnDisposalAccountId',
   'lossOnDisposalAccountId',
+  'impairmentAccountId',
 ] as const;
 
 /**
@@ -104,6 +105,7 @@ export class FixedAssetCategoriesService {
         depreciationExpenseAccountId: dto.depreciationExpenseAccountId ?? null,
         gainOnDisposalAccountId: dto.gainOnDisposalAccountId ?? null,
         lossOnDisposalAccountId: dto.lossOnDisposalAccountId ?? null,
+        impairmentAccountId: dto.impairmentAccountId ?? null,
         isActive: dto.isActive ?? true,
         ...terms,
       });

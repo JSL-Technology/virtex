@@ -1,0 +1,184 @@
+import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
+import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
+
+type Ref = { id: string };
+
+/** What happened to an asset's value after it was registered (audit 2026-11-07, FINB-16). */
+export enum FixedAssetEventType {
+  /** A later cost that is part of the asset (IAS 16.13), depreciated from the next month. */
+  ADDITION = 'ADDITION',
+  /** Written down to its recoverable amount (IAS 36.59). */
+  IMPAIRMENT = 'IMPAIRMENT',
+  /** Written back up, never above its carrying amount had it never been impaired (IAS 36.117). */
+  IMPAIRMENT_REVERSAL = 'IMPAIRMENT_REVERSAL',
+}
+
+/** How an addition's cost entered the ledger: as an acquisition's does (FINB-15). */
+export enum FixedAssetEventCapitalization {
+  VENDOR_BILL = 'VENDOR_BILL',
+  JOURNAL_ENTRY = 'JOURNAL_ENTRY',
+  POSTED = 'POSTED',
+}
+
+/**
+ * An event of an asset: a document of the register, with the entry it posted and the asset as it
+ * stood before it. Never edited: the latest one is voided while nothing was charged after it.
+ */
+@Entity({ name: 'fixed_asset_events' })
+@Index('IDX_fixed_asset_events_asset', ['organizationId', 'fixedAssetId', 'date'])
+@Index('IDX_fixed_asset_events_source_entry', ['sourceEntryId'], { where: `"source_entry_id" IS NOT NULL` })
+@Index('IDX_fixed_asset_events_vendor_bill', ['vendorBillId'], { where: `"vendor_bill_id" IS NOT NULL` })
+@Index('IDX_fixed_asset_events_entry', ['journalEntryId'], { where: `"journal_entry_id" IS NOT NULL` })
+@Check('CHK_fixed_asset_events_type', `"type" IN ('ADDITION', 'IMPAIRMENT', 'IMPAIRMENT_REVERSAL')`)
+@Check(
+  'CHK_fixed_asset_events_amounts',
+  `"amount" > 0 AND ("recoverable_amount" IS NULL OR "recoverable_amount" >= 0)
+          AND "life_extension_months" >= 0 AND "tax_basis_increase" >= 0 AND length(btrim("reason")) > 0`,
+)
+@Check(
+  'CHK_fixed_asset_events_shape',
+  `("type" = 'ADDITION') = ("capitalization_method" IS NOT NULL)
+          AND ("capitalization_method" IS NULL OR "capitalization_method" IN ('VENDOR_BILL', 'JOURNAL_ENTRY', 'POSTED'))
+          AND ((COALESCE("capitalization_method", '') = 'VENDOR_BILL') = ("vendor_bill_id" IS NOT NULL))
+          AND ((COALESCE("capitalization_method", '') = 'JOURNAL_ENTRY') = ("source_entry_id" IS NOT NULL))
+          AND (("type" <> 'ADDITION' OR "capitalization_method" = 'POSTED') = ("journal_entry_id" IS NOT NULL))
+          AND (("type" <> 'ADDITION' OR "capitalization_method" = 'POSTED') = ("counter_account_id" IS NOT NULL))
+          AND (("type" = 'ADDITION') = ("recoverable_amount" IS NULL))
+          AND ("type" = 'ADDITION' OR ("life_extension_months" = 0 AND "tax_basis_increase" = 0))`,
+)
+@Check(
+  'CHK_fixed_asset_events_void',
+  `("voided_at" IS NULL) = ("void_reason" IS NULL)
+          AND ("voided_at" IS NOT NULL OR ("voided_by_user_id" IS NULL AND "void_journal_entry_id" IS NULL))`,
+)
+export class FixedAssetEvent {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ name: 'organization_id', type: 'uuid' })
+  organizationId: string;
+
+  @TenantOwned('FK_fixed_asset_events_organization')
+  organization?: TenantRef;
+
+  @Column({ name: 'fixed_asset_id', type: 'uuid' })
+  fixedAssetId: string;
+
+  // History: the asset is not deleted from under its events.
+  @ManyToOne('FixedAsset', { onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'fixed_asset_id', foreignKeyConstraintName: 'FK_fixed_asset_events_asset' })
+  fixedAsset?: Ref;
+
+  @Column({ type: 'varchar', length: 30 })
+  type: FixedAssetEventType;
+
+  /** The day it happened: in a month not yet charged. */
+  @Column({ type: 'date' })
+  date: string;
+
+  /** The addition's cost, the impairment loss, or what the reversal wrote back. */
+  @Column('decimal', { precision: 18, scale: 2, transformer: numericTransformerNotNull })
+  amount: number;
+
+  /** What an impairment or its reversal was measured against (IAS 36.18). */
+  @Column('decimal', { name: 'recoverable_amount', precision: 18, scale: 2, nullable: true, transformer: numericTransformer })
+  recoverableAmount: number | null;
+
+  /** Months an addition extends the useful life by. */
+  @Column({ name: 'life_extension_months', type: 'int', default: 0 })
+  lifeExtensionMonths: number;
+
+  /** What an addition adds to the tax book's basis. */
+  @Column('decimal', { name: 'tax_basis_increase', precision: 18, scale: 2, default: 0, transformer: numericTransformerNotNull })
+  taxBasisIncrease: number;
+
+  /** The register's account it moves: the asset account for an addition, the impairment one otherwise. */
+  @Column({ name: 'account_id', type: 'uuid' })
+  accountId: string;
+
+  @ManyToOne('Account', { onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'account_id', foreignKeyConstraintName: 'FK_fixed_asset_events_account' })
+  account?: Ref;
+
+  @Column({ name: 'capitalization_method', type: 'varchar', length: 20, nullable: true })
+  capitalizationMethod: FixedAssetEventCapitalization | null;
+
+  @Column({ name: 'vendor_bill_id', type: 'uuid', nullable: true })
+  vendorBillId: string | null;
+
+  @ManyToOne('VendorBill', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'vendor_bill_id', foreignKeyConstraintName: 'FK_fixed_asset_events_vendor_bill' })
+  vendorBill?: Ref | null;
+
+  /** The entry already in the books an addition came in by. */
+  @Column({ name: 'source_entry_id', type: 'uuid', nullable: true })
+  sourceEntryId: string | null;
+
+  @ManyToOne('JournalEntry', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'source_entry_id', foreignKeyConstraintName: 'FK_fixed_asset_events_source_entry' })
+  sourceEntry?: Ref | null;
+
+  /** What the entry this posts is balanced against: the offset, the loss, the income. */
+  @Column({ name: 'counter_account_id', type: 'uuid', nullable: true })
+  counterAccountId: string | null;
+
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'counter_account_id', foreignKeyConstraintName: 'FK_fixed_asset_events_counter_account' })
+  counterAccount?: Ref | null;
+
+  /** The entry the register posted for it. */
+  @Column({ name: 'journal_entry_id', type: 'uuid', nullable: true })
+  journalEntryId: string | null;
+
+  @ManyToOne('JournalEntry', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'journal_entry_id', foreignKeyConstraintName: 'FK_fixed_asset_events_entry' })
+  journalEntry?: Ref | null;
+
+  // The asset as it stood before the event: what a void puts back, and the record of it.
+  @Column('decimal', { name: 'cost_before', precision: 18, scale: 2, transformer: numericTransformerNotNull })
+  costBefore: number;
+
+  @Column('decimal', { name: 'accumulated_before', precision: 18, scale: 2, transformer: numericTransformerNotNull })
+  accumulatedBefore: number;
+
+  @Column('decimal', { name: 'impairment_before', precision: 18, scale: 2, transformer: numericTransformerNotNull })
+  impairmentBefore: number;
+
+  @Column('decimal', { name: 'residual_before', precision: 18, scale: 2, transformer: numericTransformerNotNull })
+  residualBefore: number;
+
+  @Column('decimal', { name: 'residual_after', precision: 18, scale: 2, transformer: numericTransformerNotNull })
+  residualAfter: number;
+
+  @Column({ name: 'life_before', type: 'int' })
+  lifeBefore: number;
+
+  @Column('decimal', { name: 'carrying_after', precision: 18, scale: 2, transformer: numericTransformerNotNull })
+  carryingAfter: number;
+
+  @Column({ type: 'text' })
+  reason: string;
+
+  @Column({ name: 'created_by_user_id', type: 'uuid', nullable: true })
+  createdByUserId: string | null;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt: Date;
+
+  @Column({ name: 'voided_at', type: 'timestamptz', nullable: true })
+  voidedAt: Date | null;
+
+  @Column({ name: 'voided_by_user_id', type: 'uuid', nullable: true })
+  voidedByUserId: string | null;
+
+  @Column({ name: 'void_reason', type: 'text', nullable: true })
+  voidReason: string | null;
+
+  @Column({ name: 'void_journal_entry_id', type: 'uuid', nullable: true })
+  voidJournalEntryId: string | null;
+
+  @ManyToOne('JournalEntry', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'void_journal_entry_id', foreignKeyConstraintName: 'FK_fixed_asset_events_void_entry' })
+  voidJournalEntry?: Ref | null;
+}

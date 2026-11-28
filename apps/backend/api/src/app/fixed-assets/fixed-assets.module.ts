@@ -12,6 +12,8 @@ import { FixedAssetCategoriesService } from './fixed-asset-categories.service';
 import { FixedAssetCategoriesController } from './fixed-asset-categories.controller';
 import { FixedAssetCapitalizationService } from './capitalization.service';
 import { FixedAssetClosingBlockersProvider } from './fixed-asset-closing-blockers.provider';
+import { FixedAssetEventsService } from './fixed-asset-events.service';
+import { FixedAssetEvent } from './entities/fixed-asset-event.entity';
 // DepreciationModule provides AssetPostingService, DepreciationService, and DepreciationPort.
 // Importing it here lets FixedAssetsModule reuse those providers without re-declaring them.
 import { DepreciationModule } from './depreciation.module';
@@ -36,6 +38,7 @@ import { JournalEntriesModule } from '../journal-entries/journal-entries.module'
       FixedAssetCategory,
       FixedAssetBook,
       FixedAssetBookCharge,
+      FixedAssetEvent,
     ]),
     DepreciationModule,
     forwardRef(() => JournalEntriesModule),
@@ -43,7 +46,7 @@ import { JournalEntriesModule } from '../journal-entries/journal-entries.module'
   // The categories first: `fixed-assets/categories` is a path of its own, never an asset id.
   controllers: [FixedAssetCategoriesController, FixedAssetsController],
   // The close's checklist hears from the register through the closing-blocker contract.
-  providers: [FixedAssetsService, FixedAssetCategoriesService, FixedAssetCapitalizationService, FixedAssetClosingBlockersProvider],
+  providers: [FixedAssetsService, FixedAssetCategoriesService, FixedAssetCapitalizationService, FixedAssetEventsService, FixedAssetClosingBlockersProvider],
   exports: [DepreciationModule, FixedAssetsService],
 })
 export class FixedAssetsModule {}

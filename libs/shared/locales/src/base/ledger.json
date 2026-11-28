@@ -164,6 +164,21 @@
     "en": "Offset of the acquisition of {{asset}}",
     "pt": "Contrapartida da entrada de {{asset}}"
   },
+  "ledger.fixed_asset.addition_cost": {
+    "es": "Costo añadido a {{asset}}",
+    "en": "Cost added to {{asset}}",
+    "pt": "Custo adicionado a {{asset}}"
+  },
+  "ledger.fixed_asset.addition_entry": {
+    "es": "Mejora de activo fijo: {{asset}}. Motivo: {{reason}}",
+    "en": "Fixed-asset addition: {{asset}}. Reason: {{reason}}",
+    "pt": "Melhoria de ativo imobilizado: {{asset}}. Motivo: {{reason}}"
+  },
+  "ledger.fixed_asset.addition_offset": {
+    "es": "Contrapartida de la mejora de {{asset}}",
+    "en": "Offset of the addition to {{asset}}",
+    "pt": "Contrapartida da melhoria de {{asset}}"
+  },
   "ledger.fixed_asset.capitalization_deleted": {
     "es": "{{asset}} eliminado del registro de activos",
     "en": "{{asset}} deleted from the asset register",
@@ -184,10 +199,50 @@
     "en": "Asset disposal: {{asset}}. Reason: {{reason}}",
     "pt": "Baixa de ativo: {{asset}}. Motivo: {{reason}}"
   },
+  "ledger.fixed_asset.event_voided": {
+    "es": "Anulación de un evento de {{asset}}: {{reason}}",
+    "en": "Void of an event of {{asset}}: {{reason}}",
+    "pt": "Anulação de um evento de {{asset}}: {{reason}}"
+  },
   "ledger.fixed_asset.gain": {
     "es": "Ganancia en venta de activo: {{asset}}",
     "en": "Gain on asset disposal: {{asset}}",
     "pt": "Ganho na venda de ativo: {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_accumulated": {
+    "es": "Deterioro acumulado de {{asset}}",
+    "en": "Accumulated impairment of {{asset}}",
+    "pt": "Perda acumulada de {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_entry": {
+    "es": "Deterioro de activo fijo: {{asset}}. Motivo: {{reason}}",
+    "en": "Fixed-asset impairment: {{asset}}. Reason: {{reason}}",
+    "pt": "Perda por redução ao valor recuperável: {{asset}}. Motivo: {{reason}}"
+  },
+  "ledger.fixed_asset.impairment_loss": {
+    "es": "Pérdida por deterioro de {{asset}}",
+    "en": "Impairment loss on {{asset}}",
+    "pt": "Perda por redução de {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_reversal_accumulated": {
+    "es": "Deterioro revertido de {{asset}}",
+    "en": "Impairment reversed on {{asset}}",
+    "pt": "Perda revertida de {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_reversal_entry": {
+    "es": "Reversión del deterioro de activo fijo: {{asset}}. Motivo: {{reason}}",
+    "en": "Reversal of fixed-asset impairment: {{asset}}. Reason: {{reason}}",
+    "pt": "Reversão da perda por redução: {{asset}}. Motivo: {{reason}}"
+  },
+  "ledger.fixed_asset.impairment_reversal_gain": {
+    "es": "Ingreso por reversión del deterioro de {{asset}}",
+    "en": "Income from the impairment reversal on {{asset}}",
+    "pt": "Receita pela reversão da perda de {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_reversal_on_disposal": {
+    "es": "Baja del deterioro acumulado — {{asset}}",
+    "en": "Accumulated impairment written back — {{asset}}",
+    "pt": "Baixa da perda acumulada — {{asset}}"
   },
   "ledger.fixed_asset.loss": {
     "es": "Pérdida en venta de activo: {{asset}}",

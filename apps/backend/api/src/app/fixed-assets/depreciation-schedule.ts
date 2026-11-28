@@ -35,6 +35,12 @@ export interface DepreciableAsset {
   depreciationConvention?: DepreciationConvention | string | null;
   inServiceDate: string;
   accumulatedDepreciation: number;
+  /**
+   * What impairments wrote the asset down by, net of their reversals (IAS 36). Not depreciation:
+   * it is not charged again, and what is left to depreciate is the carrying amount after it less
+   * the residual value, over what remains of the life (IAS 36.63).
+   */
+  accumulatedImpairment?: number | null;
   depreciatedThrough: string | null;
 }
 
@@ -107,6 +113,8 @@ function project(asset: DepreciableAsset, through: IsoDate | null, leaves: IsoDa
   const cost = roundAmount(Number(asset.cost));
   const depreciable = roundAmount(cost - Number(asset.residualValue));
   let accumulated = roundAmount(Number(asset.accumulatedDepreciation));
+  // Written down by an impairment: never depreciated again, and out of what is left to depreciate.
+  const impairment = roundAmount(Number(asset.accumulatedImpairment ?? 0));
   const charges: ScheduledCharge[] = [];
 
   const inService = toIsoDate(asset.inServiceDate);
@@ -126,7 +134,7 @@ function project(asset: DepreciableAsset, through: IsoDate | null, leaves: IsoDa
       : roundAmount(Number(asset.yearOpeningAccumulated));
   // A declining balance at a yearly rate applies it to the value at the start of each year — 25 %
   // of 10 000 is 2 500 in the first year, not the 2 235 compounding a twelfth a month gives.
-  let yearBase = roundAmount(cost - (opening ?? accumulated));
+  let yearBase = roundAmount(cost - (opening ?? accumulated) - impairment);
   // Months of service before the month at `index` begins.
   const position = (index: number) => Math.max(index, start) - start;
   // A straight line over a life runs each year as running totals of what was left at its start
@@ -134,20 +142,31 @@ function project(asset: DepreciableAsset, through: IsoDate | null, leaves: IsoDa
   // rounded on its own lost a cent or gained one each time — 12 000 over 36 months charged 3 999.96
   // in its first year. A change of estimate starts the line afresh from the month after it (IAS 8).
   const firstIndex = monthIndex(month);
-  let line = { base: roundAmount(depreciable - accumulated), from: position(firstIndex), life: life - position(firstIndex) };
+  let line = { base: roundAmount(depreciable - accumulated - impairment), from: position(firstIndex), life: life - position(firstIndex) };
   const intoYear = (Number(month.slice(5, 7)) - yearStarts + 12) % 12;
   if (opening !== null && intoYear > 0) {
     const from = position(firstIndex - intoYear);
-    const base = roundAmount(depreciable - opening);
+    const base = roundAmount(depreciable - opening - impairment);
     const span = life - from;
     // On schedule since the year began: the year is picked up where it stands.
     const expected = span > 0 ? roundAmount(opening + roundAmount((base * (position(firstIndex) - from)) / span)) : null;
     if (expected !== null && toCents(expected) === toCents(accumulated)) line = { base, from, life: span };
   }
+  // The sum of the years' digits weighs the years of the life: on schedule since the asset entered
+  // service, each month is its share of the base. Off it — a later cost added, an impairment, a
+  // new life or residual — the years start again from what is left over the life that remains,
+  // which is how a change is carried forward (IAS 8, IAS 36.63); its shares of the original base
+  // would leave the difference for the last month.
+  const sydOnSchedule =
+    toCents(impairment) === 0 &&
+    toCents(roundAmount(depreciable * sumOfYearsDigitsShare(life, position(firstIndex)))) === toCents(accumulated);
+  const digits = sydOnSchedule
+    ? null
+    : { base: roundAmount(depreciable - accumulated - impairment), from: position(firstIndex), life: life - position(firstIndex) };
 
   for (let step = 0; step < guard; step++) {
     if (through !== null && month > through) break;
-    const remaining = roundAmount(depreciable - accumulated);
+    const remaining = roundAmount(depreciable - accumulated - impairment);
     if (toCents(remaining) <= 0) break;
 
     const index = monthIndex(month);
@@ -156,8 +175,8 @@ function project(asset: DepreciableAsset, through: IsoDate | null, leaves: IsoDa
     // A new year: the rate now applies to what is left at its start, and the line runs its year
     // from there.
     if (Number(month.slice(5, 7)) === yearStarts && step > 0) {
-      yearBase = roundAmount(cost - accumulated);
-      line = { base: roundAmount(depreciable - accumulated), from: position(index), life: life - position(index) };
+      yearBase = roundAmount(cost - accumulated - impairment);
+      line = { base: roundAmount(depreciable - accumulated - impairment), from: position(index), life: life - position(index) };
     }
     // How far into its year this month's service runs, before and after it: a declining balance's
     // year is charged as running totals, so its months add up to the year's charge to the cent.
@@ -169,7 +188,7 @@ function project(asset: DepreciableAsset, through: IsoDate | null, leaves: IsoDa
         ? 0
         : monthlyCharge(asset.depreciationMethod, {
             depreciable,
-            cost,
+            carrying: roundAmount(cost - accumulated - impairment),
             accumulated,
             life,
             from,
@@ -178,6 +197,7 @@ function project(asset: DepreciableAsset, through: IsoDate | null, leaves: IsoDa
             annualRate: Number(asset.decliningAnnualRate ?? 0),
             straightLineRate: Number(asset.straightLineAnnualRate ?? 0),
             line,
+            digits,
             yearBase,
             yearFrom: Math.max(0, Math.max(index, start) - yearOrigin),
             yearTo: Math.max(0, Math.min(index + 1, end) - yearOrigin),
@@ -188,7 +208,7 @@ function project(asset: DepreciableAsset, through: IsoDate | null, leaves: IsoDa
         periodEnd: month,
         amount,
         accumulatedAfter: accumulated,
-        bookValueAfter: roundAmount(cost - accumulated),
+        bookValueAfter: roundAmount(cost - accumulated - impairment),
       });
     }
     month = endOfMonthIso(addMonthsIso(`${month.slice(0, 7)}-01`, 1));
@@ -256,7 +276,8 @@ function monthlyCharge(
   method: DepreciationMethod | string,
   state: {
     depreciable: number;
-    cost: number;
+    /** The carrying amount at the start of the month: cost less depreciation and impairment. */
+    carrying: number;
     accumulated: number;
     life: number;
     from: number;
@@ -270,6 +291,11 @@ function monthlyCharge(
      * the months of service before it, and the life left then.
      */
     line: { base: number; from: number; life: number };
+    /**
+     * The sum of the years' digits started again — what was left, the months of service before,
+     * the life left — once the asset is off its original schedule; null while it is on it.
+     */
+    digits: { base: number; from: number; life: number } | null;
     /** The value not yet depreciated at the start of the current year (`DECLINING_BALANCE`). */
     yearBase: number;
     /** Months of service in the current year before this month's stretch, and after it. */
@@ -277,21 +303,23 @@ function monthlyCharge(
     yearTo: number;
   },
 ): number {
-  const { depreciable, cost, accumulated, life, from, to, remaining, annualRate, straightLineRate, line, yearBase, yearFrom, yearTo } = state;
+  const { depreciable, carrying, life, from, to, remaining, annualRate, straightLineRate, line, digits, yearBase, yearFrom, yearTo } = state;
   if (to >= life - END_OF_LIFE_TOLERANCE) return remaining;
   const portion = to - from;
 
   let charge: number;
   switch (method) {
     case DepreciationMethod.SUM_OF_YEARS_DIGITS:
-      charge = sumOfYearsDigitsCharge(depreciable, life, from, to);
+      charge = digits
+        ? sumOfYearsDigitsCharge(digits.base, digits.life, from - digits.from, to - digits.from)
+        : sumOfYearsDigitsCharge(depreciable, life, from, to);
       break;
     case DepreciationMethod.DOUBLE_DECLINING_BALANCE: {
       // Twice the straight-line rate on the book value at the start of the month — until straight
       // line on what is left over the months left gives more, from when on that is the charge.
       // Without the switch the declining balance never reached the residual on its own and the
       // last month took the rest at once: 134.58 after 26.92 on a twelve-month asset (FINB-11).
-      const declining = (cost - accumulated) * (2 / life) * portion;
+      const declining = carrying * (2 / life) * portion;
       const straight = (remaining * portion) / (life - from);
       charge = Math.max(declining, straight);
       break;

@@ -1671,10 +1671,15 @@ function narratedLine(text: LedgerText): { description: string; descriptionKey: 
  * They are linked to what really brought them in first.
  */
 async function assertNotCapitalizationSource(manager: EntityManager, organizationId: string, entryId: string): Promise<void> {
+  // An asset capitalized from it, or a later cost added to one from it (FINB-16).
   const assets: Array<{ number: string }> = await manager.query(
-    `SELECT "number" FROM "fixed_asset"
-      WHERE "organization_id" = $1 AND "capitalization_method" = 'JOURNAL_ENTRY' AND "capitalization_entry_id" = $2
-      ORDER BY "number"`,
+    `SELECT DISTINCT fa."number" FROM "fixed_asset" fa
+      WHERE fa."organization_id" = $1
+        AND ((fa."capitalization_method" = 'JOURNAL_ENTRY' AND fa."capitalization_entry_id" = $2)
+          OR EXISTS (SELECT 1 FROM "fixed_asset_events" e
+                      WHERE e."fixed_asset_id" = fa."id" AND e."organization_id" = $1 AND e."type" = 'ADDITION'
+                        AND e."voided_at" IS NULL AND e."source_entry_id" = $2))
+      ORDER BY fa."number"`,
     [organizationId, entryId],
   );
   if (assets.length > 0) {

@@ -19,6 +19,7 @@ import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
 import { DepreciationMethod, FixedAssetCapitalization, FixedAssetStatus } from '../entities/fixed-asset.entity';
 import { DepreciationRunTrigger } from '../entities/fixed-asset-depreciation-run.entity';
+import { FixedAssetEventCapitalization, FixedAssetEventType } from '../entities/fixed-asset-event.entity';
 import { DEPRECIATION_CONVENTIONS, type DepreciationConvention } from '@virtex/shared/types';
 
 const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -194,6 +195,11 @@ export class CreateFixedAssetDto {
   @IsOptional()
   depreciationExpenseAccountId?: string | null;
 
+  /** Where its impairments are credited (IAS 36); null credits its accumulated depreciation account. */
+  @IsUUID()
+  @IsOptional()
+  impairmentAccountId?: string | null;
+
   /** Shorthand for a capitalization from this bill. */
   @IsUUID()
   @IsOptional()
@@ -302,6 +308,11 @@ export class UpdateFixedAssetDto {
   @IsOptional()
   accumulatedDepreciationAccountId?: string;
 
+  /** Fixed once an impairment was credited to it. */
+  @IsUUID()
+  @IsOptional()
+  impairmentAccountId?: string | null;
+
   @IsUUID()
   @IsOptional()
   depreciationExpenseAccountId?: string | null;
@@ -328,6 +339,91 @@ export class UpdateFixedAssetDto {
   @Type(() => TaxBookDto)
   @IsOptional()
   taxBook?: TaxBookDto | null;
+}
+
+/** How an addition's cost entered the ledger: as an acquisition's does (FINB-15). */
+export class EventCapitalizationDto {
+  @IsIn(Object.values(FixedAssetEventCapitalization), { message: 'validation.constraints.is_in' })
+  method: FixedAssetEventCapitalization;
+
+  @IsUUID()
+  @IsOptional()
+  vendorBillId?: string;
+
+  @IsUUID()
+  @IsOptional()
+  journalEntryId?: string;
+
+  /** `POSTED`: what the addition is credited to — the bank, a payable. */
+  @IsUUID()
+  @IsOptional()
+  offsetAccountId?: string;
+}
+
+/**
+ * An event of an asset (audit 2026-11-07, FINB-16): a later cost that is part of it, an impairment,
+ * or its reversal. Which fields it needs depends on its type; the service says which is missing.
+ */
+export class RecordFixedAssetEventDto {
+  @IsIn(Object.values(FixedAssetEventType), { message: 'validation.constraints.is_in' })
+  type: FixedAssetEventType;
+
+  @IsIsoDate()
+  date: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
+  reason: string;
+
+  /** `ADDITION`: the later cost. */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
+  @IsOptional()
+  amount?: number;
+
+  /** `ADDITION`: months it extends the useful life by. */
+  @IsInt()
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @Max(1200, { message: 'validation.constraints.max|{"max":1200}' })
+  @IsOptional()
+  lifeExtensionMonths?: number;
+
+  /** `ADDITION`: whether its tax book's basis grows by it too — yes unless false. */
+  @IsBoolean()
+  @IsOptional()
+  addToTaxBasis?: boolean;
+
+  /** `ADDITION`: how its cost entered the ledger. */
+  @ValidateNested()
+  @Type(() => EventCapitalizationDto)
+  @IsOptional()
+  capitalization?: EventCapitalizationDto;
+
+  /** `IMPAIRMENT` and its reversal: the recoverable amount measured (IAS 36.18). */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsOptional()
+  recoverableAmount?: number;
+
+  /** `IMPAIRMENT`: the residual value revised with it, when the recoverable amount is below it. */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsOptional()
+  residualValue?: number;
+
+  /** `IMPAIRMENT`: the loss account; its reversal: the income account. */
+  @IsUUID()
+  @IsOptional()
+  counterAccountId?: string;
+}
+
+/** Voiding an event: why, for the record. */
+export class VoidFixedAssetEventDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
+  reason: string;
 }
 
 /** Retiring an asset: sold, scrapped, lost. */

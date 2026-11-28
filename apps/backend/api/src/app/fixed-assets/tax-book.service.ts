@@ -190,6 +190,22 @@ export class TaxBookService {
     return manager.save(book);
   }
 
+  /**
+   * A later cost added to the asset (FINB-16) added to its tax book's basis, or taken back out when
+   * the addition is voided: an event of the register, not an edit of the book's terms — which stay
+   * fixed once it has charged —, applied from the next month on, as the accounting book applies it.
+   * Verify with a local accountant how the authority treats an improvement (DO: Ley 11-92, art. 287).
+   */
+  async adjustBasis(manager: EntityManager, book: FixedAssetBook, change: number, assetNumber: string): Promise<FixedAssetBook> {
+    if (book.closedOn) throw new ConflictError('fixed_assets.tax_book_closed', { number: assetNumber, date: book.closedOn });
+    const cost = roundAmount(book.cost + change);
+    if (toCents(cost) < toCents(book.accumulatedDepreciation + book.residualValue)) {
+      throw new ConflictError('fixed_assets.tax_basis_below_deducted', { number: assetNumber, deducted: book.accumulatedDepreciation });
+    }
+    book.cost = cost;
+    return manager.save(book);
+  }
+
   /** Remove a book that has charged nothing; one that has is the record of what was deducted. */
   async remove(manager: EntityManager, book: FixedAssetBook, assetNumber: string): Promise<void> {
     const charged = await this.chargedMonths(manager, book.id);
@@ -339,11 +355,23 @@ export class TaxBookService {
 
     // Every book of an asset in service by the end that had not left before the start.
     const scope = `
-      WITH book AS (
+      WITH later AS (
+        -- What the asset's events changed after the period's end: not yet part of it then.
+        SELECT e."fixed_asset_id",
+               COALESCE(SUM(e."amount") FILTER (WHERE e."type" = 'ADDITION' AND e."date" > $3::date), 0) AS cost_added,
+               COALESCE(SUM(e."tax_basis_increase") FILTER (WHERE e."type" = 'ADDITION' AND e."date" > $3::date), 0) AS basis_added,
+               COALESCE(SUM(CASE e."type" WHEN 'IMPAIRMENT' THEN e."amount" WHEN 'IMPAIRMENT_REVERSAL' THEN -e."amount" ELSE 0 END)
+                          FILTER (WHERE e."date" <= $3::date), 0) AS impairment
+          FROM "fixed_asset_events" e
+         WHERE e."organization_id" = $1 AND e."voided_at" IS NULL
+         GROUP BY e."fixed_asset_id"
+      ),
+      book AS (
         SELECT b."id", b."fixed_asset_id", b."tax_category_code", b."depreciation_method", b."annual_rate",
-               b."cost" AS basis, b."opening_accumulated_depreciation" AS opening
+               b."cost" - COALESCE(later.basis_added, 0) AS basis, b."opening_accumulated_depreciation" AS opening
           FROM "fixed_asset_books" b
           JOIN "fixed_asset" a ON a."id" = b."fixed_asset_id"
+          LEFT JOIN later ON later."fixed_asset_id" = b."fixed_asset_id"
          WHERE b."organization_id" = $1 AND b."kind" = 'TAX'
            AND a."in_service_date" <= $3::date
            AND (b."closed_on" IS NULL OR b."closed_on" >= $2::date)
@@ -374,9 +402,11 @@ export class TaxBookService {
                book.opening + COALESCE(tax.before, 0) + COALESCE(tax.during, 0) AS closing_accumulated,
                COALESCE(accounting.during, 0) AS accounting_depreciation,
                CASE WHEN a."disposal_date" IS NOT NULL AND a."disposal_date" <= $3::date THEN NULL
-                    ELSE a."cost" - a."opening_accumulated_depreciation" - COALESCE(accounting.through_end, 0) END AS accounting_carrying
+                    ELSE a."cost" - COALESCE(later.cost_added, 0) - a."opening_accumulated_depreciation" - COALESCE(accounting.through_end, 0)
+                         - COALESCE(later.impairment, 0) END AS accounting_carrying
           FROM book
           JOIN "fixed_asset" a ON a."id" = book."fixed_asset_id"
+          LEFT JOIN later ON later."fixed_asset_id" = a."id"
           LEFT JOIN "fixed_asset_categories" cat ON cat."id" = a."category_id"
           LEFT JOIN tax ON tax."book_id" = book."id"
           LEFT JOIN accounting ON accounting."fixed_asset_id" = a."id"

@@ -71,6 +71,11 @@ export class CreateFixedAssetCategoryDto {
   @IsOptional()
   accumulatedDepreciationAccountId?: string | null;
 
+  /** Where its assets' impairments are credited; their accumulated depreciation account when null. */
+  @IsUUID()
+  @IsOptional()
+  impairmentAccountId?: string | null;
+
   @IsUUID()
   @IsOptional()
   depreciationExpenseAccountId?: string | null;
