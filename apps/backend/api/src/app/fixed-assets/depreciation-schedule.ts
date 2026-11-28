@@ -88,6 +88,17 @@ export function disposalMonthCharge(asset: DepreciableAsset, disposalDate: Date 
   return project(asset, monthEnd, leaves).find((charge) => charge.periodEnd === monthEnd) ?? null;
 }
 
+/**
+ * The months of service an asset had before `month` begins, on its convention's axis — half a month
+ * for the month it entered service in under `MID_MONTH`. What a useful life revised at that month
+ * must exceed for anything to be left to depreciate over it.
+ */
+export function serviceMonthsBefore(asset: Pick<DepreciableAsset, 'inServiceDate' | 'depreciationConvention'>, month: Date | string): number {
+  const convention = asset.depreciationConvention ?? DEFAULT_DEPRECIATION_CONVENTION;
+  const start = serviceStart(convention, toIsoDate(asset.inServiceDate));
+  return Math.max(0, monthIndex(endOfMonthIso(month)) - start);
+}
+
 /** The first month an asset is charged for, as its last day: the month it entered service. */
 export function firstChargeableMonth(asset: Pick<DepreciableAsset, 'inServiceDate' | 'depreciatedThrough'>): IsoDate {
   return asset.depreciatedThrough

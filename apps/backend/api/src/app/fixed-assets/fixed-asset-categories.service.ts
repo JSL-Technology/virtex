@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { FixedAssetCategory, type TaxDepreciationMethod } from './entities/fixed-asset-category.entity';
+import { FixedAssetCategory, MeasurementModel, SurplusTransfer, type TaxDepreciationMethod } from './entities/fixed-asset-category.entity';
+import { Account } from '../chart-of-accounts/entities/account.entity';
+import { AccountType } from '../chart-of-accounts/enums/account-enums';
 import { DepreciationMethod } from './entities/fixed-asset.entity';
 import { CreateFixedAssetCategoryDto, UpdateFixedAssetCategoryDto } from './dto/fixed-asset-category.dto';
 import { assertPostableAccount } from './fixed-asset-accounts';
@@ -106,6 +108,7 @@ export class FixedAssetCategoriesService {
         gainOnDisposalAccountId: dto.gainOnDisposalAccountId ?? null,
         lossOnDisposalAccountId: dto.lossOnDisposalAccountId ?? null,
         impairmentAccountId: dto.impairmentAccountId ?? null,
+        ...(await this.measurement(manager, organizationId, null, dto)),
         isActive: dto.isActive ?? true,
         ...terms,
       });
@@ -162,7 +165,7 @@ export class FixedAssetCategoriesService {
       for (const field of ACCOUNT_FIELDS) {
         if (dto[field] !== undefined) category[field] = dto[field] ?? null;
       }
-      Object.assign(category, terms);
+      Object.assign(category, terms, await this.measurement(manager, organizationId, category, dto));
       // After everything else, so a translation sent empty is removed (see `mergeTranslations`).
       category.nameTranslations = await translationsAfterEdit(manager, organizationId, category.nameTranslations, dto.nameTranslations);
       return manager.save(category);
@@ -179,6 +182,54 @@ export class FixedAssetCategoriesService {
       await assertNotInUse(manager, 'fixed_asset_categories', category.id, 'fixed_assets.category_in_use');
       await manager.delete(FixedAssetCategory, { id, organizationId });
     });
+  }
+
+  /**
+   * How the class is carried (IAS 16.29-41), checked: the revaluation model needs an equity account
+   * for its surplus. A class goes from cost to revaluation at any time — its assets stay at cost
+   * until revalued —, and back only while none of them in use has been revalued: that is a change
+   * of policy applied backwards (IAS 8.19), not an edit. Its surplus account is fixed while an asset
+   * of it holds a surplus there.
+   */
+  private async measurement(
+    manager: EntityManager,
+    organizationId: string,
+    current: FixedAssetCategory | null,
+    dto: Pick<CreateFixedAssetCategoryDto, 'measurementModel' | 'revaluationSurplusAccountId' | 'surplusTransfer'>,
+  ): Promise<Pick<FixedAssetCategory, 'measurementModel' | 'revaluationSurplusAccountId' | 'surplusTransfer'>> {
+    const model = dto.measurementModel ?? current?.measurementModel ?? MeasurementModel.COST;
+    const surplusAccountId = dto.revaluationSurplusAccountId !== undefined ? dto.revaluationSurplusAccountId : (current?.revaluationSurplusAccountId ?? null);
+    const transfer = dto.surplusTransfer ?? current?.surplusTransfer ?? SurplusTransfer.ON_DISPOSAL;
+    if (model === MeasurementModel.REVALUATION && !surplusAccountId) throw new BadRequestError('fixed_assets.revaluation_surplus_account_required');
+    if (surplusAccountId && surplusAccountId !== current?.revaluationSurplusAccountId) {
+      await assertPostableAccount(manager, organizationId, surplusAccountId);
+      const account = await manager.findOne(Account, { where: { id: surplusAccountId, organizationId }, select: ['id', 'code', 'type'] });
+      if (account?.type !== AccountType.EQUITY) throw new BadRequestError('fixed_assets.revaluation_surplus_account_not_equity', { code: account?.code ?? '' });
+    }
+    if (current) {
+      const leavesRevaluation = current.measurementModel === MeasurementModel.REVALUATION && model === MeasurementModel.COST;
+      const movesSurplus = (current.revaluationSurplusAccountId ?? null) !== (surplusAccountId ?? null);
+      if (leavesRevaluation || movesSurplus) {
+        const [held] = await manager.query<Array<{ revalued: number; surplus: number }>>(
+          `SELECT COUNT(*) FILTER (WHERE "status" = 'IN_USE' AND "revalued_on" IS NOT NULL)::int AS revalued,
+                  COUNT(*) FILTER (WHERE "revaluation_surplus" <> 0)::int AS surplus
+             FROM "fixed_asset" WHERE "organization_id" = $1 AND "category_id" = $2`,
+          [organizationId, current.id],
+        );
+        if (leavesRevaluation && Number(held?.revalued ?? 0) > 0) {
+          throw new ConflictError('fixed_assets.category_revalued_assets', { code: current.code, count: Number(held?.revalued ?? 0) });
+        }
+        if (movesSurplus && Number(held?.surplus ?? 0) + Number(held?.revalued ?? 0) > 0) {
+          throw new ConflictError('fixed_assets.category_surplus_account_locked', { code: current.code });
+        }
+      }
+    }
+    return {
+      measurementModel: model,
+      // A class at cost keeps no surplus account it could be mistaken for using.
+      revaluationSurplusAccountId: model === MeasurementModel.REVALUATION ? surplusAccountId : null,
+      surplusTransfer: transfer,
+    };
   }
 
   private async marketTaxDepreciation(manager: EntityManager, organizationId: string): Promise<MarketTaxDepreciation | null> {

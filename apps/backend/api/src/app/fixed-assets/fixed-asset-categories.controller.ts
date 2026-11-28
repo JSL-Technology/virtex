@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { FixedAssetCategoriesService } from './fixed-asset-categories.service';
 import { CreateFixedAssetCategoryDto, UpdateFixedAssetCategoryDto } from './dto/fixed-asset-category.dto';
-import { FixedAssetCategoriesQueryDto } from './dto/fixed-asset.dto';
+import { ClassRevaluationDto, FixedAssetCategoriesQueryDto } from './dto/fixed-asset.dto';
+import { FixedAssetEventsService } from './fixed-asset-events.service';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
@@ -16,7 +17,10 @@ import { Idempotent } from '../shared/idempotency/idempotent.decorator';
  */
 @Controller('fixed-assets/categories')
 export class FixedAssetCategoriesController {
-  constructor(private readonly categories: FixedAssetCategoriesService) {}
+  constructor(
+    private readonly categories: FixedAssetCategoriesService,
+    private readonly events: FixedAssetEventsService,
+  ) {}
 
   @Get()
   @HasPermission(PERMISSIONS.FIXED_ASSETS_VIEW)
@@ -47,5 +51,28 @@ export class FixedAssetCategoriesController {
   @HasPermission(PERMISSIONS.FIXED_ASSETS_MANAGE)
   remove(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.categories.remove(id, user.organizationId);
+  }
+
+  /** The class's assets in use, as its revaluation lists them: the whole class is revalued (IAS 16.36). */
+  @Get(':id/revaluation')
+  @HasPermission(PERMISSIONS.FIXED_ASSETS_VIEW)
+  revaluationMembers(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.events.classMembers(id, user.organizationId);
+  }
+
+  /** What revaluing the class would record, asset by asset, without recording it. */
+  @Post(':id/revaluation/preview')
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.FIXED_ASSETS_MANAGE)
+  previewRevaluation(@Param('id', UuidParamPipe) id: string, @Body() dto: ClassRevaluationDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.events.previewClass(id, dto, user.organizationId);
+  }
+
+  /** Revalue every asset of the class in use at its fair value, on one day: all of them or none. */
+  @Post(':id/revaluation')
+  @Idempotent()
+  @HasPermission(PERMISSIONS.FIXED_ASSETS_MANAGE)
+  revalue(@Param('id', UuidParamPipe) id: string, @Body() dto: ClassRevaluationDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.events.revalueClass(id, dto, user.organizationId, user.id);
   }
 }

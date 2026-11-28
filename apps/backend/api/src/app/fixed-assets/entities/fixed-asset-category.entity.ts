@@ -13,6 +13,24 @@ interface Ref {
 /** The methods a tax book can follow: what tax laws state. */
 export type TaxDepreciationMethod = DepreciationMethod.STRAIGHT_LINE | DepreciationMethod.DECLINING_BALANCE;
 
+/** How a class of assets is carried after it is recognised (IAS 16.29): one model for the whole class. */
+export enum MeasurementModel {
+  /** Cost less depreciation and impairment (16.30). */
+  COST = 'COST',
+  /** Fair value at the latest revaluation less what was depreciated and impaired since (16.31). */
+  REVALUATION = 'REVALUATION',
+}
+
+/** When an asset's revaluation surplus passes to retained earnings (IAS 16.41): never through the result. */
+export enum SurplusTransfer {
+  /** Kept in equity, the asset gone or not. */
+  NONE = 'NONE',
+  /** As it is used: each month, the share of it its depreciation consumed; what is left when it leaves. */
+  ON_USE = 'ON_USE',
+  /** All of it when it leaves. */
+  ON_DISPOSAL = 'ON_DISPOSAL',
+}
+
 /**
  * A class of fixed assets — vehicles, computers, buildings — and what an asset of it starts with
  * (audit 2026-11-07, FINB-16).
@@ -38,6 +56,10 @@ export type TaxDepreciationMethod = DepreciationMethod.STRAIGHT_LINE | Depreciat
 @Check(
   'CHK_fixed_asset_categories_convention',
   `"depreciation_convention" IS NULL OR "depreciation_convention" IN ('FULL_MONTH', 'NEXT_MONTH', 'MID_MONTH', 'DAILY')`,
+)
+@Check(
+  'CHK_fixed_asset_categories_measurement',
+  `"measurement_model" IN ('COST', 'REVALUATION') AND "surplus_transfer" IN ('NONE', 'ON_USE', 'ON_DISPOSAL') AND ("measurement_model" = 'COST' OR "revaluation_surplus_account_id" IS NOT NULL)`,
 )
 @Check('CHK_fixed_asset_categories_residual', `"residual_rate" >= 0 AND "residual_rate" < 1`)
 @Check(
@@ -131,6 +153,26 @@ export class FixedAssetCategory {
   @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
   @JoinColumn({ name: 'loss_on_disposal_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_loss_account' })
   lossOnDisposalAccount?: Ref | null;
+
+  // ── How the class is carried (IAS 16.29): its own, not copied to its assets ─────────────────
+
+  /**
+   * The model for every asset of the class (16.36): changed to revaluation at any time — its
+   * assets are carried at cost until revalued —, back to cost only while none of them has been.
+   */
+  @Column({ name: 'measurement_model', type: 'varchar', length: 20, default: MeasurementModel.COST })
+  measurementModel: MeasurementModel;
+
+  /** The equity account its assets' revaluation surplus is credited to (16.39). Fixed while one of them has one. */
+  @Column({ name: 'revaluation_surplus_account_id', type: 'uuid', nullable: true })
+  revaluationSurplusAccountId: string | null;
+
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'revaluation_surplus_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_surplus_account' })
+  revaluationSurplusAccount?: Ref | null;
+
+  @Column({ name: 'surplus_transfer', type: 'varchar', length: 20, default: SurplusTransfer.ON_DISPOSAL })
+  surplusTransfer: SurplusTransfer;
 
   // ── The tax book an asset of it starts with ──────────────────────────────────────────────────
 

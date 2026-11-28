@@ -356,12 +356,17 @@ export class TaxBookService {
     // Every book of an asset in service by the end that had not left before the start.
     const scope = `
       WITH later AS (
-        -- What the asset's events changed after the period's end: not yet part of it then.
+        -- What the asset's events changed after the period's end — not yet part of it then: the
+        -- cost an addition brought or a revaluation moved, the basis an addition added —; and by
+        -- the end, its impairment, and the depreciation a revaluation eliminated against the cost.
         SELECT e."fixed_asset_id",
-               COALESCE(SUM(e."amount") FILTER (WHERE e."type" = 'ADDITION' AND e."date" > $3::date), 0) AS cost_added,
+               COALESCE(SUM(CASE e."type" WHEN 'ADDITION' THEN e."amount" WHEN 'REVALUATION' THEN e."cost_change" ELSE 0 END)
+                          FILTER (WHERE e."date" > $3::date), 0) AS cost_added,
                COALESCE(SUM(e."tax_basis_increase") FILTER (WHERE e."type" = 'ADDITION' AND e."date" > $3::date), 0) AS basis_added,
-               COALESCE(SUM(CASE e."type" WHEN 'IMPAIRMENT' THEN e."amount" WHEN 'IMPAIRMENT_REVERSAL' THEN -e."amount" ELSE 0 END)
-                          FILTER (WHERE e."date" <= $3::date), 0) AS impairment
+               COALESCE(SUM(CASE e."type" WHEN 'IMPAIRMENT' THEN e."amount" WHEN 'IMPAIRMENT_REVERSAL' THEN -e."amount"
+                                          WHEN 'REVALUATION' THEN -e."impairment_eliminated" ELSE 0 END)
+                          FILTER (WHERE e."date" <= $3::date), 0) AS impairment,
+               COALESCE(SUM(e."accumulated_eliminated") FILTER (WHERE e."type" = 'REVALUATION' AND e."date" <= $3::date), 0) AS eliminated
           FROM "fixed_asset_events" e
          WHERE e."organization_id" = $1 AND e."voided_at" IS NULL
          GROUP BY e."fixed_asset_id"
@@ -403,7 +408,7 @@ export class TaxBookService {
                COALESCE(accounting.during, 0) AS accounting_depreciation,
                CASE WHEN a."disposal_date" IS NOT NULL AND a."disposal_date" <= $3::date THEN NULL
                     ELSE a."cost" - COALESCE(later.cost_added, 0) - a."opening_accumulated_depreciation" - COALESCE(accounting.through_end, 0)
-                         - COALESCE(later.impairment, 0) END AS accounting_carrying
+                         + COALESCE(later.eliminated, 0) - COALESCE(later.impairment, 0) END AS accounting_carrying
           FROM book
           JOIN "fixed_asset" a ON a."id" = book."fixed_asset_id"
           LEFT JOIN later ON later."fixed_asset_id" = a."id"

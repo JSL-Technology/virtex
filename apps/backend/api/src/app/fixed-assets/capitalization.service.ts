@@ -63,13 +63,14 @@ export interface CapitalizationSource {
 /**
  * What an account of the register keeps: assets' cost, their accumulated depreciation, their
  * impairment, or cost and a contra account both — a register that credits them to the asset
- * account itself.
+ * account itself —; or, in equity, the revaluation surplus of the assets of a class carried at fair
+ * value (FINB-16).
  */
-export type ReconciliationRole = 'COST' | 'ACCUMULATED' | 'IMPAIRMENT' | 'BOTH';
+export type ReconciliationRole = 'COST' | 'ACCUMULATED' | 'IMPAIRMENT' | 'BOTH' | 'SURPLUS';
 
 /**
  * One account of the register against the ledger on a day, in the sense the account keeps: a debit
- * for cost, a credit for accumulated depreciation and impairment.
+ * for cost, a credit for accumulated depreciation, impairment and surplus.
  */
 export interface ReconciliationAccount {
   accountId: string;
@@ -340,12 +341,15 @@ export class FixedAssetCapitalizationService {
     }
   }
 
-  /** The asset's own cost: its cost less what later additions brought, each with a source of its own. */
+  /**
+   * The asset's own cost — what its acquisition brought in —: its cost less what later additions
+   * brought, each with a source of its own, and what revaluations moved it by (FINB-16).
+   */
   async ownCost(manager: EntityManager, asset: FixedAsset): Promise<number> {
     if (!asset.id) return roundAmount(asset.cost);
     const [{ added }] = await manager.query<{ added: string }[]>(
-      `SELECT COALESCE(SUM("amount"), 0)::text AS added FROM "fixed_asset_events"
-        WHERE "organization_id" = $1 AND "fixed_asset_id" = $2 AND "type" = 'ADDITION' AND "voided_at" IS NULL`,
+      `SELECT COALESCE(SUM(CASE "type" WHEN 'ADDITION' THEN "amount" ELSE "cost_change" END), 0)::text AS added FROM "fixed_asset_events"
+        WHERE "organization_id" = $1 AND "fixed_asset_id" = $2 AND "type" IN ('ADDITION', 'REVALUATION') AND "voided_at" IS NULL`,
       [asset.organizationId, asset.id],
     );
     return roundAmount(asset.cost - Number(added));
@@ -442,10 +446,12 @@ export class FixedAssetCapitalizationService {
     if (scope.length === 0) return { asOf, accounts: [], totals: { register: 0, ledger: 0, difference: 0, untraced: 0, unlinked: 0 }, counts };
     const accountIds = scope.map((account) => account.id);
 
-    // The register, in debit terms: each standing asset's capitalizations on its asset account; its
-    // accumulated depreciation — the opening and every charge in the ledger by the day — on its
-    // accumulated account; its impairment on the account each event credited; and what of any of
-    // them has no source in the ledger that day.
+    // The register, in debit terms: each standing asset's capitalizations on its asset account, and
+    // what revaluations moved its cost by; its accumulated depreciation — the opening and every
+    // charge in the ledger by the day, less what revaluations eliminated — on its accumulated
+    // account; its impairment on the account each event credited; its revaluation surplus — the
+    // asset gone or not: a class may keep it in equity — on its account; and what of any of them has
+    // no source in the ledger that day.
     const registerRows: Array<{ account_id: string; assets: number; register: string; unlinked: string }> = await manager.query(
       `${ASSETS_AS_OF}
        SELECT x.account_id, (COUNT(DISTINCT x.asset_id) FILTER (WHERE x.standing))::int AS assets,
@@ -457,15 +463,24 @@ export class FixedAssetCapitalizationService {
              FROM classified c WHERE c.account_id IS NOT NULL
            UNION ALL
            SELECT a."accumulated_depreciation_account_id", a."id", a.standing,
-                  CASE WHEN a.standing THEN -(a."opening_accumulated_depreciation" + COALESCE(ch.amount, 0)) ELSE 0 END,
+                  CASE WHEN a.standing THEN -(a."opening_accumulated_depreciation" + COALESCE(ch.amount, 0) - COALESCE(rv.accumulated_eliminated, 0)) ELSE 0 END,
                   CASE WHEN own.unlinked_reason IS NOT NULL THEN -a."opening_accumulated_depreciation" ELSE 0 END
              FROM held a
              LEFT JOIN charged ch ON ch."fixed_asset_id" = a."id"
+             LEFT JOIN (SELECT "fixed_asset_id", SUM(accumulated_eliminated) AS accumulated_eliminated FROM revalued GROUP BY "fixed_asset_id") rv
+               ON rv."fixed_asset_id" = a."id"
              LEFT JOIN classified own ON own.asset_id = a."id" AND own.kind = 'ASSET'
             WHERE a."accumulated_depreciation_account_id" IS NOT NULL
            UNION ALL
            SELECT i."account_id", i."fixed_asset_id", a.standing, CASE WHEN a.standing THEN -i.amount ELSE 0 END, 0
              FROM impaired i JOIN held a ON a."id" = i."fixed_asset_id"
+           UNION ALL
+           SELECT r."account_id", r."fixed_asset_id", a.standing, CASE WHEN a.standing THEN r.cost_change ELSE 0 END, 0
+             FROM revalued r JOIN held a ON a."id" = r."fixed_asset_id"
+           UNION ALL
+           SELECT su."account_id", su."fixed_asset_id", a.standing, -su.amount, 0
+             FROM surplus su JOIN held a ON a."id" = su."fixed_asset_id"
+            WHERE su."account_id" IS NOT NULL
          ) x
         GROUP BY x.account_id`,
       [organizationId, asOf],
@@ -506,7 +521,7 @@ export class FixedAssetCapitalizationService {
       totals.ledger += debit.ledger;
       totals.untraced += debit.untraced;
       totals.unlinked += debit.unlinked;
-      const sign = account.role === 'ACCUMULATED' || account.role === 'IMPAIRMENT' ? -1 : 1;
+      const sign = creditRole(account.role) ? -1 : 1;
       accounts.push({
         accountId: account.id,
         code: account.code,
@@ -520,7 +535,7 @@ export class FixedAssetCapitalizationService {
         unlinked: fromCents(sign * debit.unlinked),
       });
     }
-    const order: Record<ReconciliationRole, number> = { COST: 0, BOTH: 1, ACCUMULATED: 2, IMPAIRMENT: 3 };
+    const order: Record<ReconciliationRole, number> = { COST: 0, BOTH: 1, ACCUMULATED: 2, IMPAIRMENT: 3, SURPLUS: 4 };
     accounts.sort((a, b) => order[a.role] - order[b.role] || a.code.localeCompare(b.code));
     return {
       asOf,
@@ -595,7 +610,7 @@ export class FixedAssetCapitalizationService {
       [...params, paging.take, paging.skip],
     );
     const [{ total }] = await manager.query<{ total: number }[]>(`${MOVEMENT_AS_OF} SELECT COUNT(*)::int AS total FROM untraced WHERE ${LISTED}`, params);
-    const signOf = new Map(scope.map((account) => [account.id, account.role === 'ACCUMULATED' || account.role === 'IMPAIRMENT' ? -1 : 1]));
+    const signOf = new Map(scope.map((account) => [account.id, creditRole(account.role) ? -1 : 1]));
     return toPage(
       rows.map((row) => ({
         entryId: String(row['entry_id']),
@@ -619,10 +634,19 @@ export class FixedAssetCapitalizationService {
     manager: EntityManager,
     organizationId: string,
   ): Promise<Array<{ id: string; code: string; name: LocalizedName; role: ReconciliationRole }>> {
-    const rows: Array<{ id: string; code: string; name: LocalizedName; for_cost: boolean; for_accumulated: boolean; for_impairment: boolean }> =
+    const rows: Array<{
+      id: string;
+      code: string;
+      name: LocalizedName;
+      for_cost: boolean;
+      for_accumulated: boolean;
+      for_impairment: boolean;
+      for_surplus: boolean;
+    }> =
       await manager.query(
         `SELECT a."id", a."code", a."name",
-                bool_or(x.role = 'COST') AS for_cost, bool_or(x.role = 'ACCUMULATED') AS for_accumulated, bool_or(x.role = 'IMPAIRMENT') AS for_impairment
+                bool_or(x.role = 'COST') AS for_cost, bool_or(x.role = 'ACCUMULATED') AS for_accumulated, bool_or(x.role = 'IMPAIRMENT') AS for_impairment,
+                bool_or(x.role = 'SURPLUS') AS for_surplus
            FROM (
              SELECT "asset_account_id" AS account_id, 'COST' AS role FROM "fixed_asset" WHERE "organization_id" = $1
              UNION ALL SELECT "accumulated_depreciation_account_id", 'ACCUMULATED' FROM "fixed_asset" WHERE "organization_id" = $1
@@ -630,8 +654,10 @@ export class FixedAssetCapitalizationService {
              UNION ALL SELECT "asset_account_id", 'COST' FROM "fixed_asset_categories" WHERE "organization_id" = $1
              UNION ALL SELECT "accumulated_depreciation_account_id", 'ACCUMULATED' FROM "fixed_asset_categories" WHERE "organization_id" = $1
              UNION ALL SELECT "impairment_account_id", 'IMPAIRMENT' FROM "fixed_asset_categories" WHERE "organization_id" = $1
-             UNION ALL SELECT "account_id", CASE WHEN "type" = 'ADDITION' THEN 'COST' ELSE 'IMPAIRMENT' END
+             UNION ALL SELECT "account_id", CASE WHEN "type" IN ('ADDITION', 'REVALUATION') THEN 'COST' ELSE 'IMPAIRMENT' END
                          FROM "fixed_asset_events" WHERE "organization_id" = $1
+             UNION ALL SELECT "revaluation_surplus_account_id", 'SURPLUS' FROM "fixed_asset_categories" WHERE "organization_id" = $1
+             UNION ALL SELECT "surplus_account_id", 'SURPLUS' FROM "fixed_asset_events" WHERE "organization_id" = $1
            ) x
            JOIN "accounts" a ON a."id" = x.account_id
           GROUP BY a."id", a."code", a."name"`,
@@ -641,8 +667,15 @@ export class FixedAssetCapitalizationService {
       id: row.id,
       code: row.code,
       name: row.name,
-      role:
-        row.for_cost && (row.for_accumulated || row.for_impairment) ? 'BOTH' : row.for_cost ? 'COST' : row.for_accumulated ? 'ACCUMULATED' : 'IMPAIRMENT',
+      role: row.for_surplus
+        ? 'SURPLUS'
+        : row.for_cost && (row.for_accumulated || row.for_impairment)
+          ? 'BOTH'
+          : row.for_cost
+            ? 'COST'
+            : row.for_accumulated
+              ? 'ACCUMULATED'
+              : 'IMPAIRMENT',
     }));
   }
 
@@ -754,8 +787,8 @@ const COST_ACCOUNTS_SQL = `
 
 /**
  * Every cost that entered the register, with what brought it into the ledger (`$1` the company):
- * each asset's own — its cost less what later additions brought — and each addition not voided, for
- * its own amount (FINB-16). `entry_id` is the entry it names: the bill's, the entry itself, or the
+ * each asset's own — its cost less what later additions brought and revaluations moved — and each
+ * addition not voided, for its own amount (FINB-16). `entry_id` is the entry it names: the bill's, the entry itself, or the
  * acquisition or the addition the register posted. With `byDay`, only what was capitalized by `$2`.
  */
 function capitalizationsSql(byDay: boolean): string {
@@ -767,8 +800,8 @@ function capitalizationsSql(byDay: boolean): string {
            fa."asset_account_id" AS account_id, fa."accumulated_depreciation_account_id" AS accumulated_account_id
       FROM "fixed_asset" fa
       LEFT JOIN "vendor_bills" b ON b."id" = fa."vendor_bill_id" AND fa."capitalization_method" = 'VENDOR_BILL'
-      LEFT JOIN (SELECT "fixed_asset_id", SUM("amount") AS total FROM "fixed_asset_events"
-                  WHERE "organization_id" = $1 AND "type" = 'ADDITION' AND "voided_at" IS NULL GROUP BY "fixed_asset_id") ad
+      LEFT JOIN (SELECT "fixed_asset_id", SUM(CASE "type" WHEN 'ADDITION' THEN "amount" ELSE "cost_change" END) AS total FROM "fixed_asset_events"
+                  WHERE "organization_id" = $1 AND "type" IN ('ADDITION', 'REVALUATION') AND "voided_at" IS NULL GROUP BY "fixed_asset_id") ad
         ON ad."fixed_asset_id" = fa."id"
      WHERE fa."organization_id" = $1${byDay ? ` AND fa."acquisition_date" <= $2::date` : ''}
     UNION ALL
@@ -786,8 +819,11 @@ function capitalizationsSql(byDay: boolean): string {
  * disposed of. `classified`: each of their capitalizations — the asset's own, each addition — with
  * the entry it names and, when that source is not in the ledger that day, why. `charged`: each
  * asset's depreciation in the ledger by then, on its entries' dates — a month charged before its
- * bill arrived counts from its month. `impaired`: its impairment by then, net of reversals, on the
- * account each event credited.
+ * bill arrived counts from its month. `impaired`: its impairment by then, net of reversals and of
+ * what revaluations eliminated, on the account each event credited. `revalued`: what revaluations by
+ * then moved its cost by, on the asset account, and eliminated of its depreciation. `surplus`: its
+ * revaluation surplus by then, on its account — what events credited or debited, less what its
+ * months and its disposal moved to retained earnings.
  */
 const ASSETS_AS_OF = `
   WITH held AS (
@@ -817,10 +853,47 @@ const ASSETS_AS_OF = `
      GROUP BY d."fixed_asset_id"
   ),
   impaired AS (
-    SELECT e."fixed_asset_id", e."account_id", SUM(CASE e."type" WHEN 'IMPAIRMENT' THEN e."amount" ELSE -e."amount" END) AS amount
+    SELECT x."fixed_asset_id", x."account_id", SUM(x.amount) AS amount FROM (
+      SELECT e."fixed_asset_id", e."account_id", CASE e."type" WHEN 'IMPAIRMENT' THEN e."amount" ELSE -e."amount" END AS amount
+        FROM "fixed_asset_events" e
+       WHERE e."organization_id" = $1 AND e."type" IN ('IMPAIRMENT', 'IMPAIRMENT_REVERSAL') AND e."voided_at" IS NULL AND e."date" <= $2::date
+      UNION ALL
+      -- Eliminated against the cost by a revaluation (IAS 16.35(b)), from the account it stood on.
+      SELECT e."fixed_asset_id", COALESCE(fa."impairment_account_id", fa."accumulated_depreciation_account_id"), -e."impairment_eliminated"
+        FROM "fixed_asset_events" e JOIN "fixed_asset" fa ON fa."id" = e."fixed_asset_id"
+       WHERE e."organization_id" = $1 AND e."type" = 'REVALUATION' AND e."voided_at" IS NULL AND e."date" <= $2::date AND e."impairment_eliminated" <> 0
+    ) x
+     GROUP BY x."fixed_asset_id", x."account_id"
+  ),
+  revalued AS (
+    SELECT e."fixed_asset_id", e."account_id", SUM(e."cost_change") AS cost_change, SUM(e."accumulated_eliminated") AS accumulated_eliminated
       FROM "fixed_asset_events" e
-     WHERE e."organization_id" = $1 AND e."type" IN ('IMPAIRMENT', 'IMPAIRMENT_REVERSAL') AND e."voided_at" IS NULL AND e."date" <= $2::date
+     WHERE e."organization_id" = $1 AND e."type" = 'REVALUATION' AND e."voided_at" IS NULL AND e."date" <= $2::date
      GROUP BY e."fixed_asset_id", e."account_id"
+  ),
+  surplus AS (
+    SELECT x."fixed_asset_id", x."account_id", SUM(x.amount) AS amount FROM (
+      SELECT e."fixed_asset_id", e."surplus_account_id" AS account_id, e."surplus_change" AS amount
+        FROM "fixed_asset_events" e
+       WHERE e."organization_id" = $1 AND e."voided_at" IS NULL AND e."date" <= $2::date AND e."surplus_change" <> 0
+      UNION ALL
+      -- What left it went from the account its revaluations credited: an asset's surplus has one.
+      SELECT d."fixed_asset_id", acct."surplus_account_id", -d."surplus_transfer"
+        FROM "fixed_asset_depreciations" d
+        JOIN "journal_entries" je ON je."id" = d."journal_entry_id"
+        JOIN LATERAL (SELECT r."surplus_account_id" FROM "fixed_asset_events" r
+                       WHERE r."fixed_asset_id" = d."fixed_asset_id" AND r."type" = 'REVALUATION' AND r."voided_at" IS NULL
+                       ORDER BY r."date" DESC, r."created_at" DESC LIMIT 1) acct ON true
+       WHERE d."organization_id" = $1 AND d."surplus_transfer" <> 0 AND je."date" <= $2::date AND je."status" IN ${LEDGER_STATUSES_SQL}
+      UNION ALL
+      SELECT fa."id", acct."surplus_account_id", -fa."disposal_surplus_transfer"
+        FROM "fixed_asset" fa
+        JOIN LATERAL (SELECT r."surplus_account_id" FROM "fixed_asset_events" r
+                       WHERE r."fixed_asset_id" = fa."id" AND r."type" = 'REVALUATION' AND r."voided_at" IS NULL
+                       ORDER BY r."date" DESC, r."created_at" DESC LIMIT 1) acct ON true
+       WHERE fa."organization_id" = $1 AND fa."disposal_surplus_transfer" <> 0 AND fa."disposal_date" <= $2::date
+    ) x
+     GROUP BY x."fixed_asset_id", x."account_id"
   )`;
 
 /**
@@ -887,6 +960,11 @@ const MOVEMENT_AS_OF = `
  * cent, and neither is listed — listed, they would read as two movements nobody explained.
  */
 const LISTED = `abs(untraced.amount) > 0.004 AND untraced."reverses_entry_id" IS NULL AND untraced.entry_id NOT IN (SELECT "id" FROM reversed)`;
+
+/** A role whose account keeps a credit balance: shown as it reads, the register's debits turned round. */
+function creditRole(role: ReconciliationRole): boolean {
+  return role === 'ACCUMULATED' || role === 'IMPAIRMENT' || role === 'SURPLUS';
+}
 
 function amount(value: unknown): number {
   return roundAmount(Number(value ?? 0)) || 0;

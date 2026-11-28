@@ -54,6 +54,10 @@ export class FixedAssetClosingBlockersProvider implements ClosingBlockerProvider
             descriptionKey: 'fixed_assets.closing.depreciation_skipped',
             params: { count: preview.skipped.length, assets: named(preview.skipped.map((asset) => asset.number)) },
             isCompleted: false,
+            // A revalued asset's month moves its surplus to retained earnings: the company names none.
+            ...(preview.skipped.some((asset) => asset.reason === 'missing_retained_earnings')
+              ? { noteKey: 'fixed_assets.closing.retained_earnings_missing' }
+              : {}),
             details: { pendingCount: preview.skipped.length },
             resolutionLink: depreciationLink,
           }

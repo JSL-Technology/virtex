@@ -5,6 +5,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { DepreciationPort } from './depreciation.port';
 import { REGISTER_REASON } from './register-reasons';
 import { FixedAsset, FixedAssetStatus } from './entities/fixed-asset.entity';
+import { FixedAssetCategory, SurplusTransfer } from './entities/fixed-asset-category.entity';
 import { FixedAssetDepreciation } from './entities/fixed-asset-depreciation.entity';
 import { DepreciationRunTrigger, FixedAssetDepreciationRun } from './entities/fixed-asset-depreciation-run.entity';
 import { AssetPostingService } from './asset-posting.service';
@@ -34,9 +35,15 @@ import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { narrated } from '../contracts/ledger-posting/ledger-text';
 import { PlannedBookCharges, TaxBookService } from './tax-book.service';
 import { FiscalYearCalendar, yearOpenings } from './fiscal-year-calendar';
+import { revaluationShares } from './revaluation-shares';
+import { valuationOrigin } from './valuation-origin';
+import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
 
-/** Why an asset due a charge was left out of a run. */
-export type DepreciationSkipReason = 'missing_accounts';
+/**
+ * Why an asset due a charge was left out of a run: no accounts to charge it to; or a revalued asset
+ * whose month would move its surplus to retained earnings, with no such account in the company.
+ */
+export type DepreciationSkipReason = 'missing_accounts' | 'missing_retained_earnings';
 
 /** What set a run going, and who: the run's record says so, and its entries lead back to it. */
 export interface DepreciationRunOrigin {
@@ -54,7 +61,10 @@ export interface DepreciationRunResult {
   /** The entry it posted (the latest, when it caught up several months), or null. */
   journalEntryId: string | null;
   total: number;
-  assets: Array<{ id: string; number: string; name: string; months: number; amount: number }>;
+  /** Each asset charged; `surplusTransfer`, what its months moved from its revaluation surplus to retained earnings. */
+  assets: Array<{ id: string; number: string; name: string; months: number; amount: number; surplusTransfer: number }>;
+  /** What the run moved from revaluation surpluses to retained earnings (IAS 16.41). */
+  surplusTransfer: number;
   /** Assets that were due a charge and could not be charged, with the reason. */
   skipped: Array<{ id: string; number: string; name: string; reason: DepreciationSkipReason }>;
   /** What it charged in the tax books (FINB-16): recorded, posted nowhere. */
@@ -95,6 +105,8 @@ export interface DepreciationRunDetail extends DepreciationRunSummary {
     amount: number;
     accumulatedAfter: number;
     bookValueAfter: number;
+    /** What the month moved from the asset's revaluation surplus to retained earnings. */
+    surplusTransfer: number;
     journalEntryId: string;
   }>;
   entries: Array<{ id: string; entryNumber: string | null; date: IsoDate; total: number }>;
@@ -134,6 +146,19 @@ interface PlannedAsset {
   amount: number;
   expenseAccountId: string;
   accumulatedAccountId: string;
+  /**
+   * A revalued asset's months (FINB-16): what each moves from its surplus to retained earnings, and
+   * gives back of its deficit, with the accounts the transfer goes between; null for an asset
+   * carried at cost.
+   */
+  revaluation: {
+    transfers: number[];
+    released: number[];
+    surplusAfter: number;
+    deficitAfter: number;
+    surplusAccountId: string | null;
+    retainedEarningsAccountId: string | null;
+  } | null;
 }
 
 /**
@@ -364,6 +389,9 @@ export class DepreciationService extends DepreciationPort {
       return { runId: null, stub: null };
     }
     const accounts = accountingDue ? await this.accountsFor(manager, organizationId, asset) : null;
+    if (skipped.some((skip) => skip.reason === 'missing_retained_earnings')) {
+      throw new BadRequestError('fixed_assets.retained_earnings_account_required');
+    }
     if (accountingDue && (skipped.length > 0 || !accounts)) {
       throw new BadRequestError('fixed_assets.disposal_depreciation_accounts_missing', { number: asset.number });
     }
@@ -469,16 +497,25 @@ export class DepreciationService extends DepreciationPort {
       }
     }
 
-    const groups = new Map<IsoDate, { lines: CreateJournalEntryLineDto[]; rows: Array<{ asset: FixedAsset; charge: ScheduledCharge }> }>();
-    for (const { asset, charges, expenseAccountId, accumulatedAccountId } of planned) {
-      for (const charge of charges) {
+    type Row = { asset: FixedAsset; charge: ScheduledCharge; surplusTransfer: number; deficitReleased: number };
+    const groups = new Map<IsoDate, { lines: CreateJournalEntryLineDto[]; rows: Row[] }>();
+    for (const { asset, charges, expenseAccountId, accumulatedAccountId, revaluation } of planned) {
+      for (const [index, charge] of charges.entries()) {
         const postOn = postingDates.get(charge.periodEnd) ?? periodEnd;
         const group = groups.get(postOn) ?? { lines: [], rows: [] };
         groups.set(postOn, group);
         group.lines.push(
           ...(await this.chargeLines(em, organizationId, asset, charge, { expenseAccountId, accumulatedAccountId }, defaultLedger.id)),
         );
-        group.rows.push({ asset, charge });
+        const surplusTransfer = revaluation?.transfers[index] ?? 0;
+        // What the month realized of the asset's surplus passes to retained earnings in the same
+        // entry, never through the result (IAS 16.41).
+        if (toCents(surplusTransfer) > 0 && revaluation?.surplusAccountId && revaluation.retainedEarningsAccountId) {
+          group.lines.push(
+            ...(await this.surplusTransferLines(em, organizationId, asset, charge.periodEnd, surplusTransfer, revaluation.surplusAccountId, revaluation.retainedEarningsAccountId, defaultLedger.id)),
+          );
+        }
+        group.rows.push({ asset, charge, surplusTransfer, deficitReleased: revaluation?.released[index] ?? 0 });
       }
     }
 
@@ -501,33 +538,31 @@ export class DepreciationService extends DepreciationPort {
       runEntryId = entry.id;
       await em.insert(
         FixedAssetDepreciation,
-        group.rows.map(({ asset, charge }) => ({
+        group.rows.map(({ asset, charge, surplusTransfer, deficitReleased }) => ({
           organizationId,
           fixedAssetId: asset.id,
           periodEnd: charge.periodEnd,
           amount: charge.amount,
           accumulatedAfter: charge.accumulatedAfter,
           bookValueAfter: charge.bookValueAfter,
+          surplusTransfer,
+          deficitReleased,
           journalEntryId: entry.id,
           runId: run.id,
         })),
       );
     }
 
-    for (const { asset, charges } of planned) {
+    for (const { asset, charges, revaluation } of planned) {
       const last = charges[charges.length - 1];
-      await em.update(
-        FixedAsset,
-        { id: asset.id, organizationId },
-        {
-          accumulatedDepreciation: last.accumulatedAfter,
-          bookValue: last.bookValueAfter,
-          depreciatedThrough: last.periodEnd,
-        },
-      );
-      asset.accumulatedDepreciation = last.accumulatedAfter;
-      asset.bookValue = last.bookValueAfter;
-      asset.depreciatedThrough = last.periodEnd;
+      const moved = {
+        accumulatedDepreciation: last.accumulatedAfter,
+        bookValue: last.bookValueAfter,
+        depreciatedThrough: last.periodEnd,
+        ...(revaluation ? { revaluationSurplus: revaluation.surplusAfter, revaluationDeficit: revaluation.deficitAfter } : {}),
+      };
+      await em.update(FixedAsset, { id: asset.id, organizationId }, moved);
+      Object.assign(asset, moved);
     }
     return runEntryId;
   }
@@ -550,10 +585,10 @@ export class DepreciationService extends DepreciationPort {
       expense: { key: 'ledger.depreciation.expense', params: { month, asset: `${asset.number} ${asset.name}` } },
       accumulated: { key: 'ledger.depreciation.accumulated', params: { month, asset: `${asset.number} ${asset.name}` } },
     });
-    // A depreciation charge consumes cost that originated when the asset was acquired: the
-    // restatement for inflation restates the charge and the accumulated depreciation from then,
-    // as it does the cost (IAS 29.15; FIN-AC-04), not from the month it was booked.
-    const originDate = toIsoDate(asset.acquisitionDate);
+    // A depreciation charge consumes a value that originated when the asset was acquired — or last
+    // revalued: the restatement for inflation restates the charge and the accumulated depreciation
+    // from then, as it does the cost (IAS 29.15, 29.18; FIN-AC-04), not from the month it was booked.
+    const originDate = valuationOrigin(asset);
     return [
       {
         accountId: accounts.expenseAccountId,
@@ -571,6 +606,41 @@ export class DepreciationService extends DepreciationPort {
         originDate,
         valuations: [{ ledgerId, debit: 0, credit: amount }],
       },
+    ];
+  }
+
+  /**
+   * The two lines that move `amount` of a revalued asset's surplus to retained earnings, for the
+   * month ending `periodEnd` (IAS 16.41). The disposal's entry carries the same two for what is left.
+   */
+  async surplusTransferLines(
+    em: EntityManager,
+    organizationId: string,
+    asset: FixedAsset,
+    periodEnd: IsoDate | null,
+    amount: number,
+    surplusAccountId: string,
+    retainedEarningsAccountId: string,
+    ledgerId: string,
+  ): Promise<CreateJournalEntryLineDto[]> {
+    const value = roundAmount(amount);
+    const label = `${asset.number} ${asset.name}`;
+    const words = await this.narrative.describeAll(
+      em,
+      organizationId,
+      periodEnd
+        ? {
+            surplus: { key: 'ledger.depreciation.surplus_realized', params: { month: toIsoMonth(periodEnd), asset: label } },
+            retained: { key: 'ledger.depreciation.surplus_retained', params: { month: toIsoMonth(periodEnd), asset: label } },
+          }
+        : {
+            surplus: { key: 'ledger.fixed_asset.surplus_realized_on_disposal', params: { asset: label } },
+            retained: { key: 'ledger.fixed_asset.surplus_retained_on_disposal', params: { asset: label } },
+          },
+    );
+    return [
+      { accountId: surplusAccountId, debit: value, credit: 0, ...narrated(words.surplus), valuations: [{ ledgerId, debit: value, credit: 0 }] },
+      { accountId: retainedEarningsAccountId, debit: 0, credit: value, ...narrated(words.retained), valuations: [{ ledgerId, debit: 0, credit: value }] },
     ];
   }
 
@@ -610,7 +680,9 @@ export class DepreciationService extends DepreciationPort {
     const planned: PlannedAsset[] = [];
     const skipped: DepreciationRunResult['skipped'] = [];
     let settings: Awaited<ReturnType<OrgSettingsService['getForOrg']>> | undefined;
+    let retainedEarnings: string | null | undefined;
     const depreciables = await this.depreciables(em, organizationId, assets);
+    const policies = await this.revaluationPolicies(em, organizationId, assets);
 
     for (const asset of assets) {
       const charges = chargesDue(depreciables.get(asset.id) ?? asset, periodEnd);
@@ -624,10 +696,47 @@ export class DepreciationService extends DepreciationPort {
         skipped.push({ id: asset.id, number: asset.number, name: asset.name, reason: 'missing_accounts' });
         continue;
       }
+      // A revalued asset: each month realizes its share of the surplus — to retained earnings, when
+      // its class transfers it as the asset is used — and gives back its share of the deficit.
+      let revaluation: PlannedAsset['revaluation'] = null;
+      if (asset.revaluedOn) {
+        const policy = asset.categoryId ? policies.get(asset.categoryId) : undefined;
+        const onUse = policy?.surplusTransfer === SurplusTransfer.ON_USE;
+        const shares = revaluationShares(asset, charges, onUse);
+        if (shares.transfers.some((transfer) => toCents(transfer) > 0)) {
+          if (retainedEarnings === undefined) {
+            retainedEarnings = (await organizationDefaultAccounts(em, organizationId, ['defaultRetainedEarningsAccountId'])).defaultRetainedEarningsAccountId;
+          }
+          if (!retainedEarnings || !policy?.revaluationSurplusAccountId) {
+            skipped.push({ id: asset.id, number: asset.number, name: asset.name, reason: 'missing_retained_earnings' });
+            continue;
+          }
+        }
+        revaluation = {
+          ...shares,
+          surplusAccountId: policy?.revaluationSurplusAccountId ?? null,
+          retainedEarningsAccountId: retainedEarnings ?? null,
+        };
+      }
       const amount = roundAmount(charges.reduce((sum, charge) => sum + toCents(charge.amount), 0) / 100);
-      planned.push({ asset, charges, amount, expenseAccountId, accumulatedAccountId });
+      planned.push({ asset, charges, amount, expenseAccountId, accumulatedAccountId, revaluation });
     }
     return { planned, skipped };
+  }
+
+  /** The classes of the revalued assets among `assets`: how each transfers its surplus, and to which account. */
+  private async revaluationPolicies(
+    em: EntityManager,
+    organizationId: string,
+    assets: readonly FixedAsset[],
+  ): Promise<Map<string, Pick<FixedAssetCategory, 'surplusTransfer' | 'revaluationSurplusAccountId'>>> {
+    const ids = [...new Set(assets.filter((asset) => asset.revaluedOn && asset.categoryId).map((asset) => asset.categoryId as string))];
+    if (ids.length === 0) return new Map();
+    const rows: Array<{ id: string; surplus_transfer: SurplusTransfer; revaluation_surplus_account_id: string | null }> = await em.query(
+      `SELECT "id", "surplus_transfer", "revaluation_surplus_account_id" FROM "fixed_asset_categories" WHERE "organization_id" = $1 AND "id" = ANY($2::uuid[])`,
+      [organizationId, ids],
+    );
+    return new Map(rows.map((row) => [row.id, { surplusTransfer: row.surplus_transfer, revaluationSurplusAccountId: row.revaluation_surplus_account_id }]));
   }
 
   /**
@@ -649,10 +758,15 @@ export class DepreciationService extends DepreciationPort {
         depreciatedThrough: asset.depreciatedThrough ? toIsoDate(asset.depreciatedThrough) : null,
       })),
       async (yearStart, ids) => {
+        // A revaluation starts the accumulated depreciation again from nothing (16.35(b)): what it
+        // had by the year's start is what was charged since the revaluation and before the year.
         const rows: Array<{ fixed_asset_id: string; charged: string }> = await em.query(
-          `SELECT "fixed_asset_id", SUM("amount")::text AS charged FROM "fixed_asset_depreciations"
-            WHERE "organization_id" = $1 AND "fixed_asset_id" = ANY($2::uuid[]) AND "period_end" >= $3::date
-            GROUP BY "fixed_asset_id"`,
+          `SELECT d."fixed_asset_id", SUM(d."amount")::text AS charged
+             FROM "fixed_asset_depreciations" d
+             JOIN "fixed_asset" a ON a."id" = d."fixed_asset_id"
+            WHERE d."organization_id" = $1 AND d."fixed_asset_id" = ANY($2::uuid[]) AND d."period_end" >= $3::date
+              AND (a."revalued_on" IS NULL OR d."period_end" >= date_trunc('month', a."revalued_on")::date)
+            GROUP BY d."fixed_asset_id"`,
           [organizationId, ids, yearStart],
         );
         return new Map(rows.map((row) => [row.fixed_asset_id, Number(row.charged)]));
@@ -768,6 +882,7 @@ export class DepreciationService extends DepreciationPort {
         amount: charge.amount,
         accumulatedAfter: charge.accumulatedAfter,
         bookValueAfter: charge.bookValueAfter,
+        surplusTransfer: charge.surplusTransfer,
         journalEntryId: charge.journalEntryId,
       })),
       entries: entries.map((entry) => ({
@@ -825,18 +940,21 @@ function summarise(
 ): DepreciationRunResult {
   const totalCents = planned.reduce((sum, item) => sum + toCents(item.amount), 0);
   const taxCents = taxPlanned.reduce((sum, item) => sum + toCents(item.amount), 0);
+  const transferOf = (item: PlannedAsset) => (item.revaluation?.transfers ?? []).reduce((sum, transfer) => sum + toCents(transfer), 0);
   return {
     periodEnd,
     runId,
     journalEntryId,
     total: roundAmount(totalCents / 100),
-    assets: planned.map(({ asset, charges, amount }) => ({
-      id: asset.id,
-      number: asset.number,
-      name: asset.name,
-      months: charges.length,
-      amount,
+    assets: planned.map((item) => ({
+      id: item.asset.id,
+      number: item.asset.number,
+      name: item.asset.name,
+      months: item.charges.length,
+      amount: item.amount,
+      surplusTransfer: transferOf(item) / 100 || 0,
     })),
+    surplusTransfer: planned.reduce((sum, item) => sum + transferOf(item), 0) / 100 || 0,
     skipped,
     tax: {
       total: roundAmount(taxCents / 100),

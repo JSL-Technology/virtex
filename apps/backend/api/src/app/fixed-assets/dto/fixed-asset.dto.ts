@@ -1,5 +1,8 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsIn,
@@ -406,16 +409,97 @@ export class RecordFixedAssetEventDto {
   @IsOptional()
   recoverableAmount?: number;
 
-  /** `IMPAIRMENT`: the residual value revised with it, when the recoverable amount is below it. */
+  /** `IMPAIRMENT`, `REVALUATION`: the residual value revised with it, when the new value is below it. */
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   @IsOptional()
   residualValue?: number;
 
-  /** `IMPAIRMENT`: the loss account; its reversal: the income account. */
+  /**
+   * The result's account: an impairment's loss, a reversal's income, a revaluation's decrease or
+   * the reversal of an earlier one — when the result takes a part (a revalued asset's surplus may
+   * take all of it).
+   */
   @IsUUID()
   @IsOptional()
   counterAccountId?: string;
+
+  /** `REVALUATION`: the fair value on the day (IAS 16.31). */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsOptional()
+  fairValue?: number;
+
+  /** `REVALUATION`: the useful life revised with it, in months since it entered service (IAS 16.51). */
+  @IsInt()
+  @Min(1, { message: 'validation.constraints.min|{"min":1}' })
+  @Max(1200, { message: 'validation.constraints.max|{"max":1200}' })
+  @IsOptional()
+  usefulLifeMonths?: number;
+
+  /** `REVALUATION`: who measured the fair value (IAS 16.77(b)). */
+  @IsString()
+  @MaxLength(200, { message: 'validation.constraints.max_length|{"max":200}' })
+  @IsOptional()
+  valuer?: string;
+
+  /** `REVALUATION`: whether the valuer is independent of the company. */
+  @IsBoolean()
+  @IsOptional()
+  valuerIndependent?: boolean;
+}
+
+/** One asset of a class revaluation: its fair value, and what is revised with it. */
+export class ClassRevaluationAssetDto {
+  @IsUUID()
+  assetId: string;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  fairValue: number;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsOptional()
+  residualValue?: number;
+
+  @IsInt()
+  @Min(1, { message: 'validation.constraints.min|{"min":1}' })
+  @Max(1200, { message: 'validation.constraints.max|{"max":1200}' })
+  @IsOptional()
+  usefulLifeMonths?: number;
+}
+
+/** A class revalued at once (IAS 16.36): every asset of it in use, on one day. */
+export class ClassRevaluationDto {
+  @IsIsoDate()
+  date: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
+  reason: string;
+
+  /** The result's account, for the assets whose change the result takes a part of. */
+  @IsUUID()
+  @IsOptional()
+  counterAccountId?: string;
+
+  @IsString()
+  @MaxLength(200, { message: 'validation.constraints.max_length|{"max":200}' })
+  @IsOptional()
+  valuer?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  valuerIndependent?: boolean;
+
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => ClassRevaluationAssetDto)
+  assets: ClassRevaluationAssetDto[];
 }
 
 /** Voiding an event: why, for the record. */

@@ -98,6 +98,10 @@ interface Ref {
   `"accumulated_impairment" >= 0 AND "accumulated_depreciation" + "accumulated_impairment" <= "cost" - "residual_value"`,
 )
 @Check(
+  'CHK_fixed_asset_revaluation',
+  `"revaluation_surplus" >= 0 AND "revaluation_deficit" >= 0 AND "disposal_surplus_transfer" >= 0 AND ("revaluation_surplus" = 0 OR "revaluation_deficit" = 0) AND ("revalued_on" IS NOT NULL OR ("revaluation_surplus" = 0 AND "revaluation_deficit" = 0))`,
+)
+@Check(
   'CHK_fixed_asset_method',
   `"depreciation_method" IN ('STRAIGHT_LINE', 'DOUBLE_DECLINING_BALANCE', 'SUM_OF_YEARS_DIGITS', 'DECLINING_BALANCE')`,
 )
@@ -222,6 +226,33 @@ export class FixedAsset {
     transformer: numericTransformerNotNull,
   })
   accumulatedImpairment: number;
+
+  // ── The revaluation model (IAS 16.31-42; FINB-16) ───────────────────────────────────────────
+
+  /**
+   * The day its carrying amount is measured from: its latest revaluation, null while it is carried
+   * at cost. Its depreciation, its impairments and its disposal consume a value that originated
+   * then — what a restatement for inflation restates them from (IAS 29.18).
+   */
+  @Column({ name: 'revalued_on', type: 'date', nullable: true })
+  revaluedOn: string | null;
+
+  /** Its revaluation surplus in equity (IAS 16.39): what increases credited, less what left it. */
+  @Column('decimal', { name: 'revaluation_surplus', precision: 18, scale: 2, default: 0, transformer: numericTransformerNotNull })
+  revaluationSurplus: number;
+
+  /**
+   * The decreases of its value the result took (IAS 16.40, IAS 36.61) that a later increase
+   * reverses in the result first (16.39, 36.119), less what the depreciation charged since has
+   * given back — on a lower value, each month charged less than it would have. Never a balance of
+   * the ledger: what decides how the next change of value is allocated.
+   */
+  @Column('decimal', { name: 'revaluation_deficit', precision: 18, scale: 2, default: 0, transformer: numericTransformerNotNull })
+  revaluationDeficit: number;
+
+  /** What its disposal moved from the surplus to retained earnings (16.41). */
+  @Column('decimal', { name: 'disposal_surplus_transfer', precision: 18, scale: 2, default: 0, transformer: numericTransformerNotNull })
+  disposalSurplusTransfer: number;
 
   /**
    * The last month this asset has been depreciated through, as its last day.

@@ -139,6 +139,16 @@
     "en": "Depreciation {{month}} — {{asset}}",
     "pt": "Depreciação {{month}} — {{asset}}"
   },
+  "ledger.depreciation.surplus_realized": {
+    "es": "Superávit por revaluación realizado {{month}} — {{asset}}",
+    "en": "Revaluation surplus realized {{month}} — {{asset}}",
+    "pt": "Reserva de reavaliação realizada {{month}} — {{asset}}"
+  },
+  "ledger.depreciation.surplus_retained": {
+    "es": "Superávit realizado a ganancias acumuladas {{month}} — {{asset}}",
+    "en": "Realized surplus to retained earnings {{month}} — {{asset}}",
+    "pt": "Reserva realizada para lucros acumulados {{month}} — {{asset}}"
+  },
   "ledger.fixed_asset.accumulated_reversal": {
     "es": "Baja de depreciación acumulada — {{asset}}",
     "en": "Accumulated depreciation written back — {{asset}}",
@@ -244,15 +254,75 @@
     "en": "Accumulated impairment written back — {{asset}}",
     "pt": "Baixa da perda acumulada — {{asset}}"
   },
+  "ledger.fixed_asset.impairment_reversal_surplus": {
+    "es": "Reversión del deterioro de {{asset}} a su superávit por revaluación",
+    "en": "Impairment reversal of {{asset}} to its revaluation surplus",
+    "pt": "Reversão da perda de {{asset}} para sua reserva de reavaliação"
+  },
+  "ledger.fixed_asset.impairment_surplus": {
+    "es": "Deterioro de {{asset}} contra su superávit por revaluación",
+    "en": "Impairment of {{asset}} against its revaluation surplus",
+    "pt": "Perda de {{asset}} contra sua reserva de reavaliação"
+  },
   "ledger.fixed_asset.loss": {
     "es": "Pérdida en venta de activo: {{asset}}",
     "en": "Loss on asset disposal: {{asset}}",
     "pt": "Perda na venda de ativo: {{asset}}"
   },
+  "ledger.fixed_asset.revaluation_accumulated": {
+    "es": "Depreciación acumulada de {{asset}} eliminada en la revaluación",
+    "en": "Accumulated depreciation of {{asset}} eliminated on revaluation",
+    "pt": "Depreciação acumulada de {{asset}} eliminada na reavaliação"
+  },
+  "ledger.fixed_asset.revaluation_cost_in": {
+    "es": "Valor revaluado de {{asset}}",
+    "en": "Revalued amount of {{asset}}",
+    "pt": "Valor reavaliado de {{asset}}"
+  },
+  "ledger.fixed_asset.revaluation_cost_out": {
+    "es": "Importe bruto anterior de {{asset}}",
+    "en": "Previous gross amount of {{asset}}",
+    "pt": "Valor bruto anterior de {{asset}}"
+  },
+  "ledger.fixed_asset.revaluation_entry": {
+    "es": "Revaluación de activo fijo: {{asset}}. Motivo: {{reason}}",
+    "en": "Fixed-asset revaluation: {{asset}}. Reason: {{reason}}",
+    "pt": "Reavaliação de ativo imobilizado: {{asset}}. Motivo: {{reason}}"
+  },
+  "ledger.fixed_asset.revaluation_gain": {
+    "es": "Reversión en resultados de disminuciones anteriores de {{asset}}",
+    "en": "Reversal in profit or loss of earlier decreases of {{asset}}",
+    "pt": "Reversão no resultado de reduções anteriores de {{asset}}"
+  },
+  "ledger.fixed_asset.revaluation_impairment": {
+    "es": "Deterioro acumulado de {{asset}} eliminado en la revaluación",
+    "en": "Accumulated impairment of {{asset}} eliminated on revaluation",
+    "pt": "Perda acumulada de {{asset}} eliminada na reavaliação"
+  },
+  "ledger.fixed_asset.revaluation_loss": {
+    "es": "Disminución por revaluación de {{asset}} en resultados",
+    "en": "Revaluation decrease of {{asset}} in profit or loss",
+    "pt": "Redução por reavaliação de {{asset}} no resultado"
+  },
+  "ledger.fixed_asset.revaluation_surplus": {
+    "es": "Superávit por revaluación de {{asset}}",
+    "en": "Revaluation surplus of {{asset}}",
+    "pt": "Reserva de reavaliação de {{asset}}"
+  },
   "ledger.fixed_asset.sale_proceeds": {
     "es": "Venta de activo: {{asset}}",
     "en": "Proceeds from asset sale: {{asset}}",
     "pt": "Venda de ativo: {{asset}}"
+  },
+  "ledger.fixed_asset.surplus_realized_on_disposal": {
+    "es": "Superávit por revaluación realizado en la baja — {{asset}}",
+    "en": "Revaluation surplus realized on disposal — {{asset}}",
+    "pt": "Reserva de reavaliação realizada na baixa — {{asset}}"
+  },
+  "ledger.fixed_asset.surplus_retained_on_disposal": {
+    "es": "Superávit realizado a ganancias acumuladas en la baja — {{asset}}",
+    "en": "Realized surplus to retained earnings on disposal — {{asset}}",
+    "pt": "Reserva realizada para lucros acumulados na baixa — {{asset}}"
   },
   "ledger.inflation.counterpart": {
     "es": "Contrapartida ajuste por inflación {{period}}",

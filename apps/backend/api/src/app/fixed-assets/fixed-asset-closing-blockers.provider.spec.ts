@@ -15,6 +15,7 @@ describe('FixedAssetClosingBlockersProvider', () => {
     journalEntryId: null,
     total: 0,
     assets: [],
+    surplusTransfer: 0,
     skipped: [],
     tax: { total: 0, assets: [] },
     postable: true,
@@ -50,7 +51,7 @@ describe('FixedAssetClosingBlockersProvider', () => {
   });
 
   it('says what the close will charge: the close posts it, nothing to tick by hand', async () => {
-    const { provider } = build(3, preview({ total: 4_500, assets: [{ id: 'x', number: 'AF-1', name: 'A', months: 1, amount: 4_500 }] }), report());
+    const { provider } = build(3, preview({ total: 4_500, assets: [{ id: 'x', number: 'AF-1', name: 'A', months: 1, amount: 4_500, surplusTransfer: 0 }] }), report());
     const [charge, register] = await provider.blockersFor(period);
     expect(charge).toEqual({
       id: 'fixed-assets-depreciation',
@@ -74,6 +75,25 @@ describe('FixedAssetClosingBlockersProvider', () => {
       isCompleted: false,
       details: { pendingCount: 7 },
     });
+  });
+
+  it('says why a revalued asset cannot be charged: its month moves its surplus to retained earnings, and there is no such account', async () => {
+    const skipped = [
+      { id: 's1', number: 'AF-1', name: 'x', reason: 'missing_accounts' as const },
+      { id: 's2', number: 'AF-2', name: 'y', reason: 'missing_retained_earnings' as const },
+    ];
+    const { provider } = build(2, preview({ skipped }), report());
+    const [charge] = await provider.blockersFor(period);
+    expect(charge).toMatchObject({
+      descriptionKey: 'fixed_assets.closing.depreciation_skipped',
+      params: { count: 2, assets: 'AF-1, AF-2' },
+      noteKey: 'fixed_assets.closing.retained_earnings_missing',
+      isCompleted: false,
+    });
+    // Accounts alone missing say nothing of retained earnings.
+    const { provider: plain } = build(1, preview({ skipped: [skipped[0]] }), report());
+    const [only] = await plain.blockersFor(period);
+    expect(only.noteKey).toBeUndefined();
   });
 
   it('says there is nothing to charge when every asset is charged through the period', async () => {

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, EntityManager, Repository } from 'typeorm';
 import { FixedAsset, FixedAssetCapitalization, FixedAssetStatus, DepreciationMethod } from './entities/fixed-asset.entity';
 import { FixedAssetDepreciation } from './entities/fixed-asset-depreciation.entity';
-import { FixedAssetCategory } from './entities/fixed-asset-category.entity';
+import { FixedAssetCategory, MeasurementModel, SurplusTransfer } from './entities/fixed-asset-category.entity';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import {
   CapitalizationDto,
@@ -18,6 +18,7 @@ import { DepreciationService } from './depreciation.service';
 import { TaxBookService, type TaxBookSchedule, type TaxBookSummary } from './tax-book.service';
 import { FixedAssetCapitalizationService, type CapitalizationRequest } from './capitalization.service';
 import { REGISTER_REASON } from './register-reasons';
+import { valuationOrigin } from './valuation-origin';
 import { openingTerms, revisedTerms, type TaxBookAsset } from './tax-book-terms';
 import { assertDecliningOpeningAtYearEnd } from './fiscal-year-calendar';
 import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
@@ -40,7 +41,15 @@ import { LedgerText, narrated } from '../contracts/ledger-posting/ledger-text';
 
 /** An asset as the register shows it: with its category and its tax book. */
 export type FixedAssetView = FixedAsset & {
-  category: { id: string; code: string; name: string; nameTranslations: LocalizedName } | null;
+  /** Its class, and how the class is carried (IAS 16.29): a revaluation is offered under the revaluation model. */
+  category: {
+    id: string;
+    code: string;
+    name: string;
+    nameTranslations: LocalizedName;
+    measurementModel: MeasurementModel;
+    surplusTransfer: SurplusTransfer;
+  } | null;
   taxBook: TaxBookSummary | null;
 };
 
@@ -250,13 +259,22 @@ export class FixedAssetsService {
       asset.categoryId
         ? this.dataSource.getRepository(FixedAssetCategory).findOne({
             where: { id: asset.categoryId, organizationId },
-            select: ['id', 'code', 'name', 'nameTranslations'],
+            select: ['id', 'code', 'name', 'nameTranslations', 'measurementModel', 'surplusTransfer'],
           })
         : null,
       this.taxBooks.summaries(this.dataSource.manager, organizationId, [asset.id]),
     ]);
     return Object.assign(asset, {
-      category: category ? { id: category.id, code: category.code, name: category.name, nameTranslations: category.nameTranslations } : null,
+      category: category
+        ? {
+            id: category.id,
+            code: category.code,
+            name: category.name,
+            nameTranslations: category.nameTranslations,
+            measurementModel: category.measurementModel,
+            surplusTransfer: category.surplusTransfer,
+          }
+        : null,
       taxBook: books.get(asset.id) ?? null,
     });
   }
@@ -335,6 +353,18 @@ export class FixedAssetsService {
         dto.categoryId !== undefined && dto.categoryId !== asset.categoryId && dto.categoryId !== null
           ? await this.assignableCategory(manager, organizationId, dto.categoryId)
           : null;
+      // A revalued asset is carried as its class carries it (IAS 16.36) and holds its surplus in the
+      // class's account: it moves only to a class carried at fair value into that same account.
+      if (asset.revaluedOn && dto.categoryId !== undefined && dto.categoryId !== asset.categoryId) {
+        const current = asset.categoryId ? await manager.findOne(FixedAssetCategory, { where: { id: asset.categoryId, organizationId } }) : null;
+        if (
+          !category ||
+          category.measurementModel !== MeasurementModel.REVALUATION ||
+          category.revaluationSurplusAccountId !== (current?.revaluationSurplusAccountId ?? null)
+        ) {
+          throw new ConflictError('fixed_assets.revalued_category_locked', { number: asset.number });
+        }
+      }
       const method = dto.depreciationMethod ?? asset.depreciationMethod;
       const next = {
         name: dto.name !== undefined ? dto.name.trim() : asset.name,
@@ -377,11 +407,13 @@ export class FixedAssetsService {
             : null;
 
       if (charged > 0) {
-        // The estimates may change, but never below what has already been charged.
-        if (toCents(asset.accumulatedDepreciation) > toCents(next.cost - next.residualValue)) {
+        // The estimates may change, but never below what has already been charged — nor written
+        // down by an impairment.
+        const writtenDown = roundAmount(asset.accumulatedDepreciation + (asset.accumulatedImpairment ?? 0));
+        if (toCents(writtenDown) > toCents(next.cost - next.residualValue)) {
           throw new BadRequestError('fixed_assets.residual_below_charged', {
             number: asset.number,
-            maximum: roundAmount(next.cost - asset.accumulatedDepreciation),
+            maximum: roundAmount(next.cost - writtenDown),
           });
         }
         if (next.residualValue > next.cost) throw new BadRequestError('fixed_assets.residual_above_cost');
@@ -390,7 +422,7 @@ export class FixedAssetsService {
         }
         await this.assertReferences(manager, organizationId, next);
         Object.assign(asset, next, {
-          bookValue: roundAmount(asset.cost - asset.accumulatedDepreciation),
+          bookValue: roundAmount(asset.cost - asset.accumulatedDepreciation - (asset.accumulatedImpairment ?? 0)),
         });
       } else {
         const depreciatedThrough = this.validateValuation(next, openingThrough);
@@ -553,10 +585,27 @@ export class FixedAssetsService {
         ...(originDate ? { originDate } : {}),
         valuations: [{ ledgerId: ledger.id, debit, credit }],
       });
-      // The cost and the depreciation leave the books from where they came in: the acquisition
-      // (FIN-AC-04). Restated for inflation from the disposal date instead, the asset's restated
-      // cost would outlive it by the inflation since it was bought.
-      const acquired = toIsoDate(asset.acquisitionDate);
+      // The cost and the depreciation leave the books from where they came in: the acquisition, or
+      // the latest revaluation (FIN-AC-04, IAS 29.18). Restated for inflation from the disposal
+      // date instead, the asset's restated cost would outlive it by the inflation since then.
+      const acquired = valuationOrigin(asset);
+
+      // What is left of a revalued asset's surplus passes to retained earnings as it leaves, never
+      // through the result (IAS 16.41) — unless its class keeps it in equity.
+      const surplus = roundAmount(asset.revaluationSurplus ?? 0);
+      const surplusPolicy =
+        toCents(surplus) > 0 && asset.categoryId
+          ? await manager.findOne(FixedAssetCategory, { where: { id: asset.categoryId, organizationId } })
+          : null;
+      const transfersSurplus = !!surplusPolicy && surplusPolicy.surplusTransfer !== SurplusTransfer.NONE;
+      let retainedEarningsAccountId: string | null = null;
+      if (transfersSurplus) {
+        retainedEarningsAccountId = (await organizationDefaultAccounts(manager, organizationId, ['defaultRetainedEarningsAccountId']))
+          .defaultRetainedEarningsAccountId;
+        if (!retainedEarningsAccountId || !surplusPolicy.revaluationSurplusAccountId) {
+          throw new BadRequestError('fixed_assets.retained_earnings_account_required');
+        }
+      }
 
       const lines: CreateJournalEntryLineDto[] = [];
       // The disposal month's depreciation first: what the asset wore down in it before it left.
@@ -571,6 +620,11 @@ export class FixedAssetsService {
       lines.push(line(asset.assetAccountId, 0, asset.cost, words.cost, acquired));
       if (result > 0) lines.push(line(dto.gainOnDisposalAccountId as string, 0, result, words.gain));
       if (result < 0) lines.push(line(dto.lossOnDisposalAccountId as string, -result, 0, words.loss));
+      if (transfersSurplus && surplusPolicy?.revaluationSurplusAccountId && retainedEarningsAccountId) {
+        lines.push(
+          ...(await this.depreciation.surplusTransferLines(manager, organizationId, asset, null, surplus, surplusPolicy.revaluationSurplusAccountId, retainedEarningsAccountId, ledger.id)),
+        );
+      }
 
       const entry = await this.assetPosting.createWithManager(
         manager,
@@ -589,6 +643,10 @@ export class FixedAssetsService {
       asset.disposalReason = dto.disposalReason.trim();
       asset.disposalJournalEntryId = entry.id;
       asset.disposedByUserId = actorUserId;
+      if (transfersSurplus) {
+        asset.disposalSurplusTransfer = surplus;
+        asset.revaluationSurplus = 0;
+      }
       return manager.save(asset);
     });
   }

@@ -4,7 +4,7 @@ import { IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsStr
 import { DEPRECIATION_CONVENTIONS, type DepreciationConvention, type LocalizedName } from '@virtex/shared/types';
 import { IsLocalizedName } from '../../common/validators/is-localized-name.validator';
 import { DepreciationMethod } from '../entities/fixed-asset.entity';
-import type { TaxDepreciationMethod } from '../entities/fixed-asset-category.entity';
+import { MeasurementModel, SurplusTransfer, type TaxDepreciationMethod } from '../entities/fixed-asset-category.entity';
 
 /** A yearly rate, as a fraction: more than nothing, at most all of it. */
 const RATE = { min: 0.000001, max: 1 };
@@ -104,6 +104,21 @@ export class CreateFixedAssetCategoryDto {
   @Max(RATE.max, { message: `validation.constraints.max|{"max":${RATE.max}}` })
   @IsOptional()
   taxAnnualRate?: number | null;
+
+  /** How the class is carried after it is recognised (IAS 16.29): cost, or fair value at its revaluations. */
+  @IsEnum(MeasurementModel)
+  @IsOptional()
+  measurementModel?: MeasurementModel;
+
+  /** The equity account the class's revaluation surplus is credited to; required under the revaluation model. */
+  @IsUUID()
+  @IsOptional()
+  revaluationSurplusAccountId?: string | null;
+
+  /** When the surplus passes to retained earnings (IAS 16.41). */
+  @IsEnum(SurplusTransfer)
+  @IsOptional()
+  surplusTransfer?: SurplusTransfer;
 
   @IsBoolean()
   @IsOptional()

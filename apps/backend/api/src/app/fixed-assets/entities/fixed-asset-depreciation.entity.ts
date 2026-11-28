@@ -17,6 +17,7 @@ import type { FixedAssetDepreciationRun } from './fixed-asset-depreciation-run.e
 @Index('IDX_fixed_asset_depreciations_org_period', ['organizationId', 'periodEnd'])
 @Index('IDX_fixed_asset_depreciations_run', ['runId'])
 @Check('CHK_fixed_asset_depreciations_amount', `"amount" > 0`)
+@Check('CHK_fixed_asset_depreciations_revaluation', `"surplus_transfer" >= 0 AND "deficit_released" >= 0`)
 export class FixedAssetDepreciation {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -46,6 +47,18 @@ export class FixedAssetDepreciation {
 
   @Column('decimal', { name: 'book_value_after', precision: 18, scale: 2, transformer: numericTransformerNotNull })
   bookValueAfter: number;
+
+  /**
+   * What the month moved from the asset's revaluation surplus to retained earnings, in the same
+   * entry — the share of the surplus its charge consumed, for a class that transfers it as the
+   * asset is used (IAS 16.41).
+   */
+  @Column('decimal', { name: 'surplus_transfer', precision: 18, scale: 2, default: 0, transformer: numericTransformerNotNull })
+  surplusTransfer: number;
+
+  /** What its charge gave back of the decreases the result took (`FixedAsset.revaluationDeficit`). */
+  @Column('decimal', { name: 'deficit_released', precision: 18, scale: 2, default: 0, transformer: numericTransformerNotNull })
+  deficitReleased: number;
 
   @Column({ name: 'journal_entry_id', type: 'uuid' })
   journalEntryId: string;

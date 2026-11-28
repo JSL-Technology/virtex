@@ -424,6 +424,56 @@
     "en": "That fixed-asset category does not exist in this company.",
     "pt": "A categoria de ativos imobilizados não existe nesta empresa."
   },
+  "fixed_assets.category_revalued_assets": {
+    "es": "La categoría {{code}} tiene {{count}} activos en uso ya revaluados: volver al modelo del costo es un cambio de política que se aplica hacia atrás (NIC 8.19), no una edición.",
+    "en": "Category {{code}} has {{count}} assets in use already revalued: going back to the cost model is a change of policy applied retrospectively (IAS 8.19), not an edit.",
+    "pt": "A categoria {{code}} tem {{count}} ativos em uso já reavaliados: voltar ao modelo de custo é uma mudança de política aplicada retrospectivamente (IAS 8.19), não uma edição."
+  },
+  "fixed_assets.category_revalued_assets_one": {
+    "es": "La categoría {{code}} tiene {{count}} activo en uso ya revaluado: volver al modelo del costo es un cambio de política que se aplica hacia atrás (NIC 8.19), no una edición.",
+    "en": "Category {{code}} has {{count}} asset in use already revalued: going back to the cost model is a change of policy applied retrospectively (IAS 8.19), not an edit.",
+    "pt": "A categoria {{code}} tem {{count}} ativo em uso já reavaliado: voltar ao modelo de custo é uma mudança de política aplicada retrospectivamente (IAS 8.19), não uma edição."
+  },
+  "fixed_assets.category_surplus_account_locked": {
+    "es": "Activos de la categoría {{code}} tienen su superávit por revaluación en la cuenta actual: no puede cambiarse mientras lo tengan.",
+    "en": "Assets of category {{code}} hold their revaluation surplus in the current account: it cannot change while they do.",
+    "pt": "Ativos da categoria {{code}} mantêm sua reserva de reavaliação na conta atual: ela não pode mudar enquanto a tiverem."
+  },
+  "fixed_assets.class_not_revaluation_model": {
+    "es": "La categoría {{code}} se lleva al costo: solo se revalúa una clase valorada por el modelo de revaluación.",
+    "en": "Category {{code}} is carried at cost: only a class under the revaluation model is revalued.",
+    "pt": "A categoria {{code}} é mantida ao custo: só se reavalia uma classe pelo modelo de reavaliação."
+  },
+  "fixed_assets.class_revaluation_duplicate": {
+    "es": "Un activo aparece dos veces en la revaluación.",
+    "en": "An asset appears twice in the revaluation.",
+    "pt": "Um ativo aparece duas vezes na reavaliação."
+  },
+  "fixed_assets.class_revaluation_empty": {
+    "es": "Indique el valor razonable de cada activo de la clase.",
+    "en": "State the fair value of each asset of the class.",
+    "pt": "Informe o valor justo de cada ativo da classe."
+  },
+  "fixed_assets.class_revaluation_incomplete": {
+    "es": "Se revalúa la clase entera (NIC 16.36): faltan {{count}} activos en uso, entre ellos {{numbers}}.",
+    "en": "The whole class is revalued (IAS 16.36): {{count}} assets in use are missing, among them {{numbers}}.",
+    "pt": "Reavalia-se a classe inteira (IAS 16.36): faltam {{count}} ativos em uso, entre eles {{numbers}}."
+  },
+  "fixed_assets.class_revaluation_incomplete_one": {
+    "es": "Se revalúa la clase entera (NIC 16.36): falta {{count}} activo en uso, {{numbers}}.",
+    "en": "The whole class is revalued (IAS 16.36): {{count}} asset in use is missing, {{numbers}}.",
+    "pt": "Reavalia-se a classe inteira (IAS 16.36): falta {{count}} ativo em uso, {{numbers}}."
+  },
+  "fixed_assets.class_revaluation_not_member": {
+    "es": "No son activos en uso de esta clase: {{numbers}}.",
+    "en": "These are not assets in use of this class: {{numbers}}.",
+    "pt": "Não são ativos em uso desta classe: {{numbers}}."
+  },
+  "fixed_assets.class_revaluation_too_large": {
+    "es": "La clase tiene más de {{limit}} activos en uso: revalúelos activo por activo, dentro de un período corto (NIC 16.38).",
+    "en": "The class has more than {{limit}} assets in use: revalue them asset by asset, within a short period (IAS 16.38).",
+    "pt": "A classe tem mais de {{limit}} ativos em uso: reavalie-os ativo por ativo, em um período curto (IAS 16.38)."
+  },
   "fixed_assets.closing.depreciation_nothing": {
     "es": "Ningún activo fijo tiene depreciación pendiente en el período.",
     "en": "No fixed asset has depreciation left to charge in the period.",
@@ -463,6 +513,11 @@
     "es": "El registro de activos fijos coincide con el mayor al {{date}}.",
     "en": "The fixed-asset register agrees with the ledger on {{date}}.",
     "pt": "O registro do ativo imobilizado coincide com o razão em {{date}}."
+  },
+  "fixed_assets.closing.retained_earnings_missing": {
+    "es": "Entre ellos hay activos revaluados cuyo superávit pasa a ganancias acumuladas mes a mes: falta la cuenta de ganancias acumuladas en la configuración contable.",
+    "en": "Among them are revalued assets whose surplus passes to retained earnings month by month: the retained earnings account is missing from the accounting settings.",
+    "pt": "Entre eles há ativos reavaliados cuja reserva passa para lucros acumulados mês a mês: falta a conta de lucros acumulados na configuração contábil."
   },
   "fixed_assets.conventions.daily": {
     "es": "Por días en servicio",
@@ -1733,6 +1788,66 @@
     "es": "Con ese valor residual, el activo {{number}} quedaría depreciado de más: como máximo puede ser {{maximum}}.",
     "en": "With that residual value, asset {{number}} would be over-depreciated: it can be at most {{maximum}}.",
     "pt": "Com esse valor residual, o ativo {{number}} ficaria depreciado em excesso: no máximo pode ser {{maximum}}."
+  },
+  "fixed_assets.retained_earnings_account_required": {
+    "es": "El superávit por revaluación pasa a ganancias acumuladas (NIC 16.41) y la empresa no tiene cuenta de ganancias acumuladas en su configuración contable.",
+    "en": "The revaluation surplus passes to retained earnings (IAS 16.41) and the company has no retained earnings account in its accounting settings.",
+    "pt": "A reserva de reavaliação passa para lucros acumulados (IAS 16.41) e a empresa não tem conta de lucros acumulados em sua configuração contábil."
+  },
+  "fixed_assets.revaluation_below_residual": {
+    "es": "El valor razonable ({{fairValue}}) queda por debajo del valor residual ({{residual}}): revise el residual con la revaluación.",
+    "en": "The fair value ({{fairValue}}) is below the residual value ({{residual}}): revise the residual value with the revaluation.",
+    "pt": "O valor justo ({{fairValue}}) fica abaixo do valor residual ({{residual}}): revise o residual com a reavaliação."
+  },
+  "fixed_assets.revaluation_fair_value_required": {
+    "es": "Indique el valor razonable del activo en la fecha de la revaluación.",
+    "en": "State the asset's fair value on the date of the revaluation.",
+    "pt": "Informe o valor justo do ativo na data da reavaliação."
+  },
+  "fixed_assets.revaluation_income_account_required": {
+    "es": "Parte del aumento revierte en resultados disminuciones anteriores de este activo (NIC 16.39): indique la cuenta de ingresos.",
+    "en": "Part of the increase reverses in profit or loss earlier decreases of this asset (IAS 16.39): state the income account.",
+    "pt": "Parte do aumento reverte no resultado reduções anteriores deste ativo (IAS 16.39): informe a conta de receita."
+  },
+  "fixed_assets.revaluation_life_invalid": {
+    "es": "La vida útil revisada debe ser un número entero de meses mayor que cero.",
+    "en": "The revised useful life must be a whole number of months above zero.",
+    "pt": "A vida útil revisada deve ser um número inteiro de meses maior que zero."
+  },
+  "fixed_assets.revaluation_life_required": {
+    "es": "Al activo no le queda vida útil para depreciar el valor revaluado: lleva {{elapsed}} meses de servicio y su vida es de {{life}}. Indique la vida útil revisada (NIC 16.51).",
+    "en": "The asset has no useful life left to depreciate the revalued amount over: it has {{elapsed}} months of service and a life of {{life}}. State the revised useful life (IAS 16.51).",
+    "pt": "O ativo não tem vida útil restante para depreciar o valor reavaliado: tem {{elapsed}} meses de uso e vida de {{life}}. Informe a vida útil revisada (IAS 16.51)."
+  },
+  "fixed_assets.revaluation_loss_account_required": {
+    "es": "La disminución supera el superávit por revaluación del activo y el resto va a resultados (NIC 16.40): indique la cuenta de pérdida.",
+    "en": "The decrease exceeds the asset's revaluation surplus and the rest goes to profit or loss (IAS 16.40): state the loss account.",
+    "pt": "A redução supera a reserva de reavaliação do ativo e o restante vai ao resultado (IAS 16.40): informe a conta de perda."
+  },
+  "fixed_assets.revaluation_needs_model": {
+    "es": "{{number}} no pertenece a una clase valorada por el modelo de revaluación: su categoría lo lleva al costo (NIC 16.29). Cambie el modelo de la categoría para revaluarla.",
+    "en": "{{number}} does not belong to a class carried under the revaluation model: its category carries it at cost (IAS 16.29). Change the category's model to revalue it.",
+    "pt": "{{number}} não pertence a uma classe mensurada pelo modelo de reavaliação: sua categoria o mantém ao custo (IAS 16.29). Altere o modelo da categoria para reavaliá-la."
+  },
+  "fixed_assets.revaluation_residual_above_fair_value": {
+    "es": "El valor residual no puede superar el valor razonable ({{fairValue}}).",
+    "en": "The residual value cannot exceed the fair value ({{fairValue}}).",
+    "pt": "O valor residual não pode superar o valor justo ({{fairValue}})."
+  },
+  "fixed_assets.revaluation_surplus_account_not_equity": {
+    "es": "La cuenta {{code}} no es de patrimonio: el superávit por revaluación se acumula en el patrimonio (NIC 16.39).",
+    "en": "Account {{code}} is not an equity account: the revaluation surplus accumulates in equity (IAS 16.39).",
+    "pt": "A conta {{code}} não é de patrimônio: a reserva de reavaliação se acumula no patrimônio (IAS 16.39)."
+  },
+  "fixed_assets.revaluation_surplus_account_required": {
+    "es": "El modelo de revaluación necesita la cuenta de patrimonio del superávit por revaluación.",
+    "en": "The revaluation model needs the equity account for the revaluation surplus.",
+    "pt": "O modelo de reavaliação precisa da conta de patrimônio da reserva de reavaliação."
+  },
+  "fixed_assets.revalued_category_locked": {
+    "es": "{{number}} ya fue revaluado: solo puede pasar a otra clase valorada por revaluación que lleve su superávit en la misma cuenta.",
+    "en": "{{number}} has been revalued: it can only move to another class under the revaluation model that keeps its surplus in the same account.",
+    "pt": "{{number}} já foi reavaliado: só pode passar a outra classe pelo modelo de reavaliação que mantenha sua reserva na mesma conta."
   },
   "fixed_assets.reversal_capped": {
     "es": "No queda nada que revertir: sin el deterioro el activo valdría {{without}}, y la reversión no puede superarlo.",
