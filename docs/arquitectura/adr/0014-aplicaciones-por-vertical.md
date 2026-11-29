@@ -1,0 +1,36 @@
+# ADR-0014 · Aplicaciones por vertical, subdominios y catálogo de productos
+
+**Estado:** Aceptada · 2026-11-29
+**Decide:** responsable del producto
+**Relacionados:** [08](../08-aplicaciones-y-experiencia.md), [ADR-0006](0006-identidad-central-oidc.md)
+
+## Contexto
+
+Una interfaz genérica que oculta menús según la licencia no da a cada industria la experiencia que
+necesita: Retail pide velocidad de caja, Factory planificación, Health privacidad y flujos clínicos.
+
+## Decisión
+
+1. Una familia de aplicaciones Angular: `app.` (Workspace), `auth.` (autenticación), `retail.`,
+   `trade.`, `food.` y un subdominio por producto.
+2. Biblioteca de diseño y componentes compartida; navegación, flujos y densidad propios de cada
+   producto.
+3. Cada aplicación evoluciona y se despliega por separado, sobre la misma identidad y el mismo
+   backend.
+4. Un **catálogo de productos** con estado de despliegue y disponibilidad es la única fuente de lo que
+   se anuncia; ninguna URL de producto se escribe en el código del cliente.
+
+## Consecuencias
+
+Más proyectos de cliente que mantener; a cambio, cada producto compite con el líder de su industria
+en su propio terreno.
+
+## Estado en el código
+
+`client-web` (ERP completo), `pos` y `desktop`. El lanzador anunciaba seis productos inexistentes
+(PLAT-01).
+
+## Cómo se verifica
+
+Una puerta que rechaza URLs de producto codificadas en las aplicaciones y una prueba de que el
+lanzador solo muestra productos desplegados y habilitados.

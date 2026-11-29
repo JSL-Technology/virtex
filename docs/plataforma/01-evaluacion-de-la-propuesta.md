@@ -2,6 +2,10 @@
 
 Fecha: 2026-11-29 · Rama `ccr-f710ff5b-8ijix4` en `9e6c92b3` (PR #175).
 
+> Las decisiones que tomaste sobre esta evaluación quedaron como línea base oficial en
+> [`docs/arquitectura/`](../arquitectura/README.md) (Architecture Master Plan v1.0, 29-11-2026).
+> Este documento se conserva como la evaluación de partida.
+
 Compara las dos propuestas que compartiste —la plataforma modular multiindustria, multinacional y
 multiempresa, y la identidad central con SSO y subdominios por producto— con lo que el código
 tiene hoy, y deja el avance de la tarea en curso (el cierre de la auditoría 2026-11-07).

@@ -1,0 +1,89 @@
+# 05 · Seguridad y cumplimiento
+
+Decisiones: [ADR-0006](adr/0006-identidad-central-oidc.md), [ADR-0007](adr/0007-autorizacion.md) y
+[ADR-0012](adr/0012-seguridad-zero-trust.md). Ninguna confianza implícita por la ubicación de la
+conexión ni por la pertenencia a una red: cada acceso se evalúa por el usuario, el dispositivo y el
+recurso (NIST SP 800-207 y SP 1800-35).
+
+## 1. Identidad y acceso
+
+| Control obligatorio | Estado actual (evidencia) | Destino |
+|---|---|---|
+| Una cuenta por persona | `users` global, membresías por empresa; escrituras de identidad solo por los escritores autorizados (`verify:identity-writes`) | Cuenta VIRTEX en el IdP central |
+| MFA, obligatorio para administradores | TOTP, SMS con guarda de abuso, códigos de respaldo (`mfa-orchestrator.service.ts`) | Obligatorio por política para todo rol administrativo; SMS solo como respaldo |
+| Passkeys y autenticación resistente al phishing | WebAuthn (`auth-webauthn.controller.ts`) | Passkeys como método preferido; obligatorias para operadores de plataforma |
+| Step-up para operaciones sensibles | Exigido por permiso y comprobado en CI (`verify:step-up-coverage`) | Igual, con antigüedad máxima por criticidad |
+| Sesiones revocables | Versión de token y cierre forzado; toda validación consulta si la sesión vive (`verify:session-revocation`) | Revocación central en el IdP y propagación a cada producto (back-channel logout) |
+| Protección contra fuerza bruta | Presupuesto de intentos fallidos y bloqueo (`failed-attempt-budget.spec.ts`, `account-unlock.service.ts`) | Igual, más límites por IP y por cuenta en el borde |
+| Recuperación segura | `password-recovery.service.ts` | Recuperación con passkey o verificación reforzada; nunca solo por correo para administradores |
+| Federación empresarial | Cliente OIDC con PKCE, `state` y `nonce` para Google, Microsoft y el IdP de cada empresa (`enterprise-sso.service.ts`, dominios verificados en `organization_domains`); SAML reservado | OIDC y SAML por organización en el IdP central; SCIM para el alta y baja automática de usuarios |
+| Identidades de servicio | Rol de base propio para el motor de IA; servidor OAuth con PKCE para MCP | Credenciales de cliente OAuth por integración, sin cuentas humanas compartidas |
+| Acceso privilegiado controlado | Roles de plataforma (`platform:`), suplantación con autor original registrado y rotación (`impersonation.service.ts`) | Acceso de soporte solo con consentimiento del cliente, con caducidad, motivo y registro |
+| Separación de funciones | Delegación: nadie concede un permiso que no tiene (`verify:role-assignment`) | Reglas de incompatibilidad declaradas (quien registra un pago no lo aprueba) evaluadas al asignar y al ejecutar |
+
+El IdP **autentica**; VIRTEX **decide** qué puede hacer cada usuario en cada organización. Tener una
+cuenta no da ningún permiso.
+
+## 2. Autorización: RBAC + ABAC + políticas contextuales
+
+| Capa | Hoy | Destino |
+|---|---|---|
+| RBAC | Permisos con espacios de nombres y comodines (`libs/shared/util-auth`), roles por empresa, denegar por defecto | Igual, más el producto como dimensión del permiso |
+| ABAC | Políticas por recurso (`IPolicy`) y acceso por sucursal | Atributos del recurso (sucursal, importe, estado, dueño) y del actor en una sola evaluación |
+| Políticas contextuales | Step-up por permiso | Señales de riesgo del contexto ([02 §7](02-tenencia-y-datos.md)): método de autenticación, dispositivo, red, horario |
+| Licencia | Funciones del plan en la sesión y un solo guard de acceso por ruta en el cliente | El guard de licencias del servidor consulta los derechos de la empresa y del producto ([02 §6](02-tenencia-y-datos.md)) |
+
+Una sola función evalúa la decisión, en el servidor. El cliente oculta lo que no se puede hacer; el
+servidor lo niega aunque el cliente lo pida.
+
+## 3. Datos
+
+| Control | Estado actual | Destino |
+|---|---|---|
+| Aislamiento entre tenants | FORCE RLS en 190 tablas, rol sin `BYPASSRLS`, `verify:rls` y `verify:rls-runtime` | Igual, con el contexto de grupo ([02 §4](02-tenencia-y-datos.md)) y pruebas de aislamiento entre celdas |
+| Cifrado en tránsito | TLS terminado en el proxy (`docs/DEPLOYMENT.md` §5) | TLS 1.2+ de extremo a extremo, incluida la conexión a la base |
+| Cifrado en reposo | Campos sensibles cifrados con una sola derivación de clave (`verify:crypto`, `secret-encryption.service.ts`) | Cifrado del almacenamiento en la nube más cifrado de campos con KMS y claves por tenant en el nivel silo |
+| Gestión de claves | Clave de cifrado por variable de entorno | KMS con rotación, separación de funciones y registro de uso |
+| Auditoría de operaciones críticas | `audit_logs` solo inserción (disparador y permisos), con hallazgos abiertos (PLT-AUD) | Auditoría en la capa de dominio con un evento por transición y una lista explícita de operaciones sensibles con su prueba «deja traza» (patrón SP-09 de la auditoría) |
+| Protección de información sensible | Documentos de identidad y datos bancarios cifrados | Clasificación de datos (público, interno, confidencial, restringido) por columna y enmascarado en registros y auditoría |
+| Retención y eliminación | — | Políticas por clase de dato ([02 §11](02-tenencia-y-datos.md)) |
+| Acceso de soporte | Suplantación registrada | Con consentimiento, caducidad y vista del cliente de cada acceso |
+
+## 4. Aplicación
+
+- **Requisitos**: OWASP ASVS 4.0, nivel 2 para todo el producto y nivel 3 para identidad, pagos y
+  administración de plataforma. OWASP API Security Top 10 para la API pública.
+- **Vigente**: validación de entradas con DTO obligatorios (`verify:body-dto`), CSRF con cookie
+  `__Host-`, cookies de host `HttpOnly`, límite de peticiones (`THROTTLE_LIMIT`), decisiones de
+  seguridad que no dependen de `NODE_ENV` (`verify:env-gating`), CodeQL, auditoría de la cadena de
+  suministro del escritorio (`verify:desktop-supply-chain`) y una sola puerta que agrupa diez
+  controles (`verify:security`).
+- **Por incorporar**: SAST y SCA en cada cambio con umbral de bloqueo, análisis de imágenes de
+  contenedor, DAST contra un entorno de pruebas, SBOM de cada versión y pruebas de penetración
+  independientes antes del lanzamiento y una vez al año.
+
+## 5. Operación de seguridad
+
+| Capacidad | Destino |
+|---|---|
+| SIEM o plataforma equivalente | Recibe la auditoría, los registros de autenticación y los del borde, con retención definida |
+| Detección de anomalías | Reglas sobre inicios de sesión, uso de permisos sensibles, exportaciones masivas y suplantaciones |
+| Alertas | Cada alerta tiene responsable, severidad y procedimiento |
+| Respuesta a incidentes | Procedimiento escrito, roles, comunicación al cliente y a las autoridades en los plazos legales de cada país |
+| Gestión de vulnerabilidades | Inventario de dependencias, plazos de corrección por severidad, excepciones con fecha de vencimiento |
+| Simulacros | Recuperación y respuesta a incidentes, al menos dos veces al año |
+| Pruebas de aislamiento | En cada versión (`verify:rls-runtime`) y en cada celda nueva |
+
+## 6. Ruta de cumplimiento
+
+| Etapa | Contenido | Condición |
+|---|---|---|
+| Programa de seguridad y riesgos | Políticas, inventario de activos, análisis de riesgos, registro de controles con su evidencia | Desde ya: este plan y sus puertas son parte de la evidencia |
+| SOC 2 Tipo I, luego Tipo II | Seguridad, disponibilidad y confidencialidad como criterios iniciales | Producción operando con los controles de este capítulo |
+| ISO/IEC 27001 | Sistema de gestión de seguridad de la información certificado | Tras SOC 2 Tipo I |
+| ISO/IEC 27017 y 27018 | Controles de nube y de privacidad | Según el alcance |
+| Protección de datos por país | En República Dominicana, la Ley 172-13; GDPR si se tratan datos sujetos a ella | **Verificar con abogado local** |
+| HIPAA | Solo si VIRTEX Health trata información sanitaria protegida en EE. UU. | Fase 6 |
+
+VIRTEX no se declara certificado en nada hasta tener el informe o el certificado del auditor
+independiente (innegociable 10).

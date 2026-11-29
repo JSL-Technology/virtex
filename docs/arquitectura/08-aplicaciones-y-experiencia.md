@@ -1,0 +1,81 @@
+# 08 · Aplicaciones y experiencia de uso
+
+Decisión: [ADR-0014](adr/0014-aplicaciones-por-vertical.md). Una familia de aplicaciones Angular
+especializadas, no una interfaz genérica que oculta menús según la licencia.
+
+## 1. Estado actual
+
+| Aplicación | Qué es | Dónde |
+|---|---|---|
+| client-web | El ERP completo: todos los módulos, un menú filtrado por plan y permisos | `apps/core/client-web` |
+| pos | Punto de venta, servido en `/pos/` del mismo origen para compartir la sesión | `apps/pos` |
+| desktop | Electron que empaqueta el POS, con política de seguridad y cadena de suministro verificadas | `apps/desktop` |
+| Bibliotecas compartidas | Tipos, catálogos de idioma, accesibilidad, internacionalización, permisos | `libs/shared/{types,locales,ui-a11y,ui-i18n,util-auth}` |
+
+Hay un sistema de diseño con fichas y contraste verificados (`docs/design-system.md`,
+`lint:design-system`, `lint:tokens`, `lint:contrast`) y accesibilidad de formularios
+(`verify:form-a11y`). No hay portal central, ni aplicaciones por vertical, ni subdominios.
+
+**Hallazgo PLAT-01 (fase 0).** `layout/main/components/app-launcher` anuncia seis productos que no
+existen (`shopfloor`, `store`, `wms`, `lunch`, `hr`, `crm` en `*.virtex.com`), con nombres de producto
+en el catálogo de textos (`apps.json`). Además nadie lo usa. Viola el innegociable 8: se elimina, y
+el lanzador del Workspace se construye sobre el catálogo de productos (§3).
+
+## 2. La familia de aplicaciones
+
+| Subdominio | Aplicación | Experiencia propia |
+|---|---|---|
+| `app.virtex.com` | **Workspace**: organizaciones, empresas, productos contratados, miembros, licencias, seguridad, facturación, lanzador | Administración |
+| `auth.virtex.com` | Autenticación del IdP central (marca VIRTEX) | Inicio de sesión, MFA, passkeys, recuperación |
+| `retail.virtex.com` | **VIRTEX Retail**, con el POS | Venta rápida con teclado, escáner y pantalla táctil; caja; sin conexión |
+| `trade.virtex.com` | VIRTEX Trade | Distribución, listas de precios, crédito, rutas, vendedores |
+| `food.virtex.com` | VIRTEX Food | Comandas, cocina, mesas, delivery, recetas y mermas |
+| `developers.virtex.com` | Portal de integradores | Documentación OpenAPI, claves, sandbox, webhooks |
+| `status.virtex.com` | Estado del servicio | Disponibilidad medida por producto y región |
+| Los demás verticales | Factory, Build, Estate, Stay, Logistics, Auto, Health, Agro, Pharma | Cada uno con su dominio (fase 6) |
+
+Reglas:
+
+1. **Una aplicación, un cliente OIDC** con su sesión de host. Ninguna cookie se comparte entre
+   subdominios; el SSO lo da el IdP (ADR-0006).
+2. **Compartir componentes, no experiencias.** La biblioteca de diseño (fichas, componentes,
+   accesibilidad, i18n) es común; la navegación, los flujos y la densidad de cada producto son suyos.
+3. **Todas llaman a la misma API** del monolito modular, con el producto como audiencia del token:
+   el servidor sabe desde qué producto llega cada petición y autoriza en consecuencia.
+4. **Evolución independiente**: cada aplicación tiene su proyecto Nx, su compilación y su versión;
+   un cambio en Food no obliga a desplegar Retail.
+
+## 3. Catálogo de productos
+
+Un producto aparece en el Workspace solo si el catálogo dice que está **desplegado**, **habilitado
+para la empresa** y **disponible** en su región (innegociable 8):
+
+| Campo | Significado |
+|---|---|
+| `code`, nombre por idioma, icono | Identidad del producto |
+| `lifecycle` | `planned` (no se muestra), `preview` (solo a quien se invita), `ga` |
+| Despliegue por región o celda | Dónde está desplegado y con qué versión |
+| Dependencias | Módulos de la plataforma que requiere (Inventory, Sales…) |
+| Localizaciones requeridas | Mercados en estado Implemented o superior |
+| URL | La del subdominio, **del catálogo**, nunca escrita en el código del cliente |
+
+Una puerta impide URLs de producto codificadas en el código de las aplicaciones: el catálogo es la
+única fuente.
+
+## 4. VIRTEX Retail: lo que la experiencia exige
+
+| Requisito | Criterio |
+|---|---|
+| Velocidad | Agregar un artículo por escáner y por teclado sin tocar el ratón; tiempo de respuesta de la interfaz por debajo de 100 ms en el equipo de referencia |
+| Dispositivos | Escáner, cajón, impresora fiscal o térmica, balanza y pantalla del cliente detrás de adaptadores del escritorio |
+| Sin conexión | Vender, cobrar en efectivo y emitir comprobantes con la numeración reservada para la caja; sincronizar al volver la conexión, con conflictos resueltos por reglas explícitas, nunca en silencio |
+| Fiscal | e-CF por la vía del outbox; contingencia según la norma de la DGII (**verificar con contador local**) |
+| Caja | Apertura, arqueo, cierre y diferencias con su asiento; un cajero no ve lo de otro |
+| Accesibilidad e idioma | Contraste y foco verificados; español, inglés y portugués |
+
+## 5. Internacionalización y accesibilidad
+
+- Toda la interfaz sale de catálogos (`libs/shared/locales`, `i18n:verify`); ningún texto en el
+  código (`verify:typescript-prose`).
+- Meta: WCAG 2.2 nivel AA en todas las aplicaciones, con las puertas actuales como base y pruebas
+  de navegación por teclado en los flujos de caja.

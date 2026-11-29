@@ -379,6 +379,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:product-name
 
+      # `docs/arquitectura/` is the mandatory reference for every change (ADR-0001). It stops being
+      # one quietly: a link that leads nowhere, an ADR left out of the register, or a country matrix
+      # that claims more than the market packages declare — a promise without evidence, which the
+      # baseline forbids. The matrix is generated from `coverageFor(<market>)`, never typed.
+      - name: npm run verify:architecture-docs
+        if: ${{ !cancelled() }}
+        run: npm run verify:architecture-docs
+
       # `config/env.validation.ts` is the complete description of what a deployment can set: the
       # name, the shape, the default, and what is refused outside development. Fourteen variables
       # were read straight from `process.env`, so the schema did not know they existed: a misspelt

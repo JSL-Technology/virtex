@@ -1,0 +1,130 @@
+# 03 · Dominios y contextos acotados
+
+Decisiones: [ADR-0003](adr/0003-monolito-modular.md) y
+[ADR-0008](adr/0008-ddd-hexagonal-y-propiedad-de-datos.md). Un monolito modular **de verdad**: cada
+módulo es dueño de sus datos, expone una interfaz pública y depende solo de lo que se le permite.
+
+## 1. Dominios, contextos y carpetas
+
+La unidad que la puerta `verify:boundaries` comprueba es el **módulo** (contexto acotado o grupo de
+ellos) de `tools/verify/module-boundaries.config.mjs`. Los dominios de la línea base los agrupan.
+Toda carpeta nueva de `apps/backend/api/src/app/` entra en esta tabla y en `MODULE_OF_FOLDER`, o la
+puerta falla.
+
+| Dominio | Módulo de la puerta | Contextos y carpetas |
+|---|---|---|
+| **Platform** | `identidad` | Identity (`auth`, `users`, `roles`), Tenancy (`organizations`, y el nuevo `control_plane`), Subscriptions y Licensing (`saas`, `payment`), `geo`, `legal` |
+| | `configuracion` | Audit (`audit`), Marketplace (`extensions`), Workflow (`workflows`, `workflow-engine`), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `projects` |
+| **Finance** | `contabilidad` | Accounting (`accounting`, `journal-entries`, `chart-of-accounts`, `financial-reporting`, `dimensions`, `batch-processes`), Fixed Assets (`fixed-assets`), Group (`consolidation`, `intercompany`) |
+| | `finanzas` | Treasury (`treasury`, `reconciliation`), Budgets (`budgets`) |
+| **Sales** | `ventas` | `invoices`, `sales`, `customers`, `collections`, `price-lists`, `customer-service`, `einvoicing` (motor de transmisión), `compliance` (conjuntos de datos de declaraciones) |
+| **Retail** (vertical) | `ventas` hoy; `retail` en la fase 3 | `pos` hoy; en la fase 3, cajas, sesiones de caja, promociones, perecederos y operación sin conexión |
+| **Procurement** | `compras` | `procurement`, `accounts-payable`, `suppliers` |
+| **Inventory** | `inventario` | `inventory`, `supply-chain`, `units-of-measure`, `manufacturing` (base de Factory) |
+| **People** | `rrhh` | `payroll`, `hcm`, `jurisdictions` |
+| **Localization** | `plataforma` (`markets`), `configuracion` (`localization`, `taxes`) | Paquetes de país `markets/<cc>`, catálogo de impuestos, provisión por mercado |
+| **Analytics** | `reportes` | `reports`, `analytical-reporting`, `bi`, `dashboard`, `overview`, `datasheets`, `my-work`, `relationship-map` |
+| **Intelligence** | `inteligencia` | `ai` |
+| **Infrastructure y adapters** | `plataforma` | `common`, `shared`, `contracts`, `core`, `config`, `database`, `cache`, `queues`, `websockets`, `mail`, `search`, `health`, `metrics`, `storage`, `security`, `i18n`, `currencies` (datos de referencia) |
+
+People y Analytics no figuran en la línea base como dominios con nombre, pero existen y se
+gobiernan igual. Retail nace como módulo propio en la fase 3, con el POS como primer contexto: hoy
+`pos` vive en `ventas`.
+
+## 2. Qué tiene cada módulo
+
+| Elemento | Regla | Dónde |
+|---|---|---|
+| Lógica de negocio | Dentro del módulo, en servicios de dominio; los controladores solo traducen HTTP | `<carpeta>/*.service.ts` |
+| Entidades y reglas de integridad | Del módulo; las restricciones que la base puede garantizar (únicos, CHECK, claves foráneas, disparadores de inmutabilidad) se declaran en la base | `<carpeta>/entities`, migraciones |
+| Interfaz pública | El archivo `.module.ts`, `contracts/`, `ports/` y `events/` del módulo | `PUBLIC_SURFACE` en la configuración de la puerta |
+| Contratos de entrada y salida | DTO propios (nunca la entidad como respuesta universal) y contratos en `contracts/` cuando otro módulo los consume | `dto/`, `contracts/` |
+| Propiedad de datos | Escribe solo en sus tablas | Registro de propiedad (fase 1) |
+| Pruebas | Unitarias e integración contra PostgreSQL del propio módulo; verificador vivo si toca dinero, impuestos o aislamiento | `*.spec.ts`, `tools/verify/` |
+| Eventos de dominio | Los que publica, con nombre y carga mínima en `contracts/business-events` | ADR-0009 |
+
+## 3. Dependencias permitidas
+
+El grafo es acíclico y describe el destino, no el código de hoy:
+
+```mermaid
+flowchart BT
+  plataforma
+  identidad --> plataforma
+  configuracion --> identidad
+  configuracion --> plataforma
+  contabilidad --> configuracion
+  finanzas --> contabilidad
+  inventario --> configuracion
+  ventas --> inventario
+  ventas --> finanzas
+  compras --> inventario
+  compras --> finanzas
+  rrhh --> configuracion
+  reportes --> configuracion
+  inteligencia --> inventario
+```
+
+(Las flechas transitivas hacia `plataforma` e `identidad` se omiten.) **Ningún módulo operativo
+depende de `contabilidad`**: publica un hecho o llama a un contrato que Contabilidad implementa y
+registra al arrancar (`LedgerPostingRegistry`, `PeriodGateRegistry`, `CloseReadinessRegistry`,
+`BudgetControlRegistry`). Así cualquier módulo operativo se puede extraer sin llevarse el libro mayor.
+
+## 4. Prohibiciones y su control
+
+| Prohibición | Control |
+|---|---|
+| Modificar las tablas internas de otro módulo | `foreign-entity-registration` (registrar en `forFeature` una entidad ajena); `cross-module-transaction` (pasar el `EntityManager` a un servicio ajeno). **Falta**: SQL crudo que escribe en tablas ajenas (fase 1) |
+| Dependencias circulares | `module-cycle` y `forward-ref` |
+| Importar lógica interna de otro dominio | `private-import` (importar fuera de la superficie pública) y `forbidden-dependency` (arista no permitida) |
+| Compartir una entidad de dominio como DTO universal | `verify:body-dto` cubre las entradas. **Falta**: regla de salida que detecte controladores que devuelven entidades de otro módulo (fase 1) |
+| Depender de implementaciones concretas de infraestructura | Puertos en `contracts/` y `ports/`; el contrato `ExchangeRates` es el ejemplo más reciente. **Falta**: regla que prohíba importar SDK de proveedores fuera de los adaptadores (fase 1) |
+
+La transacción **sí** puede cruzar un contrato declarado en `contracts/`: es la forma acotada y
+legítima de, por ejemplo, comprobar el período contable dentro de la transacción de un ajuste de
+inventario para que un cierre no se cuele entre ambos.
+
+## 5. Estado medido y metas
+
+`verify:boundaries` sobre `ffd1e15f` (baseline 1.112; el trinquete impide que suba):
+
+| Regla | Hoy | Fin de fase 1 | Fin de fase 3 |
+|---|---|---|---|
+| `module-cycle` | 5 | **0** | 0 |
+| `forward-ref` | 29 | **0** | 0 |
+| `cross-module-transaction` | 100 | ≤ 40 (todo a contratos) | 0 fuera de contratos |
+| `foreign-entity-registration` | 25 | **0** | 0 |
+| `forbidden-dependency` | 199 (+91 en pruebas) | ≤ 60 | 0 |
+| `private-import` | 431 (+232 en pruebas) | ≤ 200 | 0 en código de producción |
+| **Total** | **1.112** | **≤ 400** | **0 en código de producción** |
+
+Los pares con más deuda, por donde empezar:
+
+| Regla | Pares principales |
+|---|---|
+| Transacción compartida | ventas → contabilidad (16), compras → contabilidad (12), finanzas → contabilidad (11), compras → inventario (9), rrhh → contabilidad (8), contabilidad → configuración (8) |
+| Dependencia prohibida | ventas → contabilidad (35), identidad → configuración (34), reportes → contabilidad (27), compras → contabilidad (23), reportes → ventas (17) |
+| Registro de entidad ajena | ventas → identidad (5), reportes → identidad (4), contabilidad → identidad (3) |
+| Ciclos | identidad ↔ plataforma, contabilidad ↔ identidad, configuración ↔ ventas, configuración ↔ identidad, configuración ↔ contabilidad |
+
+Las metas pasan a ser parte de la puerta en la fase 1: además del trinquete, `verify:boundaries`
+falla si una regla supera la meta de la fase vigente. Así la puerta deja de ser solo un trinquete y
+pasa a ser una meta con fecha por agrupación, como pide el patrón SP-08 de la auditoría.
+
+## 6. Preparación para extraer servicios
+
+La extracción no será automática: separar datos, despliegues, observabilidad y fallos distribuidos
+es trabajo. Esta arquitectura la hace una evolución controlada y no una reescritura, si cada
+módulo cumple antes de extraerse:
+
+1. Cero violaciones de frontera propias, en entrada y en salida.
+2. Ninguna transacción compartida fuera de contratos, y los contratos que cruzan transacciones
+   rediseñados como mensajes con compensación.
+3. Eventos de integración versionados por el outbox, consumidores idempotentes.
+4. Tablas en su propio esquema de PostgreSQL y ninguna lectura ajena que no pase por su contrato o
+   por un modelo de lectura.
+5. Trazas con el mismo identificador de correlación de punta a punta.
+
+Candidatos naturales cuando la carga lo justifique (ADR nuevo con la medición): Identity (ya
+orientado a un proveedor externo), Notifications, la transmisión fiscal (`einvoicing`, con su outbox
+propio) y la analítica.

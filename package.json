@@ -63,6 +63,8 @@
     "verify:date-validators": "node tools/verify/date-validators.mjs",
     "verify:package-families": "node tools/verify/package-families.mjs",
     "verify:product-name": "node tools/verify/product-name.mjs",
+    "architecture:localization-matrix": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/architecture/localization-matrix.ts",
+    "verify:architecture-docs": "npm run -s architecture:localization-matrix -- --check && node tools/architecture/docs-integrity.mjs",
     "verify:provisioning": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/registration-provisioning.ts",
     "verify:purchasing": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/purchasing-lifecycle.ts",
     "verify:required-markers": "node tools/verify/required-markers.mjs",

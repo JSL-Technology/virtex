@@ -1,0 +1,86 @@
+# 12 · Hoja de ruta
+
+Ocho fases, en este orden por dependencia arquitectónica. Investigar y diseñar la fase siguiente no
+espera a que termine la anterior; **construir** sobre algo que la fase anterior aún no garantiza, sí.
+Cada fase termina cuando se cumplen sus criterios de aceptación, con evidencia en el repositorio.
+
+## Fase 0 — Cerrar la auditoría técnica
+
+**Estado (29-11-2026)**: 387 hallazgos accionables de la auditoría 2026-11-07, clasificados por
+severidad y familia en `10-verificacion-de-cierre.md`: 109 resueltos (28,2 %), 15 parciales, 263
+pendientes. Las 13 críticas están resueltas.
+
+| Entregable | Estado | Criterio de aceptación |
+|---|---|---|
+| Hallazgos críticos de seguridad e integridad | ✅ 13 de 13 | Resueltos con prueba y verificación viva como `virtex_app` |
+| Bloqueos de los módulos financieros (FINB, FIN) | En curso: activos fijos 6 de 7 (FINB-16 parcial: venta por factura) | FINB y FIN sin pendientes de severidad alta |
+| Hallazgos de severidad alta | 48 de 116 resueltos, 11 parciales | Ninguno pendiente sin riesgo residual aceptado por escrito |
+| Medias y bajas | 38 de 172 y 9 de 70 | Resueltas, o aceptadas como riesgo residual con fecha |
+| **PLAT-01** — el lanzador anuncia productos inexistentes | Abierto | Ninguna aplicación anuncia un producto que no esté en el catálogo como desplegado y habilitado; puerta que impide URLs de producto codificadas |
+| **PLAT-02** — operaciones de grupo bajo la RLS | Abierto | Consolidación e intercompañía probadas como `virtex_app` con un contexto multiempresa autorizado ([02 §4](02-tenencia-y-datos.md)) |
+| Criterios de aceptación y riesgos residuales | Este plan define los criterios ([09 §2](09-calidad-y-confiabilidad.md)) | Registro de riesgos residuales firmado por el responsable del producto |
+
+## Fase 1 — Fundación de la plataforma
+
+| # | Entregable | Depende de | Criterio de aceptación |
+|---|---|---|---|
+| 1.1 | Organization y Tenant (`control_plane`), migraciones M1 a M6 | PLAT-02 | Prueba de diferencia de permisos en cero; políticas RLS idénticas; alta de empresas en los 19 mercados |
+| 1.2 | Puerto de identidad e IdP central OIDC en `auth.` | Decisión del proveedor de identidad | SSO entre Workspace y Retail sin cookies compartidas; MFA y passkeys; revocación propagada; RFC 9700 |
+| 1.3 | Portal Workspace (`app.`) | 1.1, 1.2, 1.4 | Organizaciones, empresas, productos, miembros, licencias, seguridad y facturación; lanzador desde el catálogo |
+| 1.4 | Catálogo de productos y módulos; licencias por organización, habilitación por empresa y capacidades por sucursal | 1.1 | El servidor niega lo no licenciado (prueba de 403 por producto); el cliente lo oculta |
+| 1.5 | API pública, clientes OAuth, claves con scopes, webhooks firmados, portal de desarrolladores básico | 1.2, 1.6 | Un integrador de prueba se autentica, lee con su scope y recibe un webhook firmado y verificable; ninguna llamada puede más que su scope |
+| 1.6 | Arquitectura modular formalizada: metas por fase en `verify:boundaries`, reglas nuevas, outbox e inbox genéricos, puerto `MessageBus` | — | Metas de fin de fase 1 de [03 §5](03-dominios-y-contextos.md); eventos de negocio entregados al menos una vez, sin duplicar efectos |
+| 1.7 | Observabilidad con OpenTelemetry | — | Una venta trazada desde el navegador hasta el asiento, el e-CF y el webhook con un mismo identificador |
+| 1.8 | Copias, restauración y recuperación: IaC de una celda, procedimientos y ejercicio | Decisión del proveedor cloud para aplicarlo | `terraform validate` y políticas en CI; ejercicio de restauración medido en un entorno de pruebas |
+| 1.9 | Programa de seguridad: ASVS nivel 2 mapeado, SAST, SCA, análisis de imágenes, SBOM | — | Las cuatro herramientas bloquean en CI con umbral; mapeo ASVS con evidencia por requisito |
+
+## Fase 2 — Fundación internacional
+
+| Entregable | Criterio de aceptación |
+|---|---|
+| Versión normativa por paquete y por documento | Cada documento registra la versión con que se calculó; un cambio de reglas no altera lo emitido |
+| Registro de validación y de certificación por capacidad y país | La matriz de [07 §5](07-localizacion.md) muestra Validated y Certified desde ese registro |
+| República Dominicana: IT-1, IR-17 e IR-3 | Generados desde los datos del período, conciliados con el mayor; **verificar con contador local** |
+| República Dominicana: certificación del e-CF | Homologación aprobada por la DGII con el certificado del contribuyente (fuera de este entorno) |
+| Modelo fiscal revisado para los países objetivo | Cada país con sus impuestos, retenciones y documentos modelados sin ramas en el núcleo |
+| Framework de nómina por país | Motores por mercado más allá de DO, con sus tablas con vigencia |
+| Calendarios, formatos y monedas | Feriados y calendarios fiscales por país; formatos por idioma y país |
+
+## Fase 3 — VIRTEX Retail
+
+POS sobre el producto Retail, inventario con **lotes, series y caducidad** (hoy no existen) y
+reservas, compras, proveedores, clientes, caja, precios y **promociones** (hoy no existen),
+perecederos (FEFO), sucursales, contabilidad integrada, e-CF dominicano, reportes y analítica, y
+operación sin conexión con sincronización.
+
+Criterios: piloto en República Dominicana con los SLO de [09 §3](09-calidad-y-confiabilidad.md)
+medidos durante 30 días, ejercicio de restauración aprobado, prueba de carga con el volumen de una
+cadena de tiendas, e-CF certificado y la localización dominicana en Validated.
+
+## Fase 4 — VIRTEX Trade
+
+Distribución, mayoristas, listas de precios, descuentos por volumen, crédito comercial, almacenes,
+rutas de distribución y gestión de vendedores.
+
+## Fase 5 — VIRTEX Food
+
+Recetas, ingredientes, costos, comandas, cocina, mesas, delivery, integración con el POS y control
+de desperdicios.
+
+## Fase 6 — Los demás productos verticales
+
+Factory, Build, Estate, Stay, Logistics, Auto, Health (con HIPAA si corresponde), Agro y Pharma, cada
+uno con su dominio especializado sobre las capacidades compartidas.
+
+## Fase 7 — Escalamiento internacional y enterprise
+
+Regiones adicionales, celdas y aislamiento dedicado (bridge y silo), certificaciones (SOC 2, ISO
+27001/27017/27018), marketplace ampliado, analítica avanzada, operación global y extracción de
+servicios cuando exista justificación medida.
+
+## Trabajo en curso en paralelo
+
+La fase 0 sigue en paralelo con el diseño de la fase 1. El bloque abierto es la venta de activos
+fijos por factura (FINB-16, AF-5d-2), que completa el bloque de activos fijos. Después vienen
+presupuestos (FINB-22..25), intercompañía (FINB-41..45, que se cruza con PLAT-02) y el resto por
+severidad.
