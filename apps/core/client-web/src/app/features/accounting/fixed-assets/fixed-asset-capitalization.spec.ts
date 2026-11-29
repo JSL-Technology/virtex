@@ -195,9 +195,9 @@ describe('fixed-asset capitalization', () => {
     TestBed.overrideComponent(FixedAssetReconciliationPage, { set: { template: '' } });
     const page = TestBed.createComponent(FixedAssetReconciliationPage).componentInstance;
     page.ngOnInit();
-    expect(api['reconciliation']).toHaveBeenCalledWith(page.asOf());
-    expect(api['unlinkedAssets']).toHaveBeenCalledWith(page.asOf(), 1, 50);
-    expect(api['untracedPostings']).toHaveBeenCalledWith(page.asOf(), 1, 50);
+    expect(api['reconciliation']).toHaveBeenCalledWith(page.reportDate());
+    expect(api['unlinkedAssets']).toHaveBeenCalledWith(page.reportDate(), 1, 50);
+    expect(api['untracedPostings']).toHaveBeenCalledWith(page.reportDate(), 1, 50);
     expect(page.accounts()).toHaveLength(2);
     expect(page.reconciled()).toBe(false);
     expect(page.codeOf('acc-equipment')).toBe('1504');
@@ -220,9 +220,9 @@ describe('fixed-asset capitalization', () => {
 
     // Each list moves through its own pages; a new day starts both again.
     page.goToUnlinkedPage(2);
-    expect(api['unlinkedAssets']).toHaveBeenLastCalledWith(page.asOf(), 2, 50);
+    expect(api['unlinkedAssets']).toHaveBeenLastCalledWith(page.reportDate(), 2, 50);
     page.goToUntracedPage(3);
-    expect(api['untracedPostings']).toHaveBeenLastCalledWith(page.asOf(), 3, 50);
+    expect(api['untracedPostings']).toHaveBeenLastCalledWith(page.reportDate(), 3, 50);
     page.setAsOf('2026-02-28');
     expect(api['reconciliation']).toHaveBeenLastCalledWith('2026-02-28');
     expect(api['unlinkedAssets']).toHaveBeenLastCalledWith('2026-02-28', 1, 50);

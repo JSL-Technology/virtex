@@ -243,7 +243,7 @@ describe('fixed-asset revaluation', () => {
 
   it('a revaluation asks for its fair value, sends what is revised with it, and the valuer', () => {
     const page = eventForm('REVALUATION');
-    expect(page.type()).toBe('REVALUATION');
+    expect(page.eventType()).toBe('REVALUATION');
     expect(page.titleKey()).toBe('fixed_assets.events.title.revaluation');
     page.form.patchValue({ date: '2026-01-15', reason: 'QA tasación' });
     expect(page.inputOf()).toEqual({ problem: 'fixed_assets.revaluation_fair_value_required' });

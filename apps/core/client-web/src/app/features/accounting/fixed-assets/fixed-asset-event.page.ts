@@ -83,7 +83,7 @@ export class FixedAssetEventPage implements OnInit {
 
   readonly id = input.required<string>();
   /** `?type=`: which event — an addition unless it names another. */
-  readonly typeParam = input<string | undefined>(undefined, { alias: 'type' });
+  readonly type = input<string | undefined>();
 
   readonly asset = signal<FixedAsset | null>(null);
   readonly assessment = signal<FixedAssetEventAssessment | null>(null);
@@ -145,12 +145,12 @@ export class FixedAssetEventPage implements OnInit {
     'proceeds',
   ] as const;
 
-  readonly type = computed<FixedAssetEventType>(() => {
-    const requested = this.typeParam();
+  readonly eventType = computed<FixedAssetEventType>(() => {
+    const requested = this.type();
     return TYPES.includes(requested as FixedAssetEventType) ? (requested as FixedAssetEventType) : 'ADDITION';
   });
-  readonly titleKey = computed(() => `fixed_assets.events.title.${this.type().toLowerCase()}`);
-  readonly subtitleKey = computed(() => `fixed_assets.events.subtitle.${this.type().toLowerCase()}`);
+  readonly titleKey = computed(() => `fixed_assets.events.title.${this.eventType().toLowerCase()}`);
+  readonly subtitleKey = computed(() => `fixed_assets.events.subtitle.${this.eventType().toLowerCase()}`);
   /** An open tax book takes an addition into its basis unless told not to. */
   readonly hasTaxBook = computed(() => {
     const book = this.asset()?.taxBook;
@@ -180,9 +180,9 @@ export class FixedAssetEventPage implements OnInit {
   });
   /** Whether the result's account is asked: always at cost; for a revalued asset, when the preview says it takes a part. */
   readonly counterShown = computed(() => {
-    if (this.type() === 'ADDITION' || this.type() === 'PARTIAL_DISPOSAL' || this.type() === 'TRANSFER') return false;
+    if (this.eventType() === 'ADDITION' || this.eventType() === 'PARTIAL_DISPOSAL' || this.eventType() === 'TRANSFER') return false;
     const assessment = this.assessment();
-    if (this.type() === 'REVALUATION' || this.revalued()) return assessment?.resultAccountRequired === true;
+    if (this.eventType() === 'REVALUATION' || this.revalued()) return assessment?.resultAccountRequired === true;
     return true;
   });
 
@@ -207,8 +207,8 @@ export class FixedAssetEventPage implements OnInit {
 
   /** The income statement side the result's part falls on. */
   private counterType(): 'EXPENSE' | 'REVENUE' {
-    if (this.type() === 'IMPAIRMENT') return 'EXPENSE';
-    if (this.type() === 'REVALUATION') {
+    if (this.eventType() === 'IMPAIRMENT') return 'EXPENSE';
+    if (this.eventType() === 'REVALUATION') {
       const fair = this.form.controls.fairValue.value;
       return fair !== null && fair !== undefined && Number(fair) < this.carrying() ? 'EXPENSE' : 'REVENUE';
     }
@@ -216,7 +216,7 @@ export class FixedAssetEventPage implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.type() === 'ADDITION') {
+    if (this.eventType() === 'ADDITION') {
       this.currenciesService.getCurrencies().subscribe({ next: (list) => this.currencies.set(list ?? []), error: () => this.currencies.set([]) });
     }
     merge(...this.measured.map((name) => this.form.controls[name].valueChanges))
@@ -236,15 +236,15 @@ export class FixedAssetEventPage implements OnInit {
   /** What the form states, as the server reads it — or what is missing from it. */
   inputOf(): { input: FixedAssetEventInput } | Problem {
     const value = this.form.getRawValue();
-    const base = { type: this.type(), date: value.date ?? '', reason: (value.reason ?? '').trim() };
+    const base = { type: this.eventType(), date: value.date ?? '', reason: (value.reason ?? '').trim() };
     if (!base.reason) return { problem: 'fixed_assets.event_reason_required' };
-    if (this.type() === 'TRANSFER') {
+    if (this.eventType() === 'TRANSFER') {
       const to = value.toBranchId || null;
       if (to === (this.asset()?.branchId ?? null)) return { problem: 'fixed_assets.transfer_same_branch' };
       return { input: { ...base, toBranchId: to } };
     }
-    if (this.type() === 'PARTIAL_DISPOSAL') return this.partInput(base);
-    if (this.type() === 'ADDITION') {
+    if (this.eventType() === 'PARTIAL_DISPOSAL') return this.partInput(base);
+    if (this.eventType() === 'ADDITION') {
       const foreign = value.boughtInForeign === true;
       const currency = (value.transactionCurrency ?? '').trim().toUpperCase();
       if (foreign) {
@@ -271,7 +271,7 @@ export class FixedAssetEventPage implements OnInit {
     }
     const residual = value.residualValue !== null && value.residualValue !== undefined && String(value.residualValue) !== '' ? { residualValue: Number(value.residualValue) } : {};
     const counter = value.counterAccountId ? { counterAccountId: value.counterAccountId } : {};
-    if (this.type() === 'REVALUATION') {
+    if (this.eventType() === 'REVALUATION') {
       if (value.fairValue === null || value.fairValue === undefined || String(value.fairValue) === '' || !(Number(value.fairValue) >= 0)) {
         return { problem: 'fixed_assets.revaluation_fair_value_required' };
       }
@@ -294,14 +294,14 @@ export class FixedAssetEventPage implements OnInit {
     }
     // At cost the result takes all of it; a revalued asset's surplus may take it all — the server says.
     if (!value.counterAccountId && !this.revalued()) {
-      return { problem: this.type() === 'IMPAIRMENT' ? 'fixed_assets.impairment_loss_account_required' : 'fixed_assets.reversal_income_account_required' };
+      return { problem: this.eventType() === 'IMPAIRMENT' ? 'fixed_assets.impairment_loss_account_required' : 'fixed_assets.reversal_income_account_required' };
     }
     return {
       input: {
         ...base,
         recoverableAmount: Number(value.recoverableAmount),
         ...counter,
-        ...(this.type() === 'IMPAIRMENT' ? residual : {}),
+        ...(this.eventType() === 'IMPAIRMENT' ? residual : {}),
       },
     };
   }

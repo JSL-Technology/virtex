@@ -17,7 +17,7 @@
 
   <div listFilters class="doc-filter">
     <label for="dr-period">{{ 'fixed_assets.run.period' | translate }}</label>
-    <input id="dr-period" type="month" [ngModel]="period()" (ngModelChange)="setPeriod($event)" />
+    <input id="dr-period" type="month" [ngModel]="month()" (ngModelChange)="setPeriod($event)" />
   </div>
 
   <div listEmpty class="empty-copy">

@@ -23,6 +23,7 @@ import { OrganizationSettings } from '../../organizations/entities/organization-
 import type { Ledger } from '../../accounting/entities/ledger.entity';
 import type { SystemJournalCode } from '../../contracts/ledger-posting/system-journals';
 import { described, LedgerText } from '../../contracts/ledger-posting/ledger-text';
+import { composeKey } from '@virtex/shared/types';
 
 /**
  * Turns a sales document into a balanced ledger entry.
@@ -390,7 +391,9 @@ export class InvoicePostingService {
         : invoice.type === InvoiceType.DEBIT_NOTE
           ? 'DEBIT_NOTE'
           : 'INVOICE';
-    return this.narrative.describe(manager, invoice.organizationId, `ledger.sales.${kind}`, {
+    // A key composed from data, so composed as one: `ledger.sales.credit_note`, as the catalogue
+    // spells it.
+    return this.narrative.describe(manager, invoice.organizationId, composeKey('ledger.sales', kind), {
       number: invoice.invoiceNumber,
       // The fiscal number in parentheses when there is one, and nothing at all when there is not —
       // an empty pair of brackets reads as a field that failed to fill.

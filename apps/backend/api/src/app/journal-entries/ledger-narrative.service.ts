@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { DEFAULT_LANGUAGE, LanguageCode } from '@virtex/shared/types';
+import { DEFAULT_LANGUAGE, LanguageCode, normalizeKey } from '@virtex/shared/types';
 import { I18nService } from '../i18n/i18n.service';
 import { Organization } from '../organizations/entities/organization.entity';
 import { LedgerText, NarrativeInput, NarrativeRef } from '../contracts/ledger-posting/ledger-text';
@@ -92,8 +92,15 @@ export class LedgerNarrativeService {
    * - a catalogue key is translated by the message and kept as the key, for the same reason.
    *
    * Everything else — a document number, what a person typed — is the same in every language.
+   *
+   * The message is stored as the catalogue spells it (`normalizeKey`), which is also how the text
+   * was looked up. A key composed from data — `ledger.sales.INVOICE` from an enum value — found
+   * its sentence and was stored as written, which the database refuses
+   * (`CHK_<table>_description_narrative` takes catalogue keys only): every invoice that posted its
+   * revenue failed to issue. What is stored is now the key the text came from.
    */
   private written(key: string, language: LanguageCode, params: Record<string, NarrativeInput>): LedgerText {
+    key = normalizeKey(key);
     const forText: Record<string, unknown> = {};
     const stored: NarrativeRef['params'] = {};
     for (const [name, value] of Object.entries(params ?? {})) {

@@ -39,9 +39,10 @@ export class DepreciationRunPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
 
-  /** The month to open on — the one being closed, from the close's checklist (`?period=`). */
-  readonly periodParam = input<string | undefined>(undefined, { alias: 'period' });
-  readonly period = signal(previousMonth());
+  /** `?period=`: the month to open on — the one being closed, from the close's checklist. */
+  readonly period = input<string | undefined>();
+  /** The month on screen: the one asked for, else the previous one. */
+  readonly month = signal(previousMonth());
   readonly preview = signal<DepreciationRunResult | null>(null);
   /** The run just posted, kept on screen with a link to its entry. */
   readonly posted = signal<DepreciationRunResult | null>(null);
@@ -66,16 +67,16 @@ export class DepreciationRunPage implements OnInit {
   );
 
   ngOnInit(): void {
-    const requested = this.periodParam();
-    if (requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested)) this.period.set(requested);
+    const requested = this.period();
+    if (requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested)) this.month.set(requested);
     this.load();
   }
 
   load(): void {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(this.period())) return;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(this.month())) return;
     this.loading.set(true);
     this.error.set(null);
-    this.assets.previewDepreciation(this.period()).subscribe({
+    this.assets.previewDepreciation(this.month()).subscribe({
       next: (preview) => {
         this.preview.set(preview);
         this.loading.set(false);
@@ -88,7 +89,7 @@ export class DepreciationRunPage implements OnInit {
   }
 
   setPeriod(period: string): void {
-    this.period.set(period);
+    this.month.set(period);
     this.posted.set(null);
     this.load();
   }
@@ -103,12 +104,12 @@ export class DepreciationRunPage implements OnInit {
     const confirmed = await this.dialog.confirm({
       title: 'fixed_assets.run.confirm_title',
       message,
-      messageParams: { count: preview.assets.length, total: preview.total, period: this.period(), taxTotal, taxCount: preview.tax?.assets.length ?? 0 },
+      messageParams: { count: preview.assets.length, total: preview.total, period: this.month(), taxTotal, taxCount: preview.tax?.assets.length ?? 0 },
       confirmText: 'fixed_assets.run.post',
     });
     if (!confirmed) return;
     this.running.set(true);
-    this.assets.runDepreciation(this.period()).subscribe({
+    this.assets.runDepreciation(this.month()).subscribe({
       next: (result) => {
         this.running.set(false);
         this.posted.set(result);

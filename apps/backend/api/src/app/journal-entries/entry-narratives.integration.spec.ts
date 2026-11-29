@@ -146,6 +146,27 @@ describeWithDb('system narratives: the record in the books language, the message
     expect(readIn('pt', line)).toBe('Categoria: Despesas bancárias');
   });
 
+  /**
+   * A key composed from data — the sales narrative was `ledger.sales.${kind}` over an enum value —
+   * found its sentence (the lookup normalises it) and was stored as written. The database refuses
+   * anything that is not a catalogue key, so every invoice that posted its revenue failed to issue.
+   */
+  it('stores a key composed from data as the catalogue spells it, the one its text came from', async () => {
+    const written = await narrative.describe(ds.manager, organizationId, 'ledger.sales.CREDIT_NOTE', {
+      number: 'NC-00000001',
+      fiscal: '',
+      customer: 'Cliente QA',
+    });
+    const catalogue = await narrative.describe(ds.manager, organizationId, 'ledger.sales.credit_note', {
+      number: 'NC-00000001',
+      fiscal: '',
+      customer: 'Cliente QA',
+    });
+    expect(written.ref.key).toBe('ledger.sales.credit_note');
+    expect(written.text).toBe(catalogue.text);
+    expect(written.text).toContain('NC-00000001');
+  });
+
   it('never stores an object where a name belongs', async () => {
     const [{ n }] = await ds.query(
       `SELECT count(*)::int AS n FROM journal_entry_lines l JOIN journal_entries e ON e.id = l.journal_entry_id

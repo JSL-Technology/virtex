@@ -12,7 +12,7 @@
   <div class="form-body" [formGroup]="form">
     @if (asset(); as doc) {
       <p class="form-hint" role="status">
-        @if (type() === 'TRANSFER') {
+        @if (eventType() === 'TRANSFER') {
           {{ 'fixed_assets.events.transfer_from' | translate }}
           @if (doc.branchId) {
             <vx-branch-label [branchId]="doc.branchId" />
@@ -21,7 +21,7 @@
           }
         } @else {
           {{ 'fixed_assets.events.carrying_now' | translate: ({ value: carrying() } | vxParams) }}
-          @if (type() === 'PARTIAL_DISPOSAL' && quantity() > 1) {
+          @if (eventType() === 'PARTIAL_DISPOSAL' && quantity() > 1) {
             {{ 'fixed_assets.events.units_now' | translate: ({ quantity: quantity() } | vxParams) }}
           }
           @if (revalued()) {
@@ -39,7 +39,7 @@
           <small class="form-hint">{{ 'fixed_assets.events.date_hint' | translate }}</small>
         </label>
 
-        @if (type() === 'ADDITION') {
+        @if (eventType() === 'ADDITION') {
           <label class="doc-check field--wide">
             <input type="checkbox" formControlName="boughtInForeign" />
             {{ 'fixed_assets.form.bought_in_foreign' | translate }}
@@ -80,10 +80,10 @@
               {{ 'fixed_assets.events.add_to_tax_basis' | translate }}
             </label>
           }
-        } @else if (type() === 'TRANSFER') {
+        } @else if (eventType() === 'TRANSFER') {
           <vx-branch-picker class="field" inputId="fae-to-branch" formControlName="toBranchId" [optional]="true" labelKey="fixed_assets.events.transfer_to" />
           <p class="form-hint field--wide">{{ 'fixed_assets.events.transfer_hint' | translate }}</p>
-        } @else if (type() === 'PARTIAL_DISPOSAL') {
+        } @else if (eventType() === 'PARTIAL_DISPOSAL') {
           <label class="field" for="fae-measure">
             <span>{{ 'fixed_assets.events.part_measure' | translate }}</span>
             <select id="fae-measure" formControlName="partMeasure">
@@ -147,7 +147,7 @@
           } @else {
             <p class="form-hint field--wide">{{ 'fixed_assets.events.part_result_hint' | translate }}</p>
           }
-        } @else if (type() === 'REVALUATION') {
+        } @else if (eventType() === 'REVALUATION') {
           <label class="field" for="fae-fair-value">
             <span>{{ 'fixed_assets.events.fair_value' | translate }} <span aria-hidden="true">*</span></span>
             <input id="fae-fair-value" type="number" min="0" step="0.01" formControlName="fairValue" />
@@ -190,7 +190,7 @@
             <input id="fae-recoverable" type="number" min="0" step="0.01" formControlName="recoverableAmount" />
             <small class="form-hint">{{ 'fixed_assets.events.recoverable_hint' | translate }}</small>
           </label>
-          @if (type() === 'IMPAIRMENT') {
+          @if (eventType() === 'IMPAIRMENT') {
             <label class="field" for="fae-residual">
               <span>{{ 'fixed_assets.events.residual' | translate }}</span>
               <input id="fae-residual" type="number" min="0" step="0.01" formControlName="residualValue" />
@@ -199,7 +199,7 @@
           }
           @if (counterShown()) {
             <label class="field field--wide" for="fae-counter">
-              <span>{{ (type() === 'IMPAIRMENT' ? 'fixed_assets.events.loss_account' : 'fixed_assets.events.income_account') | translate }} <span aria-hidden="true">*</span></span>
+              <span>{{ (eventType() === 'IMPAIRMENT' ? 'fixed_assets.events.loss_account' : 'fixed_assets.events.income_account') | translate }} <span aria-hidden="true">*</span></span>
               <vx-select inputId="fae-counter" formControlName="counterAccountId" [search]="searchCounterAccounts"
                          [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
                          placeholderKey="fixed_assets.form.select_account" />
@@ -217,14 +217,14 @@
       </div>
     </section>
 
-    @if (type() === 'ADDITION') {
+    @if (eventType() === 'ADDITION') {
       <section class="form-section">
         <h2 class="form-section-title">{{ 'fixed_assets.capitalization.title' | translate }}</h2>
         <app-capitalization-fields [group]="form.controls.capitalization" [assetAccountId]="asset()?.assetAccountId ?? null" [withDate]="false" idPrefix="fae-cap" />
       </section>
     }
 
-    @if (type() !== 'TRANSFER') {
+    @if (eventType() !== 'TRANSFER') {
       <section class="form-section">
         <h2 class="form-section-title">{{ 'fixed_assets.events.preview_title' | translate }}</h2>
         <button type="button" class="secondary-button" [disabled]="previewing()" (click)="preview()">

@@ -213,7 +213,7 @@ describe('fixed-asset partial disposals and transfers', () => {
 
   it('states the part one way — by units only for an asset of several —, and says what is wrong with it as the server would', () => {
     const page = formFor('PARTIAL_DISPOSAL');
-    expect(page.type()).toBe('PARTIAL_DISPOSAL');
+    expect(page.eventType()).toBe('PARTIAL_DISPOSAL');
     expect(page.titleKey()).toBe('fixed_assets.events.title.partial_disposal');
     // A hundred chairs: by units first.
     expect(page.partMeasures()).toEqual(['units', 'cost', 'share']);

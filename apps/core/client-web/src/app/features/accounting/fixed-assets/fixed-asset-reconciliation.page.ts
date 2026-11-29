@@ -47,9 +47,10 @@ export class FixedAssetReconciliationPage implements OnInit {
   private readonly organization = inject(ActiveOrganizationService);
   private readonly format = inject(FormatService);
 
-  /** The day to open on — the period's last, from the close's checklist (`?asOf=`); today otherwise. */
-  readonly asOfParam = input<string | undefined>(undefined, { alias: 'asOf' });
-  readonly asOf = signal(tenantToday());
+  /** `?asOf=`: the day to open on — the period's last, from the close's checklist. */
+  readonly asOf = input<string | undefined>();
+  /** The day reported: the one asked for, else today. */
+  readonly reportDate = signal(tenantToday());
   readonly report = signal<ReconciliationReport | null>(null);
   readonly unlinked = signal<Page<UnlinkedAsset> | null>(null);
   readonly unlinkedPage = signal(1);
@@ -76,22 +77,22 @@ export class FixedAssetReconciliationPage implements OnInit {
   private readonly accountCodes = computed(() => new Map(this.accounts().map((row) => [row.accountId, row.code])));
 
   ngOnInit(): void {
-    const requested = this.asOfParam();
-    if (requested && ISO_DATE.test(requested)) this.asOf.set(requested);
+    const requested = this.asOf();
+    if (requested && ISO_DATE.test(requested)) this.reportDate.set(requested);
     this.load();
   }
 
   /** The report on the day, both lists from their first page, and what is waiting. */
   load(): void {
-    if (!ISO_DATE.test(this.asOf())) return;
+    if (!ISO_DATE.test(this.reportDate())) return;
     this.loading.set(true);
     this.error.set(null);
     this.unlinkedPage.set(1);
     this.untracedPage.set(1);
     forkJoin({
-      report: this.assets.reconciliation(this.asOf()),
-      unlinked: this.assets.unlinkedAssets(this.asOf(), 1, this.unlinkedPageSize()),
-      untraced: this.assets.untracedPostings(this.asOf(), 1, this.untracedPageSize()),
+      report: this.assets.reconciliation(this.reportDate()),
+      unlinked: this.assets.unlinkedAssets(this.reportDate(), 1, this.unlinkedPageSize()),
+      untraced: this.assets.untracedPostings(this.reportDate(), 1, this.untracedPageSize()),
       waiting: this.assets.capitalizationSources({ pageSize: 100 }),
     }).subscribe({
       next: ({ report, unlinked, untraced, waiting }) => {
@@ -110,13 +111,13 @@ export class FixedAssetReconciliationPage implements OnInit {
   }
 
   setAsOf(date: string): void {
-    this.asOf.set(date);
+    this.reportDate.set(date);
     this.load();
   }
 
   goToUnlinkedPage(page: number): void {
     this.unlinkedPage.set(page);
-    this.assets.unlinkedAssets(this.asOf(), page, this.unlinkedPageSize()).subscribe({
+    this.assets.unlinkedAssets(this.reportDate(), page, this.unlinkedPageSize()).subscribe({
       next: (rows) => this.unlinked.set(rows),
       error: (error: unknown) => this.notifications.showHttpError(error, 'fixed_assets.reconciliation.load_failed'),
     });
@@ -124,7 +125,7 @@ export class FixedAssetReconciliationPage implements OnInit {
 
   goToUntracedPage(page: number): void {
     this.untracedPage.set(page);
-    this.assets.untracedPostings(this.asOf(), page, this.untracedPageSize()).subscribe({
+    this.assets.untracedPostings(this.reportDate(), page, this.untracedPageSize()).subscribe({
       next: (rows) => this.untraced.set(rows),
       error: (error: unknown) => this.notifications.showHttpError(error, 'fixed_assets.reconciliation.load_failed'),
     });

@@ -166,10 +166,10 @@ describe('fixed-asset events', () => {
   };
 
   it('opens on the kind of event asked for — an addition unless it names another', () => {
-    expect(formFor().type()).toBe('ADDITION');
-    expect(formFor('IMPAIRMENT').type()).toBe('IMPAIRMENT');
+    expect(formFor().eventType()).toBe('ADDITION');
+    expect(formFor('IMPAIRMENT').eventType()).toBe('IMPAIRMENT');
     expect(formFor('IMPAIRMENT_REVERSAL').titleKey()).toBe('fixed_assets.events.title.impairment_reversal');
-    expect(formFor('SOMETHING').type()).toBe('ADDITION');
+    expect(formFor('SOMETHING').eventType()).toBe('ADDITION');
   });
 
   it('says what an addition needs, and sends its source without a date of its own', () => {

@@ -9,7 +9,7 @@
 >
   <div listFilters class="doc-filter">
     <label for="far-as-of">{{ 'fixed_assets.reconciliation.as_of' | translate }}</label>
-    <vx-date-field inputId="far-as-of" [ngModel]="asOf()" (ngModelChange)="setAsOf($event)" />
+    <vx-date-field inputId="far-as-of" [ngModel]="reportDate()" (ngModelChange)="setAsOf($event)" />
   </div>
 
   @if (reconciled()) {
