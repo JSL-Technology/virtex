@@ -51,8 +51,11 @@ function argentineCompanyCuit(seed: number): string {
   }
 }
 
+/** The QA owner's password: what a step-up asks the owner to type again. */
+export const QA_OWNER_PASSWORD = 'QaVerificador!2026';
+
 /** What the signup of a QA company in each market needs that differs between them. */
-const MARKET_FIXTURES: Record<string, (stamp: number) => { taxId: string; city: string; state: string; postalCode: string }> = {
+export const MARKET_FIXTURES: Record<string, (stamp: number) => { taxId: string; city: string; state: string; postalCode: string }> = {
   DO: (stamp) => ({ taxId: dominicanRnc(String(13400000 + (stamp % 500000))), city: 'Santo Domingo', state: '32', postalCode: '10101' }),
   AR: (stamp) => ({ taxId: argentineCompanyCuit(stamp), city: 'Buenos Aires', state: 'C', postalCode: 'C1001' }),
 };
@@ -143,7 +146,7 @@ export async function qaCompanySession(
   await purgeProbeAccounts(ds);
 
   const email = `qa-${label.toLowerCase()}-${stamp}@example.test`;
-  const password = 'QaVerificador!2026';
+  const password = QA_OWNER_PASSWORD;
   const region = await app.get(LocalizationService).findRegionByCountryCode(country);
   if (!region) throw new Error(`No hay región fiscal ${country} sembrada.`);
   const market = MARKET_FIXTURES[country](stamp);
@@ -204,11 +207,14 @@ export async function qaCompanySession(
 async function signIn(app: NestFastifyApplication, email: string, password: string, remoteAddress: string): Promise<{ signedIn: boolean; call: QaCall }> {
   const server = app.getHttpAdapter().getInstance();
   const login = await server.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password }, remoteAddress });
+  // The browser's jar, kept current: a cookie the API sets later — the proof of a step-up, a
+  // rotated CSRF token — travels with the next request as it would from a browser. Frozen at the
+  // login, a verifier could never pass a step-up guard and so never prove what lies behind one.
   const jar = cookiesOf(login.headers['set-cookie'] as string[] | undefined);
-  const csrf = jar['XSRF-TOKEN'] ?? jar['__Host-XSRF-TOKEN'];
-  const cookie = Object.entries(jar)
-    .map(([name, value]) => `${name}=${value}`)
-    .join('; ');
+  const cookie = () =>
+    Object.entries(jar)
+      .map(([name, value]) => `${name}=${value}`)
+      .join('; ');
   return {
     signedIn: login.statusCode === 200,
     async call(method, url, payload, extraHeaders = {}) {
@@ -217,8 +223,13 @@ async function signIn(app: NestFastifyApplication, email: string, password: stri
         url,
         payload: payload as never,
         remoteAddress,
-        headers: { cookie, 'x-xsrf-token': csrf, ...extraHeaders },
+        headers: { cookie: cookie(), 'x-xsrf-token': jar['XSRF-TOKEN'] ?? jar['__Host-XSRF-TOKEN'], ...extraHeaders },
       });
+      for (const [name, value] of Object.entries(cookiesOf(response.headers['set-cookie'] as string[] | undefined))) {
+        // An emptied cookie is a deleted one.
+        if (value === '') delete jar[name];
+        else jar[name] = value;
+      }
       return {
         statusCode: response.statusCode,
         body: response.body,
@@ -247,7 +258,14 @@ export interface QaMemberSession {
  * is being verified — what the member may then do is. The address is a probe's, released with the
  * others by `purgeProbeAccounts`.
  */
-export async function qaMemberSession(app: NestFastifyApplication, company: Pick<QaCompanySession, 'organizationId'>, label: string, permissions: string[]): Promise<QaMemberSession> {
+export async function qaMemberSession(
+  app: NestFastifyApplication,
+  company: Pick<QaCompanySession, 'organizationId'>,
+  label: string,
+  permissions: string[],
+  /** Other companies the member also belongs to, each with a role of its own — a subsidiary, say. */
+  elsewhere: Array<{ organizationId: string; permissions: string[] }> = [],
+): Promise<QaMemberSession> {
   const ds = app.get(DataSource);
   const stamp = Date.now();
   const remoteAddress = `127.${(stamp >> 16) & 0xff}.${(stamp >> 8) & 0xff}.${(stamp & 0xff) ^ 0x55}`;
@@ -266,6 +284,15 @@ export async function qaMemberSession(app: NestFastifyApplication, company: Pick
   await ds.query(`INSERT INTO "user_security" ("user_id", "password_hash") VALUES ($1, $2)`, [user.id, await argon2.hash(password, { type: argon2.argon2id })]);
   await ds.query(`INSERT INTO "user_organizations" ("user_id", "organization_id") VALUES ($1, $2)`, [user.id, company.organizationId]);
   await ds.query(`INSERT INTO "user_roles" ("user_id", "role_id") VALUES ($1, $2)`, [user.id, role.id]);
+  for (const other of elsewhere) {
+    const [otherRole] = await ds.query<Array<{ id: string }>>(
+      `INSERT INTO "roles" ("name", "description", "permissions", "is_system_role", "organization_id")
+       VALUES ($1, $2, $3, false, $4) RETURNING "id"`,
+      [`QA-${label}`, `QA: ${other.permissions.join(', ')}`, other.permissions.join(','), other.organizationId],
+    );
+    await ds.query(`INSERT INTO "user_organizations" ("user_id", "organization_id") VALUES ($1, $2)`, [user.id, other.organizationId]);
+    await ds.query(`INSERT INTO "user_roles" ("user_id", "role_id") VALUES ($1, $2)`, [user.id, otherRole.id]);
+  }
   const session = await signIn(app, email, password, remoteAddress);
   return { userId: user.id, signedIn: session.signedIn, call: session.call };
 }

@@ -18,6 +18,9 @@ import {
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { I18nService } from '../i18n/i18n.service';
 import { currentLanguage } from '../i18n/request-locale';
+import { GroupScope } from '../shared/tenancy/group-scope';
+import type { AuthenticatedUser } from '../security/principal';
+import { PERMISSIONS } from '../shared/permissions';
 
 /** How much of an entity's result and net assets belongs to the group, and how much to others. */
 export interface OwnershipSplit {
@@ -213,6 +216,8 @@ export class ConsolidationService {
     private readonly i18n: I18nService,
     @InjectRepository(ConsolidationRun)
     private readonly runs: Repository<ConsolidationRun>,
+    /** Each member read in its own row-level context, for a person who may read it (PLAT-02). */
+    private readonly groupScope: GroupScope,
   ) {}
 
   /** Consolidate and keep the run (FINB-34): reproducible, reviewable, comparable over time. */
@@ -220,9 +225,9 @@ export class ConsolidationService {
     parentOrganizationId: string,
     asOfDate: Date | string,
     startDate: Date | string | undefined,
-    actorUserId: string | null,
+    actor: AuthenticatedUser | null,
   ): Promise<ConsolidatedFinancialStatements & { runId: string }> {
-    const result = await this.runConsolidation(parentOrganizationId, asOfDate, startDate);
+    const result = await this.runConsolidation(parentOrganizationId, asOfDate, startDate, actor);
     const run = await this.runs.save(
       this.runs.create({
         organizationId: parentOrganizationId,
@@ -238,7 +243,7 @@ export class ConsolidationService {
         netIncome: result.incomeStatement.netIncome,
         warningCount: result.warnings.length,
         result,
-        createdByUserId: actorUserId,
+        createdByUserId: actor?.id ?? null,
       }),
     );
     return { ...result, runId: run.id };
@@ -271,10 +276,19 @@ export class ConsolidationService {
     return this.i18n.translate(key, currentLanguage(), params);
   }
 
+  /**
+   * The group's statements, built from each member's own books.
+   *
+   * Each member is read in its own row-level context and only for an `actor` who may read its
+   * financial statements there (`GroupScope`): the parent's context sees none of its subsidiaries'
+   * rows, and being able to consolidate in the parent is not a membership in them (PLAT-02). A
+   * `null` actor is the system acting on its own — a test, a scheduled run — never a request.
+   */
   async runConsolidation(
     parentOrganizationId: string,
     asOfDateInput: Date | string,
     startDateInput?: Date | string,
+    actor: AuthenticatedUser | null = null,
   ): Promise<ConsolidatedFinancialStatements> {
     const asOfDate = toIsoDate(asOfDateInput);
     // The financial year to date when the caller does not say otherwise. A consolidated income
@@ -347,6 +361,16 @@ export class ConsolidationService {
       })),
     ];
 
+    // Every subsidiary, for whoever asked: the same right to read its statements that opening them
+    // in that company asks for. The parent's own is the route's.
+    if (actor) {
+      await this.groupScope.authorize(
+        actor,
+        members.filter((member) => member.role === 'SUBSIDIARY'),
+        [PERMISSIONS.REPORTS_VIEW_FINANCIAL],
+      );
+    }
+
     for (const relation of controlled) {
       if (relation.controlEndedOn && toIsoDate(relation.controlEndedOn) <= asOfDate) {
         warnings.push({
@@ -374,9 +398,9 @@ export class ConsolidationService {
     const consolidatedMembers: GroupMember[] = [];
 
     for (const member of members) {
-      const settings = await this.orgSettingsRepository.findOneBy({
-        organizationId: member.organizationId,
-      });
+      const settings = await this.groupScope.read(member.organizationId, () =>
+        this.orgSettingsRepository.findOneBy({ organizationId: member.organizationId }),
+      );
       const functionalCurrency = (settings?.baseCurrency ?? presentationCurrency).toUpperCase();
 
       // NIIF 10.20 / B88: a subsidiary's results enter the group from the date control is obtained
@@ -389,12 +413,14 @@ export class ConsolidationService {
         member.acquisitionDate && member.acquisitionDate >= startDate ? addDaysIso(member.acquisitionDate, 1) : startDate;
       const resultsTo = deconsolidated ? (controlEndedOn as IsoDate) : asOfDate;
 
-      const [balanceSheet, incomeStatement] = await Promise.all([
-        this.financialReportingService.getBalanceSheet(member.organizationId, asOfDate),
-        resultsFrom <= resultsTo
-          ? this.financialReportingService.getIncomeStatement(member.organizationId, resultsFrom, resultsTo)
-          : Promise.resolve(null),
-      ]);
+      const [balanceSheet, incomeStatement] = await this.groupScope.read(member.organizationId, () =>
+        Promise.all([
+          this.financialReportingService.getBalanceSheet(member.organizationId, asOfDate),
+          resultsFrom <= resultsTo
+            ? this.financialReportingService.getIncomeStatement(member.organizationId, resultsFrom, resultsTo)
+            : Promise.resolve(null),
+        ]),
+      );
 
       if (!balanceSheet.isBalanced) {
         warnings.push({
@@ -899,7 +925,10 @@ export class ConsolidationService {
     let equityAtAcquisition = 0;
     let averageSinceAcquisition = rates.average;
     if (member.acquisitionDate) {
-      const atAcquisition = await this.financialReportingService.getBalanceSheet(member.organizationId, member.acquisitionDate);
+      const acquiredOn = member.acquisitionDate;
+      const atAcquisition = await this.groupScope.read(member.organizationId, () =>
+        this.financialReportingService.getBalanceSheet(member.organizationId, acquiredOn),
+      );
       equityAtAcquisition = roundAmount(atAcquisition.assets.total - atAcquisition.liabilities.total);
       if (functionalCurrency !== presentationCurrency) {
         const since = await this.ratesFor(functionalCurrency, presentationCurrency, member.acquisitionDate, asOfDate, member.acquisitionDate, rateType, member.organizationId, []);
@@ -1029,7 +1058,9 @@ export class ConsolidationService {
         if (!sellerTax || !buyerTax) continue;
         const from = [startDate, ...[seller, buyer].map((m) => (m.acquisitionDate && m.acquisitionDate >= startDate ? addDaysIso(m.acquisitionDate, 1) : startDate))].sort().pop() as IsoDate;
 
-        const [sales] = await this.dataSource.query(
+        // What the seller invoiced the buyer, from the seller's books; what the buyer was billed, from
+        // the buyer's. Each in its own context: from the parent's, both read as nothing.
+        const [sales] = await this.groupScope.read(seller.organizationId, () => this.dataSource.query(
           `SELECT COALESCE(SUM(CASE WHEN i.type = 'CREDIT_NOTE' THEN -i.subtotal ELSE i.subtotal END * i.exchange_rate)
                     FILTER (WHERE i."issueDate" BETWEEN $3 AND $4), 0) AS revenue,
                   COALESCE(SUM(i.balance * i.exchange_rate)
@@ -1038,8 +1069,8 @@ export class ConsolidationService {
             WHERE i.organization_id = $1 AND i.status NOT IN ('Draft', 'Void')
               AND regexp_replace(upper(coalesce(c."taxId", '')), '[^A-Z0-9]', '', 'g') = $2`,
           [seller.organizationId, buyerTax, from, asOfDate],
-        );
-        const [purchases] = await this.dataSource.query(
+        ));
+        const [purchases] = await this.groupScope.read(buyer.organizationId, () => this.dataSource.query(
           `SELECT COALESCE(SUM((vb.services_amount + vb.goods_amount) * vb.exchange_rate) FILTER (WHERE vb.date BETWEEN $3 AND $4), 0) AS expense,
                   COALESCE(SUM(vb.goods_amount * vb.exchange_rate) FILTER (WHERE vb.date BETWEEN $3 AND $4), 0) AS goods,
                   COALESCE(SUM(vb.balance * vb.exchange_rate) FILTER (WHERE vb.date <= $4 AND vb.balance > 0), 0) AS payable
@@ -1047,7 +1078,7 @@ export class ConsolidationService {
             WHERE vb.organization_id = $1 AND vb.status NOT IN ('DRAFT', 'VOID', 'REJECTED')
               AND regexp_replace(upper(coalesce(s."taxId", '')), '[^A-Z0-9]', '', 'g') = $2`,
           [buyer.organizationId, sellerTax, from, asOfDate],
-        );
+        ));
 
         const revenue = roundAmount(Number(sales.revenue) * seller.rates.average);
         const bought = roundAmount(Number(purchases.expense) * buyer.rates.average);
@@ -1129,7 +1160,10 @@ export class ConsolidationService {
     if (!accountId) return null;
     const mapped = mapping.get(accountId);
     if (mapped) return { code: mapped.code };
-    const [row] = await this.dataSource.query(`SELECT code FROM accounts WHERE id = $1 AND organization_id = $2`, [accountId, organizationId]);
+    // The member's own account: read in its context, where its chart is visible.
+    const [row] = await this.groupScope.read(organizationId, () =>
+      this.dataSource.query(`SELECT code FROM accounts WHERE id = $1 AND organization_id = $2`, [accountId, organizationId]),
+    );
     return row ? { code: row.code } : null;
   }
 

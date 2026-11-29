@@ -1820,6 +1820,8 @@
   "auth.every_session_has_closed": "Todas as sessões foram encerradas.",
   "auth.failed_complete_sign_in_with_identity_provider": "Não foi possível concluir o login com o provedor de identidade.",
   "auth.federated_identity_does_not_match_account": "Esta conta está vinculada a outra identidade desse provedor. Inicie sessão com a conta que vinculou.",
+  "auth.group_member_not_accessible": "Você não tem acesso a {member}, que faz parte do grupo. Peça acesso a essa empresa para incluí-la nesta operação.",
+  "auth.group_member_not_permitted": "Em {member} você não tem a permissão que esta operação de grupo exige.",
   "auth.identity_provider_did_not_return_email_address": "O provedor de identidade não retornou um e-mail.",
   "auth.identity_provider_did_not_return_id_token": "O provedor de identidade não retornou um id_token.",
   "auth.identity_provider_did_not_verify_email_address": "O provedor de identidade não verificou o e-mail.",

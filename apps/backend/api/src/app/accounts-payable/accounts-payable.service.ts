@@ -18,7 +18,7 @@ import { OrganizationSettings } from '../organizations/entities/organization-set
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { VendorPayment } from './entities/vendor-payment.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { AfterCommitService } from '../shared/after-commit/after-commit.service';
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
 import type { VendorBillPostedEvent, VendorBillVoidedEvent } from './events/vendor-bill.events';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
@@ -101,7 +101,7 @@ export class AccountsPayableService {
     private readonly journalEntriesService: AccountingPostingPort,
     private readonly dataSource: DataSource,
     private readonly eventEmitter: EventEmitter2,
-    private readonly afterCommit: AfterCommitService,
+    private readonly afterCommit: AfterCommit,
     private readonly workflowsService: WorkflowsService,
     private readonly budgetControl: BudgetControlRegistry,
     private readonly exchangeRates: ExchangeRates,

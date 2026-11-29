@@ -30,6 +30,9 @@ import { IntercompanyTransaction } from '../intercompany/entities/intercompany-t
 import { ConsolidationService } from './consolidation.service';
 import { roundAmount } from '../common/money';
 import { I18nService } from '../i18n/i18n.service';
+import { UnauthorizedException } from '@nestjs/common';
+import { GroupScope } from '../shared/tenancy/group-scope';
+import type { AuthenticatedUser } from '../security/principal';
 
 /**
  * Consolidated statements: NIIF 10 and NIC 21.
@@ -55,6 +58,10 @@ describeWithDb('group consolidation', () => {
   const subJournal = { id: '' };
 
   const ACTOR = '55555555-5555-4555-8555-555555555555';
+  /** What the person holds in each member: every permission, unless a test says otherwise. */
+  let principalIn: (organizationId: string) => string[] | 'not-a-member' = () => ['*'];
+  /** The person consolidating, as the route hands them to the service: acting in the parent. */
+  const actor = (): AuthenticatedUser => ({ id: ACTOR, organizationId: parentId, permissions: ['*'] }) as unknown as AuthenticatedUser;
   const ctx = { actorUserId: ACTOR };
 
   const CLOSING_RATE = 60; // CLP → USD is 1/60 at the reporting date.
@@ -110,6 +117,15 @@ describeWithDb('group consolidation', () => {
       dataSource,
       new I18nService(),
       dataSource.getRepository(ConsolidationRun),
+      // Each member read in its own context. The person resolves in every member with what
+      // `principalIn` says, so a test can take an access or a permission away.
+      new GroupScope(dataSource, {
+        resolveForOrganization: async (actor: AuthenticatedUser, organizationId: string) => {
+          const rule = principalIn(organizationId);
+          if (rule === 'not-a-member') throw new UnauthorizedException({ code: 'AUTH_INVALID_CREDENTIALS' });
+          return { ...actor, organizationId, permissions: rule };
+        },
+      } as never),
     );
   });
 
@@ -612,14 +628,51 @@ describeWithDb('group consolidation', () => {
 
   it('keeps every run, with its headline figures, and lists them newest first (FINB-34)', async () => {
     await tradeBothCompanies();
-    const first = await consolidation.runAndRecord(parentId, '2026-06-30', '2026-01-01', ACTOR);
-    const second = await consolidation.runAndRecord(parentId, '2026-12-31', '2026-01-01', ACTOR);
+    const first = await consolidation.runAndRecord(parentId, '2026-06-30', '2026-01-01', actor());
+    const second = await consolidation.runAndRecord(parentId, '2026-12-31', '2026-01-01', actor());
     const runs = await consolidation.listRuns(parentId);
     expect(runs.map((r) => r.id)).toEqual([second.runId, first.runId]);
     expect(runs[0]).toMatchObject({ asOfDate: '2026-12-31', isBalanced: true, createdByUserId: ACTOR });
     const stored = await consolidation.getRun(parentId, first.runId);
     expect((stored.result as { period: unknown }).period).toEqual({ startDate: '2026-01-01', endDate: '2026-06-30' });
     await expect(consolidation.getRun(subsidiaryId, first.runId)).rejects.toMatchObject({ messageKey: 'consolidation.run_not_found' });
+  });
+
+  /**
+   * A subsidiary is read for a person who may read it (PLAT-02). Being able to consolidate in the
+   * parent is not a membership in its subsidiaries: someone who could not open a subsidiary's
+   * balance sheet cannot have consolidation read it for them.
+   */
+  it('refuses a person with no access to a subsidiary, before reading its books', async () => {
+    principalIn = () => 'not-a-member';
+    try {
+      await expect(consolidation.runConsolidation(parentId, '2026-12-31', '2026-01-01', actor())).rejects.toMatchObject({
+        messageKey: 'auth.group_member_not_accessible',
+      });
+    } finally {
+      principalIn = () => ['*'];
+    }
+  });
+
+  it('refuses a person who may not read a subsidiary\'s statements there', async () => {
+    principalIn = () => ['financials:consolidate'];
+    try {
+      await expect(consolidation.runConsolidation(parentId, '2026-12-31', '2026-01-01', actor())).rejects.toMatchObject({
+        messageKey: 'auth.group_member_not_permitted',
+      });
+    } finally {
+      principalIn = () => ['*'];
+    }
+  });
+
+  it('consolidates for a person who may read every member', async () => {
+    principalIn = () => ['reports:view_financial'];
+    try {
+      const statements = await consolidation.runConsolidation(parentId, '2026-12-31', '2026-01-01', actor());
+      expect(statements.entities.map((entity) => entity.role)).toEqual(['PARENT', 'SUBSIDIARY']);
+    } finally {
+      principalIn = () => ['*'];
+    }
   });
 });
 

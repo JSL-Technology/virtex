@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { AfterCommitService } from '../../shared/after-commit/after-commit.service';
+import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
 import { MailService } from '../../mail/mail.service';
 import { UserRegisteredEvent } from '../events/user-registered.event';
 
@@ -42,7 +42,7 @@ export class WelcomeEmailListener {
 
   constructor(
     private readonly mailService: MailService,
-    private readonly afterCommit: AfterCommitService,
+    private readonly afterCommit: AfterCommit,
   ) {}
 
   @OnEvent('user.registered')

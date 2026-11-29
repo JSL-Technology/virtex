@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { EntityManager } from 'typeorm';
-import { AfterCommitService } from '../../shared/after-commit/after-commit.service';
+import { AfterCommit } from '../transactions/after-commit.contract';
 import { ForbiddenError } from '../../i18n/localized.exception';
 import { BUDGET_EXCEEDED, type BudgetExceededEvent } from '../business-events/budget.events';
 
@@ -58,7 +58,7 @@ export class BudgetControlRegistry {
   private source: BudgetControlSource | null = null;
 
   constructor(
-    private readonly afterCommit: AfterCommitService,
+    private readonly afterCommit: AfterCommit,
     private readonly events: EventEmitter2,
   ) {}
 

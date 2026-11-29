@@ -42,9 +42,11 @@ describe('ConsolidationMappingService — la relación de grupo no la declara el
     };
 
     const subsidiaryRepository = {
-      exist: jest.fn(async ({ where }: { where: { subsidiaryOrganizationId: string } }) =>
-        linked && where.subsidiaryOrganizationId === SUBSIDIARY),
+      findOne: jest.fn(async ({ where }: { where: { subsidiaryOrganizationId: string } }) =>
+        linked && where.subsidiaryOrganizationId === SUBSIDIARY ? { subsidiary: { legalName: 'QA Filial' } } : null),
     };
+    // Each company's accounts in its own context (PLAT-02); here the fakes need no context.
+    const groupScope = { read: <T>(_organizationId: string, work: () => Promise<T>) => work(), authorize: jest.fn() };
 
     const accountRepository = {
       find: jest.fn(async ({ where }: { where: Array<{ id: string; organizationId: string }> }) =>
@@ -55,6 +57,7 @@ describe('ConsolidationMappingService — la relación de grupo no la declara el
       mapRepository as never,
       subsidiaryRepository as never,
       accountRepository as never,
+      groupScope as never,
     );
 
     return { service, mapRepository, subsidiaryRepository, accountRepository, savedRows };

@@ -43,7 +43,8 @@ export class IntercompanyController {
     @Body() dto: CreateIntercompanyTransactionDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.intercompanyService.create(dto, user.organizationId, user.id);
+    // The whole principal: the receiving company is written only if this person may transact there.
+    return this.intercompanyService.create(dto, user.organizationId, user);
   }
 
   @Get('transactions')

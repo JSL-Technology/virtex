@@ -31,5 +31,5 @@ grafo de dependencias permitidas acíclico y contratos en `contracts/`.
 
 ## Cómo se verifica
 
-`verify:boundaries` en CI: trinquete sobre el baseline (1.112 violaciones heredadas) y, desde la
-fase 1, metas por fase y regla.
+`verify:boundaries` en CI: trinquete sobre el baseline (1.109 violaciones heredadas) y. desde la
+fase 1. metas por fase y regla.

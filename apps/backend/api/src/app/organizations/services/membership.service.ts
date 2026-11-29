@@ -5,6 +5,7 @@ import { UserOrganization } from '../entities/user-organization.entity';
 import { Organization } from '../entities/organization.entity';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
 
 /** One tenant a person can act in, as the UI and the token both need it. */
 export interface MembershipSummary {
@@ -38,6 +39,7 @@ export class MembershipService {
     private readonly organizationRepository: Repository<Organization>,
     private readonly userCacheService: UserCacheService,
     private readonly dataSource: DataSource,
+    private readonly afterCommit: AfterCommit,
   ) {}
 
   /**
@@ -46,6 +48,16 @@ export class MembershipService {
    * Takes an optional `EntityManager` so it participates in the transaction that created the user
    * — a membership written outside that transaction would survive a rollback and grant access to
    * a tenant whose owner was never created.
+   *
+   * ## The grant takes effect when it commits, not when the cache expires
+   *
+   * `resolveOrganizationContext` validates the company against the person's CACHED memberships,
+   * which live fifteen minutes. `revoke` cleared that cache; `grant` did not, so a membership just
+   * granted did not work until the entry expired: the owner who created a subsidiary was refused
+   * with «organization not accessible» when switching to it, and so was someone who had just
+   * accepted an invitation to a second company (finding PLAT-03). The cache is cleared once the
+   * transaction that granted it commits — cleared before, a request in between would load the old
+   * memberships from the database and cache them again.
    */
   async grant(userId: string, organizationId: string, manager?: EntityManager): Promise<void> {
     const repo = manager ? manager.getRepository(UserOrganization) : this.membershipRepository;
@@ -57,6 +69,10 @@ export class MembershipService {
       .values({ userId, organizationId })
       .orIgnore()
       .execute();
+
+    await this.afterCommit.runAfterCommit(repo.manager, `membership-granted:${userId}:${organizationId}`, () =>
+      this.userCacheService.clearUserSession(userId),
+    );
   }
 
   /**

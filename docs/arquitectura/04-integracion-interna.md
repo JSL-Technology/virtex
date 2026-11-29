@@ -10,7 +10,7 @@ inyectados de otro dominio.
 | Patrón | Cuándo | Ejemplos vigentes |
 |---|---|---|
 | **Registro** en `contracts/` que el módulo dueño implementa y registra al arrancar | El llamador no puede depender del dueño (un módulo operativo y Contabilidad) | `LedgerPostingRegistry`, `PeriodGateRegistry`, `CloseReadinessRegistry`, `ClosingBlockerRegistry`, `BudgetControlRegistry`, `ApprovalSourceRegistry` |
-| **Clase abstracta como token** en `contracts/`, enlazada por el dueño con `useExisting` | Datos de referencia o servicios de plataforma que cualquiera puede consumir | `ExchangeRates` (tasas de cambio, `ffd1e15f`) |
+| **Clase abstracta como token** en `contracts/`, enlazada por el dueño con `useExisting` | Datos de referencia o servicios de plataforma que cualquiera puede consumir | `ExchangeRates` (tasas de cambio, `ffd1e15f`), `AfterCommit` (efectos tras confirmar la transacción) |
 | **Puerto** del propio módulo (`ports/`) con adaptadores | Infraestructura sustituible | Almacenamiento, proveedor de pago, transporte de tasas oficiales, transmisión fiscal por régimen |
 
 Reglas:

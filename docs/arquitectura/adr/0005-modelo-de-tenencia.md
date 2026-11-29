@@ -48,8 +48,9 @@ residencia distinta para una parte.
 
 Existen `organizations`, `branches`, `user_organizations`, `user_branch_access`,
 `organization_subsidiaries` y la RLS por empresa (190 tablas). No existen `control_plane`,
-Organization ni Tenant. Las operaciones de grupo leen otras empresas sin contexto multiempresa
-(hallazgo PLAT-02).
+Organization ni Tenant. Las operaciones de grupo pasan por `GroupScope`
+(`shared/tenancy/group-scope.ts`), que autoriza cada empresa miembro y la lee en su propio contexto
+(PLAT-02).
 
 ## Cómo se verifica
 

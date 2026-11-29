@@ -78,11 +78,25 @@ varias empresas legales. Son legítimas y deben ser explícitas:
    operación.
 3. **Rastro.** La operación queda auditada con la lista de empresas alcanzadas.
 
-**Hallazgo PLAT-02 (fase 0).** `consolidation.service.ts` lee el balance de cada filial con
-`getBalanceSheet(member.organizationId, …)` dentro del contexto de la matriz, y ninguna política
-permite leer filas de otra empresa. Bajo `virtex_app` la consolidación vería vacías a las filiales.
-Se reproduce con una prueba como `virtex_app` y se corrige con el contexto multiempresa de esta
-sección, antes de construir más sobre la tenencia.
+**Hallazgo PLAT-02 (fase 0, resuelto).** La consolidación, el mapeo y los movimientos
+intercompañía leían a las otras empresas desde el contexto de la que pedía la operación, y ninguna
+política permite leer filas de otra empresa. Como dueño de la base todo funcionaba. Como
+`virtex_app` la consolidación respondía «sin libro» y las eliminaciones no encontraban ninguna venta
+intragrupo. Se reprodujo a través de la API.
+
+La regla de esta sección está implementada en `shared/tenancy/group-scope.ts` (`GroupScope`):
+- `authorize` resuelve a la persona en cada miembro como lo haría el cambio de empresa y exige allí
+  el permiso de la operación;
+- `read` lee cada miembro en su propio contexto;
+- dentro de la transacción de quien llama se usa `actAsTenantWithin`.
+
+La usan la consolidación (`reports:view_financial` en cada filial), el mapeo y la creación de
+movimientos intercompañía (`intercompany:transact` en la empresa que los recibe).
+`verify:group-operations` lo prueba como dueño y como `virtex_app`.
+
+**Hallazgo PLAT-03 (resuelto).** Una pertenencia recién concedida no regía hasta que caducaba la
+caché de identidad, 15 minutos: quien creaba una filial no podía entrar en ella. `MembershipService.grant`
+limpia esa caché al confirmarse la transacción que la concede.
 
 ## 5. Membresía, acceso y permisos: tres cosas distintas
 

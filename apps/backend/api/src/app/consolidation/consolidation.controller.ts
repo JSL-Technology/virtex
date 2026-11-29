@@ -28,7 +28,8 @@ export class ConsolidationController {
     @Body() runDto: RunConsolidationDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.consolidationService.runAndRecord(user.organizationId, runDto.asOfDate, runDto.startDate, user.id);
+    // The whole principal: each subsidiary is read only if this person may read it (PLAT-02).
+    return this.consolidationService.runAndRecord(user.organizationId, runDto.asOfDate, runDto.startDate, user);
   }
 
   /** The runs kept for the group, newest first: the history of its consolidated figures. */

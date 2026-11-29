@@ -19,7 +19,7 @@ export class ConsolidationMappingController {
       @Param('subsidiaryId', UuidParamPipe) subsidiaryId: string,
       @CurrentUser() user: AuthenticatedUser
   ) {
-    return this.mappingService.getMapForSubsidiary(user.organizationId, subsidiaryId);
+    return this.mappingService.getMapForSubsidiary(user.organizationId, subsidiaryId, user);
   }
 
   @HasPermission(PERMISSIONS.FINANCIALS_CONSOLIDATE)
@@ -28,6 +28,6 @@ export class ConsolidationMappingController {
     @Body() dto: CreateConsolidationMapDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.mappingService.createOrUpdateMap(user.organizationId, dto);
+    return this.mappingService.createOrUpdateMap(user.organizationId, dto, user);
   }
 }

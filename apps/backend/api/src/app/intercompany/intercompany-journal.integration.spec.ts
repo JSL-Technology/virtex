@@ -52,7 +52,7 @@ describeWithDb('the intercompany entry finds its journal by code', () => {
   });
 
   it('the intercompany entry is posted to the general journal', async () => {
-    const service = new IntercompanyService(ds, {} as never, {} as never, {} as never);
+    const service = new IntercompanyService(ds, {} as never, {} as never, {} as never, {} as never);
     const journal = await ds.transaction((manager) =>
       (service as unknown as { requireGeneralJournal: (m: unknown, id: string) => Promise<Journal> }).requireGeneralJournal(
         manager,

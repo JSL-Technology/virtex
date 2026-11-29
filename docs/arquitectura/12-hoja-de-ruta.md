@@ -17,7 +17,8 @@ pendientes. Las 13 críticas están resueltas.
 | Hallazgos de severidad alta | 48 de 116 resueltos, 11 parciales | Ninguno pendiente sin riesgo residual aceptado por escrito |
 | Medias y bajas | 38 de 172 y 9 de 70 | Resueltas, o aceptadas como riesgo residual con fecha |
 | **PLAT-01** — el lanzador anuncia productos inexistentes | ✅ Lanzador y nombres eliminados; `verify:advertised-products` en CI | Ninguna aplicación anuncia un producto que no esté en el catálogo como desplegado y habilitado; puerta que impide URLs de producto codificadas |
-| **PLAT-02** — operaciones de grupo bajo la RLS | Abierto | Consolidación e intercompañía probadas como `virtex_app` con un contexto multiempresa autorizado ([02 §4](02-tenencia-y-datos.md)) |
+| **PLAT-02** — operaciones de grupo bajo la RLS | ✅ `GroupScope`; consolidación, mapeo e intercompañía; `verify:group-operations` como dueño y como `virtex_app` | Consolidación e intercompañía probadas como `virtex_app` con un contexto multiempresa autorizado ([02 §4](02-tenencia-y-datos.md)) |
+| **PLAT-03** — una pertenencia concedida no regía hasta que caducaba la caché | ✅ La caché de identidad se limpia al confirmarse la concesión | Quien crea una filial o acepta una invitación actúa en ella en la petición siguiente |
 | Criterios de aceptación y riesgos residuales | Este plan define los criterios ([09 §2](09-calidad-y-confiabilidad.md)) | Registro de riesgos residuales firmado por el responsable del producto |
 
 ## Fase 1 — Fundación de la plataforma

@@ -11,6 +11,7 @@ import { DocumentSequence } from './document-sequences/entities/document-sequenc
 import { DocumentSequencesService } from './document-sequences/document-sequences.service';
 import { CryptoUtil } from './utils/crypto.util';
 import { AfterCommitService } from './after-commit/after-commit.service';
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
 import { Organization } from '../organizations/entities/organization.entity';
 import { TenantCountryResolver } from './tenancy/tenant-country.resolver';
 
@@ -26,12 +27,15 @@ import { TenantCountryResolver } from './tenancy/tenant-country.resolver';
     DocumentSequencesService,
     CryptoUtil,
     AfterCommitService,
+    // What every other module schedules after a commit through: the contract, never the class.
+    { provide: AfterCommit, useExisting: AfterCommitService },
     TenantCountryResolver,
   ],
   exports: [
     DocumentSequencesService,
     CryptoUtil,
     AfterCommitService,
+    AfterCommit,
     TenantCountryResolver,
   ],
 })

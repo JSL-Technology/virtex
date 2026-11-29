@@ -86,17 +86,17 @@ inventario para que un cierre no se cuele entre ambos.
 
 ## 5. Estado medido y metas
 
-`verify:boundaries` sobre `ffd1e15f` (baseline 1.112; el trinquete impide que suba):
+`verify:boundaries` (baseline 1.109; el trinquete impide que suba):
 
 | Regla | Hoy | Fin de fase 1 | Fin de fase 3 |
 |---|---|---|---|
 | `module-cycle` | 5 | **0** | 0 |
 | `forward-ref` | 29 | **0** | 0 |
-| `cross-module-transaction` | 100 | ≤ 40 (todo a contratos) | 0 fuera de contratos |
+| `cross-module-transaction` | 97 | ≤ 40 (todo a contratos) | 0 fuera de contratos |
 | `foreign-entity-registration` | 25 | **0** | 0 |
 | `forbidden-dependency` | 199 (+91 en pruebas) | ≤ 60 | 0 |
 | `private-import` | 431 (+232 en pruebas) | ≤ 200 | 0 en código de producción |
-| **Total** | **1.112** | **≤ 400** | **0 en código de producción** |
+| **Total** | **1.109** | **≤ 400** | **0 en código de producción** |
 
 Los pares con más deuda, por donde empezar:
 

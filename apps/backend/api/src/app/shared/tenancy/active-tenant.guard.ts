@@ -4,21 +4,7 @@ import { AuthenticatedUser } from '../../security/principal';
 import { ForbiddenError } from '../../i18n/localized.exception';
 import { isOrganizationSlug } from './organization-slug';
 import { OrganizationLookupPort, PrincipalResolverPort } from './ports/active-tenant.ports';
-
-/**
- * ¿Es este error «no perteneces a esa empresa» y no otra cosa?
- *
- * Se mira el código estable y no el mensaje: el mensaje está localizado y cambia de idioma.
- */
-function isMembershipDenial(error: unknown): boolean {
-  const response = (error as { response?: unknown })?.response;
-  const code =
-    typeof response === 'object' && response !== null
-      ? (response as { code?: unknown; message?: unknown }).code ??
-        (response as { message?: unknown }).message
-      : response;
-  return code === 'AUTH_INVALID_CREDENTIALS';
-}
+import { isMembershipDenial } from './membership-denial';
 
 /** La cabecera con la que el cliente dice en qué empresa actúa esta petición. */
 export const ACTIVE_ORGANIZATION_HEADER = 'x-virtex-organization';

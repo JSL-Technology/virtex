@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { GroupScope } from '../shared/tenancy/group-scope';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { IntercompanyTransaction } from './entities/intercompany-transaction.entity';
@@ -35,7 +36,7 @@ import { ChartOfAccountsModule } from '../chart-of-accounts/chart-of-accounts.mo
     ChartOfAccountsModule,
     AuthModule,
   ],
-  providers: [IntercompanyService, IntercompanyProcessor],
+  providers: [IntercompanyService, IntercompanyProcessor, GroupScope],
   controllers: [IntercompanyController],
   exports: [IntercompanyService],
 })

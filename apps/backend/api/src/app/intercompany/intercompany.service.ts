@@ -27,6 +27,10 @@ import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.serv
 import { I18nService } from '../i18n/i18n.service';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { described } from '../contracts/ledger-posting/ledger-text';
+import { GroupScope } from '../shared/tenancy/group-scope';
+import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
+import type { AuthenticatedUser } from '../security/principal';
+import { PERMISSIONS } from '../shared/permissions';
 
 export const INTERCOMPANY_QUEUE = 'intercompany-jobs';
 
@@ -82,6 +86,11 @@ export class IntercompanyService {
     private readonly exchangeRates: ExchangeRates,
     @InjectQueue(INTERCOMPANY_QUEUE)
     private readonly intercompanyQueue: Queue<DestinationEntryJobData>,
+    /**
+     * The receiving company is read in its own row-level context, and only for a person who may
+     * transact there too: its books are written by this movement (PLAT-02).
+     */
+    private readonly groupScope: GroupScope,
     /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */
     private readonly narrative: LedgerNarrativeService = new LedgerNarrativeService(
       new I18nService(),
@@ -91,8 +100,9 @@ export class IntercompanyService {
   async create(
     dto: CreateIntercompanyTransactionDto,
     fromOrganizationId: string,
-    actorUserId: string,
+    actor: AuthenticatedUser,
   ): Promise<IntercompanyTransaction> {
+    const actorUserId = actor.id;
     const { toOrganizationId, date, amount, currency, description, fromAccountId, toAccountId } =
       dto;
 
@@ -113,10 +123,16 @@ export class IntercompanyService {
         throw new NotFoundError('intercompany.one_organizations_not_found');
       }
 
-      const [fromSettings, toSettings] = await Promise.all([
-        manager.findOneBy(OrganizationSettings, { organizationId: fromOrganizationId }),
+      // The movement writes the receiving company's books: whoever records it must be able to
+      // transact there as well, not only in the company they are acting in.
+      await this.groupScope.authorize(actor, [{ organizationId: toOrganizationId, legalName: toOrg.legalName }], [PERMISSIONS.INTERCOMPANY_TRANSACT]);
+
+      // Each company's rows in its own context. One after the other: reading the receiving company
+      // switches this transaction's context for the duration, so nothing may run beside it.
+      const fromSettings = await manager.findOneBy(OrganizationSettings, { organizationId: fromOrganizationId });
+      const toSettings = await actAsTenantWithin(manager, toOrganizationId, () =>
         manager.findOneBy(OrganizationSettings, { organizationId: toOrganizationId }),
-      ]);
+      );
       if (
         !fromSettings?.defaultIntercompanyReceivableAccountId ||
         !toSettings?.defaultIntercompanyPayableAccountId
@@ -131,10 +147,11 @@ export class IntercompanyService {
       // the two companies belong together, and this establishes that each account belongs to the
       // company it is claimed for.
       await this.requireAccount(manager, fromOrganizationId, fromAccountId);
-      await this.requireAccount(manager, toOrganizationId, toAccountId);
-
       const sourceJournal = await this.requireGeneralJournal(manager, fromOrganizationId);
-      await this.requireGeneralJournal(manager, toOrganizationId);
+      await actAsTenantWithin(manager, toOrganizationId, async () => {
+        await this.requireAccount(manager, toOrganizationId, toAccountId);
+        await this.requireGeneralJournal(manager, toOrganizationId);
+      });
 
       const sourceLedger = await manager.findOneBy(Ledger, {
         organizationId: fromOrganizationId,

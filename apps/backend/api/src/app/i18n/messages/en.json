@@ -1820,6 +1820,8 @@
   "auth.every_session_has_closed": "Every session has been closed.",
   "auth.failed_complete_sign_in_with_identity_provider": "The sign-in with the identity provider could not be completed.",
   "auth.federated_identity_does_not_match_account": "This account is linked to a different identity at that provider. Sign in with the account you linked.",
+  "auth.group_member_not_accessible": "You do not have access to {member}, which is part of the group. Ask for access to that company to include it in this operation.",
+  "auth.group_member_not_permitted": "In {member} you do not hold the permission this group operation needs.",
   "auth.identity_provider_did_not_return_email_address": "The identity provider did not return an email address.",
   "auth.identity_provider_did_not_return_id_token": "The identity provider did not return an id_token.",
   "auth.identity_provider_did_not_verify_email_address": "The identity provider did not verify the email address.",

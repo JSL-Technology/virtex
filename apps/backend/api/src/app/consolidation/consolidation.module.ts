@@ -17,6 +17,7 @@ import { ConsolidationMappingController } from './consolidation-mapping.controll
 import { ConsolidationMappingService } from './consolidation-mapping.service';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { ConsolidationRun } from './entities/consolidation-run.entity';
+import { GroupScope } from '../shared/tenancy/group-scope';
 
 
 @Module({
@@ -40,7 +41,7 @@ import { ConsolidationRun } from './entities/consolidation-run.entity';
     AuthModule,
   ],
 
-  providers: [ConsolidationService, ConsolidationMappingService],
+  providers: [ConsolidationService, ConsolidationMappingService, GroupScope],
   controllers: [ConsolidationController, ConsolidationMappingController],
 })
 export class ConsolidationModule {}

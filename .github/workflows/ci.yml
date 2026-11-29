@@ -601,6 +601,21 @@ jobs:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
 
+      # Group operations under the row-level policies (PLAT-02, PLAT-03): a subsidiary created and
+      # entered at once, a mapping and a consolidation that read each member in its own context, a
+      # person refused for a member they cannot read, an intercompany movement whose other half
+      # lands. As the database owner everything worked; only as `virtex_app` did the parent see its
+      # subsidiaries as empty — so it runs both ways.
+      - name: npm run verify:group-operations
+        if: ${{ !cancelled() }}
+        run: npm run verify:group-operations
+      - name: npm run verify:group-operations (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:group-operations
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
       # Nx Cloud's self-healing. It needs an Nx Cloud workspace, and without one it can only fail —
       # which turned every run red after every other step had passed. The token is scoped to this
       # step alone rather than the job: `npm ci` runs third-party install scripts, and a secret in

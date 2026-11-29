@@ -28,7 +28,7 @@ eventos (ADR-0009).
 
 ## Estado en el código
 
-`verify:boundaries` (1.112 violaciones heredadas bajo trinquete), contratos en `contracts/`. Falta el
+`verify:boundaries` (1.109 violaciones heredadas bajo trinquete), contratos en `contracts/`. Falta el
 registro de propiedad de tablas y la detección de escrituras por SQL crudo en tablas ajenas.
 
 ## Cómo se verifica
