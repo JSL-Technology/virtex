@@ -16,11 +16,19 @@
  *     accesos a sucursal, el plan y sus funciones, y qué filas de cliente ve cada empresa;
  *  3. y del catálogo, como dueño: el texto de toda política, la RLS de cada tabla y los privilegios
  *     de `virtex_app` sobre `public`;
- *  4. aplica las migraciones de tenencia, una a una, y exige la MISMA foto después de cada una;
+ *  4. aplica, una a una, las migraciones de tenencia y las que hay entre ellas, y exige la MISMA
+ *     foto después de cada una;
  *  5. comprueba lo que el relleno tenía que hacer: un tenant por grupo, el nombre de la matriz, y
- *     como propietarios solo quienes administran TODAS las empresas del grupo;
+ *     como propietarios solo quienes administran TODAS las empresas del grupo; y, con M4, una
+ *     suscripción por contrato —la del grupo facturado por la matriz es una—, cada empresa con
+ *     sus derechos exactos, y ninguna referencia del proveedor compartida por dos clientes;
  *  6. prueba T6: ser propietario de la organización no añade un solo permiso en ninguna empresa;
  *  7. revierte, exige la foto de antes, reaplica y la exige otra vez.
+ *
+ * Los derechos de cada empresa son su plan, sus funciones, sus límites, el estado, el período, la
+ * ventana de gracia y si está en servicio en un instante fijo (`inService`). Las referencias del
+ * proveedor de pago se comparan aparte: M4 deja de guardar las que comparten empresas de dos
+ * clientes distintos —ninguna de las dos es la dueña— y no las restituye al revertir.
  *
  * Una diferencia, por pequeña que sea, falla: una migración de tenencia que amplíe un solo
  * permiso no se aplica.
@@ -32,9 +40,17 @@ import { Client } from 'pg';
 import { DataSource, MigrationInterface } from 'typeorm';
 
 import { AppDataSource } from '../../apps/backend/api/src/app/database/data-source';
+import { inService } from '../../apps/backend/api/src/app/saas/plan-change';
 
-/** Las migraciones de tenencia, en orden. Las de M4–M6 se añaden aquí y quedan probadas igual. */
-const TENANCY_MIGRATIONS = ['ControlPlaneTenancy1789900000000'];
+/**
+ * Las migraciones de tenencia, en orden. Se aplican también las que hay entre ellas (el catálogo de
+ * productos, que M4 necesita), y todas quedan probadas igual. Las de M5–M6 se añaden aquí.
+ */
+const TENANCY_MIGRATIONS = ['ControlPlaneTenancy1789900000000', 'SubscriptionsInControlPlane1789920000000'];
+
+/** El instante en que se decide si cada empresa está en servicio: el mismo en todas las fotos. */
+const AT = new Date();
+const days = (n: number) => new Date(AT.getTime() + n * 86_400_000);
 
 const PROBE_DB = process.env['TENANCY_PROBE_DB'] ?? 'virtex_tenancy_probe';
 const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
@@ -66,7 +82,7 @@ const admin = () => new Client({ host: options.host, port: options.port, user: o
 // ── El escenario ────────────────────────────────────────────────────────────────────────────
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const C = { P: ID(1), S1: ID(2), S11: ID(3), F: ID(4), S2: ID(5), A: ID(6), B: ID(7) } as const;
+const C = { P: ID(1), S1: ID(2), S11: ID(3), F: ID(4), S2: ID(5), A: ID(6), B: ID(7), D1: ID(8), D2: ID(9) } as const;
 const U = { U1: ID(101), U2: ID(102), U3: ID(103), U4: ID(104), U5: ID(105), U6: ID(106), U7: ID(107), U8: ID(108) } as const;
 const NAMES: Record<keyof typeof C, string> = {
   P: 'QA Grupo Matriz',
@@ -76,15 +92,18 @@ const NAMES: Record<keyof typeof C, string> = {
   S2: 'QA Ex filial',
   A: 'QA Suelta A',
   B: 'QA Suelta B',
+  D1: 'QA Referencia compartida 1',
+  D2: 'QA Referencia compartida 2',
 };
 const PLAN = ID(201);
+const PLAN2 = ID(202);
 const PLATFORM_ROLE = ID(301);
 
 async function seed(ds: DataSource): Promise<void> {
   // Las empresas, en el orden en que se crearon: la matriz es la más antigua, pero el nombre del
   // grupo sale de que nadie la controla, no de su fecha.
   let minute = 0;
-  for (const key of ['S1', 'P', 'S11', 'F', 'S2', 'A', 'B'] as const) {
+  for (const key of ['S1', 'P', 'S11', 'F', 'S2', 'A', 'B', 'D1', 'D2'] as const) {
     await ds.query(
       `INSERT INTO "organizations" ("id", "legal_name", "timezone", "created_at") VALUES ($1, $2, 'America/Santo_Domingo', now() - make_interval(mins => $3))`,
       [C[key], NAMES[key], 100 - minute++],
@@ -101,7 +120,38 @@ async function seed(ds: DataSource): Promise<void> {
     `INSERT INTO "saas_plan_features" ("featureKey", "isEnabled", "planId") VALUES ('collections', true, $1), ('consolidation', true, $1), ('ai', false, $1)`,
     [PLAN],
   );
-  await ds.query(`UPDATE "organizations" SET "plan_id" = $1 WHERE "id" = ANY($2::uuid[])`, [PLAN, [C.P, C.S1, C.A]]);
+  await ds.query(`INSERT INTO "saas_plan_limits" ("plan_id", "resource", "valueType", "limit", "period") VALUES ($1, 'customers', 'NUMERIC', 25, 'lifetime')`, [PLAN]);
+  await ds.query(`INSERT INTO "saas_plans" ("id", "slug", "name") VALUES ($1, 'qa-tenancy-plan-2', 'QA Plan de tenencia 2')`, [PLAN2]);
+  await ds.query(`INSERT INTO "saas_plan_features" ("featureKey", "isEnabled", "planId") VALUES ('ai', true, $1)`, [PLAN2]);
+
+  // The subscription as it lived on each company before M4:
+  // - the group billed through its parent: the parent's copy on the matrix, its subsidiary and its
+  //   granddaughter; the company with control until the future has none;
+  // - A, granted in development: no provider references;
+  // - B in arrears, inside its dunning window; the ex-subsidiary cancelled, still inside its grace;
+  // - D1 and D2, companies of two DIFFERENT customers carrying the same provider references — what
+  //   the probes used to leave behind, and what no payment provider would ever send.
+  const subscription = async (keys: Array<keyof typeof C>, fields: Record<string, unknown>) => {
+    const names = Object.keys(fields);
+    await ds.query(
+      `UPDATE "organizations" SET ${names.map((name, i) => `"${name}" = $${i + 2}`).join(', ')} WHERE "id" = ANY($1::uuid[])`,
+      [keys.map((key) => C[key]), ...names.map((name) => fields[name])],
+    );
+  };
+  const group = { plan_id: PLAN, subscription_status: 'active', subscription_period_end: days(30), external_subscription_id: 'sub_qa_group', external_customer_id: 'cus_qa_group' };
+  await subscription(['P', 'S1', 'S11'], group);
+  await subscription(['A'], { plan_id: PLAN, subscription_status: 'active', subscription_period_start: days(-1), subscription_period_end: days(365) });
+  await subscription(['B'], {
+    plan_id: PLAN2,
+    subscription_status: 'past_due',
+    subscription_period_end: days(30),
+    grace_period_end: days(5),
+    external_subscription_id: 'sub_qa_b',
+    external_customer_id: 'cus_qa_b',
+  });
+  await subscription(['S2'], { subscription_status: 'canceled', grace_period_end: days(10), external_subscription_id: 'sub_qa_s2', external_customer_id: 'cus_qa_s2' });
+  await subscription(['D1'], { plan_id: PLAN, subscription_status: 'active', subscription_period_end: days(30), external_subscription_id: 'sub_qa_dup', external_customer_id: 'cus_qa_dup' });
+  await subscription(['D2'], { plan_id: PLAN, subscription_status: 'trialing', subscription_period_end: days(14), external_subscription_id: 'sub_qa_dup', external_customer_id: 'cus_qa_dup' });
 
   for (const [key, id] of Object.entries(U)) {
     await ds.query(`INSERT INTO "users" ("id", "email", "firstName", "lastName", "status") VALUES ($1, $2, 'QA', $3, 'ACTIVE')`, [
@@ -180,6 +230,7 @@ interface Snapshot {
   effective: string[];
   branchAccess: string[];
   products: string[];
+  references: string[];
   visibility: string[];
   policies: string[];
   rowSecurity: string[];
@@ -209,7 +260,12 @@ async function snapshot(app: Client, owner: Client): Promise<Snapshot> {
   }
 
   // Branch access and visible customers, company by company, under its own row-level context.
-  const companies = await rowsOf(app, `SELECT "id", "plan_id", "subscription_status" FROM "organizations" ORDER BY "id"`);
+  const companies = await rowsOf(
+    app,
+    `SELECT "id", "plan_id", "subscription_status", "subscription_period_start", "subscription_period_end", "grace_period_end",
+            "external_subscription_id", "external_customer_id"
+       FROM "organizations" ORDER BY "id"`,
+  );
   const branchAccess: string[] = [];
   const visibility: string[] = [];
   for (const { id } of companies) {
@@ -225,10 +281,15 @@ async function snapshot(app: Client, owner: Client): Promise<Snapshot> {
   }
 
   const features = await rowsOf(app, `SELECT "planId", "featureKey", "isEnabled" FROM "saas_plan_features"`);
+  const limits = await rowsOf(app, `SELECT "plan_id", "resource", "limit", "period", "is_unlimited" FROM "saas_plan_limits"`);
+  const when = (value: unknown) => (value ? new Date(value as string).toISOString() : '-');
   const products = companies.flatMap((c) => [
-    `${c.id}|plan:${c.plan_id}|${c.subscription_status}`,
+    `${c.id}|plan:${c.plan_id}|${c.subscription_status}|start:${when(c.subscription_period_start)}|end:${when(c.subscription_period_end)}` +
+      `|grace:${when(c.grace_period_end)}|in service:${inService({ subscriptionStatus: c.subscription_status, gracePeriodEnd: c.grace_period_end }, AT)}`,
     ...features.filter((f) => f.planId === c.plan_id && f.isEnabled).map((f) => `${c.id}|feature:${f.featureKey}`),
+    ...limits.filter((l) => l.plan_id === c.plan_id).map((l) => `${c.id}|limit:${l.resource}:${l.limit}:${l.period}:${l.is_unlimited}`),
   ]);
+  const references = companies.map((c) => `${c.id}|${c.external_subscription_id}|${c.external_customer_id}`);
 
   const policies = await rowsOf(
     owner,
@@ -253,6 +314,7 @@ async function snapshot(app: Client, owner: Client): Promise<Snapshot> {
     effective: [...effective],
     branchAccess,
     products,
+    references,
     visibility,
     policies: policies.map(line),
     rowSecurity: rowSecurity.map(line),
@@ -260,14 +322,20 @@ async function snapshot(app: Client, owner: Client): Promise<Snapshot> {
   };
 }
 
-function compare(label: string, before: Snapshot, after: Snapshot): void {
+/** The provider references once M4 has run: the same, but none shared by two customers. */
+function detached(references: readonly string[]): string[] {
+  return references.map((line) => (line.startsWith(C.D1) || line.startsWith(C.D2) ? `${line.split('|')[0]}|null|null` : line));
+}
+
+function compare(label: string, before: Snapshot, after: Snapshot, references: readonly string[] = before.references): void {
+  same(`${label}: las referencias del proveedor de cada empresa, las esperadas`, references, after.references);
   const parts: Array<[keyof Snapshot, string]> = [
     ['memberships', 'las pertenencias'],
     ['assignments', 'las asignaciones de rol'],
     ['roles', 'los roles y sus permisos'],
     ['effective', 'el conjunto efectivo (persona, empresa, permiso)'],
     ['branchAccess', 'los accesos a sucursal, vistos desde cada empresa'],
-    ['products', 'el plan y las funciones de cada empresa'],
+    ['products', 'el plan, las funciones, los límites, el estado, el período, la gracia y si está en servicio, de cada empresa'],
     ['visibility', 'qué filas de cliente ve cada empresa'],
     ['policies', 'el texto de toda política'],
     ['rowSecurity', 'la RLS y el FORCE de cada tabla de public'],
@@ -288,8 +356,8 @@ async function checkBackfill(owner: Client, label: string): Promise<void> {
   check(`${label}: toda empresa está en un tenant`, (await rowsOf(owner, `SELECT 1 FROM "organizations" WHERE "tenant_id" IS NULL`)).length === 0);
   const group = [C.P, C.S1, C.S11, C.F].map((id) => tenantOf.get(id));
   check(`${label}: el grupo (matriz, filial, nieta y filial con control futuro) comparte un tenant`, new Set(group).size === 1 && !!group[0]);
-  const apart = [group[0], tenantOf.get(C.S2), tenantOf.get(C.A), tenantOf.get(C.B)];
-  check(`${label}: la ex filial y cada empresa suelta tienen el suyo`, new Set(apart).size === 4);
+  const apart = [group[0], tenantOf.get(C.S2), tenantOf.get(C.A), tenantOf.get(C.B), tenantOf.get(C.D1), tenantOf.get(C.D2)];
+  check(`${label}: la ex filial y cada empresa suelta tienen el suyo`, new Set(apart).size === 6);
 
   const customers = await rowsOf(
     owner,
@@ -317,6 +385,61 @@ async function checkBackfill(owner: Client, label: string): Promise<void> {
   same(`${label}: B no tiene propietaria: su administradora está suspendida`, [], await ownersOf(C.B));
 }
 
+// ── Lo que M4 tenía que hacer ───────────────────────────────────────────────────────────────
+
+async function checkSubscriptions(owner: Client, app: Client, label: string): Promise<void> {
+  const rows = await rowsOf(
+    owner,
+    `SELECT e."legal_entity_id" AS "company", s."id", s."subscriber_organization_id" AS "customer", s."status",
+            s."external_subscription_id" AS "reference", t."subscriber_organization_id" AS "companyCustomer"
+       FROM "control_plane"."product_enablements" e
+       JOIN "control_plane"."subscriptions" s ON s."id" = e."subscription_id"
+       JOIN "organizations" o ON o."id" = e."legal_entity_id"
+       JOIN "control_plane"."tenants" t ON t."id" = o."tenant_id"
+      WHERE e."product_code" = 'erp' AND e."legal_entity_id" = ANY($1::uuid[])`,
+    [Object.values(C)],
+  );
+  const of = new Map(rows.map((row) => [row.company as string, row]));
+  const groupIds = [C.P, C.S1, C.S11].map((id) => of.get(id)?.id);
+  check(`${label}: el grupo facturado por la matriz es UNA suscripción, no tres copias`, new Set(groupIds).size === 1 && !!groupIds[0]);
+  check(`${label}: la del grupo conserva la referencia del proveedor`, of.get(C.P)?.reference === 'sub_qa_group');
+  check(`${label}: la empresa del grupo sin suscripción sigue sin ella`, !of.has(C.F));
+  check(
+    `${label}: A, B y la ex filial tienen cada una la suya`,
+    new Set([of.get(C.A)?.id, of.get(C.B)?.id, of.get(C.S2)?.id, groupIds[0]]).size === 4,
+  );
+  check(
+    `${label}: cada suscripción es de la organización de sus empresas`,
+    rows.length > 0 && rows.every((row) => row.customer === row.companyCustomer),
+  );
+  check(
+    `${label}: la referencia que compartían dos clientes no se guarda en ninguno, y cada uno conserva su estado`,
+    of.get(C.D1)?.reference === null && of.get(C.D2)?.reference === null && of.get(C.D1)?.id !== of.get(C.D2)?.id &&
+      of.get(C.D1)?.status === 'active' && of.get(C.D2)?.status === 'trialing',
+  );
+  const drift = await rowsOf(
+    owner,
+    `SELECT o."id" FROM "organizations" o
+       JOIN "control_plane"."product_enablements" e ON e."legal_entity_id" = o."id" AND e."product_code" = 'erp'
+       JOIN "control_plane"."subscriptions" s ON s."id" = e."subscription_id"
+      WHERE ROW(o."plan_id", o."subscription_status", o."subscription_period_start", o."subscription_period_end", o."grace_period_end",
+                o."external_customer_id", o."external_subscription_id")
+            IS DISTINCT FROM ROW(s."plan_id", s."status", s."period_start", s."period_end", s."grace_period_end",
+                s."external_customer_id", s."external_subscription_id")`,
+  );
+  check(`${label}: las columnas de cada empresa son las del plano de control`, drift.length === 0, `${drift.length} distintas`);
+
+  // As the application: a write to the company's copy is refused, and one to the subscription is
+  // what changes it.
+  let refused = false;
+  try {
+    await app.query(`UPDATE "organizations" SET "subscription_status" = 'canceled' WHERE "id" = $1`, [C.A]);
+  } catch (error) {
+    refused = /recorded in the control plane/.test((error as Error).message);
+  }
+  check(`${label}: como virtex_app, la suscripción no se escribe en la empresa`, refused);
+}
+
 // ── El ensayo ───────────────────────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
@@ -342,6 +465,10 @@ async function main(): Promise<void> {
     return found;
   });
   const firstTenancy = stampOf(tenancy[0]);
+  const lastTenancy = stampOf(tenancy[tenancy.length - 1]);
+  // The tenancy migrations and whatever runs between them, each one compared.
+  const window = ordered.filter((m) => stampOf(m) >= firstTenancy && stampOf(m) <= lastTenancy);
+  const m4 = tenancy.find((m) => nameOf(m) === 'SubscriptionsInControlPlane1789920000000') as MigrationInterface;
 
   await ds.query(`CREATE TABLE IF NOT EXISTS "migrations" ("id" SERIAL PRIMARY KEY, "timestamp" bigint NOT NULL, "name" character varying NOT NULL)`);
   await ds.query(
@@ -396,11 +523,15 @@ async function main(): Promise<void> {
       baseline.visibility,
     );
 
-    for (const migration of tenancy) {
+    const afterM4 = detached(baseline.references);
+    let m4Ran = false;
+    for (const migration of window) {
       await run(migration, 'up');
-      compare(`tras ${nameOf(migration)}`, baseline, await snapshot(app, owner));
+      m4Ran ||= migration === m4;
+      compare(`tras ${nameOf(migration)}`, baseline, await snapshot(app, owner), m4Ran ? afterM4 : baseline.references);
     }
     await checkBackfill(owner, 'relleno');
+    await checkSubscriptions(owner, app, 'M4');
 
     // T6: ownership of the organization is the contract, not access. U8 becomes an owner of the
     // group and holds exactly what she held, in every company.
@@ -412,17 +543,20 @@ async function main(): Promise<void> {
     await app.query(`INSERT INTO "control_plane"."organization_members" ("subscriber_organization_id", "user_id", "role") VALUES ($1, $2, 'OWNER')`, [customer, U.U8]);
     same('T6: ser propietaria de la organización no añade ningún permiso en ninguna empresa', baseline.effective, (await snapshot(app, owner)).effective);
 
-    for (const migration of [...tenancy].reverse()) await run(migration, 'down');
-    compare('revertidas', baseline, await snapshot(app, owner));
+    for (const migration of [...window].reverse()) await run(migration, 'down');
+    // Reverting keeps every company's rights; a reference M4 stopped keeping is not restored.
+    compare('revertidas', baseline, await snapshot(app, owner), afterM4);
     check(
-      'revertidas: no queda el esquema control_plane ni organizations.tenant_id',
+      'revertidas: no queda el esquema control_plane, ni organizations.tenant_id, ni saas_plans.product_code',
       (await rowsOf(owner, `SELECT 1 FROM pg_namespace WHERE nspname = 'control_plane'`)).length === 0 &&
-        (await rowsOf(owner, `SELECT 1 FROM information_schema.columns WHERE table_name = 'organizations' AND column_name = 'tenant_id'`)).length === 0,
+        (await rowsOf(owner, `SELECT 1 FROM information_schema.columns WHERE table_name = 'organizations' AND column_name = 'tenant_id'`)).length === 0 &&
+        (await rowsOf(owner, `SELECT 1 FROM information_schema.columns WHERE table_name = 'saas_plans' AND column_name = 'product_code'`)).length === 0,
     );
 
-    for (const migration of tenancy) await run(migration, 'up');
-    compare('reaplicadas', baseline, await snapshot(app, owner));
+    for (const migration of window) await run(migration, 'up');
+    compare('reaplicadas', baseline, await snapshot(app, owner), afterM4);
     await checkBackfill(owner, 'reaplicadas');
+    await checkSubscriptions(owner, app, 'M4 reaplicada');
   } finally {
     await app.end().catch(() => undefined);
     await owner.end().catch(() => undefined);
@@ -439,7 +573,7 @@ async function main(): Promise<void> {
 
   console.log(
     failures === 0
-      ? '\n✓ Las migraciones de tenencia no amplían ni quitan un solo permiso, y su relleno es el esperado.\n'
+      ? '\n✓ Las migraciones de tenencia no amplían ni quitan un solo permiso ni un solo derecho, y su relleno es el esperado.\n'
       : `\n✗ ${failures} comprobaciones fallaron.\n`,
   );
   process.exit(failures === 0 ? 0 : 1);

@@ -60,7 +60,9 @@ Existen `organizations`, `branches`, `user_organizations`, `user_branch_access`,
 
 Las operaciones de grupo pasan por `GroupScope` (`shared/tenancy/group-scope.ts`). Limita cada una al
 tenant de la empresa que la pide, autoriza cada empresa miembro y la lee en su propio contexto
-(PLAT-02). Las suscripciones y las licencias siguen en la empresa hasta M4.
+(PLAT-02). Desde M4 la suscripción es de la organización: `control_plane.subscriptions`, con cada
+empresa habilitada por producto en `product_enablements` y un solo escritor (`SubscriptionsService`).
+Las columnas de suscripción de la empresa son derivadas hasta que M6 las retire.
 
 ## Cómo se verifica
 

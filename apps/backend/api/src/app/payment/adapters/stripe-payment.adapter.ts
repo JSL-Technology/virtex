@@ -302,7 +302,9 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         metadata: { organizationId: organization.id },
       });
       customerId = customer.id;
-      await this.organizationRepository.update({ id: organization.id }, { externalCustomerId: customerId });
+      // Kept on the subscription the checkout will complete: the organization's, not the company's.
+      const created = customerId;
+      await this.dataSource.transaction((manager) => this.billingState.recordCustomer(manager, organization.id, created));
     }
 
     const plan = await this.saasService.planForPrice(request.priceId);
@@ -467,16 +469,12 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       }
 
       const snapshot = await this.snapshotOf(subscription);
-      const stale = await this.dataSource.transaction(async (manager) => {
-        const group = await this.billingState.billedWith(manager, organizationId);
-        if (!group.some((organization) => organization.id === organizationId)) {
-          throw new BadRequestError('payment.organization_not_found');
-        }
-        return this.billingState.record(manager, group, snapshot, {
+      const stale = await this.dataSource.transaction(async (manager) =>
+        this.billingState.record(manager, await this.billingState.subscriptionFor(manager, organizationId), snapshot, {
           reason: PlanChangeReason.CHECKOUT,
           changedBy: session.metadata?.initiatedBy ?? null,
-        });
-      });
+        }),
+      );
       await this.invalidate(stale);
     }
 
@@ -498,7 +496,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       if (subscription) {
         const snapshot = await this.snapshotOf(subscription);
         const stale = await this.dataSource.transaction(async (manager) =>
-          this.billingState.record(manager, await this.billingState.billedWith(manager, organizationId), snapshot, {
+          this.billingState.record(manager, await this.billingState.subscriptionFor(manager, organizationId), snapshot, {
             reason: PlanChangeReason.PROVIDER_UPDATE,
             changedBy: null,
           }),
@@ -817,26 +815,27 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     }
 
     const organizationId = metadata['organizationId'];
-    const group = organizationId ? await this.billingState.billedWith(manager, organizationId) : [];
-    const anchor = group.find((organization) => organization.id === organizationId);
-    if (!anchor) {
+    const known =
+      organizationId && (await manager.query(`SELECT 1 FROM "organizations" WHERE "id" = $1`, [organizationId])).length > 0;
+    if (!known) {
       this.logger.error(
         { event: 'checkout_completed_unknown_organization', sessionId: session.id, organizationId: organizationId ?? null },
         '[BILLING] A paid checkout names no organization of ours.',
       );
       return;
     }
+    const billed = await this.billingState.subscriptionFor(manager, organizationId);
     // Our own checkout set the customer before the session existed; one naming a different
     // customer was not created for this organization.
-    if (anchor.externalCustomerId && anchor.externalCustomerId !== customerId) {
+    if (billed.externalCustomerId && billed.externalCustomerId !== customerId) {
       this.logger.warn(
-        { event: 'checkout_completed_customer_mismatch', organizationId: anchor.id, sessionId: session.id },
+        { event: 'checkout_completed_customer_mismatch', organizationId, sessionId: session.id },
         '[SECURITY] A checkout for this organization was paid by another customer; not applied.',
       );
       return;
     }
 
-    const stale = await this.billingState.record(manager, group, await this.snapshotOf(subscription), {
+    const stale = await this.billingState.record(manager, billed, await this.snapshotOf(subscription), {
       reason: PlanChangeReason.CHECKOUT,
       changedBy: metadata['initiatedBy'] ?? null,
     });
@@ -855,14 +854,14 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     manager: EntityManager,
     after: AfterCommit,
   ): Promise<void> {
-    const group = await this.billingState.organizationsOn(manager, subscription.id);
-    if (group.length === 0) {
+    const billed = await this.billingState.subscriptionOn(manager, subscription.id);
+    if (!billed) {
       // A signup's subscription before its account exists, or a new checkout's before its
       // completion is recorded: the completion records it, with the state read then.
       this.logger.log(`Subscription ${subscription.id} bills no organization yet.`);
       return;
     }
-    const stale = await this.billingState.record(manager, group, await this.snapshotOf(subscription), {
+    const stale = await this.billingState.record(manager, billed, await this.snapshotOf(subscription), {
       reason: PlanChangeReason.PROVIDER_UPDATE,
       changedBy: null,
     });
@@ -883,37 +882,37 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     after: AfterCommit,
   ): Promise<void> {
     if (!subscription) return;
-    const group = await this.billingState.organizationsOn(manager, subscription.id);
-    if (group.length === 0) {
+    const billed = await this.billingState.subscriptionOn(manager, subscription.id);
+    if (!billed) {
       this.logger.warn(`${type} for subscription ${subscription.id}, which bills no organization.`);
       return;
     }
-    const stale = await this.billingState.record(manager, group, await this.snapshotOf(subscription), {
+    const stale = await this.billingState.record(manager, billed, await this.snapshotOf(subscription), {
       reason: PlanChangeReason.PROVIDER_UPDATE,
       changedBy: null,
     });
     stale.forEach((id) => after.stale.add(id));
 
-    for (const payer of group) {
-      if (await this.billingState.billingParentOf(manager, payer.id)) continue;
+    for (const payerId of await this.billingState.companiesOn(manager, billed)) {
+      if (await this.billingState.billingParentOf(manager, payerId)) continue;
       after.events.push(
         type === 'invoice.payment_failed'
           ? {
               name: 'billing.payment_failed',
               payload: {
-                organizationId: payer.id,
+                organizationId: payerId,
                 invoiceId: invoice.id,
                 amountDue: invoice.amount_due,
                 currency: invoice.currency,
                 attemptCount: invoice.attempt_count ?? 0,
                 nextAttempt: invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null,
-                gracePeriodEnd: payer.gracePeriodEnd,
+                gracePeriodEnd: billed.gracePeriodEnd,
               },
             }
           : {
               name: 'billing.payment_succeeded',
               payload: {
-                organizationId: payer.id,
+                organizationId: payerId,
                 invoiceId: invoice.id,
                 amountPaid: invoice.amount_paid,
                 currency: invoice.currency,

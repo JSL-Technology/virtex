@@ -142,7 +142,9 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
     return {
       status: 'complete',
       paymentStatus: claims.trialPeriodDays ? 'no_payment_required' : 'paid',
-      customerId: this.customerIdFor(claims.email),
+      // One customer per signup or per organization, as the provider creates them: never one per
+      // e-mail address, which would make two customers of ours one customer of the provider's.
+      customerId: this.customerIdFor(claims.pendingRegistrationId ?? claims.organizationId ?? claims.email),
       subscriptionId: `sim_sub_${claims.pendingRegistrationId ?? claims.organizationId}`,
       subscriptionStatus: claims.trialPeriodDays ? 'trialing' : 'active',
       currentPeriodEnd: new Date(claims.issuedAt + days * 24 * 60 * 60 * 1000),
@@ -163,21 +165,19 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
     const plan = await this.saasService.getPlanBySlug(claims.planSlug);
 
     const stale = await this.dataSource.transaction(async (manager) => {
-      const group = await this.billingState.billedWith(manager, organizationId);
-      const anchor = group.find((organization) => organization.id === organizationId);
-      if (!anchor) {
-        throw new BadRequestError('payment.organization_not_found');
-      }
+      const billed = await this.billingState.subscriptionFor(manager, organizationId);
       return this.billingState.record(
         manager,
-        group,
+        billed,
         {
           // A plan change keeps the subscription it changes; only a new subscription has a new id.
           subscriptionId:
-            (claims.flow === 'subscription_update' ? anchor.externalSubscriptionId : null) ??
+            (claims.flow === 'subscription_update' ? billed.externalSubscriptionId : null) ??
             session.subscriptionId ??
             `sim_sub_${organizationId}`,
-          customerId: session.customerId,
+          // An organization keeps the customer it is billed as, exactly as the real provider does
+          // for a customer it already has.
+          customerId: billed.externalCustomerId ?? session.customerId,
           status: session.subscriptionStatus ?? 'active',
           periodEnd: session.currentPeriodEnd,
           plan,
@@ -256,8 +256,8 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
     return match[1];
   }
 
-  private customerIdFor(email: string): string {
-    return `sim_cus_${createHmac('sha256', this.signingKey).update(email.toLowerCase()).digest('hex').slice(0, 16)}`;
+  private customerIdFor(owner: string): string {
+    return `sim_cus_${createHmac('sha256', this.signingKey).update(owner.toLowerCase()).digest('hex').slice(0, 16)}`;
   }
 
   private sign(claims: SimulatedSessionClaims): string {

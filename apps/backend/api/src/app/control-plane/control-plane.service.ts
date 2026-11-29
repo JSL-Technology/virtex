@@ -3,8 +3,10 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { TenantDirectoryPort } from '../shared/tenancy/ports/tenant-directory.port';
 import { ConflictError, ForbiddenError, InternalServerError } from '../i18n/localized.exception';
+import { PlanChangeReason } from '../saas/plan-change';
 import { OrganizationMemberRole } from './entities/organization-member.entity';
 import { TenantStatus } from './entities/tenant.entity';
+import { SubscriptionsService } from './subscriptions/subscriptions.service';
 
 /** Where a legal entity is: its tenant, that tenant's state and cell, and the customer it belongs to. */
 export interface LegalEntityPlacement {
@@ -33,7 +35,10 @@ const CONTRACT_ADMINISTRATORS: readonly OrganizationMemberRole[] = [Organization
  */
 @Injectable()
 export class ControlPlaneService implements TenantDirectoryPort {
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly subscriptions: SubscriptionsService,
+  ) {}
 
   async tenantsOf(legalEntityIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
     const placements = await this.placementsOf(this.dataSource.manager, legalEntityIds);
@@ -103,15 +108,18 @@ export class ControlPlaneService implements TenantDirectoryPort {
    *
    * Moving a company to another customer changes the contract it is billed under, so the person must
    * administer the contract it leaves, not only the company: an administrator of one company of a
-   * customer cannot hand it to another. Within one cell the move is a change of directory and no row
+   * customer cannot hand it to another. Its subscriptions follow the rule of
+   * `SubscriptionsService.carryAcross`. Within one cell the move is a change of directory and no row
    * travels; between cells it is a copy of the data, not this.
+   *
+   * @returns the companies whose entitlement changed, for the caller to invalidate after the commit.
    */
-  async joinGroup(manager: EntityManager, parentId: string, subsidiaryId: string, actorUserId: string): Promise<void> {
+  async joinGroup(manager: EntityManager, parentId: string, subsidiaryId: string, actorUserId: string): Promise<string[]> {
     const placements = await this.placementsOf(manager, [parentId, subsidiaryId]);
     const parent = placements.find((p) => p.legalEntityId === parentId);
     const subsidiary = placements.find((p) => p.legalEntityId === subsidiaryId);
     if (!parent || !subsidiary) throw new InternalServerError('organizations.subsidiary_not_found');
-    if (parent.tenantId === subsidiary.tenantId) return;
+    if (parent.tenantId === subsidiary.tenantId) return [];
 
     for (const side of [parent, subsidiary]) {
       if (side.tenantStatus !== TenantStatus.ACTIVE) {
@@ -141,7 +149,18 @@ export class ControlPlaneService implements TenantDirectoryPort {
        SELECT o."id" FROM "below" b JOIN "organizations" o ON o."id" = b."id" WHERE o."tenant_id" = $2`,
       [subsidiaryId, subsidiary.tenantId],
     );
-    await this.moveLegalEntities(manager, moving.map((row) => row.id), parent.tenantId);
+    const movingIds = moving.map((row) => row.id);
+    // Their subscriptions first: the move releases the tenant it empties, and with it the customer
+    // and whatever subscription of its were still there.
+    const stale =
+      subsidiary.subscriberOrganizationId === parent.subscriberOrganizationId
+        ? []
+        : await this.subscriptions.carryAcross(manager, movingIds, parent.subscriberOrganizationId, parentId, {
+            reason: PlanChangeReason.BILLED_THROUGH_PARENT,
+            changedBy: actorUserId,
+          });
+    await this.moveLegalEntities(manager, movingIds, parent.tenantId);
+    return stale;
   }
 
   /**

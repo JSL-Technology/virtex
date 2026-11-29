@@ -36,6 +36,7 @@ import { GoodsReceiptsService } from '../../apps/backend/api/src/app/procurement
 import { PurchaseOrderStatus } from '../../apps/backend/api/src/app/procurement/entities/purchase-order.entity';
 import { RfqsService } from '../../apps/backend/api/src/app/procurement/rfqs.service';
 import { PurchaseAgreementsService } from '../../apps/backend/api/src/app/procurement/purchase-agreements.service';
+import { grantProbeSubscription } from './support/probe-subscription';
 
 const failures: string[] = [];
 function check(label: string, ok: boolean, detail = ''): void {
@@ -65,9 +66,6 @@ async function main(): Promise<void> {
   const region = await localization.findRegionByCountryCode('DO');
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
-    planId: plan?.id,
-    subscriptionStatus: 'active',
-    subscriptionPeriodEnd: new Date(Date.now() + 30 * 24 * 3600_000),
     legalName: `Sonda Compras ${stamp}`,
     country: 'DO',
     fiscalRegionId: region!.id,
@@ -77,6 +75,8 @@ async function main(): Promise<void> {
     phone: '8095550102',
     email: `compras${stamp}@example.com`,
   });
+  // Subscribed where the product keeps it: the control plane (M4).
+  await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);
   const orgId = org.id;
   const [settings] = await ds.query(

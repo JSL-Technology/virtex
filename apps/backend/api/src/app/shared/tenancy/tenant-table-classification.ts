@@ -225,6 +225,8 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'control_plane.subscriber_organizations', why: 'El cliente que contrata VIRTEX, por encima de sus empresas. Solo lectura para la aplicación.' },
   { table: 'control_plane.tenants', why: 'Dónde viven los datos de un cliente (celda, aislamiento, residencia), por encima de sus empresas. Solo lectura para la aplicación.' },
   { table: 'control_plane.organization_members', why: 'Quién administra el CONTRATO de una organización. No da acceso a los datos de ninguna empresa —eso es `user_organizations` y los roles—. Toda consulta filtra por organización o por persona.' },
+  { table: 'control_plane.subscriptions', why: 'Lo que contrata cada organización: producto, plan, estado y las referencias del proveedor de pago. Se lee y se escribe por su id, por la empresa que trabaja bajo ella o por la referencia del proveedor, y un webhook no tiene inquilino. La base impide que una referencia del proveedor sirva a dos clientes.' },
+  { table: 'control_plane.product_enablements', why: 'Bajo qué suscripción trabaja cada empresa, por producto. Toda consulta filtra por empresa o por suscripción, y la base comprueba al confirmar que la suscripción es de la organización de la empresa.' },
 ];
 
 /** Vistas materializadas. PostgreSQL no admite RLS sobre ellas; ver `MATERIALIZED_VIEWS`. */

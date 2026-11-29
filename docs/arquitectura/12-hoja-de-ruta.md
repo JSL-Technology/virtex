@@ -19,6 +19,7 @@ pendientes. Las 13 críticas están resueltas.
 | **PLAT-01** — el lanzador anuncia productos inexistentes | ✅ Lanzador y nombres eliminados; `verify:advertised-products` en CI | Ninguna aplicación anuncia un producto que no esté en el catálogo como desplegado y habilitado; puerta que impide URLs de producto codificadas |
 | **PLAT-02** — operaciones de grupo bajo la RLS | ✅ `GroupScope`; consolidación, mapeo e intercompañía; `verify:group-operations` como dueño y como `virtex_app` | Consolidación e intercompañía probadas como `virtex_app` con un contexto multiempresa autorizado ([02 §4](02-tenencia-y-datos.md)) |
 | **PLAT-03** — una pertenencia concedida no regía hasta que caducaba la caché | ✅ La caché de identidad se limpia al confirmarse la concesión | Quien crea una filial o acepta una invitación actúa en ella en la petición siguiente |
+| **PLAT-04** — una referencia del proveedor de pago podía estar en empresas de clientes distintos: su webhook las actualizaba todas y su portal mostraba las facturas de uno a los otros | ✅ Con M4, una suscripción del proveedor factura un contrato (índice único) y un cliente del proveedor paga por una organización (comprobado al confirmar); el relleno no guarda las referencias compartidas y no cambia ningún derecho | `billing-state.integration.spec.ts` y `verify:tenancy-migration` como `virtex_app`; ninguna referencia sirve a dos clientes |
 | Criterios de aceptación y riesgos residuales | Criterios en [09 §2](09-calidad-y-confiabilidad.md); matriz completa en [14](14-registro-de-riesgos.md), con la política de aceptación del 2026-11-29 | Ningún riesgo crítico aceptado; los altos, mitigados o aprobados expresamente; los medios y bajos, con controles, responsable y justificación |
 
 ## Fase 1 — Fundación de la plataforma
@@ -28,7 +29,7 @@ pendientes. Las 13 críticas están resueltas.
 | 1.1 | Organization y Tenant (`control_plane`), migraciones M1 a M6. **M1–M3 ✅**: directorio, colocación, mudanza dentro de la celda, grupos en un tenant y `verify:tenancy-migration`; M4–M6 van con 1.4 | PLAT-02 | Prueba de diferencia de permisos en cero; políticas RLS idénticas; alta de empresas en los 19 mercados |
 | 1.2 | Puerto de identidad e IdP central OIDC en `auth.` | Decisión del proveedor de identidad | SSO entre Workspace y Retail sin cookies compartidas; MFA y passkeys; revocación propagada; RFC 9700 |
 | 1.3 | Portal Workspace (`app.`) | 1.1, 1.2, 1.4 | Organizaciones, empresas, productos, miembros, licencias, seguridad y facturación; lanzador desde el catálogo |
-| 1.4 | Catálogo de productos y módulos; licencias por organización, habilitación por empresa y capacidades por sucursal | 1.1 | El servidor niega lo no licenciado (prueba de 403 por producto); el cliente lo oculta |
+| 1.4 | Catálogo de productos y módulos; licencias por organización, habilitación por empresa y capacidades por sucursal. **1.4a ✅** catálogo; **1.4b ✅** M4: la suscripción de la organización y la habilitación por empresa; siguen 1.4c (M5: el servidor niega), 1.4d y 1.4e | 1.1 | El servidor niega lo no licenciado (prueba de 403 por producto); el cliente lo oculta |
 | 1.5 | API pública, clientes OAuth, claves con scopes, webhooks firmados, portal de desarrolladores básico | 1.2, 1.6 | Un integrador de prueba se autentica, lee con su scope y recibe un webhook firmado y verificable; ninguna llamada puede más que su scope |
 | 1.6 | Arquitectura modular formalizada: metas por fase en `verify:boundaries`, reglas nuevas, outbox e inbox genéricos, puerto `MessageBus` | — | Metas de fin de fase 1 de [03 §5](03-dominios-y-contextos.md); eventos de negocio entregados al menos una vez, sin duplicar efectos |
 | 1.7 | Observabilidad con OpenTelemetry | — | Una venta trazada desde el navegador hasta el asiento, el e-CF y el webhook con un mismo identificador |
@@ -92,9 +93,10 @@ servicios cuando exista justificación medida.
 ## Trabajo en curso en paralelo
 
 Desde el 2026-11-29 la prioridad es la de los productos verticales ([15 §8](15-productos-verticales.md)):
-V1 (el diseño y los doce en el catálogo) está hecho, y sigue V2, la licencia por producto (1.4b). La
-fase 0 continúa detrás: la venta de activos fijos por factura (FINB-16, AF-5d-2), presupuestos
-(FINB-22..25), intercompañía (FINB-41..45, que se cruza con PLAT-02) y el resto por severidad.
+V1 (el diseño y los doce en el catálogo) y V2 (la licencia por producto, 1.4b) están hechos, y sigue V3,
+la puerta del servidor (1.4c). La fase 0 continúa detrás: la venta de activos fijos por factura
+(FINB-16, AF-5d-2), presupuestos (FINB-22..25), intercompañía (FINB-41..45, que se cruza con PLAT-02) y
+el resto por severidad.
 
 En cola: la normalización del catálogo en portugués a pt-BR ([ADR-0024](adr/0024-portugues-de-brasil.md)),
 con la regla de `verify-catalogues` que impida el regreso de las formas de Portugal.

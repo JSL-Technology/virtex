@@ -29,8 +29,8 @@ import { RegistrationPaymentPort } from '../ports/registration-payment.port';
 import { ConfigService } from '@nestjs/config';
 import { UserCacheService } from '../modules/user-cache.service';
 import { expectLocalizedError } from '../../i18n/testing/expect-localized-error';
-import { SaasService } from '../../saas/saas.service';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
+import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
 
 describe('RegistrationService', () => {
   let service: RegistrationService;
@@ -98,6 +98,8 @@ describe('RegistrationService', () => {
       findById: jest.fn().mockResolvedValue({ countryCode: 'DO' })
   };
 
+  const mockSubscriptions = { subscribe: jest.fn(async () => ({ id: 'subscription-1' })) };
+
   // Signup charges before the account exists, so a materialisation failure has to be compensated.
   const mockPaymentService = {
       voidOrphanedSubscription: jest.fn().mockResolvedValue(undefined),
@@ -133,8 +135,9 @@ describe('RegistrationService', () => {
         // Repairing a tenant drops the cached principals of its members, or the entitlement it
         // just wrote stays invisible until the cache expires. Nothing here asserts on it.
         { provide: UserCacheService, useValue: { clearOrganizationMembers: jest.fn() } },
-        { provide: SaasService, useValue: { applyPlan: jest.fn(async () => true) } },
         { provide: ControlPlaneService, useValue: { recordFounder: jest.fn(async () => undefined) } },
+        // The subscription a signup pays for is the new organization's, in the control plane.
+        { provide: SubscriptionsService, useValue: mockSubscriptions },
         { provide: ConfigService, useValue: { get: jest.fn(() => false) } },
       ],
     }).compile();

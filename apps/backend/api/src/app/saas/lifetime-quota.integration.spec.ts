@@ -4,6 +4,7 @@ import { SaasResource } from './enums/saas-resource.enum';
 import { SaasLimitReachedException } from './exceptions/saas-exception';
 import { Organization } from '../organizations/entities/organization.entity';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import { grantTestSubscription, revokeTestSubscription } from '../common/database/testing/subscriptions';
 
 /**
  * A lifetime quota is decided by counting what exists (IAM-P4).
@@ -54,7 +55,7 @@ describeWithDb('a lifetime quota counts what exists, in the tenant, one decision
        VALUES ($1, 'customers', 'NUMERIC', 2, 'lifetime', false)`,
       [planId],
     );
-    await ds.query(`UPDATE organizations SET plan_id = $1 WHERE id = $2`, [planId, organizationId]);
+    await grantTestSubscription(ds, organizationId, { planId });
 
     const cacheManager = {
       get: async (key: string) => cache.get(key),
@@ -74,7 +75,8 @@ describeWithDb('a lifetime quota counts what exists, in the tenant, one decision
   afterAll(async () => {
     if (ds?.isInitialized) {
       await ds.query(`DELETE FROM customers WHERE organization_id = $1`, [organizationId]);
-      await ds.query(`UPDATE organizations SET plan_id = NULL WHERE id = $1`, [organizationId]);
+      // The company's subscription pointed at the plan: it goes before the plan does.
+      await revokeTestSubscription(ds, organizationId);
       await ds.query(`DELETE FROM saas_plan_limits WHERE plan_id = $1`, [planId]);
       await ds.query(`DELETE FROM saas_plans WHERE id = $1`, [planId]);
     }

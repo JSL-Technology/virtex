@@ -6,37 +6,44 @@ import { PlanChangeReason } from '../saas/plan-change';
 import { Organization } from '../organizations/entities/organization.entity';
 import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
 import { StripePaymentAdapter } from './adapters/stripe-payment.adapter';
+import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
+import type { Subscription } from '../control-plane/entities/subscription.entity';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
+import { enableTestCompanyUnder, grantTestSubscription } from '../common/database/testing/subscriptions';
 
 /**
  * Billing state, written the way a payment webhook writes it: as the application's role, with the
  * row-level policies on, and NO tenant in context.
  *
- * Three defects meet here. `organization_subscription_history` had no rows in any environment,
- * because the only method that wrote it was called by nothing — and had it been called from a
- * webhook, the insert would have been refused: the table is isolated per tenant, and a webhook has
- * no tenant. A subsidiary billed through its parent kept the old plan, or stayed entitled after a
- * cancellation, because each handler updated ONE organization of the group. And the dunning window
- * moved forward with every failed retry.
+ * The subscription is the organization's (`control_plane.subscriptions`), and a group billed through
+ * its parent is ONE subscription with its companies enabled under it. What each test proves:
+ * - a plan change, a cancellation or a recovered payment reaches the whole group, because there is
+ *   nothing else to reach;
+ * - the history is written for each company, as its tenant;
+ * - the dunning window does not move with every failed retry;
+ * - a provider's reference never changes two customers' rights.
  *
  * Against the migrated schema, as `virtex_app`: as the table owner the policies do not apply and
  * every assertion about them would pass for the wrong reason.
  */
-describeWithDb('billing state is written once, for every organization a subscription bills', () => {
+describeWithDb('billing state is recorded on the subscription, for every company that works under it', () => {
   let ds: DataSource;
   let saas: SaasService;
   let billing: BillingStateService;
   let parentId: string;
   let subsidiaryId: string;
   let independentId: string;
+  let strangerId: string;
   let starter: Plan;
   let pro: Plan;
-  const subscriptionId = `sub_qa_${Date.now()}`;
+  const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const subscriptionId = `sub_qa_${run}`;
+  const customerId = `cus_qa_${run}`;
   // Plans of this suite's own. The catalogue is upserted when the API boots (`SaasService.seedPlans`)
   // and CI runs this suite against a database that has only been migrated, so looking up `starter`
   // and `pro` failed there and nowhere else. What is under test is how a subscription moves a group
   // between two plans, not what the catalogue holds.
-  const suite = `qa-billing-${Date.now()}`;
+  const suite = `qa-billing-${run}`;
 
   /** A transaction as the application's role, with no tenant — what a webhook gets. */
   const asWebhook = <T>(work: (manager: EntityManager) => Promise<T>): Promise<T> =>
@@ -48,12 +55,20 @@ describeWithDb('billing state is written once, for every organization a subscrip
 
   const snapshot = (over: Partial<SubscriptionSnapshot> = {}): SubscriptionSnapshot => ({
     subscriptionId,
-    customerId: 'cus_qa',
+    customerId,
     status: 'active',
     periodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
     plan: pro,
     ...over,
   });
+
+  /** What the webhook does: the subscription the provider's id bills, then the provider's word on it. */
+  const webhook = (over: Partial<SubscriptionSnapshot> = {}, reason = PlanChangeReason.PROVIDER_UPDATE) =>
+    asWebhook(async (manager) => {
+      const billed = (await billing.subscriptionOn(manager, over.subscriptionId ?? subscriptionId)) as Subscription;
+      expect(billed).not.toBeNull();
+      return billing.record(manager, billed, snapshot(over), { reason, changedBy: null });
+    });
 
   const history = async (organizationId: string) =>
     ds.query(
@@ -61,6 +76,15 @@ describeWithDb('billing state is written once, for every organization a subscrip
         WHERE organization_id = $1 ORDER BY created_at, id`,
       [organizationId],
     );
+
+  const columns = async (organizationId: string) =>
+    (
+      await ds.query(
+        `SELECT plan_id, subscription_status, grace_period_end, external_subscription_id, external_customer_id
+           FROM organizations WHERE id = $1`,
+        [organizationId],
+      )
+    )[0];
 
   beforeAll(async () => {
     ds = await openTestDataSource();
@@ -71,63 +95,75 @@ describeWithDb('billing state is written once, for every organization a subscrip
       plans.create({ slug: `${suite}-pro`, name: 'QA Pro', monthlyPriceId: `price_${suite}-pro` }),
     ]);
 
+    // One customer: the parent, a subsidiary created under it, and a company linked afterwards
+    // that keeps its own subscription. A stranger is a customer of its own.
     parentId = await createTestOrganization(ds, 'QA billing parent');
-    subsidiaryId = await createTestOrganization(ds, 'QA billing subsidiary');
-    independentId = await createTestOrganization(ds, 'QA billing linked');
-    // The parent and the subsidiary created under it share one subscription and one customer; the
-    // company linked afterwards keeps its own.
-    await ds.query(
-      `UPDATE organizations SET plan_id = $1, subscription_status = 'active', external_subscription_id = $2, external_customer_id = 'cus_qa'
-        WHERE id = ANY($3)`,
-      [starter.id, subscriptionId, [parentId, subsidiaryId]],
-    );
-    await ds.query(
-      `UPDATE organizations SET plan_id = $1, subscription_status = 'active', external_subscription_id = 'sub_qa_own', external_customer_id = 'cus_qa_own'
-        WHERE id = $2`,
-      [starter.id, independentId],
-    );
+    subsidiaryId = await createTestOrganization(ds, 'QA billing subsidiary', { inTenantOf: parentId });
+    independentId = await createTestOrganization(ds, 'QA billing linked', { inTenantOf: parentId });
+    strangerId = await createTestOrganization(ds, 'QA billing stranger');
+
+    const group = await grantTestSubscription(ds, parentId, {
+      planId: starter.id,
+      status: 'active',
+      externalSubscriptionId: subscriptionId,
+      externalCustomerId: customerId,
+    });
+    await enableTestCompanyUnder(ds, subsidiaryId, group);
+    await grantTestSubscription(ds, independentId, {
+      planId: starter.id,
+      status: 'active',
+      externalSubscriptionId: `${subscriptionId}_own`,
+      externalCustomerId: `${customerId}_own`,
+    });
+    await grantTestSubscription(ds, strangerId, {
+      planId: starter.id,
+      status: 'active',
+      externalSubscriptionId: `${subscriptionId}_stranger`,
+      externalCustomerId: `${customerId}_stranger`,
+    });
     await ds.query(
       `INSERT INTO organization_subsidiaries (parent_organization_id, subsidiary_organization_id, ownership) VALUES ($1, $2, 100), ($1, $3, 60)`,
       [parentId, subsidiaryId, independentId],
     );
 
-    // `applyPlan` needs nothing of the service but its logger; the rest is never touched.
+    // The adapter below needs the service for the plan a price bills and for the cache.
     saas = new SaasService(
       ds.getRepository(Plan), {} as never, {} as never, {} as never, {} as never,
       {} as never, {} as never, {} as never, ds, {} as never, {} as never, {} as never,
     );
-    billing = new BillingStateService(saas);
+    billing = new BillingStateService(new SubscriptionsService());
   }, 60_000);
 
-  const eventId = `evt_qa_${Date.now()}`;
+  const eventId = `evt_qa_${run}`;
 
   // Deleting a company cascades through every table it owns: well past Jest's default five seconds.
   afterAll(async () => {
     if (ds?.isInitialized) {
       await ds.query(`DELETE FROM payment_webhook_events WHERE id = $1`, [eventId]);
-      await ds.query(`DELETE FROM organizations WHERE id = ANY($1)`, [[subsidiaryId, independentId, parentId].filter(Boolean)]);
-      // After the companies: they, and their plan history, point at the plans.
+      await ds.query(`DELETE FROM organizations WHERE id = ANY($1)`, [[subsidiaryId, independentId, parentId, strangerId].filter(Boolean)]);
+      // After the companies: their subscriptions went with their organizations, and their plan
+      // history pointed at the plans.
       await ds.query(`DELETE FROM saas_plans WHERE id = ANY($1)`, [[starter?.id, pro?.id].filter(Boolean)]);
     }
     if (ds?.isInitialized) await ds.destroy();
   }, 120_000);
 
   it('a plan change reaches the whole group and is recorded for each company — as the webhook role, with no tenant', async () => {
-    await asWebhook(async (manager) => {
-      const group = await billing.organizationsOn(manager, subscriptionId);
-      expect(group.map((o) => o.id).sort()).toEqual([parentId, subsidiaryId].sort());
-      await billing.record(manager, group, snapshot(), { reason: PlanChangeReason.PROVIDER_UPDATE, changedBy: null });
+    const stale = await asWebhook(async (manager) => {
+      const billed = (await billing.subscriptionOn(manager, subscriptionId)) as Subscription;
+      expect(await billing.companiesOn(manager, billed)).toEqual([parentId, subsidiaryId].sort());
+      const changed = await billing.record(manager, billed, snapshot(), { reason: PlanChangeReason.PROVIDER_UPDATE, changedBy: null });
       // The tenant context the transaction had is the one it has after: none.
       const [{ tenant }] = await manager.query(`SELECT current_setting('app.current_organization', true) AS tenant`);
       expect(tenant).toBe('');
+      return changed;
     });
+    expect(stale).toEqual([parentId, subsidiaryId].sort());
 
-    const plans = await ds.query(`SELECT id, plan_id FROM organizations WHERE id = ANY($1)`, [[parentId, subsidiaryId, independentId]]);
-    const planOf = Object.fromEntries(plans.map((row: { id: string; plan_id: string }) => [row.id, row.plan_id]));
-    expect(planOf[parentId]).toBe(pro.id);
-    expect(planOf[subsidiaryId]).toBe(pro.id);
-    // A company with its own subscription is not part of the group.
-    expect(planOf[independentId]).toBe(starter.id);
+    expect((await columns(parentId)).plan_id).toBe(pro.id);
+    expect((await columns(subsidiaryId)).plan_id).toBe(pro.id);
+    // A company with its own subscription is not part of the group, though it is of the customer.
+    expect((await columns(independentId)).plan_id).toBe(starter.id);
 
     for (const id of [parentId, subsidiaryId]) {
       expect(await history(id)).toEqual([
@@ -137,68 +173,88 @@ describeWithDb('billing state is written once, for every organization a subscrip
   });
 
   it('recording the same subscription again writes nothing: the browser and the webhook can both arrive', async () => {
-    await asWebhook(async (manager) =>
-      billing.record(manager, await billing.organizationsOn(manager, subscriptionId), snapshot(), {
-        reason: PlanChangeReason.CHECKOUT,
-        changedBy: 'someone',
-      }),
-    );
+    await webhook({}, PlanChangeReason.CHECKOUT);
     expect(await history(parentId)).toHaveLength(1);
     expect(await history(subsidiaryId)).toHaveLength(1);
   });
 
   it('the dunning window opens on the first failure and does not move on the next one', async () => {
-    const graceOf = async () =>
-      (await ds.query(`SELECT grace_period_end FROM organizations WHERE id = $1`, [parentId]))[0].grace_period_end as Date | null;
-
-    await asWebhook(async (manager) =>
-      billing.record(manager, await billing.organizationsOn(manager, subscriptionId), snapshot({ status: 'past_due' }), {
-        reason: PlanChangeReason.PROVIDER_UPDATE,
-      }),
-    );
-    const opened = await graceOf();
+    await webhook({ status: 'past_due' });
+    const opened = (await columns(parentId)).grace_period_end as Date | null;
     expect(opened).toBeInstanceOf(Date);
+    // One window, the group's: the subsidiary is in it too.
+    expect((await columns(subsidiaryId)).grace_period_end?.getTime()).toBe(opened?.getTime());
 
-    await asWebhook(async (manager) =>
-      billing.record(manager, await billing.organizationsOn(manager, subscriptionId), snapshot({ status: 'unpaid' }), {
-        reason: PlanChangeReason.PROVIDER_UPDATE,
-      }),
-    );
-    expect((await graceOf())?.getTime()).toBe(opened?.getTime());
+    await webhook({ status: 'unpaid' });
+    expect(((await columns(parentId)).grace_period_end as Date | null)?.getTime()).toBe(opened?.getTime());
 
-    await asWebhook(async (manager) =>
-      billing.record(manager, await billing.organizationsOn(manager, subscriptionId), snapshot({ status: 'active' }), {
-        reason: PlanChangeReason.PROVIDER_UPDATE,
-      }),
-    );
-    expect(await graceOf()).toBeNull();
+    await webhook({ status: 'active' });
+    expect((await columns(parentId)).grace_period_end).toBeNull();
   });
 
   it('a subscription that is not in force does not move the plan', async () => {
+    await webhook({ status: 'incomplete', plan: starter }, PlanChangeReason.CHECKOUT);
+    expect((await columns(parentId)).plan_id).toBe(pro.id);
+    await webhook({ status: 'active' });
+  });
+
+  it('a new provider subscription for the parent moves the companies working under the old one with it', async () => {
+    const renewed = `${subscriptionId}_new`;
     await asWebhook(async (manager) =>
-      billing.record(manager, await billing.organizationsOn(manager, subscriptionId), snapshot({ status: 'incomplete', plan: starter }), {
+      billing.record(manager, await billing.subscriptionFor(manager, parentId), snapshot({ subscriptionId: renewed }), {
         reason: PlanChangeReason.CHECKOUT,
       }),
     );
-    const [{ plan_id }] = await ds.query(`SELECT plan_id FROM organizations WHERE id = $1`, [parentId]);
-    expect(plan_id).toBe(pro.id);
+    expect((await columns(parentId)).external_subscription_id).toBe(renewed);
+    expect((await columns(subsidiaryId)).external_subscription_id).toBe(renewed);
+    // Back to the suite's subscription, the way the provider would report it.
     await asWebhook(async (manager) =>
-      billing.record(manager, await billing.organizationsOn(manager, subscriptionId), snapshot({ status: 'active' }), {
+      billing.record(manager, (await billing.subscriptionOn(manager, renewed)) as Subscription, snapshot(), {
         reason: PlanChangeReason.PROVIDER_UPDATE,
       }),
     );
+    expect((await columns(subsidiaryId)).external_subscription_id).toBe(subscriptionId);
   });
 
-  it('a new subscription for the parent moves the companies billed through the old one with it', async () => {
-    const renewed = `${subscriptionId}_new`;
-    await asWebhook(async (manager) => {
-      const group = await billing.billedWith(manager, parentId);
-      expect(group.map((o) => o.id).sort()).toEqual([parentId, subsidiaryId].sort());
-      await billing.record(manager, group, snapshot({ subscriptionId: renewed }), { reason: PlanChangeReason.CHECKOUT });
-    });
-    const rows = await ds.query(`SELECT external_subscription_id FROM organizations WHERE id = ANY($1)`, [[parentId, subsidiaryId]]);
-    expect(rows.map((row: { external_subscription_id: string }) => row.external_subscription_id)).toEqual([renewed, renewed]);
-    await ds.query(`UPDATE organizations SET external_subscription_id = $1 WHERE id = ANY($2)`, [subscriptionId, [parentId, subsidiaryId]]);
+  it('a provider subscription already recorded on another contract is not applied to this one', async () => {
+    // The stranger's checkout session replayed onto this customer's parent: the same provider
+    // subscription would bill two customers.
+    const stale = await asWebhook(async (manager) =>
+      billing.record(manager, await billing.subscriptionFor(manager, parentId), snapshot({ subscriptionId: `${subscriptionId}_stranger` }), {
+        reason: PlanChangeReason.CHECKOUT,
+      }),
+    );
+    expect(stale).toEqual([]);
+    expect((await columns(parentId)).external_subscription_id).toBe(subscriptionId);
+    expect((await columns(strangerId)).external_subscription_id).toBe(`${subscriptionId}_stranger`);
+  });
+
+  it('a provider customer that pays for another organization is refused — by this service and by the database', async () => {
+    const stale = await webhook({ customerId: `${customerId}_stranger` });
+    expect(stale).toEqual([]);
+    expect((await columns(parentId)).external_customer_id).toBe(customerId);
+
+    // Written by anything else, the commit is refused: the card and the invoices of one customer's
+    // provider account are never another customer's.
+    await expect(
+      ds.query(`UPDATE "control_plane"."subscriptions" SET "external_customer_id" = $1 WHERE "external_subscription_id" = $2`, [
+        `${customerId}_stranger`,
+        subscriptionId,
+      ]),
+    ).rejects.toThrow(/already pays for another organization/);
+  });
+
+  it('a provider subscription bills one subscription, and a company refuses a subscription written on it', async () => {
+    await expect(
+      ds.query(`UPDATE "control_plane"."subscriptions" SET "external_subscription_id" = $1 WHERE "external_subscription_id" = $2`, [
+        subscriptionId,
+        `${subscriptionId}_own`,
+      ]),
+    ).rejects.toThrow(/UQ_control_plane_subscriptions_external/);
+    await expect(ds.query(`UPDATE organizations SET subscription_status = 'active' WHERE id = $1`, [strangerId])).resolves.toBeDefined();
+    await expect(ds.query(`UPDATE organizations SET subscription_status = 'canceled' WHERE id = $1`, [strangerId])).rejects.toThrow(
+      /recorded in the control plane, not on the company/,
+    );
   });
 
   it('knows which companies are billed through their parent, and which manage their own billing', async () => {
@@ -227,9 +283,8 @@ describeWithDb('billing state is written once, for every organization a subscrip
     ).rejects.toThrow(/row-level security/);
     // Nothing but the one row of the first change.
     expect(await history(parentId)).toHaveLength(1);
-    // And the organizations kept the plan the provider bills.
-    const [{ plan_id }] = await ds.query(`SELECT plan_id FROM organizations WHERE id = $1`, [parentId]);
-    expect(plan_id).toBe(pro.id);
+    // And the companies kept the plan the provider bills.
+    expect((await columns(parentId)).plan_id).toBe(pro.id);
   });
 
   it('two deliveries of one event at the same time: one does the work, neither fails', async () => {
@@ -246,7 +301,7 @@ describeWithDb('billing state is written once, for every organization a subscrip
       subscriptions: {
         retrieve: async () => ({
           id: subscriptionId,
-          customer: 'cus_qa',
+          customer: customerId,
           status: 'active',
           items: { data: [{ id: 'si_qa', quantity: 1, price: { id: starter.monthlyPriceId } }] },
         }),
@@ -284,6 +339,8 @@ describeWithDb('billing state is written once, for every organization a subscrip
       expect(rows).toHaveLength(before + 1);
       expect(rows[rows.length - 1]).toMatchObject({ new_plan_id: starter.id, reason: 'provider_update' });
     }
+    expect(saas.clearOrganizationCache).toHaveBeenCalledWith(parentId);
+    expect(saas.clearOrganizationCache).toHaveBeenCalledWith(subsidiaryId);
     const [{ count }] = await ds.query(`SELECT COUNT(*)::int AS count FROM payment_webhook_events WHERE id = $1`, [eventId]);
     expect(count).toBe(1);
   }, 60_000);

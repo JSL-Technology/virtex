@@ -55,10 +55,11 @@ base mientras VIRTEX sea un solo despliegue, y se muda al plano de control globa
 (`APPLICATION_SCHEMAS`: `public` y `control_plane`). Una tabla en un esquema no declarado falla igual
 que una sin clasificar, en el arranque y en `verify:rls`.
 
-**Estado: M1–M3 hechos** (`ControlPlaneTenancy1789900000000`, módulo `control-plane`). Existen
-`control_plane.cells` (hoy una celda pool, `primary`), `subscriber_organizations`, `tenants` y
-`organization_members`, y toda empresa legal tiene su `tenant_id`. La suscripción sigue en la empresa
-hasta M4.
+**Estado: M1–M4 hechos** (`ControlPlaneTenancy1789900000000` y `SubscriptionsInControlPlane1789920000000`,
+módulo `control-plane`). Existen `control_plane.cells` (hoy una celda pool, `primary`),
+`subscriber_organizations`, `tenants`, `organization_members`, `subscriptions` y `product_enablements`,
+y toda empresa legal tiene su `tenant_id`. La suscripción es de la organización (§6); en la empresa
+quedan sus columnas derivadas hasta M6.
 
 ## 3. Aislamiento: invariantes
 
@@ -155,7 +156,7 @@ habilitado, pero **el servidor es quien niega**.
 | Paso | Estado |
 |---|---|
 | 1.4a · El catálogo | **Hecho** ([08 §3](08-aplicaciones-y-experiencia.md)) |
-| 1.4b · M4: suscripciones y habilitaciones | Pendiente |
+| 1.4b · M4: suscripciones y habilitaciones | **Hecho** (abajo) |
 | 1.4c · M5: lectores y guard de producto | Pendiente |
 | 1.4d · El cliente oculta lo no habilitado | Pendiente |
 | 1.4e · M6: retirar las columnas de suscripción | Pendiente |
@@ -172,6 +173,50 @@ Lo hecho en el paso 1.4a:
   demás productos en `PRODUCT_URLS`.
 - **El arranque** se niega a servir si el código, la configuración y el plano de control no
   coinciden.
+
+Lo hecho en el paso 1.4b (M4, `SubscriptionsInControlPlane1789920000000`):
+
+- **La suscripción es de la organización.** `control_plane.subscriptions` (organización × producto
+  × plan, con estado, período, ventana de gracia y las referencias del proveedor de pago) y
+  `product_enablements` (bajo qué suscripción trabaja cada empresa, una por producto). Cada plan es
+  de un producto (`saas_plans.product_code`), y una clave compuesta impide unir una suscripción a
+  un plan de otro producto.
+- **Las invariantes, en la base:**
+  - una empresa trabaja solo bajo una suscripción de su propia organización, comprobado al confirmar;
+  - una suscripción del proveedor factura un solo contrato (índice único);
+  - un cliente del proveedor paga por una sola organización, comprobado al confirmar.
+
+  Antes nada impedía que una misma referencia del proveedor estuviera en empresas de clientes
+  distintos: su webhook las actualizaba todas, y su portal mostraba las facturas y la tarjeta de uno
+  a los demás (PLAT-04).
+- **Un solo escritor**, `SubscriptionsService`, y los caminos que escribían la empresa pasan por él:
+  - el alta pagada y el alta de desarrollo (`subscribe`);
+  - la filial creada bajo su matriz, que trabaja bajo la misma suscripción (`enableUnder`);
+  - los webhooks y el regreso del checkout (`BillingStateService`, que ya no copia el estado de
+    empresa en empresa);
+  - el cliente del proveedor que crea un checkout;
+  - el cambio de plan, con el historial de cada empresa que trabaja bajo la suscripción (`changePlan`).
+
+  `SaasService.applyPlan` desapareció.
+- **La empresa que cambia de organización** (`linkSubsidiary` → `joinGroup` → `carryAcross`):
+  - se lleva su propio contrato;
+  - si su contrato también paga empresas que se quedan, pasa a trabajar bajo el de su nueva
+    matriz, con su historial;
+  - si la matriz no tiene ese producto, o si la cuenta del proveedor se comparte con un contrato que
+    se queda, se rechaza con un mensaje claro;
+  - las suscripciones de una organización que la mudanza deja vacía se van con ella.
+- **Las siete columnas de `organizations` son derivadas.** La base las recalcula desde la habilitación
+  `erp` de la empresa y rechaza cualquier otra escritura; la entidad las declara de solo lectura
+  (`insert: false, update: false`, `readonly`). Los lectores las siguen leyendo hasta M5.
+- **El relleno conserva los derechos exactos de cada empresa:**
+  - las empresas de un cliente que llevan la misma suscripción del proveedor son un contrato;
+  - una empresa sin suscripción del proveedor tiene el suyo;
+  - una referencia que llevaban empresas de **dos clientes** no se guarda en ninguno: los derechos
+    no cambian y el registro del servidor la nombra;
+  - copias de un mismo contrato que no coinciden detienen la migración, que no adivina cuál vale.
+
+  Sobre la base de desarrollo no cambió el derecho de ninguna empresa. Se desvincularon las 112
+  referencias ficticias que dejaban los verificadores (6 suscripciones y 6 clientes del proveedor).
 
 ## 7. Contexto de una petición
 
@@ -197,7 +242,7 @@ nada se borra hasta que ningún código lo lee.
 | M1 ✅ | Esquema `control_plane` con `subscriber_organizations`, `tenants` y `organization_members`; `organizations.tenant_id` nulable | Migración aplicada y revertida; `check:schema-drift` sin deriva |
 | M2 ✅ | Relleno: una organización y un tenant (pool) por cada grupo de `organization_subsidiaries` (componente conexo) y por cada empresa suelta; nombre del grupo, el de la matriz. Propietario de la organización: solo quien es propietario de **todas** sus empresas | Prueba de diferencia de permisos (abajo) en cero |
 | M3 ✅ | `tenant_id NOT NULL`, clave foránea y disparador que impide cambiarlo fuera del procedimiento de mudanza | Intento de cambio rechazado; `verify:rls` y `verify:rls-runtime` en verde |
-| M4 | Suscripciones y licencias al plano de control; las columnas de suscripción de `organizations` pasan a ser una vista derivada mientras algún código las lea | Mismos derechos efectivos por empresa antes y después |
+| M4 ✅ | Suscripciones y licencias al plano de control; las columnas de suscripción de `organizations` pasan a ser derivadas mientras algún código las lea | Mismos derechos efectivos por empresa antes y después (`verify:tenancy-migration`, con suscripciones) |
 | M5 | El guard de licencias y el de tenant leen del plano de control; el registro de una empresa nueva crea organización, tenant y empresa en una transacción | Alta de una empresa en los 19 mercados (`verify:markets`, `verify:provisioning`) |
 | M6 | Se eliminan las columnas de suscripción de `organizations` | Ningún código las referencia; reversión probada |
 
@@ -223,10 +268,24 @@ empresa por empresa bajo la RLS:
 - además, como dueño: el texto de toda política, la RLS de cada tabla y los privilegios de
   `virtex_app`.
 
-La foto debe ser idéntica después de cada migración de tenencia, al revertirlas y al reaplicarlas.
-Comprueba también el relleno (grupos, nombres y propietarios) y T6. Una migración que amplíe un solo
-permiso no se aplica: inyectar `reports:export` en un rol hace fallar la prueba, nombrando a las tres
-personas que lo ganarían. Las migraciones de M4 a M6 se añaden a su lista y quedan probadas igual.
+La foto debe ser idéntica después de cada migración de tenencia (y de las que hay entre ellas), al
+revertirlas y al reaplicarlas. Comprueba también el relleno (grupos, nombres y propietarios) y T6.
+Una migración que amplíe un solo permiso no se aplica: inyectar `reports:export` en un rol hace
+fallar la prueba, nombrando a las tres personas que lo ganarían.
+
+Desde M4, la foto incluye los derechos de suscripción de cada empresa: plan, funciones, límites,
+estado, período, ventana de gracia y si está en servicio en un instante fijo. El escenario siembra:
+
+- un grupo facturado por la matriz;
+- un alta de desarrollo;
+- una cuenta en mora dentro de su ventana;
+- una ex filial cancelada dentro de su gracia;
+- dos empresas de clientes distintos con la misma referencia del proveedor.
+
+La prueba exige que el grupo sea una suscripción y que la referencia compartida no se guarde en
+ninguno, y que como `virtex_app` la suscripción no pueda escribirse en la empresa. Al inyectar un
+cambio de estado en la migración, la prueba falla y nombra a la empresa. Las migraciones de M5 y M6
+se añaden a su lista y quedan probadas igual.
 
 **Mudanza de tenant.**
 

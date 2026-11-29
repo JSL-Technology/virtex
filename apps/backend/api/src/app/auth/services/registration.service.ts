@@ -33,9 +33,9 @@ import { UserCacheService } from '../modules/user-cache.service';
 import { canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
 import { RegistrationPaymentPort } from '../ports/registration-payment.port';
 import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } from '../../i18n/localized.exception';
-import { SaasService } from '../../saas/saas.service';
 import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
+import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
 
 /** Subscription facts captured from Stripe when a pending registration is completed. */
 export interface CompletedSubscriptionInfo {
@@ -121,8 +121,8 @@ export class RegistrationService {
     // fulfills it. No forwardRef needed because PaymentModule is not imported by AuthModule anymore.
     private readonly paymentService: RegistrationPaymentPort,
     private readonly userCacheService: UserCacheService,
-    private readonly saasService: SaasService,
     private readonly controlPlane: ControlPlaneService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
   /**
@@ -492,14 +492,16 @@ export class RegistrationService {
       return;
     }
 
-    const periodEnd = new Date();
+    const periodStart = new Date();
+    const periodEnd = new Date(periodStart);
     periodEnd.setFullYear(periodEnd.getFullYear() + 1);
 
-    await this.saasService.applyPlan(manager, organization, plan, { reason: PlanChangeReason.PLATFORM_GRANT });
-    organization.subscriptionStatus = 'active';
-    organization.subscriptionPeriodStart = new Date();
-    organization.subscriptionPeriodEnd = periodEnd;
-    await manager.save(Organization, organization);
+    await this.subscriptions.subscribe(
+      manager,
+      organization.id,
+      { product: 'erp', plan, status: 'active', periodStart, periodEnd },
+      { reason: PlanChangeReason.PLATFORM_GRANT },
+    );
   }
 
   /**
@@ -955,12 +957,6 @@ export class RegistrationService {
         manager
       );
 
-      // Link the paid subscription to the new organization.
-      organization.externalCustomerId = subscription.customerId;
-      organization.externalSubscriptionId = subscription.subscriptionId;
-      organization.subscriptionStatus = subscription.status;
-      organization.subscriptionPeriodEnd = subscription.currentPeriodEnd;
-
       // An organization without a plan is exempt from every limit in the product, so this used
       // to log a warning and carry on — creating exactly the tenant that could consume without
       // bound. The payment has already been taken at this point, so failing loudly (and rolling
@@ -974,11 +970,20 @@ export class RegistrationService {
         );
         throw new InternalServerError('auth.your_plan_could_not_activated_your', { pendingId });
       }
-      await this.saasService.applyPlan(manager, organization, plan, {
-        reason: PlanChangeReason.REGISTRATION,
-        changedBy: user.id,
-      });
-      await manager.save(organization);
+      // The paid subscription is the new organization's, and the company works under it.
+      await this.subscriptions.subscribe(
+        manager,
+        organization.id,
+        {
+          product: 'erp',
+          plan,
+          status: subscription.status,
+          periodEnd: subscription.currentPeriodEnd,
+          externalCustomerId: subscription.customerId,
+          externalSubscriptionId: subscription.subscriptionId,
+        },
+        { reason: PlanChangeReason.REGISTRATION, changedBy: user.id },
+      );
 
       await this.recordConsent(pending, user.id, organization.id, manager);
 

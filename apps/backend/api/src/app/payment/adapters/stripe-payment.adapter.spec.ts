@@ -11,6 +11,7 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import { SaasService } from '../../saas/saas.service';
 import { BillingStateService } from '../billing-state.service';
 import { PlanChangeReason } from '../../saas/plan-change';
+import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
 import type { StartPlanChangeRequest } from '../payment-gateway.port';
 
 /**
@@ -23,9 +24,10 @@ import type { StartPlanChangeRequest } from '../payment-gateway.port';
  * cannot lose anybody money.
  *
  * These pin the behaviours whose failure is silent — the ones where the code carries on and the
- * customer, or the ledger, is quietly wrong. The billing state is written by the REAL
- * `BillingStateService` over a recording entity manager, so the dunning window and the plan rules
- * asserted here are the ones production runs; `billing-state.integration.spec.ts` proves the same
+ * customer, or the ledger, is quietly wrong. The billing state is recorded by the REAL
+ * `BillingStateService` on subscriptions kept in memory the way the control plane keeps them —
+ * one subscription, the companies that work under it — so the dunning window and the plan rules
+ * asserted here are the ones production runs. `billing-state.integration.spec.ts` proves the same
  * writes against PostgreSQL with its row-level policies on.
  */
 describe('StripePaymentAdapter', () => {
@@ -42,8 +44,8 @@ describe('StripePaymentAdapter', () => {
     customers: { create: jest.fn(), retrieve: jest.fn() },
   };
 
-  const starter = { id: 'plan-starter', slug: 'starter' };
-  const pro = { id: 'plan-pro', slug: 'pro' };
+  const starter = { id: 'plan-starter', slug: 'starter', productCode: 'erp' };
+  const pro = { id: 'plan-pro', slug: 'pro', productCode: 'erp' };
   const plansByPrice: Record<string, typeof starter> = { price_starter: starter, price_pro: pro };
 
   const order: string[] = [];
@@ -51,26 +53,80 @@ describe('StripePaymentAdapter', () => {
   const saasService = {
     clearOrganizationCache: jest.fn(async (id: string) => void order.push(`invalidate:${id}`)),
     planForPrice: jest.fn(async (priceId?: string | null) => (priceId ? plansByPrice[priceId] ?? null : null)),
-    applyPlan: jest.fn(async (_m: unknown, organization: { planId?: string | null }, plan: { id: string }) => {
-      const changed = organization.planId !== plan.id;
-      organization.planId = plan.id;
-      return changed;
-    }),
     getPlans: jest.fn().mockResolvedValue([]),
   };
   const eventEmitter = { emit: jest.fn(), emitAsync: jest.fn() };
 
+  /** A subscription as the control plane keeps it. */
+  interface HeldSubscription {
+    id: string;
+    subscriberOrganizationId: string;
+    productCode: 'erp';
+    planId: string | null;
+    status: string | null;
+    periodStart: Date | null;
+    periodEnd: Date | null;
+    gracePeriodEnd: Date | null;
+    externalCustomerId: string | null;
+    externalSubscriptionId: string | null;
+  }
+  /** The subscriptions, and the subscription each company works under. */
+  let held: Map<string, HeldSubscription>;
+  let enabled: Map<string, string>;
+  let customersOfOthers: Set<string>;
+
+  const subscribed = (companies: string[], over: Partial<HeldSubscription> = {}): HeldSubscription => {
+    const subscription: HeldSubscription = {
+      id: `subscription-${held.size + 1}`,
+      subscriberOrganizationId: 'customer-1',
+      productCode: 'erp',
+      planId: starter.id,
+      status: 'active',
+      periodStart: null,
+      periodEnd: null,
+      gracePeriodEnd: null,
+      externalCustomerId: 'cus_1',
+      externalSubscriptionId: 'sub_1',
+      ...over,
+    };
+    held.set(subscription.id, subscription);
+    companies.forEach((company) => enabled.set(company, subscription.id));
+    return subscription;
+  };
+
+  /** `SubscriptionsService` over the two maps: what the control plane answers and records. */
+  const subscriptions = {
+    subscriptionBilledBy: jest.fn(async (_m: unknown, externalId: string) =>
+      [...held.values()].find((subscription) => subscription.externalSubscriptionId === externalId) ?? null,
+    ),
+    subscriptionForBilling: jest.fn(async (_m: unknown, company: string) => {
+      const id = enabled.get(company);
+      return id ? held.get(id) : subscribed([company], { planId: null, status: null, externalCustomerId: null, externalSubscriptionId: null });
+    }),
+    companiesUnder: jest.fn(async (_m: unknown, subscriptionId: string) =>
+      [...enabled.entries()].filter(([, id]) => id === subscriptionId).map(([company]) => company).sort(),
+    ),
+    customerPaysForAnother: jest.fn(async (_m: unknown, customer: string) => customersOfOthers.has(customer)),
+    recordProviderState: jest.fn(async (_m: unknown, subscription: HeldSubscription, state: Partial<HeldSubscription>) => {
+      Object.assign(subscription, Object.fromEntries(Object.entries(state).filter(([, value]) => value !== undefined)));
+    }),
+    changePlan: jest.fn(async (_m: unknown, subscription: HeldSubscription, plan: { id: string }) => {
+      const changed = subscription.planId !== plan.id;
+      subscription.planId = plan.id;
+      return changed;
+    }),
+  };
+
   /**
-   * The entity manager handed to `dataSource.transaction`. `find` answers «who carries this
-   * subscription» from `group`; `query` answers the billed-through-parent lookup from `parentOf`.
+   * The entity manager handed to `dataSource.transaction`. `query` claims webhook events, says
+   * which organizations exist, and answers the billed-through-parent lookup from `parentOf`.
    */
-  let group: Array<Record<string, unknown>> = [];
   let parentOf: Record<string, { id: string; legal_name: string }> = {};
   /** Event ids already claimed by an earlier delivery. */
   let claimedEvents = new Set<string>();
   const manager = {
     findOne: jest.fn(),
-    find: jest.fn(async () => group),
+    find: jest.fn(async () => []),
     save: jest.fn(async (_entity: unknown, row: unknown) => row),
     query: jest.fn(async (sql: string, [id]: [string]) => {
       if (sql.includes('payment_webhook_events')) {
@@ -78,6 +134,7 @@ describe('StripePaymentAdapter', () => {
         claimedEvents.add(id);
         return [{ id }];
       }
+      if (sql.includes('FROM "organizations" WHERE "id"')) return enabled.has(id) ? [{ exists: 1 }] : [];
       return parentOf[id] ? [parentOf[id]] : [];
     }),
   };
@@ -103,7 +160,9 @@ describe('StripePaymentAdapter', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     order.length = 0;
-    group = [];
+    held = new Map();
+    enabled = new Map();
+    customersOfOthers = new Set();
     parentOf = {};
     claimedEvents = new Set();
     manager.findOne.mockResolvedValue(null);
@@ -112,6 +171,7 @@ describe('StripePaymentAdapter', () => {
       providers: [
         StripePaymentAdapter,
         BillingStateService,
+        { provide: SubscriptionsService, useValue: subscriptions },
         { provide: STRIPE_CLIENT, useValue: stripe },
         { provide: getRepositoryToken(Organization), useValue: organizationRepository },
         {
@@ -161,7 +221,7 @@ describe('StripePaymentAdapter', () => {
 
     it('processes an event exactly once', async () => {
       claimedEvents.add('evt_1'); // an earlier delivery claimed it
-      group = [{ id: 'org-1', gracePeriodEnd: null }];
+      subscribed(['org-1']);
       stripe.subscriptions.retrieve.mockResolvedValue(subscription());
 
       await expect(
@@ -169,19 +229,19 @@ describe('StripePaymentAdapter', () => {
       ).resolves.toMatchObject({ processed: true });
 
       // The webhook and the browser redirect race constantly, and Stripe retries on any non-2xx.
-      expect(manager.save).not.toHaveBeenCalled();
+      expect(subscriptions.recordProviderState).not.toHaveBeenCalled();
       expect(saasService.clearOrganizationCache).not.toHaveBeenCalled();
     });
 
     it('claims the event before it does any of the work', async () => {
-      group = [{ id: 'org-1', gracePeriodEnd: null }];
+      subscribed(['org-1']);
       stripe.subscriptions.retrieve.mockResolvedValue(subscription());
 
       await signedEvent({ id: 'evt_claim', type: 'customer.subscription.updated', data: { object: { id: 'sub_1' } } } as never);
 
       // First statement of the transaction: an atomic claim, not a read followed by a late insert.
       expect(manager.query.mock.calls[0][0]).toMatch(/INSERT INTO "payment_webhook_events".*ON CONFLICT \("id"\) DO NOTHING/);
-      expect(manager.find.mock.invocationCallOrder[0]).toBeGreaterThan(manager.query.mock.invocationCallOrder[0]);
+      expect(subscriptions.subscriptionBilledBy.mock.invocationCallOrder[0]).toBeGreaterThan(manager.query.mock.invocationCallOrder[0]);
     });
   });
 
@@ -189,8 +249,7 @@ describe('StripePaymentAdapter', () => {
     it('moves the plan when the subscription’s price changes', async () => {
       // The customer moved from Starter to Pro on Stripe's page. The handler synced the status and
       // the period and ignored the price, so Stripe charged Pro and the product enforced Starter.
-      const organization = { id: 'org-1', planId: starter.id, gracePeriodEnd: null };
-      group = [organization];
+      const billed = subscribed(['org-1']);
       stripe.subscriptions.retrieve.mockResolvedValue(subscription({ prices: ['price_pro'] }));
 
       await signedEvent({
@@ -199,16 +258,16 @@ describe('StripePaymentAdapter', () => {
         data: { object: { id: 'sub_1' } },
       } as never);
 
-      expect(saasService.applyPlan).toHaveBeenCalledWith(manager, organization, pro, {
+      expect(subscriptions.changePlan).toHaveBeenCalledWith(manager, billed, pro, {
         reason: PlanChangeReason.PROVIDER_UPDATE,
         changedBy: null,
       });
-      expect(organization.planId).toBe(pro.id);
+      expect(billed.planId).toBe(pro.id);
     });
 
     it('reads the subscription as Stripe has it NOW, not as the event froze it', async () => {
       // Events arrive out of order. The payload of an older event says Starter; Stripe says Pro.
-      group = [{ id: 'org-1', planId: pro.id, gracePeriodEnd: null }];
+      subscribed(['org-1'], { planId: pro.id });
       stripe.subscriptions.retrieve.mockResolvedValue(subscription({ prices: ['price_pro'] }));
 
       await signedEvent({
@@ -218,15 +277,14 @@ describe('StripePaymentAdapter', () => {
       } as never);
 
       expect(stripe.subscriptions.retrieve).toHaveBeenCalledWith('sub_1');
-      expect(saasService.applyPlan).toHaveBeenCalledWith(manager, expect.anything(), pro, expect.anything());
+      expect(subscriptions.changePlan).toHaveBeenCalledWith(manager, expect.anything(), pro, expect.anything());
     });
 
-    it('reaches every organization billed through the subscription, not one of them', async () => {
-      // A subsidiary created under its parent carries the parent's subscription. `findOne` updated
-      // whichever the database returned: a cancellation left the rest of the group entitled.
-      const parent = { id: 'org-parent', subscriptionStatus: 'active', gracePeriodEnd: null };
-      const subsidiary = { id: 'org-sub', subscriptionStatus: 'active', gracePeriodEnd: null };
-      group = [parent, subsidiary];
+    it('reaches every company that works under the subscription, because there is one subscription', async () => {
+      // A subsidiary created under its parent works under the parent's subscription. `findOne`
+      // updated whichever company the database returned, and a cancellation left the rest of the
+      // group entitled.
+      const billed = subscribed(['org-parent', 'org-sub']);
       stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'canceled' }));
 
       await signedEvent({
@@ -235,8 +293,8 @@ describe('StripePaymentAdapter', () => {
         data: { object: { id: 'sub_1' } },
       } as never);
 
-      expect(parent.subscriptionStatus).toBe('canceled');
-      expect(subsidiary.subscriptionStatus).toBe('canceled');
+      expect(billed.status).toBe('canceled');
+      expect(subscriptions.recordProviderState).toHaveBeenCalledTimes(1);
       expect(saasService.clearOrganizationCache).toHaveBeenCalledWith('org-parent');
       expect(saasService.clearOrganizationCache).toHaveBeenCalledWith('org-sub');
     });
@@ -244,8 +302,7 @@ describe('StripePaymentAdapter', () => {
     it('does not apply the plan of a subscription that is not in force', async () => {
       // A checkout paid by bank slip completes `incomplete`: the plan is not the customer's until
       // the payment lands and Stripe reports the subscription active.
-      const organization = { id: 'org-1', planId: starter.id, gracePeriodEnd: null };
-      group = [organization];
+      const billed = subscribed(['org-1']);
       stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'incomplete', prices: ['price_pro'] }));
 
       await signedEvent({
@@ -254,14 +311,14 @@ describe('StripePaymentAdapter', () => {
         data: { object: { id: 'sub_1' } },
       } as never);
 
-      expect(saasService.applyPlan).not.toHaveBeenCalled();
-      expect(organization.planId).toBe(starter.id);
+      expect(subscriptions.changePlan).not.toHaveBeenCalled();
+      expect(billed.planId).toBe(starter.id);
     });
 
     it('invalidates the cached entitlement only after the change has committed', async () => {
       // Inside the transaction, a concurrent request could cache the OLD plan again before the
       // new one was visible, and keep serving it for a full TTL.
-      group = [{ id: 'org-1', planId: starter.id, gracePeriodEnd: null }];
+      subscribed(['org-1']);
       stripe.subscriptions.retrieve.mockResolvedValue(subscription({ prices: ['price_pro'] }));
 
       await signedEvent({ id: 'evt_order', type: 'customer.subscription.updated', data: { object: { id: 'sub_1' } } } as never);
@@ -272,13 +329,22 @@ describe('StripePaymentAdapter', () => {
     it('a cache outage after the commit does not fail the webhook', async () => {
       // The database is already right; failing would make Stripe redeliver an event that is now
       // recorded as processed, and the cached principal expires on its own.
-      group = [{ id: 'org-1', planId: starter.id, gracePeriodEnd: null }];
+      subscribed(['org-1']);
       stripe.subscriptions.retrieve.mockResolvedValue(subscription());
       saasService.clearOrganizationCache.mockRejectedValueOnce(new Error('redis down'));
 
       await expect(
         signedEvent({ id: 'evt_redis', type: 'customer.subscription.updated', data: { object: { id: 'sub_1' } } } as never),
       ).resolves.toMatchObject({ processed: true });
+    });
+
+    it('a subscription that bills nobody of ours yet is left for its checkout to record', async () => {
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription({ id: 'sub_unknown' }));
+
+      await expect(
+        signedEvent({ id: 'evt_unknown', type: 'customer.subscription.updated', data: { object: { id: 'sub_unknown' } } } as never),
+      ).resolves.toMatchObject({ processed: true });
+      expect(subscriptions.recordProviderState).not.toHaveBeenCalled();
     });
   });
 
@@ -293,8 +359,7 @@ describe('StripePaymentAdapter', () => {
     };
 
     it('opens a bounded grace period on the FIRST failed charge', async () => {
-      const organization = { id: 'org-1', gracePeriodEnd: null as Date | null, subscriptionStatus: 'active' };
-      group = [organization];
+      const billed = subscribed(['org-1']);
       stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'past_due' }));
 
       await signedEvent({
@@ -306,11 +371,11 @@ describe('StripePaymentAdapter', () => {
       // Waiting for Stripe's subscription status to change means waiting out the whole retry
       // schedule — roughly a fortnight in which nothing can tell a paying customer from one whose
       // card has been failing.
-      expect(organization.subscriptionStatus).toBe('past_due');
-      expect(organization.gracePeriodEnd).toBeInstanceOf(Date);
+      expect(billed.status).toBe('past_due');
+      expect(billed.gracePeriodEnd).toBeInstanceOf(Date);
       expect(eventEmitter.emit).toHaveBeenCalledWith(
         'billing.payment_failed',
-        expect.objectContaining({ organizationId: 'org-1', gracePeriodEnd: organization.gracePeriodEnd }),
+        expect.objectContaining({ organizationId: 'org-1', gracePeriodEnd: billed.gracePeriodEnd }),
       );
     });
 
@@ -318,23 +383,17 @@ describe('StripePaymentAdapter', () => {
       // It used to be reset to «now + N days» on every failure, so the bounded grace period lasted
       // as long as Stripe kept retrying, plus N days.
       const opened = new Date(Date.now() + 2 * 24 * 3_600_000);
-      const organization = { id: 'org-1', gracePeriodEnd: opened, subscriptionStatus: 'past_due' };
-      group = [organization];
+      const billed = subscribed(['org-1'], { gracePeriodEnd: opened, status: 'past_due' });
       stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'past_due' }));
 
       await signedEvent({ id: 'evt_retry', type: 'invoice.payment_failed', data: { object: invoice } } as never);
 
-      expect(organization.gracePeriodEnd).toBe(opened);
+      expect(billed.gracePeriodEnd).toBe(opened);
     });
 
     it('never shortens a grace period that is already running', async () => {
       const farFuture = new Date(Date.now() + 90 * 24 * 3_600_000);
-      const organization = {
-        id: 'org-1',
-        gracePeriodEnd: farFuture,
-        subscriptionStatus: 'past_due',
-      };
-      group = [organization];
+      const billed = subscribed(['org-1'], { gracePeriodEnd: farFuture, status: 'past_due' });
       stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'unpaid' }));
 
       await signedEvent({
@@ -345,16 +404,11 @@ describe('StripePaymentAdapter', () => {
 
       // Neither a failed retry nor the subscription turning `unpaid` cuts short a window an
       // operator granted deliberately.
-      expect(organization.gracePeriodEnd).toBe(farFuture);
+      expect(billed.gracePeriodEnd).toBe(farFuture);
     });
 
     it('clears the grace period when the customer recovers, and invalidates the cache', async () => {
-      const organization = {
-        id: 'org-1',
-        gracePeriodEnd: new Date() as Date | null,
-        subscriptionStatus: 'past_due',
-      };
-      group = [organization];
+      const billed = subscribed(['org-1'], { gracePeriodEnd: new Date(), status: 'past_due' });
       stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'active' }));
 
       await signedEvent({
@@ -363,18 +417,15 @@ describe('StripePaymentAdapter', () => {
         data: { object: { ...invoice, amount_paid: 4900 } },
       } as never);
 
-      expect(organization.subscriptionStatus).toBe('active');
-      expect(organization.gracePeriodEnd).toBeNull();
+      expect(billed.status).toBe('active');
+      expect(billed.gracePeriodEnd).toBeNull();
       // The entitlement guard reads the status from the CACHED principal. Without this the
       // customer stays locked out of the very page they just paid on.
       expect(saasService.clearOrganizationCache).toHaveBeenCalledWith('org-1');
     });
 
     it('tells the company that pays, not every company billed through it', async () => {
-      group = [
-        { id: 'org-parent', gracePeriodEnd: null },
-        { id: 'org-sub', gracePeriodEnd: null },
-      ];
+      subscribed(['org-parent', 'org-sub']);
       parentOf = { 'org-sub': { id: 'org-parent', legal_name: 'QA Matriz' } };
       stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'past_due' }));
 
@@ -382,6 +433,58 @@ describe('StripePaymentAdapter', () => {
 
       const notified = eventEmitter.emit.mock.calls.map(([, payload]) => (payload as { organizationId: string }).organizationId);
       expect(notified).toEqual(['org-parent']);
+    });
+  });
+
+  describe('a checkout the webhook reports as completed', () => {
+    const completed = (customer: string) => ({
+      id: 'evt_checkout',
+      type: 'checkout.session.completed',
+      data: { object: { id: 'cs_1', customer, subscription: 'sub_new', metadata: { organizationId: 'org-1', initiatedBy: 'user-1' } } },
+    });
+
+    it('records the new subscription on the one the organization works under, naming who bought it', async () => {
+      const billed = subscribed(['org-1', 'org-2'], { externalSubscriptionId: 'sub_old' });
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription({ id: 'sub_new', prices: ['price_pro'] }));
+
+      await signedEvent(completed('cus_1') as never);
+
+      expect(billed.externalSubscriptionId).toBe('sub_new');
+      expect(subscriptions.changePlan).toHaveBeenCalledWith(manager, billed, pro, { reason: PlanChangeReason.CHECKOUT, changedBy: 'user-1' });
+      expect(order).toEqual(['commit', 'invalidate:org-1', 'invalidate:org-2']);
+    });
+
+    it('does not apply a checkout paid by a customer other than the organization’s', async () => {
+      const billed = subscribed(['org-1'], { externalCustomerId: 'cus_theirs', externalSubscriptionId: 'sub_old' });
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription({ id: 'sub_new', customer: 'cus_other', prices: ['price_pro'] }));
+
+      await signedEvent(completed('cus_other') as never);
+
+      expect(billed.externalSubscriptionId).toBe('sub_old');
+      expect(subscriptions.recordProviderState).not.toHaveBeenCalled();
+    });
+
+    it('does not apply a provider subscription already recorded on another contract', async () => {
+      subscribed(['org-stranger'], { id: 'subscription-stranger', subscriberOrganizationId: 'customer-2', externalSubscriptionId: 'sub_new' } as never);
+      const billed = subscribed(['org-1'], { externalSubscriptionId: 'sub_old' });
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription({ id: 'sub_new', prices: ['price_pro'] }));
+
+      await signedEvent(completed('cus_1') as never);
+
+      expect(billed.externalSubscriptionId).toBe('sub_old');
+      expect(subscriptions.changePlan).not.toHaveBeenCalled();
+      expect(saasService.clearOrganizationCache).not.toHaveBeenCalled();
+    });
+
+    it('does not take a provider customer that pays for another organization', async () => {
+      customersOfOthers.add('cus_shared');
+      const billed = subscribed(['org-1'], { externalCustomerId: null, externalSubscriptionId: 'sub_old' });
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription({ id: 'sub_new', customer: 'cus_shared', prices: ['price_pro'] }));
+
+      await signedEvent(completed('cus_shared') as never);
+
+      expect(billed.externalCustomerId).toBeNull();
+      expect(billed.externalSubscriptionId).toBe('sub_old');
     });
   });
 
@@ -459,6 +562,20 @@ describe('StripePaymentAdapter', () => {
       // The market's own methods (`markets/us/payments.ts`), not a table in this adapter.
       expect(params.payment_method_types).toEqual(['card', 'us_bank_account']);
     });
+
+    it('creates the provider customer of an organization that has none, on the subscription its checkout completes', async () => {
+      organizationRepository.findOne.mockResolvedValue({ id: 'org-1', country: 'US', legalName: 'QA', externalSubscriptionId: null, externalCustomerId: null });
+      stripe.customers.create.mockResolvedValue({ id: 'cus_created' });
+      stripe.checkout.sessions.create.mockResolvedValue({ id: 'cs_2', url: 'https://checkout.stripe.com/cs_2' });
+
+      await adapter.startPlanChange(request);
+
+      // Kept on the organization's subscription — opened for it — never written on the company.
+      const opened = held.get(enabled.get('org-1') as string) as HeldSubscription;
+      expect(opened.externalCustomerId).toBe('cus_created');
+      expect(organizationRepository.update).not.toHaveBeenCalled();
+      expect(stripe.checkout.sessions.create.mock.calls[0][0]).toMatchObject({ customer: 'cus_created' });
+    });
   });
 
   describe('reconciling a checkout the browser came back from', () => {
@@ -490,27 +607,40 @@ describe('StripePaymentAdapter', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('records a paid checkout on the whole group, naming who bought it', async () => {
-      const anchor = { id: 'org-1', planId: starter.id, externalSubscriptionId: 'sub_old', gracePeriodEnd: null };
-      const subsidiary = { id: 'org-2', planId: starter.id, externalSubscriptionId: 'sub_old', gracePeriodEnd: null };
+    it('records a paid checkout on the subscription the whole group works under, naming who bought it', async () => {
+      const billed = subscribed(['org-1', 'org-2'], { externalSubscriptionId: 'sub_old' });
       stripe.checkout.sessions.retrieve.mockResolvedValue({
         metadata: { organizationId: 'org-1', initiatedBy: 'user-1' },
         status: 'complete',
         payment_status: 'paid',
         subscription: subscription({ id: 'sub_new', prices: ['price_pro'] }),
       });
-      manager.findOne.mockResolvedValue({ id: 'org-1', externalSubscriptionId: 'sub_old' });
-      group = [anchor, subsidiary];
       organizationRepository.findOne.mockResolvedValue({ id: 'org-1', plan: pro, subscriptionStatus: 'active' });
 
       await adapter.confirmOrganizationCheckout('org-1', 'cs_test_3');
 
-      // The companies billed through the old subscription move to the new one with it.
-      expect(anchor.externalSubscriptionId).toBe('sub_new');
-      expect(subsidiary.externalSubscriptionId).toBe('sub_new');
-      expect(saasService.applyPlan).toHaveBeenCalledWith(manager, anchor, pro, { reason: PlanChangeReason.CHECKOUT, changedBy: 'user-1' });
-      expect(saasService.applyPlan).toHaveBeenCalledWith(manager, subsidiary, pro, { reason: PlanChangeReason.CHECKOUT, changedBy: 'user-1' });
+      // The companies working under the old provider subscription move to the new one with it:
+      // it is one subscription.
+      expect(billed.externalSubscriptionId).toBe('sub_new');
+      expect(subscriptions.changePlan).toHaveBeenCalledTimes(1);
+      expect(subscriptions.changePlan).toHaveBeenCalledWith(manager, billed, pro, { reason: PlanChangeReason.CHECKOUT, changedBy: 'user-1' });
       expect(order).toEqual(['commit', 'invalidate:org-1', 'invalidate:org-2']);
+    });
+
+    it('records the first checkout of a company that had no subscription on a new one of its own', async () => {
+      stripe.checkout.sessions.retrieve.mockResolvedValue({
+        metadata: { organizationId: 'org-new', initiatedBy: 'user-1' },
+        status: 'complete',
+        payment_status: 'paid',
+        subscription: subscription({ id: 'sub_first', prices: ['price_starter'] }),
+      });
+      organizationRepository.findOne.mockResolvedValue({ id: 'org-new', plan: starter, subscriptionStatus: 'active' });
+
+      await adapter.confirmOrganizationCheckout('org-new', 'cs_test_4');
+
+      const opened = held.get(enabled.get('org-new') as string) as HeldSubscription;
+      expect(opened).toMatchObject({ externalSubscriptionId: 'sub_first', externalCustomerId: 'cus_1', status: 'active', planId: starter.id });
+      expect(order).toEqual(['commit', 'invalidate:org-new']);
     });
   });
 

@@ -21,9 +21,9 @@ import {
 import { stampTenantOnTransaction } from '../shared/tenancy/tenant-job';
 import { organizationTimeZone } from '../shared/fiscal-clock';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
-import { Plan } from '../saas/entities/plan.entity';
 import { PlanChangeReason } from '../saas/plan-change';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
+import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 
 @Injectable()
 export class OrganizationsService {
@@ -38,6 +38,7 @@ export class OrganizationsService {
     private readonly membershipService: MembershipService,
     private readonly eventEmitter: EventEmitter2,
     private readonly controlPlane: ControlPlaneService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
   async findOne(id: string): Promise<Organization> {
@@ -197,7 +198,7 @@ export class OrganizationsService {
     const targetId = dto.organizationId;
     if (targetId === parentOrganizationId) throw new BadRequestError('organizations.subsidiary_cannot_be_itself');
 
-    return this.organizationRepository.manager.transaction(async (manager) => {
+    const { link, stale } = await this.organizationRepository.manager.transaction(async (manager) => {
       const target = await manager.findOne(Organization, { where: { id: targetId }, select: ['id', 'legalName'] });
       if (!target) throw new NotFoundError('organizations.subsidiary_not_found');
 
@@ -249,12 +250,12 @@ export class OrganizationsService {
 
       await this.saasService.enforceLimit(manager, parentOrganizationId, SaasResource.SUBSIDIARIES);
 
-      await this.controlPlane.joinGroup(manager, parentOrganizationId, targetId, actorUserId);
+      const moved = await this.controlPlane.joinGroup(manager, parentOrganizationId, targetId, actorUserId);
 
       // The person who linked it must be able to act in it from the parent too.
       await this.membershipService.grant(actorUserId, targetId, manager);
 
-      return manager.save(
+      const saved = await manager.save(
         manager.create(OrganizationSubsidiary, {
           parentOrganizationId,
           subsidiaryOrganizationId: targetId,
@@ -264,7 +265,12 @@ export class OrganizationsService {
           investmentAccountId: dto.investmentAccountId ?? null,
         }),
       );
+      return { link: saved, stale: moved };
     });
+    // A company that now works under its new parent's subscription has its new plan from the next
+    // request on: invalidated after the commit, or a concurrent read would cache the old one again.
+    for (const organizationId of stale) await this.saasService.clearOrganizationCache(organizationId);
+    return link;
   }
 
   /**
@@ -340,29 +346,18 @@ export class OrganizationsService {
           country,
           fiscalRegionId: region.id,
           taxIdVerifiedAt: new Date(),
-          // Billed through the parent. Copied rather than left null because the entitlement guard
-          // reads these fields on every request the subsidiary serves. The plan is applied below,
-          // through the one door that records it.
-          subscriptionStatus: parent.subscriptionStatus,
-          subscriptionPeriodEnd: parent.subscriptionPeriodEnd,
-          gracePeriodEnd: parent.gracePeriodEnd,
-          externalCustomerId: parent.externalCustomerId,
-          externalSubscriptionId: parent.externalSubscriptionId,
           timezone: parent.timezone,
           tenantId,
         },
         manager,
       );
 
-      if (parent.planId) {
-        const plan = await manager.findOne(Plan, { where: { id: parent.planId } });
-        if (plan) {
-          await this.saasService.applyPlan(manager, savedOrg, plan, {
-            reason: PlanChangeReason.BILLED_THROUGH_PARENT,
-            changedBy: createdByUserId,
-          });
-        }
-      }
+      // Billed through the parent: it works under every subscription the parent works under, with
+      // the plan's history recorded for it. One contract, not a copy of it to keep in step.
+      await this.subscriptions.enableUnder(manager, savedOrg.id, parentOrganizationId, {
+        reason: PlanChangeReason.BILLED_THROUGH_PARENT,
+        changedBy: createdByUserId,
+      });
 
       // Chart of accounts and taxes, in the same transaction that created the books they belong
       // to. A subsidiary without them is exactly the empty tenant a signup used to produce.

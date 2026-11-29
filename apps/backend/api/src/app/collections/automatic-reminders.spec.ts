@@ -10,6 +10,7 @@ import { CollectionsService } from './collections.service';
 import { CollectionActivity } from './entities/collection-activity.entity';
 import { AutomaticRemindersService } from './automatic-reminders.service';
 import { AutomaticRemindersScheduler } from './automatic-reminders.scheduler';
+import { grantTestSubscription } from '../common/database/testing/subscriptions';
 
 /**
  * The reminder schedule against a real database (TES-13): what goes out on which day, what waits,
@@ -69,10 +70,12 @@ describeWithDb('automatic payment reminders', () => {
   const organization = async (): Promise<string> => {
     const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const [row]: Array<{ id: string }> = await dataSource.query(
-      `INSERT INTO "organizations" ("legal_name", "slug", "timezone", "subscription_status")
-       VALUES ($1, $2, 'America/Santo_Domingo', 'active') RETURNING "id"`,
+      `INSERT INTO "organizations" ("legal_name", "slug", "timezone")
+       VALUES ($1, $2, 'America/Santo_Domingo') RETURNING "id"`,
       [`QA-RECORDATORIOS ${tag}`, `qa-rec-${tag}`],
     );
+    // In service: a subscription in force, where the product keeps it.
+    await grantTestSubscription(dataSource, row.id, { status: 'active' });
     await dataSource.query(`INSERT INTO "organization_settings" ("organization_id") VALUES ($1)`, [row.id]);
     return row.id;
   };
@@ -273,7 +276,7 @@ describeWithDb('automatic payment reminders', () => {
     });
 
     it('not for a company whose subscription has lapsed', async () => {
-      await dataSource.query(`UPDATE organizations SET subscription_status = 'canceled', grace_period_end = NULL WHERE id = $1`, [organizationId]);
+      await grantTestSubscription(dataSource, organizationId, { status: 'canceled', gracePeriodEnd: null });
       const due = await scheduler().companiesDue(at(10));
       expect(due.some((company) => company.organizationId === organizationId)).toBe(false);
     });

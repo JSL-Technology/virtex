@@ -4,10 +4,11 @@ import { Plan } from '../../saas/entities/plan.entity';
 import type { PlanChangeReason } from '../../saas/plan-change';
 
 /**
- * One row per change of an organization's plan: from what, to what, why and by whom.
+ * One row per change of a company's plan: from what, to what, why and by whom.
  *
- * Written by `SaasService.applyPlan` and by nothing else, in the same transaction as the change it
- * records, so the history cannot say one thing while the organization says another.
+ * Written by `SubscriptionsService` and by nothing else, in the same transaction as the change it
+ * records, so the history cannot say one thing while the subscription says another. A plan change
+ * of a subscription writes one row for every company that works under it.
  */
 @Entity('organization_subscription_history')
 export class OrganizationSubscriptionHistory {

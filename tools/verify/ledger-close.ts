@@ -50,6 +50,7 @@ import { BankAccountType } from '../../apps/backend/api/src/app/treasury/entitie
 import { ClosingChecklistService } from '../../apps/backend/api/src/app/accounting/closing-checklist.service';
 import { CurrencyRevaluationService } from '../../apps/backend/api/src/app/accounting/services/currency-revaluation.service';
 import { ExchangeRates } from '../../apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract';
+import { grantProbeSubscription } from './support/probe-subscription';
 
 const failures: string[] = [];
 function check(label: string, ok: boolean, detail = ''): void {
@@ -85,9 +86,6 @@ async function main(): Promise<void> {
   const region = await localization.findRegionByCountryCode('DO');
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
-    planId: plan?.id,
-    subscriptionStatus: 'active',
-    subscriptionPeriodEnd: new Date(Date.now() + 30 * 24 * 3600_000),
     legalName: `QA Sonda Contabilidad ${stamp}`,
     country: 'DO',
     fiscalRegionId: region!.id,
@@ -97,6 +95,8 @@ async function main(): Promise<void> {
     phone: '8095550103',
     email: `qa-contabilidad${stamp}@example.com`,
   });
+  // Subscribed where the product keeps it: the control plane (M4).
+  await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);
   const orgId = org.id;
 
@@ -336,9 +336,6 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   const region = await localization.findRegionByCountryCode('DO');
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
-    planId: plan?.id,
-    subscriptionStatus: 'active',
-    subscriptionPeriodEnd: new Date(Date.now() + 30 * 24 * 3600_000),
     legalName: `QA Sonda Divisas ${stamp}`,
     country: 'DO',
     fiscalRegionId: region!.id,
@@ -348,6 +345,8 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
     phone: '8095550104',
     email: `qa-divisas${stamp}@example.com`,
   });
+  // Subscribed where the product keeps it: the control plane (M4).
+  await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);
   const orgId = org.id;
   const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0];

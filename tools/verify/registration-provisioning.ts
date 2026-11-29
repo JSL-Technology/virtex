@@ -74,6 +74,9 @@ async function main() {
     process.exit(1);
   }
 
+  // The provider's references are unique per run: a provider subscription bills one subscription
+  // of ours, so a second run reusing the first one's would be refused, correctly.
+  const probeRun = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   for (const identity of FISCAL_IDENTITIES) {
     const region = await localization.findRegionByCountryCode(identity.country);
     if (!region) {
@@ -114,8 +117,8 @@ async function main() {
     let user: User;
     try {
       user = await registration.completePendingRegistration(pending.id, {
-        customerId: `cus_probe_${identity.country}`,
-        subscriptionId: `sub_probe_${identity.country}`,
+        customerId: `cus_probe_${identity.country}_${probeRun}`,
+        subscriptionId: `sub_probe_${identity.country}_${probeRun}`,
         status: 'active',
         currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
       });
@@ -218,8 +221,8 @@ async function main() {
     // Idempotency: the Stripe webhook and the browser redirect race each other, and both call
     // this. A second call must return the same account, not a second one.
     const again = await registration.completePendingRegistration(pending.id, {
-      customerId: `cus_probe_${identity.country}`,
-      subscriptionId: `sub_probe_${identity.country}`,
+      customerId: `cus_probe_${identity.country}_${probeRun}`,
+      subscriptionId: `sub_probe_${identity.country}_${probeRun}`,
       status: 'active',
       currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
     });

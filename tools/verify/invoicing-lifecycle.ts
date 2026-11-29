@@ -43,6 +43,7 @@ import { TaxTreatment } from '../../apps/backend/api/src/app/invoices/entities/i
 import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { makeTestCertificate } from './support/test-certificate';
+import { grantProbeSubscription } from './support/probe-subscription';
 
 /** Dominican RNC check digit: weights 7-9-8-6-5-4-3-2, modulo 11. */
 function dominicanRnc(prefix: string): string {
@@ -93,9 +94,6 @@ async function main(): Promise<void> {
   // unplanned tenant is a provisioning fault, not a licence to consume without limit.
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
-    planId: plan?.id,
-    subscriptionStatus: 'active',
-    subscriptionPeriodEnd: new Date(Date.now() + 30 * 24 * 3600_000),
     legalName: `Sonda Facturación ${stamp}`,
     taxId: dominicanRnc(String(13100000 + (stamp % 800000))),
     country: 'DO',
@@ -106,6 +104,8 @@ async function main(): Promise<void> {
     phone: '8095550100',
     email: `sonda${stamp}@example.com`,
   });
+  // Subscribed where the product keeps it: the control plane (M4).
+  await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);
   const orgId = org.id;
 
@@ -680,9 +680,6 @@ async function main(): Promise<void> {
   if (coRegion) {
     const nitBase = String(900000000 + (stamp % 99_000_000));
     const coOrg = await organizations.create({
-      planId: plan?.id,
-      subscriptionStatus: 'active',
-      subscriptionPeriodEnd: new Date(Date.now() + 30 * 24 * 3600_000),
       legalName: `Sonda Facturación Colombia ${stamp}`,
       taxId: colombianNit(nitBase),
       country: 'CO',
@@ -692,6 +689,8 @@ async function main(): Promise<void> {
       phone: '6015550100',
       email: `sonda-co${stamp}@example.com`,
     });
+    // Subscribed where the product keeps it: the control plane (M4).
+    await grantProbeSubscription(app, coOrg.id, plan?.id);
     await localization.applyFiscalPackage(coOrg, ds.manager);
     const coContext = await invoices.invoicingContext(coOrg.id);
     check('en Colombia, los comprobantes electrónicos piden certificado', coContext.certificateRequired === true);
@@ -726,9 +725,6 @@ async function main(): Promise<void> {
   const usRegion = await localization.findRegionByCountryCode('US');
   if (usRegion) {
     const usOrg = await organizations.create({
-      planId: plan?.id,
-      subscriptionStatus: 'active',
-      subscriptionPeriodEnd: new Date(Date.now() + 30 * 24 * 3600_000),
       legalName: `Probe Invoicing US ${stamp}`,
       // An EIN carries no check digit: an IRS-assigned prefix (12) and seven digits unique to the run,
       // so the probe can run again without colliding with the last one.
@@ -740,6 +736,8 @@ async function main(): Promise<void> {
       phone: '5125550100',
       email: `probe-us${stamp}@example.com`,
     });
+    // Subscribed where the product keeps it: the control plane (M4).
+    await grantProbeSubscription(app, usOrg.id, plan?.id);
     await localization.applyFiscalPackage(usOrg, ds.manager);
     const usCustomer: { id: string } = await customers.create(
       { companyName: 'Probe Customer LLC', email: `customer-us${stamp}@example.com`, phone: '5125550101', address: '1 Elm St', country: 'US' } as never,

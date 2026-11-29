@@ -15,6 +15,7 @@ import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
 import { RegistrationPaymentPort } from '../auth/ports/registration-payment.port';
 import { BillingStateService } from './billing-state.service';
+import { ControlPlaneModule } from '../control-plane/control-plane.module';
 import { PaymentGateway } from './payment-gateway.port';
 
 @Module({
@@ -24,6 +25,8 @@ import { PaymentGateway } from './payment-gateway.port';
     forwardRef(() => AuthModule),
     forwardRef(() => AuditModule),
     MetricsModule,
+    // The subscriptions billing state is recorded on (`SubscriptionsService`).
+    ControlPlaneModule,
   ],
   controllers: [PaymentController],
   providers: [

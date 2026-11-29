@@ -1,6 +1,7 @@
 import { DataSource, EntityManager, QueryRunner } from 'typeorm';
 import { describeWithDb, newId, openTestDataSource } from '../common/database/testing/integration-db';
 import { ControlPlaneService } from './control-plane.service';
+import { SubscriptionsService } from './subscriptions/subscriptions.service';
 
 /**
  * The control plane's directory, against PostgreSQL: the invariants the database keeps for every
@@ -82,7 +83,7 @@ describeWithDb('control plane', () => {
 
   beforeAll(async () => {
     ds = await openTestDataSource();
-    controlPlane = new ControlPlaneService(ds);
+    controlPlane = new ControlPlaneService(ds, new SubscriptionsService());
   });
 
   afterAll(async () => {
@@ -351,7 +352,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       `qa-control-plane-app-${founder}@virtex.test`,
     ]);
     try {
-      const service = new ControlPlaneService(app);
+      const service = new ControlPlaneService(app, new SubscriptionsService());
       await service.recordFounder(app.manager, id, founder);
       const [{ customer }] = await app.query(
         `SELECT t."subscriber_organization_id" AS "customer" FROM "organizations" o JOIN "control_plane"."tenants" t ON t."id" = o."tenant_id" WHERE o."id" = $1`,

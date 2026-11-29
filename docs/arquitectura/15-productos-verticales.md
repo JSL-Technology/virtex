@@ -49,7 +49,7 @@ guarda y solo lo lee el SII de Chile. Tampoco es una copia del núcleo con otro 
 | Definición como código | Los módulos de plataforma sobre los que corre cada producto y las capacidades compartidas sin las que no puede estar disponible | `control-plane/catalog/product-definitions.ts` | `product-catalog.spec.ts` | ✅ V1 |
 | Ciclo de vida | `planned`, `preview`, `ga` o `retired`; un vertical en `ga` debe tener todas sus capacidades disponibles | `control_plane.products` | El arranque (`ProductCatalogService`) y su prueba | ✅ V1 |
 | Capacidades compartidas | Qué existe, qué es parcial y qué falta, con su módulo dueño y su evidencia | `control-plane/catalog/shared-capabilities.ts` | La matriz de §4, generada y comprobada en CI (`verify:architecture-docs`) | ✅ V1 (el registro; las capacidades, por construir) |
-| Licencia | Suscripción por organización y producto; habilitación por empresa; capacidades por sucursal | `control_plane.subscriptions`, `product_enablements`, `branch_capabilities` | `verify:tenancy-migration` | 1.4b en curso |
+| Licencia | Suscripción por organización y producto; habilitación por empresa; capacidades por sucursal | `control_plane.subscriptions`, `product_enablements` (`SubscriptionsService`); `branch_capabilities` cuando Retail las use | `verify:tenancy-migration`, `subscriptions.spec.ts` | ✅ V2 (las capacidades por sucursal, con Retail) |
 | Puerta del servidor | Cada controlador declara a qué producto sirve, o que es de la plataforma. El guard responde 403 a la empresa que no tiene ese producto habilitado | `@ProductScope` y su guard | Una puerta que exige la declaración; una prueba de 403 por producto | 1.4c |
 | Experiencia | Una aplicación por producto, con su navegación, su vocabulario y sus tableros | `apps/<producto>`; textos en `vertical.<código>.*` | `i18n:verify`, `verify:advertised-products` | Fases 3 a 6 |
 | Requisitos por país | Lo que la ley de cada país exige a esa industria | `markets/<cc>` | `verify:country-neutrality` | Fases 3 a 6 |
@@ -210,7 +210,7 @@ resto. Dentro de cada paso, primero lo que comparten varios.
 | Paso | Entregable | Depende de | Criterio de aceptación |
 |---|---|---|---|
 | **V1** | Este diseño y los doce en el catálogo | — | ✅ Los doce en `control_plane.products`; capacidades y requisitos declarados; matriz generada y comprobada en CI; el arranque niega `ga` a un vertical con capacidades faltantes (prueba) |
-| **V2** | Licencia por producto (1.4b) | 1.1 | Suscripción por organización y producto, y habilitación por empresa, con los derechos de cada empresa idénticos antes y después (`verify:tenancy-migration`). Una suscripción del proveedor es un contrato, y un cliente del proveedor paga por una sola organización |
+| **V2** | Licencia por producto (1.4b) | 1.1 | ✅ Suscripción por organización y producto, y habilitación por empresa, con los derechos de cada empresa idénticos antes y después (`verify:tenancy-migration`). Una suscripción del proveedor es un contrato, y un cliente del proveedor paga por una sola organización |
 | **V3** | La puerta del servidor (1.4c) | V2 | Cada controlador declara su producto o que es de la plataforma; una puerta lo exige; prueba de 403 por producto |
 | **V4** | Lotes, series y caducidad | — | Saldos y movimientos por lote y serie; FEFO; retiro con trazabilidad hacia atrás y hacia adelante; conciliado con el mayor; probado contra PostgreSQL y como `virtex_app` |
 | **V5** | Promociones | — | Reglas con vigencia, prioridad y exclusividad; el precio de cada línea se explica; el descuento se contabiliza bien |

@@ -204,6 +204,11 @@
     "en": "That company is already a subsidiary of this one.",
     "pt": "Essa empresa já é subsidiária desta."
   },
+  "organizations.subsidiary_billing_account_shared": {
+    "es": "La suscripción de {{company}} se paga con la misma cuenta del proveedor de pago que otras suscripciones de su organización actual. Sepáralas antes de integrarla en otra organización.",
+    "en": "The subscription of {{company}} is paid with the same payment-provider account as other subscriptions of its current organization. Separate them before bringing it into another organization.",
+    "pt": "A assinatura de {{company}} é paga com a mesma conta do provedor de pagamento que outras assinaturas da sua organização atual. Separe-as antes de integrá-la a outra organização."
+  },
   "organizations.subsidiary_cannot_be_itself": {
     "es": "Una empresa no puede ser subsidiaria de sí misma.",
     "en": "A company cannot be its own subsidiary.",
@@ -248,6 +253,11 @@
     "es": "Esa empresa no es subsidiaria de la tuya.",
     "en": "That company is not a subsidiary of yours.",
     "pt": "Essa empresa não é subsidiária da sua."
+  },
+  "organizations.subsidiary_product_not_contracted": {
+    "es": "{{company}} usa {{product}} con el contrato de su grupo anterior, y la nueva matriz no lo tiene contratado. Contrata {{product}} para la matriz antes de integrarla.",
+    "en": "{{company}} uses {{product}} under its former group's contract, and the new parent does not have it. Subscribe the parent to {{product}} before bringing the company in.",
+    "pt": "{{company}} usa {{product}} pelo contrato do seu grupo anterior, e a nova matriz não o tem contratado. Contrate {{product}} para a matriz antes de integrá-la."
   },
   "organizations.subsidiary_would_create_cycle": {
     "es": "Esa empresa ya está por encima de esta en el grupo: vincularla crearía un ciclo.",

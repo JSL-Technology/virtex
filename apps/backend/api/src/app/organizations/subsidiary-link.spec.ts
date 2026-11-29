@@ -3,6 +3,7 @@ import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { OrganizationsService } from './organizations.service';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
+import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 import { describeWithDb, newId, openTestDataSource } from '../common/database/testing/integration-db';
 
 /**
@@ -68,7 +69,8 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
 
   beforeAll(async () => {
     ds = await openTestDataSource();
-    controlPlane = new ControlPlaneService(ds);
+    const subscriptions = new SubscriptionsService();
+    controlPlane = new ControlPlaneService(ds, subscriptions);
     service = new OrganizationsService(
       ds.getRepository(Organization),
       ds.getRepository(OrganizationSubsidiary),
@@ -78,6 +80,7 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
       membership as never,
       {} as never,
       controlPlane,
+      subscriptions,
     );
   });
 

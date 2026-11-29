@@ -22,9 +22,6 @@ import {
 } from './exceptions/saas-exception';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UsageMetricRepository } from './repositories/usage-metric.repository';
-import { OrganizationSubscriptionHistory } from '../organizations/entities/organization-subscription-history.entity';
-import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
-import type { PlanChange } from './plan-change';
 import { MetricsService } from '../metrics/metrics.service';
 import { SaasCacheKeyFactory } from './utils/saas-cache-key.factory';
 import { knownMarket } from '../markets';
@@ -318,49 +315,6 @@ export class SaasService implements OnModuleInit {
   }
 
   /**
-   * The one way an organization's plan changes.
-   *
-   * Seven places assigned `organization.plan` — the paid signup, the development grant, a
-   * subsidiary's creation, the browser's return from checkout, two webhook handlers and the
-   * simulated provider — and none wrote `organization_subscription_history`; only a method nothing
-   * called did. So the table that answers «what was this customer on, and since when» was empty in
-   * every environment, while plans kept changing.
-   *
-   * Runs in the CALLER's transaction, so the plan and its history row commit together with whatever
-   * moved them: the subscription fields, the webhook's idempotency record. The history row is
-   * written as the organization it belongs to — the table is isolated per tenant, and a webhook has
-   * no tenant, so the insert was refused by the row-level policy. Invalidating the cache is the
-   * caller's job, AFTER the commit: done inside the transaction, a concurrent read caches the old
-   * plan again before the new one is visible.
-   *
-   * @returns whether the plan changed. Assigning the plan an organization already has writes
-   *   nothing, so the browser's return and the webhook can both apply the same checkout.
-   */
-  async applyPlan(manager: EntityManager, organization: Organization, plan: Plan, change: PlanChange): Promise<boolean> {
-    const previousPlanId = organization.planId ?? null;
-    organization.plan = plan;
-    if (previousPlanId === plan.id) return false;
-
-    organization.planId = plan.id;
-    await manager.update(Organization, { id: organization.id }, { planId: plan.id });
-    await actAsTenantWithin(manager, organization.id, () =>
-      manager.insert(OrganizationSubscriptionHistory, {
-        organizationId: organization.id,
-        previousPlanId,
-        newPlanId: plan.id,
-        reason: change.reason,
-        changedBy: change.changedBy ?? null,
-      }),
-    );
-
-    this.logger.log(
-      { event: 'plan_changed', organizationId: organization.id, previousPlanId, newPlanId: plan.id, reason: change.reason },
-      `Organization ${organization.id} moved to plan ${plan.slug} (${change.reason}).`,
-    );
-    return true;
-  }
-
-  /**
    * Bump the cache generation for an organization, invalidating every limit answer cached under
    * the previous one.
    *
@@ -531,7 +485,7 @@ export class SaasService implements OnModuleInit {
    * the client it may offer, and what `checkFeature` answers from.
    *
    * Keyed by the organization's cache generation, which every plan change bumps once it commits
-   * (`applyPlan`'s callers call `clearOrganizationCache`), so a new plan takes effect immediately
+   * (`SubscriptionsService.changePlan`'s callers call `clearOrganizationCache`), so a new plan takes effect immediately
    * rather than at TTL expiry. Keyed without it, an upgrade left the customer refused for up to a
    * minute after paying. One entry per company rather than one per feature: the session needs all
    * of them on every load.

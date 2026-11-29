@@ -167,9 +167,11 @@ async function main() {
       expiresAt: new Date(Date.now() + 3_600_000),
     } as never),
   );
+  // Unique per run: a provider subscription bills one subscription of ours.
+  const providerRun = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await registration.completePendingRegistration(pending.id, {
-    customerId: 'cus_contract',
-    subscriptionId: 'sub_contract',
+    customerId: `cus_contract_${providerRun}`,
+    subscriptionId: `sub_contract_${providerRun}`,
     status: 'active',
     currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
   });

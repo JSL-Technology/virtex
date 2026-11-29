@@ -1,10 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { Organization } from '../organizations/entities/organization.entity';
 import type { Plan } from '../saas/entities/plan.entity';
-import { SaasService } from '../saas/saas.service';
 import { SAAS_CONFIG } from '../saas/saas.config';
 import { applyDunningWindow, type PlanChange, SubscriptionStanding } from '../saas/plan-change';
+import type { Subscription } from '../control-plane/entities/subscription.entity';
+import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 
 /** The payment provider's view of one subscription, read the same way by every adapter. */
 export interface SubscriptionSnapshot {
@@ -23,110 +23,142 @@ export interface BillingParent {
 }
 
 /**
- * Billing state belongs to the SUBSCRIPTION, not to one organization.
+ * What the payment provider says, recorded on the subscription it is about.
  *
- * A company created under another one is billed through its parent: it copies the parent's
- * subscription and customer when it is created (`OrganizationsService.createSubsidiary`). Every
- * webhook handler located «the» organization with `findOne`, so it updated one company of the
- * group — whichever the database returned first. A cancellation left the rest of the group
- * entitled, a plan change left it on the old plan, and a recovered payment left it locked out.
+ * Billing state belongs to the SUBSCRIPTION, not to one company. The subscription is the
+ * organization's (`control_plane.subscriptions`), and every company enabled under it works under
+ * the same one: a group billed through its parent is one subscription, so a cancellation, a plan
+ * change or a recovered payment reaches the whole group because there is nothing else to reach.
+ * Every webhook handler used to locate «the» company with `findOne` and update one company of the
+ * group. Copying the state onto every company that carried the provider's id, as this did next,
+ * also updated companies of OTHER customers that carried it.
  *
- * This is the one place billing state is written. It finds every organization a subscription bills
- * and locks them — the browser's return and the webhook race for the same checkout constantly —
- * then records the provider's view on each: status, period, dunning window and plan, the plan
- * through `SaasService.applyPlan`. It returns the organizations whose cached entitlement is now
- * stale, for the caller to invalidate once the transaction has committed.
+ * Every adapter records through here, and the plan changes through `SubscriptionsService.changePlan`.
+ * The subscription is locked first — the browser's return and the webhook race for the same checkout
+ * constantly. What is recorded, and the order: the provider's references, the status and period, the
+ * dunning window, then the plan. It returns the companies whose cached entitlement is now stale, for
+ * the caller to invalidate once the transaction has committed.
  */
 @Injectable()
 export class BillingStateService {
-  constructor(private readonly saas: SaasService) {}
+  private readonly logger = new Logger(BillingStateService.name);
 
-  /** Every organization billed through a subscription, locked for the rest of the transaction. */
-  organizationsOn(manager: EntityManager, subscriptionId: string): Promise<Organization[]> {
-    return manager.find(Organization, {
-      where: { externalSubscriptionId: subscriptionId },
-      // One lock order for everyone, so two transactions over the same group cannot deadlock.
-      order: { id: 'ASC' },
-      lock: { mode: 'pessimistic_write' },
-    });
+  constructor(private readonly subscriptions: SubscriptionsService) {}
+
+  /** The subscription a provider's subscription bills, locked; `null` when it bills none of ours. */
+  subscriptionOn(manager: EntityManager, providerSubscriptionId: string): Promise<Subscription | null> {
+    return this.subscriptions.subscriptionBilledBy(manager, providerSubscriptionId);
   }
 
   /**
-   * An organization and every one billed through the same subscription, locked.
+   * The subscription an organization's billing is recorded on, locked: the one it works under, or
+   * a new one of its organization when it has none — what its first checkout completes.
    *
-   * Read BEFORE the organization moves to a new subscription, so the companies created under it
-   * move with it. One statement locks them all in id order; if the subscription changed between
-   * the unlocked read and the lock, the group is read again from what is now locked.
+   * Read BEFORE the subscription moves to a new provider subscription, so the companies working
+   * under it move with it.
    */
-  async billedWith(manager: EntityManager, organizationId: string): Promise<Organization[]> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const subscriptionId = (
-        await manager.findOne(Organization, { where: { id: organizationId }, select: ['id', 'externalSubscriptionId'] })
-      )?.externalSubscriptionId;
-      const group = await manager.find(Organization, {
-        where: subscriptionId
-          ? [{ id: organizationId }, { externalSubscriptionId: subscriptionId }]
-          : [{ id: organizationId }],
-        order: { id: 'ASC' },
-        lock: { mode: 'pessimistic_write' },
-      });
-      const anchor = group.find((organization) => organization.id === organizationId);
-      if (!anchor) return [];
-      if ((anchor.externalSubscriptionId ?? null) === (subscriptionId ?? null)) return group;
-    }
-    // Three changes of subscription inside one transaction's reads is not a race, it is a fault.
-    throw new Error(`The subscription of organization ${organizationId} kept changing while its billing group was read.`);
+  subscriptionFor(manager: EntityManager, organizationId: string): Promise<Subscription> {
+    return this.subscriptions.subscriptionForBilling(manager, organizationId);
+  }
+
+  /** The companies that work under a subscription, in id order. */
+  companiesOn(manager: EntityManager, subscription: Subscription): Promise<string[]> {
+    return this.subscriptions.companiesUnder(manager, subscription.id);
   }
 
   /**
-   * Record the provider's view of a subscription on every organization it bills.
+   * The provider's customer an organization's checkout is paid by, kept on the subscription it will
+   * complete. Only when it has none: an organization's customer is not replaced by a checkout.
+   */
+  async recordCustomer(manager: EntityManager, organizationId: string, customerId: string): Promise<void> {
+    const subscription = await this.subscriptionFor(manager, organizationId);
+    if (subscription.externalCustomerId) return;
+    if (await this.subscriptions.customerPaysForAnother(manager, customerId, subscription.subscriberOrganizationId)) {
+      this.logger.warn(
+        { event: 'provider_customer_pays_for_another_organization', organizationId, subscriptionId: subscription.id },
+        '[SECURITY] A provider customer that pays for another organization was not attached to this one.',
+      );
+      return;
+    }
+    await this.subscriptions.recordProviderState(manager, subscription, { externalCustomerId: customerId });
+  }
+
+  /**
+   * Record the provider's view of a subscription.
    *
    * The plan moves only while the subscription is in force. A checkout paid with a method that
    * settles later (a bank slip, a cash voucher) completes with an `incomplete` subscription, and
    * the plan it is buying is not the customer's until that payment lands — at which point the
    * provider reports the subscription active and this runs again with the same price.
    *
-   * @returns the organizations whose cached entitlement is stale once this commits.
+   * Two references are refused rather than recorded:
+   * - a provider subscription already recorded on ANOTHER subscription of ours (a checkout replayed
+   *   onto a company it was not bought for);
+   * - a provider customer that pays for another organization.
+   * Either would make one provider's word change two customers' rights. Nothing is written, and the
+   * refusal is logged for an operator.
+   *
+   * @returns the companies whose cached entitlement is stale once this commits.
    */
-  async record(
-    manager: EntityManager,
-    organizations: readonly Organization[],
-    snapshot: SubscriptionSnapshot,
-    change: PlanChange,
-  ): Promise<string[]> {
-    const planApplies = snapshot.plan !== null && SubscriptionStanding.IN_FORCE.has(snapshot.status);
-    for (const organization of organizations) {
-      organization.externalSubscriptionId = snapshot.subscriptionId;
-      if (snapshot.customerId) organization.externalCustomerId = snapshot.customerId;
-      organization.subscriptionStatus = snapshot.status;
-      if (snapshot.periodEnd) organization.subscriptionPeriodEnd = snapshot.periodEnd;
-      applyDunningWindow(organization, snapshot.status, SAAS_CONFIG.GRACE_PERIOD_DAYS);
-      if (planApplies && snapshot.plan) {
-        await this.saas.applyPlan(manager, organization, snapshot.plan, change);
+  async record(manager: EntityManager, subscription: Subscription, snapshot: SubscriptionSnapshot, change: PlanChange): Promise<string[]> {
+    if (snapshot.subscriptionId !== subscription.externalSubscriptionId) {
+      const recorded = await this.subscriptions.subscriptionBilledBy(manager, snapshot.subscriptionId);
+      if (recorded && recorded.id !== subscription.id) {
+        this.logger.warn(
+          { event: 'provider_subscription_already_recorded', subscriptionId: subscription.id, recordedOn: recorded.id },
+          '[SECURITY] A provider subscription already recorded on another subscription was not applied to this one.',
+        );
+        return [];
       }
-      await manager.save(Organization, organization);
     }
-    return organizations.map((organization) => organization.id);
+    if (
+      snapshot.customerId &&
+      snapshot.customerId !== subscription.externalCustomerId &&
+      (await this.subscriptions.customerPaysForAnother(manager, snapshot.customerId, subscription.subscriberOrganizationId))
+    ) {
+      this.logger.warn(
+        { event: 'provider_customer_pays_for_another_organization', subscriptionId: subscription.id },
+        '[SECURITY] A provider customer that pays for another organization was not applied to this subscription.',
+      );
+      return [];
+    }
+
+    const window = { gracePeriodEnd: subscription.gracePeriodEnd };
+    applyDunningWindow(window, snapshot.status, SAAS_CONFIG.GRACE_PERIOD_DAYS);
+    await this.subscriptions.recordProviderState(manager, subscription, {
+      externalSubscriptionId: snapshot.subscriptionId,
+      externalCustomerId: snapshot.customerId ?? undefined,
+      status: snapshot.status,
+      periodEnd: snapshot.periodEnd ?? undefined,
+      gracePeriodEnd: window.gracePeriodEnd,
+    });
+    if (snapshot.plan && SubscriptionStanding.IN_FORCE.has(snapshot.status)) {
+      await this.subscriptions.changePlan(manager, subscription, snapshot.plan, change);
+    }
+    return this.subscriptions.companiesUnder(manager, subscription.id);
   }
 
   /**
    * The company an organization is billed through, or `null` when it manages its own billing.
    *
-   * A company created under another one shares its parent's subscription and customer, and with
-   * them the card, the invoices and the provider's portal. Its own administrator is not the
-   * parent's — so a subsidiary that could open the portal saw and changed the parent's card, and
-   * one that could change plan changed the whole group's. Billing is managed where it is paid.
-   * A company linked under a parent after the fact keeps its own subscription, and its own billing.
+   * A company created under another one works under its parent's subscription, and with it the
+   * card, the invoices and the provider's portal. Its own administrator is not the parent's — so a
+   * subsidiary that could open the portal saw and changed the parent's card, and one that could
+   * change plan changed the whole group's. Billing is managed where it is paid. A company linked
+   * under a parent after the fact keeps its own subscription, and its own billing.
    */
   async billingParentOf(manager: EntityManager, organizationId: string): Promise<BillingParent | null> {
     const [row]: Array<{ id: string; legal_name: string }> = await manager.query(
-      `SELECT p.id, p.legal_name
-         FROM organization_subsidiaries s
-         JOIN organizations o ON o.id = s.subsidiary_organization_id
-         JOIN organizations p ON p.id = s.parent_organization_id
-        WHERE s.subsidiary_organization_id = $1
-          AND (   (o.external_subscription_id IS NOT NULL AND o.external_subscription_id = p.external_subscription_id)
-               OR (o.external_customer_id IS NOT NULL AND o.external_customer_id = p.external_customer_id))
+      `SELECT p."id", p."legal_name"
+         FROM "organization_subsidiaries" s
+         JOIN "organizations" p ON p."id" = s."parent_organization_id"
+         JOIN "control_plane"."product_enablements" own ON own."legal_entity_id" = s."subsidiary_organization_id" AND own."product_code" = 'erp'
+         JOIN "control_plane"."subscriptions" mine ON mine."id" = own."subscription_id"
+         JOIN "control_plane"."product_enablements" theirs ON theirs."legal_entity_id" = p."id" AND theirs."product_code" = 'erp'
+         JOIN "control_plane"."subscriptions" parents ON parents."id" = theirs."subscription_id"
+        WHERE s."subsidiary_organization_id" = $1
+          AND (   mine."id" = parents."id"
+               OR (mine."external_customer_id" IS NOT NULL AND mine."external_customer_id" = parents."external_customer_id"))
         LIMIT 1`,
       [organizationId],
     );
