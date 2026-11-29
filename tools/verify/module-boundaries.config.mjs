@@ -45,6 +45,8 @@ export const MODULE_OF_FOLDER = {
   users: 'identidad',
   roles: 'identidad',
   organizations: 'identidad',
+  // El plano de control: el cliente que contrata, sus tenants y su celda (ADR-0005, ADR-0011).
+  'control-plane': 'identidad',
   saas: 'identidad',
   payment: 'identidad',
   geo: 'identidad',

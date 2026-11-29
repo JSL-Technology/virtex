@@ -30,6 +30,15 @@ Reglas:
 4. **Región inicial**: la que sirva mejor a los clientes dominicanos con la residencia de datos que
    la ley y los contratos exijan. Las demás regiones se abren por demanda.
 
+**En el monolito** el plano de control es el esquema `control_plane` de la misma base (ADR-0005,
+[02 §2](02-tenencia-y-datos.md)):
+
+- `control_plane.cells` registra la celda que existe hoy, `primary` (pool, sin tope);
+- una empresa nueva se coloca en la primera celda pool activa con capacidad (`max_tenants`). Con
+  todas llenas o drenando, el alta se rechaza en vez de sobrecargar una;
+- abrir una celda es añadir su fila y su despliegue, y drenar una (`DRAINING`) deja de colocar
+  tenants en ella.
+
 ## 3. Niveles de aislamiento
 
 | Nivel | Infraestructura | Cliente típico | Qué es dedicado |

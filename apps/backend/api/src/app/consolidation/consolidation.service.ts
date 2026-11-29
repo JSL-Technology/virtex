@@ -361,14 +361,14 @@ export class ConsolidationService {
       })),
     ];
 
-    // Every subsidiary, for whoever asked: the same right to read its statements that opening them
-    // in that company asks for. The parent's own is the route's.
+    // Every subsidiary in the parent's tenant, and for whoever asked, the same right to read its
+    // statements that opening them in that company asks for. The parent's own is the route's. A run
+    // with no person still stays within the tenant.
+    const subsidiaries = members.filter((member) => member.role === 'SUBSIDIARY');
     if (actor) {
-      await this.groupScope.authorize(
-        actor,
-        members.filter((member) => member.role === 'SUBSIDIARY'),
-        [PERMISSIONS.REPORTS_VIEW_FINANCIAL],
-      );
+      await this.groupScope.authorize(actor, subsidiaries, [PERMISSIONS.REPORTS_VIEW_FINANCIAL]);
+    } else {
+      await this.groupScope.confine(parentOrganizationId, subsidiaries);
     }
 
     for (const relation of controlled) {

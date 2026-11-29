@@ -1,4 +1,5 @@
 
+import { ControlPlaneModule } from '../control-plane/control-plane.module';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { PlanFeaturesInterceptor } from './plan-features.interceptor';
 import { Module, forwardRef } from '@nestjs/common';
@@ -129,6 +130,8 @@ import { KeyManagementModule } from './services/key-management.module';
     MailModule,
     LocalizationModule,
     forwardRef(() => PaymentModule),
+    // The person who signs up is the owner of the organization their company creates (ADR-0005).
+    ControlPlaneModule,
   ],
   controllers: [
     // The authentication surface is split across cohesive controllers, each mounted on

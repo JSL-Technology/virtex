@@ -119,13 +119,26 @@ describeWithDb('group consolidation', () => {
       dataSource.getRepository(ConsolidationRun),
       // Each member read in its own context. The person resolves in every member with what
       // `principalIn` says, so a test can take an access or a permission away.
-      new GroupScope(dataSource, {
-        resolveForOrganization: async (actor: AuthenticatedUser, organizationId: string) => {
-          const rule = principalIn(organizationId);
-          if (rule === 'not-a-member') throw new UnauthorizedException({ code: 'AUTH_INVALID_CREDENTIALS' });
-          return { ...actor, organizationId, permissions: rule };
+      new GroupScope(
+        dataSource,
+        {
+          resolveForOrganization: async (actor: AuthenticatedUser, organizationId: string) => {
+            const rule = principalIn(organizationId);
+            if (rule === 'not-a-member') throw new UnauthorizedException({ code: 'AUTH_INVALID_CREDENTIALS' });
+            return { ...actor, organizationId, permissions: rule };
+          },
+        } as never,
+        // The tenants as the database placed them: the directory, read where it lives.
+        {
+          tenantsOf: async (ids: readonly string[]) => {
+            const rows: Array<{ id: string; tenant_id: string }> = await dataSource.query(
+              `SELECT "id", "tenant_id" FROM "organizations" WHERE "id" = ANY($1::uuid[])`,
+              [[...ids]],
+            );
+            return new Map(rows.map((row) => [row.id, row.tenant_id]));
+          },
         },
-      } as never),
+      ),
     );
   });
 
@@ -139,11 +152,17 @@ describeWithDb('group consolidation', () => {
     currency: string,
     accounts: Record<string, string>,
     journalRef: { id: string },
+    /** A company of that one's group: created in its tenant, as `createSubsidiary` does. */
+    groupOf?: string,
   ): Promise<string> {
+    const [placement] = groupOf
+      ? await dataSource.query<Array<{ tenant_id: string }>>(`SELECT "tenant_id" FROM "organizations" WHERE "id" = $1`, [groupOf])
+      : [];
     const org = await dataSource.getRepository(Organization).save(
       dataSource.getRepository(Organization).create({
         legalName: `${name} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
+        ...(placement ? { tenantId: placement.tenant_id } : {}),
       }),
     );
 
@@ -256,7 +275,7 @@ describeWithDb('group consolidation', () => {
     ]);
 
     parentId = await makeOrganization('Matriz', 'USD', parentAccount, parentJournal);
-    subsidiaryId = await makeOrganization('Subsidiaria', 'CLP', subAccount, subJournal);
+    subsidiaryId = await makeOrganization('Subsidiaria', 'CLP', subAccount, subJournal, parentId);
 
     await dataSource.getRepository(OrganizationSubsidiary).save({
       parentOrganizationId: parentId,
@@ -672,6 +691,39 @@ describeWithDb('group consolidation', () => {
       expect(statements.entities.map((entity) => entity.role)).toEqual(['PARENT', 'SUBSIDIARY']);
     } finally {
       principalIn = () => ['*'];
+    }
+  });
+
+  /**
+   * A group stays within one tenant (ADR-0005; docs/arquitectura/02 §4). A link written straight
+   * into `organization_subsidiaries` to a company of another customer — which no procedure of the
+   * product produces, since linking moves the company into the group's tenant — is refused, for a
+   * person holding every permission and for a run with no person at all.
+   */
+  it('refuses a subsidiary that lives under another customer, with a person or without one', async () => {
+    const stranger = await dataSource.getRepository(Organization).save(
+      dataSource.getRepository(Organization).create({
+        legalName: `Ajena ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        timezone: 'America/Santo_Domingo',
+      }),
+    );
+    try {
+      await dataSource.getRepository(OrganizationSubsidiary).save({
+        parentOrganizationId: parentId,
+        subsidiaryOrganizationId: stranger.id,
+        ownership: 100,
+        acquisitionDate: '2026-01-31',
+        acquisitionCost: null,
+        investmentAccountId: null,
+      });
+      for (const who of [actor(), null]) {
+        await expect(consolidation.runConsolidation(parentId, '2026-12-31', '2026-01-01', who)).rejects.toMatchObject({
+          messageKey: 'auth.group_member_other_tenant',
+          params: { member: stranger.legalName },
+        });
+      }
+    } finally {
+      await dataSource.getRepository(Organization).delete({ id: stranger.id });
     }
   });
 });

@@ -39,6 +39,7 @@ describeWithDb('OrganizationsService.updateSubsidiary', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
   });
 

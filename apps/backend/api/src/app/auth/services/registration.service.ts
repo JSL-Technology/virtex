@@ -35,6 +35,7 @@ import { RegistrationPaymentPort } from '../ports/registration-payment.port';
 import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } from '../../i18n/localized.exception';
 import { SaasService } from '../../saas/saas.service';
 import { PlanChangeReason } from '../../saas/plan-change';
+import { ControlPlaneService } from '../../control-plane/control-plane.service';
 
 /** Subscription facts captured from Stripe when a pending registration is completed. */
 export interface CompletedSubscriptionInfo {
@@ -121,6 +122,7 @@ export class RegistrationService {
     private readonly paymentService: RegistrationPaymentPort,
     private readonly userCacheService: UserCacheService,
     private readonly saasService: SaasService,
+    private readonly controlPlane: ControlPlaneService,
   ) {}
 
   /**
@@ -339,6 +341,11 @@ export class RegistrationService {
     // never wrote this row, so `user_organizations` held only what a one-off backfill had put
     // there and every tenant created since was invisible to the multi-tenancy that depends on it.
     await this.membershipService.grant(user.id, organization.id, manager);
+
+    // And the contract's. The company was created without a tenant, so it is a customer of its own
+    // (ADR-0005), and whoever contracted it administers that contract. It grants nothing inside
+    // the company: that is the membership above and the administrator role.
+    await this.controlPlane.recordFounder(manager, organization.id, user.id);
 
     // The country's chart of accounts and taxes — IN this transaction, awaited, and fatal on
     // failure.

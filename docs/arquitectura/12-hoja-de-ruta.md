@@ -25,7 +25,7 @@ pendientes. Las 13 críticas están resueltas.
 
 | # | Entregable | Depende de | Criterio de aceptación |
 |---|---|---|---|
-| 1.1 | Organization y Tenant (`control_plane`), migraciones M1 a M6 | PLAT-02 | Prueba de diferencia de permisos en cero; políticas RLS idénticas; alta de empresas en los 19 mercados |
+| 1.1 | Organization y Tenant (`control_plane`), migraciones M1 a M6. **M1–M3 ✅**: directorio, colocación, mudanza dentro de la celda, grupos en un tenant y `verify:tenancy-migration`; M4–M6 van con 1.4 | PLAT-02 | Prueba de diferencia de permisos en cero; políticas RLS idénticas; alta de empresas en los 19 mercados |
 | 1.2 | Puerto de identidad e IdP central OIDC en `auth.` | Decisión del proveedor de identidad | SSO entre Workspace y Retail sin cookies compartidas; MFA y passkeys; revocación propagada; RFC 9700 |
 | 1.3 | Portal Workspace (`app.`) | 1.1, 1.2, 1.4 | Organizaciones, empresas, productos, miembros, licencias, seguridad y facturación; lanzador desde el catálogo |
 | 1.4 | Catálogo de productos y módulos; licencias por organización, habilitación por empresa y capacidades por sucursal | 1.1 | El servidor niega lo no licenciado (prueba de 403 por producto); el cliente lo oculta |

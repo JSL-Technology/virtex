@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { GroupScope } from '../shared/tenancy/group-scope';
+import { ControlPlaneModule } from '../control-plane/control-plane.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { IntercompanyTransaction } from './entities/intercompany-transaction.entity';
@@ -35,6 +36,8 @@ import { ChartOfAccountsModule } from '../chart-of-accounts/chart-of-accounts.mo
     CurrenciesModule,
     ChartOfAccountsModule,
     AuthModule,
+    // GroupScope keeps a group operation within one tenant.
+    ControlPlaneModule,
   ],
   providers: [IntercompanyService, IntercompanyProcessor, GroupScope],
   controllers: [IntercompanyController],

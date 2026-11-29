@@ -18,6 +18,7 @@ import { ConsolidationMappingService } from './consolidation-mapping.service';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { ConsolidationRun } from './entities/consolidation-run.entity';
 import { GroupScope } from '../shared/tenancy/group-scope';
+import { ControlPlaneModule } from '../control-plane/control-plane.module';
 
 
 @Module({
@@ -39,6 +40,8 @@ import { GroupScope } from '../shared/tenancy/group-scope';
     FinancialReportingModule,
     CurrenciesModule,
     AuthModule,
+    // GroupScope keeps a group operation within one tenant.
+    ControlPlaneModule,
   ],
 
   providers: [ConsolidationService, ConsolidationMappingService, GroupScope],

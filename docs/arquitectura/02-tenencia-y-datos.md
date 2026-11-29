@@ -50,8 +50,15 @@ base mientras VIRTEX sea un solo despliegue, y se muda al plano de control globa
 | Membresía | `user_organizations` mezcla «pertenece» y «puede entrar» | Tres niveles separados (§5) |
 
 **Ninguna política RLS cambia.** Las 190 tablas protegidas siguen comparando `organization_id` con
-`app.current_organization`; las 31 heredadas y las 32 globales siguen clasificadas en
-`shared/tenancy/tenant-table-classification.ts`.
+`app.current_organization`; las 31 heredadas y las globales siguen clasificadas en
+`shared/tenancy/tenant-table-classification.ts`, que ahora cubre todos los esquemas de la aplicación
+(`APPLICATION_SCHEMAS`: `public` y `control_plane`). Una tabla en un esquema no declarado falla igual
+que una sin clasificar, en el arranque y en `verify:rls`.
+
+**Estado: M1–M3 hechos** (`ControlPlaneTenancy1789900000000`, módulo `control-plane`). Existen
+`control_plane.cells` (hoy una celda pool, `primary`), `subscriber_organizations`, `tenants` y
+`organization_members`, y toda empresa legal tiene su `tenant_id`. La suscripción sigue en la empresa
+hasta M4.
 
 ## 3. Aislamiento: invariantes
 
@@ -59,9 +66,9 @@ base mientras VIRTEX sea un solo despliegue, y se muda al plano de control globa
 |---|---|---|
 | T1 | Toda fila de negocio pertenece a una empresa legal, directamente (`organization_id`) o por su padre | Clasificación obligatoria de cada tabla; `verify:rls` falla la integración ante una tabla sin clasificar |
 | T2 | La política filtra por empresa legal, que es más fina que el tenant: dos tenants quedan aislados por construcción | La política `tenant_isolation` no se modifica; prueba que compara el texto de todas las políticas antes y después de cada migración de tenencia |
-| T3 | Cada empresa legal pertenece a exactamente un tenant, y no cambia de tenant por una edición | `organizations.tenant_id NOT NULL` con clave foránea y un disparador que rechaza el cambio fuera del procedimiento de mudanza (§8) |
+| T3 | Cada empresa legal pertenece a exactamente un tenant, y no cambia de tenant por una edición | **Vigente.** `organizations.tenant_id NOT NULL` con clave foránea. Disparadores: uno coloca a la empresa creada sin tenant en uno propio, uno rechaza el cambio fuera del procedimiento de mudanza y fuera de su celda, y uno elimina el tenant y el cliente que una baja o una mudanza dejan vacíos (§8) |
 | T4 | Cada petición opera en una sola empresa legal; su tenant es el de esa empresa | El guard de tenant activo resuelve la empresa (`active-tenant.guard.ts`) y, en el destino, comprueba que el tenant de la sesión coincide con el de la empresa |
-| T5 | Una operación de grupo nunca amplía una política: recorre las empresas miembro una por una, cada una en su propio contexto RLS | Contexto multiempresa (§4) |
+| T5 | Una operación de grupo nunca amplía una política: recorre las empresas miembro una por una, cada una en su propio contexto RLS | **Vigente.** `GroupScope` (§4): `confine` limita toda operación de grupo al tenant de la empresa que la pide, con persona o sin ella; `authorize` exige además el permiso en cada miembro; `read` lee cada uno en su contexto |
 | T6 | Pertenecer a una organización no da acceso a los datos de sus empresas | Tres niveles de membresía (§5); prueba de que un administrador de la organización sin acceso a una empresa lee cero filas de ella |
 | T7 | El aislamiento se prueba como lo vive producción | Verificadores vivos y pruebas como `virtex_app`, que no tiene `BYPASSRLS`; nunca solo como dueño de la base |
 
@@ -72,7 +79,8 @@ varias empresas legales. Son legítimas y deben ser explícitas:
 
 1. **Alcance.** Solo empresas del mismo tenant y de la misma organización, y solo las que el usuario
    tiene derecho a ver con el permiso que la operación pide (por ejemplo `consolidation:run` en la
-   matriz **y** lectura de estados financieros en cada filial).
+   matriz **y** lectura de estados financieros en cada filial). Un miembro de otro tenant se rechaza
+   nombrándolo (`auth.group_member_other_tenant`), aunque la persona tenga todos los permisos allí.
 2. **Ejecución.** Cada miembro se lee o escribe en su propio contexto (`runAsTenantJob(miembro)`),
    con la RLS intacta. El resultado se compone en memoria o en las tablas de la empresa que pidió la
    operación.
@@ -98,6 +106,16 @@ movimientos intercompañía (`intercompany:transact` en la empresa que los recib
 caché de identidad, 15 minutos: quien creaba una filial no podía entrar en ella. `MembershipService.grant`
 limpia esa caché al confirmarse la transacción que la concede.
 
+**Un grupo vive en un solo tenant** (`ControlPlaneService`):
+
+- una filial se crea en el tenant de su matriz, si ese tenant admite empresas;
+- vincular una empresa existente (`linkSubsidiary`) la muda al tenant del grupo junto con las que ella
+  controla. Si venía de otro cliente, eso cambia el contrato por el que se le factura, así que hace
+  falta administrar el contrato que deja (propietario o administrador de su organización), no solo la
+  empresa (`organizations.subsidiary_contract_not_administered`);
+- una empresa de otra celda no se muda con un `UPDATE`: se refiere a soporte para copiar sus datos
+  (`organizations.subsidiary_in_another_cell`).
+
 ## 5. Membresía, acceso y permisos: tres cosas distintas
 
 | Nivel | Pregunta que responde | Tabla |
@@ -108,6 +126,16 @@ limpia esa caché al confirmarse la transacción que la concede.
 
 Nada de un nivel se infiere de otro. El propietario de la organización administra el contrato; si
 además debe ver la contabilidad de una filial, se le da acceso a esa filial con un rol.
+
+Hoy el primer nivel tiene dos fuentes:
+
+- el alta registra como propietario (`OWNER`) a quien contrata la empresa, que crea su propia
+  organización (`ControlPlaneService.recordFounder`);
+- el relleno de M2 hizo propietarios a quienes administraban **todas** las empresas de cada grupo,
+  con la pertenencia vigente.
+
+`verify:tenancy-migration` prueba T6: hacer propietaria del grupo a una contadora de la matriz no
+le añade un solo permiso en ninguna empresa.
 
 ## 6. Licencias
 
@@ -143,21 +171,54 @@ nada se borra hasta que ningún código lo lee.
 
 | Paso | Cambio | Prueba de salida |
 |---|---|---|
-| M1 | Esquema `control_plane` con `subscriber_organizations`, `tenants` y `organization_members`; `organizations.tenant_id` nulable | Migración aplicada y revertida; `check:schema-drift` sin deriva |
-| M2 | Relleno: una organización y un tenant (pool) por cada grupo de `organization_subsidiaries` (componente conexo) y por cada empresa suelta; nombre del grupo, el de la matriz. Propietario de la organización: solo quien es propietario de **todas** sus empresas | Prueba de diferencia de permisos (abajo) en cero |
-| M3 | `tenant_id NOT NULL`, clave foránea y disparador que impide cambiarlo fuera del procedimiento de mudanza | Intento de cambio rechazado; `verify:rls` y `verify:rls-runtime` en verde |
+| M1 ✅ | Esquema `control_plane` con `subscriber_organizations`, `tenants` y `organization_members`; `organizations.tenant_id` nulable | Migración aplicada y revertida; `check:schema-drift` sin deriva |
+| M2 ✅ | Relleno: una organización y un tenant (pool) por cada grupo de `organization_subsidiaries` (componente conexo) y por cada empresa suelta; nombre del grupo, el de la matriz. Propietario de la organización: solo quien es propietario de **todas** sus empresas | Prueba de diferencia de permisos (abajo) en cero |
+| M3 ✅ | `tenant_id NOT NULL`, clave foránea y disparador que impide cambiarlo fuera del procedimiento de mudanza | Intento de cambio rechazado; `verify:rls` y `verify:rls-runtime` en verde |
 | M4 | Suscripciones y licencias al plano de control; las columnas de suscripción de `organizations` pasan a ser una vista derivada mientras algún código las lea | Mismos derechos efectivos por empresa antes y después |
 | M5 | El guard de licencias y el de tenant leen del plano de control; el registro de una empresa nueva crea organización, tenant y empresa en una transacción | Alta de una empresa en los 19 mercados (`verify:markets`, `verify:provisioning`) |
 | M6 | Se eliminan las columnas de suscripción de `organizations` | Ningún código las referencia; reversión probada |
 
-**Prueba de diferencia de permisos.** Antes y después de cada paso se calcula, para cada persona y
-cada empresa legal, el conjunto efectivo de (empresa, sucursal, permiso, producto). Los conjuntos
-deben ser idénticos. Una migración de tenencia que amplíe un solo permiso no se aplica. Se ejecuta
-como `virtex_app` y su resultado queda como evidencia en el commit de la migración.
+M1 a M3 van en una sola migración porque se despliegan juntos. Separados habría un momento
+confirmado con empresas sin tenant, y no se gana nada: no quita nada, así que no hay contracción
+pendiente. Sobre la base de desarrollo, 16.700 empresas quedaron en 16.691 clientes (9 grupos).
 
-**Mudanza de tenant.** Mover una empresa a otro tenant —a una celda silo, a otra región— es un
-procedimiento del plano de control: congela la empresa, copia sus filas, verifica conteos y sumas
-de control por tabla, cambia la ubicación y descongela. Nunca es un `UPDATE` de `tenant_id`.
+**Prueba de diferencia de permisos** (`verify:tenancy-migration`, en CI). Sobre una base propia con
+un escenario que ejercita cada regla:
+
+- un grupo de cuatro empresas (una con control que termina en el futuro), una ex filial y dos
+  empresas sueltas;
+- pertenencias suspendidas, un rol de plataforma, sucursales y planes.
+
+Se toma una foto de la autorización tal como la ve la aplicación, conectada como `virtex_app` y
+empresa por empresa bajo la RLS:
+
+- pertenencias, roles y asignaciones;
+- el conjunto efectivo (persona, empresa, permiso), con la regla de
+  `UserIdentityService.permissionsFor`;
+- los accesos a sucursal, el plan y sus funciones;
+- qué filas de cliente ve cada empresa;
+- además, como dueño: el texto de toda política, la RLS de cada tabla y los privilegios de
+  `virtex_app`.
+
+La foto debe ser idéntica después de cada migración de tenencia, al revertirlas y al reaplicarlas.
+Comprueba también el relleno (grupos, nombres y propietarios) y T6. Una migración que amplíe un solo
+permiso no se aplica: inyectar `reports:export` en un rol hace fallar la prueba, nombrando a las tres
+personas que lo ganarían. Las migraciones de M4 a M6 se añaden a su lista y quedan probadas igual.
+
+**Mudanza de tenant.**
+
+- **Dentro de una celda**, las filas no se mueven: es un cambio de directorio, y solo lo hace el
+  procedimiento del plano de control. Este declara en su transacción que es él
+  (`app.tenant_move`), y un disparador rechaza cualquier otro `UPDATE` de `tenant_id`.
+- **A otra celda** —una celda silo, otra región— es un procedimiento de copia: congela la empresa,
+  copia sus filas, verifica conteos y sumas de control por tabla, cambia la ubicación y descongela.
+  Nunca es un `UPDATE` de `tenant_id`, y el disparador lo impide.
+- El tenant y el cliente que una mudanza o una baja dejan vacíos se eliminan. Borrar una empresa
+  es como se atiende una solicitud de supresión, y el nombre del cliente, copiado de ella, no debe
+  sobrevivirla.
+- Las funciones que escriben el directorio corren como su dueño (`SECURITY DEFINER`, con
+  `search_path` fijo). `virtex_app` lee clientes y tenants pero no puede crearlos, cambiarlos ni
+  borrarlos por su cuenta.
 
 ## 9. Propiedad y separación lógica de los datos
 

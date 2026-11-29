@@ -54,7 +54,31 @@ describe('TenantIsolationCheck', () => {
     const query = jest
       .fn()
       .mockResolvedValueOnce([enforcing])
-      .mockResolvedValueOnce([{ table_name: 'brand_new_table' }]);
-    await expect(check(query).onApplicationBootstrap()).rejects.toThrow(/does not cover/);
+      .mockResolvedValueOnce([{ schema: 'public', table: 'brand_new_table', protected: false }]);
+    await expect(check(query).onApplicationBootstrap()).rejects.toThrow(/does not cover.*brand_new_table/);
+  });
+
+  it('takes the control plane\'s tables by their qualified names, and covers them', async () => {
+    process.env['NODE_ENV'] = 'production';
+    const controlPlane = ['cells', 'subscriber_organizations', 'tenants', 'organization_members'].map((table) => ({
+      schema: 'control_plane',
+      table,
+      protected: false,
+    }));
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([enforcing])
+      .mockResolvedValueOnce([{ schema: 'public', table: 'customers', protected: true }, ...controlPlane]);
+    await expect(check(query).onApplicationBootstrap()).resolves.toBeUndefined();
+  });
+
+  it('refuses to start in production for a table in a schema the application does not declare', async () => {
+    // Even one carrying a policy: a schema nobody declared is outside the classification entirely.
+    process.env['NODE_ENV'] = 'production';
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([enforcing])
+      .mockResolvedValueOnce([{ schema: 'finance', table: 'ledgers', protected: true }]);
+    await expect(check(query).onApplicationBootstrap()).rejects.toThrow(/does not cover.*finance\.ledgers/);
   });
 });

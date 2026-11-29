@@ -4,6 +4,7 @@ import { Plan } from '../../saas/entities/plan.entity';
 import { FiscalRegion } from '../../localization/entities/fiscal-region.entity';
 import type { LanguageCode } from '@virtex/shared/types';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
+import { Tenant } from '../../control-plane/entities/tenant.entity';
 
 @Entity('organizations')
 @Index(['taxId', 'fiscalRegionId'], { unique: true, where: '"tax_id" IS NOT NULL' })
@@ -132,6 +133,24 @@ export class Organization {
   // the same object; otherwise every `migration:generate` proposes dropping and recreating it.
   @JoinColumn({ name: 'fiscal_region_id', foreignKeyConstraintName: 'FK_organizations_fiscal_region' })
   fiscalRegion: FiscalRegion;
+
+  /**
+   * The tenant its data lives in — and through it the customer that contracts VIRTEX and the cell
+   * that hosts it (ADR-0005; docs/arquitectura/02-tenencia-y-datos.md).
+   *
+   * Never written by a `save`: the database places a company created without one in a tenant of
+   * its own (`control_plane.place_new_legal_entity`), a subsidiary is created in its parent's by
+   * saying so, and a company changes tenant only through the move procedure
+   * (`ControlPlaneService.moveLegalEntities`), which the database checks. `update: false` keeps an
+   * entity loaded from one request and edited in another from ever carrying a tenant along.
+   */
+  @Index('IDX_organizations_tenant')
+  @Column({ name: 'tenant_id', type: 'uuid', update: false })
+  tenantId: string;
+
+  @ManyToOne(() => Tenant, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'tenant_id', foreignKeyConstraintName: 'FK_organizations_tenant' })
+  tenant?: Tenant;
 
   /** The payment provider's customer this organization is billed as. */
   @Index('IDX_organizations_external_customer_id', { where: '"external_customer_id" IS NOT NULL' })

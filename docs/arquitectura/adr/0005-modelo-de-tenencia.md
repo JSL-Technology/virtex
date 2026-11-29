@@ -47,13 +47,30 @@ residencia distinta para una parte.
 ## Estado en el código
 
 Existen `organizations`, `branches`, `user_organizations`, `user_branch_access`,
-`organization_subsidiaries` y la RLS por empresa (190 tablas). No existen `control_plane`,
-Organization ni Tenant. Las operaciones de grupo pasan por `GroupScope`
-(`shared/tenancy/group-scope.ts`), que autoriza cada empresa miembro y la lee en su propio contexto
-(PLAT-02).
+`organization_subsidiaries` y la RLS por empresa (190 tablas).
+
+**M1 a M3 hechos** (`ControlPlaneTenancy1789900000000`, módulo `control-plane`):
+
+- el esquema `control_plane` con `cells`, `subscriber_organizations` (Organization), `tenants`
+  (Tenant) y `organization_members`;
+- `organizations.tenant_id` obligatorio, que la base coloca, conserva fuera del procedimiento de
+  mudanza y libera cuando un tenant queda vacío;
+- `ControlPlaneService`: filiales en el tenant de su matriz, vínculo que muda al grupo con la
+  autoridad del contrato que deja, y el fundador como propietario.
+
+Las operaciones de grupo pasan por `GroupScope` (`shared/tenancy/group-scope.ts`). Limita cada una al
+tenant de la empresa que la pide, autoriza cada empresa miembro y la lee en su propio contexto
+(PLAT-02). Las suscripciones y las licencias siguen en la empresa hasta M4.
 
 ## Cómo se verifica
 
-Prueba de diferencia de permisos en cada paso de la migración, comparación del texto de las
-políticas antes y después, `verify:rls`, `verify:rls-runtime` y una prueba de que un administrador de
-la organización sin acceso a una empresa lee cero filas de ella.
+`verify:tenancy-migration` en CI. Es la prueba de diferencia de permisos de cada migración de
+tenencia, como `virtex_app`, antes, después, al revertir y al reaplicar. Compara el texto de toda
+política, la RLS y los privilegios, y prueba T6: ser propietario de la organización no añade ningún
+permiso en ninguna empresa. Además:
+
+- `verify:rls` y el chequeo de arranque, con la clasificación extendida a todos los esquemas de la
+  aplicación;
+- `verify:rls-runtime`;
+- `control-plane.spec.ts`: los disparadores y el servicio, como dueño y como `virtex_app`;
+- `subsidiary-link.spec.ts`: mudanzas de grupo, venta de una ex filial y autoridad del contrato.

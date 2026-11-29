@@ -101,6 +101,38 @@ for (const [key, entry] of Object.entries(source)) {
 }
 
 // ---------------------------------------------------------------------------
+// 3-bis. A placeholder is written {{name}}.
+// ---------------------------------------------------------------------------
+/**
+ * Both interpolators — the server's (`i18n.service.ts`) and the client's — replace `{{name}}` and
+ * nothing else, so a value written with `{name}` passes the parity check above (all three
+ * languages agree on having no placeholder) and shows the reader a literal «{name}». Two refusals
+ * of the group operations shipped exactly like that.
+ *
+ * Keys under these prefixes are not read by either interpolator: they are handed to a library that
+ * fills them with its own template syntax, and say so here.
+ */
+const FOREIGN_TEMPLATE_PREFIXES = [
+  // `core/i18n/chart-language.ts` passes them to Highcharts' `lang` options, which interpolates
+  // `{title}` and `{#eq numPoints 1}…{/eq}` itself.
+  'charts.',
+];
+const SINGLE_BRACE = /(?<!\{)\{([A-Za-z_][\w.]*)\}(?!\})/g;
+
+for (const [key, entry] of Object.entries(source)) {
+  if (FOREIGN_TEMPLATE_PREFIXES.some((prefix) => key.startsWith(prefix))) continue;
+  for (const language of entry.literal !== undefined ? ['literal'] : LANGUAGES) {
+    const stray = [...String(entry[language] ?? '').matchAll(SINGLE_BRACE)].map((m) => m[1]);
+    if (stray.length) {
+      fail(
+        'single-brace placeholder',
+        `${key} (${language}) writes {${stray.join('}, {')}}: no interpolator reads it, so the reader sees it literally — write {{${stray[0]}}}`,
+      );
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 4. A value in the wrong language.
 // ---------------------------------------------------------------------------
 /**

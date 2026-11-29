@@ -91,6 +91,7 @@ export class ConsolidationMappingService {
   private async reachSubsidiary(parentOrganizationId: string, subsidiaryOrganizationId: string, actor: AuthenticatedUser | null): Promise<GroupMemberRef> {
     const member = await this.assertIsSubsidiaryOf(parentOrganizationId, subsidiaryOrganizationId);
     if (actor) await this.groupScope.authorize(actor, [member], [PERMISSIONS.REPORTS_VIEW_FINANCIAL]);
+    else await this.groupScope.confine(parentOrganizationId, [member]);
     return member;
   }
 

@@ -4,6 +4,7 @@ import { hasPermission } from '@virtex/shared/util-auth';
 import { AuthenticatedUser } from '../../security/principal';
 import { ForbiddenError } from '../../i18n/localized.exception';
 import { PrincipalResolverPort } from './ports/active-tenant.ports';
+import { TenantDirectoryPort } from './ports/tenant-directory.port';
 import { currentTenantStore } from './tenant-context';
 import { runAsTenantJob } from './tenant-job';
 import { isMembershipDenial } from './membership-denial';
@@ -35,11 +36,15 @@ export interface GroupMemberRef {
  *
  * ## The rule
  *
- * 1. **Authorize each member** for the person, with the permission the operation needs THERE: the
+ * 1. **Stay within one tenant** (docs/arquitectura/02 §4): every member must live in the tenant of
+ *    the company the person is acting in, which is to say under the same customer. A group's
+ *    companies are placed together, so this refuses nothing a group can legitimately do; it is what
+ *    keeps a structure stored in `organization_subsidiaries` from ever reaching across customers.
+ * 2. **Authorize each member** for the person, with the permission the operation needs THERE: the
  *    principal is resolved for that company exactly as switching to it would resolve it, so a
  *    person who could not open a subsidiary's balance sheet cannot have consolidation read it for
  *    them either.
- * 2. **Read each member in its own context**: `read`, on a connection of its own; inside the
+ * 3. **Read each member in its own context**: `read`, on a connection of its own; inside the
  *    caller's transaction, `actAsTenantWithin` (`tenant-job.ts`), which switches the transaction to
  *    the member for the work and gives it back. The policies stay exactly as they are.
  */
@@ -48,13 +53,32 @@ export class GroupScope {
   constructor(
     private readonly dataSource: DataSource,
     private readonly identity: PrincipalResolverPort,
+    private readonly directory: TenantDirectoryPort,
   ) {}
 
   /**
-   * Refuses unless `actor` may act in every member with all of `permissions`. The member the actor
-   * is acting in is judged by the principal already resolved for this request.
+   * Refuses unless every member lives in the tenant of `home`, the company the operation runs for.
+   *
+   * Every group operation passes through it, with a person or without one — a scheduled run has no
+   * actor to authorize, and still must not reach across customers. `authorize` applies it first.
+   */
+  async confine(home: string, members: readonly GroupMemberRef[]): Promise<void> {
+    const tenants = await this.directory.tenantsOf([home, ...members.map((m) => m.organizationId)]);
+    const tenant = tenants.get(home);
+    for (const member of members) {
+      if (!tenant || tenants.get(member.organizationId) !== tenant) {
+        throw new ForbiddenError('auth.group_member_other_tenant', { member: member.legalName });
+      }
+    }
+  }
+
+  /**
+   * Refuses unless every member lives in the tenant of the company `actor` is acting in (`confine`),
+   * and `actor` may act in every member with all of `permissions`. The member the actor is acting
+   * in is judged by the principal already resolved for this request.
    */
   async authorize(actor: AuthenticatedUser, members: readonly GroupMemberRef[], permissions: string[]): Promise<void> {
+    await this.confine(actor.organizationId, members);
     for (const member of members) {
       let principal: AuthenticatedUser;
       if (member.organizationId === actor.organizationId) {

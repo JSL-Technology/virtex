@@ -6,8 +6,8 @@ que llevan la política de aislamiento no aporta ninguna capacidad y arriesga la
 
 | Término | Definición | Nombre físico (esquema y código) |
 |---|---|---|
-| **Organization** | El cliente o grupo empresarial que contrata VIRTEX: firma el contrato, paga, administra miembros y productos | Nueva: `subscriber_organizations` en el esquema `control_plane` (ADR-0005). Nunca `organizations`, que ya designa a la empresa legal |
-| **Tenant** | El límite técnico de aislamiento: dónde viven los datos (celda, región), con qué nivel de aislamiento (pool, bridge, silo) y bajo qué residencia | Nueva: `control_plane.tenants` |
+| **Organization** | El cliente o grupo empresarial que contrata VIRTEX: firma el contrato, paga, administra miembros y productos | `control_plane.subscriber_organizations`, entidad `SubscriberOrganization`, con sus miembros en `control_plane.organization_members` (ADR-0005). Nunca `organizations`, que ya designa a la empresa legal. En pantalla, «organización» |
+| **Tenant** | El límite técnico de aislamiento: dónde viven los datos (celda, región), con qué nivel de aislamiento (pool, bridge, silo) y bajo qué residencia | `control_plane.tenants`, entidad `Tenant`; cada empresa legal lo nombra en `organizations.tenant_id`. En pantalla, «espacio de datos» |
 | **Legal Entity** (empresa legal) | La persona jurídica que opera: tiene identificación fiscal, libros, moneda funcional, numeración fiscal y perfil tributario | **Existente**: tabla `organizations`, entidad `Organization`, columna `organization_id` en cada tabla de negocio, cabecera `x-virtex-organization`, ajuste `app.current_organization` de la RLS. Nombre histórico; su significado es «empresa legal» |
 | **Branch** (sucursal) | Unidad operativa de una empresa legal: tienda, almacén, establecimiento, punto de emisión | Existente: `branches`, `user_branch_access` |
 | **Workspace** | El portal central (`app.virtex.com`) donde una persona ve sus organizaciones, empresas y productos | Aplicación nueva (ADR-0014). No confundir con `user_workspaces`, que guarda la disposición de pestañas de un usuario |

@@ -23,6 +23,7 @@ import { organizationTimeZone } from '../shared/fiscal-clock';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
 import { Plan } from '../saas/entities/plan.entity';
 import { PlanChangeReason } from '../saas/plan-change';
+import { ControlPlaneService } from '../control-plane/control-plane.service';
 
 @Injectable()
 export class OrganizationsService {
@@ -36,6 +37,7 @@ export class OrganizationsService {
     private readonly localizationService: LocalizationProvisioningPort,
     private readonly membershipService: MembershipService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly controlPlane: ControlPlaneService,
   ) {}
 
   async findOne(id: string): Promise<Organization> {
@@ -182,6 +184,10 @@ export class OrganizationsService {
    * into this group's statements — and unless the structure stays a tree: not the parent itself,
    * not one of its ancestors (a cycle would make every consolidation recurse), and not a company
    * another parent controls today. The plan's subsidiary quota applies, as when creating one.
+   *
+   * A group's companies share one customer and one tenant (ADR-0005), so the company linked joins
+   * the parent's, with the companies it controls — which, when it belonged to another customer, the
+   * person must administer the contract of (`ControlPlaneService.joinGroup`).
    */
   async linkSubsidiary(
     parentOrganizationId: string,
@@ -242,6 +248,8 @@ export class OrganizationsService {
       }
 
       await this.saasService.enforceLimit(manager, parentOrganizationId, SaasResource.SUBSIDIARIES);
+
+      await this.controlPlane.joinGroup(manager, parentOrganizationId, targetId, actorUserId);
 
       // The person who linked it must be able to act in it from the parent too.
       await this.membershipService.grant(actorUserId, targetId, manager);
@@ -313,6 +321,10 @@ export class OrganizationsService {
         throw new NotFoundError('organizations.parent_organization_not_found');
       }
 
+      // In the group's tenant, under the same customer: a subsidiary is a company of the group, not
+      // a customer of its own (ADR-0005). The parent's tenant must be taking companies.
+      const tenantId = await this.controlPlane.tenantForNewMemberOf(manager, parentOrganizationId);
+
       // Same rule the signup applies: one fiscal identity per market.
       const duplicate = await manager.findOne(Organization, {
         where: { taxId, fiscalRegionId: region.id },
@@ -337,6 +349,7 @@ export class OrganizationsService {
           externalCustomerId: parent.externalCustomerId,
           externalSubscriptionId: parent.externalSubscriptionId,
           timezone: parent.timezone,
+          tenantId,
         },
         manager,
       );

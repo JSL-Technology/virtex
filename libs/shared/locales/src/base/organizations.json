@@ -209,6 +209,11 @@
     "en": "A company cannot be its own subsidiary.",
     "pt": "Uma empresa não pode ser subsidiária de si mesma."
   },
+  "organizations.subsidiary_contract_not_administered": {
+    "es": "{{company}} pertenece a otra organización, y solo quien administra esa organización puede integrarla en este grupo.",
+    "en": "{{company}} belongs to another organization, and only someone who administers that organization can bring it into this group.",
+    "pt": "{{company}} pertence a outra organização, e só quem administra essa organização pode integrá-la a este grupo."
+  },
   "organizations.subsidiary_control_ends_before_acquisition": {
     "es": "El fin del control no puede ser anterior a la adquisición.",
     "en": "Control cannot end before the acquisition.",
@@ -223,6 +228,11 @@
     "es": "Indica el país de la subsidiaria con su código ISO de dos letras (por ejemplo, DO).",
     "en": "Give the subsidiary's country as its two-letter ISO code (for example, DO).",
     "pt": "Informe o país da subsidiária com o código ISO de duas letras (por exemplo, DO)."
+  },
+  "organizations.subsidiary_in_another_cell": {
+    "es": "{{company}} está alojada en otra infraestructura. Para integrarla en el grupo hay que mudar antes sus datos; pide la mudanza a soporte.",
+    "en": "{{company}} is hosted on other infrastructure. Its data has to be moved before it can join the group; ask support for the move.",
+    "pt": "{{company}} está hospedada em outra infraestrutura. Para integrá-la ao grupo, é preciso mover os dados dela antes; peça a mudança ao suporte."
   },
   "organizations.subsidiary_investment_account_not_parent": {
     "es": "La cuenta de inversión tiene que ser del plan de cuentas de la matriz.",
@@ -248,6 +258,11 @@
     "es": "La configuración fiscal de ese país no está disponible en este momento.",
     "en": "The tax configuration for that country is not available right now.",
     "pt": "A configuração fiscal desse país não está disponível no momento."
+  },
+  "organizations.tenant_not_accepting_companies": {
+    "es": "El espacio de datos de {{company}} no admite empresas en este momento: está suspendido, en mudanza o cerrado.",
+    "en": "The data space of {{company}} is not taking companies right now: it is suspended, being moved or closed.",
+    "pt": "O espaço de dados de {{company}} não aceita empresas no momento: está suspenso, em mudança ou encerrado."
   },
   "organizations.you_do_not_have_access_organization": {
     "es": "No tienes acceso a esa organización.",

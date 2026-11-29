@@ -351,6 +351,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:upgrade-path
 
+      # Una migración de tenencia (Organization → Tenant → Legal Entity, ADR-0005) no puede ampliar
+      # ni quitar un solo permiso. Sobre una base propia con grupos, pertenencias suspendidas y un
+      # rol de plataforma, compara como `virtex_app` la autorización de cada persona en cada empresa
+      # —y el texto de las políticas, la RLS y los privilegios— antes, después, al revertir y al
+      # reaplicar (docs/arquitectura/02 §8).
+      - name: npm run verify:tenancy-migration
+        if: ${{ !cancelled() }}
+        run: npm run verify:tenancy-migration
+
       # Proves the frontera entre módulos no retrocede. La auditoría de septiembre de 2026 midió
       # 1.686 violaciones (imports prohibidos, ciclos, entidades ajenas registradas, transacciones
       # compartidas); el baseline las congela y este paso falla si alguna cuenta SUBE. Bajar es

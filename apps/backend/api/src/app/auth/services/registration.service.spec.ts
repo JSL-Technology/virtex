@@ -30,6 +30,7 @@ import { ConfigService } from '@nestjs/config';
 import { UserCacheService } from '../modules/user-cache.service';
 import { expectLocalizedError } from '../../i18n/testing/expect-localized-error';
 import { SaasService } from '../../saas/saas.service';
+import { ControlPlaneService } from '../../control-plane/control-plane.service';
 
 describe('RegistrationService', () => {
   let service: RegistrationService;
@@ -133,6 +134,7 @@ describe('RegistrationService', () => {
         // just wrote stays invisible until the cache expires. Nothing here asserts on it.
         { provide: UserCacheService, useValue: { clearOrganizationMembers: jest.fn() } },
         { provide: SaasService, useValue: { applyPlan: jest.fn(async () => true) } },
+        { provide: ControlPlaneService, useValue: { recordFounder: jest.fn(async () => undefined) } },
         { provide: ConfigService, useValue: { get: jest.fn(() => false) } },
       ],
     }).compile();

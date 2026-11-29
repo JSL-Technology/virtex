@@ -79,7 +79,8 @@
     "verify:tenancy": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/cross-tenant-membership.ts",
     "verify:tenant-scope": "node tools/verify/tenant-scope-guard.mjs",
     "verify:typescript-prose": "node tools/i18n/scan-typescript-prose.mjs --list",
-    "verify:upgrade-path": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/upgrade-path.ts"
+    "verify:upgrade-path": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/upgrade-path.ts",
+    "verify:tenancy-migration": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/tenancy-migration.ts"
   },
   "private": true,
   "devDependencies": {
