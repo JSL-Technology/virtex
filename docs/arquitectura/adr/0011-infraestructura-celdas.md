@@ -1,6 +1,6 @@
 # ADR-0011 · Cloud agnóstica, IaC, plano de control y celdas
 
-**Estado:** Aceptada · 2026-11-29 (el proveedor cloud se elige con la evaluación de [00 §3](../00-linea-base.md))
+**Estado:** Aceptada · 2026-11-29 · su punto 5 lo sustituye [ADR-0020](0020-aws-proveedor-cloud.md): AWS como proveedor principal
 **Decide:** responsable del producto
 **Relacionados:** [06](../06-infraestructura-y-operacion.md), [ADR-0005](0005-modelo-de-tenencia.md), [ADR-0016](0016-confiabilidad-y-observabilidad.md)
 

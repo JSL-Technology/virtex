@@ -1,6 +1,6 @@
 # ADR-0006 · Proveedor de identidad central OIDC, sustituible
 
-**Estado:** Aceptada · 2026-11-29 (el proveedor concreto se elige con la evaluación de [00 §3](../00-linea-base.md))
+**Estado:** Aceptada · 2026-11-29 · proveedor elegido: Keycloak autogestionado ([ADR-0021](0021-keycloak-proveedor-de-identidad.md))
 **Decide:** responsable del producto
 **Relacionados:** [05](../05-seguridad-y-cumplimiento.md), [08](../08-aplicaciones-y-experiencia.md), [ADR-0007](0007-autorizacion.md)
 

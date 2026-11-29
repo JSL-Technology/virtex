@@ -76,6 +76,9 @@ servidor lo niega aunque el cliente lo pida.
 
 ## 6. Ruta de cumplimiento
 
+Programa decidido el 2026-11-29 ([ADR-0023](adr/0023-programa-de-cumplimiento.md)). Los riesgos y su
+política de aceptación están en el [registro de riesgos](14-registro-de-riesgos.md).
+
 | Etapa | Contenido | Condición |
 |---|---|---|
 | Programa de seguridad y riesgos | Políticas, inventario de activos, análisis de riesgos, registro de controles con su evidencia | Desde ya: este plan y sus puertas son parte de la evidencia |
@@ -83,7 +86,8 @@ servidor lo niega aunque el cliente lo pida.
 | ISO/IEC 27001 | Sistema de gestión de seguridad de la información certificado | Tras SOC 2 Tipo I |
 | ISO/IEC 27017 y 27018 | Controles de nube y de privacidad | Según el alcance |
 | Protección de datos por país | En República Dominicana, la Ley 172-13; GDPR si se tratan datos sujetos a ella | **Verificar con abogado local** |
-| HIPAA | Solo si VIRTEX Health trata información sanitaria protegida en EE. UU. | Fase 6 |
+| HIPAA | Solo si VIRTEX Health trata información sanitaria protegida en EE. UU., con BAA con AWS y servicios elegibles | Fase 6 |
+| Fiscal y privacidad por país | Parte de cada paquete de país: en República Dominicana, Ley 172-13, Ley 32-23 y conservación de 10 años | **Verificar con abogado y contador local** |
 
 VIRTEX no se declara certificado en nada hasta tener el informe o el certificado del auditor
 independiente (innegociable 10).

@@ -20,7 +20,7 @@ se cumple; lo que se quiera hacer distinto se propone con un ADR nuevo que reemp
 
 | Documento | Contenido |
 |---|---|
-| [00 · Línea base de decisiones](00-linea-base.md) | Decisiones, innegociables con su control y las cuatro decisiones abiertas |
+| [00 · Línea base de decisiones](00-linea-base.md) | Decisiones, innegociables con su control y las decisiones resueltas el 2026-11-29 |
 | [01 · Contexto y contenedores (C4)](01-c4-contexto-y-contenedores.md) | Niveles 1 a 3 del modelo C4: hoy y destino |
 | [02 · Tenencia y datos](02-tenencia-y-datos.md) | Organization → Tenant → Legal Entity → Branch sobre la RLS actual; licencias; migración |
 | [03 · Dominios y contextos acotados](03-dominios-y-contextos.md) | Dominios, propiedad de datos, dependencias permitidas, metas de frontera |
@@ -33,7 +33,9 @@ se cumple; lo que se quiera hacer distinto se propone con un ADR nuevo que reemp
 | [10 · APIs, integraciones y marketplace](10-apis-e-integraciones.md) | API pública versionada, OAuth, claves, webhooks firmados, SDK, gobierno de extensiones |
 | [11 · Datos, analítica e IA](11-datos-analitica-e-ia.md) | Plataforma de datos separada de la transaccional, linaje, límites de la IA |
 | [12 · Hoja de ruta](12-hoja-de-ruta.md) | Fases 0 a 7 con entregables, dependencias y criterios de aceptación |
-| [ADR](adr/README.md) | Registro de decisiones de arquitectura (ADR-0001 a ADR-0019) |
+| [13 · Evaluación de la región en AWS](13-evaluacion-region-aws.md) | `us-east-1` para República Dominicana: latencia, disponibilidad, residencia y servicios; lo que falta medir |
+| [14 · Registro de riesgos](14-registro-de-riesgos.md) | Matriz de riesgos con controles, nivel residual, tratamiento y responsable; política de aceptación |
+| [ADR](adr/README.md) | Registro de decisiones de arquitectura (ADR-0001 a ADR-0024) |
 | [Glosario](glosario.md) | Vocabulario común y su nombre físico en el código |
 
 ## Relación con otros documentos

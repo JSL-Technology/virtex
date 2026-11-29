@@ -71,8 +71,12 @@ Puerto `MessageBus` con dos operaciones (`publish`, `subscribe`) y adaptadores:
 
 | Etapa | Adaptador | Justificación |
 |---|---|---|
-| Ahora | En proceso + BullMQ sobre Redis (ya en uso) | Suficiente para un monolito; sin infraestructura nueva |
-| Cuando la carga medida lo pida | RabbitMQ, Kafka o un servicio administrado (decisión abierta, [00 §3](00-linea-base.md)) | Retención, reproceso, varios consumidores independientes, extracción de servicios |
+| Hoy | En proceso, después del commit (sin outbox) | Lo que hay; puede perder un evento si el proceso cae ([§2](#2-eventos-de-dominio-y-de-integración)) |
+| Entrega 1.6 | **RabbitMQ** ([ADR-0022](adr/0022-rabbitmq-broker-inicial.md)), en Amazon MQ salvo que una medición lo impida, con colas *quorum*, *publisher confirms* y cola de mensajes muertos | Broker inicial decidido el 2026-11-29: entrega al menos una vez desde el outbox, orden por agregado |
+| Solo con un ADR y carga medida | Kafka u otro | Retención larga, reproceso, muchos consumidores independientes |
+
+BullMQ sobre Redis sigue para los **trabajos** internos (tareas programadas, segundo plano), que no
+son eventos de integración ni sustituyen al outbox.
 
 **No se instala Kafka por anticipación.** El outbox y el puerto hacen que el cambio de broker sea un
 adaptador nuevo y una migración de consumidores, no una reescritura.

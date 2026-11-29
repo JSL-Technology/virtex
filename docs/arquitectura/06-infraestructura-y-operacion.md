@@ -1,9 +1,10 @@
 # 06 · Infraestructura y operación
 
-Decisión: [ADR-0011](adr/0011-infraestructura-celdas.md). Infraestructura cloud de nivel
-empresarial, declarativa y reproducible, preparada para varias regiones sin desplegarlas todas el
-primer día. El proveedor se elige con la evaluación de [00 §3](00-linea-base.md); hasta entonces nada
-en el código ni en la IaC común depende de uno.
+Decisiones: [ADR-0011](adr/0011-infraestructura-celdas.md) y [ADR-0020](adr/0020-aws-proveedor-cloud.md).
+Infraestructura cloud de nivel empresarial, declarativa y reproducible, preparada para varias
+regiones sin desplegarlas todas el primer día. **AWS** es el proveedor principal, con Terraform y
+portabilidad razonable: el código habla protocolos estándar y ningún SDK de AWS sale de un
+adaptador. La región inicial se fija con la evaluación de [13](13-evaluacion-region-aws.md).
 
 ## 1. Estado actual
 

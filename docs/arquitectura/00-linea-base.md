@@ -16,15 +16,15 @@ experiencia de uso, y demostrarlo con pruebas y métricas.
 | 2 | Frontend | Angular (componentes standalone, signals) | [0002](adr/0002-stack.md) |
 | 3 | Arquitectura de despliegue | Monolito modular, sin microservicios por ahora, con fronteras que permitan extraer servicios | [0003](adr/0003-monolito-modular.md) |
 | 4 | Arquitectura interna | DDD + hexagonal: módulos con propiedad de datos, contratos y dependencias explícitas | [0008](adr/0008-ddd-hexagonal-y-propiedad-de-datos.md) |
-| 5 | Comunicación interna | Llamadas tipadas + eventos de dominio; outbox transaccional para los eventos persistentes | [0009](adr/0009-integracion-interna-y-outbox.md) |
+| 5 | Comunicación interna | Llamadas tipadas + eventos de dominio; outbox transaccional para los eventos persistentes; RabbitMQ como broker inicial | [0009](adr/0009-integracion-interna-y-outbox.md), [0022](adr/0022-rabbitmq-broker-inicial.md) |
 | 6 | Base de datos | PostgreSQL como núcleo transaccional; Redis como caché; almacenamiento de objetos; analítica separada | [0004](adr/0004-datos-postgresql.md) |
 | 7 | Multi-tenancy | Organization → Tenant → Legal Entity → Branch, conservando la RLS actual | [0005](adr/0005-modelo-de-tenencia.md) |
 | 8 | Registros financieros | Inmutables una vez contabilizados; corrección por reverso o ajuste auditable | [0010](adr/0010-inmutabilidad-financiera.md) |
-| 9 | Identidad | Proveedor de identidad central con OIDC; una cuenta VIRTEX; SSO entre productos; proveedor sustituible | [0006](adr/0006-identidad-central-oidc.md) |
+| 9 | Identidad | Proveedor de identidad central con OIDC; una cuenta VIRTEX; SSO entre productos; proveedor sustituible: Keycloak autogestionado | [0006](adr/0006-identidad-central-oidc.md), [0021](adr/0021-keycloak-proveedor-de-identidad.md) |
 | 10 | Autorización | RBAC + ABAC + políticas contextuales por organización, empresa, sucursal, producto y recurso | [0007](adr/0007-autorizacion.md) |
-| 11 | Seguridad | Zero Trust (NIST SP 800-207), OWASP ASVS y API Top 10 como requisitos | [0012](adr/0012-seguridad-zero-trust.md) |
-| 12 | Infraestructura | Cloud agnóstica con IaC (Terraform), plano de control global, celdas regionales, niveles pool/bridge/silo | [0011](adr/0011-infraestructura-celdas.md) |
-| 13 | Localización | Framework internacional con paquetes de país versionados y vigencia temporal de las reglas | [0013](adr/0013-localizacion.md) |
+| 11 | Seguridad | Zero Trust (NIST SP 800-207), OWASP ASVS y API Top 10 como requisitos; programa SOC 2 e ISO 27001 | [0012](adr/0012-seguridad-zero-trust.md), [0023](adr/0023-programa-de-cumplimiento.md) |
+| 12 | Infraestructura | AWS con IaC (Terraform) y portabilidad razonable, plano de control global, celdas regionales, niveles pool/bridge/silo | [0011](adr/0011-infraestructura-celdas.md), [0020](adr/0020-aws-proveedor-cloud.md) |
+| 13 | Localización | Framework internacional con paquetes de país versionados y vigencia temporal de las reglas; portugués de Brasil | [0013](adr/0013-localizacion.md), [0024](adr/0024-portugues-de-brasil.md) |
 | 14 | Experiencia web | Aplicaciones especializadas por vertical con diseño y navegación propios sobre componentes compartidos | [0014](adr/0014-aplicaciones-por-vertical.md) |
 | 15 | Calidad | Pruebas automatizadas y controles de arquitectura; seguridad, rendimiento, integridad y recuperación como criterios de salida | [0015](adr/0015-calidad-y-criterios-de-salida.md) |
 | 16 | Disponibilidad | SLO por producto y servicio, presupuestos de error, OpenTelemetry; ningún SLA sin evidencia operativa | [0016](adr/0016-confiabilidad-y-observabilidad.md) |
@@ -50,17 +50,21 @@ fecha para tenerlo.
 | 9 | Ningún cambio de esquema se ejecuta en producción sin control de migración y compatibilidad | Migraciones versionadas; `check:schema-drift`, `verify:migration-identities`, `verify:upgrade-path` (las migraciones se aplican sobre una base con datos); reversión probada en cada bloque | Política expand/contract y verificación de compatibilidad hacia atrás para despliegues progresivos ([06 §7](06-infraestructura-y-operacion.md)) |
 | 10 | Ninguna promesa de disponibilidad, seguridad o certificación se hace sin evidencia | La cobertura por país se declara en el propio código (`markets/*/coverage`) y se muestra al alta | SLO medidos antes de anunciar disponibilidad; ninguna certificación se menciona antes del informe del auditor |
 
-## 3. Las cuatro decisiones que siguen abiertas
+## 3. Las decisiones que quedaban abiertas, resueltas (2026-11-29)
 
-No se improvisan, aunque el presupuesto no sea una restricción. Cada una se cierra con un ADR que
-registra las opciones evaluadas, las pruebas hechas y la elección.
+El responsable del producto las resolvió el 2026-11-29. Cada una tiene su ADR, que completa al que la
+había dejado abierta.
 
-| Decisión | Criterios de evaluación | Evidencia necesaria | Mientras tanto |
+| Decisión | Resolución | ADR | Lo que queda por hacer antes de aplicarla |
 |---|---|---|---|
-| **Proveedor cloud** (AWS, Azure, Google Cloud) | Regiones cerca de República Dominicana y de cada mercado objetivo; residencia de datos; PostgreSQL gestionado con recuperación puntual y réplicas entre regiones; KMS con claves por cliente; servicios de contenedores; costos a tres años por celda; soporte y contratos; certificaciones del proveedor (SOC 2, ISO 27001, ISO 27017/27018) | Prueba de concepto de una celda completa con IaC en dos proveedores; ejercicio de restauración medido; tabla de costos | La IaC se escribe con módulos por proveedor detrás de interfaces comunes ([06](06-infraestructura-y-operacion.md)); nada del código depende de un proveedor |
-| **Proveedor de identidad** (administrado o autogestionado) | Cumplimiento OIDC/OAuth 2.0 y RFC 9700; passkeys y MFA resistente al phishing; federación SAML/OIDC por cliente; SCIM; recuperación de cuentas; disponibilidad y región; personalización de la experiencia; costo por usuario activo; salida sin bloqueo (exportar identidades y credenciales) | Prueba del flujo completo (alta, SSO entre dos productos, MFA, federación de un cliente, revocación, SCIM) contra el puerto de identidad | El puerto `IdentityProvider` aísla al proveedor ([ADR-0006](adr/0006-identidad-central-oidc.md)); la autenticación actual sigue funcionando detrás de él |
-| **Motor de mensajería** (RabbitMQ, Kafka, servicio administrado) | Volumen y patrón real de eventos medidos en producción; orden por clave; retención y reproceso; operación; costo | Métricas del outbox (eventos por segundo, latencia de entrega, reintentos) durante el piloto de Retail | Outbox + entrega por las colas actuales detrás del puerto `MessageBus` ([ADR-0009](adr/0009-integracion-interna-y-outbox.md)) |
-| **Cumplimiento por país y certificaciones** | Alcance de SOC 2, ISO/IEC 27001, 27017, 27018; protección de datos de cada país (en República Dominicana, la Ley 172-13); homologaciones fiscales; HIPAA solo si VIRTEX Health trata información sanitaria protegida en EE. UU. | Definición con especialistas jurídicos, fiscales y auditores locales | Los controles técnicos se construyen y se documentan como evidencia ([05](05-seguridad-y-cumplimiento.md)); **verificar con contador o abogado local** |
+| **Proveedor cloud** | AWS como proveedor principal, Terraform y portabilidad razonable (protocolos estándar, ningún SDK fuera de los adaptadores) | [0020](adr/0020-aws-proveedor-cloud.md) | Elegir la región: `us-east-1` es la candidata para República Dominicana, pendiente de las mediciones y dictámenes de [13](13-evaluacion-region-aws.md) |
+| **Proveedor de identidad** | Keycloak autogestionado. Ningún proveedor de identidad SaaS (Okta, Auth0, Clerk…) | [0021](adr/0021-keycloak-proveedor-de-identidad.md) | Entrega 1.2: el puerto `IdentityProvider`, la migración de las cuentas y la línea base de endurecimiento |
+| **Broker de mensajería** | RabbitMQ como broker inicial, con outbox transaccional, idempotencia y el puerto `MessageBus` | [0022](adr/0022-rabbitmq-broker-inicial.md) | Entrega 1.6: `outbox_messages`, `inbox_messages`, el relay y los consumidores |
+| **Cumplimiento** | SOC 2 Type I y Type II, ISO/IEC 27001 con controles adicionales (27017, 27018), GDPR cuando corresponda, HIPAA para Health cuando aplique, y el cumplimiento fiscal y de privacidad de cada país | [0023](adr/0023-programa-de-cumplimiento.md) | La matriz de controles con evidencia ([05](05-seguridad-y-cumplimiento.md)); **verificar con abogado y contador local** lo de cada país |
+| **Portugués** | Portugués de Brasil (pt-BR) como estándar del catálogo en portugués | [0024](adr/0024-portugues-de-brasil.md) | Normalizar el catálogo (en cola) y la regla que impida su regreso |
+
+Los riesgos que estas decisiones abren o cierran están en el [registro de riesgos](14-registro-de-riesgos.md),
+con la política de aceptación que fijó el responsable del producto.
 
 ## 4. Principios que guían las decisiones futuras
 

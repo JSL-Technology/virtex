@@ -19,7 +19,7 @@ pendientes. Las 13 críticas están resueltas.
 | **PLAT-01** — el lanzador anuncia productos inexistentes | ✅ Lanzador y nombres eliminados; `verify:advertised-products` en CI | Ninguna aplicación anuncia un producto que no esté en el catálogo como desplegado y habilitado; puerta que impide URLs de producto codificadas |
 | **PLAT-02** — operaciones de grupo bajo la RLS | ✅ `GroupScope`; consolidación, mapeo e intercompañía; `verify:group-operations` como dueño y como `virtex_app` | Consolidación e intercompañía probadas como `virtex_app` con un contexto multiempresa autorizado ([02 §4](02-tenencia-y-datos.md)) |
 | **PLAT-03** — una pertenencia concedida no regía hasta que caducaba la caché | ✅ La caché de identidad se limpia al confirmarse la concesión | Quien crea una filial o acepta una invitación actúa en ella en la petición siguiente |
-| Criterios de aceptación y riesgos residuales | Este plan define los criterios ([09 §2](09-calidad-y-confiabilidad.md)) | Registro de riesgos residuales firmado por el responsable del producto |
+| Criterios de aceptación y riesgos residuales | Criterios en [09 §2](09-calidad-y-confiabilidad.md); matriz completa en [14](14-registro-de-riesgos.md), con la política de aceptación del 2026-11-29 | Ningún riesgo crítico aceptado; los altos, mitigados o aprobados expresamente; los medios y bajos, con controles, responsable y justificación |
 
 ## Fase 1 — Fundación de la plataforma
 
@@ -85,3 +85,6 @@ La fase 0 sigue en paralelo con el diseño de la fase 1. El bloque abierto es la
 fijos por factura (FINB-16, AF-5d-2), que completa el bloque de activos fijos. Después vienen
 presupuestos (FINB-22..25), intercompañía (FINB-41..45, que se cruza con PLAT-02) y el resto por
 severidad.
+
+En cola: la normalización del catálogo en portugués a pt-BR ([ADR-0024](adr/0024-portugues-de-brasil.md)),
+con la regla de `verify-catalogues` que impida el regreso de las formas de Portugal.

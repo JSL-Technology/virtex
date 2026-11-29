@@ -11,12 +11,12 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0003](0003-monolito-modular.md) | Monolito modular preparado para extraer servicios | Aceptada |
 | [ADR-0004](0004-datos-postgresql.md) | PostgreSQL como núcleo transaccional; Redis, objetos y analítica separada | Aceptada |
 | [ADR-0005](0005-modelo-de-tenencia.md) | Organization → Tenant → Legal Entity → Branch sobre la RLS actual | Aceptada |
-| [ADR-0006](0006-identidad-central-oidc.md) | Proveedor de identidad central OIDC, sustituible | Aceptada (proveedor por elegir) |
+| [ADR-0006](0006-identidad-central-oidc.md) | Proveedor de identidad central OIDC, sustituible | Aceptada (proveedor: ADR-0021) |
 | [ADR-0007](0007-autorizacion.md) | RBAC + ABAC + políticas contextuales | Aceptada |
 | [ADR-0008](0008-ddd-hexagonal-y-propiedad-de-datos.md) | DDD + arquitectura hexagonal; cada dominio es dueño de sus datos | Aceptada |
-| [ADR-0009](0009-integracion-interna-y-outbox.md) | Llamadas tipadas, eventos de dominio y outbox transaccional | Aceptada (broker por elegir) |
+| [ADR-0009](0009-integracion-interna-y-outbox.md) | Llamadas tipadas, eventos de dominio y outbox transaccional | Aceptada (broker: ADR-0022) |
 | [ADR-0010](0010-inmutabilidad-financiera.md) | Los registros financieros contabilizados son inmutables | Aceptada |
-| [ADR-0011](0011-infraestructura-celdas.md) | Cloud agnóstica, IaC, plano de control y celdas, pool/bridge/silo | Aceptada (proveedor por elegir) |
+| [ADR-0011](0011-infraestructura-celdas.md) | Cloud agnóstica, IaC, plano de control y celdas, pool/bridge/silo | Aceptada (proveedor: ADR-0020) |
 | [ADR-0012](0012-seguridad-zero-trust.md) | Seguridad Zero Trust y ruta de cumplimiento | Aceptada |
 | [ADR-0013](0013-localizacion.md) | Paquetes de país versionados, vigencia temporal y estados de madurez | Aceptada |
 | [ADR-0014](0014-aplicaciones-por-vertical.md) | Aplicaciones por vertical, subdominios y catálogo de productos | Aceptada |
@@ -25,6 +25,11 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0017](0017-api-publica-y-marketplace.md) | API pública versionada, webhooks firmados y marketplace gobernado | Aceptada |
 | [ADR-0018](0018-datos-analitica-e-ia.md) | Plataforma de datos separada y límites de la IA | Aceptada |
 | [ADR-0019](0019-mercado-y-producto-iniciales.md) | República Dominicana y VIRTEX Retail primero | Aceptada |
+| [ADR-0020](0020-aws-proveedor-cloud.md) | AWS como proveedor cloud principal, con Terraform y portabilidad razonable | Aceptada |
+| [ADR-0021](0021-keycloak-proveedor-de-identidad.md) | Keycloak autogestionado como proveedor de identidad central | Aceptada |
+| [ADR-0022](0022-rabbitmq-broker-inicial.md) | RabbitMQ como broker inicial, con outbox transaccional e idempotencia | Aceptada |
+| [ADR-0023](0023-programa-de-cumplimiento.md) | Programa de cumplimiento: SOC 2, ISO 27001 y el cumplimiento de cada país | Aceptada |
+| [ADR-0024](0024-portugues-de-brasil.md) | Portugués de Brasil (pt-BR) como estándar del catálogo en portugués | Aceptada |
 
 ## Plantilla
 
