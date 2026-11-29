@@ -1285,14 +1285,25 @@ export class JournalEntriesService {
       journalId: original.journalId,
       // The reversal is posted to the book the original was posted to.
       ledgerId: original.ledgerId,
-      currencyCode: original.currencyCode,
-      // The original's amounts are already in ledger currency; re-applying its rate would convert
-      // them twice, so the reversal is posted as a base-currency entry.
+      // In the books' currency, each line stating its own: the original's amounts are already the
+      // ledger's, and handing them back under the original's currency converted them a second time —
+      // 1 000 dollars at 58.50, 58 500 pesos, reversed as 3 422 250. Each line keeps the currency,
+      // the foreign amount and the rate it had, so a dollar bank takes the reversal of its own line
+      // and the foreign balances it carries cancel exactly, whatever the rate on the reversal's day.
+      currencyCode: undefined,
       exchangeRate: undefined,
       lines: original.lines.map((line) => ({
         accountId: line.accountId,
         debit: Number(line.credit),
         credit: Number(line.debit),
+        ...(line.currencyCode
+          ? {
+              currencyCode: line.currencyCode,
+              foreignCurrencyDebit: Number(line.foreignCurrencyCredit ?? 0),
+              foreignCurrencyCredit: Number(line.foreignCurrencyDebit ?? 0),
+              ...(line.exchangeRate !== null && line.exchangeRate !== undefined ? { exchangeRate: Number(line.exchangeRate) } : {}),
+            }
+          : {}),
         description: `${reversalWords.linePrefix}${line.description || original.description}`,
         narrative: line.description
           ? reversedLine(line.description, line.descriptionKey, line.descriptionParams)

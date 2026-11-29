@@ -39,6 +39,9 @@ describeWithDb('journal entry lines in their own currency', () => {
   let bankDop: string;
   // A currency code of its own, so the quote this suite writes is not read by another suite.
   const FOREIGN = `Q${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
+  // One of letters only, for an account locked to it: an account's currency is three letters.
+  const letter = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));
+  const LOCKED = `Q${letter()}${letter()}`;
   const DATE = '2026-06-10';
   const ACTOR = '55555555-5555-4555-8555-555555555555';
 
@@ -67,16 +70,19 @@ describeWithDb('journal entry lines in their own currency', () => {
       new AuditTrailService(dataSource.getRepository(AuditLog)),
       testExchangeRateResolver(dataSource),
     );
-    await dataSource.getRepository(ExchangeRate).save({
-      fromCurrency: FOREIGN,
-      toCurrency: 'DOP',
-      rate: 58.5,
-      date: new Date(`${DATE}T00:00:00.000Z`),
-    });
+    for (const code of [FOREIGN, LOCKED]) {
+      await dataSource.getRepository(ExchangeRate).save({
+        fromCurrency: code,
+        toCurrency: 'DOP',
+        rate: 58.5,
+        date: new Date(`${DATE}T00:00:00.000Z`),
+      });
+    }
   });
 
   afterAll(async () => {
     await dataSource?.getRepository(ExchangeRate).delete({ fromCurrency: FOREIGN });
+    await dataSource?.getRepository(ExchangeRate).delete({ fromCurrency: LOCKED });
     await dataSource?.destroy();
   });
 
@@ -177,6 +183,102 @@ describeWithDb('journal entry lines in their own currency', () => {
     });
     const revaluation = await transfer({ currencyCode: FOREIGN, foreignCurrencyDebit: 0, exchangeRate: 58.5 }, 150, true);
     expect(await usdLineOf(revaluation)).toMatchObject({ debit: 150, foreignCurrencyDebit: 0 });
+  });
+
+  /**
+   * A reversal undoes the original line by line, at the amounts it had: in the books' currency, each
+   * line stating its own. It handed the ledger amounts back under the original's currency, and the
+   * engine converted them a second time — 1 000 at 58.50, 58 500 pesos, reversed as 3 422 250 —; and
+   * a line on an account locked to a currency lost it, so the reversal could not be posted at all.
+   */
+  describe('reversed', () => {
+    let bankFx: string;
+    beforeEach(async () => {
+      bankFx = (
+        await dataSource.getRepository(Account).save(
+          dataSource.getRepository(Account).create({
+            organizationId,
+            code: '1103',
+            name: { es: 'Banco en divisa' },
+            type: AccountType.ASSET,
+            category: AccountCategory.CURRENT_ASSET,
+            nature: AccountNature.DEBIT,
+            isPostable: true,
+            isActive: true,
+            currency: LOCKED,
+            fxTreatment: 'REVALUED',
+          } as Partial<Account>),
+        )
+      ).id;
+    });
+    const linesOf = async (entryId: string) =>
+      (await dataSource.getRepository(JournalEntryLine).find({ where: { journalEntry: { id: entryId } } }))
+        .map((line) => [line.accountId === bankFx ? 'fx' : 'dop', Number(line.debit), Number(line.credit), line.currencyCode ?? null, Number(line.foreignCurrencyDebit ?? 0), Number(line.foreignCurrencyCredit ?? 0), line.exchangeRate === null || line.exchangeRate === undefined ? null : Number(line.exchangeRate)])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    const reverse = (entryId: string, reversalDate: string) =>
+      dataSource.transaction((manager) => entries.createSystemReversal(entryId, organizationId, { reversalDate, reason: 'QA reversión' }, manager));
+
+    it('an entry in a foreign currency comes back at its own amounts and rate — on a later day too', async () => {
+      const original = await dataSource.transaction((manager) =>
+        entries.createWithManager(
+          manager,
+          {
+            date: DATE,
+            description: 'Compra en divisa',
+            journalId,
+            currencyCode: LOCKED,
+            exchangeRate: 58.5,
+            lines: [
+              { accountId: bankFx, debit: 1_000, credit: 0 },
+              { accountId: bankDop, debit: 0, credit: 1_000 },
+            ],
+          } as unknown as CreateJournalEntryDto,
+          organizationId,
+          { actorUserId: ACTOR, systemReason: 'Prueba' } as never,
+        ),
+      );
+      expect(await linesOf(original.id)).toEqual([
+        ['dop', 0, 58_500, LOCKED, 0, 1_000, 58.5],
+        ['fx', 58_500, 0, LOCKED, 1_000, 0, 58.5],
+      ]);
+      // A month later, with no quote for that day: what is undone is what was done.
+      const reversal = await reverse(original.id, '2026-07-20');
+      expect(await linesOf(reversal.id)).toEqual([
+        ['dop', 58_500, 0, LOCKED, 1_000, 0, 58.5],
+        ['fx', 0, 58_500, LOCKED, 0, 1_000, 58.5],
+      ]);
+      const [{ foreign }] = await dataSource.query<Array<{ foreign: string }>>(
+        `SELECT COALESCE(SUM(l."foreign_currency_debit" - l."foreign_currency_credit"), 0)::text AS foreign
+           FROM "journal_entry_lines" l JOIN "journal_entries" e ON e."id" = l."journal_entry_id"
+          WHERE e."organization_id" = $1 AND l."account_id" = $2`,
+        [organizationId, bankFx],
+      );
+      expect(Number(foreign)).toBe(0);
+    });
+
+    it('a line in its own currency, on an account locked to it, is reversed in that currency', async () => {
+      const original = await dataSource.transaction((manager) =>
+        entries.createWithManager(
+          manager,
+          {
+            date: DATE,
+            description: 'Compra de divisa',
+            journalId,
+            lines: [
+              { accountId: bankFx, debit: 5_850, credit: 0, currencyCode: LOCKED, foreignCurrencyDebit: 100, exchangeRate: 58.5 },
+              { accountId: bankDop, debit: 0, credit: 5_850 },
+            ],
+          } as unknown as CreateJournalEntryDto,
+          organizationId,
+          { actorUserId: ACTOR, systemReason: 'Prueba' } as never,
+        ),
+      );
+      const reversal = await reverse(original.id, DATE);
+      expect(await linesOf(reversal.id)).toEqual([
+        ['dop', 5_850, 0, null, 0, 0, null],
+        ['fx', 0, 5_850, LOCKED, 0, 100, 58.5],
+      ]);
+    });
   });
 
   it('holds a line in the books currency to the same amount', async () => {
