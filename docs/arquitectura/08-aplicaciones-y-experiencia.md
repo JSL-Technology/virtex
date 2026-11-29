@@ -16,10 +16,12 @@ Hay un sistema de diseño con fichas y contraste verificados (`docs/design-syste
 `lint:design-system`, `lint:tokens`, `lint:contrast`) y accesibilidad de formularios
 (`verify:form-a11y`). No hay portal central, ni aplicaciones por vertical, ni subdominios.
 
-**Hallazgo PLAT-01 (fase 0).** `layout/main/components/app-launcher` anuncia seis productos que no
-existen (`shopfloor`, `store`, `wms`, `lunch`, `hr`, `crm` en `*.virtex.com`), con nombres de producto
-en el catálogo de textos (`apps.json`). Además nadie lo usa. Viola el innegociable 8: se elimina, y
-el lanzador del Workspace se construye sobre el catálogo de productos (§3).
+**Hallazgo PLAT-01 (fase 0, resuelto).** `layout/main/components/app-launcher` anunciaba seis
+productos que no existen (`shopfloor`, `store`, `wms`, `lunch`, `hr`, `crm` en `*.virtex.com`), con sus
+nombres en el catálogo de textos (`apps.json`), y nadie lo usaba. Violaba el innegociable 8. Se
+eliminó con sus nombres; `verify:advertised-products` impide volver a escribir una dirección de
+producto en el código de las aplicaciones. El lanzador del Workspace se construye sobre el catálogo de
+productos (§3).
 
 ## 2. La familia de aplicaciones
 
@@ -59,8 +61,8 @@ para la empresa** y **disponible** en su región (innegociable 8):
 | Localizaciones requeridas | Mercados en estado Implemented o superior |
 | URL | La del subdominio, **del catálogo**, nunca escrita en el código del cliente |
 
-Una puerta impide URLs de producto codificadas en el código de las aplicaciones: el catálogo es la
-única fuente.
+`verify:advertised-products` impide URLs de producto codificadas en el código de las aplicaciones:
+el catálogo es la única fuente.
 
 ## 4. VIRTEX Retail: lo que la experiencia exige
 

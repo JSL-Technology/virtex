@@ -18,7 +18,7 @@ pantallas funcionan o porque sus pruebas unitarias pasan.
 | Estrés | Más allá de la capacidad normal | — | Punto de saturación de una celda conocido y documentado |
 | Resiliencia | Fallos de dependencias e infraestructura | — | Caída de Redis, de la réplica, del plano de control y del IdP con el comportamiento esperado probado |
 | Recuperación | Restauración y continuidad | — | Ejercicio de restauración medido ([06 §8](06-infraestructura-y-operacion.md)) |
-| Arquitectura | Fronteras y dependencias | `verify:boundaries`, `verify:country-neutrality`, `verify:tenant-scope`, `verify:boot`, `verify:architecture-docs` | Metas por fase ([03 §5](03-dominios-y-contextos.md)) y reglas nuevas (SQL a tablas ajenas, entidades como respuesta, SDK fuera de adaptadores) |
+| Arquitectura | Fronteras y dependencias | `verify:boundaries`, `verify:country-neutrality`, `verify:tenant-scope`, `verify:boot`, `verify:architecture-docs`, `verify:advertised-products` | Metas por fase ([03 §5](03-dominios-y-contextos.md)) y reglas nuevas (SQL a tablas ajenas, entidades como respuesta, SDK fuera de adaptadores) |
 
 Ninguna prueba se desactiva para pasar la integración. Una prueba que falla se arregla o se corrige
 el código.

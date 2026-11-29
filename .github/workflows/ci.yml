@@ -387,6 +387,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:architecture-docs
 
+      # No application announces a product it does not have (innegociable 8, ADR-0014). The ERP
+      # shipped a launcher linking six `*.virtex.com` products that did not exist (PLAT-01). A
+      # product reaches a screen only from the catalog that knows it is deployed, enabled and
+      # available, so an address typed into client code fails here.
+      - name: npm run verify:advertised-products
+        if: ${{ !cancelled() }}
+        run: npm run verify:advertised-products
+
       # `config/env.validation.ts` is the complete description of what a deployment can set: the
       # name, the shape, the default, and what is refused outside development. Fourteen variables
       # were read straight from `process.env`, so the schema did not know they existed: a misspelt

@@ -27,10 +27,10 @@ en su propio terreno.
 
 ## Estado en el código
 
-`client-web` (ERP completo), `pos` y `desktop`. El lanzador anunciaba seis productos inexistentes
-(PLAT-01).
+`client-web` (ERP completo), `pos` y `desktop`. El lanzador que anunciaba seis productos
+inexistentes se eliminó (PLAT-01). No hay catálogo de productos todavía.
 
 ## Cómo se verifica
 
-Una puerta que rechaza URLs de producto codificadas en las aplicaciones y una prueba de que el
-lanzador solo muestra productos desplegados y habilitados.
+`verify:advertised-products` rechaza URLs de producto codificadas en las aplicaciones. En la fase 1,
+una prueba de que el lanzador del Workspace solo muestra productos desplegados y habilitados.
