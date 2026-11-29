@@ -12,6 +12,7 @@ import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
+import { VxDateFieldComponent } from '../../../shared/components/date';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { NotificationService } from '../../../core/services/notification';
@@ -20,6 +21,21 @@ import { FixedAsset, FixedAssetCategory, FixedAssetStatus, FixedAssetsService, h
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
 export const FIXED_ASSET_TONE: Record<FixedAssetStatus, VxTone> = { IN_USE: 'ok', SOLD: 'neutral', DISPOSED: 'neutral' };
+
+/**
+ * What a row of the register shows: on a day, what the asset stood at then and where it was; now,
+ * its figures — carried at cost less depreciation and impairment (IAS 36) while in use, nothing
+ * once it has left.
+ */
+export function figuresOf(asset: FixedAsset): { cost: number; accumulatedDepreciation: number; bookValue: number; branchId: string | null } {
+  if (asset.onDay) return asset.onDay;
+  return {
+    cost: asset.cost,
+    accumulatedDepreciation: asset.accumulatedDepreciation,
+    bookValue: asset.status === 'IN_USE' ? asset.bookValue : 0,
+    branchId: asset.branchId,
+  };
+}
 
 /**
  * The fixed-asset register (audit H-21): what the company owns, what it cost, what has been
@@ -42,6 +58,7 @@ export const FIXED_ASSET_TONE: Record<FixedAssetStatus, VxTone> = { IN_USE: 'ok'
     VxAmountComponent,
     VxBranchPickerComponent,
     VxBranchLabelComponent,
+    VxDateFieldComponent,
     HasPermissionDirective,
     RowLinkDirective,
   ],
@@ -97,20 +114,27 @@ export class FixedAssetsPage implements OnInit {
   readonly statusFilter = signal<FixedAssetStatus | ''>('IN_USE');
   readonly branchFilter = signal<string | null>(null);
   readonly categoryFilter = signal<string | null>(null);
+  /**
+   * The register on a day (FINB-16): what was held then — whatever became of it since —, at what it
+   * stood at and where it was, by its transfers. Empty: the register now.
+   */
+  readonly asOf = signal('');
   /** The categories the register can be narrowed by: every one, the inactive too. */
   readonly categories = signal<FixedAssetCategory[]>([]);
   readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
 
   /** The register's totals on this page: what the visible assets cost and are carried at. */
   readonly totals = computed(() => {
-    const cents = (pick: (asset: FixedAsset) => number) =>
-      this.rows().reduce((sum, asset) => sum + Math.round(pick(asset) * 100), 0) / 100;
+    const cents = (pick: (asset: ReturnType<typeof figuresOf>) => number) =>
+      this.rows().reduce((sum, asset) => sum + Math.round(pick(figuresOf(asset)) * 100), 0) / 100;
     return {
-      cost: cents((asset) => asset.cost),
-      accumulated: cents((asset) => asset.accumulatedDepreciation),
-      book: cents((asset) => asset.status === 'IN_USE' ? asset.cost - asset.accumulatedDepreciation : 0),
+      cost: cents((figures) => figures.cost),
+      accumulated: cents((figures) => figures.accumulatedDepreciation),
+      book: cents((figures) => figures.bookValue),
     };
   });
+
+  protected readonly figuresOf = figuresOf;
 
   ngOnInit(): void {
     this.assets.listCategories(true).subscribe({ next: (categories) => this.categories.set(categories), error: () => this.categories.set([]) });
@@ -122,10 +146,12 @@ export class FixedAssetsPage implements OnInit {
     this.error.set(null);
     this.assets
       .list({
-        status: this.statusFilter() || null,
+        // On a day, what was held then defines the list: its status now does not narrow it.
+        status: this.asOf() ? null : this.statusFilter() || null,
         search: this.search().trim() || null,
         branchId: this.branchFilter(),
         categoryId: this.categoryFilter(),
+        asOf: this.asOf() || null,
         page: this.page(),
         pageSize: this.pageSize(),
       })

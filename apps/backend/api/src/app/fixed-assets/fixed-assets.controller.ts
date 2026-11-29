@@ -5,6 +5,7 @@ import { DepreciationService } from './depreciation.service';
 import { FixedAssetCategoriesService } from './fixed-asset-categories.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
 import { FixedAssetEventsService } from './fixed-asset-events.service';
+import { assertMayHandleEvent } from './fixed-asset-event-permissions';
 import { TaxBookService } from './tax-book.service';
 import { resolvePaging } from '../common/pagination';
 import { DepreciationRunTrigger } from './entities/fixed-asset-depreciation-run.entity';
@@ -199,6 +200,8 @@ export class FixedAssetsController {
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.FIXED_ASSETS_MANAGE)
   previewEvent(@Param('id', UuidParamPipe) id: string, @Body() dto: RecordFixedAssetEventDto, @CurrentUser() user: AuthenticatedUser) {
+    // A part leaving is a disposal: managing the register is not enough (FINB-16).
+    assertMayHandleEvent(dto.type, user);
     return this.events.preview(id, dto, user.organizationId);
   }
 
@@ -206,6 +209,7 @@ export class FixedAssetsController {
   @Idempotent()
   @HasPermission(PERMISSIONS.FIXED_ASSETS_MANAGE)
   recordEvent(@Param('id', UuidParamPipe) id: string, @Body() dto: RecordFixedAssetEventDto, @CurrentUser() user: AuthenticatedUser) {
+    assertMayHandleEvent(dto.type, user);
     return this.events.record(id, dto, user.organizationId, user.id);
   }
 
@@ -214,12 +218,15 @@ export class FixedAssetsController {
   @Idempotent()
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.FIXED_ASSETS_MANAGE)
-  voidEvent(
+  async voidEvent(
     @Param('id', UuidParamPipe) id: string,
     @Param('eventId', UuidParamPipe) eventId: string,
     @Body() dto: VoidFixedAssetEventDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
+    // Voiding a part's leaving takes it back into the books: the same permission it took. An
+    // event's type never changes, so asking it first decides nothing the void could contradict.
+    assertMayHandleEvent(await this.events.typeOf(id, eventId, user.organizationId), user);
     return this.events.void(id, eventId, dto.reason, user.organizationId, user.id);
   }
 

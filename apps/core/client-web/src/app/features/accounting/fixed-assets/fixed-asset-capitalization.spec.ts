@@ -46,6 +46,7 @@ describe('fixed-asset capitalization', () => {
     acquisitionDate: '2026-01-15',
     inServiceDate: '2026-01-15',
     cost: 7_000,
+    quantity: 1,
     residualValue: 0,
     usefulLifeMonths: 60,
     depreciationMethod: 'STRAIGHT_LINE',

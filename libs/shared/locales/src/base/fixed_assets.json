@@ -39,6 +39,11 @@
     "en": "Asset {{number}} has been retired and cannot be changed.",
     "pt": "O ativo {{number}} já foi baixado e não pode ser alterado."
   },
+  "fixed_assets.branch_changes_by_transfer": {
+    "es": "{{number}} ya está en los libros: cambia de sucursal con un traslado, que guarda la fecha y el motivo.",
+    "en": "{{number}} is already in the books: it changes branch by a transfer, which keeps the date and the reason.",
+    "pt": "{{number}} já está nos livros: muda de filial com uma transferência, que guarda a data e o motivo."
+  },
   "fixed_assets.branch_not_found": {
     "es": "La sucursal indicada no existe o está inactiva.",
     "en": "The branch named does not exist or is inactive.",
@@ -1025,9 +1030,9 @@
     "pt": "Valor justo: {{amount}}"
   },
   "fixed_assets.events.history_empty": {
-    "es": "Sin mejoras ni deterioros desde el alta.",
-    "en": "No additions or impairments since it was registered.",
-    "pt": "Sem melhorias nem perdas desde a entrada."
+    "es": "Sin eventos desde el alta: ni mejoras, deterioros o revaluaciones, ni bajas parciales o traslados.",
+    "en": "No events since it was registered: no additions, impairments or revaluations, no partial disposals or transfers.",
+    "pt": "Sem eventos desde a entrada: nem melhorias, perdas ou reavaliações, nem baixas parciais ou transferências."
   },
   "fixed_assets.events.history_title": {
     "es": "Historia del valor",
@@ -1063,6 +1068,101 @@
     "es": "Lleva {{elapsed}} meses de servicio.",
     "en": "It has {{elapsed}} months of service.",
     "pt": "Tem {{elapsed}} meses de serviço."
+  },
+  "fixed_assets.events.no_branch": {
+    "es": "sin sucursal",
+    "en": "no branch",
+    "pt": "sem filial"
+  },
+  "fixed_assets.events.part_carrying": {
+    "es": "Valor en libros de la parte",
+    "en": "The part's carrying amount",
+    "pt": "Valor contábil da parte"
+  },
+  "fixed_assets.events.part_charge": {
+    "es": "Depreciación de sus últimos días",
+    "en": "Depreciation for its last days",
+    "pt": "Depreciação dos seus últimos dias"
+  },
+  "fixed_assets.events.part_cost": {
+    "es": "Costo de la parte",
+    "en": "The part's cost",
+    "pt": "Custo da parte"
+  },
+  "fixed_assets.events.part_cost_hint": {
+    "es": "Del costo del activo ({{cost}}). Si no se conoce, el costo de reponerla sirve de indicio (NIC 16.70).",
+    "en": "Of the asset's cost ({{cost}}). When it is not known, the cost of replacing it is an indication of it (IAS 16.70).",
+    "pt": "Do custo do ativo ({{cost}}). Se não for conhecido, o custo de repô-la serve de indício (IAS 16.70)."
+  },
+  "fixed_assets.events.part_gain_short": {
+    "es": "producto {{proceedsAmount}}, ganancia {{resultAmount}}",
+    "en": "proceeds {{proceedsAmount}}, gain {{resultAmount}}",
+    "pt": "venda {{proceedsAmount}}, ganho {{resultAmount}}"
+  },
+  "fixed_assets.events.part_leaving": {
+    "es": "Parte que sale",
+    "en": "Share leaving",
+    "pt": "Parte que sai"
+  },
+  "fixed_assets.events.part_loss_short": {
+    "es": "producto {{proceedsAmount}}, pérdida {{resultAmount}}",
+    "en": "proceeds {{proceedsAmount}}, loss {{resultAmount}}",
+    "pt": "venda {{proceedsAmount}}, perda {{resultAmount}}"
+  },
+  "fixed_assets.events.part_measure": {
+    "es": "Qué parte sale",
+    "en": "Which part leaves",
+    "pt": "Que parte sai"
+  },
+  "fixed_assets.events.part_measures.cost": {
+    "es": "Por el costo de la parte",
+    "en": "By the part's cost",
+    "pt": "Pelo custo da parte"
+  },
+  "fixed_assets.events.part_measures.share": {
+    "es": "Por porcentaje del activo",
+    "en": "As a share of the asset",
+    "pt": "Por porcentagem do ativo"
+  },
+  "fixed_assets.events.part_measures.units": {
+    "es": "Por unidades",
+    "en": "By units",
+    "pt": "Por unidades"
+  },
+  "fixed_assets.events.part_proceeds": {
+    "es": "Producto de la venta",
+    "en": "Sale proceeds",
+    "pt": "Valor da venda"
+  },
+  "fixed_assets.events.part_result_hint": {
+    "es": "Al revisar o guardar se calcula si la parte sale con ganancia o con pérdida, y se pide la cuenta que hace falta.",
+    "en": "Previewing or saving works out whether the part leaves at a gain or a loss, and asks for the account it needs.",
+    "pt": "Ao revisar ou salvar, calcula-se se a parte sai com ganho ou com perda, e pede-se a conta necessária."
+  },
+  "fixed_assets.events.part_share": {
+    "es": "Porcentaje que sale",
+    "en": "Share leaving (%)",
+    "pt": "Porcentagem que sai"
+  },
+  "fixed_assets.events.part_share_hint": {
+    "es": "Del costo, la depreciación y el deterioro del activo: 25 para una cuarta parte.",
+    "en": "Of the asset's cost, depreciation and impairment: 25 for a quarter.",
+    "pt": "Do custo, da depreciação e da perda do ativo: 25 para uma quarta parte."
+  },
+  "fixed_assets.events.part_surplus_realized": {
+    "es": "Superávit realizado a ganancias acumuladas",
+    "en": "Surplus realized to retained earnings",
+    "pt": "Reserva realizada para lucros acumulados"
+  },
+  "fixed_assets.events.part_units": {
+    "es": "Unidades que salen",
+    "en": "Units leaving",
+    "pt": "Unidades que saem"
+  },
+  "fixed_assets.events.part_units_hint": {
+    "es": "De las {{quantity}} que agrupa el activo; todas juntas son una baja.",
+    "en": "Of the {{quantity}} the asset groups; all of them are a disposal.",
+    "pt": "Das {{quantity}} que o ativo agrupa; todas juntas são uma baixa."
   },
   "fixed_assets.events.preview": {
     "es": "Calcular",
@@ -1104,6 +1204,11 @@
     "en": "Record an impairment",
     "pt": "Registrar perda"
   },
+  "fixed_assets.events.record_partial_disposal": {
+    "es": "Baja parcial",
+    "en": "Dispose of a part",
+    "pt": "Baixa parcial"
+  },
   "fixed_assets.events.record_revaluation": {
     "es": "Revaluar",
     "en": "Revalue",
@@ -1113,6 +1218,11 @@
     "es": "Revertir deterioro",
     "en": "Reverse the impairment",
     "pt": "Reverter a perda"
+  },
+  "fixed_assets.events.record_transfer": {
+    "es": "Trasladar",
+    "en": "Transfer",
+    "pt": "Transferir"
   },
   "fixed_assets.events.recorded_amount": {
     "es": "Importe",
@@ -1224,10 +1334,20 @@
     "en": "The carrying amount goes back up, never above what the asset would carry had it never been impaired.",
     "pt": "O valor contábil sobe, nunca acima do que o ativo valeria sem a perda."
   },
+  "fixed_assets.events.subtitle.partial_disposal": {
+    "es": "Una parte del activo se vende o se desecha: salen su parte del costo, de la depreciación y del deterioro, y lo que queda se sigue depreciando como estaba (NIC 16.67-72).",
+    "en": "Part of the asset is sold or scrapped: its share of the cost, the depreciation and the impairment leaves, and what stays is depreciated as it was (IAS 16.67-72).",
+    "pt": "Uma parte do ativo é vendida ou descartada: saem sua parte do custo, da depreciação e da perda, e o que fica continua sendo depreciado como estava (IAS 16.67-72)."
+  },
   "fixed_assets.events.subtitle.revaluation": {
     "es": "El activo pasa a su valor razonable: la depreciación y el deterioro se eliminan contra el costo, y el cambio va al superávit o a resultados según la NIC 16.39-40.",
     "en": "The asset is carried at its fair value: its depreciation and impairment are eliminated against its cost, and the change goes to the surplus or to profit or loss as IAS 16.39-40 says.",
     "pt": "O ativo passa ao seu valor justo: a depreciação e a perda são eliminadas contra o custo, e a mudança vai à reserva ou ao resultado conforme a IAS 16.39-40."
+  },
+  "fixed_assets.events.subtitle.transfer": {
+    "es": "El activo pasa a otra sucursal desde una fecha. No registra asiento: queda en su historia.",
+    "en": "The asset moves to another branch from a date. It posts no entry: it stays in its history.",
+    "pt": "O ativo passa para outra filial a partir de uma data. Não gera lançamento: fica no seu histórico."
   },
   "fixed_assets.events.surplus_after": {
     "es": "Superávit después",
@@ -1249,10 +1369,20 @@
     "en": "Reverse an impairment",
     "pt": "Reverter perda por redução"
   },
+  "fixed_assets.events.title.partial_disposal": {
+    "es": "Dar de baja una parte",
+    "en": "Dispose of a part",
+    "pt": "Dar baixa de uma parte"
+  },
   "fixed_assets.events.title.revaluation": {
     "es": "Revaluar",
     "en": "Revalue",
     "pt": "Reavaliar"
+  },
+  "fixed_assets.events.title.transfer": {
+    "es": "Trasladar a otra sucursal",
+    "en": "Transfer to another branch",
+    "pt": "Transferir para outra filial"
   },
   "fixed_assets.events.to_result": {
     "es": "A resultados",
@@ -1263,6 +1393,21 @@
     "es": "Al superávit",
     "en": "To the surplus",
     "pt": "À reserva"
+  },
+  "fixed_assets.events.transfer_from": {
+    "es": "Sucursal actual:",
+    "en": "Current branch:",
+    "pt": "Filial atual:"
+  },
+  "fixed_assets.events.transfer_hint": {
+    "es": "El traslado no registra asiento: el mayor no lleva sucursal por línea. Cambia la sucursal del activo desde su fecha y queda en su historia; puede caer en un mes ya depreciado, pero no antes del último evento del activo.",
+    "en": "A transfer posts no entry: the ledger keeps no branch on its lines. It changes the asset's branch from its date and stays in its history; it may fall in a month already depreciated, but not before the asset's latest event.",
+    "pt": "A transferência não gera lançamento: o razão não leva filial por linha. Muda a filial do ativo a partir da sua data e fica no seu histórico; pode cair num mês já depreciado, mas não antes do último evento do ativo."
+  },
+  "fixed_assets.events.transfer_to": {
+    "es": "Sucursal de destino",
+    "en": "Destination branch",
+    "pt": "Filial de destino"
   },
   "fixed_assets.events.type": {
     "es": "Evento",
@@ -1284,10 +1429,35 @@
     "en": "Impairment reversal",
     "pt": "Reversão da perda"
   },
+  "fixed_assets.events.types.partial_disposal": {
+    "es": "Baja parcial",
+    "en": "Partial disposal",
+    "pt": "Baixa parcial"
+  },
   "fixed_assets.events.types.revaluation": {
     "es": "Revaluación",
     "en": "Revaluation",
     "pt": "Reavaliação"
+  },
+  "fixed_assets.events.types.transfer": {
+    "es": "Traslado",
+    "en": "Transfer",
+    "pt": "Transferência"
+  },
+  "fixed_assets.events.units_left": {
+    "es": "quedan {{quantity}} unidades",
+    "en": "{{quantity}} units stay",
+    "pt": "ficam {{quantity}} unidades"
+  },
+  "fixed_assets.events.units_now": {
+    "es": "Agrupa {{quantity}} unidades.",
+    "en": "It groups {{quantity}} units.",
+    "pt": "Agrupa {{quantity}} unidades."
+  },
+  "fixed_assets.events.units_short": {
+    "es": "{{partQuantity}} de {{ofQuantity}} unidades",
+    "en": "{{partQuantity}} of {{ofQuantity}} units",
+    "pt": "{{partQuantity}} de {{ofQuantity}} unidades"
   },
   "fixed_assets.events.valuer": {
     "es": "Tasador",
@@ -1323,6 +1493,11 @@
     "es": "Anular el evento",
     "en": "Void the event",
     "pt": "Anular o evento"
+  },
+  "fixed_assets.events.void_transfer_message": {
+    "es": "El traslado del {{date}} se anulará y el activo volverá a la sucursal de donde salió. ¿Por qué se anula?",
+    "en": "The transfer of {{date}} will be voided and the asset will go back to the branch it came from. Why is it voided?",
+    "pt": "A transferência de {{date}} será anulada e o ativo voltará à filial de onde saiu. Por que se anula?"
   },
   "fixed_assets.events.voided": {
     "es": "Anulado el {{date}}: {{reason}}",
@@ -1529,6 +1704,16 @@
     "en": "The opening accumulated depreciation exceeds the depreciable amount.",
     "pt": "A depreciação acumulada inicial supera o valor depreciável."
   },
+  "fixed_assets.form.quantity": {
+    "es": "Unidades",
+    "en": "Units",
+    "pt": "Unidades"
+  },
+  "fixed_assets.form.quantity_hint": {
+    "es": "Las unidades que agrupa el activo —100 sillas compradas juntas—, para dar de baja una parte por unidades. Una para un bien único.",
+    "en": "The units the asset groups — 100 chairs bought together —, so a part of it can leave by units. One for a single item.",
+    "pt": "As unidades que o ativo agrupa — 100 cadeiras compradas juntas —, para dar baixa de uma parte por unidades. Uma para um bem único."
+  },
   "fixed_assets.form.residual_value": {
     "es": "Valor residual",
     "en": "Residual value",
@@ -1734,6 +1919,16 @@
     "en": "All",
     "pt": "Todos"
   },
+  "fixed_assets.page.as_of": {
+    "es": "Al día",
+    "en": "As of",
+    "pt": "Na data"
+  },
+  "fixed_assets.page.as_of_hint": {
+    "es": "El registro al {{date}}: lo que se tenía ese día —aunque después se vendiera o se diera de baja—, con su costo, su depreciación y su valor en libros de entonces, y la sucursal donde estaba.",
+    "en": "The register on {{date}}: what was held that day — even if sold or scrapped since —, at its cost, depreciation and carrying amount then, and at the branch it was at.",
+    "pt": "O registro em {{date}}: o que se tinha nesse dia — ainda que depois vendido ou baixado —, com seu custo, sua depreciação e seu valor contábil de então, e a filial onde estava."
+  },
   "fixed_assets.page.book_value": {
     "es": "Valor en libros",
     "en": "Book value",
@@ -1848,6 +2043,31 @@
     "es": "Activos fijos",
     "en": "Fixed assets",
     "pt": "Ativos imobilizados"
+  },
+  "fixed_assets.partial_disposal_cost_invalid": {
+    "es": "El costo de la parte debe ser mayor que cero y menor que el costo del activo ({{cost}}); todo el costo es una baja.",
+    "en": "The part's cost must be above zero and below the asset's cost ({{cost}}); all of it is a disposal.",
+    "pt": "O custo da parte deve ser maior que zero e menor que o custo do ativo ({{cost}}); todo o custo é uma baixa."
+  },
+  "fixed_assets.partial_disposal_fraction_invalid": {
+    "es": "La parte que sale debe ser más de cero y menos del total del activo.",
+    "en": "The part leaving must be more than nothing and less than the whole asset.",
+    "pt": "A parte que sai deve ser mais de zero e menos que o total do ativo."
+  },
+  "fixed_assets.partial_disposal_measure_required": {
+    "es": "Indica qué parte sale, de una sola manera: unidades, costo de la parte o porcentaje del activo.",
+    "en": "State which part leaves, one way only: units, the part's cost, or a share of the asset.",
+    "pt": "Informe qual parte sai, de uma só forma: unidades, custo da parte ou percentual do ativo."
+  },
+  "fixed_assets.partial_disposal_proceeds_invalid": {
+    "es": "El importe de la venta de la parte no puede ser negativo.",
+    "en": "What the part was sold for cannot be negative.",
+    "pt": "O valor da venda da parte não pode ser negativo."
+  },
+  "fixed_assets.partial_disposal_units_invalid": {
+    "es": "Las unidades que salen deben ser más de cero y menos de las {{quantity}} que agrupa el activo; todas juntas son una baja.",
+    "en": "The units leaving must be more than none and fewer than the {{quantity}} the asset groups; all of them are a disposal.",
+    "pt": "As unidades que saem devem ser mais de zero e menos que as {{quantity}} que o ativo agrupa; todas juntas são uma baixa."
   },
   "fixed_assets.proceeds_account_required": {
     "es": "Indica la cuenta donde entra el importe de la venta.",
@@ -2844,6 +3064,11 @@
     "en": "Period: {{from}} to {{to}}",
     "pt": "Período: {{from}} a {{to}}"
   },
+  "fixed_assets.tax_report.retired": {
+    "es": "Retirado con bajas parciales",
+    "en": "Retired with partial disposals",
+    "pt": "Retirado com baixas parciais"
+  },
   "fixed_assets.tax_report.subtitle": {
     "es": "La deducción del período por activo y por categoría fiscal, lo que queda por deducir y la diferencia con los libros.",
     "en": "The period's deduction by asset and by tax category, what is left to deduct and the difference against the books.",
@@ -2863,6 +3088,16 @@
     "es": "Totales",
     "en": "Totals",
     "pt": "Totais"
+  },
+  "fixed_assets.transfer_before_latest_event": {
+    "es": "El traslado va después del último evento del activo ({{date}}): su historia se lee en orden.",
+    "en": "The transfer comes after the asset's latest event ({{date}}): its history reads in order.",
+    "pt": "A transferência vem depois do último evento do ativo ({{date}}): sua história se lê em ordem."
+  },
+  "fixed_assets.transfer_same_branch": {
+    "es": "El activo ya está en esa sucursal.",
+    "en": "The asset is already at that branch.",
+    "pt": "O ativo já está nessa filial."
   },
   "fixed_assets.useful_life_required": {
     "es": "Indica la vida útil, o elige una categoría que la tenga.",

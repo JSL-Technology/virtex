@@ -12,9 +12,21 @@
   <div class="form-body" [formGroup]="form">
     @if (asset(); as doc) {
       <p class="form-hint" role="status">
-        {{ 'fixed_assets.events.carrying_now' | translate: ({ value: carrying() } | vxParams) }}
-        @if (revalued()) {
-          {{ 'fixed_assets.events.revalued_note' | translate: ({ date: doc.revaluedOn, value: doc.revaluationSurplus } | vxParams) }}
+        @if (type() === 'TRANSFER') {
+          {{ 'fixed_assets.events.transfer_from' | translate }}
+          @if (doc.branchId) {
+            <vx-branch-label [branchId]="doc.branchId" />
+          } @else {
+            {{ 'fixed_assets.events.no_branch' | translate }}
+          }
+        } @else {
+          {{ 'fixed_assets.events.carrying_now' | translate: ({ value: carrying() } | vxParams) }}
+          @if (type() === 'PARTIAL_DISPOSAL' && quantity() > 1) {
+            {{ 'fixed_assets.events.units_now' | translate: ({ quantity: quantity() } | vxParams) }}
+          }
+          @if (revalued()) {
+            {{ 'fixed_assets.events.revalued_note' | translate: ({ date: doc.revaluedOn, value: doc.revaluationSurplus } | vxParams) }}
+          }
         }
       </p>
     }
@@ -42,6 +54,73 @@
               <input type="checkbox" formControlName="addToTaxBasis" />
               {{ 'fixed_assets.events.add_to_tax_basis' | translate }}
             </label>
+          }
+        } @else if (type() === 'TRANSFER') {
+          <vx-branch-picker class="field" inputId="fae-to-branch" formControlName="toBranchId" [optional]="true" labelKey="fixed_assets.events.transfer_to" />
+          <p class="form-hint field--wide">{{ 'fixed_assets.events.transfer_hint' | translate }}</p>
+        } @else if (type() === 'PARTIAL_DISPOSAL') {
+          <label class="field" for="fae-measure">
+            <span>{{ 'fixed_assets.events.part_measure' | translate }}</span>
+            <select id="fae-measure" formControlName="partMeasure">
+              @for (measure of partMeasures(); track measure) {
+                <option [value]="measure">{{ 'fixed_assets.events.part_measures.' + measure | translate }}</option>
+              }
+            </select>
+          </label>
+          @switch (form.controls.partMeasure.value) {
+            @case ('units') {
+              <label class="field" for="fae-units">
+                <span>{{ 'fixed_assets.events.part_units' | translate }} <span aria-hidden="true">*</span></span>
+                <input id="fae-units" type="number" min="0.0001" step="any" formControlName="units" />
+                <small class="form-hint">{{ 'fixed_assets.events.part_units_hint' | translate: ({ quantity: quantity() } | vxParams) }}</small>
+              </label>
+            }
+            @case ('cost') {
+              <label class="field" for="fae-part-cost">
+                <span>{{ 'fixed_assets.events.part_cost' | translate }} <span aria-hidden="true">*</span></span>
+                <input id="fae-part-cost" type="number" min="0.01" step="0.01" formControlName="costPortion" />
+                <small class="form-hint">{{ 'fixed_assets.events.part_cost_hint' | translate: ({ cost: asset()?.cost ?? 0 } | vxParams) }}</small>
+              </label>
+            }
+            @case ('share') {
+              <label class="field" for="fae-part-share">
+                <span>{{ 'fixed_assets.events.part_share' | translate }} <span aria-hidden="true">*</span></span>
+                <input id="fae-part-share" type="number" min="0.000001" max="99.999999" step="any" formControlName="sharePercent" />
+                <small class="form-hint">{{ 'fixed_assets.events.part_share_hint' | translate }}</small>
+              </label>
+            }
+          }
+          <label class="field" for="fae-proceeds">
+            <span>{{ 'fixed_assets.events.part_proceeds' | translate }}</span>
+            <input id="fae-proceeds" type="number" min="0" step="0.01" formControlName="proceeds" />
+            <small class="form-hint">{{ 'fixed_assets.dispose.price_hint' | translate }}</small>
+          </label>
+          @if (proceedsGiven()) {
+            <label class="field field--wide" for="fae-cash">
+              <span>{{ 'fixed_assets.dispose.proceeds_account' | translate }} <span aria-hidden="true">*</span></span>
+              <vx-select inputId="fae-cash" formControlName="cashAccountId" [search]="searchProceeds"
+                         [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                         placeholderKey="fixed_assets.form.select_account" />
+            </label>
+          }
+          @if (assessment(); as result) {
+            @if (result.resultChange > 0) {
+              <label class="field field--wide" for="fae-gain">
+                <span>{{ 'fixed_assets.dispose.gain_account' | translate }} <span aria-hidden="true">*</span></span>
+                <vx-select inputId="fae-gain" formControlName="gainAccountId" [search]="searchGain"
+                           [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                           placeholderKey="fixed_assets.form.select_account" />
+              </label>
+            } @else if (result.resultChange < 0) {
+              <label class="field field--wide" for="fae-loss">
+                <span>{{ 'fixed_assets.dispose.loss_account' | translate }} <span aria-hidden="true">*</span></span>
+                <vx-select inputId="fae-loss" formControlName="lossAccountId" [search]="searchLoss"
+                           [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                           placeholderKey="fixed_assets.form.select_account" />
+              </label>
+            }
+          } @else {
+            <p class="form-hint field--wide">{{ 'fixed_assets.events.part_result_hint' | translate }}</p>
           }
         } @else if (type() === 'REVALUATION') {
           <label class="field" for="fae-fair-value">
@@ -120,63 +199,115 @@
       </section>
     }
 
-    <section class="form-section">
-      <h2 class="form-section-title">{{ 'fixed_assets.events.preview_title' | translate }}</h2>
-      <button type="button" class="secondary-button" [disabled]="previewing()" (click)="preview()">
-        {{ (previewing() ? 'fixed_assets.events.previewing' : 'fixed_assets.events.preview') | translate }}
-      </button>
-      @if (assessment(); as result) {
-        <dl class="doc-facts" role="status">
-          <div>
-            <dt>{{ 'fixed_assets.events.carrying_before' | translate }}</dt>
-            <dd><vx-amount [value]="result.carryingBefore" /></dd>
-          </div>
-          <div>
-            <dt>{{ (result.type === 'REVALUATION' ? 'fixed_assets.events.revaluation_change' : 'fixed_assets.events.recorded_amount') | translate }}</dt>
-            <dd><strong><vx-amount [value]="result.type === 'REVALUATION' ? result.surplusChange + result.resultChange : result.amount" /></strong></dd>
-          </div>
-          <div>
-            <dt>{{ 'fixed_assets.events.carrying_after' | translate }}</dt>
-            <dd><vx-amount [value]="result.carryingAfter" /></dd>
-          </div>
-          @if (result.carryingWithoutImpairment !== null) {
-            <div>
-              <dt>{{ 'fixed_assets.events.without_impairment' | translate }}</dt>
-              <dd><vx-amount [value]="result.carryingWithoutImpairment" /></dd>
-            </div>
+    @if (type() !== 'TRANSFER') {
+      <section class="form-section">
+        <h2 class="form-section-title">{{ 'fixed_assets.events.preview_title' | translate }}</h2>
+        <button type="button" class="secondary-button" [disabled]="previewing()" (click)="preview()">
+          {{ (previewing() ? 'fixed_assets.events.previewing' : 'fixed_assets.events.preview') | translate }}
+        </button>
+        @if (assessment(); as result) {
+          @if (result.type === 'PARTIAL_DISPOSAL') {
+            <dl class="doc-facts" role="status">
+              <div>
+                <dt>{{ 'fixed_assets.events.carrying_before' | translate }}</dt>
+                <dd><vx-amount [value]="result.carryingBefore" /></dd>
+              </div>
+              <div>
+                <dt>{{ 'fixed_assets.events.part_leaving' | translate }}</dt>
+                <dd>
+                  {{ result.fraction | vxPercent: '1.0-4' }}
+                  @if (quantity() > 1) {
+                    · {{ 'fixed_assets.events.units_left' | translate: ({ quantity: result.quantityAfter } | vxParams) }}
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>{{ 'fixed_assets.events.part_cost' | translate }}</dt>
+                <dd><vx-amount [value]="result.amount" /></dd>
+              </div>
+              @if (result.depreciationCharged !== 0) {
+                <div>
+                  <dt>{{ 'fixed_assets.events.part_charge' | translate }}</dt>
+                  <dd><vx-amount [value]="result.depreciationCharged" /></dd>
+                </div>
+              }
+              <div>
+                <dt>{{ 'fixed_assets.events.part_carrying' | translate }}</dt>
+                <dd><vx-amount [value]="result.partCarrying" /></dd>
+              </div>
+              <div>
+                <dt>{{ 'fixed_assets.events.part_proceeds' | translate }}</dt>
+                <dd><vx-amount [value]="result.proceeds" /></dd>
+              </div>
+              <div>
+                <dt>{{ (result.resultChange < 0 ? 'fixed_assets.dispose.loss' : 'fixed_assets.dispose.gain') | translate }}</dt>
+                <dd><strong><vx-amount [value]="result.resultChange < 0 ? -result.resultChange : result.resultChange" /></strong></dd>
+              </div>
+              @if (result.surplusChange !== 0) {
+                <div>
+                  <dt>{{ 'fixed_assets.events.part_surplus_realized' | translate }}</dt>
+                  <dd><vx-amount [value]="-result.surplusChange" /></dd>
+                </div>
+              }
+              <div>
+                <dt>{{ 'fixed_assets.events.carrying_after' | translate }}</dt>
+                <dd><vx-amount [value]="result.carryingAfter" /></dd>
+              </div>
+            </dl>
+          } @else {
+            <dl class="doc-facts" role="status">
+              <div>
+                <dt>{{ 'fixed_assets.events.carrying_before' | translate }}</dt>
+                <dd><vx-amount [value]="result.carryingBefore" /></dd>
+              </div>
+              <div>
+                <dt>{{ (result.type === 'REVALUATION' ? 'fixed_assets.events.revaluation_change' : 'fixed_assets.events.recorded_amount') | translate }}</dt>
+                <dd><strong><vx-amount [value]="result.type === 'REVALUATION' ? result.surplusChange + result.resultChange : result.amount" /></strong></dd>
+              </div>
+              <div>
+                <dt>{{ 'fixed_assets.events.carrying_after' | translate }}</dt>
+                <dd><vx-amount [value]="result.carryingAfter" /></dd>
+              </div>
+              @if (result.carryingWithoutImpairment !== null) {
+                <div>
+                  <dt>{{ 'fixed_assets.events.without_impairment' | translate }}</dt>
+                  <dd><vx-amount [value]="result.carryingWithoutImpairment" /></dd>
+                </div>
+              }
+              @if (result.reversalCap !== null) {
+                <div>
+                  <dt>{{ 'fixed_assets.events.reversal_cap' | translate }}</dt>
+                  <dd><vx-amount [value]="result.reversalCap" /></dd>
+                </div>
+              }
+              @if (result.type === 'REVALUATION') {
+                <div>
+                  <dt>{{ 'fixed_assets.events.eliminated' | translate }}</dt>
+                  <dd><vx-amount [value]="result.accumulatedEliminated + result.impairmentEliminated" /></dd>
+                </div>
+                <div>
+                  <dt>{{ 'fixed_assets.events.reversible_in_result' | translate }}</dt>
+                  <dd><vx-amount [value]="result.reversibleInResult" /></dd>
+                </div>
+              }
+              @if (result.type !== 'ADDITION' && (result.type === 'REVALUATION' || result.revalued)) {
+                <div>
+                  <dt>{{ 'fixed_assets.events.to_surplus' | translate }}</dt>
+                  <dd><vx-amount [value]="result.surplusChange" /></dd>
+                </div>
+                <div>
+                  <dt>{{ 'fixed_assets.events.to_result' | translate }}</dt>
+                  <dd><vx-amount [value]="result.resultChange" /></dd>
+                </div>
+                <div>
+                  <dt>{{ 'fixed_assets.events.surplus_after' | translate }}</dt>
+                  <dd><vx-amount [value]="result.surplusAfter" /></dd>
+                </div>
+              }
+            </dl>
           }
-          @if (result.reversalCap !== null) {
-            <div>
-              <dt>{{ 'fixed_assets.events.reversal_cap' | translate }}</dt>
-              <dd><vx-amount [value]="result.reversalCap" /></dd>
-            </div>
-          }
-          @if (result.type === 'REVALUATION') {
-            <div>
-              <dt>{{ 'fixed_assets.events.eliminated' | translate }}</dt>
-              <dd><vx-amount [value]="result.accumulatedEliminated + result.impairmentEliminated" /></dd>
-            </div>
-            <div>
-              <dt>{{ 'fixed_assets.events.reversible_in_result' | translate }}</dt>
-              <dd><vx-amount [value]="result.reversibleInResult" /></dd>
-            </div>
-          }
-          @if (result.type !== 'ADDITION' && (result.type === 'REVALUATION' || result.revalued)) {
-            <div>
-              <dt>{{ 'fixed_assets.events.to_surplus' | translate }}</dt>
-              <dd><vx-amount [value]="result.surplusChange" /></dd>
-            </div>
-            <div>
-              <dt>{{ 'fixed_assets.events.to_result' | translate }}</dt>
-              <dd><vx-amount [value]="result.resultChange" /></dd>
-            </div>
-            <div>
-              <dt>{{ 'fixed_assets.events.surplus_after' | translate }}</dt>
-              <dd><vx-amount [value]="result.surplusAfter" /></dd>
-            </div>
-          }
-        </dl>
-      }
-    </section>
+        }
+      </section>
+    }
   </div>
 </vx-draft-shell>

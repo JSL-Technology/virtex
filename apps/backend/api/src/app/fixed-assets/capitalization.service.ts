@@ -343,13 +343,13 @@ export class FixedAssetCapitalizationService {
 
   /**
    * The asset's own cost — what its acquisition brought in —: its cost less what later additions
-   * brought, each with a source of its own, and what revaluations moved it by (FINB-16).
+   * brought, each with a source of its own, and what revaluations and parts leaving moved it by (FINB-16).
    */
   async ownCost(manager: EntityManager, asset: FixedAsset): Promise<number> {
     if (!asset.id) return roundAmount(asset.cost);
     const [{ added }] = await manager.query<{ added: string }[]>(
       `SELECT COALESCE(SUM(CASE "type" WHEN 'ADDITION' THEN "amount" ELSE "cost_change" END), 0)::text AS added FROM "fixed_asset_events"
-        WHERE "organization_id" = $1 AND "fixed_asset_id" = $2 AND "type" IN ('ADDITION', 'REVALUATION') AND "voided_at" IS NULL`,
+        WHERE "organization_id" = $1 AND "fixed_asset_id" = $2 AND "type" IN ('ADDITION', 'REVALUATION', 'PARTIAL_DISPOSAL') AND "voided_at" IS NULL`,
       [asset.organizationId, asset.id],
     );
     return roundAmount(asset.cost - Number(added));
@@ -463,11 +463,12 @@ export class FixedAssetCapitalizationService {
              FROM classified c WHERE c.account_id IS NOT NULL
            UNION ALL
            SELECT a."accumulated_depreciation_account_id", a."id", a.standing,
-                  CASE WHEN a.standing THEN -(a."opening_accumulated_depreciation" + COALESCE(ch.amount, 0) - COALESCE(rv.accumulated_eliminated, 0)) ELSE 0 END,
+                  CASE WHEN a.standing THEN -(a."opening_accumulated_depreciation" + COALESCE(ch.amount, 0) + COALESCE(rv.charged_on_leaving, 0) - COALESCE(rv.accumulated_eliminated, 0)) ELSE 0 END,
                   CASE WHEN own.unlinked_reason IS NOT NULL THEN -a."opening_accumulated_depreciation" ELSE 0 END
              FROM held a
              LEFT JOIN charged ch ON ch."fixed_asset_id" = a."id"
-             LEFT JOIN (SELECT "fixed_asset_id", SUM(accumulated_eliminated) AS accumulated_eliminated FROM revalued GROUP BY "fixed_asset_id") rv
+             LEFT JOIN (SELECT "fixed_asset_id", SUM(accumulated_eliminated) AS accumulated_eliminated, SUM(charged_on_leaving) AS charged_on_leaving
+                          FROM revalued GROUP BY "fixed_asset_id") rv
                ON rv."fixed_asset_id" = a."id"
              LEFT JOIN classified own ON own.asset_id = a."id" AND own.kind = 'ASSET'
             WHERE a."accumulated_depreciation_account_id" IS NOT NULL
@@ -654,7 +655,7 @@ export class FixedAssetCapitalizationService {
              UNION ALL SELECT "asset_account_id", 'COST' FROM "fixed_asset_categories" WHERE "organization_id" = $1
              UNION ALL SELECT "accumulated_depreciation_account_id", 'ACCUMULATED' FROM "fixed_asset_categories" WHERE "organization_id" = $1
              UNION ALL SELECT "impairment_account_id", 'IMPAIRMENT' FROM "fixed_asset_categories" WHERE "organization_id" = $1
-             UNION ALL SELECT "account_id", CASE WHEN "type" IN ('ADDITION', 'REVALUATION') THEN 'COST' ELSE 'IMPAIRMENT' END
+             UNION ALL SELECT "account_id", CASE WHEN "type" IN ('IMPAIRMENT', 'IMPAIRMENT_REVERSAL') THEN 'IMPAIRMENT' ELSE 'COST' END
                          FROM "fixed_asset_events" WHERE "organization_id" = $1
              UNION ALL SELECT "revaluation_surplus_account_id", 'SURPLUS' FROM "fixed_asset_categories" WHERE "organization_id" = $1
              UNION ALL SELECT "surplus_account_id", 'SURPLUS' FROM "fixed_asset_events" WHERE "organization_id" = $1
@@ -787,7 +788,7 @@ const COST_ACCOUNTS_SQL = `
 
 /**
  * Every cost that entered the register, with what brought it into the ledger (`$1` the company):
- * each asset's own — its cost less what later additions brought and revaluations moved — and each
+ * each asset's own — its cost less what later additions brought and revaluations and parts leaving moved — and each
  * addition not voided, for its own amount (FINB-16). `entry_id` is the entry it names: the bill's, the entry itself, or the
  * acquisition or the addition the register posted. With `byDay`, only what was capitalized by `$2`.
  */
@@ -801,7 +802,7 @@ function capitalizationsSql(byDay: boolean): string {
       FROM "fixed_asset" fa
       LEFT JOIN "vendor_bills" b ON b."id" = fa."vendor_bill_id" AND fa."capitalization_method" = 'VENDOR_BILL'
       LEFT JOIN (SELECT "fixed_asset_id", SUM(CASE "type" WHEN 'ADDITION' THEN "amount" ELSE "cost_change" END) AS total FROM "fixed_asset_events"
-                  WHERE "organization_id" = $1 AND "type" IN ('ADDITION', 'REVALUATION') AND "voided_at" IS NULL GROUP BY "fixed_asset_id") ad
+                  WHERE "organization_id" = $1 AND "type" IN ('ADDITION', 'REVALUATION', 'PARTIAL_DISPOSAL') AND "voided_at" IS NULL GROUP BY "fixed_asset_id") ad
         ON ad."fixed_asset_id" = fa."id"
      WHERE fa."organization_id" = $1${byDay ? ` AND fa."acquisition_date" <= $2::date` : ''}
     UNION ALL
@@ -820,8 +821,9 @@ function capitalizationsSql(byDay: boolean): string {
  * the entry it names and, when that source is not in the ledger that day, why. `charged`: each
  * asset's depreciation in the ledger by then, on its entries' dates — a month charged before its
  * bill arrived counts from its month. `impaired`: its impairment by then, net of reversals and of
- * what revaluations eliminated, on the account each event credited. `revalued`: what revaluations by
- * then moved its cost by, on the asset account, and eliminated of its depreciation. `surplus`: its
+ * what revaluations eliminated or parts took, on the account each event credited. `revalued`: what
+ * revaluations and parts leaving by then moved its cost by, on the asset account, eliminated of its
+ * depreciation, and charged for a part's last days. `surplus`: its
  * revaluation surplus by then, on its account — what events credited or debited, less what its
  * months and its disposal moved to retained earnings.
  */
@@ -858,17 +860,18 @@ const ASSETS_AS_OF = `
         FROM "fixed_asset_events" e
        WHERE e."organization_id" = $1 AND e."type" IN ('IMPAIRMENT', 'IMPAIRMENT_REVERSAL') AND e."voided_at" IS NULL AND e."date" <= $2::date
       UNION ALL
-      -- Eliminated against the cost by a revaluation (IAS 16.35(b)), from the account it stood on.
+      -- Eliminated against the cost by a revaluation (IAS 16.35(b)), or gone with a part, from the account it stood on.
       SELECT e."fixed_asset_id", COALESCE(fa."impairment_account_id", fa."accumulated_depreciation_account_id"), -e."impairment_eliminated"
         FROM "fixed_asset_events" e JOIN "fixed_asset" fa ON fa."id" = e."fixed_asset_id"
-       WHERE e."organization_id" = $1 AND e."type" = 'REVALUATION' AND e."voided_at" IS NULL AND e."date" <= $2::date AND e."impairment_eliminated" <> 0
+       WHERE e."organization_id" = $1 AND e."type" IN ('REVALUATION', 'PARTIAL_DISPOSAL') AND e."voided_at" IS NULL AND e."date" <= $2::date AND e."impairment_eliminated" <> 0
     ) x
      GROUP BY x."fixed_asset_id", x."account_id"
   ),
   revalued AS (
-    SELECT e."fixed_asset_id", e."account_id", SUM(e."cost_change") AS cost_change, SUM(e."accumulated_eliminated") AS accumulated_eliminated
+    SELECT e."fixed_asset_id", e."account_id", SUM(e."cost_change") AS cost_change, SUM(e."accumulated_eliminated") AS accumulated_eliminated,
+           SUM(e."depreciation_charged") AS charged_on_leaving
       FROM "fixed_asset_events" e
-     WHERE e."organization_id" = $1 AND e."type" = 'REVALUATION' AND e."voided_at" IS NULL AND e."date" <= $2::date
+     WHERE e."organization_id" = $1 AND e."type" IN ('REVALUATION', 'PARTIAL_DISPOSAL') AND e."voided_at" IS NULL AND e."date" <= $2::date
      GROUP BY e."fixed_asset_id", e."account_id"
   ),
   surplus AS (

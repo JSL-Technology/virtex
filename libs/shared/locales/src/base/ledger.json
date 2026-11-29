@@ -269,6 +269,41 @@
     "en": "Loss on asset disposal: {{asset}}",
     "pt": "Perda na venda de ativo: {{asset}}"
   },
+  "ledger.fixed_asset.partial_accumulated": {
+    "es": "Depreciación acumulada de la parte de {{asset}}",
+    "en": "Accumulated depreciation of the part of {{asset}}",
+    "pt": "Depreciação acumulada da parte de {{asset}}"
+  },
+  "ledger.fixed_asset.partial_cost": {
+    "es": "Costo de la parte dada de baja de {{asset}}",
+    "en": "Cost of the part of {{asset}} disposed of",
+    "pt": "Custo da parte baixada de {{asset}}"
+  },
+  "ledger.fixed_asset.partial_disposal_entry": {
+    "es": "Baja parcial de activo: {{asset}}. Motivo: {{reason}}",
+    "en": "Partial disposal of an asset: {{asset}}. Reason: {{reason}}",
+    "pt": "Baixa parcial de ativo: {{asset}}. Motivo: {{reason}}"
+  },
+  "ledger.fixed_asset.partial_gain": {
+    "es": "Ganancia en la baja parcial de {{asset}}",
+    "en": "Gain on the partial disposal of {{asset}}",
+    "pt": "Ganho na baixa parcial de {{asset}}"
+  },
+  "ledger.fixed_asset.partial_impairment": {
+    "es": "Deterioro acumulado de la parte de {{asset}}",
+    "en": "Accumulated impairment of the part of {{asset}}",
+    "pt": "Perda acumulada da parte de {{asset}}"
+  },
+  "ledger.fixed_asset.partial_loss": {
+    "es": "Pérdida en la baja parcial de {{asset}}",
+    "en": "Loss on the partial disposal of {{asset}}",
+    "pt": "Perda na baixa parcial de {{asset}}"
+  },
+  "ledger.fixed_asset.partial_proceeds": {
+    "es": "Venta de una parte de {{asset}}",
+    "en": "Proceeds from a part of {{asset}}",
+    "pt": "Venda de uma parte de {{asset}}"
+  },
   "ledger.fixed_asset.revaluation_accumulated": {
     "es": "Depreciación acumulada de {{asset}} eliminada en la revaluación",
     "en": "Accumulated depreciation of {{asset}} eliminated on revaluation",

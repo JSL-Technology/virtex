@@ -34,6 +34,7 @@ describe('fixed-asset revaluation', () => {
     acquisitionDate: '2025-01-01',
     inServiceDate: '2025-01-01',
     cost: 120_000,
+    quantity: 1,
     residualValue: 0,
     usefulLifeMonths: 120,
     depreciationMethod: 'STRAIGHT_LINE',
@@ -94,6 +95,13 @@ describe('fixed-asset revaluation', () => {
     resultAccountRequired: false,
     measurementModel: 'REVALUATION',
     revalued: false,
+    fraction: null,
+    quantityAfter: 1,
+    proceeds: null,
+    depreciationCharged: 0,
+    partCarrying: null,
+    fromBranchId: null,
+    toBranchId: null,
     ...overrides,
   });
   const category = (overrides: Partial<FixedAssetCategory> = {}): FixedAssetCategory => ({

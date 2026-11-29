@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
-import { FixedAssetsPage } from './fixed-assets.page';
+import { FixedAssetsPage, figuresOf } from './fixed-assets.page';
 import { FixedAssetFormPage } from './fixed-asset-form.page';
 import { FixedAssetDisposePage, carryingOnDisposal } from './fixed-asset-dispose.page';
 import { DepreciationRunPage, previousMonth } from './depreciation-run.page';
@@ -27,6 +27,7 @@ describe('fixed assets', () => {
     acquisitionDate: '2026-01-10',
     inServiceDate: '2026-01-10',
     cost: 120_000,
+    quantity: 1,
     residualValue: 0,
     usefulLifeMonths: 60,
     depreciationMethod: 'STRAIGHT_LINE',
@@ -152,6 +153,29 @@ describe('fixed assets', () => {
     page.statusFilter.set('');
     page.applyFilters();
     expect(api['list']).toHaveBeenLastCalledWith(expect.objectContaining({ status: null, search: 'camion' }));
+  });
+
+  it('carries an asset at its cost less depreciation and impairment, and nothing once it has left (IAS 36)', () => {
+    expect(figuresOf(asset({ cost: 120_000, accumulatedDepreciation: 20_000, accumulatedImpairment: 10_000, bookValue: 90_000 }))).toMatchObject({ bookValue: 90_000 });
+    expect(figuresOf(asset({ status: 'SOLD', bookValue: 90_000 }))).toMatchObject({ bookValue: 0 });
+  });
+
+  it('the register on a day: what was held then — whatever its status now —, at its figures and branch of that day', () => {
+    const onDay = { date: '2025-12-31', cost: 100_000, accumulatedDepreciation: 10_000, accumulatedImpairment: 0, bookValue: 90_000, branchId: 'br-north' };
+    api['list'].mockReturnValue(of({ rows: [asset({ status: 'SOLD', branchId: 'br-south', onDay })], page: 1, pageSize: 50, total: 1, hasMore: false }));
+    TestBed.overrideComponent(FixedAssetsPage, { set: { template: '' } });
+    const page = TestBed.createComponent(FixedAssetsPage).componentInstance;
+    page.ngOnInit();
+    page.asOf.set('2025-12-31');
+    page.applyFilters();
+    // Its status now does not narrow what was held then.
+    expect(api['list']).toHaveBeenLastCalledWith(expect.objectContaining({ asOf: '2025-12-31', status: null }));
+    expect(figuresOf(page.rows()[0])).toEqual(onDay);
+    expect(page.totals()).toEqual({ cost: 100_000, accumulated: 10_000, book: 90_000 });
+    // Back to now: the status filter again, no day.
+    page.asOf.set('');
+    page.applyFilters();
+    expect(api['list']).toHaveBeenLastCalledWith(expect.objectContaining({ asOf: null, status: 'IN_USE' }));
   });
 
   it('registers an asset with what the form says, the in-service date following the acquisition', () => {

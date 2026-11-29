@@ -106,16 +106,19 @@ export interface QaCompanySessionOptions {
   platformRoles?: string[];
 }
 
+/** A request sent as whoever signed in, and what came back. */
+export type QaCall = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown, extraHeaders?: Record<string, string>) => Promise<{
+  statusCode: number;
+  body: string;
+  /** The response headers, lower-cased: what the API says beside the body (`Virtex-Notices`, say). */
+  headers: Record<string, string | string[] | number | undefined>;
+  json<T = unknown>(): T;
+}>;
+
 export interface QaCompanySession {
   organizationId: string;
   /** Sends a request as the company's owner. */
-  call(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown, extraHeaders?: Record<string, string>): Promise<{
-    statusCode: number;
-    body: string;
-    /** The response headers, lower-cased: what the API says beside the body (`Virtex-Notices`, say). */
-    headers: Record<string, string | string[] | number | undefined>;
-    json<T = unknown>(): T;
-  }>;
+  call: QaCall;
   /** Reads the company's own rows, in its tenant context. */
   query<T = Record<string, string>>(sql: string, params?: unknown[]): Promise<T[]>;
   /** Whether the owner signed in (the first check every verifier makes). */
@@ -133,7 +136,6 @@ export async function qaCompanySession(
   country: keyof typeof MARKET_FIXTURES = 'DO',
   options: QaCompanySessionOptions = {},
 ): Promise<QaCompanySession> {
-  const server = app.getHttpAdapter().getInstance();
   const ds = app.get(DataSource);
   // One source address per run: the login throttler is real (see `auth-http-contract.ts`).
   const stamp = Date.now();
@@ -189,15 +191,25 @@ export async function qaCompanySession(
     await ds.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [user.id, role.id]);
   }
 
+  const session = await signIn(app, email, password, remoteAddress);
+  return {
+    organizationId,
+    signedIn: session.signedIn,
+    call: session.call,
+    query: <T>(sql: string, params: unknown[] = []) => runAsTenantJob(ds, organizationId, () => ds.query(sql, params)) as Promise<T[]>,
+  };
+}
+
+/** Signs in over the real login, and sends every later request with its cookie and CSRF token. */
+async function signIn(app: NestFastifyApplication, email: string, password: string, remoteAddress: string): Promise<{ signedIn: boolean; call: QaCall }> {
+  const server = app.getHttpAdapter().getInstance();
   const login = await server.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password }, remoteAddress });
   const jar = cookiesOf(login.headers['set-cookie'] as string[] | undefined);
   const csrf = jar['XSRF-TOKEN'] ?? jar['__Host-XSRF-TOKEN'];
   const cookie = Object.entries(jar)
     .map(([name, value]) => `${name}=${value}`)
     .join('; ');
-
   return {
-    organizationId,
     signedIn: login.statusCode === 200,
     async call(method, url, payload, extraHeaders = {}) {
       const response = await server.inject({
@@ -214,6 +226,46 @@ export async function qaCompanySession(
         json: <T>() => JSON.parse(response.body) as T,
       };
     },
-    query: <T>(sql: string, params: unknown[] = []) => runAsTenantJob(ds, organizationId, () => ds.query(sql, params)) as Promise<T[]>,
   };
+}
+
+export interface QaMemberSession {
+  userId: string;
+  /** Whether the member signed in. */
+  signedIn: boolean;
+  /** Sends a request as the member. */
+  call: QaCall;
+}
+
+/**
+ * A member of a QA company who holds `permissions` and nothing else, signed in over the real login
+ * — to prove through the product a separation of duties it enforces: who may keep a register and
+ * who may dispose of what is in it, say.
+ *
+ * The role and the membership are written in the database, as the owner's platform roles are
+ * above: through the API both take a step-up the owner's session has not made, and neither is what
+ * is being verified — what the member may then do is. The address is a probe's, released with the
+ * others by `purgeProbeAccounts`.
+ */
+export async function qaMemberSession(app: NestFastifyApplication, company: Pick<QaCompanySession, 'organizationId'>, label: string, permissions: string[]): Promise<QaMemberSession> {
+  const ds = app.get(DataSource);
+  const stamp = Date.now();
+  const remoteAddress = `127.${(stamp >> 16) & 0xff}.${(stamp >> 8) & 0xff}.${(stamp & 0xff) ^ 0x55}`;
+  const email = `qa-${label.toLowerCase()}-${stamp}@example.test`;
+  const password = 'QaMiembro!2026';
+  const [role] = await ds.query<Array<{ id: string }>>(
+    `INSERT INTO "roles" ("name", "description", "permissions", "is_system_role", "organization_id")
+     VALUES ($1, $2, $3, false, $4) RETURNING "id"`,
+    [`QA-${label}`, `QA: ${permissions.join(', ')}`, permissions.join(','), company.organizationId],
+  );
+  const [user] = await ds.query<Array<{ id: string }>>(
+    `INSERT INTO "users" ("firstName", "lastName", "email", "status", "organization_id", "is_email_verified")
+     VALUES ('QA', $1, $2, 'ACTIVE', $3, true) RETURNING "id"`,
+    [label, email, company.organizationId],
+  );
+  await ds.query(`INSERT INTO "user_security" ("user_id", "password_hash") VALUES ($1, $2)`, [user.id, await argon2.hash(password, { type: argon2.argon2id })]);
+  await ds.query(`INSERT INTO "user_organizations" ("user_id", "organization_id") VALUES ($1, $2)`, [user.id, company.organizationId]);
+  await ds.query(`INSERT INTO "user_roles" ("user_id", "role_id") VALUES ($1, $2)`, [user.id, role.id]);
+  const session = await signIn(app, email, password, remoteAddress);
+  return { userId: user.id, signedIn: session.signedIn, call: session.call };
 }

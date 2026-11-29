@@ -58,6 +58,12 @@
           <dt>{{ 'fixed_assets.tax_book.deduction' | translate }}</dt>
           <dd><vx-amount [value]="data.totals.deduction" /></dd>
         </div>
+        @if (retiredShown()) {
+          <div>
+            <dt>{{ 'fixed_assets.tax_report.retired' | translate }}</dt>
+            <dd><vx-amount [value]="data.totals.retired" /></dd>
+          </div>
+        }
         <div>
           <dt>{{ 'fixed_assets.tax_book.tax_value' | translate }}</dt>
           <dd><vx-amount [value]="data.totals.taxValue" /></dd>
@@ -86,6 +92,9 @@
               <th class="numeric">{{ 'fixed_assets.tax_book.basis' | translate }}</th>
               <th class="numeric">{{ 'fixed_assets.tax_report.opening' | translate }}</th>
               <th class="numeric">{{ 'fixed_assets.tax_book.deduction' | translate }}</th>
+              @if (retiredShown()) {
+                <th class="numeric">{{ 'fixed_assets.tax_report.retired' | translate }}</th>
+              }
               <th class="numeric">{{ 'fixed_assets.tax_book.tax_value' | translate }}</th>
             </tr>
           </thead>
@@ -103,6 +112,9 @@
                 <td class="numeric"><vx-amount [value]="group.basis" /></td>
                 <td class="numeric"><vx-amount [value]="group.openingAccumulated" /></td>
                 <td class="numeric"><vx-amount [value]="group.deduction" /></td>
+                @if (retiredShown()) {
+                  <td class="numeric"><vx-amount [value]="group.retired" /></td>
+                }
                 <td class="numeric"><vx-amount [value]="group.taxValue" /></td>
               </tr>
             }
@@ -122,6 +134,9 @@
             <th class="numeric">{{ 'fixed_assets.tax_book.basis' | translate }}</th>
             <th class="numeric">{{ 'fixed_assets.tax_report.opening' | translate }}</th>
             <th class="numeric">{{ 'fixed_assets.tax_book.deduction' | translate }}</th>
+            @if (retiredShown()) {
+              <th class="numeric">{{ 'fixed_assets.tax_report.retired' | translate }}</th>
+            }
             <th class="numeric">{{ 'fixed_assets.tax_book.tax_value' | translate }}</th>
             <th class="numeric">{{ 'fixed_assets.tax_report.accounting_carrying' | translate }}</th>
             <th class="numeric">{{ 'fixed_assets.tax_report.difference' | translate }}</th>
@@ -141,6 +156,9 @@
               <td class="numeric"><vx-amount [value]="row.basis" /></td>
               <td class="numeric"><vx-amount [value]="row.openingAccumulated" /></td>
               <td class="numeric"><vx-amount [value]="row.deduction" /></td>
+              @if (retiredShown()) {
+                <td class="numeric"><vx-amount [value]="row.retired" /></td>
+              }
               <td class="numeric"><vx-amount [value]="row.taxValue" /></td>
               <td class="numeric">
                 @if (row.accountingCarrying !== null) {
@@ -166,6 +184,9 @@
               <th class="numeric"><vx-amount [value]="data.totals.basis" /></th>
               <th class="numeric"><vx-amount [value]="data.totals.openingAccumulated" /></th>
               <th class="numeric"><vx-amount [value]="data.totals.deduction" /></th>
+              @if (retiredShown()) {
+                <th class="numeric"><vx-amount [value]="data.totals.retired" /></th>
+              }
               <th class="numeric"><vx-amount [value]="data.totals.taxValue" /></th>
               <th class="numeric"><vx-amount [value]="data.totals.accountingCarrying" /></th>
               <th class="numeric"><vx-amount [value]="data.totals.difference" /></th>

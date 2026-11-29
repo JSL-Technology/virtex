@@ -81,6 +81,7 @@ describe('fixed-asset categories and the tax book', () => {
     acquisitionDate: '2026-01-10',
     inServiceDate: '2026-01-10',
     cost: 120_000,
+    quantity: 1,
     residualValue: 12_000,
     usefulLifeMonths: 60,
     depreciationMethod: 'STRAIGHT_LINE',
@@ -116,8 +117,8 @@ describe('fixed-asset categories and the tax book', () => {
   });
   const report = (page: number, hasMore: boolean): TaxDepreciationReport => ({
     period: { from: '2026-01', to: '2026-12' },
-    totals: { assets: 2, basis: 132_000, openingAccumulated: 0, deduction: 34_200, closingAccumulated: 34_200, taxValue: 97_800, accountingDepreciation: 25_600, accountingCarrying: 106_400, difference: 8_600 },
-    byTaxCategory: [{ taxCategoryCode: 'DO-2', method: 'DECLINING_BALANCE', annualRate: 0.25, assets: 1, basis: 120_000, openingAccumulated: 0, deduction: 30_000, closingAccumulated: 30_000, taxValue: 90_000, accountingDepreciation: 21_600, accountingCarrying: 98_400, difference: 8_400 }],
+    totals: { assets: 2, basis: 132_000, openingAccumulated: 0, deduction: 34_200, retired: 0, closingAccumulated: 34_200, taxValue: 97_800, accountingDepreciation: 25_600, accountingCarrying: 106_400, difference: 8_600 },
+    byTaxCategory: [{ taxCategoryCode: 'DO-2', method: 'DECLINING_BALANCE', annualRate: 0.25, assets: 1, basis: 120_000, openingAccumulated: 0, deduction: 30_000, retired: 0, closingAccumulated: 30_000, taxValue: 90_000, accountingDepreciation: 21_600, accountingCarrying: 98_400, difference: 8_400 }],
     assets: {
       rows: [
         {
@@ -135,6 +136,7 @@ describe('fixed-asset categories and the tax book', () => {
           basis: page === 1 ? 120_000 : 12_000,
           openingAccumulated: 0,
           deduction: page === 1 ? 30_000 : 4_200,
+          retired: 0,
           closingAccumulated: page === 1 ? 30_000 : 4_200,
           taxValue: page === 1 ? 90_000 : 7_800,
           accountingDepreciation: page === 1 ? 21_600 : 4_000,

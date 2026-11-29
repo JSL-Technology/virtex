@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, EntityManager, Repository } from 'typeorm';
+import { REGISTER_ON_DAY_SQL, branchOnDaySql } from './register-on-day';
 import { FixedAsset, FixedAssetCapitalization, FixedAssetStatus, DepreciationMethod } from './entities/fixed-asset.entity';
 import { FixedAssetDepreciation } from './entities/fixed-asset-depreciation.entity';
 import { FixedAssetCategory, MeasurementModel, SurplusTransfer } from './entities/fixed-asset-category.entity';
@@ -53,6 +54,16 @@ export type FixedAssetView = FixedAsset & {
   taxBook: TaxBookSummary | null;
 };
 
+/** An asset as the register stood on a day (FINB-16): its figures then, and where it was. */
+export interface AssetOnDay {
+  date: string;
+  cost: number;
+  accumulatedDepreciation: number;
+  accumulatedImpairment: number;
+  bookValue: number;
+  branchId: string | null;
+}
+
 /** The asset's depreciation board: what has been charged, and what remains to be. */
 export interface FixedAssetSchedule {
   posted: Array<{
@@ -76,6 +87,8 @@ export interface FixedAssetSchedule {
  */
 const VALUATION_FIELDS = [
   'cost',
+  // A part leaving by units is measured against it.
+  'quantity',
   'acquisitionDate',
   'inServiceDate',
   // It decided how much the first month charged took.
@@ -98,6 +111,7 @@ const CAPITALIZED_FIELDS = [
 /** How the register's form names each of them, for a message that lists them. */
 const VALUATION_FIELD_LABELS: Record<(typeof VALUATION_FIELDS)[number], string> = {
   cost: 'fixed_assets.form.cost',
+  quantity: 'fixed_assets.form.quantity',
   acquisitionDate: 'fixed_assets.form.acquisition_date',
   inServiceDate: 'fixed_assets.form.in_service_date',
   depreciationConvention: 'fixed_assets.form.convention',
@@ -149,6 +163,7 @@ export class FixedAssetsService {
         acquisitionDate: dto.acquisitionDate,
         inServiceDate: dto.inServiceDate ?? dto.acquisitionDate,
         cost,
+        quantity: Math.round(Number(dto.quantity ?? 1) * 10_000) / 10_000,
         residualValue: roundAmount(dto.residualValue ?? (category ? cost * category.residualRate : 0)),
         usefulLifeMonths: dto.usefulLifeMonths ?? category?.usefulLifeMonths ?? null,
         depreciationMethod: method,
@@ -218,12 +233,13 @@ export class FixedAssetsService {
   }
 
   /**
-   * A page of assets, newest first, narrowed by status, branch or a number/name search.
+   * A page of assets, newest first, narrowed by status, branch or a number/name search — or the
+   * register on a day: what was held then and, by its transfers, where (FINB-16).
    *
    * It returned every asset the tenant owned once; a manufacturer or a hotel group carries tens of
    * thousands.
    */
-  async findAll(organizationId: string, query: FixedAssetsQueryDto = {}): Promise<Page<FixedAsset>> {
+  async findAll(organizationId: string, query: FixedAssetsQueryDto = {}): Promise<Page<FixedAsset & { onDay?: AssetOnDay }>> {
     const paging = resolvePaging(query.page, query.pageSize);
     const qb = this.fixedAssetRepository
       .createQueryBuilder('asset')
@@ -232,7 +248,13 @@ export class FixedAssetsService {
       .where('asset.organizationId = :organizationId', { organizationId });
     if (query.status) qb.andWhere('asset.status = :status', { status: query.status });
     if (query.categoryId) qb.andWhere('asset.categoryId = :categoryId', { categoryId: query.categoryId });
-    if (query.branchId) qb.andWhere('asset.branchId = :branchId', { branchId: query.branchId });
+    if (query.asOf) {
+      // Held on the day: acquired by then, and not yet sold or scrapped.
+      qb.andWhere('asset.acquisitionDate <= :asOf', { asOf: query.asOf }).andWhere('(asset.disposalDate IS NULL OR asset.disposalDate > :asOf)');
+      if (query.branchId) qb.andWhere(`${branchOnDaySql('"asset"', ':asOf')} = :branchId`, { branchId: query.branchId });
+    } else if (query.branchId) {
+      qb.andWhere('asset.branchId = :branchId', { branchId: query.branchId });
+    }
     const search = query.search?.trim();
     if (search) {
       qb.andWhere(
@@ -249,6 +271,33 @@ export class FixedAssetsService {
       .skip(paging.skip)
       .take(paging.take)
       .getManyAndCount();
+    if (query.asOf && rows.length > 0) {
+      // What each stood at on the day, and where — which its figures and its branch now need not say.
+      const read: Array<{ id: string; cost: string; accumulated: string; impairment: string; branch_id: string | null }> = await this.dataSource.query(
+        REGISTER_ON_DAY_SQL,
+        [organizationId, query.asOf, rows.map((row) => row.id)],
+      );
+      const byId = new Map(read.map((row) => [row.id, row]));
+      return toPage(
+        rows.map((row) => {
+          const day = byId.get(row.id);
+          const cost = roundAmount(Number(day?.cost ?? row.cost));
+          const accumulated = roundAmount(Number(day?.accumulated ?? row.accumulatedDepreciation));
+          const impairment = roundAmount(Number(day?.impairment ?? row.accumulatedImpairment ?? 0));
+          const onDay: AssetOnDay = {
+            date: query.asOf as string,
+            cost,
+            accumulatedDepreciation: accumulated,
+            accumulatedImpairment: impairment,
+            bookValue: roundAmount(cost - accumulated - impairment),
+            branchId: day ? day.branch_id : (row.branchId ?? null),
+          };
+          return Object.assign(row, { onDay });
+        }),
+        total,
+        paging,
+      );
+    }
     return toPage(rows, total, paging);
   }
 
@@ -338,6 +387,10 @@ export class FixedAssetsService {
       if (dto.impairmentAccountId !== undefined && dto.impairmentAccountId !== asset.impairmentAccountId && (await this.impaired(manager, organizationId, id))) {
         throw new ConflictError('fixed_assets.impairment_account_locked', { number: asset.number });
       }
+      // Once in the books, it moves to another branch by a transfer — a document, with its day —, not by an edit.
+      if (charged > 0 && dto.branchId !== undefined && (dto.branchId ?? null) !== (asset.branchId ?? null)) {
+        throw new ConflictError('fixed_assets.branch_changes_by_transfer', { number: asset.number });
+      }
       if (charged > 0) {
         const locked = VALUATION_FIELDS.filter((field) => dto[field] !== undefined && !sameValue(asset, field, dto));
         if (locked.length > 0) {
@@ -374,6 +427,7 @@ export class FixedAssetsService {
         acquisitionDate: dto.acquisitionDate ?? asset.acquisitionDate,
         inServiceDate: dto.inServiceDate ?? asset.inServiceDate,
         cost: dto.cost !== undefined ? roundAmount(dto.cost) : asset.cost,
+        quantity: dto.quantity !== undefined ? Math.round(Number(dto.quantity) * 10_000) / 10_000 : asset.quantity,
         residualValue: dto.residualValue !== undefined ? roundAmount(dto.residualValue) : asset.residualValue,
         usefulLifeMonths: dto.usefulLifeMonths ?? asset.usefulLifeMonths,
         depreciationMethod: method,

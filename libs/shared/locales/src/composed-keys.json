@@ -642,23 +642,34 @@
       "MID_MONTH",
       "DAILY"
     ],
+    "fixed_assets.events.part_measures": [
+      "units",
+      "cost",
+      "share"
+    ],
     "fixed_assets.events.subtitle": [
       "ADDITION",
       "IMPAIRMENT",
       "IMPAIRMENT_REVERSAL",
-      "REVALUATION"
+      "REVALUATION",
+      "PARTIAL_DISPOSAL",
+      "TRANSFER"
     ],
     "fixed_assets.events.title": [
       "ADDITION",
       "IMPAIRMENT",
       "IMPAIRMENT_REVERSAL",
-      "REVALUATION"
+      "REVALUATION",
+      "PARTIAL_DISPOSAL",
+      "TRANSFER"
     ],
     "fixed_assets.events.types": [
       "ADDITION",
       "IMPAIRMENT",
       "IMPAIRMENT_REVERSAL",
-      "REVALUATION"
+      "REVALUATION",
+      "PARTIAL_DISPOSAL",
+      "TRANSFER"
     ],
     "fixed_assets.measurement.models": [
       "COST",

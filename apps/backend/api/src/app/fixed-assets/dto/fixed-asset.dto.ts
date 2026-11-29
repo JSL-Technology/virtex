@@ -152,6 +152,14 @@ export class CreateFixedAssetDto {
   @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
   cost: number;
 
+  /** The units it groups — a hundred chairs as one asset —; one for a single thing. */
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001, { message: 'validation.constraints.min|{"min":0.0001}' })
+  @Max(999999999, { message: 'validation.constraints.max|{"max":999999999}' })
+  @IsOptional()
+  quantity?: number;
+
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
@@ -274,6 +282,14 @@ export class UpdateFixedAssetDto {
   @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
   @IsOptional()
   cost?: number;
+
+  /** The units it groups; fixed once a month has been charged (a part leaving by units is measured against it). */
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001, { message: 'validation.constraints.min|{"min":0.0001}' })
+  @Max(999999999, { message: 'validation.constraints.max|{"max":999999999}' })
+  @IsOptional()
+  quantity?: number;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
@@ -447,6 +463,49 @@ export class RecordFixedAssetEventDto {
   @IsBoolean()
   @IsOptional()
   valuerIndependent?: boolean;
+
+  /** `PARTIAL_DISPOSAL`: units of the ones the asset groups — or `costPortion`, or `fraction`; one of them. */
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001, { message: 'validation.constraints.min|{"min":0.0001}' })
+  @IsOptional()
+  units?: number;
+
+  /** `PARTIAL_DISPOSAL`: the part's gross cost (IAS 16.70: the replacement's, where the part's is not known). */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
+  @IsOptional()
+  costPortion?: number;
+
+  /** `PARTIAL_DISPOSAL`: the share of the asset that leaves, between nothing and all of it. */
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(0.00000001, { message: 'validation.constraints.min|{"min":0.00000001}' })
+  @Max(0.99999999, { message: 'validation.constraints.max|{"max":0.99999999}' })
+  @IsOptional()
+  fraction?: number;
+
+  /** `PARTIAL_DISPOSAL`: what the part was sold for; zero for one scrapped. */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsOptional()
+  proceeds?: number;
+
+  /** `PARTIAL_DISPOSAL`: where the proceeds go, and where its gain or its loss goes. */
+  @IsUUID()
+  @IsOptional()
+  cashAccountId?: string;
+
+  @IsUUID()
+  @IsOptional()
+  gainAccountId?: string;
+
+  @IsUUID()
+  @IsOptional()
+  lossAccountId?: string;
+
+  /** `TRANSFER`: the branch it moves to; null for none. */
+  @IsUUID()
+  @IsOptional()
+  toBranchId?: string | null;
 }
 
 /** One asset of a class revaluation: its fair value, and what is revised with it. */
@@ -558,6 +617,7 @@ export class FixedAssetsQueryDto extends PaginationQueryDto {
   @IsOptional()
   search?: string;
 
+  /** With `asOf`, the branch it was at on that day, by its transfers; else the one it is at. */
   @IsUUID()
   @IsOptional()
   branchId?: string;
@@ -565,6 +625,11 @@ export class FixedAssetsQueryDto extends PaginationQueryDto {
   @IsUUID()
   @IsOptional()
   categoryId?: string;
+
+  /** The register on a day (FINB-16): what was held then — acquired by then, not yet gone —, and where. */
+  @IsIsoDate()
+  @IsOptional()
+  asOf?: string;
 }
 
 /** A month to depreciate, `YYYY-MM`. */

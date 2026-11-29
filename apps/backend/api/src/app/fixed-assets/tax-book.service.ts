@@ -13,6 +13,7 @@ import {
 } from './depreciation-schedule';
 import { changedFixedTerms, termsOf, type FIXED_TAX_TERMS, type TaxBookTerms } from './tax-book-terms';
 import { assertDecliningOpeningAtYearEnd, FiscalYearCalendar, yearOpenings } from './fiscal-year-calendar';
+import { KEPT_SHARE_SQL } from './kept-share';
 import { I18nService } from '../i18n/i18n.service';
 import { roundAmount, toCents } from '../common/money';
 import { endOfMonthIso, previousDay, startOfMonthIso, toIsoDate, type IsoDate } from '../common/dates';
@@ -25,6 +26,19 @@ export interface PlannedBookCharges {
   asset: Pick<FixedAsset, 'id' | 'number' | 'name'>;
   charges: ScheduledCharge[];
   amount: number;
+}
+
+/**
+ * What a tax book loses with a part of its asset leaving (FINB-16): its share of the basis, the
+ * residual, what was deducted and the opening, and the part's own month through the day it leaves.
+ * `accumulated` includes `charged`: the part's month is deducted, and leaves with it.
+ */
+export interface TaxBookPart {
+  basis: number;
+  residual: number;
+  accumulated: number;
+  opening: number;
+  charged: number;
 }
 
 /** An asset's tax book as the register shows it. */
@@ -72,6 +86,8 @@ export interface TaxDepreciationRow {
   /** Deducted before the period, and in it. */
   openingAccumulated: number;
   deduction: number;
+  /** What parts that left in the period took of what had been deducted (FINB-16): opening + deduction − retired = closing. */
+  retired: number;
   closingAccumulated: number;
   /** What is left to deduct at the end of the period, or on the day the asset left. */
   taxValue: number;
@@ -89,6 +105,7 @@ export interface TaxDepreciationTotals {
   basis: number;
   openingAccumulated: number;
   deduction: number;
+  retired: number;
   closingAccumulated: number;
   taxValue: number;
   accountingDepreciation: number;
@@ -306,6 +323,55 @@ export class TaxBookService {
     return { book, asset, charges, amount: total(charges) };
   }
 
+  /**
+   * What the open tax book of `asset` loses with a share `fraction` of it leaving on `date`, its
+   * months before charged; null when it keeps none. The part's month is charged by the book's
+   * convention through the day it leaves, on its share of the book as it stands.
+   */
+  async planPart(manager: EntityManager, asset: FixedAsset, fraction: number, date: IsoDate, lock: boolean): Promise<TaxBookPart | null> {
+    const book = await manager.findOne(FixedAssetBook, {
+      where: { fixedAssetId: asset.id, kind: FixedAssetBookKind.TAX, closedOn: IsNull() },
+      // Locked when it is to be moved; a preview only reads it.
+      ...(lock ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+    });
+    if (!book) return null;
+    const depreciable = (await this.depreciables(manager, asset.organizationId, [book], new Map([[asset.id, asset]]))).get(book.id);
+    if (!depreciable) return null;
+    if (chargesDue(depreciable, previousDay(startOfMonthIso(date))).length > 0) {
+      throw new ConflictError('fixed_assets.event_depreciation_due', { number: asset.number, through: previousDay(startOfMonthIso(date)) });
+    }
+    const share = (value: number | null | undefined) => roundAmount(Number(value ?? 0) * fraction);
+    const part: DepreciableAsset = {
+      ...depreciable,
+      cost: share(book.cost),
+      residualValue: share(book.residualValue),
+      accumulatedDepreciation: share(book.accumulatedDepreciation),
+      yearOpeningAccumulated: depreciable.yearOpeningAccumulated === null || depreciable.yearOpeningAccumulated === undefined ? null : share(depreciable.yearOpeningAccumulated),
+    };
+    const charged = disposalMonthCharge(part, date)?.amount ?? 0;
+    return {
+      basis: share(book.cost),
+      residual: share(book.residualValue),
+      accumulated: roundAmount(share(book.accumulatedDepreciation) + charged),
+      opening: share(book.openingAccumulatedDepreciation),
+      charged,
+    };
+  }
+
+  /** Takes `part` out of the asset's open tax book — or puts it back, for the void of the event that took it. */
+  async movePart(manager: EntityManager, assetId: string, part: TaxBookPart, direction: 'out' | 'back'): Promise<void> {
+    const book = await this.bookOf(manager, assetId, true);
+    if (!book || book.closedOn) return;
+    const sign = direction === 'out' ? -1 : 1;
+    // The part's month was deducted and left with it: what stays loses only its share of the rest.
+    const deducted = roundAmount(part.accumulated - part.charged);
+    book.cost = roundAmount(book.cost + sign * part.basis);
+    book.residualValue = roundAmount(book.residualValue + sign * part.residual);
+    book.accumulatedDepreciation = roundAmount(book.accumulatedDepreciation + sign * deducted);
+    book.openingAccumulatedDepreciation = roundAmount(book.openingAccumulatedDepreciation + sign * part.opening);
+    await manager.save(book);
+  }
+
   /** Close the book of an asset that left on `disposalDate`: it charges nothing after. */
   async close(manager: EntityManager, book: FixedAssetBook, disposalDate: IsoDate): Promise<void> {
     book.closedOn = disposalDate;
@@ -357,23 +423,36 @@ export class TaxBookService {
     const scope = `
       WITH later AS (
         -- What the asset's events changed after the period's end — not yet part of it then: the
-        -- cost an addition brought or a revaluation moved, the basis an addition added —; and by
-        -- the end, its impairment, and the depreciation a revaluation eliminated against the cost.
+        -- cost an addition brought, a revaluation moved or a part took, the basis an addition added
+        -- or a part took —; and by the end, its impairment, the depreciation a revaluation
+        -- eliminated or a part took, and what parts were charged for their last days. A part's tax
+        -- share: its opening, and what it took of the deductions beyond its own month.
         SELECT e."fixed_asset_id",
-               COALESCE(SUM(CASE e."type" WHEN 'ADDITION' THEN e."amount" WHEN 'REVALUATION' THEN e."cost_change" ELSE 0 END)
+               COALESCE(SUM(CASE e."type" WHEN 'ADDITION' THEN e."amount" WHEN 'REVALUATION' THEN e."cost_change"
+                                          WHEN 'PARTIAL_DISPOSAL' THEN e."cost_change" ELSE 0 END)
                           FILTER (WHERE e."date" > $3::date), 0) AS cost_added,
-               COALESCE(SUM(e."tax_basis_increase") FILTER (WHERE e."type" = 'ADDITION' AND e."date" > $3::date), 0) AS basis_added,
+               COALESCE(SUM(e."tax_basis_increase") FILTER (WHERE e."type" = 'ADDITION' AND e."date" > $3::date), 0)
+                 - COALESCE(SUM(e."tax_basis_removed") FILTER (WHERE e."date" > $3::date), 0) AS basis_added,
                COALESCE(SUM(CASE e."type" WHEN 'IMPAIRMENT' THEN e."amount" WHEN 'IMPAIRMENT_REVERSAL' THEN -e."amount"
-                                          WHEN 'REVALUATION' THEN -e."impairment_eliminated" ELSE 0 END)
+                                          WHEN 'REVALUATION' THEN -e."impairment_eliminated" WHEN 'PARTIAL_DISPOSAL' THEN -e."impairment_eliminated" ELSE 0 END)
                           FILTER (WHERE e."date" <= $3::date), 0) AS impairment,
-               COALESCE(SUM(e."accumulated_eliminated") FILTER (WHERE e."type" = 'REVALUATION' AND e."date" <= $3::date), 0) AS eliminated
+               COALESCE(SUM(e."accumulated_eliminated") FILTER (WHERE e."type" IN ('REVALUATION', 'PARTIAL_DISPOSAL') AND e."date" <= $3::date), 0) AS eliminated,
+               COALESCE(SUM(e."depreciation_charged") FILTER (WHERE e."date" <= $3::date), 0) AS charged_on_leaving,
+               COALESCE(SUM(e."depreciation_charged") FILTER (WHERE e."date" BETWEEN $2::date AND $3::date), 0) AS charged_on_leaving_during,
+               COALESCE(SUM(e."tax_opening_removed"), 0) AS tax_opening_removed,
+               COALESCE(SUM(e."tax_accumulated_removed" - e."tax_depreciation_charged") FILTER (WHERE e."date" < $2::date), 0) AS tax_left_before,
+               COALESCE(SUM(e."tax_accumulated_removed" - e."tax_depreciation_charged") FILTER (WHERE e."date" BETWEEN $2::date AND $3::date), 0) AS tax_left_during,
+               COALESCE(SUM(e."tax_depreciation_charged") FILTER (WHERE e."date" BETWEEN $2::date AND $3::date), 0) AS tax_charged_on_leaving_during
           FROM "fixed_asset_events" e
          WHERE e."organization_id" = $1 AND e."voided_at" IS NULL
          GROUP BY e."fixed_asset_id"
       ),
       book AS (
+        -- Its opening as it was before parts took their share: what the months before a part left were deducted from.
         SELECT b."id", b."fixed_asset_id", b."tax_category_code", b."depreciation_method", b."annual_rate",
-               b."cost" - COALESCE(later.basis_added, 0) AS basis, b."opening_accumulated_depreciation" AS opening
+               b."cost" - COALESCE(later.basis_added, 0) AS basis, b."opening_accumulated_depreciation" + COALESCE(later.tax_opening_removed, 0) AS opening,
+               COALESCE(later.tax_left_before, 0) AS left_before, COALESCE(later.tax_left_during, 0) AS left_during,
+               COALESCE(later.tax_charged_on_leaving_during, 0) AS charged_on_leaving_during
           FROM "fixed_asset_books" b
           JOIN "fixed_asset" a ON a."id" = b."fixed_asset_id"
           LEFT JOIN later ON later."fixed_asset_id" = b."fixed_asset_id"
@@ -402,13 +481,15 @@ export class TaxBookService {
         SELECT a."id" AS asset_id, a."number", a."name", a."in_service_date", a."disposal_date",
                cat."code" AS category_code, cat."name" AS category_name, cat."name_translations" AS category_name_translations,
                book."tax_category_code", book."depreciation_method", book."annual_rate", book.basis,
-               book.opening + COALESCE(tax.before, 0) AS opening_accumulated,
-               COALESCE(tax.during, 0) AS deduction,
-               book.opening + COALESCE(tax.before, 0) + COALESCE(tax.during, 0) AS closing_accumulated,
-               COALESCE(accounting.during, 0) AS accounting_depreciation,
+               -- What parts took left with them: a part's own last days were deducted before it went.
+               book.opening + COALESCE(tax.before, 0) - book.left_before AS opening_accumulated,
+               COALESCE(tax.during, 0) + book.charged_on_leaving_during AS deduction,
+               book.left_during + book.charged_on_leaving_during AS retired,
+               book.opening + COALESCE(tax.before, 0) + COALESCE(tax.during, 0) - book.left_before - book.left_during AS closing_accumulated,
+               COALESCE(accounting.during, 0) + COALESCE(later.charged_on_leaving_during, 0) AS accounting_depreciation,
                CASE WHEN a."disposal_date" IS NOT NULL AND a."disposal_date" <= $3::date THEN NULL
                     ELSE a."cost" - COALESCE(later.cost_added, 0) - a."opening_accumulated_depreciation" - COALESCE(accounting.through_end, 0)
-                         + COALESCE(later.eliminated, 0) - COALESCE(later.impairment, 0) END AS accounting_carrying
+                         - COALESCE(later.charged_on_leaving, 0) + COALESCE(later.eliminated, 0) - COALESCE(later.impairment, 0) END AS accounting_carrying
           FROM book
           JOIN "fixed_asset" a ON a."id" = book."fixed_asset_id"
           LEFT JOIN later ON later."fixed_asset_id" = a."id"
@@ -420,7 +501,7 @@ export class TaxBookService {
     const manager = this.dataSource.manager;
     const sums = `
       COALESCE(SUM(basis), 0) AS basis, COALESCE(SUM(opening_accumulated), 0) AS opening_accumulated,
-      COALESCE(SUM(deduction), 0) AS deduction, COALESCE(SUM(closing_accumulated), 0) AS closing_accumulated,
+      COALESCE(SUM(deduction), 0) AS deduction, COALESCE(SUM(retired), 0) AS retired, COALESCE(SUM(closing_accumulated), 0) AS closing_accumulated,
       COALESCE(SUM(basis - closing_accumulated), 0) AS tax_value,
       COALESCE(SUM(accounting_depreciation), 0) AS accounting_depreciation,
       COALESCE(SUM(accounting_carrying), 0) AS accounting_carrying,
@@ -494,10 +575,14 @@ export class TaxBookService {
       }];
     });
     const openings = await yearOpenings(calendar, positions, async (yearStart, ids) => {
+      // A month charged before part of the asset left counts only for the share that stayed.
       const rows: Array<{ book_id: string; charged: string }> = await manager.query(
-        `SELECT "book_id", SUM("amount")::text AS charged FROM "fixed_asset_book_charges"
-          WHERE "organization_id" = $1 AND "book_id" = ANY($2::uuid[]) AND "period_end" >= $3::date
-          GROUP BY "book_id"`,
+        `SELECT c."book_id", SUM(c."amount" * COALESCE(kept.share, 1))::text AS charged
+           FROM "fixed_asset_book_charges" c
+           JOIN "fixed_asset_books" b ON b."id" = c."book_id"
+           ${KEPT_SHARE_SQL('b."fixed_asset_id"', 'c."period_end"')}
+          WHERE c."organization_id" = $1 AND c."book_id" = ANY($2::uuid[]) AND c."period_end" >= $3::date
+          GROUP BY c."book_id"`,
         [organizationId, ids, yearStart],
       );
       return new Map(rows.map((row) => [row.book_id, Number(row.charged)]));
@@ -561,6 +646,7 @@ function rowOf(row: Record<string, unknown>): TaxDepreciationRow {
     basis: amount(row['basis']),
     openingAccumulated: amount(row['opening_accumulated']),
     deduction: amount(row['deduction']),
+    retired: amount(row['retired']),
     closingAccumulated: amount(row['closing_accumulated']),
     taxValue: amount(row['tax_value']),
     accountingDepreciation: amount(row['accounting_depreciation']),
@@ -574,6 +660,7 @@ function totalsOf(row: Record<string, unknown> | undefined): TaxDepreciationTota
     basis: amount(row?.['basis']),
     openingAccumulated: amount(row?.['opening_accumulated']),
     deduction: amount(row?.['deduction']),
+    retired: amount(row?.['retired']),
     closingAccumulated: amount(row?.['closing_accumulated']),
     taxValue: amount(row?.['tax_value']),
     accountingDepreciation: amount(row?.['accounting_depreciation']),

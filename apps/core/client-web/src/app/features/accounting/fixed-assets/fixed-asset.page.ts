@@ -169,6 +169,16 @@ export class FixedAssetPage implements OnInit {
     });
   }
 
+  /** The units a part took with it, when it left by units. */
+  unitsLeaving(event: FixedAssetEvent): number {
+    return Math.round((event.quantityBefore - event.quantityAfter) * 10_000) / 10_000;
+  }
+
+  /** Who may void an event: a part's leaving is a disposal, taken back by whoever may dispose of assets (FINB-16). */
+  voidPermissions(event: FixedAssetEvent): string[] {
+    return event.type === 'PARTIAL_DISPOSAL' ? ['fixed_assets:manage', 'fixed_assets:dispose'] : ['fixed_assets:manage'];
+  }
+
   entryLink(entryId: string | null | undefined): string | null {
     return entryId ? this.organization.urlFor(`/accounting/journal-entries/${entryId}/edit`) : null;
   }
@@ -202,9 +212,10 @@ export class FixedAssetPage implements OnInit {
   async voidEvent(event: FixedAssetEvent): Promise<void> {
     const asset = this.asset();
     if (!asset) return;
+    // A transfer posted nothing: voiding it takes the asset back to the branch it came from.
     const reason = await this.dialog.prompt({
       title: 'fixed_assets.events.void_title',
-      message: 'fixed_assets.events.void_message',
+      message: event.type === 'TRANSFER' ? 'fixed_assets.events.void_transfer_message' : 'fixed_assets.events.void_message',
       messageParams: { date: this.format.date(event.date, 'date', { dateOnly: true }), amount: this.format.number(event.amount, '1.2-2') },
       placeholder: 'fixed_assets.events.void_reason',
       confirmText: 'fixed_assets.events.void',

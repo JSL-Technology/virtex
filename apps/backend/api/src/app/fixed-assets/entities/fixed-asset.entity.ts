@@ -10,7 +10,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import type { DepreciationConvention } from '@virtex/shared/types';
-import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
+import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 
@@ -87,6 +87,7 @@ interface Ref {
   `"capitalization_method" IN ('VENDOR_BILL', 'JOURNAL_ENTRY', 'POSTED', 'UNLINKED') AND ("capitalization_method" <> 'VENDOR_BILL' OR "vendor_bill_id" IS NOT NULL) AND (("capitalization_method" IN ('JOURNAL_ENTRY', 'POSTED')) = ("capitalization_entry_id" IS NOT NULL)) AND (("capitalization_method" = 'POSTED') = ("capitalization_offset_account_id" IS NOT NULL))`,
 )
 @Check('CHK_fixed_asset_cost', `"cost" >= 0`)
+@Check('CHK_fixed_asset_quantity', `"quantity" > 0`)
 @Check('CHK_fixed_asset_residual', `"residual_value" >= 0 AND "residual_value" <= "cost"`)
 @Check('CHK_fixed_asset_useful_life', `"useful_life_months" > 0`)
 @Check(
@@ -164,6 +165,13 @@ export class FixedAsset {
 
   @Column('decimal', { precision: 18, scale: 2, transformer: numericTransformerNotNull })
   cost: number;
+
+  /**
+   * The units it groups — a hundred chairs registered as one asset —, one for a single thing. A part
+   * of them leaves by a partial disposal (FINB-16), its share of everything with it.
+   */
+  @Column('decimal', { precision: 18, scale: 4, default: 1, transformer: numericTransformerWithDefault })
+  quantity: number;
 
   /** What it is expected to be worth at the end of its life: never depreciated. */
   @Column('decimal', { name: 'residual_value', precision: 18, scale: 2, default: 0, transformer: numericTransformerNotNull })

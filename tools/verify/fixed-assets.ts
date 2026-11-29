@@ -39,9 +39,17 @@
  *    surplus; a decrease takes the surplus first and the rest to the result; the whole class is
  *    revalued at once or not at all; each month realizes its share of the surplus to retained
  *    earnings and a disposal the rest; the surplus account agrees with the register.
+ *  - FINB-16 (a part leaving, IAS 16.67-72; a move between branches): a quarter of a hundred
+ *    chairs leaves by units — its share of the cost and the depreciation out, its proceeds in, the
+ *    loss to the result, whose account it asks for —, stated one way only and never all of them;
+ *    what stays is depreciated as it was; the register and the ledger still agree. Whoever keeps
+ *    the register but may not dispose of assets can neither preview, record nor void a part's
+ *    leaving, and may move an asset to another branch: a document that posts nothing, after the
+ *    asset's latest event, voided back. An asset in the books changes branch by a transfer only;
+ *    the register on a day reads its transfers by their dates, at what it stood at then.
  */
 import { DataSource } from 'typeorm';
-import { bootApplication, qaCompanySession } from './support/qa-company-session';
+import { bootApplication, qaCompanySession, qaMemberSession } from './support/qa-company-session';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
 import { lastEndedMonth } from '../../apps/backend/api/src/app/fixed-assets/depreciation.service';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
@@ -1166,6 +1174,174 @@ async function main() {
       reconciledRevalued.report.accounts.some((row) => row.role === 'SURPLUS' && row.register === 7_000 && row.ledger === 7_000) &&
       reconciledRevalued.report.accounts.every((row) => row.difference === 0 && row.untraced === 0 && row.unlinked === 0),
     `HTTP ${warehouseSold.statusCode} ${JSON.stringify(reconciledRevalued.report.accounts.map((row) => [row.code, row.role, row.register, row.ledger, row.difference]))}`,
+  );
+
+  // ── FINB-16: a part leaving (IAS 16.67-72), and a move between branches ───────────────────
+  interface PartAssessment extends Assessment { fraction: number | null; quantityAfter: number; partCarrying: number | null; resultChange: number }
+  interface PartEvent extends AssetEvent { fraction: number | null; quantityBefore: number; quantityAfter: number; proceeds: number | null; resultChange: number; fromBranchId: string | null; toBranchId: string | null }
+  interface PartAsset extends Asset { cost: number; quantity: number; branchId: string | null }
+  const denied = (response: { statusCode: number; json<T>(): T }) =>
+    response.statusCode === 403 && refusal(response).messageKey === 'auth.you_do_not_have_permission_perform';
+
+  // Someone who keeps the register, and may not dispose of what is in it.
+  const keeper = await qaMemberSession(app, company, 'Custodio', ['fixed_assets:view', 'fixed_assets:manage']);
+  check('a member who keeps the register — and may not dispose of assets — signs in', keeper.signedIn, keeper.userId);
+
+  const branchOf = async (code: string) =>
+    (await company.call('POST', '/api/v1/organizations/branches', { code, name: `QA-Sucursal ${code}` }, freshKey())).json<{ id: string }>();
+  const north = await branchOf('QA-N');
+  const south = await branchOf('QA-S');
+  const chairsCall = await register({
+    name: 'QA-Sillas',
+    acquisitionDate: `${month(-2)}-01`,
+    cost: 10_000,
+    quantity: 100,
+    usefulLifeMonths: 50,
+    depreciationConvention: 'FULL_MONTH',
+    branchId: north.id,
+  });
+  const chairs = chairsCall.json<PartAsset>();
+  await company.call('POST', '/api/v1/fixed-assets/depreciation-runs', { period: ended.slice(0, 7) }, freshKey());
+  const chairsUrl = `/api/v1/fixed-assets/${chairs.id}`;
+  const chairsEvents = `${chairsUrl}/events`;
+
+  // A quarter of the hundred: 2 500 of cost and 150 of the 600 charged; sold for 2 000, a loss of 350.
+  const quarter = { type: 'PARTIAL_DISPOSAL', date: today, reason: 'QA-Venta de sillas', units: 25, proceeds: 2_000, cashAccountId: accounts['1120'] };
+  const keeperPreview = await keeper.call('POST', `${chairsEvents}/preview`, quarter);
+  const keeperRecord = await keeper.call('POST', chairsEvents, { ...quarter, lossAccountId: accounts['5900'] }, freshKey());
+  check(
+    'a part leaving is a disposal: who keeps the register but may not dispose of assets can neither preview nor record one',
+    denied(keeperPreview) && denied(keeperRecord),
+    `HTTP ${keeperPreview.statusCode} ${refusal(keeperPreview).messageKey} / ${keeperRecord.statusCode}`,
+  );
+  const quarterPreview = await company.call('POST', `${chairsEvents}/preview`, quarter);
+  const preview = quarterPreview.json<PartAssessment>();
+  const withoutLoss = await company.call('POST', chairsEvents, quarter, freshKey());
+  const twoWays = await company.call('POST', chairsEvents, { ...quarter, fraction: 0.25, lossAccountId: accounts['5900'] }, freshKey());
+  const everyUnit = await company.call('POST', chairsEvents, { ...quarter, units: 100, lossAccountId: accounts['5900'] }, freshKey());
+  check(
+    'its preview says its share, what it carried and its loss; it is stated one way only, never all of it, and asks for the loss account',
+    chairsCall.statusCode === 201 &&
+      quarterPreview.statusCode === 200 &&
+      preview.fraction === 0.25 &&
+      preview.quantityAfter === 75 &&
+      preview.partCarrying === 2_350 &&
+      preview.resultChange === -350 &&
+      preview.carryingBefore === 9_400 &&
+      preview.carryingAfter === 7_050 &&
+      withoutLoss.statusCode === 400 &&
+      refusal(withoutLoss).messageKey === 'fixed_assets.loss_account_required' &&
+      twoWays.statusCode === 400 &&
+      refusal(twoWays).messageKey === 'fixed_assets.partial_disposal_measure_required' &&
+      everyUnit.statusCode === 400 &&
+      refusal(everyUnit).messageKey === 'fixed_assets.partial_disposal_units_invalid',
+    `HTTP ${chairsCall.statusCode}/${quarterPreview.statusCode} ${JSON.stringify(preview)} / ${refusal(withoutLoss).messageKey} / ${refusal(twoWays).messageKey} / ${refusal(everyUnit).messageKey}`,
+  );
+
+  const quarterDone = await company.call('POST', chairsEvents, { ...quarter, lossAccountId: accounts['5900'], gainAccountId: accounts['4900'] }, freshKey());
+  const quarterEvent = quarterDone.json<PartEvent>();
+  const quarterEntry = (await company.call('GET', `/api/v1/journal-entries/${quarterEvent.journalEntryId}`)).json<Entry>();
+  const chairsAfter = (await company.call('GET', chairsUrl)).json<PartAsset>();
+  check(
+    'a quarter of the chairs leaves by units: its share of the cost and the depreciation out, the proceeds in, the loss to the result, in a locked entry',
+    quarterDone.statusCode === 201 &&
+      quarterEvent.type === 'PARTIAL_DISPOSAL' &&
+      quarterEvent.amount === 2_500 &&
+      quarterEvent.resultChange === -350 &&
+      quarterEvent.quantityBefore === 100 &&
+      quarterEvent.quantityAfter === 75 &&
+      quarterEntry.origin.locked === true &&
+      quarterEntry.origin.document?.route === `/accounting/fixed-assets/${chairs.id}` &&
+      netOn(quarterEntry, accounts['1210']) === -2_500 &&
+      netOn(quarterEntry, accounts['1220']) === 150 &&
+      netOn(quarterEntry, accounts['1120']) === 2_000 &&
+      netOn(quarterEntry, accounts['5900']) === 350 &&
+      chairsAfter.cost === 7_500 &&
+      chairsAfter.accumulatedDepreciation === 450 &&
+      chairsAfter.quantity === 75,
+    `HTTP ${quarterDone.statusCode} ${quarterDone.statusCode !== 201 ? quarterDone.body.slice(0, 300) : JSON.stringify(chairsAfter)}`,
+  );
+
+  // What stays is depreciated as it was: 7 050 over the 47 months left, 150 a month.
+  const partMonth = (await company.call('GET', `/api/v1/fixed-assets/depreciation-runs/preview?period=${running}`)).json<RunResult>();
+  const reconciledParts = await reconcile(today);
+  check(
+    'what stays is depreciated as it was, over the life it had; the register and the ledger still agree on every account',
+    partMonth.assets.find((row) => row.id === chairs.id)?.amount === 150 &&
+      reconciledParts.report.accounts.every((row) => row.difference === 0 && row.untraced === 0 && row.unlinked === 0),
+    `${JSON.stringify(partMonth.assets.find((row) => row.id === chairs.id))} / ${JSON.stringify(reconciledParts.report.accounts.map((row) => [row.code, row.difference, row.untraced, row.unlinked]))}`,
+  );
+
+  // Voided: only by who may dispose of assets — it takes the part back into the books.
+  const keeperVoid = await keeper.call('POST', `${chairsEvents}/${quarterEvent.id}/void`, { reason: 'QA-Eran otras sillas' }, freshKey());
+  const partVoided = await company.call('POST', `${chairsEvents}/${quarterEvent.id}/void`, { reason: 'QA-Eran otras sillas' }, freshKey());
+  const [partUndone] = await company.query<{ is_reversed: boolean }>(`SELECT is_reversed FROM journal_entries WHERE id = $1`, [quarterEvent.journalEntryId]);
+  const chairsBack = (await company.call('GET', chairsUrl)).json<PartAsset>();
+  check(
+    'a part leaving is voided by who may dispose of assets, not by who keeps the register: its entry reversed, the units and the cost back',
+    denied(keeperVoid) &&
+      partVoided.statusCode === 200 &&
+      partUndone?.is_reversed === true &&
+      chairsBack.cost === 10_000 &&
+      chairsBack.accumulatedDepreciation === 600 &&
+      chairsBack.quantity === 100,
+    `HTTP ${keeperVoid.statusCode}/${partVoided.statusCode} ${JSON.stringify(chairsBack)}`,
+  );
+
+  // A move between branches is the register's own: keeping it is enough. In the books, by a transfer only.
+  const edited = await company.call('PATCH', chairsUrl, { branchId: south.id }, freshKey());
+  const move = { type: 'TRANSFER', date: today, reason: 'QA-Traslado al sur', toBranchId: south.id };
+  const transferred = await keeper.call('POST', chairsEvents, move, freshKey());
+  const transferEvent = transferred.json<PartEvent>();
+  // Where it already is, or before the transfer that stands — its history reads in order.
+  const sameBranch = await keeper.call('POST', chairsEvents, move, freshKey());
+  const beforeLatest = await keeper.call('POST', chairsEvents, { ...move, date: ended, toBranchId: north.id }, freshKey());
+  const chairsSouth = (await company.call('GET', chairsUrl)).json<PartAsset>();
+  const southList = (await company.call('GET', `/api/v1/fixed-assets?branchId=${south.id}`)).json<{ rows?: Array<{ id: string }>; data?: Array<{ id: string }> }>();
+  const southIds = (southList.rows ?? southList.data ?? []).map((row) => row.id);
+  check(
+    'an asset in the books moves to another branch by a transfer — not an edit —, after its latest event; it posts nothing and the branch\'s list shows it',
+    edited.statusCode === 409 &&
+      refusal(edited).messageKey === 'fixed_assets.branch_changes_by_transfer' &&
+      sameBranch.statusCode === 400 &&
+      refusal(sameBranch).messageKey === 'fixed_assets.transfer_same_branch' &&
+      beforeLatest.statusCode === 409 &&
+      refusal(beforeLatest).messageKey === 'fixed_assets.transfer_before_latest_event' &&
+      transferred.statusCode === 201 &&
+      transferEvent.journalEntryId === null &&
+      transferEvent.fromBranchId === north.id &&
+      transferEvent.toBranchId === south.id &&
+      chairsSouth.branchId === south.id &&
+      southIds.includes(chairs.id),
+    `HTTP ${edited.statusCode} ${refusal(edited).messageKey} / ${sameBranch.statusCode} ${refusal(sameBranch).messageKey} / ${beforeLatest.statusCode} ${refusal(beforeLatest).messageKey} / ${transferred.statusCode} ${transferred.statusCode !== 201 ? transferred.body.slice(0, 300) : ''}`,
+  );
+  const moveVoided = await keeper.call('POST', `${chairsEvents}/${transferEvent.id}/void`, { reason: 'QA-No salió' }, freshKey());
+  const chairsHome = (await company.call('GET', chairsUrl)).json<PartAsset>();
+  check(
+    'the transfer voided — by who keeps the register —, the asset is back at the branch it came from',
+    moveVoided.statusCode === 200 && chairsHome.branchId === north.id,
+    `HTTP ${moveVoided.statusCode} ${chairsHome.branchId}`,
+  );
+
+  // The register on a day reads the transfers by their dates: moved south today, it was north at
+  // the end of last month — at what it stood at then.
+  interface OnDay { date: string; cost: number; accumulatedDepreciation: number; bookValue: number; branchId: string | null }
+  const southAgain = await keeper.call('POST', chairsEvents, { ...move, reason: 'QA-Traslado definitivo' }, freshKey());
+  const registerOn = async (asOf: string, branchId: string) =>
+    (await company.call('GET', `/api/v1/fixed-assets?asOf=${asOf}&branchId=${branchId}&pageSize=200`)).json<{ rows: Array<{ id: string; onDay?: OnDay }> }>().rows;
+  const northThen = (await registerOn(ended, north.id)).find((row) => row.id === chairs.id)?.onDay;
+  const southThen = (await registerOn(ended, south.id)).some((row) => row.id === chairs.id);
+  const southNow = (await registerOn(today, south.id)).find((row) => row.id === chairs.id)?.onDay;
+  check(
+    'the register on a day says what was held then, at what it stood at and where it was — by its transfers, not by where it is now',
+    southAgain.statusCode === 201 &&
+      northThen?.branchId === north.id &&
+      northThen.cost === 10_000 &&
+      northThen.accumulatedDepreciation === 600 &&
+      northThen.bookValue === 9_400 &&
+      !southThen &&
+      southNow?.branchId === south.id,
+    `HTTP ${southAgain.statusCode} ${JSON.stringify({ northThen, southThen, southNow })}`,
   );
 
   await app.close();

@@ -124,6 +124,12 @@
             <dt>{{ 'fixed_assets.form.residual_value' | translate }}</dt>
             <dd><vx-amount [value]="doc.residualValue" /></dd>
           </div>
+          @if (doc.quantity !== 1) {
+            <div>
+              <dt>{{ 'fixed_assets.form.quantity' | translate }}</dt>
+              <dd>{{ doc.quantity | vxNumber: '1.0-4' }}</dd>
+            </div>
+          }
           <div>
             <dt>{{ 'fixed_assets.form.acquisition_date' | translate }}</dt>
             <dd>{{ doc.acquisitionDate | vxDate: 'date' : true }}</dd>
@@ -200,6 +206,14 @@
                 {{ 'fixed_assets.events.record_revaluation' | translate }}
               </a>
             }
+            <a *appHasPermission="'fixed_assets:dispose'" class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'PARTIAL_DISPOSAL' }">
+              {{ 'fixed_assets.events.record_partial_disposal' | translate }}
+            </a>
+            @if (branches.hasBranches()) {
+              <a class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'TRANSFER' }">
+                {{ 'fixed_assets.events.record_transfer' | translate }}
+              </a>
+            }
           </div>
         }
         @if (events().length === 0) {
@@ -237,8 +251,38 @@
                       @if (event.lifeExtensionMonths > 0) {
                         <br /><small>{{ 'fixed_assets.events.extended_by' | translate: { count: event.lifeExtensionMonths } }}</small>
                       }
+                      @if (event.type === 'PARTIAL_DISPOSAL') {
+                        <br /><small>
+                          {{ event.fraction | vxPercent: '1.0-4' }}
+                          @if (event.quantityBefore !== event.quantityAfter) {
+                            · {{ 'fixed_assets.events.units_short' | translate: ({ partQuantity: unitsLeaving(event), ofQuantity: event.quantityBefore } | vxParams) }}
+                          }
+                          · {{ (event.resultChange < 0 ? 'fixed_assets.events.part_loss_short' : 'fixed_assets.events.part_gain_short') | translate: ({ proceedsAmount: event.proceeds ?? 0, resultAmount: event.resultChange < 0 ? -event.resultChange : event.resultChange } | vxParams) }}
+                        </small>
+                      }
+                      @if (event.type === 'TRANSFER') {
+                        <br /><small>
+                          @if (event.fromBranchId) {
+                            <vx-branch-label [branchId]="event.fromBranchId" />
+                          } @else {
+                            {{ 'fixed_assets.events.no_branch' | translate }}
+                          }
+                          →
+                          @if (event.toBranchId) {
+                            <vx-branch-label [branchId]="event.toBranchId" />
+                          } @else {
+                            {{ 'fixed_assets.events.no_branch' | translate }}
+                          }
+                        </small>
+                      }
                     </td>
-                    <td class="numeric"><vx-amount [value]="event.type === 'REVALUATION' ? event.surplusChange + event.resultChange : event.amount" /></td>
+                    <td class="numeric">
+                      @if (event.type === 'TRANSFER') {
+                        —
+                      } @else {
+                        <vx-amount [value]="event.type === 'REVALUATION' ? event.surplusChange + event.resultChange : event.amount" />
+                      }
+                    </td>
                     <td class="numeric"><vx-amount [value]="event.carryingAfter" /></td>
                     <td>
                       @if (entryLink(event.journalEntryId); as link) {
@@ -257,7 +301,7 @@
                     </td>
                     <td>
                       @if (event.voidable) {
-                        <button *appHasPermission="'fixed_assets:manage'" type="button" class="link-button" [disabled]="busy()" (click)="voidEvent(event)">
+                        <button *appHasPermission="voidPermissions(event)" type="button" class="link-button" [disabled]="busy()" (click)="voidEvent(event)">
                           {{ 'fixed_assets.events.void' | translate }}
                         </button>
                       }

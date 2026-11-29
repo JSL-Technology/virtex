@@ -6,10 +6,10 @@ import { FixedAssetCategory, MeasurementModel, SurplusTransfer } from './entitie
 import { FixedAssetEvent, FixedAssetEventCapitalization, FixedAssetEventType } from './entities/fixed-asset-event.entity';
 import { AssetPostingService } from './asset-posting.service';
 import { DepreciationService } from './depreciation.service';
-import { TaxBookService } from './tax-book.service';
+import { TaxBookService, type TaxBookPart } from './tax-book.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
 import { assertPostableAccount } from './fixed-asset-accounts';
-import { chargesDue, serviceMonthsBefore, type DepreciableAsset } from './depreciation-schedule';
+import { chargesDue, disposalMonthCharge, serviceMonthsBefore, type DepreciableAsset } from './depreciation-schedule';
 import { REGISTER_REASON } from './register-reasons';
 import { valuationOrigin } from './valuation-origin';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
@@ -58,6 +58,20 @@ export interface RecordEventRequest {
   /** `REVALUATION`: who measured it, and whether independent of the company (IAS 16.77(b)). */
   valuer?: string;
   valuerIndependent?: boolean;
+  /**
+   * `PARTIAL_DISPOSAL`: what leaves, by one measure — units of the ones it groups, the part's cost
+   * (IAS 16.70: the replacement's cost where the part's is not known), or a share of the asset.
+   */
+  units?: number;
+  costPortion?: number;
+  fraction?: number;
+  /** `PARTIAL_DISPOSAL`: what the part was sold for — zero for one scrapped —, where it went, where its gain or loss goes. */
+  proceeds?: number;
+  cashAccountId?: string;
+  gainAccountId?: string;
+  lossAccountId?: string;
+  /** `TRANSFER`: the branch it moves to; null for none. */
+  toBranchId?: string | null;
 }
 
 /** What an event will record, worked out the way recording it does. */
@@ -101,6 +115,15 @@ export interface EventAssessment {
   /** The class's model, and whether the asset has been revalued: what allocates an impairment. */
   measurementModel: MeasurementModel;
   revalued: boolean;
+  /** A part leaving: its share, the units left, what it was sold for, its month's charge, and what it carried. */
+  fraction: number | null;
+  quantityAfter: number;
+  proceeds: number | null;
+  depreciationCharged: number;
+  partCarrying: number | null;
+  /** A transfer: from which branch, to which. */
+  fromBranchId: string | null;
+  toBranchId: string | null;
 }
 
 /** An event as the register shows it. */
@@ -138,6 +161,16 @@ export interface FixedAssetEventView {
   resultChange: number;
   valuer: string | null;
   valuerIndependent: boolean | null;
+  fraction: number | null;
+  quantityBefore: number;
+  quantityAfter: number;
+  proceeds: number | null;
+  cashAccountId: string | null;
+  depreciationCharged: number;
+  taxBasisRemoved: number;
+  taxAccumulatedRemoved: number;
+  fromBranchId: string | null;
+  toBranchId: string | null;
   reason: string;
   createdByUserId: string | null;
   createdAt: Date;
@@ -202,6 +235,11 @@ type Assessed = EventAssessment & {
   accountId: string;
   counterAccountId: string | null;
   surplusAccountId: string | null;
+  /** A part leaving: where its proceeds go, its month's accounts, the retained earnings its surplus goes to, its tax book's share. */
+  cashAccountId: string | null;
+  partExpense: { expenseAccountId: string; accumulatedAccountId: string } | null;
+  retainedEarningsAccountId: string | null;
+  taxPart: TaxBookPart | null;
   source: { vendorBillId: string | null; sourceEntryId: string | null } | null;
   lifeExtensionMonths: number;
   addToTaxBasis: boolean;
@@ -335,6 +373,16 @@ export class FixedAssetEventsService {
    * reversed — on its own date while that month is open, today otherwise — and the asset goes back
    * to what it was valued on before it. An event is never edited.
    */
+  /** What an event is — which never changes —, so who may void it is known before it is voided. */
+  async typeOf(assetId: string, eventId: string, organizationId: string): Promise<FixedAssetEventType> {
+    const event = await this.dataSource.manager.findOne(FixedAssetEvent, {
+      where: { id: eventId, fixedAssetId: assetId, organizationId },
+      select: { id: true, type: true },
+    });
+    if (!event) throw new NotFoundError('fixed_assets.event_not_found', { id: eventId });
+    return event.type;
+  }
+
   async void(assetId: string, eventId: string, reason: string, organizationId: string, actorUserId: string | null): Promise<FixedAssetEventView> {
     await this.dataSource.transaction(async (manager) => {
       const asset = await manager.findOne(FixedAsset, { where: { id: assetId, organizationId }, lock: { mode: 'pessimistic_write' } });
@@ -350,7 +398,8 @@ export class FixedAssetEventsService {
         order: { date: 'ASC', createdAt: 'ASC' },
       });
       if (standing.at(-1)?.id !== event.id) throw new ConflictError('fixed_assets.event_not_latest', { number: asset.number });
-      if (asset.depreciatedThrough && toIsoDate(asset.depreciatedThrough) >= endOfMonthIso(event.date)) {
+      // A transfer valued nothing: it goes back whatever was charged since.
+      if (event.type !== FixedAssetEventType.TRANSFER && asset.depreciatedThrough && toIsoDate(asset.depreciatedThrough) >= endOfMonthIso(event.date)) {
         throw new ConflictError('fixed_assets.event_void_after_depreciation', { number: asset.number, through: toIsoDate(asset.depreciatedThrough) });
       }
 
@@ -381,15 +430,36 @@ export class FixedAssetEventsService {
         if (toCents(asset.residualValue) === toCents(event.residualAfter)) asset.residualValue = event.residualBefore;
       } else if (event.type === FixedAssetEventType.IMPAIRMENT_REVERSAL) {
         asset.accumulatedImpairment = roundAmount((asset.accumulatedImpairment ?? 0) + event.amount);
+      } else if (event.type === FixedAssetEventType.TRANSFER) {
+        asset.branchId = event.fromBranchId;
       } else {
+        // A revaluation or a part leaving: the cost, the depreciation — less the part's own month,
+        // charged and gone with it — and the impairment back by what it eliminated.
         asset.cost = roundAmount(asset.cost - event.costChange);
-        asset.accumulatedDepreciation = roundAmount(asset.accumulatedDepreciation + event.accumulatedEliminated);
+        asset.accumulatedDepreciation = roundAmount(asset.accumulatedDepreciation + event.accumulatedEliminated - event.depreciationCharged);
         asset.accumulatedImpairment = roundAmount((asset.accumulatedImpairment ?? 0) + event.impairmentEliminated);
         if (toCents(asset.residualValue) === toCents(event.residualAfter)) asset.residualValue = event.residualBefore;
         if (asset.usefulLifeMonths === event.lifeAfter) asset.usefulLifeMonths = event.lifeBefore;
         asset.revaluedOn = event.revaluedOnBefore ? toIsoDate(event.revaluedOnBefore) : null;
+        asset.quantity = roundQuantity(asset.quantity + event.quantityBefore - event.quantityAfter);
+        if (event.type === FixedAssetEventType.PARTIAL_DISPOSAL && toCents(event.taxBasisRemoved) > 0) {
+          await this.taxBooks.movePart(
+            manager,
+            asset.id,
+            {
+              basis: event.taxBasisRemoved,
+              residual: event.taxResidualRemoved,
+              accumulated: event.taxAccumulatedRemoved,
+              opening: event.taxOpeningRemoved,
+              charged: event.taxDepreciationCharged,
+            },
+            'back',
+          );
+        }
       }
-      if (event.type !== FixedAssetEventType.ADDITION) {
+      // What the event left the surplus and the deficit at — a transfer moved neither, and months
+      // charged since may have.
+      if (event.type !== FixedAssetEventType.ADDITION && event.type !== FixedAssetEventType.TRANSFER) {
         asset.revaluationSurplus = event.surplusBefore;
         asset.revaluationDeficit = event.deficitBefore;
       }
@@ -420,8 +490,11 @@ export class FixedAssetEventsService {
       surplusBefore: roundAmount(asset.revaluationSurplus ?? 0),
       deficitBefore: roundAmount(asset.revaluationDeficit ?? 0),
       revaluedOnBefore: asset.revaluedOn ? toIsoDate(asset.revaluedOn) : null,
+      quantityBefore: roundQuantity(asset.quantity ?? 1),
     };
     Object.assign(asset, {
+      quantity: assessed.quantityAfter,
+      branchId: assessed.type === FixedAssetEventType.TRANSFER ? assessed.toBranchId : asset.branchId,
       cost: assessed.costAfter,
       accumulatedDepreciation: assessed.accumulatedAfter,
       usefulLifeMonths: assessed.lifeAfter,
@@ -433,6 +506,9 @@ export class FixedAssetEventsService {
       revaluedOn: assessed.type === FixedAssetEventType.REVALUATION ? assessed.date : before.revaluedOnBefore,
     });
     await manager.save(asset);
+
+    // The part's share of its tax book leaves with it.
+    if (assessed.taxPart) await this.taxBooks.movePart(manager, asset.id, assessed.taxPart, 'out');
 
     let taxBasisIncrease = 0;
     if (assessed.type === FixedAssetEventType.ADDITION && assessed.addToTaxBasis) {
@@ -472,6 +548,18 @@ export class FixedAssetEventsService {
       carryingAfter: assessed.carryingAfter,
       valuer: assessed.valuer,
       valuerIndependent: assessed.valuerIndependent,
+      fraction: assessed.fraction,
+      quantityAfter: assessed.quantityAfter,
+      proceeds: assessed.proceeds,
+      cashAccountId: assessed.cashAccountId,
+      depreciationCharged: assessed.depreciationCharged,
+      taxBasisRemoved: assessed.taxPart?.basis ?? 0,
+      taxResidualRemoved: assessed.taxPart?.residual ?? 0,
+      taxAccumulatedRemoved: assessed.taxPart?.accumulated ?? 0,
+      taxOpeningRemoved: assessed.taxPart?.opening ?? 0,
+      taxDepreciationCharged: assessed.taxPart?.charged ?? 0,
+      fromBranchId: assessed.fromBranchId,
+      toBranchId: assessed.toBranchId,
       reason: request.reason.trim(),
       createdByUserId: actorUserId,
     });
@@ -491,15 +579,17 @@ export class FixedAssetEventsService {
     const date = toIsoDate(request.date);
     const today = await organizationToday(manager, organizationId);
     if (date > today) throw new BadRequestError('fixed_assets.event_in_future', { today });
-    const earliest = toIsoDate(request.type === FixedAssetEventType.ADDITION ? asset.acquisitionDate : asset.inServiceDate);
+    const transfer = request.type === FixedAssetEventType.TRANSFER;
+    const earliest = toIsoDate(request.type === FixedAssetEventType.ADDITION || transfer ? asset.acquisitionDate : asset.inServiceDate);
     if (date < earliest) throw new BadRequestError('fixed_assets.event_before_service', { date: earliest });
-    if (asset.depreciatedThrough && toIsoDate(asset.depreciatedThrough) >= endOfMonthIso(date)) {
+    // A transfer values nothing: it may fall in a month already charged.
+    if (!transfer && asset.depreciatedThrough && toIsoDate(asset.depreciatedThrough) >= endOfMonthIso(date)) {
       throw new ConflictError('fixed_assets.event_month_charged', { number: asset.number, through: toIsoDate(asset.depreciatedThrough) });
     }
     // An event is measured on the carrying amount it finds: every month before its own, charged.
     const monthBefore = previousDay(startOfMonthIso(date));
     const depreciable: DepreciableAsset = (await this.depreciation.depreciables(manager, organizationId, [asset])).get(asset.id) ?? asset;
-    if (chargesDue(depreciable, monthBefore).length > 0) {
+    if (!transfer && chargesDue(depreciable, monthBefore).length > 0) {
       throw new ConflictError('fixed_assets.event_depreciation_due', { number: asset.number, through: monthBefore });
     }
     if (!asset.assetAccountId || !asset.accumulatedDepreciationAccountId) throw new BadRequestError('fixed_assets.accounts_required');
@@ -517,8 +607,7 @@ export class FixedAssetEventsService {
     const registerAccounts = new Set([asset.assetAccountId, asset.accumulatedDepreciationAccountId, impairmentAccountId, policy.surplusAccountId].filter(Boolean));
     // The result's account: what the event is balanced against in the income statement — never one
     // of the register's own, nor the surplus.
-    const counter = async (needed: boolean, missing: string): Promise<string | null> => {
-      const accountId = request.counterAccountId;
+    const counter = async (needed: boolean, missing: string, accountId: string | undefined = request.counterAccountId): Promise<string | null> => {
       if (!needed) return null;
       if (!accountId) {
         if (mode === 'preview') return null;
@@ -553,7 +642,18 @@ export class FixedAssetEventsService {
       resultAccountRequired: false,
       measurementModel: policy.model,
       revalued,
+      fraction: null,
+      quantityAfter: roundQuantity(asset.quantity ?? 1),
+      proceeds: null,
+      depreciationCharged: 0,
+      partCarrying: null,
+      fromBranchId: null,
+      toBranchId: null,
       surplusAccountId: null,
+      cashAccountId: null,
+      partExpense: null,
+      retainedEarningsAccountId: null,
+      taxPart: null,
       source: null,
       lifeExtensionMonths: 0,
       addToTaxBasis: false,
@@ -561,6 +661,8 @@ export class FixedAssetEventsService {
       valuer: null,
       valuerIndependent: null,
     } satisfies Omit<Assessed, 'amount' | 'carryingAfter' | 'accountId' | 'counterAccountId'>;
+
+    if (transfer) return this.assessTransfer(manager, asset, request, base);
 
     if (request.type === FixedAssetEventType.ADDITION) {
       const amount = roundAmount(Number(request.amount ?? 0));
@@ -608,6 +710,7 @@ export class FixedAssetEventsService {
     }
 
     if (request.type === FixedAssetEventType.REVALUATION) return this.assessRevaluation(manager, asset, request, mode, { base, policy, depreciable, counter });
+    if (request.type === FixedAssetEventType.PARTIAL_DISPOSAL) return this.assessPart(manager, asset, request, mode, { base, policy, depreciable, counter });
 
     if (request.recoverableAmount === undefined || request.recoverableAmount === null) throw new BadRequestError('fixed_assets.recoverable_amount_required');
     const recoverable = roundAmount(Number(request.recoverableAmount));
@@ -692,7 +795,7 @@ export class FixedAssetEventsService {
       base: Omit<Assessed, 'amount' | 'carryingAfter' | 'accountId' | 'counterAccountId'>;
       policy: ClassPolicy;
       depreciable: DepreciableAsset;
-      counter: (needed: boolean, missing: string) => Promise<string | null>;
+      counter: (needed: boolean, missing: string, accountId?: string) => Promise<string | null>;
     },
   ): Promise<Assessed> {
     const { base, policy, counter } = context;
@@ -786,6 +889,163 @@ export class FixedAssetEventsService {
   }
 
   /**
+   * A part of the asset leaving (IAS 16.67-72): its share — by units, by the part's cost, or as a
+   * share — of the cost, the depreciation, the impairment and the residual, charged first for the
+   * days of its month it was still used, by the asset's convention; the gain or the loss on what it
+   * was sold for; its share of the surplus to retained earnings (16.41), unless the class keeps it;
+   * and its share of the tax book. What stays is depreciated as it was, over the life it had.
+   */
+  private async assessPart(
+    manager: EntityManager,
+    asset: FixedAsset,
+    request: RecordEventRequest,
+    mode: Mode,
+    context: {
+      base: Omit<Assessed, 'amount' | 'carryingAfter' | 'accountId' | 'counterAccountId'>;
+      policy: ClassPolicy;
+      depreciable: DepreciableAsset;
+      counter: (needed: boolean, missing: string, accountId?: string) => Promise<string | null>;
+    },
+  ): Promise<Assessed> {
+    const { base, policy, depreciable, counter } = context;
+    const organizationId = asset.organizationId;
+    const cost = base.costAfter;
+    const quantity = roundQuantity(asset.quantity ?? 1);
+    const given = (value: number | null | undefined) => value !== undefined && value !== null && String(value) !== '';
+    const measures = [request.units, request.costPortion, request.fraction].filter(given);
+    if (measures.length !== 1) throw new BadRequestError('fixed_assets.partial_disposal_measure_required');
+    let fraction: number;
+    let quantityAfter = quantity;
+    let costPart: number | null = null;
+    if (given(request.units)) {
+      const units = roundQuantity(Number(request.units));
+      if (!(units > 0) || !(units < quantity)) throw new BadRequestError('fixed_assets.partial_disposal_units_invalid', { quantity });
+      fraction = units / quantity;
+      quantityAfter = roundQuantity(quantity - units);
+    } else if (given(request.costPortion)) {
+      costPart = roundAmount(Number(request.costPortion));
+      if (!(toCents(costPart) > 0) || !(toCents(costPart) < toCents(cost))) throw new BadRequestError('fixed_assets.partial_disposal_cost_invalid', { cost });
+      fraction = costPart / cost;
+    } else {
+      fraction = Number(request.fraction);
+    }
+    fraction = Math.round(fraction * 1e8) / 1e8;
+    if (!(fraction > 0 && fraction < 1)) throw new BadRequestError('fixed_assets.partial_disposal_fraction_invalid');
+    const share = (value: number) => roundAmount(value * fraction);
+    costPart = costPart ?? share(cost);
+    const residualPart = share(base.residualAfter);
+    const accumulatedPart = share(base.accumulatedAfter);
+    const impairmentPart = share(base.impairmentAfter);
+
+    // The part's own month, through the day it leaves, on its share of the asset as it stands.
+    const opening = depreciable.yearOpeningAccumulated;
+    const part: DepreciableAsset = {
+      ...depreciable,
+      cost: costPart,
+      residualValue: residualPart,
+      accumulatedDepreciation: accumulatedPart,
+      accumulatedImpairment: impairmentPart,
+      yearOpeningAccumulated: opening === null || opening === undefined ? null : share(opening),
+    };
+    const charged = disposalMonthCharge(part, base.date)?.amount ?? 0;
+    let partExpense: Assessed['partExpense'] = null;
+    if (toCents(charged) > 0) {
+      partExpense = await this.depreciation.accountsFor(manager, organizationId, asset);
+      if (!partExpense) throw new BadRequestError('fixed_assets.disposal_depreciation_accounts_missing', { number: asset.number });
+    }
+    const partCarrying = roundAmount(costPart - accumulatedPart - charged - impairmentPart);
+
+    const proceeds = given(request.proceeds) ? roundAmount(Number(request.proceeds)) : 0;
+    if (!(proceeds >= 0)) throw new BadRequestError('fixed_assets.partial_disposal_proceeds_invalid');
+    let cashAccountId: string | null = null;
+    if (toCents(proceeds) > 0) {
+      if (request.cashAccountId) {
+        await assertPostableAccount(manager, organizationId, request.cashAccountId);
+        cashAccountId = request.cashAccountId;
+      } else if (mode === 'record') {
+        throw new BadRequestError('fixed_assets.proceeds_account_required');
+      }
+    }
+    const result = roundAmount(proceeds - partCarrying);
+    const gain = result > 0;
+    const counterAccountId = await counter(
+      toCents(result) !== 0,
+      gain ? 'fixed_assets.gain_account_required' : 'fixed_assets.loss_account_required',
+      gain ? request.gainAccountId : request.lossAccountId,
+    );
+
+    // Its share of the surplus is realized as it leaves (16.41) — unless the class keeps it in equity.
+    const surplusPart = policy.transfer !== SurplusTransfer.NONE ? share(base.surplusBefore) : 0;
+    const retainedEarningsAccountId = toCents(surplusPart) > 0 ? await this.requireRetainedEarnings(manager, organizationId) : null;
+    const taxPart = await this.taxBooks.planPart(manager, asset, fraction, base.date, mode === 'record');
+    return {
+      ...base,
+      amount: costPart,
+      fraction,
+      quantityAfter,
+      proceeds,
+      depreciationCharged: charged,
+      partCarrying,
+      costAfter: roundAmount(cost - costPart),
+      residualAfter: roundAmount(base.residualAfter - residualPart),
+      accumulatedAfter: roundAmount(base.accumulatedAfter - accumulatedPart),
+      impairmentAfter: roundAmount(base.impairmentAfter - impairmentPart),
+      carryingAfter: roundAmount(base.carryingBefore - (costPart - accumulatedPart - impairmentPart)),
+      costChange: -costPart,
+      accumulatedEliminated: roundAmount(accumulatedPart + charged),
+      impairmentEliminated: impairmentPart,
+      surplusChange: -surplusPart || 0,
+      surplusAfter: roundAmount(base.surplusBefore - surplusPart),
+      deficitAfter: roundAmount(base.deficitAfter * (1 - fraction)),
+      resultChange: result || 0,
+      resultAccountRequired: toCents(result) !== 0,
+      accountId: asset.assetAccountId as string,
+      counterAccountId,
+      surplusAccountId: toCents(surplusPart) > 0 ? policy.surplusAccountId : null,
+      cashAccountId,
+      partExpense,
+      retainedEarningsAccountId,
+      taxPart,
+    };
+  }
+
+  /**
+   * A move to another branch, on a day: after every event of the asset that stands, so its history
+   * reads in order. It values nothing and posts nothing — the ledger keeps no branch on its lines.
+   */
+  private async assessTransfer(
+    manager: EntityManager,
+    asset: FixedAsset,
+    request: RecordEventRequest,
+    base: Omit<Assessed, 'amount' | 'carryingAfter' | 'accountId' | 'counterAccountId'>,
+  ): Promise<Assessed> {
+    const from = asset.branchId ?? null;
+    const to = request.toBranchId ?? null;
+    if (to === from) throw new BadRequestError('fixed_assets.transfer_same_branch');
+    if (to) {
+      const [branch] = await manager.query<Array<{ id: string }>>(
+        `SELECT "id" FROM "branches" WHERE "id" = $1 AND "organization_id" = $2 AND "is_active" = true`,
+        [to, asset.organizationId],
+      );
+      if (!branch) throw new BadRequestError('fixed_assets.branch_not_found');
+    }
+    const [latest] = await manager.query<Array<{ date: string | null }>>(
+      `SELECT MAX("date")::text AS date FROM "fixed_asset_events" WHERE "organization_id" = $1 AND "fixed_asset_id" = $2 AND "voided_at" IS NULL`,
+      [asset.organizationId, asset.id],
+    );
+    if (latest?.date && base.date < latest.date) throw new ConflictError('fixed_assets.transfer_before_latest_event', { date: latest.date });
+    return {
+      ...base,
+      amount: 0,
+      carryingAfter: base.carryingBefore,
+      accountId: asset.assetAccountId as string,
+      counterAccountId: null,
+      fromBranchId: from,
+      toBranchId: to,
+    };
+  }
+
+  /**
    * What the asset would carry now had it never been impaired (IAS 36.117): taken back to how it
    * stood before its first impairment that stands since it was last revalued — a revaluation
    * eliminates what came before —, and depreciated from there without one, the additions since
@@ -823,6 +1083,15 @@ export class FixedAssetEventsService {
       }
     };
     for (const event of events.slice(first + 1)) {
+      if (event.type === FixedAssetEventType.PARTIAL_DISPOSAL && event.fraction) {
+        // What left took its share of the asset that was never impaired, too.
+        charge(previousDay(startOfMonthIso(event.date)));
+        const kept = 1 - event.fraction;
+        state.cost = roundAmount(state.cost * kept);
+        state.residualValue = roundAmount(state.residualValue * kept);
+        state.accumulatedDepreciation = roundAmount(state.accumulatedDepreciation * kept);
+        continue;
+      }
       if (event.type !== FixedAssetEventType.ADDITION) continue;
       charge(previousDay(startOfMonthIso(event.date)));
       state.cost = roundAmount(state.cost + event.amount);
@@ -835,9 +1104,10 @@ export class FixedAssetEventsService {
   /** The entry an event posts, or null for an addition another document brought in, or a revaluation that moved nothing. */
   private async post(manager: EntityManager, asset: FixedAsset, eventId: string, assessed: Assessed, reason: string, actorUserId: string | null): Promise<string | null> {
     if (assessed.type === FixedAssetEventType.ADDITION && !assessed.counterAccountId) return null;
+    if (assessed.type === FixedAssetEventType.TRANSFER) return null;
     const organizationId = asset.organizationId;
     const label = `${asset.number} ${asset.name}`;
-    const keys: Readonly<Record<string, string>> = NARRATIVES[assessed.type];
+    const keys: Readonly<Record<string, string>> = NARRATIVES[assessed.type as Exclude<FixedAssetEventType, FixedAssetEventType.TRANSFER>];
     const words: Record<string, LedgerText> = await this.narrative.describeAll(
       manager,
       organizationId,
@@ -897,6 +1167,34 @@ export class FixedAssetEventsService {
         await push(assessed.accountId, assessed.costAfter, words.costIn, assessed.date);
         await push(surplusAccountId, -assessed.surplusChange, words.surplus);
         await push(counterAccountId, -assessed.resultChange, assessed.resultChange > 0 ? words.counter : words.counterLoss);
+        break;
+      }
+      case FixedAssetEventType.PARTIAL_DISPOSAL: {
+        // The part's own month first, as a disposal charges the month an asset leaves in; then its
+        // share leaves from where it was measured, and what it was sold for comes in.
+        if (toCents(assessed.depreciationCharged) > 0 && assessed.partExpense) {
+          lines.push(
+            ...(await this.depreciation.chargeLines(
+              manager,
+              organizationId,
+              asset,
+              { periodEnd: endOfMonthIso(assessed.date), amount: assessed.depreciationCharged },
+              assessed.partExpense,
+              await ledger(),
+            )),
+          );
+        }
+        const impairmentAccountId = asset.impairmentAccountId ?? asset.accumulatedDepreciationAccountId;
+        await push(assessed.cashAccountId, assessed.proceeds ?? 0, words.proceeds);
+        await push(asset.accumulatedDepreciationAccountId, assessed.accumulatedEliminated, words.accumulated, origin);
+        await push(impairmentAccountId, assessed.impairmentEliminated, words.impairment, origin);
+        await push(assessed.accountId, assessed.costChange, words.cost, origin);
+        await push(counterAccountId, -assessed.resultChange, assessed.resultChange > 0 ? words.gain : words.loss);
+        if (toCents(assessed.surplusChange) < 0 && surplusAccountId && assessed.retainedEarningsAccountId) {
+          lines.push(
+            ...(await this.depreciation.surplusTransferLines(manager, organizationId, asset, null, -assessed.surplusChange, surplusAccountId, assessed.retainedEarningsAccountId, await ledger())),
+          );
+        }
         break;
       }
     }
@@ -1035,6 +1333,16 @@ export class FixedAssetEventsService {
       resultChange: event.resultChange,
       valuer: event.valuer,
       valuerIndependent: event.valuerIndependent,
+      fraction: event.fraction,
+      quantityBefore: event.quantityBefore,
+      quantityAfter: event.quantityAfter,
+      proceeds: event.proceeds,
+      cashAccountId: event.cashAccountId,
+      depreciationCharged: event.depreciationCharged,
+      taxBasisRemoved: event.taxBasisRemoved,
+      taxAccumulatedRemoved: event.taxAccumulatedRemoved,
+      fromBranchId: event.fromBranchId,
+      toBranchId: event.toBranchId,
       reason: event.reason,
       createdByUserId: event.createdByUserId,
       createdAt: event.createdAt,
@@ -1092,7 +1400,16 @@ const NARRATIVES = {
     counter: 'ledger.fixed_asset.revaluation_gain',
     counterLoss: 'ledger.fixed_asset.revaluation_loss',
   },
-} as const satisfies Record<FixedAssetEventType, Record<string, string>>;
+  [FixedAssetEventType.PARTIAL_DISPOSAL]: {
+    header: 'ledger.fixed_asset.partial_disposal_entry',
+    proceeds: 'ledger.fixed_asset.partial_proceeds',
+    accumulated: 'ledger.fixed_asset.partial_accumulated',
+    impairment: 'ledger.fixed_asset.partial_impairment',
+    cost: 'ledger.fixed_asset.partial_cost',
+    gain: 'ledger.fixed_asset.partial_gain',
+    loss: 'ledger.fixed_asset.partial_loss',
+  },
+} as const satisfies Record<Exclude<FixedAssetEventType, FixedAssetEventType.TRANSFER>, Record<string, string>>;
 
 /** One asset's line of a class revaluation, as an event of its own: the result's account by its direction. */
 function classEvent(request: ClassRevaluationRequest, line: ClassRevaluationRequest['assets'][number], asset: FixedAsset): RecordEventRequest {
@@ -1167,5 +1484,17 @@ function publicAssessment(assessed: Assessed): EventAssessment {
     resultAccountRequired: assessed.resultAccountRequired,
     measurementModel: assessed.measurementModel,
     revalued: assessed.revalued,
+    fraction: assessed.fraction,
+    quantityAfter: assessed.quantityAfter,
+    proceeds: assessed.proceeds,
+    depreciationCharged: assessed.depreciationCharged,
+    partCarrying: assessed.partCarrying,
+    fromBranchId: assessed.fromBranchId,
+    toBranchId: assessed.toBranchId,
   };
+}
+
+/** Units as the register keeps them: four decimals. */
+function roundQuantity(value: number): number {
+  return Math.round(Number(value) * 10_000) / 10_000;
 }

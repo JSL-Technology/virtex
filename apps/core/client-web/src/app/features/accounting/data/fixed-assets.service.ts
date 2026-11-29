@@ -224,6 +224,8 @@ export interface TaxDepreciationRow {
   basis: number;
   openingAccumulated: number;
   deduction: number;
+  /** What parts that left in the period took of what had been deducted: opening + deduction − retired = closing. */
+  retired: number;
   closingAccumulated: number;
   taxValue: number;
   accountingDepreciation: number;
@@ -236,6 +238,8 @@ export interface TaxDepreciationTotals {
   basis: number;
   openingAccumulated: number;
   deduction: number;
+  /** What parts that left in the period took of what had been deducted: opening + deduction − retired = closing. */
+  retired: number;
   closingAccumulated: number;
   taxValue: number;
   accountingDepreciation: number;
@@ -269,6 +273,8 @@ export interface FixedAsset {
   acquisitionDate: string;
   inServiceDate: string;
   cost: number;
+  /** The units it groups — a hundred chairs as one asset —; one for a single thing. */
+  quantity: number;
   residualValue: number;
   usefulLifeMonths: number;
   depreciationMethod: DepreciationMethod;
@@ -318,10 +324,22 @@ export interface FixedAsset {
   disposalReason: string | null;
   disposalJournalEntryId: string | null;
   createdAt: string;
+  /** Listed as the register stood on a day (`asOf`): its figures then, and where it was. */
+  onDay?: AssetOnDay;
+}
+
+/** An asset as the register stood on a day (FINB-16): its figures then, and where it was. */
+export interface AssetOnDay {
+  date: string;
+  cost: number;
+  accumulatedDepreciation: number;
+  accumulatedImpairment: number;
+  bookValue: number;
+  branchId: string | null;
 }
 
 /** What happened to an asset's value after it was registered (FINB-16). */
-export type FixedAssetEventType = 'ADDITION' | 'IMPAIRMENT' | 'IMPAIRMENT_REVERSAL' | 'REVALUATION';
+export type FixedAssetEventType = 'ADDITION' | 'IMPAIRMENT' | 'IMPAIRMENT_REVERSAL' | 'REVALUATION' | 'PARTIAL_DISPOSAL' | 'TRANSFER';
 
 /** An event of an asset, as the register shows it. */
 export interface FixedAssetEvent {
@@ -362,6 +380,18 @@ export interface FixedAssetEvent {
   resultChange: number;
   valuer: string | null;
   valuerIndependent: boolean | null;
+  /** A part leaving: its share, the units before and after, what it was sold for, its last days' charge, what its tax book lost. */
+  fraction: number | null;
+  quantityBefore: number;
+  quantityAfter: number;
+  proceeds: number | null;
+  cashAccountId: string | null;
+  depreciationCharged: number;
+  taxBasisRemoved: number;
+  taxAccumulatedRemoved: number;
+  /** A transfer: from which branch, to which. */
+  fromBranchId: string | null;
+  toBranchId: string | null;
   reason: string;
   createdByUserId: string | null;
   createdAt: string;
@@ -391,6 +421,16 @@ export interface FixedAssetEventInput {
   usefulLifeMonths?: number;
   valuer?: string;
   valuerIndependent?: boolean;
+  /** `PARTIAL_DISPOSAL`: what leaves, by one measure; what it was sold for and where it goes. */
+  units?: number;
+  costPortion?: number;
+  fraction?: number;
+  proceeds?: number;
+  cashAccountId?: string;
+  gainAccountId?: string;
+  lossAccountId?: string;
+  /** `TRANSFER`: the branch it moves to; null for none. */
+  toBranchId?: string | null;
 }
 
 /** What an event would record, worked out by the server the way recording it does. */
@@ -424,6 +464,14 @@ export interface FixedAssetEventAssessment {
   resultAccountRequired: boolean;
   measurementModel: MeasurementModel;
   revalued: boolean;
+  /** A part leaving: its share, the units left, what it was sold for, its last days' charge, what it carried. */
+  fraction: number | null;
+  quantityAfter: number;
+  proceeds: number | null;
+  depreciationCharged: number;
+  partCarrying: number | null;
+  fromBranchId: string | null;
+  toBranchId: string | null;
 }
 
 /** An asset of a class, as its revaluation lists it (IAS 16.36). */
@@ -473,6 +521,8 @@ export interface FixedAssetInput {
   acquisitionDate: string;
   inServiceDate?: string;
   cost: number;
+  /** The units it groups; one when left out. */
+  quantity?: number;
   residualValue?: number;
   usefulLifeMonths?: number;
   depreciationMethod?: DepreciationMethod;
@@ -599,8 +649,11 @@ export interface DepreciationRunQuery {
 export interface FixedAssetQuery {
   status?: FixedAssetStatus | null;
   search?: string | null;
+  /** With `asOf`, the branch it was at that day. */
   branchId?: string | null;
   categoryId?: string | null;
+  /** The register on a day: what was held then, at its figures and branch of that day. */
+  asOf?: string | null;
   page?: number;
   pageSize?: number;
 }

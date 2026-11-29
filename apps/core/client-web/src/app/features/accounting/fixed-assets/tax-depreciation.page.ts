@@ -68,6 +68,8 @@ export class TaxDepreciationPage implements OnInit {
   readonly total = computed(() => this.report()?.assets.total ?? 0);
   readonly empty = computed(() => !this.loading() && !this.error() && this.total() === 0);
   readonly periodValid = computed(() => ISO_MONTH.test(this.from()) && ISO_MONTH.test(this.to()) && this.from() <= this.to());
+  /** Whether a part of an asset left in the period, taking its share of what had been deducted with it. */
+  readonly retiredShown = computed(() => (this.report()?.totals.retired ?? 0) !== 0);
   /** The authority's name for each tax category, by code. */
   private readonly taxNames = computed(() => new Map((this.catalogue()?.categories ?? []).map((entry) => [entry.code, entry.nameKey])));
 
@@ -142,6 +144,7 @@ export class TaxDepreciationPage implements OnInit {
         'fixed_assets.tax_book.basis',
         'fixed_assets.tax_report.opening',
         'fixed_assets.tax_book.deduction',
+        'fixed_assets.tax_report.retired',
         'fixed_assets.tax_report.closing',
         'fixed_assets.tax_book.tax_value',
         'fixed_assets.tax_report.accounting_depreciation',
@@ -160,6 +163,7 @@ export class TaxDepreciationPage implements OnInit {
         row.basis,
         row.openingAccumulated,
         row.deduction,
+        row.retired,
         row.closingAccumulated,
         row.taxValue,
         row.accountingDepreciation,
@@ -168,7 +172,7 @@ export class TaxDepreciationPage implements OnInit {
       ]);
       const totals = first?.totals;
       const footer: CsvValue[][] = totals
-        ? [[t('fixed_assets.tax_report.totals'), '', '', '', '', '', '', '', totals.basis, totals.openingAccumulated, totals.deduction, totals.closingAccumulated, totals.taxValue, totals.accountingDepreciation, totals.accountingCarrying, totals.difference]]
+        ? [[t('fixed_assets.tax_report.totals'), '', '', '', '', '', '', '', totals.basis, totals.openingAccumulated, totals.deduction, totals.retired, totals.closingAccumulated, totals.taxValue, totals.accountingDepreciation, totals.accountingCarrying, totals.difference]]
         : [];
       const catalogue = this.catalogue();
       downloadCsv(

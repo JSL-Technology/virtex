@@ -37,6 +37,7 @@ import { PlannedBookCharges, TaxBookService } from './tax-book.service';
 import { FiscalYearCalendar, yearOpenings } from './fiscal-year-calendar';
 import { revaluationShares } from './revaluation-shares';
 import { valuationOrigin } from './valuation-origin';
+import { KEPT_SHARE_SQL } from './kept-share';
 import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
 
 /**
@@ -645,7 +646,7 @@ export class DepreciationService extends DepreciationPort {
   }
 
   /** The asset's own accounts, the company's where it names none; null when one is missing. */
-  private async accountsFor(
+  async accountsFor(
     em: EntityManager,
     organizationId: string,
     asset: FixedAsset,
@@ -760,10 +761,12 @@ export class DepreciationService extends DepreciationPort {
       async (yearStart, ids) => {
         // A revaluation starts the accumulated depreciation again from nothing (16.35(b)): what it
         // had by the year's start is what was charged since the revaluation and before the year.
+        // And a month charged before part of the asset left counts only for the share that stayed.
         const rows: Array<{ fixed_asset_id: string; charged: string }> = await em.query(
-          `SELECT d."fixed_asset_id", SUM(d."amount")::text AS charged
+          `SELECT d."fixed_asset_id", SUM(d."amount" * COALESCE(kept.share, 1))::text AS charged
              FROM "fixed_asset_depreciations" d
              JOIN "fixed_asset" a ON a."id" = d."fixed_asset_id"
+             ${KEPT_SHARE_SQL('d."fixed_asset_id"', 'd."period_end"')}
             WHERE d."organization_id" = $1 AND d."fixed_asset_id" = ANY($2::uuid[]) AND d."period_end" >= $3::date
               AND (a."revalued_on" IS NULL OR d."period_end" >= date_trunc('month', a."revalued_on")::date)
             GROUP BY d."fixed_asset_id"`,
