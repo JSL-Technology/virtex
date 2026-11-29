@@ -13,7 +13,7 @@ import {
   ManyToOne,
 } from 'typeorm';
 import { Organization } from './organization.entity';
-import { ExchangeRateType } from '../../currencies/entities/exchange-rate.entity';
+import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { TaxpayerType } from '../../markets';
 import { numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import type { FiscalEmissionMode } from '../contracts/fiscal-emission-mode.contract';

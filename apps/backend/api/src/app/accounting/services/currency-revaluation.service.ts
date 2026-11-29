@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
-import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { AccountingPostingPort } from '../../journal-entries/accounting-posting.port';
 import { OrgSettingsService } from '../../organizations/services/org-settings.service';
 import { JournalLookupService } from '../../journal-entries/services/journal-lookup.service';
@@ -47,7 +47,7 @@ export class CurrencyRevaluationService {
   constructor(
     private readonly posting: AccountingPostingPort,
     private readonly balances: AccountBalancesService,
-    private readonly exchangeRateResolver: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     private readonly dataSource: DataSource,
     private readonly orgSettings: OrgSettingsService,
     private readonly journalLookup: JournalLookupService,
@@ -131,12 +131,12 @@ export class CurrencyRevaluationService {
     ).filter((position) => position.currencyCode !== ledgerCurrency && (position.documentBalance !== 0 || position.carryingAmount !== 0));
     if (positions.length === 0) return { ledgerId: ledger.id, positions: 0, adjusted: 0 };
 
-    const rateType = await this.exchangeRateResolver.rateTypeFor(organizationId, manager);
+    const rateType = await this.exchangeRates.rateTypeFor(organizationId, manager);
     const rates = new Map<string, number>();
     const missingRates: string[] = [];
     for (const currency of new Set(positions.map((position) => position.currencyCode))) {
       try {
-        rates.set(currency, await this.exchangeRateResolver.rateFor(currency, ledgerCurrency, periodEndIso, manager, rateType));
+        rates.set(currency, await this.exchangeRates.rateFor(currency, ledgerCurrency, periodEndIso, manager, rateType));
       } catch {
         missingRates.push(currency);
       }
@@ -251,11 +251,11 @@ export class CurrencyRevaluationService {
       : [];
     const currencies = [...new Set(positions.map((position) => position.currencyCode))].sort();
     // Published rates, read on their own: a lookup does not belong to the caller's transaction.
-    const rateType = await this.exchangeRateResolver.rateTypeFor(organizationId);
+    const rateType = await this.exchangeRates.rateTypeFor(organizationId);
     const missingRates: string[] = [];
     for (const currency of currencies) {
       try {
-        await this.exchangeRateResolver.rateFor(currency, ledgerCurrency, periodEnd, undefined, rateType);
+        await this.exchangeRates.rateFor(currency, ledgerCurrency, periodEnd, undefined, rateType);
       } catch {
         missingRates.push(currency);
       }

@@ -20,7 +20,7 @@ import { OrganizationSettings } from '../../organizations/entities/organization-
 import { AuthenticatedUser } from '../../security/principal';
 import { FinancialReportingService } from '../../financial-reporting/financial-reporting.service';
 import { TreasuryService } from '../../treasury/treasury.service';
-import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalCalendarService } from '../../accounting/fiscal-calendar.service';
 import { taxSchemeFor } from '../../markets';
 import { roundAmount, sumAmounts } from '../../common/money';
@@ -95,7 +95,7 @@ export class DatasheetVariablesService {
     private readonly settings: Repository<OrganizationSettings>,
     private readonly reporting: FinancialReportingService,
     private readonly treasury: TreasuryService,
-    private readonly exchangeRates: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     private readonly calendar: FiscalCalendarService,
   ) {}
 

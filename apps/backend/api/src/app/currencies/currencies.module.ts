@@ -10,6 +10,7 @@ import { ExchangeRate } from './entities/exchange-rate.entity';
 import { ExchangeRatesService } from './exchange-rates.service';
 import { ExchangeRatesController } from './exchange-rates.controller';
 import { ExchangeRateResolver } from './exchange-rate-resolver.service';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { XeRatesProvider } from './xe-rates.provider';
 import { PriceIndexValue } from './entities/price-index-value.entity';
 import { TenantPriceIndexValue } from './entities/tenant-price-index-value.entity';
@@ -48,6 +49,9 @@ import { OFFICIAL_RATE_FEEDS } from '../markets';
   controllers: [CurrenciesController, ExchangeRatesController, PriceIndicesController, ExchangeRateFeedsController],
   providers: [
     ExchangeRateResolver,
+    // The rates every other module converts with, through the contract they speak — never the
+    // class that answers it (contracts/exchange-rates).
+    { provide: ExchangeRates, useExisting: ExchangeRateResolver },
     XeRatesProvider,
     CurrenciesService,
     CurrencySeederService,
@@ -60,6 +64,6 @@ import { OFFICIAL_RATE_FEEDS } from '../markets';
     OfficialRatesService,
     { provide: OFFICIAL_RATE_FEED_REGISTRY, useValue: OFFICIAL_RATE_FEEDS },
   ],
-  exports: [ExchangeRateResolver, XeRatesProvider, CurrencySeederService, PriceIndicesService],
+  exports: [ExchangeRates, XeRatesProvider, CurrencySeederService, PriceIndicesService],
 })
 export class CurrenciesModule {}

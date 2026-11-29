@@ -29,7 +29,7 @@ import {
   toIsoDate,
 } from '../chart-of-accounts/account-balances.service';
 import { convert, roundAmount, sumAmounts, toCents } from '../common/money';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalCalendarService } from '../accounting/fiscal-calendar.service';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
@@ -109,7 +109,7 @@ export class TreasuryService {
     private readonly bankAccountRepository: Repository<BankAccount>,
     private readonly posting: AccountingPostingPort,
     private readonly balances: AccountBalancesService,
-    private readonly exchangeRates: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     private readonly calendar: FiscalCalendarService,
     private readonly dataSource: DataSource,
     private readonly bankCatalogue: BanksService,

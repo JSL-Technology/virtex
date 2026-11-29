@@ -1,4 +1,4 @@
-import { ExchangeRateType } from '../../currencies/entities/exchange-rate.entity';
+import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { AccountRole } from '../../contracts/accounting/account-role.contract';
 import { OrganizationSettings } from '../entities/organization-settings.entity';
 import { FISCAL_EMISSION_MODES } from '../contracts/fiscal-emission-mode.contract';

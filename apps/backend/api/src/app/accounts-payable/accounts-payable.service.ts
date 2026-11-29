@@ -41,7 +41,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../i18n/localized.exception';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { convert, roundAmount, sumAmounts, toCents } from '../common/money';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { toIsoDate } from '../common/dates';
@@ -104,7 +104,7 @@ export class AccountsPayableService {
     private readonly afterCommit: AfterCommitService,
     private readonly workflowsService: WorkflowsService,
     private readonly budgetControl: BudgetControlRegistry,
-    private readonly exchangeRates: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     /**
      * The general ledger's own view of what is owed, so the ageing can be tied to its control
      * account on the page instead of by somebody exporting both and subtracting.

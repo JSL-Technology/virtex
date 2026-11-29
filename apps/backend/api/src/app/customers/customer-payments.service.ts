@@ -35,7 +35,7 @@ import {
   ConflictError,
   NotFoundError,
 } from '../i18n/localized.exception';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { convert, roundAmount, toCents } from '../common/money';
 import {
   AccountBalancesService,
@@ -74,7 +74,7 @@ export class CustomerPaymentsService {
     private readonly paymentRepository: Repository<CustomerPayment>,
     private readonly posting: AccountingPostingPort,
     private readonly numbering: JournalEntryNumberingService,
-    private readonly exchangeRates: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     private readonly dataSource: DataSource,
     /**
      * The general ledger's own view of what is collectible, so the ageing can be tied to its

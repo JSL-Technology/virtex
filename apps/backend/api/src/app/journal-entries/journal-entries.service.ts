@@ -63,10 +63,7 @@ import {
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
-import {
-  ExchangeRateResolver,
-  ResolvedRate,
-} from '../currencies/exchange-rate-resolver.service';
+import { ExchangeRates, type ResolvedRate } from '../contracts/exchange-rates/exchange-rates.contract';
 import { LedgerNarrativeService } from './ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 
@@ -95,7 +92,7 @@ export class JournalEntriesService {
     private readonly saasService: SaasService,
     private readonly numbering: JournalEntryNumberingService,
     private readonly auditTrail: AuditTrailService,
-    private readonly rates: ExchangeRateResolver,
+    private readonly rates: ExchangeRates,
     /**
      * Optional so the cycle stays broken and so a caller constructing this service directly — the
      * integration suites do — is not forced to supply a control it is not exercising. When it is

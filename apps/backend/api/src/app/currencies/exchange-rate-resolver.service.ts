@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, LessThanOrEqual } from 'typeorm';
-import { ExchangeRate, ExchangeRateType } from './entities/exchange-rate.entity';
+import { ExchangeRate } from './entities/exchange-rate.entity';
+import {
+  ExchangeRates,
+  ExchangeRateType,
+  type ConvertedAmount,
+  type ResolvedRate,
+} from '../contracts/exchange-rates/exchange-rates.contract';
 import { TenantExchangeRate } from './entities/tenant-exchange-rate.entity';
 import { currentTenantStore } from '../shared/tenancy/tenant-context';
 
@@ -18,25 +24,8 @@ import { convert, roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { differenceInCalendarDays } from 'date-fns';
 
-/** How a rate was arrived at, so a posting can be substantiated rather than trusted. */
-export interface ResolvedRate {
-  rate: number;
-  from: string;
-  to: string;
-  date: string;
-  rateType: ExchangeRateType;
-  /** `DIRECT`, `INVERSE`, or `TRIANGULATED` through the pivot named in `via`. */
-  method: 'IDENTITY' | 'DIRECT' | 'INVERSE' | 'TRIANGULATED';
-  via?: string;
-  source: string;
-  /** The day the underlying quote is from, which may be earlier than `date`. */
-  quotedOn: string;
-  /**
-   * The type asked for, when a different one answered: an OFFICIAL request served by the MARKET
-   * quote because the company had no official one on file (FINB-06).
-   */
-  substitutedFor?: ExchangeRateType;
-}
+/** How a rate was arrived at: the contract's shape, re-exported for this module's own files. */
+export type { ResolvedRate };
 
 /**
  * The pivot every cross rate goes through when no direct quote exists.
@@ -86,7 +75,7 @@ const DEFAULT_MAX_QUOTE_AGE_DAYS = 10;
  * stores all four columns on the entry.
  */
 @Injectable()
-export class ExchangeRateResolver {
+export class ExchangeRateResolver implements ExchangeRates {
   private readonly logger = new Logger(ExchangeRateResolver.name);
 
   constructor(
@@ -313,7 +302,7 @@ export class ExchangeRateResolver {
     asOf: Date | string,
     manager?: EntityManager,
     rateType?: ExchangeRateType,
-  ): Promise<{ amount: number; rate: number; resolved: ResolvedRate }> {
+  ): Promise<ConvertedAmount> {
     const resolved = await this.resolve(fromCurrency, toCurrency, asOf, manager, rateType);
     return {
       amount: convert(amount, resolved.rate),

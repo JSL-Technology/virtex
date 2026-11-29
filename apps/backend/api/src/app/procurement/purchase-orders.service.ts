@@ -16,7 +16,7 @@ import {
 import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { GoodsReceiptStatus, PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
@@ -73,7 +73,7 @@ export class PurchaseOrdersService {
     private readonly inventory: GoodsReceiptPort,
     // Optional only so the suites that build this service by hand for domestic orders keep
     // compiling; the application always injects it.
-    @Optional() private readonly exchangeRates?: ExchangeRateResolver,
+    @Optional() private readonly exchangeRates?: ExchangeRates,
     /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
     @Optional() private readonly events?: EventEmitter2,
   ) {}

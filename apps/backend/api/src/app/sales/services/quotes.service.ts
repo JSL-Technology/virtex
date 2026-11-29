@@ -14,7 +14,7 @@ import { CreateInvoiceDto } from '../../invoices/dto/create-invoice.dto';
 import { Invoice } from '../../invoices/entities/invoice.entity';
 import type { PreviewedDocument } from '../../invoices/invoices.service';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
-import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
 import { fiscalDate } from '../../shared/fiscal-clock';
@@ -47,7 +47,7 @@ export class QuotesService {
 
     @InjectRepository(OrganizationSettings)
     private readonly orgSettingsRepository: Repository<OrganizationSettings>,
-    private readonly exchangeRateResolver: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     private readonly dataSource: DataSource,
 
     private readonly customersService: CustomersService,
@@ -382,8 +382,8 @@ export class QuotesService {
     if (currencyCode === baseCurrency) return { currencyCode, exchangeRate: 1 };
     // Through the resolver: direct, inverted, or crossed through the dollar, in the direction the
     // document stores — units of base currency per one unit of transaction currency.
-    const rateType = await this.exchangeRateResolver.rateTypeFor(organizationId, manager);
-    const exchangeRate = await this.exchangeRateResolver.rateFor(currencyCode, baseCurrency, dto.issueDate, manager, rateType);
+    const rateType = await this.exchangeRates.rateTypeFor(organizationId, manager);
+    const exchangeRate = await this.exchangeRates.rateFor(currencyCode, baseCurrency, dto.issueDate, manager, rateType);
     if (!Number.isFinite(exchangeRate) || exchangeRate <= 0) {
       throw new BadRequestError('sales.exchange_rate_configured_currency_code_not', { currencyCode });
     }

@@ -49,7 +49,7 @@ import { TreasuryService } from '../../apps/backend/api/src/app/treasury/treasur
 import { BankAccountType } from '../../apps/backend/api/src/app/treasury/entities/bank-account.entity';
 import { ClosingChecklistService } from '../../apps/backend/api/src/app/accounting/closing-checklist.service';
 import { CurrencyRevaluationService } from '../../apps/backend/api/src/app/accounting/services/currency-revaluation.service';
-import { ExchangeRateResolver } from '../../apps/backend/api/src/app/currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../../apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract';
 
 const failures: string[] = [];
 function check(label: string, ok: boolean, detail = ''): void {
@@ -329,7 +329,7 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   const treasury = app.get(TreasuryService, { strict: false });
   const checklist = app.get(ClosingChecklistService, { strict: false });
   const revaluation = app.get(CurrencyRevaluationService, { strict: false });
-  const rates = app.get(ExchangeRateResolver, { strict: false });
+  const rates = app.get(ExchangeRates, { strict: false });
 
   const stamp = Date.now();
   const actor = '00000000-0000-4000-8000-000000000001';

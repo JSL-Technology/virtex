@@ -15,7 +15,7 @@ import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-ent
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import {
   BadRequestError,
   ForbiddenError,
@@ -56,8 +56,8 @@ export interface DestinationEntryJobData {
  *    its uuid. Group membership is now a stored fact (`organization_subsidiaries`) and both
  *    companies must belong to the same group.
  * 2. **A silent 1:1 conversion.** `toAmount = amount * (rate?.rate || 1)` — with no rate on file,
- *    1,000,000 DOP arrived as 1,000,000 USD. The rate is resolved through `ExchangeRateResolver`
- *    now, which triangulates and throws rather than inventing a number.
+ *    1,000,000 DOP arrived as 1,000,000 USD. The rate is resolved through the `ExchangeRates`
+ *    contract now, which triangulates and throws rather than inventing a number.
  * 3. **Rates ignored the transaction date.** `order: { date: 'DESC' }` with no upper bound took
  *    today's rate for a back-dated movement.
  * 4. **A dead queue.** The destination entry was enqueued on `intercompany-jobs`, which had no
@@ -79,7 +79,7 @@ export class IntercompanyService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly posting: AccountingPostingPort,
-    private readonly exchangeRates: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     @InjectQueue(INTERCOMPANY_QUEUE)
     private readonly intercompanyQueue: Queue<DestinationEntryJobData>,
     /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */

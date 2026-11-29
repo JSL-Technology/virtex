@@ -31,7 +31,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { Product, ProductKind } from '../inventory/entities/product.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalAdapterFactory } from './adapters/fiscal-adapter.factory';
 import { DocumentSequencesService } from '../shared/document-sequences/document-sequences.service';
 import { DocumentType } from '../shared/document-sequences/entities/document-sequence.entity';
@@ -254,7 +254,7 @@ export class InvoicesService {
     @InjectRepository(Invoice)
     private readonly invoicesRepository: Repository<Invoice>,
     private readonly orgSettings: OrgSettingsService,
-    private readonly exchangeRateResolver: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     private readonly customersService: CustomersService,
     private readonly inventoryService: InventoryService,
     private readonly dataSource: DataSource,
@@ -1278,8 +1278,8 @@ export class InvoicesService {
     // currency it had rates for, and a tenant with neither leg on file (COP books, EUR invoice)
     // could never be served at all. The resolver tries direct, inverse and a cross through the
     // dollar, and returns the rate in the direction asked for.
-    const rateType = await this.exchangeRateResolver.rateTypeFor(organizationId);
-    const exchangeRate = await this.exchangeRateResolver.rateFor(
+    const rateType = await this.exchangeRates.rateTypeFor(organizationId);
+    const exchangeRate = await this.exchangeRates.rateFor(
       currencyCode,
       baseCurrency,
       issueDate,

@@ -10,8 +10,7 @@ import { splitSubsidiaryEquity, SubsidiaryEquityResult } from './group-eliminati
 import { ConsolidationMap } from './entities/consolidation-map.entity';
 import { ConsolidationRun } from './entities/consolidation-run.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
-import { ExchangeRateType } from '../currencies/entities/exchange-rate.entity';
+import { ExchangeRates, ExchangeRateType } from '../contracts/exchange-rates/exchange-rates.contract';
 import {
   IntercompanyTransaction,
   IntercompanyTransactionStatus,
@@ -208,7 +207,7 @@ export class ConsolidationService {
     private readonly orgSettingsRepository: Repository<OrganizationSettings>,
     @InjectRepository(IntercompanyTransaction)
     private readonly intercompanyRepository: Repository<IntercompanyTransaction>,
-    private readonly exchangeRateResolver: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     private readonly financialReportingService: FinancialReportingService,
     private readonly dataSource: DataSource,
     private readonly i18n: I18nService,
@@ -321,7 +320,7 @@ export class ConsolidationService {
       );
     }
     const presentationCurrency = parentSettings.baseCurrency.toUpperCase();
-    const rateType = await this.exchangeRateResolver.rateTypeFor(parentOrganizationId);
+    const rateType = await this.exchangeRates.rateTypeFor(parentOrganizationId);
 
     const warnings: ConsolidationWarning[] = [];
     const eliminations: Elimination[] = [];
@@ -680,7 +679,7 @@ export class ConsolidationService {
       };
     }
 
-    const closing = await this.exchangeRateResolver.rateFor(
+    const closing = await this.exchangeRates.rateFor(
       functionalCurrency,
       presentationCurrency,
       endDate,
@@ -698,7 +697,7 @@ export class ConsolidationService {
       try {
         samples.push({
           date: sampleDate,
-          rate: await this.exchangeRateResolver.rateFor(
+          rate: await this.exchangeRates.rateFor(
             functionalCurrency,
             presentationCurrency,
             sampleDate,
@@ -731,7 +730,7 @@ export class ConsolidationService {
     let historical = closing;
     if (acquisitionDate) {
       try {
-        historical = await this.exchangeRateResolver.rateFor(
+        historical = await this.exchangeRates.rateFor(
           functionalCurrency,
           presentationCurrency,
           acquisitionDate,
