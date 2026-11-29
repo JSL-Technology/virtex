@@ -15,6 +15,7 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { disposalProceedsAccounts, disposalResultAccounts } from '../../../core/services/account-selection';
 import { Account } from '../../../core/models/account.model';
+import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { CapitalizationInput, FixedAsset, FixedAssetEventAssessment, FixedAssetEventInput, FixedAssetEventType, FixedAssetsService } from '../data/fixed-assets.service';
 import { CapitalizationFieldsComponent, capitalizationGroup, capitalizationOf } from './capitalization-fields.component';
@@ -72,7 +73,8 @@ export class FixedAssetEventPage implements OnInit {
   private readonly router = inject(Router);
   private readonly assets = inject(FixedAssetsService);
   private readonly accounts = inject(ChartOfAccountsApiService);
-  private readonly locale = inject(LocaleStore);
+  private readonly currenciesService = inject(CurrenciesService);
+  protected readonly locale = inject(LocaleStore);
   private readonly format = inject(FormatService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
@@ -93,6 +95,11 @@ export class FixedAssetEventPage implements OnInit {
     date: [tenantToday(), Validators.required],
     reason: ['', [Validators.required, Validators.maxLength(500)]],
     amount: this.fb.control<number | null>(null),
+    /** An addition bought in another currency (IAS 21.21): its amount is what it cost in it at the rate of its day. */
+    boughtInForeign: [false],
+    transactionCurrency: [''],
+    transactionAmount: this.fb.control<number | null>(null),
+    transactionRate: this.fb.control<number | null>(null),
     lifeExtensionMonths: this.fb.control<number | null>(0),
     addToTaxBasis: [true],
     recoverableAmount: this.fb.control<number | null>(null),
@@ -122,6 +129,10 @@ export class FixedAssetEventPage implements OnInit {
   private readonly measured = [
     'date',
     'amount',
+    'boughtInForeign',
+    'transactionCurrency',
+    'transactionAmount',
+    'transactionRate',
     'lifeExtensionMonths',
     'recoverableAmount',
     'residualValue',
@@ -147,6 +158,13 @@ export class FixedAssetEventPage implements OnInit {
   });
   /** Carried at fair value since its latest revaluation: its surplus takes its share of a change first. */
   readonly revalued = computed(() => !!this.asset()?.revaluedOn);
+  /** The currencies an addition may have been bought in: the company's, but not its books' own. */
+  readonly currencies = signal<Currency[]>([]);
+  readonly foreignCurrencies = computed(() => this.currencies().filter((currency) => currency.code.toUpperCase() !== this.locale.currency().toUpperCase()));
+  /** Whether the addition was bought in another currency: its fields take the amount's place. */
+  boughtInForeign(): boolean {
+    return this.form.controls.boughtInForeign.value === true;
+  }
   /** The units the asset groups: a part may leave by units only when it groups more than one. */
   readonly quantity = computed(() => Number(this.asset()?.quantity ?? 1));
   /** The ways a part's leaving can be stated, units only for an asset of several. */
@@ -198,6 +216,9 @@ export class FixedAssetEventPage implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.type() === 'ADDITION') {
+      this.currenciesService.getCurrencies().subscribe({ next: (list) => this.currencies.set(list ?? []), error: () => this.currencies.set([]) });
+    }
     merge(...this.measured.map((name) => this.form.controls[name].valueChanges))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.assessment.set(null));
@@ -224,13 +245,23 @@ export class FixedAssetEventPage implements OnInit {
     }
     if (this.type() === 'PARTIAL_DISPOSAL') return this.partInput(base);
     if (this.type() === 'ADDITION') {
-      if (!(Number(value.amount) > 0)) return { problem: 'fixed_assets.addition_amount_required' };
+      const foreign = value.boughtInForeign === true;
+      const currency = (value.transactionCurrency ?? '').trim().toUpperCase();
+      if (foreign) {
+        if (!currency) return { problem: 'fixed_assets.transaction_currency_required' };
+        if (!(Number(value.transactionAmount) > 0)) return { problem: 'fixed_assets.transaction_amount_required', params: { currency } };
+      } else if (!(Number(value.amount) > 0)) {
+        return { problem: 'fixed_assets.addition_amount_required' };
+      }
       const capitalization = capitalizationOf(value.capitalization);
       if ('problem' in capitalization) return capitalization;
+      const rate = given(value.transactionRate) ? Math.round(Number(value.transactionRate) * 1_000_000) / 1_000_000 : null;
       return {
         input: {
           ...base,
-          amount: Number(value.amount),
+          ...(foreign
+            ? { transactionCurrency: currency, transactionAmount: Math.round(Number(value.transactionAmount) * 100) / 100, ...(rate !== null ? { transactionRate: rate } : {}) }
+            : { amount: Number(value.amount) }),
           lifeExtensionMonths: Math.max(0, Math.trunc(Number(value.lifeExtensionMonths ?? 0))),
           ...(this.hasTaxBook() ? { addToTaxBasis: value.addToTaxBasis !== false } : {}),
           // An event's posting is dated the event's day: the source, without a date of its own.

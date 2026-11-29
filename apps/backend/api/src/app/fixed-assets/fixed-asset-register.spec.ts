@@ -94,7 +94,7 @@ describeWithDb('fixed-asset register', () => {
       depreciation,
       taxBooks,
       i18n,
-      new FixedAssetCapitalizationService(dataSource, posting, lookup, narrative),
+      new FixedAssetCapitalizationService(dataSource, posting, lookup, narrative, testExchangeRateResolver(dataSource)),
     );
 
     const ledger = await dataSource.getRepository(Ledger).save(

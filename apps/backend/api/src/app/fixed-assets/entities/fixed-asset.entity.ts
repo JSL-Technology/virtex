@@ -88,6 +88,10 @@ interface Ref {
 )
 @Check('CHK_fixed_asset_cost', `"cost" >= 0`)
 @Check('CHK_fixed_asset_quantity', `"quantity" > 0`)
+@Check(
+  'CHK_fixed_asset_transaction_currency',
+  `("transaction_currency" IS NULL AND "transaction_amount" IS NULL AND "transaction_rate" IS NULL) OR ("transaction_currency" ~ '^[A-Z]{3}$' AND "transaction_amount" > 0 AND "transaction_rate" > 0)`,
+)
 @Check('CHK_fixed_asset_residual', `"residual_value" >= 0 AND "residual_value" <= "cost"`)
 @Check('CHK_fixed_asset_useful_life', `"useful_life_months" > 0`)
 @Check(
@@ -172,6 +176,24 @@ export class FixedAsset {
    */
   @Column('decimal', { precision: 18, scale: 4, default: 1, transformer: numericTransformerWithDefault })
   quantity: number;
+
+  /**
+   * The currency it was bought in, when not the books' (FINB-16): what it cost in it and the rate of
+   * the day it was bought (IAS 21.21-22) — all three, or none. Its cost is that amount at that rate,
+   * and stays so: a non-monetary item carried at cost is never restated for exchange (IAS 21.23(b)).
+   */
+  @Column({ name: 'transaction_currency', type: 'varchar', length: 3, nullable: true })
+  transactionCurrency: string | null;
+
+  @ManyToOne('Currency', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'transaction_currency', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_fixed_asset_transaction_currency' })
+  transactionCurrencyOf?: { code: string } | null;
+
+  @Column('decimal', { name: 'transaction_amount', precision: 18, scale: 2, nullable: true, transformer: numericTransformer })
+  transactionAmount: number | null;
+
+  @Column('decimal', { name: 'transaction_rate', precision: 18, scale: 6, nullable: true, transformer: numericTransformer })
+  transactionRate: number | null;
 
   /** What it is expected to be worth at the end of its life: never depreciated. */
   @Column('decimal', { name: 'residual_value', precision: 18, scale: 2, default: 0, transformer: numericTransformerNotNull })

@@ -56,6 +56,9 @@ const EVENT_SHAPE = `("type" = 'ADDITION') = ("capitalization_method" IS NOT NUL
  */
 const EVENT_ALLOCATION = `("surplus_change" = 0 OR "surplus_account_id" IS NOT NULL) AND ("type" <> 'REVALUATION' OR "surplus_account_id" IS NOT NULL) AND ("type" NOT IN ('ADDITION', 'TRANSFER') OR ("surplus_change" = 0 AND "result_change" = 0 AND "surplus_account_id" IS NULL)) AND ("type" <> 'IMPAIRMENT' OR ("surplus_change" <= 0 AND "result_change" <= 0 AND "surplus_change" + "result_change" = -"amount")) AND ("type" <> 'IMPAIRMENT_REVERSAL' OR ("surplus_change" >= 0 AND "result_change" >= 0 AND "surplus_change" + "result_change" = "amount")) AND ("type" <> 'REVALUATION' OR (abs("surplus_change" + "result_change") = "amount" AND "surplus_change" * "result_change" >= 0 AND "fair_value" = "cost_before" - "accumulated_before" - "impairment_before" + "surplus_change" + "result_change" AND "carrying_after" = "fair_value" AND "cost_change" = "fair_value" - "cost_before" AND "accumulated_eliminated" = "accumulated_before" AND "impairment_eliminated" = "impairment_before")) AND ("type" <> 'PARTIAL_DISPOSAL' OR ("cost_change" = -"amount" AND "accumulated_eliminated" >= "depreciation_charged" AND "impairment_eliminated" >= 0 AND "surplus_change" <= 0 AND "result_change" = "proceeds" - ("amount" - "accumulated_eliminated" - "impairment_eliminated")))`;
 
+/** What an addition was bought in, when not the books' currency: all three figures, or none — and only an addition. */
+const EVENT_TRANSACTION_CURRENCY = `("transaction_currency" IS NULL AND "transaction_amount" IS NULL AND "transaction_rate" IS NULL) OR ("type" = 'ADDITION' AND "transaction_currency" ~ '^[A-Z]{3}$' AND "transaction_amount" > 0 AND "transaction_rate" > 0)`;
+
 /** A part leaving says how much of the asset, for what, and what its books lost; a transfer, between which branches. */
 const EVENT_PARTS = `(("type" = 'PARTIAL_DISPOSAL') = ("fraction" IS NOT NULL)) AND ("fraction" IS NULL OR ("fraction" > 0 AND "fraction" < 1)) AND (("type" = 'PARTIAL_DISPOSAL') = ("proceeds" IS NOT NULL)) AND ("proceeds" IS NULL OR "proceeds" >= 0) AND (("cash_account_id" IS NOT NULL) = (COALESCE("proceeds", 0) > 0)) AND ("type" = 'PARTIAL_DISPOSAL' OR ("quantity_after" = "quantity_before" AND "depreciation_charged" = 0 AND "tax_basis_removed" = 0 AND "tax_residual_removed" = 0 AND "tax_accumulated_removed" = 0 AND "tax_opening_removed" = 0 AND "tax_depreciation_charged" = 0)) AND ("quantity_after" <= "quantity_before") AND ("depreciation_charged" >= 0 AND "tax_basis_removed" >= 0 AND "tax_residual_removed" >= 0 AND "tax_accumulated_removed" >= "tax_opening_removed" AND "tax_opening_removed" >= 0 AND "tax_depreciation_charged" >= 0) AND ("type" = 'TRANSFER' OR ("from_branch_id" IS NULL AND "to_branch_id" IS NULL)) AND ("type" <> 'TRANSFER' OR "from_branch_id" IS DISTINCT FROM "to_branch_id")`;
 
@@ -74,6 +77,7 @@ const EVENT_PARTS = `(("type" = 'PARTIAL_DISPOSAL') = ("fraction" IS NOT NULL)) 
 @Check('CHK_fixed_asset_events_shape', EVENT_SHAPE)
 @Check('CHK_fixed_asset_events_allocation', EVENT_ALLOCATION)
 @Check('CHK_fixed_asset_events_parts', EVENT_PARTS)
+@Check('CHK_fixed_asset_events_transaction_currency', EVENT_TRANSACTION_CURRENCY)
 @Index('IDX_fixed_asset_events_partial', ['fixedAssetId', 'date'], { where: `"type" = 'PARTIAL_DISPOSAL' AND "voided_at" IS NULL` })
 @Check(
   'CHK_fixed_asset_events_void',
@@ -233,6 +237,23 @@ export class FixedAssetEvent {
   /** What an addition adds to the tax book's basis. */
   @Column('decimal', { name: 'tax_basis_increase', precision: 18, scale: 2, default: 0, transformer: numericTransformerNotNull })
   taxBasisIncrease: number;
+
+  /**
+   * The currency an addition was bought in, when not the books': what it cost in it and the rate of
+   * its day (IAS 21.21-22). Its amount is that at that rate, never restated (IAS 21.23(b)).
+   */
+  @Column({ name: 'transaction_currency', type: 'varchar', length: 3, nullable: true })
+  transactionCurrency: string | null;
+
+  @ManyToOne('Currency', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'transaction_currency', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_fixed_asset_events_transaction_currency' })
+  transactionCurrencyOf?: Ref | null;
+
+  @Column('decimal', { name: 'transaction_amount', precision: 18, scale: 2, nullable: true, transformer: numericTransformer })
+  transactionAmount: number | null;
+
+  @Column('decimal', { name: 'transaction_rate', precision: 18, scale: 6, nullable: true, transformer: numericTransformer })
+  transactionRate: number | null;
 
   /**
    * The register's account it moves: the asset account for an addition and a revaluation, the

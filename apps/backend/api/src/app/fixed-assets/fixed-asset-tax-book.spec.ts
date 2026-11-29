@@ -108,7 +108,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
       depreciation,
       taxBooks,
       i18n,
-      new FixedAssetCapitalizationService(dataSource, posting, lookup, new LedgerNarrativeService(i18n)),
+      new FixedAssetCapitalizationService(dataSource, posting, lookup, new LedgerNarrativeService(i18n), testExchangeRateResolver(dataSource)),
     );
     categories = new FixedAssetCategoriesService(dataSource);
   });

@@ -51,10 +51,42 @@
           <span>{{ 'fixed_assets.form.in_service_date' | translate }} *</span>
           <vx-date-field inputId="fa-in-service" formControlName="inServiceDate" />
         </label>
-        <label class="field" for="fa-cost">
-          <span>{{ 'fixed_assets.form.cost' | translate }} *</span>
-          <input id="fa-cost" type="number" step="0.01" min="0.01" formControlName="cost" />
+        <label class="doc-check field--wide">
+          <input type="checkbox" formControlName="boughtInForeign" />
+          {{ 'fixed_assets.form.bought_in_foreign' | translate }}
         </label>
+        @if (boughtInForeign()) {
+          <label class="field" for="fa-transaction-currency">
+            <span>{{ 'fixed_assets.form.transaction_currency' | translate }} *</span>
+            <select id="fa-transaction-currency" formControlName="transactionCurrency">
+              <option value="">{{ 'fixed_assets.form.choose_currency' | translate }}</option>
+              @for (currency of foreignCurrencies(); track currency.code) {
+                <option [value]="currency.code">{{ currency.code }} · {{ currency.code | vxCurrencyName: currency.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="field" for="fa-transaction-amount">
+            <span>{{ 'fixed_assets.form.transaction_amount' | translate }} *</span>
+            <input id="fa-transaction-amount" type="number" step="0.01" min="0.01" formControlName="transactionAmount" />
+          </label>
+          <label class="field" for="fa-transaction-rate">
+            <span>{{ 'fixed_assets.form.transaction_rate' | translate }}</span>
+            <input id="fa-transaction-rate" type="number" step="any" min="0.000001" formControlName="transactionRate" />
+            <small class="form-hint">{{ 'fixed_assets.form.transaction_rate_hint' | translate }}</small>
+          </label>
+          <p class="form-hint field--wide" role="status">
+            @if (costPreview(); as preview) {
+              {{ 'fixed_assets.form.cost_from_currency' | translate: ({ currency: locale.currency(), cost: preview } | vxParams) }}
+            } @else {
+              {{ 'fixed_assets.form.cost_at_day_rate' | translate }}
+            }
+          </p>
+        } @else {
+          <label class="field" for="fa-cost">
+            <span>{{ 'fixed_assets.form.cost' | translate }} *</span>
+            <input id="fa-cost" type="number" step="0.01" min="0.01" formControlName="cost" />
+          </label>
+        }
         <label class="field" for="fa-quantity">
           <span>{{ 'fixed_assets.form.quantity' | translate }} *</span>
           <input id="fa-quantity" type="number" step="any" min="0.0001" max="999999999" formControlName="quantity" />

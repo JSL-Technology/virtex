@@ -92,7 +92,7 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
     const narrative = new LedgerNarrativeService(i18n);
     taxBooks = new TaxBookService(dataSource, i18n);
     depreciation = new DepreciationService(posting, new SchedulerLockService(dataSource), dataSource, settingsReader as never, lookup, taxBooks);
-    capitalization = new FixedAssetCapitalizationService(dataSource, posting, lookup, narrative);
+    capitalization = new FixedAssetCapitalizationService(dataSource, posting, lookup, narrative, testExchangeRateResolver(dataSource));
     assets = new FixedAssetsService(dataSource.getRepository(FixedAsset), dataSource, posting, lookup, depreciation, taxBooks, i18n, capitalization);
     events = new FixedAssetEventsService(dataSource, posting, lookup, depreciation, taxBooks, capitalization, narrative);
 

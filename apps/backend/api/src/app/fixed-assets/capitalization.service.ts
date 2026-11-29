@@ -4,6 +4,7 @@ import type { LocalizedName } from '@virtex/shared/types';
 import { FixedAsset, FixedAssetCapitalization } from './entities/fixed-asset.entity';
 import { AssetPostingService } from './asset-posting.service';
 import { assertPostableAccount } from './fixed-asset-accounts';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { CreateJournalEntryDto, CreateJournalEntryLineDto } from '../journal-entries/dto/create-journal-entry.dto';
@@ -15,7 +16,7 @@ import { LEDGER_STATUSES_SQL } from '../contracts/accounting/ledger-statuses.con
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { LedgerText, narrated } from '../contracts/ledger-posting/ledger-text';
 import { BadRequestError, ConflictError } from '../i18n/localized.exception';
-import { roundAmount, toCents } from '../common/money';
+import { convert, roundAmount, toCents } from '../common/money';
 import { toIsoDate, type IsoDate } from '../common/dates';
 import { Page, Paging, toPage } from '../common/pagination';
 import { REGISTER_REASON, REGISTER_REASONS, TRACED_REASONS, reasonsSql, type RegisterReason } from './register-reasons';
@@ -30,6 +31,31 @@ export interface CapitalizationRequest {
   /** `POSTED`: what the acquisition is credited to, and its date — the acquisition's by default. */
   offsetAccountId?: string;
   date?: string;
+}
+
+/**
+ * What a purchase was made in, as the request states it (FINB-16): its currency, its amount in it,
+ * the rate of its day, and the cost in the books' currency — any of them, as far as it knows them.
+ */
+export interface TransactionRequest {
+  currency?: string | null;
+  amount?: number | null;
+  rate?: number | null;
+  /** The cost in the books' currency. */
+  cost?: number | null;
+  /** The day it was bought: where the rate is read when none is stated. */
+  date: string;
+}
+
+/**
+ * A purchase settled: its cost in the books' currency and, bought in another, that currency, the
+ * amount in it and the rate — all three, or none.
+ */
+export interface SettledTransaction {
+  cost: number;
+  currency: string | null;
+  amount: number | null;
+  rate: number | null;
 }
 
 /** A bill or an entry already in the books, checked as a source of cost: posted, and not the register's own. */
@@ -169,7 +195,99 @@ export class FixedAssetCapitalizationService {
     private readonly assetPosting: AssetPostingService,
     private readonly journalLookup: JournalLookupService,
     private readonly narrative: LedgerNarrativeService,
+    private readonly rates: ExchangeRates,
   ) {}
+
+  /** The company's books' currency. */
+  async baseCurrency(manager: EntityManager, organizationId: string): Promise<string> {
+    const [row] = await manager.query<Array<{ base_currency: string | null }>>(
+      `SELECT "base_currency" FROM "organization_settings" WHERE "organization_id" = $1`,
+      [organizationId],
+    );
+    return (row?.base_currency ?? 'USD').toUpperCase();
+  }
+
+  /**
+   * Settle what a purchase was made in (FINB-16, IAS 21.21-23): an asset, or a cost added to one,
+   * bought in a currency other than the books' is recorded at the spot rate of its day, and that
+   * cost is never restated for exchange.
+   *
+   * - Bought through a bill or an entry already in the books, the source decides: it is in a
+   *   foreign currency or not, and at its rate. A request may restate them, never contradict them.
+   * - Posted here, the request names the currency; the rate is the company's for that day unless
+   *   stated — and a stated one is checked against it, as any posting's is.
+   * - The cost is the amount at the rate, to the cent the ledger converts to: a request may state
+   *   either, or both when they agree. Only the cost, from a foreign source, gives the amount back
+   *   when it is exactly some amount at the rate; else the amount must be stated.
+   */
+  async settleTransaction(
+    manager: EntityManager,
+    organizationId: string,
+    request: TransactionRequest,
+    source: Pick<CapitalizationRequest, 'method' | 'vendorBillId' | 'journalEntryId'> | null,
+  ): Promise<SettledTransaction> {
+    const base = await this.baseCurrency(manager, organizationId);
+    const given = (value: number | null | undefined): value is number => value !== undefined && value !== null && Number.isFinite(Number(value));
+    const requested = request.currency?.trim() ? request.currency.trim().toUpperCase() : null;
+    if (requested === base) throw new BadRequestError('fixed_assets.transaction_currency_is_functional', { currency: base });
+
+    // What the source says it was bought in.
+    let currency = requested;
+    let rate = given(request.rate) ? roundAmount(Number(request.rate), 6) : null;
+    if (source && (source.method === FixedAssetCapitalization.VENDOR_BILL || source.method === FixedAssetCapitalization.JOURNAL_ENTRY)) {
+      const resolved = await this.resolveSource(manager, organizationId, source);
+      const [entry] = await manager.query<Array<{ currency_code: string | null; exchange_rate: string | null }>>(
+        `SELECT "currency_code", "exchange_rate"::text AS exchange_rate FROM "journal_entries" WHERE "id" = $1`,
+        [resolved.entryId],
+      );
+      const sourceCurrency = (entry?.currency_code ?? base).toUpperCase();
+      if (sourceCurrency === base) {
+        if (requested) throw new BadRequestError('fixed_assets.transaction_currency_differs_from_source', { source: resolved.label, currency: base });
+      } else {
+        const sourceRate = roundAmount(Number(entry?.exchange_rate ?? 0), 6);
+        if (requested && requested !== sourceCurrency) {
+          throw new BadRequestError('fixed_assets.transaction_currency_differs_from_source', { source: resolved.label, currency: sourceCurrency });
+        }
+        if (rate !== null && Math.abs(rate - sourceRate) > 0.0000005) {
+          throw new BadRequestError('fixed_assets.transaction_rate_differs_from_source', { source: resolved.label, rate: sourceRate });
+        }
+        currency = sourceCurrency;
+        rate = sourceRate;
+      }
+    }
+
+    if (!currency) {
+      if (given(request.amount) || given(request.rate)) throw new BadRequestError('fixed_assets.transaction_currency_required');
+      if (!given(request.cost)) throw new BadRequestError('fixed_assets.cost_required');
+      return { cost: roundAmount(Number(request.cost)), currency: null, amount: null, rate: null };
+    }
+    const [known] = await manager.query<Array<{ code: string }>>(`SELECT "code" FROM "currency" WHERE "code" = $1 AND "deletedAt" IS NULL`, [currency]);
+    if (!known) throw new BadRequestError('fixed_assets.currency_not_found', { currency });
+    if (rate === null) {
+      rate = roundAmount((await this.rates.resolveForPosting(manager, organizationId, currency, base, toIsoDate(request.date), null)).rate, 6);
+    } else if (!source || source.method === FixedAssetCapitalization.POSTED) {
+      // A rate stated for a purchase posted here is held to the company's quote of the day.
+      await this.rates.resolveForPosting(manager, organizationId, currency, base, toIsoDate(request.date), rate);
+    }
+    if (!(rate > 0)) throw new BadRequestError('journal_entries.positive_exchange_rate_required_foreign_currency');
+
+    let amount = given(request.amount) ? roundAmount(Number(request.amount)) : null;
+    if (amount === null) {
+      // From the cost back, only when it is exactly some amount at the rate.
+      const cost = given(request.cost) ? roundAmount(Number(request.cost)) : null;
+      const candidate = cost !== null ? roundAmount(cost / rate) : null;
+      if (cost === null || candidate === null || !(candidate > 0) || Math.abs(toCents(convert(candidate, rate)) - toCents(cost)) > 1) {
+        throw new BadRequestError('fixed_assets.transaction_amount_required', { currency });
+      }
+      amount = candidate;
+    }
+    if (!(amount > 0)) throw new BadRequestError('fixed_assets.transaction_amount_required', { currency });
+    const expected = convert(amount, rate);
+    if (given(request.cost) && Math.abs(toCents(Number(request.cost)) - toCents(expected)) > 1) {
+      throw new BadRequestError('fixed_assets.transaction_cost_mismatch', { cost: roundAmount(Number(request.cost)), amount, currency, rate, expected });
+    }
+    return { cost: given(request.cost) ? roundAmount(Number(request.cost)) : expected, currency, amount, rate };
+  }
 
   /**
    * Record how `asset` entered the ledger: check a link to a bill or an entry, or post its
@@ -182,6 +300,14 @@ export class FixedAssetCapitalizationService {
     if (request.method === FixedAssetCapitalization.VENDOR_BILL || request.method === FixedAssetCapitalization.JOURNAL_ENTRY) {
       const source = await this.resolveSource(manager, organizationId, request);
       if (!asset.assetAccountId) throw new BadRequestError('fixed_assets.accounts_required');
+      // What it was bought in is the source's: its currency and its rate (IAS 21.21-22).
+      const bought = await this.settleTransaction(
+        manager,
+        organizationId,
+        { currency: asset.transactionCurrency, amount: asset.transactionAmount, rate: asset.transactionRate, cost: own, date: toIsoDate(asset.acquisitionDate) },
+        request,
+      );
+      Object.assign(asset, { transactionCurrency: bought.currency, transactionAmount: bought.amount, transactionRate: bought.rate });
       await this.assertAvailable(manager, {
         organizationId,
         accountId: asset.assetAccountId,
@@ -713,12 +839,28 @@ export class FixedAssetCapitalizationService {
       ...(originDate ? { originDate } : {}),
       valuations: [{ ledgerId: ledger.id, debit, credit }],
     });
-    const lines: CreateJournalEntryLineDto[] = [line(asset.assetAccountId, roundAmount(cost), 0, words.cost, acquired)];
+    // Bought in another currency, the asset's line keeps what it cost in it and at which rate; so does
+    // the offset when its account is in that currency — a dollar bank takes dollar lines only.
+    const bought = asset.transactionCurrency
+      ? { currencyCode: asset.transactionCurrency, amount: roundAmount(Number(asset.transactionAmount)), exchangeRate: roundAmount(Number(asset.transactionRate), 6) }
+      : null;
+    const offsetInForeign = await this.offsetInTransactionCurrency(manager, organizationId, offsetAccountId, bought?.currencyCode ?? null, opening);
+    const lines: CreateJournalEntryLineDto[] = [
+      {
+        ...line(asset.assetAccountId, roundAmount(cost), 0, words.cost, acquired),
+        ...(bought ? { currencyCode: bought.currencyCode, foreignCurrencyDebit: bought.amount, exchangeRate: bought.exchangeRate } : {}),
+      },
+    ];
     if (opening > 0 && asset.accumulatedDepreciationAccountId) {
       lines.push(line(asset.accumulatedDepreciationAccountId, 0, opening, words.accumulated, acquired));
     }
     const net = roundAmount(cost - opening);
-    if (net > 0) lines.push(line(offsetAccountId, 0, net, words.offset));
+    if (net > 0) {
+      lines.push({
+        ...line(offsetAccountId, 0, net, words.offset),
+        ...(bought && offsetInForeign ? { currencyCode: bought.currencyCode, foreignCurrencyCredit: bought.amount, exchangeRate: bought.exchangeRate } : {}),
+      });
+    }
     return this.assetPosting.createWithManager(
       manager,
       { date, ...narrated(words.header), journalId: journal.id, lines } as CreateJournalEntryDto,
@@ -726,6 +868,49 @@ export class FixedAssetCapitalizationService {
       // A document of the register: locked in the journal, leading back to the asset.
       { actorUserId, systemReason: REGISTER_REASON.acquisition, idempotencyKey: `fixed-asset-acquisition:${asset.id}:${previousEntryId ?? 'first'}` },
     );
+  }
+
+  /**
+   * Whether the account a purchase posted here is offset to takes it in the purchase's currency —
+   * a dollar bank for an asset bought in dollars. An account locked to another foreign currency is
+   * refused; so is a foreign one for an asset that arrives with depreciation already accumulated,
+   * whose net is not an amount of the purchase.
+   */
+  async offsetInTransactionCurrency(
+    manager: EntityManager,
+    organizationId: string,
+    offsetAccountId: string,
+    transactionCurrency: string | null,
+    opening = 0,
+  ): Promise<boolean> {
+    const offsetCurrency = await this.accountCurrency(manager, organizationId, offsetAccountId);
+    const base = await this.baseCurrency(manager, organizationId);
+    if (offsetCurrency === null || offsetCurrency === base) return false;
+    if (offsetCurrency !== transactionCurrency) {
+      throw new BadRequestError('fixed_assets.offset_account_currency', {
+        code: await this.accountCode(manager, offsetAccountId),
+        currency: offsetCurrency,
+        transactionCurrency: transactionCurrency ?? base,
+      });
+    }
+    if (toCents(opening) > 0) {
+      throw new BadRequestError('fixed_assets.transaction_currency_opening_offset', { code: await this.accountCode(manager, offsetAccountId), currency: offsetCurrency });
+    }
+    return true;
+  }
+
+  /** The currency an account is locked to, if any. */
+  async accountCurrency(manager: EntityManager, organizationId: string, accountId: string): Promise<string | null> {
+    const [account] = await manager.query<Array<{ currency: string | null }>>(`SELECT "currency" FROM "accounts" WHERE "id" = $1 AND "organization_id" = $2`, [
+      accountId,
+      organizationId,
+    ]);
+    return account?.currency ? account.currency.toUpperCase() : null;
+  }
+
+  private async accountCode(manager: EntityManager, accountId: string): Promise<string> {
+    const [account] = await manager.query<Array<{ code: string }>>(`SELECT "code" FROM "accounts" WHERE "id" = $1`, [accountId]);
+    return account?.code ?? '';
   }
 
   private async billOf(

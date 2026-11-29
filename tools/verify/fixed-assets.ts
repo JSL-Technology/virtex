@@ -47,6 +47,11 @@
  *    leaving, and may move an asset to another branch: a document that posts nothing, after the
  *    asset's latest event, voided back. An asset in the books changes branch by a transfer only;
  *    the register on a day reads its transfers by their dates, at what it stood at then.
+ *  - FINB-16 (the currency an asset was bought in, IAS 21.21-23): bought in dollars at the
+ *    company's rate of the day, its cost is the amount at the rate, and the acquisition's asset line
+ *    keeps the dollars and the rate; a cost that is not the amount at the rate is refused; edited
+ *    before any charge, the acquisition is posted again and the earlier one reversed at its own
+ *    figures — not converted a second time; the register and the ledger still agree.
  */
 import { DataSource } from 'typeorm';
 import { bootApplication, qaCompanySession, qaMemberSession } from './support/qa-company-session';
@@ -1343,6 +1348,87 @@ async function main() {
       southNow?.branchId === south.id,
     `HTTP ${southAgain.statusCode} ${JSON.stringify({ northThen, southThen, southNow })}`,
   );
+
+  // ── FINB-16: the currency an asset was bought in (IAS 21.21-23) ───────────────────────────
+  // Its own scope: the names below are this section's, not the earlier ones'.
+  {
+    interface BoughtAsset extends Asset {
+      cost: number;
+      transactionCurrency: string | null;
+      transactionAmount: number | null;
+      transactionRate: number | null;
+      capitalizationEntryId: string | null;
+    }
+    type LedgerLine = {
+      account_id: string;
+      debit: string;
+      credit: string;
+      currency_code: string | null;
+      foreign_currency_debit: string | null;
+      foreign_currency_credit: string | null;
+      exchange_rate: string | null;
+    };
+    const ledgerLines = (entryId: string) =>
+      company.query<LedgerLine>(
+        `SELECT "account_id", "debit"::text, "credit"::text, "currency_code", "foreign_currency_debit"::text, "foreign_currency_credit"::text, "exchange_rate"::text
+           FROM "journal_entry_lines" WHERE "journal_entry_id" = $1`,
+        [entryId],
+      );
+    const lineOn = (lines: LedgerLine[], accountId: string) => lines.find((line) => line.account_id === accountId);
+    // The company's own rate for the day: what an official feed would publish, recorded by hand.
+    const rated = await company.call('POST', '/api/v1/exchange-rates', { fromCurrency: 'USD', toCurrency: 'DOP', rate: 60, date: today }, freshKey());
+    const usdServer = {
+      name: 'QA-Servidor importado',
+      acquisitionDate: today,
+      usefulLifeMonths: 60,
+      depreciationConvention: 'FULL_MONTH',
+      transactionCurrency: 'USD',
+      transactionAmount: 1_000,
+    };
+    const mismatched = await register({ ...usdServer, cost: 59_000 });
+    const boughtCall = await register(usdServer);
+    const bought = boughtCall.json<BoughtAsset>();
+    const boughtLines = bought.capitalizationEntryId ? await ledgerLines(bought.capitalizationEntryId) : [];
+    const assetLine = lineOn(boughtLines, accounts['1210']);
+    const bankLine = lineOn(boughtLines, accounts['1120']);
+    check(
+      'an asset bought in dollars is recorded at the rate of its day: the cost is the amount at the rate, and its asset line keeps the dollars (IAS 21.21)',
+      (rated.statusCode === 201 || rated.statusCode === 200) &&
+        mismatched.statusCode === 400 &&
+        refusal(mismatched).messageKey === 'fixed_assets.transaction_cost_mismatch' &&
+        boughtCall.statusCode === 201 &&
+        bought.cost === 60_000 &&
+        bought.transactionCurrency === 'USD' &&
+        bought.transactionAmount === 1_000 &&
+        bought.transactionRate === 60 &&
+        Number(assetLine?.debit) === 60_000 &&
+        assetLine?.currency_code === 'USD' &&
+        Number(assetLine?.foreign_currency_debit) === 1_000 &&
+        Number(assetLine?.exchange_rate) === 60 &&
+        Number(bankLine?.credit) === 60_000,
+      `HTTP ${rated.statusCode}/${mismatched.statusCode} ${refusal(mismatched).messageKey}/${boughtCall.statusCode} ${boughtCall.statusCode !== 201 ? boughtCall.body.slice(0, 300) : JSON.stringify({ cost: bought.cost, assetLine, bankLine })}`,
+    );
+
+    // Edited before any charge: posted again, the first acquisition reversed at its own figures.
+    const firstEntry = bought.capitalizationEntryId as string;
+    const rebought = await company.call('PATCH', `/api/v1/fixed-assets/${bought.id}`, { transactionAmount: 1_200 }, freshKey());
+    const reboughtAsset = rebought.json<BoughtAsset>();
+    const [undone] = await company.query<{ id: string }>(`SELECT "id" FROM "journal_entries" WHERE "reverses_entry_id" = $1`, [firstEntry]);
+    const undoneLines = undone ? await ledgerLines(undone.id) : [];
+    const reversedAsset = lineOn(undoneLines, accounts['1210']);
+    const reconciledBought = await reconcile(today);
+    check(
+      'edited before any charge, the acquisition is posted again and the first reversed at its own figures — 60 000 and 1 000 dollars, not converted again; the register and the ledger agree',
+      rebought.statusCode === 200 &&
+        reboughtAsset.cost === 72_000 &&
+        reboughtAsset.capitalizationEntryId !== firstEntry &&
+        Number(reversedAsset?.credit) === 60_000 &&
+        reversedAsset?.currency_code === 'USD' &&
+        Number(reversedAsset?.foreign_currency_credit) === 1_000 &&
+        reconciledBought.report.accounts.every((row) => row.difference === 0 && row.untraced === 0 && row.unlinked === 0),
+      `HTTP ${rebought.statusCode} ${rebought.statusCode !== 200 ? rebought.body.slice(0, 300) : JSON.stringify({ cost: reboughtAsset.cost, reversedAsset })} / ${JSON.stringify(reconciledBought.report.accounts.map((row) => [row.accountId, row.difference]))}`,
+    );
+  }
 
   await app.close();
   if (failures.length) {

@@ -5,7 +5,7 @@ import { Account } from '../chart-of-accounts/entities/account.entity';
 import { AccountType } from '../chart-of-accounts/enums/account-enums';
 import { DepreciationMethod } from './entities/fixed-asset.entity';
 import { CreateFixedAssetCategoryDto, UpdateFixedAssetCategoryDto } from './dto/fixed-asset-category.dto';
-import { assertPostableAccount } from './fixed-asset-accounts';
+import { assertPostableAccount, assertRegisterAccount } from './fixed-asset-accounts';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { assertNotInUse } from '../common/database/dependents';
 import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
@@ -38,6 +38,23 @@ const ACCOUNT_FIELDS = [
   'lossOnDisposalAccountId',
   'impairmentAccountId',
 ] as const;
+
+/** The accounts the register carries an asset on: never restated for exchange (IAS 21.23(b)). */
+const REGISTER_ACCOUNT_FIELDS: ReadonlySet<(typeof ACCOUNT_FIELDS)[number]> = new Set(['assetAccountId', 'accumulatedDepreciationAccountId', 'impairmentAccountId']);
+
+/** The books' currency, which the register's accounts carry. */
+async function baseCurrencyOf(manager: EntityManager, organizationId: string): Promise<string> {
+  const [row] = await manager.query<Array<{ base_currency: string | null }>>(`SELECT "base_currency" FROM "organization_settings" WHERE "organization_id" = $1`, [
+    organizationId,
+  ]);
+  return (row?.base_currency ?? 'USD').toUpperCase();
+}
+
+/** A category's account, checked as what it is for: the register's own, or one it posts the result to. */
+async function assertCategoryAccount(manager: EntityManager, organizationId: string, field: (typeof ACCOUNT_FIELDS)[number], accountId: string): Promise<void> {
+  if (REGISTER_ACCOUNT_FIELDS.has(field)) await assertRegisterAccount(manager, organizationId, accountId, await baseCurrencyOf(manager, organizationId));
+  else await assertPostableAccount(manager, organizationId, accountId);
+}
 
 /**
  * A company's categories of fixed assets (audit 2026-11-07, FINB-16): what an asset of each starts
@@ -91,7 +108,7 @@ export class FixedAssetCategoriesService {
       assertCoherent(terms, market);
       for (const field of ACCOUNT_FIELDS) {
         const accountId = dto[field];
-        if (accountId) await assertPostableAccount(manager, organizationId, accountId);
+        if (accountId) await assertCategoryAccount(manager, organizationId, field, accountId);
       }
       const category = manager.create(FixedAssetCategory, {
         organizationId,
@@ -153,7 +170,7 @@ export class FixedAssetCategoriesService {
       assertCoherent(terms, market);
       for (const field of ACCOUNT_FIELDS) {
         const accountId = dto[field];
-        if (accountId && accountId !== category[field]) await assertPostableAccount(manager, organizationId, accountId);
+        if (accountId && accountId !== category[field]) await assertCategoryAccount(manager, organizationId, field, accountId);
       }
 
       if (dto.name !== undefined) category.name = dto.name.trim();

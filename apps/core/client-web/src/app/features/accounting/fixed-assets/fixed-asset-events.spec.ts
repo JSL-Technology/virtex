@@ -28,6 +28,9 @@ describe('fixed-asset events', () => {
     inServiceDate: '2026-01-01',
     cost: 24_000,
     quantity: 1,
+    transactionCurrency: null,
+    transactionAmount: null,
+    transactionRate: null,
     residualValue: 0,
     usefulLifeMonths: 24,
     depreciationMethod: 'STRAIGHT_LINE',
@@ -69,6 +72,9 @@ describe('fixed-asset events', () => {
     recoverableAmount: 15_000,
     lifeExtensionMonths: 0,
     taxBasisIncrease: 0,
+    transactionCurrency: null,
+    transactionAmount: null,
+    transactionRate: null,
     accountId: 'acc-impairment',
     capitalizationMethod: null,
     vendorBillId: null,
@@ -180,6 +186,31 @@ describe('fixed-asset events', () => {
     expect(page.inputOf()).toEqual({
       input: { type: 'ADDITION', date: '2026-07-10', reason: 'QA motor nuevo', amount: 3_000, lifeExtensionMonths: 6, capitalization: { method: 'POSTED', offsetAccountId: 'acc-bank' } },
     });
+  });
+
+  it('an addition bought in another currency sends what it cost in it, and the rate only when said', () => {
+    const page = formFor('ADDITION');
+    page.form.patchValue({ date: '2026-07-10', reason: 'QA memoria', boughtInForeign: true });
+    expect(page.inputOf()).toEqual({ problem: 'fixed_assets.transaction_currency_required' });
+    page.form.patchValue({ transactionCurrency: 'qqd' });
+    expect(page.inputOf()).toEqual({ problem: 'fixed_assets.transaction_amount_required', params: { currency: 'QQD' } });
+    page.form.patchValue({ transactionAmount: 200 });
+    page.form.controls.capitalization.patchValue({ mode: 'POSTED', offsetAccountId: 'acc-bank', date: '2026-07-31' });
+    expect(page.inputOf()).toEqual({
+      input: {
+        type: 'ADDITION',
+        date: '2026-07-10',
+        reason: 'QA memoria',
+        transactionCurrency: 'QQD',
+        transactionAmount: 200,
+        lifeExtensionMonths: 0,
+        capitalization: { method: 'POSTED', offsetAccountId: 'acc-bank' },
+      },
+    });
+    page.form.patchValue({ transactionRate: 61 });
+    expect(page.inputOf()).toEqual({ input: expect.objectContaining({ transactionRate: 61 }) });
+    // What it adds in the books' currency is the server's to work out: no amount is sent.
+    expect('amount' in (page.inputOf() as { input: object }).input).toBe(false);
   });
 
   it('asks whether an addition goes into the tax basis only of an asset that keeps an open tax book', () => {

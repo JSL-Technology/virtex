@@ -40,10 +40,35 @@
         </label>
 
         @if (type() === 'ADDITION') {
-          <label class="field" for="fae-amount">
-            <span>{{ 'fixed_assets.events.amount' | translate }} <span aria-hidden="true">*</span></span>
-            <input id="fae-amount" type="number" min="0.01" step="0.01" formControlName="amount" />
+          <label class="doc-check field--wide">
+            <input type="checkbox" formControlName="boughtInForeign" />
+            {{ 'fixed_assets.form.bought_in_foreign' | translate }}
           </label>
+          @if (boughtInForeign()) {
+            <label class="field" for="fae-transaction-currency">
+              <span>{{ 'fixed_assets.form.transaction_currency' | translate }} <span aria-hidden="true">*</span></span>
+              <select id="fae-transaction-currency" formControlName="transactionCurrency">
+                <option value="">{{ 'fixed_assets.form.choose_currency' | translate }}</option>
+                @for (currency of foreignCurrencies(); track currency.code) {
+                  <option [value]="currency.code">{{ currency.code }} · {{ currency.code | vxCurrencyName: currency.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="field" for="fae-transaction-amount">
+              <span>{{ 'fixed_assets.form.transaction_amount' | translate }} <span aria-hidden="true">*</span></span>
+              <input id="fae-transaction-amount" type="number" min="0.01" step="0.01" formControlName="transactionAmount" />
+            </label>
+            <label class="field" for="fae-transaction-rate">
+              <span>{{ 'fixed_assets.form.transaction_rate' | translate }}</span>
+              <input id="fae-transaction-rate" type="number" min="0.000001" step="any" formControlName="transactionRate" />
+              <small class="form-hint">{{ 'fixed_assets.form.transaction_rate_hint' | translate }}</small>
+            </label>
+          } @else {
+            <label class="field" for="fae-amount">
+              <span>{{ 'fixed_assets.events.amount' | translate }} <span aria-hidden="true">*</span></span>
+              <input id="fae-amount" type="number" min="0.01" step="0.01" formControlName="amount" />
+            </label>
+          }
           <label class="field" for="fae-extension">
             <span>{{ 'fixed_assets.events.life_extension' | translate }}</span>
             <input id="fae-extension" type="number" min="0" step="1" formControlName="lifeExtensionMonths" />
@@ -268,7 +293,13 @@
                 <dt>{{ 'fixed_assets.events.carrying_after' | translate }}</dt>
                 <dd><vx-amount [value]="result.carryingAfter" /></dd>
               </div>
-              @if (result.carryingWithoutImpairment !== null) {
+              @if (result.transactionCurrency) {
+            <div>
+              <dt>{{ 'fixed_assets.document.bought_in' | translate }}</dt>
+              <dd>{{ result.transactionAmount | vxMoney: result.transactionCurrency }} · {{ 'fixed_assets.document.at_rate' | translate: ({ rateValue: result.transactionRate } | vxParams) }}</dd>
+            </div>
+          }
+          @if (result.carryingWithoutImpairment !== null) {
                 <div>
                   <dt>{{ 'fixed_assets.events.without_impairment' | translate }}</dt>
                   <dd><vx-amount [value]="result.carryingWithoutImpairment" /></dd>

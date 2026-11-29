@@ -16,6 +16,8 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { authServiceMock } from '../../../../testing/service-mocks';
+import { CurrenciesService } from '../../../core/api/currencies.service';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 
 describe('fixed assets', () => {
   const asset = (overrides: Partial<FixedAsset> = {}): FixedAsset => ({
@@ -28,6 +30,9 @@ describe('fixed assets', () => {
     inServiceDate: '2026-01-10',
     cost: 120_000,
     quantity: 1,
+    transactionCurrency: null,
+    transactionAmount: null,
+    transactionRate: null,
     residualValue: 0,
     usefulLifeMonths: 60,
     depreciationMethod: 'STRAIGHT_LINE',
@@ -275,6 +280,52 @@ describe('fixed assets', () => {
     expect(body).not.toHaveProperty('cost');
     expect(body).not.toHaveProperty('assetAccountId');
     expect(body).not.toHaveProperty('acquisitionDate');
+  });
+
+  it('bought in another currency: its fields take the cost\'s place, and the cost is the amount at the rate', () => {
+    TestBed.overrideProvider(CurrenciesService, {
+      useValue: { getCurrencies: () => of([{ id: 'c1', code: 'QQD', name: 'QA Dólar', symbol: 'Q$' }, { id: 'c2', code: TestBed.inject(LocaleStore).currency(), name: 'Libros', symbol: '$' }]) },
+    });
+    TestBed.overrideComponent(FixedAssetFormPage, { set: { template: '' } });
+    const page = TestBed.createComponent(FixedAssetFormPage).componentInstance;
+    page.ngOnInit();
+    // The books' own currency is not a foreign one.
+    expect(page.foreignCurrencies().map((currency) => currency.code)).toEqual(['QQD']);
+    page.form.patchValue({ name: 'Servidor', acquisitionDate: '2026-01-10', usefulLifeMonths: 60, assetAccountId: 'acc-asset', accumulatedDepreciationAccountId: 'acc-accum' });
+    page.form.controls.boughtInForeign.setValue(true);
+    expect(page.form.controls.cost.disabled).toBe(true);
+    expect(page.form.controls.transactionAmount.enabled).toBe(true);
+    page.form.patchValue({ transactionCurrency: 'qqd', transactionAmount: 1_000 });
+    // No rate said: the server takes the day's.
+    expect(page.costPreview()).toBeNull();
+    page.form.patchValue({ transactionRate: 60 });
+    expect(page.costPreview()).toBe(60_000);
+    page.form.controls.capitalization.patchValue({ mode: 'POSTED', offsetAccountId: 'acc-bank' });
+    page.save();
+    const body = api['create'].mock.calls[0][0];
+    expect(body).toMatchObject({ transactionCurrency: 'QQD', transactionAmount: 1_000, transactionRate: 60 });
+    expect(body).not.toHaveProperty('cost');
+    // Back to the books' currency: the cost again, the purchase's fields out of the way.
+    page.form.controls.boughtInForeign.setValue(false);
+    expect(page.form.controls.cost.enabled).toBe(true);
+    expect(page.form.controls.transactionCurrency.disabled).toBe(true);
+  });
+
+  it('an asset bought in another currency opens on it, and edited back to the books\' currency clears it', () => {
+    api['get'].mockReturnValue(of(asset({ cost: 60_000, transactionCurrency: 'QQD', transactionAmount: 1_000, transactionRate: 60 })));
+    TestBed.overrideComponent(FixedAssetFormPage, { set: { template: '' } });
+    const fixture = TestBed.createComponent(FixedAssetFormPage);
+    fixture.componentRef.setInput('id', 'fa-1');
+    const page = fixture.componentInstance;
+    page.ngOnInit();
+    expect(page.boughtInForeign()).toBe(true);
+    expect(page.form.controls.cost.disabled).toBe(true);
+    expect(page.form.getRawValue()).toMatchObject({ transactionCurrency: 'QQD', transactionAmount: 1_000, transactionRate: 60 });
+    page.form.controls.boughtInForeign.setValue(false);
+    page.form.patchValue({ cost: 61_000 });
+    page.save();
+    const [, body] = api['update'].mock.calls[0];
+    expect(body).toMatchObject({ cost: 61_000, transactionCurrency: null });
   });
 
   it('works out the carrying amount on the day of disposal from the months still to charge', () => {

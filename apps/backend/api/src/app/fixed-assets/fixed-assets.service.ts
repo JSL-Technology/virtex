@@ -17,7 +17,7 @@ import {
 import { AssetPostingService } from './asset-posting.service';
 import { DepreciationService } from './depreciation.service';
 import { TaxBookService, type TaxBookSchedule, type TaxBookSummary } from './tax-book.service';
-import { FixedAssetCapitalizationService, type CapitalizationRequest } from './capitalization.service';
+import { FixedAssetCapitalizationService, type CapitalizationRequest, type TransactionRequest } from './capitalization.service';
 import { REGISTER_REASON } from './register-reasons';
 import { valuationOrigin } from './valuation-origin';
 import { openingTerms, revisedTerms, type TaxBookAsset } from './tax-book-terms';
@@ -28,7 +28,7 @@ import { marketFor, type MarketTaxDepreciation } from '../markets';
 import type { DepreciationConvention, LocalizedName } from '@virtex/shared/types';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Ledger } from '../accounting/entities/ledger.entity';
-import { assertPostableAccount } from './fixed-asset-accounts';
+import { assertPostableAccount, assertRegisterAccount } from './fixed-asset-accounts';
 import { CreateJournalEntryDto, CreateJournalEntryLineDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
@@ -87,6 +87,10 @@ export interface FixedAssetSchedule {
  */
 const VALUATION_FIELDS = [
   'cost',
+  // What it was bought in decided the cost (IAS 21.21-23).
+  'transactionCurrency',
+  'transactionAmount',
+  'transactionRate',
   // A part leaving by units is measured against it.
   'quantity',
   'acquisitionDate',
@@ -102,6 +106,9 @@ const VALUATION_FIELDS = [
 /** What an asset's capitalization is checked, or posted, on. */
 const CAPITALIZED_FIELDS = [
   'cost',
+  'transactionCurrency',
+  'transactionAmount',
+  'transactionRate',
   'acquisitionDate',
   'openingAccumulatedDepreciation',
   'assetAccountId',
@@ -111,6 +118,9 @@ const CAPITALIZED_FIELDS = [
 /** How the register's form names each of them, for a message that lists them. */
 const VALUATION_FIELD_LABELS: Record<(typeof VALUATION_FIELDS)[number], string> = {
   cost: 'fixed_assets.form.cost',
+  transactionCurrency: 'fixed_assets.form.transaction_currency',
+  transactionAmount: 'fixed_assets.form.transaction_amount',
+  transactionRate: 'fixed_assets.form.transaction_rate',
   quantity: 'fixed_assets.form.quantity',
   acquisitionDate: 'fixed_assets.form.acquisition_date',
   inServiceDate: 'fixed_assets.form.in_service_date',
@@ -153,7 +163,15 @@ export class FixedAssetsService {
     const id = await this.dataSource.transaction(async (manager) => {
       const category = dto.categoryId ? await this.assignableCategory(manager, organizationId, dto.categoryId) : null;
       const defaults = await this.defaultAccounts(manager, organizationId);
-      const cost = roundAmount(dto.cost);
+      const capitalization = capitalizationOf(dto);
+      // What it was bought in: the source's currency and rate, or the one named (FINB-16, IAS 21.21).
+      const bought = await this.capitalization.settleTransaction(
+        manager,
+        organizationId,
+        { currency: dto.transactionCurrency, amount: dto.transactionAmount, rate: dto.transactionRate, cost: dto.cost, date: dto.acquisitionDate },
+        capitalization,
+      );
+      const cost = roundAmount(bought.cost);
       const method = dto.depreciationMethod ?? category?.depreciationMethod ?? DepreciationMethod.STRAIGHT_LINE;
       const values = {
         name: dto.name.trim(),
@@ -163,6 +181,9 @@ export class FixedAssetsService {
         acquisitionDate: dto.acquisitionDate,
         inServiceDate: dto.inServiceDate ?? dto.acquisitionDate,
         cost,
+        transactionCurrency: bought.currency,
+        transactionAmount: bought.amount,
+        transactionRate: bought.rate,
         quantity: Math.round(Number(dto.quantity ?? 1) * 10_000) / 10_000,
         residualValue: roundAmount(dto.residualValue ?? (category ? cost * category.residualRate : 0)),
         usefulLifeMonths: dto.usefulLifeMonths ?? category?.usefulLifeMonths ?? null,
@@ -182,7 +203,6 @@ export class FixedAssetsService {
         openingAccumulatedDepreciation: roundAmount(dto.openingAccumulatedDepreciation ?? 0),
       };
       if (!values.usefulLifeMonths) throw new BadRequestError('fixed_assets.useful_life_required');
-      const capitalization = capitalizationOf(dto);
       const depreciatedThrough = this.validateValuation(values, dto.openingDepreciatedThrough ?? null);
       await this.assertDecliningOpening(manager, organizationId, values.depreciationMethod, depreciatedThrough);
       await this.assertReferences(manager, organizationId, values);
@@ -419,6 +439,21 @@ export class FixedAssetsService {
         }
       }
       const method = dto.depreciationMethod ?? asset.depreciationMethod;
+      // What it was bought in decides its cost: settled again when either changes, before anything is charged.
+      const purchaseFields = ['cost', 'transactionCurrency', 'transactionAmount', 'transactionRate', 'acquisitionDate'] as const;
+      const bought =
+        charged === 0 && purchaseFields.some((field) => dto[field] !== undefined)
+          ? await this.capitalization.settleTransaction(
+              manager,
+              organizationId,
+              purchaseRequest(asset, dto),
+              asset.capitalizationMethod === FixedAssetCapitalization.UNLINKED ? null : {
+                method: asset.capitalizationMethod,
+                vendorBillId: asset.vendorBillId ?? undefined,
+                journalEntryId: asset.capitalizationEntryId ?? undefined,
+              },
+            )
+          : { cost: asset.cost, currency: asset.transactionCurrency, amount: asset.transactionAmount, rate: asset.transactionRate };
       const next = {
         name: dto.name !== undefined ? dto.name.trim() : asset.name,
         description: dto.description !== undefined ? dto.description?.trim() || null : asset.description,
@@ -426,7 +461,10 @@ export class FixedAssetsService {
         categoryId: dto.categoryId !== undefined ? (category?.id ?? dto.categoryId) : asset.categoryId,
         acquisitionDate: dto.acquisitionDate ?? asset.acquisitionDate,
         inServiceDate: dto.inServiceDate ?? asset.inServiceDate,
-        cost: dto.cost !== undefined ? roundAmount(dto.cost) : asset.cost,
+        cost: roundAmount(bought.cost),
+        transactionCurrency: bought.currency,
+        transactionAmount: bought.amount,
+        transactionRate: bought.rate,
         quantity: dto.quantity !== undefined ? Math.round(Number(dto.quantity) * 10_000) / 10_000 : asset.quantity,
         residualValue: dto.residualValue !== undefined ? roundAmount(dto.residualValue) : asset.residualValue,
         usefulLifeMonths: dto.usefulLifeMonths ?? asset.usefulLifeMonths,
@@ -819,14 +857,12 @@ export class FixedAssetsService {
       vendorBillId: string | null;
     },
   ): Promise<void> {
-    for (const accountId of [
-      values.assetAccountId,
-      values.accumulatedDepreciationAccountId,
-      values.depreciationExpenseAccountId,
-      values.impairmentAccountId ?? null,
-    ]) {
-      if (accountId) await assertPostableAccount(manager, organizationId, accountId);
+    // The accounts the register carries the asset on are never restated for exchange (IAS 21.23(b)).
+    const base = await this.capitalization.baseCurrency(manager, organizationId);
+    for (const accountId of [values.assetAccountId, values.accumulatedDepreciationAccountId, values.impairmentAccountId ?? null]) {
+      if (accountId) await assertRegisterAccount(manager, organizationId, accountId, base);
     }
+    if (values.depreciationExpenseAccountId) await assertPostableAccount(manager, organizationId, values.depreciationExpenseAccountId);
     if (values.branchId) {
       const [branch] = await manager.query(
         `SELECT 1 FROM "branches" WHERE "id" = $1 AND "organization_id" = $2 AND "is_active" = true`,
@@ -872,6 +908,24 @@ function decliningRateOf(
  * the bill it names. Nothing else is accepted — an asset with no source is how the register and
  * the ledger drifted apart (FINB-15).
  */
+/**
+ * What an edit says the asset was bought in, over what it was: a changed currency or date asks the
+ * rate again unless one is stated, and a changed amount or rate asks the cost again unless one is.
+ */
+function purchaseRequest(asset: FixedAsset, dto: UpdateFixedAssetDto): TransactionRequest {
+  const currency = dto.transactionCurrency !== undefined ? dto.transactionCurrency : asset.transactionCurrency;
+  const cleared = dto.transactionCurrency === null;
+  const movedRate = dto.transactionCurrency !== undefined || dto.acquisitionDate !== undefined;
+  const movedCost = dto.transactionAmount !== undefined || dto.transactionRate !== undefined || dto.transactionCurrency !== undefined;
+  return {
+    currency,
+    amount: cleared ? null : dto.transactionAmount !== undefined ? dto.transactionAmount : asset.transactionAmount,
+    rate: cleared ? null : dto.transactionRate !== undefined ? dto.transactionRate : movedRate ? null : asset.transactionRate,
+    cost: dto.cost !== undefined ? dto.cost : movedCost && !cleared ? null : asset.cost,
+    date: dto.acquisitionDate ?? toIsoDate(asset.acquisitionDate),
+  };
+}
+
 function capitalizationOf(dto: CreateFixedAssetDto): CapitalizationRequest {
   if (dto.capitalization) return dto.capitalization as CapitalizationRequest;
   if (dto.vendorBillId) return { method: FixedAssetCapitalization.VENDOR_BILL, vendorBillId: dto.vendorBillId };
@@ -893,6 +947,13 @@ function sameValue(asset: FixedAsset, field: (typeof VALUATION_FIELDS)[number], 
   if (field === 'openingDepreciatedThrough') return false;
   const current = asset[field as keyof FixedAsset];
   const requested = dto[field as keyof UpdateFixedAssetDto];
+  if (field === 'transactionCurrency') {
+    return (current ?? null) === (typeof requested === 'string' ? requested.trim().toUpperCase() || null : (requested ?? null));
+  }
+  if (field === 'transactionRate') {
+    if (current === null || requested === null) return current === requested;
+    return roundAmount(Number(current), 6) === roundAmount(Number(requested), 6);
+  }
   return typeof current === 'number' ? toCents(current) === toCents(Number(requested)) : current === requested;
 }
 

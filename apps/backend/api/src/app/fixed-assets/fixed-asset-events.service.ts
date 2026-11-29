@@ -7,7 +7,7 @@ import { FixedAssetEvent, FixedAssetEventCapitalization, FixedAssetEventType } f
 import { AssetPostingService } from './asset-posting.service';
 import { DepreciationService } from './depreciation.service';
 import { TaxBookService, type TaxBookPart } from './tax-book.service';
-import { FixedAssetCapitalizationService } from './capitalization.service';
+import { FixedAssetCapitalizationService, type CapitalizationRequest } from './capitalization.service';
 import { assertPostableAccount } from './fixed-asset-accounts';
 import { chargesDue, disposalMonthCharge, serviceMonthsBefore, type DepreciableAsset } from './depreciation-schedule';
 import { REGISTER_REASON } from './register-reasons';
@@ -33,8 +33,12 @@ export interface RecordEventRequest {
   date: string;
   /** Why: the record a reviewer reads. */
   reason: string;
-  /** `ADDITION`: the later cost. */
+  /** `ADDITION`: the later cost, in the books' currency — or what `transactionAmount` comes to at `transactionRate`. */
   amount?: number;
+  /** `ADDITION`: bought in another currency (IAS 21.21) — its code, what it cost in it, the rate of its day. */
+  transactionCurrency?: string;
+  transactionAmount?: number;
+  transactionRate?: number;
   /** `ADDITION`: months it extends the useful life by. */
   lifeExtensionMonths?: number;
   /** `ADDITION`: whether its tax book's basis grows by it too — yes when it keeps an open one. */
@@ -124,6 +128,10 @@ export interface EventAssessment {
   /** A transfer: from which branch, to which. */
   fromBranchId: string | null;
   toBranchId: string | null;
+  /** An addition bought in another currency: which, for how much in it, at which rate (IAS 21.21). */
+  transactionCurrency: string | null;
+  transactionAmount: number | null;
+  transactionRate: number | null;
 }
 
 /** An event as the register shows it. */
@@ -136,6 +144,10 @@ export interface FixedAssetEventView {
   fairValue: number | null;
   lifeExtensionMonths: number;
   taxBasisIncrease: number;
+  /** An addition bought in another currency: which, for how much in it, at which rate. */
+  transactionCurrency: string | null;
+  transactionAmount: number | null;
+  transactionRate: number | null;
   accountId: string;
   capitalizationMethod: FixedAssetEventCapitalization | null;
   vendorBillId: string | null;
@@ -246,6 +258,8 @@ type Assessed = EventAssessment & {
   recoverableAmount: number | null;
   valuer: string | null;
   valuerIndependent: boolean | null;
+  /** A purchase posted here whose offset account takes it in its currency: that line keeps it too. */
+  offsetInForeign?: boolean;
 };
 
 /** How far an assessment goes: a preview tells what is missing that recording would refuse. */
@@ -531,6 +545,9 @@ export class FixedAssetEventsService {
       lifeExtensionMonths: assessed.lifeExtensionMonths,
       lifeAfter: assessed.lifeAfter,
       taxBasisIncrease,
+      transactionCurrency: assessed.transactionCurrency,
+      transactionAmount: assessed.transactionAmount,
+      transactionRate: assessed.transactionRate,
       accountId: assessed.accountId,
       capitalizationMethod: assessed.type === FixedAssetEventType.ADDITION ? (request.capitalization?.method ?? null) : null,
       vendorBillId: assessed.source?.vendorBillId ?? null,
@@ -649,6 +666,9 @@ export class FixedAssetEventsService {
       partCarrying: null,
       fromBranchId: null,
       toBranchId: null,
+      transactionCurrency: null,
+      transactionAmount: null,
+      transactionRate: null,
       surplusAccountId: null,
       cashAccountId: null,
       partExpense: null,
@@ -665,19 +685,32 @@ export class FixedAssetEventsService {
     if (transfer) return this.assessTransfer(manager, asset, request, base);
 
     if (request.type === FixedAssetEventType.ADDITION) {
-      const amount = roundAmount(Number(request.amount ?? 0));
-      if (!(toCents(amount) > 0)) throw new BadRequestError('fixed_assets.addition_amount_required');
       const extension = Math.trunc(Number(request.lifeExtensionMonths ?? 0));
       if (!Number.isFinite(extension) || extension < 0) throw new BadRequestError('fixed_assets.addition_extension_invalid');
       const capitalization = request.capitalization;
       if (!capitalization) throw new BadRequestError('fixed_assets.capitalization_required');
+      // Bought in another currency, its amount is what it cost in it at the rate of its day (IAS 21.21).
+      const stated = request.amount !== undefined && request.amount !== null;
+      if (!stated && (request.transactionAmount === undefined || request.transactionAmount === null)) {
+        throw new BadRequestError('fixed_assets.addition_amount_required');
+      }
+      const bought = await this.capitalization.settleTransaction(
+        manager,
+        organizationId,
+        { currency: request.transactionCurrency, amount: request.transactionAmount, rate: request.transactionRate, cost: stated ? request.amount : null, date },
+        { method: capitalization.method as unknown as CapitalizationRequest['method'], vendorBillId: capitalization.vendorBillId, journalEntryId: capitalization.journalEntryId },
+      );
+      const amount = roundAmount(bought.cost);
+      if (!(toCents(amount) > 0)) throw new BadRequestError('fixed_assets.addition_amount_required');
       let source: Assessed['source'] = null;
       let counterAccountId: string | null = null;
+      let offsetInForeign = false;
       if (capitalization.method === FixedAssetEventCapitalization.POSTED) {
         const offset = capitalization.offsetAccountId;
         if (!offset) throw new BadRequestError('fixed_assets.capitalization_offset_required');
         if (registerAccounts.has(offset)) throw new BadRequestError('fixed_assets.event_counter_is_register_account');
         await assertPostableAccount(manager, organizationId, offset);
+        offsetInForeign = await this.capitalization.offsetInTransactionCurrency(manager, organizationId, offset, bought.currency);
         counterAccountId = offset;
       } else {
         const resolved = await this.capitalization.resolveSource(manager, organizationId, capitalization);
@@ -706,6 +739,10 @@ export class FixedAssetEventsService {
         source,
         lifeExtensionMonths: extension,
         addToTaxBasis: request.addToTaxBasis !== false,
+        transactionCurrency: bought.currency,
+        transactionAmount: bought.amount,
+        transactionRate: bought.rate,
+        offsetInForeign,
       };
     }
 
@@ -1122,7 +1159,9 @@ export class FixedAssetEventsService {
       ledgerId = found.id;
       return ledgerId;
     };
-    const push = async (accountId: string | null, signed: number, text: LedgerText, originDate?: string) => {
+    // A line that keeps what a purchase cost in its own currency, and at which rate (IAS 21.21).
+    type Foreign = { currencyCode: string; amount: number; exchangeRate: number };
+    const push = async (accountId: string | null, signed: number, text: LedgerText, originDate?: string, foreign?: Foreign) => {
       const value = roundAmount(signed);
       if (!accountId || toCents(value) === 0) return;
       const debit = value > 0 ? value : 0;
@@ -1133,6 +1172,9 @@ export class FixedAssetEventsService {
         credit,
         ...narrated(text),
         ...(originDate ? { originDate } : {}),
+        ...(foreign
+          ? { currencyCode: foreign.currencyCode, exchangeRate: foreign.exchangeRate, ...(debit > 0 ? { foreignCurrencyDebit: foreign.amount } : { foreignCurrencyCredit: foreign.amount }) }
+          : {}),
         valuations: [{ ledgerId: await ledger(), debit, credit }],
       });
     };
@@ -1142,11 +1184,15 @@ export class FixedAssetEventsService {
     const counterAccountId = assessed.counterAccountId;
     const surplusAccountId = assessed.surplusAccountId;
     switch (assessed.type) {
-      case FixedAssetEventType.ADDITION:
-        // An addition is a cost of its own day.
-        await push(assessed.accountId, assessed.amount, words.register, assessed.date);
-        await push(counterAccountId, -assessed.amount, words.counter);
+      case FixedAssetEventType.ADDITION: {
+        // An addition is a cost of its own day; bought in another currency, its lines say so.
+        const bought: Foreign | undefined = assessed.transactionCurrency
+          ? { currencyCode: assessed.transactionCurrency, amount: roundAmount(Number(assessed.transactionAmount)), exchangeRate: roundAmount(Number(assessed.transactionRate), 6) }
+          : undefined;
+        await push(assessed.accountId, assessed.amount, words.register, assessed.date, bought);
+        await push(counterAccountId, -assessed.amount, words.counter, undefined, assessed.offsetInForeign ? bought : undefined);
         break;
+      }
       case FixedAssetEventType.IMPAIRMENT:
         await push(counterAccountId, -assessed.resultChange, words.counter);
         await push(surplusAccountId, -assessed.surplusChange, words.surplus);
@@ -1306,6 +1352,9 @@ export class FixedAssetEventsService {
       amount: event.amount,
       recoverableAmount: event.recoverableAmount,
       fairValue: event.fairValue,
+      transactionCurrency: event.transactionCurrency,
+      transactionAmount: event.transactionAmount,
+      transactionRate: event.transactionRate,
       lifeExtensionMonths: event.lifeExtensionMonths,
       taxBasisIncrease: event.taxBasisIncrease,
       accountId: event.accountId,
@@ -1491,6 +1540,9 @@ function publicAssessment(assessed: Assessed): EventAssessment {
     partCarrying: assessed.partCarrying,
     fromBranchId: assessed.fromBranchId,
     toBranchId: assessed.toBranchId,
+    transactionCurrency: assessed.transactionCurrency,
+    transactionAmount: assessed.transactionAmount,
+    transactionRate: assessed.transactionRate,
   };
 }
 

@@ -619,6 +619,16 @@
     "en": "From the following month",
     "pt": "A partir do mês seguinte"
   },
+  "fixed_assets.cost_required": {
+    "es": "Indica el costo del activo, o la moneda y el importe en que se compró.",
+    "en": "State the asset's cost, or the currency and the amount it was bought for.",
+    "pt": "Indique o custo do ativo, ou a moeda e o valor pelo qual foi comprado."
+  },
+  "fixed_assets.currency_not_found": {
+    "es": "La moneda {{currency}} no está en el catálogo de monedas.",
+    "en": "Currency {{currency}} is not in the currency catalogue.",
+    "pt": "A moeda {{currency}} não está no catálogo de moedas."
+  },
   "fixed_assets.declining_opening_not_year_end": {
     "es": "El saldo inicial de un saldo decreciente se declara al cierre de un año fiscal, que es donde se aplica la tasa: {{month}} no lo es. El año fiscal anterior cerró en {{yearEnd}}.",
     "en": "A declining balance's opening is stated at the close of a fiscal year, where its rate applies: {{month}} is not one. The fiscal year before it closed in {{yearEnd}}.",
@@ -759,10 +769,20 @@
     "en": "Retire asset",
     "pt": "Baixar ativo"
   },
+  "fixed_assets.document.at_rate": {
+    "es": "a {{rateValue}}",
+    "en": "at {{rateValue}}",
+    "pt": "a {{rateValue}}"
+  },
   "fixed_assets.document.back": {
     "es": "Volver a activos fijos",
     "en": "Back to fixed assets",
     "pt": "Voltar aos ativos imobilizados"
+  },
+  "fixed_assets.document.bought_in": {
+    "es": "Comprado en otra moneda",
+    "en": "Bought in another currency",
+    "pt": "Comprado em outra moeda"
   },
   "fixed_assets.document.charge": {
     "es": "Cargo",
@@ -1539,6 +1559,11 @@
     "en": "Asset account",
     "pt": "Conta do ativo"
   },
+  "fixed_assets.form.bought_in_foreign": {
+    "es": "Comprado en otra moneda",
+    "en": "Bought in another currency",
+    "pt": "Comprado em outra moeda"
+  },
   "fixed_assets.form.category": {
     "es": "Categoría",
     "en": "Category",
@@ -1553,6 +1578,11 @@
     "es": "Cambiar la categoría reclasifica el activo: conserva los valores con que se registró.",
     "en": "Changing the category reclassifies the asset: it keeps the values it was registered with.",
     "pt": "Mudar a categoria reclassifica o ativo: ele mantém os valores com que foi registrado."
+  },
+  "fixed_assets.form.choose_currency": {
+    "es": "Elige la moneda",
+    "en": "Choose the currency",
+    "pt": "Escolha a moeda"
   },
   "fixed_assets.form.company_default": {
     "es": "La predeterminada de la empresa",
@@ -1578,6 +1608,16 @@
     "es": "Costo",
     "en": "Cost",
     "pt": "Custo"
+  },
+  "fixed_assets.form.cost_at_day_rate": {
+    "es": "El costo será el importe a la tasa del día de la compra, y no se reexpresa después (NIC 21.23(b)).",
+    "en": "The cost will be the amount at the rate of the day of the purchase, and it is not restated afterwards (IAS 21.23(b)).",
+    "pt": "O custo será o valor à taxa do dia da compra, e não é reexpresso depois (IAS 21.23(b))."
+  },
+  "fixed_assets.form.cost_from_currency": {
+    "es": "Costo en {{currency}}: {{cost}}.",
+    "en": "Cost in {{currency}}: {{cost}}.",
+    "pt": "Custo em {{currency}}: {{cost}}."
   },
   "fixed_assets.form.created": {
     "es": "Activo {{number}} registrado.",
@@ -1728,6 +1768,26 @@
     "es": "Elige una cuenta",
     "en": "Choose an account",
     "pt": "Escolha uma conta"
+  },
+  "fixed_assets.form.transaction_amount": {
+    "es": "Importe en esa moneda",
+    "en": "Amount in that currency",
+    "pt": "Valor nessa moeda"
+  },
+  "fixed_assets.form.transaction_currency": {
+    "es": "Moneda de la compra",
+    "en": "Purchase currency",
+    "pt": "Moeda da compra"
+  },
+  "fixed_assets.form.transaction_rate": {
+    "es": "Tasa de la compra",
+    "en": "Purchase rate",
+    "pt": "Taxa da compra"
+  },
+  "fixed_assets.form.transaction_rate_hint": {
+    "es": "Vacía, se toma la tasa oficial del día de la compra; si se compró con una factura o un asiento en esa moneda, la suya.",
+    "en": "Left empty, the official rate of the day of the purchase is taken; bought through a bill or an entry in that currency, theirs.",
+    "pt": "Vazia, usa-se a taxa oficial do dia da compra; se foi comprado por uma fatura ou um lançamento nessa moeda, a deles."
   },
   "fixed_assets.form.updated": {
     "es": "Activo {{number}} actualizado.",
@@ -1883,6 +1943,11 @@
     "es": "No se ha configurado un libro contable por defecto para la organización.",
     "en": "No default ledger has been configured for the organization.",
     "pt": "Nenhum livro contábil padrão foi configurado para a organização."
+  },
+  "fixed_assets.offset_account_currency": {
+    "es": "La cuenta {{code}} solo admite movimientos en {{currency}}, y la compra es en {{transactionCurrency}}.",
+    "en": "Account {{code}} only takes entries in {{currency}}, and the purchase is in {{transactionCurrency}}.",
+    "pt": "A conta {{code}} só aceita lançamentos em {{currency}}, e a compra é em {{transactionCurrency}}."
   },
   "fixed_assets.opening_above_depreciable": {
     "es": "La depreciación acumulada inicial no puede superar el importe depreciable ({{maximum}}).",
@@ -2293,6 +2358,16 @@
     "es": "Indica el importe recuperable medido: el mayor de su valor razonable menos los costos de venta y su valor en uso.",
     "en": "State the recoverable amount measured: the higher of fair value less costs of disposal and value in use.",
     "pt": "Informe o valor recuperável medido: o maior entre o valor justo menos as despesas de venda e o valor em uso."
+  },
+  "fixed_assets.register_account_has_currency": {
+    "es": "La cuenta {{code}} solo admite movimientos en {{currency}}, y el registro lleva la depreciación en la moneda de los libros.",
+    "en": "Account {{code}} only takes entries in {{currency}}, and the register carries depreciation in the books' currency.",
+    "pt": "A conta {{code}} só aceita lançamentos em {{currency}}, e o registro leva a depreciação na moeda dos livros."
+  },
+  "fixed_assets.register_account_revalued": {
+    "es": "La cuenta {{code}} se revalúa por tipo de cambio. Un activo fijo se lleva a la tasa del día en que se compró y no se reexpresa (NIC 21.23(b)): usa una cuenta de tratamiento histórico.",
+    "en": "Account {{code}} is revalued for exchange. A fixed asset is carried at the rate of the day it was bought and is not restated (IAS 21.23(b)): use an account with historical treatment.",
+    "pt": "A conta {{code}} é reavaliada por variação cambial. Um ativo imobilizado é mantido à taxa do dia em que foi comprado e não é reexpresso (IAS 21.23(b)): use uma conta de tratamento histórico."
   },
   "fixed_assets.report_period_reversed": {
     "es": "El período termina ({{to}}) antes de empezar ({{from}}).",
@@ -3088,6 +3163,41 @@
     "es": "Totales",
     "en": "Totals",
     "pt": "Totais"
+  },
+  "fixed_assets.transaction_amount_required": {
+    "es": "Indica cuánto costó en {{currency}}: el costo en la moneda de los libros sale de ese importe a la tasa del día.",
+    "en": "State what it cost in {{currency}}: the cost in the books' currency is that amount at the day's rate.",
+    "pt": "Indique quanto custou em {{currency}}: o custo na moeda dos livros é esse valor à taxa do dia."
+  },
+  "fixed_assets.transaction_cost_mismatch": {
+    "es": "El costo ({{cost}}) no es el importe a la tasa: {{amount}} {{currency}} a {{rate}} son {{expected}}.",
+    "en": "The cost ({{cost}}) is not the amount at the rate: {{amount}} {{currency}} at {{rate}} is {{expected}}.",
+    "pt": "O custo ({{cost}}) não é o valor à taxa: {{amount}} {{currency}} a {{rate}} são {{expected}}."
+  },
+  "fixed_assets.transaction_currency_differs_from_source": {
+    "es": "{{source}} está en {{currency}}: el activo se compró en esa moneda.",
+    "en": "{{source}} is in {{currency}}: the asset was bought in that currency.",
+    "pt": "{{source}} está em {{currency}}: o ativo foi comprado nessa moeda."
+  },
+  "fixed_assets.transaction_currency_is_functional": {
+    "es": "{{currency}} es la moneda de los libros: un activo comprado en ella no lleva moneda de la transacción.",
+    "en": "{{currency}} is the books' currency: an asset bought in it carries no transaction currency.",
+    "pt": "{{currency}} é a moeda dos livros: um ativo comprado nela não leva moeda da transação."
+  },
+  "fixed_assets.transaction_currency_opening_offset": {
+    "es": "Un activo que llega con depreciación acumulada se contrapartida en la moneda de los libros: la cuenta {{code}} solo admite {{currency}}.",
+    "en": "An asset that arrives with accumulated depreciation is offset in the books' currency: account {{code}} only takes {{currency}}.",
+    "pt": "Um ativo que chega com depreciação acumulada tem contrapartida na moeda dos livros: a conta {{code}} só aceita {{currency}}."
+  },
+  "fixed_assets.transaction_currency_required": {
+    "es": "Indica la moneda en que se compró: el importe y la tasa se refieren a ella.",
+    "en": "State the currency it was bought in: the amount and the rate refer to it.",
+    "pt": "Indique a moeda em que foi comprado: o valor e a taxa referem-se a ela."
+  },
+  "fixed_assets.transaction_rate_differs_from_source": {
+    "es": "{{source}} se registró a la tasa {{rate}}: el activo toma la tasa de su compra (NIC 21.21).",
+    "en": "{{source}} was recorded at a rate of {{rate}}: the asset takes the rate of its purchase (IAS 21.21).",
+    "pt": "{{source}} foi registrado à taxa {{rate}}: o ativo toma a taxa da sua compra (IAS 21.21)."
   },
   "fixed_assets.transfer_before_latest_event": {
     "es": "El traslado va después del último evento del activo ({{date}}): su historia se lee en orden.",

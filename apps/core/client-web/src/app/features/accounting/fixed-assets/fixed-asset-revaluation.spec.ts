@@ -35,6 +35,9 @@ describe('fixed-asset revaluation', () => {
     inServiceDate: '2025-01-01',
     cost: 120_000,
     quantity: 1,
+    transactionCurrency: null,
+    transactionAmount: null,
+    transactionRate: null,
     residualValue: 0,
     usefulLifeMonths: 120,
     depreciationMethod: 'STRAIGHT_LINE',
@@ -102,6 +105,9 @@ describe('fixed-asset revaluation', () => {
     partCarrying: null,
     fromBranchId: null,
     toBranchId: null,
+    transactionCurrency: null,
+    transactionAmount: null,
+    transactionRate: null,
     ...overrides,
   });
   const category = (overrides: Partial<FixedAssetCategory> = {}): FixedAssetCategory => ({

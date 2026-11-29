@@ -24,6 +24,9 @@ import { DepreciationModule } from './depreciation.module';
 // directly does not reintroduce the Accounting → FixedAssets → JournalEntries cycle: Accounting
 // depends on the DepreciationModule leaf, not on FixedAssetsModule.
 import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
+// The rate of the day an asset bought in another currency is recorded at (FINB-16, IAS 21.21):
+// currencies is reference data of the platform, which any module may read.
+import { CurrenciesModule } from '../currencies/currencies.module';
 
 @Module({
   imports: [
@@ -41,6 +44,7 @@ import { JournalEntriesModule } from '../journal-entries/journal-entries.module'
       FixedAssetEvent,
     ]),
     DepreciationModule,
+    CurrenciesModule,
     forwardRef(() => JournalEntriesModule),
   ],
   // The categories first: `fixed-assets/categories` is a path of its own, never an asset id.

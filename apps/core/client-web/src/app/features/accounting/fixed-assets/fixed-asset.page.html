@@ -77,6 +77,12 @@
             <dt>{{ 'fixed_assets.form.cost' | translate }}</dt>
             <dd><vx-amount [value]="doc.cost" /></dd>
           </div>
+          @if (doc.transactionCurrency) {
+            <div>
+              <dt>{{ 'fixed_assets.document.bought_in' | translate }}</dt>
+              <dd>{{ doc.transactionAmount | vxMoney: doc.transactionCurrency }} · {{ 'fixed_assets.document.at_rate' | translate: ({ rateValue: doc.transactionRate } | vxParams) }}</dd>
+            </div>
+          }
           <div>
             <dt>{{ 'fixed_assets.page.accumulated' | translate }}</dt>
             <dd><vx-amount [value]="doc.accumulatedDepreciation" /></dd>
@@ -250,6 +256,9 @@
                       }
                       @if (event.lifeExtensionMonths > 0) {
                         <br /><small>{{ 'fixed_assets.events.extended_by' | translate: { count: event.lifeExtensionMonths } }}</small>
+                      }
+                      @if (event.transactionCurrency) {
+                        <br /><small>{{ event.transactionAmount | vxMoney: event.transactionCurrency }} · {{ 'fixed_assets.document.at_rate' | translate: ({ rateValue: event.transactionRate } | vxParams) }}</small>
                       }
                       @if (event.type === 'PARTIAL_DISPOSAL') {
                         <br /><small>

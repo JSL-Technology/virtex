@@ -21,6 +21,7 @@ import {
   fixedAssetCostAccounts,
 } from '../../../core/services/account-selection';
 import { Account } from '../../../core/models/account.model';
+import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { CapitalizationFieldsComponent, capitalizationGroup, capitalizationOf } from './capitalization-fields.component';
 import {
   DEPRECIATION_METHODS,
@@ -47,6 +48,11 @@ const VALUATION_CONTROLS = [
   'acquisitionDate',
   'inServiceDate',
   'cost',
+  // What it was bought in decided its cost (IAS 21.21-23).
+  'boughtInForeign',
+  'transactionCurrency',
+  'transactionAmount',
+  'transactionRate',
   // A part leaving by units is measured against it: once in the books, units leave by a partial disposal.
   'quantity',
   // It decided how much the first month charged took.
@@ -100,6 +106,7 @@ export class FixedAssetFormPage implements OnInit {
   private readonly router = inject(Router);
   private readonly assets = inject(FixedAssetsService);
   private readonly accounts = inject(ChartOfAccountsApiService);
+  private readonly currenciesService = inject(CurrenciesService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
@@ -130,6 +137,15 @@ export class FixedAssetFormPage implements OnInit {
     acquisitionDate: [todayIso(), [Validators.required]],
     inServiceDate: [todayIso(), [Validators.required]],
     cost: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    /**
+     * Bought in another currency (FINB-16, IAS 21.21): its code, what it cost in it and the rate of
+     * its day — the company's when left empty. The cost is then that amount at that rate, worked
+     * out by the server, and its own field gives way to these.
+     */
+    boughtInForeign: [false],
+    transactionCurrency: [{ value: '', disabled: true }, [Validators.required]],
+    transactionAmount: [{ value: null as number | null, disabled: true }, [Validators.required, Validators.min(0.01)]],
+    transactionRate: [{ value: null as number | null, disabled: true }, [Validators.min(0.000001)]],
     /** The units it groups — 100 chairs bought as one —, so a part can leave by units (FINB-16). */
     quantity: [1 as number | null, [Validators.required, Validators.min(0.0001), Validators.max(999_999_999)]],
     residualValue: [0 as number | null, [Validators.min(0)]],
@@ -185,6 +201,27 @@ export class FixedAssetFormPage implements OnInit {
     return asset ? hasBeenDepreciated(asset) : false;
   });
 
+  /** The currencies it may have been bought in: the company's, but not its books' own. */
+  readonly currencies = signal<Currency[]>([]);
+  readonly foreignCurrencies = computed(() => this.currencies().filter((currency) => currency.code.toUpperCase() !== this.locale.currency().toUpperCase()));
+  private readonly foreign = toSignal(
+    this.form.controls.boughtInForeign.valueChanges.pipe(startWith(this.form.controls.boughtInForeign.value)),
+    { initialValue: false },
+  );
+  readonly boughtInForeign = computed(() => Boolean(this.foreign()));
+  private readonly purchase = toSignal(
+    this.form.valueChanges.pipe(
+      startWith(null),
+      map(() => ({ amount: this.form.controls.transactionAmount.value, rate: this.form.controls.transactionRate.value })),
+    ),
+    { initialValue: { amount: null as number | null, rate: null as number | null } },
+  );
+  /** What it will cost in the books' currency, when its amount and rate are both said; else the server takes the day's rate. */
+  readonly costPreview = computed(() => {
+    const { amount, rate } = this.purchase();
+    return Number(amount) > 0 && Number(rate) > 0 ? round2(Number(amount) * Number(rate)) : null;
+  });
+
   /** Its tax book has charged a month: its basis, opening and convention are fixed. */
   readonly taxBookLocked = computed(() => (this.current()?.taxBook?.chargedMonths ?? 0) > 0);
   /** An impaired asset keeps the account its impairment stands on: its disposal debits it there. */
@@ -233,6 +270,8 @@ export class FixedAssetFormPage implements OnInit {
   protected readonly accountId = (account: Account): string => account.id;
 
   ngOnInit(): void {
+    this.currenciesService.getCurrencies().subscribe({ next: (list) => this.currencies.set(list ?? []), error: () => this.currencies.set([]) });
+    this.form.controls.boughtInForeign.valueChanges.subscribe((foreign) => this.applyPurchaseCurrency(Boolean(foreign)));
     // The in-service date follows the acquisition date until someone sets it apart.
     this.form.controls.acquisitionDate.valueChanges.subscribe((date) => {
       const inService = this.form.controls.inServiceDate;
@@ -286,7 +325,7 @@ export class FixedAssetFormPage implements OnInit {
       categoryId: raw.categoryId || null,
       acquisitionDate: raw.acquisitionDate as string,
       inServiceDate: raw.inServiceDate as string,
-      cost: round2(Number(raw.cost)),
+      ...this.purchaseOf(raw),
       quantity: Math.round(Number(raw.quantity ?? 1) * 10_000) / 10_000,
       residualValue: round2(Number(raw.residualValue) || 0),
       usefulLifeMonths: Number(raw.usefulLifeMonths),
@@ -424,6 +463,9 @@ export class FixedAssetFormPage implements OnInit {
       acquisitionDate: _acquisitionDate,
       inServiceDate: _inServiceDate,
       cost: _cost,
+      transactionCurrency: _transactionCurrency,
+      transactionAmount: _transactionAmount,
+      transactionRate: _transactionRate,
       quantity: _quantity,
       depreciationConvention: _convention,
       assetAccountId: _assetAccountId,
@@ -448,6 +490,10 @@ export class FixedAssetFormPage implements OnInit {
       acquisitionDate: asset.acquisitionDate,
       inServiceDate: asset.inServiceDate,
       cost: asset.cost,
+      boughtInForeign: Boolean(asset.transactionCurrency),
+      transactionCurrency: asset.transactionCurrency ?? '',
+      transactionAmount: asset.transactionAmount,
+      transactionRate: asset.transactionRate,
       quantity: asset.quantity ?? 1,
       residualValue: asset.residualValue,
       usefulLifeMonths: asset.usefulLifeMonths,
@@ -483,12 +529,43 @@ export class FixedAssetFormPage implements OnInit {
     }
     if (this.impairmentLocked()) this.form.controls.impairmentAccountId.disable({ emitEvent: false });
     else this.form.controls.impairmentAccountId.enable({ emitEvent: false });
+    this.applyPurchaseCurrency(Boolean(asset.transactionCurrency));
+  }
+
+  /**
+   * Bought in another currency, its cost is worked out from what it cost in it: the purchase's own
+   * fields take the cost's place, and the other way round. Once charged, all of them stay fixed.
+   */
+  private applyPurchaseCurrency(foreign: boolean): void {
+    if (this.locked()) return;
+    const { cost, transactionCurrency, transactionAmount, transactionRate } = this.form.controls;
+    for (const control of [transactionCurrency, transactionAmount, transactionRate]) {
+      if (foreign) control.enable({ emitEvent: false });
+      else control.disable({ emitEvent: false });
+    }
+    if (foreign) cost.disable({ emitEvent: false });
+    else cost.enable({ emitEvent: false });
+  }
+
+  /** What the form says the asset was bought for: its cost, or what it cost in another currency at the rate of its day. */
+  private purchaseOf(raw: ReturnType<typeof this.form.getRawValue>): Pick<FixedAssetInput, 'cost' | 'transactionCurrency' | 'transactionAmount' | 'transactionRate'> {
+    if (!raw.boughtInForeign) {
+      // An asset that was bought in another currency and no longer is: what it was bought in is cleared.
+      return { cost: round2(Number(raw.cost)), ...(this.current()?.transactionCurrency ? { transactionCurrency: null } : {}) };
+    }
+    const rate = raw.transactionRate !== null && raw.transactionRate !== undefined && String(raw.transactionRate) !== '' ? Number(raw.transactionRate) : null;
+    return {
+      transactionCurrency: (raw.transactionCurrency ?? '').trim().toUpperCase(),
+      transactionAmount: round2(Number(raw.transactionAmount)),
+      ...(rate !== null ? { transactionRate: Math.round(rate * 1_000_000) / 1_000_000 } : {}),
+    };
   }
 
   private validate(): boolean {
     const raw = this.form.getRawValue();
     const extra: DraftProblem[] = [];
-    const cost = Number(raw.cost) || 0;
+    // Bought in another currency, the cost is known here only when the rate is said.
+    const cost = raw.boughtInForeign ? (this.costPreview() ?? Number.POSITIVE_INFINITY) : Number(raw.cost) || 0;
     const residual = Number(raw.residualValue) || 0;
     if (residual > cost) extra.push({ message: 'fixed_assets.residual_above_cost' });
     if (raw.inServiceDate && raw.acquisitionDate && raw.inServiceDate < raw.acquisitionDate) {
@@ -515,6 +592,9 @@ export class FixedAssetFormPage implements OnInit {
           acquisitionDate: 'fixed_assets.form.acquisition_date',
           inServiceDate: 'fixed_assets.form.in_service_date',
           cost: 'fixed_assets.form.cost',
+          transactionCurrency: 'fixed_assets.form.transaction_currency',
+          transactionAmount: 'fixed_assets.form.transaction_amount',
+          transactionRate: 'fixed_assets.form.transaction_rate',
           quantity: 'fixed_assets.form.quantity',
           residualValue: 'fixed_assets.form.residual_value',
           usefulLifeMonths: 'fixed_assets.form.useful_life',

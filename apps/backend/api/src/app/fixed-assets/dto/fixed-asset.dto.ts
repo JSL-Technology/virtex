@@ -12,10 +12,12 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Length,
   Matches,
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
@@ -147,10 +149,35 @@ export class CreateFixedAssetDto {
   @IsOptional()
   inServiceDate?: string;
 
+  /**
+   * In the books' currency. Bought in another (FINB-16), it may be left out: it is what
+   * `transactionAmount` comes to at `transactionRate`, and stated, it must be that.
+   */
+  @ValidateIf((dto: CreateFixedAssetDto) => dto.cost !== undefined || dto.transactionAmount === undefined || dto.transactionAmount === null)
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
-  cost: number;
+  cost?: number;
+
+  /** The currency it was bought in, when not the books' (IAS 21.21): its ISO code. */
+  @IsString()
+  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsOptional()
+  transactionCurrency?: string | null;
+
+  /** What it cost in that currency. */
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
+  @IsOptional()
+  transactionAmount?: number | null;
+
+  /** The rate of the day it was bought, to the books' currency: the company's when left out. */
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
+  @IsOptional()
+  transactionRate?: number | null;
 
   /** The units it groups — a hundred chairs as one asset —; one for a single thing. */
   @Type(() => Number)
@@ -283,6 +310,27 @@ export class UpdateFixedAssetDto {
   @IsOptional()
   cost?: number;
 
+  /**
+   * What it was bought in (FINB-16): fixed, as the cost, once a month has been charged. Null clears
+   * them — an asset bought in the books' currency.
+   */
+  @IsString()
+  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsOptional()
+  transactionCurrency?: string | null;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
+  @IsOptional()
+  transactionAmount?: number | null;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
+  @IsOptional()
+  transactionRate?: number | null;
+
   /** The units it groups; fixed once a month has been charged (a part leaving by units is measured against it). */
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
@@ -395,11 +443,27 @@ export class RecordFixedAssetEventDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   reason: string;
 
-  /** `ADDITION`: the later cost. */
+  /** `ADDITION`: the later cost, in the books' currency — or what `transactionAmount` comes to at `transactionRate`. */
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
   @IsOptional()
   amount?: number;
+
+  /** `ADDITION`: bought in another currency (FINB-16) — its ISO code, what it cost in it, the rate of its day. */
+  @IsString()
+  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsOptional()
+  transactionCurrency?: string;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
+  @IsOptional()
+  transactionAmount?: number;
+
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
+  @IsOptional()
+  transactionRate?: number;
 
   /** `ADDITION`: months it extends the useful life by. */
   @IsInt()

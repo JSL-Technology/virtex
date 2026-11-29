@@ -89,7 +89,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
     const i18n = new I18nService();
     const taxBooks = new TaxBookService(dataSource, i18n);
     depreciation = new DepreciationService(posting, new SchedulerLockService(dataSource), dataSource, settingsReader as never, lookup, taxBooks);
-    capitalization = new FixedAssetCapitalizationService(dataSource, posting, lookup, new LedgerNarrativeService(i18n));
+    capitalization = new FixedAssetCapitalizationService(dataSource, posting, lookup, new LedgerNarrativeService(i18n), testExchangeRateResolver(dataSource));
     assets = new FixedAssetsService(dataSource.getRepository(FixedAsset), dataSource, posting, lookup, depreciation, taxBooks, i18n, capitalization);
     balances = new AccountBalancesService(dataSource);
 

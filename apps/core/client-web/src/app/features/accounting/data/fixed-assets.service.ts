@@ -273,6 +273,10 @@ export interface FixedAsset {
   acquisitionDate: string;
   inServiceDate: string;
   cost: number;
+  /** Bought in another currency (IAS 21.21): which, for how much in it, at the rate of its day. */
+  transactionCurrency: string | null;
+  transactionAmount: number | null;
+  transactionRate: number | null;
   /** The units it groups — a hundred chairs as one asset —; one for a single thing. */
   quantity: number;
   residualValue: number;
@@ -353,6 +357,10 @@ export interface FixedAssetEvent {
   fairValue: number | null;
   lifeExtensionMonths: number;
   taxBasisIncrease: number;
+  /** An addition bought in another currency: which, for how much in it, at which rate. */
+  transactionCurrency: string | null;
+  transactionAmount: number | null;
+  transactionRate: number | null;
   accountId: string;
   capitalizationMethod: 'VENDOR_BILL' | 'JOURNAL_ENTRY' | 'POSTED' | null;
   vendorBillId: string | null;
@@ -410,6 +418,10 @@ export interface FixedAssetEventInput {
   date: string;
   reason: string;
   amount?: number;
+  /** `ADDITION` bought in another currency: its code, what it cost in it, the rate of its day (the company's when left out). */
+  transactionCurrency?: string;
+  transactionAmount?: number;
+  transactionRate?: number;
   lifeExtensionMonths?: number;
   addToTaxBasis?: boolean;
   capitalization?: Omit<CapitalizationInput, 'date'>;
@@ -472,6 +484,10 @@ export interface FixedAssetEventAssessment {
   partCarrying: number | null;
   fromBranchId: string | null;
   toBranchId: string | null;
+  /** An addition bought in another currency: which, for how much in it, at which rate. */
+  transactionCurrency: string | null;
+  transactionAmount: number | null;
+  transactionRate: number | null;
 }
 
 /** An asset of a class, as its revaluation lists it (IAS 16.36). */
@@ -520,7 +536,12 @@ export interface FixedAssetInput {
   categoryId?: string | null;
   acquisitionDate: string;
   inServiceDate?: string;
-  cost: number;
+  /** In the books' currency; left out when bought in another, it is the amount at the rate. */
+  cost?: number;
+  /** Bought in another currency: its code, what it cost in it, the rate of its day (the company's when left out). */
+  transactionCurrency?: string | null;
+  transactionAmount?: number | null;
+  transactionRate?: number | null;
   /** The units it groups; one when left out. */
   quantity?: number;
   residualValue?: number;
