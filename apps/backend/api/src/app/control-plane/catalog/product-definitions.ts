@@ -1,16 +1,24 @@
 import { PRODUCT_CODES, ProductCode } from '@virtex/shared/types';
+import type { SharedCapabilityCode } from './shared-capabilities';
 
 /**
- * What each product runs on, as the server knows it (docs/arquitectura/08 §3).
+ * What each product runs on, as the server knows it (docs/arquitectura/08 §3 and 15, ADR-0025).
  *
- * `modules` are the platform modules of `tools/verify/module-boundaries.config.mjs` — the units the
- * boundaries gate checks — that the product needs to work. A product is enabled for a company
- * together with what it depends on, never without it; a planned product names none until it is
- * designed, rather than guessing.
+ * - `modules` are the platform modules of `tools/verify/module-boundaries.config.mjs` — the units
+ *   the boundaries gate checks — that the product needs to work. A product is enabled for a company
+ *   together with what it depends on, never without it.
+ * - `requires` are the shared capabilities (`SHARED_CAPABILITIES`) it cannot be generally available
+ *   without: what its industry takes for granted. A product in `ga` with one of them not yet
+ *   available is refused at boot (`ProductCatalogService`), so a vertical is never sold ahead of what
+ *   it needs.
+ *
+ * The vertical's own domain — tables and kitchens, rooms and bookings, patients — is its module,
+ * added here when it is built; what it shares with others is never built inside it.
  */
 export interface ProductDefinition {
   readonly code: ProductCode;
   readonly modules: readonly string[];
+  readonly requires: readonly SharedCapabilityCode[];
 }
 
 const ALL_BUSINESS_MODULES = [
@@ -27,18 +35,128 @@ const ALL_BUSINESS_MODULES = [
   'inteligencia',
 ] as const;
 
+/** What every vertical runs on: identity, configuration, the books, treasury and reporting. */
+const FOUNDATION = ['plataforma', 'identidad', 'configuracion', 'contabilidad', 'finanzas'] as const;
+
 export const PRODUCT_DEFINITIONS: Readonly<Record<ProductCode, ProductDefinition>> = {
   // The suite as it is sold today: every module, the point of sale included.
-  erp: { code: 'erp', modules: ALL_BUSINESS_MODULES },
-  // Stores and chains (fase 3): selling, stock, cash and the books they post to.
+  erp: { code: 'erp', modules: ALL_BUSINESS_MODULES, requires: [] },
+  // Stores and chains (fase 3): a fast till that keeps selling offline, promotions, stock per branch.
   retail: {
     code: 'retail',
-    modules: ['plataforma', 'identidad', 'configuracion', 'contabilidad', 'finanzas', 'ventas', 'inventario', 'reportes'],
+    modules: [...FOUNDATION, 'ventas', 'inventario', 'reportes'],
+    requires: [
+      'point-of-sale',
+      'cash-sessions',
+      'offline-sales',
+      'store-devices',
+      'promotions',
+      'price-lists',
+      'electronic-invoicing',
+      'inventory-traceability',
+      'warehouse-management',
+    ],
   },
-  trade: { code: 'trade', modules: [] },
-  food: { code: 'food', modules: [] },
-  factory: { code: 'factory', modules: [] },
-  health: { code: 'health', modules: [] },
+  // Distributors and wholesalers (fase 4): routes, sellers in the field, volume prices, credit.
+  trade: {
+    code: 'trade',
+    modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'reportes'],
+    requires: ['price-lists', 'promotions', 'warehouse-management', 'inventory-traceability', 'electronic-invoicing', 'field-mobility'],
+  },
+  // Restaurants (fase 5): tables, orders to the kitchen, recipes and their cost, delivery.
+  food: {
+    code: 'food',
+    modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'reportes'],
+    requires: [
+      'point-of-sale',
+      'cash-sessions',
+      'offline-sales',
+      'store-devices',
+      'bills-of-materials',
+      'inventory-traceability',
+      'scheduling',
+      'electronic-invoicing',
+    ],
+  },
+  // Manufacturing (fase 6): planning, the floor, quality and the cost of what is in process.
+  factory: {
+    code: 'factory',
+    modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'reportes'],
+    requires: [
+      'bills-of-materials',
+      'production-planning',
+      'quality-control',
+      'inventory-traceability',
+      'warehouse-management',
+      'operational-assets',
+    ],
+  },
+  // Construction (fase 6): works, budgets by item, progress certificates, subcontracts, equipment.
+  build: {
+    code: 'build',
+    modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'rrhh', 'reportes'],
+    requires: ['project-costing', 'operational-assets', 'warehouse-management', 'electronic-invoicing'],
+  },
+  // Real estate (fase 6): properties and units, leases and their recurring billing, maintenance.
+  estate: {
+    code: 'estate',
+    modules: [...FOUNDATION, 'ventas', 'reportes'],
+    requires: ['recurring-billing', 'customer-portal', 'work-orders', 'scheduling', 'party-roles', 'electronic-invoicing'],
+  },
+  // Hospitality (fase 6): rooms, rates and availability, reservations, the guest's folio.
+  stay: {
+    code: 'stay',
+    modules: [...FOUNDATION, 'ventas', 'inventario', 'reportes'],
+    requires: ['scheduling', 'point-of-sale', 'party-roles', 'customer-portal', 'electronic-invoicing'],
+  },
+  // Transport and logistics (fase 6): shipments, dispatch, the fleet and its drivers, proof of delivery.
+  logistics: {
+    code: 'logistics',
+    modules: [...FOUNDATION, 'ventas', 'inventario', 'rrhh', 'reportes'],
+    requires: ['warehouse-management', 'operational-assets', 'scheduling', 'field-mobility', 'electronic-invoicing'],
+  },
+  // Workshops and dealers (fase 6): vehicles by VIN, appointments, repair orders, parts, warranties.
+  auto: {
+    code: 'auto',
+    modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'reportes'],
+    requires: ['work-orders', 'scheduling', 'inventory-traceability', 'customer-portal', 'electronic-invoicing'],
+  },
+  // Clinics and practices (fase 6): patients, appointments, the clinical record, insurers' billing.
+  health: {
+    code: 'health',
+    modules: [...FOUNDATION, 'ventas', 'inventario', 'reportes'],
+    requires: [
+      'scheduling',
+      'party-roles',
+      'inventory-traceability',
+      'customer-portal',
+      'electronic-invoicing',
+      'sensitive-data-protection',
+    ],
+  },
+  // Agriculture (fase 6): farms and plots, campaigns and harvests, traceable inputs, day labour.
+  agro: {
+    code: 'agro',
+    modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'rrhh', 'reportes'],
+    requires: ['inventory-traceability', 'project-costing', 'operational-assets', 'field-mobility', 'warehouse-management'],
+  },
+  // Pharmacies and pharmaceutical distribution (fase 6): lots and expiry by law, controlled
+  // substances, prescriptions, recalls.
+  pharma: {
+    code: 'pharma',
+    modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'reportes'],
+    requires: [
+      'inventory-traceability',
+      'point-of-sale',
+      'cash-sessions',
+      'offline-sales',
+      'store-devices',
+      'quality-control',
+      'electronic-invoicing',
+      // A prescription is health data about the person it names.
+      'sensitive-data-protection',
+    ],
+  },
 };
 
 /** Every product, in catalogue order. */

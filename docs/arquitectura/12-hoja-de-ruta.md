@@ -47,6 +47,14 @@ pendientes. Las 13 críticas están resueltas.
 | Framework de nómina por país | Motores por mercado más allá de DO, con sus tablas con vigencia |
 | Calendarios, formatos y monedas | Feriados y calendarios fiscales por país; formatos por idioma y país |
 
+## Fases 3 a 6 — Los productos verticales
+
+El marco común, las capacidades compartidas que cada vertical requiere, su dominio y el orden en que
+se construyen están en [15](15-productos-verticales.md) ([ADR-0025](adr/0025-marco-de-producto-vertical.md)).
+Un vertical pasa a disponibilidad general solo con todas sus capacidades requeridas disponibles, y
+el arranque lo comprueba. La secuencia empieza por lo que comparten: la licencia por producto (1.4b),
+la puerta del servidor (1.4c) y lotes, series y caducidad ([15 §8](15-productos-verticales.md)).
+
 ## Fase 3 — VIRTEX Retail
 
 POS sobre el producto Retail, inventario con **lotes, series y caducidad** (hoy no existen) y
@@ -71,7 +79,9 @@ de desperdicios.
 ## Fase 6 — Los demás productos verticales
 
 Factory, Build, Estate, Stay, Logistics, Auto, Health (con HIPAA si corresponde), Agro y Pharma, cada
-uno con su dominio especializado sobre las capacidades compartidas.
+uno con su dominio especializado sobre las capacidades compartidas. [15 §8](15-productos-verticales.md)
+propone el orden por reutilización de capacidades (Pharma, Factory, Auto, Health, Stay, Estate, Build,
+Logistics, Agro); lo fija el responsable del producto.
 
 ## Fase 7 — Escalamiento internacional y enterprise
 
@@ -81,10 +91,10 @@ servicios cuando exista justificación medida.
 
 ## Trabajo en curso en paralelo
 
-La fase 0 sigue en paralelo con el diseño de la fase 1. El bloque abierto es la venta de activos
-fijos por factura (FINB-16, AF-5d-2), que completa el bloque de activos fijos. Después vienen
-presupuestos (FINB-22..25), intercompañía (FINB-41..45, que se cruza con PLAT-02) y el resto por
-severidad.
+Desde el 2026-11-29 la prioridad es la de los productos verticales ([15 §8](15-productos-verticales.md)):
+V1 (el diseño y los doce en el catálogo) está hecho, y sigue V2, la licencia por producto (1.4b). La
+fase 0 continúa detrás: la venta de activos fijos por factura (FINB-16, AF-5d-2), presupuestos
+(FINB-22..25), intercompañía (FINB-41..45, que se cruza con PLAT-02) y el resto por severidad.
 
 En cola: la normalización del catálogo en portugués a pt-BR ([ADR-0024](adr/0024-portugues-de-brasil.md)),
 con la regla de `verify-catalogues` que impida el regreso de las formas de Portugal.

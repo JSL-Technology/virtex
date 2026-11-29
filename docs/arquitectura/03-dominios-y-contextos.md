@@ -31,6 +31,13 @@ People y Analytics no figuran en la línea base como dominios con nombre, pero e
 gobiernan igual. Retail nace como módulo propio en la fase 3, con el POS como primer contexto: hoy
 `pos` vive en `ventas`.
 
+Cada producto vertical sigue la misma regla ([15 §3](15-productos-verticales.md)):
+
+- su dominio es un módulo propio (`retail`, `food`, `health`…), arriba del grafo;
+- depende de los módulos compartidos que su definición nombra, y ninguno de ellos depende de él;
+- lo que comparte con otros verticales (lotes, agenda, órdenes de trabajo) lo construye el módulo
+  dueño que registra `SHARED_CAPABILITIES`, nunca el vertical.
+
 ## 2. Qué tiene cada módulo
 
 | Elemento | Regla | Dónde |

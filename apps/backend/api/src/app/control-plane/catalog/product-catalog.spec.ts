@@ -1,12 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { PRODUCT_CODES, productDescriptionKey, productNameKey } from '@virtex/shared/types';
+import { PRODUCT_CODES, VERTICAL_PRODUCT_CODES, productDescriptionKey, productNameKey } from '@virtex/shared/types';
 import { I18nService } from '../../i18n/i18n.service';
 import { cellDeployments, parseProductUrls } from '../../config/product-deployments';
 import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
 import { PRODUCT_CATALOGUE, PRODUCT_DEFINITIONS } from './product-definitions';
 import { ProductCatalogService } from './product-catalog.service';
+import { SHARED_CAPABILITIES, SHARED_CAPABILITY_CODES } from './shared-capabilities';
+
+const REPOSITORY = join(__dirname, '../../../../../../..');
 
 /**
  * The product catalogue (ADR-0014): what each product is (code), where it is in its life (control
@@ -15,7 +18,7 @@ import { ProductCatalogService } from './product-catalog.service';
 describe('product catalogue', () => {
   /** The platform modules the boundaries gate knows: the values of `MODULE_OF_FOLDER`. */
   const gateModules = (): Set<string> => {
-    const config = readFileSync(join(__dirname, '../../../../../../../tools/verify/module-boundaries.config.mjs'), 'utf8');
+    const config = readFileSync(join(REPOSITORY, 'tools/verify/module-boundaries.config.mjs'), 'utf8');
     const block = config.slice(config.indexOf('export const MODULE_OF_FOLDER'), config.indexOf('};', config.indexOf('export const MODULE_OF_FOLDER')));
     return new Set([...block.matchAll(/:\s*'([a-z]+)'/g)].map((m) => m[1]));
   };
@@ -27,9 +30,40 @@ describe('product catalogue', () => {
     for (const definition of PRODUCT_CATALOGUE) {
       for (const module of definition.modules) expect(known).toContain(module);
     }
-    // The suite sold today runs on every module; a planned product names none until it is designed.
+    // The suite sold today runs on every module and requires nothing it does not have.
     expect(new Set(PRODUCT_DEFINITIONS.erp.modules)).toEqual(known);
-    expect(PRODUCT_DEFINITIONS.trade.modules).toEqual([]);
+    expect(PRODUCT_DEFINITIONS.erp.requires).toEqual([]);
+  });
+
+  it('makes every product but the suite a vertical, each on the foundation and needing something of its industry', () => {
+    expect([...VERTICAL_PRODUCT_CODES]).toEqual(PRODUCT_CODES.filter((code) => code !== 'erp'));
+    expect(VERTICAL_PRODUCT_CODES).toHaveLength(12);
+    for (const code of VERTICAL_PRODUCT_CODES) {
+      const { modules, requires } = PRODUCT_DEFINITIONS[code];
+      expect(modules).toEqual(expect.arrayContaining(['plataforma', 'identidad', 'configuracion', 'contabilidad', 'finanzas']));
+      expect(new Set(modules).size).toBe(modules.length);
+      expect(requires.length).toBeGreaterThan(0);
+      expect(new Set(requires).size).toBe(requires.length);
+      for (const capability of requires) expect(SHARED_CAPABILITY_CODES).toContain(capability);
+    }
+  });
+
+  it('states every shared capability once, owned by a module the boundaries gate knows, with the evidence of what exists', () => {
+    const known = gateModules();
+    expect(Object.keys(SHARED_CAPABILITIES).sort()).toEqual([...SHARED_CAPABILITY_CODES].sort());
+    for (const code of SHARED_CAPABILITY_CODES) {
+      const capability = SHARED_CAPABILITIES[code];
+      expect(capability.code).toBe(code);
+      expect(known).toContain(capability.owner);
+      if (capability.status === 'missing') {
+        expect(capability.evidence).toEqual([]);
+      } else {
+        expect(capability.evidence.length).toBeGreaterThan(0);
+        for (const path of capability.evidence) expect([path, existsSync(join(REPOSITORY, path))]).toEqual([path, true]);
+      }
+    }
+    // Something every vertical builds on is still missing: no vertical is ready, and the registry says so.
+    expect(SHARED_CAPABILITIES['inventory-traceability'].status).toBe('missing');
   });
 
   it('names every product and says what it is for, in every language', () => {
@@ -87,12 +121,25 @@ describeWithDb('product catalogue in the control plane', () => {
     expect(await service().entries()).toEqual([
       { code: 'erp', lifecycle: 'ga' },
       { code: 'retail', lifecycle: 'preview' },
-      { code: 'trade', lifecycle: 'planned' },
-      { code: 'food', lifecycle: 'planned' },
-      { code: 'factory', lifecycle: 'planned' },
-      { code: 'health', lifecycle: 'planned' },
+      ...PRODUCT_CODES.slice(2).map((code) => ({ code, lifecycle: 'planned' })),
     ]);
     expect(await service().inconsistencies()).toEqual([]);
+  });
+
+  it('refuses a vertical generally available ahead of the shared capabilities it requires', async () => {
+    await ds.query(`UPDATE "control_plane"."products" SET "lifecycle" = 'ga' WHERE "code" = 'retail'`);
+    try {
+      const unmet = PRODUCT_DEFINITIONS.retail.requires.filter((code) => SHARED_CAPABILITIES[code].status !== 'available');
+      expect(unmet).toEqual(expect.arrayContaining(['offline-sales', 'promotions', 'inventory-traceability']));
+      expect(await service().inconsistencies()).toEqual([
+        `retail is generally available but requires ${unmet.join(', ')}, which the platform does not have yet`,
+      ]);
+      process.env['NODE_ENV'] = 'production';
+      await expect(service().onApplicationBootstrap()).rejects.toThrow(/retail is generally available but requires/);
+    } finally {
+      process.env['NODE_ENV'] = originalEnv;
+      await ds.query(`UPDATE "control_plane"."products" SET "lifecycle" = 'preview' WHERE "code" = 'retail'`);
+    }
   });
 
   it('refuses to serve, outside development, when code, configuration and control plane disagree', async () => {

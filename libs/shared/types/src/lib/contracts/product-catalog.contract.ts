@@ -11,18 +11,39 @@ import { composeKey } from '../i18n/key.contract';
  *
  * - `erp` is the general-purpose suite customers use today: the books, sales, purchasing, inventory,
  *   payroll, reports, and the point of sale that ships with it.
- * - `retail` is VIRTEX Retail, the first vertical (ADR-0019). It is in preview until its own
- *   application exists; the point of sale moves to it then.
- * - The rest are planned: they are named so plans and contracts can refer to them, and no screen
- *   shows them.
+ * - The other twelve are the vertical products (docs/arquitectura/15, ADR-0025), in the order the
+ *   roadmap builds them (ADR-0019): Retail first — in preview until its own application exists,
+ *   when the point of sale moves to it — then Trade and Food, then the rest. A planned product is
+ *   named so plans and contracts can refer to it, and no screen shows it.
  */
-export const PRODUCT_CODES = ['erp', 'retail', 'trade', 'food', 'factory', 'health'] as const;
+export const PRODUCT_CODES = [
+  'erp',
+  'retail',
+  'trade',
+  'food',
+  'factory',
+  'build',
+  'estate',
+  'stay',
+  'logistics',
+  'auto',
+  'health',
+  'agro',
+  'pharma',
+] as const;
 
 export type ProductCode = (typeof PRODUCT_CODES)[number];
 
 export function isProductCode(value: unknown): value is ProductCode {
   return typeof value === 'string' && (PRODUCT_CODES as readonly string[]).includes(value);
 }
+
+/** The vertical products: every product but the general-purpose suite, in catalogue order. */
+export const VERTICAL_PRODUCT_CODES = PRODUCT_CODES.filter(
+  (code): code is Exclude<ProductCode, 'erp'> => code !== 'erp',
+);
+
+export type VerticalProductCode = Exclude<ProductCode, 'erp'>;
 
 /**
  * Where a product is in its life, as the control plane records it (`control_plane.products`).

@@ -34,7 +34,7 @@ productos (§3).
 | `food.virtex.com` | VIRTEX Food | Comandas, cocina, mesas, delivery, recetas y mermas |
 | `developers.virtex.com` | Portal de integradores | Documentación OpenAPI, claves, sandbox, webhooks |
 | `status.virtex.com` | Estado del servicio | Disponibilidad medida por producto y región |
-| Los demás verticales | Factory, Build, Estate, Stay, Logistics, Auto, Health, Agro, Pharma | Cada uno con su dominio (fase 6) |
+| Los demás verticales | Factory, Build, Estate, Stay, Logistics, Auto, Health, Agro, Pharma | Cada uno con su dominio (fase 6; [15](15-productos-verticales.md)) |
 
 Reglas:
 
@@ -70,12 +70,14 @@ el catálogo es la única fuente.
 |---|---|
 | Códigos | `PRODUCT_CODES`, en `@virtex/shared/types` |
 | Nombres y descripciones | `catalog.products.<código>.*` |
-| Ciclo de vida | `control_plane.products`: `erp` en `ga`, `retail` en `preview`, el resto en `planned` |
-| Módulos de cada producto | `PRODUCT_DEFINITIONS` |
+| Ciclo de vida | `control_plane.products`: `erp` en `ga`, `retail` en `preview`, los otros once verticales en `planned` |
+| Módulos y capacidades de cada producto | `PRODUCT_DEFINITIONS`, con las capacidades compartidas de `SHARED_CAPABILITIES` ([15](15-productos-verticales.md)) |
 | Despliegue | La configuración de cada celda: `CELL_CODE`; el ERP en `FRONTEND_URL`; los demás productos en `PRODUCT_URLS` |
 
-El arranque comprueba que las tres fuentes coinciden. Las localizaciones requeridas y la API que
-ofrece a cada empresa lo desplegado, habilitado y disponible llegan con la entrega 1.4c.
+El arranque comprueba que las tres fuentes coinciden, y que ningún vertical está en `ga` mientras le
+falte una capacidad compartida que requiere ([ADR-0025](adr/0025-marco-de-producto-vertical.md)). Las
+localizaciones requeridas y la API que ofrece a cada empresa lo desplegado, habilitado y disponible
+llegan con la entrega 1.4c.
 
 ## 4. VIRTEX Retail: lo que la experiencia exige
 

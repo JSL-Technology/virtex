@@ -5,6 +5,8 @@ import { DataSource } from 'typeorm';
 import { PRODUCT_CODES, ProductCode, ProductLifecycle, isProductCode } from '@virtex/shared/types';
 import { cellDeployments } from '../../config/product-deployments';
 import { isDevLikeEnvironment } from '../../config/environment';
+import { PRODUCT_DEFINITIONS } from './product-definitions';
+import { SHARED_CAPABILITIES } from './shared-capabilities';
 
 /** A product as the control plane records it. */
 export interface CatalogueEntry {
@@ -20,6 +22,9 @@ export interface CatalogueEntry {
  * (in development it says so and goes on):
  * - a product the code knows and the control plane does not, or the reverse, is a migration that
  *   did not run or a code that ran ahead of it;
+ * - a product generally available while a shared capability it requires is not
+ *   (`PRODUCT_DEFINITIONS`, `SHARED_CAPABILITIES`) is a product sold ahead of what it needs
+ *   (innegociables 8 and 10);
  * - a cell configured with a code the control plane does not have is a deployment in the wrong
  *   place.
  */
@@ -54,12 +59,20 @@ export class ProductCatalogService implements OnApplicationBootstrap {
   /** Where code, configuration and control plane disagree, in words; nothing when they agree. */
   async inconsistencies(): Promise<string[]> {
     const problems: string[] = [];
-    const rows: Array<{ code: string }> = await this.dataSource.query(`SELECT "code" FROM "control_plane"."products"`);
+    const rows: Array<{ code: string; lifecycle: ProductLifecycle }> = await this.dataSource.query(
+      `SELECT "code", "lifecycle" FROM "control_plane"."products"`,
+    );
     const recorded = new Set(rows.map((row) => row.code));
     const missing = PRODUCT_CODES.filter((code) => !recorded.has(code));
     const unknown = [...recorded].filter((code) => !isProductCode(code)).sort();
     if (missing.length) problems.push(`the control plane does not record ${missing.join(', ')}`);
     if (unknown.length) problems.push(`the control plane records ${unknown.join(', ')}, which the code does not know`);
+    for (const code of PRODUCT_CODES.filter((known) => rows.some((row) => row.code === known && row.lifecycle === 'ga'))) {
+      const unmet = PRODUCT_DEFINITIONS[code].requires.filter((capability) => SHARED_CAPABILITIES[capability].status !== 'available');
+      if (unmet.length) {
+        problems.push(`${code} is generally available but requires ${unmet.join(', ')}, which the platform does not have yet`);
+      }
+    }
 
     const [cell] = await this.dataSource.query(`SELECT "status" FROM "control_plane"."cells" WHERE "code" = $1`, [this.cellCode()]);
     if (!cell) problems.push(`this deployment is configured as cell "${this.cellCode()}", which the control plane does not have`);

@@ -30,6 +30,7 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0022](0022-rabbitmq-broker-inicial.md) | RabbitMQ como broker inicial, con outbox transaccional e idempotencia | Aceptada |
 | [ADR-0023](0023-programa-de-cumplimiento.md) | Programa de cumplimiento: SOC 2, ISO 27001 y el cumplimiento de cada país | Aceptada |
 | [ADR-0024](0024-portugues-de-brasil.md) | Portugués de Brasil (pt-BR) como estándar del catálogo en portugués | Aceptada |
+| [ADR-0025](0025-marco-de-producto-vertical.md) | Marco de producto vertical: definición como código, capacidades compartidas y disponibilidad con evidencia | Propuesta (en vigor en el código) |
 
 ## Plantilla
 

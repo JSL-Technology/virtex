@@ -163,9 +163,11 @@ habilitado, pero **el servidor es quien niega**.
 Lo hecho en el paso 1.4a:
 
 - **Los productos**, en `@virtex/shared/types` (`PRODUCT_CODES`, compartidos por el cliente y el
-  servidor): `erp`, la suite de hoy; `retail` en preview; trade, food, factory y health planificados.
+  servidor): `erp`, la suite de hoy, y los doce verticales ([15](15-productos-verticales.md)):
+  `retail` en preview y los otros once planificados.
 - **Su ciclo de vida**, en `control_plane.products`.
-- **Sus módulos**, en `PRODUCT_DEFINITIONS`, comprobados contra los de `verify:boundaries`.
+- **Sus módulos y las capacidades compartidas que requieren**, en `PRODUCT_DEFINITIONS`, comprobados
+  contra los de `verify:boundaries` y contra `SHARED_CAPABILITIES`.
 - **Lo que cada celda despliega**, en su configuración: `CELL_CODE`, el ERP en `FRONTEND_URL` y los
   demás productos en `PRODUCT_URLS`.
 - **El arranque** se niega a servir si el código, la configuración y el plano de control no

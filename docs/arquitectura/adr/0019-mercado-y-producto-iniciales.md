@@ -21,7 +21,9 @@ inventario, ventas, listas de precios, e-CF).
 ## Consecuencias
 
 Las capacidades que Retail necesita y hoy faltan (lotes, series, caducidad, promociones, operación
-sin conexión, certificación del e-CF) son la ruta crítica de la fase 3.
+sin conexión, certificación del e-CF) son la ruta crítica de la fase 3. Las que comparte con otros
+verticales se construyen en su módulo dueño, y su estado decide cuándo Retail puede estar
+disponible ([15](../15-productos-verticales.md), [ADR-0025](0025-marco-de-producto-vertical.md)).
 
 ## Estado en el código
 

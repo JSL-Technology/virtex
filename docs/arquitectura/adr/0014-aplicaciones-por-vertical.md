@@ -32,9 +32,10 @@ inexistentes se eliminó (PLAT-01).
 
 El catálogo existe desde la entrega 1.4a:
 
-- los códigos de producto, compartidos (`PRODUCT_CODES`);
+- los códigos de producto, compartidos (`PRODUCT_CODES`): la suite y los doce verticales;
 - el ciclo de vida, en `control_plane.products`;
-- los módulos de cada producto (`PRODUCT_DEFINITIONS`);
+- los módulos de cada producto y las capacidades compartidas sin las que no puede estar disponible
+  (`PRODUCT_DEFINITIONS`, [ADR-0025](0025-marco-de-producto-vertical.md));
 - lo que despliega cada celda, en su configuración (`CELL_CODE`, `FRONTEND_URL`, `PRODUCT_URLS`),
   comprobado al arrancar.
 

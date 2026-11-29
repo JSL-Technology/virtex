@@ -459,8 +459,22 @@
       "food.description",
       "factory.name",
       "factory.description",
+      "build.name",
+      "build.description",
+      "estate.name",
+      "estate.description",
+      "stay.name",
+      "stay.description",
+      "logistics.name",
+      "logistics.description",
+      "auto.name",
+      "auto.description",
       "health.name",
-      "health.description"
+      "health.description",
+      "agro.name",
+      "agro.description",
+      "pharma.name",
+      "pharma.description"
     ],
     "collections.action": [
       "call",

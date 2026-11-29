@@ -35,7 +35,8 @@ se cumple; lo que se quiera hacer distinto se propone con un ADR nuevo que reemp
 | [12 · Hoja de ruta](12-hoja-de-ruta.md) | Fases 0 a 7 con entregables, dependencias y criterios de aceptación |
 | [13 · Evaluación de la región en AWS](13-evaluacion-region-aws.md) | `us-east-1` para República Dominicana: latencia, disponibilidad, residencia y servicios; lo que falta medir |
 | [14 · Registro de riesgos](14-registro-de-riesgos.md) | Matriz de riesgos con controles, nivel residual, tratamiento y responsable; política de aceptación |
-| [ADR](adr/README.md) | Registro de decisiones de arquitectura (ADR-0001 a ADR-0024) |
+| [15 · Productos verticales](15-productos-verticales.md) | Los doce verticales: el marco, las capacidades compartidas que necesitan (matriz generada del código), su dominio y su secuencia |
+| [ADR](adr/README.md) | Registro de decisiones de arquitectura (ADR-0001 a ADR-0025) |
 | [Glosario](glosario.md) | Vocabulario común y su nombre físico en el código |
 
 ## Relación con otros documentos
