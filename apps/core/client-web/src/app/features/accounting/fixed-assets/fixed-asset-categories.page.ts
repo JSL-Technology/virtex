@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { Ban, CheckCircle2, LucideAngularModule, Pencil, PlusCircle, RotateCw, Trash2 } from 'lucide-angular';
+import { Ban, CheckCircle2, LucideAngularModule, Pencil, PlusCircle, RotateCw, Scale, Trash2 } from 'lucide-angular';
 import { TranslateModule, VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
@@ -17,8 +17,9 @@ import { FixedAssetCategory, FixedAssetsService, TaxCategoryCatalogue, asPercent
 
 /**
  * The company's categories of fixed assets (audit 2026-11-07, FINB-16): what an asset of each
- * starts with — life, method, residual share, accounts — and the tax category and rate its tax
- * book follows. A Dominican company starts with the DGII's three, a Mexican one with the SAT's.
+ * starts with — life, method, residual share, accounts —, how the class is carried — at cost or at
+ * fair value, revalued whole from here (IAS 16.36) — and the tax category and rate its tax book
+ * follows. A Dominican company starts with the DGII's three, a Mexican one with the SAT's.
  */
 @Component({
   selector: 'app-fixed-asset-categories-page',
@@ -67,6 +68,17 @@ export class FixedAssetCategoriesPage implements OnInit {
           id: 'document',
           items: [
             { id: 'edit', label: 'fixed_assets.categories.edit', icon: Pencil, permission: 'fixed_assets:manage', run: () => this.navigation.open(`/accounting/fixed-assets/categories/${category.id}`, 'preview') },
+            ...(category.measurementModel === 'REVALUATION'
+              ? [
+                  {
+                    id: 'revalue',
+                    label: 'fixed_assets.class_revaluation.action',
+                    icon: Scale,
+                    permission: 'fixed_assets:manage',
+                    run: () => this.navigation.open(`/accounting/fixed-assets/categories/${category.id}/revaluation`, 'preview'),
+                  },
+                ]
+              : []),
             {
               id: 'toggle',
               label: category.isActive ? 'fixed_assets.categories.deactivate' : 'fixed_assets.categories.activate',

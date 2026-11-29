@@ -42,6 +42,8 @@ export class DepreciationRunDetailPage implements OnInit {
     const run = this.run();
     return run ? DEPRECIATION_RUN_TONE[run.trigger] : 'neutral';
   });
+  /** A revalued asset's months realized its surplus to retained earnings (IAS 16.41): the column shows when any did. */
+  readonly realizesSurplus = computed(() => (this.run()?.charges ?? []).some((charge) => (charge.surplusTransfer ?? 0) > 0));
   /** The entry each month was posted in, by id: the charges table links to it. */
   readonly entryNumbers = computed(() => new Map((this.run()?.entries ?? []).map((entry) => [entry.id, entry.entryNumber])));
 

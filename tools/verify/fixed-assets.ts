@@ -34,6 +34,11 @@
  *    reversal never above what it would carry had it never been impaired; the latest event is
  *    voided — its entry reversed —; the register and the ledger still agree, that day and the day
  *    before; and a disposal takes the impairment out with the asset.
+ *  - FINB-16 (revaluation, IAS 16.31-42): a class is carried at fair value with an equity account
+ *    for its surplus; a revaluation eliminates the depreciation against the cost and credits the
+ *    surplus; a decrease takes the surplus first and the rest to the result; the whole class is
+ *    revalued at once or not at all; each month realizes its share of the surplus to retained
+ *    earnings and a disposal the rest; the surplus account agrees with the register.
  */
 import { DataSource } from 'typeorm';
 import { bootApplication, qaCompanySession } from './support/qa-company-session';
@@ -980,6 +985,187 @@ async function main() {
       refusal(afterSaleEvent).messageKey === 'fixed_assets.event_asset_retired' &&
       reconciledAfterSale.report.accounts.every((row) => row.difference === 0 && row.untraced === 0 && row.unlinked === 0),
     `HTTP ${compressorSold.statusCode}/${afterSaleEvent.statusCode} pérdida ${netOn(compressorDisposal, accounts['5900'])} + cargo del día ${netOn(compressorDisposal, accounts['5500'])}`,
+  );
+
+  // ── FINB-16: the revaluation model (IAS 16.31-42) ──────────────────────────────────────────
+  interface Revaluation extends Assessment {
+    fairValue: number | null;
+    surplusChange: number;
+    resultChange: number;
+    surplusAfter: number;
+    accumulatedEliminated: number;
+    resultAccountRequired: boolean;
+  }
+  interface RevaluedAsset extends Asset {
+    cost: number;
+    revaluedOn: string | null;
+    revaluationSurplus: number;
+    revaluationDeficit: number;
+    disposalSurplusTransfer: number;
+  }
+  const [surplusAccount] = await company.query<{ id: string }>(`SELECT id FROM accounts WHERE organization_id = $1 AND code = '3250'`, [company.organizationId]);
+  const [retainedAccount] = await company.query<{ id: string }>(
+    `SELECT a.id FROM accounts a JOIN organization_settings s ON s.default_retained_earnings_account_id = a.id WHERE s.organization_id = $1`,
+    [company.organizationId],
+  );
+  check(
+    'a new company\'s chart carries an equity account for the revaluation surplus, and retained earnings to realize it into',
+    Boolean(surplusAccount?.id) && Boolean(retainedAccount?.id),
+  );
+  const revaluationClass = (body: Record<string, unknown>) =>
+    company.call(
+      'POST',
+      '/api/v1/fixed-assets/categories',
+      {
+        name: 'QA-Edificios',
+        usefulLifeMonths: 24,
+        depreciationMethod: 'STRAIGHT_LINE',
+        depreciationConvention: 'FULL_MONTH',
+        assetAccountId: accounts['1210'],
+        accumulatedDepreciationAccountId: accounts['1220'],
+        depreciationExpenseAccountId: accounts['5500'],
+        measurementModel: 'REVALUATION',
+        surplusTransfer: 'ON_USE',
+        ...body,
+      },
+      freshKey(),
+    );
+  const notEquity = await revaluationClass({ code: 'qa-edif-x', revaluationSurplusAccountId: accounts['1120'] });
+  const buildingsCall = await revaluationClass({ code: 'qa-edif', revaluationSurplusAccountId: surplusAccount?.id });
+  const buildings = buildingsCall.json<Category & { measurementModel: string }>();
+  check(
+    'a class is carried at fair value only with an equity account for its surplus (IAS 16.29, 16.39)',
+    notEquity.statusCode === 400 &&
+      refusal(notEquity).messageKey === 'fixed_assets.revaluation_surplus_account_not_equity' &&
+      buildingsCall.statusCode === 201 &&
+      buildings.measurementModel === 'REVALUATION',
+    `HTTP ${notEquity.statusCode} ${refusal(notEquity).messageKey} / ${buildingsCall.statusCode}`,
+  );
+  const inClass = (name: string, cost: number) =>
+    register({ name, acquisitionDate: `${month(-2)}-01`, cost, usefulLifeMonths: 24, depreciationConvention: 'FULL_MONTH', categoryId: buildings.id });
+  const officeCall = await inClass('QA-Oficinas', 24_000);
+  const warehouseCall = await inClass('QA-Almacén', 12_000);
+  const office = officeCall.json<RevaluedAsset>();
+  const warehouse = warehouseCall.json<RevaluedAsset>();
+  await company.call('POST', '/api/v1/fixed-assets/depreciation-runs', { period: ended.slice(0, 7) }, freshKey());
+  const officeEvents = `/api/v1/fixed-assets/${office.id}/events`;
+
+  // 24 000 less three months of 1 000; at a fair value of 27 000, 6 000 to the surplus.
+  const upRequest = { type: 'REVALUATION', date: today, reason: 'QA-Tasación', fairValue: 27_000, valuer: 'QA-Tasadores', valuerIndependent: true };
+  const upPreview = (await company.call('POST', `${officeEvents}/preview`, upRequest)).json<Revaluation>();
+  const up = await company.call('POST', officeEvents, upRequest, freshKey());
+  const upEvent = up.json<AssetEvent>();
+  const upEntry = (await company.call('GET', `/api/v1/journal-entries/${upEvent.journalEntryId}`)).json<Entry>();
+  const officeUp = (await company.call('GET', `/api/v1/fixed-assets/${office.id}`)).json<RevaluedAsset>();
+  check(
+    'a revaluation eliminates the depreciation against the cost, carries the fair value and credits the surplus, in a locked entry (IAS 16.35(b), 16.39)',
+    officeCall.statusCode === 201 &&
+      warehouseCall.statusCode === 201 &&
+      upPreview.carryingBefore === 21_000 &&
+      upPreview.surplusChange === 6_000 &&
+      upPreview.resultChange === 0 &&
+      upPreview.accumulatedEliminated === 3_000 &&
+      up.statusCode === 201 &&
+      upEntry.origin.locked === true &&
+      netOn(upEntry, accounts['1210']) === 3_000 &&
+      netOn(upEntry, accounts['1220']) === 3_000 &&
+      netOn(upEntry, surplusAccount?.id ?? '') === -6_000 &&
+      officeUp.cost === 27_000 &&
+      officeUp.accumulatedDepreciation === 0 &&
+      officeUp.revaluationSurplus === 6_000 &&
+      officeUp.revaluedOn === today,
+    `HTTP ${officeCall.statusCode}/${warehouseCall.statusCode}/${up.statusCode} ${up.statusCode !== 201 ? up.body.slice(0, 300) : JSON.stringify(upPreview)}`,
+  );
+
+  // Down to 20 000: the 6 000 of surplus first, the other 1 000 to the result — which needs its account.
+  const downRequest = { ...upRequest, fairValue: 20_000 };
+  const downWithout = await company.call('POST', officeEvents, downRequest, freshKey());
+  const down = await company.call('POST', officeEvents, { ...downRequest, counterAccountId: accounts['5900'] }, freshKey());
+  const downEvent = down.json<AssetEvent & { surplusChange: number; resultChange: number }>();
+  const downEntry = (await company.call('GET', `/api/v1/journal-entries/${downEvent.journalEntryId}`)).json<Entry>();
+  const officeDown = (await company.call('GET', `/api/v1/fixed-assets/${office.id}`)).json<RevaluedAsset>();
+  check(
+    'a decrease takes the asset\'s surplus first and the rest to the result, whose account it asks for (IAS 16.40)',
+    downWithout.statusCode === 400 &&
+      refusal(downWithout).messageKey === 'fixed_assets.revaluation_loss_account_required' &&
+      down.statusCode === 201 &&
+      downEvent.surplusChange === -6_000 &&
+      downEvent.resultChange === -1_000 &&
+      netOn(downEntry, surplusAccount?.id ?? '') === 6_000 &&
+      netOn(downEntry, accounts['5900']) === 1_000 &&
+      officeDown.revaluationSurplus === 0 &&
+      officeDown.revaluationDeficit === 1_000,
+    `HTTP ${downWithout.statusCode} ${refusal(downWithout).messageKey} / ${down.statusCode} ${JSON.stringify(officeDown)}`,
+  );
+  const decreaseVoided = await company.call('POST', `${officeEvents}/${downEvent.id}/void`, { reason: 'QA-Tasación repetida' }, freshKey());
+  const officeBack = (await company.call('GET', `/api/v1/fixed-assets/${office.id}`)).json<RevaluedAsset>();
+  check(
+    'the decrease voided: its entry reversed, the surplus back as the increase left it',
+    decreaseVoided.statusCode === 200 && officeBack.revaluationSurplus === 6_000 && officeBack.revaluationDeficit === 0 && officeBack.cost === 27_000,
+    `HTTP ${decreaseVoided.statusCode} ${JSON.stringify(officeBack)}`,
+  );
+
+  // The whole class, on one day (IAS 16.36): both assets or neither.
+  const membersCall = await company.call('GET', `/api/v1/fixed-assets/categories/${buildings.id}/revaluation`);
+  const members = membersCall.json<Array<{ id: string; carrying: number }>>();
+  const classRequest = {
+    date: today,
+    reason: 'QA-Tasación de la clase',
+    valuer: 'QA-Tasadores',
+    valuerIndependent: true,
+    lossAccountId: accounts['5900'],
+    assets: [
+      { assetId: office.id, fairValue: 28_000 },
+      { assetId: warehouse.id, fairValue: 11_000 },
+    ],
+  };
+  const classUrl = `/api/v1/fixed-assets/categories/${buildings.id}/revaluation`;
+  const incomplete = await company.call('POST', classUrl, { ...classRequest, assets: [classRequest.assets[0]] }, freshKey());
+  const classPreview = (await company.call('POST', `${classUrl}/preview`, classRequest)).json<{ totals: { surplusChange: number; resultChange: number } }>();
+  const classDone = await company.call('POST', classUrl, classRequest, freshKey());
+  check(
+    'a class is revalued whole: every asset in use, or the request is refused naming the one missing; previewed, then all recorded',
+    membersCall.statusCode === 200 &&
+      members.length === 2 &&
+      incomplete.statusCode === 409 &&
+      refusal(incomplete).messageKey === 'fixed_assets.class_revaluation_incomplete' &&
+      classPreview.totals.surplusChange === 1_500 &&
+      classPreview.totals.resultChange === 0 &&
+      classDone.statusCode === 201 &&
+      classDone.json<unknown[]>().length === 2,
+    `HTTP ${membersCall.statusCode}/${incomplete.statusCode}/${classDone.statusCode} ${JSON.stringify(classPreview)}`,
+  );
+
+  // The month still running, previewed: 28 000 over the 21 months left; the surplus of 7 000 over
+  // them, 333.33 a month, to retained earnings in that month's entry (IAS 16.41).
+  const revaluedMonthPreview = (await company.call('GET', `/api/v1/fixed-assets/depreciation-runs/preview?period=${running}`)).json<RunResult & { assets: Array<{ id: string; amount: number; surplusTransfer: number }> }>();
+  const officeMonth = revaluedMonthPreview.assets.find((row) => row.id === office.id);
+  check(
+    'each month realizes its share of the surplus, to retained earnings, never through the result (IAS 16.41)',
+    officeMonth?.amount === 1_333.33 && officeMonth.surplusTransfer === 333.33,
+    JSON.stringify(officeMonth),
+  );
+
+  // The warehouse sold today at its fair value: its 500 of surplus passes to retained earnings.
+  const warehouseSold = await company.call(
+    'POST',
+    `/api/v1/fixed-assets/${warehouse.id}/dispose`,
+    { disposalDate: today, salePrice: 11_000, disposalReason: 'Venta', cashAccountId: accounts['1120'], gainOnDisposalAccountId: accounts['4900'], lossOnDisposalAccountId: accounts['5900'] },
+    freshKey(),
+  );
+  const warehouseGone = warehouseSold.json<RevaluedAsset>();
+  const warehouseDisposal = (await company.call('GET', `/api/v1/journal-entries/${warehouseGone.disposalJournalEntryId}`)).json<Entry>();
+  const reconciledRevalued = await reconcile(today);
+  check(
+    'a disposal moves what is left of the surplus to retained earnings; the register and the ledger agree on the surplus account too',
+    warehouseSold.statusCode === 201 &&
+      warehouseGone.disposalSurplusTransfer === 500 &&
+      warehouseGone.revaluationSurplus === 0 &&
+      netOn(warehouseDisposal, surplusAccount?.id ?? '') === 500 &&
+      netOn(warehouseDisposal, retainedAccount?.id ?? '') === -500 &&
+      reconciledRevalued.report.accounts.some((row) => row.role === 'SURPLUS' && row.register === 7_000 && row.ledger === 7_000) &&
+      reconciledRevalued.report.accounts.every((row) => row.difference === 0 && row.untraced === 0 && row.unlinked === 0),
+    `HTTP ${warehouseSold.statusCode} ${JSON.stringify(reconciledRevalued.report.accounts.map((row) => [row.code, row.role, row.register, row.ledger, row.difference]))}`,
   );
 
   await app.close();

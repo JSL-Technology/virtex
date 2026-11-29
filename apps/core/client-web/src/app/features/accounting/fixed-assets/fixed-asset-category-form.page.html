@@ -107,6 +107,45 @@
                      [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
                      placeholderKey="fixed_assets.categories.not_set" />
         </label>
+        <label class="field field--wide" for="fac-impairment-account">
+          <span>{{ 'fixed_assets.form.impairment_account' | translate }}</span>
+          <vx-select inputId="fac-impairment-account" formControlName="impairmentAccountId" [search]="searchAccumulatedAccounts"
+                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                     placeholderKey="fixed_assets.form.impairment_account_default" />
+        </label>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <h2 class="form-section-title">{{ 'fixed_assets.measurement.title' | translate }}</h2>
+      <p class="form-hint">{{ 'fixed_assets.measurement.hint' | translate }}</p>
+      <div class="form-grid">
+        <label class="field" for="fac-model">
+          <span>{{ 'fixed_assets.measurement.model' | translate }}</span>
+          <select id="fac-model" formControlName="measurementModel">
+            @for (model of models; track model) {
+              <option [value]="model">{{ 'fixed_assets.measurement.models.' + model | translate }}</option>
+            }
+          </select>
+        </label>
+        @if (revaluation()) {
+          <label class="field field--wide" for="fac-surplus-account">
+            <span>{{ 'fixed_assets.measurement.surplus_account' | translate }} <span aria-hidden="true">*</span></span>
+            <vx-select inputId="fac-surplus-account" formControlName="revaluationSurplusAccountId" [search]="searchSurplusAccounts"
+                       [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                       placeholderKey="fixed_assets.form.select_account" />
+            <small class="form-hint">{{ 'fixed_assets.measurement.surplus_account_hint' | translate }}</small>
+          </label>
+          <label class="field field--wide" for="fac-transfer">
+            <span>{{ 'fixed_assets.measurement.transfer' | translate }}</span>
+            <select id="fac-transfer" formControlName="surplusTransfer">
+              @for (transfer of transfers; track transfer) {
+                <option [value]="transfer">{{ 'fixed_assets.measurement.transfers.' + transfer | translate }}</option>
+              }
+            </select>
+            <small class="form-hint">{{ 'fixed_assets.measurement.transfer_hint' | translate }}</small>
+          </label>
+        }
       </div>
     </section>
 

@@ -117,6 +117,7 @@ const ES = {
   equity: 'Patrimonio',
   capital: 'Capital Social',
   legalReserve: 'Reserva Legal',
+  revaluationSurplus: 'Superávit por Revaluación',
   openingBalance: 'Patrimonio por Saldos Iniciales',
   retained: 'Resultados Acumulados',
   periodResult: 'Resultado del Ejercicio',
@@ -169,6 +170,7 @@ const PT: typeof ES = {
   equity: 'Patrimônio Líquido',
   capital: 'Capital Social',
   legalReserve: 'Reserva Legal',
+  revaluationSurplus: 'Reserva de Reavaliação',
   openingBalance: 'Património de Saldos Iniciais',
   retained: 'Lucros ou Prejuízos Acumulados',
   periodResult: 'Resultado do Exercício',
@@ -221,6 +223,7 @@ const EN: typeof ES = {
   equity: 'Equity',
   capital: 'Common Stock',
   legalReserve: 'Additional Paid-in Capital',
+  revaluationSurplus: 'Revaluation Surplus',
   openingBalance: 'Opening Balance Equity',
   retained: 'Retained Earnings',
   periodResult: 'Current Period Earnings',
@@ -499,6 +502,9 @@ function planIn(code: string, language: BooksLanguage, booksLanguage: BooksLangu
     group(code, '3000', t.equity, AccountType.EQUITY, AccountCategory.OWNERS_EQUITY, C, withRestatementAccounts(code, [
       leaf(code, { code: '3100', name: t.capital }, AccountType.EQUITY, AccountCategory.OWNERS_EQUITY, C),
       leaf(code, { code: '3200', name: t.legalReserve }, AccountType.EQUITY, AccountCategory.OWNERS_EQUITY, C),
+      // Where a class of assets carried at fair value accumulates its revaluation surplus (IAS 16.39;
+      // FINB-16): equity, never the result. No process owns it — a category names it.
+      leaf(code, { code: '3250', name: t.revaluationSurplus }, AccountType.EQUITY, AccountCategory.OWNERS_EQUITY, C),
       // The counterpart of every balance that predates the books: opening stock, an opening bank
       // balance, a carried-over receivable. Kept out of retained earnings on purpose.
       leaf(code, { code: '3150', name: t.openingBalance, role: AccountRole.OPENING_BALANCE_EQUITY }, AccountType.EQUITY, AccountCategory.OWNERS_EQUITY, C),

@@ -1,0 +1,133 @@
+<vx-draft-shell
+  [title]="category() ? category()!.code + ' · ' + ('fixed_assets.class_revaluation.title' | translate) : ('fixed_assets.class_revaluation.title' | translate)"
+  [subtitle]="'fixed_assets.class_revaluation.subtitle' | translate"
+  [dirty]="form.dirty"
+  [saving]="saving()"
+  [invalid]="form.invalid"
+  [problems]="problems()"
+  [form]="form"
+  (save)="save()"
+  (cancelled)="back()"
+>
+  <div class="form-body" [formGroup]="form">
+    @if (category(); as cat) {
+      @if (!revaluationModel()) {
+        <p class="form-hint" role="alert">{{ 'fixed_assets.class_not_revaluation_model' | translate: { code: cat.code } }}</p>
+      }
+    }
+
+    <section class="form-section">
+      <div class="form-grid">
+        <label class="field" for="fcr-date">
+          <span>{{ 'fixed_assets.events.date' | translate }} <span aria-hidden="true">*</span></span>
+          <vx-date-field inputId="fcr-date" formControlName="date" />
+          <small class="form-hint">{{ 'fixed_assets.class_revaluation.date_hint' | translate }}</small>
+        </label>
+        <label class="field" for="fcr-valuer">
+          <span>{{ 'fixed_assets.events.valuer' | translate }}</span>
+          <input id="fcr-valuer" type="text" maxlength="200" formControlName="valuer" />
+        </label>
+        <label class="doc-check field--wide">
+          <input type="checkbox" formControlName="valuerIndependent" />
+          {{ 'fixed_assets.events.valuer_independent' | translate }}
+        </label>
+        <label class="field field--wide" for="fcr-reason">
+          <span>{{ 'fixed_assets.events.reason' | translate }} <span aria-hidden="true">*</span></span>
+          <textarea id="fcr-reason" rows="2" maxlength="500" formControlName="reason"></textarea>
+        </label>
+        @if (assessment()?.gainAccountRequired) {
+          <label class="field field--wide" for="fcr-gain">
+            <span>{{ 'fixed_assets.events.revaluation_income_account' | translate }} <span aria-hidden="true">*</span></span>
+            <vx-select inputId="fcr-gain" formControlName="gainAccountId" [search]="searchGainAccounts"
+                       [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                       placeholderKey="fixed_assets.form.select_account" />
+          </label>
+        }
+        @if (assessment()?.lossAccountRequired) {
+          <label class="field field--wide" for="fcr-loss">
+            <span>{{ 'fixed_assets.events.revaluation_loss_account' | translate }} <span aria-hidden="true">*</span></span>
+            <vx-select inputId="fcr-loss" formControlName="lossAccountId" [search]="searchLossAccounts"
+                       [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                       placeholderKey="fixed_assets.form.select_account" />
+          </label>
+        }
+      </div>
+    </section>
+
+    <section class="form-section">
+      <h2 class="form-section-title">{{ 'fixed_assets.class_revaluation.assets_title' | translate: { count: members().length } }}</h2>
+      <p class="form-hint">{{ 'fixed_assets.class_revaluation.assets_hint' | translate }}</p>
+      @if (loading()) {
+        <p class="form-hint" role="status">{{ 'fixed_assets.class_revaluation.loading' | translate }}</p>
+      } @else if (members().length === 0) {
+        <p class="form-hint" role="status">{{ 'fixed_assets.class_revaluation.empty' | translate }}</p>
+      } @else {
+        <div class="table-wrapper">
+          <table class="lines-table" formArrayName="lines">
+            <caption class="visually-hidden">{{ 'fixed_assets.class_revaluation.assets_title' | translate: { count: members().length } }}</caption>
+            <thead>
+              <tr>
+                <th>{{ 'fixed_assets.class_revaluation.asset' | translate }}</th>
+                <th class="numeric">{{ 'fixed_assets.events.carrying_before' | translate }}</th>
+                <th class="numeric">{{ 'fixed_assets.events.fair_value' | translate }} <span aria-hidden="true">*</span></th>
+                <th class="numeric">{{ 'fixed_assets.events.residual' | translate }}</th>
+                <th class="numeric">{{ 'fixed_assets.events.revised_life' | translate }}</th>
+                <th class="numeric">{{ 'fixed_assets.events.to_surplus' | translate }}</th>
+                <th class="numeric">{{ 'fixed_assets.events.to_result' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (member of members(); track member.id; let i = $index) {
+                <tr [formGroupName]="i">
+                  <td>
+                    {{ member.number }} · {{ member.name }}
+                    @if (member.revaluedOn) {
+                      <br /><small>{{ 'fixed_assets.page.revalued_on' | translate: { date: (member.revaluedOn | vxDate: 'date' : true) } }}</small>
+                    }
+                  </td>
+                  <td class="numeric"><vx-amount [value]="member.carrying" /></td>
+                  <td class="numeric">
+                    <input type="number" min="0" step="0.01" formControlName="fairValue" [attr.aria-label]="('fixed_assets.events.fair_value' | translate) + ' ' + member.number" />
+                  </td>
+                  <td class="numeric">
+                    <input type="number" min="0" step="0.01" formControlName="residualValue" [placeholder]="member.residualValue" [attr.aria-label]="('fixed_assets.events.residual' | translate) + ' ' + member.number" />
+                  </td>
+                  <td class="numeric">
+                    <input type="number" min="1" max="1200" step="1" formControlName="usefulLifeMonths" [placeholder]="member.usefulLifeMonths" [attr.aria-label]="('fixed_assets.events.revised_life' | translate) + ' ' + member.number" />
+                  </td>
+                  @if (assessmentOf(member.id); as result) {
+                    <td class="numeric"><vx-amount [value]="result.surplusChange" /></td>
+                    <td class="numeric"><vx-amount [value]="result.resultChange" /></td>
+                  } @else {
+                    <td class="numeric">—</td>
+                    <td class="numeric">—</td>
+                  }
+                </tr>
+              }
+            </tbody>
+            @if (assessment(); as result) {
+              <tfoot>
+                <tr>
+                  <th scope="row">{{ 'fixed_assets.class_revaluation.totals' | translate }}</th>
+                  <td class="numeric"><vx-amount [value]="result.totals.carryingBefore" /></td>
+                  <td class="numeric"><vx-amount [value]="result.totals.fairValue" /></td>
+                  <td></td>
+                  <td></td>
+                  <td class="numeric"><vx-amount [value]="result.totals.surplusChange" /></td>
+                  <td class="numeric"><vx-amount [value]="result.totals.resultChange" /></td>
+                </tr>
+              </tfoot>
+            }
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="form-section">
+      <h2 class="form-section-title">{{ 'fixed_assets.events.preview_title' | translate }}</h2>
+      <button type="button" class="secondary-button" [disabled]="previewing() || members().length === 0" (click)="preview()">
+        {{ (previewing() ? 'fixed_assets.events.previewing' : 'fixed_assets.events.preview') | translate }}
+      </button>
+    </section>
+  </div>
+</vx-draft-shell>

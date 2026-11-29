@@ -57,8 +57,9 @@ export function taxYearsOf(posted: readonly ScheduledCharge[], projected: readon
 import { FIXED_ASSET_TONE } from './fixed-assets.page';
 
 /**
- * One fixed asset, read: what it cost and is worth, its depreciation board — the months charged,
- * each with its entry, and the projection of the rest — and, once retired, how and with which
+ * One fixed asset, read: what it cost and is worth — at fair value, with its surplus, for a class
+ * carried so (IAS 16.31) —, its depreciation board — the months charged, each with its entry, and
+ * the projection of the rest —, the history of its value, and, once retired, how and with which
  * entry it left the books.
  */
 @Component({
@@ -131,6 +132,8 @@ export class FixedAssetPage implements OnInit {
     return asset ? Math.round((asset.cost - asset.accumulatedDepreciation - (asset.accumulatedImpairment ?? 0)) * 100) / 100 : 0;
   });
   readonly impaired = computed(() => Math.round((this.asset()?.accumulatedImpairment ?? 0) * 100) > 0);
+  /** Its class is carried at fair value (IAS 16.31): it is revalued, alone or with the class. */
+  readonly revaluationModel = computed(() => this.asset()?.category?.measurementModel === 'REVALUATION');
   /** What remains to charge, and the month the asset will be fully written down. */
   readonly remaining = computed(() => {
     const projected = this.schedule()?.projected ?? [];

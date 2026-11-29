@@ -61,7 +61,7 @@ export interface CapitalizationSourceQuery {
  * What an account of the register keeps: assets' cost, their accumulated depreciation, or both — a
  * register that credits depreciation to the asset account itself.
  */
-export type ReconciliationRole = 'COST' | 'ACCUMULATED' | 'IMPAIRMENT' | 'BOTH';
+export type ReconciliationRole = 'COST' | 'ACCUMULATED' | 'IMPAIRMENT' | 'BOTH' | 'SURPLUS';
 
 /** One account of the register against the ledger on a day, in the sense the account keeps. */
 export interface ReconciliationAccount {
@@ -161,6 +161,14 @@ export interface TaxBookInput {
   openingThrough?: string | null;
 }
 
+/** How a class of assets is carried after it is recognised (IAS 16.29): one model for the whole class. */
+export type MeasurementModel = 'COST' | 'REVALUATION';
+export const MEASUREMENT_MODELS: readonly MeasurementModel[] = ['COST', 'REVALUATION'];
+
+/** When a revalued asset's surplus passes to retained earnings (IAS 16.41). */
+export type SurplusTransfer = 'NONE' | 'ON_USE' | 'ON_DISPOSAL';
+export const SURPLUS_TRANSFERS: readonly SurplusTransfer[] = ['ON_USE', 'ON_DISPOSAL', 'NONE'];
+
 /** A category of assets and what an asset of it starts with (FINB-16). */
 export interface FixedAssetCategory {
   id: string;
@@ -179,6 +187,12 @@ export interface FixedAssetCategory {
   depreciationExpenseAccountId: string | null;
   gainOnDisposalAccountId: string | null;
   lossOnDisposalAccountId: string | null;
+  /** Where its assets' impairments are credited; their accumulated depreciation account when null. */
+  impairmentAccountId: string | null;
+  /** How the class is carried, the equity account of its revaluation surplus, and when the surplus is realized. */
+  measurementModel: MeasurementModel;
+  revaluationSurplusAccountId: string | null;
+  surplusTransfer: SurplusTransfer;
   taxCategoryCode: string | null;
   taxMethod: TaxDepreciationMethod | null;
   taxAnnualRate: number | null;
@@ -263,8 +277,15 @@ export interface FixedAsset {
   /** How the month it entered service, and the month it leaves, are charged (FINB-12). */
   depreciationConvention: DepreciationConvention;
   categoryId: string | null;
-  /** Present on one asset; the list carries it too. */
-  category?: { id: string; code: string; name: string; nameTranslations: LocalizedName } | null;
+  /** Present on one asset — with how its class is carried; the list carries it too. */
+  category?: {
+    id: string;
+    code: string;
+    name: string;
+    nameTranslations: LocalizedName;
+    measurementModel?: MeasurementModel;
+    surplusTransfer?: SurplusTransfer;
+  } | null;
   /** Present on one asset read on its own; null when it keeps none. */
   taxBook?: TaxBookSummary | null;
   /** How its cost entered the ledger, and the entry or the bill that carried it (FINB-15). */
@@ -275,6 +296,14 @@ export interface FixedAsset {
   accumulatedDepreciation: number;
   /** What impairments wrote it down by, net of their reversals (IAS 36, FINB-16). */
   accumulatedImpairment: number;
+  /** The day its carrying amount is measured from: its latest revaluation; null while carried at cost. */
+  revaluedOn: string | null;
+  /** Its revaluation surplus in equity (IAS 16.39). */
+  revaluationSurplus: number;
+  /** What an increase would reverse in the result first: the decreases the result took, less what the depreciation gave back. */
+  revaluationDeficit: number;
+  /** What its disposal moved from the surplus to retained earnings. */
+  disposalSurplusTransfer: number;
   openingAccumulatedDepreciation: number;
   depreciatedThrough: string | null;
   status: FixedAssetStatus;
@@ -292,15 +321,18 @@ export interface FixedAsset {
 }
 
 /** What happened to an asset's value after it was registered (FINB-16). */
-export type FixedAssetEventType = 'ADDITION' | 'IMPAIRMENT' | 'IMPAIRMENT_REVERSAL';
+export type FixedAssetEventType = 'ADDITION' | 'IMPAIRMENT' | 'IMPAIRMENT_REVERSAL' | 'REVALUATION';
 
 /** An event of an asset, as the register shows it. */
 export interface FixedAssetEvent {
   id: string;
   type: FixedAssetEventType;
   date: string;
+  /** The addition, the loss, the write-back; for a revaluation, by how much the carrying amount moved. */
   amount: number;
   recoverableAmount: number | null;
+  /** A revaluation's fair value on the day. */
+  fairValue: number | null;
   lifeExtensionMonths: number;
   taxBasisIncrease: number;
   accountId: string;
@@ -308,6 +340,7 @@ export interface FixedAssetEvent {
   vendorBillId: string | null;
   sourceEntryId: string | null;
   counterAccountId: string | null;
+  surplusAccountId: string | null;
   journalEntryId: string | null;
   journalEntryNumber: string | null;
   costBefore: number;
@@ -316,7 +349,19 @@ export interface FixedAssetEvent {
   residualBefore: number;
   residualAfter: number;
   lifeBefore: number;
+  lifeAfter: number;
   carryingAfter: number;
+  /** A revaluation: what it moved the cost by, and eliminated of the depreciation and impairment (IAS 16.35(b)). */
+  costChange: number;
+  accumulatedEliminated: number;
+  impairmentEliminated: number;
+  /** What the surplus took (a credit positive) and the result (an income positive). */
+  surplusBefore: number;
+  surplusChange: number;
+  deficitBefore: number;
+  resultChange: number;
+  valuer: string | null;
+  valuerIndependent: boolean | null;
   reason: string;
   createdByUserId: string | null;
   createdAt: string;
@@ -341,6 +386,11 @@ export interface FixedAssetEventInput {
   recoverableAmount?: number;
   residualValue?: number;
   counterAccountId?: string;
+  /** `REVALUATION`: the fair value, the useful life revised with it, the valuer. */
+  fairValue?: number;
+  usefulLifeMonths?: number;
+  valuer?: string;
+  valuerIndependent?: boolean;
 }
 
 /** What an event would record, worked out by the server the way recording it does. */
@@ -351,11 +401,68 @@ export interface FixedAssetEventAssessment {
   amount: number;
   carryingAfter: number;
   costAfter: number;
+  accumulatedAfter: number;
   lifeAfter: number;
   residualAfter: number;
   impairmentAfter: number;
   carryingWithoutImpairment: number | null;
   reversalCap: number | null;
+  fairValue: number | null;
+  costChange: number;
+  accumulatedEliminated: number;
+  impairmentEliminated: number;
+  /** Months of service before the event's month: what a revised life must exceed. */
+  monthsElapsed: number;
+  surplusBefore: number;
+  surplusChange: number;
+  surplusAfter: number;
+  /** What an increase reverses in the result first, on the day (IAS 16.39, IAS 36.117). */
+  reversibleInResult: number;
+  resultChange: number;
+  deficitAfter: number;
+  /** Whether the result takes a part: its account is then required. */
+  resultAccountRequired: boolean;
+  measurementModel: MeasurementModel;
+  revalued: boolean;
+}
+
+/** An asset of a class, as its revaluation lists it (IAS 16.36). */
+export interface ClassMember {
+  id: string;
+  number: string;
+  name: string;
+  cost: number;
+  accumulatedDepreciation: number;
+  accumulatedImpairment: number;
+  carrying: number;
+  residualValue: number;
+  usefulLifeMonths: number;
+  revaluedOn: string | null;
+  revaluationSurplus: number;
+}
+
+/**
+ * A class revalued at once: every asset of it in use, on one day. What the result takes goes to the
+ * gain account where an increase reverses an earlier decrease, to the loss account where a decrease
+ * goes beyond the surplus.
+ */
+export interface ClassRevaluationInput {
+  date: string;
+  reason: string;
+  gainAccountId?: string;
+  lossAccountId?: string;
+  valuer?: string;
+  valuerIndependent?: boolean;
+  assets: Array<{ assetId: string; fairValue: number; residualValue?: number; usefulLifeMonths?: number }>;
+}
+
+export interface ClassRevaluationAssessment {
+  categoryId: string;
+  date: string;
+  assets: Array<{ id: string; number: string; name: string; assessment: FixedAssetEventAssessment }>;
+  totals: { carryingBefore: number; fairValue: number; surplusChange: number; resultChange: number };
+  gainAccountRequired: boolean;
+  lossAccountRequired: boolean;
 }
 
 export interface FixedAssetInput {
@@ -375,6 +482,8 @@ export interface FixedAssetInput {
   assetAccountId?: string;
   accumulatedDepreciationAccountId?: string;
   depreciationExpenseAccountId?: string | null;
+  /** Where its impairments are credited; its accumulated depreciation account when null. */
+  impairmentAccountId?: string | null;
   vendorBillId?: string | null;
   openingAccumulatedDepreciation?: number;
   /** `YYYY-MM`. */
@@ -420,7 +529,10 @@ export interface DepreciationRunResult {
   runId: string | null;
   journalEntryId: string | null;
   total: number;
-  assets: Array<{ id: string; number: string; name: string; months: number; amount: number }>;
+  /** Each asset charged; what its months move from its revaluation surplus to retained earnings (IAS 16.41). */
+  assets: Array<{ id: string; number: string; name: string; months: number; amount: number; surplusTransfer: number }>;
+  surplusTransfer: number;
+  /** Assets due a charge left out, and why: `missing_accounts`, `missing_retained_earnings`. */
   skipped: Array<{ id: string; number: string; name: string; reason: string }>;
   /** What it charges in the tax books: recorded, posted nowhere (FINB-16). */
   tax: { total: number; assets: Array<{ id: string; number: string; name: string; months: number; amount: number }> };
@@ -461,6 +573,8 @@ export interface DepreciationRunDetail extends DepreciationRunSummary {
     amount: number;
     accumulatedAfter: number;
     bookValueAfter: number;
+    /** What the month moved from the asset's revaluation surplus to retained earnings. */
+    surplusTransfer: number;
     journalEntryId: string;
   }>;
   entries: Array<{ id: string; entryNumber: string | null; date: string; total: number }>;
@@ -585,6 +699,21 @@ export class FixedAssetsService {
   /** Void the latest event, while nothing was charged after its month. */
   voidEvent(id: string, eventId: string, reason: string): Observable<FixedAssetEvent> {
     return this.http.post<FixedAssetEvent>(`${this.base}/${id}/events/${eventId}/void`, { reason });
+  }
+
+  // ── A class revalued at once (IAS 16.36) ───────────────────────────────────────────────────
+
+  /** The class's assets in use, each with its carrying amount. */
+  classMembers(categoryId: string): Observable<ClassMember[]> {
+    return this.http.get<ClassMember[]>(`${this.base}/categories/${categoryId}/revaluation`);
+  }
+
+  previewClassRevaluation(categoryId: string, input: ClassRevaluationInput): Observable<ClassRevaluationAssessment> {
+    return this.http.post<ClassRevaluationAssessment>(`${this.base}/categories/${categoryId}/revaluation/preview`, input);
+  }
+
+  revalueClass(categoryId: string, input: ClassRevaluationInput): Observable<FixedAssetEvent[]> {
+    return this.http.post<FixedAssetEvent[]>(`${this.base}/categories/${categoryId}/revaluation`, input);
   }
 
   /** The purchases and entries that debited a fixed-asset account and still have cost to register. */

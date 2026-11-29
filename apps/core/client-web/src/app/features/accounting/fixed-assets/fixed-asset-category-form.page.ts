@@ -18,6 +18,7 @@ import {
   depreciationExpenseAccounts,
   disposalResultAccounts,
   fixedAssetCostAccounts,
+  revaluationSurplusAccounts,
 } from '../../../core/services/account-selection';
 import { Account } from '../../../core/models/account.model';
 import {
@@ -26,6 +27,10 @@ import {
   FixedAssetCategory,
   FixedAssetCategoryInput,
   FixedAssetsService,
+  MEASUREMENT_MODELS,
+  MeasurementModel,
+  SURPLUS_TRANSFERS,
+  SurplusTransfer,
   TAX_DEPRECIATION_METHODS,
   TaxCategoryCatalogue,
   TaxDepreciationMethod,
@@ -38,11 +43,12 @@ const CODE_PATTERN = /^\s*[A-Za-z0-9][A-Za-z0-9_.-]*\s*$/;
 
 /**
  * A category of fixed assets (audit 2026-11-07, FINB-16): its name in every language, what an
- * asset of it starts with — life, method and rate, convention, residual share, accounts — and the
+ * asset of it starts with — life, method and rate, convention, residual share, accounts —, how the
+ * class is carried — at cost, or at fair value with its surplus in equity (IAS 16.29-41) — and the
  * tax category its tax book follows, at the authority's rate unless the company states its own.
  *
  * The assets registered in a category keep what they were registered with: editing it changes the
- * next ones.
+ * next ones. How the class is carried is the class's own (16.36), never copied to an asset.
  */
 @Component({
   selector: 'app-fixed-asset-category-form-page',
@@ -68,6 +74,8 @@ export class FixedAssetCategoryFormPage implements OnInit {
   protected readonly methods = DEPRECIATION_METHODS;
   protected readonly taxMethods = TAX_DEPRECIATION_METHODS;
   protected readonly conventions = DEPRECIATION_CONVENTIONS;
+  protected readonly models = MEASUREMENT_MODELS;
+  protected readonly transfers = SURPLUS_TRANSFERS;
 
   readonly form = this.fb.group({
     code: ['', [Validators.required, Validators.maxLength(40), Validators.pattern(CODE_PATTERN)]],
@@ -86,6 +94,11 @@ export class FixedAssetCategoryFormPage implements OnInit {
     depreciationExpenseAccountId: [null as string | null],
     gainOnDisposalAccountId: [null as string | null],
     lossOnDisposalAccountId: [null as string | null],
+    /** Empty: its assets' accumulated depreciation account. */
+    impairmentAccountId: [null as string | null],
+    measurementModel: ['COST' as MeasurementModel],
+    revaluationSurplusAccountId: [null as string | null],
+    surplusTransfer: ['ON_DISPOSAL' as SurplusTransfer],
     /** The market's tax category, or empty: none, or the company's own rate below. */
     taxCategoryCode: [''],
     taxMethod: ['' as TaxDepreciationMethod | ''],
@@ -105,6 +118,13 @@ export class FixedAssetCategoryFormPage implements OnInit {
   );
   readonly declining = computed(() => this.method() === 'DECLINING_BALANCE');
 
+  private readonly model = toSignal(
+    this.form.controls.measurementModel.valueChanges.pipe(startWith(this.form.controls.measurementModel.value)),
+    { initialValue: 'COST' as MeasurementModel },
+  );
+  /** Carried at fair value: its surplus account and when the surplus is realized are asked. */
+  readonly revaluation = computed(() => this.model() === 'REVALUATION');
+
   private readonly taxCode = toSignal(
     this.form.controls.taxCategoryCode.valueChanges.pipe(startWith(this.form.controls.taxCategoryCode.value)),
     { initialValue: '' },
@@ -122,6 +142,8 @@ export class FixedAssetCategoryFormPage implements OnInit {
     this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalResultAccounts(list ?? [], 'gain')));
   protected readonly searchLossAccounts = (query: string, limit: number): Observable<Account[]> =>
     this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalResultAccounts(list ?? [], 'loss')));
+  protected readonly searchSurplusAccounts = (query: string, limit: number): Observable<Account[]> =>
+    this.accounts.searchAccounts(query, limit).pipe(map((list) => revaluationSurplusAccounts(list ?? [])));
   protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
   protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
   protected readonly accountId = (account: Account): string => account.id;
@@ -171,6 +193,10 @@ export class FixedAssetCategoryFormPage implements OnInit {
       depreciationExpenseAccountId: raw.depreciationExpenseAccountId || null,
       gainOnDisposalAccountId: raw.gainOnDisposalAccountId || null,
       lossOnDisposalAccountId: raw.lossOnDisposalAccountId || null,
+      impairmentAccountId: raw.impairmentAccountId || null,
+      measurementModel: raw.measurementModel ?? 'COST',
+      revaluationSurplusAccountId: raw.measurementModel === 'REVALUATION' ? raw.revaluationSurplusAccountId || null : null,
+      surplusTransfer: raw.surplusTransfer ?? 'ON_DISPOSAL',
       taxCategoryCode: (raw.taxCategoryCode ?? '').trim() || null,
       taxMethod: raw.taxMethod || null,
       taxAnnualRate: raw.taxMethod ? asRate(raw.taxRatePercent) : null,
@@ -216,6 +242,10 @@ export class FixedAssetCategoryFormPage implements OnInit {
       depreciationExpenseAccountId: category.depreciationExpenseAccountId,
       gainOnDisposalAccountId: category.gainOnDisposalAccountId,
       lossOnDisposalAccountId: category.lossOnDisposalAccountId,
+      impairmentAccountId: category.impairmentAccountId ?? null,
+      measurementModel: category.measurementModel ?? 'COST',
+      revaluationSurplusAccountId: category.revaluationSurplusAccountId ?? null,
+      surplusTransfer: category.surplusTransfer ?? 'ON_DISPOSAL',
       taxCategoryCode: category.taxCategoryCode ?? '',
       taxMethod: category.taxMethod ?? '',
       taxRatePercent: asPercent(category.taxAnnualRate),
@@ -223,6 +253,7 @@ export class FixedAssetCategoryFormPage implements OnInit {
     }, { emitEvent: false });
     // `emitEvent: false` above: the signals read the values through `startWith`, so set them.
     this.form.controls.depreciationMethod.setValue(category.depreciationMethod ?? '');
+    this.form.controls.measurementModel.setValue(category.measurementModel ?? 'COST');
     this.form.controls.taxCategoryCode.setValue(category.taxCategoryCode ?? '', { emitEvent: false });
   }
 
@@ -231,6 +262,7 @@ export class FixedAssetCategoryFormPage implements OnInit {
     const extra: DraftProblem[] = [];
     if (raw.depreciationMethod === 'DECLINING_BALANCE' && !raw.decliningRatePercent) extra.push({ message: 'fixed_assets.declining_rate_required' });
     if (Boolean(raw.taxMethod) !== Boolean(raw.taxRatePercent)) extra.push({ message: 'fixed_assets.tax_method_and_rate_together' });
+    if (raw.measurementModel === 'REVALUATION' && !raw.revaluationSurplusAccountId) extra.push({ message: 'fixed_assets.revaluation_surplus_account_required' });
     if (this.form.invalid || extra.length) {
       this.form.markAllAsTouched();
       this.problems.set([

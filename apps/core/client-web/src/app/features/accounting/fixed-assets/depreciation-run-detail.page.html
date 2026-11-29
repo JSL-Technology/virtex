@@ -92,6 +92,9 @@
                 <th class="numeric">{{ 'fixed_assets.document.charge' | translate }}</th>
                 <th class="numeric">{{ 'fixed_assets.page.accumulated' | translate }}</th>
                 <th class="numeric">{{ 'fixed_assets.page.book_value' | translate }}</th>
+                @if (realizesSurplus()) {
+                  <th class="numeric">{{ 'fixed_assets.run.surplus_transfer' | translate }}</th>
+                }
                 <th>{{ 'fixed_assets.document.entry' | translate }}</th>
               </tr>
             </thead>
@@ -104,6 +107,9 @@
                   <td class="numeric"><vx-amount [value]="charge.amount" /></td>
                   <td class="numeric"><vx-amount [value]="charge.accumulatedAfter" /></td>
                   <td class="numeric"><vx-amount [value]="charge.bookValueAfter" /></td>
+                  @if (realizesSurplus()) {
+                    <td class="numeric"><vx-amount [value]="charge.surplusTransfer" /></td>
+                  }
                   <td><a [routerLink]="entryLink(charge.journalEntryId)">{{ entryNumbers().get(charge.journalEntryId) ?? ('fixed_assets.document.view_entry' | translate) }}</a></td>
                 </tr>
               }

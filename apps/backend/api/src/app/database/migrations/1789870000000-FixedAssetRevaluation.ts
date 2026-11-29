@@ -117,6 +117,8 @@ export class FixedAssetRevaluation1789870000000 implements MigrationInterface {
     // were left at — and an impairment's allocation to a surplus is not representable there.
     await q.query(`DROP INDEX IF EXISTS "IDX_fixed_asset_events_revaluations"`);
     await q.query(`DELETE FROM "fixed_asset_events" WHERE "type" = 'REVALUATION'`);
+    // An impairment, or its reversal, the surplus took all of has no result's account to balance it.
+    await q.query(`DELETE FROM "fixed_asset_events" WHERE "type" IN ('IMPAIRMENT', 'IMPAIRMENT_REVERSAL') AND "counter_account_id" IS NULL`);
     await q.query(`ALTER TABLE "fixed_asset_events" DROP CONSTRAINT IF EXISTS "CHK_fixed_asset_events_allocation"`);
     await q.query(`ALTER TABLE "fixed_asset_events" DROP CONSTRAINT "CHK_fixed_asset_events_shape"`);
     await q.query(`

@@ -299,6 +299,11 @@
     "en": "New asset category",
     "pt": "Nova categoria de ativos"
   },
+  "page_titles.fixed_asset_class_revaluation": {
+    "es": "Revaluación de la clase",
+    "en": "Class revaluation",
+    "pt": "Reavaliação da classe"
+  },
   "page_titles.fixed_asset_dispose": {
     "es": "Baja de activo fijo",
     "en": "Fixed asset disposal",

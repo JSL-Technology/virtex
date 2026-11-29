@@ -150,11 +150,17 @@ export interface FixedAssetEventView {
   voidable: boolean;
 }
 
-/** A class revalued at once (IAS 16.36): one fair value for each of its assets in use, on one day. */
+/**
+ * A class revalued at once (IAS 16.36): one fair value for each of its assets in use, on one day.
+ * What the result takes is income where an increase reverses an earlier decrease (`gainAccountId`)
+ * and an expense where a decrease goes beyond the surplus (`lossAccountId`): each asset's change
+ * goes to the one its direction names.
+ */
 export interface ClassRevaluationRequest {
   date: string;
   reason: string;
-  counterAccountId?: string;
+  gainAccountId?: string;
+  lossAccountId?: string;
   valuer?: string;
   valuerIndependent?: boolean;
   assets: Array<{ assetId: string; fairValue: number; residualValue?: number; usefulLifeMonths?: number }>;
@@ -180,7 +186,9 @@ export interface ClassRevaluationAssessment {
   date: string;
   assets: Array<{ id: string; number: string; name: string; assessment: EventAssessment }>;
   totals: { carryingBefore: number; fairValue: number; surplusChange: number; resultChange: number };
-  resultAccountRequired: boolean;
+  /** Whether an increase reverses a decrease in the result, and whether a decrease reaches it: each account is then required. */
+  gainAccountRequired: boolean;
+  lossAccountRequired: boolean;
 }
 
 /** How the class an asset belongs to is carried: cost when it belongs to none. */
@@ -298,7 +306,7 @@ export class FixedAssetEventsService {
     const assets = await this.classInRequest(manager, categoryId, request, organizationId, false);
     const assessed: ClassRevaluationAssessment['assets'] = [];
     for (const { asset, line } of assets) {
-      const assessment = await this.assess(manager, asset, classEvent(request, line), 'preview');
+      const assessment = await this.assess(manager, asset, classEvent(request, line, asset), 'preview');
       assessed.push({ id: asset.id, number: asset.number, name: asset.name, assessment: publicAssessment(assessment) });
     }
     return summariseClass(categoryId, toIsoDate(request.date), assessed);
@@ -313,7 +321,7 @@ export class FixedAssetEventsService {
       const assets = await this.classInRequest(manager, categoryId, request, organizationId, true);
       const ids: Array<{ assetId: string; eventId: string }> = [];
       for (const { asset, line } of assets) {
-        ids.push({ assetId: asset.id, eventId: await this.recordOn(manager, asset, classEvent(request, line), actorUserId) });
+        ids.push({ assetId: asset.id, eventId: await this.recordOn(manager, asset, classEvent(request, line, asset), actorUserId) });
       }
       return ids;
     });
@@ -1086,13 +1094,14 @@ const NARRATIVES = {
   },
 } as const satisfies Record<FixedAssetEventType, Record<string, string>>;
 
-/** One asset's line of a class revaluation, as an event of its own. */
-function classEvent(request: ClassRevaluationRequest, line: ClassRevaluationRequest['assets'][number]): RecordEventRequest {
+/** One asset's line of a class revaluation, as an event of its own: the result's account by its direction. */
+function classEvent(request: ClassRevaluationRequest, line: ClassRevaluationRequest['assets'][number], asset: FixedAsset): RecordEventRequest {
+  const increase = toCents(Number(line.fairValue)) >= toCents(carryingOf(asset));
   return {
     type: FixedAssetEventType.REVALUATION,
     date: request.date,
     reason: request.reason,
-    counterAccountId: request.counterAccountId,
+    counterAccountId: increase ? request.gainAccountId : request.lossAccountId,
     valuer: request.valuer,
     valuerIndependent: request.valuerIndependent,
     fairValue: line.fairValue,
@@ -1119,7 +1128,8 @@ function summariseClass(categoryId: string, date: string, assets: ClassRevaluati
       surplusChange: cents.surplusChange / 100 || 0,
       resultChange: cents.resultChange / 100 || 0,
     },
-    resultAccountRequired: assets.some(({ assessment }) => assessment.resultAccountRequired),
+    gainAccountRequired: assets.some(({ assessment }) => assessment.resultAccountRequired && assessment.resultChange > 0),
+    lossAccountRequired: assets.some(({ assessment }) => assessment.resultAccountRequired && assessment.resultChange < 0),
   };
 }
 

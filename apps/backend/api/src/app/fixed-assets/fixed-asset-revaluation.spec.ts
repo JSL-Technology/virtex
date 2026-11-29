@@ -491,7 +491,8 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       reason: 'QA tasación de bodegas',
       valuer: 'QA Tasadores',
       valuerIndependent: true,
-      counterAccountId: account['revaluationLoss'],
+      gainAccountId: account['revaluationGain'],
+      lossAccountId: account['revaluationLoss'],
       assets: [
         { assetId: north.id, fairValue: 18_000 },
         { assetId: south.id, fairValue: 25_000 },
@@ -513,11 +514,13 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     expect(await reload(north.id)).toMatchObject({ cost: 24_000, revaluedOn: null });
     const preview = await events.previewClass(warehouses.id, request, organizationId);
     expect(preview.totals).toEqual({ carryingBefore: 42_000, fairValue: 43_000, surplusChange: 3_000, resultChange: -2_000 });
-    expect(preview.resultAccountRequired).toBe(true);
+    // The south warehouse's decrease reaches the result; nothing reverses an earlier one.
+    expect(preview).toMatchObject({ gainAccountRequired: false, lossAccountRequired: true });
     const recorded = await events.revalueClass(warehouses.id, request, organizationId, ACTOR);
-    expect(recorded.map((event) => [event.surplusChange, event.resultChange])).toEqual([
-      [3_000, 0],
-      [0, -2_000],
+    // Each to the account its direction names: the decrease to the loss account, the increase to none.
+    expect(recorded.map((event) => [event.surplusChange, event.resultChange, event.counterAccountId])).toEqual([
+      [3_000, 0, null],
+      [0, -2_000, account['revaluationLoss']],
     ]);
     expect(await reload(north.id)).toMatchObject({ cost: 18_000, revaluationSurplus: 3_000, revaluedOn: '2026-10-05' });
     expect(await reload(south.id)).toMatchObject({ cost: 25_000, revaluationDeficit: 2_000 });

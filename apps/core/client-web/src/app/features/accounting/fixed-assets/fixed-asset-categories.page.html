@@ -38,6 +38,7 @@
           <th class="numeric">{{ 'fixed_assets.form.useful_life' | translate }}</th>
           <th>{{ 'fixed_assets.form.method' | translate }}</th>
           <th class="numeric">{{ 'fixed_assets.categories.residual' | translate }}</th>
+          <th>{{ 'fixed_assets.measurement.model' | translate }}</th>
           <th>{{ 'fixed_assets.tax_book.category' | translate }}</th>
           <th class="numeric">{{ 'fixed_assets.tax_book.rate' | translate }}</th>
           <th>{{ 'fixed_assets.categories.status' | translate }}</th>
@@ -51,6 +52,14 @@
             <td class="numeric">{{ row.usefulLifeMonths ? ('fixed_assets.document.months' | translate: { count: row.usefulLifeMonths }) : '—' }}</td>
             <td>{{ row.depreciationMethod ? ('fixed_assets.methods.' + row.depreciationMethod | translate) : '—' }}</td>
             <td class="numeric">{{ row.residualRate ? asPercent(row.residualRate) + ' %' : '—' }}</td>
+            <td>
+              {{ 'fixed_assets.measurement.models.' + (row.measurementModel ?? 'COST') | translate }}
+              @if (row.measurementModel === 'REVALUATION') {
+                <a *appHasPermission="'fixed_assets:manage'" class="field__note" [routerLink]="['/accounting/fixed-assets/categories', row.id, 'revaluation']">
+                  · {{ 'fixed_assets.class_revaluation.action' | translate }}
+                </a>
+              }
+            </td>
             <td>
               @if (row.taxCategoryCode) {
                 <span>{{ row.taxCategoryCode }}</span>

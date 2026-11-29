@@ -645,17 +645,29 @@
     "fixed_assets.events.subtitle": [
       "ADDITION",
       "IMPAIRMENT",
-      "IMPAIRMENT_REVERSAL"
+      "IMPAIRMENT_REVERSAL",
+      "REVALUATION"
     ],
     "fixed_assets.events.title": [
       "ADDITION",
       "IMPAIRMENT",
-      "IMPAIRMENT_REVERSAL"
+      "IMPAIRMENT_REVERSAL",
+      "REVALUATION"
     ],
     "fixed_assets.events.types": [
       "ADDITION",
       "IMPAIRMENT",
-      "IMPAIRMENT_REVERSAL"
+      "IMPAIRMENT_REVERSAL",
+      "REVALUATION"
+    ],
+    "fixed_assets.measurement.models": [
+      "COST",
+      "REVALUATION"
+    ],
+    "fixed_assets.measurement.transfers": [
+      "ON_USE",
+      "ON_DISPOSAL",
+      "NONE"
     ],
     "fixed_assets.methods": [
       "STRAIGHT_LINE",
@@ -673,7 +685,12 @@
       "COST",
       "ACCUMULATED",
       "IMPAIRMENT",
-      "BOTH"
+      "BOTH",
+      "SURPLUS"
+    ],
+    "fixed_assets.run.skip_reasons": [
+      "missing_accounts",
+      "missing_retained_earnings"
     ],
     "fixed_assets.runs.trigger": [
       "SCHEDULE",

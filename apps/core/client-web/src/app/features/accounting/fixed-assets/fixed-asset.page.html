@@ -91,6 +91,35 @@
             <dt>{{ 'fixed_assets.page.book_value' | translate }}</dt>
             <dd><vx-amount [value]="carrying()" /></dd>
           </div>
+          @if (revaluationModel() || doc.revaluedOn) {
+            <div>
+              <dt>{{ 'fixed_assets.measurement.model' | translate }}</dt>
+              <dd>
+                {{ 'fixed_assets.measurement.models.REVALUATION' | translate }}
+                @if (doc.revaluedOn) {
+                  · {{ 'fixed_assets.page.revalued_on' | translate: { date: (doc.revaluedOn | vxDate: 'date' : true) } }}
+                } @else {
+                  · {{ 'fixed_assets.page.not_revalued_yet' | translate }}
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'fixed_assets.page.revaluation_surplus' | translate }}</dt>
+              <dd><vx-amount [value]="doc.revaluationSurplus" /></dd>
+            </div>
+            @if (doc.revaluationDeficit > 0) {
+              <div>
+                <dt>{{ 'fixed_assets.page.revaluation_deficit' | translate }}</dt>
+                <dd><vx-amount [value]="doc.revaluationDeficit" /></dd>
+              </div>
+            }
+            @if (doc.disposalSurplusTransfer > 0) {
+              <div>
+                <dt>{{ 'fixed_assets.page.disposal_surplus_transfer' | translate }}</dt>
+                <dd><vx-amount [value]="doc.disposalSurplusTransfer" /></dd>
+              </div>
+            }
+          }
           <div>
             <dt>{{ 'fixed_assets.form.residual_value' | translate }}</dt>
             <dd><vx-amount [value]="doc.residualValue" /></dd>
@@ -166,6 +195,11 @@
                 {{ 'fixed_assets.events.record_reversal' | translate }}
               </a>
             }
+            @if (revaluationModel()) {
+              <a class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'REVALUATION' }">
+                {{ 'fixed_assets.events.record_revaluation' | translate }}
+              </a>
+            }
           </div>
         }
         @if (events().length === 0) {
@@ -194,11 +228,17 @@
                       @if (event.recoverableAmount !== null) {
                         <br /><small>{{ 'fixed_assets.events.recoverable_short' | translate: ({ amount: event.recoverableAmount } | vxParams) }}</small>
                       }
+                      @if (event.fairValue !== null) {
+                        <br /><small>{{ 'fixed_assets.events.fair_value_short' | translate: ({ amount: event.fairValue } | vxParams) }}</small>
+                      }
+                      @if (event.type !== 'ADDITION' && event.surplusChange !== 0) {
+                        <br /><small>{{ 'fixed_assets.events.split_short' | translate: ({ surplusAmount: event.surplusChange, resultAmount: event.resultChange } | vxParams) }}</small>
+                      }
                       @if (event.lifeExtensionMonths > 0) {
                         <br /><small>{{ 'fixed_assets.events.extended_by' | translate: { count: event.lifeExtensionMonths } }}</small>
                       }
                     </td>
-                    <td class="numeric"><vx-amount [value]="event.amount" /></td>
+                    <td class="numeric"><vx-amount [value]="event.type === 'REVALUATION' ? event.surplusChange + event.resultChange : event.amount" /></td>
                     <td class="numeric"><vx-amount [value]="event.carryingAfter" /></td>
                     <td>
                       @if (entryLink(event.journalEntryId); as link) {

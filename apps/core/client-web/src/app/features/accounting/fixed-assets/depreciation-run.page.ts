@@ -52,6 +52,8 @@ export class DepreciationRunPage implements OnInit {
   readonly rows = computed(() => this.preview()?.assets ?? []);
   /** What the tax books are due: recorded by the run, posted nowhere (FINB-16). */
   readonly taxRows = computed(() => this.preview()?.tax?.assets ?? []);
+  /** A revalued asset's months realize its surplus to retained earnings (IAS 16.41): the column shows when any does. */
+  readonly realizesSurplus = computed(() => (this.preview()?.surplusTransfer ?? 0) > 0);
   /** Why the month on screen cannot be posted yet — it has not ended — or null. */
   readonly notPostable = computed(() => {
     const preview = this.preview();

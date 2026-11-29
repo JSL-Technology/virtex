@@ -397,6 +397,16 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       entityKeyFn: (p) => `contabilidad:fixed-asset-category:${p['id']}`,
       load: () => import('../../../features/accounting/fixed-assets/fixed-asset-category-form.page').then((m) => m.FixedAssetCategoryFormPage),
     },
+    // A class carried at fair value, revalued whole on one day (IAS 16.36).
+    {
+      path: 'fixed-assets/categories/:id/revaluation',
+      kind: WindowKind.DRAFT,
+      permission: 'fixed_assets:manage',
+      titleKey: 'page_titles.fixed_asset_class_revaluation',
+      icon: 'Scale',
+      entityKeyFn: (p) => `contabilidad:fixed-asset-category:${p['id']}:revaluation`,
+      load: () => import('../../../features/accounting/fixed-assets/fixed-asset-class-revaluation.page').then((m) => m.FixedAssetClassRevaluationPage),
+    },
     // The register against the ledger (FINB-15): what each account holds in each, and why not alike.
     {
       path: 'fixed-assets/reconciliation',

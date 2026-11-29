@@ -116,6 +116,15 @@
                      [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
                      placeholderKey="fixed_assets.form.company_default" />
         </label>
+        <label class="field field--wide" for="fa-impairment-account">
+          <span>{{ 'fixed_assets.form.impairment_account' | translate }}</span>
+          <vx-select inputId="fa-impairment-account" formControlName="impairmentAccountId" [search]="searchAccumulatedAccounts"
+                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                     placeholderKey="fixed_assets.form.impairment_account_default" />
+          @if (impairmentLocked()) {
+            <small class="form-hint">{{ 'fixed_assets.form.impairment_account_locked_hint' | translate }}</small>
+          }
+        </label>
       </div>
     </section>
 

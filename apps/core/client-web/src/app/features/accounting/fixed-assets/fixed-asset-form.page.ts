@@ -138,6 +138,8 @@ export class FixedAssetFormPage implements OnInit {
     assetAccountId: ['', [Validators.required]],
     accumulatedDepreciationAccountId: ['', [Validators.required]],
     depreciationExpenseAccountId: [null as string | null],
+    /** Empty: impairments are credited to the accumulated depreciation account (FINB-16). */
+    impairmentAccountId: [null as string | null],
     migrated: [false],
     openingAccumulatedDepreciation: [0 as number | null, [Validators.min(0)]],
     openingDepreciatedThrough: [''],
@@ -181,6 +183,8 @@ export class FixedAssetFormPage implements OnInit {
 
   /** Its tax book has charged a month: its basis, opening and convention are fixed. */
   readonly taxBookLocked = computed(() => (this.current()?.taxBook?.chargedMonths ?? 0) > 0);
+  /** An impaired asset keeps the account its impairment stands on: its disposal debits it there. */
+  readonly impairmentLocked = computed(() => (this.current()?.accumulatedImpairment ?? 0) > 0);
 
   private readonly method = toSignal(
     this.form.controls.depreciationMethod.valueChanges.pipe(startWith(this.form.controls.depreciationMethod.value)),
@@ -287,6 +291,7 @@ export class FixedAssetFormPage implements OnInit {
       assetAccountId: raw.assetAccountId as string,
       accumulatedDepreciationAccountId: raw.accumulatedDepreciationAccountId as string,
       depreciationExpenseAccountId: raw.depreciationExpenseAccountId || null,
+      impairmentAccountId: raw.impairmentAccountId || null,
       openingAccumulatedDepreciation: raw.migrated ? round2(Number(raw.openingAccumulatedDepreciation) || 0) : 0,
       ...(raw.migrated && raw.openingDepreciatedThrough ? { openingDepreciatedThrough: raw.openingDepreciatedThrough } : {}),
     };
@@ -396,6 +401,7 @@ export class FixedAssetFormPage implements OnInit {
       ...(category.assetAccountId ? { assetAccountId: category.assetAccountId } : {}),
       ...(category.accumulatedDepreciationAccountId ? { accumulatedDepreciationAccountId: category.accumulatedDepreciationAccountId } : {}),
       ...(category.depreciationExpenseAccountId ? { depreciationExpenseAccountId: category.depreciationExpenseAccountId } : {}),
+      ...(category.impairmentAccountId ? { impairmentAccountId: category.impairmentAccountId } : {}),
     });
     this.form.patchValue({
       keepTaxBook: Boolean(category.taxMethod),
@@ -444,6 +450,7 @@ export class FixedAssetFormPage implements OnInit {
       assetAccountId: asset.assetAccountId ?? '',
       accumulatedDepreciationAccountId: asset.accumulatedDepreciationAccountId ?? '',
       depreciationExpenseAccountId: asset.depreciationExpenseAccountId,
+      impairmentAccountId: asset.impairmentAccountId ?? null,
       migrated,
       openingAccumulatedDepreciation: asset.openingAccumulatedDepreciation,
       // Before any run here, `depreciatedThrough` is still the month the opening balance covers.
@@ -467,6 +474,8 @@ export class FixedAssetFormPage implements OnInit {
       if (this.taxBookLocked()) control.disable({ emitEvent: false });
       else control.enable({ emitEvent: false });
     }
+    if (this.impairmentLocked()) this.form.controls.impairmentAccountId.disable({ emitEvent: false });
+    else this.form.controls.impairmentAccountId.enable({ emitEvent: false });
   }
 
   private validate(): boolean {

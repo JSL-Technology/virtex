@@ -167,6 +167,16 @@ export function accumulatedDepreciationAccounts(accounts: readonly Account[]): A
   );
 }
 
+/**
+ * Where a class's revaluation surplus accumulates (IAS 16.39): an equity account no process owns —
+ * not retained earnings, where the realized surplus goes, nor the year's result.
+ */
+export function revaluationSurplusAccounts(accounts: readonly Account[]): Account[] {
+  return accounts.filter(
+    (account) => postable(account) && account.type === 'EQUITY' && account.category !== 'RETAINED_EARNINGS' && !account.systemRole,
+  );
+}
+
 /** Where each month's depreciation is charged: an expense account. */
 export function depreciationExpenseAccounts(accounts: readonly Account[]): Account[] {
   return accounts.filter(

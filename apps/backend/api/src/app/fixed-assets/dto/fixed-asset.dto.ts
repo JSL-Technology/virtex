@@ -480,10 +480,15 @@ export class ClassRevaluationDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   reason: string;
 
-  /** The result's account, for the assets whose change the result takes a part of. */
+  /** Income: where an increase reverses in the result a decrease it took before (IAS 16.39). */
   @IsUUID()
   @IsOptional()
-  counterAccountId?: string;
+  gainAccountId?: string;
+
+  /** Expense: where a decrease beyond the asset's surplus goes (IAS 16.40). */
+  @IsUUID()
+  @IsOptional()
+  lossAccountId?: string;
 
   @IsString()
   @MaxLength(200, { message: 'validation.constraints.max_length|{"max":200}' })
