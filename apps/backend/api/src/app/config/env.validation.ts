@@ -1,6 +1,7 @@
 import * as Joi from 'joi';
 import * as crypto from 'crypto';
 import { parseExternalEffects } from './external-effects';
+import { parseProductUrls } from './product-deployments';
 
 /**
  * Startup validation for the process environment.
@@ -302,8 +303,18 @@ export const envValidation = Joi.object({
   WEBAUTHN_RP_ID: devDefault('localhost', Joi.string().hostname()),
 
   // Where the client lives. Every emailed link and OAuth redirect is built from it. Defaulted to
-  // the Angular dev server in development so a local run needs no configuration at all.
+  // the Angular dev server in development so a local run needs no configuration at all. It is also
+  // where this cell serves the ERP (`config/product-deployments.ts`).
   FRONTEND_URL: devDefault('http://localhost:4200', Joi.string().uri()),
+  // The cell this deployment is (ADR-0011): its code in `control_plane.cells`, checked at boot.
+  // There is one cell today.
+  CELL_CODE: Joi.string().pattern(/^[a-z0-9][a-z0-9-]*$/).default('primary'),
+  // The products this cell serves besides the ERP, and where: a JSON object from product code to
+  // address, e.g. {"retail":"https://retail.example.com"}. Unset, it serves only the ERP.
+  PRODUCT_URLS: Joi.string().optional().custom((value: string | undefined) => {
+    parseProductUrls(value); // throws with the reason
+    return value;
+  }),
   // Comma-separated. In development: the ERP (4200) and the point of sale (4300), each its own app.
   CORS_ORIGIN: devDefault('http://localhost:4200,http://localhost:4300'),
   API_PREFIX: Joi.string().optional().default('api/v1'),

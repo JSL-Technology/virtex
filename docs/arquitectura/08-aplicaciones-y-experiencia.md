@@ -64,6 +64,19 @@ para la empresa** y **disponible** en su región (innegociable 8):
 `verify:advertised-products` impide URLs de producto codificadas en el código de las aplicaciones:
 el catálogo es la única fuente.
 
+**Estado (1.4a).** El catálogo existe:
+
+| Pieza | Dónde |
+|---|---|
+| Códigos | `PRODUCT_CODES`, en `@virtex/shared/types` |
+| Nombres y descripciones | `catalog.products.<código>.*` |
+| Ciclo de vida | `control_plane.products`: `erp` en `ga`, `retail` en `preview`, el resto en `planned` |
+| Módulos de cada producto | `PRODUCT_DEFINITIONS` |
+| Despliegue | La configuración de cada celda: `CELL_CODE`; el ERP en `FRONTEND_URL`; los demás productos en `PRODUCT_URLS` |
+
+El arranque comprueba que las tres fuentes coinciden. Las localizaciones requeridas y la API que
+ofrece a cada empresa lo desplegado, habilitado y disponible llegan con la entrega 1.4c.
+
 ## 4. VIRTEX Retail: lo que la experiencia exige
 
 | Requisito | Criterio |

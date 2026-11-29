@@ -179,6 +179,7 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
 
   // El plano de control (ADR-0011): infraestructura, no datos de ninguna empresa.
   { table: 'control_plane.cells', why: 'Las celdas de despliegue y su capacidad; las lee la colocación de cada empresa nueva.' },
+  { table: 'control_plane.products', why: 'El catálogo de productos y su ciclo de vida (ADR-0014), igual para todos los clientes; solo lectura para la aplicación.' },
 
   // Fontanería.
   { table: 'migrations', why: 'Registro de migraciones de TypeORM.' },

@@ -1,0 +1,50 @@
+{
+  "catalog.products.erp.description": {
+    "es": "Contabilidad, ventas, compras, inventario, nómina e informes de cada empresa, con su punto de venta.",
+    "en": "Accounting, sales, purchasing, inventory, payroll and reports for each company, with its point of sale.",
+    "pt": "Contabilidade, vendas, compras, estoque, folha de pagamento e relatórios de cada empresa, com seu ponto de venda."
+  },
+  "catalog.products.erp.name": {
+    "literal": "VIRTEX ERP"
+  },
+  "catalog.products.factory.description": {
+    "es": "Manufactura y planificación de la producción.",
+    "en": "Manufacturing and production planning.",
+    "pt": "Manufatura e planejamento da produção."
+  },
+  "catalog.products.factory.name": {
+    "literal": "VIRTEX Factory"
+  },
+  "catalog.products.food.description": {
+    "es": "Restaurantes y servicios de comida.",
+    "en": "Restaurants and food service.",
+    "pt": "Restaurantes e serviços de alimentação."
+  },
+  "catalog.products.food.name": {
+    "literal": "VIRTEX Food"
+  },
+  "catalog.products.health.description": {
+    "es": "Clínicas y servicios de salud.",
+    "en": "Clinics and health services.",
+    "pt": "Clínicas e serviços de saúde."
+  },
+  "catalog.products.health.name": {
+    "literal": "VIRTEX Health"
+  },
+  "catalog.products.retail.description": {
+    "es": "Tiendas y cadenas: caja rápida que funciona sin conexión, promociones e inventario por sucursal.",
+    "en": "Stores and chains: a fast checkout that works offline, promotions and inventory per branch.",
+    "pt": "Lojas e redes: caixa rápido que funciona sem conexão, promoções e estoque por filial."
+  },
+  "catalog.products.retail.name": {
+    "literal": "VIRTEX Retail"
+  },
+  "catalog.products.trade.description": {
+    "es": "Distribución y comercio mayorista.",
+    "en": "Distribution and wholesale.",
+    "pt": "Distribuição e atacado."
+  },
+  "catalog.products.trade.name": {
+    "literal": "VIRTEX Trade"
+  }
+}

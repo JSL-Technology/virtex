@@ -28,7 +28,18 @@ en su propio terreno.
 ## Estado en el código
 
 `client-web` (ERP completo), `pos` y `desktop`. El lanzador que anunciaba seis productos
-inexistentes se eliminó (PLAT-01). No hay catálogo de productos todavía.
+inexistentes se eliminó (PLAT-01).
+
+El catálogo existe desde la entrega 1.4a:
+
+- los códigos de producto, compartidos (`PRODUCT_CODES`);
+- el ciclo de vida, en `control_plane.products`;
+- los módulos de cada producto (`PRODUCT_DEFINITIONS`);
+- lo que despliega cada celda, en su configuración (`CELL_CODE`, `FRONTEND_URL`, `PRODUCT_URLS`),
+  comprobado al arrancar.
+
+Falta la API que lo ofrece a la empresa —solo lo desplegado, habilitado y disponible— (1.4c) y el
+lanzador del Workspace (1.3).
 
 ## Cómo se verifica
 

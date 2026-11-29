@@ -448,6 +448,20 @@
       "incomplete_expired",
       "paused"
     ],
+    "catalog.products": [
+      "erp.name",
+      "erp.description",
+      "retail.name",
+      "retail.description",
+      "trade.name",
+      "trade.description",
+      "food.name",
+      "food.description",
+      "factory.name",
+      "factory.description",
+      "health.name",
+      "health.description"
+    ],
     "collections.action": [
       "call",
       "firm_reminder",

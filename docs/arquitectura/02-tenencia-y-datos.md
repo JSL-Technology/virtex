@@ -150,6 +150,27 @@ disponibilidad; ADR-0014), `subscriptions` (organización × producto × plan ×
 empresa y la consulta el guard de licencias en cada petición; el cliente oculta lo que no está
 habilitado, pero **el servidor es quien niega**.
 
+**Estado (entrega 1.4).**
+
+| Paso | Estado |
+|---|---|
+| 1.4a · El catálogo | **Hecho** ([08 §3](08-aplicaciones-y-experiencia.md)) |
+| 1.4b · M4: suscripciones y habilitaciones | Pendiente |
+| 1.4c · M5: lectores y guard de producto | Pendiente |
+| 1.4d · El cliente oculta lo no habilitado | Pendiente |
+| 1.4e · M6: retirar las columnas de suscripción | Pendiente |
+
+Lo hecho en el paso 1.4a:
+
+- **Los productos**, en `@virtex/shared/types` (`PRODUCT_CODES`, compartidos por el cliente y el
+  servidor): `erp`, la suite de hoy; `retail` en preview; trade, food, factory y health planificados.
+- **Su ciclo de vida**, en `control_plane.products`.
+- **Sus módulos**, en `PRODUCT_DEFINITIONS`, comprobados contra los de `verify:boundaries`.
+- **Lo que cada celda despliega**, en su configuración: `CELL_CODE`, el ERP en `FRONTEND_URL` y los
+  demás productos en `PRODUCT_URLS`.
+- **El arranque** se niega a servir si el código, la configuración y el plano de control no
+  coinciden.
+
 ## 7. Contexto de una petición
 
 Toda decisión de autorización recibe el mismo contexto (ADR-0007):

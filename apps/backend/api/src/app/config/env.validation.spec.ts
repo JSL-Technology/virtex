@@ -374,4 +374,19 @@ describe('environment validation', () => {
       expect(value.REDIS_PORT).toBe(6380);
     });
   });
+
+  describe('the cell and what it deploys (ADR-0011, ADR-0014)', () => {
+    it('is the one cell there is unless told otherwise, and takes only a cell code', () => {
+      expect(check(productionEnv()).value.CELL_CODE).toBe('primary');
+      expect(check({ ...productionEnv(), CELL_CODE: 'mx-pool-2' }).error).toBeUndefined();
+      expect(check({ ...productionEnv(), CELL_CODE: 'Primary Cell' }).error?.details.map((d) => d.context?.key)).toContain('CELL_CODE');
+    });
+
+    it('takes the products the cell serves besides the ERP, and refuses what is not one', () => {
+      expect(check({ ...productionEnv(), PRODUCT_URLS: '{"retail":"https://retail.example.com"}' }).error).toBeUndefined();
+      for (const wrong of ['retail=https://x', '["retail"]', '{"shop":"https://x"}', '{"erp":"https://x"}', '{"retail":"ftp://x"}']) {
+        expect(check({ ...productionEnv(), PRODUCT_URLS: wrong }).error).toBeDefined();
+      }
+    });
+  });
 });
