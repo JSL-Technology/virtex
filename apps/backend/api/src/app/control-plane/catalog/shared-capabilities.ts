@@ -39,6 +39,11 @@ export const SHARED_CAPABILITY_CODES = [
   'project-costing',
   'field-mobility',
   'sensitive-data-protection',
+  'delegated-access',
+  'document-management',
+  'electronic-signature',
+  'review-signoff',
+  'obligations-calendar',
 ] as const;
 
 export type SharedCapabilityCode = (typeof SHARED_CAPABILITY_CODES)[number];
@@ -139,4 +144,29 @@ export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCa
   // Health data is a special category: encrypted by field under keys of the tenant, every read
   // audited, emergency access recorded. Row-level isolation exists; none of this does.
   'sensitive-data-protection': { code: 'sensitive-data-protection', owner: 'plataforma', status: 'missing', evidence: [] },
+  // A firm acting in the company of a client by an explicit grant: scoped by module and action,
+  // with a validity, revocable by either side, every access audited in the client's company, and
+  // only for the members assigned to that client (ADR-0029). Membership is all there is today, and
+  // it grants everything or nothing.
+  'delegated-access': { code: 'delegated-access', owner: 'identidad', status: 'missing', evidence: [] },
+  // Folders and files per company, and documents that arrive by e-mail. Missing: versions,
+  // retention by document type and country, and asking a client for a document and tracking it.
+  'document-management': {
+    code: 'document-management',
+    owner: 'configuracion',
+    status: 'partial',
+    evidence: [`${API}/documents/documents.service.ts`, `${API}/inbound-mail/inbound-mail.service.ts`],
+  },
+  'electronic-signature': { code: 'electronic-signature', owner: 'plataforma', status: 'missing', evidence: [] },
+  // Approval policies with their steps exist. Missing: a deliverable prepared, reviewed and approved
+  // by three different people as a rule the system keeps, its checklist, and the trail of each review.
+  'review-signoff': { code: 'review-signoff', owner: 'configuracion', status: 'partial', evidence: [`${API}/workflows/workflows.service.ts`] },
+  // A return filed with the authority keeps its acknowledgement. Missing: the due date of every
+  // obligation by market and by company, and the calendar that brings them together.
+  'obligations-calendar': {
+    code: 'obligations-calendar',
+    owner: 'ventas',
+    status: 'partial',
+    evidence: [`${API}/compliance/fiscal-report-filings.service.ts`],
+  },
 };

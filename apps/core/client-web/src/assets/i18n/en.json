@@ -2226,6 +2226,8 @@
   "budgets.variance.total": "Total",
   "budgets.variance.unfavourable": "Unfavourable",
   "budgets.within_budget": "Within budget.",
+  "catalog.products.accounting.description": "Accounting and tax advisory firms: their clients, engagements, tasks, hours and fees, and the books, taxes and payroll of the companies that authorize them.",
+  "catalog.products.accounting.name": "VIRTEX Accounting",
   "catalog.products.agro.description": "Agriculture: farms and plots, seasons and harvests, traceable inputs and field work.",
   "catalog.products.agro.name": "VIRTEX Agro",
   "catalog.products.auto.description": "Workshops and dealers: vehicles, appointments, repair orders, parts and warranties.",

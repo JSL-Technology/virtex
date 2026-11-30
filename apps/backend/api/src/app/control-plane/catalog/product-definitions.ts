@@ -30,7 +30,7 @@ const FOUNDATION: readonly PlatformModule[] = ['plataforma', 'identidad', 'confi
 export const PRODUCT_DEFINITIONS: Readonly<Record<ProductCode, ProductDefinition>> = {
   // The suite as it is sold today: every module, the point of sale included.
   erp: { code: 'erp', modules: ALL_BUSINESS_MODULES, requires: [] },
-  // Stores and chains (fase 3): a fast till that keeps selling offline, promotions, stock per branch.
+  // Stores and chains (fase 3, ADR-0027): a fast till that keeps selling offline, promotions, stock per branch.
   retail: {
     code: 'retail',
     modules: [...FOUNDATION, 'ventas', 'inventario', 'reportes'],
@@ -46,13 +46,13 @@ export const PRODUCT_DEFINITIONS: Readonly<Record<ProductCode, ProductDefinition
       'warehouse-management',
     ],
   },
-  // Distributors and wholesalers (fase 4): routes, sellers in the field, volume prices, credit.
+  // Distributors and wholesalers (placeholder, ADR-0027): routes, sellers in the field, volume prices, credit.
   trade: {
     code: 'trade',
     modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'reportes'],
     requires: ['price-lists', 'promotions', 'warehouse-management', 'inventory-traceability', 'electronic-invoicing', 'field-mobility'],
   },
-  // Restaurants (fase 5): tables, orders to the kitchen, recipes and their cost, delivery.
+  // Restaurants (fase 5, ADR-0027): tables, orders to the kitchen, recipes and their cost, delivery.
   food: {
     code: 'food',
     modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'reportes'],
@@ -67,7 +67,7 @@ export const PRODUCT_DEFINITIONS: Readonly<Record<ProductCode, ProductDefinition
       'electronic-invoicing',
     ],
   },
-  // Manufacturing (fase 6): planning, the floor, quality and the cost of what is in process.
+  // Manufacturing (placeholder): planning, the floor, quality and the cost of what is in process.
   factory: {
     code: 'factory',
     modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'reportes'],
@@ -80,37 +80,37 @@ export const PRODUCT_DEFINITIONS: Readonly<Record<ProductCode, ProductDefinition
       'operational-assets',
     ],
   },
-  // Construction (fase 6): works, budgets by item, progress certificates, subcontracts, equipment.
+  // Construction (placeholder): works, budgets by item, progress certificates, subcontracts, equipment.
   build: {
     code: 'build',
     modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'rrhh', 'reportes'],
     requires: ['project-costing', 'operational-assets', 'warehouse-management', 'electronic-invoicing'],
   },
-  // Real estate (fase 6): properties and units, leases and their recurring billing, maintenance.
+  // Real estate (fase 6, ADR-0027): properties and units, leases and their recurring billing, maintenance.
   estate: {
     code: 'estate',
     modules: [...FOUNDATION, 'ventas', 'reportes'],
     requires: ['recurring-billing', 'customer-portal', 'work-orders', 'scheduling', 'party-roles', 'electronic-invoicing'],
   },
-  // Hospitality (fase 6): rooms, rates and availability, reservations, the guest's folio.
+  // Hospitality (placeholder): rooms, rates and availability, reservations, the guest's folio.
   stay: {
     code: 'stay',
     modules: [...FOUNDATION, 'ventas', 'inventario', 'reportes'],
     requires: ['scheduling', 'point-of-sale', 'party-roles', 'customer-portal', 'electronic-invoicing'],
   },
-  // Transport and logistics (fase 6): shipments, dispatch, the fleet and its drivers, proof of delivery.
+  // Transport and logistics (placeholder): shipments, dispatch, the fleet and its drivers, proof of delivery.
   logistics: {
     code: 'logistics',
     modules: [...FOUNDATION, 'ventas', 'inventario', 'rrhh', 'reportes'],
     requires: ['warehouse-management', 'operational-assets', 'scheduling', 'field-mobility', 'electronic-invoicing'],
   },
-  // Workshops and dealers (fase 6): vehicles by VIN, appointments, repair orders, parts, warranties.
+  // Workshops and dealers (placeholder): vehicles by VIN, appointments, repair orders, parts, warranties.
   auto: {
     code: 'auto',
     modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'reportes'],
     requires: ['work-orders', 'scheduling', 'inventory-traceability', 'customer-portal', 'electronic-invoicing'],
   },
-  // Clinics and practices (fase 6): patients, appointments, the clinical record, insurers' billing.
+  // Clinics and practices (placeholder): patients, appointments, the clinical record, insurers' billing.
   health: {
     code: 'health',
     modules: [...FOUNDATION, 'ventas', 'inventario', 'reportes'],
@@ -123,13 +123,13 @@ export const PRODUCT_DEFINITIONS: Readonly<Record<ProductCode, ProductDefinition
       'sensitive-data-protection',
     ],
   },
-  // Agriculture (fase 6): farms and plots, campaigns and harvests, traceable inputs, day labour.
+  // Agriculture (placeholder): farms and plots, campaigns and harvests, traceable inputs, day labour.
   agro: {
     code: 'agro',
     modules: [...FOUNDATION, 'ventas', 'compras', 'inventario', 'rrhh', 'reportes'],
     requires: ['inventory-traceability', 'project-costing', 'operational-assets', 'field-mobility', 'warehouse-management'],
   },
-  // Pharmacies and pharmaceutical distribution (fase 6): lots and expiry by law, controlled
+  // Pharmacies and pharmaceutical distribution (fase 4, ADR-0027): lots and expiry by law, controlled
   // substances, prescriptions, recalls.
   pharma: {
     code: 'pharma',
@@ -144,6 +144,23 @@ export const PRODUCT_DEFINITIONS: Readonly<Record<ProductCode, ProductDefinition
       'electronic-invoicing',
       // A prescription is health data about the person it names.
       'sensitive-data-protection',
+    ],
+  },
+  // Accounting firms (ADR-0029): their own practice — clients, engagements, work, fees — and the
+  // books, taxes and payroll of the companies their clients authorize them to keep.
+  accounting: {
+    code: 'accounting',
+    modules: [...FOUNDATION, 'ventas', 'compras', 'rrhh', 'reportes', 'inteligencia'],
+    requires: [
+      'delegated-access',
+      'document-management',
+      'electronic-signature',
+      'review-signoff',
+      'obligations-calendar',
+      'recurring-billing',
+      'project-costing',
+      'customer-portal',
+      'electronic-invoicing',
     ],
   },
 };

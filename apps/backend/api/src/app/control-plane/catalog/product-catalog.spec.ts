@@ -37,7 +37,8 @@ describe('product catalogue', () => {
 
   it('makes every product but the suite a vertical, each on the foundation and needing something of its industry', () => {
     expect([...VERTICAL_PRODUCT_CODES]).toEqual(PRODUCT_CODES.filter((code) => code !== 'erp'));
-    expect(VERTICAL_PRODUCT_CODES).toHaveLength(12);
+    // The twelve of the proposal (ADR-0025) and Accounting, for accounting firms (ADR-0029).
+    expect(VERTICAL_PRODUCT_CODES).toHaveLength(13);
     for (const code of VERTICAL_PRODUCT_CODES) {
       const { modules, requires } = PRODUCT_DEFINITIONS[code];
       expect(modules).toEqual(expect.arrayContaining(['plataforma', 'identidad', 'configuracion', 'contabilidad', 'finanzas']));

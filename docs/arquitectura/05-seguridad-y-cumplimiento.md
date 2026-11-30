@@ -20,6 +20,8 @@ recurso (NIST SP 800-207 y SP 1800-35).
 | Identidades de servicio | Rol de base propio para el motor de IA; servidor OAuth con PKCE para MCP | Credenciales de cliente OAuth por integración, sin cuentas humanas compartidas |
 | Acceso privilegiado controlado | Roles de plataforma (`platform:`), suplantación con autor original registrado y rotación (`impersonation.service.ts`) | Acceso de soporte solo con consentimiento del cliente, con caducidad, motivo y registro |
 | Separación de funciones | Delegación: nadie concede un permiso que no tiene (`verify:role-assignment`) | Reglas de incompatibilidad declaradas (quien registra un pago no lo aprueba) evaluadas al asignar y al ejecutar |
+| Estado del tenant y del cliente | `CompanyPlacementGuard`: un tenant o un cliente suspendido o cerrado responde 403, uno en mudanza 503; la aplicación solo puede leer ese estado (`GRANT SELECT`), y los trabajos programados obedecen la misma regla (`verify:control-plane-access`, como dueño y como `virtex_app`) | Igual, con el plano de control global y su operador |
+| Acceso de un tercero a la empresa de un cliente | — | Acceso delegado ([ADR-0029](adr/0029-virtex-accounting.md)): concesión explícita del cliente, acotada por módulo y acción, con vigencia, revocable, solo para los asignados, y cada acceso auditado en la empresa del cliente. Nunca una pertenencia plena |
 
 El IdP **autentica**; VIRTEX **decide** qué puede hacer cada usuario en cada organización. Tener una
 cuenta no da ningún permiso.

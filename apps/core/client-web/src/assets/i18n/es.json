@@ -2226,6 +2226,8 @@
   "budgets.variance.total": "Total",
   "budgets.variance.unfavourable": "Desfavorable",
   "budgets.within_budget": "Dentro del presupuesto.",
+  "catalog.products.accounting.description": "Firmas contables y de asesoría fiscal: sus clientes, contratos de servicio, tareas, horas y honorarios, y la contabilidad, los impuestos y las nóminas de las empresas que les autorizan.",
+  "catalog.products.accounting.name": "VIRTEX Accounting",
   "catalog.products.agro.description": "Agricultura: fincas y parcelas, campañas y cosechas, insumos trazables y labores de campo.",
   "catalog.products.agro.name": "VIRTEX Agro",
   "catalog.products.auto.description": "Talleres y concesionarios: vehículos, citas, órdenes de reparación, repuestos y garantías.",

@@ -11,10 +11,14 @@ import { composeKey } from '../i18n/key.contract';
  *
  * - `erp` is the general-purpose suite customers use today: the books, sales, purchasing, inventory,
  *   payroll, reports, and the point of sale that ships with it.
- * - The other twelve are the vertical products (docs/arquitectura/15, ADR-0025), in the order the
- *   roadmap builds them (ADR-0019): Retail first — in preview until its own application exists,
- *   when the point of sale moves to it — then Trade and Food, then the rest. A planned product is
- *   named so plans and contracts can refer to it, and no screen shows it.
+ * - The other thirteen are the vertical products (docs/arquitectura/15, ADR-0025).
+ *   - Retail, Pharma, Food and Estate are built first, in that order (ADR-0027). Retail stays in
+ *     preview until its own application exists, when the point of sale moves to it.
+ *   - Accounting, for accounting firms, comes next (ADR-0029).
+ *   - The other eight are placeholders.
+ *
+ *   A planned product is named so plans and contracts can refer to it, and no screen shows it.
+ *   New codes go at the end: the order is the catalogue's.
  */
 export const PRODUCT_CODES = [
   'erp',
@@ -30,6 +34,7 @@ export const PRODUCT_CODES = [
   'health',
   'agro',
   'pharma',
+  'accounting',
 ] as const;
 
 export type ProductCode = (typeof PRODUCT_CODES)[number];

@@ -474,7 +474,9 @@
       "agro.name",
       "agro.description",
       "pharma.name",
-      "pharma.description"
+      "pharma.description",
+      "accounting.name",
+      "accounting.description"
     ],
     "collections.action": [
       "call",

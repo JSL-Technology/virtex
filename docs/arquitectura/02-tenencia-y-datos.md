@@ -138,6 +138,20 @@ Hoy el primer nivel tiene dos fuentes:
 `verify:tenancy-migration` prueba T6: hacer propietaria del grupo a una contadora de la matriz no
 le añade un solo permiso en ninguna empresa.
 
+**Un cuarto camino, de destino: el acceso delegado** ([ADR-0029](adr/0029-virtex-accounting.md)).
+Una firma contable que lleva los libros de sus clientes no es miembro de sus empresas. Actúa en ellas
+por una concesión, que es:
+- explícita: la otorga el cliente, o la acepta si la propone la firma;
+- acotada por módulo y por acción;
+- con vigencia, y revocable por cualquiera de los dos;
+- solo para los miembros de la firma asignados a ese cliente.
+
+Cada acceso queda auditado en la empresa del cliente. La petición actúa con el contexto de la
+empresa del cliente, así que su aislamiento por filas no cambia. Lo que cambia es quién puede pedirlo
+y con qué alcance. `ActiveTenantGuard` lo resolverá como una vía de pertenencia más, y
+`ProductAccessGuard` lo licenciará por la suscripción de la firma. Administrar a un cliente nunca da
+acceso a otro.
+
 ## 6. Licencias
 
 | Hoy | Destino |
@@ -252,7 +266,7 @@ Lo hecho en el paso 1.4c (M5):
   mudanza no recibe una escritura que la copia no vería. La regla es una sola (`availabilityOf`, en
   `shared/tenancy/placement.ts`), para la petición y para el trabajo, y lo que queda fuera se
   informa una vez por corrida. Los trabajos por evento de una empresa concreta (`runAsTenantJob`)
-  siguen: la mudanza entre celdas, cuando exista (fase 7), deberá vaciar su cola antes de
+  siguen: la mudanza entre celdas, cuando exista (fase 8), deberá vaciar su cola antes de
   congelar el tenant.
 - **La sesión lo dice**: cada empresa trae sus productos (`products`, con si están en servicio) y
   su disponibilidad (`availability`, con el motivo), y el lanzador pide `GET /api/v1/catalog/products`

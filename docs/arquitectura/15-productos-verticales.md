@@ -1,28 +1,30 @@
 # 15 · Productos verticales
 
-Decisión: [ADR-0025](adr/0025-marco-de-producto-vertical.md). Capa 3 de la propuesta: los doce
-productos que dan a cada industria su operación completa —Retail, Trade, Food, Factory, Build,
-Estate, Stay, Logistics, Auto, Health, Agro y Pharma— sobre la plataforma (capa 1) y las
-capacidades de negocio compartidas (capa 2). Relacionados: [ADR-0014](adr/0014-aplicaciones-por-vertical.md)
+Decisión: [ADR-0025](adr/0025-marco-de-producto-vertical.md). Capa 3 de la propuesta: los productos
+que dan a cada industria su operación completa sobre la plataforma (capa 1) y las capacidades de
+negocio compartidas (capa 2). Son trece:
+- los doce de la propuesta: Retail, Trade, Food, Factory, Build, Estate, Stay, Logistics, Auto,
+  Health, Agro y Pharma;
+- VIRTEX Accounting, para firmas contables ([ADR-0029](adr/0029-virtex-accounting.md)). Relacionados: [ADR-0014](adr/0014-aplicaciones-por-vertical.md)
 (una aplicación por vertical), [ADR-0027](adr/0027-prioridad-de-los-verticales.md) (la prioridad: Retail,
 Farmacia, Restaurantes y Real Estate),
 [02 §6](02-tenencia-y-datos.md) (licencias), [03](03-dominios-y-contextos.md) (módulos),
 [07](07-localizacion.md) (países), [08](08-aplicaciones-y-experiencia.md) (aplicaciones) y
-[12](12-hoja-de-ruta.md) (fases 3 a 6).
+[12](12-hoja-de-ruta.md) (fases 3 a 7).
 
 **Estado (30-11-2026).** [ADR-0025](adr/0025-marco-de-producto-vertical.md) está aceptado sin
-modificaciones como principio arquitectónico oficial. Ninguno de los doce existe todavía como producto: no hay aplicación,
+modificaciones como principio arquitectónico oficial. Ninguno de los trece existe todavía como producto: no hay aplicación,
 navegación, terminología ni flujos propios de una industria (`docs/plataforma/01-evaluacion-de-la-propuesta.md`,
 B.5). Lo que sí existe desde la entrega V1:
 
-- los doce en el catálogo (`PRODUCT_CODES`, `control_plane.products`): Retail en `preview`, los
+- los trece en el catálogo (`PRODUCT_CODES`, `control_plane.products`): Retail en `preview`, los
   demás en `planned`;
 - lo que cada uno necesita, declarado en el código (`PRODUCT_DEFINITIONS`), y el estado de cada
   capacidad compartida (`SHARED_CAPABILITIES`);
 - la regla que impide venderlos antes de tiempo: el arranque se niega a servir un vertical en `ga`
   mientras le falte una capacidad que requiere.
 - la prioridad ([ADR-0027](adr/0027-prioridad-de-los-verticales.md)): Retail, Pharma, Food y Estate,
-  en ese orden. Los otros ocho (Trade, Factory, Build, Stay, Logistics, Auto, Health y Agro) quedan
+  en ese orden, y Accounting después ([ADR-0029](adr/0029-virtex-accounting.md)). Los otros ocho (Trade, Factory, Build, Stay, Logistics, Auto, Health y Agro) quedan
   en `planned` como placeholders, sin trabajo ni fecha.
 
 ## 1. Qué es un producto vertical
@@ -56,8 +58,8 @@ guarda y solo lo lee el SII de Chile. Tampoco es una copia del núcleo con otro 
 | Capacidades compartidas | Qué existe, qué es parcial y qué falta, con su módulo dueño y su evidencia | `control-plane/catalog/shared-capabilities.ts` | La matriz de §4, generada y comprobada en CI (`verify:architecture-docs`) | ✅ V1 (el registro; las capacidades, por construir) |
 | Licencia | Suscripción por organización y producto; habilitación por empresa; capacidades por sucursal | `control_plane.subscriptions`, `product_enablements` (`SubscriptionsService`); `branch_capabilities` cuando Retail las use | `verify:tenancy-migration`, `subscriptions.spec.ts` | ✅ V2 (las capacidades por sucursal, con Retail) |
 | Puerta del servidor | Cada controlador declara el módulo de plataforma al que pertenece, o los productos a los que sirve. Pasa la empresa con un producto en servicio que corre sobre ese módulo; si no, 403 nombrando el producto. Una empresa que el plano de control no deja servir (suspendida, cerrada, en mudanza, en otra celda) recibe su motivo | `@InModule`, `@ForProducts`, `ProductAccessGuard`, `CompanyPlacementGuard` | `verify:product-scope` (los 133 controladores); la matriz producto × módulo de `product-access.guard.spec.ts`; `verify:control-plane-access` por HTTP, como dueño y como `virtex_app` | ✅ V3 |
-| Experiencia | Una aplicación por producto, con su navegación, su vocabulario y sus tableros | `apps/<producto>`; textos en `vertical.<código>.*` | `i18n:verify`, `verify:advertised-products` | Fases 3 a 6 |
-| Requisitos por país | Lo que la ley de cada país exige a esa industria | `markets/<cc>` | `verify:country-neutrality` | Fases 3 a 6 |
+| Experiencia | Una aplicación por producto, con su navegación, su vocabulario y sus tableros | `apps/<producto>`; textos en `vertical.<código>.*` | `i18n:verify`, `verify:advertised-products` | Fases 3 a 7 |
+| Requisitos por país | Lo que la ley de cada país exige a esa industria | `markets/<cc>` | `verify:country-neutrality` | Fases 3 a 7 |
 
 ## 3. Reglas
 
@@ -107,35 +109,45 @@ guarda y solo lo lee el SII de Chile. Tampoco es una copia del núcleo con otro 
 | Costeo por proyecto | Proyectos, tareas y horas con su costo | `projects`: tareas y partes de horas | El costo acumulado por proyecto |
 | Movilidad en campo | Una aplicación móvil que trabaja sin conexión para vendedores, conductores y cuadrillas | — | Todo |
 | Protección de datos sensibles | Cifrado por campo con llaves del tenant, auditoría de cada lectura, acceso de emergencia registrado | La RLS por empresa | Todo |
+| Acceso delegado | Un tercero, como una firma contable, actúa en la empresa de un cliente por una concesión explícita, acotada por módulo y acción, con vigencia, revocable, solo para los asignados y auditada en cada acceso | La pertenencia (`user_organizations`), que da todo o nada | Todo |
+| Gestión documental | Expedientes por cliente y período, versiones, retención por tipo y país, solicitudes de documentos con seguimiento | Carpetas y archivos por empresa (`documents`), correo entrante (`inbound-mail`) | Versiones, retención y solicitudes |
+| Firma electrónica | Firmar un contrato, una carta de compromiso o un informe con validez y evidencia | — | Todo |
+| Revisión y aprobación | Preparar, revisar y aprobar por personas distintas como regla, con lista de comprobación y rastro | Políticas de aprobación (`workflows`) y el cierre de períodos | La segregación como regla, las listas y el rastro de cada revisión |
+| Calendario de obligaciones | El vencimiento de cada obligación por mercado y por empresa, y el calendario que los reúne | Las presentaciones con su acuse (`fiscal_report_filings`) | Los vencimientos y el calendario |
 
 La matriz siguiente se genera desde el código (`npm run architecture:vertical-matrix -- --write`) y el
 CI comprueba que coincide. Es la misma declaración con la que el arranque decide si un vertical puede
 estar disponible.
 
 <!-- matriz-verticales:inicio -->
-| Capacidad | Dueño | Estado | Ret | Tra | Foo | Fac | Bui | Est | Sta | Log | Aut | Hea | Agr | Pha |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Punto de venta | `ventas` | ✅ | ● |  | ● |  |  |  | ● |  |  |  |  | ● |
-| Sesiones de caja | `ventas` | ◐ | ● |  | ● |  |  |  |  |  |  |  |  | ● |
-| Venta sin conexión | `ventas` | — | ● |  | ● |  |  |  |  |  |  |  |  | ● |
-| Dispositivos de tienda | `ventas` | ◐ | ● |  | ● |  |  |  |  |  |  |  |  | ● |
-| Promociones | `ventas` | — | ● | ● |  |  |  |  |  |  |  |  |  |  |
-| Listas de precios | `ventas` | ✅ | ● | ● |  |  |  |  |  |  |  |  |  |  |
-| Facturación electrónica | `ventas` | ✅ | ● | ● | ● |  | ● | ● | ● | ● | ● | ● |  | ● |
-| Facturación recurrente | `ventas` | — |  |  |  |  |  | ● |  |  |  |  |  |  |
-| Portal del cliente | `ventas` | ✅ |  |  |  |  |  | ● | ● |  | ● | ● |  |  |
-| Terceros con rol | `ventas` | — |  |  |  |  |  | ● | ● |  |  | ● |  |  |
-| Lotes, series y caducidad | `inventario` | — | ● | ● | ● | ● |  |  |  |  | ● | ● | ● | ● |
-| Almacenes y ubicaciones | `inventario` | ✅ | ● | ● |  | ● | ● |  |  | ● |  |  | ● |  |
-| Listas de materiales | `inventario` | ◐ |  |  | ● | ● |  |  |  |  |  |  |  |  |
-| Planificación (MRP) | `inventario` | — |  |  |  | ● |  |  |  |  |  |  |  |  |
-| Control de calidad | `inventario` | — |  |  |  | ● |  |  |  |  |  |  |  | ● |
-| Agenda y reservas | `configuracion` | — |  |  | ● |  |  | ● | ● | ● | ● | ● |  |  |
-| Órdenes de trabajo | `configuracion` | — |  |  |  |  |  | ● |  |  | ● |  |  |  |
-| Activos operativos | `contabilidad` | ◐ |  |  |  | ● | ● |  |  | ● |  |  | ● |  |
-| Costeo por proyecto | `configuracion` | ◐ |  |  |  |  | ● |  |  |  |  |  | ● |  |
-| Movilidad en campo | `ventas` | — |  | ● |  |  |  |  |  | ● |  |  | ● |  |
-| Protección de datos sensibles | `plataforma` | — |  |  |  |  |  |  |  |  |  | ● |  | ● |
+| Capacidad | Dueño | Estado | Ret | Tra | Foo | Fac | Bui | Est | Sta | Log | Aut | Hea | Agr | Pha | Acc |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Punto de venta | `ventas` | ✅ | ● |  | ● |  |  |  | ● |  |  |  |  | ● |  |
+| Sesiones de caja | `ventas` | ◐ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
+| Venta sin conexión | `ventas` | — | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
+| Dispositivos de tienda | `ventas` | ◐ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
+| Promociones | `ventas` | — | ● | ● |  |  |  |  |  |  |  |  |  |  |  |
+| Listas de precios | `ventas` | ✅ | ● | ● |  |  |  |  |  |  |  |  |  |  |  |
+| Facturación electrónica | `ventas` | ✅ | ● | ● | ● |  | ● | ● | ● | ● | ● | ● |  | ● | ● |
+| Facturación recurrente | `ventas` | — |  |  |  |  |  | ● |  |  |  |  |  |  | ● |
+| Portal del cliente | `ventas` | ✅ |  |  |  |  |  | ● | ● |  | ● | ● |  |  | ● |
+| Terceros con rol | `ventas` | — |  |  |  |  |  | ● | ● |  |  | ● |  |  |  |
+| Lotes, series y caducidad | `inventario` | — | ● | ● | ● | ● |  |  |  |  | ● | ● | ● | ● |  |
+| Almacenes y ubicaciones | `inventario` | ✅ | ● | ● |  | ● | ● |  |  | ● |  |  | ● |  |  |
+| Listas de materiales | `inventario` | ◐ |  |  | ● | ● |  |  |  |  |  |  |  |  |  |
+| Planificación (MRP) | `inventario` | — |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| Control de calidad | `inventario` | — |  |  |  | ● |  |  |  |  |  |  |  | ● |  |
+| Agenda y reservas | `configuracion` | — |  |  | ● |  |  | ● | ● | ● | ● | ● |  |  |  |
+| Órdenes de trabajo | `configuracion` | — |  |  |  |  |  | ● |  |  | ● |  |  |  |  |
+| Activos operativos | `contabilidad` | ◐ |  |  |  | ● | ● |  |  | ● |  |  | ● |  |  |
+| Costeo por proyecto | `configuracion` | ◐ |  |  |  |  | ● |  |  |  |  |  | ● |  | ● |
+| Movilidad en campo | `ventas` | — |  | ● |  |  |  |  |  | ● |  |  | ● |  |  |
+| Protección de datos sensibles | `plataforma` | — |  |  |  |  |  |  |  |  |  | ● |  | ● |  |
+| Acceso delegado | `identidad` | — |  |  |  |  |  |  |  |  |  |  |  |  | ● |
+| Gestión documental | `configuracion` | ◐ |  |  |  |  |  |  |  |  |  |  |  |  | ● |
+| Firma electrónica | `plataforma` | — |  |  |  |  |  |  |  |  |  |  |  |  | ● |
+| Revisión y aprobación | `configuracion` | ◐ |  |  |  |  |  |  |  |  |  |  |  |  | ● |
+| Calendario de obligaciones | `ventas` | ◐ |  |  |  |  |  |  |  |  |  |  |  |  | ● |
 
 ✅ disponible · ◐ parcial · — falta · ● la requiere para estar disponible en general
 
@@ -153,12 +165,13 @@ estar disponible.
 | Health | 6 | 2 | 0 | 4 | Agenda y reservas, Terceros con rol, Lotes, series y caducidad, Protección de datos sensibles |
 | Agro | 5 | 1 | 2 | 2 | Lotes, series y caducidad, Costeo por proyecto, Activos operativos, Movilidad en campo |
 | Pharma | 8 | 2 | 2 | 4 | Lotes, series y caducidad, Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Control de calidad, Protección de datos sensibles |
+| Accounting | 9 | 2 | 4 | 3 | Acceso delegado, Gestión documental, Firma electrónica, Revisión y aprobación, Calendario de obligaciones, Facturación recurrente, Costeo por proyecto |
 <!-- matriz-verticales:fin -->
 
 De lo que falta, lotes, series y caducidad es lo que más verticales necesitan, Retail entre ellos.
 Por eso es la primera capacidad que se construye después de la licencia y la puerta (§8).
 
-## 5. Los doce
+## 5. Los trece
 
 | Producto | Para quién | Su dominio | Superficies | Lo regulatorio (verificar con contador o abogado local) | Fase |
 |---|---|---|---|---|---|
@@ -174,6 +187,7 @@ Por eso es la primera capacidad que se construye después de la licencia y la pu
 | **Health** | Clínicas, consultorios y laboratorios | Pacientes, citas, historia clínica, órdenes y resultados, consentimientos, facturación a aseguradoras (en República Dominicana, las ARS), farmacia interna | `health.`; portal del paciente | HIPAA cuando aplique, con BAA ([ADR-0023](adr/0023-programa-de-cumplimiento.md)); la privacidad de los datos de salud y la conservación de la historia clínica de cada país | Placeholder |
 | **Agro** | Productores, agroexportadoras y cooperativas | Fincas y parcelas, campañas y cosechas, aplicaciones de insumos con su lote, labores y jornales, maquinaria, certificaciones (p. ej., GlobalG.A.P.), ganado | `agro.`; aplicación de campo sin conexión | El registro de agroquímicos; la trazabilidad que exige la exportación | Placeholder |
 | **Pharma** | Farmacias, cadenas y distribuidoras | Registro sanitario por producto, lotes y caducidad obligatorios, sustancias controladas con su libro, recetas, retiros de lotes, cadena de frío, serialización (p. ej., GS1) | `pharma.`; POS de farmacia | La autoridad sanitaria de cada país; las sustancias controladas; la receta como dato de salud | 4 |
+| **Accounting** | Firmas contables, despachos, outsourcing contable, asesoría fiscal, auditoría, consultoras y departamentos externos de contabilidad | La firma: prospectos, clientes y expedientes, contratos de servicio y cartas de compromiso, tareas recurrentes y vencimientos, horas, honorarios, equipo y rentabilidad. Sus clientes, por acceso delegado: contabilidad, impuestos, comprobantes, nómina, bancos, documentos, papeles de trabajo, revisión y portal | `accounting.`; portal del cliente de la firma | Las obligaciones de cada país, con la evidencia de su presentación (en República Dominicana, ITBIS, retenciones, ISR, anticipos, e-CF, los reportes de la DGII y la TSS); **verificar con especialistas fiscales locales** | 7 |
 
 ## 6. Datos, seguridad y cumplimiento
 
@@ -193,6 +207,17 @@ Por eso es la primera capacidad que se construye después de la licencia y la pu
 - **Trazabilidad regulada** (Pharma, Food, Agro). El retiro de un lote debe encontrar, en minutos,
   a quién se vendió y de qué compra vino. Es un criterio de aceptación de «Lotes, series y
   caducidad», no del vertical.
+- **Acceso delegado** (Accounting, [ADR-0029](adr/0029-virtex-accounting.md)). Una firma nunca es
+  miembro de las empresas de sus clientes, y administrar a un cliente nunca da acceso a otro. La
+  concesión:
+  - la otorga el cliente;
+  - se acota por módulo y por acción;
+  - tiene vigencia y se revoca en la petición siguiente;
+  - vale solo para los miembros asignados.
+
+  Cada acceso queda en el registro de auditoría de la empresa del cliente. La cartera multicliente
+  es un modelo de lectura en el tenant de la firma, alimentado por eventos limitados al alcance
+  concedido, nunca una consulta que cruce tenants.
 
 ## 7. La experiencia
 
@@ -210,7 +235,9 @@ biblioteca de diseño común. Cada vertical aporta:
 ## 8. Secuencia
 
 El orden lo fijó el responsable del producto ([ADR-0027](adr/0027-prioridad-de-los-verticales.md)):
-Retail, Pharma (farmacias), Food (restaurantes) y Estate (inmobiliario).
+Retail, Pharma (farmacias), Food (restaurantes) y Estate (inmobiliario). Accounting (firmas
+contables) va quinto ([ADR-0029](adr/0029-virtex-accounting.md)), hasta que el responsable del
+producto fije su lugar.
 - Dentro de cada fase va primero lo que comparten varios.
 - Cada capacidad se construye completa, en su módulo dueño, para todos los que la requieren.
 - Una capacidad que solo pide un placeholder espera.
@@ -244,10 +271,19 @@ Retail, Pharma (farmacias), Food (restaurantes) y Estate (inmobiliario).
 | **V21** | Órdenes de trabajo | Estate (y Auto) | — | Una orden con tareas, mano de obra y repuestos, sus estados y su costo |
 | **V22** | Módulo `estate` | Estate | V16, V19, V20, V21 | Inmuebles y unidades, contratos de alquiler, depósitos, cuotas de condominio, comisiones de corretaje y liquidación al propietario; la NIIF 16 del arrendador **verificada con contador local** |
 | **V23** | La aplicación `estate.` y el portal del inquilino | Estate | V22 | Con los criterios de la fase 6, Estate pasa a `ga` |
+| | **Fase 7 — Accounting** ([ADR-0029](adr/0029-virtex-accounting.md)) | | | |
+| **V24** | Acceso delegado | Accounting (y todo tercero que preste un servicio) | V3 | Concesión del cliente, acotada por módulo y acción, con vigencia; revocada, deja de valer en la petición siguiente; un miembro no asignado no entra; cada acceso auditado en la empresa del cliente; probado por HTTP como `virtex_app` |
+| **V25** | Gestión documental completa | Accounting (y todos) | — | Versiones, retención por tipo y país, solicitud de un documento a un cliente con su seguimiento |
+| **V26** | Revisión y aprobación | Accounting (y todos) | — | Preparar, revisar y aprobar por personas distintas, impuesto por el sistema; listas de comprobación; el rastro de cada revisión; los períodos cerrados bloqueados |
+| **V27** | Calendario de obligaciones | Accounting (y todos) | — | El vencimiento de cada obligación por mercado y por empresa, República Dominicana primero, **verificado con contador local** |
+| **V28** | Firma electrónica | Accounting (y todos) | — | Un contrato o un informe firmado con validez y evidencia, por un proveedor sustituible |
+| **V29** | Módulo `practice` | Accounting | V20, V24 | La firma: prospectos y clientes (sobre `ventas`), contratos de servicio y cartas de compromiso, tareas recurrentes y horas facturables (sobre `projects`), honorarios fijos, por hora y por proyecto (sobre la facturación recurrente), la cartera multicliente por eventos, el equipo y su capacidad, la rentabilidad por cliente y servicio |
+| **V30** | Papeles de trabajo | Accounting | V25, V26 | Planificación, programas, materialidad y riesgos, evidencias y hallazgos, revisión y aprobación, informes, cada cambio trazado |
+| **V31** | La aplicación `accounting.` y el portal del cliente de la firma | Accounting | 1.2, 1.3, V29 | Con los criterios de la fase 7, Accounting pasa a `ga` |
 
 Los otros ocho son placeholders: Trade, Factory, Build, Stay, Logistics, Auto, Health y Agro.
 - Siguen en `planned`, con su definición y sus requisitos.
-- Reciben hechas las capacidades que comparten con los cuatro.
+- Reciben hechas las capacidades que comparten con los cinco.
 - Pasan a una fase cuando el responsable del producto lo decida.
 
 ## 9. Cómo se verifica
@@ -260,3 +296,4 @@ Los otros ocho son placeholders: Trade, Factory, Build, Stay, Logistics, Auto, H
 | La matriz de §4 dice lo mismo que el código | `verify:architecture-docs` (`architecture:vertical-matrix -- --check`) |
 | El servidor niega lo no habilitado | `product-access.guard.spec.ts` (13 productos × 11 módulos), `verify:product-scope` y `verify:control-plane-access` (V3) |
 | Cada vertical cumple su fase | Los criterios de aceptación de [12](12-hoja-de-ruta.md) |
+| El acceso delegado no da más que lo concedido | Un verificador por HTTP como `virtex_app` (V24): sin asignación no entra, revocado deja de valer, el alcance limita cada ruta, cada acceso queda auditado |

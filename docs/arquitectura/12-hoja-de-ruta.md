@@ -49,12 +49,13 @@ pendientes. Las 13 críticas están resueltas.
 | Calendarios, formatos y monedas | Feriados y calendarios fiscales por país; formatos por idioma y país |
 | Idioma por país ([ADR-0028](adr/0028-idioma-por-pais.md)), adelantado por el responsable del producto | L1: la variante se aplica solo a empresas de su país, con registro de terminología, puerta en CI, selector que la muestra y una prueba por superficie. L2: es-DO completo. L3: las otras dieciséis variantes del español y es-US. L4: pt-BR ([ADR-0024](adr/0024-portugues-de-brasil.md)) y en-US. Revisión de una muestra por un hablante nativo de cada país |
 
-## Fases 3 a 6 — Los productos verticales
+## Fases 3 a 7 — Los productos verticales
 
 El marco común, las capacidades compartidas que cada vertical requiere, su dominio y el orden en que
 se construyen están en [15](15-productos-verticales.md) ([ADR-0025](adr/0025-marco-de-producto-vertical.md),
 principio arquitectónico oficial). El responsable del producto fijó cuatro verticales, en este orden:
 Retail, Farmacia, Restaurantes y Real Estate ([ADR-0027](adr/0027-prioridad-de-los-verticales.md)).
+Después va VIRTEX Accounting, para firmas contables ([ADR-0029](adr/0029-virtex-accounting.md)).
 Un vertical pasa a disponibilidad general solo con todas sus capacidades requeridas disponibles, y
 el arranque lo comprueba. La secuencia empieza por lo que comparten: la licencia por producto (1.4b),
 la puerta del servidor (1.4c) y lotes, series y caducidad ([15 §8](15-productos-verticales.md)).
@@ -108,6 +109,27 @@ Criterios:
 - la NIIF 16 del arrendador y la ley de alquileres de cada país verificadas con contador y abogado
   local.
 
+## Fase 7 — VIRTEX Accounting (firmas contables)
+
+El ERP y la gestión de la práctica de una firma contable ([ADR-0029](adr/0029-virtex-accounting.md)).
+- **La firma:** prospectos, clientes y expedientes, contratos de servicio y cartas de compromiso,
+  tareas recurrentes y vencimientos, horas, honorarios, equipo, rentabilidad e indicadores.
+- **Sus clientes, por acceso delegado:** contabilidad multiempresa, impuestos y declaraciones,
+  comprobantes y e-CF, nómina, bancos, documentos, papeles de trabajo, revisión y portal del
+  cliente.
+- **La cartera multicliente:** el calendario fiscal consolidado y todo lo pendiente de todos los
+  clientes, sin acceso automático a ninguno.
+
+Criterios:
+- el acceso delegado probado por HTTP como `virtex_app`:
+  - sin asignación no se entra;
+  - una concesión revocada deja de valer en la petición siguiente;
+  - el alcance limita cada ruta;
+  - cada acceso queda auditado en la empresa del cliente;
+- preparar, revisar y aprobar los hacen siempre personas distintas;
+- piloto con una firma en República Dominicana, con la evidencia de cada presentación;
+- lo regulatorio **verificado con especialistas fiscales dominicanos**.
+
 ## Los demás verticales: placeholders
 
 Trade, Factory, Build, Stay, Logistics, Auto, Health y Agro siguen en el catálogo como `planned`, con
@@ -115,7 +137,7 @@ su definición y sus requisitos en el código. No tienen trabajo ni fecha, y nun
 capacidad que solo ellos piden espera. Pasan a una fase cuando el responsable del producto lo decida
 ([ADR-0027](adr/0027-prioridad-de-los-verticales.md)).
 
-## Fase 7 — Escalamiento internacional y enterprise
+## Fase 8 — Escalamiento internacional y enterprise
 
 Regiones adicionales, celdas y aislamiento dedicado (bridge y silo), certificaciones (SOC 2, ISO
 27001/27017/27018), marketplace ampliado, analítica avanzada, operación global y extracción de
@@ -134,7 +156,7 @@ El orden de trabajo:
 3. Idioma por país L1 y L2 (el mecanismo y es-DO, el mercado del piloto). L3 y L4 avanzan después en
    paralelo con los verticales.
 4. V4 en adelante: las capacidades compartidas en el orden en que las piden Retail, Farmacia,
-   Restaurantes y Real Estate.
+   Restaurantes y Real Estate, y después Accounting (V24 a V31).
 
 La fase 0 continúa detrás:
 - la venta de activos fijos por factura (FINB-16, AF-5d-2);

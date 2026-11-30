@@ -163,7 +163,8 @@ describe('ProductAccessGuard', () => {
     it('every module is reachable by the suite, and none by a product that does not run on it', () => {
       for (const module of PLATFORM_MODULES) expect(productsRunningOn(module)).toContain('erp');
       expect(productsRunningOn('rrhh')).not.toContain('retail');
-      expect(productsRunningOn('inteligencia')).toEqual(['erp']);
+      // The suite, and Accounting, whose reading and classification of documents run on it (ADR-0029).
+      expect(productsRunningOn('inteligencia')).toEqual(['erp', 'accounting']);
     });
 
     it('one product in service is enough, even when another the company has is not', async () => {

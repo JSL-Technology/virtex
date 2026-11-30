@@ -1,4 +1,12 @@
 {
+  "catalog.products.accounting.description": {
+    "es": "Firmas contables y de asesoría fiscal: sus clientes, contratos de servicio, tareas, horas y honorarios, y la contabilidad, los impuestos y las nóminas de las empresas que les autorizan.",
+    "en": "Accounting and tax advisory firms: their clients, engagements, tasks, hours and fees, and the books, taxes and payroll of the companies that authorize them.",
+    "pt": "Escritórios de contabilidade e de assessoria fiscal: seus clientes, contratos de serviço, tarefas, horas e honorários, e a contabilidade, os impostos e as folhas de pagamento das empresas que os autorizam."
+  },
+  "catalog.products.accounting.name": {
+    "literal": "VIRTEX Accounting"
+  },
   "catalog.products.agro.description": {
     "es": "Agricultura: fincas y parcelas, campañas y cosechas, insumos trazables y labores de campo.",
     "en": "Agriculture: farms and plots, seasons and harvests, traceable inputs and field work.",

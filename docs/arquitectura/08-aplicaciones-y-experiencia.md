@@ -33,6 +33,7 @@ productos (§3).
 | `pharma.virtex.com` | **VIRTEX Pharma**, con el POS de farmacia (fase 4) | Venta con receta, lotes y caducidad a la vista, sustancias controladas, retiros; sin conexión |
 | `food.virtex.com` | **VIRTEX Food** (fase 5) | Comandas, cocina, mesas, delivery, recetas y mermas |
 | `estate.virtex.com` | **VIRTEX Estate**, con el portal del inquilino (fase 6) | Inmuebles y unidades, contratos, cobro recurrente, mantenimiento, liquidación a propietarios |
+| `accounting.virtex.com` | **VIRTEX Accounting**, con el portal del cliente de la firma (fase 7) | La cartera multicliente: calendario fiscal, tareas, documentos que faltan, declaraciones por preparar y aprobar, cierres; contratos, horas y honorarios; el trabajo en cada cliente por acceso delegado |
 | `developers.virtex.com` | Portal de integradores | Documentación OpenAPI, claves, sandbox, webhooks |
 | `status.virtex.com` | Estado del servicio | Disponibilidad medida por producto y región |
 | Los demás verticales | Trade, Factory, Build, Stay, Logistics, Auto, Health y Agro | Placeholders: su subdominio existe solo cuando se priorizan ([ADR-0027](adr/0027-prioridad-de-los-verticales.md), [15](15-productos-verticales.md)) |

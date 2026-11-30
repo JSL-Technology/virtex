@@ -35,6 +35,7 @@ experiencia de uso, y demostrarlo con pruebas y métricas.
 | 21 | Prioridad de los verticales | Retail, Farmacia (Pharma), Restaurantes (Food) y Real Estate (Estate); los otros ocho son placeholders | [0027](adr/0027-prioridad-de-los-verticales.md) |
 | 22 | Idioma | Cada país con su variante (es-DO, es-MX, …, pt-BR, en-US) sobre catálogos base neutros; la variante la da el país de la empresa | [0028](adr/0028-idioma-por-pais.md), [0024](adr/0024-portugues-de-brasil.md) |
 | 23 | Gobierno de las decisiones | El responsable del producto se reserva productos, mercados y lo comercial; lo demás lo decide la dirección técnica con un criterio obligatorio | [0026](adr/0026-delegacion-de-decisiones-tecnicas.md) |
+| 24 | VIRTEX Accounting | Un producto para firmas contables, quinto en la prioridad: la gestión de la firma y el trabajo en las empresas de sus clientes por acceso delegado (explícito, acotado, revocable y auditado), nunca por pertenencia | [0029](adr/0029-virtex-accounting.md) |
 
 ## 2. Innegociables y cómo se hacen cumplir
 
@@ -78,6 +79,7 @@ con la política de aceptación que fijó el responsable del producto.
 | **Prioridad de los verticales** | Retail, Farmacia, Restaurantes y Real Estate, en ese orden; los otros ocho quedan como placeholders en `planned` | [0027](adr/0027-prioridad-de-los-verticales.md) |
 | **Idioma por país** | Cada país habla su variante: español dominicano en República Dominicana, español de México en México, y así en cada mercado | [0028](adr/0028-idioma-por-pais.md) |
 | **Delegación** | Las demás decisiones las toma la dirección técnica, con este criterio: robusto, escalable, seguro, con las mejores prácticas, y superar con creces a los líderes de la industria; el tiempo y el costo no son criterio | [0026](adr/0026-delegacion-de-decisiones-tecnicas.md) |
+| **VIRTEX Accounting** | Incorporado al catálogo como producto propio, `planned` hasta que existan sus capacidades, sus pruebas y sus criterios de lanzamiento; quinto en la prioridad hasta que el responsable del producto fije su lugar | [0029](adr/0029-virtex-accounting.md) |
 
 ## 4. Principios que guían las decisiones futuras
 

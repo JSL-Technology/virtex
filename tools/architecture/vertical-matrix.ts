@@ -49,6 +49,11 @@ const LABELS: Record<SharedCapabilityCode, string> = {
   'project-costing': 'Costeo por proyecto',
   'field-mobility': 'Movilidad en campo',
   'sensitive-data-protection': 'Protección de datos sensibles',
+  'delegated-access': 'Acceso delegado',
+  'document-management': 'Gestión documental',
+  'electronic-signature': 'Firma electrónica',
+  'review-signoff': 'Revisión y aprobación',
+  'obligations-calendar': 'Calendario de obligaciones',
 };
 
 /** How the document names each vertical, and its short column header. */
@@ -65,6 +70,7 @@ const VERTICALS: Record<VerticalProductCode, [string, string]> = {
   health: ['Health', 'Hea'],
   agro: ['Agro', 'Agr'],
   pharma: ['Pharma', 'Pha'],
+  accounting: ['Accounting', 'Acc'],
 };
 
 const SYMBOL: Record<CapabilityStatus, string> = { available: '✅', partial: '◐', missing: '—' };
