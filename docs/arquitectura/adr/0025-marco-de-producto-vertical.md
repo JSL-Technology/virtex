@@ -1,6 +1,7 @@
 # ADR-0025 · Marco de producto vertical: definición como código, capacidades compartidas y disponibilidad con evidencia
 
-**Estado:** Propuesta · 2026-11-29 (en vigor en el código; pendiente de la aceptación del responsable del producto)
+**Estado:** Aceptada · 2026-11-30, sin modificaciones (propuesta el 2026-11-29). Es principio arquitectónico
+oficial de VIRTEX.
 **Decide:** responsable del producto
 **Relacionados:** [15](../15-productos-verticales.md), [ADR-0014](0014-aplicaciones-por-vertical.md), [ADR-0019](0019-mercado-y-producto-iniciales.md), [ADR-0005](0005-modelo-de-tenencia.md), [02 §6](../02-tenencia-y-datos.md)
 
@@ -16,6 +17,10 @@ propuesta pide doce, y ninguno existe. Hay tres formas conocidas de fracasar con
   terminan siendo dos modelos incompatibles, y un retiro de lote no encuentra a nadie.
 - **El vertical anunciado antes de existir.** Es lo que hacía el lanzador que enlazaba seis
   productos inexistentes (PLAT-01).
+
+**Por qué se acepta**, en palabras del responsable del producto: la prioridad no es lanzar
+verticales rápido a costa de duplicar funcionalidades, sino una plataforma empresarial de primer
+nivel, con capacidades compartidas sólidas y productos especializados completos.
 
 ## Decisión
 

@@ -24,13 +24,16 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0016](0016-confiabilidad-y-observabilidad.md) | SLO, presupuestos de error, RPO/RTO por criticidad, OpenTelemetry | Aceptada |
 | [ADR-0017](0017-api-publica-y-marketplace.md) | API pública versionada, webhooks firmados y marketplace gobernado | Aceptada |
 | [ADR-0018](0018-datos-analitica-e-ia.md) | Plataforma de datos separada y límites de la IA | Aceptada |
-| [ADR-0019](0019-mercado-y-producto-iniciales.md) | República Dominicana y VIRTEX Retail primero | Aceptada |
+| [ADR-0019](0019-mercado-y-producto-iniciales.md) | República Dominicana y VIRTEX Retail primero | Aceptada (su punto 4, el orden de los verticales, lo reemplaza ADR-0027) |
 | [ADR-0020](0020-aws-proveedor-cloud.md) | AWS como proveedor cloud principal, con Terraform y portabilidad razonable | Aceptada |
 | [ADR-0021](0021-keycloak-proveedor-de-identidad.md) | Keycloak autogestionado como proveedor de identidad central | Aceptada |
 | [ADR-0022](0022-rabbitmq-broker-inicial.md) | RabbitMQ como broker inicial, con outbox transaccional e idempotencia | Aceptada |
 | [ADR-0023](0023-programa-de-cumplimiento.md) | Programa de cumplimiento: SOC 2, ISO 27001 y el cumplimiento de cada país | Aceptada |
 | [ADR-0024](0024-portugues-de-brasil.md) | Portugués de Brasil (pt-BR) como estándar del catálogo en portugués | Aceptada |
-| [ADR-0025](0025-marco-de-producto-vertical.md) | Marco de producto vertical: definición como código, capacidades compartidas y disponibilidad con evidencia | Propuesta (en vigor en el código) |
+| [ADR-0025](0025-marco-de-producto-vertical.md) | Marco de producto vertical: definición como código, capacidades compartidas y disponibilidad con evidencia | Aceptada (principio arquitectónico oficial) |
+| [ADR-0026](0026-delegacion-de-decisiones-tecnicas.md) | Delegación de las decisiones técnicas en la dirección técnica, con criterio obligatorio | Aceptada |
+| [ADR-0027](0027-prioridad-de-los-verticales.md) | Prioridad de los verticales: Retail, Farmacia, Restaurantes y Real Estate; los demás, placeholders | Aceptada |
+| [ADR-0028](0028-idioma-por-pais.md) | Idioma por país: cada mercado habla su variante, sobre catálogos base neutros | Aceptada |
 
 ## Plantilla
 

@@ -30,11 +30,12 @@ productos (§3).
 | `app.virtex.com` | **Workspace**: organizaciones, empresas, productos contratados, miembros, licencias, seguridad, facturación, lanzador | Administración |
 | `auth.virtex.com` | Autenticación del IdP central (marca VIRTEX) | Inicio de sesión, MFA, passkeys, recuperación |
 | `retail.virtex.com` | **VIRTEX Retail**, con el POS | Venta rápida con teclado, escáner y pantalla táctil; caja; sin conexión |
-| `trade.virtex.com` | VIRTEX Trade | Distribución, listas de precios, crédito, rutas, vendedores |
-| `food.virtex.com` | VIRTEX Food | Comandas, cocina, mesas, delivery, recetas y mermas |
+| `pharma.virtex.com` | **VIRTEX Pharma**, con el POS de farmacia (fase 4) | Venta con receta, lotes y caducidad a la vista, sustancias controladas, retiros; sin conexión |
+| `food.virtex.com` | **VIRTEX Food** (fase 5) | Comandas, cocina, mesas, delivery, recetas y mermas |
+| `estate.virtex.com` | **VIRTEX Estate**, con el portal del inquilino (fase 6) | Inmuebles y unidades, contratos, cobro recurrente, mantenimiento, liquidación a propietarios |
 | `developers.virtex.com` | Portal de integradores | Documentación OpenAPI, claves, sandbox, webhooks |
 | `status.virtex.com` | Estado del servicio | Disponibilidad medida por producto y región |
-| Los demás verticales | Factory, Build, Estate, Stay, Logistics, Auto, Health, Agro, Pharma | Cada uno con su dominio (fase 6; [15](15-productos-verticales.md)) |
+| Los demás verticales | Trade, Factory, Build, Stay, Logistics, Auto, Health y Agro | Placeholders: su subdominio existe solo cuando se priorizan ([ADR-0027](adr/0027-prioridad-de-los-verticales.md), [15](15-productos-verticales.md)) |
 
 Reglas:
 

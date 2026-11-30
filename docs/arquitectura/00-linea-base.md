@@ -31,6 +31,10 @@ experiencia de uso, y demostrarlo con pruebas y métricas.
 | 17 | Integraciones | API pública versionada y marketplace gobernado: OAuth, scopes, webhooks firmados, SDK, auditoría | [0017](adr/0017-api-publica-y-marketplace.md) |
 | 18 | Analítica e IA | Plataforma de datos independiente de la transaccional; la IA asiste y recomienda, no ejecuta operaciones críticas | [0018](adr/0018-datos-analitica-e-ia.md) |
 | 19 | Mercado y producto iniciales | República Dominicana y VIRTEX Retail; localización de todos los países objetivo diseñada e implementada desde el principio | [0019](adr/0019-mercado-y-producto-iniciales.md) |
+| 20 | Productos verticales | Cada vertical es un producto completo sobre capacidades compartidas con un solo dueño; ninguno se vende sin todas sus capacidades | [0025](adr/0025-marco-de-producto-vertical.md) |
+| 21 | Prioridad de los verticales | Retail, Farmacia (Pharma), Restaurantes (Food) y Real Estate (Estate); los otros ocho son placeholders | [0027](adr/0027-prioridad-de-los-verticales.md) |
+| 22 | Idioma | Cada país con su variante (es-DO, es-MX, …, pt-BR, en-US) sobre catálogos base neutros; la variante la da el país de la empresa | [0028](adr/0028-idioma-por-pais.md), [0024](adr/0024-portugues-de-brasil.md) |
+| 23 | Gobierno de las decisiones | El responsable del producto se reserva productos, mercados y lo comercial; lo demás lo decide la dirección técnica con un criterio obligatorio | [0026](adr/0026-delegacion-de-decisiones-tecnicas.md) |
 
 ## 2. Innegociables y cómo se hacen cumplir
 
@@ -65,6 +69,15 @@ había dejado abierta.
 
 Los riesgos que estas decisiones abren o cierran están en el [registro de riesgos](14-registro-de-riesgos.md),
 con la política de aceptación que fijó el responsable del producto.
+
+### Decisiones del 2026-11-30
+
+| Decisión | Resolución | ADR |
+|---|---|---|
+| **Marco de producto vertical** | Aceptado sin modificaciones como principio arquitectónico oficial. La prioridad no es lanzar verticales rápido a costa de duplicar funcionalidades, sino una plataforma de primer nivel con capacidades compartidas sólidas y productos especializados completos | [0025](adr/0025-marco-de-producto-vertical.md) |
+| **Prioridad de los verticales** | Retail, Farmacia, Restaurantes y Real Estate, en ese orden; los otros ocho quedan como placeholders en `planned` | [0027](adr/0027-prioridad-de-los-verticales.md) |
+| **Idioma por país** | Cada país habla su variante: español dominicano en República Dominicana, español de México en México, y así en cada mercado | [0028](adr/0028-idioma-por-pais.md) |
+| **Delegación** | Las demás decisiones las toma la dirección técnica, con este criterio: robusto, escalable, seguro, con las mejores prácticas, y superar con creces a los líderes de la industria; el tiempo y el costo no son criterio | [0026](adr/0026-delegacion-de-decisiones-tecnicas.md) |
 
 ## 4. Principios que guían las decisiones futuras
 

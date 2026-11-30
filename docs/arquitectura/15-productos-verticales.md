@@ -4,12 +4,14 @@ Decisión: [ADR-0025](adr/0025-marco-de-producto-vertical.md). Capa 3 de la prop
 productos que dan a cada industria su operación completa —Retail, Trade, Food, Factory, Build,
 Estate, Stay, Logistics, Auto, Health, Agro y Pharma— sobre la plataforma (capa 1) y las
 capacidades de negocio compartidas (capa 2). Relacionados: [ADR-0014](adr/0014-aplicaciones-por-vertical.md)
-(una aplicación por vertical), [ADR-0019](adr/0019-mercado-y-producto-iniciales.md) (Retail primero),
+(una aplicación por vertical), [ADR-0027](adr/0027-prioridad-de-los-verticales.md) (la prioridad: Retail,
+Farmacia, Restaurantes y Real Estate),
 [02 §6](02-tenencia-y-datos.md) (licencias), [03](03-dominios-y-contextos.md) (módulos),
 [07](07-localizacion.md) (países), [08](08-aplicaciones-y-experiencia.md) (aplicaciones) y
 [12](12-hoja-de-ruta.md) (fases 3 a 6).
 
-**Estado (29-11-2026).** Ninguno de los doce existe todavía como producto: no hay aplicación,
+**Estado (30-11-2026).** [ADR-0025](adr/0025-marco-de-producto-vertical.md) está aceptado sin
+modificaciones como principio arquitectónico oficial. Ninguno de los doce existe todavía como producto: no hay aplicación,
 navegación, terminología ni flujos propios de una industria (`docs/plataforma/01-evaluacion-de-la-propuesta.md`,
 B.5). Lo que sí existe desde la entrega V1:
 
@@ -19,6 +21,9 @@ B.5). Lo que sí existe desde la entrega V1:
   capacidad compartida (`SHARED_CAPABILITIES`);
 - la regla que impide venderlos antes de tiempo: el arranque se niega a servir un vertical en `ga`
   mientras le falte una capacidad que requiere.
+- la prioridad ([ADR-0027](adr/0027-prioridad-de-los-verticales.md)): Retail, Pharma, Food y Estate,
+  en ese orden. Los otros ocho (Trade, Factory, Build, Stay, Logistics, Auto, Health y Agro) quedan
+  en `planned` como placeholders, sin trabajo ni fecha.
 
 ## 1. Qué es un producto vertical
 
@@ -158,17 +163,17 @@ Por eso es la primera capacidad que se construye después de la licencia y la pu
 | Producto | Para quién | Su dominio | Superficies | Lo regulatorio (verificar con contador o abogado local) | Fase |
 |---|---|---|---|---|---|
 | **Retail** | Tiendas, supermercados y cadenas | Tiendas y cajas, venta en mostrador y devoluciones, promociones y fidelización, balanzas y PLU, mermas, reposición por sucursal | `retail.`; POS de escritorio sin conexión; pantalla del cliente | El comprobante fiscal y su contingencia (en República Dominicana, el e-CF de la DGII); las devoluciones según la protección al consumidor | 3 |
-| **Trade** | Distribuidores y mayoristas | Rutas, preventa y autoventa, vendedores y comisiones, crédito comercial, consignación, precios por volumen | `trade.`; aplicación del vendedor sin conexión | Los documentos de transporte de mercancía donde la ley los pide; retenciones | 4 |
+| **Trade** | Distribuidores y mayoristas | Rutas, preventa y autoventa, vendedores y comisiones, crédito comercial, consignación, precios por volumen | `trade.`; aplicación del vendedor sin conexión | Los documentos de transporte de mercancía donde la ley los pide; retenciones | Placeholder |
 | **Food** | Restaurantes, cafeterías y cocinas oscuras | Salones y mesas, comandas, pantalla de cocina, menú con modificadores, recetas y su costo, mermas, delivery y agregadores, propinas | `food.`; POS; pantalla de cocina; tabletas | El cargo por servicio y las propinas (en República Dominicana, la propina legal del 10 %); las normas sanitarias | 5 |
-| **Factory** | Manufactura discreta y por procesos | Planificación, rutas de producción, consumo y declaración de producción, calidad, costo de lo que está en proceso, mantenimiento de planta | `factory.`; terminales de planta | — | 6 |
-| **Build** | Constructoras y contratistas | Obras, presupuesto por partidas y análisis de precios unitarios, certificaciones de avance, subcontratos, retención de garantía, materiales y equipos en obra | `build.`; móvil de obra | La retención de garantía; los impuestos y permisos de la construcción | 6 |
+| **Factory** | Manufactura discreta y por procesos | Planificación, rutas de producción, consumo y declaración de producción, calidad, costo de lo que está en proceso, mantenimiento de planta | `factory.`; terminales de planta | — | Placeholder |
+| **Build** | Constructoras y contratistas | Obras, presupuesto por partidas y análisis de precios unitarios, certificaciones de avance, subcontratos, retención de garantía, materiales y equipos en obra | `build.`; móvil de obra | La retención de garantía; los impuestos y permisos de la construcción | Placeholder |
 | **Estate** | Administradoras de inmuebles, propietarios y condominios | Inmuebles y unidades, contratos de alquiler, cobro recurrente con indexación, depósitos, mantenimiento, cuotas de condominio, comisiones de corretaje | `estate.`; portal del inquilino | La ley de alquileres y depósitos; la NIIF 16 del arrendador | 6 |
-| **Stay** | Hoteles, apartahoteles y hostales | Habitaciones y tipos, tarifas y disponibilidad, reservas y canales, entrada y salida, cuenta del huésped, limpieza; restaurante y bar por Food o el POS | `stay.`; recepción; móvil de limpieza | Los impuestos turísticos; el registro de huéspedes ante la autoridad | 6 |
-| **Logistics** | Transportistas, operadores logísticos y mensajería | Envíos y órdenes de transporte, rutas y despacho, flota y conductores, prueba de entrega, tarifas de flete, almacén de terceros | `logistics.`; aplicación del conductor sin conexión | Los documentos de transporte (p. ej., el complemento Carta Porte en México o la guía de remisión electrónica en Perú) | 6 |
-| **Auto** | Talleres, concesionarios y casas de repuestos | Vehículos por VIN, citas, órdenes de reparación con mano de obra y repuestos, presupuestos, garantías, venta de vehículos | `auto.`; portal del cliente | Las garantías al consumidor; la matrícula y el traspaso | 6 |
-| **Health** | Clínicas, consultorios y laboratorios | Pacientes, citas, historia clínica, órdenes y resultados, consentimientos, facturación a aseguradoras (en República Dominicana, las ARS), farmacia interna | `health.`; portal del paciente | HIPAA cuando aplique, con BAA ([ADR-0023](adr/0023-programa-de-cumplimiento.md)); la privacidad de los datos de salud y la conservación de la historia clínica de cada país | 6 |
-| **Agro** | Productores, agroexportadoras y cooperativas | Fincas y parcelas, campañas y cosechas, aplicaciones de insumos con su lote, labores y jornales, maquinaria, certificaciones (p. ej., GlobalG.A.P.), ganado | `agro.`; aplicación de campo sin conexión | El registro de agroquímicos; la trazabilidad que exige la exportación | 6 |
-| **Pharma** | Farmacias, cadenas y distribuidoras | Registro sanitario por producto, lotes y caducidad obligatorios, sustancias controladas con su libro, recetas, retiros de lotes, cadena de frío, serialización (p. ej., GS1) | `pharma.`; POS de farmacia | La autoridad sanitaria de cada país; las sustancias controladas; la receta como dato de salud | 6 |
+| **Stay** | Hoteles, apartahoteles y hostales | Habitaciones y tipos, tarifas y disponibilidad, reservas y canales, entrada y salida, cuenta del huésped, limpieza; restaurante y bar por Food o el POS | `stay.`; recepción; móvil de limpieza | Los impuestos turísticos; el registro de huéspedes ante la autoridad | Placeholder |
+| **Logistics** | Transportistas, operadores logísticos y mensajería | Envíos y órdenes de transporte, rutas y despacho, flota y conductores, prueba de entrega, tarifas de flete, almacén de terceros | `logistics.`; aplicación del conductor sin conexión | Los documentos de transporte (p. ej., el complemento Carta Porte en México o la guía de remisión electrónica en Perú) | Placeholder |
+| **Auto** | Talleres, concesionarios y casas de repuestos | Vehículos por VIN, citas, órdenes de reparación con mano de obra y repuestos, presupuestos, garantías, venta de vehículos | `auto.`; portal del cliente | Las garantías al consumidor; la matrícula y el traspaso | Placeholder |
+| **Health** | Clínicas, consultorios y laboratorios | Pacientes, citas, historia clínica, órdenes y resultados, consentimientos, facturación a aseguradoras (en República Dominicana, las ARS), farmacia interna | `health.`; portal del paciente | HIPAA cuando aplique, con BAA ([ADR-0023](adr/0023-programa-de-cumplimiento.md)); la privacidad de los datos de salud y la conservación de la historia clínica de cada país | Placeholder |
+| **Agro** | Productores, agroexportadoras y cooperativas | Fincas y parcelas, campañas y cosechas, aplicaciones de insumos con su lote, labores y jornales, maquinaria, certificaciones (p. ej., GlobalG.A.P.), ganado | `agro.`; aplicación de campo sin conexión | El registro de agroquímicos; la trazabilidad que exige la exportación | Placeholder |
+| **Pharma** | Farmacias, cadenas y distribuidoras | Registro sanitario por producto, lotes y caducidad obligatorios, sustancias controladas con su libro, recetas, retiros de lotes, cadena de frío, serialización (p. ej., GS1) | `pharma.`; POS de farmacia | La autoridad sanitaria de cada país; las sustancias controladas; la receta como dato de salud | 4 |
 
 ## 6. Datos, seguridad y cumplimiento
 
@@ -204,38 +209,46 @@ biblioteca de diseño común. Cada vertical aporta:
 
 ## 8. Secuencia
 
-El orden sigue a [ADR-0019](adr/0019-mercado-y-producto-iniciales.md): Retail, Trade, Food y luego el
-resto. Dentro de cada paso, primero lo que comparten varios.
+El orden lo fijó el responsable del producto ([ADR-0027](adr/0027-prioridad-de-los-verticales.md)):
+Retail, Pharma (farmacias), Food (restaurantes) y Estate (inmobiliario).
+- Dentro de cada fase va primero lo que comparten varios.
+- Cada capacidad se construye completa, en su módulo dueño, para todos los que la requieren.
+- Una capacidad que solo pide un placeholder espera.
 
-| Paso | Entregable | Depende de | Criterio de aceptación |
-|---|---|---|---|
-| **V1** | Este diseño y los doce en el catálogo | — | ✅ Los doce en `control_plane.products`; capacidades y requisitos declarados; matriz generada y comprobada en CI; el arranque niega `ga` a un vertical con capacidades faltantes (prueba) |
-| **V2** | Licencia por producto (1.4b) | 1.1 | ✅ Suscripción por organización y producto, y habilitación por empresa, con los derechos de cada empresa idénticos antes y después (`verify:tenancy-migration`). Una suscripción del proveedor es un contrato, y un cliente del proveedor paga por una sola organización |
-| **V3** | La puerta del servidor (1.4c) | V2 | Cada controlador declara su producto o que es de la plataforma; una puerta lo exige; prueba de 403 por producto |
-| **V4** | Lotes, series y caducidad | — | Saldos y movimientos por lote y serie; FEFO; retiro con trazabilidad hacia atrás y hacia adelante; conciliado con el mayor; probado contra PostgreSQL y como `virtex_app` |
-| **V5** | Promociones | — | Reglas con vigencia, prioridad y exclusividad; el precio de cada línea se explica; el descuento se contabiliza bien |
-| **V6** | Sesiones de caja completas | — | La diferencia del arqueo se contabiliza; un cajero no ve lo de otro |
-| **V7** | Módulo `retail` | V3 | El POS y la caja pasan de `ventas` a `retail`, con `@ProductScope('retail')` |
-| **V8** | Venta sin conexión | V6, V7 | Vender, cobrar en efectivo y emitir con la numeración reservada de la caja; sincronizar sin perder ni duplicar; contingencia fiscal **verificada con contador local** |
-| **V9** | La aplicación `retail.` | 1.2, 1.3, V7 | Su propio cliente OIDC; aparece en el lanzador del Workspace solo para quien la tiene habilitada |
+| Paso | Entregable | Para | Depende de | Criterio de aceptación |
+|---|---|---|---|---|
+| **V1** | Este diseño y los doce en el catálogo | Todos | — | ✅ Los doce en `control_plane.products`; capacidades y requisitos declarados; matriz generada y comprobada en CI; el arranque niega `ga` a un vertical con capacidades faltantes (prueba) |
+| **V2** | Licencia por producto (1.4b) | Todos | 1.1 | ✅ Suscripción por organización y producto, y habilitación por empresa, con los derechos de cada empresa idénticos antes y después (`verify:tenancy-migration`). Una suscripción del proveedor es un contrato, y un cliente del proveedor paga por una sola organización |
+| **V3** | La puerta del servidor (1.4c) | Todos | V2 | Cada controlador declara su módulo, o los productos a los que sirve; una puerta lo exige; prueba de 403 por producto |
+| | **Fase 3 — Retail** | | | |
+| **V4** | Lotes, series y caducidad | Retail, Pharma, Food | — | Saldos y movimientos por lote y serie; FEFO; retiro con trazabilidad hacia atrás y hacia adelante en minutos; conciliado con el mayor; probado contra PostgreSQL y como `virtex_app` |
+| **V5** | Sesiones de caja completas | Retail, Pharma, Food | — | Arqueo por denominación; la diferencia se contabiliza; un cajero no ve lo de otro |
+| **V6** | Dispositivos de tienda | Retail, Pharma, Food | — | Balanza y etiquetas con peso (PLU), cajón, pantalla del cliente y lector, por el escritorio y un protocolo documentado; probados con simuladores |
+| **V7** | Promociones | Retail | — | Reglas con vigencia, prioridad y exclusividad; el precio de cada línea se explica; el descuento se contabiliza bien |
+| **V8** | Módulo `retail` | Retail | V3 | El POS y la caja pasan de `ventas` a `retail`, un módulo de la puerta de fronteras, y sus rutas sirven solo a quien tiene Retail |
+| **V9** | Venta sin conexión | Retail, Pharma, Food | V5, V8 | Vender, cobrar en efectivo y emitir con la numeración reservada de la caja; sincronizar sin perder ni duplicar; contingencia fiscal **verificada con contador local** |
+| **V10** | La aplicación `retail.` | Retail | 1.2, 1.3, V8 | Su propio cliente OIDC; aparece en el lanzador solo para quien la tiene habilitada. Con los criterios de la fase 3 ([12](12-hoja-de-ruta.md)), Retail pasa a `ga` |
+| | **Fase 4 — Pharma** | | | |
+| **V11** | Protección de datos sensibles | Pharma (y Health) | — | Cifrado por campo con llaves del tenant, auditoría de cada lectura, acceso de emergencia registrado y minimización en la analítica y la IA (§6) |
+| **V12** | Control de calidad | Pharma (y Factory) | V4 | Inspección al recibir; cuarentena y liberación de lotes; no conformidades; un lote en cuarentena no se vende |
+| **V13** | Módulo `pharma` | Pharma | V4, V11, V12 | Registro sanitario por producto, recetas, sustancias controladas con su libro, retiros de lotes, cadena de frío y serialización. Lo de cada país vive en `markets/<cc>` y se **verifica con el regente farmacéutico y abogado local** |
+| **V14** | La aplicación `pharma.` | Pharma | V9, V13 | El POS de farmacia y su lanzador. Con los criterios de la fase 4, Pharma pasa a `ga` |
+| | **Fase 5 — Food** | | | |
+| **V15** | Listas de materiales completas | Food (y Factory) | V4 | La receta consume existencias por lote al vender y contabiliza su costo; mermas; concilia con el mayor |
+| **V16** | Agenda y reservas | Food, Estate (y Stay, Health, Auto) | — | Recursos con capacidad y calendario; ninguna reserva se solapa, probado en concurrencia |
+| **V17** | Módulo `food` | Food | V15, V16 | Salones y mesas, comandas, pantalla de cocina, menú con modificadores, cuentas divididas, propinas y cargo por servicio (los de cada país en `markets/<cc>`), delivery |
+| **V18** | La aplicación `food.` | Food | V9, V17 | Con los criterios de la fase 5, Food pasa a `ga` |
+| | **Fase 6 — Estate** | | | |
+| **V19** | Terceros con rol | Estate (y Stay, Health) | — | Un tercero con roles (inquilino, propietario, fiador) y sus datos propios, sin duplicar clientes ni proveedores |
+| **V20** | Facturación recurrente | Estate | V19 | Contratos con calendario, indexación y depósitos; ningún período se factura dos veces ni se salta, probado con relojes simulados |
+| **V21** | Órdenes de trabajo | Estate (y Auto) | — | Una orden con tareas, mano de obra y repuestos, sus estados y su costo |
+| **V22** | Módulo `estate` | Estate | V16, V19, V20, V21 | Inmuebles y unidades, contratos de alquiler, depósitos, cuotas de condominio, comisiones de corretaje y liquidación al propietario; la NIIF 16 del arrendador **verificada con contador local** |
+| **V23** | La aplicación `estate.` y el portal del inquilino | Estate | V22 | Con los criterios de la fase 6, Estate pasa a `ga` |
 
-Con V9 y los criterios de la fase 3 ([12](12-hoja-de-ruta.md)) Retail pasa a `ga`. Siguen Trade
-(fase 4) y Food (fase 5).
-
-Para la fase 6, este plan **propone** un orden por reutilización. Cada producto construye sobre lo
-que dejó el anterior:
-
-1. Pharma: lotes y POS.
-2. Factory: listas de materiales y calidad.
-3. Auto: órdenes de trabajo y agenda.
-4. Health: agenda, terceros y protección de datos sensibles.
-5. Stay: agenda y POS.
-6. Estate: facturación recurrente.
-7. Build: costeo por proyecto.
-8. Logistics: activos operativos y movilidad.
-9. Agro: lotes, costeo y movilidad.
-
-El orden lo fija el responsable del producto; ADR-0019 solo fija los tres primeros.
+Los otros ocho son placeholders: Trade, Factory, Build, Stay, Logistics, Auto, Health y Agro.
+- Siguen en `planned`, con su definición y sus requisitos.
+- Reciben hechas las capacidades que comparten con los cuatro.
+- Pasan a una fase cuando el responsable del producto lo decida.
 
 ## 9. Cómo se verifica
 

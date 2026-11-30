@@ -50,8 +50,19 @@ for (const name of onDisk) {
   const text = readFileSync(join(ADR, name), 'utf8');
   const number = name.slice(0, 4);
   if (!text.startsWith(`# ADR-${number}`)) problems.push(`adr/${name}: el título debe empezar por «# ADR-${number}»`);
-  if (!/^\*\*Estado:\*\* (Propuesta|Aceptada|Reemplazada por ADR-\d{4}|Obsoleta)\b/m.test(text)) {
+  const status = /^\*\*Estado:\*\* (Propuesta|Aceptada|Reemplazada por ADR-\d{4}|Obsoleta)\b/m.exec(text)?.[1];
+  if (!status) {
     problems.push(`adr/${name}: falta la línea «**Estado:** …» con un estado válido`);
+  }
+  // Who decides is part of the decision (ADR-0026): what is reserved to the product owner, and
+  // what the technical direction decides under its delegation.
+  if (!/^\*\*Decide:\*\* \S/m.test(text)) problems.push(`adr/${name}: falta la línea «**Decide:** …»`);
+  // The register says the same as the record. An acceptance written in one and not the other
+  // leaves the plan stating two things.
+  const row = register.split('\n').find((line) => line.startsWith('| [ADR-') && line.includes(`(${name})`));
+  const registered = row?.split('|').map((cell) => cell.trim()).filter(Boolean).at(-1);
+  if (status && registered && !registered.startsWith(status)) {
+    problems.push(`adr/README.md dice «${registered}» de ${name}, y el ADR dice «${status}»`);
   }
 }
 for (const match of register.matchAll(/\((\d{4}-[^)]+\.md)\)/g)) {

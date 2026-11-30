@@ -1,6 +1,6 @@
 # ADR-0019 · República Dominicana y VIRTEX Retail primero
 
-**Estado:** Aceptada · 2026-11-29
+**Estado:** Aceptada · 2026-11-29. El punto 4 lo reemplaza [ADR-0027](0027-prioridad-de-los-verticales.md) (2026-11-30).
 **Decide:** responsable del producto
 **Relacionados:** [07 §6](../07-localizacion.md), [12](../12-hoja-de-ruta.md)
 
@@ -16,7 +16,9 @@ inventario, ventas, listas de precios, e-CF).
 2. **Primer producto**: VIRTEX Retail.
 3. **Cobertura internacional**: la localización de todos los países objetivo se diseña e implementa
    desde el principio; su comercialización espera a su validación.
-4. Orden de los siguientes productos: Trade, Food y luego el resto de los verticales.
+4. ~~Orden de los siguientes productos: Trade, Food y luego el resto de los verticales.~~
+   Reemplazado por [ADR-0027](0027-prioridad-de-los-verticales.md): Retail, Farmacia, Restaurantes y
+   Real Estate; los demás verticales son placeholders.
 
 ## Consecuencias
 

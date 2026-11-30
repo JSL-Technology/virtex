@@ -47,11 +47,14 @@ pendientes. Las 13 críticas están resueltas.
 | Modelo fiscal revisado para los países objetivo | Cada país con sus impuestos, retenciones y documentos modelados sin ramas en el núcleo |
 | Framework de nómina por país | Motores por mercado más allá de DO, con sus tablas con vigencia |
 | Calendarios, formatos y monedas | Feriados y calendarios fiscales por país; formatos por idioma y país |
+| Idioma por país ([ADR-0028](adr/0028-idioma-por-pais.md)), adelantado por el responsable del producto | L1: la variante se aplica solo a empresas de su país, con registro de terminología, puerta en CI, selector que la muestra y una prueba por superficie. L2: es-DO completo. L3: las otras dieciséis variantes del español y es-US. L4: pt-BR ([ADR-0024](adr/0024-portugues-de-brasil.md)) y en-US. Revisión de una muestra por un hablante nativo de cada país |
 
 ## Fases 3 a 6 — Los productos verticales
 
 El marco común, las capacidades compartidas que cada vertical requiere, su dominio y el orden en que
-se construyen están en [15](15-productos-verticales.md) ([ADR-0025](adr/0025-marco-de-producto-vertical.md)).
+se construyen están en [15](15-productos-verticales.md) ([ADR-0025](adr/0025-marco-de-producto-vertical.md),
+principio arquitectónico oficial). El responsable del producto fijó cuatro verticales, en este orden:
+Retail, Farmacia, Restaurantes y Real Estate ([ADR-0027](adr/0027-prioridad-de-los-verticales.md)).
 Un vertical pasa a disponibilidad general solo con todas sus capacidades requeridas disponibles, y
 el arranque lo comprueba. La secuencia empieza por lo que comparten: la licencia por producto (1.4b),
 la puerta del servidor (1.4c) y lotes, series y caducidad ([15 §8](15-productos-verticales.md)).
@@ -67,22 +70,50 @@ Criterios: piloto en República Dominicana con los SLO de [09 §3](09-calidad-y-
 medidos durante 30 días, ejercicio de restauración aprobado, prueba de carga con el volumen de una
 cadena de tiendas, e-CF certificado y la localización dominicana en Validated.
 
-## Fase 4 — VIRTEX Trade
+## Fase 4 — VIRTEX Pharma (farmacias)
 
-Distribución, mayoristas, listas de precios, descuentos por volumen, crédito comercial, almacenes,
-rutas de distribución y gestión de vendedores.
+Farmacias, cadenas y distribuidoras: registro sanitario por producto, lotes y caducidad obligatorios
+(FEFO), sustancias controladas con su libro, la receta como dato de salud protegido, retiros de
+lotes, cadena de frío, serialización y un POS de farmacia que vende sin conexión.
 
-## Fase 5 — VIRTEX Food
+Criterios:
+- un retiro de lote encuentra en minutos a quién se vendió y de qué compra vino;
+- los datos de salud tienen la protección de [15 §6](15-productos-verticales.md): cifrado por campo
+  con llaves del tenant y auditoría de cada lectura;
+- piloto en República Dominicana con los SLO de [09 §3](09-calidad-y-confiabilidad.md);
+- lo regulatorio de cada país verificado con el regente farmacéutico y con abogado local.
 
-Recetas, ingredientes, costos, comandas, cocina, mesas, delivery, integración con el POS y control
-de desperdicios.
+## Fase 5 — VIRTEX Food (restaurantes)
 
-## Fase 6 — Los demás productos verticales
+Salones y mesas, comandas, pantalla de cocina, menú con modificadores y recetas que consumen
+existencias por lote y contabilizan su costo. También mermas, reservas, cuentas divididas, propinas
+y cargo por servicio, delivery e integración con el POS.
 
-Factory, Build, Estate, Stay, Logistics, Auto, Health (con HIPAA si corresponde), Agro y Pharma, cada
-uno con su dominio especializado sobre las capacidades compartidas. [15 §8](15-productos-verticales.md)
-propone el orden por reutilización de capacidades (Pharma, Factory, Auto, Health, Stay, Estate, Build,
-Logistics, Agro); lo fija el responsable del producto.
+Criterios:
+- el costo de cada plato vendido sale de su receta y concilia con el mayor;
+- ninguna comanda se pierde sin conexión;
+- piloto con los SLO de [09 §3](09-calidad-y-confiabilidad.md);
+- la propina legal y el cargo por servicio de cada país verificados con contador local.
+
+## Fase 6 — VIRTEX Estate (inmobiliario)
+
+Inmuebles y unidades, contratos de alquiler con cobro recurrente, indexación y depósitos,
+mantenimiento por órdenes de trabajo, cuotas de condominio, comisiones de corretaje, liquidación a
+propietarios y portal del inquilino.
+
+Criterios:
+- ningún período se factura dos veces ni se salta, probado con relojes simulados;
+- la liquidación al propietario concilia con el mayor;
+- piloto;
+- la NIIF 16 del arrendador y la ley de alquileres de cada país verificadas con contador y abogado
+  local.
+
+## Los demás verticales: placeholders
+
+Trade, Factory, Build, Stay, Logistics, Auto, Health y Agro siguen en el catálogo como `planned`, con
+su definición y sus requisitos en el código. No tienen trabajo ni fecha, y nunca se ofrecen. Una
+capacidad que solo ellos piden espera. Pasan a una fase cuando el responsable del producto lo decida
+([ADR-0027](adr/0027-prioridad-de-los-verticales.md)).
 
 ## Fase 7 — Escalamiento internacional y enterprise
 
@@ -92,11 +123,23 @@ servicios cuando exista justificación medida.
 
 ## Trabajo en curso en paralelo
 
-Desde el 2026-11-29 la prioridad es la de los productos verticales ([15 §8](15-productos-verticales.md)):
-V1 (el diseño y los doce en el catálogo) y V2 (la licencia por producto, 1.4b) están hechos, y sigue V3,
-la puerta del servidor (1.4c). La fase 0 continúa detrás: la venta de activos fijos por factura
-(FINB-16, AF-5d-2), presupuestos (FINB-22..25), intercompañía (FINB-41..45, que se cruza con PLAT-02) y
-el resto por severidad.
+Desde el 2026-11-29 la prioridad es la de los productos verticales ([15 §8](15-productos-verticales.md)),
+y desde el 2026-11-30 los cuatro de [ADR-0027](adr/0027-prioridad-de-los-verticales.md). V1 (el diseño
+y los doce en el catálogo) y V2 (la licencia por producto, 1.4b) están hechos.
 
-En cola: la normalización del catálogo en portugués a pt-BR ([ADR-0024](adr/0024-portugues-de-brasil.md)),
-con la regla de `verify-catalogues` que impida el regreso de las formas de Portugal.
+El orden de trabajo:
+1. V3, la puerta del servidor (1.4c), en curso.
+2. 1.4d y 1.4e, que cierran 1.4.
+3. Idioma por país L1 y L2 (el mecanismo y es-DO, el mercado del piloto). L3 y L4 avanzan después en
+   paralelo con los verticales.
+4. V4 en adelante: las capacidades compartidas en el orden en que las piden Retail, Farmacia,
+   Restaurantes y Real Estate.
+
+La fase 0 continúa detrás:
+- la venta de activos fijos por factura (FINB-16, AF-5d-2);
+- presupuestos (FINB-22..25);
+- intercompañía (FINB-41..45, que se cruza con PLAT-02);
+- el resto, por severidad.
+
+La normalización del catálogo en portugués a pt-BR ([ADR-0024](adr/0024-portugues-de-brasil.md)) es la
+entrega L4 del idioma por país ([ADR-0028](adr/0028-idioma-por-pais.md)).

@@ -2,7 +2,7 @@
 
 **Estado:** Aceptada · 2026-11-29
 **Decide:** responsable del producto
-**Relacionados:** [ADR-0013](0013-localizacion.md), [07](../07-localizacion.md)
+**Relacionados:** [ADR-0013](0013-localizacion.md), [ADR-0028](0028-idioma-por-pais.md), [07](../07-localizacion.md)
 
 ## Contexto
 
@@ -25,8 +25,9 @@ muchas cadenas usan formas de Portugal («ficheiro», «Introduza», «telemóve
 
 ## Consecuencias
 
-La normalización de todo el catálogo queda en cola (seguimiento en la hoja de ruta,
-[12](../12-hoja-de-ruta.md)). Toda cadena nueva en portugués se escribe ya en pt-BR.
+La normalización de todo el catálogo es la entrega L4 del idioma por país
+([ADR-0028](0028-idioma-por-pais.md), [12](../12-hoja-de-ruta.md)). Toda cadena nueva en portugués
+se escribe ya en pt-BR.
 
 ## Estado en el código
 

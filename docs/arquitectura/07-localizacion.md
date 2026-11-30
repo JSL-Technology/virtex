@@ -126,3 +126,24 @@ Implemented con pruebas, Validated por un especialista local y Certified donde l
 
 Regenerar la matriz: `npm run architecture:localization-matrix -- --write`. La puerta
 `verify:architecture-docs` falla si el documento no coincide con lo que el código declara.
+
+## 8. El idioma de cada país
+
+Decisión: [ADR-0028](adr/0028-idioma-por-pais.md). Cada país habla su variante: español dominicano
+en República Dominicana, español de México en México, portugués de Brasil en Brasil, y así en cada
+mercado.
+
+| Pieza | Regla | Dónde |
+|---|---|---|
+| Idioma | Lo elige la persona: `es`, `en` o `pt` | Preferencia del usuario (`LanguageAxis.Interface`) |
+| Variante | La da el país de la empresa: `<idioma>-<PAÍS>` (es-DO, es-MX, pt-BR, en-US…). Los términos legales y administrativos son de la empresa, no de quien lee | `markets/<cc>/profile.ts` (`locale`) |
+| Base | Neutra: `es` es español latinoamericano neutro, `pt` portugués de Brasil ([ADR-0024](adr/0024-portugues-de-brasil.md)) y `en` inglés con ortografía de Estados Unidos | `libs/shared/locales/src/base/` |
+| Parche de la variante | Solo lo que cambia en ese país, y solo para empresas de ese país. Sin parche para el par, rige la base: nunca el de otro país | `libs/shared/locales/src/regional/` |
+| Terminología | Los términos en que el país difiere de la base, con su fuente. Una puerta exige adaptar cada cadena que los contiene | Registro por variante (entrega L1) |
+| Formato | Fechas, números, monedas y orden alfabético con `Intl`, por la variante y las preferencias de la empresa y de la persona | `SUPPORTED_LOCALES`, `RegionalFormat` |
+
+**Estado (30-11-2026).** El mecanismo de parches existe y lo aplican el cliente web, el POS y la API,
+pero cubre muy poco: es-DO adapta 57 claves de 11.598, pt-BR 10, es-MX 8, en-US 1 y los demás 4 o 5.
+Además, el parche de la variante neutra de un idioma (`en-US`, `pt-BR`) se aplica hoy a quien lee
+en ese idioma en una empresa de otro país. Las entregas L1 a L4 de [12](12-hoja-de-ruta.md) lo
+corrigen y completan: primero el mecanismo y es-DO, el mercado del piloto.
