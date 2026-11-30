@@ -65,9 +65,19 @@ export function monthStart(period: IsoMonth): string {
   return `${period}-01`;
 }
 
-/** `7694.0072000000` → `7694.0072`: the level as it was published. */
+/**
+ * `7694.0072000000` → `7694.0072`: the level as it was published.
+ *
+ * A scan from the end rather than `/0+$/`: anchored only at its end, that expression is tried from
+ * every position of a run of zeros. A value with a long run of zeros that does not end in one
+ * costs time quadratic in its length, and a level can arrive from a request before it is validated.
+ */
 export function trimLevel(value: string): string {
-  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
+  if (!value.includes('.')) return value;
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 0x30) end--;
+  if (end > 0 && value.charCodeAt(end - 1) === 0x2e) end--;
+  return value.slice(0, end);
 }
 
 @Injectable()

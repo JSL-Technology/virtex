@@ -102,7 +102,8 @@ function withModule(r) {
   return { ...r, desc: `${path.basename(r.file, '.md')}: ${r.desc}` };
 }
 const cut = (s, n = 190) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-const esc = (s) => s.replace(/\|/g, '\\|');
+/** A table cell's text: backslashes first, so an escape in the input cannot swallow the pipe's. */
+const esc = (s) => s.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 
 const unverified = [];
 const SEV_ORDER = ['Crítica', 'Alta', 'Media', 'Baja', '—'];

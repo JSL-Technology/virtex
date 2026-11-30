@@ -95,9 +95,6 @@ export class App implements OnInit {
     const outcome = new URLSearchParams(query).get('step_up');
     if (outcome !== 'ok' && outcome !== 'failed') return;
 
-    // Consumed either way, so a reload does not repeat the message.
-    this.stepUpService.consumePendingScope();
-
     if (outcome === 'ok') {
       this.notificationService.showSuccess('auth.step_up.identity_verified_click_action_you_wanted');
     } else {

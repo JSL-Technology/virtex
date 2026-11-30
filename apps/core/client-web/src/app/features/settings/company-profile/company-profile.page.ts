@@ -136,7 +136,8 @@ export class CompanyProfilePage implements OnInit {
 
   /** The label the form shows for a control, for the message that names it. */
   private fieldLabel(name: string): string {
-    const label = (globalThis.document?.querySelector(`label[for="${name}"]`)?.textContent ?? name).replace('*', '').trim();
+    // Every required marker goes, not the first: a label may carry more than one asterisk.
+    const label = (globalThis.document?.querySelector(`label[for="${name}"]`)?.textContent ?? name).replace(/\*/g, '').trim();
     return label || name;
   }
 

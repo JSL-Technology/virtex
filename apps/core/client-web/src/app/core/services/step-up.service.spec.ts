@@ -129,12 +129,16 @@ describe('StepUpService', () => {
     http.expectNone(`${api}/step-up`);
   });
 
-  it('remembers the pending scope across the redirect and consumes it once', () => {
-    const { instance } = openPrompt(StepUpScope.ENABLE_2FA, { factor: 'sso' });
+  it('keeps nothing about the step-up in the browser when it hands off to the provider', () => {
+    // The server marks the return (`step_up=ok|failed`); the scope the user left to verify is not
+    // stored anywhere a script on the page could read it back.
+    const setItem = jest.spyOn(Storage.prototype, 'setItem');
+    const { instance } = openPrompt(StepUpScope.CHANGE_PASSWORD, { factor: 'sso' });
     instance.onConfirm();
 
-    expect(service.consumePendingScope()).toBe(StepUpScope.ENABLE_2FA);
-    expect(service.consumePendingScope()).toBeNull();
+    expect(redirect).toHaveBeenCalledTimes(1);
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
   });
 
   it('still collects a TOTP code when the account uses one', () => {
