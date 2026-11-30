@@ -1,10 +1,8 @@
 import { Check, Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { SubscriberOrganizationStatus } from '../../shared/tenancy/placement';
 
-export enum SubscriberOrganizationStatus {
-  ACTIVE = 'ACTIVE',
-  SUSPENDED = 'SUSPENDED',
-  CLOSED = 'CLOSED',
-}
+// The states the control plane keeps, declared with the rule that reads them (shared/tenancy/placement).
+export { SubscriberOrganizationStatus };
 
 /**
  * The customer: the company or group that contracts VIRTEX (ADR-0005). Not `organizations`, which

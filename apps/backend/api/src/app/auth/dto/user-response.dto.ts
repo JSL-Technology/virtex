@@ -2,11 +2,13 @@ import { Expose, Type, Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type {
   AuthUserContract,
+  CompanyAvailabilityContract,
   LanguageCode,
   LocaleContextContract,
   RegionalFormat,
   OrganizationContract,
   RoleContract,
+  ProductAccessContract,
   SaasFeatureKey,
   UserStatusValue,
 } from '@virtex/shared/types';
@@ -78,6 +80,24 @@ export class OrganizationResponseDto implements OrganizationContract {
   @ApiPropertyOptional({ type: [String] })
   @Expose()
   features?: SaasFeatureKey[];
+
+  /**
+   * The products this company works under and whether each is in service, so the client offers
+   * only what the API will serve (`ProductAccessGuard`). Stamped at the edge by
+   * `PlanFeaturesInterceptor`, from the control plane, like `features`.
+   */
+  @ApiPropertyOptional()
+  @Expose()
+  products?: ProductAccessContract[];
+
+  /**
+   * Whether the company can be served at all, as the control plane places it, and if not, why:
+   * the reason every one of its routes would answer with (`CompanyPlacementGuard`). Stamped at the
+   * edge by `PlanFeaturesInterceptor`, like `products`.
+   */
+  @ApiPropertyOptional()
+  @Expose()
+  availability?: CompanyAvailabilityContract;
 
   // NOT exposed, deliberately: stripeCustomerId / stripeSubscriptionId. The client has no use
   // for them and they are valuable to an attacker enumerating billing accounts.

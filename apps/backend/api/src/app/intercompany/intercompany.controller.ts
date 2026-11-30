@@ -16,6 +16,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { PeriodLockGuard } from '../accounting/guards/period-lock.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Intercompany movements.
@@ -28,6 +29,7 @@ import { PeriodLockGuard } from '../accounting/guards/period-lock.guard';
  */
 @ApiTags('Intercompany')
 @ApiBearerAuth()
+@InModule('contabilidad')
 @Controller('intercompany')
 export class IntercompanyController {
   constructor(private readonly intercompanyService: IntercompanyService) {}

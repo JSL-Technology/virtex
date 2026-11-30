@@ -1,17 +1,14 @@
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
+import { CellStatus } from '../../shared/tenancy/placement';
+
+// The states the control plane keeps, declared with the rule that reads them (shared/tenancy/placement).
+export { CellStatus };
 
 /** How a cell isolates the tenants it hosts (ADR-0011): shared, partly dedicated, dedicated. */
 export enum IsolationTier {
   POOL = 'POOL',
   BRIDGE = 'BRIDGE',
   SILO = 'SILO',
-}
-
-export enum CellStatus {
-  ACTIVE = 'ACTIVE',
-  /** Takes no new tenants; those it hosts are being moved out. */
-  DRAINING = 'DRAINING',
-  CLOSED = 'CLOSED',
 }
 
 /**

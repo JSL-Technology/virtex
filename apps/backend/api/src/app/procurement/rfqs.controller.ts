@@ -11,6 +11,7 @@ import { RfqsService } from './rfqs.service';
 import { AwardQuoteDto, CreateRfqDto, RecordQuoteDto } from './dto/rfq.dto';
 import { RejectDto } from './dto/purchase-order.dto';
 import { RfqStatus } from './entities/purchase-rfq.entity';
+import { InModule } from '../shared/product-scope/product-scope';
 
 export class RfqQueryDto {
   @IsOptional()
@@ -21,6 +22,7 @@ export class RfqQueryDto {
 /** Requests for quotation and supplier quotations (audit 2026-11-07, CMP-15). */
 @ApiTags('Procurement')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('procurement/rfqs')
 export class RfqsController {
   constructor(private readonly rfqs: RfqsService) {}

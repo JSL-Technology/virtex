@@ -5,8 +5,10 @@ import { AuthenticatedOnly } from '../security/decorators/authenticated-only.dec
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { ModuleInboxService } from './module-inbox.service';
+import { InModule } from '../shared/product-scope/product-scope';
 
 @ApiTags('My Work')
+@InModule('reportes')
 @Controller('me/inbox')
 export class ModuleInboxController {
   constructor(private readonly inbox: ModuleInboxService) {}

@@ -22,6 +22,7 @@ import { AuditAdjustmentsService } from './audit-adjustments.service';
 import { ApprovalRouteQueryDto, CreateProposedAdjustmentDto } from '../dto/proposed-adjustment.dto';
 import { ListProposedAdjustmentsDto } from '../dto/list-proposed-adjustments.dto';
 import { User } from '../../users/entities/user.entity/user.entity';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /** 20 MB. Audit evidence is a working paper or a scan, not a video. */
 const MAX_EVIDENCE_BYTES = 20 * 1024 * 1024;
@@ -52,6 +53,7 @@ const MAX_EVIDENCE_BYTES = 20 * 1024 * 1024;
  */
 @ApiTags('Audit adjustments')
 @ApiBearerAuth()
+@InModule('configuracion')
 @Controller('audit/adjustments')
 export class AuditAdjustmentsController {
   constructor(private readonly adjustments: AuditAdjustmentsService) {}

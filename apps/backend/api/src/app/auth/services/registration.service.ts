@@ -454,9 +454,9 @@ export class RegistrationService {
   /**
    * Subscribe a directly-provisioned tenant, the way checkout subscribes a paying one.
    *
-   * `SubscriptionActiveGuard` refuses every non-public route of a tenant whose
-   * `subscriptionStatus` is null, and says why in its own comment: "Registration is payment-first
-   * and always records one, so this is a provisioning fault". This method is the one path that
+   * `ProductAccessGuard` refuses every non-public route of a company that works under no
+   * subscription, and says why in its own comment: a company that never completed a checkout is a
+   * provisioning fault, never a free pass. This method is the one path that
    * creates a tenant WITHOUT going through checkout, so it was manufacturing exactly that fault —
    * a development administrator who could log in and then got 403 SUBSCRIPTION_REQUIRED from
    * notifications, the accounting period, and everything else the guard covers. The account looked
@@ -565,10 +565,11 @@ export class RegistrationService {
       return repaired;
     })
     .then(async (repaired) => {
-      // The principal is cached (`user_session:<id>`) WITH its copy of the organization, and
-      // `SubscriptionActiveGuard` reads entitlement from that copy — so a repair that only touches
-      // the database keeps answering 403 until the cache expires, even across a fresh login.
-      // Dropping the cached principals is what makes the repair take effect now.
+      // The principal is cached (`user_session:<id>`) WITH its copy of the organization, which the
+      // session shows, and what the company may use is cached under its billing generation
+      // (`ProductEntitlementsReader`) — so a repair that only touches the database keeps answering
+      // 403 until the caches expire, even across a fresh login. Dropping them is what makes the
+      // repair take effect now.
       if (repaired.books || repaired.entitlement) {
         await this.userCacheService.clearOrganizationMembers(input.organizationId);
       }

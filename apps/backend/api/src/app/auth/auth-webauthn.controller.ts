@@ -19,7 +19,9 @@ import { VerifyWebAuthnAuthDto } from './dto/verify-webauthn-auth.dto';
 import { VerifyWebAuthnRegistrationDto } from './dto/security-audit.dto';
 import { WebAuthnLoginOptionsDto } from './dto/auth-payloads.dto';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
+import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * WebAuthn / passkeys (FIDO2). Split out of `AuthController`; every route keeps its exact guards.
@@ -30,6 +32,11 @@ import { AuthenticatedOnly } from '../security/decorators/authenticated-only.dec
  */
 @ApiTags('Auth')
 @AllowInactiveSubscription()
+@AllowUnavailableCompany(
+  "Identity is the person's, not the company's: signing in and out, the session that says why a company is " +
+    'unavailable, and one\'s own factors and devices must work whatever state the company is in.',
+)
+@InModule('identidad')
 @Controller('auth')
 @AuthenticatedOnly(
   'Registering a passkey against the caller\'s own account. The login half of WebAuthn is @Public()\n' +

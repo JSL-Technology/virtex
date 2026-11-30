@@ -45,6 +45,7 @@ import {
   TopByBranchQueryDto,
 } from './dto/ai-queries.dto';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** The largest photo accepted. A phone's full-resolution JPEG is 3–8 MB; the image is resized anyway. */
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
@@ -59,6 +60,7 @@ const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
  */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai')
 export class AiController {
   private readonly logger = new Logger(AiController.name);

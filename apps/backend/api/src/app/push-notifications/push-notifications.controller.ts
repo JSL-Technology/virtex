@@ -6,7 +6,9 @@ import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { SubscribePushDto, UnsubscribePushDto } from './dto/push-subscription.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('configuracion')
 @Controller('push')
 @AuthenticatedOnly(
   'Subscribing and unsubscribing the caller\'s own browser or device from push. The subscription is\n' +

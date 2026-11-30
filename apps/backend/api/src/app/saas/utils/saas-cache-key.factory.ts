@@ -12,6 +12,16 @@ export class SaasCacheKeyFactory {
     return `plan_features:${orgId}:${version}`;
   }
 
+  /** What a company may use, product by product, under one key per cache generation. */
+  static productEntitlements(orgId: string, version: number | string): string {
+    return `product_entitlements:${orgId}:${version}`;
+  }
+
+  /** Where the control plane places a company, under one key per cache generation. */
+  static companyPlacement(orgId: string, version: number | string): string {
+    return `company_placement:${orgId}:${version}`;
+  }
+
   static warningDebounce(orgId: string, resource: string): string {
     return `debounce:limit_warning:${orgId}:${resource}`;
   }

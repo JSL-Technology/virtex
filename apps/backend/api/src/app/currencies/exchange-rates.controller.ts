@@ -18,6 +18,7 @@ import {
   RecordRateDto,
   RateLookupDto,
 } from './dto/exchange-rate.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Exchange rates.
@@ -36,6 +37,7 @@ import {
  */
 @ApiTags('Exchange rates')
 @ApiBearerAuth()
+@InModule('plataforma')
 @Controller('exchange-rates')
 export class ExchangeRatesController {
   constructor(

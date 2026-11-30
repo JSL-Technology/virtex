@@ -21,6 +21,7 @@ import {
   CreateProductCategoryDto,
   UpdateProductCategoryDto,
 } from './dto/product-category.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The product-category master.
@@ -29,6 +30,7 @@ import {
  * the catalogue needs to see how it is filed, and a separate permission would be one more thing to
  * forget to grant. Writing needs `products:edit`, the same right that changes what a product is.
  */
+@InModule('inventario')
 @Controller('inventory/categories')
 export class ProductCategoriesController {
   constructor(private readonly categories: ProductCategoriesService) {}

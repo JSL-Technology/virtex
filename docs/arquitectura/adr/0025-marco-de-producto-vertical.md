@@ -61,6 +61,12 @@ nivel, con capacidades compartidas sólidas y productos especializados completos
 - Las 21 capacidades, en `control-plane/catalog/shared-capabilities.ts`.
 - La puerta de `ga`, en `ProductCatalogService`.
 - La matriz, generada por `tools/architecture/vertical-matrix.ts`.
+- La licencia de cada producto, en el plano de control (`control_plane.subscriptions` y
+  `product_enablements`, V2).
+- La puerta del servidor (V3):
+  - cada controlador declara su módulo (`@InModule`, exigido por `verify:product-scope`);
+  - `ProductAccessGuard` deja pasar solo a la empresa con un producto en servicio que corre sobre
+    ese módulo.
 
 Ninguna aplicación vertical existe todavía.
 

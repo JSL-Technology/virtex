@@ -23,12 +23,15 @@ import { CookieService } from '../auth/services/cookie.service';
 import { UserProfilePort } from '../users/ports/user-profile.port';
 import { UserResponseDto } from '../auth/dto/user-response.dto';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
+import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { ForbiddenError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('identidad')
 @Controller('organizations')
 export class OrganizationsController {
   constructor(
@@ -53,6 +56,7 @@ export class OrganizationsController {
   // move to one that is in good standing. Gating this on the suspended tenant's own subscription
   // would trap them there.
   @AllowInactiveSubscription()
+  @AllowUnavailableCompany('The list of the person\'s companies is how they leave one that cannot be served for another.')
   @Get('memberships')
   @AuthenticatedOnly(
     'The tenants this person belongs to. It is the list they choose from before any tenant context\n' +
@@ -74,6 +78,7 @@ export class OrganizationsController {
    * was minted before this request and a membership can have been revoked since.
    */
   @AllowInactiveSubscription()
+  @AllowUnavailableCompany('Switching is how a person leaves a company that cannot be served for one that can.')
   @Post('switch')
   @AuthenticatedOnly(
     'Moves the session to another tenant this person is already a member of. Membership is re-checked\n' +

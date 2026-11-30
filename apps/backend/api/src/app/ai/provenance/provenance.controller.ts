@@ -9,6 +9,7 @@ import { PERMISSIONS } from '../../shared/permissions';
 import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
 import { ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { aiProvenanceOf } from '../../contracts/ai/provenance.contract';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /** The permission that lets a person read each kind of record — and so where it came from. */
 const READ_PERMISSION: Record<string, string> = {
@@ -27,6 +28,7 @@ const READ_PERMISSION: Record<string, string> = {
  */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai/provenance')
 export class ProvenanceController {
   constructor(private readonly dataSource: DataSource) {}

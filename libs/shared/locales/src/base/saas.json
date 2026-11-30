@@ -159,6 +159,16 @@
     "en": "Not included in your plan",
     "pt": "Não incluído no seu plano"
   },
+  "saas.product_not_enabled": {
+    "es": "{{product}} no está habilitado para esta empresa. Quien administra el contrato de tu organización puede habilitarlo.",
+    "en": "{{product}} is not enabled for this company. Whoever administers your organization's contract can enable it.",
+    "pt": "{{product}} não está habilitado para esta empresa. Quem administra o contrato da sua organização pode habilitá-lo."
+  },
+  "saas.product_scope_undeclared": {
+    "es": "Esta función no declara a qué producto pertenece, así que no se sirve a nadie hasta que lo declare.",
+    "en": "This function does not declare which product it belongs to, so it is served to nobody until it does.",
+    "pt": "Esta função não declara a qual produto pertence, então não é servida a ninguém até que o declare."
+  },
   "saas.resources.ai_credits": {
     "es": "Créditos de IA",
     "en": "AI credits",

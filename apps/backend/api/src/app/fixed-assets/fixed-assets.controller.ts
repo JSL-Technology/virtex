@@ -29,6 +29,7 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The fixed-asset register and its depreciation.
@@ -36,6 +37,7 @@ import { Idempotent } from '../shared/idempotency/idempotent.decorator';
  * Every route declares its permission: acquiring, editing and disposing of an asset, and running
  * depreciation, all reach the general ledger. They were once open to any member of the tenant.
  */
+@InModule('contabilidad')
 @Controller('fixed-assets')
 export class FixedAssetsController {
   constructor(

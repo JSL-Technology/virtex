@@ -103,6 +103,7 @@ empresas de clientes distintos, y su webhook las actualizaba a todas (PLAT-04): 
 | Un parámetro de ruta que es un id se valida como tal. | `verify:body-dto` |
 | Una acción sensible exige step-up, y la sesión revocada deja de servir de inmediato. | `verify:step-up-coverage`, `verify:session-revocation`, `verify:auth-contract` |
 | Un proceso programado no corre dos veces a la vez. | `verify:cron-exclusive` |
+| Cada controlador declara el módulo de plataforma al que pertenece (`@InModule`), y el servidor solo deja pasar a la empresa con un producto en servicio que corre sobre él (`ProductAccessGuard`). Una empresa que el plano de control no deja servir —suspendida, cerrada, en mudanza o en otra celda— recibe su motivo (`CompanyPlacementGuard`); solo las rutas de la persona lo eximen, con `@AllowUnavailableCompany(motivo)`. | `verify:product-scope`, `verify:control-plane-access` |
 
 ## 8. Interfaz
 

@@ -329,11 +329,12 @@ export class SaasService implements OnModuleInit {
       const currentVersion = await this.cacheManager.get<number>(versionKey) || 0;
       await this.cacheManager.set(versionKey, currentVersion + 1, SaasService.CACHE_GENERATION_TTL_MS);
 
-      // The cached PRINCIPAL carries the organization, and `SubscriptionActiveGuard` reads its
-      // `subscriptionStatus` from that copy. Bumping only the limit generation left the
-      // entitlement decision running on data up to a full cache TTL old — so a customer who had
-      // just paid stayed suspended, and one who had just cancelled kept working. Both directions
-      // are wrong, and the first one is wrong on the screen where they are trying to fix it.
+      // The cached PRINCIPAL carries the organization, which the session shows; what the company
+      // may use (`ProductEntitlementsReader`) is cached under the generation bumped above. Bumping
+      // only the limit generation once left the entitlement decision running on data up to a full
+      // cache TTL old — so a customer who had just paid stayed suspended, and one who had just
+      // cancelled kept working. Both directions are wrong, and the first one is wrong on the screen
+      // where they are trying to fix it.
       await this.userCacheService.clearOrganizationMembers(organizationId);
 
       this.logger.log(`Cache invalidated for Organization ${organizationId} (v${currentVersion + 1})`);

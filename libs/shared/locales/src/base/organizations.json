@@ -278,5 +278,45 @@
     "es": "No tienes acceso a esa organización.",
     "en": "You do not have access to that organization.",
     "pt": "Você não tem acesso a essa organização."
+  },
+  "organizations.unavailable.tenant_moving": {
+    "es": "Estamos trasladando los datos de esta empresa a otra ubicación. Mientras dura el traslado no se puede trabajar en ella. Vuelve a intentarlo en unos minutos.",
+    "en": "This company's data is being moved to another location, and it cannot be worked in until the move ends. Try again in a few minutes.",
+    "pt": "Os dados desta empresa estão sendo transferidos para outro local. Enquanto a transferência durar, não é possível trabalhar nela. Tente de novo em alguns minutos."
+  },
+  "organizations.unavailable.tenant_suspended": {
+    "es": "Esta empresa está suspendida. Mientras lo esté, nadie puede trabajar en ella. Si crees que es un error, comunícate con soporte.",
+    "en": "This company is suspended, and no one can work in it while it is. If you think this is a mistake, contact support.",
+    "pt": "Esta empresa está suspensa. Enquanto estiver, ninguém pode trabalhar nela. Se você acha que é um erro, fale com o suporte."
+  },
+  "organizations.unavailable.tenant_closed": {
+    "es": "Esta empresa está cerrada y ya no se puede trabajar en ella.",
+    "en": "This company is closed and can no longer be worked in.",
+    "pt": "Esta empresa está encerrada e não é mais possível trabalhar nela."
+  },
+  "organizations.unavailable.organization_suspended": {
+    "es": "La organización a la que pertenece esta empresa está suspendida. Mientras lo esté, nadie puede trabajar en sus empresas. Si crees que es un error, comunícate con soporte.",
+    "en": "The organization this company belongs to is suspended, and no one can work in its companies while it is. If you think this is a mistake, contact support.",
+    "pt": "A organização à qual esta empresa pertence está suspensa. Enquanto estiver, ninguém pode trabalhar nas empresas dela. Se você acha que é um erro, fale com o suporte."
+  },
+  "organizations.unavailable.organization_closed": {
+    "es": "La organización a la que pertenece esta empresa está cerrada, y ya no se puede trabajar en sus empresas.",
+    "en": "The organization this company belongs to is closed, and its companies can no longer be worked in.",
+    "pt": "A organização à qual esta empresa pertence está encerrada, e não é mais possível trabalhar nas empresas dela."
+  },
+  "organizations.unavailable.other_cell": {
+    "es": "Los datos de esta empresa están en otra ubicación del servicio, y esta no puede atenderla. Vuelve a abrirla desde el inicio.",
+    "en": "This company's data is held in another location of the service, which this one cannot serve. Open it again from the start page.",
+    "pt": "Os dados desta empresa estão em outro local do serviço, e este não pode atendê-la. Abra-a de novo pela página inicial."
+  },
+  "organizations.unavailable.cell_closed": {
+    "es": "Esta ubicación del servicio ya no atiende empresas. Vuelve a abrir la tuya desde el inicio.",
+    "en": "This location of the service no longer serves companies. Open yours again from the start page.",
+    "pt": "Este local do serviço não atende mais empresas. Abra a sua de novo pela página inicial."
+  },
+  "organizations.unavailable.unknown_company": {
+    "es": "No encontramos esta empresa en el servicio. Vuelve a abrirla desde el inicio, y si sigue sin aparecer, comunícate con soporte.",
+    "en": "We could not find this company in the service. Open it again from the start page, and if it still does not appear, contact support.",
+    "pt": "Não encontramos esta empresa no serviço. Abra-a de novo pela página inicial e, se ela continuar sem aparecer, fale com o suporte."
   }
 }

@@ -18,16 +18,18 @@ import { SkipCsrf } from '../auth/decorators/skip-csrf.decorator';
 import { StartPlanChangeDto, ConfirmCheckoutDto } from './dto/payment.dto';
 import { AuthenticatedUser } from '../security/principal';
 import { BadRequestError } from '../i18n/localized.exception';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Billing stays reachable when the subscription is not.
  *
- * The global `SubscriptionActiveGuard` refuses work for a tenant whose subscription has lapsed.
+ * The global `ProductAccessGuard` refuses work for a company whose subscription has lapsed.
  * Applying that to the pages where the customer would pay, read what they owe, or open the Stripe
  * portal would make a recoverable payment failure unrecoverable — the customer would be locked out
  * of the only door back in.
  */
 @AllowInactiveSubscription()
+@InModule('identidad')
 @Controller('payment')
 export class PaymentController {
   constructor(

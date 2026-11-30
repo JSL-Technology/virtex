@@ -1,4 +1,5 @@
 import { PRODUCT_CODES, ProductCode } from '@virtex/shared/types';
+import { PLATFORM_MODULES, type PlatformModule } from '../../shared/product-scope/product-scope';
 import type { SharedCapabilityCode } from './shared-capabilities';
 
 /**
@@ -17,26 +18,14 @@ import type { SharedCapabilityCode } from './shared-capabilities';
  */
 export interface ProductDefinition {
   readonly code: ProductCode;
-  readonly modules: readonly string[];
+  readonly modules: readonly PlatformModule[];
   readonly requires: readonly SharedCapabilityCode[];
 }
 
-const ALL_BUSINESS_MODULES = [
-  'plataforma',
-  'identidad',
-  'configuracion',
-  'contabilidad',
-  'finanzas',
-  'ventas',
-  'compras',
-  'inventario',
-  'rrhh',
-  'reportes',
-  'inteligencia',
-] as const;
+const ALL_BUSINESS_MODULES = PLATFORM_MODULES;
 
 /** What every vertical runs on: identity, configuration, the books, treasury and reporting. */
-const FOUNDATION = ['plataforma', 'identidad', 'configuracion', 'contabilidad', 'finanzas'] as const;
+const FOUNDATION: readonly PlatformModule[] = ['plataforma', 'identidad', 'configuracion', 'contabilidad', 'finanzas'];
 
 export const PRODUCT_DEFINITIONS: Readonly<Record<ProductCode, ProductDefinition>> = {
   // The suite as it is sold today: every module, the point of sale included.
@@ -161,3 +150,11 @@ export const PRODUCT_DEFINITIONS: Readonly<Record<ProductCode, ProductDefinition
 
 /** Every product, in catalogue order. */
 export const PRODUCT_CATALOGUE: readonly ProductDefinition[] = PRODUCT_CODES.map((code) => PRODUCT_DEFINITIONS[code]);
+
+/**
+ * The products that run on a platform module, in catalogue order: who a route of that module serves
+ * (`@InModule`, `ProductAccessGuard`).
+ */
+export function productsRunningOn(module: PlatformModule): ProductCode[] {
+  return PRODUCT_CATALOGUE.filter((definition) => definition.modules.includes(module)).map((definition) => definition.code);
+}

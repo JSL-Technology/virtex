@@ -17,6 +17,7 @@ import { CounterpartyVerdictDto } from './dto/counterparty-verdict.dto';
 import { VoidSequenceRangeDto } from './dto/void-sequence-range.dto';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from './entities/fiscal-document-event.entity';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Tenant-facing electronic-invoicing operations: manage the signing certificate, inspect where a
@@ -26,6 +27,7 @@ import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
  * One set of routes for every market: the Dominican e-CF had its own pipeline and its own table
  * until its regime became an adapter like the others, and these routes answered for it alone.
  */
+@InModule('ventas')
 @Controller('einvoicing')
 export class EinvoicingController {
   constructor(

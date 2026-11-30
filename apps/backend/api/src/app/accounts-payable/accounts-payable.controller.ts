@@ -32,9 +32,11 @@ import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { RecordSupplierFiscalNumberDto } from './dto/record-supplier-fiscal-number.dto';
 import { RecordPurchaseAttributesDto } from './dto/record-purchase-attributes.dto';
 import { AgingQueryDto } from '../shared/statements/aging-query.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 @ApiTags('Accounts Payable')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('accounts-payable')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(VendorBill)

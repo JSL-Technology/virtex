@@ -2,7 +2,9 @@ import { Controller, Get, Req } from '@nestjs/common';
 import { GeoService } from './geo.service';
 import type { HttpRequest as Request } from '../common/http/http.types';
 import { Public } from '../security/decorators/public.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('identidad')
 @Controller('geo')
 export class GeoController {
   constructor(private readonly geoService: GeoService) {}

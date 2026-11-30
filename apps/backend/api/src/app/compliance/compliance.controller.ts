@@ -23,11 +23,13 @@ import { BadRequestError } from '../i18n/localized.exception';
 import { AuditAccessInterceptor } from '../audit/audit-access.interceptor';
 import { AuditAccess } from '../audit/audit-access.decorator';
 import { ActionType } from '../audit/entities/audit-log.entity';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The periodic fiscal returns a market's authority receives. The ranges a document is numbered from
  * are every market's, in `einvoicing/regime/ranges`.
  */
+@InModule('ventas')
 @Controller('compliance')
 @UseInterceptors(AuditAccessInterceptor)
 export class ComplianceController {

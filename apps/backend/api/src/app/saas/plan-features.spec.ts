@@ -8,6 +8,8 @@ import { FeatureFlagGuard, FEATURE_FLAG_KEY } from './guards/feature-flag.guard'
 import { PlanFeaturesInterceptor } from '../auth/plan-features.interceptor';
 import { UserResponseDto } from '../auth/dto/user-response.dto';
 import type { EntitlementsPort } from './contracts/entitlements.contract';
+import type { ProductEntitlementsReader } from '../control-plane/subscriptions/product-entitlements.reader';
+import type { CompanyPlacementReader } from '../control-plane/placement/company-placement.reader';
 
 /**
  * What a plan includes, told to the client (IA-01, IA-02) and to every check, from one place.
@@ -78,9 +80,26 @@ describe('plan features', () => {
         { excludeExtraneousValues: true },
       );
 
+    /** The control plane's reading: `pro` works under the suite in force and a lapsed Retail. */
+    const products = {
+      entitlementsOf: jest.fn(async (id: string) =>
+        id === 'pro'
+          ? [
+              { product: 'erp', subscriptionId: 's1', planId: null, status: 'active', periodEnd: null, gracePeriodEnd: null },
+              { product: 'retail', subscriptionId: 's2', planId: null, status: 'canceled', periodEnd: null, gracePeriodEnd: null },
+            ]
+          : [],
+      ),
+    } as unknown as ProductEntitlementsReader;
+
+    /** The control plane's placement: `pro` is served here; `moving` is frozen for a move. */
+    const placements = {
+      availabilityOf: jest.fn(async (id: string) => (id === 'moving' ? { available: false, reason: 'tenant_moving' } : { available: true })),
+    } as unknown as CompanyPlacementReader;
+
     it('every serialised user’s company carries its plan’s features, one lookup per company', async () => {
       const entitlements = { features: jest.fn(async (id: string) => (id === 'pro' ? ['ai_assistant'] : [])) };
-      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort);
+      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort, products, placements);
       const body = { data: [user('pro'), user('pro'), user('starter')] };
 
       const out = (await lastValueFrom(interceptor.intercept(context, handler(body)))) as typeof body;
@@ -89,18 +108,45 @@ describe('plan features', () => {
       expect(entitlements.features).toHaveBeenCalledTimes(2);
     });
 
+    it('and the products it works under, each with whether it is in service — what the product guard decides with', async () => {
+      const entitlements = { features: jest.fn(async () => []) };
+      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort, products, placements);
+      const out = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('pro') })))) as { user: UserResponseDto };
+      expect(JSON.parse(JSON.stringify(out.user)).organization.products).toEqual([
+        { code: 'erp', inService: true },
+        { code: 'retail', inService: false },
+      ]);
+      const none = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('starter') })))) as { user: UserResponseDto };
+      expect(none.user.organization?.products).toEqual([]);
+    });
+
     it('serialised: the field survives `excludeExtraneousValues`', async () => {
       const entitlements = { features: jest.fn(async () => ['ai_vision']) };
-      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort);
+      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort, products, placements);
       const out = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('org-1') })))) as { user: UserResponseDto };
       expect(JSON.parse(JSON.stringify(out.user)).organization.features).toEqual(['ai_vision']);
     });
 
     it('a failed lookup offers nothing gated, and the session is still served', async () => {
       const entitlements = { features: jest.fn(async () => Promise.reject(new Error('redis down'))) };
-      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort);
+      const failing = { entitlementsOf: jest.fn(async () => Promise.reject(new Error('redis down'))) } as unknown as ProductEntitlementsReader;
+      const failingPlacements = { availabilityOf: jest.fn(async () => Promise.reject(new Error('redis down'))) } as unknown as CompanyPlacementReader;
+      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort, failing, failingPlacements);
       const out = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('org-1') })))) as { user: UserResponseDto };
       expect(out.user.organization?.features).toEqual([]);
+      // And offers no product: the API decides every request anyway.
+      expect(out.user.organization?.products).toEqual([]);
+      // Nor claims an availability it could not read.
+      expect(out.user.organization?.availability).toBeUndefined();
+    });
+
+    it('and whether the company can be served at all, with the reason its routes would answer with', async () => {
+      const entitlements = { features: jest.fn(async () => []) };
+      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort, products, placements);
+      const served = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('pro') })))) as { user: UserResponseDto };
+      expect(JSON.parse(JSON.stringify(served.user)).organization.availability).toEqual({ available: true });
+      const frozen = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('moving') })))) as { user: UserResponseDto };
+      expect(JSON.parse(JSON.stringify(frozen.user)).organization.availability).toEqual({ available: false, reason: 'tenant_moving' });
     });
   });
 

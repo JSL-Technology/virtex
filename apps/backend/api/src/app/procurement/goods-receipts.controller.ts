@@ -10,10 +10,12 @@ import { BranchScoped } from '../organizations/contracts/branch-scope.intercepto
 import { PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
 import { GoodsReceiptsService } from './goods-receipts.service';
 import { CreateGoodsReceiptDto, GoodsReceiptQueryDto, ReturnGoodsDto, VoidGoodsReceiptDto } from './dto/goods-receipt.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** Goods received against purchase orders, as documents: list, record, open, void. */
 @ApiTags('Procurement')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('procurement/receipts')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(PurchaseOrderReceipt)

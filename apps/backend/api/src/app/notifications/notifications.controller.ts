@@ -9,6 +9,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** A request for access to one screen, with an optional reason. */
 export class AccessRequestDto {
@@ -24,6 +25,7 @@ export class AccessRequestDto {
   reason?: string;
 }
 
+@InModule('configuracion')
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}

@@ -4,8 +4,10 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
 import { LifecycleRegistry } from './lifecycle.registry';
+import { InModule } from '../product-scope/product-scope';
 
 @ApiTags('Lifecycle')
+@InModule('plataforma')
 @Controller('lifecycles')
 export class LifecycleController {
   constructor(private readonly registry: LifecycleRegistry) {}

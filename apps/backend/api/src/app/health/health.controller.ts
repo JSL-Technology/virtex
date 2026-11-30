@@ -5,6 +5,7 @@ import { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { Public } from '../security/decorators/public.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** How long a dependency may take to answer a readiness probe before it counts as down. */
 const PROBE_TIMEOUT_MS = 2000;
@@ -33,6 +34,7 @@ async function probe(check: () => Promise<unknown>): Promise<'up' | 'down'> {
  * the posting transaction committed. Balances are derived from the journal now, so there is no
  * such queue and nothing to be behind on.
  */
+@InModule('plataforma')
 @Controller('health')
 export class HealthController {
   constructor(

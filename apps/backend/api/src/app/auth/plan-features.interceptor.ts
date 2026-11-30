@@ -1,11 +1,14 @@
 import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
 import { Observable, mergeMap } from 'rxjs';
 import { EntitlementsPort } from '../saas/contracts/entitlements.contract';
-import type { SaasFeatureKey } from '@virtex/shared/types';
+import type { CompanyAvailabilityContract, ProductAccessContract, SaasFeatureKey } from '@virtex/shared/types';
 import { serializedUsersIn } from './dto/user-response.dto';
+import { isInService, ProductEntitlementsReader } from '../control-plane/subscriptions/product-entitlements.reader';
+import { CompanyPlacementReader } from '../control-plane/placement/company-placement.reader';
 
 /**
- * Stamps what the active company's plan includes onto every serialised user's organization.
+ * Stamps what the active company's plan includes, the products it works under and whether it can
+ * be served at all onto every serialised user's organization.
  *
  * The client offered every screen to every plan because it had no way to know the plan: a company
  * on the entry plan saw AI, consolidation and the manager's report in its menu, and each page
@@ -24,7 +27,11 @@ import { serializedUsersIn } from './dto/user-response.dto';
 export class PlanFeaturesInterceptor implements NestInterceptor {
   private readonly logger = new Logger(PlanFeaturesInterceptor.name);
 
-  constructor(private readonly entitlements: EntitlementsPort) {}
+  constructor(
+    private readonly entitlements: EntitlementsPort,
+    private readonly products: ProductEntitlementsReader,
+    private readonly placements: CompanyPlacementReader,
+  ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (context.getType() !== 'http') return next.handle();
@@ -49,7 +56,43 @@ export class PlanFeaturesInterceptor implements NestInterceptor {
         ]),
       ),
     );
-    for (const organization of organizations) organization.features = features.get(organization.id) ?? [];
+    // And the products each company works under, from the control plane: the same reading the
+    // product guard decides with, so the client offers no product the API would refuse.
+    const now = new Date();
+    const products = new Map<string, ProductAccessContract[]>(
+      await Promise.all(
+        ids.map(async (id): Promise<[string, ProductAccessContract[]]> => [
+          id,
+          await this.products
+            .entitlementsOf(id)
+            .then((entitlements) => entitlements.map((entitlement) => ({ code: entitlement.product, inService: isInService(entitlement, now) })))
+            .catch((error: Error) => {
+              this.logger.warn(`Could not read the products of ${id}: ${error.message}`);
+              return [];
+            }),
+        ]),
+      ),
+    );
+    // And whether each company can be served at all: the reason `CompanyPlacementGuard` refuses
+    // its routes with, so the client shows that one sentence instead of a screen of refusals. A
+    // failed read says nothing: the guard decides every request anyway.
+    const availability = new Map<string, CompanyAvailabilityContract | undefined>(
+      await Promise.all(
+        ids.map(async (id): Promise<[string, CompanyAvailabilityContract | undefined]> => [
+          id,
+          await this.placements.availabilityOf(id).catch((error: Error) => {
+            this.logger.warn(`Could not read where ${id} is placed: ${error.message}`);
+            return undefined;
+          }),
+        ]),
+      ),
+    );
+    for (const organization of organizations) {
+      organization.features = features.get(organization.id) ?? [];
+      organization.products = products.get(organization.id) ?? [];
+      const placed = availability.get(organization.id);
+      if (placed) organization.availability = placed;
+    }
     return body;
   }
 }

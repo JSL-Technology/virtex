@@ -8,6 +8,7 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import { CheckFeature } from '../saas/guards/feature-flag.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Group consolidation is a plan capability, not just a permission.
@@ -17,6 +18,7 @@ import { CheckFeature } from '../saas/guards/feature-flag.guard';
  * consolidation run, which reports on a group they cannot have — a worse answer than saying the
  * plan does not include it.
  */
+@InModule('contabilidad')
 @Controller('consolidation')
 @CheckFeature('group_consolidation')
 export class ConsolidationController {

@@ -17,6 +17,7 @@ import { INBOUND_MAIL_PURPOSES, InboundMailPurpose } from '../contracts/inbound-
 import { InboundMailService } from './inbound-mail.service';
 import { InboundMessageStatus } from './entities/inbound-message.entity';
 import { parseInboundMail, verifySignature } from './inbound-payload';
+import { InModule } from '../shared/product-scope/product-scope';
 
 export class UpdateMailboxDto {
   @IsOptional()
@@ -46,6 +47,7 @@ function requirePermission(user: AuthenticatedUser, permission: string): void {
 }
 
 @ApiTags('Inbound mail')
+@InModule('configuracion')
 @Controller('inbound-mail')
 export class InboundMailController {
   constructor(

@@ -21,11 +21,13 @@ import { CloseShiftDto } from './dto/close-shift.dto';
 import { ProcessSaleDto } from './dto/process-sale.dto';
 import { VoidSaleDto } from './dto/void-sale.dto';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The till's HTTP surface. Everything is tenant-scoped from the authenticated principal — a
  * terminal cannot open a shift or ring a sale for another organization.
  */
+@InModule('ventas')
 @Controller('pos')
 export class PosController {
   constructor(private readonly pos: PosService) {}

@@ -370,6 +370,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:boundaries
 
+      # Every controller declares the platform module it belongs to (@InModule), the module of its
+      # folder. ProductAccessGuard lets a company in only where a product it works under, in
+      # service, runs; a controller that declares nothing would answer 403 to everyone, and one that
+      # declares another module would let in products that do not run on its code.
+      - name: npm run verify:product-scope
+        if: ${{ !cancelled() }}
+        run: npm run verify:product-scope
+
       # The product is sold across Latin America and the United States and must be native in each
       # market. Country-specific vocabulary and `country === 'XX'` branches outside the regime
       # adapters and the country data are how the next market gets another country's product:
@@ -624,6 +632,25 @@ jobs:
         env:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
+      # What the control plane says is what the server serves (M5): the products a company works
+      # under, in service, and only while its tenant and its customer are active. Over the real HTTP
+      # API, product by product (a 403 naming the product a route needs) and state by state (403
+      # suspended, 503 with Retry-After while a tenant moves). As the application role, it also
+      # proves the application cannot change a tenant's state: the operator does, through its own
+      # connection.
+      - name: npm run verify:control-plane-access
+        if: ${{ !cancelled() }}
+        run: npm run verify:control-plane-access
+
+      - name: npm run verify:control-plane-access (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:control-plane-access
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+          CONTROL_PLANE_OPERATOR_USERNAME: ${{ env.DB_USERNAME }}
+          CONTROL_PLANE_OPERATOR_PASSWORD: ${{ env.DB_PASSWORD }}
 
       # Nx Cloud's self-healing. It needs an Nx Cloud workspace, and without one it can only fail —
       # which turned every run red after every other step had passed. The token is scoped to this

@@ -6,6 +6,7 @@ import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { MAX_FAVORITES, UserNavigationFavoritesService } from './user-navigation-favorites.service';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /**
  * A menu route as the client names it: `/accounting/journals`. Lower-case segments of letters,
@@ -42,6 +43,7 @@ interface FavoritesResponse {
  * pages; opening one still goes through that page's own permission.
  */
 @ApiTags('Workspace')
+@InModule('identidad')
 @Controller('me/favorites')
 export class UserNavigationFavoritesController {
   constructor(private readonly favorites: UserNavigationFavoritesService) {}

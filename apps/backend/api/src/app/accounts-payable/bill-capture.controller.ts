@@ -16,6 +16,7 @@ import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { BillCaptureService, BillUpload, MAX_BILL_FILE_BYTES } from './bill-capture.service';
 import { ShortLivedConnections } from '../shared/tenancy/short-lived-connections.decorator';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 
 const ACCEPTED = /^(image\/(jpe?g|png|webp|gif|heic|heif|avif|tiff)|application\/pdf)$/i;
 
@@ -35,6 +36,7 @@ const fileInterceptor = () =>
  */
 @ApiTags('Accounts Payable')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('accounts-payable')
 export class BillCaptureController {
   private readonly logger = new Logger(BillCaptureController.name);

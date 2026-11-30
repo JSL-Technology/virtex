@@ -20,7 +20,9 @@ import { AuthenticatedUser } from '../../security/principal';
 import { ImportDatasetDto, ResolveVariablesDto } from '../dto/datasheet-variables.dto';
 import { HasPermission } from '../../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../../shared/permissions';
+import { InModule } from '../../shared/product-scope/product-scope';
 
+@InModule('reportes')
 @Controller('datasheets')
 export class DatasheetsController {
   constructor(

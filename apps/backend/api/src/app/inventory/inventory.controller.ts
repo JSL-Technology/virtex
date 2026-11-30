@@ -26,7 +26,9 @@ import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { clampLimit } from '../common/database/search-term';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('inventario')
 @Controller('inventory')
 export class InventoryController {
   private readonly logger = new Logger(InventoryController.name);

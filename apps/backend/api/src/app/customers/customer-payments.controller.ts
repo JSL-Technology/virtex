@@ -26,6 +26,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { PeriodLockGuard } from '../accounting/guards/period-lock.guard';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { AgingQueryDto } from '../shared/statements/aging-query.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Customer receipts.
@@ -36,6 +37,7 @@ import { AgingQueryDto } from '../shared/statements/aging-query.dto';
  */
 @ApiTags('Accounts Receivable')
 @ApiBearerAuth()
+@InModule('ventas')
 @Controller('customer-payments')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(CustomerPayment)

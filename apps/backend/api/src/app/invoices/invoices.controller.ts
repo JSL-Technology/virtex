@@ -42,6 +42,7 @@ import { CheckFeature } from '../saas/contracts/entitlements.contract';
 import { Throttle } from '@nestjs/throttler';
 import { BadRequestError } from '../i18n/localized.exception';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 /**
  * Sales documents.
  *
@@ -52,6 +53,7 @@ import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/
  * annul one. The credit-note route also bypassed `PeriodLockGuard`, letting a closed accounting
  * period be modified.
  */
+@InModule('ventas')
 @Controller('invoices')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(Invoice)

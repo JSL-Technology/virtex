@@ -157,9 +157,9 @@ habilitado, pero **el servidor es quien niega**.
 |---|---|
 | 1.4a · El catálogo | **Hecho** ([08 §3](08-aplicaciones-y-experiencia.md)) |
 | 1.4b · M4: suscripciones y habilitaciones | **Hecho** (abajo) |
-| 1.4c · M5: lectores y guard de producto | Pendiente |
+| 1.4c · M5: el guard de licencias y el de tenant leen del plano de control | **Hecho** (abajo) |
 | 1.4d · El cliente oculta lo no habilitado | Pendiente |
-| 1.4e · M6: retirar las columnas de suscripción | Pendiente |
+| 1.4e · M6: los demás lectores pasan al plano de control y se retiran las columnas de suscripción | Pendiente |
 
 Lo hecho en el paso 1.4a:
 
@@ -218,6 +218,64 @@ Lo hecho en el paso 1.4b (M4, `SubscriptionsInControlPlane1789920000000`):
   Sobre la base de desarrollo no cambió el derecho de ninguna empresa. Se desvincularon las 112
   referencias ficticias que dejaban los verificadores (6 suscripciones y 6 clientes del proveedor).
 
+Lo hecho en el paso 1.4c (M5):
+
+- **El servidor niega producto por producto** (`ProductAccessGuard`, global y cerrado por defecto;
+  reemplaza al guard que solo preguntaba si «la suscripción» estaba en vigor):
+  - cada controlador declara el módulo de plataforma al que pertenece (`@InModule`), el de su
+    carpeta, y una ruta puede limitarse a ciertos productos (`@ForProducts`). `verify:product-scope`
+    lo exige a los 133;
+  - pasa la empresa que trabaja, en servicio, bajo un producto cuya definición corre sobre ese
+    módulo (`PRODUCT_DEFINITIONS`), leído del plano de control (`ProductEntitlementsReader`, en
+    caché por la generación de facturación de la empresa);
+  - si no: `saas.product_not_enabled` (nombra el producto que la ruta necesita),
+    `saas.subscription_suspended` o `saas.subscription_required`.
+- **El guard de tenant lee el plano de control** (`CompanyPlacementGuard`, después de resolver la
+  empresa activa y antes de los permisos):
+  - **403** si el tenant o el cliente están suspendidos o cerrados;
+  - **503** con `Retry-After` mientras el tenant está congelado para mudarse de celda, porque una
+    escritura aceptada entonces se perdería;
+  - **421** si la empresa vive en otra celda.
+
+  Siguen abiertas, con `@AllowUnavailableCompany(motivo)`, solo las rutas de la persona: entrar y
+  salir, la sesión, sus factores, la lista de sus empresas, cambiar de empresa y responder una
+  invitación. Facturación no: pagar no levanta la suspensión de un operador. La aplicación solo
+  puede leer el estado de un tenant (`GRANT SELECT`); cambiarlo es del operador del plano de
+  control.
+- **Los procesos programados obedecen la misma regla.** `forEachTenant`, el recorrido de los doce
+  trabajos que actúan sobre todas las empresas, solo visita las que se pueden servir:
+  - los recordatorios de cobro, la depreciación, los asientos recurrentes y sus reversiones;
+  - la reconciliación del e-CF, la IA, los temporizadores de flujos y la reposición;
+  - las facturas vencidas y el archivo de ejercicios.
+
+  Una empresa suspendida o cerrada no recibe un correo de cobro ni una corrida de IA, y una en
+  mudanza no recibe una escritura que la copia no vería. La regla es una sola (`availabilityOf`, en
+  `shared/tenancy/placement.ts`), para la petición y para el trabajo, y lo que queda fuera se
+  informa una vez por corrida. Los trabajos por evento de una empresa concreta (`runAsTenantJob`)
+  siguen: la mudanza entre celdas, cuando exista (fase 7), deberá vaciar su cola antes de
+  congelar el tenant.
+- **La sesión lo dice**: cada empresa trae sus productos (`products`, con si están en servicio) y
+  su disponibilidad (`availability`, con el motivo), y el lanzador pide `GET /api/v1/catalog/products`
+  ([08 §3](08-aplicaciones-y-experiencia.md)).
+- **El alta** ya creaba organización, tenant y empresa en una transacción (1.1, disparador
+  `place_new_legal_entity`).
+- **Pruebas:**
+  - `product-access.guard.spec.ts`: la matriz producto × módulo, 13 × 11;
+  - `company-placement.guard.spec.ts`: cada estado, su código y su exención;
+  - `company-placement.spec.ts` y `product-entitlements.spec.ts`, contra PostgreSQL, el primero
+    también para el recorrido de los trabajos;
+  - `for-each-tenant.spec.ts`: cada estado que deja fuera, el orden pedido y la empresa desconocida;
+  - `verify:control-plane-access`, por HTTP real, como dueño y como `virtex_app`. Este último
+    también comprueba que la aplicación no puede cambiar el estado de un tenant.
+
+Quedan, para 1.4e, los lectores de las columnas derivadas de `organizations`:
+- las funciones y los límites del plan (`SaasService`);
+- el resumen de facturación y las notificaciones;
+- los adaptadores de pago;
+- el alta.
+
+Pasan al plano de control antes de retirar las columnas (M6).
+
 ## 7. Contexto de una petición
 
 Toda decisión de autorización recibe el mismo contexto (ADR-0007):
@@ -243,8 +301,8 @@ nada se borra hasta que ningún código lo lee.
 | M2 ✅ | Relleno: una organización y un tenant (pool) por cada grupo de `organization_subsidiaries` (componente conexo) y por cada empresa suelta; nombre del grupo, el de la matriz. Propietario de la organización: solo quien es propietario de **todas** sus empresas | Prueba de diferencia de permisos (abajo) en cero |
 | M3 ✅ | `tenant_id NOT NULL`, clave foránea y disparador que impide cambiarlo fuera del procedimiento de mudanza | Intento de cambio rechazado; `verify:rls` y `verify:rls-runtime` en verde |
 | M4 ✅ | Suscripciones y licencias al plano de control; las columnas de suscripción de `organizations` pasan a ser derivadas mientras algún código las lea | Mismos derechos efectivos por empresa antes y después (`verify:tenancy-migration`, con suscripciones) |
-| M5 | El guard de licencias y el de tenant leen del plano de control; el registro de una empresa nueva crea organización, tenant y empresa en una transacción | Alta de una empresa en los 19 mercados (`verify:markets`, `verify:provisioning`) |
-| M6 | Se eliminan las columnas de suscripción de `organizations` | Ningún código las referencia; reversión probada |
+| M5 ✅ | El guard de licencias y el de tenant leen del plano de control; el registro de una empresa nueva crea organización, tenant y empresa en una transacción | Alta de una empresa en los 19 mercados (`verify:markets`, `verify:provisioning`); `verify:control-plane-access`: 403 por producto y por estado del tenant y del cliente, 503 en mudanza |
+| M6 | Los lectores que quedan pasan al plano de control y se eliminan las columnas de suscripción de `organizations` | Ningún código las referencia; reversión probada |
 
 M1 a M3 van en una sola migración porque se despliegan juntos. Separados habría un momento
 confirmado con empresas sin tenant, y no se gana nada: no quita nada, así que no hay contracción

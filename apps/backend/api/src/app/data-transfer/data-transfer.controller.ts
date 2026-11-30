@@ -28,6 +28,7 @@ import { DataTransferFile, DataTransferService } from './data-transfer.service';
 import { ExportRequestDto, ImportQueryDto, RunsQueryDto, TemplateParamsDto } from './dto/data-transfer.dto';
 import { DataTransferKind } from './entities/data-transfer-run.entity';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Every route is reachable by any signed-in user and decides per DATASET: exporting customers needs
@@ -35,6 +36,7 @@ import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/
  * creating one by hand. A single route-level permission cannot express that, so the check lives in
  * `DataTransferService`, against the permission each domain registered.
  */
+@InModule('configuracion')
 @Controller('data-transfer')
 export class DataTransferController {
   constructor(private readonly transfer: DataTransferService) {}

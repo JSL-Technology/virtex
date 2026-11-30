@@ -13,6 +13,7 @@ import {
   RunInflationAdjustmentDto,
 } from './dto/run-inflation-adjustment.dto';
 import { InflationAdjustmentService } from './inflation-adjustment.service';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Restatement of the books for inflation (IAS 29; audit 2026-11-07, FIN-AC-04).
@@ -24,6 +25,7 @@ import { InflationAdjustmentService } from './inflation-adjustment.service';
  */
 @ApiTags('Accounting — Inflation adjustment')
 @ApiBearerAuth()
+@InModule('contabilidad')
 @Controller('accounting/inflation-adjustment')
 export class InflationAdjustmentController {
   constructor(private readonly adjustments: InflationAdjustmentService) {}

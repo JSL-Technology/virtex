@@ -39,8 +39,9 @@ El catálogo existe desde la entrega 1.4a:
 - lo que despliega cada celda, en su configuración (`CELL_CODE`, `FRONTEND_URL`, `PRODUCT_URLS`),
   comprobado al arrancar.
 
-Falta la API que lo ofrece a la empresa —solo lo desplegado, habilitado y disponible— (1.4c) y el
-lanzador del Workspace (1.3).
+Desde la entrega 1.4c, la API lo ofrece a la empresa: `GET /api/v1/catalog/products` trae solo lo
+desplegado, habilitado y en un ciclo de vida que se puede mostrar, con su dirección y si está en
+servicio ([08 §3](../08-aplicaciones-y-experiencia.md)). Falta el lanzador del Workspace (1.3).
 
 ## Cómo se verifica
 

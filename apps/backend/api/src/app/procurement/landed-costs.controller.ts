@@ -8,10 +8,12 @@ import { PERMISSIONS } from '../shared/permissions';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { LandedCostsService } from './landed-costs.service';
 import { ApplyLandedCostDto, VoidLandedCostDto } from './dto/landed-cost-allocation.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** Landed costs applied to received goods (audit 2026-11-07, CMP-21). */
 @ApiTags('Procurement')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('procurement/landed-costs')
 export class LandedCostsController {
   constructor(private readonly landedCosts: LandedCostsService) {}

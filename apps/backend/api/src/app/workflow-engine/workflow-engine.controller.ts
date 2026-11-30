@@ -41,6 +41,7 @@ import {
   UpdateWorkflowDefinitionDto,
   ValidateDefinitionDto,
 } from './dto/workflow.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The business-workflow API: design, run, and act.
@@ -57,6 +58,7 @@ import {
 // authenticated and permission-gated, and a designer at work validates after every edit while
 // other open tabs read their catalogues: 20/min locked people out of their own work (QA C-05).
 @Throttle({ default: { limit: 240, ttl: 60_000 } })
+@InModule('configuracion')
 @Controller('workflow-engine')
 export class WorkflowEngineController {
   constructor(

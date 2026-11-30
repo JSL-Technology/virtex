@@ -23,6 +23,7 @@
  */
 
 import type { SaasFeatureKey } from './plan-features.contract';
+import type { ProductCode } from './product-catalog.contract';
 import type { LanguageCode, LocaleContextContract } from '../i18n/locale.contract';
 import type { RegionalFormat } from '../i18n/regional-format.contract';
 
@@ -80,6 +81,56 @@ export interface OrganizationContract {
    * not offer a door the API will close (IA-01, IA-02). Absent means nothing gated is offered.
    */
   features?: SaasFeatureKey[];
+  /**
+   * The products this company works under, and whether each is in service right now: what the
+   * client may offer, product by product (docs/arquitectura/15). The API still decides every
+   * request (`ProductAccessGuard`); absent means nothing is offered.
+   */
+  products?: ProductAccessContract[];
+  /**
+   * Whether this company can be served at all, as the control plane places it (M5): its tenant,
+   * its organization and the cell it lives in. When it cannot, every route of the company answers
+   * with the same reason and the client shows that instead of a screen of refusals. The API
+   * decides every request (`CompanyPlacementGuard`); absent means it was not read.
+   */
+  availability?: CompanyAvailabilityContract;
+}
+
+/**
+ * Why a company cannot be served right now. Each one is a state of the control plane, not of the
+ * person: no permission, plan or product changes it.
+ *
+ * - `tenant_moving`: its data is being moved to another cell; temporary, retry later.
+ * - `tenant_suspended`, `tenant_closed`: its tenant was suspended or closed.
+ * - `organization_suspended`, `organization_closed`: the same, for the customer above it.
+ * - `other_cell`: its data lives in another cell; this one cannot answer for it.
+ * - `cell_closed`: this cell no longer serves anyone.
+ * - `unknown_company`: the control plane does not know it.
+ */
+export const COMPANY_UNAVAILABLE_REASONS = [
+  'tenant_moving',
+  'tenant_suspended',
+  'tenant_closed',
+  'organization_suspended',
+  'organization_closed',
+  'other_cell',
+  'cell_closed',
+  'unknown_company',
+] as const;
+
+export type CompanyUnavailableReason = (typeof COMPANY_UNAVAILABLE_REASONS)[number];
+
+/** Whether a company can be served, and if not, why. */
+export interface CompanyAvailabilityContract {
+  available: boolean;
+  reason?: CompanyUnavailableReason;
+}
+
+/** A product a company is enabled for, as the session states it. */
+export interface ProductAccessContract {
+  code: ProductCode;
+  /** In force, or inside a grace period granted. */
+  inService: boolean;
 }
 
 export interface AuthUserContract {

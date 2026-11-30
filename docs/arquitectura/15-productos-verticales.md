@@ -55,7 +55,7 @@ guarda y solo lo lee el SII de Chile. Tampoco es una copia del núcleo con otro 
 | Ciclo de vida | `planned`, `preview`, `ga` o `retired`; un vertical en `ga` debe tener todas sus capacidades disponibles | `control_plane.products` | El arranque (`ProductCatalogService`) y su prueba | ✅ V1 |
 | Capacidades compartidas | Qué existe, qué es parcial y qué falta, con su módulo dueño y su evidencia | `control-plane/catalog/shared-capabilities.ts` | La matriz de §4, generada y comprobada en CI (`verify:architecture-docs`) | ✅ V1 (el registro; las capacidades, por construir) |
 | Licencia | Suscripción por organización y producto; habilitación por empresa; capacidades por sucursal | `control_plane.subscriptions`, `product_enablements` (`SubscriptionsService`); `branch_capabilities` cuando Retail las use | `verify:tenancy-migration`, `subscriptions.spec.ts` | ✅ V2 (las capacidades por sucursal, con Retail) |
-| Puerta del servidor | Cada controlador declara a qué producto sirve, o que es de la plataforma. El guard responde 403 a la empresa que no tiene ese producto habilitado | `@ProductScope` y su guard | Una puerta que exige la declaración; una prueba de 403 por producto | 1.4c |
+| Puerta del servidor | Cada controlador declara el módulo de plataforma al que pertenece, o los productos a los que sirve. Pasa la empresa con un producto en servicio que corre sobre ese módulo; si no, 403 nombrando el producto. Una empresa que el plano de control no deja servir (suspendida, cerrada, en mudanza, en otra celda) recibe su motivo | `@InModule`, `@ForProducts`, `ProductAccessGuard`, `CompanyPlacementGuard` | `verify:product-scope` (los 133 controladores); la matriz producto × módulo de `product-access.guard.spec.ts`; `verify:control-plane-access` por HTTP, como dueño y como `virtex_app` | ✅ V3 |
 | Experiencia | Una aplicación por producto, con su navegación, su vocabulario y sus tableros | `apps/<producto>`; textos en `vertical.<código>.*` | `i18n:verify`, `verify:advertised-products` | Fases 3 a 6 |
 | Requisitos por país | Lo que la ley de cada país exige a esa industria | `markets/<cc>` | `verify:country-neutrality` | Fases 3 a 6 |
 
@@ -219,7 +219,7 @@ Retail, Pharma (farmacias), Food (restaurantes) y Estate (inmobiliario).
 |---|---|---|---|---|
 | **V1** | Este diseño y los doce en el catálogo | Todos | — | ✅ Los doce en `control_plane.products`; capacidades y requisitos declarados; matriz generada y comprobada en CI; el arranque niega `ga` a un vertical con capacidades faltantes (prueba) |
 | **V2** | Licencia por producto (1.4b) | Todos | 1.1 | ✅ Suscripción por organización y producto, y habilitación por empresa, con los derechos de cada empresa idénticos antes y después (`verify:tenancy-migration`). Una suscripción del proveedor es un contrato, y un cliente del proveedor paga por una sola organización |
-| **V3** | La puerta del servidor (1.4c) | Todos | V2 | Cada controlador declara su módulo, o los productos a los que sirve; una puerta lo exige; prueba de 403 por producto |
+| **V3** | La puerta del servidor (1.4c) | Todos | V2 | ✅ Cada controlador declara su módulo, o los productos a los que sirve, y `verify:product-scope` lo exige; 403 por producto en la matriz 13 × 11 y por HTTP; el tenant y el cliente suspendidos, cerrados o en mudanza se niegan con su motivo; la sesión y el lanzador lo dicen |
 | | **Fase 3 — Retail** | | | |
 | **V4** | Lotes, series y caducidad | Retail, Pharma, Food | — | Saldos y movimientos por lote y serie; FEFO; retiro con trazabilidad hacia atrás y hacia adelante en minutos; conciliado con el mayor; probado contra PostgreSQL y como `virtex_app` |
 | **V5** | Sesiones de caja completas | Retail, Pharma, Food | — | Arqueo por denominación; la diferencia se contabiliza; un cajero no ve lo de otro |
@@ -258,5 +258,5 @@ Los otros ocho son placeholders: Trade, Factory, Build, Stay, Logistics, Auto, H
 | Cada capacidad tiene un dueño conocido, y la evidencia de lo que existe apunta a archivos que existen | Ídem |
 | Un vertical en `ga` con una capacidad faltante impide el arranque en producción | Ídem, contra PostgreSQL; `ProductCatalogService` en cada arranque |
 | La matriz de §4 dice lo mismo que el código | `verify:architecture-docs` (`architecture:vertical-matrix -- --check`) |
-| El servidor niega lo no habilitado | Prueba de 403 por producto (V3) |
+| El servidor niega lo no habilitado | `product-access.guard.spec.ts` (13 productos × 11 módulos), `verify:product-scope` y `verify:control-plane-access` (V3) |
 | Cada vertical cumple su fase | Los criterios de aceptación de [12](12-hoja-de-ruta.md) |

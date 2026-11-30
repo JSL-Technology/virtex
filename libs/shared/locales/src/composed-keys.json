@@ -986,6 +986,16 @@
       "purchase_order",
       "purchase_requisition"
     ],
+    "organizations.unavailable": [
+      "tenant_moving",
+      "tenant_suspended",
+      "tenant_closed",
+      "organization_suspended",
+      "organization_closed",
+      "other_cell",
+      "cell_closed",
+      "unknown_company"
+    ],
     "overview.activity.item": [],
     "overview.events.item": [],
     "overview.events.kind": [],

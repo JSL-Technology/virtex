@@ -1,5 +1,7 @@
 import { DataSource, EntityManager } from 'typeorm';
+import type { CompanyUnavailableReason } from '@virtex/shared/types';
 import { currentTenantStore, runInTenantContext } from './tenant-context';
+import { availabilityOf, readPlacements } from './placement';
 
 /**
  * Runs background work as one tenant.
@@ -55,7 +57,8 @@ export function withTenant<T>(dataSource: DataSource, organizationId: string, wo
 }
 
 /**
- * Runs `work` once per tenant, each inside that tenant's own context.
+ * Runs `work` once per company the control plane lets this cell serve, each inside that company's
+ * own tenant context.
  *
  * The shape every scheduled job that acts for all tenants needs. A cron has no request, so a query
  * it runs directly sees no tenant and — under the row-level policies, with the application
@@ -63,10 +66,17 @@ export function withTenant<T>(dataSource: DataSource, organizationId: string, wo
  * nothing. `organizations` is the directory of tenants and has no policy, so it can be listed
  * without a context; everything else happens inside `runAsTenantJob`.
  *
+ * Only a company that may be served is visited (`availabilityOf`, the rule requests are held to).
+ * A suspended or closed tenant or customer gets no dunning e-mail, no AI run and no recurring entry.
+ * A tenant frozen to move to another cell gets no write the copy would never see. Each job sees only
+ * the companies whose data is in this database, so the state is what decides, not the cell's code.
+ * The companies left out are reported once per run, never as a failure.
+ *
  * One tenant failing never stops the others; the failure is handed to `onError`. The application
  * shutting down does: once the data source is closed, the loop ends.
  *
- * @param only restricts the run to these tenants (tests, or a job retried for one company).
+ * @param only restricts the run to these tenants (tests, or a job retried for one company). They
+ * are held to the same rule: a job retried for a suspended company does not run.
  */
 export async function forEachTenant(
   dataSource: DataSource,
@@ -74,13 +84,32 @@ export async function forEachTenant(
   only?: readonly string[],
   onError: (organizationId: string, error: unknown) => void = (organizationId, error) =>
     console.error(`Tenant job failed for ${organizationId}: ${(error as Error)?.message ?? error}`),
+  onSkip: (skipped: ReadonlyArray<{ organizationId: string; reason: CompanyUnavailableReason }>) => void = (skipped) =>
+    console.warn(
+      `Tenant job left out ${skipped.length} company(ies) the control plane does not let this cell serve: ` +
+        skipped.map(({ organizationId, reason }) => `${organizationId} (${reason})`).join(', '),
+    ),
 ): Promise<void> {
-  const ids: string[] = only?.length
-    ? [...only]
-    : (await dataSource.query(`SELECT "id" FROM "organizations" ORDER BY "created_at" ASC`)).map(
-        (row: { id: string }) => row.id,
-      );
-  for (const organizationId of ids) {
+  const placements = await readPlacements(dataSource, only?.length ? only : undefined);
+  const servable: string[] = [];
+  const skipped: Array<{ organizationId: string; reason: CompanyUnavailableReason }> = [];
+  for (const placement of placements) {
+    const availability = availabilityOf(placement, placement.cellCode);
+    if (availability.available) servable.push(placement.legalEntityId);
+    else skipped.push({ organizationId: placement.legalEntityId, reason: availability.reason ?? 'unknown_company' });
+  }
+  // A company named in `only` that the control plane does not know is left out too, and said so.
+  if (only?.length) {
+    const known = new Set(placements.map((placement) => placement.legalEntityId));
+    for (const organizationId of new Set(only)) {
+      if (!known.has(organizationId)) skipped.push({ organizationId, reason: 'unknown_company' });
+    }
+    // Keep the order the caller asked for.
+    servable.sort((a, b) => only.indexOf(a) - only.indexOf(b));
+  }
+  if (skipped.length) onSkip(skipped);
+
+  for (const organizationId of servable) {
     // The application is shutting down and its connections are gone: every company left would fail
     // the same way, one line each — thousands, on a database with thousands of companies — and keep
     // the shutdown waiting. Stop; the next run starts from the first company again.

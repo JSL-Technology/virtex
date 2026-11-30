@@ -11,6 +11,7 @@ import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resol
 import { publicCountryPack } from '../fiscal/public-country-pack';
 
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
+import { InModule } from '../../shared/product-scope/product-scope';
 /**
  * Fiscal configuration the signup form needs before anyone has an account.
  *
@@ -19,6 +20,7 @@ import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.
  * rate limit being spent under this platform's IP reputation, and a free bulk-lookup service
  * operated by accident. Throttling is now per-route and the lookup is the strictest of them.
  */
+@InModule('configuracion')
 @Controller('localization')
 export class LocalizationController {
   constructor(

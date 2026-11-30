@@ -13,6 +13,7 @@ import { currentLanguage } from '../../i18n/request-locale';
 import { ReportsService } from './reports.service';
 import { previousMonth } from './manager-report.builder';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 export class ManagerReportRequestDto {
   /** `YYYY-MM`; the month that just ended when left out. */
@@ -27,6 +28,7 @@ export class ManagerReportRequestDto {
  */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai/reports/manager')
 @HasPermission(PERMISSIONS.AI_REPORTS_VIEW)
 @CheckFeature('ai_manager_reports')

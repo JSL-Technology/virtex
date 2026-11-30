@@ -16,6 +16,7 @@ import {
   SendReminderDto,
 } from './dto/collections.dto';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Sales › Collections. Reading needs the receivables permission as well as collections': the
@@ -27,6 +28,7 @@ import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/
  */
 @ApiTags('Collections')
 @ApiBearerAuth()
+@InModule('ventas')
 @Controller('collections')
 @HasPermission(PERMISSIONS.COLLECTIONS_VIEW, PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW)
 export class CollectionsController {

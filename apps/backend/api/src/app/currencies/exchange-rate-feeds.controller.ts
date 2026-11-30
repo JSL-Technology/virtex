@@ -9,6 +9,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
 import { OfficialRateFeedRunsQueryDto, RunOfficialRateFeedDto, SetOfficialRateFeedStatusDto } from './dto/official-rate-feed.dto';
 import { OfficialRatesService } from './official-rates.service';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The official-rate feeds (FINB-03), for the platform's operators.
@@ -20,6 +21,7 @@ import { OfficialRatesService } from './official-rates.service';
  */
 @ApiTags('Official exchange-rate feeds')
 @ApiBearerAuth()
+@InModule('plataforma')
 @Controller('exchange-rate-feeds')
 export class ExchangeRateFeedsController {
   constructor(private readonly official: OfficialRatesService) {}

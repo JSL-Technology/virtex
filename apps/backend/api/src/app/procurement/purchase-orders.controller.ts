@@ -29,6 +29,7 @@ import {
   UpdatePurchaseOrderDto,
 } from './dto/purchase-order.dto';
 import { OrderFromRequisitionDto } from './dto/order-from-requisition.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Purchase orders.
@@ -41,6 +42,7 @@ import { OrderFromRequisitionDto } from './dto/order-from-requisition.dto';
  */
 @ApiTags('Procurement')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('procurement/orders')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(PurchaseOrder)

@@ -9,6 +9,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { UnprocessableEntityError } from '../i18n/localized.exception';
 import { PriceIndexRangeQueryDto, RecordPriceIndexValuesDto } from './dto/price-index.dto';
 import { PriceIndicesService } from './price-indices.service';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * General price indices for restating statements in constant currency (IAS 29; audit 2026-11-07,
@@ -22,6 +23,7 @@ import { PriceIndicesService } from './price-indices.service';
  */
 @ApiTags('Price indices')
 @ApiBearerAuth()
+@InModule('plataforma')
 @Controller('price-indices')
 export class PriceIndicesController {
   constructor(private readonly indices: PriceIndicesService) {}

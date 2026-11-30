@@ -44,7 +44,7 @@ export const SubscriptionStanding = {
 /**
  * Whether a company is in service: a subscription in force, or a grace period that has not ended.
  *
- * The one rule both doors apply — `SubscriptionActiveGuard` for a request, and every job that acts
+ * The one rule both doors apply — `ProductAccessGuard` for a request, and every job that acts
  * on a company's behalf without one (the payment reminders its customers receive): a company whose
  * subscription lapsed must not keep e-mailing its customers from a product it no longer has.
  */

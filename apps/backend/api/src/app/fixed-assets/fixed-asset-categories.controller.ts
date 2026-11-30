@@ -9,12 +9,14 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The company's categories of fixed assets (audit 2026-11-07, FINB-16): what an asset of each starts
  * with, and the tax category its tax book follows. Reading them is for whoever sees the register;
  * changing them, for whoever manages it.
  */
+@InModule('contabilidad')
 @Controller('fixed-assets/categories')
 export class FixedAssetCategoriesController {
   constructor(

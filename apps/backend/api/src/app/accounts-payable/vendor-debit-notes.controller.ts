@@ -27,9 +27,11 @@ import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
 @ApiTags('Accounts Payable')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('vendor-debit-notes')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(VendorDebitNote)

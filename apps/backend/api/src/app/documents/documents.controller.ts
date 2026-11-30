@@ -34,6 +34,7 @@ import {
   RenameDocumentDto,
   UpdateDocumentDto,
 } from './dto/documents.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** 50 MB. Beyond this a document repository is a file-sync product, which this is not. */
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -46,6 +47,7 @@ const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
  */
 @ApiTags('Documents')
 @ApiBearerAuth()
+@InModule('configuracion')
 @Controller('documents')
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}

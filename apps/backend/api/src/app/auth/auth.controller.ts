@@ -39,10 +39,12 @@ import { plainToInstance } from 'class-transformer';
 import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
+import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { TwoFactorRequiredResponseDto } from './dto/login-response.dto';
 import { UnauthorizedError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { AllowWithoutMfaEnrolment } from './decorators/allow-without-mfa-enrolment.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 // H1 FIX: @Public() removed from class level. Only individual public endpoints are decorated
 // with @Public(). Authenticated endpoints rely on the global JwtAuthGuard without override.
@@ -63,6 +65,11 @@ import { AllowWithoutMfaEnrolment } from './decorators/allow-without-mfa-enrolme
  * out of the ability to sign in and pay. Hence `@AllowInactiveSubscription()`.
  */
 @AllowInactiveSubscription()
+@AllowUnavailableCompany(
+  "Identity is the person's, not the company's: signing in and out, the session that says why a company is " +
+    'unavailable, and one\'s own factors and devices must work whatever state the company is in.',
+)
+@InModule('identidad')
 @Controller('auth')
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);

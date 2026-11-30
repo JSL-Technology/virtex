@@ -44,6 +44,7 @@ import {
   UpsertContributionDto,
   UpsertReferenceDto,
 } from './dto/upsert-parameters.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The payroll HTTP surface.
@@ -54,6 +55,7 @@ import {
  * in the same `@AuditAccess` trail the general ledger uses, so "who ran, approved or paid the
  * December payroll" and "who exported the TSS file" always have an answer.
  */
+@InModule('rrhh')
 @Controller('payroll')
 @UseInterceptors(AuditAccessInterceptor)
 export class PayrollController {

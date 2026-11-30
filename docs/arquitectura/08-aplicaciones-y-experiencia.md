@@ -76,9 +76,24 @@ el catálogo es la única fuente.
 | Despliegue | La configuración de cada celda: `CELL_CODE`; el ERP en `FRONTEND_URL`; los demás productos en `PRODUCT_URLS` |
 
 El arranque comprueba que las tres fuentes coinciden, y que ningún vertical está en `ga` mientras le
-falte una capacidad compartida que requiere ([ADR-0025](adr/0025-marco-de-producto-vertical.md)). Las
-localizaciones requeridas y la API que ofrece a cada empresa lo desplegado, habilitado y disponible
-llegan con la entrega 1.4c.
+falte una capacidad compartida que requiere ([ADR-0025](adr/0025-marco-de-producto-vertical.md)).
+
+**Estado (1.4c).** El lanzador pregunta al servidor qué ofrecer: `GET /api/v1/catalog/products`
+(`CatalogController`). La respuesta trae cada producto que cumple tres condiciones a la vez:
+- **desplegado** en la celda, porque su configuración da su dirección;
+- **habilitado** para la empresa, porque trabaja bajo una suscripción de él;
+- en un ciclo de vida que se puede mostrar: `ga`, `preview` (habilitarlo es cómo se ofrece un
+  preview) o `retired` (una suscripción vigente sigue hasta su fin). `planned`, nunca.
+
+Cada producto llega con su código, su ciclo de vida, las claves de su nombre y su descripción, su
+dirección y si está en servicio. Un producto vencido se muestra marcado, para llevar a facturación
+en lugar de no mostrar nada. La sesión dice lo mismo (`organization.products`) y además si la
+empresa se puede servir (`organization.availability`), para que el cliente explique una suspensión
+en lugar de mostrar una pantalla de rechazos. El servidor decide cada petición igual
+(`ProductAccessGuard`, `CompanyPlacementGuard`).
+
+Las localizaciones requeridas por producto quedan pendientes. El cliente que oculta lo no
+habilitado es la entrega 1.4d.
 
 ## 4. VIRTEX Retail: lo que la experiencia exige
 

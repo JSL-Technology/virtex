@@ -13,6 +13,7 @@ import { ProfitabilityService } from './profitability.service';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The report surface.
@@ -27,6 +28,7 @@ import { PERMISSIONS } from '../shared/permissions';
  */
 @ApiTags('Reports')
 @ApiBearerAuth()
+@InModule('reportes')
 @Controller('reports')
 export class ReportsController {
   constructor(

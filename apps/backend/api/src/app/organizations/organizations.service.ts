@@ -285,8 +285,8 @@ export class OrganizationsService {
    * A subsidiary is a second set of books under the same commercial relationship, so:
    *   - its fiscal identity is validated and canonicalised exactly like a signup's,
    *   - it receives the country's chart of accounts and taxes in the same transaction,
-   *   - it inherits the parent's plan and subscription — it is not billed separately, and
-   *     inheriting is what stops `SubscriptionActiveGuard` from refusing every request,
+   *   - it works under the parent's subscription — it is not billed separately, and working under
+   *     it is what stops `ProductAccessGuard` from refusing every request,
    *   - the person who created it becomes a member, so they can actually switch to it,
    *   - it receives the default roles and its creator is its first administrator, so once switched
    *     in they can actually work in it.

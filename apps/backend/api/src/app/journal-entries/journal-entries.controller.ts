@@ -40,7 +40,9 @@ import { ConfirmImportDto, PreviewImportRequestDto } from './dto/journal-entry-i
 import { TemporalValidityGuard } from '../financial-reporting/guards/temporal-validity.guard';
 import { AuthenticatedUser } from '../security/principal';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('contabilidad')
 @Controller('journal-entries')
 export class JournalEntriesController {
   constructor(

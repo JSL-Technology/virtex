@@ -10,7 +10,9 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { RequiresPlatformPermission } from '../security/decorators/platform-permission.decorator';
 import { PLATFORM_PERMISSIONS } from '../security/platform-permissions';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('inventario')
 @Controller('units-of-measure')
 export class UnitsOfMeasureController {
   constructor(private readonly uomService: UnitsOfMeasureService) {}

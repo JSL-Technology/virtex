@@ -26,9 +26,11 @@ import { ListPeriodsQueryDto } from './dto/list-periods-query.dto';
 import { ClosingChecklistService } from './closing-checklist.service';
 import { ListFiscalYearsQueryDto } from './dto/list-fiscal-years-query.dto';
 import { BookkeepingReprovisioningService } from './provisioning/bookkeeping-reprovisioning.service';
+import { InModule } from '../shared/product-scope/product-scope';
 
 @ApiTags('Accounting')
 @ApiBearerAuth()
+@InModule('contabilidad')
 @Controller('accounting')
 export class AccountingController {
   constructor(

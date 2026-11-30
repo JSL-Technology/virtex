@@ -16,6 +16,7 @@ import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { AuthorizeParams, McpOAuthService, OAuthError } from './mcp-oauth.service';
 import { publicOrigin } from './mcp-urls';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 export class McpConsentDto implements AuthorizeParams {
   @IsString() @MaxLength(16) response_type!: string;
@@ -34,6 +35,7 @@ export class McpConsentDto implements AuthorizeParams {
  * person sees which agent asks for what, in which company, and says yes or no.
  */
 @ApiTags('MCP')
+@InModule('inteligencia')
 @Controller('mcp/oauth')
 export class McpOAuthController {
   constructor(

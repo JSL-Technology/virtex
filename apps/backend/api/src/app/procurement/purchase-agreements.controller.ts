@@ -9,10 +9,12 @@ import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { PurchaseAgreementsService } from './purchase-agreements.service';
 import { CreateAgreementDto, ReleaseAgreementDto } from './dto/purchase-agreement.dto';
 import { RejectDto } from './dto/purchase-order.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** Purchase agreements — blanket orders (audit 2026-11-07, CMP-15). */
 @ApiTags('Procurement')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('procurement/agreements')
 export class PurchaseAgreementsController {
   constructor(private readonly agreements: PurchaseAgreementsService) {}

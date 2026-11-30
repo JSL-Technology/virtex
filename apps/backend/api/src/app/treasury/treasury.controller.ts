@@ -30,6 +30,7 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { PeriodLockGuard } from '../accounting/guards/period-lock.guard';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The treasury surface.
@@ -40,6 +41,7 @@ import { Idempotent } from '../shared/idempotency/idempotent.decorator';
  */
 @ApiTags('Treasury')
 @ApiBearerAuth()
+@InModule('finanzas')
 @Controller('treasury')
 export class TreasuryController {
   constructor(

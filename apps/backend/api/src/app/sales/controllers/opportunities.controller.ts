@@ -6,7 +6,9 @@ import { OpportunitiesService } from '../services/opportunities.service';
 import { AuthenticatedUser } from '../../security/principal';
 import { HasPermission } from '../../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../../shared/permissions';
+import { InModule } from '../../shared/product-scope/product-scope';
 
+@InModule('ventas')
 @Controller('sales/opportunities')
 export class OpportunitiesController {
   constructor(private readonly opportunitiesService: OpportunitiesService) {}

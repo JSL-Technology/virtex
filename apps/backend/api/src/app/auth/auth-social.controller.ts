@@ -30,7 +30,9 @@ import { Public } from '../security/decorators/public.decorator';
 import { SsoDiscoverDto } from './dto/sso-discover.dto';
 import { FrontendUrlService } from '../mail/frontend-url.service';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
+import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { BadRequestError, UnauthorizedError } from '../i18n/localized.exception';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Federated sign-in: consumer social login (Google / Microsoft) and per-tenant enterprise SSO.
@@ -43,6 +45,11 @@ import { BadRequestError, UnauthorizedError } from '../i18n/localized.exception'
  */
 @ApiTags('Auth')
 @AllowInactiveSubscription()
+@AllowUnavailableCompany(
+  "Identity is the person's, not the company's: signing in and out, the session that says why a company is " +
+    'unavailable, and one\'s own factors and devices must work whatever state the company is in.',
+)
+@InModule('identidad')
 @Controller('auth')
 export class AuthSocialController {
   private readonly logger = new Logger(AuthSocialController.name);

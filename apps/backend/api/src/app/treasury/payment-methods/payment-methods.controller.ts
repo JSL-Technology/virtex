@@ -8,6 +8,7 @@ import { PERMISSIONS } from '../../shared/permissions';
 import { PaymentMethodsService } from './payment-methods.service';
 import { CreatePaymentMethodDto, UpdatePaymentMethodDto } from '../dto/payment-method.dto';
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /**
  * The company's payment methods: read by every form that records how a document is paid, edited
@@ -18,6 +19,7 @@ import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.
  */
 @ApiTags('Treasury — Payment methods')
 @ApiBearerAuth()
+@InModule('finanzas')
 @Controller('treasury/payment-methods')
 export class PaymentMethodsController {
   constructor(private readonly methods: PaymentMethodsService) {}

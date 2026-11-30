@@ -14,7 +14,9 @@ import { PriceResolver } from './price-resolver.service';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { DataSource } from 'typeorm';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('ventas')
 @Controller('price-lists')
 export class PriceListsController {
   constructor(

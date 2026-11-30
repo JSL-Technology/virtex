@@ -7,10 +7,8 @@ import { PlanFeature } from './entities/plan-feature.entity';
 import { SaasService } from './saas.service';
 import { SaasController } from './saas.controller';
 import { Organization } from '../organizations/entities/organization.entity';
-import { SubscriptionActiveGuard } from './guards/subscription-active.guard';
 import { PlanLimitCheckGuard } from './guards/plan-limit-check.guard';
 import { UsageMetricRepository } from './repositories/usage-metric.repository';
-import { OrganizationSubscriptionHistory } from '../organizations/entities/organization-subscription-history.entity';
 import { MetricsModule } from '../metrics/metrics.module';
 import { UserCacheModule } from '../auth/modules/user-cache.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -22,7 +20,7 @@ import { EntitlementsPort } from './contracts/entitlements.contract';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Plan, PlanLimit, PlanFeature, Organization, UsageMetric, OrganizationSubscriptionHistory, User]),
+    TypeOrmModule.forFeature([Plan, PlanLimit, PlanFeature, Organization, UsageMetric, User]),
     MetricsModule,
     // Billing changes invalidate the cached principal, which is where the entitlement guard
     // reads the subscription status from.
@@ -43,10 +41,10 @@ import { EntitlementsPort } from './contracts/entitlements.contract';
     // shared, Redis-backed instance everywhere.
   ],
   controllers: [SaasController],
-  providers: [SaasService, SubscriptionActiveGuard, PlanLimitCheckGuard, UsageMetricRepository,
+  providers: [SaasService, PlanLimitCheckGuard, UsageMetricRepository,
     BillingNotificationsListener,
     { provide: EntitlementsPort, useExisting: SaasService },
   ],
-  exports: [SaasService, SubscriptionActiveGuard, PlanLimitCheckGuard, EntitlementsPort],
+  exports: [SaasService, PlanLimitCheckGuard, EntitlementsPort],
 })
 export class SaasModule {}

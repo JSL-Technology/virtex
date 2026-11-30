@@ -23,6 +23,7 @@ import {
 import { TransmissionConfigService } from './services/transmission-config.service';
 import { FiscalSubmissionService, visibleSubmission } from './services/fiscal-submission.service';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The tenant's e-invoicing configuration and the number ranges their authority granted them — the
@@ -43,6 +44,7 @@ import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
  */
 @ApiTags('Facturación electrónica — Configuración')
 @ApiBearerAuth()
+@InModule('ventas')
 @Controller('einvoicing/regime')
 export class FiscalRegimeSettingsController {
   constructor(

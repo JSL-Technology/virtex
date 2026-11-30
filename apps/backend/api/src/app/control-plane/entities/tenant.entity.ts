@@ -1,15 +1,10 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { TenantStatus } from '../../shared/tenancy/placement';
 import { Cell } from './cell.entity';
 import { SubscriberOrganization } from './subscriber-organization.entity';
 
-export enum TenantStatus {
-  ACTIVE = 'ACTIVE',
-  SUSPENDED = 'SUSPENDED',
-  /** Frozen while its companies are copied to another cell. */
-  MOVING = 'MOVING',
-  /** Holds no company any more; kept for its history. */
-  CLOSED = 'CLOSED',
-}
+// The states the control plane keeps, declared with the rule that reads them (shared/tenancy/placement).
+export { TenantStatus };
 
 /**
  * Where a customer's data lives and how it is isolated: the cell (and with it the region and the
