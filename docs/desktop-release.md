@@ -157,5 +157,10 @@ The shell logs that updates are managed and says so in Help → Check for update
 ## Accepted risks and limits
 
 - **Linux**: packages carry no OS code signature (there is no universal one). Integrity rests on the signed release statement and the SLSA attestation. `.deb`/`.rpm` installs do not auto-update; distribute them through a signed APT/YUM repository if a customer needs that, and use AppImage for auto-update.
-- **Build-tool advisory** `GHSA-g3hv-75wg-m249` (minimatch ReDoS) is accepted until 2027-02-01. It is build-time only; see `apps/desktop/security-baseline.json`.
+- **Build-tool advisories.** `verify:desktop-supply-chain` judges each installed copy the build tooling reaches, at any depth, against the advisories for its own version. Fixable advisories are fixed by updating within range. What no supported version fixes is accepted in `apps/desktop/security-baseline.json`, with the reason the build is not exposed and a review date. These acceptances are build-time only; none ships in the installer:
+  - minimatch 9/10 (`GHSA-g3hv-75wg-m249` until 2027-02-01, `GHSA-c859-jr93-m5j4` until 2027-03-01). The patterns come from our configuration, and `escape()` is never called.
+  - glob 7 (`GHSA-c6wh-w8c3-cv3g` until 2027-03-01). No caller passes an `ignore` option.
+  - tar 7.5.24: 19 highs and 1 moderate, until 2027-03-01. Only checksum-pinned toolset archives are extracted. tar 8 is the only fix, and neither app-builder-lib nor node-gyp admits it.
+
+  A critical is never accepted. A high is accepted for at most 90 days and must say what blocks the fix; a moderate, for at most 180. The policy is tested in `apps/desktop/supply-chain-policy.test.js`.
 - **Not yet exercised in this repository**: a real signed build on macOS and Windows runners, notarisation, and an end-to-end update from a live feed. The first tagged release is the acceptance test. Run it as a dry run, then on the beta channel.
