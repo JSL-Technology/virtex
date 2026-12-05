@@ -126,6 +126,11 @@ export const COMPANY_UNAVAILABLE_REASONS = [
 
 export type CompanyUnavailableReason = (typeof COMPANY_UNAVAILABLE_REASONS)[number];
 
+/** Whether `value` is one of the reasons a company cannot be served. */
+export function isCompanyUnavailableReason(value: unknown): value is CompanyUnavailableReason {
+  return typeof value === 'string' && (COMPANY_UNAVAILABLE_REASONS as readonly string[]).includes(value);
+}
+
 /** Whether a company can be served, and if not, why. */
 export interface CompanyAvailabilityContract {
   available: boolean;

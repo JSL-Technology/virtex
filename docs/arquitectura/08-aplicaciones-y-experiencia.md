@@ -93,8 +93,14 @@ empresa se puede servir (`organization.availability`), para que el cliente expli
 en lugar de mostrar una pantalla de rechazos. El servidor decide cada petición igual
 (`ProductAccessGuard`, `CompanyPlacementGuard`).
 
-Las localizaciones requeridas por producto quedan pendientes. El cliente que oculta lo no
-habilitado es la entrega 1.4d.
+Las localizaciones requeridas por producto quedan pendientes.
+
+**Estado (1.4d).** El cliente ofrece solo lo que la empresa de la ventana puede usar
+([02 §6](02-tenencia-y-datos.md)):
+- la sesión describe la empresa de la ruta, y se vuelve a leer al cambiar de empresa;
+- el menú, las rutas, las pestañas y `*canOpen` aplican una sola regla: permiso → producto → plan;
+- una empresa que no se puede atender lleva a `/unavailable`, que dice por qué y ofrece reintentar
+  cuando el motivo pasa solo, las otras empresas de la persona y cerrar la sesión.
 
 ## 4. VIRTEX Retail: lo que la experiencia exige
 

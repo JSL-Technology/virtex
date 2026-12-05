@@ -6,9 +6,7 @@ import { filter, map, startWith } from 'rxjs/operators';
 
 import { AuthService } from '../services/auth';
 import { Organization } from '../../shared/interfaces/user.interface';
-
-/** El prefijo de toda ruta autenticada: `/e/{empresa}/...`. */
-export const ORGANIZATION_SEGMENT = 'e';
+import { ORGANIZATION_SEGMENT, pathWithoutOrganization, slugFromUrl } from './organization-url';
 
 /**
  * La última empresa que esta persona usó EN ESTE NAVEGADOR.
@@ -134,31 +132,4 @@ export class ActiveOrganizationService {
       return null;
     }
   }
-}
-
-/** El slug de una URL `/e/{slug}/...`, o null. Función libre: la usan el guard y las pruebas. */
-export function slugFromUrl(url: string): string | null {
-  const segments = url.split('?')[0].split('#')[0].split('/').filter(Boolean);
-  if (segments[0] !== ORGANIZATION_SEGMENT) return null;
-  return segments[1] ? decodeURIComponent(segments[1]) : null;
-}
-
-/**
- * La ruta sin el prefijo de empresa: `/e/nortex/invoices` → `/invoices`.
- *
- * Es la forma en la que el manifiesto, las pestañas y el espacio de trabajo hablan de una página.
- * Una pestaña es «la lista de facturas», no «la lista de facturas de Nortex»: la empresa la pone
- * la ventana, y guardar la pestaña con la empresa dentro haría que restaurar un espacio de trabajo
- * arrastrara a la empresa en la que se guardó.
- */
-export function pathWithoutOrganization(url: string): string {
-  const [pathAndQuery] = [url];
-  const hashIndex = pathAndQuery.indexOf('#');
-  const withoutHash = hashIndex >= 0 ? pathAndQuery.slice(0, hashIndex) : pathAndQuery;
-  const [path, query] = withoutHash.split('?');
-  const segments = path.split('/').filter(Boolean);
-  if (segments[0] !== ORGANIZATION_SEGMENT) return withoutHash;
-  const rest = segments.slice(2);
-  const base = rest.length ? `/${rest.join('/')}` : '/';
-  return query ? `${base}?${query}` : base;
 }

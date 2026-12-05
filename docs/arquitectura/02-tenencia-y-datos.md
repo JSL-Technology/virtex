@@ -172,7 +172,7 @@ habilitado, pero **el servidor es quien niega**.
 | 1.4a · El catálogo | **Hecho** ([08 §3](08-aplicaciones-y-experiencia.md)) |
 | 1.4b · M4: suscripciones y habilitaciones | **Hecho** (abajo) |
 | 1.4c · M5: el guard de licencias y el de tenant leen del plano de control | **Hecho** (abajo) |
-| 1.4d · El cliente oculta lo no habilitado | Pendiente |
+| 1.4d · El cliente oculta lo no habilitado | **Hecho** (abajo) |
 | 1.4e · M6: los demás lectores pasan al plano de control y se retiran las columnas de suscripción | Pendiente |
 
 Lo hecho en el paso 1.4a:
@@ -281,6 +281,52 @@ Lo hecho en el paso 1.4c (M5):
   - `for-each-tenant.spec.ts`: cada estado que deja fuera, el orden pedido y la empresa desconocida;
   - `verify:control-plane-access`, por HTTP real, como dueño y como `virtex_app`. Este último
     también comprueba que la aplicación no puede cambiar el estado de un tenant.
+
+Lo hecho en el paso 1.4d:
+
+- **La sesión describe la empresa de la ventana.** `ActiveCompanyResolver`
+  (`shared/tenancy/active-company.ts`) decide, en un solo sitio, en qué empresa actúa una petición.
+  Lo usan tres:
+  - `ActiveTenantGuard`, en cada petición protegida;
+  - el arranque de la sesión (`GET /auth/session`) y la renovación (`POST /auth/refresh`), que
+    describen la empresa que nombra la ventana (`X-Virtex-Organization`), con sus permisos, sus
+    productos, sus módulos (`organization.modules`) y su disponibilidad.
+
+  Una empresa ajena o inexistente se contesta con la del token, igual en los dos casos, y una
+  suplantación no sigue a la persona suplantada a sus otras empresas.
+- **El cliente pide la empresa de la ruta** (`/e/{empresa}/…`).
+  - Al arrancar y al renovar, con la cabecera.
+  - Al cambiar de empresa, `organizationRouteGuard` vuelve a leer la sesión para ella
+    (`AuthService.adoptOrganization`). Hay cuatro desenlaces:
+    - **adoptada**: se abre la página;
+    - **rechazada**: la misma página en la empresa de la sesión;
+    - **sesión terminada**: inicio de sesión con el motivo y la página de vuelta;
+    - **sin respuesta**: nada cambia.
+- **Se ofrece solo lo habilitado.** Una sola regla de acceso, en el orden permiso → producto → plan
+  (`accessDenial`), la aplican cinco: el menú, el guard de rutas, el registro de pestañas, `*canOpen`
+  y la página de acceso denegado. Esa página dice qué módulo falta y que lo habilita un
+  administrador. Una pestaña restaurada de un módulo que la empresa ya no tiene avisa en vez de
+  abrirse.
+- **Una empresa que no se puede atender tiene su página** (`/unavailable`, fuera del armazón de la
+  empresa). Llegan a ella por dos caminos:
+  - `companyAvailabilityGuard`, al entrar, cuando la sesión ya lo dice;
+  - el interceptor de la empresa, cuando el servidor empieza a rechazarla con
+    `organizations.unavailable.*` (503, 421 o 403).
+
+  La página dice el motivo y ofrece lo que sí está al alcance de la persona:
+  - volver a intentarlo, cuando el motivo pasa solo (traslado, otra celda, celda cerrada);
+  - sus otras empresas, en la misma página;
+  - cerrar la sesión.
+
+  Solo nombra empresas de la persona y solo vuelve a páginas de esa empresa. La página de vuelta
+  tras iniciar sesión nunca es `/unavailable`.
+- **El servidor sigue siendo quien niega.** El cliente oculta para no ofrecer lo que se rechazaría.
+- **Pruebas:**
+  - `active-company.spec.ts` y `session-window-company.spec.ts` (API);
+  - `route-access.spec.ts`, `organization-route.guard.spec.ts` (cada desenlace),
+    `session-bootstrap.spec.ts`, `company-availability.spec.ts`,
+    `active-organization.interceptor.spec.ts`, `company-unavailable.page.spec.ts` y
+    `app.routes.reachability.spec.ts` (cliente).
 
 Quedan, para 1.4e, los lectores de las columnas derivadas de `organizations`:
 - las funciones y los límites del plan (`SaasService`);

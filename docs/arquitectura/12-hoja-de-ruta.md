@@ -29,7 +29,7 @@ pendientes. Las 13 críticas están resueltas.
 | 1.1 | Organization y Tenant (`control_plane`), migraciones M1 a M6. **M1–M3 ✅**: directorio, colocación, mudanza dentro de la celda, grupos en un tenant y `verify:tenancy-migration`; M4–M6 van con 1.4 | PLAT-02 | Prueba de diferencia de permisos en cero; políticas RLS idénticas; alta de empresas en los 19 mercados |
 | 1.2 | Puerto de identidad e IdP central OIDC en `auth.` | Decisión del proveedor de identidad | SSO entre Workspace y Retail sin cookies compartidas; MFA y passkeys; revocación propagada; RFC 9700 |
 | 1.3 | Portal Workspace (`app.`) | 1.1, 1.2, 1.4 | Organizaciones, empresas, productos, miembros, licencias, seguridad y facturación; lanzador desde el catálogo |
-| 1.4 | Catálogo de productos y módulos; licencias por organización, habilitación por empresa y capacidades por sucursal. **1.4a ✅** catálogo; **1.4b ✅** M4: la suscripción de la organización y la habilitación por empresa; **1.4c ✅** M5: el servidor niega por producto y por estado del tenant y del cliente, la sesión y el lanzador lo dicen; siguen 1.4d (el cliente oculta) y 1.4e (M6) | 1.1 | El servidor niega lo no licenciado (prueba de 403 por producto); el cliente lo oculta |
+| 1.4 | Catálogo de productos y módulos; licencias por organización, habilitación por empresa y capacidades por sucursal. **1.4a ✅** catálogo; **1.4b ✅** M4: la suscripción de la organización y la habilitación por empresa; **1.4c ✅** M5: el servidor niega por producto y por estado del tenant y del cliente, la sesión y el lanzador lo dicen; **1.4d ✅** el cliente ofrece solo lo habilitado para la empresa de la ventana y explica la empresa que no se puede atender; sigue 1.4e (M6) | 1.1 | El servidor niega lo no licenciado (prueba de 403 por producto); el cliente lo oculta |
 | 1.5 | API pública, clientes OAuth, claves con scopes, webhooks firmados, portal de desarrolladores básico | 1.2, 1.6 | Un integrador de prueba se autentica, lee con su scope y recibe un webhook firmado y verificable; ninguna llamada puede más que su scope |
 | 1.6 | Arquitectura modular formalizada: metas por fase en `verify:boundaries`, reglas nuevas, outbox e inbox genéricos, puerto `MessageBus` | — | Metas de fin de fase 1 de [03 §5](03-dominios-y-contextos.md); eventos de negocio entregados al menos una vez, sin duplicar efectos |
 | 1.7 | Observabilidad con OpenTelemetry | — | Una venta trazada desde el navegador hasta el asiento, el e-CF y el webhook con un mismo identificador |
@@ -152,7 +152,7 @@ están hechos.
 
 El orden de trabajo:
 1. ✅ V3, la puerta del servidor (1.4c).
-2. 1.4d y 1.4e, que cierran 1.4.
+2. ✅ 1.4d, el cliente oculta lo no habilitado. Sigue 1.4e (M6), que cierra 1.4.
 3. Idioma por país L1 y L2 (el mecanismo y es-DO, el mercado del piloto). L3 y L4 avanzan después en
    paralelo con los verticales.
 4. V4 en adelante: las capacidades compartidas en el orden en que las piden Retail, Farmacia,

@@ -295,5 +295,6 @@ Los otros ocho son placeholders: Trade, Factory, Build, Stay, Logistics, Auto, H
 | Un vertical en `ga` con una capacidad faltante impide el arranque en producción | Ídem, contra PostgreSQL; `ProductCatalogService` en cada arranque |
 | La matriz de §4 dice lo mismo que el código | `verify:architecture-docs` (`architecture:vertical-matrix -- --check`) |
 | El servidor niega lo no habilitado | `product-access.guard.spec.ts` (13 productos × 11 módulos), `verify:product-scope` y `verify:control-plane-access` (V3) |
+| El cliente ofrece solo lo habilitado para la empresa de la ventana, y explica la que no se puede atender | `route-access.spec.ts`, `organization-route.guard.spec.ts`, `session-bootstrap.spec.ts`, `company-availability.spec.ts` y `company-unavailable.page.spec.ts` (1.4d) |
 | Cada vertical cumple su fase | Los criterios de aceptación de [12](12-hoja-de-ruta.md) |
 | El acceso delegado no da más que lo concedido | Un verificador por HTTP como `virtex_app` (V24): sin asignación no entra, revocado deja de valer, el alcance limita cada ruta, cada acceso queda auditado |

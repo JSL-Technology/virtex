@@ -318,5 +318,35 @@
     "es": "No encontramos esta empresa en el servicio. Vuelve a abrirla desde el inicio, y si sigue sin aparecer, comunícate con soporte.",
     "en": "We could not find this company in the service. Open it again from the start page, and if it still does not appear, contact support.",
     "pt": "Não encontramos esta empresa no serviço. Abra-a de novo pela página inicial e, se ela continuar sem aparecer, fale com o suporte."
+  },
+  "organizations.unavailable_page.title": {
+    "es": "Esta empresa no está disponible",
+    "en": "This company is not available",
+    "pt": "Esta empresa não está disponível"
+  },
+  "organizations.unavailable_page.retry": {
+    "es": "Volver a intentarlo",
+    "en": "Try again",
+    "pt": "Tentar de novo"
+  },
+  "organizations.unavailable_page.retrying": {
+    "es": "Comprobando…",
+    "en": "Checking…",
+    "pt": "Verificando…"
+  },
+  "organizations.unavailable_page.still_unavailable": {
+    "es": "Todavía no está disponible. Vuelve a intentarlo en unos minutos.",
+    "en": "It is still not available. Try again in a few minutes.",
+    "pt": "Ainda não está disponível. Tente de novo em alguns minutos."
+  },
+  "organizations.unavailable_page.your_companies": {
+    "es": "Puedes seguir trabajando en tus otras empresas:",
+    "en": "You can keep working in your other companies:",
+    "pt": "Você pode continuar trabalhando nas suas outras empresas:"
+  },
+  "organizations.unavailable_page.sign_out": {
+    "es": "Cerrar sesión",
+    "en": "Sign out",
+    "pt": "Sair"
   }
 }

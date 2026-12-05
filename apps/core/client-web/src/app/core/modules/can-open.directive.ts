@@ -1,6 +1,6 @@
 import { Directive, computed, inject, input } from '@angular/core';
 import { AuthService } from '../services/auth';
-import { pathWithoutOrganization } from '../tenancy/active-organization.service';
+import { pathWithoutOrganization } from '../tenancy/organization-url';
 import { canAccess } from './route-access';
 import { resolveRoute } from './module-registry';
 

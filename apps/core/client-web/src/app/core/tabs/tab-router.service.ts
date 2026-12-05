@@ -2,11 +2,8 @@ import { Injectable, effect, inject } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { TabStateService } from './tab-state.service';
-import {
-  ActiveOrganizationService,
-  ORGANIZATION_SEGMENT,
-  pathWithoutOrganization,
-} from '../tenancy/active-organization.service';
+import { ActiveOrganizationService } from '../tenancy/active-organization.service';
+import { ORGANIZATION_SEGMENT, pathWithoutOrganization } from '../tenancy/organization-url';
 
 /**
  * Puente bidireccional Router ↔ Workspace (TAB_ARCHITECTURE §1, §2).

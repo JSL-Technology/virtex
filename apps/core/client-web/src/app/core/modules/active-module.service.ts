@@ -7,10 +7,8 @@ import { canAccess } from './route-access';
 import { GROUP_LABEL } from './menu-labels';
 import { moduleIcon } from './module-icons';
 import { AuthService } from '../services/auth';
-import {
-  ActiveOrganizationService,
-  pathWithoutOrganization,
-} from '../tenancy/active-organization.service';
+import { ActiveOrganizationService } from '../tenancy/active-organization.service';
+import { pathWithoutOrganization } from '../tenancy/organization-url';
 
 /** One destination in a module's panel, ready to render. */
 export interface PanelEntry {

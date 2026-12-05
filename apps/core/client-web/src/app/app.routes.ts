@@ -13,6 +13,7 @@ import { CountryGuard } from './core/guards/country.guard';
 import { isLanguageCode } from '@virtex/shared/types';
 import { buildModuleRoutes, resolveRoute } from './core/modules/module-registry';
 import { organizationRouteGuard } from './core/tenancy/organization-route.guard';
+import { companyAvailabilityGuard } from './core/tenancy/company-availability.guard';
 
 // Only match 2-letter country codes so route segments like 'login' or 'auth' never bleed into :country
 /** The public legal pages, each at `/{lang}/{page}` (QA C-08). */
@@ -260,6 +261,24 @@ export const APP_ROUTES: Routes = [
     title: 'unauthorized.title',
   },
 
+  /**
+   * Where a window goes when its company cannot be served: moving to another cell, suspended,
+   * closed, or living in another cell (`companyAvailabilityGuard`, and the company interceptor when
+   * the API starts refusing it mid-session).
+   *
+   * At the top level and before the shell, like `unauthorized`, and for the same reasons: inside
+   * `MainLayout` the workspace would ask for the company's data, every request would be refused,
+   * and each refusal would bring the window back here. It is guarded by `authGuard` only: what it
+   * offers — the person's other companies, signing out — needs a session, and no company.
+   */
+  {
+    path: 'unavailable',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/company-unavailable/company-unavailable.page').then((m) => m.CompanyUnavailablePage),
+    title: 'organizations.unavailable_page.title',
+  },
+
   //  La empresa va en la ruta: `/e/{empresa}/accounting/journal-entries`.
   //
   //  Vivía solo en el token, y cambiarla emitía tokens nuevos. Como el token lo comparten todas
@@ -274,6 +293,9 @@ export const APP_ROUTES: Routes = [
     path: 'e/:org',
     component: MainLayout,
     canActivate: [authGuard, organizationRouteGuard],
+    //  Después de `organizationRouteGuard`, que hace que la sesión describa la empresa de la ruta:
+    //  una empresa que no se puede atender no abre ninguna página, sino la que explica por qué.
+    canActivateChild: [companyAvailabilityGuard],
     children: [
       //  A redirect carries no guard (Angular refuses `redirectTo` with `canActivate`): the page it
       //  lands on is guarded on arrival.

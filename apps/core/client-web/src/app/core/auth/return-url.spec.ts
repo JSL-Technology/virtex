@@ -26,6 +26,7 @@ describe('sanitizeReturnUrl', () => {
     ['/es/auth/login', 'the sign-in page itself, which would loop'],
     ['/auth/login', 'a public page'],
     ['/unauthorized', 'the page that explains a refusal'],
+    ['/unavailable?reason=tenant_moving&org=acme', 'the page that explains a company cannot be served'],
     ['', 'nothing'],
   ])('refuses %s (%s)', (raw) => {
     expect(sanitizeReturnUrl(raw, origin)).toBeNull();
