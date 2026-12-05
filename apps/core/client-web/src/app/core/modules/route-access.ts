@@ -1,0 +1,50 @@
+import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
+import { AUTHENTICATED_ONLY } from './module-manifest';
+
+/**
+ * What opening a window takes:
+ * - a permission;
+ * - the platform module it belongs to, which a product of the company must run on;
+ * - for a step-up capability, the plan's feature.
+ */
+export interface AccessRequirement {
+  permission: string;
+  module?: PlatformModule | null;
+  feature?: SaasFeatureKey | null;
+}
+
+/** The questions the access rule asks, answered by `AuthService` from the session. */
+export interface AccessHolder {
+  hasPermissions(permissions: string[]): boolean;
+  hasModule(module: PlatformModule): boolean;
+  hasFeature(feature: SaasFeatureKey): boolean;
+}
+
+/**
+ * Why a window cannot be opened, or null when it can.
+ *
+ * `permission` first: someone without the permission learns nothing about the company from being
+ * refused. `product` means the person may do this and no product of the company runs on the
+ * window's module: the company works under Retail and the window is payroll. `plan` means the
+ * product is there and its plan does not include this. Each has its own remedy: a role, another
+ * product, another plan.
+ *
+ * The one rule for every place that offers or opens a window: the module panel, the rail, the
+ * reports hub, the overview, the tab registry and the router guard. They each asked the permission
+ * alone, so the menu offered a company on the entry plan every AI screen, consolidation and the
+ * manager's report, and each answered 403 when opened (IA-01, IA-02, TES-20).
+ */
+export function accessDenial(holder: AccessHolder, requirement: AccessRequirement): 'permission' | 'product' | 'plan' | null {
+  if (requirement.permission !== AUTHENTICATED_ONLY && !holder.hasPermissions([requirement.permission])) return 'permission';
+  if (requirement.module && !holder.hasModule(requirement.module)) return 'product';
+  if (requirement.feature && !holder.hasFeature(requirement.feature)) return 'plan';
+  return null;
+}
+
+/**
+ * Whether a window can be opened: the permission held, a product of the company on its module and,
+ * when it names one, the feature in the plan.
+ */
+export function canAccess(holder: AccessHolder, requirement: AccessRequirement): boolean {
+  return accessDenial(holder, requirement) === null;
+}

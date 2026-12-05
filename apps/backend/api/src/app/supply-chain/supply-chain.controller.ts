@@ -24,7 +24,9 @@ import { CreateBinLocationDto } from './dto/create-bin-location.dto';
 import { UpdateBinLocationDto } from './dto/update-bin-location.dto';
 import { CreateLandedCostDto } from './dto/create-landed-cost.dto';
 import { UpdateLandedCostDto } from './dto/update-landed-cost.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('inventario')
 @Controller('wms')
 export class SupplyChainController {
   constructor(private readonly supplyChainService: SupplyChainService) {}

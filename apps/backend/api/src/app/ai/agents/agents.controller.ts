@@ -5,10 +5,12 @@ import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { PERMISSIONS } from '../../shared/permissions';
 import { AgentRunsService } from './agent-runs.service';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /** Admin › AI › Agents: what each agent did and proposed, and what the copilot drafted. */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai/agents')
 @HasPermission(PERMISSIONS.AI_USAGE_VIEW)
 export class AgentsController {

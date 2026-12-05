@@ -1,4 +1,5 @@
 import { Controller } from '@nestjs/common';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /**
  * Reserved for cross-cutting endpoints that belong to no single module.
@@ -22,5 +23,6 @@ import { Controller } from '@nestjs/common';
  * form is submitted, where the answer is only revealed to someone who has already proven they
  * control the address (see RegistrationService.validateRegistration).
  */
+@InModule('plataforma')
 @Controller('common')
 export class CommonController {}

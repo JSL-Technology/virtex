@@ -17,6 +17,13 @@ import { AiSettingsService } from '../settings/ai-settings.service';
 const FRESH_FOR_MS = 20 * 60 * 60 * 1000;
 
 /**
+ * 12:41 UTC on the 1st. Noon UTC is midnight at UTC−12, the westernmost calendar, so from then on
+ * the month has ended for every company; and it is after the night's runs, so the report reads a
+ * projection made that morning. Off the round hour other jobs cluster on.
+ */
+export const MONTHLY_REPORTS_CRON = '41 12 1 * *';
+
+/**
  * The nightly forecasting and anomaly runs.
  *
  * Fired once per night across all replicas (the scheduler lock claims the date), and only for
@@ -57,8 +64,15 @@ export class AiSchedulerService {
     });
   }
 
-  // 06:41 on the 1st: after the night's runs, so the report reads a projection made that morning.
-  @Cron('41 6 1 * *')
+  /**
+   * The manager's report for the month that ended, on the 1st at {@link MONTHLY_REPORTS_CRON}.
+   *
+   * It fired at 06:41 UTC, when the month was still running for every company west of UTC−6:41 —
+   * Tijuana, Los Angeles, Honolulu — and their report was written about a month not yet over. At
+   * this hour the month that ended in UTC is the month that ended in every company's calendar, so
+   * one period serves every tenant (the depreciation job fires on the same rule).
+   */
+  @Cron(MONTHLY_REPORTS_CRON)
   @ExclusiveJob()
   async monthly(): Promise<void> {
     const period = previousMonth();

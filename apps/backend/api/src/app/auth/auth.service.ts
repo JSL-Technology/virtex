@@ -35,6 +35,7 @@ import { EnterpriseSsoService } from './services/enterprise-sso.service';
 import { OidcProviderService } from './services/oidc-provider.service';
 import { AtomicCacheService } from '../cache/atomic-cache.service';
 import { BadRequestError, ForbiddenError, LockedError, UnauthorizedError } from '../i18n/localized.exception';
+import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
 
 export type LoginResult = LoginResultDto;
 
@@ -77,6 +78,7 @@ export class AuthService extends SessionSwitchPort {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly atomicCache: AtomicCacheService,
     private readonly accountUnlockService: AccountUnlockService,
+    private readonly activeCompany: ActiveCompanyResolver,
     // The narrow port, not OrgSettingsService: `auth` must not depend on `organizations`.
   ) { super(); }
 
@@ -324,9 +326,21 @@ export class AuthService extends SessionSwitchPort {
    *
    * The shape now matches the login response: the full safe user for the active tenant, with the
    * freshly-resolved principal laid over it so authorisation facts always come from one place.
+   *
+   * ## For the company of the window that asks
+   *
+   * `actingIn` is the company the asking window names (`x-virtex-organization`). The session
+   * bootstrap and the token renewal are public routes, so `ActiveTenantGuard` does not run on them,
+   * and they described the token's company whatever window asked: a window open in company B got
+   * A's permissions, plan, products, availability and country, and offered what B lacks while the
+   * API — which does resolve B on every request — refused it. The same rule the guard applies
+   * (`ActiveCompanyResolver`) decides here; a company that does not exist, one that is not this
+   * person's and one an impersonation may not follow all keep the token's company, so the answer
+   * says nothing about which companies exist, and the client takes the window to one it may use.
    */
-  async status(userFromJwt: AuthenticatedUser) {
-    const { user: principal } = await this.tokenService.getFreshUserStatus(userFromJwt);
+  async status(userFromJwt: AuthenticatedUser, actingIn: string | null = null) {
+    const { user: fresh } = await this.tokenService.getFreshUserStatus(userFromJwt);
+    const principal = await this.activeCompany.principalFor(fresh, actingIn);
     const entity = await this.usersService.findUserByIdForAuth(principal.id);
     if (!entity) {
       return { user: principal };
@@ -687,8 +701,8 @@ export class AuthService extends SessionSwitchPort {
               expiresIn: AuthConfig.JWT_STEP_UP_EXPIRATION as `${number}m`,
               // A distinct audience prevents a step-up token from ever being accepted by the
               // access-token path (and vice versa) even if the secrets were misconfigured.
-              issuer: 'virteex-api',
-              audience: 'virteex-step-up',
+              issuer: 'virtex-api',
+              audience: 'virtex-step-up',
           },
       );
       return { stepUpToken, maxAgeMs: AuthConfig.STEP_UP_TOKEN_TTL };
@@ -700,8 +714,8 @@ export class AuthService extends SessionSwitchPort {
       try {
           const claims = this.jwtService.verify<StepUpClaims>(token, {
               secret: AuthConfig.JWT_STEP_UP_SECRET,
-              issuer: 'virteex-api',
-              audience: 'virteex-step-up',
+              issuer: 'virtex-api',
+              audience: 'virtex-step-up',
           });
           return claims.stepup && claims.sub === userId ? claims : null;
       } catch {

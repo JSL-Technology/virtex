@@ -14,9 +14,11 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuditAccessInterceptor } from '../audit/audit-access.interceptor';
 import { AuditAccess } from '../audit/audit-access.decorator';
 import { ActionType } from '../audit/entities/audit-log.entity';
+import { InModule } from '../shared/product-scope/product-scope';
 
 @ApiTags('Accounting — Ledgers')
 @ApiBearerAuth()
+@InModule('contabilidad')
 @Controller('accounting/ledgers')
 @UseInterceptors(AuditAccessInterceptor)
 export class LedgersController {

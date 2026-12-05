@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { pathWithoutOrganization } from '../tenancy/active-organization.service';
+import { pathWithoutOrganization } from '../tenancy/organization-url';
 
 /** Where the destination waits while the person signs in. */
 const STORAGE_KEY = 'virtex.auth.return_url';
@@ -14,7 +14,7 @@ const STORAGE_KEY = 'virtex.auth.return_url';
 const TTL_MS = 30 * 60 * 1000;
 
 /** First segments that are not the workspace: going "back" to them after signing in means nothing. */
-const NON_WORKSPACE = new Set(['auth', 'payment', 'unauthorized']);
+const NON_WORKSPACE = new Set(['auth', 'payment', 'unauthorized', 'unavailable']);
 
 /** Workspace pages that are where a sign-in lands anyway; remembering them would change nothing. */
 const LANDING_PATHS = new Set(['/', '/overview', '/dashboard']);

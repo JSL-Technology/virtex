@@ -22,6 +22,7 @@ import { ShortLivedConnections } from '../../shared/tenancy/short-lived-connecti
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { DataSource } from 'typeorm';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 export class CopilotMessageDto {
   @IsString({ message: 'validation.constraints.is_string' })
@@ -65,6 +66,7 @@ export async function asCopilotUser(dataSource: DataSource, user: AuthenticatedU
  */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai/copilot')
 @HasPermission(PERMISSIONS.AI_COPILOT_USE)
 @CheckFeature('ai_assistant')
@@ -220,6 +222,7 @@ export class CopilotController {
  */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai/copilot/my-data')
 @AuthenticatedOnly("A person's own conversations; the service reads and deletes only rows with the caller's user and organization.")
 export class CopilotDataController {

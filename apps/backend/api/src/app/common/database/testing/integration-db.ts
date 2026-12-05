@@ -32,17 +32,35 @@ export async function newId(dataSource: DataSource): Promise<string> {
   return (await dataSource.query<{ id: string }[]>(`SELECT gen_random_uuid() AS id`))[0].id;
 }
 
-/** A fresh tenant; delete it in `afterAll` with {@link dropTestOrganization}. */
-export async function createTestOrganization(dataSource: DataSource, label: string): Promise<string> {
+/**
+ * A fresh company; delete it in `afterAll` with {@link dropTestOrganization}.
+ *
+ * On its own it is a customer of its own, in a tenant of its own. With `inTenantOf`, it is created in
+ * that company's tenant, under the same customer — a company of its group, as a subsidiary is.
+ */
+export async function createTestOrganization(
+  dataSource: DataSource,
+  label: string,
+  options: { inTenantOf?: string } = {},
+): Promise<string> {
   const id = await newId(dataSource);
-  await dataSource.query(
-    `INSERT INTO organizations (id, legal_name, timezone) VALUES ($1, $2, 'America/Santo_Domingo')`,
-    [id, `${label} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`],
-  );
+  const name = `${label} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  if (options.inTenantOf) {
+    await dataSource.query(
+      `INSERT INTO organizations (id, legal_name, timezone, tenant_id)
+       SELECT $1, $2, 'America/Santo_Domingo', "tenant_id" FROM organizations WHERE id = $3`,
+      [id, name, options.inTenantOf],
+    );
+  } else {
+    await dataSource.query(`INSERT INTO organizations (id, legal_name, timezone) VALUES ($1, $2, 'America/Santo_Domingo')`, [id, name]);
+  }
   return id;
 }
 
-/** Removes the tenant and, by cascade, everything the suite created for it. */
+/**
+ * Removes the tenant and, by cascade, everything the suite created for it — and CLOSES the data source.
+ * Call it once, last, in `afterAll`; a suite with several tenants deletes the others first.
+ */
 export async function dropTestOrganization(dataSource: DataSource | undefined, id: string | undefined): Promise<void> {
   if (!dataSource?.isInitialized) return;
   if (id) await dataSource.query(`DELETE FROM organizations WHERE id = $1`, [id]);

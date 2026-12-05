@@ -1,5 +1,5 @@
 /**
- * Every table in `public`, classified — and the classification is the control.
+ * Every table the application owns, classified — and the classification is the control.
  *
  * ## Why the previous shape could not work
  *
@@ -64,7 +64,6 @@ export const INHERITED_TENANT_TABLES: readonly InheritedTenantTable[] = [
   { table: 'account_history', parent: 'accounts', foreignKey: 'account_id', why: 'Historial de una cuenta.' },
   { table: 'account_period_locks', parent: 'accounting_periods', foreignKey: '"periodId"', why: 'Bloqueo de un periodo contable.' },
   { table: 'account_segments', parent: 'accounts', foreignKey: 'account_id', why: 'Segmentos del código de una cuenta.' },
-  { table: 'accounts_closure', parent: 'accounts', foreignKey: 'id_descendant', why: 'Cierre transitivo del árbol de cuentas.' },
   { table: 'bank_transactions', parent: 'bank_statements', foreignKey: 'statement_id', why: 'Líneas de un extracto bancario.' },
   { table: 'budget_lines', parent: 'budgets', foreignKey: 'budget_id', why: 'Líneas de un presupuesto.' },
   { table: 'consolidation_maps', parent: 'accounts', foreignKey: 'subsidiary_account_id', why: 'Mapeo de consolidación; ver nota abajo.' },
@@ -96,7 +95,6 @@ export const INHERITED_TENANT_TABLES: readonly InheritedTenantTable[] = [
   { table: 'datasheet_sheets', parent: 'datasheet_books', foreignKey: '"bookId"', why: 'Hojas de un libro de cálculo.' },
   { table: 'datasheet_versions', parent: 'datasheet_books', foreignKey: '"bookId"', why: 'Versiones de un libro de cálculo.' },
   { table: 'datasheet_permissions', parent: 'datasheet_books', foreignKey: '"bookId"', why: 'Permisos sobre un libro de cálculo.' },
-  { table: 'dimension_values_closure', parent: 'dimension_values', foreignKey: 'id_descendant', why: 'Cierre transitivo del árbol de valores de dimensión.' },
   { table: 'locations', parent: 'warehouses', foreignKey: 'warehouse_id', why: 'Ubicaciones dentro de un almacén.' },
   { table: 'stock_movements', parent: 'products', foreignKey: 'product_id', why: 'Movimientos de existencias de un producto.' },
   { table: 'vendor_payment', parent: 'vendor_bills', foreignKey: 'vendor_bill_id', why: 'Pagos aplicados a una factura de proveedor.' },
@@ -108,6 +106,18 @@ export const INHERITED_TENANT_TABLES: readonly InheritedTenantTable[] = [
  */
 export const RETIRED_TENANT_TABLES: readonly UnscopedTableRef[] = [
   { table: 'stock_items', why: 'Nunca escrita; sustituida por stock_levels en StockByWarehouse1789009300000.' },
+  {
+    table: 'accounts_closure',
+    why: 'Cierre de TypeORM que solo guardaba cada cuenta como su propio ancestro; la jerarquía es parent_id (AccountFxTreatmentAndHierarchy1789750000000).',
+  },
+  {
+    table: 'dimension_values_closure',
+    why: 'Cierre mantenido y no leído por nada; eliminada en AccountFxTreatmentAndHierarchy1789750000000.',
+  },
+  {
+    table: 'inflation_indices',
+    why: 'Tasa mensual por empresa sin forma de cargarla (FIN-AC-04); sustituida por los índices de cada mercado (price_index_values, tenant_price_index_values) en InflationRestatement1789770000000.',
+  },
 ];
 
 interface UnscopedTableRef {
@@ -130,7 +140,16 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
   { table: 'currency', why: 'Catálogo de monedas ISO 4217.' },
   { table: 'dim_time', why: 'Dimensión de calendario del cubo analítico.' },
   { table: 'exchange_rate', why: 'Tipos de cambio publicados.' },
+  {
+    table: 'exchange_rate_feeds',
+    why: 'Estado de cada fuente automática de tasa oficial (observación, activa, desactivada); la cambia la plataforma (FINB-03).',
+  },
+  {
+    table: 'exchange_rate_feed_runs',
+    why: 'Bitácora de las lecturas de cada fuente de tasa oficial: qué publicó, qué se escribió y qué no cuadró (FINB-03).',
+  },
   { table: 'fiscal_document_type_definitions', why: 'Tipos de comprobante por régimen fiscal.' },
+  { table: 'fiscal_reason_codes', why: 'Catálogos de motivos de las autoridades fiscales (anulación), con vigencia y base legal.' },
   { table: 'fiscal_region_tax_templates', why: 'Plantillas de impuesto por región fiscal.' },
   { table: 'fiscal_regions', why: 'Regiones fiscales soportadas.' },
   { table: 'identity_document_types', why: 'Catálogo de tipos de documento de identidad.' },
@@ -138,6 +157,11 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
   { table: 'payroll_income_tax_brackets', why: 'Escalas de retención publicadas por la autoridad.' },
   { table: 'payroll_statutory_contributions', why: 'Contribuciones legales publicadas por la autoridad.' },
   { table: 'payroll_statutory_references', why: 'Referencias legales de nómina.' },
+  { table: 'statutory_tax_rates', why: 'Tasas de impuesto legales por país, con vigencia y norma (SP-03).' },
+  {
+    table: 'price_index_values',
+    why: 'Índices generales de precios publicados que prescribe cada mercado (NIC 29), versionados por revisión; los escribe la plataforma (FIN-AC-04).',
+  },
   { table: 'report_definitions', why: 'Definiciones de informe por región fiscal, no por inquilino.' },
   { table: 'saas_plan_features', why: 'Catálogo de planes del producto.' },
   { table: 'saas_plan_limits', why: 'Catálogo de planes del producto.' },
@@ -152,6 +176,10 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
   // plataforma (`security/platform-permissions.ts`), no una política de fila.
   { table: 'plugins', why: 'Catálogo compartido de extensiones; protegido por permisos de plataforma.' },
   { table: 'plugin_versions', why: 'Catálogo compartido de extensiones; protegido por permisos de plataforma.' },
+
+  // El plano de control (ADR-0011): infraestructura, no datos de ninguna empresa.
+  { table: 'control_plane.cells', why: 'Las celdas de despliegue y su capacidad; las lee la colocación de cada empresa nueva.' },
+  { table: 'control_plane.products', why: 'El catálogo de productos y su ciclo de vida (ADR-0014), igual para todos los clientes; solo lectura para la aplicación.' },
 
   // Fontanería.
   { table: 'migrations', why: 'Registro de migraciones de TypeORM.' },
@@ -190,6 +218,15 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'notification', why: 'Notificación dirigida a una PERSONA (`userId`), que puede pertenecer a varias empresas.' },
   { table: 'push_subscription', why: 'Suscripción de un navegador a una persona.' },
   { table: 'audit_logs', why: '`organization_id` nullable: registra también acciones previas a la existencia del inquilino (altas, intentos de login).' },
+
+  // El plano de control (ADR-0005): POR ENCIMA de las empresas, así que una política por empresa no
+  // puede describirlo. `virtex_app` lee clientes y tenants y no los escribe: lo hacen las funciones
+  // del directorio, que corren como su dueño.
+  { table: 'control_plane.subscriber_organizations', why: 'El cliente que contrata VIRTEX, por encima de sus empresas. Solo lectura para la aplicación.' },
+  { table: 'control_plane.tenants', why: 'Dónde viven los datos de un cliente (celda, aislamiento, residencia), por encima de sus empresas. Solo lectura para la aplicación.' },
+  { table: 'control_plane.organization_members', why: 'Quién administra el CONTRATO de una organización. No da acceso a los datos de ninguna empresa —eso es `user_organizations` y los roles—. Toda consulta filtra por organización o por persona.' },
+  { table: 'control_plane.subscriptions', why: 'Lo que contrata cada organización: producto, plan, estado y las referencias del proveedor de pago. Se lee y se escribe por su id, por la empresa que trabaja bajo ella o por la referencia del proveedor, y un webhook no tiene inquilino. La base impide que una referencia del proveedor sirva a dos clientes.' },
+  { table: 'control_plane.product_enablements', why: 'Bajo qué suscripción trabaja cada empresa, por producto. Toda consulta filtra por empresa o por suscripción, y la base comprueba al confirmar que la suscripción es de la organización de la empresa.' },
 ];
 
 /** Vistas materializadas. PostgreSQL no admite RLS sobre ellas; ver `MATERIALIZED_VIEWS`. */
@@ -225,3 +262,65 @@ export const CLASSIFIED_TABLE_NAMES: ReadonlySet<string> = new Set([
   ...GLOBAL_TABLES.map((t) => t.table),
   ...CROSS_TENANT_TABLES.map((t) => t.table),
 ]);
+
+/**
+ * Los esquemas de la aplicación. Toda tabla de cada uno se clasifica, y una tabla en un esquema que
+ * no esté aquí —ni sea de PostgreSQL— falla igual que una sin clasificar: un esquema nuevo
+ * (`finance` cuando un dominio se separe, 02 §9) no puede nacer fuera de la clasificación.
+ */
+export const APPLICATION_SCHEMAS: readonly string[] = ['public', 'control_plane'];
+
+/** Cómo la clasificación nombra una tabla: sin esquema en `public`, `esquema.tabla` en los demás. */
+export function classifiedName(schema: string, table: string): string {
+  return schema === 'public' ? table : `${schema}.${table}`;
+}
+
+/** Una tabla base tal como la ve el catálogo, y si lleva la política de aislamiento. */
+export interface BaseTableRow {
+  readonly schema: string;
+  readonly table: string;
+  readonly protected: boolean;
+}
+
+/**
+ * Toda tabla base fuera de los esquemas de PostgreSQL, y si lleva `tenant_isolation`.
+ *
+ * Del catálogo (`pg_class`) y no de `information_schema`, que solo enseña las tablas sobre las que
+ * quien pregunta tiene algún privilegio: conectado como `virtex_app`, una tabla a la que no le dieron
+ * acceso no aparecería, y la pregunta es precisamente qué tablas existen. Las particiones cuentan
+ * (relkind `p` y sus hijas), porque PostgreSQL no hereda la política al consultar una directamente.
+ */
+export const BASE_TABLES_SQL = `
+  SELECT n.nspname AS "schema",
+         c.relname AS "table",
+         EXISTS (
+           SELECT 1 FROM pg_policies p
+            WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname = 'tenant_isolation'
+         ) AS "protected"
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE c.relkind IN ('r', 'p')
+     AND c.relpersistence <> 't'
+     AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+     AND n.nspname NOT LIKE 'pg\\_%'
+   ORDER BY 1, 2`;
+
+/** Lo que falta para que la clasificación cubra el esquema que describen `rows`. */
+export interface CoverageGaps {
+  /** Tablas sin política y sin clasificar, por su nombre en la clasificación. */
+  readonly unclassified: string[];
+  /** Tablas en un esquema que la aplicación no declara (`APPLICATION_SCHEMAS`). */
+  readonly undeclaredSchemas: string[];
+}
+
+/** Una sola idea de «cubierto», la misma para el arranque y para `verify:rls`. */
+export function coverageGaps(rows: readonly BaseTableRow[]): CoverageGaps {
+  const unclassified: string[] = [];
+  const undeclaredSchemas: string[] = [];
+  for (const row of rows) {
+    const name = classifiedName(row.schema, row.table);
+    if (!APPLICATION_SCHEMAS.includes(row.schema)) undeclaredSchemas.push(name);
+    else if (!row.protected && !CLASSIFIED_TABLE_NAMES.has(name)) unclassified.push(name);
+  }
+  return { unclassified: unclassified.sort(), undeclaredSchemas: undeclaredSchemas.sort() };
+}

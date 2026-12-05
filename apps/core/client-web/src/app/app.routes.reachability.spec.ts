@@ -1,5 +1,7 @@
 import { Route, Routes } from '@angular/router';
 import { APP_ROUTES } from './app.routes';
+import { authGuard } from './core/guards/auth-guard';
+import { companyAvailabilityGuard } from './core/tenancy/company-availability.guard';
 
 /**
  * A route declared after a catch-all is not a route. It is dead code that looks like a feature.
@@ -62,5 +64,26 @@ describe('Client routes — reachability of top-level routes', () => {
     // And it still loads the page it claims to, rather than a route left pointing at nothing.
     const loaded = await (APP_ROUTES[index].loadComponent as () => Promise<unknown>)();
     expect((loaded as { name?: string }).name).toBe('UnauthorizedPage');
+  });
+
+  /**
+   * The page a window lands on when its company cannot be served. Behind the shell it would render
+   * the workspace of the very company that cannot be served, whose every request brings the window
+   * back here.
+   */
+  it('resolves /unavailable to the company-unavailable page, not to the shell, and asks for a session', async () => {
+    const index = APP_ROUTES.findIndex((route) => route.path === 'unavailable');
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(APP_ROUTES.slice(0, index).filter((route) => swallowsEverything(route)).map(describeRoute)).toEqual([]);
+    expect(index).toBeLessThan(APP_ROUTES.findIndex((route) => route.path === 'e/:org'));
+    expect(APP_ROUTES[index].canActivate).toEqual([authGuard]);
+
+    const loaded = await (APP_ROUTES[index].loadComponent as () => Promise<unknown>)();
+    expect((loaded as { name?: string }).name).toBe('CompanyUnavailablePage');
+  });
+
+  it('checks that the company can be served before any page of it opens', () => {
+    const company = APP_ROUTES.find((route) => route.path === 'e/:org');
+    expect(company?.canActivateChild).toEqual([companyAvailabilityGuard]);
   });
 });

@@ -9,7 +9,9 @@ import { PeriodLockGuard } from '../accounting/guards/period-lock.guard';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('contabilidad')
 @Controller('journal-entries/adjustments')
 @UseGuards(PeriodLockGuard)
 export class AdjustmentsController {

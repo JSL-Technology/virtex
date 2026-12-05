@@ -16,7 +16,9 @@ import { AuthenticatedOnly } from '../security/decorators/authenticated-only.dec
 import { RequiresPlatformPermission } from '../security/decorators/platform-permission.decorator';
 import { PLATFORM_PERMISSIONS } from '../security/platform-permissions';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('plataforma')
 @Controller('currencies')
 export class CurrenciesController {
   constructor(private readonly currenciesService: CurrenciesService) {}

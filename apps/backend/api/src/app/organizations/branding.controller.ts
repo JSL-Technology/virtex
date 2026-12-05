@@ -15,6 +15,7 @@ import { FastifyFile, spooledUploadPath, toUploadableFile } from '../common/inte
 import { StorageService } from '../storage/storage.service';
 import { Organization } from './entities/organization.entity';
 import { OrgSettingsService } from './services/org-settings.service';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** The typefaces the client can draw. Anything else would fall back silently to the default. */
 export const BRANDING_FONTS = [
@@ -50,6 +51,7 @@ const LOGO_MAX_BYTES = 2 * 1024 * 1024;
  * on the server held it.
  */
 @ApiTags('Organizations')
+@InModule('identidad')
 @Controller('organizations/branding')
 export class BrandingController {
   private readonly logger = new Logger(BrandingController.name);

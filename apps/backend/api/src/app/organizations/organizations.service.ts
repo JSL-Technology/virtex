@@ -7,27 +7,23 @@ import type { OrganizationCreatedEvent } from '../accounting/handlers/organizati
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
-import { CreateSubsidiaryDto, UpdateSubsidiaryDto } from './dto/create-subsidiary.dto';
+import { CreateSubsidiaryDto, LinkSubsidiaryDto, UpdateSubsidiaryDto } from './dto/create-subsidiary.dto';
 import { AccountSegmentsService } from '../chart-of-accounts/account-segments.service';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { LocalizationProvisioningPort } from '../localization/localization-provisioning.port';
 import { MembershipService } from './services/membership.service';
-import { coaSegmentsFor } from '../localization/fiscal/coa-builder';
-import { findCountryProfile } from '../localization/fiscal/country-profiles';
-import { TaxpayerKind } from '../localization/fiscal/tax-id-validators';
+import { TaxpayerKind, canonicalizeTaxId, coaSegmentsFor, fiscalIdentifierLabel, knownMarket, validateTaxId } from '../markets';
 import {
   nextFreeSlug,
   slugifyOrganizationName,
 } from '../shared/tenancy/organization-slug';
 import { stampTenantOnTransaction } from '../shared/tenancy/tenant-job';
-import {
-  canonicalizeTaxId,
-  fiscalIdentifierLabel,
-  validateTaxId,
-} from '../localization/fiscal/identity-document-catalogue';
 import { organizationTimeZone } from '../shared/fiscal-clock';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
+import { PlanChangeReason } from '../saas/plan-change';
+import { ControlPlaneService } from '../control-plane/control-plane.service';
+import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 
 @Injectable()
 export class OrganizationsService {
@@ -41,6 +37,8 @@ export class OrganizationsService {
     private readonly localizationService: LocalizationProvisioningPort,
     private readonly membershipService: MembershipService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly controlPlane: ControlPlaneService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
   async findOne(id: string): Promise<Organization> {
@@ -94,8 +92,8 @@ export class OrganizationsService {
 
     if (identityTouched) {
       const country = (organization.country ?? '').trim().toUpperCase();
-      const profile = findCountryProfile(country);
-      if (!profile) {
+      const market = knownMarket(country);
+      if (!market) {
         throw new BadRequestError('organizations.country_country_not_available_yet', {
           country: organization.country ?? '',
         });
@@ -103,7 +101,7 @@ export class OrganizationsService {
       if (!organization.taxId?.trim()) {
         throw new BadRequestError('organizations.label_required_name', {
           label: fiscalIdentifierLabel(country),
-          name: profile.name,
+          name: market.profile.name,
         });
       }
       // The taxpayer kind selects the scheme, exactly as at registration: a US nine-digit value is
@@ -117,7 +115,7 @@ export class OrganizationsService {
       if (!validateTaxId(country, organization.taxId, kind)) {
         throw new BadRequestError('organizations.label_not_valid_name', {
           label: fiscalIdentifierLabel(country),
-          name: profile.name,
+          name: market.profile.name,
         });
       }
       // Store the canonical form and mark it verified, exactly as the other two doors do. The unique
@@ -180,6 +178,102 @@ export class OrganizationsService {
   }
 
   /**
+   * Put an existing organization under this one (FINB-35): an acquisition of a company that
+   * already keeps its books here.
+   *
+   * Refused unless the person administers BOTH companies — linking moves another tenant's books
+   * into this group's statements — and unless the structure stays a tree: not the parent itself,
+   * not one of its ancestors (a cycle would make every consolidation recurse), and not a company
+   * another parent controls today. The plan's subsidiary quota applies, as when creating one.
+   *
+   * A group's companies share one customer and one tenant (ADR-0005), so the company linked joins
+   * the parent's, with the companies it controls — which, when it belonged to another customer, the
+   * person must administer the contract of (`ControlPlaneService.joinGroup`).
+   */
+  async linkSubsidiary(
+    parentOrganizationId: string,
+    dto: LinkSubsidiaryDto,
+    actorUserId: string,
+  ): Promise<OrganizationSubsidiary> {
+    const targetId = dto.organizationId;
+    if (targetId === parentOrganizationId) throw new BadRequestError('organizations.subsidiary_cannot_be_itself');
+
+    const { link, stale } = await this.organizationRepository.manager.transaction(async (manager) => {
+      const target = await manager.findOne(Organization, { where: { id: targetId }, select: ['id', 'legalName'] });
+      if (!target) throw new NotFoundError('organizations.subsidiary_not_found');
+
+      // Administrator of the company being linked, not just a member of it.
+      const [authority] = await manager.query(
+        `SELECT EXISTS (
+           SELECT 1 FROM user_organizations uo
+             JOIN user_roles ur ON ur.user_id = uo.user_id
+             JOIN roles r ON r.id = ur.role_id AND r.organization_id = uo.organization_id
+            WHERE uo.user_id = $1 AND uo.organization_id = $2 AND uo.suspended_at IS NULL
+              AND (r.name = 'ADMINISTRATOR' OR '*' = ANY(string_to_array(coalesce(r.permissions, ''), ',')))
+         ) AS ok`,
+        [actorUserId, targetId],
+      );
+      // Not found rather than forbidden: whether a company exists is not something to confirm.
+      if (!authority?.ok) throw new NotFoundError('organizations.subsidiary_not_found');
+
+      // Serialise structure changes so two links cannot together close a cycle.
+      await manager.query(`SELECT pg_advisory_xact_lock(hashtext('organization_subsidiaries'))`);
+
+      const [ancestor] = await manager.query(
+        `WITH RECURSIVE up(id) AS (
+           SELECT parent_organization_id FROM organization_subsidiaries WHERE subsidiary_organization_id = $1
+           UNION
+           SELECT s.parent_organization_id FROM organization_subsidiaries s JOIN up ON s.subsidiary_organization_id = up.id
+         ) SELECT EXISTS (SELECT 1 FROM up WHERE id = $2) AS cycle`,
+        [parentOrganizationId, targetId],
+      );
+      if (ancestor?.cycle) throw new BadRequestError('organizations.subsidiary_would_create_cycle');
+
+      const [controlled] = await manager.query(
+        `SELECT parent_organization_id FROM organization_subsidiaries
+          WHERE subsidiary_organization_id = $1 AND control_ended_on IS NULL`,
+        [targetId],
+      );
+      if (controlled?.parent_organization_id === parentOrganizationId) {
+        throw new ConflictError('organizations.subsidiary_already_linked');
+      }
+      if (controlled) throw new ConflictError('organizations.subsidiary_controlled_by_another_parent');
+
+      if (dto.investmentAccountId) {
+        const rows: { isPostable: boolean }[] = await manager.query(
+          `SELECT "isPostable" FROM "accounts" WHERE "id" = $1 AND "organization_id" = $2`,
+          [dto.investmentAccountId, parentOrganizationId],
+        );
+        if (!rows.length) throw new BadRequestError('organizations.subsidiary_investment_account_not_parent');
+        if (!rows[0].isPostable) throw new BadRequestError('organizations.subsidiary_investment_account_not_postable');
+      }
+
+      await this.saasService.enforceLimit(manager, parentOrganizationId, SaasResource.SUBSIDIARIES);
+
+      const moved = await this.controlPlane.joinGroup(manager, parentOrganizationId, targetId, actorUserId);
+
+      // The person who linked it must be able to act in it from the parent too.
+      await this.membershipService.grant(actorUserId, targetId, manager);
+
+      const saved = await manager.save(
+        manager.create(OrganizationSubsidiary, {
+          parentOrganizationId,
+          subsidiaryOrganizationId: targetId,
+          ownership: dto.ownership,
+          acquisitionDate: dto.acquisitionDate ?? null,
+          acquisitionCost: dto.acquisitionCost ?? null,
+          investmentAccountId: dto.investmentAccountId ?? null,
+        }),
+      );
+      return { link: saved, stale: moved };
+    });
+    // A company that now works under its new parent's subscription has its new plan from the next
+    // request on: invalidated after the commit, or a concurrent read would cache the old one again.
+    for (const organizationId of stale) await this.saasService.clearOrganizationCache(organizationId);
+    return link;
+  }
+
+  /**
    * Create a subsidiary that is a usable tenant from the moment it exists.
    *
    * It previously created an `Organization` carrying a legal name, a tax id and a country and
@@ -191,8 +285,8 @@ export class OrganizationsService {
    * A subsidiary is a second set of books under the same commercial relationship, so:
    *   - its fiscal identity is validated and canonicalised exactly like a signup's,
    *   - it receives the country's chart of accounts and taxes in the same transaction,
-   *   - it inherits the parent's plan and subscription — it is not billed separately, and
-   *     inheriting is what stops `SubscriptionActiveGuard` from refusing every request,
+   *   - it works under the parent's subscription — it is not billed separately, and working under
+   *     it is what stops `ProductAccessGuard` from refusing every request,
    *   - the person who created it becomes a member, so they can actually switch to it,
    *   - it receives the default roles and its creator is its first administrator, so once switched
    *     in they can actually work in it.
@@ -203,12 +297,12 @@ export class OrganizationsService {
     createdByUserId: string,
   ): Promise<OrganizationSubsidiary> {
     const country = createSubsidiaryDto.country?.toUpperCase() ?? '';
-    const profile = findCountryProfile(country);
-    if (!profile) {
+    const market = knownMarket(country);
+    if (!market) {
       throw new BadRequestError('organizations.country_country_not_available_yet', { country: createSubsidiaryDto.country });
     }
     if (!validateTaxId(country, createSubsidiaryDto.taxId)) {
-      throw new BadRequestError('organizations.label_not_valid_name', { label: fiscalIdentifierLabel(country), name: profile.name });
+      throw new BadRequestError('organizations.label_not_valid_name', { label: fiscalIdentifierLabel(country), name: market.profile.name });
     }
 
     const taxId = canonicalizeTaxId(country, createSubsidiaryDto.taxId);
@@ -233,6 +327,10 @@ export class OrganizationsService {
         throw new NotFoundError('organizations.parent_organization_not_found');
       }
 
+      // In the group's tenant, under the same customer: a subsidiary is a company of the group, not
+      // a customer of its own (ADR-0005). The parent's tenant must be taking companies.
+      const tenantId = await this.controlPlane.tenantForNewMemberOf(manager, parentOrganizationId);
+
       // Same rule the signup applies: one fiscal identity per market.
       const duplicate = await manager.findOne(Organization, {
         where: { taxId, fiscalRegionId: region.id },
@@ -248,18 +346,18 @@ export class OrganizationsService {
           country,
           fiscalRegionId: region.id,
           taxIdVerifiedAt: new Date(),
-          // Billed through the parent. Copied rather than left null because the entitlement guard
-          // reads these fields on every request the subsidiary serves.
-          planId: parent.planId,
-          subscriptionStatus: parent.subscriptionStatus,
-          subscriptionPeriodEnd: parent.subscriptionPeriodEnd,
-          gracePeriodEnd: parent.gracePeriodEnd,
-          externalCustomerId: parent.externalCustomerId,
-          externalSubscriptionId: parent.externalSubscriptionId,
           timezone: parent.timezone,
+          tenantId,
         },
         manager,
       );
+
+      // Billed through the parent: it works under every subscription the parent works under, with
+      // the plan's history recorded for it. One contract, not a copy of it to keep in step.
+      await this.subscriptions.enableUnder(manager, savedOrg.id, parentOrganizationId, {
+        reason: PlanChangeReason.BILLED_THROUGH_PARENT,
+        changedBy: createdByUserId,
+      });
 
       // Chart of accounts and taxes, in the same transaction that created the books they belong
       // to. A subsidiary without them is exactly the empty tenant a signup used to produce.

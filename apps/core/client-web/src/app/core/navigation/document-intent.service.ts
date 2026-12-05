@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { Observable, Subject, filter } from 'rxjs';
-import { pathWithoutOrganization } from '../tenancy/active-organization.service';
+import { pathWithoutOrganization } from '../tenancy/organization-url';
 import { NavigationActionsService } from './navigation-actions.service';
 
 /**

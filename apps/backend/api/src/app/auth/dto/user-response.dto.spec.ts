@@ -121,6 +121,16 @@ describe('UserResponseDto serialization contract', () => {
         'currency',
         'timezone',
         'booksLanguage',
+        // What the company's plan includes, stamped at the edge (`PlanFeaturesInterceptor`): the
+        // client offers a screen only when the plan does (IA-01, IA-02). Capability names, no ids.
+        'features',
+        // And the products it works under, each with whether it is in service — codes, no ids.
+        'products',
+        // And whether it can be served at all, with the reason when not (`CompanyPlacementGuard`):
+        // a state and a reason code, never the tenant, the customer or the cell it lives in.
+        'availability',
+        // And the platform modules its products in service run on — module names, no ids.
+        'modules',
       ].sort(),
     );
   });

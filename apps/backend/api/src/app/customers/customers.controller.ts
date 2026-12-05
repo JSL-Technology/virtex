@@ -20,7 +20,10 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import { clampLimit } from '../common/database/search-term';
+import { hasPermission } from '@virtex/shared/util-auth';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('ventas')
 @Controller('customers')
 /**
  * Customers. The permissions existed in the catalogue and were declared on no route here.
@@ -31,7 +34,9 @@ export class CustomersController {
   @Post()
   @HasPermission(PERMISSIONS.CUSTOMERS_CREATE)
   create(@Body() createCustomerDto: CreateCustomerDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.customersService.create(createCustomerDto, user.organizationId);
+    return this.customersService.create(createCustomerDto, user.organizationId, {
+      mayAssignPriceList: hasPermission(user.permissions ?? [], [PERMISSIONS.PRICE_LISTS_EDIT]),
+    });
   }
 
   /**
@@ -70,7 +75,9 @@ export class CustomersController {
     @Body() updateCustomerDto: UpdateCustomerDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.customersService.update(id, updateCustomerDto, user.organizationId);
+    return this.customersService.update(id, updateCustomerDto, user.organizationId, {
+      mayAssignPriceList: hasPermission(user.permissions ?? [], [PERMISSIONS.PRICE_LISTS_EDIT]),
+    });
   }
 
   @Get(':id/dependents')

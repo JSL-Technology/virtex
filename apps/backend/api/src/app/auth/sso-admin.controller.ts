@@ -16,6 +16,7 @@ import { BadRequestError } from '../i18n/localized.exception';
 import { StepUpGuard } from './guards/step-up.guard';
 import { StepUp } from './decorators/step-up.decorator';
 import { StepUpScope } from './enums/step-up-scope.enum';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Per-organization enterprise SSO administration.
@@ -37,6 +38,7 @@ import { StepUpScope } from './enums/step-up-scope.enum';
  * and is already behind `settings:edit_company`.
  */
 @ApiTags('Auth/SSO Admin')
+@InModule('identidad')
 @Controller('auth/sso/admin')
 @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
 // Configuring a per-tenant identity provider is the capability the Enterprise tier is named for.

@@ -4,12 +4,14 @@ import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Public } from '../security/decorators/public.decorator';
 import { LegalService } from './legal.service';
 import { MarketWaitlistDto } from './dto/market-waitlist.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Public, unauthenticated: the legal pages are read before anybody has an account, and the
  * waitlist is for people who cannot have one yet.
  */
 @ApiTags('Legal')
+@InModule('identidad')
 @Controller('legal')
 export class LegalController {
   constructor(private readonly legal: LegalService) {}

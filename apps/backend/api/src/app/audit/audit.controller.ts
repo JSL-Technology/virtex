@@ -7,6 +7,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { AuditTrailService } from './audit.service';
 import { AuthenticatedUser } from '../security/principal';
 import { AuditQueryDto } from './dto/audit-query.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The audit trail: who did what to which document.
@@ -19,6 +20,7 @@ import { AuditQueryDto } from './dto/audit-query.dto';
  */
 @ApiTags('Audit')
 @ApiBearerAuth()
+@InModule('configuracion')
 @Controller('audit')
 export class AuditController {
   constructor(private readonly auditTrailService: AuditTrailService) {}

@@ -1,10 +1,9 @@
 
-import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
-import { LEGAL_DOCUMENTS } from '@virteex/shared/types';
-import * as argon2 from 'argon2';
+import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
 import { JwtService } from '@nestjs/jwt';
@@ -31,10 +30,12 @@ import type { RegisterCheckoutDto } from '../dto/register-checkout.dto';
 import { Plan } from '../../saas/entities/plan.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
 import { UserCacheService } from '../modules/user-cache.service';
-import { canonicalizeTaxId } from '../../localization/fiscal/identity-document-catalogue';
-import { normalizeFiscalFields } from '../../localization/fiscal/country-profiles';
+import { canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
 import { RegistrationPaymentPort } from '../ports/registration-payment.port';
 import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } from '../../i18n/localized.exception';
+import { PlanChangeReason } from '../../saas/plan-change';
+import { ControlPlaneService } from '../../control-plane/control-plane.service';
+import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
 
 /** Subscription facts captured from Stripe when a pending registration is completed. */
 export interface CompletedSubscriptionInfo {
@@ -120,6 +121,8 @@ export class RegistrationService {
     // fulfills it. No forwardRef needed because PaymentModule is not imported by AuthModule anymore.
     private readonly paymentService: RegistrationPaymentPort,
     private readonly userCacheService: UserCacheService,
+    private readonly controlPlane: ControlPlaneService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
   /**
@@ -339,6 +342,11 @@ export class RegistrationService {
     // there and every tenant created since was invisible to the multi-tenancy that depends on it.
     await this.membershipService.grant(user.id, organization.id, manager);
 
+    // And the contract's. The company was created without a tenant, so it is a customer of its own
+    // (ADR-0005), and whoever contracted it administers that contract. It grants nothing inside
+    // the company: that is the membership above and the administrator role.
+    await this.controlPlane.recordFounder(manager, organization.id, user.id);
+
     // The country's chart of accounts and taxes — IN this transaction, awaited, and fatal on
     // failure.
     //
@@ -446,9 +454,9 @@ export class RegistrationService {
   /**
    * Subscribe a directly-provisioned tenant, the way checkout subscribes a paying one.
    *
-   * `SubscriptionActiveGuard` refuses every non-public route of a tenant whose
-   * `subscriptionStatus` is null, and says why in its own comment: "Registration is payment-first
-   * and always records one, so this is a provisioning fault". This method is the one path that
+   * `ProductAccessGuard` refuses every non-public route of a company that works under no
+   * subscription, and says why in its own comment: a company that never completed a checkout is a
+   * provisioning fault, never a free pass. This method is the one path that
    * creates a tenant WITHOUT going through checkout, so it was manufacturing exactly that fault —
    * a development administrator who could log in and then got 403 SUBSCRIPTION_REQUIRED from
    * notifications, the accounting period, and everything else the guard covers. The account looked
@@ -484,15 +492,16 @@ export class RegistrationService {
       return;
     }
 
-    const periodEnd = new Date();
+    const periodStart = new Date();
+    const periodEnd = new Date(periodStart);
     periodEnd.setFullYear(periodEnd.getFullYear() + 1);
 
-    organization.plan = plan;
-    organization.planId = plan.id;
-    organization.subscriptionStatus = 'active';
-    organization.subscriptionPeriodStart = new Date();
-    organization.subscriptionPeriodEnd = periodEnd;
-    await manager.save(Organization, organization);
+    await this.subscriptions.subscribe(
+      manager,
+      organization.id,
+      { product: 'erp', plan, status: 'active', periodStart, periodEnd },
+      { reason: PlanChangeReason.PLATFORM_GRANT },
+    );
   }
 
   /**
@@ -556,10 +565,11 @@ export class RegistrationService {
       return repaired;
     })
     .then(async (repaired) => {
-      // The principal is cached (`user_session:<id>`) WITH its copy of the organization, and
-      // `SubscriptionActiveGuard` reads entitlement from that copy — so a repair that only touches
-      // the database keeps answering 403 until the cache expires, even across a fresh login.
-      // Dropping the cached principals is what makes the repair take effect now.
+      // The principal is cached (`user_session:<id>`) WITH its copy of the organization, which the
+      // session shows, and what the company may use is cached under its billing generation
+      // (`ProductEntitlementsReader`) — so a repair that only touches the database keeps answering
+      // 403 until the caches expire, even across a fresh login. Dropping them is what makes the
+      // repair take effect now.
       if (repaired.books || repaired.entitlement) {
         await this.userCacheService.clearOrganizationMembers(input.organizationId);
       }
@@ -948,12 +958,6 @@ export class RegistrationService {
         manager
       );
 
-      // Link the paid subscription to the new organization.
-      organization.externalCustomerId = subscription.customerId;
-      organization.externalSubscriptionId = subscription.subscriptionId;
-      organization.subscriptionStatus = subscription.status;
-      organization.subscriptionPeriodEnd = subscription.currentPeriodEnd;
-
       // An organization without a plan is exempt from every limit in the product, so this used
       // to log a warning and carry on — creating exactly the tenant that could consume without
       // bound. The payment has already been taken at this point, so failing loudly (and rolling
@@ -967,9 +971,20 @@ export class RegistrationService {
         );
         throw new InternalServerError('auth.your_plan_could_not_activated_your', { pendingId });
       }
-      organization.plan = plan;
-      organization.planId = plan.id;
-      await manager.save(organization);
+      // The paid subscription is the new organization's, and the company works under it.
+      await this.subscriptions.subscribe(
+        manager,
+        organization.id,
+        {
+          product: 'erp',
+          plan,
+          status: subscription.status,
+          periodEnd: subscription.currentPeriodEnd,
+          externalCustomerId: subscription.customerId,
+          externalSubscriptionId: subscription.subscriptionId,
+        },
+        { reason: PlanChangeReason.REGISTRATION, changedBy: user.id },
+      );
 
       await this.recordConsent(pending, user.id, organization.id, manager);
 

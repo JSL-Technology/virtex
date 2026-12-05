@@ -170,6 +170,33 @@ export function monthBounds(year: number, month: number): { from: IsoDate; to: I
   };
 }
 
+/**
+ * Whether a period that runs through `lastDay` is over on `today`.
+ *
+ * A period ends when its last day ends, not when that day begins. On the 30th of November a sale
+ * is still invoiced in November and an asset is still in use through it, so November has not
+ * ended until the 1st of December. The depreciation guard read `lastDay <= today`: it treated
+ * each month's last day as already over, and on the 30th of November it posted November's
+ * depreciation a day early. The period close held the right rule, written by hand as its opposite.
+ * Both ask here now, so the two cannot drift apart again.
+ *
+ * `today` is the company's own today (`organizationToday`), never the server's: in UTC, the 30th
+ * of November is over at 20:00 of the 30th in Santo Domingo, four hours early.
+ */
+export function periodHasEnded(lastDay: Date | string, today: Date | string): boolean {
+  return toIsoDate(lastDay) < toIsoDate(today);
+}
+
+/**
+ * The last day of the last month that has ended on `today`: the end of the month before today's.
+ *
+ * The month `today` falls in has not ended (its last day is today or later), and the month before
+ * it always has. This is {@link periodHasEnded} read from the other side, and it is tested that way.
+ */
+export function endOfLastEndedMonth(today: Date | string): IsoDate {
+  return previousDay(startOfMonthIso(today));
+}
+
 /** `AAAAMMDD` — the compact form most tax authorities in the region ask for. */
 export function toCompactDate(value: Date | string): string {
   return toIsoDate(value).replace(/-/g, '');

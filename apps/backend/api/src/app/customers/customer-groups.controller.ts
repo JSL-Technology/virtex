@@ -9,7 +9,9 @@ import { UpdateCustomerGroupDto } from './dto/update-customer-group.dto';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('ventas')
 @Controller('customer-groups')
 export class CustomerGroupsController {
   constructor(private readonly customerGroupsService: CustomerGroupsService) {}

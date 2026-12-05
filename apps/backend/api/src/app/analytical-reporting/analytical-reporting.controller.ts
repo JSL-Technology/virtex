@@ -9,6 +9,7 @@ import { PLATFORM_PERMISSIONS } from '../security/platform-permissions';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * El cubo analítico.
@@ -37,6 +38,7 @@ import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
  * global deniega toda ruta que no declare ninguno, así que sin él quedarían inalcanzables en lugar
  * de protegidas, y `route-authorisation.spec.ts` fallaría.
  */
+@InModule('reportes')
 @Controller('analytical-reporting')
 export class AnalyticalReportingController {
   constructor(private readonly reportingService: AnalyticalReportingService) {}

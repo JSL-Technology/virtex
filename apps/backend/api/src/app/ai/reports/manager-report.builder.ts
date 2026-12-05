@@ -20,7 +20,13 @@ export function monthBounds(period: string): { start: string; end: string; previ
   return { start: `${period}-01`, end: `${period}-${pad(last)}`, previous: prev };
 }
 
-/** The month a report run today is about: the one that just ended. */
+/**
+ * The month before `today`'s, in UTC: the month the scheduled report is about.
+ *
+ * It is the month that ended in every company's calendar only once that month has ended everywhere,
+ * from noon UTC on the 1st, which is when the scheduler asks (`MONTHLY_REPORTS_CRON`). A person's
+ * request reads the company's own calendar instead (`ReportsService.lastEndedMonth`).
+ */
 export function previousMonth(today: Date = new Date()): string {
   const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;

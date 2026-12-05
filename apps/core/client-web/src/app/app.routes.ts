@@ -10,9 +10,10 @@ import { RouteRedirectorComponent } from './core/components/route-redirector/rou
 import { languageInitGuard } from './core/guards/language-init.guard';
 import { languageRedirectGuard } from './core/guards/language-redirect.guard';
 import { CountryGuard } from './core/guards/country.guard';
-import { isLanguageCode } from '@virteex/shared/types';
+import { isLanguageCode } from '@virtex/shared/types';
 import { buildModuleRoutes, resolveRoute } from './core/modules/module-registry';
 import { organizationRouteGuard } from './core/tenancy/organization-route.guard';
+import { companyAvailabilityGuard } from './core/tenancy/company-availability.guard';
 
 // Only match 2-letter country codes so route segments like 'login' or 'auth' never bleed into :country
 /** The public legal pages, each at `/{lang}/{page}` (QA C-08). */
@@ -84,21 +85,12 @@ export const APP_ROUTES: Routes = [
       ),
   },
 
-  // 2. Payment Routes (public, no :lang prefix). Declared before the authenticated
-  // shell so its `**` child never captures them.
-  {
-    path: 'payment',
-    children: [
-      {
-        path: 'success',
-        loadComponent: () => import('./features/payment/components/payment-success/payment-success.component').then(m => m.PaymentSuccessComponent)
-      },
-      {
-        path: 'cancel',
-        loadComponent: () => import('./features/payment/components/payment-cancel/payment-cancel.component').then(m => m.PaymentCancelComponent)
-      }
-    ]
-  },
+  // 2. Former payment outcome pages. No provider was ever sent to them — a checkout returns to
+  // `/settings/billing`, a signup to its own confirmation — so they answered nothing; an old link
+  // lands where billing actually lives. Declared before the authenticated shell so its `**` child
+  // never captures them.
+  { path: 'payment/success', redirectTo: 'settings/billing', pathMatch: 'full' },
+  { path: 'payment/cancel', redirectTo: 'settings/billing', pathMatch: 'full' },
 
   // 2b. Legal pages without a language (`/terms`, `/privacy`, `/security`, `/contact`).
   // They were linked from every public footer and fell through to the sign-in page (QA C-08).
@@ -154,14 +146,10 @@ export const APP_ROUTES: Routes = [
                     (m) => m.CheckoutCompletePage
                 ),
             },
-            {
-                path: 'plan-selection',
-                title: 'auth.titles.plan',
-                loadComponent: () =>
-                import('./features/payment/components/plan-selection/plan-selection.component').then(
-                    (m) => m.PlanSelectionComponent
-                ),
-            },
+            // A plan is chosen before signing in in the signup's own plan step. The separate page
+            // that used to live here called an endpoint that needs a signed-in administrator, so
+            // its one button could only fail.
+            { path: 'plan-selection', redirectTo: 'register', pathMatch: 'full' },
             // Armazón persistente: acceso, recuperación y restablecimiento
             // comparten lienzo y lámina; al navegar solo cambia el contenido
             // interior, con una transición suave.
@@ -273,6 +261,24 @@ export const APP_ROUTES: Routes = [
     title: 'unauthorized.title',
   },
 
+  /**
+   * Where a window goes when its company cannot be served: moving to another cell, suspended,
+   * closed, or living in another cell (`companyAvailabilityGuard`, and the company interceptor when
+   * the API starts refusing it mid-session).
+   *
+   * At the top level and before the shell, like `unauthorized`, and for the same reasons: inside
+   * `MainLayout` the workspace would ask for the company's data, every request would be refused,
+   * and each refusal would bring the window back here. It is guarded by `authGuard` only: what it
+   * offers — the person's other companies, signing out — needs a session, and no company.
+   */
+  {
+    path: 'unavailable',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/company-unavailable/company-unavailable.page').then((m) => m.CompanyUnavailablePage),
+    title: 'organizations.unavailable_page.title',
+  },
+
   //  La empresa va en la ruta: `/e/{empresa}/accounting/journal-entries`.
   //
   //  Vivía solo en el token, y cambiarla emitía tokens nuevos. Como el token lo comparten todas
@@ -287,6 +293,9 @@ export const APP_ROUTES: Routes = [
     path: 'e/:org',
     component: MainLayout,
     canActivate: [authGuard, organizationRouteGuard],
+    //  Después de `organizationRouteGuard`, que hace que la sesión describa la empresa de la ruta:
+    //  una empresa que no se puede atender no abre ninguna página, sino la que explica por qué.
+    canActivateChild: [companyAvailabilityGuard],
     children: [
       //  A redirect carries no guard (Angular refuses `redirectTo` with `canActivate`): the page it
       //  lands on is guarded on arrival.

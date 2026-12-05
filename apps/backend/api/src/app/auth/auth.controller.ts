@@ -39,10 +39,13 @@ import { plainToInstance } from 'class-transformer';
 import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
+import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { TwoFactorRequiredResponseDto } from './dto/login-response.dto';
 import { UnauthorizedError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { AllowWithoutMfaEnrolment } from './decorators/allow-without-mfa-enrolment.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
+import { requestedCompanyOf } from '../shared/tenancy/active-company';
 
 // H1 FIX: @Public() removed from class level. Only individual public endpoints are decorated
 // with @Public(). Authenticated endpoints rely on the global JwtAuthGuard without override.
@@ -63,6 +66,11 @@ import { AllowWithoutMfaEnrolment } from './decorators/allow-without-mfa-enrolme
  * out of the ability to sign in and pay. Hence `@AllowInactiveSubscription()`.
  */
 @AllowInactiveSubscription()
+@AllowUnavailableCompany(
+  "Identity is the person's, not the company's: signing in and out, the session that says why a company is " +
+    'unavailable, and one\'s own factors and devices must work whatever state the company is in.',
+)
+@InModule('identidad')
 @Controller('auth')
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
@@ -155,6 +163,12 @@ export class AuthController {
       throw error;
     }
 
+    // The user it answers with is the one the asking window acts as: its company's, by the same rule
+    // as the session bootstrap. The client adopts this answer, so the token company's user here put
+    // a window open in another company back on the token company's permissions, plan and products
+    // every fifteen minutes. Built before the cookies are set, so a refusal carries no credentials.
+    const user = await this.sessionUserAfterRotation(result.user, requestedCompanyOf(req.headers), res);
+
     this.cookieService.setAuthCookies(res, result.accessToken, result.refreshToken, {
       userId: result.user?.id,
       // Preserved across the rotation — see SessionService.refreshAccessToken.
@@ -162,10 +176,41 @@ export class AuthController {
     });
 
     return {
-      user: plainToInstance(UserResponseDto, result.user, { excludeExtraneousValues: true }),
+      user: plainToInstance(UserResponseDto, user, { excludeExtraneousValues: true }),
       // accessToken omitted — delivered only via httpOnly cookie
       session: SessionPolicyDto.for(Boolean(result.rememberMe)),
     };
+  }
+
+  /**
+   * The user a renewal answers with: the session as the asking window sees it.
+   *
+   * The rotation is already committed when this runs, and that decides what a failure means. A
+   * refusal — the person may no longer sign in, or no longer belongs to the token's company — ends
+   * the session, as any refused renewal does. Anything else is the infrastructure failing after the
+   * presented refresh token was spent: failing the renewal then would cost the session, because
+   * presenting that token again outside the grace window reads as reuse and revokes the family. So
+   * the credentials are renewed and the rotated user answered — the token company's — and the
+   * client's next session read describes the window's company again.
+   */
+  private async sessionUserAfterRotation(
+    rotated: AuthenticatedUser,
+    actingIn: string | null,
+    res: Response,
+  ): Promise<AuthenticatedUser> {
+    try {
+      return (await this.authService.status(rotated, actingIn)).user;
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        this.cookieService.clearAuthCookies(res);
+        throw error;
+      }
+      this.logger.warn(
+        { event: 'refresh_session_user_unresolved', userId: rotated.id, error: (error as Error).message },
+        'The renewal answered with the rotated user: the window company could not be resolved',
+      );
+      return rotated;
+    }
   }
 
   /**
@@ -290,7 +335,9 @@ export class AuthController {
       try {
         // Re-read from the source of truth: a role change, a deactivation or an organization
         // switch must reach the client on the next page load, not at token expiry.
-        const { user: freshUser } = await this.authService.status(user);
+        // For the company the asking window names (`x-virtex-organization`): this is where the
+        // client learns what it may offer there — its permissions, plan, products and availability.
+        const { user: freshUser } = await this.authService.status(user, requestedCompanyOf(req.headers));
         this.cookieService.setCsrfCookie(res, freshUser.id);
         const remembered = await this.authService.isRememberedSession(user.sessionId);
         return {

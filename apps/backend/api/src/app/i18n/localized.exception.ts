@@ -214,6 +214,25 @@ export class LockedError extends HttpException implements LocalizedError {
 }
 
 /**
+ * 421 Misdirected Request: the request reached a server that cannot answer for what it names.
+ *
+ * Used when the company a request acts in lives in another cell (ADR-0011). This cell holds none of
+ * its data, so no other answer would be true: a 403 would say the person may not, and a 404 that
+ * the company does not exist. RFC 9110 §15.5.20.
+ */
+export class MisdirectedRequestError extends HttpException implements LocalizedError {
+  declare readonly [LOCALIZED_ERROR]: true;
+  declare readonly messageKey: string;
+  declare readonly params: Record<string, unknown>;
+  declare readonly code: string;
+
+  constructor(messageKey: string, params: Record<string, unknown> = {}, code?: string) {
+    super(messageKey, HttpStatus.MISDIRECTED);
+    localize(this, messageKey, params, code);
+  }
+}
+
+/**
  * 429 with a reason of our own, and how long to wait.
  *
  * The throttler answers 429 for request floods; this is for a domain limit the person can do

@@ -11,6 +11,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { CustomerPortalAccountsService } from './customer-portal-accounts.service';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
 import { PortalListQueryDto } from './dto/portal-list-query.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 class GrantPortalAccountDto {
   @IsUUID()
@@ -28,6 +29,7 @@ class GrantPortalAccountDto {
  * answer for the one customer the caller's portal account binds them to, and refuse a caller with
  * none — so granting the permission to an outsider no longer opens the whole customer book.
  */
+@InModule('ventas')
 @Controller('customer-portal')
 export class CustomerPortalController {
   constructor(

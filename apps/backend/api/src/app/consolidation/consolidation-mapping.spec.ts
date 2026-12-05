@@ -42,8 +42,15 @@ describe('ConsolidationMappingService — la relación de grupo no la declara el
     };
 
     const subsidiaryRepository = {
-      exist: jest.fn(async ({ where }: { where: { subsidiaryOrganizationId: string } }) =>
-        linked && where.subsidiaryOrganizationId === SUBSIDIARY),
+      findOne: jest.fn(async ({ where }: { where: { subsidiaryOrganizationId: string } }) =>
+        linked && where.subsidiaryOrganizationId === SUBSIDIARY ? { subsidiary: { legalName: 'QA Filial' } } : null),
+    };
+    // Each company's accounts in its own context (PLAT-02); here the fakes need no context. A run
+    // without a person is still confined to the parent's tenant.
+    const groupScope = {
+      read: <T>(_organizationId: string, work: () => Promise<T>) => work(),
+      authorize: jest.fn(),
+      confine: jest.fn(async () => undefined),
     };
 
     const accountRepository = {
@@ -55,9 +62,10 @@ describe('ConsolidationMappingService — la relación de grupo no la declara el
       mapRepository as never,
       subsidiaryRepository as never,
       accountRepository as never,
+      groupScope as never,
     );
 
-    return { service, mapRepository, subsidiaryRepository, accountRepository, savedRows };
+    return { service, mapRepository, subsidiaryRepository, accountRepository, savedRows, groupScope };
   }
 
   it('refuses to write a mapping naming an organization that is not a subsidiary of the caller', async () => {
@@ -117,7 +125,7 @@ describe('ConsolidationMappingService — la relación de grupo no la declara el
   });
 
   it('writes the mapping when the group link and both accounts check out', async () => {
-    const { service, savedRows } = build({
+    const { service, savedRows, groupScope } = build({
       linked: true,
       accountOrgs: { 'sub-account': SUBSIDIARY, 'parent-account': PARENT },
     });
@@ -130,5 +138,6 @@ describe('ConsolidationMappingService — la relación de grupo no la declara el
     ).resolves.toMatchObject({ params: { count: 1 } });
 
     expect(savedRows).toHaveLength(1);
+    expect(groupScope.confine).toHaveBeenCalledWith(PARENT, [{ organizationId: SUBSIDIARY, legalName: 'QA Filial' }]);
   });
 });

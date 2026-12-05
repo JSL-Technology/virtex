@@ -32,8 +32,10 @@ import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
 import { BadRequestError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 @ApiTags('Users')
+@InModule('identidad')
 @Controller('users')
 export class UsersController {
   private readonly logger = new Logger(UsersController.name);

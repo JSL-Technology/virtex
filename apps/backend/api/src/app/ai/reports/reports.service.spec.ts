@@ -1,4 +1,6 @@
-import { canReadReport, flatten, parseContent } from './reports.service';
+import { DataSource } from 'typeorm';
+import { ReportsService, canReadReport, flatten, parseContent } from './reports.service';
+import { atInstant } from '../../common/testing/clock';
 
 describe('report checks', () => {
   const facts = flatten({
@@ -48,5 +50,18 @@ describe('who may read a report', () => {
     expect(canReadReport(personal, { id: 'u-1', permissions: ['ai_reports:view'], branches: ['br-1'] })).toBe(true);
     expect(canReadReport(personal, { id: 'u-2', permissions: ['*'], branches: null })).toBe(false);
     expect(canReadReport(personal, { id: 'u-1', permissions: [], branches: null })).toBe(false);
+  });
+});
+
+describe('the last month a report can be about', () => {
+  const company = { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo' };
+  const dataSource = { manager: { findOne: jest.fn(async () => company) } } as unknown as DataSource;
+  const service = new ReportsService({} as never, {} as never, {} as never, {} as never, dataSource);
+
+  it('is read in the company’s calendar, not in UTC', async () => {
+    // 23:00 of the 30th of November in Santo Domingo; December already in UTC.
+    await expect(atInstant('2026-12-01T03:00:00Z', () => service.lastEndedMonth('org-1'))).resolves.toBe('2026-10');
+    // Midnight of the 1st of December there: November has ended.
+    await expect(atInstant('2026-12-01T04:00:00Z', () => service.lastEndedMonth('org-1'))).resolves.toBe('2026-11');
   });
 });

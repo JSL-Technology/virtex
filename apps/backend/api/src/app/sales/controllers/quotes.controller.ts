@@ -15,11 +15,13 @@ import {
 } from '../dto/create-quote.dto';
 import { AuthenticatedUser } from '../../security/principal';
 import { Idempotent } from '../../shared/idempotency/idempotent.decorator';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /**
  * Sales quotes. Reading follows `invoices:view`; writing and every decision, `invoices:create` —
  * a quote is the commercial half of an invoice and the same people make both.
  */
+@InModule('ventas')
 @Controller('sales/quotes')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(Quote)

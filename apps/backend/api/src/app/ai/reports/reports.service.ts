@@ -9,8 +9,10 @@ import { AiGatewayService, numbersNotInFacts } from '../gateway/ai-gateway.servi
 import { AiReport, AiReportAudience, AiReportKind } from '../entities/ai-report.entity';
 import { NotFoundError } from '../../i18n/localized.exception';
 import { MemberAccess, holdsAll, loadMemberAccess } from '../../roles/contracts/member-access.contract';
-import { AI_PERMISSIONS } from '../../shared/ai.permissions';
+import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
 import { ServiceUnavailableError } from '../../i18n/localized.exception';
+import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
+import { endOfLastEndedMonth, toIsoMonth, type IsoMonth } from '../../common/dates';
 
 export const AI_REPORTS_QUEUE = 'ai-reports';
 
@@ -113,6 +115,18 @@ export class ReportsService {
 
   register(builder: ReportBuilder): void {
     this.builders.set(builder.kind, builder);
+  }
+
+  /**
+   * The last month that has ended in the company's own calendar: the newest a monthly report can
+   * be about, and the one it is about when the person names none.
+   *
+   * It was read in UTC. In Santo Domingo the month is over in UTC at 20:00 of its last day, so for
+   * four hours a person could ask for the report of a month still running there.
+   */
+  async lastEndedMonth(organizationId: string): Promise<IsoMonth> {
+    const today = await organizationToday(this.dataSource.manager, organizationId);
+    return toIsoMonth(endOfLastEndedMonth(today));
   }
 
   /**

@@ -42,6 +42,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The reconciliation surface.
@@ -53,6 +54,7 @@ import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/
  */
 @ApiTags('Bank Reconciliation')
 @ApiBearerAuth()
+@InModule('finanzas')
 @Controller('reconciliation')
 export class ReconciliationController {
   constructor(

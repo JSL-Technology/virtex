@@ -96,9 +96,12 @@ async function main() {
     } as never),
   );
 
+  // Unique per demo: a provider subscription bills one subscription of ours, so a second demo
+  // tenant reusing the first one's references would be refused, correctly.
+  const demoRun = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const user = await registration.completePendingRegistration(pending.id, {
-    customerId: 'cus_demo',
-    subscriptionId: 'sub_demo',
+    customerId: `cus_demo_${demoRun}`,
+    subscriptionId: `sub_demo_${demoRun}`,
     status: 'active',
     currentPeriodEnd: new Date(Date.now() + 365 * 24 * 3_600_000),
   });

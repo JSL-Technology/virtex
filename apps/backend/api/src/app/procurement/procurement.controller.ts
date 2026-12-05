@@ -20,7 +20,9 @@ import { PERMISSIONS } from '../shared/permissions';
 import { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
 import { UpdatePurchaseRequisitionDto } from './dto/update-purchase-requisition.dto';
 import { RejectDto } from './dto/purchase-order.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('compras')
 @Controller('procurement/requisitions')
 export class ProcurementController {
   constructor(private readonly procurementService: ProcurementService) {}

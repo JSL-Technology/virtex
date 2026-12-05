@@ -1,3 +1,4 @@
+import { ImportFormDto } from './dto/data-transfer.dto';
 import {
   Body,
   Controller,
@@ -27,6 +28,7 @@ import { DataTransferFile, DataTransferService } from './data-transfer.service';
 import { ExportRequestDto, ImportQueryDto, RunsQueryDto, TemplateParamsDto } from './dto/data-transfer.dto';
 import { DataTransferKind } from './entities/data-transfer-run.entity';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Every route is reachable by any signed-in user and decides per DATASET: exporting customers needs
@@ -34,6 +36,7 @@ import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/
  * creating one by hand. A single route-level permission cannot express that, so the check lives in
  * `DataTransferService`, against the permission each domain registered.
  */
+@InModule('configuracion')
 @Controller('data-transfer')
 export class DataTransferController {
   constructor(private readonly transfer: DataTransferService) {}
@@ -58,8 +61,8 @@ export class DataTransferController {
   @AuthenticatedOnly(
     'La plantilla solo se entrega a quien puede crear esos registros a mano: DataTransferService exige el permiso de creación que el dominio registró para ese conjunto.',
   )
-  template(@Param() params: TemplateParamsDto, @CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
-    this.send(res, this.transfer.template(user, params.dataset));
+  async template(@Param() params: TemplateParamsDto, @CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
+    this.send(res, await this.transfer.template(user, params.dataset));
   }
 
   /** Generating a file reads every row of a dataset: limited so it cannot be used as a scraper. */
@@ -85,7 +88,7 @@ export class DataTransferController {
     @UploadedFile(new ParseFilePipe({ validators: [new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 })] }))
     file: FastifyFile,
     @CurrentUser() user: AuthenticatedUser,
-    @Body('mapping') mapping?: string,
+    @Body() form?: ImportFormDto,
   ) {
     if (!/\.(csv|xlsx)$/i.test(file.originalname ?? '')) {
       throw new BadRequestError('data_transfer.unsupported_file_type');
@@ -98,7 +101,7 @@ export class DataTransferController {
       query.dataset,
       { originalname: file.originalname, mimetype: file.mimetype ?? '', buffer },
       query.mode ?? 'commit',
-      parseMapping(mapping),
+      parseMapping(form?.mapping),
     );
   }
 
@@ -138,13 +141,15 @@ export class DataTransferController {
 }
 
 /** The confirmed mapping, sent as JSON beside the file: `{"Nombre": "name", "Notas": null}`. */
-function parseMapping(raw: string | undefined): Record<string, string | null> | null {
+function parseMapping(raw: string | Record<string, unknown> | undefined): Record<string, string | null> | null {
   if (!raw) return null;
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    throw new BadRequestError('data_transfer.mapping_invalid');
+  let value: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      throw new BadRequestError('data_transfer.mapping_invalid');
+    }
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new BadRequestError('data_transfer.mapping_invalid');
   const entries = Object.entries(value as Record<string, unknown>);

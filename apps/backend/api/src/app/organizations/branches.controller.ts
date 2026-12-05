@@ -11,6 +11,7 @@ import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { StepUpGuard } from '../auth/guards/step-up.guard';
 import { StepUp } from '../auth/decorators/step-up.decorator';
 import { StepUpScope } from '../auth/enums/step-up-scope.enum';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The company's branches, and which of them each person may work in.
@@ -19,6 +20,7 @@ import { StepUpScope } from '../auth/enums/step-up-scope.enum';
  */
 @ApiTags('Organizations')
 @ApiBearerAuth()
+@InModule('identidad')
 @Controller('organizations/branches')
 export class BranchesController {
   constructor(private readonly branches: BranchesService) {}

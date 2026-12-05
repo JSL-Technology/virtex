@@ -1,3 +1,4 @@
+import { UploadDocumentFieldsDto } from './dto/upload-document.dto';
 import {
   Body,
   Controller,
@@ -33,6 +34,7 @@ import {
   RenameDocumentDto,
   UpdateDocumentDto,
 } from './dto/documents.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** 50 MB. Beyond this a document repository is a file-sync product, which this is not. */
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -45,6 +47,7 @@ const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
  */
 @ApiTags('Documents')
 @ApiBearerAuth()
+@InModule('configuracion')
 @Controller('documents')
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
@@ -104,7 +107,7 @@ export class DocumentsController {
   @UseInterceptors(FastifyFileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
   async upload(
     @UploadedFile() file: FastifyFile,
-    @Body() body: { parentId?: string; templateType?: DocumentTemplateType; description?: string },
+    @Body() body: UploadDocumentFieldsDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     if (!file) throw new BadRequestError('documents.file_required');

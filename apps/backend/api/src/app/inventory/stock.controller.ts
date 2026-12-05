@@ -17,6 +17,7 @@ import {
   SaveInventoryAdjustmentDto,
 } from './dto/inventory-adjustment.dto';
 import { SaveStockTransferDto, StockTransferQueryDto } from './dto/stock-transfer.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Stock: what is held where, how it got there, and the documents that move it by hand.
@@ -25,6 +26,7 @@ import { SaveStockTransferDto, StockTransferQueryDto } from './dto/stock-transfe
  * `inventory/stock` as a product id.
  */
 @ApiTags('Inventory')
+@InModule('inventario')
 @Controller('inventory')
 export class StockController {
   constructor(

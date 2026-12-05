@@ -27,6 +27,7 @@ import { BranchesService } from './services/branches.service';
 import { BranchesController } from './branches.controller';
 import { OrgSettingsService } from './services/org-settings.service';
 import { OrganizationLookupPort } from '../shared/tenancy/ports/active-tenant.ports';
+import { ControlPlaneModule } from '../control-plane/control-plane.module';
 
 @Module({
   imports: [
@@ -54,6 +55,8 @@ import { OrganizationLookupPort } from '../shared/tenancy/ports/active-tenant.po
     forwardRef(() => UsersModule),
     // The company's outgoing-mail identity sends a test message (QA M-09).
     MailModule,
+    // A subsidiary is created in its group's tenant, and a company linked joins it (ADR-0005).
+    ControlPlaneModule,
   ],
   // Settings by section (QA M-09). Declared first: its paths are more specific than `:id`.
   controllers: [OrganizationSettingsController, MailSettingsController, BranchesController, BrandingController, RegionalFormatController, OrganizationsController],

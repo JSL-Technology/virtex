@@ -1,10 +1,13 @@
 
+import { ControlPlaneModule } from '../control-plane/control-plane.module';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { PlanFeaturesInterceptor } from './plan-features.interceptor';
 import { Module, forwardRef } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { GoogleRecaptchaModule, GoogleRecaptchaGuard } from '@nestlab/google-recaptcha';
+import { GoogleRecaptchaGuard } from '@nestlab/google-recaptcha';
 import { AuthController } from './auth.controller';
 import { AuthRegistrationController } from './auth-registration.controller';
 import { AuthSocialController } from './auth-social.controller';
@@ -38,6 +41,7 @@ import { TokenService } from './services/token.service';
 import { SessionRegistryService } from './services/session-registry.service';
 import { UserIdentityService } from './services/user-identity.service';
 import { PrincipalResolverPort } from '../shared/tenancy/ports/active-tenant.ports';
+import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
 import { OauthStateService } from './services/oauth-state.service';
 import { OidcProviderService } from './services/oidc-provider.service';
 import { EnterpriseSsoService } from './services/enterprise-sso.service';
@@ -127,6 +131,8 @@ import { KeyManagementModule } from './services/key-management.module';
     MailModule,
     LocalizationModule,
     forwardRef(() => PaymentModule),
+    // The person who signs up is the owner of the organization their company creates (ADR-0005).
+    ControlPlaneModule,
   ],
   controllers: [
     // The authentication surface is split across cohesive controllers, each mounted on
@@ -142,6 +148,8 @@ import { KeyManagementModule } from './services/key-management.module';
   providers: [
     AuthService,
     { provide: SessionSwitchPort, useExisting: AuthService },
+    // Every serialised user's company carries what its plan includes (IA-01, IA-02).
+    { provide: APP_INTERCEPTOR, useClass: PlanFeaturesInterceptor },
     AuthFacade,
     { provide: SessionInvalidatorPort, useExisting: SessionService },
     { provide: PasswordVerifierPort, useExisting: PasswordService },
@@ -170,6 +178,11 @@ import { KeyManagementModule } from './services/key-management.module';
     // El guard de empresa activa vive en plataforma y no puede importar este servicio por
     // dentro; `useExisting` le da LA misma instancia a través del puerto.
     { provide: PrincipalResolverPort, useExisting: UserIdentityService },
+    // La regla de en qué empresa actúa una petición. Se registra aquí porque es donde se encuentran
+    // sus dos puertos (la búsqueda de empresas llega con `OrganizationsModule`); la usan
+    // `ActiveTenantGuard`, en cada petición protegida, y el arranque y la renovación de la sesión,
+    // que describen al cliente quién es en la empresa de su ventana.
+    ActiveCompanyResolver,
     GoogleRecaptchaGuard,
     OauthStateService,
     OidcProviderService,
@@ -218,6 +231,7 @@ import { KeyManagementModule } from './services/key-management.module';
     SessionRegistryService,
     UserIdentityService,
     PrincipalResolverPort,
+    ActiveCompanyResolver,
     TokenService,
     CsrfGuard,
     StepUpGuard,
