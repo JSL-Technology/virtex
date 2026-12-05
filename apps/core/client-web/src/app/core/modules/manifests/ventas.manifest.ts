@@ -10,6 +10,7 @@ import { ModuleManifest, WindowKind } from '../module-manifest';
  */
 export const VENTAS_MODULE: ModuleManifest = {
   id: 'ventas',
+  platformModule: 'ventas',
   titleKey: 'modules.sales',
   icon: 'ShoppingBag',
   basePath: '',

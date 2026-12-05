@@ -108,6 +108,9 @@ export class TabStateService {
         // A different answer from a missing permission, with a different remedy: the company's
         // plan, not the person's role (IA-02).
         this.notify.showWarning('core.tabs.not_in_plan', { feature: this.translate.instant(planFeatureLabelKey(definition.feature)) });
+      } else if (denial === 'product') {
+        // Neither the role nor the plan: no product the company works under runs on this module.
+        this.notify.showWarning('core.tabs.not_in_products');
       } else {
         this.notify.showWarning('core.tabs.you_do_not_have_permission_open');
       }
@@ -124,7 +127,11 @@ export class TabStateService {
        */
       if (this.tabsSignal().length === 0) {
         void this.router.navigate(['/unauthorized'], {
-          queryParams: { url: config.route, ...(denial === 'plan' && definition.feature ? { feature: definition.feature } : {}) },
+          queryParams: {
+            url: config.route,
+            ...(denial === 'plan' && definition.feature ? { feature: definition.feature } : {}),
+            ...(denial === 'product' && definition.module ? { module: definition.module } : {}),
+          },
         });
       }
       return;

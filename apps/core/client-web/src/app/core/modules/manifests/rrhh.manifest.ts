@@ -22,6 +22,7 @@ import { ModuleManifest, WindowKind } from '../module-manifest';
  */
 export const RRHH_MODULE: ModuleManifest = {
   id: 'rrhh',
+  platformModule: 'rrhh',
   titleKey: 'modules.hr',
   icon: 'UsersRound',
   basePath: '',

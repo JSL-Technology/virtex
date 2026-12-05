@@ -3,8 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
-import { ArrowLeft, CreditCard, LucideAngularModule, Mail, ShieldAlert, Sparkles } from 'lucide-angular';
-import { isSaasFeatureKey, planFeatureLabelKey, type SaasFeatureKey } from '@virtex/shared/types';
+import { ArrowLeft, CreditCard, LayoutGrid, LucideAngularModule, Mail, ShieldAlert, Sparkles } from 'lucide-angular';
+import { isPlatformModule, isSaasFeatureKey, planFeatureLabelKey, type PlatformModule, type SaasFeatureKey } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../environments/environment';
 import { DialogService } from '../../core/services/dialog.service';
@@ -15,11 +15,17 @@ import { ActiveOrganizationService } from '../../core/tenancy/active-organizatio
 /**
  * Why a screen did not open, and what to do about it.
  *
- * Two different answers. A missing **permission** is the person's: they ask an administrator for
- * access, which reaches every administrator of the company as a notification. A feature the
- * company's **plan** does not include is the company's: no role grants it, so the page says it is
- * not in the plan and leads whoever manages the subscription to the plans (IA-02). It used to answer
- * every refusal as a missing permission, and the screen behind a plan answered 403 on opening.
+ * Three different answers:
+ * - A missing **permission** is the person's: they ask an administrator for access, which reaches
+ *   every administrator of the company as a notification.
+ * - A screen no **product** of the company runs on is the company's: it works under Retail and the
+ *   screen is payroll. No role grants it, so the page says so and leads whoever manages the
+ *   subscription to its products.
+ * - A feature the company's **plan** does not include is the company's too: the page says it is not
+ *   in the plan and leads to the plans (IA-02).
+ *
+ * It used to answer every refusal as a missing permission, and the screen behind a plan answered
+ * 403 on opening.
  */
 @Component({
   selector: 'app-unauthorized-page',
@@ -35,6 +41,7 @@ export class UnauthorizedPage {
   protected readonly MailIcon = Mail;
   protected readonly BackIcon = ArrowLeft;
   protected readonly BillingIcon = CreditCard;
+  protected readonly ProductIcon = LayoutGrid;
 
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
@@ -56,6 +63,12 @@ export class UnauthorizedPage {
   readonly featureLabelKey = computed(() => {
     const feature = this.feature();
     return feature ? planFeatureLabelKey(feature) : null;
+  });
+
+  /** The platform module the screen belongs to, when no product of the company runs on it. */
+  readonly module = computed<PlatformModule | null>(() => {
+    const value = this.query().get('module');
+    return isPlatformModule(value) ? value : null;
   });
 
   /** Whoever may see the subscription is shown the plans; anyone else, who to ask. */

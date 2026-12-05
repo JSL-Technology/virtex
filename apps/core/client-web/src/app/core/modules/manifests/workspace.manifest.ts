@@ -15,6 +15,7 @@ import { ModuleManifest, WindowKind } from '../module-manifest';
  */
 export const WORKSPACE_MODULE: ModuleManifest = {
   id: 'workspace',
+  platformModule: 'plataforma',
   titleKey: 'modules.workspace',
   icon: 'LayoutGrid',
   basePath: '',
@@ -27,6 +28,8 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       permission: 'ai_copilot:use',
       // An external agent acts through the assistant: on the plans that include it.
       feature: 'ai_assistant',
+      // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
+      platformModule: 'inteligencia',
       titleKey: 'page_titles.mcp_consent',
       icon: 'ShieldCheck',
       entityKeyFn: () => 'workspace:mcp-consent',
@@ -39,6 +42,8 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       permission: 'ai_copilot:use',
       // A draft the assistant proposed: on the plans that include it.
       feature: 'ai_assistant',
+      // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
+      platformModule: 'inteligencia',
       titleKey: 'page_titles.ai_proposal',
       icon: 'Sparkles',
       entityKeyFn: (p) => `workspace:ai-proposal:${p['id']}`,

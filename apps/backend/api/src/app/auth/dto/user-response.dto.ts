@@ -7,6 +7,7 @@ import type {
   LocaleContextContract,
   RegionalFormat,
   OrganizationContract,
+  PlatformModule,
   RoleContract,
   ProductAccessContract,
   SaasFeatureKey,
@@ -98,6 +99,15 @@ export class OrganizationResponseDto implements OrganizationContract {
   @ApiPropertyOptional()
   @Expose()
   availability?: CompanyAvailabilityContract;
+
+  /**
+   * The platform modules its products in service run on: the client offers a module only when it
+   * is here (`ProductAccessGuard` decides every request with the same reading). Stamped at the edge
+   * by `PlanFeaturesInterceptor`.
+   */
+  @ApiPropertyOptional({ type: [String] })
+  @Expose()
+  modules?: PlatformModule[];
 
   // NOT exposed, deliberately: stripeCustomerId / stripeSubscriptionId. The client has no use
   // for them and they are valuable to an attacker enumerating billing accounts.

@@ -1,4 +1,5 @@
-import { MODULES, ROUTE_INDEX, resolveRoute, movedTarget, buildModuleRoutes, buildMenu, railModules, ownerOf } from './module-registry';
+import { MODULES, ROUTE_INDEX, resolveRoute, movedTarget, buildModuleRoutes, buildMenu, railModules, ownerOf, platformModuleOf } from './module-registry';
+import { PLATFORM_MODULES } from '@virtex/shared/types';
 import { MOVED_ROUTES } from './moved-routes';
 import { isKnownIcon } from './module-icons';
 import { AUTHENTICATED_ONLY, ModuleManifest, fullPath, requiredPermissionsFor } from './module-manifest';
@@ -174,6 +175,37 @@ describe('manifiestos de módulo', () => {
     for (const entry of soloAutenticadas) {
       const generada = buildModuleRoutes().find((route) => `/${route.path}` === entry.path);
       expect((generada?.data as { permissions: string[] }).permissions).toEqual([]);
+    }
+  });
+
+  /**
+   * Cada pantalla pertenece a un módulo de plataforma, el de la API sobre la que trabaja: así el
+   * cliente ofrece lo que el servidor sirve (`ProductAccessGuard`), con la misma lista.
+   */
+  it('cada manifiesto declara su módulo de plataforma, y cada ruta resuelve a uno que existe', () => {
+    for (const module of MODULES) expect(PLATFORM_MODULES).toContain(module.platformModule);
+    for (const entry of ROUTE_INDEX) {
+      expect(PLATFORM_MODULES).toContain(platformModuleOf(entry.module, entry.route));
+      expect(entry.access.module).toBe(platformModuleOf(entry.module, entry.route));
+    }
+  });
+
+  it('toda pantalla de IA pertenece a inteligencia, esté en el manifiesto que esté', () => {
+    // Su API vive en `ai/` (módulo `inteligencia`): una empresa sin un producto que corra sobre él
+    // recibiría 403 al abrirla. Se reconoce por su función del plan o por su componente.
+    const deIa = ROUTE_INDEX.filter((entry) => entry.route.feature?.startsWith('ai_') || entry.route.load.toString().includes('features/ai/'));
+    expect(deIa.length).toBeGreaterThan(0);
+    for (const entry of deIa) expect({ path: entry.path, module: entry.access.module }).toEqual({ path: entry.path, module: 'inteligencia' });
+  });
+
+  it('el menú y la tabla de Angular llevan el módulo de cada ruta', () => {
+    for (const module of railModules()) {
+      for (const section of buildMenu(module)) {
+        for (const entry of section.entries) expect(entry.module).toBe(resolveRoute(entry.path)?.entry.access.module);
+      }
+    }
+    for (const route of buildModuleRoutes().filter((r) => !r.redirectTo)) {
+      expect((route.data as { platformModule: string }).platformModule).toBe(resolveRoute(`/${route.path}`)?.entry.access.module);
     }
   });
 

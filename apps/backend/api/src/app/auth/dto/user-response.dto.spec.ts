@@ -129,6 +129,8 @@ describe('UserResponseDto serialization contract', () => {
         // And whether it can be served at all, with the reason when not (`CompanyPlacementGuard`):
         // a state and a reason code, never the tenant, the customer or the cell it lives in.
         'availability',
+        // And the platform modules its products in service run on — module names, no ids.
+        'modules',
       ].sort(),
     );
   });

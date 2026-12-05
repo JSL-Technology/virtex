@@ -2,12 +2,9 @@ import { CanActivate, ExecutionContext, Injectable, Logger } from '@nestjs/commo
 
 import { AuthenticatedUser } from '../../security/principal';
 import { ForbiddenError } from '../../i18n/localized.exception';
-import { isOrganizationSlug } from './organization-slug';
-import { OrganizationLookupPort, PrincipalResolverPort } from './ports/active-tenant.ports';
-import { isMembershipDenial } from './membership-denial';
+import { ActiveCompanyDenial, ActiveCompanyResolver, requestedCompanyOf } from './active-company';
 
-/** La cabecera con la que el cliente dice en qué empresa actúa esta petición. */
-export const ACTIVE_ORGANIZATION_HEADER = 'x-virtex-organization';
+export { ACTIVE_ORGANIZATION_HEADER } from './active-company';
 
 /**
  * La petición, tipada con el principal de la APLICACIÓN.
@@ -57,15 +54,19 @@ interface TenantScopedRequest {
  *
  * Sin cabecera, no cambia nada: la empresa sigue siendo la del token. Eso mantiene funcionando a
  * cualquier cliente antiguo y al POS, y hace que este guard sea aditivo.
+ *
+ * ## Una regla, tres usos
+ *
+ * La decisión es de `ActiveCompanyResolver`, la misma que usan el arranque de la sesión y su
+ * renovación para describir al cliente quién es en esa ventana. Este guard solo decide qué hacer
+ * con una negativa: registrarla y responder 403, igual para una empresa que no existe que para una
+ * ajena.
  */
 @Injectable()
 export class ActiveTenantGuard implements CanActivate {
   private readonly logger = new Logger(ActiveTenantGuard.name);
 
-  constructor(
-    private readonly organizations: OrganizationLookupPort,
-    private readonly identity: PrincipalResolverPort,
-  ) {}
+  constructor(private readonly activeCompany: ActiveCompanyResolver) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== 'http') return true;
@@ -74,73 +75,40 @@ export class ActiveTenantGuard implements CanActivate {
     const user = request.user;
     if (!user) return true; // Ruta pública: no hay empresa que resolver.
 
-    const raw = this.headerValue(request);
-    if (!raw) return true;
+    const decision = await this.activeCompany.decide(user, requestedCompanyOf(request.headers));
+    switch (decision.outcome) {
+      case 'token':
+        return true;
+      case 'switched':
+        // El principal completo de la empresa pedida: roles y permisos de ESA empresa, que son los
+        // que evalúa `PermissionsGuard` a continuación.
+        request.user = decision.principal;
+        return true;
+      case 'denied':
+        // Una empresa que no existe, una ajena y una a la que una suplantación no puede seguir
+        // responden LO MISMO a propósito: la diferencia permitiría enumerar qué empresas hay en el
+        // producto probando slugs. El motivo queda en el registro, no en la respuesta.
+        this.logDenial(user, decision.reason, decision.requested);
+        throw new ForbiddenError('auth.organization_not_accessible');
+    }
+  }
 
-    const organizationId = await this.resolve(raw);
-    if (!organizationId) {
-      // Un slug que no existe y uno al que no se tiene acceso responden lo mismo a propósito: la
-      // diferencia le diría a cualquiera qué empresas existen en el producto.
+  private logDenial(user: AuthenticatedUser, reason: ActiveCompanyDenial, requested: string): void {
+    if (reason === 'unknown_company') {
       this.logger.warn(
-        { event: 'active_tenant_unknown', userId: user.id, requested: raw },
+        { event: 'active_tenant_unknown', userId: user.id, requested },
         'La cabecera de empresa activa no resuelve a ninguna empresa',
       );
-      throw new ForbiddenError('auth.organization_not_accessible');
-    }
-
-    if (organizationId === user.organizationId) return true;
-
-    // A session opened by impersonation is authorised for ONE tenant: the one the operator holds
-    // `users:impersonate` in. The person being impersonated may belong to other tenants the
-    // operator has no relationship with at all, and following them there would turn a support
-    // tool into access to strangers' books.
-    if (user.isImpersonating) {
+    } else if (reason === 'impersonation') {
       this.logger.warn(
-        { event: 'impersonation_tenant_escape_denied', userId: user.id, requested: raw },
+        { event: 'impersonation_tenant_escape_denied', userId: user.id, requested },
         'Una sesión de suplantación intentó actuar fuera de la empresa para la que se autorizó',
       );
-      throw new ForbiddenError('auth.organization_not_accessible');
+    } else {
+      this.logger.warn(
+        { event: 'active_tenant_denied', userId: user.id, requested },
+        'El usuario no pertenece a la empresa que pide la cabecera',
+      );
     }
-
-    // Aquí está la autorización: vuelve a resolver el principal para la empresa pedida, lo que
-    // comprueba la pertenencia y recalcula roles y permisos para ella.
-    try {
-      request.user = await this.identity.resolveForOrganization(user, organizationId);
-    } catch (error) {
-      // Una empresa que existe y no es tuya tiene que responder LO MISMO que una que no existe.
-      // Sin esto daba 401 en un caso y 403 en el otro, y esa diferencia es un oráculo: permite
-      // enumerar qué empresas hay en el producto probando slugs. La resolución del principal
-      // rechaza al no miembro con `INVALID_CREDENTIALS`; solo ese motivo se traduce, y cualquier
-      // otro —una cuenta desactivada o bloqueada entre dos peticiones— sigue su camino, porque no
-      // habla de la empresa sino de quien pregunta.
-      if (isMembershipDenial(error)) {
-        this.logger.warn(
-          { event: 'active_tenant_denied', userId: user.id, requested: raw },
-          'El usuario no pertenece a la empresa que pide la cabecera',
-        );
-        throw new ForbiddenError('auth.organization_not_accessible');
-      }
-      throw error;
-    }
-    return true;
-  }
-
-  private headerValue(request: TenantScopedRequest): string | null {
-    const headers = (request.headers ?? {}) as Record<string, string | string[] | undefined>;
-    const value = headers[ACTIVE_ORGANIZATION_HEADER];
-    const single = Array.isArray(value) ? value[0] : value;
-    return typeof single === 'string' && single.trim() !== '' ? single.trim() : null;
-  }
-
-  /**
-   * Acepta el slug o el uuid; null si no es ninguna de las dos cosas.
-   *
-   * La forma se valida ANTES de consultar: así un valor con caracteres raros no llega al
-   * repositorio y el registro de la denegación no arrastra basura.
-   */
-  private async resolve(raw: string): Promise<string | null> {
-    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!UUID.test(raw) && !isOrganizationSlug(raw)) return null;
-    return this.organizations.findIdByRef(raw);
   }
 }

@@ -1,10 +1,12 @@
+import type { PlatformModule } from '@virtex/shared/types';
 import { accessDenial, canAccess } from './route-access';
 import { AUTHENTICATED_ONLY } from './module-manifest';
 
-/** The one rule for offering and opening a window: the role, then the company's plan. */
+/** The one rule for offering and opening a window: the role, then the company's products, then its plan. */
 describe('route access', () => {
-  const holder = (permissions: string[], features: string[]) => ({
+  const holder = (permissions: string[], features: string[], modules: PlatformModule[] = ['ventas', 'reportes', 'inteligencia']) => ({
     hasPermissions: (required: string[]) => required.every((p) => permissions.includes(p)),
+    hasModule: (module: PlatformModule) => modules.includes(module),
     hasFeature: (feature: string) => features.includes(feature),
   });
 
@@ -20,7 +22,22 @@ describe('route access', () => {
     expect(accessDenial(holder(['ai_anomalies:view'], []), anomalies)).toBe('plan');
   });
 
-  it('the permission is said first: who may not open it learns nothing about the plan', () => {
+  it('the permission is said first: who may not open it learns nothing about the company', () => {
     expect(accessDenial(holder([], []), { permission: 'ai_anomalies:view', feature: 'ai_anomalies' })).toBe('permission');
+    expect(accessDenial(holder([], [], []), { permission: 'payroll:view', module: 'rrhh' })).toBe('permission');
+  });
+
+  it('a window of a module no product of the company runs on is refused for the product, not the role', () => {
+    // A company working under Retail: payroll is not one of its modules, whatever the person's role.
+    const payroll = { permission: 'payroll:view', module: 'rrhh' as const };
+    expect(accessDenial(holder(['payroll:view'], [], ['ventas', 'inventario']), payroll)).toBe('product');
+    expect(canAccess(holder(['payroll:view'], [], ['rrhh']), payroll)).toBe(true);
+  });
+
+  it('the product is said before the plan: no plan of a product the company lacks would open it', () => {
+    const anomalies = { permission: 'ai_anomalies:view', module: 'inteligencia' as const, feature: 'ai_anomalies' as const };
+    expect(accessDenial(holder(['ai_anomalies:view'], [], ['ventas']), anomalies)).toBe('product');
+    expect(accessDenial(holder(['ai_anomalies:view'], [], ['inteligencia']), anomalies)).toBe('plan');
+    expect(canAccess(holder(['ai_anomalies:view'], ['ai_anomalies'], ['inteligencia']), anomalies)).toBe(true);
   });
 });

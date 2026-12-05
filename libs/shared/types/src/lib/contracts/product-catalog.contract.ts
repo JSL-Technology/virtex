@@ -51,6 +51,35 @@ export const VERTICAL_PRODUCT_CODES = PRODUCT_CODES.filter(
 export type VerticalProductCode = Exclude<ProductCode, 'erp'>;
 
 /**
+ * The modules of the platform, as the boundaries gate knows them (`MODULE_OF_FOLDER` in
+ * `tools/verify/module-boundaries.config.mjs`).
+ *
+ * A product runs on some of them, and a route belongs to exactly one: on the server, a controller
+ * declares it with `@InModule`; on the client, a module manifest declares it. The session lists
+ * the ones a company may use now (`OrganizationContract.modules`), so the client offers what the
+ * server serves, from the same list.
+ */
+export const PLATFORM_MODULES = [
+  'plataforma',
+  'identidad',
+  'configuracion',
+  'contabilidad',
+  'finanzas',
+  'ventas',
+  'compras',
+  'inventario',
+  'rrhh',
+  'reportes',
+  'inteligencia',
+] as const;
+
+export type PlatformModule = (typeof PLATFORM_MODULES)[number];
+
+export function isPlatformModule(value: unknown): value is PlatformModule {
+  return typeof value === 'string' && (PLATFORM_MODULES as readonly string[]).includes(value);
+}
+
+/**
  * Where a product is in its life, as the control plane records it (`control_plane.products`).
  *
  * - `planned`: announced nowhere;

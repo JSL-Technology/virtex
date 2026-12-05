@@ -5,7 +5,7 @@ import { ActiveModuleService, normalizeRoute } from './active-module.service';
 import { AuthService } from '../services/auth';
 import { MODULES } from './module-registry';
 import { ModuleManifest } from './module-manifest';
-import { SAAS_FEATURE_KEYS } from '@virtex/shared/types';
+import { PLATFORM_MODULES, SAAS_FEATURE_KEYS } from '@virtex/shared/types';
 
 /**
  * The one place that decides what the navigation offers.
@@ -19,11 +19,16 @@ describe('ActiveModuleService', () => {
   const events = new Subject<unknown>();
   let permissions: string[] = [];
   let features: string[] = [];
+  let modules: string[] = [];
 
-  /** `plan`: the features the company's plan includes — by default every one, so only the role decides. */
-  function make(url: string, granted: string[], plan: string[] = [...SAAS_FEATURE_KEYS]): ActiveModuleService {
+  /**
+   * `plan`: the features the company's plan includes — by default every one, so only the role decides.
+   * `products`: the platform modules its products in service run on — by default every one.
+   */
+  function make(url: string, granted: string[], plan: string[] = [...SAAS_FEATURE_KEYS], products: string[] = [...PLATFORM_MODULES]): ActiveModuleService {
     permissions = granted;
     features = plan;
+    modules = products;
     TestBed.configureTestingModule({
       providers: [
         { provide: Router, useValue: { url, events } },
@@ -32,6 +37,7 @@ describe('ActiveModuleService', () => {
           useValue: {
             hasPermissions: (required: string[]) => required.every((p) => permissions.includes(p)),
             hasFeature: (feature: string) => features.includes(feature),
+            hasModule: (module: string) => modules.includes(module),
           },
         },
       ],
@@ -123,6 +129,20 @@ describe('ActiveModuleService', () => {
     // What every plan includes is still there — collections among it (TES-13, TES-20).
     expect(ofrecidas(basico, ventas)).toContain('/collections');
     expect(ofrecidas(basico, analisis)).toContain('/reports/profitability-by-product');
+  });
+
+  it('no ofrece los módulos sobre los que no corre ningún producto de la empresa, aunque el rol y el plan lo permitan', () => {
+    // Una empresa que solo trabaja con Retail: ventas, inventario y la base, sin nómina ni IA.
+    const retail = ['plataforma', 'identidad', 'configuracion', 'contabilidad', 'finanzas', 'ventas', 'inventario', 'reportes'];
+    const svc = make('/invoices', todos(), [...SAAS_FEATURE_KEYS], retail);
+
+    expect(svc.reachable().find((r) => r.module.id === 'rrhh')?.allowed).toBe(false);
+    expect(svc.reachable().find((r) => r.module.id === 'ventas')?.allowed).toBe(true);
+    // Y dentro de un módulo que sí tiene, lo que es de IA tampoco se ofrece.
+    const analisis = MODULES.find((m) => m.id === 'analisis') as ModuleManifest;
+    const ofrecidas = svc.visibleMenu(analisis).flatMap((s) => s.entries.map((e) => e.path));
+    expect(ofrecidas).not.toContain('/reports/anomalies');
+    expect(ofrecidas).not.toContain('/reports/data-quality');
   });
 
   it('un módulo sin ninguna entrada permitida no es alcanzable', () => {

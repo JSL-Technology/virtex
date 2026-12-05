@@ -1,5 +1,5 @@
 import { PRODUCT_CODES, ProductCode } from '@virtex/shared/types';
-import { PLATFORM_MODULES, type PlatformModule } from '../../shared/product-scope/product-scope';
+import { PLATFORM_MODULES, type PlatformModule } from '@virtex/shared/types';
 import type { SharedCapabilityCode } from './shared-capabilities';
 
 /**
@@ -174,4 +174,13 @@ export const PRODUCT_CATALOGUE: readonly ProductDefinition[] = PRODUCT_CODES.map
  */
 export function productsRunningOn(module: PlatformModule): ProductCode[] {
   return PRODUCT_CATALOGUE.filter((definition) => definition.modules.includes(module)).map((definition) => definition.code);
+}
+
+/**
+ * The platform modules a company working under `products` may use, in platform order: what the
+ * session offers the client, the same reading `ProductAccessGuard` decides each route with.
+ */
+export function modulesOf(products: readonly ProductCode[]): PlatformModule[] {
+  const reachable = new Set(products.flatMap((product) => PRODUCT_DEFINITIONS[product].modules));
+  return PLATFORM_MODULES.filter((module) => reachable.has(module));
 }

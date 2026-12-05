@@ -116,8 +116,24 @@ describe('plan features', () => {
         { code: 'erp', inService: true },
         { code: 'retail', inService: false },
       ]);
+      // And the modules of the products in service only: the lapsed Retail adds nothing.
+      expect(JSON.parse(JSON.stringify(out.user)).organization.modules).toEqual([
+        'plataforma',
+        'identidad',
+        'configuracion',
+        'contabilidad',
+        'finanzas',
+        'ventas',
+        'compras',
+        'inventario',
+        'rrhh',
+        'reportes',
+        'inteligencia',
+      ]);
       const none = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('starter') })))) as { user: UserResponseDto };
       expect(none.user.organization?.products).toEqual([]);
+      // No product in service, no module offered: the client shows only what concerns the person.
+      expect(none.user.organization?.modules).toEqual([]);
     });
 
     it('serialised: the field survives `excludeExtraneousValues`', async () => {

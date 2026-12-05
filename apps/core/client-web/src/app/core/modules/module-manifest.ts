@@ -1,5 +1,5 @@
 import { Type } from '@angular/core';
-import type { SaasFeatureKey } from '@virtex/shared/types';
+import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
 
 /**
  * A module declares itself once.
@@ -106,6 +106,14 @@ export interface ModuleRoute {
    */
   feature?: SaasFeatureKey;
 
+  /**
+   * The platform module this window belongs to, when it is not its manifest's: an AI screen inside
+   * Sales or Analysis belongs to `inteligencia`. The window is offered only when the company's
+   * products in service run on it (`OrganizationContract.modules`). The API decides with the same
+   * reading (`ProductAccessGuard`).
+   */
+  platformModule?: PlatformModule;
+
   /** Lazily loaded component. The same loader serves the router and the window host. */
   load: () => Promise<Type<unknown>>;
 
@@ -188,6 +196,14 @@ export interface ModuleManifest {
   order: number;
 
   routes: ModuleRoute[];
+
+  /**
+   * The platform module of the API this manifest's screens work on, as the server places it
+   * (`@InModule`, the module of the folder). Required: a module nobody placed is a module nobody
+   * decided which products may open. A company sees these screens only when one of its products
+   * in service runs on it; a route can name another (`ModuleRoute.platformModule`).
+   */
+  platformModule: PlatformModule;
 
   /** Hidden from the rail while the module has no page worth opening. Its routes still resolve. */
   hidden?: boolean;

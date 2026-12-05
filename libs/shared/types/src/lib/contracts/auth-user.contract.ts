@@ -23,7 +23,7 @@
  */
 
 import type { SaasFeatureKey } from './plan-features.contract';
-import type { ProductCode } from './product-catalog.contract';
+import type { ProductCode, PlatformModule } from './product-catalog.contract';
 import type { LanguageCode, LocaleContextContract } from '../i18n/locale.contract';
 import type { RegionalFormat } from '../i18n/regional-format.contract';
 
@@ -87,6 +87,12 @@ export interface OrganizationContract {
    * request (`ProductAccessGuard`); absent means nothing is offered.
    */
   products?: ProductAccessContract[];
+  /**
+   * The platform modules this company may use now: those its products in service run on. The client
+   * offers a module's screens only when it is here; the API decides every request with the same
+   * reading (`ProductAccessGuard`). Absent means nothing gated by product is offered.
+   */
+  modules?: PlatformModule[];
   /**
    * Whether this company can be served at all, as the control plane places it (M5): its tenant,
    * its organization and the cell it lives in. When it cannot, every route of the company answers

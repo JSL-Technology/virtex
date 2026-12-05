@@ -62,7 +62,7 @@ export interface AddCompanyPayload {
 import { readCsrfCookie } from '../auth/csrf-token';
 import { ReturnUrlService } from '../auth/return-url';
 import { hasPermission } from '@virtex/shared/util-auth';
-import type { SaasFeatureKey } from '@virtex/shared/types';
+import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { LanguageService } from './language';
 import { ActivityTrackerService } from './activity-tracker.service';
@@ -298,6 +298,15 @@ export class AuthService {
    */
   hasFeature(feature: SaasFeatureKey): boolean {
     return this.currentUser()?.organization?.features?.includes(feature) ?? false;
+  }
+
+  /**
+   * Whether a product the active company works under, in service, runs on `module`, as the session
+   * states it (`organization.modules`). Closed when the session does not say, like `hasFeature`:
+   * nothing gated by product is offered, and the API decides every request anyway.
+   */
+  hasModule(module: PlatformModule): boolean {
+    return this.currentUser()?.organization?.modules?.includes(module) ?? false;
   }
 
   /**

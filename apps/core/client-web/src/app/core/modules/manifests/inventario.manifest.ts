@@ -10,6 +10,7 @@ import { ModuleManifest, WindowKind } from '../module-manifest';
  */
 export const INVENTARIO_MODULE: ModuleManifest = {
   id: 'inventario',
+  platformModule: 'inventario',
   titleKey: 'modules.inventory',
   icon: 'Package',
   basePath: 'inventory',
@@ -51,6 +52,8 @@ export const INVENTARIO_MODULE: ModuleManifest = {
       permission: 'ai_forecasts:view',
       // On the plans that include demand forecasting (IA-02).
       feature: 'ai_forecasting',
+      // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
+      platformModule: 'inteligencia',
       titleKey: 'page_titles.ai_predictions',
       icon: 'TrendingUp',
       entityKeyFn: () => 'inventario:ai-predictions',
@@ -168,6 +171,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
  */
 export const INVENTARIO_MASTERS_MODULE: ModuleManifest = {
   id: 'inventario-masters',
+  platformModule: 'inventario',
   titleKey: 'modules.inventory',
   icon: 'Warehouse',
   basePath: 'masters',

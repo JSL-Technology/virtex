@@ -11,6 +11,7 @@ import { AUTHENTICATED_ONLY, ModuleManifest, WindowKind } from '../module-manife
  */
 export const ANALISIS_MODULE: ModuleManifest = {
   id: 'analisis',
+  platformModule: 'reportes',
   titleKey: 'modules.analysis',
   icon: 'BarChart2',
   basePath: 'reports',
@@ -32,6 +33,9 @@ export const ANALISIS_MODULE: ModuleManifest = {
       path: 'data-quality',
       kind: WindowKind.LIST,
       permission: AUTHENTICATED_ONLY,
+      // In every plan, and still the AI API (`ai/data-quality`): only the products that run on
+      // intelligence reach it.
+      platformModule: 'inteligencia',
       titleKey: 'page_titles.ai_data_quality',
       icon: 'ListChecks',
       entityKeyFn: () => 'analisis:data-quality',
@@ -46,6 +50,8 @@ export const ANALISIS_MODULE: ModuleManifest = {
       permission: 'ai_reports:view',
       // On the plans that include the manager's report (IA-02).
       feature: 'ai_manager_reports',
+      // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
+      platformModule: 'inteligencia',
       titleKey: 'page_titles.ai_manager_report',
       icon: 'ScrollText',
       entityKeyFn: () => 'analisis:manager-report',
@@ -59,6 +65,8 @@ export const ANALISIS_MODULE: ModuleManifest = {
       permission: 'ai_anomalies:view',
       // On the plans that include anomaly detection (IA-02).
       feature: 'ai_anomalies',
+      // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
+      platformModule: 'inteligencia',
       titleKey: 'page_titles.ai_anomalies',
       icon: 'ShieldAlert',
       entityKeyFn: () => 'analisis:ai-anomalies',
@@ -117,6 +125,7 @@ export const ANALISIS_MODULE: ModuleManifest = {
 /** Datasheets keep their own base path. */
 export const DATASHEETS_MODULE: ModuleManifest = {
   id: 'datasheets',
+  platformModule: 'reportes',
   titleKey: 'modules.datasheets',
   icon: 'Table2',
   basePath: 'datasheets',

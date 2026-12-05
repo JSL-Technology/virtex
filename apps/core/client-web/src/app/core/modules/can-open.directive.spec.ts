@@ -9,6 +9,9 @@ describe('CanOpenDirective', () => {
   const permissions = signal<string[]>([]);
   const auth = {
     hasPermissions: (required: string[]) => required.every((p) => permissions().includes(p) || permissions().includes('*')),
+    // The company's products and plan allow everything here: what this pins is the role.
+    hasModule: () => true,
+    hasFeature: () => true,
   };
 
   @Component({

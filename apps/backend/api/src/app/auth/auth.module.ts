@@ -41,6 +41,7 @@ import { TokenService } from './services/token.service';
 import { SessionRegistryService } from './services/session-registry.service';
 import { UserIdentityService } from './services/user-identity.service';
 import { PrincipalResolverPort } from '../shared/tenancy/ports/active-tenant.ports';
+import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
 import { OauthStateService } from './services/oauth-state.service';
 import { OidcProviderService } from './services/oidc-provider.service';
 import { EnterpriseSsoService } from './services/enterprise-sso.service';
@@ -177,6 +178,11 @@ import { KeyManagementModule } from './services/key-management.module';
     // El guard de empresa activa vive en plataforma y no puede importar este servicio por
     // dentro; `useExisting` le da LA misma instancia a través del puerto.
     { provide: PrincipalResolverPort, useExisting: UserIdentityService },
+    // La regla de en qué empresa actúa una petición. Se registra aquí porque es donde se encuentran
+    // sus dos puertos (la búsqueda de empresas llega con `OrganizationsModule`); la usan
+    // `ActiveTenantGuard`, en cada petición protegida, y el arranque y la renovación de la sesión,
+    // que describen al cliente quién es en la empresa de su ventana.
+    ActiveCompanyResolver,
     GoogleRecaptchaGuard,
     OauthStateService,
     OidcProviderService,
@@ -225,6 +231,7 @@ import { KeyManagementModule } from './services/key-management.module';
     SessionRegistryService,
     UserIdentityService,
     PrincipalResolverPort,
+    ActiveCompanyResolver,
     TokenService,
     CsrfGuard,
     StepUpGuard,

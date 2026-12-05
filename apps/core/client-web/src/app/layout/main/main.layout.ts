@@ -643,7 +643,7 @@ export class MainLayout implements OnInit {
     // The same rule as the menu: a shortcut to a screen the user may not open, or that no
     // manifest declares, does nothing rather than landing on a 403 or a 404.
     const target = match?.route ? resolveRoute(match.route) : null;
-    if (!match?.route || !target || !canAccess(this.authService, target.entry.route)) {
+    if (!match?.route || !target || !canAccess(this.authService, target.entry.access)) {
       return;
     }
 

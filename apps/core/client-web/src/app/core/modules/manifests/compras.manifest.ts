@@ -10,6 +10,7 @@ import { ModuleManifest, WindowKind } from '../module-manifest';
  */
 export const COMPRAS_MODULE: ModuleManifest = {
   id: 'compras',
+  platformModule: 'compras',
   titleKey: 'modules.purchasing',
   icon: 'ShoppingCart',
   basePath: '',

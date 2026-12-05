@@ -12,7 +12,7 @@ describe('ReportsHubPage', () => {
       imports: [ReportsHubPage],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { currentUser: signal(null), hasPermissions: (ps: string[]) => ps.every(granted), hasFeature: () => true } },
+        { provide: AuthService, useValue: { currentUser: signal(null), hasPermissions: (ps: string[]) => ps.every(granted), hasFeature: () => true, hasModule: () => true } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (p: string) => `/acme${p}` } },
       ],
     });

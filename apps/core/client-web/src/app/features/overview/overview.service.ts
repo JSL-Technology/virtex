@@ -71,7 +71,7 @@ export class OverviewService {
   getQuickActions(): QuickAction[] {
     return this.quickActions.filter((action) => {
       const resolved = resolveRoute(action.route);
-      return !!resolved && canAccess(this.auth, resolved.entry.route);
+      return !!resolved && canAccess(this.auth, resolved.entry.access);
     });
   }
 

@@ -1,4 +1,5 @@
 import { AccountUnlockService } from './services/account-unlock.service';
+import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
@@ -156,6 +157,8 @@ describe('AuthService', () => {
         { provide: MfaOrchestratorService, useValue: mockMfaOrchestratorService },
         { provide: PasswordService, useValue: { verify: jest.fn(), verifyDummy: jest.fn() } },
         { provide: AccountUnlockService, useValue: { notifyLocked: jest.fn() } },
+        // The session describes the company of the asking window; these suites ask with none.
+        { provide: ActiveCompanyResolver, useValue: { principalFor: jest.fn(async (user: unknown) => user) } },
         // Step-up now re-authenticates with the strongest factor the account has, so the
         // service needs the 2FA verifier as well as the password verifier.
         { provide: TwoFactorAuthService, useValue: { verifyCode: jest.fn() } },

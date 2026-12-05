@@ -10,6 +10,7 @@ import { ModuleManifest, WindowKind } from '../module-manifest';
  */
 export const CONTABILIDAD_MODULE: ModuleManifest = {
   id: 'contabilidad',
+  platformModule: 'contabilidad',
   titleKey: 'modules.accounting',
   icon: 'Landmark',
   basePath: 'accounting',
@@ -597,6 +598,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
  */
 export const CONTABILIDAD_REPORTS_MODULE: ModuleManifest = {
   id: 'contabilidad-reportes',
+  platformModule: 'contabilidad',
   titleKey: 'modules.accounting',
   icon: 'Landmark',
   basePath: 'reports',
@@ -671,6 +673,7 @@ export const CONTABILIDAD_REPORTS_MODULE: ModuleManifest = {
  */
 export const CONTABILIDAD_MASTERS_MODULE: ModuleManifest = {
   id: 'contabilidad-masters',
+  platformModule: 'contabilidad',
   titleKey: 'modules.accounting',
   icon: 'Landmark',
   basePath: 'masters',

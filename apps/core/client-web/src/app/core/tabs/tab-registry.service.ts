@@ -65,11 +65,16 @@ export class TabRegistryService {
   }
 
   /**
-   * Why the window cannot be opened: the role (`permission`), the company's plan (`plan`), or
-   * nothing. The same order as `accessDenial`, which the menu applies to the same declaration.
+   * Why the window cannot be opened, or nothing:
+   * - the role (`permission`);
+   * - no product of the company on the window's module (`product`);
+   * - the company's plan (`plan`).
+   *
+   * The same order as `accessDenial`, which the menu applies to the same declaration.
    */
-  denial(definition: TabDefinition): 'permission' | 'plan' | null {
+  denial(definition: TabDefinition): 'permission' | 'product' | 'plan' | null {
     if (definition.permissions?.length && !this.auth.hasPermissions(definition.permissions)) return 'permission';
+    if (definition.module && !this.auth.hasModule(definition.module)) return 'product';
     if (definition.feature && !this.auth.hasFeature(definition.feature)) return 'plan';
     return null;
   }
@@ -111,6 +116,7 @@ export class TabRegistryService {
       // `authenticated` means "any signed-in user"; it is not a grantable permission, so it must
       // not be handed to hasPermissions() — which would deny it for everyone.
       permissions: requiredPermissionsFor(route.permission),
+      module: entry.access.module ?? undefined,
       feature: route.feature,
       entityKeyFn: route.entityKeyFn ?? (() => `module:${path}`),
       titleFn: route.titleFn,

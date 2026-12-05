@@ -45,7 +45,7 @@ export class CanOpenDirective {
     if (!target) return true;
     const match = resolveRoute(pathWithoutOrganization(target));
     if (!match) return true;
-    return canAccess(this.auth, match.entry.route);
+    return canAccess(this.auth, match.entry.access);
   });
 }
 

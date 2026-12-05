@@ -23,7 +23,15 @@ describe('BanksPage', () => {
     showHttpError: jest.fn(),
     httpErrorMessage: jest.fn(() => 'x'),
   };
-  const auth = { isAuthenticated$: of(true), getPermissions$: () => of([]), hasPermissions: jest.fn(() => true) };
+  // What `*canOpen` asks: the role, the company's products and its plan. All open here — these tests
+  // are about the catalogue, not about who may reach it.
+  const auth = {
+    isAuthenticated$: of(true),
+    getPermissions$: () => of([]),
+    hasPermissions: jest.fn(() => true),
+    hasModule: jest.fn(() => true),
+    hasFeature: jest.fn(() => true),
+  };
   const REFERENCE = `${API}/reference`;
   const noReference = { country: null, available: 0, missing: 0 };
   let http: HttpTestingController;

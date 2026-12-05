@@ -1,10 +1,11 @@
 import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
 import { Observable, mergeMap } from 'rxjs';
 import { EntitlementsPort } from '../saas/contracts/entitlements.contract';
-import type { CompanyAvailabilityContract, ProductAccessContract, SaasFeatureKey } from '@virtex/shared/types';
+import type { CompanyAvailabilityContract, PlatformModule, ProductAccessContract, SaasFeatureKey } from '@virtex/shared/types';
 import { serializedUsersIn } from './dto/user-response.dto';
 import { isInService, ProductEntitlementsReader } from '../control-plane/subscriptions/product-entitlements.reader';
 import { CompanyPlacementReader } from '../control-plane/placement/company-placement.reader';
+import { modulesOf } from '../control-plane/catalog/product-definitions';
 
 /**
  * Stamps what the active company's plan includes, the products it works under and whether it can
@@ -90,6 +91,9 @@ export class PlanFeaturesInterceptor implements NestInterceptor {
     for (const organization of organizations) {
       organization.features = features.get(organization.id) ?? [];
       organization.products = products.get(organization.id) ?? [];
+      // The modules its products in service run on: what the client may offer, module by module.
+      const modules: PlatformModule[] = modulesOf(organization.products.filter((product) => product.inService).map((product) => product.code));
+      organization.modules = modules;
       const placed = availability.get(organization.id);
       if (placed) organization.availability = placed;
     }

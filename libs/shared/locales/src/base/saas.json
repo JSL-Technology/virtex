@@ -164,6 +164,26 @@
     "en": "{{product}} is not enabled for this company. Whoever administers your organization's contract can enable it.",
     "pt": "{{product}} não está habilitado para esta empresa. Quem administra o contrato da sua organização pode habilitá-lo."
   },
+  "saas.product_required.ask_admin": {
+    "es": "Pídele a quien administra la suscripción de tu empresa que contrate el producto que la incluye.",
+    "en": "Ask whoever manages your company's subscription to subscribe to the product that includes it.",
+    "pt": "Peça a quem administra a assinatura da sua empresa que contrate o produto que a inclui."
+  },
+  "saas.product_required.body": {
+    "es": "Esta pantalla pertenece a un producto que tu empresa no tiene contratado o que no está en servicio.",
+    "en": "This screen belongs to a product your company has not subscribed to, or that is not in service.",
+    "pt": "Esta tela pertence a um produto que a sua empresa não contratou ou que não está em serviço."
+  },
+  "saas.product_required.see_products": {
+    "es": "Ver la suscripción",
+    "en": "See the subscription",
+    "pt": "Ver a assinatura"
+  },
+  "saas.product_required.title": {
+    "es": "No incluido en tus productos",
+    "en": "Not included in your products",
+    "pt": "Não incluído nos seus produtos"
+  },
   "saas.product_scope_undeclared": {
     "es": "Esta función no declara a qué producto pertenece, así que no se sirve a nadie hasta que lo declare.",
     "en": "This function does not declare which product it belongs to, so it is served to nobody until it does.",

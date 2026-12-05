@@ -1,26 +1,8 @@
 import { SetMetadata } from '@nestjs/common';
-import type { ProductCode } from '@virtex/shared/types';
+import type { PlatformModule, ProductCode } from '@virtex/shared/types';
 
-/**
- * The modules of the platform, as the boundaries gate knows them (`MODULE_OF_FOLDER` in
- * `tools/verify/module-boundaries.config.mjs`). A product runs on some of them
- * (`PRODUCT_DEFINITIONS`), and a route belongs to exactly one.
- */
-export const PLATFORM_MODULES = [
-  'plataforma',
-  'identidad',
-  'configuracion',
-  'contabilidad',
-  'finanzas',
-  'ventas',
-  'compras',
-  'inventario',
-  'rrhh',
-  'reportes',
-  'inteligencia',
-] as const;
-
-export type PlatformModule = (typeof PLATFORM_MODULES)[number];
+// The platform modules are shared with the client, which gates its menu by the same list.
+export { PLATFORM_MODULES, type PlatformModule } from '@virtex/shared/types';
 
 export const PRODUCT_SCOPE_KEY = 'productScope';
 
