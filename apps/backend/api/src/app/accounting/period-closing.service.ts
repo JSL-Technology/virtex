@@ -41,7 +41,7 @@ import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { fiscalDate, organizationTimeZone, type TimeZoneBearingOrganization } from '../shared/fiscal-clock';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { allowPostingsThrough, moduleStatusColumn } from './period-status';
-import { previousDay, toIsoDate } from '../common/dates';
+import { periodHasEnded, previousDay, toIsoDate } from '../common/dates';
 
 /**
  * Closing and reopening accounting periods.
@@ -208,11 +208,12 @@ export class PeriodClosingService {
       // A period that has not ended is not a period that is ready to close. There was no check:
       // «Noviembre 2026» closed on the 7th of November, and December closed before it began
       // (FIN-AC-02). Closing it early refuses every posting in the rest of it — each sale,
-      // payment and payroll entry — so it is said out loud or not at all. In the tenant's own
-      // calendar, because in UTC the last day of the month is already over in Santo Domingo at
-      // 20:00 of the day before.
+      // payment and payroll entry — so it is said out loud or not at all. It has ended once its
+      // last day is over (`periodHasEnded`, the rule the month's depreciation follows too), in the
+      // tenant's own calendar: in UTC, the last day of the month is over at 20:00 of that day in
+      // Santo Domingo.
       const today = fiscalDate(organizationTimeZone(await this.tenantCalendar(manager, organizationId)));
-      if (toIsoDate(period.endDate) >= today && !options.closeBeforeItEnds) {
+      if (!periodHasEnded(period.endDate, today) && !options.closeBeforeItEnds) {
         throw new BadRequestError('accounting.period_has_not_ended_yet', {
           name: period.name,
           endDate: toIsoDate(period.endDate),

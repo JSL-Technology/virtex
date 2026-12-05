@@ -56,7 +56,7 @@
 import { DataSource } from 'typeorm';
 import { bootApplication, qaCompanySession, qaMemberSession } from './support/qa-company-session';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
-import { lastEndedMonth } from '../../apps/backend/api/src/app/fixed-assets/depreciation.service';
+import { endOfLastEndedMonth } from '../../apps/backend/api/src/app/common/dates';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { ensureFiscalYearWithPeriods } from '../../apps/backend/api/src/app/accounting/provisioning/fiscal-calendar';
 import { LEDGER_STATUSES_SQL } from '../../apps/backend/api/src/app/contracts/accounting/ledger-statuses.contract';
@@ -122,7 +122,7 @@ async function main() {
 
   // Today in the company's own calendar, read in its tenant context as the API reads it.
   const today = await runAsTenantJob(ds, company.organizationId, () => organizationToday(ds.manager, company.organizationId));
-  const ended = lastEndedMonth(today);
+  const ended = endOfLastEndedMonth(today);
   const running = today.slice(0, 7);
   console.log(`  hoy en el calendario de la empresa: ${today}; último mes terminado: ${ended.slice(0, 7)}`);
 

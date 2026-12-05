@@ -51,6 +51,7 @@ import { defaultFxTreatment } from '../contracts/accounting/fx-treatment.contrac
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { DepreciationMethod, FixedAsset, FixedAssetStatus } from '../fixed-assets/entities/fixed-asset.entity';
+import { atInstant } from '../common/testing/clock';
 
 /**
  * The period close, end to end, with the real pre-closing services.
@@ -921,6 +922,34 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     await expect(
       closing.closePeriod(future.id, organizationId, ACTOR, { closeBeforeItEnds: true }),
     ).resolves.toMatchObject({ status: PeriodStatus.CLOSED });
+  });
+
+  /**
+   * The last day of a period is part of it, until midnight in the tenant's calendar. The close
+   * held that rule by hand while the month's depreciation got it wrong; both ask `periodHasEnded`
+   * now, and this pins the close at the boundary. Santo Domingo is UTC−4 all year.
+   */
+  it('keeps a period open through its last day, until midnight in the tenant\'s calendar', async () => {
+    // 11:00 of the 28th of February: January is over, February's last day is running.
+    await atInstant('2026-02-28T15:00:00Z', async () => {
+      await closing.closePeriod(januaryId, organizationId, ACTOR);
+      await expect(closing.closePeriod(februaryId, organizationId, ACTOR)).rejects.toMatchObject({
+        messageKey: 'accounting.period_has_not_ended_yet',
+        params: { name: 'Febrero 2026', endDate: '2026-02-28' },
+      });
+    });
+
+    // 23:59 of the 28th in Santo Domingo, already the 1st of March in UTC: still February.
+    await atInstant('2026-03-01T03:59:00Z', async () => {
+      await expect(closing.closePeriod(februaryId, organizationId, ACTOR)).rejects.toMatchObject({
+        messageKey: 'accounting.period_has_not_ended_yet',
+      });
+    });
+
+    // Midnight of the 1st of March there: February has ended, and it closes.
+    await atInstant('2026-03-01T04:00:00Z', async () => {
+      await expect(closing.closePeriod(februaryId, organizationId, ACTOR)).resolves.toMatchObject({ status: PeriodStatus.CLOSED });
+    });
   });
 
   it('refuses to close a period twice', async () => {

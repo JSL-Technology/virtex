@@ -28,6 +28,7 @@ import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.t
 import { resolvePaging } from '../common/pagination';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { atInstant } from '../common/testing/clock';
 
 /**
  * Asset categories and the tax book (audit 2026-11-07, FINB-16), against a real database and the
@@ -171,26 +172,6 @@ describeWithDb('fixed-asset categories and the tax book', () => {
       [organizationId, account['depreciation'], account['accumulated']],
     );
     return { organizationId, ledgerId: ledger.id, account };
-  }
-
-  /**
-   * `work` with the clock — `Date` alone — stopped at `instant`: «today» for the run's guard and
-   * the posting horizon. Timers, ticks and the driver's I/O keep running.
-   */
-  async function atInstant<T>(instant: string, work: () => Promise<T>): Promise<T> {
-    jest.useFakeTimers({
-      now: new Date(instant),
-      doNotFake: [
-        'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame',
-        'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval',
-        'clearInterval', 'setTimeout', 'clearTimeout',
-      ],
-    });
-    try {
-      return await work();
-    } finally {
-      jest.useRealTimers();
-    }
   }
 
   // Bought from the bank: the register posts its acquisition (FINB-15).

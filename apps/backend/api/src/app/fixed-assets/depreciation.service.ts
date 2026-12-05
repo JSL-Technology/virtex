@@ -24,7 +24,7 @@ import { DepreciationRunsQueryDto } from './dto/fixed-asset.dto';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { roundAmount, toCents } from '../common/money';
-import { endOfMonthIso, previousDay, startOfMonthIso, toIsoDate, toIsoMonth, type IsoDate } from '../common/dates';
+import { endOfLastEndedMonth, endOfMonthIso, periodHasEnded, previousDay, startOfMonthIso, toIsoDate, toIsoMonth, type IsoDate } from '../common/dates';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 import { chargesDue, disposalMonthCharge, ScheduledCharge, type DepreciableAsset } from './depreciation-schedule';
@@ -240,7 +240,7 @@ export class DepreciationService extends DepreciationPort {
   /** The monthly job for one company: through the last month ended in its own calendar. */
   private async chargeLastEndedMonth(organizationId: string): Promise<void> {
     const today = await organizationToday(this.dataSource.manager, organizationId);
-    await this.runMonthlyDepreciation(organizationId, lastEndedMonth(today), {
+    await this.runMonthlyDepreciation(organizationId, endOfLastEndedMonth(today), {
       trigger: DepreciationRunTrigger.SCHEDULE,
       ranByUserId: null,
     });
@@ -315,7 +315,7 @@ export class DepreciationService extends DepreciationPort {
    */
   private async notYetEnded(em: EntityManager, organizationId: string, periodEnd: IsoDate): Promise<DepreciationRunResult['notPostable']> {
     const today = await organizationToday(em, organizationId);
-    if (periodEnd <= today) return null;
+    if (periodHasEnded(periodEnd, today)) return null;
     const closing = await closingThrough(em);
     if (closing && closing >= periodEnd) return null;
     return { key: 'fixed_assets.depreciation_period_not_ended', params: { period: toIsoMonth(periodEnd), today } };
@@ -921,11 +921,6 @@ function summariseRun(run: FixedAssetDepreciationRun, people: Map<string, string
     taxTotal: run.taxTotal,
     createdAt: run.createdAt,
   };
-}
-
-/** The last day of the last month that has ended on `today`: the month before today's. */
-export function lastEndedMonth(today: IsoDate): IsoDate {
-  return previousDay(startOfMonthIso(today));
 }
 
 /** A posted run, or a preview: postable unless the month has not ended. */

@@ -37,6 +37,7 @@ import {
   openTestDataSource,
 } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { atInstant } from '../common/testing/clock';
 
 /**
  * The fixed-asset register against a real database and the real ledger: registering, the monthly
@@ -192,26 +193,6 @@ describeWithDb('fixed-asset register', () => {
 
   /** A person at the board. */
   const MANUAL = { trigger: DepreciationRunTrigger.MANUAL, ranByUserId: ACTOR } as const;
-
-  /**
-   * `work` with the clock — `Date` alone — stopped at `instant`: «today» for the run's guard and
-   * the posting horizon. Timers, ticks and the driver's I/O keep running.
-   */
-  async function atInstant<T>(instant: string, work: () => Promise<T>): Promise<T> {
-    jest.useFakeTimers({
-      now: new Date(instant),
-      doNotFake: [
-        'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame',
-        'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval',
-        'clearInterval', 'setTimeout', 'clearTimeout',
-      ],
-    });
-    try {
-      return await work();
-    } finally {
-      jest.useRealTimers();
-    }
-  }
 
   const chargesOf = (fixedAssetId: string) =>
     dataSource.getRepository(FixedAssetDepreciation).find({ where: { organizationId, fixedAssetId }, order: { periodEnd: 'ASC' } });
@@ -481,6 +462,39 @@ describeWithDb('fixed-asset register', () => {
     expect(charged.map((row) => [row.periodEnd, row.amount])).toEqual([['2026-06-30', 2_000]]);
     const closeRun = await dataSource.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: charged[0].runId! });
     expect(closeRun).toMatchObject({ trigger: DepreciationRunTrigger.PERIOD_CLOSE, ranByUserId: ACTOR, periodEnd: '2026-06-30' });
+  });
+
+  /**
+   * A month ends when its last day does, at midnight in the company's calendar. The guard read
+   * `periodEnd <= today`: on the 30th of November it posted November, a month still running
+   * (CI, 2026-11-30). Santo Domingo, the suite's calendar, is UTC−4 all year.
+   */
+  it('keeps a month open through its last day, until midnight in the company\'s calendar', async () => {
+    const stillRunning = { key: 'fixed_assets.depreciation_period_not_ended', params: { period: '2026-09', today: '2026-09-30' } };
+
+    // 11:00 of the 30th of September: the month's last day is running.
+    await atInstant('2026-09-30T15:00:00Z', async () => {
+      expect(await depreciation.preview(organizationId, '2026-09-30')).toMatchObject({ postable: false, notPostable: stillRunning });
+      await expect(depreciation.runMonthlyDepreciation(organizationId, '2026-09-30', MANUAL)).rejects.toMatchObject({
+        messageKey: 'fixed_assets.depreciation_period_not_ended',
+      });
+      // The month before it is over.
+      expect(await depreciation.preview(organizationId, '2026-08-31')).toMatchObject({ postable: true, notPostable: null });
+    });
+
+    // 23:59 of the 30th in Santo Domingo, already the 1st of October in UTC: still September.
+    await atInstant('2026-10-01T03:59:00Z', async () => {
+      expect(await depreciation.preview(organizationId, '2026-09-30')).toMatchObject({ postable: false, notPostable: stillRunning });
+    });
+
+    // Midnight of the 1st of October there: September has ended, and October has begun.
+    await atInstant('2026-10-01T04:00:00Z', async () => {
+      expect(await depreciation.preview(organizationId, '2026-09-30')).toMatchObject({ postable: true, notPostable: null });
+      expect(await depreciation.preview(organizationId, '2026-10-31')).toMatchObject({
+        postable: false,
+        notPostable: { key: 'fixed_assets.depreciation_period_not_ended', params: { period: '2026-10', today: '2026-10-01' } },
+      });
+    });
   });
 
   /**

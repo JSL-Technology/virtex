@@ -29,6 +29,7 @@ import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.t
 import { resolvePaging } from '../common/pagination';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { atInstant } from '../common/testing/clock';
 
 /**
  * How an asset's cost entered the ledger, and the register against the ledger (audit 2026-11-07,
@@ -177,26 +178,6 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
       `SELECT "account_id", "debit"::text, "credit"::text FROM "journal_entry_lines" WHERE "journal_entry_id" = $1 ORDER BY "debit" DESC, "credit" DESC`,
       [entryId],
     );
-
-  /**
-   * `work` with the clock — `Date` alone — stopped at `instant`: «today» for a reversal whose month
-   * is closed. Timers, ticks and the driver's I/O keep running.
-   */
-  async function atInstant<T>(instant: string, work: () => Promise<T>): Promise<T> {
-    jest.useFakeTimers({
-      now: new Date(instant),
-      doNotFake: [
-        'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame',
-        'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval',
-        'clearInterval', 'setTimeout', 'clearTimeout',
-      ],
-    });
-    try {
-      return await work();
-    } finally {
-      jest.useRealTimers();
-    }
-  }
 
   /** The report and both of its lists on a day, whole. */
   const reconcile = async (asOf: string) => ({
