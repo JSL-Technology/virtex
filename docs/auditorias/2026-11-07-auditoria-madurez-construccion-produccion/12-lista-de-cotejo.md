@@ -1,8 +1,8 @@
-# Lista de cotejo de hallazgos (2026-12-05)
+# Lista de cotejo de hallazgos (2026-12-06)
 
 Todos los hallazgos de los MD de la auditoría, con su estado en [`10-verificacion-de-cierre.md`](10-verificacion-de-cierre.md). ✅ = resuelto y verificado · ❌ = parcial o pendiente (en los parciales se indica lo que falta).
 
-**109 de 387 resueltos; 278 por corregir** (15 parciales). Aparte, 26 identificadores no son hallazgos (informativos o referencias) y se listan al final.
+**110 de 387 resueltos; 277 por corregir** (14 parciales). Aparte, 26 identificadores no son hallazgos (informativos o referencias) y se listan al final.
 
 Generado con `herramientas/lista-cotejo.mjs`; la descripción es un extracto de la ficha citada. La evidencia es la registrada en el informe de cierre (`herramientas/informe-cierre.mjs`, mapa `M`): commit y qué se comprobó. Cada commit citado se comprueba contra el repositorio al generar esta lista.
 
@@ -10,7 +10,7 @@ Generado con `herramientas/lista-cotejo.mjs`; la descripción es un extracto de 
 |---|---|---|
 | Crítica | 13 | 0 |
 | Alta | 48 | 68 |
-| Media | 38 | 134 |
+| Media | 39 | 133 |
 | Baja | 9 | 61 |
 | — | 1 | 15 |
 
@@ -182,7 +182,6 @@ Generado con `herramientas/lista-cotejo.mjs`; la descripción es un extracto de 
 | ❌ | FAC-TX-05 | borrado físico sin control de uso ni auditoría; probado borrar "ITBIS 18 %" → 200 (restaurado después por API). S. | Sin corrección registrada. | `modulos/taxes.md:72` |
 | ❌ | FE-CI-05 | repo. Solo existe apps/ai-engine/Dockerfile; api, client-web y pos no tienen imagen ni pipeline de despliegue (README describe deploy manual en Render solo para el cliente). Esfuerzo M. | Sin corrección registrada. | `modulos/ci-cd-infra.md:55` |
 | ❌ | FE-CI-06 | GitHub. 0 tags, 0 releases, sin CHANGELOG.md: imposible decir a un cliente qué versión corre ni hacer rollback a una versión. Esfuerzo S. | Sin corrección registrada. | `modulos/ci-cd-infra.md:56` |
-| ❌ | FE-CI-07 | CI. npm audit (128 vulns, 15 high: node-forge ≤1.4.0, @angular/router, electron…) no es gate; CodeQL falla sin bloquear. Esfuerzo S. **Parcial — falta:** `npm audit` no es una puerta para el monorepo completo; @angular/router y el resto siguen sin revisar. | Commit `017fa1d5`, `4b930dfc`. Corregidas las vulnerabilidades altas citadas de node-forge y electron; puerta de auditoría solo para el escritorio (`tools/desktop/audit-gate.mjs`). | `modulos/ci-cd-infra.md:57` |
 | ❌ | FE-DOC-02 | raíz del repo. Sin ADRs, CONTRIBUTING, CHANGELOG ni SECURITY.md: las decisiones (empresa en la URL, manifiestos, DO como piloto) solo constan en comentarios de código y mensajes de commit;… | Sin corrección registrada. | `modulos/documentacion-gobernanza.md:37` |
 | ❌ | FE-DOC-03 | docs/ESTADO_MVP_REPUBLICA_DOMINICANA.md (fecha 2026-09-11, rama feat/merge-enigma-improvements). Documento de estado obsoleto que contradice el código actual (nómina). Sin marca de vigencia… | Sin corrección registrada. | `modulos/documentacion-gobernanza.md:38` |
 | ❌ | FE-DOC-04 | README.md:3. «~55 módulos ERP» sin aclarar que varios dominios solo existen como API (FE-NAV-01) ni qué se soporta por país. S. | Sin corrección registrada. | `modulos/documentacion-gobernanza.md:39` |
@@ -295,6 +294,7 @@ Generado con `herramientas/lista-cotejo.mjs`; la descripción es un extracto de 
 | ✅ | CMP-16 | UX/validación: taxId de 9 dígitos sin tipo se interpreta como Cédula y da 422 document_invalid {document: "Cédula"}, con un RNC válido (dígito verificador comprobado a mano). | Commit `aeabe621`. `IdentityDocumentService.inferType`: sin tipo, el documento se reconoce por patrón y dígito verificador entre los tipos del país; `identity-document-inference.spec.ts` contra PostgreSQL (RNC 131246796 → RNC; cédula válida → CEDULA; inválido sigue rechazado; e… | `modulos/suppliers.md:71` |
 | ✅ | FAC-PL-02 | roundAmount(item.price) trunca a 2 decimales; probado 900.123456→900.12. Forma correcta: precisión de precio unitario igual a la del documento (6). Riesgo operativo. S. | Commit `7e3640e0`. `price-lists.service.ts`: `roundAmount(item.price, 6)`; columna `numeric(18,6)`. | `modulos/price-lists.md:56` |
 | ✅ | FAC-PL-03 | "no-currency!!" aceptado (201). Validar contra catálogo de monedas del tenant. S. | Commit `7e3640e0`. `dto/create-price-list.dto.ts`: `@Matches(/^[A-Za-z]{3}$/)` (`validation.currency_code`). | `modulos/price-lists.md:57` |
+| ✅ | FE-CI-07 | CI. npm audit (128 vulns, 15 high: node-forge ≤1.4.0, @angular/router, electron…) no es gate; CodeQL falla sin bloquear. Esfuerzo S. | Commit `017fa1d5`, `4b930dfc`, `d4256d12`, `ef3b1ac7`, `d2bdd7e7`, `c73601d5`, `da32be89`, `b0540c7e`. Los avisos de las dependencias son una puerta de CI para todo el repositorio: `npm run verify:dependency-advisories` (paso de `ci.yml`, repetido en `desktop-release.yml`) juzga cada lockfile de `tools/supply-chain/lockfiles.cjs` (un lockfile versionado sin pu… | `modulos/ci-cd-infra.md:57` |
 | ✅ | FIN-AC-02 | accounting · Eje 2 · Integridad · Media | Commit `c54e1273`. `closePeriod` rechaza un período cuyo fin no ha llegado (`accounting.period_has_not_ended_yet`), en el calendario del inquilino, salvo confirmación explícita `closeBeforeItEnds`; la pantalla de cierre pregunta antes de enviar, con lo que implica. `period-clos… | `modulos/accounting.md:62` |
 | ✅ | FIN-AC-06 | accounting · Eje 4 · Arquitectura · Media | Commit `623a79b0`. `BookkeepingReprovisioningService.reprovision` (el controlador solo delega), con `baseCurrencyOf(país)` en `markets` como única regla de moneda base por defecto para el alta y el reaprovisionamiento. `bookkeeping-reprovisioning.service.spec.ts` (2). verify:ch… | `modulos/accounting.md:77` |
 | ✅ | FIN-COA-04 | chart-of-accounts · Eje 1/4 · Bug · Media | Commit `849d7715`, `5dbad9d6`. Fuera `accounts_closure` (cada cuenta era su propio único ancestro) y `dimension_values_closure` (mantenida y no leída): la jerarquía es `parent_id`, indexada, leída con CTE recursivas; `tree/children` responde con las subcuentas. Reversión probada (reconstru… | `modulos/chart-of-accounts.md:75` |
