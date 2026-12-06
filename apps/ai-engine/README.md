@@ -40,3 +40,22 @@ unit tests run. The engine's role gets its password from `AI_ENGINE_DB_PASSWORD`
 migrations run. `npm run verify:ai-engine-image` checks that the image, the lock (`--python-version`)
 and `requires-python` name the same Python, and that the deployed stage is the last one and runs as
 a non-root user.
+
+## Dependencies
+
+`requirements.lock` pins every package the image installs, compiled from `pyproject.toml` with
+`uv pip compile pyproject.toml --python-version 3.12 --extra dev -o requirements.lock`. The image
+installs it whole, test tools included, so all of it counts as production.
+
+`npm run verify:dependency-advisories` asks OSV about every pin, and CI fails on any advisory that is
+not fixed or accepted (docs/arquitectura/05-seguridad-y-cumplimiento.md §4.1). When one appears:
+
+1. Raise the pin to a release that fixes it, recompiling with `--upgrade-package <name>`, then run
+   the image's tests.
+2. If no release that the lock's other packages admit fixes it, accept it in
+   `tools/supply-chain/accepted-advisories.json` (`"ecosystem": "PyPI"`). Say why the engine is not
+   exposed, what blocks the fix, who loads the package and how, and set a review date. A critical
+   is never accepted.
+
+semver 3.1.0 is accepted that way. bullmq requires `semver==3.1.0` exactly, both in 3.3.3, pinned
+here, and in 3.7.0, its latest release.

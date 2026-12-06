@@ -6,8 +6,9 @@ name: Desktop release
 #
 #   prepare   the tag matches apps/desktop/package.json, the channel matches the version, every
 #             desktop test passes, and so do both supply-chain gates: the desktop's own (Electron
-#             and the installer, no advisory at all) and the monorepo's (the build tooling among
-#             every other copy, only reviewed acceptances, never a critical)
+#             and the installer, no advisory at all) and the monorepo's (every lockfile: the build
+#             tooling among every other npm copy, and the AI engine's Python lock; only reviewed
+#             acceptances, never a critical)
 #   build     one job per OS in the protected `desktop-release` environment (required reviewers;
 #             the signing secrets exist only there). macOS: Developer ID + hardened runtime +
 #             notarisation. Windows: Azure Trusted Signing (HSM-held key). Then the job VERIFIES what

@@ -1,7 +1,8 @@
 {
-  "$comment": "Read by tools/supply-chain/advisory-gate.mjs (npm run verify:dependency-advisories) and checked by advisory-policy.test.cjs. Every advisory on every copy of package-lock.json must be fixed or accepted here; a critical never is. An acceptance names the package, its GHSA advisories, the highest severity it covers, its VEX justification, why we are not exposed, what blocks the fix, and a review date at most 180 days ahead, or 90 for a high. It names every consumer of the copies it covers: whether that consumer installs at runtime (npm ci --omit=dev installs it) or only for development, and how it uses the package. A new consumer, or a development consumer that starts installing at runtime, fails the gate until the reason is reviewed for it.",
+  "$comment": "Read by tools/supply-chain/advisory-gate.mjs (npm run verify:dependency-advisories) and checked by advisory-policy.test.cjs. Every advisory on every package of the lockfiles the gate judges (tools/supply-chain/lockfiles.cjs: package-lock.json, asked of the npm registry; apps/ai-engine/requirements.lock, asked of OSV) must be fixed or accepted here; a critical never is, and neither is an advisory nobody has rated. An acceptance names the ecosystem (npm or PyPI), the package as its lockfile names it, its advisories (GHSA; PYSEC too for PyPI), the highest severity it covers, its VEX justification, why we are not exposed, what blocks the fix, and a review date at most 180 days ahead, or 90 for a high. It names every consumer of the copies it covers: whether that consumer installs at runtime (for npm, npm ci --omit=dev installs it; for PyPI, the image installs the whole lock) or only for development, and how it uses the package. A new consumer, or a development consumer that starts installing at runtime, fails the gate until the reason is reviewed for it.",
   "acceptedAdvisories": [
     {
+      "ecosystem": "npm",
       "package": "tar",
       "severity": "high",
       "advisories": [
@@ -46,6 +47,7 @@
       "reviewBy": "2027-03-01"
     },
     {
+      "ecosystem": "npm",
       "package": "glob",
       "severity": "moderate",
       "advisories": ["GHSA-c6wh-w8c3-cv3g", "GHSA-qxr8-q827-836c", "GHSA-3g3m-2fjr-6pw4"],
@@ -113,6 +115,7 @@
       "reviewBy": "2027-03-01"
     },
     {
+      "ecosystem": "npm",
       "package": "minimatch",
       "severity": "moderate",
       "advisories": ["GHSA-g3hv-75wg-m249", "GHSA-c859-jr93-m5j4"],
@@ -167,6 +170,22 @@
         "@tufjs/models": {
           "install": "development",
           "use": "Matches the delegated-role paths of sigstore's TUF metadata, which pacote reads only to verify registry signatures or attestations; @angular/cli never asks it to (it sets neither verifySignatures nor verifyAttestations)."
+        }
+      },
+      "reviewBy": "2027-03-01"
+    },
+    {
+      "ecosystem": "PyPI",
+      "package": "semver",
+      "severity": "high",
+      "advisories": ["GHSA-3qgw-g8j9-rcg4"],
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "A regular-expression denial of service in Version._LAST_NUMBER, which only bump_build() uses, through _increment_string(), also when next_version('build') calls it: a long build identifier without digits backtracks super-quadratically. Nothing here bumps a version. The engine does not import semver (apps/ai-engine/src), and its one consumer only parses and compares the version that the Redis server the engine is configured with reports; Version.parse() and compare() do not use that expression.",
+      "blockedBy": "semver 3.1.3 is the fix, and bullmq requires semver==3.1.0 exactly, both in 3.3.3, pinned here, and in 3.7.0, its latest release (2026-11-26), so pip refuses any other. Installing past that pin would mean installing without dependency resolution, against the set bullmq is tested with.",
+      "consumers": {
+        "bullmq": {
+          "install": "runtime",
+          "use": "bullmq/utils.py isRedisVersionLowerThan() calls semver.Version.parse(<redis_version from the INFO of the Redis server the engine is configured with>).compare(<a literal: '6.0.0', '6.0.6' or '7.0.8'>), to pick the commands that server supports (redis_connection.py, scripts.py, queue_events.py). It never bumps a version."
         }
       },
       "reviewBy": "2027-03-01"

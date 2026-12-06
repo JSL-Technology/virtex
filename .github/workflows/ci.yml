@@ -263,13 +263,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:tenant-scope
 
-      # Every copy in package-lock.json, at any depth and whatever installs it (the API, the web
-      # clients, the build and the development tools), judged against the advisories for its own
-      # version: no critical, and every other advisory fixed or accepted in
-      # tools/supply-chain/accepted-advisories.json with its VEX justification, what blocks the
-      # fix, a review date, and every consumer that loads the copy named, with whether it installs
-      # in production. A new consumer, or one that starts installing in production, fails until the
-      # acceptance is reviewed for it. Before this gate nothing judged the API's own dependencies.
+      # Every lockfile of the repository (tools/supply-chain/lockfiles.cjs), judged against the
+      # advisories for each locked version: every copy in package-lock.json, at any depth and
+      # whatever installs it (the API, the web clients, the build and the development tools), asked
+      # of the npm registry, and every package pinned in apps/ai-engine/requirements.lock (what the
+      # AI engine's image installs), asked of OSV. No critical and nothing unrated; every other
+      # advisory fixed or accepted in tools/supply-chain/accepted-advisories.json with its VEX
+      # justification, what blocks the fix, a review date, and every consumer that loads the copy
+      # named, with whether it installs in production. A new consumer, one that starts installing in
+      # production, or a lockfile that no gate reads fails until it is reviewed. Before this gate
+      # nothing judged the API's own dependencies, nor the AI engine's.
       - name: npm run verify:dependency-advisories
         if: ${{ !cancelled() }}
         run: npm run verify:dependency-advisories

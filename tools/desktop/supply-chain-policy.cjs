@@ -8,7 +8,8 @@
  * monorepo's locked tree, the desktop build tooling included, is judged by the monorepo policy
  * (tools/supply-chain/advisory-policy.cjs) against tools/supply-chain/accepted-advisories.json.
  */
-const { advisoriesOf, advisoryId, describe } = require('../supply-chain/advisory-policy.cjs');
+const { describe } = require('../supply-chain/advisory-policy.cjs');
+const { advisoriesOf, advisoryId } = require('../supply-chain/npm-inventory.cjs');
 
 /** Rule 2: nothing in the installer may carry an advisory, of any severity. */
 function judgeInstaller(vulnerable) {
