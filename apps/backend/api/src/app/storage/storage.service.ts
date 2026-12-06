@@ -11,12 +11,10 @@ export interface UploadableFile {
   path?: string;
 }
 
-/** What storage hands back. */
+/** What storage hands back: the key is the only thing a caller persists. */
 export interface StoredFile {
-  /** Opaque key that identifies the object; the only thing callers should persist. */
+  /** Opaque key that identifies the object. */
   storageKey: string;
-  /** A URL a browser can fetch. For private backends this is time-limited. */
-  url: string;
   /** Size in bytes, as stored. */
   fileSize: number;
   mimeType: string;
@@ -29,7 +27,7 @@ export interface StoredFileStream {
 }
 
 /**
- * File storage, as the application actually uses it.
+ * File storage, as the application actually uses it: bytes in, a key out, the bytes back by key.
  *
  * The previous contract was three methods — `upload(file): Promise<string>`, `delete`, `getUrl` —
  * and the callers had outgrown it without anyone updating it. Journal-entry attachments called
@@ -38,6 +36,12 @@ export interface StoredFileStream {
  * uploading an attachment stored `undefined` for its key and size, and downloading one threw
  * `storageService.getStream is not a function`. The webpack build transpiles without type
  * checking, which is why none of it ever failed to compile.
+ *
+ * There is no URL here any more. `upload` used to return one and `getUrl` to sign one, and two
+ * callers persisted it: the avatar and the company logo. On S3 it was a presigned URL that stopped
+ * working fifteen minutes later; on the local driver, `/uploads/<key>`, which nothing served. A link
+ * a browser can follow is made when it is needed, from the key, by `StorageLinks` — one scheme for
+ * every driver.
  *
  * The parameter type is `UploadableFile`, not `Express.Multer.File`. The application serves on
  * Fastify and its own `FastifyFileInterceptor` produces a different shape, so typing the contract
@@ -56,10 +60,4 @@ export abstract class StorageService {
   abstract getStream(storageKey: string): Promise<StoredFileStream>;
 
   abstract delete(storageKey: string): Promise<void>;
-
-  /**
-   * A URL for the object. Time-limited where the backend is private, which is why it is async:
-   * signing is an operation, not a string concatenation.
-   */
-  abstract getUrl(storageKey: string): Promise<string>;
 }

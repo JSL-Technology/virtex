@@ -3,5 +3,15 @@
     "es": "El archivo no está disponible.",
     "en": "The file is not available.",
     "pt": "O arquivo não está disponível."
+  },
+  "storage.link_expired": {
+    "es": "El enlace a este archivo caducó. Vuelve a abrir la página para obtener uno nuevo.",
+    "en": "The link to this file has expired. Open the page again to get a new one.",
+    "pt": "O link para este arquivo expirou. Abra a página novamente para obter um novo."
+  },
+  "storage.temporarily_unavailable": {
+    "es": "No se pudo leer el archivo en este momento. Inténtalo de nuevo en unos minutos.",
+    "en": "The file could not be read right now. Try again in a few minutes.",
+    "pt": "Não foi possível ler o arquivo agora. Tente novamente em alguns minutos."
   }
 }

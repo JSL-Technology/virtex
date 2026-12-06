@@ -18,6 +18,7 @@ import {
   listSellableCatalogue,
   standardSalesTaxRate,
 } from '../inventory/contracts/sellable-product.contract';
+import { ProductPicturesPort } from '../inventory/contracts/product-pictures.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import { marketFor } from '../markets';
@@ -128,6 +129,8 @@ export class PosService {
     private readonly numbering: FiscalAdapterFactory,
     /** The organization's default price list for its currency (FAC-PL-01). */
     private readonly prices: PriceResolver,
+    /** What each product shows as its picture on the till. */
+    private readonly pictures: ProductPicturesPort,
   ) {}
 
   getActiveShift(organizationId: string, terminalId: string): Promise<PosShift | null> {
@@ -412,7 +415,7 @@ export class PosService {
   async catalogue(organizationId: string): Promise<PosCatalogueItem[]> {
     const manager = this.dataSource.manager;
     const [items, currencyCode, date] = await Promise.all([
-      listSellableCatalogue(manager, organizationId),
+      listSellableCatalogue(manager, organizationId, this.pictures),
       organizationBaseCurrency(manager, organizationId),
       organizationToday(manager, organizationId),
     ]);

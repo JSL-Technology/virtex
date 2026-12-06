@@ -2111,11 +2111,6 @@
     "en": "A reason for the change is required.",
     "pt": "É necessário informar o motivo da alteração."
   },
-  "validation.update_profile.avatar_url_must_valid_https_address": {
-    "es": "La URL del avatar debe ser una dirección HTTPS válida.",
-    "en": "The avatar URL must be a valid HTTPS address.",
-    "pt": "A URL do avatar deve ser um endereço HTTPS válido."
-  },
   "validation.update_profile.phone_number_must_be_in_e_164_format": {
     "es": "El número debe estar en formato internacional E.164 (por ejemplo, +18095551234).",
     "en": "The number must be in international E.164 format (for example, +18095551234).",

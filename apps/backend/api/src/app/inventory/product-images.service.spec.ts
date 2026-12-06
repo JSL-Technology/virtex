@@ -16,10 +16,10 @@ describe('ProductImagesService.storeImage', () => {
     const storage = {
       upload: jest.fn(async (file: { buffer: Buffer }, subPath: string) => {
         uploads.push({ buffer: file.buffer, subPath });
-        return { storageKey: `${subPath}/x.jpg`, url: 'https://files/x.jpg', fileSize: file.buffer.length, mimeType: 'image/jpeg' };
+        return { storageKey: `${subPath}/x.jpg`, fileSize: file.buffer.length, mimeType: 'image/jpeg' };
       }),
     };
-    const service = new ProductImagesService(images as never, {} as never, {} as never, storage as never, {} as never);
+    const service = new ProductImagesService(images as never, {} as never, {} as never, storage as never, {} as never, {} as never);
     return { service, uploads, images };
   };
 
@@ -78,5 +78,60 @@ describe('ProductImagesService.storeImage', () => {
     const again = await service.storeImage('org-1', null, { fileName: 'a.jpg', mimeType: 'image/jpeg', buffer: photo });
     expect(again.id).toBe('img-1');
     expect(uploads).toHaveLength(1);
+  });
+});
+
+/**
+ * What a product shows as its picture: its first uploaded photo, as a link made when it is read;
+ * else the address it was given; else nothing. Never a stored URL — the copied one died fifteen
+ * minutes after the product was created.
+ */
+describe('ProductImagesService.urlsFor', () => {
+  const ORG = '2f0c1d9e-0000-4000-8000-000000000001';
+  const PRIMARY = `product-images/${ORG}/1780000000000-00112233445566778899aabbccddeeff.jpg`;
+  const LATER = `product-images/${ORG}/1780000000001-0123456789abcdef0123456789abcdef.jpg`;
+
+  const build = (rows: Array<{ productId: string; storageKey: string }>) => {
+    const manager = { find: jest.fn().mockResolvedValue(rows) };
+    const links = { displayUrl: jest.fn((key: string | undefined, fallback: string | null | undefined) => (key ? `link:${key}` : fallback ?? null)) };
+    const service = new ProductImagesService({} as never, {} as never, {} as never, {} as never, links as never, { manager } as never);
+    return { service, manager, links };
+  };
+
+  it('shows the first primary photo over the address typed in, the address when there is no photo, else nothing', async () => {
+    const { service } = build([
+      { productId: 'p-1', storageKey: PRIMARY },
+      { productId: 'p-1', storageKey: LATER },
+    ]);
+    const urls = await service.urlsFor(ORG, [
+      { id: 'p-1', imageUrl: 'https://cdn.example/typed.jpg' },
+      { id: 'p-2', imageUrl: 'https://cdn.example/barcode.jpg' },
+      { id: 'p-3', imageUrl: null },
+    ]);
+    expect([...urls]).toEqual([
+      ['p-1', `link:${PRIMARY}`],
+      ['p-2', 'https://cdn.example/barcode.jpg'],
+      ['p-3', null],
+    ]);
+  });
+
+  it('asks once, for this company’s primary photos of exactly these products, oldest first', async () => {
+    const { service, manager } = build([]);
+    const transaction = { find: jest.fn().mockResolvedValue([]) };
+    await service.urlsFor(ORG, [{ id: 'p-1' }, { id: 'p-2' }, { id: 'p-1' }], transaction as never);
+
+    expect(manager.find).not.toHaveBeenCalled();
+    expect(transaction.find).toHaveBeenCalledTimes(1);
+    const [, options] = transaction.find.mock.calls[0];
+    expect(options.where.organizationId).toBe(ORG);
+    expect(options.where.isPrimary).toBe(true);
+    expect(options.where.productId.value).toEqual(['p-1', 'p-2']);
+    expect(options.order).toEqual({ createdAt: 'ASC' });
+  });
+
+  it('asks nothing for no products', async () => {
+    const { service, manager } = build([]);
+    expect((await service.urlsFor(ORG, [])).size).toBe(0);
+    expect(manager.find).not.toHaveBeenCalled();
   });
 });

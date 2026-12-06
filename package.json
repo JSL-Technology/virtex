@@ -53,6 +53,7 @@
     "verify:exchange-rates": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/exchange-rates.ts",
     "verify:books-language": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/books-language.ts",
     "verify:fixed-assets": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/fixed-assets.ts",
+    "verify:stored-pictures": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/stored-pictures.ts",
     "verify:group-operations": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/group-operations.ts",
     "verify:ledger": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/ledger-close.ts",
     "verify:localized-errors": "node tools/verify/localized-errors.mjs",
@@ -165,7 +166,6 @@
     "@angular/service-worker": "~20.3.36",
     "@anthropic-ai/sdk": "^0.133.0",
     "@aws-sdk/client-s3": "^3.887.0",
-    "@aws-sdk/s3-request-presigner": "^3.887.0",
     "@fastify/cookie": "^11.0.2",
     "@fastify/helmet": "^13.2.0",
     "@fastify/multipart": "^9.3.0",
@@ -190,7 +190,6 @@
     "@nestjs/platform-fastify": "^11.2.6",
     "@nestjs/platform-socket.io": "^11.1.6",
     "@nestjs/schedule": "^6.0.1",
-    "@nestjs/serve-static": "^5.0.5",
     "@nestjs/swagger": "^11.4.7",
     "@nestjs/throttler": "^6.4.0",
     "@nestjs/typeorm": "^11.0.0",
@@ -291,9 +290,6 @@
     "@nestjs/platform-fastify": {
       "@fastify/static": "$@fastify/static",
       "fastify": "$fastify"
-    },
-    "@nestjs/serve-static": {
-      "@fastify/static": "$@fastify/static"
     },
     "uuid": "^11.1.1",
     "ip-address": "^10.7.7",

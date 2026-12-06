@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToMany, ManyToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, OneToMany, ManyToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Index, Check } from 'typeorm';
 import { OrganizationSubsidiary } from './organization-subsidiary.entity';
 import { Plan } from '../../saas/entities/plan.entity';
 import { FiscalRegion } from '../../localization/entities/fiscal-region.entity';
@@ -8,6 +8,8 @@ import { Tenant } from '../../control-plane/entities/tenant.entity';
 
 @Entity('organizations')
 @Index(['taxId', 'fiscalRegionId'], { unique: true, where: '"tax_id" IS NOT NULL' })
+// A company's logo lives under its own prefix, so no row can be made to show another company's object.
+@Check('CHK_organizations_logo_storage_key', `"logo_storage_key" IS NULL OR "logo_storage_key" ~ ('^logos/' || "id"::text || '/[^/]+$')`)
 export class Organization {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -117,8 +119,16 @@ export class Organization {
   @Column({ type: 'varchar', nullable: true })
   industry: string | null;
 
-  @Column({ type: 'varchar', name: 'logo_url', nullable: true })
-  logoUrl: string | null;
+  /**
+   * The storage key of the company's logo (`logos/<id>/…`), or null.
+   *
+   * A key, not a URL: the URL the storage driver returned at upload used to be stored here as
+   * `logo_url`, and it did not last — a presigned S3 URL died after fifteen minutes, a local one
+   * was relative to a page that could not answer it. A response links the key when it is read
+   * (`StorageLinks`; `StoredPictureLinksInterceptor` for the session and the profile).
+   */
+  @Column({ type: 'varchar', name: 'logo_storage_key', length: 512, nullable: true })
+  logoStorageKey: string | null;
 
   /**
    * The tenant's fiscal region. A real uuid with a real foreign key: it was a bare `varchar` with

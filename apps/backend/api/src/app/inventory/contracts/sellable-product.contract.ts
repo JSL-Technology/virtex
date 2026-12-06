@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import type { ProductPicturesPort } from './product-pictures.contract';
 import { Product, ProductKind, ProductStatus } from '../entities/product.entity';
 
 /**
@@ -129,6 +130,8 @@ export const SELLABLE_CATALOGUE_LIMIT = 5000;
 export async function listSellableCatalogue(
   manager: EntityManager,
   organizationId: string,
+  /** What each product shows as its picture: its first photo, linked, or the address it was given. */
+  pictures: ProductPicturesPort,
 ): Promise<SellableCatalogueItem[]> {
   const [products, standardRate] = await Promise.all([
     manager
@@ -141,6 +144,7 @@ export async function listSellableCatalogue(
       .getMany(),
     standardSalesTaxRate(manager, organizationId),
   ]);
+  const imageUrls = await pictures.urlsFor(organizationId, products, manager);
   return products.map((product) => ({
     id: product.id,
     name: product.name,
@@ -151,7 +155,7 @@ export async function listSellableCatalogue(
     kind: product.kind,
     stock: product.kind === ProductKind.SERVICE ? 0 : Number(product.stock ?? 0),
     unitOfMeasure: product.unitOfMeasure,
-    imageUrl: product.imageUrl ?? null,
+    imageUrl: imageUrls.get(product.id) ?? null,
     categoryId: product.categoryId ?? null,
     categoryName: product.category?.name ?? null,
   }));

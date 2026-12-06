@@ -46,6 +46,12 @@ const productionEnv = (): Record<string, string> => ({
   MAIL_PASSWORD: 'hunter2',
   MAIL_FROM_ADDRESS: 'no-reply@virtex.com',
   MAIL_FROM_NAME: 'Virtex',
+  // Uploaded files live in object storage outside development (PLT-STO-01); credentials come from
+  // the task's role, so none are listed.
+  AWS_S3_BUCKET_NAME: 'virtex-files',
+  AWS_REGION: 'us-east-1',
+  // Every link the API hands out that must come back to it — SSO callbacks, file links — starts here.
+  API_PUBLIC_URL: 'https://api.virtex.com/api/v1',
 });
 
 describe('environment validation', () => {
@@ -309,31 +315,78 @@ describe('environment validation', () => {
     });
   });
 
-  describe('storage credentials follow the driver actually in use', () => {
-    it('does not ask for AWS credentials when the local driver is selected', () => {
-      const { error, value } = check(productionEnv());
-      expect(error).toBeUndefined();
-      expect(value.STORAGE_DRIVER).toBe('local');
+  describe('uploaded files are kept in object storage outside development (PLT-STO-01)', () => {
+    const keys = (env: Record<string, string>) => check(env).error?.details.map((d) => d.context?.key) ?? [];
+
+    it('uses S3 in a deployment without being told, and asks for its bucket and region', () => {
+      const env = productionEnv();
+      delete env.AWS_S3_BUCKET_NAME;
+      delete env.AWS_REGION;
+      expect(keys(env)).toEqual(expect.arrayContaining(['AWS_S3_BUCKET_NAME', 'AWS_REGION']));
+      expect(check(productionEnv()).value.STORAGE_DRIVER).toBe('s3');
     });
 
-    it.each(['AWS_S3_BUCKET_NAME', 'AWS_REGION', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'])(
-      'requires %s once STORAGE_DRIVER is s3',
-      (name) => {
-        const { error } = check({ ...productionEnv(), STORAGE_DRIVER: 's3' });
-        expect(error?.details.map((d) => d.context?.key)).toContain(name);
-      },
-    );
+    it('refuses the local driver in a deployment, saying why', () => {
+      const { error } = check({ ...productionEnv(), STORAGE_DRIVER: 'local' });
+      expect(error?.details.map((d) => d.context?.key)).toContain('STORAGE_DRIVER');
+      expect(error?.message).toContain('another replica cannot read them');
+    });
 
-    it('requires the S3 credentials in development too when the driver is s3', () => {
+    it.each(['staging', 'prod'])('refuses the local driver when NODE_ENV is %s too', (nodeEnv) => {
+      expect(keys({ ...productionEnv(), NODE_ENV: nodeEnv, STORAGE_DRIVER: 'local' })).toContain('STORAGE_DRIVER');
+    });
+
+    it('keeps the local driver as the default of a development checkout, in a directory outside public/', () => {
+      const { error, value } = check({ NODE_ENV: 'development' });
+      expect(error).toBeUndefined();
+      expect(value.STORAGE_DRIVER).toBe('local');
+      expect(value.STORAGE_LOCAL_DIR).toBe('tmp/storage');
+      expect(value.STORAGE_LOCAL_DIR).not.toContain('public');
+    });
+
+    it('takes credentials from the role of the task when no static key is set', () => {
+      const { error, value } = check(productionEnv());
+      expect(error).toBeUndefined();
+      expect(value.AWS_ACCESS_KEY_ID).toBeUndefined();
+      expect(value.AWS_SECRET_ACCESS_KEY).toBeUndefined();
+    });
+
+    it('accepts a static key only as a pair', () => {
+      expect(check({ ...productionEnv(), AWS_ACCESS_KEY_ID: 'AKIA', AWS_SECRET_ACCESS_KEY: 's' }).error).toBeUndefined();
+      expect(keys({ ...productionEnv(), AWS_ACCESS_KEY_ID: 'AKIA' })).toContain('AWS_SECRET_ACCESS_KEY');
+      expect(keys({ ...productionEnv(), AWS_SECRET_ACCESS_KEY: 's' })).toContain('AWS_SECRET_ACCESS_KEY');
+    });
+
+    it('requires the bucket in development too when the driver is s3', () => {
       // The driver, not the environment, decides: an S3-backed development run still needs a
       // bucket, and silently falling back to local disk would hide the misconfiguration.
-      const { error } = check({ NODE_ENV: 'development', STORAGE_DRIVER: 's3' });
-      expect(error?.details.map((d) => d.context?.key)).toContain('AWS_S3_BUCKET_NAME');
+      expect(keys({ NODE_ENV: 'development', STORAGE_DRIVER: 's3' })).toContain('AWS_S3_BUCKET_NAME');
     });
 
     it('rejects a storage driver that has no implementation', () => {
-      const { error } = check({ NODE_ENV: 'development', STORAGE_DRIVER: 'gcs' });
-      expect(error?.details.map((d) => d.context?.key)).toContain('STORAGE_DRIVER');
+      expect(keys({ NODE_ENV: 'development', STORAGE_DRIVER: 'gcs' })).toContain('STORAGE_DRIVER');
+    });
+
+    it('bounds how long a link to a stored file lasts', () => {
+      expect(check({ NODE_ENV: 'development' }).value.STORAGE_LINK_TTL_SECONDS).toBe(21_600);
+      expect(keys({ NODE_ENV: 'development', STORAGE_LINK_TTL_SECONDS: '60' })).toContain('STORAGE_LINK_TTL_SECONDS');
+      expect(keys({ NODE_ENV: 'development', STORAGE_LINK_TTL_SECONDS: '604800' })).toContain('STORAGE_LINK_TTL_SECONDS');
+    });
+  });
+
+  describe('the public URL of the API', () => {
+    it('is required in a deployment, and https', () => {
+      const env = productionEnv();
+      delete env.API_PUBLIC_URL;
+      expect(check(env).error?.details.map((d) => d.context?.key)).toContain('API_PUBLIC_URL');
+      expect(check({ ...productionEnv(), API_PUBLIC_URL: 'http://api.virtex.com/api/v1' }).error?.details.map((d) => d.context?.key)).toContain(
+        'API_PUBLIC_URL',
+      );
+    });
+
+    it('defaults to the local API in development, also when left empty', () => {
+      expect(check({ NODE_ENV: 'development' }).value.API_PUBLIC_URL).toBe('http://localhost:3000/api/v1');
+      expect(check({ NODE_ENV: 'development', API_PUBLIC_URL: '' }).value.API_PUBLIC_URL).toBe('http://localhost:3000/api/v1');
     });
   });
 

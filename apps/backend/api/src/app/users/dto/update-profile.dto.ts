@@ -1,4 +1,4 @@
-import { IsString, IsOptional, MaxLength, IsIn, IsUrl, ValidateNested } from 'class-validator';
+import { IsString, IsOptional, MaxLength, IsIn, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { RegionalFormatDto } from '../../i18n/dto/regional-format.dto';
 import { IsE164PhoneNumber } from '../../common/validators/is-e164-phone-number.validator';
@@ -59,8 +59,8 @@ export class UpdateProfileDto {
   @Type(() => RegionalFormatDto)
   regionalFormat?: RegionalFormatDto | null;
 
-  @IsOptional()
-  @IsUrl({ protocols: ['https'], require_protocol: true }, { message: 'validation.update_profile.avatar_url_must_valid_https_address' })
-  @MaxLength(2048, { message: 'validation.constraints.max_length|{"max":2048}' })
-  avatarUrl?: string;
+  // No `avatarUrl`. It took any https address and showed it, as this person's photo, to everyone
+  // who saw them — a pixel on a server of their choosing, told who looked and when. A photo is
+  // uploaded (`POST /users/profile/avatar`) and stored as a key; the only address shown as it is
+  // is the one an identity provider gave at sign-in.
 }

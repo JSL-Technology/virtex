@@ -69,8 +69,8 @@
 
   <header>
     <div class="issuer">
-      {{#if organization.logoUrl}}
-        <img class="logo" src="{{organization.logoUrl}}" alt="{{organization.legalName}}">
+      {{#if logoDataUri}}
+        <img class="logo" src="{{logoDataUri}}" alt="{{organization.legalName}}">
       {{/if}}
       <h1>{{organization.legalName}}</h1>
       {{#if organization.commercialName}}<p>{{organization.commercialName}}</p>{{/if}}

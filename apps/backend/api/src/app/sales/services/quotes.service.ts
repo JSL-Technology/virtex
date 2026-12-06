@@ -148,8 +148,6 @@ export class QuotesService {
       .createQueryBuilder('quote')
       .leftJoinAndSelect('quote.customer', 'customer')
       .leftJoinAndSelect('quote.lines', 'lines')
-      // The relations `find` loaded eagerly, so the payload is the one the client already reads.
-      .leftJoinAndSelect('quote.owner', 'owner')
       .where('quote.organizationId = :organizationId', { organizationId });
     if (filters.status && statuses.includes(filters.status)) {
       query.andWhere('quote.status = :status', { status: filters.status });

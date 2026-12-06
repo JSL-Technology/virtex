@@ -124,12 +124,9 @@ export class InventoryService implements GoodsReceiptPort {
         }),
       );
       // Photos uploaded before the product existed are claimed in the same transaction: a product
-      // that failed to save leaves its photos unclaimed, never attached to nothing.
-      const imageUrl = await this.images.claimImages(manager, organizationId, product.id, imageIds);
-      if (imageUrl && !product.imageUrl) {
-        product.imageUrl = imageUrl;
-        product = await manager.save(product);
-      }
+      // that failed to save leaves its photos unclaimed, never attached to nothing. The first is
+      // the product's picture from then on, linked whenever it is read (`ProductPicturesPort`).
+      await this.images.claimImages(manager, organizationId, product.id, imageIds);
       // The opening stock is a movement like any other: it lands in a warehouse and on the kardex.
       if (openingStock > 0 && product.kind !== ProductKind.SERVICE) {
         ({ product } = await this.ledger.move(manager, organizationId, {

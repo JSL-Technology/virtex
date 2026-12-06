@@ -2,6 +2,7 @@
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { PlanFeaturesInterceptor } from './plan-features.interceptor';
+import { StoredPictureLinksInterceptor } from './stored-picture-links.interceptor';
 import { Module, forwardRef } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
@@ -150,6 +151,8 @@ import { KeyManagementModule } from './services/key-management.module';
     { provide: SessionSwitchPort, useExisting: AuthService },
     // Every serialised user's company carries what its plan includes (IA-01, IA-02).
     { provide: APP_INTERCEPTOR, useClass: PlanFeaturesInterceptor },
+    // Every serialised person's photo and company's logo, linked from its storage key when read.
+    { provide: APP_INTERCEPTOR, useClass: StoredPictureLinksInterceptor },
     AuthFacade,
     { provide: SessionInvalidatorPort, useExisting: SessionService },
     { provide: PasswordVerifierPort, useExisting: PasswordService },

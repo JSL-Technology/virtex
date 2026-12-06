@@ -7,6 +7,8 @@ import { ProductImage } from './entities/product-image.entity';
 import { Product } from './entities/product.entity';
 import { ProductCategory } from './entities/product-category.entity';
 import { StorageService } from '../storage/storage.service';
+import { StorageLinks } from '../storage/storage-links';
+import { PictureSubject, ProductPicturesPort } from './contracts/product-pictures.contract';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { standardSalesTaxRate } from './contracts/sellable-product.contract';
 import {
@@ -41,7 +43,7 @@ const ACCEPTED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'heif', 
  *  - **Cost.** A 12-megapixel photo is resized to the size vision models read at anyway.
  */
 @Injectable()
-export class ProductImagesService implements ProductCatalogPort {
+export class ProductImagesService implements ProductCatalogPort, ProductPicturesPort {
   private readonly logger = new Logger(ProductImagesService.name);
 
   constructor(
@@ -49,6 +51,7 @@ export class ProductImagesService implements ProductCatalogPort {
     @InjectRepository(Product) private readonly products: Repository<Product>,
     @InjectRepository(ProductCategory) private readonly categories: Repository<ProductCategory>,
     private readonly storage: StorageService,
+    private readonly links: StorageLinks,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -123,15 +126,16 @@ export class ProductImagesService implements ProductCatalogPort {
    *
    * Only images of this tenant that no product has claimed yet: an image id from another tenant is
    * invisible here, and one already on a product cannot be stolen by naming it. The first becomes
-   * the primary image and the product's display URL.
+   * the primary image, which every read of the product shows (`urlsFor`). Its URL is not copied onto
+   * the product: that copy was a presigned URL, and it died fifteen minutes later.
    */
   async claimImages(
     manager: EntityManager,
     organizationId: string,
     productId: string,
     imageIds: string[],
-  ): Promise<string | null> {
-    if (!imageIds.length) return null;
+  ): Promise<void> {
+    if (!imageIds.length) return;
     const unique = [...new Set(imageIds)];
     const images = await manager.find(ProductImage, {
       where: { organizationId, id: In(unique), productId: IsNull() },
@@ -146,26 +150,47 @@ export class ProductImagesService implements ProductCatalogPort {
       image.isPrimary = index === 0;
     }
     await manager.save(ordered);
-    return this.storage.getUrl(ordered[0].storageKey);
   }
 
   async listForProduct(
     organizationId: string,
     productId: string,
-  ): Promise<Array<{ id: string; url: string; isPrimary: boolean; width: number | null; height: number | null }>> {
+  ): Promise<Array<{ id: string; url: string | null; isPrimary: boolean; width: number | null; height: number | null }>> {
     const images = await this.images.find({
       where: { organizationId, productId },
       order: { isPrimary: 'DESC', createdAt: 'ASC' },
     });
-    return Promise.all(
-      images.map(async (image) => ({
-        id: image.id,
-        url: await this.storage.getUrl(image.storageKey),
-        isPrimary: image.isPrimary,
-        width: image.width,
-        height: image.height,
-      })),
-    );
+    const now = Date.now();
+    return images.map((image) => ({
+      id: image.id,
+      url: this.links.displayUrl(image.storageKey, null, now),
+      isPrimary: image.isPrimary,
+      width: image.width,
+      height: image.height,
+    }));
+  }
+
+  async urlsFor(
+    organizationId: string,
+    products: ReadonlyArray<PictureSubject>,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<Map<string, string | null>> {
+    const urls = new Map<string, string | null>();
+    if (products.length === 0) return urls;
+    const primaries = await manager.find(ProductImage, {
+      where: { organizationId, productId: In([...new Set(products.map((product) => product.id))]), isPrimary: true },
+      select: { id: true, productId: true, storageKey: true },
+      order: { createdAt: 'ASC' },
+    });
+    const keys = new Map<string, string>();
+    for (const image of primaries) {
+      if (image.productId && !keys.has(image.productId)) keys.set(image.productId, image.storageKey);
+    }
+    const now = Date.now();
+    for (const product of products) {
+      urls.set(product.id, this.links.displayUrl(keys.get(product.id), product.imageUrl, now));
+    }
+    return urls;
   }
 
   async catalogContext(organizationId: string): Promise<CatalogContext> {
@@ -251,22 +276,31 @@ export class ProductImagesService implements ProductCatalogPort {
       }
     }
 
-    return [...matches.values()].sort((a, b) => b.similarity - a.similarity);
+    return this.withPictures(organizationId, [...matches.values()].sort((a, b) => b.similarity - a.similarity));
   }
 
   async describeProducts(organizationId: string, ids: string[]): Promise<ProductMatch[]> {
     if (!ids.length) return [];
     const products = await this.products.find({ where: { organizationId, id: In(ids) } });
-    return products.map((product) => ({
-      id: product.id,
-      name: product.name,
-      sku: product.sku ?? null,
-      barcode: product.barcode ?? null,
-      brand: product.brand ?? null,
-      imageUrl: product.imageUrl ?? null,
-      reason: 'name',
-      similarity: 0,
-    }));
+    return this.withPictures(
+      organizationId,
+      products.map((product) => ({
+        id: product.id,
+        name: product.name,
+        sku: product.sku ?? null,
+        barcode: product.barcode ?? null,
+        brand: product.brand ?? null,
+        imageUrl: product.imageUrl ?? null,
+        reason: 'name',
+        similarity: 0,
+      })),
+    );
+  }
+
+  /** The matches with the picture each product shows, rather than only the address it was given. */
+  private async withPictures(organizationId: string, matches: ProductMatch[]): Promise<ProductMatch[]> {
+    const urls = await this.urlsFor(organizationId, matches);
+    return matches.map((match) => ({ ...match, imageUrl: urls.get(match.id) ?? null }));
   }
 
   async pricingHint(organizationId: string, categoryId: string | null): Promise<PricingHint> {

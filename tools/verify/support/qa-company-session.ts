@@ -70,17 +70,21 @@ function cookiesOf(raw: string | string[] | undefined): Record<string, string> {
   return jar;
 }
 
-/** The application, booted as `main.ts` boots it. */
 /** A provider the verifier replaces — an outbound transport with a recorded one, so nothing leaves the process. */
 export interface ProviderOverride {
   provide: unknown;
   useValue: unknown;
 }
 
+/**
+ * The application, booted as `main.ts` boots it. A boot that fails rejects, as the testing module's
+ * does: Nest's default would end the process itself, before the verifier's `finally` could release
+ * what it holds (a temporary folder, a connection), and the verifier's own catch then exits with 1.
+ */
 export async function bootApplication(overrides: ProviderOverride[] = []): Promise<NestFastifyApplication> {
   let app: NestFastifyApplication;
   if (overrides.length === 0) {
-    app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), { logger: ['error'] });
+    app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), { logger: ['error'], abortOnError: false });
   } else {
     let builder = Test.createTestingModule({ imports: [AppModule] });
     for (const override of overrides) builder = builder.overrideProvider(override.provide).useValue(override.useValue);

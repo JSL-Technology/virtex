@@ -31,7 +31,6 @@ class FakeStorage extends StorageService {
     this.objects.set(storageKey, file.buffer ?? Buffer.alloc(0));
     return {
       storageKey,
-      url: `memory://${storageKey}`,
       fileSize: file.buffer?.length ?? 0,
       mimeType: file.mimeType,
     };

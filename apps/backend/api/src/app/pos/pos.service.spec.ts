@@ -21,6 +21,12 @@ const noPriceLists = {
   breaks: async () => new Map(),
 } as never;
 
+/** No product photos: every product shows the address it was given, or none. */
+const noPictures = {
+  urlsFor: async (_org: string, products: Array<{ id: string; imageUrl?: string | null }>) =>
+    new Map(products.map((product) => [product.id, product.imageUrl ?? null])),
+} as never;
+
 describe('PosService', () => {
   const WIDGET = '11111111-1111-4111-8111-111111111111';
   const SERVICE = '22222222-2222-4222-8222-222222222222';
@@ -76,7 +82,7 @@ describe('PosService', () => {
     const posting: any = { post: jest.fn().mockResolvedValue(undefined), reverse: jest.fn().mockResolvedValue(undefined) };
     // The market's numbering. By default a market whose till hands out no authority receipt.
     const numbering: TillNumbering = overrides.numbering ?? { forCountry: jest.fn(() => ({})) };
-    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists);
+    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures);
     return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting };
   };
 
@@ -485,7 +491,7 @@ describe('PosService — reports and voids', () => {
     const inventory: any = { increaseStock: jest.fn().mockResolvedValue(undefined) };
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
-    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists);
+    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures);
     return { service, inventory, manager, posting };
   };
 

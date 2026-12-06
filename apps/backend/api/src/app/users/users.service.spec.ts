@@ -18,7 +18,7 @@ import { SessionService } from '../auth/services/session.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { MembershipService } from '../organizations/services/membership.service';
 import { AuditTrailService } from '../audit/audit.service';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, Logger } from '@nestjs/common';
 import { expectLocalizedError } from '../i18n/testing/expect-localized-error';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
 import { UserStatus } from './entities/user.entity/user.entity';
@@ -508,6 +508,53 @@ describe('UsersService', () => {
       userRepositoryMock.findOne.mockResolvedValue({ id: 'u-1', email: 'ana@a.test', status: UserStatus.ACTIVE, roles: [] });
       await expect(service.resendInvitation('u-1', 'org-a', actor)).rejects.toMatchObject({ messageKey: 'users.invitation_not_pending' });
       expect(mailMock.sendUserInvitation).not.toHaveBeenCalled();
+    });
+  });
+  /**
+   * A new photo: the row names its key, and the caller learns which object it replaced. The upload
+   * deletes its own object when this fails, so this fails only when nothing was written.
+   */
+  describe('replaceAvatar', () => {
+    const KEY = 'avatars/u1/1780000000000-00112233445566778899aabbccddeeff.png';
+    const OLD = 'avatars/u1/1770000000000-00112233445566778899aabbccddeeff.jpg';
+    let tx: { query: jest.Mock; update: jest.Mock };
+
+    beforeEach(() => {
+      tx = { query: jest.fn().mockResolvedValue([{ key: OLD }]), update: jest.fn().mockResolvedValue(undefined) };
+      managerMock.transaction = jest.fn((work: (manager: unknown) => unknown) => work(tx));
+    });
+
+    it('locks the row, writes the new key, drops the cached session and names the key it replaced', async () => {
+      await expect(service.replaceAvatar('u1', KEY)).resolves.toEqual({ previousKey: OLD });
+      expect(tx.query).toHaveBeenCalledWith(expect.stringContaining('FOR UPDATE'), ['u1']);
+      expect(tx.update).toHaveBeenCalledWith(User, { id: 'u1' }, { avatarStorageKey: KEY });
+      expect(userCacheServiceMock.clearUserSession).toHaveBeenCalledWith('u1');
+    });
+
+    it('names no key to delete when the row already held this one, or none', async () => {
+      tx.query.mockResolvedValueOnce([{ key: KEY }]);
+      await expect(service.replaceAvatar('u1', KEY)).resolves.toEqual({ previousKey: null });
+      tx.query.mockResolvedValueOnce([{ key: null }]);
+      await expect(service.replaceAvatar('u1', KEY)).resolves.toEqual({ previousKey: null });
+    });
+
+    it('keeps a saved photo when the cached session cannot be dropped, and says so in the log', async () => {
+      const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      userCacheServiceMock.clearUserSession.mockRejectedValueOnce(new Error('cache unreachable'));
+      try {
+        await expect(service.replaceAvatar('u1', KEY)).resolves.toEqual({ previousKey: OLD });
+        expect(tx.update).toHaveBeenCalledWith(User, { id: 'u1' }, { avatarStorageKey: KEY });
+        expect(logged).toHaveBeenCalledWith(expect.stringContaining('keeps the previous photo'), expect.anything());
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it('fails, having written nothing, for a person who does not exist', async () => {
+      tx.query.mockResolvedValueOnce([]);
+      await expect(service.replaceAvatar('nobody', KEY)).rejects.toMatchObject({ messageKey: 'users.user_id_not_found' });
+      expect(tx.update).not.toHaveBeenCalled();
+      expect(userCacheServiceMock.clearUserSession).not.toHaveBeenCalled();
     });
   });
 });

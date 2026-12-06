@@ -10,6 +10,8 @@ import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { UpdateSecuritySettingsDto } from './dto/update-security-settings.dto';
 import { OrgSettingsService } from './services/org-settings.service';
 import { CreateSubsidiaryDto, LinkSubsidiaryDto, UpdateSubsidiaryDto } from './dto/create-subsidiary.dto';
+import { SubsidiaryResponseDto } from './dto/subsidiary-response.dto';
+import type { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { plainToInstance } from 'class-transformer';
 import { StepUpGuard } from '../auth/guards/step-up.guard';
 import { StepUp } from '../auth/decorators/step-up.decorator';
@@ -207,8 +209,8 @@ export class OrganizationsController {
 
   @Get('subsidiaries')
   @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
-  async getSubsidiaries(@CurrentUser() user: AuthenticatedUser) {
-    return this.organizationsService.getSubsidiaries(user.organizationId);
+  async getSubsidiaries(@CurrentUser() user: AuthenticatedUser): Promise<SubsidiaryResponseDto[]> {
+    return subsidiaryResponse(await this.organizationsService.getSubsidiaries(user.organizationId));
   }
 
   /**
@@ -227,11 +229,9 @@ export class OrganizationsController {
   async createSubsidiary(
     @CurrentUser() user: AuthenticatedUser,
     @Body() createSubsidiaryDto: CreateSubsidiaryDto,
-  ) {
-    return this.organizationsService.createSubsidiary(
-      user.organizationId,
-      createSubsidiaryDto,
-      user.id,
+  ): Promise<SubsidiaryResponseDto> {
+    return subsidiaryResponse(
+      await this.organizationsService.createSubsidiary(user.organizationId, createSubsidiaryDto, user.id),
     );
   }
 
@@ -243,8 +243,8 @@ export class OrganizationsController {
   @UseGuards(StepUpGuard)
   @StepUp(StepUpScope.MANAGE_ROLES)
   @CheckPermissions(IsOrganizationOwnerPolicy)
-  linkSubsidiary(@CurrentUser() user: AuthenticatedUser, @Body() dto: LinkSubsidiaryDto) {
-    return this.organizationsService.linkSubsidiary(user.organizationId, dto, user.id);
+  async linkSubsidiary(@CurrentUser() user: AuthenticatedUser, @Body() dto: LinkSubsidiaryDto): Promise<SubsidiaryResponseDto> {
+    return subsidiaryResponse(await this.organizationsService.linkSubsidiary(user.organizationId, dto, user.id));
   }
 
   /** The same ownership policy and step-up as creating one: it changes the consolidation. */
@@ -252,11 +252,18 @@ export class OrganizationsController {
   @UseGuards(StepUpGuard)
   @StepUp(StepUpScope.MANAGE_ROLES)
   @CheckPermissions(IsOrganizationOwnerPolicy)
-  updateSubsidiary(
+  async updateSubsidiary(
     @CurrentUser() user: AuthenticatedUser,
     @Param('subsidiaryId', UuidParamPipe) subsidiaryId: string,
     @Body() dto: UpdateSubsidiaryDto,
-  ) {
-    return this.organizationsService.updateSubsidiary(user.organizationId, subsidiaryId, dto);
+  ): Promise<SubsidiaryResponseDto> {
+    return subsidiaryResponse(await this.organizationsService.updateSubsidiary(user.organizationId, subsidiaryId, dto));
   }
+}
+
+/** What is sent about the group's structure: the link and who the company is (`SubsidiaryResponseDto`). */
+function subsidiaryResponse(links: OrganizationSubsidiary[]): SubsidiaryResponseDto[];
+function subsidiaryResponse(link: OrganizationSubsidiary): SubsidiaryResponseDto;
+function subsidiaryResponse(value: OrganizationSubsidiary | OrganizationSubsidiary[]): SubsidiaryResponseDto | SubsidiaryResponseDto[] {
+  return plainToInstance(SubsidiaryResponseDto, value, { excludeExtraneousValues: true });
 }

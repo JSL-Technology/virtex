@@ -57,7 +57,7 @@
       "consumers": {
         "@fastify/static": {
           "install": "runtime",
-          "use": "Globs its root once, when the API registers it: @nestjs/serve-static registers it with wildcard: false for the ServeStaticModule of app.module.ts, and it then calls glob('**/**', { cwd: <the API's public directory>, follow, nodir, dot, ignore: globIgnore }); the API never sets globIgnore, and nothing passes a signal."
+          "use": "Calls glob only when it is registered with wildcard: false, to list its root once. The API registers it in one place: SwaggerModule.setup in main.ts, in development and test only, which passes { root, prefix, decorateReply: false } and so keeps the default wildcard: true — a single catch-all route that sends files by path, no glob. (@nestjs/serve-static, which registered it with wildcard: false to publish the API's public/ directory, is gone with that directory: PLT-STO-04.)"
         },
         "@nestjs-modules/mailer": {
           "install": "runtime",

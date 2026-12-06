@@ -1,5 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import { UserResponseDto } from './user-response.dto';
+import { OrganizationResponseDto, UserResponseDto } from './user-response.dto';
 
 /**
  * H3 FIX (contract test): the user payload returned to clients must never carry secret or
@@ -102,8 +102,10 @@ describe('UserResponseDto serialization contract', () => {
   });
 
   it('strips secrets from the nested organization object', () => {
-    const result = serialize() as unknown as { organization: Record<string, unknown> };
-    expect(Object.keys(result.organization).sort()).toEqual(
+    const result = serialize() as unknown as { organization: OrganizationResponseDto };
+    // What is sent is what `toJSON` gives: the instance also carries the logo's storage key, for
+    // the edge to turn into a link (`StoredPictureLinksInterceptor`), and that key is never sent.
+    expect(Object.keys(result.organization.toJSON()).sort()).toEqual(
       [
         'id',
         'legalName',
@@ -133,6 +135,30 @@ describe('UserResponseDto serialization contract', () => {
         'modules',
       ].sort(),
     );
+  });
+
+  it('carries the storage keys of the photo and the logo for their links, and never sends them', () => {
+    const avatarKey = 'avatars/user-uuid/1780000000000-00112233445566778899aabbccddeeff.png';
+    const logoKey = 'logos/org-uuid/1780000000000-0123456789abcdef0123456789abcdef.png';
+    const result = plainToInstance(
+      UserResponseDto,
+      {
+        ...dirtyUser,
+        avatarStorageKey: avatarKey,
+        organization: { ...dirtyUser.organization, logoStorageKey: logoKey },
+        organizations: [{ ...dirtyUser.organization, logoStorageKey: logoKey }],
+      },
+      { excludeExtraneousValues: true },
+    );
+
+    expect(result.avatarStorageKey).toBe(avatarKey);
+    expect(result.organization?.logoStorageKey).toBe(logoKey);
+    expect(Object.keys(result.toJSON())).not.toContain('avatarStorageKey');
+    expect(Object.keys(result.organization?.toJSON() ?? {})).not.toContain('logoStorageKey');
+    const sent = JSON.stringify(result);
+    expect(sent).not.toContain('StorageKey');
+    expect(sent).not.toContain(avatarKey);
+    expect(sent).not.toContain(logoKey);
   });
 
   it('never exposes billing identifiers on the organization', () => {

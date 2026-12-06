@@ -22,6 +22,9 @@ import {
   withNumberSymbols,
 } from '@virtex/shared/types';
 import { I18nService } from '../../i18n/i18n.service';
+import { StorageService } from '../../storage/storage.service';
+import { readStoredObject } from '../../storage/read-object';
+import { displayTypeOf } from '../../storage/display-types';
 import {
   divisionName,
   findIdentityDocumentSpec,
@@ -112,7 +115,13 @@ export class InvoiceRendererService implements OnModuleDestroy {
   private active = 0;
   private static readonly MAX_CONCURRENT_RENDERS = 4;
 
-  constructor(private readonly i18n: I18nService) {}
+  /** A logo is at most 2 MB when uploaded (`BrandingController`); anything larger is not one of ours. */
+  private static readonly MAX_LOGO_BYTES = 2 * 1024 * 1024;
+
+  constructor(
+    private readonly i18n: I18nService,
+    private readonly storage: StorageService,
+  ) {}
 
   /**
    * The language a document is written in and the locale its figures follow.
@@ -201,7 +210,10 @@ export class InvoiceRendererService implements OnModuleDestroy {
     const { invoice, organization, submission } = context;
     const house = normaliseRegionalFormat(context.regionalFormat);
 
-    const qrDataUri = submission?.verificationUrl ? await this.qrDataUri(submission.verificationUrl) : null;
+    const [qrDataUri, logoDataUri] = await Promise.all([
+      submission?.verificationUrl ? this.qrDataUri(submission.verificationUrl) : Promise.resolve(null),
+      this.logoDataUri(organization),
+    ]);
     const decimals = minorUnitsFor(invoice.currencyCode);
 
     /*
@@ -249,6 +261,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
 
     return template({
       organization,
+      logoDataUri,
       // The province's name, not the code the address stores (QA D01).
       organizationState:
         divisionName(organization.country, organization.state) ?? organization.state ?? null,
@@ -354,6 +367,28 @@ export class InvoiceRendererService implements OnModuleDestroy {
 
     this.template = handlebars.compile(source);
     return this.template;
+  }
+
+  /**
+   * The company's logo, inlined in the document, or null.
+   *
+   * Inlined because the document must carry it: the template used to point at the URL stored with
+   * the company, which on S3 stopped working fifteen minutes after the upload and with the local
+   * driver was relative to nothing the renderer could load — so every invoice printed without its
+   * logo. Read from storage the way the QR is drawn, so the page needs no network at all. A logo
+   * that cannot be read leaves the document without it; it never stops the document.
+   */
+  private async logoDataUri(organization: Organization): Promise<string | null> {
+    const key = organization.logoStorageKey;
+    const type = key ? displayTypeOf(key) : null;
+    if (!key || !type) return null;
+    try {
+      const bytes = await readStoredObject(this.storage, key, InvoiceRendererService.MAX_LOGO_BYTES);
+      return `data:${type};base64,${bytes.toString('base64')}`;
+    } catch (error) {
+      this.logger.warn(`The logo of ${organization.id} could not be read; the document prints without it: ${(error as Error).message}`);
+      return null;
+    }
   }
 
   private async qrDataUri(url: string): Promise<string | null> {

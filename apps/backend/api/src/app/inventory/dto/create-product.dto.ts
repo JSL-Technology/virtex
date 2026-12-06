@@ -79,8 +79,16 @@ export class CreateProductDto {
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   reorderLevel?: number;
 
+  /**
+   * An address the product's picture already has — typed in, or found in a barcode database. An
+   * https address: a page shows it as an image, and anything else would load over plain http or
+   * not be a picture at all. An uploaded photo is not given here: it is `imageIds`, and it is
+   * linked on every read.
+   */
   @IsString()
   @IsOptional()
+  @MaxLength(2048, { message: 'validation.constraints.max_length|{"max":2048}' })
+  @Matches(/^https:\/\/[^\s]+$/, { message: 'validation.https_url_required' })
   imageUrl?: string;
 
   @IsEnum(ProductStatus)

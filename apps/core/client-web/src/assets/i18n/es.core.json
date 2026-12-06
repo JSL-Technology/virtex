@@ -1145,7 +1145,6 @@
   "validation.step_up.verification_code_not_valid": "El código de verificación no es válido.",
   "validation.switch_organization.organization_identifier_not_valid": "El identificador de la organización no es válido.",
   "validation.update_account.reason_change_required": "Se requiere una razón para la modificación.",
-  "validation.update_profile.avatar_url_must_valid_https_address": "La URL del avatar debe ser una dirección HTTPS válida.",
   "validation.update_profile.phone_number_must_be_in_e_164_format": "El número debe estar en formato internacional E.164 (por ejemplo, +18095551234).",
   "validation.upload_statement.closing_balance_must_number": "El saldo final debe ser un número.",
   "validation.upload_statement.end_date_must_valid_date": "La fecha de fin debe ser una fecha válida.",

@@ -58,8 +58,11 @@ tmp-*.cjs
 # Redis snapshot written into the working tree by a local redis-server
 dump.rdb
 
-# Tenant-uploaded files are runtime artifacts, not source. The API writes them under
-# public/uploads at request time; they must never be committed into the repository.
+# Tenant-uploaded files are runtime artifacts, not source, and must never be committed. The local
+# storage driver (development and tests only) writes them to STORAGE_LOCAL_DIR, `tmp/storage` by
+# default, which `tmp` above already ignores. They used to go to apps/backend/api/public/uploads —
+# where a QA upload was once committed — and that folder stays ignored for checkouts that still
+# hold files there.
 apps/backend/api/public/uploads/
 
 # Python (apps/ai-engine)

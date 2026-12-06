@@ -202,10 +202,24 @@ export const envValidation = Joi.object({
   INBOUND_MAIL_DOMAIN: Joi.string().hostname().allow('').optional(),
   INBOUND_MAIL_WEBHOOK_SECRET: Joi.string().min(32).allow('').optional(),
   /**
-   * The API's public origin (https://api.example.com), as MCP agents reach it: the OAuth issuer and
-   * the resource they are authorised for. Unset, it is taken from each request's host.
+   * Where the API is reached from outside, with its prefix: `https://api.example.com/api/v1`.
+   *
+   * Everything the API hands out that must come back to it is built from this: the SSO and step-up
+   * redirect URIs registered at each identity provider (docs/DEPLOYMENT.md), the OAuth issuer and
+   * resource of the MCP endpoint (which take its origin), and the signed links to stored files that
+   * a browser fetches (`StorageLinks`).
+   *
+   * It was optional, and each reader supplied its own fallback: the SSO services
+   * `http://localhost:3000/api/v1` — so a deployment that forgot it registered localhost callbacks
+   * with its identity providers — and the MCP endpoint the request's own host. Outside development it
+   * is now required, and https: a link to a stored file is a credential for that file for as long
+   * as it lasts, and it must not travel in the clear.
    */
-  API_PUBLIC_URL: Joi.string().uri({ scheme: ['https', 'http'] }).allow('').optional(),
+  API_PUBLIC_URL: Joi.when('NODE_ENV', {
+    is: DEV_LIKE,
+    then: Joi.string().empty('').uri({ scheme: ['https', 'http'] }).default('http://localhost:3000/api/v1'),
+    otherwise: Joi.string().uri({ scheme: ['https'] }).required(),
+  }),
   AI_MODEL_VISION: Joi.string().default('claude-opus-5-5'),
   AI_MODEL_NARRATIVE: Joi.string().default('claude-opus-5-5'),
   AI_MODEL_DEEP_ANALYSIS: Joi.string().default('claude-fable-5-1'),
@@ -548,17 +562,52 @@ export const envValidation = Joi.object({
     .optional(),
 
   /**
-   * Object storage. Required only when the S3 driver is actually selected.
+   * Where the files people upload are kept: attachments, supplier bills, audit evidence, the
+   * document repository, received mail, photos and logos.
    *
-   * `StorageModule` picks `LocalStorageStrategy` unless `STORAGE_DRIVER === 's3'`, so demanding
-   * these four credentials unconditionally demanded them for a driver that is not in use. It was
-   * the single largest reason a developer could not start the API.
+   * `local` writes them to this process's own disk and exists for development and tests. It used to
+   * be the default everywhere, production included (PLT-STO-01): a deployment with two replicas, or
+   * one container recreated by a deploy, lost or could not find what had been uploaded, without an
+   * error until somebody asked for the file. Outside development the only driver is `s3`, and it is
+   * the default there, so the bucket and region below are what a deployment must supply.
    */
-  STORAGE_DRIVER: Joi.string().valid('local', 's3').default('local'),
+  STORAGE_DRIVER: Joi.when('NODE_ENV', {
+    is: DEV_LIKE,
+    then: Joi.string().valid('local', 's3').default('local'),
+    otherwise: Joi.string().valid('s3').default('s3').messages({
+      'any.only':
+        'STORAGE_DRIVER must be "s3" outside development and test (got "{{#value}}"). The local driver keeps ' +
+        "uploaded files on one container's disk: another replica cannot read them and a redeploy deletes them.",
+    }),
+  }),
+  /**
+   * The local driver's directory, relative to the working directory unless absolute. Outside the
+   * source tree's `public/` folder on purpose (PLT-STO-04): nothing serves it, and every file in it
+   * is reached through `StorageService`, the API's checks and a signed link.
+   */
+  STORAGE_LOCAL_DIR: Joi.string().default('tmp/storage'),
+  /**
+   * How long a link to a stored file works, at least: twice as long at most, because links are cut
+   * on fixed windows so that the same file keeps the same link (and the browser's cached copy) for a
+   * whole window. Six hours by default; between five minutes and twelve hours.
+   */
+  STORAGE_LINK_TTL_SECONDS: Joi.number().integer().min(300).max(43_200).default(21_600),
   AWS_S3_BUCKET_NAME: requiredForS3(),
   AWS_REGION: requiredForS3(),
-  AWS_ACCESS_KEY_ID: requiredForS3(),
-  AWS_SECRET_ACCESS_KEY: requiredForS3(),
+  /**
+   * Static S3 keys, as a pair or not at all. Without them the SDK's own chain supplies credentials —
+   * the role of the task or the instance, or a web identity — which is what a deployment on AWS
+   * should use: nothing long-lived to store, leak or rotate by hand. They used to be required, so
+   * the only way to run on S3 was with a permanent access key in the environment.
+   */
+  AWS_ACCESS_KEY_ID: Joi.string().optional(),
+  AWS_SECRET_ACCESS_KEY: Joi.when('AWS_ACCESS_KEY_ID', {
+    is: Joi.exist(),
+    then: Joi.string().required(),
+    otherwise: Joi.forbidden().messages({
+      'any.unknown': 'AWS_SECRET_ACCESS_KEY is set without AWS_ACCESS_KEY_ID: set both, or neither to use the role of the task.',
+    }),
+  }),
 
   // Billing. `stripeProvider` returns null without a key and `ensureStripe()` answers 503, so a
   // local run works with billing disabled instead of not running at all.

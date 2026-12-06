@@ -19,6 +19,7 @@ import { BadRequestError } from '../i18n/localized.exception';
 import { ProductImagesService } from './product-images.service';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { InventoryService } from './inventory.service';
+import { Product } from './entities/product.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -85,8 +86,9 @@ export class InventoryController {
 
   @Post()
   @HasPermission(PERMISSIONS.PRODUCTS_CREATE)
-  create(@Body() createProductDto: CreateProductDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.inventoryService.create(createProductDto, user.organizationId, user.id);
+  async create(@Body() createProductDto: CreateProductDto, @CurrentUser() user: AuthenticatedUser) {
+    const product = await this.inventoryService.create(createProductDto, user.organizationId, user.id);
+    return (await this.withPictures(user.organizationId, [product]))[0];
   }
 
   /**
@@ -97,27 +99,30 @@ export class InventoryController {
    */
   @Get()
   @HasPermission(PERMISSIONS.PRODUCTS_VIEW)
-  findAll(
+  async findAll(
     @CurrentUser() user: AuthenticatedUser,
     @Query('search') search?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.inventoryService.findAll(user.organizationId, {
+    const products = await this.inventoryService.findAll(user.organizationId, {
       search,
       limit: clampLimit(limit),
     });
+    return this.withPictures(user.organizationId, products);
   }
 
   @Get(':id')
   @HasPermission(PERMISSIONS.PRODUCTS_VIEW)
-  findOne(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.inventoryService.findOne(id, user.organizationId);
+  async findOne(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    const product = await this.inventoryService.findOne(id, user.organizationId);
+    return (await this.withPictures(user.organizationId, [product]))[0];
   }
 
   @Patch(':id')
   @HasPermission(PERMISSIONS.PRODUCTS_EDIT)
-  update(@Param('id', UuidParamPipe) id: string, @Body() updateProductDto: UpdateProductDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.inventoryService.update(id, updateProductDto, user.organizationId, user.id);
+  async update(@Param('id', UuidParamPipe) id: string, @Body() updateProductDto: UpdateProductDto, @CurrentUser() user: AuthenticatedUser) {
+    const product = await this.inventoryService.update(id, updateProductDto, user.organizationId, user.id);
+    return (await this.withPictures(user.organizationId, [product]))[0];
   }
 
   @Get(':id/dependents')
@@ -130,5 +135,18 @@ export class InventoryController {
   @HasPermission(PERMISSIONS.PRODUCTS_DELETE)
   remove(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.inventoryService.remove(id, user.organizationId, user.id);
+  }
+
+  /**
+   * The products as the API shows them: `imageUrl` is the picture each one shows — its first
+   * photo, linked for a few hours, or else the address it was given — where the column holds only
+   * the latter. A copy of the entity, so a link never sits on an instance that could be saved.
+   */
+  private async withPictures(
+    organizationId: string,
+    products: Product[],
+  ): Promise<Array<Omit<Product, 'imageUrl'> & { imageUrl: string | null }>> {
+    const urls = await this.images.urlsFor(organizationId, products);
+    return products.map((product) => ({ ...product, imageUrl: urls.get(product.id) ?? null }));
   }
 }

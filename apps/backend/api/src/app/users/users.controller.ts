@@ -8,6 +8,7 @@ import { extname } from 'path';
 import * as os from 'os';
 import * as fs from 'fs/promises';
 import { StorageService } from '../storage/storage.service';
+import { StorageLinks } from '../storage/storage-links';
 import { UsersService } from './users.service';
 import { InviteUserDto } from './entities/user.entity/invite-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -43,6 +44,7 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly storageService: StorageService,
+    private readonly storageLinks: StorageLinks,
     private readonly auditTrailService: AuditTrailService
   ) {}
 
@@ -213,13 +215,20 @@ export class UsersController {
       if (!file) throw new BadRequestError('users.file_required');
 
       try {
-        const stored = await this.storageService.upload(toUploadableFile(file), 'avatars');
-        const updatedUser = await this.usersService.updateProfile(
-          user.id,
-          { avatarUrl: stored.url },
-          user.organizationId,
-        );
-        return { avatarUrl: updatedUser.avatarUrl };
+        // Under the person's own prefix, and kept as a key: a URL stored here used to die with the
+        // presigned signature, fifteen minutes after the upload.
+        const stored = await this.storageService.upload(toUploadableFile(file), `avatars/${user.id}`);
+        let previousKey: string | null;
+        try {
+          ({ previousKey } = await this.usersService.replaceAvatar(user.id, stored.storageKey));
+        } catch (error) {
+          // Not recorded anywhere: nothing would ever delete it.
+          await this.storageService.delete(stored.storageKey);
+          throw error;
+        }
+        // The photo it replaces is nobody's any more.
+        if (previousKey) await this.storageService.delete(previousKey);
+        return { avatarUrl: this.storageLinks.objectUrl(stored.storageKey) };
       } finally {
         // Only ever the interceptor's own temp file: never a path that merely arrived on `file`.
         const spooled = spooledUploadPath(file);

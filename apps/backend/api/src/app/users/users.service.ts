@@ -87,7 +87,6 @@ export class UsersService extends UserProfilePort {
     'lastName',
     'phone',
     'jobTitle',
-    'avatarUrl',
     'preferredLanguage',
   ] as const;
 
@@ -122,6 +121,38 @@ export class UsersService extends UserProfilePort {
     // `findOne` loaded the roles filtered to this tenant; a plain `save` would have synchronised
     // that filtered list and deleted the person's roles everywhere else. See `identity-writes.ts`.
     return saveIdentity(this.userRepository.manager, user);
+  }
+
+  /**
+   * Make `storageKey` the person's photo, and say which object it replaces, so the caller can
+   * delete that one once this has committed.
+   *
+   * One column, written with an UPDATE rather than through `saveIdentity`: nothing else of the
+   * identity changes. The row is locked while it is read and written, so of two uploads racing,
+   * the second sees the first's key as the one it replaces — no photo is orphaned and none that is
+   * current is deleted.
+   *
+   * It throws only when nothing was written: the caller deletes the uploaded object on a failure,
+   * so a failure after the commit would delete the photo the row now names.
+   */
+  async replaceAvatar(id: string, storageKey: string): Promise<{ previousKey: string | null }> {
+    const previousKey = await this.userRepository.manager.transaction(async (manager) => {
+      const rows: Array<{ key: string | null }> = await manager.query(
+        `SELECT "avatar_storage_key" AS "key" FROM "users" WHERE "id" = $1 FOR UPDATE`,
+        [id],
+      );
+      if (rows.length === 0) throw new NotFoundError('users.user_id_not_found', { id });
+      await manager.update(User, { id }, { avatarStorageKey: storageKey });
+      return rows[0].key;
+    });
+    // The cached session carries the person, photo included. Dropping it is not part of the change:
+    // the photo is saved, and a cache that cannot be reached shows the previous one until it expires.
+    try {
+      await this.userCacheService.clearUserSession(id);
+    } catch (error) {
+      this.logger.error(`The cached session of user ${id} keeps the previous photo: ${(error as Error).message}`, (error as Error).stack);
+    }
+    return { previousKey: previousKey && previousKey !== storageKey ? previousKey : null };
   }
 
   // NOTE: the secure two-step email-change flow (requestEmailChange + confirmEmailChange)

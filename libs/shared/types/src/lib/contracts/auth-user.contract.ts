@@ -42,10 +42,13 @@ export interface RoleContract {
 /**
  * Organization data the client is allowed to see.
  *
- * `logoUrl`, `subscriptionStatus` and `gracePeriodEnd` exist as columns on the Organization
- * entity and are read by the UI (the sidebar logo and the subscription/grace-period banner), but
- * the response DTO never exposed them — so, like `roles` on the user, they arrived as `undefined`
- * and those features silently rendered nothing.
+ * `subscriptionStatus` and `gracePeriodEnd` exist as columns on the Organization entity and are
+ * read by the UI (the subscription/grace-period banner), but the response DTO never exposed them —
+ * so, like `roles` on the user, they arrived as `undefined` and the banner silently rendered nothing.
+ *
+ * `logoUrl` is not a column: the company keeps the storage key of its logo, which never leaves the
+ * server, and `logoUrl` is a signed link made from it as each response is sent, valid for hours. A
+ * client shows it and keeps no copy of it.
  *
  * Financial identifiers (`stripeCustomerId`, `stripeSubscriptionId`) are deliberately excluded:
  * the client never needs them and they are useful to an attacker enumerating billing accounts.
@@ -171,6 +174,11 @@ export interface AuthUserContract {
   organizations: OrganizationContract[];
 
   // ---- Profile ----
+  /**
+   * The photo to show: a signed link, valid for hours, to the one this person uploaded, or else
+   * the one their identity provider gave. Never kept by a client, and never sent back: a photo
+   * changes only by uploading one.
+   */
   avatarUrl?: string | null;
   phone?: string | null;
   jobTitle?: string | null;

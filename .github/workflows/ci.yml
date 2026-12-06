@@ -638,6 +638,21 @@ jobs:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
 
+      # Pictures kept as keys and shown through signed links (PLT-STO-01..04), over the HTTP API of a
+      # QA company with the local driver in a folder of its own: no static server, a photo, a logo and
+      # a product photo each a link that opens without a session and is served inert, a forged link a
+      # 404 and an expired one a 403, a replaced object deleted, a changed logo in the session at once
+      # — and again as `virtex_app`.
+      - name: npm run verify:stored-pictures
+        if: ${{ !cancelled() }}
+        run: npm run verify:stored-pictures
+      - name: npm run verify:stored-pictures (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:stored-pictures
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
       # Group operations under the row-level policies (PLAT-02, PLAT-03): a subsidiary created and
       # entered at once, a mapping and a consolidation that read each member in its own context, a
       # person refused for a member they cannot read, an intercompany movement whose other half

@@ -222,7 +222,11 @@ export class Customer {
   @Column({ nullable: true })
   industry?: string;
 
-  @ManyToOne(() => User, { nullable: true, eager: true })
+  /**
+   * Not eager, for the reason `Quote.owner` is not: it sent the account owner's whole `users` row
+   * with every customer listed. Who owns the account travels as `accountOwnerId`.
+   */
+  @ManyToOne(() => User, { nullable: true })
   @JoinColumn({ name: 'account_owner_id' })
   accountOwner?: User;
 

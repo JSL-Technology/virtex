@@ -1,6 +1,7 @@
 
 import { ExclusiveJobsRegistrar } from './shared/scheduling/exclusive-job';
 import { REQUEST_LOG_CONTEXT, RequestLogContext, requestIdFrom } from './shared/observability/request-id';
+import { accessLogRedaction } from './shared/observability/access-log';
 
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -26,8 +27,6 @@ import { GoogleRecaptchaModule } from '@nestlab/google-recaptcha';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 import * as fs from 'fs';
-import { ServeStaticModule } from '@nestjs/serve-static';
-import { join } from 'path';
 
 
 import { CacheModule } from './cache/cache.module';
@@ -157,44 +156,9 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
               const context = (req as unknown as Record<symbol, RequestLogContext | undefined>)[REQUEST_LOG_CONTEXT];
               return context ? { organizationId: context.organizationId ?? null, userId: context.userId ?? null } : {};
             },
-            // Redact PII and secrets from HTTP access logs (OWASP Logging Cheat Sheet; CWE-532).
-            //
-            // `pino-http`'s default request serializer writes the ENTIRE header object, so this
-            // list has to name every header that can carry a credential — not only the obvious
-            // two. The `x-*` entries below are why: re-authentication used to accept the raw
-            // account password in `x-reauth-password`, which this list did not cover, so an
-            // administrator's password was written to the access log on every sensitive action.
-            // That mechanism is gone, but the headers stay listed: a redaction rule that is only
-            // correct for today's code is not a redaction rule.
-            //
-            // Response headers matter too — `set-cookie` carries the session on every login.
-            redact: {
-              paths: [
-                'req.headers.authorization',
-                'req.headers.cookie',
-                'req.headers["x-xsrf-token"]',
-                'req.headers["x-reauth-password"]',
-                'req.headers["x-otp-code"]',
-                'req.headers["x-api-key"]',
-                'req.headers["stripe-signature"]',
-                'res.headers["set-cookie"]',
-                'req.body.password',
-                'req.body.newPassword',
-                'req.body.currentPassword',
-                'req.body.confirmPassword',
-                'req.body.token',
-                'req.body.code',
-                'req.body.otpCode',
-                'req.body.recaptchaToken',
-                'req.body.emailVerificationCode',
-                'req.body.phoneVerificationCode',
-                'req.body.clientSecret',
-                'req.body.email',
-                'req.body.phone',
-                'req.body.taxId',
-              ],
-              censor: '[REDACTED]',
-            },
+            // Credentials and personal data stay out of the access log: headers and body fields by
+            // path, and the query string — a signed link to a file, an OAuth code — by serializer.
+            ...accessLogRedaction(),
           },
         };
       },
@@ -202,10 +166,6 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
 
 
     CacheModule,
-    ServeStaticModule.forRoot({
-      rootPath: join(__dirname, '..', 'public'), // Dist structure usually apps/backend/api/public
-      serveRoot: '/',
-    }),
     EventEmitterModule.forRoot(),
     ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({

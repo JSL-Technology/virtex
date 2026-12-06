@@ -28,6 +28,7 @@ import { GoodsReceiptPort } from './contracts/goods-receipt.contract';
 import { ProductImage } from './entities/product-image.entity';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
 import { ProductImagesService } from './product-images.service';
+import { ProductPicturesPort } from './contracts/product-pictures.contract';
 import { ProductCatalogPort } from './contracts/product-catalog.contract';
 import { ProductsSearchSource } from './products-search.source';
 
@@ -68,7 +69,9 @@ import { ProductsSearchSource } from './products-search.source';
     ProductImagesService,
     // Photo-assisted entry asks the catalogue through the port, not through the service.
     { provide: ProductCatalogPort, useExisting: ProductImagesService },
+    // What a product shows as its picture: the till and every product read ask the same place.
+    { provide: ProductPicturesPort, useExisting: ProductImagesService },
   ],
-  exports: [InventoryService, ProductCategoriesService, GoodsReceiptPort, StockLedgerService, ProductCatalogPort],
+  exports: [InventoryService, ProductCategoriesService, GoodsReceiptPort, StockLedgerService, ProductCatalogPort, ProductPicturesPort],
 })
 export class InventoryModule {}

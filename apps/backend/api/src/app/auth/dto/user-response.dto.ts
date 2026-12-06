@@ -32,9 +32,17 @@ export class OrganizationResponseDto implements OrganizationContract {
   @Expose()
   taxId: string | null;
 
+  /**
+   * A link to the company's logo, good for a few hours, or null. Set at the edge from
+   * `logoStorageKey` (`StoredPictureLinksInterceptor`): the row keeps the key, never a URL.
+   */
   @ApiPropertyOptional()
   @Expose()
   logoUrl: string | null;
+
+  /** The logo's storage key, carried from the entity to the edge and never sent (`toJSON`). */
+  @Expose({ toClassOnly: true })
+  logoStorageKey?: string | null;
 
   @ApiPropertyOptional()
   @Expose()
@@ -111,6 +119,11 @@ export class OrganizationResponseDto implements OrganizationContract {
 
   // NOT exposed, deliberately: stripeCustomerId / stripeSubscriptionId. The client has no use
   // for them and they are valuable to an attacker enumerating billing accounts.
+
+  /** What is sent: everything but the storage key, which is ours and only ever linked. */
+  toJSON(): Record<string, unknown> {
+    return sentWithout(this, 'logoStorageKey');
+  }
 }
 
 export class RoleResponseDto implements RoleContract {
@@ -206,9 +219,18 @@ export class UserResponseDto implements AuthUserContract {
   organizations: OrganizationResponseDto[];
 
   // ---- Profile ----
+  /**
+   * The person's photo: a link to the one they uploaded (good for a few hours, set at the edge from
+   * `avatarStorageKey` by `StoredPictureLinksInterceptor`), else the one their identity provider
+   * gave, else null.
+   */
   @ApiPropertyOptional()
   @Expose()
   avatarUrl: string | null;
+
+  /** The uploaded photo's storage key, carried from the entity to the edge and never sent (`toJSON`). */
+  @Expose({ toClassOnly: true })
+  avatarStorageKey?: string | null;
 
   @ApiPropertyOptional()
   @Expose()
@@ -279,9 +301,23 @@ export class UserResponseDto implements AuthUserContract {
   @ApiPropertyOptional()
   @Expose()
   originalUserId?: string | null;
+
+  /** What is sent: everything but the storage key, which is ours and only ever linked. */
+  toJSON(): Record<string, unknown> {
+    return sentWithout(this, 'avatarStorageKey');
+  }
 }
 
 /** An ISO 3166-1 alpha-2 code, or null: a free-text country is not a jurisdiction to format by. */
+/**
+ * A DTO as it is sent: every property but `internal` — a storage key, which the edge turns into a
+ * link and which never leaves the server. Left out rather than set to `undefined`, so what `toJSON`
+ * returns is exactly what a client may see.
+ */
+function sentWithout<T extends object>(dto: T, internal: keyof T & string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(dto).filter(([key]) => key !== internal));
+}
+
 function isoCountry(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const code = value.trim().toUpperCase();
@@ -306,4 +342,26 @@ export function serializedUsersIn(body: unknown): UserResponseDto[] {
     else if (Array.isArray(value)) for (const item of value) if (item instanceof UserResponseDto) users.push(item);
   }
   return users;
+}
+
+/**
+ * The serialised companies in a response: each serialised user's active company and the companies
+ * they belong to, and a company serialised on its own (`OrganizationProfileResponseDto` extends the
+ * header), at the top or one level down. The same depth as `serializedUsersIn`, for the same reason.
+ */
+export function serializedOrganizationsIn(body: unknown): OrganizationResponseDto[] {
+  if (body === null || typeof body !== 'object') return [];
+  const found = new Set<OrganizationResponseDto>();
+  for (const user of serializedUsersIn(body)) {
+    if (user.organization instanceof OrganizationResponseDto) found.add(user.organization);
+    for (const organization of user.organizations ?? []) {
+      if (organization instanceof OrganizationResponseDto) found.add(organization);
+    }
+  }
+  const candidates = body instanceof OrganizationResponseDto ? [body] : Array.isArray(body) ? body : Object.values(body as Record<string, unknown>);
+  for (const value of candidates) {
+    if (value instanceof OrganizationResponseDto) found.add(value);
+    else if (Array.isArray(value)) for (const item of value) if (item instanceof OrganizationResponseDto) found.add(item);
+  }
+  return [...found];
 }

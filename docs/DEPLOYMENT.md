@@ -145,6 +145,65 @@ billing portal or change their own email.
 Set `CORS_ORIGIN` and `FRONTEND_URL` to the client's origin, and `API_URL` to the API's base URL
 including the version prefix.
 
+## 4c. Stored files
+
+Everything people upload — attachments, supplier bills, audit evidence, the document repository,
+received mail, product photos, people's photos and company logos — is kept in one S3 bucket.
+Outside `development` and `test` there is no other driver: `STORAGE_DRIVER` is `s3` by default
+and any other value stops the boot, because the local driver keeps files on one container's disk,
+where another replica cannot read them and the next deploy deletes them.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `AWS_S3_BUCKET_NAME` | yes | A private bucket: Block Public Access on, no policy granting public reads, no website hosting. Only the API reads it. |
+| `AWS_REGION` | yes | The bucket's region. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | no | Leave both unset on AWS: the SDK takes the credentials of the task's or the instance's role, so there is no long-lived key to store or rotate. Both or neither; one without the other stops the boot. |
+| `API_PUBLIC_URL` | yes | The API's public **https** address as a browser reaches it, prefix included. Links to files are built on it. |
+| `STORAGE_LINK_TTL_SECONDS` | no | How long a link to a file works at least — twice that at most. 21 600 (six hours) by default; between 300 and 43 200. |
+
+The role needs exactly this on the bucket:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"], "Resource": "arn:aws:s3:::BUCKET/*" },
+    { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::BUCKET" }
+  ]
+}
+```
+
+`s3:ListBucket` is what lets S3 say that a key does not exist: without it a missing object reads as
+"access denied". The API answers a missing object with 404 and any other failure of the store —
+a permission the role lacks, S3 unreachable or throttling — with 503 `storage.temporarily_unavailable`,
+logged as an error, so a broken role shows up as an error rate rather than as files that seem to
+have been deleted.
+
+**Browsers never talk to the bucket.** A row in the database keeps the object's key, never a URL,
+and every response that shows a file — a person's photo, a logo, a product photo — carries a link
+the API signs as it answers:
+
+```
+{API_PUBLIC_URL}/storage/objects?key=<key, base64url>&expires=<unix seconds>&signature=<HMAC-SHA256>
+```
+
+- The signature uses a key derived (HKDF) from `ENCRYPTION_SECRET`. Rotating that secret
+  invalidates every link in circulation; pages get fresh ones on their next request.
+- Links are cut on fixed windows of `STORAGE_LINK_TTL_SECONDS`, so a file keeps the same link —
+  and the browser its cached copy — for a whole window.
+- The route needs no session (an `<img>` carries no token): it answers 404 for a link it did not
+  sign, 403 `storage.link_expired` for one of its own past its expiry, and serves raster images
+  inline and anything else as a download, always with `X-Content-Type-Options: nosniff` and
+  `Content-Security-Policy: default-src 'none'; sandbox`.
+- A link names one object for a bounded time: treat it as a credential. The API's own access log
+  writes it with `signature=[REDACTED]` (as it does an identity provider's `code` and `state`);
+  keep the query strings of `/storage/objects` out of the load balancer's and the CDN's logs too.
+
+Nothing serves a folder of uploaded files any more. Files uploaded by a development build before
+this change, under `apps/backend/api/public/uploads`, are not moved: the API logs at start where
+they are and how to keep them, and migration `StoredPicturesByKey1789930000000` turns the picture
+URLs saved in the database into keys, clearing — and listing by id — any it cannot attribute.
+
 ## 5. Reverse proxy
 
 Set `TRUST_PROXY` to match the deployment:
