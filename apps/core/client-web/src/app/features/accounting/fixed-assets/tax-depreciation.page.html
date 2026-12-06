@@ -12,14 +12,16 @@
     <span>{{ (exporting() ? 'fixed_assets.tax_report.exporting' : 'fixed_assets.tax_report.export') | translate }}</span>
   </button>
 
-  <div listFilters class="doc-filter">
-    <label for="td-from">{{ 'fixed_assets.tax_report.from' | translate }}</label>
-    <input id="td-from" type="month" [ngModel]="from()" (ngModelChange)="from.set($event); applyFilters()" />
-  </div>
-  <div listFilters class="doc-filter">
-    <label for="td-to">{{ 'fixed_assets.tax_report.to' | translate }}</label>
-    <input id="td-to" type="month" [ngModel]="to()" (ngModelChange)="to.set($event); applyFilters()" />
-  </div>
+  <vx-date-range
+    listFilters
+    granularity="month"
+    [required]="true"
+    fromLabelKey="fixed_assets.tax_report.from"
+    toLabelKey="fixed_assets.tax_report.to"
+    [from]="from()"
+    [to]="to()"
+    (rangeChange)="onPeriodChange($event)"
+  />
   @if (catalogue(); as tax) {
     <div listFilters class="doc-filter">
       <label for="td-category">{{ 'fixed_assets.tax_book.category' | translate }}</label>

@@ -6,7 +6,7 @@ import { LucideAngularModule, X } from 'lucide-angular';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
-import { VxDateRangeComponent } from '../../../shared/components/date';
+import { DateRangeValue, VxDateRangeComponent, orderedRange } from '../../../shared/components/date';
 import { currentStepsText, runFailureText } from '../data/workflow-labels';
 import { VX_UI } from '../../../shared/components';
 import { ListShellComponent } from '../../../shared/components/gestures';
@@ -80,7 +80,7 @@ const SEARCH_DEBOUNCE_MS = 300;
           </select>
         </label>
         <vx-date-range class="wfr__range" fromLabelKey="workflow_engine.instances.from" toLabelKey="workflow_engine.instances.to"
-          [from]="from() || null" (fromChange)="setRange($event ?? '', to())" [to]="to() || null" (toChange)="setRange(from(), $event ?? '')" />
+          [(from)]="from" [(to)]="to" (rangeChange)="onRangeChange($event)" />
         @if (hasFilters()) {
           <button type="button" class="wfr__clear" (click)="clearFilters()">
             <lucide-icon [img]="ClearIcon" [size]="14" aria-hidden="true" /> {{ 'workflow_engine.list.clear_filters' | translate }}
@@ -180,8 +180,9 @@ export class WorkflowInstancesPage {
   readonly processKey = signal('');
   readonly definitionFilter = signal('');
   readonly scope = signal<'all' | 'mine'>('all');
-  readonly from = signal('');
-  readonly to = signal('');
+  /** When the runs started, both ends optional; bound two ways with the period field. */
+  readonly from = signal<string | null>(null);
+  readonly to = signal<string | null>(null);
   readonly page = signal(1);
   readonly pageSize = signal(50);
 
@@ -217,6 +218,9 @@ export class WorkflowInstancesPage {
   }
 
   load(): void {
+    // An inverted range is reported by the field; asking the server for it would only answer
+    // «nothing matches», which reads as «there were no runs» — whichever filter asked.
+    if (!orderedRange({ from: this.from(), to: this.to() })) return;
     const seq = ++this.seq;
     this.loading.set(true);
     this.error.set(null);
@@ -272,13 +276,9 @@ export class WorkflowInstancesPage {
     this.refilter();
   }
 
-  setRange(from: string, to: string): void {
-    this.from.set(from);
-    this.to.set(to);
-    // An inverted range is reported by the control; asking the server for it would only answer
-    // «nothing matches», which reads as «there were no runs».
-    if (from && to && from > to) return;
-    this.refilter();
+  /** The period, once per change; both ends are already in `from` and `to`. */
+  onRangeChange(range: DateRangeValue): void {
+    if (orderedRange(range)) this.refilter();
   }
 
   /** A failure in the reader's language: the engine stores a catalogue key for the known ones. */
@@ -306,8 +306,8 @@ export class WorkflowInstancesPage {
     this.processKey.set('');
     this.definitionFilter.set('');
     this.scope.set('all');
-    this.from.set('');
-    this.to.set('');
+    this.from.set(null);
+    this.to.set(null);
     this.refilter();
   }
 

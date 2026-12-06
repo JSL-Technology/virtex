@@ -8,7 +8,7 @@ import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { NotificationService } from '../../../../core/services/notification';
-import { VX_DATE } from '../../../../shared/components/date';
+import { VxDateRangeComponent, orderedRange } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../../shared/validators/password.validator';
 import { UsersService } from '../../data/users.service';
@@ -87,7 +87,7 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'app-security-settings-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...VX_SELECT, ...VX_DATE, ...FORMAT_PIPES],
+  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...VX_SELECT, VxDateRangeComponent, ...FORMAT_PIPES],
   templateUrl: './security.page.html',
   styleUrls: ['./security.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -214,10 +214,9 @@ export class SecuritySettingsPage implements OnInit {
 
   loadTrail(): void {
     const filters = this.filters();
-    if (filters.from && filters.to && filters.from > filters.to) {
-      this.trailError.set(this.translate.instant('settings.security.range_invalid'));
-      return;
-    }
+    //  An inverted period has no trail. The period field already says so, on both of its dates;
+    //  the trail keeps what it showed rather than an error with a «retry» that cannot help.
+    if (!orderedRange(filters)) return;
     let params = new HttpParams().set('page', String(this.page())).set('pageSize', String(PAGE_SIZE));
     for (const [key, value] of Object.entries(filters)) {
       if (value) params = params.set(key, String(value));

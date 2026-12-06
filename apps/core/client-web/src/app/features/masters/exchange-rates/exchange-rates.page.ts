@@ -1,4 +1,3 @@
-import { VX_DATE } from '../../../shared/components/date';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -8,7 +7,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VxPagerComponent } from '../../../shared/components/pager';
-import { VxDateFieldComponent } from '../../../shared/components/date';
+import { DateRangeValue, VX_DATE, orderedRange } from '../../../shared/components/date';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -50,7 +49,6 @@ const todayIso = (): string => tenantToday();
     ListShellComponent,
     VxBadgeComponent,
     VxPagerComponent,
-    VxDateFieldComponent,
     HasPermissionDirective,
   ],
   templateUrl: './exchange-rates.page.html',
@@ -80,8 +78,9 @@ export class ExchangeRatesPage implements OnInit {
   readonly currencyFilter = signal('');
   readonly typeFilter = signal<ExchangeRateType | ''>('');
   readonly scopeFilter = signal<RateScope>('ALL');
-  readonly fromFilter = signal('');
-  readonly toFilter = signal('');
+  /** The dates the rates are listed for, both ends optional; bound two ways with the period field. */
+  readonly fromFilter = signal<string | null>(null);
+  readonly toFilter = signal<string | null>(null);
   readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
 
   readonly recording = signal(false);
@@ -138,6 +137,9 @@ export class ExchangeRatesPage implements OnInit {
   }
 
   load(): void {
+    //  An inverted period has no rates: the field says so, and the list stays as it was rather
+    //  than turning into an empty one that reads as «no rates» — whichever filter asked.
+    if (!orderedRange({ from: this.fromFilter(), to: this.toFilter() })) return;
     this.loading.set(true);
     this.error.set(null);
     this.rates
@@ -166,6 +168,11 @@ export class ExchangeRatesPage implements OnInit {
   applyFilters(): void {
     this.page.set(1);
     this.load();
+  }
+
+  /** The period, once per change; both ends are already in the two filters. */
+  onRangeChange(range: DateRangeValue): void {
+    if (orderedRange(range)) this.applyFilters();
   }
 
   goToPage(page: number): void {

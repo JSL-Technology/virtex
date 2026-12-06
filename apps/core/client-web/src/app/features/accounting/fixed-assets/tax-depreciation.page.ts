@@ -9,6 +9,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxPagerComponent } from '../../../shared/components/pager';
+import { DateRangeValue, VxDateRangeComponent, completeRange } from '../../../shared/components/date';
 import { NotificationService } from '../../../core/services/notification';
 import { CsvValue, downloadCsv, reportFilename, toCsv } from '../../../core/export/csv-export';
 import {
@@ -39,7 +40,7 @@ export function defaultTaxPeriod(today = new Date()): { from: string; to: string
 @Component({
   selector: 'app-tax-depreciation-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, LucideAngularModule, ListShellComponent, VxAmountComponent, VxPagerComponent],
+  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, LucideAngularModule, ListShellComponent, VxAmountComponent, VxPagerComponent, VxDateRangeComponent],
   templateUrl: './tax-depreciation.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,6 +100,18 @@ export class TaxDepreciationPage implements OnInit {
   applyFilters(): void {
     this.page.set(1);
     this.load();
+  }
+
+  /**
+   * The months, once per change. Both are needed and in order: a half-filled or backwards range
+   * keeps the report of the last whole one, and the field says what is missing or wrong.
+   */
+  onPeriodChange(range: DateRangeValue): void {
+    const period = completeRange(range);
+    if (!period) return;
+    this.from.set(period.from);
+    this.to.set(period.to);
+    this.applyFilters();
   }
 
   goToPage(page: number): void {

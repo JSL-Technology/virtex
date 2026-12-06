@@ -6,6 +6,7 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
+import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { NotificationService } from '../../../core/services/notification';
@@ -26,7 +27,7 @@ interface DraftLine { description: string; quantity: number | null }
 @Component({
   selector: 'app-rfqs-page',
   standalone: true,
-  imports: [FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, ListShellComponent, HasPermissionDirective, VxBadgeComponent, RouterLink],
+  imports: [FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxDateFieldComponent, ListShellComponent, HasPermissionDirective, VxBadgeComponent, RouterLink],
   templateUrl: './rfqs.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

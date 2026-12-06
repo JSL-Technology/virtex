@@ -6,6 +6,7 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
+import { VALIDITY_PRESETS, VxDateRangeComponent, completeRange } from '../../../shared/components/date';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { NotificationService } from '../../../core/services/notification';
@@ -26,7 +27,7 @@ interface DraftLine { description: string; unitPrice: number | null; taxPercent:
 @Component({
   selector: 'app-purchase-agreements-page',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, ListShellComponent, HasPermissionDirective, VxBadgeComponent],
+  imports: [FormsModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, ListShellComponent, HasPermissionDirective, VxBadgeComponent],
   templateUrl: './agreements.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,10 +46,15 @@ export class PurchaseAgreementsPage implements OnInit {
   readonly busy = signal(false);
   readonly release = signal<Record<string, number | null>>({});
 
+  /** An agreement runs for a coming month, quarter or year. */
+  protected readonly validityPresets = VALIDITY_PRESETS;
+
   readonly draft = signal<{ title: string; supplierId: string | null; validFrom: string; validTo: string; maxAmount: number | null; lines: DraftLine[] }>(this.emptyDraft());
   readonly canCreate = computed(() => {
     const d = this.draft();
-    return Boolean(d.title.trim() && d.supplierId && d.validFrom && d.validTo) && d.lines.some((l) => l.description.trim() && (l.unitPrice ?? -1) >= 0);
+    //  Both dates, in order: the field says when they are not, and an agreement is not sent backwards.
+    const validity = completeRange({ from: d.validFrom || null, to: d.validTo || null });
+    return Boolean(d.title.trim() && d.supplierId && validity) && d.lines.some((l) => l.description.trim() && (l.unitPrice ?? -1) >= 0);
   });
 
   protected readonly tone = (status: AgreementStatus): VxTone => STATUS_TONE[status];

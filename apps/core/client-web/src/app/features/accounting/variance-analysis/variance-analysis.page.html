@@ -9,14 +9,16 @@
 >
   <a listActions routerLink="/accounting/budgets" class="secondary-button">{{ 'budgets.variance.budgets' | translate }}</a>
 
-  <div listFilters class="doc-filter">
-    <label for="var-from">{{ 'budgets.variance.from' | translate }}</label>
-    <input id="var-from" type="month" [ngModel]="fromPeriod()" (ngModelChange)="fromPeriod.set($event); load()" />
-  </div>
-  <div listFilters class="doc-filter">
-    <label for="var-to">{{ 'budgets.variance.to' | translate }}</label>
-    <input id="var-to" type="month" [ngModel]="toPeriod()" (ngModelChange)="toPeriod.set($event); load()" />
-  </div>
+  <vx-date-range
+    listFilters
+    granularity="month"
+    [required]="true"
+    fromLabelKey="budgets.variance.from"
+    toLabelKey="budgets.variance.to"
+    [from]="fromPeriod()"
+    [to]="toPeriod()"
+    (rangeChange)="onPeriodChange($event)"
+  />
 
   <div listEmpty class="empty-copy">
     <p class="ls__state-title">{{ 'budgets.variance.empty_title' | translate }}</p>

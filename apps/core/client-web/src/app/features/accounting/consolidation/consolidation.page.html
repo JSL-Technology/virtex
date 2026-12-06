@@ -6,14 +6,15 @@
   [empty]="false"
   (reload)="runNow()"
 >
-  <div listFilters class="doc-filter">
-    <label for="cons-from">{{ 'consolidation.page.from' | translate }}</label>
-    <vx-date-field inputId="cons-from" [max]="to()" [ngModel]="from()" (ngModelChange)="from.set($event)" />
-  </div>
-  <div listFilters class="doc-filter">
-    <label for="cons-to">{{ 'consolidation.page.to' | translate }}</label>
-    <vx-date-field inputId="cons-to" [min]="from()" [ngModel]="to()" (ngModelChange)="to.set($event)" />
-  </div>
+  <vx-date-range
+    listFilters
+    [(from)]="from"
+    [(to)]="to"
+    [required]="true"
+    [presets]="periodPresets"
+    fromLabelKey="consolidation.page.from"
+    toLabelKey="consolidation.page.to"
+  />
   <div listFilters class="doc-filter">
     <button type="button" class="primary-button" [disabled]="running()" (click)="runNow()">
       {{ (running() ? 'consolidation.page.running' : 'consolidation.page.run') | translate }}

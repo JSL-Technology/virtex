@@ -13,8 +13,9 @@
         [to]="endDate()"
         fromLabelKey="reports.common.from"
         toLabelKey="reports.common.to"
-        (fromChange)="onStartDateChange($event ?? '')"
-        (toChange)="onEndDateChange($event ?? '')"
+        [required]="true"
+        [presets]="periodPresets"
+        (rangeChange)="onPeriodChange($event)"
       />
       <!--
         A real export.
@@ -47,7 +48,7 @@
       <div class="report-header">
         <h2>{{ 'reports.cash_flow.statement_cash_flows' | translate }}</h2>
         <p>
-          {{ data.period.startDate | vxDate: 'long' }} — {{ data.period.endDate | vxDate: 'long' }}
+          {{ data.period.startDate | vxDate: 'dateLong' }} — {{ data.period.endDate | vxDate: 'dateLong' }}
           · {{ data.ledger.name | vxName: data.ledger.nameTranslations }} ({{ data.ledger.currency }})
         </p>
       </div>

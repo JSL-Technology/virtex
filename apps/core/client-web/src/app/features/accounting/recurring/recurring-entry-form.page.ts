@@ -7,7 +7,7 @@ import { Observable } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
-import { VxDateFieldComponent } from '../../../shared/components/date';
+import { VALIDITY_PRESETS, VxDateRangeComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -60,7 +60,7 @@ export function lineTotals(lines: readonly StoredEntryLine[]): { debit: number; 
     ...VX_FORM_A11Y,
     ...VX_SELECT,
     DraftShellComponent,
-    VxDateFieldComponent,
+    VxDateRangeComponent,
     VxAmountComponent,
     VxDimensionTagsComponent,
     HasPermissionDirective,
@@ -88,6 +88,8 @@ export class RecurringEntryFormPage implements OnInit {
   protected readonly AddIcon = Plus;
   protected readonly RemoveIcon = Trash2;
   protected readonly frequencies = FREQUENCIES;
+  /** From today on: the end is open — an entry with no end date repeats until it is stopped. */
+  protected readonly validityPresets = VALIDITY_PRESETS;
 
   readonly form = this.fb.group({
     description: ['', [Validators.required, Validators.maxLength(500)]],

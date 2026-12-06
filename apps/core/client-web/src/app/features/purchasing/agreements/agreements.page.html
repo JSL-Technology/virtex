@@ -26,14 +26,16 @@
           [valueWith]="supplierIdOf"
         />
       </div>
-      <div class="form-field">
-        <label for="ag-from">{{ 'purchasing.agreements.valid_from' | translate }}</label>
-        <input id="ag-from" type="date" [ngModel]="draft().validFrom" (ngModelChange)="patchDraft({ validFrom: $event })" />
-      </div>
-      <div class="form-field">
-        <label for="ag-to">{{ 'purchasing.agreements.valid_to' | translate }}</label>
-        <input id="ag-to" type="date" [ngModel]="draft().validTo" (ngModelChange)="patchDraft({ validTo: $event })" />
-      </div>
+      <vx-date-range
+        labelKey="purchasing.agreements.validity"
+        fromLabelKey="purchasing.agreements.valid_from"
+        toLabelKey="purchasing.agreements.valid_to"
+        [required]="true"
+        [presets]="validityPresets"
+        [from]="draft().validFrom || null"
+        [to]="draft().validTo || null"
+        (rangeChange)="patchDraft({ validFrom: $event.from ?? '', validTo: $event.to ?? '' })"
+      />
       <div class="form-field">
         <label for="ag-max">{{ 'purchasing.agreements.max_amount' | translate }}</label>
         <input id="ag-max" type="number" min="0" step="0.01" [ngModel]="draft().maxAmount" (ngModelChange)="patchDraft({ maxAmount: $event })" />

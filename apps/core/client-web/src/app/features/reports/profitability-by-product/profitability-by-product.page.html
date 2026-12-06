@@ -22,8 +22,9 @@
         [to]="endDate()"
         fromLabelKey="reports.common.from"
         toLabelKey="reports.common.to"
-        (fromChange)="onStartDateChange($event ?? '')"
-        (toChange)="onEndDateChange($event ?? '')"
+        [required]="true"
+        [presets]="periodPresets"
+        (rangeChange)="onPeriodChange($event)"
       />
       <vx-export-language />
       <button class="secondary-button" type="button" [disabled]="!report()" (click)="exportCsv()">

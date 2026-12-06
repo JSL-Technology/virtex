@@ -39,7 +39,7 @@
         <h2>{{ 'reports.balance_sheet.balance_general' | translate }}</h2>
         <p>
           {{ 'reports.balance_sheet.as_of' | translate }}
-          {{ data.asOfDate | vxDate: 'long' }} — {{ data.ledger.name | vxName: data.ledger.nameTranslations }} ({{ data.ledger.currency }})
+          {{ data.asOfDate | vxDate: 'dateLong' }} — {{ data.ledger.name | vxName: data.ledger.nameTranslations }} ({{ data.ledger.currency }})
         </p>
       </div>
 

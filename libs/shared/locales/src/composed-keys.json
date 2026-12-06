@@ -1436,6 +1436,33 @@
       "VENDOR_BILL",
       "JOURNAL_ENTRY"
     ],
+    "shared.date_range.day_count": [
+      "one",
+      "other"
+    ],
+    "shared.date_range.month_count": [
+      "one",
+      "other"
+    ],
+    "shared.date_range.preset": [
+      "today",
+      "yesterday",
+      "this_week",
+      "last_week",
+      "last_7_days",
+      "last_30_days",
+      "this_month",
+      "last_month",
+      "next_month",
+      "this_quarter",
+      "last_quarter",
+      "next_quarter",
+      "this_year",
+      "last_year",
+      "next_year",
+      "year_to_date",
+      "last_12_months"
+    ],
     "transition.line_count": [
       "one",
       "other"

@@ -198,6 +198,30 @@ describe('AccountFormPage', () => {
     httpMock.expectOne((r) => r.url === `${API}/chart-of-accounts` && r.method === 'GET').flush(chart);
   });
 
+  it('does not save a validity that ends before it starts: it opens the tab and names the date', async () => {
+    await build('l-bank');
+    httpMock.expectOne((r) => r.url === `${API}/chart-of-accounts/l-bank`).flush({
+      ...chart[2],
+      category: 'CURRENT_ASSET',
+      nature: 'DEBIT',
+      isActive: true,
+      fxTreatment: 'REVALUED',
+      currency: 'USD',
+      effectiveFrom: '2026-06-01',
+      effectiveTo: null,
+    });
+
+    form().get('reasonForChange')?.setValue('Cierre de la cuenta');
+    form().get('advanced.effectiveTo')?.setValue('2026-01-31');
+    component.onSave();
+
+    httpMock.expectNone((r) => r.url === `${API}/chart-of-accounts/l-bank` && r.method === 'PATCH');
+    expect(component.activeTab()).toBe('advanced');
+    expect(component.problems()).toContainEqual(
+      expect.objectContaining({ message: 'shell.problem_date_order', fieldId: 'advanced.effectiveTo' }),
+    );
+  });
+
   /**
    * A US controller of a Dominican company edits an account (books bilingual). The name field is
    * the books one — Spanish — whatever the reader's language: filled with the English name, a save

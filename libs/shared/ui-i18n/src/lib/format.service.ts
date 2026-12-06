@@ -1,4 +1,4 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, isDevMode } from '@angular/core';
 import {
   DateOrder,
   DateSeparator,
@@ -56,6 +56,8 @@ export class FormatService {
 
   private readonly numberFormatters = new Map<string, Intl.NumberFormat>();
   private readonly dateFormatters = new Map<string, Intl.DateTimeFormat>();
+  /** Unknown preset names already reported in development, so a list does not repeat it per row. */
+  private readonly reportedPresets = new Set<string>();
   private readonly relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
   private readonly pluralRules = new Map<string, Intl.PluralRules>();
 
@@ -220,12 +222,13 @@ export class FormatService {
     const dateOnly = options.dateOnly === true || isCalendarDate(value);
     const parsed = this.toDate(value, dateOnly);
     if (!parsed) return '';
+    const known = this.knownPreset(preset);
     const timeZone = dateOnly ? 'UTC' : this.store.timezone();
-    const formatter = this.dateFormatter(preset, timeZone);
-    if ((preset === 'date' || preset === 'dateTime') && this.dateOverridden()) {
-      return this.numericDate(parsed, timeZone, preset === 'dateTime');
+    const formatter = this.dateFormatter(known, timeZone);
+    if ((known === 'date' || known === 'dateTime') && this.dateOverridden()) {
+      return this.numericDate(parsed, timeZone, known === 'dateTime');
     }
-    if (preset === 'dayMonth') {
+    if (known === 'dayMonth') {
       // A day and a month as prose writes them — «30 sept.», «Sep 30» — whatever joiner the
       // locale's numeric pattern uses: CLDR gives es-DO «d-MMM», which printed «30-sept» on the
       // home page (QA U20).
@@ -361,6 +364,25 @@ export class FormatService {
     this.dateFormatters.clear();
     this.relativeFormatters.clear();
     this.pluralRules.clear();
+  }
+
+  /**
+   * The preset asked for, or `'date'` when no preset has that name.
+   *
+   * Templates are not type-checked against `DatePreset` (the client compiles without strict
+   * templates), and names from Angular's `DatePipe` vocabulary — `'medium'`, `'long'`, `'short'` —
+   * reached `Intl` as no options at all: «1/1/2026» in every locale, whatever order and separator
+   * the person had chosen in Settings, next to a period field reading «01/01/2026». The numeric
+   * date in force is the honest fallback; `date-presets.spec.ts` in the client keeps the templates
+   * from asking for a name that does not exist, and development says so once per name.
+   */
+  private knownPreset(preset: string): DatePreset {
+    if (isDatePreset(preset)) return preset;
+    if (isDevMode() && !this.reportedPresets.has(preset)) {
+      this.reportedPresets.add(preset);
+      console.error(`vxDate: «${preset}» is not a date preset (${DATE_PRESET_NAMES.join(', ')}); shown as 'date'.`);
+    }
+    return 'date';
   }
 
   /** Whether the date order or separator was chosen rather than left to the locale. */
@@ -518,6 +540,14 @@ const DATE_PRESETS: Readonly<Record<DatePreset, Intl.DateTimeFormatOptions>> = {
   // «domingo, 11 de octubre»: the day spelled out reads as a sentence; «Domingo, 11 Oct» did not.
   weekday: { weekday: 'long', day: 'numeric', month: 'long' },
 };
+
+/** Every preset `FormatService.date` knows, in the order they are declared. */
+export const DATE_PRESET_NAMES = Object.freeze(Object.keys(DATE_PRESETS)) as readonly DatePreset[];
+
+/** Whether a value names a preset `FormatService.date` knows. */
+export function isDatePreset(value: unknown): value is DatePreset {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(DATE_PRESETS, value);
+}
 
 /** Parameters that carry a quantity or an amount, by the end of their name. */
 const MEASURED_PARAM = /(quantity|available|amount|total|difference|balance|value|cost|price|limit|remaining|required|expected|counted)$/i;

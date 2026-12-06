@@ -239,14 +239,14 @@
                 <h3>{{ 'accounting.account_form.advanced_settings' | translate }}</h3>
                 <p class="section-description">{{ 'accounting.account_form.control_audit_parameters_account' | translate }}</p>
                 <div class="form-grid">
-                    <div class="form-field">
-                        <label for="effectiveFrom">{{ 'accounting.account_form.effective_from' | translate }}</label>
-                        <vx-date-field inputId="effectiveFrom" formControlName="effectiveFrom" />
-                    </div>
-                    <div class="form-field">
-                        <label for="effectiveTo">{{ 'accounting.account_form.effective_until' | translate }}</label>
-                        <vx-date-field inputId="effectiveTo" formControlName="effectiveTo" />
-                    </div>
+                    <vx-date-range
+                        fromControlName="effectiveFrom"
+                        toControlName="effectiveTo"
+                        labelKey="shared.date_range.validity"
+                        fromLabelKey="accounting.account_form.effective_from"
+                        toLabelKey="accounting.account_form.effective_until"
+                        [presets]="validityPresets"
+                    />
                 </div>
             </section>
           }

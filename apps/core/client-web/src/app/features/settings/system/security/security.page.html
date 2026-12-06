@@ -57,28 +57,14 @@
           (ngModelChange)="setFilter({ entity: $event ?? null })"
           [options]="entities()" [displayWith]="entityLabel" />
       </label>
-      <label class="sec__field" for="sec-from">
-        <span>{{ 'settings.security.filter_from' | translate }}</span>
-        <vx-date-field inputId="sec-from" [max]="filters().to" [ngModel]="filters().from" [ngModelOptions]="{ standalone: true }"
-          (ngModelChange)="setFilter({ from: $event || null })" />
-      </label>
-      <label class="sec__field" for="sec-to">
-        <span>{{ 'settings.security.filter_to' | translate }}</span>
-        <vx-date-field inputId="sec-to" [min]="filters().from" [ngModel]="filters().to" [ngModelOptions]="{ standalone: true }"
-          (ngModelChange)="setFilter({ to: $event || null })" />
-      </label>
+      <vx-date-range class="sec__range" fromLabelKey="settings.security.filter_from" toLabelKey="settings.security.filter_to"
+        [from]="filters().from" [to]="filters().to" (rangeChange)="setFilter($event)" />
     </div>
     <div class="sec__toolbar">
       <label class="sec__check sec__check--inline">
         <input type="checkbox" [checked]="filters().peopleOnly" (change)="setFilter({ peopleOnly: $any($event.target).checked })" />
         <span>{{ 'settings.security.people_only' | translate }}</span>
       </label>
-      @if (filters().from || filters().to) {
-        <!-- The native date control writes the browser's order; this says the range in the company's. -->
-        <span class="sec__range" aria-live="polite">
-          {{ 'settings.security.range_summary' | translate: { from: filters().from ? (filters().from | vxDate) : '…', to: filters().to ? (filters().to | vxDate) : '…' } }}
-        </span>
-      }
       @if (filtered()) {
         <button type="button" class="secondary-button sec__clear" (click)="clearFilters()">
           {{ 'settings.security.clear_filters' | translate }}

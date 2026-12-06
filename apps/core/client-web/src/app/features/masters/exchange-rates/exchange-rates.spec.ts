@@ -52,11 +52,16 @@ describe('ExchangeRatesPage', () => {
         provideRouter([]),
         { provide: ExchangeRatesService, useValue: rates },
         { provide: CurrenciesService, useValue: { getCurrencies: () => of([{ id: '1', code: 'USD', name: 'Dólar' }, { id: '2', code: 'DOP', name: 'Peso' }]) } },
-        { provide: LocaleStore, useValue: { currency: () => 'DOP', locale: () => 'es-DO', timezone: () => 'America/Santo_Domingo', regionalFormat: () => ({}) } },
         { provide: NotificationService, useValue: notifications },
         { provide: DialogService, useValue: { confirm: jest.fn().mockResolvedValue(true) } },
         { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['exchange_rates:manage']), hasPermissions: () => true } },
       ],
+    });
+    //  The real store, as a Dominican company: the page's fields read more of it than its currency
+    //  (the period's calendar starts on the company's today), and a partial fake breaks with each.
+    TestBed.inject(LocaleStore).setTenantContext({
+      language: 'es', locale: 'es-DO', direction: 'ltr', countryCode: 'DO', currency: 'DOP',
+      timezone: 'America/Santo_Domingo', booksLanguage: 'es', firstDayOfWeek: 0,
     });
     fixture = TestBed.createComponent(ExchangeRatesPage);
     fixture.detectChanges();

@@ -21,14 +21,14 @@
                  [resolveWith]="resolvePartner" [displayWith]="partnerName" [valueWith]="partnerValue" placeholderKey="partner_ledger.choose_supplier" />
     }
   </div>
-  <div listFilters class="doc-filter">
-    <label for="pl-from">{{ 'partner_ledger.from' | translate }}</label>
-    <vx-date-field inputId="pl-from" [max]="to()" [ngModel]="from()" (ngModelChange)="from.set($event); load()" />
-  </div>
-  <div listFilters class="doc-filter">
-    <label for="pl-to">{{ 'partner_ledger.to' | translate }}</label>
-    <vx-date-field inputId="pl-to" [min]="from()" [ngModel]="to()" (ngModelChange)="to.set($event); load()" />
-  </div>
+  <vx-date-range
+    listFilters
+    [(from)]="from"
+    [(to)]="to"
+    fromLabelKey="partner_ledger.from"
+    toLabelKey="partner_ledger.to"
+    (rangeChange)="onRangeChange($event)"
+  />
   @if (statement(); as st) {
     @if (st.currencies.length > 1) {
       <div listFilters class="doc-filter">

@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { TranslateModule, FORMAT_PIPES, VxLocalizedNamePipe, tenantToday } from '@virtex/shared/ui-i18n';
-import { VX_DATE } from '../../../shared/components/date';
+import { ACCOUNTING_PRESETS, VxDateRangeComponent, completeRange } from '../../../shared/components/date';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { NotificationService } from '../../../core/services/notification';
@@ -16,7 +15,7 @@ import { ConsolidationApiService, ConsolidatedStatements, ConsolidationRunSummar
 @Component({
   selector: 'app-consolidation-page',
   standalone: true,
-  imports: [...VX_DATE, FormsModule, ...VX_FORM_A11Y, TranslateModule, ...FORMAT_PIPES, VxLocalizedNamePipe, ListShellComponent],
+  imports: [VxDateRangeComponent, ...VX_FORM_A11Y, TranslateModule, ...FORMAT_PIPES, VxLocalizedNamePipe, ListShellComponent],
   templateUrl: './consolidation.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss', './consolidation.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,8 +24,11 @@ export class ConsolidationPage implements OnInit {
   private readonly api = inject(ConsolidationApiService);
   private readonly notifications = inject(NotificationService);
 
-  readonly from = signal(`${tenantToday().slice(0, 4)}-01-01`);
-  readonly to = signal(tenantToday());
+  /** The period consolidated: the year to date in the company's calendar until another is chosen. */
+  readonly from = signal<string | null>(`${tenantToday().slice(0, 4)}-01-01`);
+  readonly to = signal<string | null>(tenantToday());
+  /** The accounting periods offered beside the calendar. */
+  protected readonly periodPresets = ACCOUNTING_PRESETS;
   readonly result = signal<ConsolidatedStatements | null>(null);
   readonly runs = signal<ConsolidationRunSummary[]>([]);
   readonly running = signal(false);
@@ -37,13 +39,18 @@ export class ConsolidationPage implements OnInit {
   }
 
   runNow(): void {
-    if (this.from() > this.to()) {
+    const from = this.from();
+    const to = this.to();
+    if (from && to && from > to) {
       this.notifications.showError('consolidation.page.period_backwards');
       return;
     }
+    //  Half a period: the field already says which end is missing.
+    const period = completeRange({ from, to });
+    if (!period) return;
     this.running.set(true);
     this.error.set(null);
-    this.api.run(this.to(), this.from()).subscribe({
+    this.api.run(period.to, period.from).subscribe({
       next: (result) => {
         this.result.set(result);
         this.running.set(false);

@@ -41,14 +41,16 @@
       </div>
 
       <div class="form-field">
-        <label for="effectiveFrom">{{ 'masters.tax_form.effective_from' | translate }}</label>
-        <vx-date-field inputId="effectiveFrom" formControlName="effectiveFrom" />
-      </div>
-
-      <div class="form-field">
-        <label for="effectiveTo">{{ 'masters.tax_form.effective_to' | translate }}</label>
-        <vx-date-field inputId="effectiveTo" formControlName="effectiveTo" />
-        <p class="field-hint">{{ 'masters.tax_form.validity_help' | translate }}</p>
+        <vx-date-range
+          fromControlName="effectiveFrom"
+          toControlName="effectiveTo"
+          labelKey="shared.date_range.validity"
+          fromLabelKey="masters.tax_form.effective_from"
+          toLabelKey="masters.tax_form.effective_to"
+          ariaDescribedBy="tax-validity-help"
+          [presets]="validityPresets"
+        />
+        <p class="field-hint" id="tax-validity-help">{{ 'masters.tax_form.validity_help' | translate }}</p>
       </div>
     </div>
   </div>

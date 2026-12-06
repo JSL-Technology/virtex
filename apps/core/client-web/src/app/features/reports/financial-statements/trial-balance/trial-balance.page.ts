@@ -12,7 +12,7 @@ import {
 } from '../../../../core/api/financial-reporting.service';
 import { defaultPeriod } from '../report-period';
 import { VxAmountComponent } from '../../../../shared/components/amount';
-import { VxDateRangeComponent } from '../../../../shared/components/date';
+import { ACCOUNTING_PRESETS, DateRangeValue, VxDateRangeComponent, completeRange } from '../../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
 import { ExportLanguagePreference } from '../../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../../shared/components/export-language';
@@ -84,15 +84,18 @@ export class TrialBalancePage {
     });
   }
 
-  onStartDateChange(value: string): void {
-    if (!value) return;
-    this.startDate.set(value);
-    this.load();
-  }
+  /** The accounting periods offered beside the calendar; the year to date is the one it opens on. */
+  protected readonly periodPresets = ACCOUNTING_PRESETS;
 
-  onEndDateChange(value: string): void {
-    if (!value) return;
-    this.endDate.set(value);
+  /**
+   * The period chosen in the picker, once per change. Half a period or an inverted one keeps the
+   * report on the last whole period: the field is already saying what is missing or wrong.
+   */
+  onPeriodChange(range: DateRangeValue): void {
+    const period = completeRange(range);
+    if (!period) return;
+    this.startDate.set(period.from);
+    this.endDate.set(period.to);
     this.load();
   }
   /**

@@ -52,6 +52,9 @@
 
 .field-hint { color: var(--text-secondary); font-size: .75rem; }
 
+//  The validity is two dates, too wide for one 13rem column: a row of its own.
+.form-field--period { grid-column: 1 / -1; }
+
 .j-group {
   padding: 1rem 1.25rem;
   margin-bottom: 1rem;

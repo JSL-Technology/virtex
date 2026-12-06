@@ -4490,16 +4490,6 @@
     "en": "People’s actions only (hide the system’s)",
     "pt": "Somente ações de pessoas (ocultar as do sistema)"
   },
-  "settings.security.range_invalid": {
-    "es": "La fecha inicial es posterior a la final.",
-    "en": "The start date is after the end date.",
-    "pt": "A data inicial é posterior à final."
-  },
-  "settings.security.range_summary": {
-    "es": "Del {{from}} al {{to}}",
-    "en": "From {{from}} to {{to}}",
-    "pt": "De {{from}} a {{to}}"
-  },
   "settings.security.record": {
     "es": "Registro",
     "en": "Record",

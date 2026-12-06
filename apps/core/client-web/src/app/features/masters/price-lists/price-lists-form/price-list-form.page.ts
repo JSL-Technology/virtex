@@ -12,14 +12,14 @@ import { PriceListItem, PriceListStatus } from '../../../../core/models/price-li
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { VxDateFieldComponent, dateOrder } from '../../../../shared/components/date';
+import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { TranslateModule, LocaleStore, VxCurrencyNamePipe, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { CurrenciesService, Currency } from '../../../../core/api/currencies.service';
 
 @Component({
   selector: 'app-price-list-form-page',
-  imports: [VxNumberInputDirective, ReactiveFormsModule, LucideAngularModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT, VxDateFieldComponent, VxCurrencyNamePipe],
+  imports: [VxNumberInputDirective, ReactiveFormsModule, LucideAngularModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, VxCurrencyNamePipe],
   templateUrl: './price-list-form.page.html',
   styleUrls: ['./price-list-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,6 +55,8 @@ export class PriceListFormPage implements OnInit {
 
   protected readonly PlusIcon = Plus;
   protected readonly TrashIcon = Trash2;
+  /** A list is priced for a coming month, quarter or year. */
+  protected readonly validityPresets = VALIDITY_PRESETS;
 
   readonly problems = signal<DraftProblem[]>([]);
 

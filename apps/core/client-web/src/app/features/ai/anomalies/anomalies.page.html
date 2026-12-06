@@ -55,7 +55,7 @@
   @if (lastRun(); as run) {
     <p class="an-run">
       @if (run.finishedAt) {
-        {{ 'ai.anomalies.last_run' | translate: { when: (run.finishedAt | vxDate: 'medium') } }}
+        {{ 'ai.anomalies.last_run' | translate: { when: (run.finishedAt | vxDate: 'dateTime') } }}
       }
       @if (run.status === 'QUEUED' || run.status === 'RUNNING') {
         <span>{{ 'ai.anomalies.run_in_progress' | translate }}</span>

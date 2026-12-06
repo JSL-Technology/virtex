@@ -1,16 +1,14 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, ArrowUp, ArrowDown } from 'lucide-angular';
 
-import { TranslateModule, FORMAT_PIPES, accountNameOf, LocaleStore } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, accountNameOf, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
+import { DateRangeValue, VxDateRangeComponent, completeRange } from '../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { NotificationService } from '../../../core/services/notification';
 import { BudgetsService, VarianceLine, VarianceReport, isFavourable } from '../data/budgets.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-
-const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
  * Actual against budget, per account, over a run of months (audit H-16).
@@ -31,7 +29,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 @Component({
   selector: 'app-variance-analysis-page',
   standalone: true,
-  imports: [...VX_SORT, FormsModule, ...VX_FORM_A11Y, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent],
+  imports: [...VX_SORT, ...VX_FORM_A11Y, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxDateRangeComponent],
   templateUrl: './variance-analysis.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss', './variance-analysis.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,14 +62,27 @@ export class VarianceAnalysisPage implements OnInit {
   readonly currency = computed(() => this.report()?.ledger?.currency ?? null);
 
   ngOnInit(): void {
-    const now = new Date();
-    this.fromPeriod.set(this.from() ?? `${now.getFullYear()}-01`);
-    this.toPeriod.set(this.to() ?? `${now.getFullYear()}-${pad(now.getMonth() + 1)}`);
+    //  The year so far, in the company's calendar — not the browser's, nor UTC's (QA R3-M02).
+    const thisMonth = tenantToday().slice(0, 7);
+    this.fromPeriod.set(this.from() ?? `${thisMonth.slice(0, 4)}-01`);
+    this.toPeriod.set(this.to() ?? thisMonth);
+    this.load();
+  }
+
+  /**
+   * The months, once per change. Both are needed and in order: a half-filled or backwards range
+   * keeps the report of the last whole one, and the field says what is missing or wrong.
+   */
+  onPeriodChange(range: DateRangeValue): void {
+    const period = completeRange(range);
+    if (!period) return;
+    this.fromPeriod.set(period.from);
+    this.toPeriod.set(period.to);
     this.load();
   }
 
   load(): void {
-    if (!this.fromPeriod() || !this.toPeriod()) return;
+    if (!completeRange({ from: this.fromPeriod(), to: this.toPeriod() })) return;
     this.loading.set(true);
     this.error.set(null);
     this.budgets.variance(this.fromPeriod(), this.toPeriod()).subscribe({

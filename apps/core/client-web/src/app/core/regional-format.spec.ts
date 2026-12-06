@@ -60,6 +60,23 @@ describe('regional format', () => {
     expect(format.date('2026-09-14T18:30:00Z', 'time')).toMatch(/2:30/);
   });
 
+  it('shows a date asked for by a name that is not a preset as the numeric date in force, and says so once', () => {
+    // `'medium'` and `'long'` are Angular `DatePipe` names: they reached `Intl` as no options and
+    // printed «9/14/2026» whatever the person had chosen.
+    store.setTenantContext(context(null, { dateOrder: 'YMD', dateSeparator: '.' }));
+    const report = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const unknown = (name: string) => format.date('2026-09-14', name as never);
+      expect(unknown('long')).toBe('2026.09.14');
+      expect(unknown('medium')).toBe(format.date('2026-09-14', 'date'));
+      unknown('long');
+      expect(report).toHaveBeenCalledTimes(2);
+      expect(report.mock.calls[0][0]).toContain('«long»');
+    } finally {
+      report.mockRestore();
+    }
+  });
+
   it('applies a change made in this session at once, and a fresh session replaces it', () => {
     store.setTenantContext(context());
     store.setPersonalFormat({ numberFormat: 'space_comma' });

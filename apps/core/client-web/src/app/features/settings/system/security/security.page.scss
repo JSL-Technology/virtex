@@ -26,10 +26,17 @@
 
 // ── Trail ───────────────────────────────────────────────────────────────────────────────────────
 .sec__filters {
+  container: sec-filters / inline-size;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
   gap: var(--space-3);
   align-items: end;
+}
+//  The period holds two dates, so it takes two columns — but only once the grid has two: a span
+//  of two in a one-column grid would add a column the screen does not have. 25.75rem is two
+//  12.5rem columns and the 0.75rem gap (--space-3) between them.
+@container sec-filters (min-width: 25.75rem) {
+  .sec__range { grid-column: span 2; }
 }
 .sec__field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; span { @include ds.field-label; } }
 .sec__toolbar {
@@ -41,7 +48,6 @@
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border-color);
 }
-.sec__range { font-size: var(--text-sm); color: var(--content-secondary); }
 .sec__clear { margin-left: auto; }
 .sec__error {
   display: flex;

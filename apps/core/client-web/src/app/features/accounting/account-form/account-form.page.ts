@@ -32,7 +32,7 @@ import { DraftShellComponent, DraftProblem, draftProblems } from '../../../share
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxTabsComponent, VxTab } from '../../../shared/components/tabs';
-import { VxDateFieldComponent } from '../../../shared/components/date';
+import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 
@@ -48,7 +48,7 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
     LucideAngularModule,
     TranslateModule,
     DraftShellComponent,
-    ...VX_FORM_A11Y, ...VX_SELECT, VxTabsComponent, VxDateFieldComponent],
+    ...VX_FORM_A11Y, ...VX_SELECT, VxTabsComponent, VxDateRangeComponent],
   templateUrl: './account-form.page.html',
   styleUrls: ['./account-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -111,6 +111,8 @@ export class AccountFormPage implements OnInit {
   public readonly accountCategories = Object.values(AccountCategory);
   /** El tipo elegido, para ofrecer solo las categorías que lo refinan. */
   protected readonly selectedType = signal<AccountType | null>(null);
+  /** An account opens on a date and is closed on another; the periods help when both are known. */
+  protected readonly validityPresets = VALIDITY_PRESETS;
   protected readonly categoriesForType = computed<string[]>(() => {
     const type = this.selectedType();
     if (!type) return [];
@@ -247,7 +249,7 @@ export class AccountFormPage implements OnInit {
       advanced: this.fb.group({
         effectiveFrom: [tenantToday()],
         effectiveTo: [null]
-      })
+      }, { validators: dateOrder('effectiveFrom', 'effectiveTo') })
     });
   
     // Lógica para autocompletar la naturaleza

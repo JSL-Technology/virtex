@@ -36,12 +36,13 @@
       class="filter-group filter-group--range"
       [from]="startDate"
       [to]="endDate"
+      [required]="true"
+      [presets]="periodPresets"
       fromLabelKey="accounting.general_ledger.from"
       toLabelKey="accounting.general_ledger.to"
-      (fromChange)="startDate = $event ?? ''"
-      (toChange)="endDate = $event ?? ''"
+      (rangeChange)="onPeriodChange($event)"
     />
-    <button class="secondary-button" type="button" (click)="loadLedgerData()" [disabled]="loading() || !accountId()">
+    <button class="secondary-button" type="button" (click)="loadLedgerData()" [disabled]="loading() || !accountId() || !periodComplete()">
       {{ 'accounting.general_ledger.run' | translate }}
     </button>
   </div>

@@ -38,7 +38,7 @@
       }
     </select>
   </div>
-  <vx-date-range listFilters [from]="from()" (fromChange)="onFrom($event)" [to]="to()" (toChange)="onTo($event)" />
+  <vx-date-range listFilters [(from)]="from" [(to)]="to" (rangeChange)="onRangeChange($event)" />
 
   <div listEmpty class="empty-copy">
     <p class="ls__state-title">{{ 'inventory.movements.empty_title' | translate }}</p>

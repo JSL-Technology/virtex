@@ -25,7 +25,7 @@
       </div>
       <div class="form-field">
         <label for="rfq-due">{{ 'purchasing.rfqs.response_due' | translate }}</label>
-        <input id="rfq-due" type="date" [ngModel]="draft().responseDueDate" (ngModelChange)="patchDraft({ responseDueDate: $event })" />
+        <vx-date-field inputId="rfq-due" [value]="draft().responseDueDate || null" (valueChange)="patchDraft({ responseDueDate: $event ?? '' })" />
       </div>
     </div>
 
@@ -143,7 +143,7 @@
             </div>
             <div class="form-field">
               <label for="q-valid">{{ 'purchasing.rfqs.valid_until' | translate }}</label>
-              <input id="q-valid" type="date" [ngModel]="quote().validUntil" (ngModelChange)="patchQuote({ validUntil: $event })" />
+              <vx-date-field inputId="q-valid" [value]="quote().validUntil || null" (valueChange)="patchQuote({ validUntil: $event ?? '' })" />
             </div>
             <div class="form-field">
               <label for="q-lead">{{ 'purchasing.rfqs.lead_time' | translate }}</label>

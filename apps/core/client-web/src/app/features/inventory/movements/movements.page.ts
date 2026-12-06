@@ -7,7 +7,7 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VX_SELECT } from '../../../shared/components/select';
-import { VxDateRangeComponent } from '../../../shared/components/date';
+import { DateRangeValue, VxDateRangeComponent, orderedRange } from '../../../shared/components/date';
 import { NotificationService } from '../../../core/services/notification';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { Product } from '../../../core/models/product.model';
@@ -114,6 +114,9 @@ export class StockMovementsPage implements OnInit {
   }
 
   load(): void {
+    //  An inverted period matches nothing: the list stays as it was rather than turning into an
+    //  empty kardex that reads as «no movements» — whichever filter asked.
+    if (!orderedRange({ from: this.from(), to: this.to() })) return;
     this.loading.set(true);
     this.error.set(null);
     this.stock
@@ -147,14 +150,12 @@ export class StockMovementsPage implements OnInit {
     this.load();
   }
 
-  onFrom(value: string | null): void {
-    this.from.set(value || null);
-    this.applyFilters();
-  }
-
-  onTo(value: string | null): void {
-    this.to.set(value || null);
-    this.applyFilters();
+  /**
+   * The period, once per change — both ends are already in `from` and `to`, bound two ways. An
+   * inverted period is not asked for: the field says what is wrong with it.
+   */
+  onRangeChange(range: DateRangeValue): void {
+    if (orderedRange(range)) this.applyFilters();
   }
 
   goToPage(page: number): void {

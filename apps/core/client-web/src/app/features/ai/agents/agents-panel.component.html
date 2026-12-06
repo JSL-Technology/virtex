@@ -34,7 +34,7 @@
       @for (run of runs(); track run.id) {
         <li class="ag__run">
           <span class="ag__strong">{{ k('ai.agents.agent', run.agent) | translate }}</span>
-          <span class="ag__muted">{{ run.startedAt | vxDate: 'medium' }} · {{ k('ai.agents.trigger', run.trigger) | translate }} · {{ k('ai.agents.status', run.status) | translate }}</span>
+          <span class="ag__muted">{{ run.startedAt | vxDate: 'dateTime' }} · {{ k('ai.agents.trigger', run.trigger) | translate }} · {{ k('ai.agents.status', run.status) | translate }}</span>
           @if (run.proposals.length) {
             <span class="ag__proposals">
               @for (proposal of run.proposals; track proposal.id) {
@@ -63,7 +63,7 @@
       @for (item of proposals(); track item.id) {
         <li class="ag__run">
           <span>{{ item.summary }}</span>
-          <span class="ag__muted">{{ item.createdAt | vxDate: 'medium' }} · {{ k('ai.copilot.proposal_status', item.status) | translate }}</span>
+          <span class="ag__muted">{{ item.createdAt | vxDate: 'dateTime' }} · {{ k('ai.copilot.proposal_status', item.status) | translate }}</span>
           @if (item.link) {
             <a [routerLink]="item.link">{{ 'ai.agents.open' | translate }}</a>
           }
@@ -82,7 +82,7 @@
         @for (item of report.items; track item.id) {
           <li class="ag__run">
             <span>{{ k('ai.agents.verdict', item.verdict) | translate }}@if (item.comment) { · {{ item.comment }} }</span>
-            <span class="ag__muted">{{ item.createdAt | vxDate: 'medium' }}@for (tool of item.toolsUsed; track tool) { · {{ k('ai.copilot.tool', tool) | translate }} }</span>
+            <span class="ag__muted">{{ item.createdAt | vxDate: 'dateTime' }}@for (tool of item.toolsUsed; track tool) { · {{ k('ai.copilot.tool', tool) | translate }} }</span>
           </li>
         }
       </ul>

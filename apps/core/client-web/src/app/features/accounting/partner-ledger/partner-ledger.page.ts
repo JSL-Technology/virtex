@@ -1,4 +1,4 @@
-import { VX_DATE } from '../../../shared/components/date';
+import { DateRangeValue, VxDateRangeComponent, orderedRange, presetDays } from '../../../shared/components/date';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -15,7 +15,6 @@ import { Supplier } from '../../../core/models/supplier.model';
 import { PartnerKind, PartnerStatement, StatementsService, documentRoute } from '../data/statements.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
-const pad = (n: number) => String(n).padStart(2, '0');
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
 
@@ -36,7 +35,7 @@ interface Partner {
 @Component({
   selector: 'app-partner-ledger-page',
   standalone: true,
-  imports: [...VX_DATE, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent],
+  imports: [VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent],
   templateUrl: './partner-ledger.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss', './partner-ledger.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,8 +52,10 @@ export class PartnerLedgerPage implements OnInit {
 
   readonly kind = signal<PartnerKind>('customer');
   readonly partner = signal<string | null>(null);
-  readonly from = signal(`${new Date().getFullYear()}-01-01`);
-  readonly to = signal(todayIso());
+  /** The year to date in the company's calendar — the server's own default — either end may be cleared. */
+  private readonly openingPeriod = presetDays('year_to_date', todayIso());
+  readonly from = signal<string | null>(this.openingPeriod.start);
+  readonly to = signal<string | null>(this.openingPeriod.end);
   readonly currency = signal<string | null>(null);
   readonly statement = signal<PartnerStatement | null>(null);
   readonly loading = signal(false);
@@ -98,15 +99,23 @@ export class PartnerLedgerPage implements OnInit {
     this.load();
   }
 
+  /** The period, once per change; both ends are already in `from` and `to`. */
+  onRangeChange(range: DateRangeValue): void {
+    if (orderedRange(range)) this.load();
+  }
+
   load(): void {
     const partnerId = this.partner();
     if (!partnerId) {
       this.statement.set(null);
       return;
     }
+    //  An inverted period has no movements: the field says so, and the statement stays as it was
+    //  rather than turning into an empty one that reads as «nothing happened with this partner».
+    if (!orderedRange({ from: this.from(), to: this.to() })) return;
     this.loading.set(true);
     this.error.set(null);
-    this.statements.statement(this.kind(), partnerId, { from: this.from(), to: this.to(), currency: this.currency() }).subscribe({
+    this.statements.statement(this.kind(), partnerId, { from: this.from() ?? undefined, to: this.to() ?? undefined, currency: this.currency() }).subscribe({
       next: (statement) => {
         this.statement.set(statement);
         this.loading.set(false);

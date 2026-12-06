@@ -40,7 +40,7 @@ import { CopilotChart } from './copilot-api.service';
       @if (chart().data; as data) {
         <highcharts-chart class="cc__plot" [style.height.px]="height()" [options]="options()" />
         <p class="cc__meta">
-          {{ 'ai.copilot.chart.drawn_at' | translate: { date: (data.drawnAt | vxDate: 'short') } }}
+          {{ 'ai.copilot.chart.drawn_at' | translate: { date: (data.drawnAt | vxDate: 'dateTime') } }}
           @if (data.omitted > 0) {
             · {{ 'ai.copilot.chart.omitted' | translate: { count: data.omitted } }}
           }

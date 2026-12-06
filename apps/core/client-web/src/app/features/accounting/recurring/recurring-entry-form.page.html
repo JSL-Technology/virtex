@@ -42,14 +42,14 @@
             }
           </select>
         </label>
-        <label class="field" for="re-start">
-          <span>{{ 'recurring_entries.form.start_date' | translate }} *</span>
-          <vx-date-field inputId="re-start" formControlName="startDate" />
-        </label>
-        <label class="field" for="re-end">
-          <span>{{ 'recurring_entries.form.end_date' | translate }}</span>
-          <vx-date-field inputId="re-end" formControlName="endDate" />
-        </label>
+        <vx-date-range
+          fromControlName="startDate"
+          toControlName="endDate"
+          labelKey="shared.date_range.validity"
+          fromLabelKey="recurring_entries.form.start_date"
+          toLabelKey="recurring_entries.form.end_date"
+          [presets]="validityPresets"
+        />
         <label class="doc-check">
           <input type="checkbox" formControlName="isActive" />
           {{ 'recurring_entries.form.active' | translate }}

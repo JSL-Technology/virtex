@@ -34,7 +34,7 @@
   @if (worklist(); as list) {
     <p class="co__muted">
       @if (list.projectionAt) {
-        {{ 'collections.likelihood_from_projection' | translate: { when: (list.projectionAt | vxDate: 'medium') } }}
+        {{ 'collections.likelihood_from_projection' | translate: { when: (list.projectionAt | vxDate: 'dateTime') } }}
       } @else {
         {{ 'collections.likelihood_from_age' | translate }}
       }
@@ -277,7 +277,7 @@
                     @if (activity.status === 'DRAFT') {
                       <vx-badge size="sm" tone="draft">{{ 'collections.has_draft' | translate }}</vx-badge>
                     }
-                    <span class="co__muted">{{ activity.occurredAt | vxDate: 'medium' }}@if (activity.userName) { · {{ activity.userName }} } @else if (activity.scheduleStep !== null) { · {{ 'collections.by_schedule' | translate }} }</span>
+                    <span class="co__muted">{{ activity.occurredAt | vxDate: 'dateTime' }}@if (activity.userName) { · {{ activity.userName }} } @else if (activity.scheduleStep !== null) { · {{ 'collections.by_schedule' | translate }} }</span>
                   </span>
                   @if (activity.outcome) {
                     <span>{{ k('collections.outcome_option', activity.outcome) | translate }}</span>

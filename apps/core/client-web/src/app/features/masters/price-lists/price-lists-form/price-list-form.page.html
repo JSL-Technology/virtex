@@ -39,14 +39,14 @@
             </div>
         </div>
         <div class="form-grid">
-            <div class="form-field">
-                <label for="validFrom">{{ 'masters.price_lists_form.valid_from' | translate }}</label>
-                <vx-date-field inputId="validFrom" formControlName="validFrom" />
-            </div>
-            <div class="form-field">
-                <label for="validTo">{{ 'masters.price_lists_form.valid_until' | translate }}</label>
-                <vx-date-field inputId="validTo" formControlName="validTo" />
-            </div>
+            <vx-date-range
+                fromControlName="validFrom"
+                toControlName="validTo"
+                labelKey="shared.date_range.validity"
+                fromLabelKey="masters.price_lists_form.valid_from"
+                toLabelKey="masters.price_lists_form.valid_until"
+                [presets]="validityPresets"
+            />
         </div>
         <div class="form-field form-field--check">
             <label for="isDefault">

@@ -65,7 +65,7 @@
   <section class="pred-overview" [attr.aria-label]="'ai.predictions.overview' | translate">
     <p class="pred-run">
       @if (summary()?.lastSuccess; as success) {
-        {{ 'ai.predictions.last_run' | translate: { when: (success.finishedAt | vxDate: 'medium') } }}
+        {{ 'ai.predictions.last_run' | translate: { when: (success.finishedAt | vxDate: 'dateTime') } }}
         @if (medianWape() !== null) {
           · {{ 'ai.predictions.accuracy' | translate: { wape: (medianWape() | vxPercent) } }}
         }

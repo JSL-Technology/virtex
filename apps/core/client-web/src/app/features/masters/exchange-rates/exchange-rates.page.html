@@ -42,14 +42,14 @@
       <option value="SHARED">{{ 'currencies.rates.scopes.shared' | translate }}</option>
     </select>
   </div>
-  <div listFilters class="doc-filter">
-    <label for="rate-from">{{ 'currencies.rates.from_date' | translate }}</label>
-    <vx-date-field inputId="rate-from" [max]="toFilter()" [ngModel]="fromFilter()" (ngModelChange)="fromFilter.set($event); applyFilters()" />
-  </div>
-  <div listFilters class="doc-filter">
-    <label for="rate-to">{{ 'currencies.rates.to_date' | translate }}</label>
-    <vx-date-field inputId="rate-to" [min]="fromFilter()" [ngModel]="toFilter()" (ngModelChange)="toFilter.set($event); applyFilters()" />
-  </div>
+  <vx-date-range
+    listFilters
+    [(from)]="fromFilter"
+    [(to)]="toFilter"
+    fromLabelKey="currencies.rates.from_date"
+    toLabelKey="currencies.rates.to_date"
+    (rangeChange)="onRangeChange($event)"
+  />
 
   <!-- In the always-projected slot: the shell hides its default content while the list is empty,
        so «Importar» and «Registrar tasa» opened panels nobody could see, and a company with no

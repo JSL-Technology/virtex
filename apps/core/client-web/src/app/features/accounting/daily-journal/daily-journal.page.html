@@ -21,12 +21,11 @@
 
   <div listFilters class="journal-filters">
     <vx-date-range
-      [from]="from()"
-      [to]="to()"
+      [(from)]="from"
+      [(to)]="to"
       fromLabelKey="reports.common.from"
       toLabelKey="reports.common.to"
-      (fromChange)="setRange($event, to())"
-      (toChange)="setRange(from(), $event)"
+      (rangeChange)="onRangeChange($event)"
     />
     <label class="journal-filter">
       <span>{{ 'accounting.daily_journal.status' | translate }}</span>

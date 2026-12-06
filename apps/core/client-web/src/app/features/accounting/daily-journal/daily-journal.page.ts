@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { LucideAngularModule, FileDown } from 'lucide-angular';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { VxDateRangeComponent } from '../../../shared/components/date';
+import { DateRangeValue, VxDateRangeComponent, orderedRange } from '../../../shared/components/date';
 
 import { JournalEntriesApiService, JournalEntry } from '../../../core/api/journal-entries.service';
 import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
@@ -79,9 +79,12 @@ export class DailyJournalPage {
   ] as const;
   private searchTimer?: ReturnType<typeof setTimeout>;
 
-  setRange(from: string | null, to: string | null): void {
-    this.from.set(from);
-    this.to.set(to);
+  /**
+   * The period, once per change — both ends are already in `from` and `to`, bound two ways so that
+   * «clear filters» always empties the field too. An inverted period is not asked for.
+   */
+  onRangeChange(range: DateRangeValue): void {
+    if (!orderedRange(range)) return;
     this.page.set(1);
     this.load();
   }
@@ -141,6 +144,9 @@ export class DailyJournalPage {
   }
 
   load(): void {
+    //  An inverted period matches nothing: the field says so, and the list stays as it was rather
+    //  than turning into an empty page that reads as «no entries» — whichever filter asked.
+    if (!orderedRange({ from: this.from(), to: this.to() })) return;
     this.loading.set(true);
     this.failed.set(false);
 
