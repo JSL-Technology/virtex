@@ -36,6 +36,7 @@
     "verify:cron-exclusive": "node tools/verify/cron-exclusive.mjs",
     "verify:crypto": "node tools/verify/crypto-single-derivation.mjs",
     "verify:date-columns": "node tools/verify/date-columns.mjs",
+    "verify:dependency-advisories": "node tools/supply-chain/advisory-gate.mjs",
     "verify:desktop-policy": "node --test apps/desktop/src/security-policy.test.js apps/desktop/src/release-verification.test.js apps/desktop/src/app-config.test.js apps/desktop/src/updater.test.js apps/desktop/src/logger.test.js apps/desktop/build-config.test.js apps/desktop/supply-chain-policy.test.js apps/desktop/release-tooling.test.js",
     "verify:desktop-supply-chain": "node tools/desktop/audit-gate.mjs",
     "verify:ecf": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/ecf-conformance.ts",
@@ -76,9 +77,10 @@
     "verify:rls": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/rls-isolation.ts",
     "verify:rls-runtime": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/rls-runtime.ts",
     "verify:role-assignment": "node tools/verify/role-assignment.mjs",
-    "verify:security": "npm run verify:tenant-scope && npm run verify:env-gating && npm run verify:crypto && npm run verify:role-assignment && npm run verify:session-revocation && npm run verify:identity-writes && npm run verify:subscription-writes && npm run verify:step-up-coverage && npm run verify:body-dto && npm run verify:desktop-policy",
+    "verify:security": "npm run verify:tenant-scope && npm run verify:env-gating && npm run verify:crypto && npm run verify:role-assignment && npm run verify:session-revocation && npm run verify:identity-writes && npm run verify:subscription-writes && npm run verify:step-up-coverage && npm run verify:body-dto && npm run verify:desktop-policy && npm run verify:supply-chain-policy",
     "verify:session-revocation": "node tools/verify/session-revocation.mjs",
     "verify:step-up-coverage": "node tools/verify/step-up-coverage.mjs",
+    "verify:supply-chain-policy": "node --test tools/supply-chain/advisory-policy.test.cjs",
     "verify:tenancy": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/cross-tenant-membership.ts",
     "verify:tenant-scope": "node tools/verify/tenant-scope-guard.mjs",
     "verify:typescript-prose": "node tools/i18n/scan-typescript-prose.mjs --list",
@@ -318,6 +320,9 @@
     "nodemailer": "$nodemailer",
     "@nestjs/swagger": {
       "js-yaml": "5.4.1"
+    },
+    "@nestjs-modules/mailer": {
+      "glob": "^13.0.7"
     }
   }
 }

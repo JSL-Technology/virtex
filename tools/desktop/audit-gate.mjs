@@ -11,22 +11,15 @@
  *      receives no security fixes at all, whatever npm says about it).
  *   2. The application's own runtime dependencies (apps/desktop/package-lock.json — what goes into
  *      the installer) have no advisory of any severity.
- *   3. Electron itself has no advisory of any severity, and nothing the build tooling loads —
- *      electron-builder and its family, and every package they depend on, at any depth — has an
- *      advisory that is not accepted. A critical is never accepted. Any other advisory must be
- *      listed under `acceptedAdvisories`: the package, the advisories, the highest severity the
- *      acceptance covers, the scope, the reason and a review date, at most 180 days ahead for a
- *      moderate and 90 for a high; a high must also say what blocks the fix (`blockedBy`). An
- *      expired acceptance fails, and so does an advisory re-scored above what was accepted.
+ *   3. Electron itself has no advisory of any severity. No acceptance applies to it.
  *
- * Every rule judges installed copies, not package names. npm audit reports by name: `glob` is
- * "vulnerable" when any one of its copies is, so an advisory against glob 13 was charged to the
- * glob 7 that @electron/asar loads; and its `effects` lists only dependents that are themselves
- * flagged, so a vulnerable package two levels below the tooling, reached through a dependent with
- * no advisory of its own, was charged to nothing at all — a critical in cross-spawn went unseen
- * that way. Here npm answers both questions per copy: `npm query` walks the dependency edges Node
- * resolves to find the copies the tooling reaches, and `:vuln` checks each copy's own version
- * against each advisory's range. Both read the locked tree, so the answer does not depend on which
+ * The build tooling (electron-builder and everything it loads) lives in the monorepo's locked
+ * tree, and is judged with the rest of it by tools/supply-chain/advisory-gate.mjs, against the
+ * acceptances in tools/supply-chain/accepted-advisories.json: one policy and one baseline for every
+ * copy, whoever loads it. A release runs both gates.
+ *
+ * Every rule judges installed copies, not package names: `:vuln` checks each copy's own version
+ * against each advisory's range, in the locked tree, so the answer does not depend on which
  * optional, platform-specific packages this machine happened to install.
  *
  * The rules themselves live in supply-chain-policy.cjs, where they are tested without a registry
@@ -44,10 +37,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DESKTOP = join(ROOT, 'apps/desktop');
 const baseline = JSON.parse(readFileSync(join(DESKTOP, 'security-baseline.json'), 'utf8'));
 const { compareVersions } = require(join(DESKTOP, 'src/release-verification.js'));
-const { buildToolingSelector, judgeBuildTooling, judgeInstaller } = require('./supply-chain-policy.cjs');
+const { judgeElectron, judgeInstaller } = require('./supply-chain-policy.cjs');
 
 const failures = [];
-const notes = [];
 const firstLine = (error) => error.message.split('\n')[0];
 
 // ── 1. Electron version ───────────────────────────────────────────────────────────────────────────
@@ -85,24 +77,17 @@ try {
   failures.push(`could not read the installer's advisories (${firstLine(error)})`);
 }
 
-// ── 3. Electron and the build tooling ─────────────────────────────────────────────────────────────
+// ── 3. Electron itself ────────────────────────────────────────────────────────────────────────────
 try {
-  const verdict = judgeBuildTooling({
-    acceptedAdvisories: baseline.acceptedAdvisories,
-    buildCopies: new Set(query(buildToolingSelector(), ROOT).map((copy) => copy.location)),
-    vulnerable: query(':vuln', ROOT),
-  });
-  failures.push(...verdict.failures);
-  notes.push(...verdict.notes);
+  failures.push(...judgeElectron(query('[name=electron]:vuln', ROOT)));
 } catch (error) {
-  failures.push(`could not read the build tooling's advisories (${firstLine(error)})`);
+  failures.push(`could not read Electron's advisories (${firstLine(error)})`);
 }
 
-for (const note of notes) console.log(`· ${note}`);
 if (failures.length) {
   for (const failure of failures) console.error(`✗ ${failure}`);
   process.exit(1);
 }
 console.log(
-  `✓ desktop supply chain: electron ${installed} (baseline ${baseline.minimumElectron}), installer runtime dependencies clean, build tooling clean or accepted`,
+  `✓ desktop supply chain: electron ${installed} (baseline ${baseline.minimumElectron}) has no advisory, installer runtime dependencies clean; the build tooling is judged by verify:dependency-advisories`,
 );

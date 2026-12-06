@@ -31,8 +31,9 @@ parte de la evidencia del programa de cumplimiento.
 ## Estado en el código
 
 FORCE RLS, rol sin privilegios, MFA, WebAuthn, step-up, revocación, CSRF de host, cifrado de campos,
-auditoría solo inserción, CodeQL y la puerta `verify:security`. Faltan KMS, SIEM, SAST/SCA con umbral,
-DAST, pruebas de penetración y el programa de cumplimiento.
+auditoría solo inserción, CodeQL, la puerta `verify:security` y el SCA de npm con umbral
+(`verify:dependency-advisories`). Faltan KMS, SIEM, SAST con umbral, SCA de Python, DAST, pruebas de
+penetración y el programa de cumplimiento.
 
 ## Cómo se verifica
 

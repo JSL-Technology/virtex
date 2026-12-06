@@ -38,7 +38,7 @@
     "test": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --test apps/desktop/src/security-policy.test.js apps/desktop/src/release-verification.test.js apps/desktop/src/app-config.test.js apps/desktop/src/updater.test.js apps/desktop/src/logger.test.js apps/desktop/build-config.test.js apps/desktop/release-tooling.test.js"
+        "command": "node --test apps/desktop/src/security-policy.test.js apps/desktop/src/release-verification.test.js apps/desktop/src/app-config.test.js apps/desktop/src/updater.test.js apps/desktop/src/logger.test.js apps/desktop/build-config.test.js apps/desktop/supply-chain-policy.test.js apps/desktop/release-tooling.test.js"
       }
     },
     "audit": {

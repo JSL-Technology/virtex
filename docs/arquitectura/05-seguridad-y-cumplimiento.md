@@ -57,12 +57,38 @@ servidor lo niega aunque el cliente lo pida.
   administración de plataforma. OWASP API Security Top 10 para la API pública.
 - **Vigente**: validación de entradas con DTO obligatorios (`verify:body-dto`), CSRF con cookie
   `__Host-`, cookies de host `HttpOnly`, límite de peticiones (`THROTTLE_LIMIT`), decisiones de
-  seguridad que no dependen de `NODE_ENV` (`verify:env-gating`), CodeQL, auditoría de la cadena de
-  suministro del escritorio (`verify:desktop-supply-chain`) y una sola puerta que agrupa diez
-  controles (`verify:security`).
-- **Por incorporar**: SAST y SCA en cada cambio con umbral de bloqueo, análisis de imágenes de
-  contenedor, DAST contra un entorno de pruebas, SBOM de cada versión y pruebas de penetración
+  seguridad que no dependen de `NODE_ENV` (`verify:env-gating`), CodeQL, SCA de las dependencias
+  npm con umbral de bloqueo (`verify:dependency-advisories`, §4.1), la cadena de suministro del
+  escritorio (`verify:desktop-supply-chain`) y una sola puerta que agrupa once controles
+  (`verify:security`).
+- **Por incorporar**: SAST con umbral de bloqueo, SCA de las dependencias Python del motor de IA,
+  análisis de imágenes de contenedor, DAST contra un entorno de pruebas, SBOM de cada versión del
+  servidor y de los clientes web (el escritorio ya lo publica) y pruebas de penetración
   independientes antes del lanzamiento y una vez al año.
+
+### 4.1 Avisos de seguridad de las dependencias
+
+`verify:dependency-advisories` juzga en CI cada copia de `package-lock.json`, a cualquier
+profundidad y la instale quien la instale (la API, los clientes web, el escritorio, la compilación
+y las herramientas de desarrollo), con los avisos de su propia versión. Juzgar por copia evita los
+dos puntos ciegos de `npm audit`: atribuir a glob 7 un aviso de glob 13, y esconder un paquete
+vulnerable detrás de dependientes sin avisos. La política está en
+`tools/supply-chain/advisory-policy.cjs` y se prueba sin red:
+
+| Caso | Regla |
+|---|---|
+| Aviso crítico | Nunca se acepta: se actualiza o se sustituye el paquete |
+| Aviso alto | Se acepta 90 días como máximo |
+| Aviso moderado o bajo | Se acepta 180 días como máximo |
+| Toda aceptación | Paquete, avisos GHSA, severidad máxima, justificación VEX, motivo, qué bloquea la corrección, fecha de revisión y cada consumidor de la copia, con si se instala en producción (`npm ci --omit=dev`) y cómo usa el paquete |
+| Consumidor no nombrado, o uno de desarrollo que pasa a instalarse en producción | Falla hasta revisar la aceptación para él |
+| Aviso re-puntuado por encima de lo aceptado, o aceptación vencida | Falla |
+| Sin acceso al registro | Falla; nunca pasa sin consultar |
+
+Las aceptaciones están en `tools/supply-chain/accepted-advisories.json`. Al 2026-12-06 no hay
+ningún crítico; quedan aceptados tar 7 (alto, solo desarrollo), glob 7, 10 y 13 y minimatch 9 y 10
+(moderados), hasta su revisión del 2027-03-01. El escritorio tiene además su propia regla, más
+estricta: Electron y lo que viaja en el instalador no admiten ningún aviso.
 
 ## 5. Operación de seguridad
 

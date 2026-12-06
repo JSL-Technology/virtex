@@ -8,7 +8,6 @@ const path = require('node:path');
 const { compareVersions } = require('./src/release-verification');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const { acceptanceProblems } = require(path.join(ROOT, 'tools', 'desktop', 'supply-chain-policy.cjs'));
 const CONFIG = path.join(__dirname, 'electron-builder.config.cjs');
 const baseline = JSON.parse(fs.readFileSync(path.join(__dirname, 'security-baseline.json'), 'utf8'));
 
@@ -137,15 +136,8 @@ test('the updater and the packager agree on the update manifest format', () => {
   assert.equal(updaterSide, builderSide);
 });
 
-test('every accepted advisory says why, what blocks a high, and until when', () => {
-  // The same rules the supply-chain gate applies (tools/desktop/supply-chain-policy.cjs), checked
-  // here without a registry so that a malformed acceptance fails with the other desktop tests.
-  const seen = new Set();
-  for (const entry of baseline.acceptedAdvisories) {
-    assert.deepEqual(acceptanceProblems(entry), [], JSON.stringify(entry.advisories));
-    for (const id of entry.advisories) {
-      assert.ok(!seen.has(id), `${id} is accepted twice`);
-      seen.add(id);
-    }
-  }
+test('the desktop baseline accepts no advisory: acceptances live in the monorepo baseline', () => {
+  // The build tooling is judged with every other copy of the locked tree, against
+  // tools/supply-chain/accepted-advisories.json. An acceptance here would be read by nothing.
+  assert.deepEqual(Object.keys(baseline).sort(), ['$comment', 'minimumElectron', 'supportedElectronMajors']);
 });

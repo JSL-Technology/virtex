@@ -5,7 +5,9 @@ name: Desktop release
 # sign or publish outside VIRTEX_DESKTOP_RELEASE=true, and only this workflow sets it).
 #
 #   prepare   the tag matches apps/desktop/package.json, the channel matches the version, every
-#             desktop test and the supply-chain gate pass
+#             desktop test passes, and so do both supply-chain gates: the desktop's own (Electron
+#             and the installer, no advisory at all) and the monorepo's (the build tooling among
+#             every other copy, only reviewed acceptances, never a critical)
 #   build     one job per OS in the protected `desktop-release` environment (required reviewers;
 #             the signing secrets exist only there). macOS: Developer ID + hardened runtime +
 #             notarisation. Windows: Azure Trusted Signing (HSM-held key). Then the job VERIFIES what
@@ -81,7 +83,9 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix apps/desktop --ignore-scripts
       - run: npm run verify:desktop-policy
+      - run: npm run verify:supply-chain-policy
       - run: npm run verify:desktop-supply-chain
+      - run: npm run verify:dependency-advisories
 
   build:
     needs: prepare

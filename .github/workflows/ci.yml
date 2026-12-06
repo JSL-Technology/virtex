@@ -263,6 +263,25 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:tenant-scope
 
+      # Every copy in package-lock.json, at any depth and whatever installs it (the API, the web
+      # clients, the build and the development tools), judged against the advisories for its own
+      # version: no critical, and every other advisory fixed or accepted in
+      # tools/supply-chain/accepted-advisories.json with its VEX justification, what blocks the
+      # fix, a review date, and every consumer that loads the copy named, with whether it installs
+      # in production. A new consumer, or one that starts installing in production, fails until the
+      # acceptance is reviewed for it. Before this gate nothing judged the API's own dependencies.
+      - name: npm run verify:dependency-advisories
+        if: ${{ !cancelled() }}
+        run: npm run verify:dependency-advisories
+
+      # The desktop shell's own supply chain: Electron at or above the security baseline, inside
+      # the supported majors and with no advisory at all, and no advisory in what the installer
+      # ships (apps/desktop/security-baseline.json). Its build tooling is judged above, with every
+      # other copy.
+      - name: npm run verify:desktop-supply-chain
+        if: ${{ !cancelled() }}
+        run: npm run verify:desktop-supply-chain
+
       # Cuatro reglas de seguridad que el proyecto ya había escrito —en comentarios— y que no
       # llegaban a todos sus sitios. Una auditoría encontró cinco de ellas contradichas por un
       # comentario que afirmaba que la unificación ya había ocurrido, que es lo peor que puede
@@ -277,14 +296,9 @@ jobs:
       #                       Eran «los únicos dos» según un comentario, y había un tercero.
       #   session-revocation  todo validador de token de sesión consulta la lista de revocación.
       #                       El WebSocket tenía copia propia y era la copia la que divergía.
-      # The desktop shell's supply chain: Electron at or above the security baseline and inside the
-      # supported majors, no advisory in what the installer ships, and in every copy the build
-      # tooling loads, at any depth, only time-boxed, documented acceptances and never a critical
-      # (apps/desktop/security-baseline.json).
-      - name: npm run verify:desktop-supply-chain
-        if: ${{ !cancelled() }}
-        run: npm run verify:desktop-supply-chain
-
+      #
+      # Incluye además las pruebas de las políticas de la cadena de suministro (escritorio y
+      # monorepo), que no necesitan red.
       - name: npm run verify:security
         if: ${{ !cancelled() }}
         run: npm run verify:security

@@ -32,7 +32,7 @@ nx serve desktop
 | `src/logger.js` | JSON-lines log with rotation, in the OS logs folder. |
 | `electron-builder.config.cjs` | Packaging: fuses, asar, signing, notarisation, targets. Refuses to build a release without every signing input. |
 | `build/` | Build resources: macOS entitlements, the per-platform list of release inputs. |
-| `security-baseline.json` | Minimum Electron, supported majors, and time-boxed accepted advisories. |
+| `security-baseline.json` | Minimum Electron and supported majors. Nothing is accepted here: Electron and the installer admit no advisory. |
 
 ## Security posture
 
@@ -45,13 +45,14 @@ nx serve desktop
 | Binary | Electron fuses: no `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no `--inspect`, asar integrity validation, app code only from the asar, cookie encryption, no `file://` privileges. Verified on the shipped binary in the release workflow. |
 | Signing | macOS: Developer ID, hardened runtime, minimal entitlements (`allow-jit` only), notarised and stapled. Windows: Authenticode via Azure Trusted Signing (HSM), SHA-256 with RFC 3161 timestamp. |
 | Updates | HTTPS feed; every update must match a release statement signed offline with Ed25519 (DSSE) for this product, channel, platform, architecture and version; no downgrades, no expired statements; platform signature checked again at install; fails closed on Windows without a configured publisher. |
-| Supply chain | Electron pinned exactly; `verify:desktop-supply-chain` (CI) enforces the baseline and supported majors, allows no advisory in what the installer ships, and judges every copy the build tooling loads, at any depth, against the advisories for its own version (accepted only when time-boxed and documented; never a critical); SBOM and SLSA provenance per release. |
+| Supply chain | Electron pinned exactly; `verify:desktop-supply-chain` (CI) enforces the baseline and supported majors and allows no advisory in Electron or in what the installer ships. The build tooling is judged with every other copy of the monorepo's locked tree by `verify:dependency-advisories` (CI), at any depth, against the advisories for its own version: accepted only when time-boxed, justified and with every consumer named (`tools/supply-chain/accepted-advisories.json`); never a critical. SBOM and SLSA provenance per release. |
 
 ## Tests
 
 ```bash
-nx test desktop                    # 54 tests: policy, verification, config, updater, logger, build invariants, release tooling
-npm run verify:desktop-supply-chain
+nx test desktop                    # 57 tests: policy, verification, config, updater, logger, build invariants, supply-chain rules, release tooling
+npm run verify:desktop-supply-chain    # Electron and the installer: no advisory at all
+npm run verify:dependency-advisories   # the build tooling, with every other copy of the monorepo's locked tree
 ```
 
 ## Local packages (unsigned, for testing only)
