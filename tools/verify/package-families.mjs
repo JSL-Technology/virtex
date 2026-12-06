@@ -114,8 +114,8 @@ for (const family of FAMILIES) {
   }
 
   // Every copy the family's own members pull in — at any depth — must be the same release.
-  // Copies that third-party tools vendor for themselves (e.g. the Angular devkit inside
-  // @nestjs/cli) are theirs to pin and are not reached from here.
+  // Copies that third-party tools vendor for themselves (a nested copy of the Angular devkit
+  // under some other CLI) are theirs to pin and are not reached from here.
   const resolved = new Map();
   for (const path of installedFrom(direct.map(([n]) => `node_modules/${n}`), family)) {
     const version = releaseOf(nameAt(path), lock.packages[path].version);
