@@ -505,7 +505,9 @@ jobs:
       # Proves the whole sales cycle against a real database: that a freshly provisioned tenant can
       # issue at all, that a draft consumes no fiscal numbering, that issuing assigns the e-NCF and
       # POSTS THE LEDGER ENTRY, that the ledger balances, that a credit note reduces the invoice and
-      # cannot credit the same goods twice, and that no fiscal number is ever duplicated.
+      # cannot credit the same goods twice, and that no fiscal number is ever duplicated. It also
+      # prints the issued invoice through the Chromium that `npm ci` installs for puppeteer: the unit
+      # tests stub puppeteer, so this is the only check that a puppeteer update still makes a PDF.
       #
       # Every one of those was broken and every one passed the previous suite, because no test drove
       # an invoice end to end. `POST /invoices` failed for every customer on their first attempt.

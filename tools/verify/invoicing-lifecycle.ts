@@ -29,6 +29,7 @@ import { DataSource } from 'typeorm';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { InvoicesService } from '../../apps/backend/api/src/app/invoices/invoices.service';
+import { InvoiceRendererService } from '../../apps/backend/api/src/app/invoices/services/invoice-renderer.service';
 import { ReturnsService } from '../../apps/backend/api/src/app/compliance/returns/returns.service';
 import { CustomersService } from '../../apps/backend/api/src/app/customers/customers.service';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
@@ -452,6 +453,29 @@ async function main(): Promise<void> {
     `antes ${entriesBefore[0].n}, después ${entriesAfter[0].n}`,
   );
 
+  // ── The issued document prints, through a real browser ──────────────────────
+  // The unit tests replace puppeteer with a stub (it ships as ESM that Jest cannot load), so no test
+  // launched Chromium: an update of puppeteer or of its browser that broke the PDF would have
+  // reached the download, the e-mail and the collection reminders unseen. This is the path of
+  // `GET /invoices/:id/pdf`. The title Chromium records in the PDF is the page's, which names the
+  // document, so it also proves which invoice was printed.
+  const renderer = app.get(InvoiceRendererService, { strict: false });
+  const { context: printed } = await invoices.renderContext(issued.id, orgId);
+  const pdf = await renderer.renderPdf(printed);
+  const pdfBytes = pdf.toString('latin1');
+  const pdfPages = (pdfBytes.match(/\/Type\s*\/Page(?!s)/g) ?? []).length;
+  check(
+    'la factura emitida se imprime en PDF con Chromium',
+    pdfBytes.startsWith('%PDF-') && pdfBytes.trimEnd().endsWith('%%EOF') && pdfPages >= 1,
+    `${pdf.length} bytes, ${pdfPages} página(s)`,
+  );
+  const title = pdfTitle(pdf);
+  check(
+    'y el PDF es el de esa factura',
+    Boolean(title?.endsWith(` ${issued.invoiceNumber}`)),
+    title ?? 'sin título',
+  );
+
   // ── Debit notes and cancellation, as the market allows (FAC-INV-05) ─────────
   await fiscalRanges.registerRange(orgId, { documentType: 'B03', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
   await fiscalRanges.registerRange(orgId, { documentType: 'E33', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
@@ -776,6 +800,18 @@ async function main(): Promise<void> {
 
 function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * The document title in a PDF's Info dictionary, as text. Chromium writes it as a hexadecimal
+ * UTF-16BE string with its byte-order mark (`<FEFF…>`); a literal `(…)` string is read as well.
+ */
+function pdfTitle(pdf: Buffer): string | null {
+  const raw = pdf.toString('latin1').match(/\/Title\s*(<[0-9A-Fa-f\s]*>|\((?:\\.|[^\\)])*\))/)?.[1];
+  if (!raw) return null;
+  if (raw.startsWith('(')) return raw.slice(1, -1).replace(/\\([()\\])/g, '$1');
+  const bytes = Buffer.from(raw.slice(1, -1).replace(/\s+/g, ''), 'hex');
+  return bytes[0] === 0xfe && bytes[1] === 0xff ? bytes.subarray(2).swap16().toString('utf16le') : bytes.toString('latin1');
 }
 
 main().catch((e) => {
