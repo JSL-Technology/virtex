@@ -6,6 +6,8 @@ import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import { VxBadgeComponent, VxTone } from '../../shared/components/badge/badge.component';
 import { InboundMailPurpose, InboundMailService, InboundMessage, InboundMessageStatus, RefusedAttachment } from './inbound-mail.service';
+import { FileViewer } from '../../core/files/file-viewer.service';
+import { NotificationService } from '../../core/services/notification';
 
 /** One thing in a message a person has to finish, as the purpose's module described it. */
 export interface InboxReviewItem {
@@ -39,6 +41,8 @@ const OPEN: InboundMessageStatus[] = ['RECEIVED', 'PROCESSING', 'NEEDS_REVIEW', 
 })
 export class InboundMailInboxComponent implements OnInit {
   private readonly api = inject(InboundMailService);
+  private readonly files = inject(FileViewer);
+  private readonly notifications = inject(NotificationService);
 
   readonly purpose = input.required<InboundMailPurpose>();
   readonly messages = signal<InboundMessage[]>([]);
@@ -124,13 +128,11 @@ export class InboundMailInboxComponent implements OnInit {
     });
   }
 
-  open(message: InboundMessage, attachmentId: string): void {
-    this.api.attachment(this.purpose(), message.id, attachmentId).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      },
+  /** In a tab of its own when it is a PDF or a picture; anything else is saved under its name. */
+  open(message: InboundMessage, attachment: InboundMessage['attachments'][number]): void {
+    this.api.attachment(this.purpose(), message.id, attachment.id).subscribe({
+      next: (blob) => this.files.show({ blob, fileName: attachment.fileName }),
+      error: (error) => this.notifications.showHttpError(error, 'inbound_mail.attachment_unavailable'),
     });
   }
 }

@@ -10,8 +10,8 @@ import {
   DataTransferRun,
   DataTransferService,
   ImportReport,
-  saveFile,
 } from '../../core/api/data-transfer.service';
+import { saveFile } from '../../core/files/browser-files';
 import { NotificationService } from '../../core/services/notification';
 import { VxBadgeComponent } from '../../shared/components/badge';
 import { transferStatusKey, transferStatusTone } from '../data-exports/transfer-status';

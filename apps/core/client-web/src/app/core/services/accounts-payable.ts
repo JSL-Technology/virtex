@@ -1,8 +1,9 @@
 import { BranchesService } from '../tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, catchError, tap } from 'rxjs';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
+import { readBlobError } from '../http/read-blob-error';
 import { environment } from '../../../environments/environment';
 
 // Interfaces based on backend entities (simplified for now)
@@ -458,7 +459,9 @@ export class AccountsPayableService {
 
   /** The file itself, through the authenticated client (a plain link would not carry the session rules). */
   downloadAttachment(attachmentId: string): Observable<Blob> {
-    return this.http.get(`${this.apiUrl}/attachments/${attachmentId}/download`, { responseType: 'blob' });
+    return this.http
+      .get(`${this.apiUrl}/attachments/${attachmentId}/download`, { responseType: 'blob' })
+      .pipe(catchError(readBlobError));
   }
 
   /**

@@ -10,8 +10,8 @@ import {
   DataTransferFormat,
   DataTransferRun,
   DataTransferService,
-  saveFile,
 } from '../../core/api/data-transfer.service';
+import { saveFile } from '../../core/files/browser-files';
 import { NotificationService } from '../../core/services/notification';
 import { VxBadgeComponent } from '../../shared/components/badge';
 import { ListShellComponent } from '../../shared/components/gestures';

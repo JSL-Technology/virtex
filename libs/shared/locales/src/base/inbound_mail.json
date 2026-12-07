@@ -59,6 +59,11 @@
     "en": "Damaged or unreadable image",
     "pt": "Imagem danificada ou ilegível"
   },
+  "inbound_mail.attachment_unavailable": {
+    "es": "No se pudo abrir el adjunto.",
+    "en": "The attachment could not be opened.",
+    "pt": "Não foi possível abrir o anexo."
+  },
   "inbound_mail.attachments_not_kept": {
     "es": "No se guardaron",
     "en": "Not kept",

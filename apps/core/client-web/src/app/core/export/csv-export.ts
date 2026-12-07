@@ -1,3 +1,5 @@
+import { saveFile } from '../files/browser-files';
+
 /**
  * Turning a report into a file an accountant can open.
  *
@@ -88,22 +90,15 @@ export function toCsv(rows: CsvValue[][], options: CsvExportOptions = {}): strin
 }
 
 /**
- * Hand the file to the browser.
- *
- * Revoking the object URL matters: without it each export leaks the whole file for the lifetime of
- * the tab, and a user comparing twelve months of statements exports twelve of them.
+ * Hand the file to the browser through `saveFile`. Once the download has started, `saveFile` also
+ * frees the file. Without that, each export kept the whole file for the lifetime of the tab, and
+ * a user comparing twelve months of statements exports twelve of them.
  */
 export function downloadCsv(filename: string, csv: string): void {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename.endsWith('.csv') ? filename : `${filename}.csv`;
-  anchor.style.display = 'none';
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  saveFile({
+    blob: new Blob([csv], { type: 'text/csv;charset=utf-8;' }),
+    fileName: filename.endsWith('.csv') ? filename : `${filename}.csv`,
+  });
 }
 
 /**

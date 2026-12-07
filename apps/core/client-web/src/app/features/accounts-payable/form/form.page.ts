@@ -17,7 +17,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { LucideAngularModule, ChevronLeft, Plus, Trash2, FileText, Sparkles, Paperclip } from 'lucide-angular';
+import { LucideAngularModule, Plus, Trash2, FileText, Sparkles, Paperclip } from 'lucide-angular';
 import { Observable, of, map } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { CountryPackService } from '../../../core/api/country-pack.service';
@@ -51,6 +51,7 @@ import { AiService } from '../../ai/data/ai.service';
 import { composeKey } from '@virtex/shared/types';
 import { AuthService } from '../../../core/services/auth';
 import { InboundMailService } from '../../inbound-mail/inbound-mail.service';
+import { FileViewer } from '../../../core/files/file-viewer.service';
 
 /** The date pickers hand back `YYYY-MM-DD` already; this only normalises what the API returns. */
 function isoOf(value: string | Date): string {
@@ -156,6 +157,7 @@ export class VendorBillFormPage implements OnInit {
   private readonly treasury = inject(TreasuryService);
   private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly notifications = inject(NotificationService);
+  private readonly files = inject(FileViewer);
   private readonly dialog = inject(DialogService);
   /** Identifies this form to the server: one bill per form however many times «Guardar» is pressed. */
   private readonly draftKey = crypto.randomUUID();
@@ -270,13 +272,10 @@ export class VendorBillFormPage implements OnInit {
     this.attachments.update((list) => list.filter((item) => item.id !== id));
   }
 
+  /** Beside the bill, in a tab of its own, when it is a PDF or a picture; anything else is saved. */
   openAttachment(attachment: VendorBillAttachment): void {
     this.accountsPayable.downloadAttachment(attachment.id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      },
+      next: (blob) => this.files.show({ blob, fileName: attachment.fileName }),
       error: (err) => this.notifications.showHttpError(err, 'accounts_payable.attachment_not_found'),
     });
   }

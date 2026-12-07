@@ -1,7 +1,8 @@
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { DownloadedFile, fileFromResponse } from '../files/browser-files';
 import { readBlobError } from '../http/read-blob-error';
 
 export type DataTransferFormat = 'csv' | 'xlsx';
@@ -61,11 +62,6 @@ export interface ColumnMappingProposal {
   columns: Array<{ key: string; required: boolean }>;
 }
 
-export interface DownloadedFile {
-  fileName: string;
-  blob: Blob;
-}
-
 /** Export and import of the datasets the API offers (QA A-10). */
 @Injectable({ providedIn: 'root' })
 export class DataTransferService {
@@ -84,7 +80,7 @@ export class DataTransferService {
     return this.http
       .post(`${this.apiUrl}/exports`, { dataset, format }, { observe: 'response', responseType: 'blob' })
       .pipe(
-        map((response) => toFile(response, `${dataset}.${format}`)),
+        map((response) => fileFromResponse(response, `${dataset}.${format}`)),
         catchError(readBlobError),
       );
   }
@@ -96,7 +92,7 @@ export class DataTransferService {
         responseType: 'blob',
       })
       .pipe(
-        map((response) => toFile(response, `${dataset}_plantilla.csv`)),
+        map((response) => fileFromResponse(response, `${dataset}_plantilla.csv`)),
         catchError(readBlobError),
       );
   }
@@ -116,23 +112,4 @@ export class DataTransferService {
     const params = new HttpParams().set('dataset', dataset).set('mode', mode);
     return this.http.post<ImportReport>(`${this.apiUrl}/imports`, body, { params });
   }
-}
-
-function toFile(response: HttpResponse<Blob>, fallback: string): DownloadedFile {
-  const disposition = response.headers.get('Content-Disposition') ?? '';
-  const match = /filename="?([^";]+)"?/i.exec(disposition);
-  return { fileName: match?.[1] ?? fallback, blob: response.body ?? new Blob() };
-}
-
-/** Hands a downloaded file to the browser. */
-export function saveFile({ fileName, blob }: DownloadedFile): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.rel = 'noopener';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

@@ -359,6 +359,11 @@
     "en": "There is nothing here yet.",
     "pt": "Ainda não há nada aqui."
   },
+  "common.file_tab_blocked": {
+    "es": "El navegador no permitió abrir el archivo en una pestaña, así que se descargó.",
+    "en": "The browser did not let the file open in a tab, so it was downloaded instead.",
+    "pt": "O navegador não permitiu abrir o arquivo em uma aba, então ele foi baixado."
+  },
   "common.from": {
     "es": "Desde",
     "en": "From",

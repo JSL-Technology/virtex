@@ -1,7 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, catchError } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { readBlobError } from '../../core/http/read-blob-error';
 
 export type InboundMailPurpose = 'BILLS' | 'ORDERS';
 export type InboundMessageStatus = 'RECEIVED' | 'PROCESSING' | 'PROCESSED' | 'NEEDS_REVIEW' | 'REJECTED' | 'FAILED' | 'DISMISSED';
@@ -77,6 +78,8 @@ export class InboundMailService {
   }
 
   attachment(purpose: InboundMailPurpose, id: string, attachmentId: string): Observable<Blob> {
-    return this.http.get(`${this.url}/${purpose.toLowerCase()}/messages/${id}/attachments/${attachmentId}`, { responseType: 'blob' });
+    return this.http
+      .get(`${this.url}/${purpose.toLowerCase()}/messages/${id}/attachments/${attachmentId}`, { responseType: 'blob' })
+      .pipe(catchError(readBlobError));
   }
 }

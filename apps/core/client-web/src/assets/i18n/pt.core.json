@@ -92,6 +92,7 @@
   "common.download": "Baixar",
   "common.edit": "Editar",
   "common.empty_title": "Ainda não há nada aqui.",
+  "common.file_tab_blocked": "O navegador não permitiu abrir o arquivo em uma aba, então ele foi baixado.",
   "common.from": "De",
   "common.go_to_page": "Ir para a página {{page}}",
   "common.idempotency_key_in_progress": "Já existe um pedido em curso com essa chave. Aguarde a resposta antes de repetir.",

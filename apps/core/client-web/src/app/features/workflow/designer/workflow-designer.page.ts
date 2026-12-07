@@ -95,6 +95,7 @@ import { NodePanelComponent } from './panels/node-panel.component';
 import { ProcessPanelComponent } from './panels/process-panel.component';
 import { setSummaryLocale, summarizePredicate } from './predicate-summary';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
+import { saveFile } from '../../../core/files/browser-files';
 import {
   CanvasEdge,
   CanvasGroup,
@@ -1019,14 +1020,11 @@ export class WorkflowDesignerPage {
       trigger: doc.trigger,
       graph: this.store.toGraph(),
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    // Named after what the author calls the process now, not the key minted from its first name.
-    link.download = `${fileSlug(doc.name) || definition?.key || 'workflow'}-v${definition?.version ?? 1}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveFile({
+      blob: new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
+      // Named after what the author calls the process now, not the key minted from its first name.
+      fileName: `${fileSlug(doc.name) || definition?.key || 'workflow'}-v${definition?.version ?? 1}.json`,
+    });
   }
 
   chooseImport(): void {

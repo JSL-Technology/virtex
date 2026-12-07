@@ -542,11 +542,6 @@
     "en": "Payment terms",
     "pt": "Condição de pagamento"
   },
-  "invoices.detail.popup_blocked_pdf": {
-    "es": "El navegador bloqueó la ventana de impresión; se descarga el PDF, que es el mismo documento.",
-    "en": "The browser blocked the print window; the PDF, which is the same document, is downloaded instead.",
-    "pt": "O navegador bloqueou a janela de impressão; o PDF, que é o mesmo documento, será baixado."
-  },
   "invoices.detail.price": {
     "es": "Precio",
     "en": "Price",

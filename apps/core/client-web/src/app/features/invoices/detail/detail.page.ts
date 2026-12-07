@@ -21,7 +21,8 @@ import { NotificationService } from '../../../core/services/notification';
 import { translateOrLiteral } from '@virtex/shared/ui-i18n';
 import { InvoiceToolbarComponent } from '../components/invoice-toolbar/invoice-toolbar.component';
 import { QRCodeComponent } from 'angularx-qrcode';
-import { saveAs } from 'file-saver';
+import { saveFile } from '../../../core/files/browser-files';
+import { printDocument } from '../../../core/files/print-document';
 import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/services/auth';
@@ -356,14 +357,8 @@ export class InvoiceDetailPage implements OnInit {
 
   downloadSubmissionXml(): void {
     this.einvoicingService.downloadXml(this.id()).subscribe({
-        next: (blob) => {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `${this.submission()?.fiscalNumber || this.invoice()?.invoiceNumber || 'documento'}.xml`;
-            a.click();
-            URL.revokeObjectURL(url);
-        },
+        next: (blob) =>
+            saveFile({ blob, fileName: `${this.submission()?.fiscalNumber || this.invoice()?.invoiceNumber || 'documento'}.xml` }),
         error: () => this.notificationService.showError('invoices.detail.no_signed_xml_available'),
     });
   }
@@ -429,30 +424,16 @@ export class InvoiceDetailPage implements OnInit {
   /**
    * Print the fiscal representation, not the application.
    *
-   * `window.print()` printed the whole shell — rail, tabs, toolbar — around the document. The server
-   * renders the same representation the PDF uses (`/invoices/:id/print`); it is opened in a window
-   * of its own and printed from there.
+   * `window.print()` printed the whole shell around the document: rail, tabs and toolbar. The
+   * server renders the same representation the PDF uses (`/invoices/:id/print`). It is printed
+   * from a sandboxed frame of its own (`printDocument`), where nothing it carries can run, and
+   * no pop-up blocker stands in the way.
    */
   printInvoice(): void {
     const invoice = this.invoice();
     if (!invoice) return;
     this.invoicesService.printableHtml(invoice.id).subscribe({
-      next: (html) => {
-        const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-        const printable = window.open(url, '_blank', 'noopener=no');
-        if (!printable) {
-          // A pop-up blocker: the PDF is the same document and always downloads.
-          this.notificationService.showWarning('invoices.detail.popup_blocked_pdf');
-          this.downloadPdf();
-          URL.revokeObjectURL(url);
-          return;
-        }
-        printable.addEventListener('load', () => {
-          printable.focus();
-          printable.print();
-          setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        });
-      },
+      next: (html) => void printDocument(html).catch(() => this.notificationService.showError('invoices.detail.print_failed')),
       error: (err) => this.notificationService.showHttpError(err, 'invoices.detail.print_failed'),
     });
   }
@@ -565,25 +546,16 @@ export class InvoiceDetailPage implements OnInit {
     sheet.addRow([t('invoices.detail.total'), '', '', '', Number(invoice.total)]).font = { bold: true };
     sheet.columns.forEach((column, index) => (column.width = index === 0 ? 48 : 16));
     const buffer = await workbook.xlsx.writeBuffer();
-    saveAs(
-      new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-      `${exportBaseName(invoice)}.xlsx`,
-    );
+    saveFile({
+      blob: new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      fileName: `${exportBaseName(invoice)}.xlsx`,
+    });
   }
 
   downloadPdf(): void {
     const invoice = this.invoice();
     this.invoicesService.downloadInvoicePdf(this.id()).subscribe({
-      next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${invoice ? exportBaseName(invoice) : 'invoice'}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-      },
+      next: (blob) => saveFile({ blob, fileName: `${invoice ? exportBaseName(invoice) : 'invoice'}.pdf` }),
       error: () => {
         this.notificationService.showError('invoices.detail.invoice_pdf_could_not_downloaded');
       }

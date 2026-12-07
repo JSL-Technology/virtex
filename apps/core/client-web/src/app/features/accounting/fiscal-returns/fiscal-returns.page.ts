@@ -13,7 +13,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { CountryNamesService } from '../../../core/i18n/countries';
-import { saveFile } from '../../../core/api/data-transfer.service';
+import { saveFile } from '../../../core/files/browser-files';
 import {
   FiscalReturnFiling,
   FiscalReturnsService,

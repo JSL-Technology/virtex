@@ -1,7 +1,8 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { DownloadedFile, fileFromResponse } from '../../../core/files/browser-files';
 import { readBlobError } from '../../../core/http/read-blob-error';
 
 export type FilingStatus = 'GENERATED' | 'SUBMITTED';
@@ -54,10 +55,7 @@ export interface ReturnFiling {
 }
 
 /** A downloaded return: the file and the name the authority's own convention gives it. */
-export interface DownloadedReturn {
-  blob: Blob;
-  fileName: string;
-}
+export type DownloadedReturn = DownloadedFile;
 
 /**
  * The periodic fiscal returns (audit H-08): the files themselves, and the calendar of which months
@@ -102,10 +100,7 @@ export class FiscalReturnsService {
     return this.http
       .get(`${this.base}/returns/${code}`, { params, responseType: 'blob', observe: 'response' })
       .pipe(
-        map((response: HttpResponse<Blob>) => ({
-          blob: response.body as Blob,
-          fileName: fileNameOf(response.headers.get('content-disposition')) ?? `${code}-${year}-${month}`,
-        })),
+        map((response) => fileFromResponse(response, `${code}-${year}-${month}`)),
         // A refused file — a 606 naming the suppliers without a tax id — answers with JSON in a Blob.
         catchError(readBlobError),
       );
@@ -123,10 +118,4 @@ export class FiscalReturnsService {
   clearSubmission(kind: string, year: number, month: number): Observable<FiscalReturnFiling> {
     return this.http.delete<FiscalReturnFiling>(`${this.base}/filings/${kind}/${year}/${month}/submission`);
   }
-}
-
-/** `attachment; filename="DGII_607_202608.txt"` → the name. */
-function fileNameOf(header: string | null): string | null {
-  const match = /filename="?([^"]+)"?/.exec(header ?? '');
-  return match ? match[1] : null;
 }

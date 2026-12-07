@@ -91,6 +91,7 @@
   "common.download": "Download",
   "common.edit": "Edit",
   "common.empty_title": "There is nothing here yet.",
+  "common.file_tab_blocked": "The browser did not let the file open in a tab, so it was downloaded instead.",
   "common.from": "From",
   "common.go_to_page": "Go to page {{page}}",
   "common.idempotency_key_in_progress": "A request with that key is already in progress. Wait for its response before retrying.",
