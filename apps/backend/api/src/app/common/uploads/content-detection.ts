@@ -447,11 +447,13 @@ const ACTIVE_NAMESPACES = [
 ];
 
 /**
- * The first tags by which a browser takes a document it was given no type for as a web page, each
- * followed by a space or `>` (WHATWG MIME Sniffing Standard, "rules for identifying an unknown MIME
- * type"). A text that starts this way is a page to any browser that sniffs, whatever it is called.
+ * The first tags by which a browser takes a document it was given no type for as a web page
+ * (WHATWG MIME Sniffing Standard, "rules for identifying an unknown MIME type"). The standard
+ * names a space or `>` after each; any whitespace or `/` ends a tag name as well (`<script\tsrc=…>`,
+ * `<br/>`), so those count too: refusing a little more is the safe side. A text that starts this
+ * way is a page to any browser that sniffs, whatever it is called.
  */
-const PAGE_SIGNATURE = /^<(!doctype html|html|head|script|iframe|h1|div|font|table|a|style|title|b|body|br|p|!--)[ >]/i;
+const PAGE_SIGNATURE = /^<(!doctype html|html|head|script|iframe|h1|div|font|table|a|style|title|b|body|br|p|!--)[\s/>]/i;
 
 /** The root of a web page, or of active content in one. Never the root of a data document. */
 const PAGE_ROOT = /^(html|head|body|script|style|iframe|frame|frameset|object|embed|img|svg|math|template)$/i;

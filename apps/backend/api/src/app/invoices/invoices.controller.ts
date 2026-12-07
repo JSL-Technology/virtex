@@ -14,6 +14,7 @@ import {
   HttpStatus,
   Res,
   ParseUUIDPipe,
+  StreamableFile,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { InvoicesService, InvoiceListQuery } from './invoices.service';
@@ -24,6 +25,7 @@ import { CancelInvoiceBodyDto, DebitNoteBodyDto } from './dto/debit-note.dto';
 import { IssueInvoiceDto } from './dto/issue-invoice.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import type { HttpResponse as Response } from '../common/http/http.types';
+import { generatedFileResponse } from '../common/http/file-response';
 import { PeriodLockGuard } from '../accounting/guards/period-lock.guard';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
@@ -252,22 +254,15 @@ export class InvoicesController {
   async downloadPdf(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Res() res: Response,
-  ) {
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
     const { invoice, context } = await this.invoicesService.renderContext(id, user.organizationId);
     const pdf = await this.renderer.renderPdf(context);
-
-    // `res.setHeader` is Express; the application boots on Fastify, whose API is `header()`. The
-    // route compiled cleanly because it typed its response as `express.Response` and threw
-    // `res.setHeader is not a function` on every call in production.
-    res
-      .header('Content-Type', 'application/pdf')
-      .header(
-        'Content-Disposition',
-        `attachment; filename="${invoice.fiscalNumber ?? invoice.invoiceNumber}.pdf"`,
-      )
-      .header('Content-Length', String(pdf.length))
-      .send(pdf);
+    return generatedFileResponse(res, {
+      body: pdf,
+      fileName: `${invoice.fiscalNumber ?? invoice.invoiceNumber}.pdf`,
+      contentType: 'application/pdf',
+    });
   }
 
   /**

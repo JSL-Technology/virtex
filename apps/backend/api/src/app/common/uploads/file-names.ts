@@ -28,6 +28,20 @@ export function safeFileName(raw: string | undefined): string {
 }
 
 /**
+ * The name a file is offered under to be saved: the whole name, with its separators made plain
+ * (`2026/0001.pdf` → `2026_0001.pdf`, which a browser would do anyway, each in its own way), its
+ * accents written one way, without controls, and no longer than a column holds.
+ *
+ * Not `safeFileName`, which keeps only the last segment: right for what a sender's browser called a
+ * file, wrong for a name the API composed — an invoice numbered `2026/0001` would be saved as `0001`.
+ */
+export function downloadName(raw: string | null | undefined): string {
+  const cleaned = withoutControls((raw ?? '').normalize('NFC')).replace(/[\\/]/g, '_').trim();
+  const limited = Array.from(cleaned).slice(0, MAX_FILE_NAME_LENGTH).join('');
+  return limited === '' || limited === '.' || limited === '..' ? 'file' : limited;
+}
+
+/**
  * `name` with the extension of what the file is: `factura.PDF` → `factura.pdf`, and `foto.png`
  * holding a JPEG → `foto.jpg`. The sender's extension is a label, and a label that disagrees with
  * the bytes is how a page gets opened as a document.

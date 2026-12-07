@@ -87,21 +87,38 @@ export function tokenOf(recipient: string, domain: string | null): string | null
   return match[1];
 }
 
-/** HTML reduced to readable text, for a body that came only as HTML. */
+/**
+ * HTML reduced to readable text, for a body that came only as HTML. Text to read — shown escaped,
+ * handed to a reader — never markup to render, so it is not a sanitizer.
+ */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<br\s*\/?>|<\/(p|div|li|tr|h[1-6])>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/[ \t]+/g, ' ')
+  const text = html
+    // An end tag may carry whitespace before its `>` (`</script >`), and a browser still ends there.
+    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<br\s*\/?>|<\/(p|div|li|tr|h[1-6])\s*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ');
+  return decodeCharacterReferences(text)
+    .replace(/[ \t\u00a0]+/g, ' ')
+    .replace(/ *\n */g, '\n')
     .replace(/\n\s*\n+/g, '\n\n')
     .trim();
+}
+
+/** The named references a mail body uses for text; any other name is left as written. */
+const NAMED_REFERENCES: Readonly<Record<string, string>> = { nbsp: '\u00a0', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+/**
+ * Character references decoded in ONE pass, so what one produces is never decoded again:
+ * `&amp;lt;` is how a writer shows the text `&lt;`, and reads `&lt;` — decoding `&amp;` first and
+ * then `&lt;` turned it into `<`.
+ */
+function decodeCharacterReferences(text: string): string {
+  return text.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-z]+));/g, (whole, decimal?: string, hex?: string, name?: string) => {
+    if (name !== undefined) return NAMED_REFERENCES[name] ?? whole;
+    const code = decimal !== undefined ? Number(decimal) : parseInt(hex ?? '', 16);
+    const scalar = code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+    return scalar ? String.fromCodePoint(code) : whole;
+  });
 }
 
 /** Validates and normalises the posted document. Throws on a document that is not a message. */

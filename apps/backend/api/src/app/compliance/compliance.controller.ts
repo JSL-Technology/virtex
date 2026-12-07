@@ -9,6 +9,7 @@ import {
   UseInterceptors,
   ParseIntPipe,
   Res,
+  StreamableFile,
 } from '@nestjs/common';
 import { GenerateReturnQueryDto, returnOptionsOf } from './dto/return-query.dto';
 import { FiscalReportFilingsQueryDto, MarkFiscalReportSubmittedDto } from './dto/fiscal-report-filing.dto';
@@ -19,6 +20,7 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import type { HttpResponse as Response } from '../common/http/http.types';
+import { generatedFileResponse } from '../common/http/file-response';
 import { BadRequestError } from '../i18n/localized.exception';
 import { AuditAccessInterceptor } from '../audit/audit-access.interceptor';
 import { AuditAccess } from '../audit/audit-access.decorator';
@@ -68,8 +70,8 @@ export class ComplianceController {
     @Param('code') code: string,
     @Query() query: GenerateReturnQueryDto,
     @CurrentUser() user: AuthenticatedUser,
-    @Res() res: Response,
-  ) {
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
     const generated = await this.returns.generate(
       user.organizationId,
       code,
@@ -85,10 +87,8 @@ export class ComplianceController {
         user.id,
       );
     }
-    res
-      .header('Content-Type', generated.mediaType)
-      .header('Content-Disposition', `attachment; filename="${generated.fileName}"`)
-      .send(generated.body);
+    // Returned, not sent: the access audit (`@AuditAccess`) is written before the file goes out.
+    return generatedFileResponse(res, { body: generated.body, fileName: generated.fileName, contentType: generated.mediaType });
   }
 
   // ── Filing calendar ────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 import { Readable } from 'stream';
 import type { ConfigService } from '@nestjs/config';
-import type { FastifyReply } from 'fastify';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, StreamableFile } from '@nestjs/common';
+import type { HttpResponse } from '../common/http/http.types';
 import { IS_PUBLIC_KEY } from '../security/decorators/public.decorator';
 import { StorageObjectsController } from './storage-objects.controller';
 import { StorageLinks } from './storage-links';
@@ -38,21 +38,22 @@ describe('StorageObjectsController', () => {
     return storage as unknown as StorageService & { asked: string[]; getStream: jest.Mock };
   };
 
-  /** What the reply was told, header by header, and what it was sent. */
+  /** What the reply was told, header by header. */
   const replyRecorder = () => {
     const headers: Record<string, string> = {};
-    let body: unknown;
     const reply = {
       header(name: string, value: string) {
         headers[name.toLowerCase()] = value;
         return reply;
       },
-      send(payload: unknown) {
-        body = payload;
-        return reply;
-      },
     };
-    return { reply: reply as unknown as FastifyReply, headers, body: () => body };
+    return { reply: reply as unknown as HttpResponse, headers };
+  };
+
+  /** What a browser receives: the headers the reply was given, and those the file it returned carries. */
+  const received = (file: StreamableFile, headers: Record<string, string>): Record<string, string> => {
+    const own = file.getHeaders();
+    return { ...headers, 'content-type': String(own.type), 'content-disposition': String(own.disposition), 'content-length': String(own.length) };
   };
 
   const requestFor = (url: string) => {
@@ -72,25 +73,28 @@ describe('StorageObjectsController', () => {
     const storage = storeWith({ [LOGO]: 'PNGDATA' });
     const controller = new StorageObjectsController(links, storage);
     const { token, expires, signature } = requestFor(links.objectUrl(LOGO));
-    const { reply, headers, body } = replyRecorder();
+    const { reply, headers } = replyRecorder();
 
-    await controller.read(token, expires, signature, reply);
+    const file = await controller.read(token, expires, signature, reply);
+    const served = received(file, headers);
 
     expect(storage.asked).toEqual([LOGO]);
-    expect(headers['content-type']).toBe('image/png');
-    expect(headers['content-disposition']).toBe('inline');
-    expect(headers['content-length']).toBe('7');
-    expect(headers['x-content-type-options']).toBe('nosniff');
-    expect(headers['content-security-policy']).toBe("default-src 'none'; sandbox");
+    expect(served['content-type']).toBe('image/png');
+    // Named by the key's last segment, which the API generated.
+    const name = LOGO.slice(LOGO.lastIndexOf('/') + 1);
+    expect(served['content-disposition']).toBe(`inline; filename="${name}"; filename*=UTF-8''${name}`);
+    expect(served['content-length']).toBe('7');
+    expect(served['x-content-type-options']).toBe('nosniff');
+    expect(served['content-security-policy']).toBe("default-src 'none'; sandbox");
 
-    const maxAge = Number(/^private, max-age=(\d+), immutable$/.exec(headers['cache-control'])?.[1]);
+    const maxAge = Number(/^private, max-age=(\d+), immutable$/.exec(served['cache-control'])?.[1]);
     const remaining = Number(expires) - Math.floor(Date.now() / 1000);
     expect(maxAge).toBeGreaterThan(TTL - 5);
     expect(maxAge).toBeLessThanOrEqual(remaining);
-    expect(body()).toBeInstanceOf(Readable);
+    expect(file.getStream()).toBeInstanceOf(Readable);
   });
 
-  it('serves anything that is not a raster image as a download, whatever it is', async () => {
+  it('serves anything that is not a raster image as a download, whatever it is — a PDF included', async () => {
     const keys = ['svg', 'html', 'pdf', 'xml', 'js'].map((ext) => `documents/${ORG}/1780000000000-00112233445566778899aabbccddeeff.${ext}`);
     keys.push(`documents/${ORG}/1780000000000-00112233445566778899aabbccddeeff`);
     const storage = storeWith(Object.fromEntries(keys.map((key) => [key, '<svg onload="alert(1)"/>'])));
@@ -99,14 +103,14 @@ describe('StorageObjectsController', () => {
     for (const key of keys) {
       const { token, expires, signature } = requestFor(links.objectUrl(key));
       const { reply, headers } = replyRecorder();
-      await controller.read(token, expires, signature, reply);
-      expect({ key, type: headers['content-type'], disposition: headers['content-disposition'] }).toEqual({
+      const served = received(await controller.read(token, expires, signature, reply), headers);
+      expect({ key, type: served['content-type'], disposition: served['content-disposition'].split(';')[0] }).toEqual({
         key,
         type: 'application/octet-stream',
         disposition: 'attachment',
       });
-      expect(headers['x-content-type-options']).toBe('nosniff');
-      expect(headers['content-security-policy']).toBe("default-src 'none'; sandbox");
+      expect(served['x-content-type-options']).toBe('nosniff');
+      expect(served['content-security-policy']).toBe("default-src 'none'; sandbox");
     }
   });
 

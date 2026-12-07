@@ -1,7 +1,9 @@
-import { Controller, Get, HttpCode, HttpStatus, Param, Post, StreamableFile, UploadedFile, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Param, Post, Res, StreamableFile, UploadedFile, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
+import { storedFileResponse } from '../common/http/file-response';
+import type { HttpResponse } from '../common/http/http.types';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
@@ -83,9 +85,14 @@ export class BillCaptureController {
     return publicAttachment(await this.capture.attach(user.organizationId, id, attachment));
   }
 
+  /** The document, previewed beside the bill's form when it is a PDF or a photo; anything else is saved. */
   @Get('attachments/:attachmentId/download')
   @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_VIEW)
-  async download(@CurrentUser() user: AuthenticatedUser, @Param('attachmentId', UuidParamPipe) attachmentId: string): Promise<StreamableFile> {
+  async download(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('attachmentId', UuidParamPipe) attachmentId: string,
+    @Res({ passthrough: true }) reply: HttpResponse,
+  ): Promise<StreamableFile> {
     const { attachment, file } = await this.capture.open(user.organizationId, attachmentId);
     if (attachment.vendorBillId) {
       await this.bills.findOne(attachment.vendorBillId, user.organizationId, user.id);
@@ -94,12 +101,11 @@ export class BillCaptureController {
       file.stream.destroy();
       throw new NotFoundError('accounts_payable.attachment_not_found');
     }
-    return new StreamableFile(file.stream, {
-      type: attachment.mimeType,
-      // RFC 6266/5987: the name is encoded, so a name with quotes or line breaks cannot break the header.
-      disposition: `inline; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`,
-      length: file.fileSize,
-    });
+    return storedFileResponse(
+      reply,
+      { stream: file.stream, fileSize: file.fileSize, fileName: attachment.fileName, mimeType: attachment.mimeType },
+      'preview',
+    );
   }
 }
 

@@ -1,5 +1,5 @@
 import { UploadCertificateFieldsDto } from './dto/upload-certificate.dto';
-import { Controller, Get, Post, Delete, Query, Param, Body, UploadedFile, Res } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Query, Param, Body, UploadedFile, Res, StreamableFile } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
@@ -8,6 +8,7 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import type { HttpResponse as Response } from '../common/http/http.types';
+import { generatedFileResponse } from '../common/http/file-response';
 import { SigningCertificateService } from './services/signing-certificate.service';
 import { FiscalSubmissionService, visibleSubmission } from './services/fiscal-submission.service';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
@@ -127,14 +128,15 @@ export class EinvoicingController {
   async downloadXml(
     @Param('invoiceId', UuidParamPipe) invoiceId: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Res() res: Response,
-  ) {
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
     const submission = await this.submissions.findByInvoice(invoiceId, user.organizationId);
     if (!submission?.payload) throw new NotFoundError('einvoicing.no_signed_cf_invoice');
-    res
-      .header('Content-Type', 'application/xml; charset=utf-8')
-      .header('Content-Disposition', `attachment; filename="${submission.fiscalNumber ?? submission.invoiceId}.xml"`)
-      .send(submission.payload);
+    return generatedFileResponse(res, {
+      body: submission.payload,
+      fileName: `${submission.fiscalNumber ?? submission.invoiceId}.xml`,
+      contentType: 'application/xml; charset=utf-8',
+    });
   }
 
   // ── What a taxpayer tells the authority ABOUT documents ────────────────────

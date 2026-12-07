@@ -1,9 +1,10 @@
-import { Controller, Get, Query, Res } from '@nestjs/common';
+import { Controller, Get, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import type { FastifyReply } from 'fastify';
 import { Public } from '../security/decorators/public.decorator';
 import { InModule } from '../shared/product-scope/product-scope';
 import { ForbiddenError, NotFoundError } from '../i18n/localized.exception';
+import { storedFileResponse } from '../common/http/file-response';
+import type { HttpResponse } from '../common/http/http.types';
 import { StorageService } from './storage.service';
 import { StorageLinks } from './storage-links';
 import { displayTypeOf } from './display-types';
@@ -16,11 +17,11 @@ import { displayTypeOf } from './display-types';
  * request is trusted. A link that is not one of ours answers 404, the same as an object that does
  * not exist, so the route is no oracle for which keys exist.
  *
- * What comes back is served as inert as a browser allows: an image type only for the raster images
- * a page shows (by the key's extension, which the API chose, not the uploader), every other object
- * as an `application/octet-stream` attachment, `nosniff`, and a sandboxed CSP so that even a
- * document opened directly runs nothing on the API's origin. The response is cacheable for as long
- * as the link lasts: the object behind a key never changes, a new upload is a new key.
+ * What comes back is served as inert as a browser allows (`storedFileResponse`): shown in place
+ * only for the raster images a page draws, typed by the key's extension, which the API chose, not
+ * the uploader (`displayTypeOf`) — so not even a PDF, which the authenticated routes may preview;
+ * every other object is an `application/octet-stream` attachment. The response is cacheable for as
+ * long as the link lasts: the object behind a key never changes, a new upload is a new key.
  */
 @ApiExcludeController()
 @InModule('plataforma')
@@ -37,23 +38,25 @@ export class StorageObjectsController {
     @Query('key') token: unknown,
     @Query('expires') expires: unknown,
     @Query('signature') signature: unknown,
-    @Res() reply: FastifyReply,
-  ): Promise<void> {
+    @Res({ passthrough: true }) reply: HttpResponse,
+  ): Promise<StreamableFile> {
     const link = this.links.resolve(token, expires, signature);
     if (link.status === 'invalid') throw new NotFoundError('storage.file_not_available');
     if (link.status === 'expired') throw new ForbiddenError('storage.link_expired');
 
     const file = await this.storage.getStream(link.storageKey);
-    const displayType = displayTypeOf(link.storageKey);
     const remaining = Math.max(0, link.expiresAt - Math.floor(Date.now() / 1000));
-
-    reply
-      .header('Content-Type', displayType ?? 'application/octet-stream')
-      .header('Content-Length', String(file.fileSize))
-      .header('Content-Disposition', displayType ? 'inline' : 'attachment')
-      .header('X-Content-Type-Options', 'nosniff')
-      .header('Content-Security-Policy', "default-src 'none'; sandbox")
-      .header('Cache-Control', `private, max-age=${remaining}, immutable`)
-      .send(file.stream);
+    return storedFileResponse(
+      reply,
+      {
+        stream: file.stream,
+        fileSize: file.fileSize,
+        // The key's last segment: generated, and ending in the extension of what the object is.
+        fileName: link.storageKey.slice(link.storageKey.lastIndexOf('/') + 1),
+        mimeType: displayTypeOf(link.storageKey),
+      },
+      'preview',
+      { cacheControl: `private, max-age=${remaining}, immutable` },
+    );
   }
 }

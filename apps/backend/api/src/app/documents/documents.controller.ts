@@ -11,11 +11,12 @@ import {
   Post,
   Query,
   Res,
+  StreamableFile,
   UploadedFile,
-  UseGuards,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import type { FastifyReply } from 'fastify';
+import { storedFileResponse } from '../common/http/file-response';
+import type { HttpResponse } from '../common/http/http.types';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
@@ -24,7 +25,6 @@ import { PERMISSIONS } from '../shared/permissions';
 import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { DocumentsService } from './documents.service';
-import { DocumentTemplateType } from './entities/document-node.entity';
 import {
   CreateFolderDto,
   ListDocumentsDto,
@@ -67,19 +67,16 @@ export class DocumentsController {
   async download(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Res() reply: FastifyReply,
-  ): Promise<void> {
+    @Res({ passthrough: true }) reply: HttpResponse,
+  ): Promise<StreamableFile> {
     const { node, file } = await this.documents.stream(id, user.organizationId);
-    // Quoted and escaped: a filename with a quote in it would otherwise truncate the header and
-    // let the rest of the name be read as further parameters.
-    const safeName = node.name.replace(/["\\]/g, '_');
-    reply
-      // The type recorded at upload wins: storage infers it from the object and a local filesystem
-      // has nothing to infer it from, so a text file came back as `application/octet-stream`.
-      .header('Content-Type', node.mimeType || file.mimeType || 'application/octet-stream')
-      .header('Content-Length', String(file.fileSize))
-      .header('Content-Disposition', `attachment; filename="${safeName}"`)
-      .send(file.stream);
+    // The type recorded at upload, not what storage infers from the object (a local filesystem has
+    // nothing to infer it from).
+    return storedFileResponse(
+      reply,
+      { stream: file.stream, fileSize: file.fileSize, fileName: node.name, mimeType: node.mimeType || file.mimeType },
+      'download',
+    );
   }
 
   @Get(':id')

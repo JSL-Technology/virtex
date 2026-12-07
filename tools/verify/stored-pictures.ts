@@ -77,6 +77,8 @@ async function verify(storageDir: string): Promise<void> {
   // A `require`, not `import()`: under `nodenext` a dynamic import stays native and loads no `.ts`.
   const { bootApplication, qaCompanySession } = require('./support/qa-company-session') as typeof import('./support/qa-company-session');
   const stored = (key: string | null | undefined) => Boolean(key) && fs.existsSync(path.join(storageDir, key as string));
+  /** The bytes the store holds under `key`: what a link must serve, byte for byte. */
+  const storedBytes = (key: string | null | undefined) => (stored(key) ? fs.readFileSync(path.join(storageDir, key as string)) : Buffer.alloc(0));
 
   const app = await bootApplication();
   const ds = app.get(DataSource);
@@ -111,12 +113,20 @@ async function verify(storageDir: string): Promise<void> {
       `SELECT avatar_storage_key, "avatarUrl" FROM users WHERE id = $1`,
       [owner.id],
     );
+    // An opaque photo is rewritten as a JPEG before it is kept, whatever it was sent as
+    // (`UPLOAD_POLICIES.avatar`), and its key ends in the extension of what is kept.
     check(
       'the row keeps the key, under the person’s own prefix, and no URL',
-      typeof avatarKey === 'string' && avatarKey.startsWith(`avatars/${owner.id}/`) && avatarKey.endsWith('.png') && avatarColumn === null,
+      typeof avatarKey === 'string' && avatarKey.startsWith(`avatars/${owner.id}/`) && avatarKey.endsWith('.jpg') && avatarColumn === null,
       `${avatarKey} / ${avatarColumn}`,
     );
     check('the object is in the store', stored(avatarKey));
+    const keptPhoto = await sharp(storedBytes(avatarKey)).metadata().catch(() => null);
+    check(
+      'what is kept is the photo rewritten: a JPEG of the same size, with no metadata carried over',
+      keptPhoto?.format === 'jpeg' && keptPhoto.width === 24 && keptPhoto.height === 16 && !keptPhoto.exif && !keptPhoto.icc,
+      keptPhoto ? `${keptPhoto.format} ${keptPhoto.width}×${keptPhoto.height}` : 'unreadable',
+    );
 
     const session = await company.call('GET', '/api/v1/auth/session');
     const sessionBody = session.body;
@@ -127,8 +137,13 @@ async function verify(storageDir: string): Promise<void> {
     const image = await follow(app, sessionUser.avatarUrl ?? uploadedLink);
     check(
       'the link opens the photo without a session, inline, as the image type its key names',
-      image.statusCode === 200 && image.headers['content-type'] === 'image/png' && image.headers['content-disposition'] === 'inline' && image.rawPayload.equals(firstPhoto),
-      `${image.statusCode} ${image.headers['content-type']} ${image.rawPayload.length}B`,
+      image.statusCode === 200 &&
+        image.headers['content-type'] === 'image/jpeg' &&
+        // Named by the key's last segment, in both forms (RFC 6266).
+        /^inline; filename="[\w.-]+\.jpg"; filename\*=UTF-8''[\w.-]+\.jpg$/.test(String(image.headers['content-disposition'])) &&
+        image.rawPayload.length > 0 &&
+        image.rawPayload.equals(storedBytes(avatarKey)),
+      `${image.statusCode} ${image.headers['content-type']} ${String(image.headers['content-disposition'])} ${image.rawPayload.length}B`,
     );
     check(
       'served inert: nosniff, a sandboxed CSP, cacheable privately until the link expires',
@@ -172,7 +187,19 @@ async function verify(storageDir: string): Promise<void> {
     check('an uploaded logo answers with a signed link', logo.statusCode === 201 && SIGNED_LINK.test(logoLink), `${logo.statusCode} ${logoLink.slice(0, 90)}`);
     check('the row keeps the key under the company’s own prefix', typeof logoKey === 'string' && logoKey.startsWith(`logos/${company.organizationId}/`) && stored(logoKey), logoKey);
     const logoImage = await follow(app, logoLink);
-    check('the logo link opens the logo', logoImage.statusCode === 200 && logoImage.rawPayload.equals(logoBytes), String(logoImage.statusCode));
+    // A logo is always rewritten as a PNG (`UPLOAD_POLICIES.logo`): the link serves what was kept.
+    const keptLogo = await sharp(storedBytes(logoKey)).metadata().catch(() => null);
+    check(
+      'the logo link opens the logo, as the PNG it was rewritten into',
+      logoImage.statusCode === 200 &&
+        logoImage.headers['content-type'] === 'image/png' &&
+        logoImage.rawPayload.length > 0 &&
+        logoImage.rawPayload.equals(storedBytes(logoKey)) &&
+        keptLogo?.format === 'png' &&
+        keptLogo.width === 24 &&
+        keptLogo.height === 16,
+      `${logoImage.statusCode} ${logoImage.headers['content-type']} ${keptLogo ? `${keptLogo.format} ${keptLogo.width}×${keptLogo.height}` : 'unreadable'}`,
+    );
 
     const afterLogo = await company.call('GET', '/api/v1/auth/session');
     check(

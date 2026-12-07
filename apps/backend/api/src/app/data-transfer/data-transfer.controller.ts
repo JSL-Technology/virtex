@@ -9,18 +9,20 @@ import {
   Post,
   Query,
   Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { HttpResponse as Response } from '../common/http/http.types';
+import { generatedFileResponse } from '../common/http/file-response';
 import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { BadRequestError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
-import { DataTransferFile, DataTransferService } from './data-transfer.service';
+import { DataTransferService } from './data-transfer.service';
 import { ExportRequestDto, ImportQueryDto, RunsQueryDto, TemplateParamsDto } from './dto/data-transfer.dto';
 import { DataTransferKind } from './entities/data-transfer-run.entity';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
@@ -57,8 +59,9 @@ export class DataTransferController {
   @AuthenticatedOnly(
     'La plantilla solo se entrega a quien puede crear esos registros a mano: DataTransferService exige el permiso de creación que el dominio registró para ese conjunto.',
   )
-  async template(@Param() params: TemplateParamsDto, @CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
-    this.send(res, await this.transfer.template(user, params.dataset));
+  async template(@Param() params: TemplateParamsDto, @CurrentUser() user: AuthenticatedUser, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const file = await this.transfer.template(user, params.dataset);
+    return generatedFileResponse(res, { body: file.body, fileName: file.fileName, contentType: file.contentType });
   }
 
   /** Generating a file reads every row of a dataset: limited so it cannot be used as a scraper. */
@@ -68,8 +71,9 @@ export class DataTransferController {
   @AuthenticatedOnly(
     'Exportar exige el mismo permiso que ver esos registros, distinto por conjunto (clientes, productos, facturas…); DataTransferService lo comprueba contra lo que registró cada dominio.',
   )
-  async export(@Body() dto: ExportRequestDto, @CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
-    this.send(res, await this.transfer.export(user, dto.dataset, dto.format));
+  async export(@Body() dto: ExportRequestDto, @CurrentUser() user: AuthenticatedUser, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const file = await this.transfer.export(user, dto.dataset, dto.format);
+    return generatedFileResponse(res, { body: file.body, fileName: file.fileName, contentType: file.contentType });
   }
 
   @Post('imports')
@@ -105,15 +109,6 @@ export class DataTransferController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.transfer.proposeMapping(user, params.dataset, file);
-  }
-
-  private send(res: Response, file: DataTransferFile): void {
-    res
-      .header('Content-Type', file.contentType)
-      .header('Content-Disposition', `attachment; filename="${file.fileName}"`)
-      .header('Content-Length', String(file.body.length))
-      .header('Cache-Control', 'no-store')
-      .send(file.body);
   }
 }
 

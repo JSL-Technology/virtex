@@ -14,14 +14,16 @@ import {
   StreamableFile,
   HttpCode,
   HttpStatus,
+  Res,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
+import { storedFileResponse } from '../common/http/file-response';
+import type { HttpResponse } from '../common/http/http.types';
 import { ReceivesFile, ReceivesFiles } from '../common/uploads/receives-upload.decorator';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { JournalEntriesService } from './journal-entries.service';
 import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { JournalEntryListQueryDto } from './dto/journal-entry-list-query.dto';
@@ -180,6 +182,7 @@ export class JournalEntriesController {
   async downloadAttachment(
     @Param('attachmentId', UuidParamPipe) attachmentId: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reply: HttpResponse,
   ): Promise<StreamableFile> {
     const { metadata, streamable } =
       await this.journalEntriesService.getAttachment(
@@ -187,11 +190,12 @@ export class JournalEntriesController {
         user.organizationId,
       );
 
-    return new StreamableFile(streamable.stream, {
-      type: streamable.mimeType,
-      disposition: `attachment; filename="${metadata.fileName}"`,
-      length: streamable.fileSize,
-    });
+    // The type the row recorded at upload, not what storage infers from the object.
+    return storedFileResponse(
+      reply,
+      { stream: streamable.stream, fileSize: streamable.fileSize, fileName: metadata.fileName, mimeType: metadata.fileType },
+      'download',
+    );
   }
 
   @Delete('attachments/:attachmentId')

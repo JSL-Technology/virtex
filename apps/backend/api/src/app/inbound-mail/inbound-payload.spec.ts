@@ -82,5 +82,19 @@ describe('inbound mail payload', () => {
 
   it('reads HTML as text', () => {
     expect(htmlToText('a&nbsp;&amp;<br>b')).toBe('a &\nb');
+    expect(htmlToText('<p>Factura&#32;N.&#xBA; 12</p><p>Total: 5&nbsp;000</p>')).toBe('Factura N.º 12\nTotal: 5 000');
+  });
+
+  it('decodes each reference once: text written as `&amp;lt;` reads `&lt;`, not `<`', () => {
+    expect(htmlToText('&amp;lt;script&amp;gt; &amp;amp; &amp;#60;')).toBe('&lt;script&gt; &amp; &#60;');
+    expect(htmlToText('&lt;b&gt;')).toBe('<b>');
+  });
+
+  it('leaves a reference it does not know, or one to no character, as written', () => {
+    expect(htmlToText('&copy; &bogus; &#0; &#xD800; &#x110000;')).toBe('&copy; &bogus; &#0; &#xD800; &#x110000;');
+  });
+
+  it('drops scripts and styles whatever the whitespace before their end tag', () => {
+    expect(htmlToText('a<script type="x">alert(1)</script >b<STYLE>p{}</style\n>c')).toBe('a b c');
   });
 });

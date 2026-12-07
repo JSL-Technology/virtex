@@ -1,4 +1,4 @@
-import { MAX_FILE_NAME_LENGTH, safeFileName, withExtension } from './file-names';
+import { MAX_FILE_NAME_LENGTH, downloadName, safeFileName, withExtension } from './file-names';
 
 describe('safeFileName', () => {
   it('keeps an ordinary name as it was', () => {
@@ -39,6 +39,28 @@ describe('safeFileName', () => {
   it('names a file that has no usable name `file`', () => {
     for (const raw of [undefined, '', '   ', '.', '..', 'carpeta/', 'C:\\', '\u0000\u202e', 'a/..']) {
       expect(safeFileName(raw)).toBe('file');
+    }
+  });
+});
+
+describe('downloadName', () => {
+  it('keeps a name the API composed whole, its separators made plain', () => {
+    expect(downloadName('E310000000001.pdf')).toBe('E310000000001.pdf');
+    expect(downloadName('2026/0001.pdf')).toBe('2026_0001.pdf');
+    expect(downloadName('A\\B/C.xml')).toBe('A_B_C.xml');
+    expect(downloadName('../../etc/passwd')).toBe('.._.._etc_passwd');
+  });
+
+  it('drops controls and bidirectional marks, and writes accents one way', () => {
+    expect(downloadName('fac\u0000tura\r\n.pdf')).toBe('factura.pdf');
+    expect(downloadName('factura‮fdp.exe')).toBe('facturafdp.exe');
+    expect(downloadName('cotización.pdf')).toBe('cotización.pdf');
+  });
+
+  it('cuts a long name to what a column holds, and names a file with no usable name `file`', () => {
+    expect(Array.from(downloadName('📄'.repeat(300)))).toHaveLength(MAX_FILE_NAME_LENGTH);
+    for (const raw of [undefined, null, '', '   ', '.', '..', '\u0000‮']) {
+      expect(downloadName(raw)).toBe('file');
     }
   });
 });
