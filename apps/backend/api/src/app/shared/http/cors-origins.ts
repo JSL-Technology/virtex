@@ -1,3 +1,7 @@
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { NOTICES_HEADER } from '@virtex/shared/types';
+import { FILE_HEADERS_FOR_CLIENTS } from '../../common/http/file-response';
+
 /**
  * The origins this API answers, resolved in ONE place.
  *
@@ -58,5 +62,28 @@ export function parseCorsOrigins(raw?: string | null): CorsOrigins {
   return {
     http: effective,
     websocket: effective.map((origin) => origin.replace(/^http/, 'ws')),
+  };
+}
+
+/** What `enableCors` takes on this API's Fastify adapter. */
+type HttpCorsOptions = NonNullable<Parameters<NestFastifyApplication['enableCors']>[0]>;
+
+/**
+ * How every HTTP route answers a page of the allowed origins: with credentials, and letting the
+ * page's script read the response headers the client needs.
+ *
+ * A browser shows a cross-origin script only the CORS-safelisted headers of a response, unless the
+ * response names others. The client reads two:
+ * - the notices of a request that succeeded with a caveat (`i18n/request-notices.ts`);
+ * - the name the API gave a file, in the headers `FILE_HEADERS_FOR_CLIENTS` lists
+ *   (`common/http/file-response.ts`). They were not named, so a client served from another origin
+ *   than the API saved the 607 as `607-2026-11.txt` instead of `DGII_607_202611.txt`.
+ */
+export function httpCorsOptions(origins: readonly string[]): HttpCorsOptions {
+  return {
+    origin: [...origins],
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    credentials: true,
+    exposedHeaders: [NOTICES_HEADER, ...FILE_HEADERS_FOR_CLIENTS],
   };
 }

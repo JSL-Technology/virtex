@@ -75,6 +75,12 @@ const GENERATED: Record<string, { fileName: string; contentType: string; body: B
   invoice: { fileName: '2026/0001.pdf', contentType: 'application/pdf', body: Buffer.from('%PDF-1.7 2026/0001') },
   ret: { fileName: 'DGII_607_202611.txt', contentType: 'text/plain; charset=utf-8', body: 'RNC|Razón social\n' },
   xml: { fileName: 'E310000000001.xml', contentType: 'application/xml; charset=utf-8', body: '<ECF><Nota>Añadido</Nota></ECF>' },
+  // An invoice laid out for printing: the client prints it from a sandboxed frame, never as a page.
+  printable: {
+    fileName: 'E310000000001.html',
+    contentType: 'text/html; charset=utf-8',
+    body: '<!doctype html><p>Factura</p><script>alert(document.domain)</script>',
+  },
 };
 
 @Controller('files')
@@ -169,6 +175,14 @@ describe('file responses, as a browser receives them', () => {
       expect(xml.headers['content-disposition']).toMatch(/^attachment; filename="E310000000001\.xml"/);
     });
 
+    it('saves a page the API wrote, such as an invoice laid out for printing, instead of showing it on its origin', async () => {
+      const printable = await get('/files/generated/printable');
+      expect(printable.headers['content-type']).toBe('text/html; charset=utf-8');
+      expect(printable.headers['content-disposition']).toBe(`attachment; filename="E310000000001.html"; filename*=UTF-8''E310000000001.html`);
+      // Still the whole document: the client reads it and prints it from its own frame.
+      expect(printable.body).toBe(GENERATED['printable'].body);
+    });
+
     it('sends text as UTF-8, and counts its length in bytes, not characters', async () => {
       const ret = await get('/files/generated/ret');
       const text = GENERATED['ret'].body as string;
@@ -180,7 +194,14 @@ describe('file responses, as a browser receives them', () => {
   });
 
   it('keeps the browser to the type given, and runs nothing even when a file is opened directly', async () => {
-    for (const url of ['/files/stored/pdf/preview', '/files/stored/page/preview', '/files/stored/drawing/download', '/files/generated/invoice', '/files/generated/xml']) {
+    for (const url of [
+      '/files/stored/pdf/preview',
+      '/files/stored/page/preview',
+      '/files/stored/drawing/download',
+      '/files/generated/invoice',
+      '/files/generated/xml',
+      '/files/generated/printable',
+    ]) {
       const response = await get(url);
       expect(response.headers['x-content-type-options']).toBe('nosniff');
       // The file's own policy, not the application's page policy that helmet set on the way in.
@@ -199,13 +220,24 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
+/**
+ * How a source would answer with a file of its own: building the body Nest streams, naming it in a
+ * `Content-Disposition`, or setting a reply's type to a page.
+ */
+const FILE_MARKERS: readonly RegExp[] = [
+  /\bnew\s+StreamableFile\b/,
+  /['"`]content-disposition['"`]/i,
+  /\.(?:header|type)\(\s*(?:['"`]content-type['"`]\s*,\s*)?['"`]text\/html/i,
+];
+
 describe('the one way the API answers with a file', () => {
-  it('is this module: no other source names Content-Disposition or builds a StreamableFile', () => {
-    // A route that wrote its own headers is how a row's `text/html` went back out as a page, and how
-    // a name with a quote in it ended the header early. Every file goes through the helpers above.
+  it('is this module: no other source names Content-Disposition, builds a StreamableFile or answers with a page', () => {
+    // A route that wrote its own headers is how a row's `text/html` went back out as a page, how a
+    // name with a quote in it ended the header early, and how the invoice laid out for printing was
+    // served as a page of the API's origin. Every file goes through the helpers above.
     const src = path.resolve(__dirname, '..', '..', '..');
     const helper = path.join(src, 'app', 'common', 'http', 'file-response.ts');
-    const markers = [/\bnew\s+StreamableFile\b/, /['"`]content-disposition['"`]/i];
+    const markers = FILE_MARKERS;
     const offenders = sourceFiles(src)
       .filter((file) => file !== helper)
       .filter((file) => {
@@ -218,13 +250,19 @@ describe('the one way the API answers with a file', () => {
 
   it('would notice a route that did', () => {
     // The scan's premise: the markers match the ways a route wrote a file before this module.
-    const markers = [/\bnew\s+StreamableFile\b/, /['"`]content-disposition['"`]/i];
     for (const line of [
       `return new StreamableFile(file.stream, { type: attachment.mimeType });`,
       `.header('Content-Disposition', \`attachment; filename="\${name}"\`)`,
       `reply.header("content-disposition", "inline")`,
+      `res.header('Content-Type', 'text/html; charset=utf-8').send(html);`,
+      `reply.type('text/html').send(page)`,
+      `reply.header(\`content-type\`, \`text/html\`)`,
     ]) {
-      expect(markers.some((marker) => marker.test(line))).toBe(true);
+      expect(FILE_MARKERS.some((marker) => marker.test(line))).toBe(true);
+    }
+    // A stream of events is not a page, and a type mentioned in prose is not a reply.
+    for (const line of [`.header('Content-Type', 'text/event-stream; charset=utf-8')`, `// what the sender declared: \`text/html\``]) {
+      expect(FILE_MARKERS.some((marker) => marker.test(line))).toBe(false);
     }
   });
 });

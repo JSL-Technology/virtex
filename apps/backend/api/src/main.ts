@@ -14,9 +14,8 @@ import { I18nService } from './app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from './app/i18n/validation-messages';
 import { DevSeederService } from './app/auth/services/dev-seeder.service';
 import { isDevLikeEnvironment } from './app/config/environment';
-import { parseCorsOrigins } from './app/shared/http/cors-origins';
+import { httpCorsOptions, parseCorsOrigins } from './app/shared/http/cors-origins';
 import { ConfiguredIoAdapter } from './app/websockets/configured-io.adapter';
-import { NOTICES_HEADER } from './app/i18n/request-notices';
 import { REQUEST_RECEIVE_TIMEOUT_MS, registerMultipart } from './app/common/uploads/multipart-plugin';
 
 import {
@@ -201,14 +200,9 @@ async function bootstrap() {
   await registerMultipart(app);
 
   // H-01 FIX: corsOrigins already declared at top of bootstrap — reuse it here (CWE-703)
-  app.enableCors({
-    origin: [...corsOrigins],
-    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
-    credentials: true,
-    // A cross-origin page reads only the response headers it is allowed to: the notices of a request
-    // that succeeded with a caveat travel in one (`i18n/request-notices.ts`).
-    exposedHeaders: [NOTICES_HEADER],
-  });
+  // A cross-origin page reads only the response headers it is allowed to: the notices of a request
+  // that succeeded with a caveat, and the name the API gave a file (`httpCorsOptions`).
+  app.enableCors(httpCorsOptions(corsOrigins));
 
   app.useGlobalPipes(
     new ValidationPipe({

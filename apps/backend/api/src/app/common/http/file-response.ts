@@ -14,8 +14,9 @@ import type { HttpResponse } from './http.types';
  *   `factura.pdf`. So the row's type is only believed when the type cannot act: otherwise the file
  *   is an anonymous download.
  * - a **generated** file (`generatedFileResponse`): bytes the API wrote — an invoice's PDF, its
- *   e-invoice XML, a fiscal return, an export. Its type is the generator's own; it is always saved,
- *   never shown in place.
+ *   e-invoice XML, the page it is printed from, a fiscal return, an export. Its type is the
+ *   generator's own; it is always saved, never shown in place. Even a page: the client reads it and
+ *   prints it from a sandboxed frame of its own, so it is never a page of the API's origin.
  *
  * Both carry the same protections, so neither depends on how a browser reaches it — through the
  * application, which fetches it and hands it on, or by a link opened directly:
@@ -31,6 +32,15 @@ import type { HttpResponse } from './http.types';
  * these return, so Nest still sends it: interceptors see the response (an access audit is written
  * before the file goes out), and an error before the first byte is an ordinary localized error.
  */
+
+/**
+ * The headers of a file response that the client's script must be able to read when it is served
+ * from another origin than the API: they go in `Access-Control-Expose-Headers` (`httpCorsOptions`).
+ * A browser hides every other header of a cross-origin response from the page's script. Without
+ * `Content-Disposition`, a client on another origin cannot read the name the API gave a file, and
+ * saves every return, export and template under a name of its own making.
+ */
+export const FILE_HEADERS_FOR_CLIENTS: readonly string[] = ['Content-Disposition'];
 
 /**
  * How a page asked for a stored file: `preview` to show it beside what it belongs to (a supplier's

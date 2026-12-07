@@ -363,17 +363,28 @@ export class InvoicesController {
     return { message: value.body.slice(0, 1000) };
   }
 
-  /** The same representation as HTML, for on-screen printing without a round trip to Chromium. */
+  /**
+   * The same representation as HTML, for on-screen printing without a round trip to Chromium. The
+   * client lays it out in a sandboxed frame and prints it from there (`printDocument`).
+   *
+   * It is a generated file like the PDF: a browser that reaches it directly saves it, and one that
+   * shows it anyway runs nothing in it. It used to be sent as a page of the API's origin, which only
+   * the template's escaping kept inert.
+   */
   @Get(':id/print')
   @HasPermission(PERMISSIONS.INVOICES_VIEW)
   async printable(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Res() res: Response,
-  ) {
-    const { context } = await this.invoicesService.renderContext(id, user.organizationId);
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { invoice, context } = await this.invoicesService.renderContext(id, user.organizationId);
     const html = await this.renderer.renderHtml(context);
-    res.header('Content-Type', 'text/html; charset=utf-8').send(html);
+    return generatedFileResponse(res, {
+      body: html,
+      fileName: `${invoice.fiscalNumber ?? invoice.invoiceNumber}.html`,
+      contentType: 'text/html; charset=utf-8',
+    });
   }
 }
 
