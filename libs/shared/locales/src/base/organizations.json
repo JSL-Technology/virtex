@@ -104,16 +104,6 @@
     "en": "The {{label}} is required for {{name}}.",
     "pt": "O {{label}} é obrigatório para {{name}}."
   },
-  "organizations.logo_file_required": {
-    "es": "Elige el archivo del logo.",
-    "en": "Choose the logo file.",
-    "pt": "Escolha o arquivo do logotipo."
-  },
-  "organizations.logo_type_not_allowed": {
-    "es": "El logo debe ser una imagen PNG, JPEG o WebP.",
-    "en": "The logo must be a PNG, JPEG or WebP image.",
-    "pt": "O logotipo deve ser uma imagem PNG, JPEG ou WebP."
-  },
   "organizations.mail_settings.no_email": {
     "es": "Tu usuario no tiene correo electrónico al que enviar la prueba.",
     "en": "Your user has no e-mail address to send the test to.",

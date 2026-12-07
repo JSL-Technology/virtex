@@ -3,10 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Readable } from 'stream';
-import { StorageService, StoredFile, StoredFileStream, UploadableFile } from '../storage.service';
+import { StorageService, StoredFileStream } from '../storage.service';
 import { NotFoundError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import { isDevLikeEnvironment } from '../../config/environment';
-import { newObjectKey } from '../object-keys';
 
 /** Where uploads used to go: inside the source tree, under a folder a static server published. */
 const LEGACY_UPLOAD_DIR = path.join('apps', 'backend', 'api', 'public', 'uploads');
@@ -14,7 +13,7 @@ const LEGACY_UPLOAD_DIR = path.join('apps', 'backend', 'api', 'public', 'uploads
 /**
  * Filesystem storage, for development and tests.
  *
- * Objects are stored under `<STORAGE_LOCAL_DIR>/<subPath>/<key>`. The directory used to be
+ * Objects are stored at `<STORAGE_LOCAL_DIR>/<key>`. The directory used to be
  * `apps/backend/api/public/uploads` — inside the source tree, so a test upload was committed once,
  * and inside the `public/` folder the API's static server published at `/` (PLT-STO-04). That it
  * published nothing was a coincidence of the bundle's layout. Now nothing serves this directory at
@@ -25,12 +24,13 @@ const LEGACY_UPLOAD_DIR = path.join('apps', 'backend', 'api', 'public', 'uploads
  * test, and the constructor refuses as well, should anything ever build it by hand.
  */
 @Injectable()
-export class LocalStorageStrategy implements StorageService {
+export class LocalStorageStrategy extends StorageService {
   private readonly logger = new Logger(LocalStorageStrategy.name);
   /** Absolute, resolved once. */
   readonly root: string;
 
   constructor(configService: ConfigService) {
+    super();
     if (!isDevLikeEnvironment()) {
       throw new Error(
         'The local storage driver keeps files on this container only and is for development and tests. ' +
@@ -42,26 +42,11 @@ export class LocalStorageStrategy implements StorageService {
     this.warnAboutLegacyUploads();
   }
 
-  async upload(file: UploadableFile, subPath: string): Promise<StoredFile> {
-    const key = newObjectKey(subPath, file.fileName);
-    const fullPath = this.resolve(key);
+  protected async put(storageKey: string, bytes: Buffer): Promise<void> {
+    const fullPath = this.resolve(storageKey);
     await fs.promises.mkdir(path.dirname(fullPath), { recursive: true });
-
-    if (file.buffer) {
-      await fs.promises.writeFile(fullPath, file.buffer, { flag: 'wx' });
-    } else if (file.path) {
-      await fs.promises.copyFile(file.path, fullPath, fs.constants.COPYFILE_EXCL);
-      try {
-        await fs.promises.unlink(file.path);
-      } catch (err) {
-        this.logger.warn(`Failed to delete temp file ${file.path}: ${(err as Error).message}`);
-      }
-    } else {
-      throw new Error('File has no buffer or path');
-    }
-
-    const { size } = await fs.promises.stat(fullPath);
-    return { storageKey: key, fileSize: size, mimeType: file.mimeType };
+    // `wx`: a key is new by construction, so an existing file there is a bug, not something to replace.
+    await fs.promises.writeFile(fullPath, bytes, { flag: 'wx' });
   }
 
   async getStream(storageKey: string): Promise<StoredFileStream> {

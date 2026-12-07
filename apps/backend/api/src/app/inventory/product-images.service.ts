@@ -1,38 +1,29 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
-import sharp from 'sharp';
 import { createHash } from 'node:crypto';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { ProductImage } from './entities/product-image.entity';
 import { Product } from './entities/product.entity';
 import { ProductCategory } from './entities/product-category.entity';
 import { StorageService } from '../storage/storage.service';
 import { StorageLinks } from '../storage/storage-links';
 import { PictureSubject, ProductPicturesPort } from './contracts/product-pictures.contract';
-import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
+import { NotFoundError } from '../i18n/localized.exception';
 import { standardSalesTaxRate } from './contracts/sellable-product.contract';
 import {
   CatalogContext,
   PricingHint,
   ProductCatalogPort,
-  ProductImageUpload,
   ProductMatch,
   StoredProductImage,
 } from './contracts/product-catalog.contract';
 
-/** The longest side an image is kept at. It is also the size vision models read at without downscaling. */
-const MAX_EDGE_PX = 1568;
-
-/** Decoded size refused beyond this: a 10 MB file can decompress to gigabytes ("decompression bomb"). */
-const MAX_INPUT_PIXELS = 50_000_000;
-
-/** Formats accepted, by what the bytes ARE — the declared MIME type is the client's opinion. */
-const ACCEPTED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'heif', 'tiff']);
-
 /**
  * Product photos, and the catalogue questions a photo-assisted form needs answered.
  *
- * Every image is re-encoded before it is stored. That is not a cosmetic step:
+ * Every photo is re-encoded before it is stored — by `UploadInspector`, under the `productPhoto`
+ * purpose, before this service ever sees it. That is not a cosmetic step:
  *
  *  - **Privacy.** A phone photo carries EXIF, often with the GPS position of the shop or the
  *    employee's home. Re-encoding drops all of it; nothing of the original file survives.
@@ -41,11 +32,12 @@ const ACCEPTED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'heif', 
  *  - **Orientation.** The EXIF rotation is applied to the pixels first, so a portrait photo is not
  *    stored — and read by a model — on its side.
  *  - **Cost.** A 12-megapixel photo is resized to the size vision models read at anyway.
+ *
+ * It used to be done here, and again — with different limits — by the supplier-bill reader; the
+ * rules now live in one table (`UPLOAD_POLICIES`).
  */
 @Injectable()
 export class ProductImagesService implements ProductCatalogPort, ProductPicturesPort {
-  private readonly logger = new Logger(ProductImagesService.name);
-
   constructor(
     @InjectRepository(ProductImage) private readonly images: Repository<ProductImage>,
     @InjectRepository(Product) private readonly products: Repository<Product>,
@@ -58,67 +50,36 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
   async storeImage(
     organizationId: string,
     userId: string | null,
-    upload: ProductImageUpload,
+    photo: InspectedFile<'productPhoto'>,
   ): Promise<StoredProductImage> {
-    let normalised: { data: Buffer; info: { width: number; height: number } };
-    try {
-      const probe = sharp(upload.buffer, { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error' });
-      const metadata = await probe.metadata();
-      if (!metadata.format || !ACCEPTED_FORMATS.has(metadata.format)) {
-        throw new Error(`unsupported format ${metadata.format}`);
-      }
-      normalised = await sharp(upload.buffer, { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error', animated: false })
-        .rotate()
-        .resize({ width: MAX_EDGE_PX, height: MAX_EDGE_PX, fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 88, mozjpeg: true })
-        .toBuffer({ resolveWithObject: true });
-    } catch (error) {
-      this.logger.warn(`Rejected product image upload: ${(error as Error).message}`);
-      throw new BadRequestError('inventory.product_image.not_an_image');
+    // The type says so; this says so at run time too, for a caller that built one by hand.
+    if (photo.purpose !== 'productPhoto' || !photo.image) {
+      throw new Error('A product photo is stored as UploadInspector rewrote it for the catalogue.');
     }
-
-    const sha256 = createHash('sha256').update(normalised.data).digest('hex');
+    const { width, height } = photo.image;
+    const sha256 = createHash('sha256').update(photo.buffer).digest('hex');
+    const kept = (id: string): StoredProductImage => ({ id, sha256, mimeType: photo.mimeType, width, height, data: photo.buffer });
 
     // The same picture uploaded again — a retry, a double click — is the same stored object.
     const existing = await this.images.findOne({ where: { organizationId, sha256, productId: IsNull() } });
-    if (existing) {
-      return {
-        id: existing.id,
-        sha256,
-        mimeType: 'image/jpeg',
-        width: normalised.info.width,
-        height: normalised.info.height,
-        data: normalised.data,
-      };
-    }
+    if (existing) return kept(existing.id);
 
-    const stored = await this.storage.upload(
-      { fileName: `${sha256}.jpg`, mimeType: 'image/jpeg', buffer: normalised.data },
-      `product-images/${organizationId}`,
-    );
+    const stored = await this.storage.upload(photo, organizationId);
     const image = await this.images.save(
       this.images.create({
         organizationId,
         productId: null,
         storageKey: stored.storageKey,
-        mimeType: 'image/jpeg',
-        fileSize: normalised.data.length,
-        width: normalised.info.width,
-        height: normalised.info.height,
+        mimeType: stored.mimeType,
+        fileSize: stored.fileSize,
+        width,
+        height,
         sha256,
         isPrimary: false,
         uploadedByUserId: userId,
       }),
     );
-
-    return {
-      id: image.id,
-      sha256,
-      mimeType: 'image/jpeg',
-      width: normalised.info.width,
-      height: normalised.info.height,
-      data: normalised.data,
-    };
+    return kept(image.id);
   }
 
   /**

@@ -42,6 +42,7 @@ import { WithholdingModule } from '../localization/fiscal/withholding.module';
 import { PayablesInboxProvider } from './inbox/payables-inbox.provider';
 // Paying a supplier moves money: the payment routes demand step-up, whose guard lives in Auth.
 import { AuthModule } from '../auth/auth.module';
+import { UploadsModule } from '../common/uploads/uploads.module';
 
 @Module({
   imports: [
@@ -69,6 +70,8 @@ import { AuthModule } from '../auth/auth.module';
     AuthModule,
     SuppliersModule,
     LocalizationProvisioningModule,
+    // Mailed supplier documents are judged as a `vendorBill` before they are read (`BillMailHandler`).
+    UploadsModule,
   ],
   controllers: [BillCaptureController, AccountsPayableController, VendorDebitNotesController, VendorPaymentsController, SupplierStatementsController],
   providers: [AccountsPayableCopilotTools,

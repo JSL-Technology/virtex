@@ -975,6 +975,11 @@
     "en": "The default ledger cannot be unset without designating another: postings resolve against it.",
     "pt": "Não é possível remover o livro contábil padrão sem designar outro: sem ele não há como lançar."
   },
+  "accounting.default_ledger_not_found": {
+    "es": "La empresa no tiene un libro contable principal configurado.",
+    "en": "The company has no main ledger set up.",
+    "pt": "A empresa não tem um livro contábil principal configurado."
+  },
   "accounting.draft_entries_entries_draft_awaiting_approval": {
     "es": "Existen {{draftEntries}} asientos en borrador o pendientes de aprobación. Deben ser contabilizados o eliminados.",
     "en": "There are {{draftEntries}} entries in draft or awaiting approval. They must be posted or deleted.",
@@ -2789,6 +2794,11 @@
     "es": "Sin saldos en moneda extranjera que revaluar.",
     "en": "No foreign-currency balances to revalue.",
     "pt": "Sem saldos em moeda estrangeira a reavaliar."
+  },
+  "accounting.revaluation.no_ledgers_found": {
+    "es": "No hay libros contables que revaluar.",
+    "en": "There are no ledgers to revalue.",
+    "pt": "Não há livros contábeis para reavaliar."
   },
   "accounting.segment_configuration.add_level": {
     "es": "Agregar nivel",

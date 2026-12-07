@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto';
+import { safeFileName } from '../common/uploads/file-names';
+import type { SkippedInboundAttachment } from './entities/inbound-message.entity';
 
 /**
  * The webhook's wire format, and how it is authenticated.
@@ -16,10 +18,14 @@ import { createHmac, timingSafeEqual } from 'crypto';
  * useless five minutes later; the HMAC over the exact bytes makes it impossible to alter.
  */
 export const SIGNATURE_TOLERANCE_SECONDS = 300;
+/** Attachments a message keeps: the first ones its mailbox accepts (`UPLOAD_POLICIES.inboundMail`). */
 export const MAX_ATTACHMENTS = 10;
-export const MAX_ATTACHMENT_BYTES = 7 * 1024 * 1024;
+/**
+ * Attachments of one message that are decoded and judged at all. Beyond them a message is not a
+ * supplier or a customer writing to a company, and the rest are only named, as not kept.
+ */
+export const MAX_EXAMINED_ATTACHMENTS = 30;
 export const MAX_TEXT_CHARS = 20_000;
-const ACCEPTED_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/xml', 'text/xml']);
 
 export function signPayload(secret: string, timestamp: number, rawBody: Buffer | string): string {
   return createHmac('sha256', secret).update(`${timestamp}.`).update(rawBody).digest('hex');
@@ -38,9 +44,13 @@ export function verifySignature(secret: string, header: string | undefined, rawB
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+/**
+ * An attachment as it arrived. The type the sender declared is not carried at all: what the
+ * attachment is, and whether it is kept, is decided by its bytes (`InboundMailService.receive`).
+ * A PDF declared as `application/octet-stream` — as many mail programs send one — is a PDF.
+ */
 export interface ParsedAttachment {
   fileName: string;
-  mimeType: string;
   buffer: Buffer;
 }
 
@@ -51,9 +61,10 @@ export interface ParsedInboundMail {
   subject: string;
   messageId: string;
   text: string;
+  /** The first `MAX_EXAMINED_ATTACHMENTS` attachments, to be judged. */
   attachments: ParsedAttachment[];
-  /** Attachments left out (too many, too large, a type no handler reads). */
-  skipped: Array<{ fileName: string; reason: 'type' | 'size' | 'count' }>;
+  /** Attachments beyond those, named only: never decoded, never kept. */
+  skipped: SkippedInboundAttachment[];
   /** The receiver's own SPF/DKIM verdicts, when it gives them. A failing one means a forged sender. */
   authenticated: boolean | null;
 }
@@ -107,25 +118,17 @@ export function parseInboundMail(body: unknown): ParsedInboundMail {
   const verdicts = auth ? [auth['spf'], auth['dkim']].filter((value): value is string => typeof value === 'string').map((value) => value.toLowerCase()) : [];
   const attachments: ParsedAttachment[] = [];
   const skipped: ParsedInboundMail['skipped'] = [];
-  for (const item of Array.isArray(raw['attachments']) ? raw['attachments'] : []) {
-    if (!item || typeof item !== 'object') continue;
-    const entry = item as Record<string, unknown>;
-    const fileName = String(entry['fileName'] ?? 'attachment').replace(/[\\/\r\n]/g, '_').slice(0, 200);
-    const mimeType = String(entry['contentType'] ?? '').toLowerCase().split(';')[0].trim();
-    if (!ACCEPTED_TYPES.has(mimeType)) {
-      skipped.push({ fileName, reason: 'type' });
-      continue;
-    }
-    if (attachments.length >= MAX_ATTACHMENTS) {
-      skipped.push({ fileName, reason: 'count' });
-      continue;
-    }
-    const buffer = Buffer.from(String(entry['contentBase64'] ?? ''), 'base64');
-    if (!buffer.length || buffer.length > MAX_ATTACHMENT_BYTES) {
-      skipped.push({ fileName, reason: 'size' });
-      continue;
-    }
-    attachments.push({ fileName, mimeType, buffer });
+  const entries = (Array.isArray(raw['attachments']) ? raw['attachments'] : []).filter(
+    (item): item is Record<string, unknown> => !!item && typeof item === 'object',
+  );
+  for (const entry of entries.slice(0, MAX_EXAMINED_ATTACHMENTS)) {
+    const fileName = safeFileName(typeof entry['fileName'] === 'string' ? entry['fileName'] : undefined);
+    const content = typeof entry['contentBase64'] === 'string' ? entry['contentBase64'] : '';
+    attachments.push({ fileName, buffer: Buffer.from(content, 'base64') });
+  }
+  // Named, as far as a list a person reads goes; never decoded.
+  for (const entry of entries.slice(MAX_EXAMINED_ATTACHMENTS, 2 * MAX_EXAMINED_ATTACHMENTS)) {
+    skipped.push({ fileName: safeFileName(typeof entry['fileName'] === 'string' ? entry['fileName'] : undefined), reason: 'count' });
   }
   return {
     recipients,

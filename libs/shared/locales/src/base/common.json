@@ -359,21 +359,6 @@
     "en": "There is nothing here yet.",
     "pt": "Ainda não há nada aqui."
   },
-  "common.file_too_large": {
-    "en": "That file is too large.",
-    "es": "El archivo es demasiado grande.",
-    "pt": "Esse ficheiro é demasiado grande."
-  },
-  "common.file_type_not_allowed": {
-    "es": "Ese tipo de archivo no está permitido.",
-    "en": "That file type is not allowed.",
-    "pt": "Esse tipo de arquivo não é permitido."
-  },
-  "common.file_type_not_allowed_mimetype": {
-    "es": "Tipo de archivo no permitido ({{mimetype}}).",
-    "en": "File type not allowed ({{mimetype}}).",
-    "pt": "Tipo de arquivo não permitido ({{mimetype}})."
-  },
   "common.from": {
     "es": "Desde",
     "en": "From",
@@ -423,11 +408,6 @@
     "es": "Nombre en otros idiomas",
     "en": "Name in other languages",
     "pt": "Nome em outros idiomas"
-  },
-  "common.named_file_too_large": {
-    "en": "The file “{{filename}}” is too large.",
-    "es": "El archivo «{{filename}}» es demasiado grande.",
-    "pt": "O ficheiro «{{filename}}» é demasiado grande."
   },
   "common.next": {
     "es": "Siguiente",
@@ -514,11 +494,6 @@
     "en": "Saving…",
     "pt": "A guardar…"
   },
-  "common.single_file_expected": {
-    "es": "Se esperaba un solo archivo",
-    "en": "A single file is expected.",
-    "pt": "É esperado um único arquivo."
-  },
   "common.skip_to_content": {
     "es": "Saltar al contenido principal",
     "en": "Skip to main content",
@@ -573,10 +548,5 @@
     "es": "Advertencia",
     "en": "Warning",
     "pt": "Aviso"
-  },
-  "common.too_many_files": {
-    "en": "You selected too many files.",
-    "es": "Seleccionaste demasiados archivos.",
-    "pt": "Selecionaste demasiados ficheiros."
   }
 }

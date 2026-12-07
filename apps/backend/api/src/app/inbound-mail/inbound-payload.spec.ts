@@ -1,4 +1,4 @@
-import { htmlToText, parseInboundMail, senderAllowed, signPayload, tokenOf, verifySignature } from './inbound-payload';
+import { MAX_EXAMINED_ATTACHMENTS, htmlToText, parseInboundMail, senderAllowed, signPayload, tokenOf, verifySignature } from './inbound-payload';
 
 describe('inbound mail payload', () => {
   const secret = 'a'.repeat(40);
@@ -22,7 +22,7 @@ describe('inbound mail payload', () => {
     expect(tokenOf('bills@in.virtex.app', 'in.virtex.app')).toBeNull();
   });
 
-  it('normalises a message and leaves out what no handler reads', () => {
+  it('normalises a message, and passes on every attachment to be judged by its bytes, not by its declared type', () => {
     const parsed = parseInboundMail({
       to: ['bills+tok@in.virtex.app'],
       from: '"Ana Pérez" <Ana@Supplier.com>',
@@ -36,9 +36,42 @@ describe('inbound mail payload', () => {
       ],
     });
     expect(parsed).toMatchObject({ from: 'ana@supplier.com', fromName: 'Ana Pérez', subject: 'Factura B0100000123', text: 'Adjunto la factura', authenticated: false });
-    expect(parsed.attachments.map((item) => item.fileName)).toEqual(['.._factura.pdf']);
-    expect(parsed.skipped).toEqual([{ fileName: 'virus.exe', reason: 'type' }]);
+    // Only the last segment of a name, never a path; and no declared type is carried at all.
+    expect(parsed.attachments).toEqual([
+      { fileName: 'factura.pdf', buffer: Buffer.from('%PDF') },
+      { fileName: 'virus.exe', buffer: Buffer.from('AAAA', 'base64') },
+    ]);
+    expect(parsed.skipped).toEqual([]);
     expect(() => parseInboundMail({ to: 'x', from: 'y' })).toThrow();
+  });
+
+  it('decodes only the first attachments of a message, and names the next ones as not kept', () => {
+    const many = Array.from({ length: 3 * MAX_EXAMINED_ATTACHMENTS }, (_, index) => ({
+      fileName: `f-${index}.pdf`,
+      contentType: 'application/pdf',
+      contentBase64: Buffer.from(`%PDF-${index}`).toString('base64'),
+    }));
+    const parsed = parseInboundMail({ to: ['bills+tok@in.virtex.app'], from: 'ana@supplier.com', messageId: '<2@mail>', attachments: many });
+    expect(parsed.attachments).toHaveLength(MAX_EXAMINED_ATTACHMENTS);
+    expect(parsed.attachments.at(-1)).toEqual({ fileName: `f-${MAX_EXAMINED_ATTACHMENTS - 1}.pdf`, buffer: Buffer.from(`%PDF-${MAX_EXAMINED_ATTACHMENTS - 1}`) });
+    // As many again are named for the inbox; past that a message is not a supplier writing.
+    expect(parsed.skipped).toHaveLength(MAX_EXAMINED_ATTACHMENTS);
+    expect(parsed.skipped[0]).toEqual({ fileName: `f-${MAX_EXAMINED_ATTACHMENTS}.pdf`, reason: 'count' });
+  });
+
+  it('names a file by its last segment, without the characters that disguise one', () => {
+    const parsed = parseInboundMail({
+      to: ['bills+tok@in.virtex.app'],
+      from: 'ana@supplier.com',
+      messageId: '<3@mail>',
+      attachments: [
+        { fileName: 'C:\\fakepath\\factura.pdf', contentBase64: '' },
+        { fileName: 'factura\u202efdp.exe', contentBase64: '' },
+        { fileName: '..', contentBase64: '' },
+        {},
+      ],
+    });
+    expect(parsed.attachments.map((item) => item.fileName)).toEqual(['factura.pdf', 'facturafdp.exe', 'file', 'file']);
   });
 
   it('lets a mailbox narrow its senders to addresses or domains', () => {

@@ -1,3 +1,5 @@
+import type { InspectedFile } from '../../common/uploads/upload-inspector';
+
 /**
  * What another module may ask of the product catalogue in order to help somebody fill it in.
  *
@@ -14,12 +16,6 @@ export interface StoredProductImage {
   width: number;
   height: number;
   data: Buffer;
-}
-
-export interface ProductImageUpload {
-  fileName: string;
-  mimeType: string;
-  buffer: Buffer;
 }
 
 /** The tenant's own vocabulary: what a proposed product may be filed under. */
@@ -52,11 +48,14 @@ export interface PricingHint {
 }
 
 export abstract class ProductCatalogPort {
-  /** Validates the bytes are a real image, strips its metadata, normalises it and stores it. */
+  /**
+   * Keeps a product photo as `UploadInspector` rewrote it for the catalogue (`productPhoto`): a real
+   * image, without its metadata, upright and bounded in size.
+   */
   abstract storeImage(
     organizationId: string,
     userId: string | null,
-    upload: ProductImageUpload,
+    photo: InspectedFile<'productPhoto'>,
   ): Promise<StoredProductImage>;
 
   abstract catalogContext(organizationId: string): Promise<CatalogContext>;

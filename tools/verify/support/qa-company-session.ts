@@ -12,11 +12,11 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ValidationPipe } from '@nestjs/common';
 import fastifyCookie from '@fastify/cookie';
-import fastifyMultipart from '@fastify/multipart';
 import { DataSource } from 'typeorm';
 import * as argon2 from 'argon2';
 
 import { AppModule } from '../../../apps/backend/api/src/app/app.module';
+import { registerMultipart } from '../../../apps/backend/api/src/app/common/uploads/multipart-plugin';
 import { LocalizationService } from '../../../apps/backend/api/src/app/localization/services/localization.service';
 import { RegistrationService } from '../../../apps/backend/api/src/app/auth/services/registration.service';
 import { I18nService } from '../../../apps/backend/api/src/app/i18n/i18n.service';
@@ -101,7 +101,7 @@ export async function bootApplication(overrides: ProviderOverride[] = []): Promi
     }),
   );
   await app.register(fastifyCookie);
-  await app.register(fastifyMultipart, { limits: { fileSize: 10 * 1024 * 1024 }, attachFieldsToBody: true });
+  await registerMultipart(app);
   app.setGlobalPrefix('api/v1');
   await app.init();
   await app.getHttpAdapter().getInstance().ready();

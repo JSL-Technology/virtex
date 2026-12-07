@@ -13,18 +13,16 @@ import {
   Res,
   UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import type { FastifyReply } from 'fastify';
-import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
-import { FastifyFileInterceptor } from '../common/interceptors/fastify-file.interceptor';
-import { FastifyFile, toUploadableFile } from '../common/interfaces/fastify-file.interface';
-import { BadRequestError } from '../i18n/localized.exception';
+import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { DocumentsService } from './documents.service';
 import { DocumentTemplateType } from './entities/document-node.entity';
 import {
@@ -35,9 +33,6 @@ import {
   UpdateDocumentDto,
 } from './dto/documents.dto';
 import { InModule } from '../shared/product-scope/product-scope';
-
-/** 50 MB. Beyond this a document repository is a file-sync product, which this is not. */
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 /**
  * The tenant's document repository.
@@ -102,17 +97,17 @@ export class DocumentsController {
 
   @Post('upload')
   @HasPermission(PERMISSIONS.DOCUMENTS_MANAGE)
-  @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Sube un archivo a una carpeta.' })
-  @UseInterceptors(FastifyFileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
-  async upload(
-    @UploadedFile() file: FastifyFile,
+  @ApiOperation({ summary: 'Sube un archivo a una carpeta (hasta 25 MB).' })
+  // 25 MB, of the kinds a business keeps as a document (`UPLOAD_POLICIES.document`). The route used
+  // to announce 50 MB while the multipart plugin refused anything above 10.
+  @ReceivesFile('file', 'document')
+  upload(
+    @UploadedFile() file: InspectedFile<'document'>,
     @Body() body: UploadDocumentFieldsDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    if (!file) throw new BadRequestError('documents.file_required');
     return this.documents.upload(
-      toUploadableFile(file),
+      file,
       {
         parentId: body?.parentId || undefined,
         templateType: body?.templateType,

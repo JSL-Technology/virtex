@@ -2,14 +2,8 @@ import { Injectable } from '@nestjs/common';
 import * as Papa from 'papaparse';
 import * as ExcelJS from 'exceljs';
 import { CsvParsingOptionsDto } from '../dto/journal-entry-import.dto';
-import { FastifyFile, spooledUploadPath } from '../../common/interfaces/fastify-file.interface';
-import { readFile } from 'fs/promises';
+import type { InspectedFile } from '../../common/uploads/upload-inspector';
 import { BadRequestError } from '../../i18n/localized.exception';
-
-export enum FileType {
-    CSV = 'text/csv',
-    EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-}
 
 /**
  * A spreadsheet or a CSV, as rows of strings.
@@ -36,26 +30,25 @@ export enum FileType {
  * `XLSX.utils.sheet_to_json` omits empty cells, so `Object.keys(data[0])` lost any column whose
  * *first* row happened to be blank — and losing a header silently is how a mapping ends up
  * pointing at the wrong column. The header row is read as a row.
+ *
+ * ## And why the format is the file's, not the browser's
+ *
+ * Which parser ran was decided by the type the browser declared. A browser on a computer with Excel
+ * installed declares a CSV as `application/vnd.ms-excel`, so the CSV went to the workbook parser and
+ * failed as a corrupt workbook. The file now arrives inspected (`UploadInspector`): `kind` is what
+ * the bytes are.
  */
 @Injectable()
 export class FileParserService {
 
-    async parse(file: FastifyFile, options?: CsvParsingOptionsDto): Promise<{ headers: string[], data: Record<string, string>[] }> {
-        // `buffer` is optional on an uploaded file: a streamed upload arrives as a path instead.
-        // Reading it unconditionally passed `undefined` into the parsers, which failed later and
-        // less clearly than saying so here.
-        const spooled = spooledUploadPath(file);
-        const bytes = file.buffer ?? (spooled ? await readFile(spooled) : undefined);
-        if (!bytes) {
-            throw new BadRequestError('journal_entries.uploaded_file_empty_could_not_read');
-        }
-
-        if (file.mimetype === FileType.CSV) {
-            return this.parseCsv(bytes, options);
-        } else if (file.mimetype.includes('spreadsheet') || file.mimetype.includes('excel')) {
-            return this.parseExcel(bytes);
-        } else {
-            throw new BadRequestError('journal_entries.unsupported_file_type_mimetype', { mimetype: file.mimetype });
+    async parse(file: InspectedFile<'journalImport'>, options?: CsvParsingOptionsDto): Promise<{ headers: string[], data: Record<string, string>[] }> {
+        switch (file.kind) {
+            case 'csv':
+                return this.parseCsv(file.buffer, options);
+            case 'xlsx':
+                return this.parseExcel(file.buffer);
+            default:
+                throw new BadRequestError('journal_entries.unsupported_file_type_mimetype', { mimetype: file.mimeType });
         }
     }
 

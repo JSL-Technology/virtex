@@ -9,13 +9,9 @@ import {
   Delete,
   Query,
   UploadedFile,
-  UseInterceptors,
-  Logger,
 } from '@nestjs/common';
-import * as fs from 'fs/promises';
-import { FastifyFileInterceptor } from '../common/interceptors/fastify-file.interceptor';
-import { FastifyFile, spooledUploadPath } from '../common/interfaces/fastify-file.interface';
-import { BadRequestError } from '../i18n/localized.exception';
+import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { ProductImagesService } from './product-images.service';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { InventoryService } from './inventory.service';
@@ -32,8 +28,6 @@ import { InModule } from '../shared/product-scope/product-scope';
 @InModule('inventario')
 @Controller('inventory')
 export class InventoryController {
-  private readonly logger = new Logger(InventoryController.name);
-
   constructor(
     private readonly inventoryService: InventoryService,
     private readonly images: ProductImagesService,
@@ -44,38 +38,14 @@ export class InventoryController {
    *
    * The image was only ever previewed in the browser and its URL field left empty, so no product in
    * the catalogue had a photo. The bytes are decoded, stripped of metadata (GPS included) and
-   * re-encoded before they are stored — see `ProductImagesService.storeImage`.
+   * re-encoded before they are stored (`UPLOAD_POLICIES.productPhoto`).
    */
   @Post('images')
   @HasPermission(PERMISSIONS.PRODUCTS_CREATE)
-  @UseInterceptors(
-    FastifyFileInterceptor('file', {
-      fileFilter: (_req, file, cb) => {
-        if (!/^image\/(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(file.mimetype)) {
-          return cb(new BadRequestError('inventory.product_image.not_an_image'), false);
-        }
-        cb(null, true);
-      },
-      limits: { fileSize: 12 * 1024 * 1024 },
-    }),
-  )
-  async uploadImage(@UploadedFile() file: FastifyFile, @CurrentUser() user: AuthenticatedUser) {
-    if (!file) throw new BadRequestError('users.file_required');
-    const spooled = spooledUploadPath(file);
-    try {
-      const buffer = file.buffer ?? (spooled ? await fs.readFile(spooled) : null);
-      if (!buffer?.length) throw new BadRequestError('users.file_required');
-      const image = await this.images.storeImage(user.organizationId, user.id, {
-        fileName: file.originalname ?? file.filename,
-        mimeType: file.mimetype,
-        buffer,
-      });
-      return { id: image.id, width: image.width, height: image.height };
-    } finally {
-      if (spooled) {
-        await fs.unlink(spooled).catch((error) => this.logger.warn(`Failed to remove ${spooled}: ${error.message}`));
-      }
-    }
+  @ReceivesFile('file', 'productPhoto')
+  async uploadImage(@UploadedFile() photo: InspectedFile<'productPhoto'>, @CurrentUser() user: AuthenticatedUser) {
+    const image = await this.images.storeImage(user.organizationId, user.id, photo);
+    return { id: image.id, width: image.width, height: image.height };
   }
 
   @Get(':id/images')

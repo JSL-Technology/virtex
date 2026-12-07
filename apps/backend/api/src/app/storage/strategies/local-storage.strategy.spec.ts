@@ -5,6 +5,8 @@ import type { ConfigService } from '@nestjs/config';
 import { Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { LocalStorageStrategy } from './local-storage.strategy';
 import { isObjectKey } from '../object-keys';
+import type { InspectedFile } from '../../common/uploads/upload-inspector';
+import { inspectedFile } from '../../common/uploads/testing/inspected-file';
 
 /**
  * The filesystem driver, for development and tests: objects stay inside its directory, whatever key
@@ -40,12 +42,15 @@ describe('LocalStorageStrategy', () => {
     jest.restoreAllMocks();
   });
 
-  it('creates its directory and stores an upload under its sub-path, with a key of the shared shape', async () => {
+  /** A text file, as the documents route would hand it over after inspection. */
+  const note = (name: string, text: string) => inspectedFile('document', name, text);
+
+  it("creates its directory and stores a file under its purpose's prefix and owner, with a key of the shared shape", async () => {
     const storage = new LocalStorageStrategy(config(root));
     expect(storage.root).toBe(path.resolve(root));
     expect(fs.statSync(root).isDirectory()).toBe(true);
 
-    const stored = await storage.upload({ fileName: 'Nota.TXT', mimeType: 'text/plain', buffer: Buffer.from('hola') }, 'documents/org-1');
+    const stored = await storage.upload(await note('Nota.TXT', 'hola'), 'org-1');
 
     expect(stored).toEqual({ storageKey: expect.stringMatching(/^documents\/org-1\/\d+-[0-9a-f]{32}\.txt$/), fileSize: 4, mimeType: 'text/plain' });
     expect(isObjectKey(stored.storageKey)).toBe(true);
@@ -54,33 +59,31 @@ describe('LocalStorageStrategy', () => {
 
   it('reads back what it stored, with its size', async () => {
     const storage = new LocalStorageStrategy(config(root));
-    const { storageKey } = await storage.upload({ fileName: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('contenido') }, 'misc');
+    const { storageKey } = await storage.upload(await note('a.txt', 'contenido'), 'org-1');
     const file = await storage.getStream(storageKey);
     expect(file.fileSize).toBe(9);
     expect(file.mimeType).toBe('application/octet-stream');
     expect(await read(file.stream)).toBe('contenido');
   });
 
-  it('moves an upload that was streamed to a temporary file, and removes the temporary file', async () => {
+  it('stores the bytes it is given and never follows a path that came with them', async () => {
+    // Uploads used to be spooled to disk and handed over as `path`, which this strategy copied and
+    // then deleted. The contract now carries bytes only; a `path` smuggled in by a cast is ignored.
     const storage = new LocalStorageStrategy(config(root));
-    const temp = path.join(workspace, 'upload.tmp');
-    fs.writeFileSync(temp, 'desde disco');
+    const elsewhere = path.join(workspace, 'not-an-upload.txt');
+    fs.writeFileSync(elsewhere, 'ajeno');
 
-    const stored = await storage.upload({ fileName: 'b.pdf', mimeType: 'application/pdf', path: temp }, 'misc');
+    const smuggled = { ...(await note('b.txt', 'desde memoria')), path: elsewhere };
+    const stored = await storage.upload(smuggled as unknown as InspectedFile, 'org-1');
 
-    expect(fs.existsSync(temp)).toBe(false);
-    expect(fs.readFileSync(path.join(root, stored.storageKey), 'utf8')).toBe('desde disco');
-    expect(stored.fileSize).toBe(11);
-  });
-
-  it('refuses an upload with neither bytes nor a path', async () => {
-    const storage = new LocalStorageStrategy(config(root));
-    await expect(storage.upload({ fileName: 'c.txt', mimeType: 'text/plain' }, 'misc')).rejects.toThrow('File has no buffer or path');
+    expect(fs.readFileSync(path.join(root, stored.storageKey), 'utf8')).toBe('desde memoria');
+    expect(stored.fileSize).toBe(13);
+    expect(fs.readFileSync(elsewhere, 'utf8')).toBe('ajeno');
   });
 
   it('answers "not available" for a key with nothing behind it, and for a directory', async () => {
     const storage = new LocalStorageStrategy(config(root));
-    await storage.upload({ fileName: 'd.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }, 'logos/org-1');
+    await storage.upload(await note('d.txt', 'x'), 'org-1');
 
     await expect(storage.getStream('logos/org-1/1780000000000-00112233445566778899aabbccddeeff.png')).rejects.toBeInstanceOf(NotFoundException);
     await expect(storage.getStream('logos/org-1')).rejects.toBeInstanceOf(NotFoundException);
@@ -88,7 +91,7 @@ describe('LocalStorageStrategy', () => {
 
   it('answers "try again" when the disk cannot be read, instead of passing the file off as gone', async () => {
     const storage = new LocalStorageStrategy(config(root));
-    const { storageKey } = await storage.upload({ fileName: 'e.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }, 'misc');
+    const { storageKey } = await storage.upload(await note('e.txt', 'x'), 'org-1');
     const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     jest.spyOn(fs.promises, 'stat').mockRejectedValueOnce(Object.assign(new Error('i/o error'), { code: 'EIO' }));
 
@@ -118,7 +121,7 @@ describe('LocalStorageStrategy', () => {
   it('deletes an object, and only logs when there is nothing to delete', async () => {
     const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const storage = new LocalStorageStrategy(config(root));
-    const { storageKey } = await storage.upload({ fileName: 'e.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }, 'misc');
+    const { storageKey } = await storage.upload(await note('e.txt', 'x'), 'org-1');
 
     await storage.delete(storageKey);
     expect(fs.existsSync(path.join(root, storageKey))).toBe(false);

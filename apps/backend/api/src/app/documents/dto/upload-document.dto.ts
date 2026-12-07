@@ -2,8 +2,8 @@ import { IsEnum, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator
 import { DocumentTemplateType } from '../entities/document-node.entity';
 
 /**
- * The text fields of the multipart upload. FastifyFileInterceptor removes the file part and unwraps
- * every other field before validation, so these are ordinary values by the time this applies.
+ * The text fields of the multipart upload. `UploadInterceptor` takes the file part out and hands
+ * the other fields over as the text they were sent as, before validation.
  */
 export class UploadDocumentFieldsDto {
   @IsOptional()

@@ -10,9 +10,8 @@ import {
   S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import { Readable } from 'stream';
-import { StorageService, StoredFile, StoredFileStream, UploadableFile } from '../storage.service';
+import { StorageService, StoredFileStream } from '../storage.service';
 import { NotFoundError, ServiceUnavailableError } from '../../i18n/localized.exception';
-import { newObjectKey } from '../object-keys';
 
 /**
  * S3 storage: the only driver a deployment may use (PLT-STO-01).
@@ -32,12 +31,13 @@ import { newObjectKey } from '../object-keys';
  * that had been deleted, and to monitoring like nothing at all: a 404 is not an error rate.
  */
 @Injectable()
-export class S3StorageStrategy implements StorageService {
+export class S3StorageStrategy extends StorageService {
   private readonly logger = new Logger(S3StorageStrategy.name);
   readonly s3: S3Client;
   private readonly bucketName: string;
 
   constructor(configService: ConfigService) {
+    super();
     this.bucketName = configService.getOrThrow<string>('AWS_S3_BUCKET_NAME');
     const accessKeyId = configService.get<string>('AWS_ACCESS_KEY_ID');
     const secretAccessKey = configService.get<string>('AWS_SECRET_ACCESS_KEY');
@@ -46,21 +46,17 @@ export class S3StorageStrategy implements StorageService {
     this.s3 = new S3Client(options);
   }
 
-  async upload(file: UploadableFile, subPath: string): Promise<StoredFile> {
-    const key = newObjectKey(subPath, file.fileName);
-    const body = file.buffer ?? (await this.readFromDisk(file));
-
+  protected async put(storageKey: string, bytes: Buffer, mimeType: string): Promise<void> {
     try {
       await this.s3.send(
         new PutObjectCommand({
           Bucket: this.bucketName,
-          Key: key,
-          Body: body,
-          ContentType: file.mimeType,
+          Key: storageKey,
+          Body: bytes,
+          ContentType: mimeType,
           // No ACL: the object is private and reached only through the API.
         }),
       );
-      return { storageKey: key, fileSize: body.byteLength, mimeType: file.mimeType };
     } catch (error) {
       this.logger.error(`S3 Upload Error: ${(error as Error).message}`, error);
       throw error;
@@ -89,12 +85,6 @@ export class S3StorageStrategy implements StorageService {
     } catch (error) {
       this.logger.error(`S3 Delete Error: ${(error as Error).message}`, error);
     }
-  }
-
-  private async readFromDisk(file: UploadableFile): Promise<Buffer> {
-    if (!file.path) throw new Error('File has no buffer or path');
-    const fs = await import('fs/promises');
-    return fs.readFile(file.path);
   }
 }
 

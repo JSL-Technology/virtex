@@ -53,12 +53,14 @@ const stripMeta = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k
 
 /** Every key in the source, with its languages. Exported so the verifier reads the same thing. */
 export function loadSource() {
-  const entries = {};
+  // Without a prototype: `'constructor' in entries` is otherwise true, and a checker asking whether a
+  // word is a key took `key === 'constructor'` in a JSON reviver for a key of a namespace that does not exist.
+  const entries = Object.create(null);
   for (const file of fs.readdirSync(`${SOURCE}/base`).sort()) {
     if (!file.endsWith('.json')) continue;
     for (const [key, entry] of Object.entries(read(`${SOURCE}/base/${file}`))) {
       if (key.startsWith('$')) continue;
-      if (entries[key]) throw new Error(`${key} is defined twice in base/ (second time in ${file})`);
+      if (key in entries) throw new Error(`${key} is defined twice in base/ (second time in ${file})`);
       entries[key] = entry;
     }
   }

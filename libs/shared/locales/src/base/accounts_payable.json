@@ -24,16 +24,6 @@
     "en": "Document not found.",
     "pt": "Documento não encontrado."
   },
-  "accounts_payable.attachment_too_large": {
-    "es": "El archivo supera los 20 MB.",
-    "en": "The file is larger than 20 MB.",
-    "pt": "O ficheiro tem mais de 20 MB."
-  },
-  "accounts_payable.attachment_unsupported": {
-    "es": "Sube una foto (JPG, PNG, WEBP, HEIC) o un PDF.",
-    "en": "Upload a photo (JPG, PNG, WEBP, HEIC) or a PDF.",
-    "pt": "Envie uma foto (JPG, PNG, WEBP, HEIC) ou um PDF."
-  },
   "accounts_payable.bank_account_name_inactive_cannot_take": {
     "es": "La cuenta bancaria «{{name}}» está inactiva y no admite movimientos.",
     "en": "Bank account “{{name}}” is inactive and cannot take movements.",

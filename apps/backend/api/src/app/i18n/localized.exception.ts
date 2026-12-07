@@ -6,8 +6,10 @@ import {
   HttpStatus,
   InternalServerErrorException,
   NotFoundException,
+  PayloadTooLargeException,
   UnauthorizedException,
   UnprocessableEntityException,
+  UnsupportedMediaTypeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 
@@ -159,6 +161,37 @@ export class UnprocessableEntityError
   extends UnprocessableEntityException
   implements LocalizedError
 {
+  declare readonly [LOCALIZED_ERROR]: true;
+  declare readonly messageKey: string;
+  declare readonly params: Record<string, unknown>;
+  declare readonly code: string;
+
+  constructor(messageKey: string, params: Record<string, unknown> = {}, code?: string) {
+    super(messageKey);
+    localize(this, messageKey, params, code);
+  }
+}
+
+/**
+ * 413: what was sent is larger than this route takes — one file, the number of files, or the form.
+ *
+ * Its own status rather than a 400 because the request is not malformed and nothing about it is
+ * wrong except its size; the screen says the limit, and a client may check it before sending.
+ */
+export class PayloadTooLargeError extends PayloadTooLargeException implements LocalizedError {
+  declare readonly [LOCALIZED_ERROR]: true;
+  declare readonly messageKey: string;
+  declare readonly params: Record<string, unknown>;
+  declare readonly code: string;
+
+  constructor(messageKey: string, params: Record<string, unknown> = {}, code?: string) {
+    super(messageKey);
+    localize(this, messageKey, params, code);
+  }
+}
+
+/** 415: the body is not in a form this route reads — a JSON body where a file is expected, say. */
+export class UnsupportedMediaTypeError extends UnsupportedMediaTypeException implements LocalizedError {
   declare readonly [LOCALIZED_ERROR]: true;
   declare readonly messageKey: string;
   declare readonly params: Record<string, unknown>;

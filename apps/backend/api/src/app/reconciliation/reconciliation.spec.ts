@@ -32,7 +32,7 @@ import { BankStatement, StatementStatus } from './entities/bank-statement.entity
 import { BankTransaction, TransactionStatus } from './entities/bank-transaction.entity';
 import { ReconciliationMatch } from './entities/reconciliation-match.entity';
 import { ReconciliationRule, RuleAction, RuleConditionField, RuleConditionOperator, RuleDirection } from './entities/reconciliation-rule.entity';
-import { FastifyFile } from '../common/interfaces/fastify-file.interface';
+import { inspectedFile } from '../common/uploads/testing/inspected-file';
 
 /**
  * Bank reconciliation.
@@ -234,16 +234,9 @@ describeWithDb('bank reconciliation', () => {
     return { entry, lineId: line!.id };
   };
 
-  const importCsv = (
-    body: string,
-    overrides: Record<string, unknown> = {},
-  ): Promise<BankStatement> =>
+  const importCsv = async (body: string, overrides: Record<string, unknown> = {}): Promise<BankStatement> =>
     reconciliation.importStatement(
-      {
-        originalname: 'estado.csv',
-        buffer: Buffer.from(body, 'utf-8'),
-        mimetype: 'text/csv',
-      } as FastifyFile,
+      await inspectedFile('statementImport', 'estado.csv', body),
       {
         bankAccountId,
         startDate: '2026-03-01',
@@ -320,11 +313,7 @@ describeWithDb('bank reconciliation', () => {
       );
       await expect(
         reconciliation.importStatement(
-          {
-            originalname: 'ajeno.csv',
-            buffer: Buffer.from(CSV_ONE_DEPOSIT, 'utf-8'),
-            mimetype: 'text/csv',
-          } as FastifyFile,
+          await inspectedFile('statementImport', 'ajeno.csv', CSV_ONE_DEPOSIT),
           {
             bankAccountId,
             startDate: '2026-03-01',
@@ -934,13 +923,9 @@ describeWithDb('bank reconciliation', () => {
           ),
         );
 
-      const importUsdCsv = (body: string, overrides: Record<string, unknown> = {}) =>
+      const importUsdCsv = async (body: string, overrides: Record<string, unknown> = {}) =>
         reconciliation.importStatement(
-          {
-            originalname: 'estado-usd.csv',
-            buffer: Buffer.from(body, 'utf-8'),
-            mimetype: 'text/csv',
-          } as FastifyFile,
+          await inspectedFile('statementImport', 'estado-usd.csv', body),
           {
             bankAccountId: usdAccountId,
             startDate: '2026-03-01',

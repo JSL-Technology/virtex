@@ -7,7 +7,9 @@ import type { StorageService } from '../storage/storage.service';
 import type { StorageLinks } from '../storage/storage-links';
 import type { UserCacheService } from '../auth/modules/user-cache.service';
 import type { AuthenticatedUser } from '../security/principal';
-import type { FastifyFile } from '../common/interfaces/fastify-file.interface';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
+import { inspectedFile } from '../common/uploads/testing/inspected-file';
+import { samplePng } from '../common/uploads/testing/sample-files';
 
 /**
  * The company's logo: kept as the key of its object, the object it replaces deleted once the change
@@ -19,15 +21,11 @@ describe('BrandingController — the logo', () => {
   const OLD = `logos/${ORG}/1770000000000-00112233445566778899aabbccddeeff.png`;
   const NEW = `logos/${ORG}/1780000000000-0123456789abcdef0123456789abcdef.png`;
   const user = { id: 'u1', organizationId: ORG } as unknown as AuthenticatedUser;
-  const file: FastifyFile = {
-    fieldname: 'file',
-    originalname: 'logo.png',
-    encoding: '7bit',
-    mimetype: 'image/png',
-    filename: 'logo.png',
-    size: 7,
-    buffer: Buffer.from('PNGDATA'),
-  };
+  /** The logo as the route hands it over: inspected, rewritten as a PNG. */
+  let file: InspectedFile<'logo'>;
+  beforeAll(async () => {
+    file = await inspectedFile('logo', 'Logo.PNG', await samplePng({ width: 64, height: 32, alpha: 0.5 }));
+  });
 
   const build = (current: string | null) => {
     let rowKey = current;
@@ -65,7 +63,8 @@ describe('BrandingController — the logo', () => {
 
     const view = await controller.uploadLogo(user, file);
 
-    expect(storage.upload).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'logo.png', mimeType: 'image/png' }), `logos/${ORG}`);
+    expect(storage.upload).toHaveBeenCalledWith(file, ORG);
+    expect(file).toMatchObject({ purpose: 'logo', fileName: 'Logo.png', mimeType: 'image/png' });
     expect(tx.query).toHaveBeenCalledWith(expect.stringContaining('FOR UPDATE'), [ORG]);
     expect(rowKey()).toBe(NEW);
     expect(storage.delete.mock.calls).toEqual([[OLD]]);

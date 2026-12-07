@@ -9,7 +9,7 @@ import { StorageService } from '../../storage/storage.service';
 import { ProposedAdjustmentEvidence } from '../entities/proposed-adjustment-evidence.entity';
 import { AdjustmentsService } from '../../journal-entries/adjustments.service';
 import { User } from '../../users/entities/user.entity/user.entity';
-import { FastifyFile, toUploadableFile } from '../../common/interfaces/fastify-file.interface';
+import type { InspectedFile } from '../../common/uploads/upload-inspector';
 import { BadRequestError, ForbiddenError, InternalServerError, NotFoundError, isLocalizedError } from '../../i18n/localized.exception';
 import { toIsoDate } from '../../common/dates';
 import { Page, resolvePaging, toPage } from '../../common/pagination';
@@ -166,7 +166,7 @@ export class AuditAdjustmentsService {
 
   async addEvidence(
     adjustmentId: string,
-    file: FastifyFile,
+    file: InspectedFile<'auditEvidence'>,
     organizationId: string,
     uploaderId: string,
   ): Promise<ProposedAdjustmentEvidence> {
@@ -179,15 +179,13 @@ export class AuditAdjustmentsService {
         throw new ForbiddenError('audit.evidence_can_only_added_proposals_awaiting');
       }
 
-      const storedFile = await this.storageService.upload(
-        toUploadableFile(file),
-        `audit-evidence/${organizationId}`,
-      );
+      const storedFile = await this.storageService.upload(file, organizationId);
 
+      // What the bytes are, as inspected: the type the evidence is served back with.
       const evidence = manager.create(ProposedAdjustmentEvidence, {
         proposedAdjustmentId: adjustmentId,
-        fileName: file.originalname,
-        fileType: file.mimetype,
+        fileName: file.fileName,
+        fileType: storedFile.mimeType,
         fileSize: storedFile.fileSize,
         storageKey: storedFile.storageKey,
         uploadedByUserId: uploaderId,

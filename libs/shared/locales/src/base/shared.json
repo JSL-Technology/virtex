@@ -578,5 +578,10 @@
     "es": "Vigencia",
     "en": "Validity",
     "pt": "Vigência"
+  },
+  "shared.organization_settings_not_found": {
+    "es": "No se encontró la configuración de la empresa.",
+    "en": "The company's settings were not found.",
+    "pt": "As configurações da empresa não foram encontradas."
   }
 }

@@ -21,6 +21,7 @@ import { organizationTimeZoneOf } from '../organizations/contracts/fiscal-today.
 import { fiscalDate } from '../shared/fiscal-clock';
 import { describeValidationError, flatten } from '../i18n/validation-messages';
 import { AuthenticatedUser } from '../security/principal';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import {
   DataTransferKind,
   DataTransferProblem,
@@ -182,12 +183,12 @@ export class DataTransferService {
    * Imports nothing. The headers are read deterministically first; the assistant is asked only for
    * what that leaves unmatched, constrained to the dataset's real keys, and only when it is on.
    */
-  async proposeMapping(user: AuthenticatedUser, datasetId: string, file: { originalname: string; mimetype: string; buffer: Buffer }) {
+  async proposeMapping(user: AuthenticatedUser, datasetId: string, file: InspectedFile<'dataImport'>) {
     const dataset = this.require(datasetId);
     if (!dataset.import || !this.holds(user, dataset.import.createPermission)) {
       throw new ForbiddenError('data_transfer.not_allowed_to_import');
     }
-    const format: DataTransferFormat = /\.xlsx$/i.test(file.originalname) || file.mimetype.includes('spreadsheet') ? 'xlsx' : 'csv';
+    const format = sheetFormat(file);
     const { headers, rows } = format === 'xlsx' ? await this.parseXlsx(file.buffer) : this.parseCsv(file.buffer);
     if (!headers.length) throw new BadRequestError('data_transfer.file_has_no_rows');
     const sample = rows.slice(0, 5);
@@ -278,7 +279,7 @@ export class DataTransferService {
   async import(
     user: AuthenticatedUser,
     datasetId: string,
-    file: { originalname: string; mimetype: string; buffer: Buffer },
+    file: InspectedFile<'dataImport'>,
     mode: 'validate' | 'commit',
     mapping?: ColumnMapping | null,
   ): Promise<ImportReport> {
@@ -288,7 +289,7 @@ export class DataTransferService {
       throw new ForbiddenError('data_transfer.not_allowed_to_import');
     }
     const context: DataTransferContext = { organizationId: user.organizationId, userId: user.id };
-    const format: DataTransferFormat = /\.xlsx$/i.test(file.originalname) || file.mimetype.includes('spreadsheet') ? 'xlsx' : 'csv';
+    const format = sheetFormat(file);
 
     const parsed = format === 'xlsx' ? await this.parseXlsx(file.buffer) : this.parseCsv(file.buffer);
     const problems: DataTransferProblem[] = [];
@@ -401,7 +402,7 @@ export class DataTransferService {
 
     const failedRows = new Set(problems.filter((p) => p.row > 1).map((p) => p.row)).size;
     if (problems.length > 0 || mode === 'validate') {
-      return this.finish(user, dataset.id, format, file.originalname, {
+      return this.finish(user, dataset.id, format, file.fileName, {
         status: problems.length > 0 ? DataTransferStatus.FAILED : DataTransferStatus.VALIDATED,
         totalRows: rows.length,
         importedRows: 0,
@@ -417,7 +418,7 @@ export class DataTransferService {
       const refusal = await this.refusalOf(() => createAll(dtos, context));
       if (refusal) {
         this.logger.warn(`Importación de ${dataset.id} rechazada al confirmar: ${refusal.key}`);
-        return this.finish(user, dataset.id, format, file.originalname, {
+        return this.finish(user, dataset.id, format, file.fileName, {
           status: DataTransferStatus.FAILED,
           totalRows: rows.length,
           importedRows: 0,
@@ -425,7 +426,7 @@ export class DataTransferService {
           problems: [{ row: 0, ...refusal }],
         });
       }
-      return this.finish(user, dataset.id, format, file.originalname, {
+      return this.finish(user, dataset.id, format, file.fileName, {
         status: DataTransferStatus.COMPLETED,
         totalRows: rows.length,
         importedRows: dtos.length,
@@ -441,7 +442,7 @@ export class DataTransferService {
       const refusal = await this.refusalOf(() => create(dtos[index], context));
       if (refusal) {
         this.logger.warn(`Importación de ${dataset.id} detenida en la línea ${index + 2}: ${refusal.key}`);
-        return this.finish(user, dataset.id, format, file.originalname, {
+        return this.finish(user, dataset.id, format, file.fileName, {
           status: imported > 0 ? DataTransferStatus.PARTIAL : DataTransferStatus.FAILED,
           totalRows: rows.length,
           importedRows: imported,
@@ -452,7 +453,7 @@ export class DataTransferService {
       imported++;
     }
 
-    return this.finish(user, dataset.id, format, file.originalname, {
+    return this.finish(user, dataset.id, format, file.fileName, {
       status: DataTransferStatus.COMPLETED,
       totalRows: rows.length,
       importedRows: imported,
@@ -664,6 +665,12 @@ function cellText(cell: ExcelJS.Cell): string {
 }
 
 /** Headers are compared lower-cased, as the parsers read them. */
+/** How an imported sheet is read: by what its bytes are (`UploadInspector`), never by its name or declared type. */
+function sheetFormat(file: InspectedFile<'dataImport'>): DataTransferFormat {
+  if (file.kind === 'xlsx' || file.kind === 'csv') return file.kind;
+  throw new BadRequestError('data_transfer.unsupported_file_type');
+}
+
 function lowerKeys(mapping: ColumnMapping): ColumnMapping {
   return Object.fromEntries(Object.entries(mapping).map(([header, key]) => [header.trim().toLowerCase(), key]));
 }

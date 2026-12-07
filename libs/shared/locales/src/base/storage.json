@@ -1,4 +1,29 @@
 {
+  "storage.content_encrypted": {
+    "es": "El documento está protegido con contraseña y no se puede revisar. Quítale la contraseña y vuelve a subirlo.",
+    "en": "The document is password-protected and cannot be checked. Remove the password and upload it again.",
+    "pt": "O documento está protegido por senha e não pode ser verificado. Remova a senha e envie-o novamente."
+  },
+  "storage.content_not_allowed": {
+    "es": "Aquí no se admite este tipo de archivo. Formatos admitidos: {{allowed}}.",
+    "en": "This type of file is not accepted here. Accepted formats: {{allowed}}.",
+    "pt": "Este tipo de arquivo não é aceito aqui. Formatos aceitos: {{allowed}}."
+  },
+  "storage.content_unpacks_too_large": {
+    "es": "El archivo contiene muchos más datos de los que tiene un documento y no se admite.",
+    "en": "The file holds far more data than a document does, and is not accepted.",
+    "pt": "O arquivo contém muito mais dados do que um documento e não é aceito."
+  },
+  "storage.content_unreadable_image": {
+    "es": "La imagen está dañada o no se puede leer. Prueba con otra imagen.",
+    "en": "The image is damaged or cannot be read. Try another image.",
+    "pt": "A imagem está danificada ou não pode ser lida. Tente outra imagem."
+  },
+  "storage.content_with_macros": {
+    "es": "El documento contiene macros y no se admite. Guárdalo sin macros (por ejemplo, como .docx o .xlsx) y vuelve a subirlo.",
+    "en": "The document contains macros and is not accepted. Save it without macros (as .docx or .xlsx, for example) and upload it again.",
+    "pt": "O documento contém macros e não é aceito. Salve-o sem macros (como .docx ou .xlsx, por exemplo) e envie-o novamente."
+  },
   "storage.file_not_available": {
     "es": "El archivo no está disponible.",
     "en": "The file is not available.",
@@ -13,5 +38,55 @@
     "es": "No se pudo leer el archivo en este momento. Inténtalo de nuevo en unos minutos.",
     "en": "The file could not be read right now. Try again in a few minutes.",
     "pt": "Não foi possível ler o arquivo agora. Tente novamente em alguns minutos."
+  },
+  "storage.upload_empty_file": {
+    "es": "El archivo «{{name}}» está vacío.",
+    "en": "The file “{{name}}” is empty.",
+    "pt": "O arquivo “{{name}}” está vazio."
+  },
+  "storage.upload_expected_multipart": {
+    "es": "Envía el archivo como formulario (multipart/form-data).",
+    "en": "Send the file as a form (multipart/form-data).",
+    "pt": "Envie o arquivo como formulário (multipart/form-data)."
+  },
+  "storage.upload_form_too_large": {
+    "es": "Los datos que acompañan al archivo superan lo que admite este formulario.",
+    "en": "The data sent with the file is more than this form takes.",
+    "pt": "Os dados enviados com o arquivo excedem o que este formulário aceita."
+  },
+  "storage.upload_malformed": {
+    "es": "El envío llegó incompleto o dañado. Vuelve a subir el archivo.",
+    "en": "The upload arrived incomplete or damaged. Upload the file again.",
+    "pt": "O envio chegou incompleto ou danificado. Envie o arquivo novamente."
+  },
+  "storage.upload_missing_file": {
+    "es": "Falta el archivo. Elige uno y vuelve a intentarlo.",
+    "en": "No file was sent. Choose one and try again.",
+    "pt": "Nenhum arquivo foi enviado. Escolha um e tente novamente."
+  },
+  "storage.upload_not_accepted": {
+    "es": "Aquí no se pueden subir archivos.",
+    "en": "Files cannot be uploaded here.",
+    "pt": "Não é possível enviar arquivos aqui."
+  },
+  "storage.upload_single_file": {
+    "es": "Sube un solo archivo.",
+    "en": "Upload a single file.",
+    "pt": "Envie um único arquivo."
+  },
+  "storage.upload_too_large": {
+    "es": "El archivo supera el límite de {{maxMegabytes}} MB.",
+    "en": "The file is larger than the {{maxMegabytes}} MB limit.",
+    "pt": "O arquivo excede o limite de {{maxMegabytes}} MB."
+  },
+  "storage.upload_too_many_files": {
+    "es": "Puedes subir hasta {{max}} archivos a la vez.",
+    "en": "You can upload up to {{max}} files at a time.",
+    "pt": "Você pode enviar até {{max}} arquivos de uma vez."
+  },
+  "storage.upload_unexpected_field": {
+    "es": "El archivo llegó en el campo «{{field}}», que este formulario no espera.",
+    "en": "The file arrived in the field “{{field}}”, which this form does not expect.",
+    "pt": "O arquivo chegou no campo “{{field}}”, que este formulário não espera."
   }
 }

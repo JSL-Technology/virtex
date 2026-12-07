@@ -1,8 +1,8 @@
 import { UploadCertificateFieldsDto } from './dto/upload-certificate.dto';
-import { Controller, Get, Post, Delete, Query, Param, Body, UseInterceptors, UploadedFile, Res } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Query, Param, Body, UploadedFile, Res } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import { FastifyFileInterceptor } from '../common/interceptors/fastify-file.interceptor';
-import { FastifyFile } from '../common/interfaces/fastify-file.interface';
+import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
@@ -55,32 +55,16 @@ export class EinvoicingController {
 
   @Post('certificates')
   @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
-  @UseInterceptors(
-    FastifyFileInterceptor('file', {
-      limits: { fileSize: 5 * 1024 * 1024 },
-      // The PKCS#12 never touches the filesystem. It was being written to `os.tmpdir()` so the
-      // handler could read it back, which put the tenant's private key on a shared filesystem for
-      // as long as the request took — and left it there if the process died before the cleanup.
-      persistToDisk: false,
-      allowedMimeTypes: [
-        'application/x-pkcs12',
-        'application/pkcs12',
-        'application/x-pkcs12-certificates',
-        'application/octet-stream',
-      ],
-    }),
-  )
-  async uploadCertificate(
-    @UploadedFile() file: FastifyFile,
+  // A PKCS#12 by its structure, held in memory only: an upload never touches the filesystem, and
+  // this one is the company's private key. It is encrypted at rest by the service, never stored as
+  // a file.
+  @ReceivesFile('file', 'signingCertificate')
+  uploadCertificate(
+    @UploadedFile() certificate: InspectedFile<'signingCertificate'>,
     @Body() body: UploadCertificateFieldsDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    if (!file?.buffer?.length) {
-      throw new BadRequestError('einvoicing.you_must_attach_certificate_file_p12');
-    }
-
-    // FastifyFileInterceptor unwraps the multipart fields before the DTO is validated.
-    return this.certificates.upload(user.organizationId, { pfx: file.buffer, password: body.password, alias: body.alias ?? '' });
+    return this.certificates.upload(user.organizationId, { pfx: certificate.buffer, password: body.password, alias: body.alias ?? '' });
   }
 
   @Get('certificates')

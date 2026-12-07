@@ -42,7 +42,8 @@ const source = loadSource();
 const regional = loadRegional();
 const targets = loadTargets();
 const composedFile = JSON.parse(fs.readFileSync(`${SOURCE}/composed-keys.json`, 'utf8'));
-const composed = composedFile.families;
+// Without a prototype, like `source`: `prefix in composed` must not find `constructor` or `toString`.
+const composed = Object.assign(Object.create(null), composedFile.families);
 /** Prefixes that look like keys and are not — see `not_keys_note` in that file. */
 const NOT_KEY_PREFIXES = new Set(composedFile.not_keys ?? []);
 
@@ -440,6 +441,38 @@ for (const file of walk(MARKETS_ROOT, /\.ts$/)) {
 }
 
 // ---------------------------------------------------------------------------
+// 6e. Every key a localized error is raised with must be in the API's catalogue.
+// ---------------------------------------------------------------------------
+/*
+ * The same blind spot as 6d, for refusals: `new BadRequestError('storage.upload_too_large', …)`
+ * names a key the exception filter translates, and a key no catalogue defines is answered as the
+ * key itself — `storage.upload_too_large` on the screen of the person whose upload was refused.
+ * Check 6a lets it through (an undefined dotted string is usually not a key); here the shape is
+ * unambiguous. Five refusals had reached the code that way, unnoticed, before this check existed.
+ *
+ * The classes are read from `localized.exception.ts` itself, so a new one is checked from the day
+ * it is written.
+ */
+const LOCALIZED_EXCEPTIONS = `${ROOT}/apps/backend/api/src/app/i18n/localized.exception.ts`;
+const ERROR_CLASSES = [...fs.readFileSync(LOCALIZED_EXCEPTIONS, 'utf8').matchAll(/export class (\w+)\s+extends\s+\w+\s+implements\s+LocalizedError/g)].map((m) => m[1]);
+if (!ERROR_CLASSES.length) fail('localized errors', `no localized error class found in ${path.relative(ROOT, LOCALIZED_EXCEPTIONS)}`);
+const RAISED_KEY = new RegExp(`\\bnew\\s+(?:${ERROR_CLASSES.join('|')})\\(\\s*['"\`]([^'"\`$]+)['"\`]`, 'g');
+for (const file of walk(APP_ROOTS.api, /\.ts$/)) {
+  if (/\.spec\.ts$/.test(file)) continue;
+  // Code only: a usage example in a doc comment names a key nobody raises.
+  const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+  for (const match of text.matchAll(RAISED_KEY)) {
+    const key = match[1];
+    if (emitted.api.has(key)) continue;
+    if (PLURAL_SUFFIXES.some((suffix) => emitted.api.has(`${key}_${suffix}`))) continue;
+    fail(
+      'error raised with a key the API does not ship',
+      `${path.relative(ROOT, file)} raises ${key}, which ${key in source ? "targets.json does not give the API" : 'no base catalogue defines'}: the reader would see the key itself`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 7. Keys nothing references.
 // ---------------------------------------------------------------------------
 const allReferenced = new Set();
@@ -471,7 +504,7 @@ for (const key of Object.keys(source)) {
  */
 if (orphans.length && process.argv.includes('--prune')) {
   const quoted = new RegExp(
-    `['"\`](${orphans.map((k) => k.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&')).join('|')})['"\`]`,
+    `['"\`](${orphans.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})['"\`]`,
     'g',
   );
   const stillUsed = new Set();

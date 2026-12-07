@@ -7,12 +7,8 @@ import {
   Param,
   UseGuards,
   Query,
-  UseInterceptors,
   UploadedFile,
   UploadedFiles,
-  ParseFilePipe,
-  MaxFileSizeValidator,
-  FileTypeValidator,
   Patch,
   Delete,
   StreamableFile,
@@ -20,9 +16,8 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import { FastifyFileInterceptor } from '../common/interceptors/fastify-file.interceptor';
-import { FastifyFilesInterceptor } from '../common/interceptors/fastify-files.interceptor';
-import { FastifyFile } from '../common/interfaces/fastify-file.interface';
+import { ReceivesFile, ReceivesFiles } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { JournalEntriesService } from './journal-entries.service';
 import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -130,35 +125,17 @@ export class JournalEntriesController {
    */
   @Post('import/headers')
   @HttpCode(HttpStatus.OK)
-  @UseInterceptors(FastifyFileInterceptor('file'))
+  @ReceivesFile('file', 'journalImport')
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
-  readImportHeaders(
-    @UploadedFile(
-      new ParseFilePipe({
-        validators: [
-          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }),
-          new FileTypeValidator({ fileType: /(text\/csv|spreadsheetml\.sheet)/, fallbackToMimetype: true }),
-        ],
-      }),
-    )
-    file: FastifyFile,
-  ) {
+  readImportHeaders(@UploadedFile() file: InspectedFile<'journalImport'>) {
     return this.importService.getFileHeaders(file);
   }
 
   @Post('import/preview')
-  @UseInterceptors(FastifyFileInterceptor('file'))
+  @ReceivesFile('file', 'journalImport')
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
   previewImportFromCsv(
-    @UploadedFile(
-      new ParseFilePipe({
-        validators: [
-          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }),
-          new FileTypeValidator({ fileType: /(text\/csv|spreadsheetml\.sheet)/, fallbackToMimetype: true }),
-        ],
-      }),
-    )
-    file: FastifyFile,
+    @UploadedFile() file: InspectedFile<'journalImport'>,
     @Body() mapping: PreviewImportRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -175,18 +152,14 @@ export class JournalEntriesController {
   }
 
   @Post(':id/attachments')
-  @UseInterceptors(FastifyFilesInterceptor('files', 10, { limits: { fileSize: 10 * 1024 * 1024 } }))
+  @ReceivesFiles('files', 'journalAttachment', 10)
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_EDIT)
   uploadAttachments(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @UploadedFiles() files: Array<FastifyFile>,
+    @UploadedFiles() files: InspectedFile<'journalAttachment'>[],
   ) {
-    const uploadPromises = files.map((file) =>
-
-      this.journalEntriesService.addAttachment(id, file, user.organizationId, user.id),
-    );
-    return Promise.all(uploadPromises);
+    return Promise.all(files.map((file) => this.journalEntriesService.addAttachment(id, file, user.organizationId, user.id)));
   }
 
   @Get(':id/attachments')

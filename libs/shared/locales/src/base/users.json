@@ -29,11 +29,6 @@
     "en": "Email updated. Your session has been invalidated for security.",
     "pt": "E-mail atualizado. Sua sessão foi invalidada por segurança."
   },
-  "users.file_required": {
-    "es": "El archivo es obligatorio.",
-    "en": "The file is required.",
-    "pt": "O arquivo é obrigatório."
-  },
   "users.identity_managed_by_home_organization": {
     "es": "Esta cuenta la administra la organización a la que pertenece originalmente. Aquí puedes cambiar su rol o suspender su acceso a esta organización.",
     "en": "This account is administered by the organization it originally belongs to. Here you can change its role or suspend its access to this organization.",
@@ -103,11 +98,6 @@
     "es": "No hay ningún cambio de correo pendiente.",
     "en": "There is no pending email change.",
     "pt": "Não há alteração de e-mail pendente."
-  },
-  "users.only_image_files_are_allowed": {
-    "en": "Only image files are allowed.",
-    "es": "Solo se permiten archivos de imagen.",
-    "pt": "Apenas são permitidos ficheiros de imagem."
   },
   "users.password_reset_email_sent": {
     "es": "Enviamos un enlace para restablecer la contraseña.",

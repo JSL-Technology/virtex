@@ -4,6 +4,8 @@ import { GetObjectCommand, NoSuchKey, PutObjectCommand } from '@aws-sdk/client-s
 import { Readable } from 'stream';
 import { S3StorageStrategy } from './s3-storage.strategy';
 import { isObjectKey } from '../object-keys';
+import { inspectedFile } from '../../common/uploads/testing/inspected-file';
+import { samplePng } from '../../common/uploads/testing/sample-files';
 
 /**
  * The S3 driver, the only one a deployment may use: objects are private, keyed by the shared shape,
@@ -30,12 +32,13 @@ describe('S3StorageStrategy', () => {
   beforeEach(() => jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined));
   afterEach(() => jest.restoreAllMocks());
 
-  it('uploads a private object, under its sub-path, with a key of the shared shape and its type', async () => {
+  it("uploads a private object, under its purpose's prefix and owner, with a key of the shared shape and its type", async () => {
     const { driver, sent } = driverAnswering(async () => ({}));
+    const logo = await inspectedFile('logo', 'Logo.PNG', await samplePng());
 
-    const stored = await driver.upload({ fileName: 'Logo.PNG', mimeType: 'image/png', buffer: Buffer.from('PNGDATA') }, 'logos/org-1');
+    const stored = await driver.upload(logo, 'org-1');
 
-    expect(stored).toEqual({ storageKey: expect.stringMatching(/^logos\/org-1\/\d+-[0-9a-f]{32}\.png$/), fileSize: 7, mimeType: 'image/png' });
+    expect(stored).toEqual({ storageKey: expect.stringMatching(/^logos\/org-1\/\d+-[0-9a-f]{32}\.png$/), fileSize: logo.size, mimeType: 'image/png' });
     expect(isObjectKey(stored.storageKey)).toBe(true);
     expect(sent).toHaveLength(1);
     const put = sent[0] as PutObjectCommand;

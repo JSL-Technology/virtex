@@ -5,9 +5,9 @@ import { EmbeddingsService } from '../embeddings/embeddings.service';
 import {
   CatalogContext,
   ProductCatalogPort,
-  ProductImageUpload,
   ProductMatch,
 } from '../../inventory/contracts/product-catalog.contract';
+import type { InspectedFile } from '../../common/uploads/upload-inspector';
 import { checkGtin, GtinCheck } from './gtin';
 import { BarcodeLookupService, ExternalProductReference } from './barcode-lookup.service';
 import { BadRequestError } from '../../i18n/localized.exception';
@@ -118,13 +118,13 @@ export class ProductVisionService {
   async suggestFromImage(
     organizationId: string,
     userId: string,
-    upload: ProductImageUpload,
+    photo: InspectedFile<'productPhoto'>,
   ): Promise<ProductSuggestion> {
     // The route holds no connection while the model looks (`ShortLivedConnections`): database work
     // runs in short tenant scopes before and after the call.
     const tenant = <T>(work: () => Promise<T>) => withTenant(this.dataSource, organizationId, work);
     const { image, context, language } = await tenant(async () => {
-      const image = await this.catalog.storeImage(organizationId, userId, upload);
+      const image = await this.catalog.storeImage(organizationId, userId, photo);
       const market = await organizationMarket(this.dataSource.manager, organizationId);
       return { image, context: await this.catalog.catalogContext(organizationId), language: booksLanguageName(market.booksLanguage) };
     });

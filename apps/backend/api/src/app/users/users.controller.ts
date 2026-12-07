@@ -1,12 +1,9 @@
 
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UseInterceptors, UploadedFile, HttpCode, HttpStatus, Ip, Logger } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UploadedFile, HttpCode, HttpStatus, Ip } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import { FastifyFileInterceptor } from '../common/interceptors/fastify-file.interceptor';
-import { toUploadableFile, FastifyFile, spooledUploadPath } from '../common/interfaces/fastify-file.interface';
+import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import { extname } from 'path';
-import * as os from 'os';
-import * as fs from 'fs/promises';
 import { StorageService } from '../storage/storage.service';
 import { StorageLinks } from '../storage/storage-links';
 import { UsersService } from './users.service';
@@ -39,8 +36,6 @@ import { InModule } from '../shared/product-scope/product-scope';
 @InModule('identidad')
 @Controller('users')
 export class UsersController {
-  private readonly logger = new Logger(UsersController.name);
-
   constructor(
     private readonly usersService: UsersService,
     private readonly storageService: StorageService,
@@ -197,51 +192,24 @@ export class UsersController {
   )
   @UseGuards(ThrottlerGuard)
   @ApiOperation({ summary: 'Upload avatar for current user' })
-  @UseInterceptors(FastifyFileInterceptor('file', {
-    fileFilter: (req, file, cb) => {
-        if (!file.mimetype.match(/\/(jpg|jpeg|png|gif)$/)) {
-            return cb(new BadRequestError('users.only_image_files_are_allowed'), false);
-        }
-        cb(null, true);
-    },
-    limits: {
-        fileSize: 5 * 1024 * 1024 // 5MB
+  // A photo, decoded and rewritten at 512 px before it is kept: no EXIF (a phone photo carries the
+  // GPS position it was taken at), the rotation applied, and nothing that only claims to be an image.
+  @ReceivesFile('file', 'avatar')
+  async uploadAvatar(@CurrentUser() user: AuthenticatedUser, @UploadedFile() photo: InspectedFile<'avatar'>) {
+    // Under the person's own prefix, and kept as a key: a URL stored here used to die with the
+    // presigned signature, fifteen minutes after the upload.
+    const stored = await this.storageService.upload(photo, user.id);
+    let previousKey: string | null;
+    try {
+      ({ previousKey } = await this.usersService.replaceAvatar(user.id, stored.storageKey));
+    } catch (error) {
+      // Not recorded anywhere: nothing would ever delete it.
+      await this.storageService.delete(stored.storageKey);
+      throw error;
     }
-  }))
-  async uploadAvatar(
-    @CurrentUser() user: AuthenticatedUser,
-    @UploadedFile() file: FastifyFile
-  ) {
-      if (!file) throw new BadRequestError('users.file_required');
-
-      try {
-        // Under the person's own prefix, and kept as a key: a URL stored here used to die with the
-        // presigned signature, fifteen minutes after the upload.
-        const stored = await this.storageService.upload(toUploadableFile(file), `avatars/${user.id}`);
-        let previousKey: string | null;
-        try {
-          ({ previousKey } = await this.usersService.replaceAvatar(user.id, stored.storageKey));
-        } catch (error) {
-          // Not recorded anywhere: nothing would ever delete it.
-          await this.storageService.delete(stored.storageKey);
-          throw error;
-        }
-        // The photo it replaces is nobody's any more.
-        if (previousKey) await this.storageService.delete(previousKey);
-        return { avatarUrl: this.storageLinks.objectUrl(stored.storageKey) };
-      } finally {
-        // Only ever the interceptor's own temp file: never a path that merely arrived on `file`.
-        const spooled = spooledUploadPath(file);
-        if (spooled) {
-          // The upload has already been stored; a failure to remove the temporary file leaves a
-          // stray byte on disk and must not fail the request the user made.
-          await fs
-            .unlink(spooled)
-            .catch((error) =>
-              this.logger.warn(`Failed to remove temporary upload ${spooled}: ${error.message}`),
-            );
-        }
-      }
+    // The photo it replaces is nobody's any more.
+    if (previousKey) await this.storageService.delete(previousKey);
+    return { avatarUrl: this.storageLinks.objectUrl(stored.storageKey) };
   }
 
   @Get(':id')

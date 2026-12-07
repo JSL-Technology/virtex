@@ -15,6 +15,19 @@ export interface InboundMailbox {
   updatedAt: string;
 }
 
+/**
+ * Why an attachment was not kept, or not read: what the server's inspection found in its bytes
+ * (empty, too large, a type its purpose does not take, macros, a password, an archive that unpacks
+ * to far more than a document, an image that does not decode), or `count`: beyond the most one
+ * message is read for.
+ */
+export type AttachmentRefusal = 'empty' | 'too_large' | 'not_allowed' | 'macros' | 'encrypted' | 'unpacks_too_large' | 'unreadable_image' | 'count';
+
+export interface RefusedAttachment {
+  fileName: string;
+  reason: AttachmentRefusal;
+}
+
 export interface InboundMessage {
   id: string;
   from: string;
@@ -27,6 +40,8 @@ export interface InboundMessage {
   /** What a person needs to finish it; its shape is the purpose's own. */
   review: Record<string, unknown> | null;
   attachments: Array<{ id: string; fileName: string; mimeType: string; size: number }>;
+  /** Attachments the mailbox did not keep: refused by their bytes, so there is nothing to open. */
+  skippedAttachments: RefusedAttachment[];
 }
 
 /** The company's mail addresses for supplier bills and customer orders, and what arrives at them. */

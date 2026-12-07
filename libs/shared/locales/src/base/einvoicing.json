@@ -674,11 +674,6 @@
     "en": "Unknown message type: {{kind}}. Use COMMERCIAL_APPROVAL or SEQUENCE_VOID.",
     "pt": "Tipo de mensagem desconhecido: {{kind}}. Use COMMERCIAL_APPROVAL ou SEQUENCE_VOID."
   },
-  "einvoicing.you_must_attach_certificate_file_p12": {
-    "es": "Debe adjuntar el archivo del certificado (.p12/.pfx).",
-    "en": "You must attach the certificate file (.p12/.pfx).",
-    "pt": "É necessário anexar o arquivo do certificado (.p12/.pfx)."
-  },
   "einvoicing.you_supplied_secret_material_range_but": {
     "es": "Indicaste material secreto para el rango pero no de qué tipo es (CAF o clave técnica).",
     "en": "You supplied secret material for the range but not which kind it is (CAF or technical key).",

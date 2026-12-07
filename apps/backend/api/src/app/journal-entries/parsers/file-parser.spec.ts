@@ -1,6 +1,7 @@
 import * as ExcelJS from 'exceljs';
 import { FileParserService } from './file-parser.service';
-import { FastifyFile } from '../../common/interfaces/fastify-file.interface';
+import { inspectedFile } from '../../common/uploads/testing/inspected-file';
+import { sampleXlsx, zipFile } from '../../common/uploads/testing/sample-files';
 
 /**
  * Reading an uploaded spreadsheet or CSV into rows.
@@ -23,11 +24,11 @@ import { FastifyFile } from '../../common/interfaces/fastify-file.interface';
 describe('FileParserService', () => {
   const parser = new FileParserService();
 
-  const asFile = (buffer: Buffer, mimetype: string): FastifyFile =>
-    ({ buffer, mimetype } as FastifyFile);
+  /** The file as the import routes hand it over: inspected as a `journalImport`, typed by its bytes. */
+  const asFile = (buffer: Buffer, name: string) => inspectedFile('journalImport', name, buffer);
 
-  const CSV = 'text/csv';
-  const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const CSV = 'diario.csv';
+  const XLSX = 'diario.xlsx';
 
   /** A workbook built in memory, so the test states exactly what the file contains. */
   async function workbook(
@@ -42,7 +43,7 @@ describe('FileParserService', () => {
   describe('CSV', () => {
     it('reads the header and the rows', async () => {
       const result = await parser.parse(
-        asFile(Buffer.from('Fecha,Concepto,Debe\n10/03/2026,Venta,"58.750,00"\n'), CSV),
+        await asFile(Buffer.from('Fecha,Concepto,Debe\n10/03/2026,Venta,"58.750,00"\n'), CSV),
         undefined,
       );
 
@@ -59,7 +60,7 @@ describe('FileParserService', () => {
      */
     it('strips the byte-order mark Excel writes', async () => {
       const result = await parser.parse(
-        asFile(Buffer.from('﻿Fecha,Concepto\n10/03/2026,Venta\n'), CSV),
+        await asFile(Buffer.from('﻿Fecha,Concepto\n10/03/2026,Venta\n'), CSV),
         undefined,
       );
       expect(result.headers[0]).toBe('Fecha');
@@ -67,7 +68,7 @@ describe('FileParserService', () => {
 
     it('leaves the amounts as text for the caller to read in its declared convention', async () => {
       const result = await parser.parse(
-        asFile(Buffer.from('Concepto,Debe\nVenta,"58.750,00"\n'), CSV),
+        await asFile(Buffer.from('Concepto,Debe\nVenta,"58.750,00"\n'), CSV),
         undefined,
       );
       // Not 58.75, and not 58750: the parser does not decide, `parseDecimal` does.
@@ -83,13 +84,13 @@ describe('FileParserService', () => {
      */
     it('refuses a row whose delimiter cut through a value', async () => {
       await expect(
-        parser.parse(asFile(Buffer.from('Concepto,Debe\nVenta,58.750,00\n'), CSV), undefined),
+        parser.parse(await asFile(Buffer.from('Concepto,Debe\nVenta,58.750,00\n'), CSV), undefined),
       ).rejects.toMatchObject({ messageKey: 'journal_entries.csv_file_cannot_read_detail' });
     });
 
     it('tolerates a short trailing row, whose missing columns simply read as empty', async () => {
       const result = await parser.parse(
-        asFile(Buffer.from('Concepto,Debe,Haber\nVenta,100\n'), CSV),
+        await asFile(Buffer.from('Concepto,Debe,Haber\nVenta,100\n'), CSV),
         undefined,
       );
       expect(result.data[0]['Concepto']).toBe('Venta');
@@ -98,7 +99,7 @@ describe('FileParserService', () => {
 
     it('refuses a file it cannot read rather than returning half of it', async () => {
       await expect(
-        parser.parse(asFile(Buffer.from('Fecha,Concepto\n"sin cerrar,Venta\n'), CSV), undefined),
+        parser.parse(await asFile(Buffer.from('Fecha,Concepto\n"sin cerrar,Venta\n'), CSV), undefined),
       ).rejects.toMatchObject({ messageKey: 'journal_entries.csv_file_cannot_read_detail' });
     });
   });
@@ -111,7 +112,7 @@ describe('FileParserService', () => {
         ['A1', '10/03/2026', '4100', ''],
       ]);
 
-      const result = await parser.parse(asFile(file, XLSX_MIME), undefined);
+      const result = await parser.parse(await asFile(file, XLSX), undefined);
       expect(result.headers).toEqual(['Asiento', 'Fecha', 'Cuenta', 'Debe']);
       expect(result.data).toHaveLength(2);
       expect(result.data[0]).toEqual({
@@ -133,7 +134,7 @@ describe('FileParserService', () => {
         ['A1', null, '100'],
       ]);
 
-      const result = await parser.parse(asFile(file, XLSX_MIME), undefined);
+      const result = await parser.parse(await asFile(file, XLSX), undefined);
       expect(result.headers).toEqual(['Asiento', 'Debe', 'Haber']);
       expect(result.data[0]['Haber']).toBe('');
       expect(result.data[1]['Haber']).toBe('100');
@@ -145,7 +146,7 @@ describe('FileParserService', () => {
         ['A1', 58750.5],
       ]);
 
-      const result = await parser.parse(asFile(file, XLSX_MIME), undefined);
+      const result = await parser.parse(await asFile(file, XLSX), undefined);
       expect(result.data[0]['Debe']).toBe('58750.5');
     });
 
@@ -159,7 +160,7 @@ describe('FileParserService', () => {
         ['A1', new Date(Date.UTC(2026, 2, 10))],
       ]);
 
-      const result = await parser.parse(asFile(file, XLSX_MIME), undefined);
+      const result = await parser.parse(await asFile(file, XLSX), undefined);
       expect(result.data[0]['Fecha']).toBe('2026-03-10');
     });
 
@@ -171,28 +172,60 @@ describe('FileParserService', () => {
         ['A2', '200'],
       ]);
 
-      const result = await parser.parse(asFile(file, XLSX_MIME), undefined);
+      const result = await parser.parse(await asFile(file, XLSX), undefined);
       expect(result.data.map((row) => row['Asiento'])).toEqual(['A1', 'A2']);
     });
 
-    it('refuses a file that is not a workbook', async () => {
-      await expect(
-        parser.parse(asFile(Buffer.from('no soy un libro de Excel'), XLSX_MIME), undefined),
-      ).rejects.toMatchObject({ messageKey: 'journal_entries.excel_file_cannot_read_detail' });
+    it('refuses a workbook it cannot read', async () => {
+      // Laid out as a workbook — so inspection takes it for one — with its workbook part cut off mid-element.
+      const truncated = zipFile([
+        { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>' },
+        { name: 'xl/workbook.xml', data: '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Diario" sheetId="1"' },
+      ]);
+      await expect(parser.parse(await asFile(truncated, XLSX), undefined)).rejects.toMatchObject({
+        messageKey: 'journal_entries.excel_file_cannot_read_detail',
+      });
+    });
+
+    it('says a workbook without a single sheet has no data', async () => {
+      await expect(parser.parse(await asFile(sampleXlsx(), XLSX), undefined)).rejects.toMatchObject({
+        messageKey: 'journal_entries.file_contains_no_data',
+      });
+    });
+
+    /**
+     * Which reader ran used to follow the type the browser declared, so text sent as a workbook
+     * reached the workbook reader and failed as a corrupt one. It is now judged by its bytes: text
+     * named `.xlsx` is not a workbook, and never reaches a reader.
+     */
+    it('never receives text that only claims to be a workbook', async () => {
+      await expect(asFile(Buffer.from('no soy un libro de Excel'), XLSX)).rejects.toMatchObject({
+        messageKey: 'storage.content_not_allowed',
+      });
     });
   });
 
+  /** A file of a kind no journal import reads is refused before any reader, by the import's policy. */
   it('refuses a type it does not read', async () => {
-    await expect(
-      parser.parse(asFile(Buffer.from('%PDF-1.7'), 'application/pdf'), undefined),
-    ).rejects.toMatchObject({ messageKey: 'journal_entries.unsupported_file_type_mimetype' });
+    await expect(asFile(Buffer.from('%PDF-1.7\n%%EOF\n'), 'diario.csv')).rejects.toMatchObject({
+      messageKey: 'storage.content_not_allowed',
+      status: 415,
+    });
   });
 
-  it('says so when the upload carried no bytes', async () => {
-    await expect(
-      parser.parse({ mimetype: CSV } as FastifyFile, undefined),
-    ).rejects.toMatchObject({
-      messageKey: 'journal_entries.uploaded_file_empty_could_not_read',
+  it('says so when the upload carried no bytes, naming the file', async () => {
+    await expect(asFile(Buffer.alloc(0), CSV)).rejects.toMatchObject({
+      messageKey: 'storage.upload_empty_file',
+      status: 400,
     });
+  });
+
+  it('reads a CSV as a CSV whatever the browser declared it as', async () => {
+    // Excel-equipped browsers declare a CSV as `application/vnd.ms-excel`; the declared type is not
+    // even part of what reaches the reader.
+    const file = await asFile(Buffer.from('Fecha,Concepto\n10/03/2026,Venta\n'), CSV);
+    expect(file.kind).toBe('csv');
+    const result = await parser.parse(file, undefined);
+    expect(result.data).toEqual([{ Fecha: '10/03/2026', Concepto: 'Venta' }]);
   });
 });

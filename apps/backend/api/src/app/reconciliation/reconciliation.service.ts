@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
 import { createHash } from 'crypto';
-import { readFile } from 'fs/promises';
 import { addDays, subDays } from 'date-fns';
 import { BankStatement, StatementStatus } from './entities/bank-statement.entity';
 import { BankTransaction, TransactionStatus } from './entities/bank-transaction.entity';
@@ -50,7 +49,7 @@ import {
   toCents,
   toMinorUnits,
 } from '../common/money';
-import { FastifyFile, spooledUploadPath } from '../common/interfaces/fastify-file.interface';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { recordAiProvenance } from '../contracts/ai/provenance.contract';
 import { ReconciliationAccountSettings } from './entities/reconciliation-account-settings.entity';
@@ -244,7 +243,7 @@ export class ReconciliationService {
   // ───────────────────────────────────────────────────────────────────────────
 
   async importStatement(
-    file: FastifyFile,
+    file: InspectedFile<'statementImport'>,
     dto: UploadStatementDto,
     organizationId: string,
     actorUserId: string,
@@ -257,11 +256,7 @@ export class ReconciliationService {
       throw new BadRequestError('reconciliation.specified_bank_account_not_valid');
     }
 
-    const spooled = spooledUploadPath(file);
-    const bytes = file.buffer ?? (spooled ? await readFile(spooled) : undefined);
-    if (!bytes || bytes.length === 0) {
-      throw new BadRequestError('reconciliation.uploaded_file_empty_could_not_read');
-    }
+    const bytes = file.buffer;
     const fileHash = createHash('sha256').update(bytes).digest('hex');
 
     // OFX and camt.053 carry their own dates, signs, references and usually balances; a CSV
@@ -303,7 +298,7 @@ export class ReconciliationService {
         // The account's currency, stamped on the statement: its figures are in it, and an account
         // re-declared later must not retroactively change what a past statement said.
         currencyCode: bankAccount.currencyCode,
-        fileName: file.originalname,
+        fileName: file.fileName,
         fileHash,
         startDate: period.startDate,
         endDate: period.endDate,

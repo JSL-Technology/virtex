@@ -48,10 +48,7 @@ import { JournalEntryLineValuation } from './entities/journal-entry-line-valuati
 import { LedgerMappingRule } from '../accounting/entities/ledger-mapping-rule.entity';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
-import {
-  FastifyFile,
-  toUploadableFile,
-} from '../common/interfaces/fastify-file.interface';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { BadRequestError, ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
 import {
   MoneyError,
@@ -1585,24 +1582,21 @@ export class JournalEntriesService {
 
   async addAttachment(
     journalEntryId: string,
-    file: FastifyFile,
+    file: InspectedFile<'journalAttachment'>,
     organizationId: string,
     uploadedByUserId: string,
   ): Promise<JournalEntryAttachment> {
     await this.findOne(journalEntryId, organizationId);
 
-    // Through the adapter, so a streamed upload (which arrives as a path, not a buffer) is stored
-    // rather than silently written as an empty object.
-    const storedFile = await this.storageService.upload(
-      toUploadableFile(file),
-      `journal-entries/${organizationId}`,
-    );
+    const storedFile = await this.storageService.upload(file, organizationId);
 
+    // The type recorded is what the bytes are, not what the browser declared: it is the type the
+    // attachment is served back with.
     const attachment = this.attachmentRepository.create({
       journalEntryId,
       organizationId,
-      fileName: file.originalname,
-      fileType: file.mimetype,
+      fileName: file.fileName,
+      fileType: storedFile.mimeType,
       fileSize: storedFile.fileSize,
       storageKey: storedFile.storageKey,
       uploadedByUserId,

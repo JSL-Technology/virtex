@@ -1,15 +1,7 @@
 import { Readable } from 'stream';
-
-/** What a caller hands to storage. Deliberately not `Express.Multer.File`: see below. */
-export interface UploadableFile {
-  /** Original name as the user knows it; used for the extension and for display. */
-  fileName: string;
-  mimeType: string;
-  /** The bytes, when the upload was buffered in memory. */
-  buffer?: Buffer;
-  /** A path on disk, when the upload was streamed to a temporary file. */
-  path?: string;
-}
+import type { InspectedFile } from '../common/uploads/upload-inspector';
+import { UPLOAD_POLICIES } from '../common/uploads/upload-policy';
+import { newObjectKey } from './object-keys';
 
 /** What storage hands back: the key is the only thing a caller persists. */
 export interface StoredFile {
@@ -17,6 +9,7 @@ export interface StoredFile {
   storageKey: string;
   /** Size in bytes, as stored. */
   fileSize: number;
+  /** What the bytes are, as inspection found them: the type to record and to serve. */
   mimeType: string;
 }
 
@@ -26,35 +19,45 @@ export interface StoredFileStream {
   mimeType: string;
 }
 
+/** Who an object belongs to: a company's id, or a person's for their own photo. One key segment. */
+const OWNER = /^[A-Za-z0-9_-]{1,64}$/;
+
 /**
- * File storage, as the application actually uses it: bytes in, a key out, the bytes back by key.
+ * File storage, as the application actually uses it: an inspected file in, a key out, the bytes
+ * back by key.
  *
- * The previous contract was three methods — `upload(file): Promise<string>`, `delete`, `getUrl` —
- * and the callers had outgrown it without anyone updating it. Journal-entry attachments called
- * `storageService.getStream(key)`, which did not exist, and read `storedFile.storageKey` and
- * `.fileSize` off a return value that was a plain `string`. Audit adjustments did the same. So
- * uploading an attachment stored `undefined` for its key and size, and downloading one threw
- * `storageService.getStream is not a function`. The webpack build transpiles without type
- * checking, which is why none of it ever failed to compile.
+ * ## Only inspected files
  *
- * There is no URL here any more. `upload` used to return one and `getUrl` to sign one, and two
- * callers persisted it: the avatar and the company logo. On S3 it was a presigned URL that stopped
- * working fifteen minutes later; on the local driver, `/uploads/<key>`, which nothing served. A link
- * a browser can follow is made when it is needed, from the key, by `StorageLinks` — one scheme for
- * every driver.
+ * `upload` takes an `InspectedFile` and nothing else: bytes that `UploadInspector` read, judged
+ * against their purpose (`UPLOAD_POLICIES`) and named by what they are. Storage used to take
+ * whatever a caller handed it — a name, the type the sender declared, and the bytes — so an HTML
+ * page sent as `factura.pdf` was stored as a PDF and served back as one. The type is now not a
+ * parameter at all, and neither is where the object goes: the prefix is the purpose's
+ * (`storagePrefix`) and the extension is the detected kind's, so no caller can file an avatar among
+ * the audit evidence, or anything at all under a name of its choosing.
  *
- * The parameter type is `UploadableFile`, not `Express.Multer.File`. The application serves on
- * Fastify and its own `FastifyFileInterceptor` produces a different shape, so typing the contract
- * to Multer described a framework this application does not run.
+ * A purpose with no prefix is read where it arrives and never kept (a spreadsheet to import, a
+ * signing certificate); asking to store one is a mistake in the code and fails as one.
+ *
+ * ## Where the bytes go
+ *
+ * Each driver implements `put`: write these bytes at this key. The key is made here, once, for
+ * every driver (`object-keys.ts`). There is no URL in this contract: a link a browser can follow is
+ * made when it is needed, from the key, by `StorageLinks`.
  */
 export abstract class StorageService {
-  /**
-   * Store a file under `subPath` and return everything the caller needs to record it.
-   *
-   * `subPath` groups objects by tenant or by domain. The S3 strategy used to ignore it entirely
-   * and write every object — attachments, audit evidence, avatars — under `avatars/`.
-   */
-  abstract upload(file: UploadableFile, subPath: string): Promise<StoredFile>;
+  /** Keep an inspected file for `owner` and return what the caller records: the key, the size, the type. */
+  async upload(file: InspectedFile, owner: string): Promise<StoredFile> {
+    const prefix = UPLOAD_POLICIES[file.purpose].storagePrefix;
+    if (!prefix) throw new Error(`A file for "${file.purpose}" is read where it arrives and never stored.`);
+    if (!OWNER.test(owner)) throw new Error(`Storage owner ${JSON.stringify(owner)} is not a single key segment.`);
+    const storageKey = newObjectKey(`${prefix}/${owner}`, file.fileName);
+    await this.put(storageKey, file.buffer, file.mimeType);
+    return { storageKey, fileSize: file.size, mimeType: file.mimeType };
+  }
+
+  /** Write `bytes` at `storageKey`, which is new: a driver never overwrites an object. */
+  protected abstract put(storageKey: string, bytes: Buffer, mimeType: string): Promise<void>;
 
   /** Read an object back. Used to serve attachments without proxying through memory. */
   abstract getStream(storageKey: string): Promise<StoredFileStream>;

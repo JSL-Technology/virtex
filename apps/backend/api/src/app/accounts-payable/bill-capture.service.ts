@@ -2,12 +2,12 @@ import { CAPTURED_ATTACHMENT, recordAiProvenance } from '../contracts/ai/provena
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
-import sharp from 'sharp';
 import { createHash } from 'node:crypto';
-import { AiAssistPort } from '../contracts/ai/ai-assist.contract';
+import { AiAssistContent, AiAssistPort } from '../contracts/ai/ai-assist.contract';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { s } from '../contracts/copilot/copilot-tools.contract';
 import { StorageService } from '../storage/storage.service';
-import { BadRequestError, NotFoundError, ServiceUnavailableError } from '../i18n/localized.exception';
+import { NotFoundError, ServiceUnavailableError } from '../i18n/localized.exception';
 import { TaxIdRegistryPort } from '../localization/contracts/tax-id.contract';
 import {
   checkReceivedDocument,
@@ -21,18 +21,12 @@ import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { SuppliersService } from '../suppliers/suppliers.service';
 import { withTenant } from '../shared/tenancy/tenant-job';
 
-/** Largest file accepted: a multi-page scanned PDF fits; a video does not. */
-export const MAX_BILL_FILE_BYTES = 20 * 1024 * 1024;
-/** Longest side a photo is kept at: enough for the small print on a thermal receipt. */
-const MAX_EDGE_PX = 2000;
-const MAX_INPUT_PIXELS = 60_000_000;
-const ACCEPTED_IMAGE_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'heif', 'avif', 'tiff']);
-
-export interface BillUpload {
-  fileName: string;
-  mimeType: string;
-  buffer: Buffer;
-}
+/**
+ * A supplier's document, as `UploadInspector` judged it for the `vendorBill` purpose: a PDF, an
+ * electronic invoice's XML, or a photo already rewritten (no EXIF, rotation applied, at most 2000
+ * pixels a side). What it is was decided by its bytes, whatever it was called or declared as.
+ */
+export type SupplierDocument = InspectedFile<'vendorBill'>;
 
 const DOCUMENT_KINDS = ['invoice', 'credit_note', 'debit_note', 'receipt', 'not_a_bill'] as const;
 type DocumentKind = (typeof DOCUMENT_KINDS)[number];
@@ -241,28 +235,21 @@ export class BillCaptureService {
   ) {}
 
   /** Store a supplier's document for a bill that is still being entered. */
-  async stage(organizationId: string, userId: string | null, upload: BillUpload): Promise<VendorBillAttachment> {
-    return this.store(organizationId, userId, await normalise(upload));
-  }
-
-  private async store(organizationId: string, userId: string | null, file: BillUpload): Promise<VendorBillAttachment> {
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+  async stage(organizationId: string, userId: string | null, document: SupplierDocument): Promise<VendorBillAttachment> {
     // A retry or a double click is the same staged file, not a second copy.
+    const sha256 = createHash('sha256').update(document.buffer).digest('hex');
     const existing = await this.attachments.findOne({
       where: { organizationId, sha256, vendorBillId: IsNull(), uploadedByUserId: userId ?? IsNull() },
     });
     if (existing) return existing;
-    const stored = await this.storage.upload(
-      { fileName: file.fileName, mimeType: file.mimeType, buffer: file.buffer },
-      `vendor-bills/${organizationId}`,
-    );
+    const stored = await this.storage.upload(document, organizationId);
     return this.attachments.save(
       this.attachments.create({
         organizationId,
         vendorBillId: null,
-        fileName: file.fileName.slice(0, 255),
-        mimeType: file.mimeType,
-        fileSize: file.buffer.length,
+        fileName: document.fileName,
+        mimeType: stored.mimeType,
+        fileSize: stored.fileSize,
         storageKey: stored.storageKey,
         sha256,
         uploadedByUserId: userId,
@@ -274,31 +261,24 @@ export class BillCaptureService {
   async capture(
     organizationId: string,
     userId: string | null,
-    upload: BillUpload,
+    document: SupplierDocument,
     channel: { kind: 'upload' } | { kind: 'mail'; inboundMessageId: string } = { kind: 'upload' },
   ): Promise<BillCaptureSuggestion> {
     if (!this.ai.available()) throw new ServiceUnavailableError('ai.not_configured');
-    const file = await normalise(upload);
     // The route holds no connection while the model reads (`ShortLivedConnections`): each piece of
     // database work opens one as the tenant and gives it back.
     const { attachment, profile } = await withTenant(this.dataSource, organizationId, async () => ({
-      attachment: await this.store(organizationId, userId, file),
+      attachment: await this.stage(organizationId, userId, document),
       profile: purchaseCaptureProfile((await organizationFiscalIdentity(this.dataSource.manager, organizationId))?.country),
     }));
 
-    const content =
-      file.mimeType === 'application/pdf'
-        ? [{ type: 'pdf' as const, data: file.buffer.toString('base64') }]
-        : file.mimeType === 'application/xml'
-          ? [{ type: 'text' as const, text: `The supplier's electronic invoice (XML):\n\n${file.buffer.toString('utf8').slice(0, MAX_XML_CHARS)}` }]
-          : [{ type: 'image' as const, mediaType: 'image/jpeg' as const, data: file.buffer.toString('base64') }];
     const { value: read, requestId } = await this.ai.extract<ExtractedBill>({
       feature: 'bill_capture',
       promptId: 'bill_capture.system',
       organizationId,
       userId,
       system: BILL_CAPTURE_SYSTEM_PROMPT,
-      content: [...content, { type: 'text', text: `${marketBrief(profile)}\n\nRead this supplier document.` }],
+      content: [...documentContent(document), { type: 'text', text: `${marketBrief(profile)}\n\nRead this supplier document.` }],
       schema: captureSchema(profile),
       validate: (value) => parseExtractedBill(value, profile),
       inputFingerprint: attachment.sha256,
@@ -495,7 +475,6 @@ export class BillCaptureService {
   }
 }
 
-/** The bytes decide what the file is; the declared type is the client's opinion. */
 /** The suggestion as the bill's own fields, for comparing with what was saved. */
 export function capturedValues(suggestion: BillCaptureSuggestion): Record<string, unknown> {
   return {
@@ -516,40 +495,24 @@ export function capturedValues(suggestion: BillCaptureSuggestion): Record<string
 /** Characters of an XML document sent to the model; an e-invoice is a few thousand. */
 const MAX_XML_CHARS = 150_000;
 
-function looksLikeXml(buffer: Buffer): boolean {
-  const head = buffer.subarray(0, 512).toString('utf8').replace(/^\uFEFF/, '').trimStart();
-  return head.startsWith('<?xml') || /^<[A-Za-z][\w:.-]*[\s>]/.test(head);
-}
-
-async function normalise(upload: BillUpload): Promise<BillUpload> {
-  if (!upload.buffer?.length) throw new BadRequestError('users.file_required');
-  if (upload.buffer.length > MAX_BILL_FILE_BYTES) throw new BadRequestError('accounts_payable.attachment_too_large');
-  if (upload.buffer.subarray(0, 5).toString('latin1') === '%PDF-') {
-    return { fileName: withExtension(upload.fileName, 'pdf'), mimeType: 'application/pdf', buffer: upload.buffer };
+/**
+ * The document as the model reads it: a PDF as a PDF, an electronic invoice as its text, a photo as
+ * the image the inspector rewrote.
+ */
+function documentContent(document: SupplierDocument): AiAssistContent[] {
+  switch (document.kind) {
+    case 'pdf':
+      return [{ type: 'pdf', data: document.buffer.toString('base64') }];
+    case 'xml':
+      return [{ type: 'text', text: `The supplier's electronic invoice (XML):\n\n${document.buffer.toString('utf8').slice(0, MAX_XML_CHARS)}` }];
+    case 'jpeg':
+    case 'png':
+      return [{ type: 'image', mediaType: document.kind === 'png' ? 'image/png' : 'image/jpeg', data: document.buffer.toString('base64') }];
+    default:
+      // `vendorBill` rewrites every photo it takes as a JPEG: another kind here is a change to that
+      // policy this reader was not taught, and sending it to the model as something else would be wrong.
+      throw new Error(`A supplier document of kind "${document.kind}" has no reading.`);
   }
-  // An electronic invoice as its XML (a CFDI, an e-CF, an NF-e): the document itself, read as text.
-  if (looksLikeXml(upload.buffer)) {
-    return { fileName: withExtension(upload.fileName, 'xml'), mimeType: 'application/xml', buffer: upload.buffer };
-  }
-  try {
-    const metadata = await sharp(upload.buffer, { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error' }).metadata();
-    if (!metadata.format || !ACCEPTED_IMAGE_FORMATS.has(metadata.format)) throw new Error(`format ${metadata.format}`);
-    // Re-encoded: the EXIF (often a GPS position) does not survive, the rotation is applied, and a
-    // file that only claims to be an image is refused here.
-    const buffer = await sharp(upload.buffer, { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error', animated: false })
-      .rotate()
-      .resize({ width: MAX_EDGE_PX, height: MAX_EDGE_PX, fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: 90, mozjpeg: true })
-      .toBuffer();
-    return { fileName: withExtension(upload.fileName, 'jpg'), mimeType: 'image/jpeg', buffer };
-  } catch {
-    throw new BadRequestError('accounts_payable.attachment_unsupported');
-  }
-}
-
-function withExtension(name: string, extension: string): string {
-  const base = (name || 'document').replace(/[\\/:*?"<>|\r\n]+/g, '_').replace(/\.[^.]*$/, '') || 'document';
-  return `${base.slice(0, 200)}.${extension}`;
 }
 
 function lineKey(text: string | null | undefined): string {

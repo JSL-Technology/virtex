@@ -764,6 +764,16 @@
       "TERMINATED"
     ],
     "identity_document": [],
+    "inbound_mail.attachment_reason": [
+      "empty",
+      "too_large",
+      "not_allowed",
+      "macros",
+      "encrypted",
+      "unpacks_too_large",
+      "unreadable_image",
+      "count"
+    ],
     "inbound_mail.bill_reason": [
       "unknown_supplier",
       "not_a_bill",

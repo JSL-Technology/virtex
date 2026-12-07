@@ -4,11 +4,6 @@
     "en": "A folder cannot be moved into itself.",
     "pt": "Uma pasta não pode ser movida para dentro de si mesma."
   },
-  "documents.file_required": {
-    "es": "No se recibió ningún archivo.",
-    "en": "No file was received.",
-    "pt": "Nenhum ficheiro foi recebido."
-  },
   "documents.folder_cannot_moved_into_one_own": {
     "es": "Una carpeta no se puede mover dentro de una de sus subcarpetas: quedaría inalcanzable.",
     "en": "A folder cannot be moved into one of its own subfolders: it would become unreachable.",

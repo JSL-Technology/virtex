@@ -224,6 +224,11 @@
     "en": "The code only allows letters, digits, dash and underscore.",
     "pt": "O código só admite letras, números, hífen e sublinhado."
   },
+  "journal_entries.journal_code_not_found": {
+    "es": "No existe un diario con el código {{code}}.",
+    "en": "There is no journal with the code {{code}}.",
+    "pt": "Não existe um diário com o código {{code}}."
+  },
   "journal_entries.journal_code_taken": {
     "es": "Ya existe un diario con el código {{code}}.",
     "en": "A journal with the code {{code}} already exists.",
@@ -443,10 +448,5 @@
     "es": "Tipo de archivo no soportado: {{mimetype}}",
     "en": "Unsupported file type: {{mimetype}}",
     "pt": "Tipo de arquivo não suportado: {{mimetype}}"
-  },
-  "journal_entries.uploaded_file_empty_could_not_read": {
-    "es": "El archivo subido está vacío o no se pudo leer.",
-    "en": "The uploaded file is empty, or could not be read.",
-    "pt": "O arquivo enviado está vazio ou não pôde ser lido."
   }
 }
