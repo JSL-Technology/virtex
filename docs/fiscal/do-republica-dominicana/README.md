@@ -1,0 +1,148 @@
+# Documentación oficial DGII — Facturación Electrónica (e-CF)
+
+**Expediente documental descargado desde fuentes oficiales de la DGII (República Dominicana).**
+
+- **Fecha de descarga:** 09/12/2026
+- **Fuente principal:** [Repositorio de documentación e-CF](https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx)
+- **Total de documentos oficiales descargados:** 103 archivos (69 de e-CF/marco legal + 34 formatos de envío) + contenidos extraídos de los ZIP + 1 guía de contexto
+- **Verificación de integridad:** todos los PDF inician con firma `%PDF`, todos los XSD son XML válido (`xs:schema`), todos los formularios son ZIP válidos. Hashes en `SHA256SUMS.txt`.
+
+> Este expediente recoge la documentación **específica de e-CF** del repositorio oficial, los instrumentos de su **marco legal**, los **formularios administrativos** aplicables y la **normativa fiscal complementaria** que afecta a un sistema de facturación. No pretende ser "todo el portal DGII": existen además normas sectoriales, resoluciones y consultas técnicas que pueden afectar operaciones particulares.
+
+---
+
+## Estructura de carpetas
+
+| Carpeta | Contenido | Nº docs |
+|---|---|---|
+| `01-tecnica/` | Informes y especificaciones técnicas | 5 |
+| `02-instructivos/` | Instructivos oficiales de FE | 6 |
+| `03-certificacion-emisores/` | Procesos de certificación de emisores | 2 |
+| `04-formatos-xml/` | Formatos XML (documentación de estructuras) | 5 |
+| `05-xsd/` | Esquemas XSD oficiales | 15 |
+| `06-proveedores/` | Trámite de autorización como proveedor | 1 |
+| `07-marco-legal/` | Marco legal específico e-CF (leyes, decretos, normas, avisos) | 24 |
+| `08-formularios/` | Formularios administrativos (ZIP + Excel extraído) | 8 |
+| `09-normativa-complementaria/` | Normativa fiscal complementaria (Código Tributario, retenciones ITBIS) | 3 |
+| `10-formatos-envio/` | Formatos de Envío de Datos (606/607/608/609/623, ITBIS, retenciones + sectoriales) en `core/` y `sectoriales/`; cada ZIP extraído en `*_extraido/` | 34 |
+| `11-referencia/` | Guía de contexto: cómo funciona la fiscalidad y facturación en RD | 1 |
+| `_fuentes/` | HTML originales de las páginas índice (trazabilidad) | — |
+
+> **Punto de partida:** `11-referencia/00-como-funciona-la-fiscalidad-y-facturacion-en-RD.md` explica el ecosistema completo (NCF↔e-CF, ciclo e-CF, formatos 606/607/608/609, retenciones, obligatoriedad) y mapea cada tema a su carpeta.
+
+Archivos raíz:
+- `INDICE-CONTROL-DOCUMENTAL.csv` — matriz de control (código, nombre oficial, categoría, versión, fecha DGII, fecha descarga, URL fuente, estado, módulo afectado, ruta local, SHA-256). Abrible en Excel.
+- `SHA256SUMS.txt` — huellas SHA-256 de todos los archivos. Verificar con `shasum -a 256 -c SHA256SUMS.txt`.
+
+---
+
+## 01 · Documentación técnica (5)
+
+| Documento | Fecha DGII |
+|---|---|
+| Informe Técnico e-CF v1.0 | 16/10/2025 |
+| Representación Impresa – Modelos ilustrativos | 22/04/2025 |
+| Descripción Técnica Servicios Emisores Electrónicos | 29/05/2026 |
+| Descripción Técnica Servicios DGII | 29/05/2026 |
+| Estándares de Comportamiento Esperado en la Integración ⚠️ | 06/11/2026 |
+
+⚠️ = actualización reciente prioritaria.
+
+## 02 · Instructivos (6)
+
+Delegaciones de Roles · Firmado de e-CF · App Firma Digital · Solicitud Usuario Administrador · Contingencia (15/10/2026) · Facturador Gratuito (09/07/2026).
+
+## 03 · Certificación de emisores (2)
+
+- Proceso de Certificación para ser Emisor Electrónico (19/08/2025)
+- Proceso de Certificación para ser Emisor Electrónico **con Proveedor de Servicios de FE Certificado** (29/05/2026)
+
+## 04 · Formatos XML (5)
+
+Comprobante Fiscal Electrónico (e-CF) · Acuse de Recibo · Aprobación Comercial · Anulación de e-CF · Resumen Factura Consumo Electrónico (RFCE).
+
+## 05 · Esquemas XSD (15)
+
+**Comprobantes (10):** e-CF 31, 32, 33, 34, 41, 43, 44, 45, 46, 47.
+**Mensajes/estructuras (5):** RFCE 32, ARECF (acuse), ANECF (anulación), ACECF (aprobación comercial), Semilla (autenticación).
+
+> Nota: e-CF 33 y e-CF 34 se actualizaron el **01/04/2026** (más recientes que el resto, de 16/10/2025). Resto de mensajes de 2020-2023.
+
+## 06 · Proveedores (1)
+
+- Trámite Autorización para ser Proveedor de Servicios de FE (TRA). Costo: gratuito · Respuesta: 10 días laborables · Vía digital: `facturacionelectronica@dgii.gov.do` · Área: Gerencia de Facturación.
+
+El formulario **FI-GDF-017** (solicitud de proveedor) está en `08-formularios/`.
+
+## 07 · Marco legal e-CF (24)
+
+Leyes 126-02 y 32-23 · Decretos 254-06 y 587-24 · Normas Generales 05-14, 06-18, 05-19, 01-20, 10-21 · Resolución 035-2020 · Avisos 24-19, 07-23, 08-23, 16-23, 08-24, 20-24, 05-25, 12-25, 14-25, 15-25, 19-25, 25-25, 06-26, 14-26.
+
+## 08 · Formularios (8)
+
+FI-GDF-017 (proveedor, vers. B) · FI-GDF-016 (emisor, vers. F, 16/10/2026) · FI-GDF-015 (asignación NCF) · FI-GDF-014 (anulación) · FI-GDF-018 (facturador gratuito) · FI-GDF-019 (método impresión) · FI-GCF-009 (autorizar NCF) · FI-GDF-020 (imprentas). Cada ZIP contiene el formulario Excel oficial; extraídos en `*_extraido/`.
+
+## 09 · Normativa complementaria (3)
+
+- Ley 11-92 Código Tributario
+- Norma General 02-05 Retenciones de ITBIS
+- Norma General 02-26 Excepción de retenciones de ITBIS a emisores electrónicos (2026)
+
+---
+
+## Catálogo de tipos de e-CF (referencia)
+
+| Código | Nombre |
+|---|---|
+| E31 | Factura de Crédito Fiscal Electrónica |
+| E32 | Factura de Consumo Electrónica |
+| E33 | Nota de Débito Electrónica |
+| E34 | Nota de Crédito Electrónica |
+| E41 | Compras Electrónico |
+| E43 | Gastos Menores Electrónico |
+| E44 | Regímenes Especiales Electrónico |
+| E45 | Gubernamental Electrónico |
+| E46 | Exportaciones Electrónico |
+| E47 | Pagos al Exterior Electrónico |
+
+---
+
+## Elementos NO incluidos como archivo (y por qué)
+
+| Ítem | Motivo | Dónde obtenerlo |
+|---|---|---|
+| Guía Básica para ser Proveedor de Servicios de FE | No existe como PDF independiente en el repositorio e-CF; su contenido está en el documento de Trámite (TRA) ya descargado | `06-proveedores/TRA-...pdf` y páginas web de proveedores |
+| "Documentaciones soporte para autorización de proveedores" | Ídem — es el expediente que arma el solicitante, no un documento descargable | TRA + Norma General 10-21 |
+| **Ley 172-13** (Protección de Datos Personales) | No está alojada en el portal DGII (no es ley tributaria; pertenece a otra entidad) | Consultar fuente oficial externa (Congreso/INDOTEL) |
+| Listado de proveedores autorizados | Es una página web dinámica, no un documento | [Proveedores autorizados](https://dgii.gov.do) |
+| Portales/recursos web (Oficina Virtual, FAQ, Novedades, etc.) | Son páginas, no archivos | Ver "Enlaces permanentes" |
+
+---
+
+## Actualizaciones a vigilar (al corte 09/12/2026)
+
+- **30/11/2026** — La DGII anunció que los plazos definitivos para colmados, pequeñas/microempresas y no clasificados se definirán en el **1.er trimestre de 2027**. Los calendarios previos para esos grupos no son inamovibles.
+- Estándares de Comportamiento en la Integración actualizados **06/11/2026**.
+- Esquemas XSD e-CF 33 y 34 actualizados **01/04/2026**.
+- Norma General 02-26 y Aviso 14-26 (vigentes).
+
+## Enlaces oficiales permanentes
+
+- [Repositorio documentación e-CF](https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx)
+- [Marco legal](https://www.dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/marcoLegal.aspx)
+- [Trámite autorización proveedores](https://dgii.gov.do/servicios/Documents/Facturacion/TRA-Facturacion-Proveedor-Servicios-FE.pdf)
+- [Formularios oficiales](https://www.dgii.gov.do/herramientas/formularios/formularioSolicitudes/Paginas/default.aspx)
+- [Novedades de FE](https://www.dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/novedades.aspx)
+- [Oficina Virtual](https://ofv.dgii.gov.do/) · [Facturador Gratuito](https://fg.dgii.gov.do/)
+
+---
+
+## Cómo re-verificar / actualizar
+
+```bash
+# verificar integridad de lo descargado
+cd docs/dgii-ecf && shasum -a 256 -c SHA256SUMS.txt
+
+# comparar fechas de modificación en el repositorio oficial contra INDICE-CONTROL-DOCUMENTAL.csv
+# si una fecha DGII cambió -> descargar la nueva versión SIN sobrescribir (conservar histórico)
+```

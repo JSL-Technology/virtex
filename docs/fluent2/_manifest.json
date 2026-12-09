@@ -1,0 +1,455 @@
+{
+  "source": "https://fluent2.microsoft.design",
+  "retrieved": "2026-12-09",
+  "downloaded": 85,
+  "gated": 20,
+  "pages": [
+    {
+      "url": "https://fluent2.microsoft.design/ai-harm/",
+      "file": "ai-harm.md",
+      "title": "Types of AI harm"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/color-tokens2/",
+      "file": "color-tokens2.md",
+      "title": "Web Alias Color Tokens - Fluent 2 Design System"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/color/",
+      "file": "color.md",
+      "title": "Color"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/component-roadmap/",
+      "file": "component-roadmap.md",
+      "title": "Component Lifecycle & Roadmap"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/accessibility/",
+      "file": "accessibility.md",
+      "title": "Accessibility"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/",
+      "file": "components/web/react.md",
+      "title": "Web overview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/color-tokens/",
+      "file": "color-tokens.md",
+      "title": "Color Tokens"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/accordion/usage/",
+      "file": "components/web/react/core/accordion/usage.md",
+      "title": "Accordion Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/avatar/usage/",
+      "file": "components/web/react/core/avatar/usage.md",
+      "title": "Avatar Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/avatargroup/usage/",
+      "file": "components/web/react/core/avatargroup/usage.md",
+      "title": "Avatar group Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/breadcrumb/usage/",
+      "file": "components/web/react/core/breadcrumb/usage.md",
+      "title": "Breadcrumb Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/badge/usage/",
+      "file": "components/web/react/core/badge/usage.md",
+      "title": "Badge Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/card/usage/",
+      "file": "components/web/react/core/card/usage.md",
+      "title": "Card Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/button/usage/",
+      "file": "components/web/react/core/button/usage.md",
+      "title": "Button Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/carousel/usage/",
+      "file": "components/web/react/core/carousel/usage.md",
+      "title": "Carousel Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/combobox/usage/",
+      "file": "components/web/react/core/combobox/usage.md",
+      "title": "Combobox Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/checkbox/usage/",
+      "file": "components/web/react/core/checkbox/usage.md",
+      "title": "Checkbox Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/dialog/usage/",
+      "file": "components/web/react/core/dialog/usage.md",
+      "title": "Dialog Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/divider/usage/",
+      "file": "components/web/react/core/divider/usage.md",
+      "title": "Divider Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/dropdown/usage/",
+      "file": "components/web/react/core/dropdown/usage.md",
+      "title": "Dropdown Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/drawer/usage/",
+      "file": "components/web/react/core/drawer/usage.md",
+      "title": "Drawer Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/field/usage/",
+      "file": "components/web/react/core/field/usage.md",
+      "title": "Field Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/fluentprovider/usage/",
+      "file": "components/web/react/core/fluentprovider/usage.md",
+      "title": "Fluent provider Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/icon/usage/",
+      "file": "components/web/react/core/icon/usage.md",
+      "title": "Icon Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/image/usage/",
+      "file": "components/web/react/core/image/usage.md",
+      "title": "Image Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/infolabel/usage/",
+      "file": "components/web/react/core/infolabel/usage.md",
+      "title": "Info label"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/input/usage/",
+      "file": "components/web/react/core/input/usage.md",
+      "title": "Input Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/label/usage/",
+      "file": "components/web/react/core/label/usage.md",
+      "title": "Label Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/link/usage/",
+      "file": "components/web/react/core/link/usage.md",
+      "title": "Link Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/list/usage/",
+      "file": "components/web/react/core/list/usage.md",
+      "title": "List Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/menu/usage/",
+      "file": "components/web/react/core/menu/usage.md",
+      "title": "Menu Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/messagebar/usage/",
+      "file": "components/web/react/core/messagebar/usage.md",
+      "title": "Message bar Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/nav/usage/",
+      "file": "components/web/react/core/nav/usage.md",
+      "title": "Nav Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/persona/usage/",
+      "file": "components/web/react/core/persona/usage.md",
+      "title": "Persona Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/popover/usage/",
+      "file": "components/web/react/core/popover/usage.md",
+      "title": "Popover Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/progressbar/usage/",
+      "file": "components/web/react/core/progressbar/usage.md",
+      "title": "Progress bar Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/radiogroup/usage/",
+      "file": "components/web/react/core/radiogroup/usage.md",
+      "title": "Radio group Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/rating/usage/",
+      "file": "components/web/react/core/rating/usage.md",
+      "title": "Rating Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/searchbox/usage/",
+      "file": "components/web/react/core/searchbox/usage.md",
+      "title": "Searchbox"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/select/usage/",
+      "file": "components/web/react/core/select/usage.md",
+      "title": "Select Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/skeleton/usage/",
+      "file": "components/web/react/core/skeleton/usage.md",
+      "title": "Skeleton Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/slider/usage/",
+      "file": "components/web/react/core/slider/usage.md",
+      "title": "Slider Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/spinner/usage/",
+      "file": "components/web/react/core/spinner/usage.md",
+      "title": "Spinner Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/spin/usage/",
+      "file": "components/web/react/core/spin/usage.md",
+      "title": "Spin button Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/switch/usage/",
+      "file": "components/web/react/core/switch/usage.md",
+      "title": "Switch Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/tablist/usage/",
+      "file": "components/web/react/core/tablist/usage.md",
+      "title": "Tablist Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/tag/usage/",
+      "file": "components/web/react/core/tag/usage.md",
+      "title": "Tag"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/tagpicker/usage/",
+      "file": "components/web/react/core/tagpicker/usage.md",
+      "title": "Tag picker"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/text/usage/",
+      "file": "components/web/react/core/text/usage.md",
+      "title": "Text Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/textarea/usage/",
+      "file": "components/web/react/core/textarea/usage.md",
+      "title": "Textarea Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/toast/usage/",
+      "file": "components/web/react/core/toast/usage.md",
+      "title": "Toast"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/toolbar/usage/",
+      "file": "components/web/react/core/toolbar/usage.md",
+      "title": "Toolbar Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/tree/usage/",
+      "file": "components/web/react/core/tree/usage.md",
+      "title": "Tree"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/components/web/react/core/tooltip/usage/",
+      "file": "components/web/react/core/tooltip/usage.md",
+      "title": "Tooltip Preview"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-design/",
+      "file": "content-design.md",
+      "title": "Content design"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/",
+      "file": "content-engineering.md",
+      "title": "Content engineering"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/build-a-prompt-set-and-assertions-for-an-eval/",
+      "file": "content-engineering/build-a-prompt-set-and-assertions-for-an-eval.md",
+      "title": "Build a prompt set and assertions for an eval"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/decide-what-to-evaluate-first/",
+      "file": "content-engineering/decide-what-to-evaluate-first.md",
+      "title": "Decide what to evaluate first"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/define-good-output-quality/",
+      "file": "content-engineering/define-good-output-quality.md",
+      "title": "Define good output quality"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/define-output-requirements-by-experience-type/",
+      "file": "content-engineering/define-output-requirements-by-experience-type.md",
+      "title": "Define output requirements by experience type"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/define-prompts-for-complex-tasks/",
+      "file": "content-engineering/define-prompts-for-complex-tasks.md",
+      "title": "Define prompts for complex tasks"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/define-system-level-behavior/",
+      "file": "content-engineering/define-system-level-behavior.md",
+      "title": "Define system-level behavior"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/define-task-behavior-patterns/",
+      "file": "content-engineering/define-task-behavior-patterns.md",
+      "title": "Define task behavior patterns"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/define-tone-and-context-behavior/",
+      "file": "content-engineering/define-tone-and-context-behavior.md",
+      "title": "Define tone and context behavior"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/evaluating-output-quality/",
+      "file": "content-engineering/evaluating-output-quality.md",
+      "title": "Evaluating output quality"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/system-prompt-engineering/",
+      "file": "content-engineering/system-prompt-engineering.md",
+      "title": "System prompt engineering"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/track-quality-over-time/",
+      "file": "content-engineering/track-quality-over-time.md",
+      "title": "Track quality over time"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/turn-eval-results-into-the-right-fixes/",
+      "file": "content-engineering/turn-eval-results-into-the-right-fixes.md",
+      "title": "Turn eval results into the right fixes"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/content-engineering/understand-eval-results/",
+      "file": "content-engineering/understand-eval-results.md",
+      "title": "Understand eval results"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/design-principles/",
+      "file": "design-principles.md",
+      "title": "Design principles"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/design-tokens/",
+      "file": "design-tokens.md",
+      "title": "Design tokens"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/elevation/",
+      "file": "elevation.md",
+      "title": "Elevation"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/get-started/design/",
+      "file": "get-started/design.md",
+      "title": "Start designing"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/get-started/develop/",
+      "file": "get-started/develop.md",
+      "title": "Start developing"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/get-started/whatisnew/",
+      "file": "get-started/whatisnew.md",
+      "title": "What’s new in Fluent 2"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/handoffs/",
+      "file": "handoffs.md",
+      "title": "Handoffs"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/iconography/",
+      "file": "iconography.md",
+      "title": "Iconography"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/layout/",
+      "file": "layout.md",
+      "title": "Layout"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/material/",
+      "file": "material.md",
+      "title": "Material"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/motion/",
+      "file": "motion.md",
+      "title": "Motion"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/onboarding/",
+      "file": "onboarding.md",
+      "title": "Onboarding"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/responsible-AI/",
+      "file": "responsible-AI.md",
+      "title": "Responsible AI"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/shapes/",
+      "file": "shapes.md",
+      "title": "Shapes"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/typography/",
+      "file": "typography.md",
+      "title": "Typography"
+    },
+    {
+      "url": "https://fluent2.microsoft.design/wait-ux/",
+      "file": "wait-ux.md",
+      "title": "Wait UX"
+    }
+  ],
+  "gated_pages": [
+    "https://fluent2.microsoft.design/components/web/react/ai/chatinput/attachment/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/chatinput/suggestions/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/chatinput/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/chatoutput/citationsandreferences/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/chatoutput/copilotmessage/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/chatoutput/sensitivity/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/chatoutput/usermessage/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/chatoutput/timestamp/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/chatoutput/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/copilotfre/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/promptstarters/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/ghosttext/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/entitycards/usage/",
+    "https://fluent2.microsoft.design/components/web/react/ai/systemmessage/usage/",
+    "https://fluent2.microsoft.design/content-engineering/design-interaction-behavior/",
+    "https://fluent2.microsoft.design/data-usage-sharing/",
+    "https://fluent2.microsoft.design/copilot-errors/",
+    "https://fluent2.microsoft.design/entry-points/",
+    "https://fluent2.microsoft.design/get-started/contribute/",
+    "https://fluent2.microsoft.design/personality-principles/"
+  ]
+}
