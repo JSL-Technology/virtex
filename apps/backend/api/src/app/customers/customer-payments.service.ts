@@ -15,10 +15,7 @@ import {
 import { Customer } from './entities/customer.entity';
 import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
-import {
-  JournalEntryNumberingService,
-  SEQUENCE_SCOPE,
-} from '../journal-entries/journal-entry-numbering.service';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -41,7 +38,7 @@ import {
   AccountBalancesService,
   toIsoDate,
 } from '../chart-of-accounts/account-balances.service';
-import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import { addDocumentToAgingRow, agingRowsAndTotals, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
@@ -73,7 +70,7 @@ export class CustomerPaymentsService {
     @InjectRepository(CustomerPayment)
     private readonly paymentRepository: Repository<CustomerPayment>,
     private readonly posting: AccountingPostingPort,
-    private readonly numbering: JournalEntryNumberingService,
+    private readonly numberSeries: DocumentNumbering,
     private readonly exchangeRates: ExchangeRates,
     private readonly dataSource: DataSource,
     /**
@@ -768,8 +765,6 @@ export class CustomerPaymentsService {
 
     for (const invoice of invoices) {
       if (toCents(invoice.balance) === 0) continue;
-      const daysOverdue = daysPastDue(toIsoDate(invoice.dueDate ?? invoice.issueDate), asOfDate);
-
       const currency = (invoice.currencyCode ?? baseCurrency).toUpperCase();
       const closingRate = currency === baseCurrency ? 1 : closingRates.get(currency);
       if (currency !== baseCurrency && closingRate === undefined) unconvertedDocuments += 1;
@@ -778,7 +773,8 @@ export class CustomerPaymentsService {
       const row =
         byCustomer.get(invoice.customerId) ??
         emptyAgingRow(invoice.customerId, invoice.customer?.companyName ?? invoice.customerName ?? invoice.customerId);
-      addToAgingRow(row, daysOverdue, amount);
+      // Each installment in the rung of its own due date (ARQ-11), not the whole balance at the last.
+      addDocumentToAgingRow(row, invoice, amount, asOfDate);
       byCustomer.set(invoice.customerId, row);
     }
 
@@ -921,13 +917,7 @@ export class CustomerPaymentsService {
     organizationId: string,
     date: Date | string,
   ): Promise<string> {
-    return this.numbering.allocateForScope(
-      manager,
-      organizationId,
-      SEQUENCE_SCOPE.CUSTOMER_RECEIPT,
-      'REC',
-      Number(toIsoDate(date).slice(0, 4)),
-    );
+    return this.numberSeries.allocate(manager, organizationId, 'CUSTOMER_RECEIPT', { year: Number(toIsoDate(date).slice(0, 4)) });
   }
 
   /** Lock invoices by id, always in id order so two receipts naming the same ones cannot deadlock. */

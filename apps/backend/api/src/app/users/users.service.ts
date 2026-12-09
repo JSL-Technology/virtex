@@ -19,7 +19,6 @@ import { RolesService } from '../roles/roles.service';
 import { Role } from '../roles/entities/role.entity';
 import * as crypto from 'crypto';
 import { UserCacheService } from '../auth/modules/user-cache.service';
-import { PasswordService } from '../auth/services/password.service';
 import { UserSecurity } from './entities/user-security.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { SaasService } from '../saas/saas.service';
@@ -28,7 +27,6 @@ import { MembershipService } from '../organizations/services/membership.service'
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
 import { AuthenticatedUser } from '../security/principal';
 import { hasPermission } from '@virtex/shared/util-auth';
-import { SessionService } from '../auth/services/session.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { saveIdentity, replaceRolesInOrganization } from './persistence/identity-writes';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';

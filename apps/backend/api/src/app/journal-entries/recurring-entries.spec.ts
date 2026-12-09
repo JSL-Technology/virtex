@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Job } from 'bullmq';
@@ -81,7 +82,7 @@ describeWithDb('recurring journal entries', () => {
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       new AuditTrailService(dataSource.getRepository(AuditLog)),
       testExchangeRateResolver(dataSource),
     );

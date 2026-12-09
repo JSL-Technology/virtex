@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ModuleManifest, WindowKind } from '../module-manifest';
 
 /**
@@ -19,7 +20,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'invoices',
       kind: WindowKind.LIST,
-      permission: 'invoices:view',
+      permission: PERMISSIONS.INVOICES_VIEW,
       titleKey: 'page_titles.invoices',
       icon: 'Receipt',
       entityKeyFn: () => 'ventas:invoices',
@@ -29,7 +30,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'invoices/new',
       kind: WindowKind.DRAFT,
-      permission: 'invoices:create',
+      permission: PERMISSIONS.INVOICES_CREATE,
       titleKey: 'page_titles.invoice_new',
       icon: 'FilePlus',
       // A new invoice is a fresh draft every time: two of them must not collapse into one window.
@@ -37,9 +38,19 @@ export const VENTAS_MODULE: ModuleManifest = {
       load: () => import('../../../features/invoices/new/new.page').then((m) => m.NewInvoicePage),
     },
     {
+      // A saved draft, reopened in the same form it was written in (QA-005).
+      path: 'invoices/:id/edit',
+      kind: WindowKind.DRAFT,
+      permission: PERMISSIONS.INVOICES_EDIT,
+      titleKey: 'page_titles.invoice_edit',
+      icon: 'FilePen',
+      entityKeyFn: (p) => `ventas:invoice:${p['id']}:edit`,
+      load: () => import('../../../features/invoices/new/new.page').then((m) => m.NewInvoicePage),
+    },
+    {
       path: 'invoices/:id',
       kind: WindowKind.DOCUMENT,
-      permission: 'invoices:view',
+      permission: PERMISSIONS.INVOICES_VIEW,
       icon: 'FileText',
       //  El título estático hasta que la página conozca el número. `titleFn` solo recibe los
       //  parámetros de la ruta —nunca el documento—, así que su rama «con datos» no se ejecutaba
@@ -53,7 +64,7 @@ export const VENTAS_MODULE: ModuleManifest = {
       // Quotes (QA M-09): the API existed and no screen did.
       path: 'quotes',
       kind: WindowKind.LIST,
-      permission: 'invoices:view',
+      permission: PERMISSIONS.INVOICES_VIEW,
       titleKey: 'page_titles.quotes',
       icon: 'FileText',
       entityKeyFn: () => 'ventas:quotes',
@@ -63,7 +74,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'quotes/new',
       kind: WindowKind.DRAFT,
-      permission: 'invoices:create',
+      permission: PERMISSIONS.INVOICES_CREATE,
       titleKey: 'page_titles.quote_new',
       icon: 'FilePlus',
       entityKeyFn: () => 'ventas:quote:new',
@@ -72,7 +83,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'quotes/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'invoices:view',
+      permission: PERMISSIONS.INVOICES_VIEW,
       titleKey: 'page_titles.quote',
       icon: 'FileText',
       entityKeyFn: (p) => `ventas:quote:${p['id']}`,
@@ -84,7 +95,7 @@ export const VENTAS_MODULE: ModuleManifest = {
       //  redactada por el asistente es del plan que la incluye, y la página lo pregunta aparte.
       path: 'collections',
       kind: WindowKind.LIST,
-      permission: 'collections:view',
+      permission: PERMISSIONS.COLLECTIONS_VIEW,
       titleKey: 'page_titles.collections',
       icon: 'PhoneCall',
       entityKeyFn: () => 'ventas:collections',
@@ -94,7 +105,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'customer-receipts',
       kind: WindowKind.LIST,
-      permission: 'accounts_receivable:view',
+      permission: PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW,
       titleKey: 'page_titles.customer_receipts',
       icon: 'HandCoins',
       entityKeyFn: () => 'ventas:receipts',
@@ -104,7 +115,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'customer-receipts/new',
       kind: WindowKind.DRAFT,
-      permission: 'accounts_receivable:collect',
+      permission: PERMISSIONS.ACCOUNTS_RECEIVABLE_COLLECT,
       titleKey: 'page_titles.customer_receipt_new',
       icon: 'HandCoins',
       entityKeyFn: () => 'ventas:receipt:new',
@@ -113,7 +124,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'contacts/customers',
       kind: WindowKind.LIST,
-      permission: 'customers:view',
+      permission: PERMISSIONS.CUSTOMERS_VIEW,
       titleKey: 'page_titles.customers',
       icon: 'Users',
       entityKeyFn: () => 'ventas:customers',
@@ -123,7 +134,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'contacts/customers/new',
       kind: WindowKind.DRAFT,
-      permission: 'customers:create',
+      permission: PERMISSIONS.CUSTOMERS_CREATE,
       titleKey: 'page_titles.customer_new',
       icon: 'UserPlus',
       entityKeyFn: () => 'ventas:customer:new',
@@ -132,7 +143,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'contacts/customers/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'customers:edit',
+      permission: PERMISSIONS.CUSTOMERS_EDIT,
       titleKey: 'page_titles.customer_edit',
       icon: 'UserCog',
       entityKeyFn: (p) => `ventas:customer:${p['id']}`,
@@ -141,7 +152,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'masters/price-lists',
       kind: WindowKind.LIST,
-      permission: 'price_lists:view',
+      permission: PERMISSIONS.PRICE_LISTS_VIEW,
       titleKey: 'page_titles.price_lists',
       icon: 'Tag',
       entityKeyFn: () => 'ventas:price-lists',
@@ -151,7 +162,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'masters/price-lists/new',
       kind: WindowKind.DRAFT,
-      permission: 'price_lists:create',
+      permission: PERMISSIONS.PRICE_LISTS_CREATE,
       titleKey: 'page_titles.price_list_new',
       icon: 'Tag',
       entityKeyFn: () => 'ventas:price-list:new',
@@ -160,7 +171,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'masters/price-lists/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'price_lists:edit',
+      permission: PERMISSIONS.PRICE_LISTS_EDIT,
       titleKey: 'page_titles.price_list_edit',
       icon: 'Tag',
       entityKeyFn: (p) => `ventas:price-list:${p['id']}`,
@@ -172,7 +183,7 @@ export const VENTAS_MODULE: ModuleManifest = {
       //  could be found by no one. Odoo files the same list as «Punto de venta › Pedidos».
       path: 'sales/history',
       kind: WindowKind.LIST,
-      permission: 'invoices:view',
+      permission: PERMISSIONS.INVOICES_VIEW,
       titleKey: 'page_titles.pos_tickets',
       icon: 'History',
       entityKeyFn: () => 'ventas:history',
@@ -186,7 +197,7 @@ export const VENTAS_MODULE: ModuleManifest = {
       //  sigan llevando a algún sitio.
       path: 'sales/pos',
       kind: WindowKind.OVERVIEW,
-      permission: 'pos:view',
+      permission: PERMISSIONS.POS_VIEW,
       titleKey: 'page_titles.point_of_sale',
       icon: 'Store',
       entityKeyFn: () => 'ventas:pos',
@@ -196,7 +207,7 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'reports/aging/receivables',
       kind: WindowKind.OVERVIEW,
-      permission: 'accounts_receivable:view',
+      permission: PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW,
       titleKey: 'page_titles.accounts_receivable_aging',
       icon: 'CalendarClock',
       data: { side: 'receivables' },

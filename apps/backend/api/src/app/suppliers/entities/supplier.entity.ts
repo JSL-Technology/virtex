@@ -19,8 +19,8 @@ export enum SupplierStatus {
   BLOCKED = 'BLOCKED',
 }
 
+@Index('IDX_suppliers_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
 @Index('UQ_suppliers_org_tax_id_key', ['organizationId', 'taxIdKey'], { unique: true, where: '"tax_id_key" IS NOT NULL' })
-@Check('CHK_suppliers_payment_term_days', `"payment_term_days" IS NULL OR ("payment_term_days" >= 0 AND "payment_term_days" <= 365)`)
 @Check('CHK_suppliers_status', `"status" IN ('ACTIVE', 'BLOCKED')`)
 @Entity({ name: 'suppliers' })
 // Both halves of the document reference travel together: a code with no country cannot be
@@ -140,13 +140,30 @@ export class Supplier {
 
   // ── Commercial terms (audit 2026-11-07, CMP-17) ─────────────────────────────
 
-  /** Days of credit the supplier gives; a bill's due date defaults from it. */
-  @Column({ name: 'payment_term_days', type: 'int', nullable: true })
-  paymentTermDays?: number | null;
+  /**
+   * The payment term the supplier gives (ARQ-11); a bill's schedule and due date come from it. It
+   * was a number of days that ignored the company's default and could not say «50 % on order».
+   * Null: the company's default term applies.
+   */
+  @Column({ name: 'payment_term_id', type: 'uuid', nullable: true })
+  paymentTermId?: string | null;
 
-  /** The currency the supplier bills in; a bill with no currency takes it. */
+  // By name: the term is the payment-terms module's (verify:boundaries).
+  @ManyToOne('PaymentTerm', { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'payment_term_id', foreignKeyConstraintName: 'FK_suppliers_payment_term' })
+  paymentTerm?: unknown;
+
+  /**
+   * The currency the supplier bills in; a bill with no currency takes it. A reference to the
+   * currency catalogue (ARQ-11), as every document's currency already was: a free varchar(3)
+   * accepted «XXX» and the first bill then failed on the document's own foreign key.
+   */
   @Column({ name: 'currency_code', type: 'varchar', length: 3, nullable: true })
   currencyCode?: string | null;
+
+  @ManyToOne('Currency', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'currency_code', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_suppliers_currency' })
+  currency?: unknown;
 
   /** Where a free expense line from this supplier goes when the line names no account. */
   @Column({ name: 'default_expense_account_id', type: 'uuid', nullable: true })

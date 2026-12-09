@@ -1,4 +1,6 @@
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
+import type { PaymentScheduleLine } from '@virtex/shared/types';
+import { nextDueDateOf } from '../shared/statements/open-installments';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
@@ -57,21 +59,43 @@ export class OverdueInvoicesNotifier {
     const since: string =
       last?.since ? toIso(last.since) : shiftDays(today, -FIRST_LOOKBACK_DAYS);
 
-    const [row] = await this.dataSource.query(
-      `SELECT count(*) FILTER (WHERE i."dueDate" >= $3::date)::int AS "newCount",
-              coalesce(sum(${BASE_BALANCE}) FILTER (WHERE i."dueDate" >= $3::date), 0)::numeric AS "newAmount",
-              count(*)::int AS "totalCount",
-              coalesce(sum(${BASE_BALANCE}), 0)::numeric AS "totalAmount",
+    // Overdue from the earliest installment still owed (ARQ-11), which only the schedule can say:
+    // the SQL compared the LAST due date, so an invoice whose first half was a month late was not
+    // in the digest until its second half fell due. The open invoices are read and placed in code,
+    // with the same rule the ageing and collections use.
+    const open: Array<{
+      dueDate: string;
+      issueDate: string;
+      paymentSchedule: PaymentScheduleLine[] | null;
+      balance: string;
+      baseBalance: string;
+      currency: string | null;
+    }> = await this.dataSource.query(
+      `SELECT i."dueDate"::text AS "dueDate", i."issueDate"::text AS "issueDate",
+              i.payment_schedule AS "paymentSchedule", i.balance::text AS balance,
+              (${BASE_BALANCE})::text AS "baseBalance",
               (SELECT s.base_currency FROM organization_settings s WHERE s.organization_id = $1) AS currency
          FROM invoices i
         WHERE i.organization_id = $1
           AND i.status IN ('Pending', 'Partially Paid')
           AND i.type = 'INVOICE'
           AND i.balance > 0
-          AND i."dueDate" < $2::date`,
-      [organizationId, today, since],
+          AND i."issueDate" < $2::date`,
+      [organizationId, today],
     );
-    if (!row || row.newCount === 0) return 0;
+    const row = { newCount: 0, newAmount: 0, totalCount: 0, totalAmount: 0, currency: open[0]?.currency ?? null };
+    for (const invoice of open) {
+      const due = nextDueDateOf(invoice);
+      if (due >= today) continue;
+      row.totalCount += 1;
+      row.totalAmount += Number(invoice.baseBalance);
+      // New since the last digest: the installment fell due on or after it.
+      if (due >= since) {
+        row.newCount += 1;
+        row.newAmount += Number(invoice.baseBalance);
+      }
+    }
+    if (row.newCount === 0) return 0;
 
     const recipients = await membersWithPermission(this.dataSource, organizationId, PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW);
     const format = await amountFormatterFor(this.dataSource.manager, organizationId);

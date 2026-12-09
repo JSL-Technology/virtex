@@ -21,6 +21,7 @@ describe('ApprovalsInboxService', () => {
     step: null,
     canDecide,
     blockedReasonKey: canDecide ? null : 'approvals.blocked.own_request',
+    version: 3,
   });
 
   function source(sourceId: string, decidePermission: string, pending: PendingDecision[] | Error): jest.Mocked<ApprovalSource> {
@@ -74,11 +75,12 @@ describe('ApprovalsInboxService', () => {
   });
 
   it('routes the decision to the source that owns the document', async () => {
-    await inbox.approve(user(['procurement:approve']), 'purchase_order', 'po-2', 'ok');
-    expect(orders.approve).toHaveBeenCalledWith('po-2', expect.objectContaining({ userId: 'u-1' }), 'ok');
+    await inbox.approve(user(['procurement:approve']), 'purchase_order', 'po-2', { comment: 'ok', expectedVersion: 3 });
+    // The version the approver was shown travels to the source, which refuses it if it moved on.
+    expect(orders.approve).toHaveBeenCalledWith('po-2', expect.objectContaining({ userId: 'u-1' }), { comment: 'ok', expectedVersion: 3 });
 
-    await inbox.reject(user(['procurement:approve']), 'purchase_order', 'po-2', 'Precio fuera de contrato');
-    expect(orders.reject).toHaveBeenCalledWith('po-2', expect.anything(), 'Precio fuera de contrato');
+    await inbox.reject(user(['procurement:approve']), 'purchase_order', 'po-2', { reason: 'Precio fuera de contrato', expectedVersion: 3 });
+    expect(orders.reject).toHaveBeenCalledWith('po-2', expect.anything(), { reason: 'Precio fuera de contrato', expectedVersion: 3 });
   });
 
   it('refuses an unknown source and a decision the user may not take', async () => {

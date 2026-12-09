@@ -1,3 +1,4 @@
+import { PERMISSIONS, PLATFORM_PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
@@ -97,9 +98,9 @@ export class PayrollParametersPage {
    * `hasPermission`), so the actions are not offered to someone the server would refuse — and the
    * «Actions» column is not drawn at all for them, instead of standing empty (QA M-13).
    */
-  readonly canManage = computed(() => this.auth.hasPermissions(['platform:payroll:statutory_manage']));
+  readonly canManage = computed(() => this.auth.hasPermissions([PLATFORM_PERMISSIONS.PAYROLL_STATUTORY_MANAGE]));
   /** The company's own parameters: the tenant's parameters grant. */
-  readonly canManageCompany = computed(() => this.auth.hasPermissions(['payroll:parameters_manage']));
+  readonly canManageCompany = computed(() => this.auth.hasPermissions([PERMISSIONS.PAYROLL_PARAMETERS_MANAGE]));
   private readonly notifications = inject(NotificationService);
 
   protected readonly SaveIcon = Save;

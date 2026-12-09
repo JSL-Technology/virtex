@@ -107,7 +107,7 @@ async function main(): Promise<void> {
   });
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
-  await localization.applyFiscalPackage(org, ds.manager);
+  await organizations.provisionFiscalPackage(org, ds.manager);
   const orgId = org.id;
 
   // ── The tenant is ready the moment it exists, save its fiscal numbering ─────
@@ -715,7 +715,7 @@ async function main(): Promise<void> {
     });
     // Subscribed where the product keeps it: the control plane (M4).
     await grantProbeSubscription(app, coOrg.id, plan?.id);
-    await localization.applyFiscalPackage(coOrg, ds.manager);
+    await organizations.provisionFiscalPackage(coOrg, ds.manager);
     const coContext = await invoices.invoicingContext(coOrg.id);
     check('en Colombia, los comprobantes electrónicos piden certificado', coContext.certificateRequired === true);
     check('en Colombia no hay modalidad que elegir: todo es electrónico', coContext.emissionModeApplies === false);
@@ -762,7 +762,7 @@ async function main(): Promise<void> {
     });
     // Subscribed where the product keeps it: the control plane (M4).
     await grantProbeSubscription(app, usOrg.id, plan?.id);
-    await localization.applyFiscalPackage(usOrg, ds.manager);
+    await organizations.provisionFiscalPackage(usOrg, ds.manager);
     const usCustomer: { id: string } = await customers.create(
       { companyName: 'Probe Customer LLC', email: `customer-us${stamp}@example.com`, phone: '5125550101', address: '1 Elm St', country: 'US' } as never,
       usOrg.id,

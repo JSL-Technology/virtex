@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
@@ -94,7 +95,7 @@ describeWithDb('the statement of cash flows', () => {
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       new AuditTrailService(dataSource.getRepository(AuditLog)),
       testExchangeRateResolver(dataSource),
     );

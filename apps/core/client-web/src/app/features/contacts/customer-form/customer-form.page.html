@@ -153,26 +153,14 @@
             {{ 'contacts.customer_form.commercial_terms' | translate }}
           </h2>
 
+          <!-- One of the company's terms (ARQ-11): it replaces a sentence and a number of days that disagreed. -->
           <div class="form-field">
-            <label for="paymentTerms">
-              {{ 'contacts.customer_form.payment_terms' | translate }}
+            <label for="paymentTermId">
+              {{ 'payment_terms.selector.label' | translate }}
             </label>
-            <input
-              type="text"
-              id="paymentTerms"
-              maxlength="60"
-              formControlName="paymentTerms"
-              [placeholder]="'contacts.customer_form.payment_terms_placeholder' | translate"
-            />
-          </div>
-
-          <div class="form-field">
-            <label for="paymentTermDays">
-              {{ 'contacts.customer_form.credit_days' | translate }}
-            </label>
-            <input type="number" id="paymentTermDays" min="0" max="365" formControlName="paymentTermDays" />
-            <small class="field-hint">
-              {{ 'contacts.customer_form.days_added_issue_date_work_out' | translate }}
+            <vx-payment-term-select formControlName="paymentTermId" inputId="paymentTermId" describedBy="paymentTermId-hint" />
+            <small class="field-hint" id="paymentTermId-hint">
+              {{ 'payment_terms.selector.help_party' | translate }}
             </small>
           </div>
 

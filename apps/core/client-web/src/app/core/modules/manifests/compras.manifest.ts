@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ModuleManifest, WindowKind } from '../module-manifest';
 
 /**
@@ -19,7 +20,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'accounts-payable',
       kind: WindowKind.LIST,
-      permission: 'accounts_payable:view',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW,
       titleKey: 'page_titles.vendor_bills',
       icon: 'FileText',
       entityKeyFn: () => 'compras:bills',
@@ -29,7 +30,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'accounts-payable/new',
       kind: WindowKind.DRAFT,
-      permission: 'accounts_payable:create',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_CREATE,
       titleKey: 'page_titles.vendor_bill_new',
       icon: 'FilePlus',
       entityKeyFn: () => 'compras:bill:new',
@@ -41,7 +42,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'accounts-payable/payments',
       kind: WindowKind.LIST,
-      permission: 'accounts_payable:view',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW,
       titleKey: 'page_titles.vendor_payments',
       icon: 'Banknote',
       entityKeyFn: () => 'compras:payments',
@@ -51,7 +52,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'accounts-payable/payments/new',
       kind: WindowKind.DRAFT,
-      permission: 'accounts_payable:pay',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_PAY,
       titleKey: 'page_titles.vendor_payment_new',
       icon: 'Banknote',
       entityKeyFn: () => 'compras:payment:new',
@@ -60,7 +61,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'accounts-payable/payments/:id',
       kind: WindowKind.DOCUMENT,
-      permission: 'accounts_payable:view',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW,
       titleKey: 'page_titles.vendor_payment',
       icon: 'Banknote',
       entityKeyFn: (p) => `compras:payment:${p['id']}`,
@@ -70,7 +71,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'accounts-payable/debit-notes',
       kind: WindowKind.LIST,
-      permission: 'accounts_payable:view',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW,
       titleKey: 'page_titles.vendor_debit_notes',
       icon: 'FileMinus',
       entityKeyFn: () => 'compras:debit-notes',
@@ -80,7 +81,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'accounts-payable/debit-notes/new',
       kind: WindowKind.DRAFT,
-      permission: 'accounts_payable:create',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_CREATE,
       titleKey: 'page_titles.vendor_debit_note_new',
       icon: 'FileMinus',
       entityKeyFn: () => 'compras:debit-note:new',
@@ -89,7 +90,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'accounts-payable/debit-notes/:id',
       kind: WindowKind.DOCUMENT,
-      permission: 'accounts_payable:view',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW,
       titleKey: 'page_titles.vendor_debit_note',
       icon: 'FileMinus',
       entityKeyFn: (p) => `compras:debit-note:${p['id']}`,
@@ -98,7 +99,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'accounts-payable/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'accounts_payable:edit',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_EDIT,
       titleKey: 'page_titles.vendor_bill_edit',
       icon: 'FilePen',
       entityKeyFn: (p) => `compras:bill:${p['id']}:edit`,
@@ -107,7 +108,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'accounts-payable/:id',
       kind: WindowKind.DOCUMENT,
-      permission: 'accounts_payable:view',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW,
       icon: 'FileText',
       //  Estático hasta que la página sepa el número; ver la nota en `ventas.manifest.ts`.
       titleKey: 'page_titles.vendor_bill',
@@ -117,7 +118,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'contacts/suppliers',
       kind: WindowKind.LIST,
-      permission: 'suppliers:view',
+      permission: PERMISSIONS.SUPPLIERS_VIEW,
       titleKey: 'page_titles.suppliers',
       icon: 'Truck',
       entityKeyFn: () => 'compras:suppliers',
@@ -127,7 +128,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'contacts/suppliers/new',
       kind: WindowKind.DRAFT,
-      permission: 'suppliers:create',
+      permission: PERMISSIONS.SUPPLIERS_CREATE,
       titleKey: 'page_titles.suppliers',
       icon: 'Truck',
       entityKeyFn: () => 'compras:supplier:new',
@@ -136,7 +137,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'contacts/suppliers/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'suppliers:edit',
+      permission: PERMISSIONS.SUPPLIERS_EDIT,
       titleKey: 'page_titles.supplier_edit',
       icon: 'Truck',
       entityKeyFn: (p) => `compras:supplier:${p['id']}`,
@@ -147,7 +148,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
       kind: WindowKind.LIST,
       // `procurement:view`, not `bills:view`: an order is not a bill, and the permission that
       // guarded these screens was one the endpoints behind them do not check.
-      permission: 'procurement:view',
+      permission: PERMISSIONS.PROCUREMENT_VIEW,
       titleKey: 'page_titles.purchase_orders',
       icon: 'ClipboardList',
       entityKeyFn: () => 'compras:orders',
@@ -157,7 +158,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/orders/new',
       kind: WindowKind.DRAFT,
-      permission: 'procurement:manage',
+      permission: PERMISSIONS.PURCHASE_ORDERS_MANAGE,
       titleKey: 'page_titles.purchase_order_new',
       icon: 'ClipboardList',
       entityKeyFn: () => 'compras:order:new',
@@ -166,7 +167,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/orders/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'procurement:view',
+      permission: PERMISSIONS.PROCUREMENT_VIEW,
       titleKey: 'page_titles.purchase_order_edit',
       icon: 'ClipboardList',
       entityKeyFn: (p) => `compras:order:${p['id']}`,
@@ -177,7 +178,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/receipts',
       kind: WindowKind.LIST,
-      permission: 'procurement:view',
+      permission: PERMISSIONS.PROCUREMENT_VIEW,
       titleKey: 'page_titles.goods_receipts',
       icon: 'PackageCheck',
       entityKeyFn: () => 'compras:receipts',
@@ -188,7 +189,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/landed-costs',
       kind: WindowKind.LIST,
-      permission: 'procurement:view',
+      permission: PERMISSIONS.PROCUREMENT_VIEW,
       titleKey: 'page_titles.landed_costs',
       icon: 'Ship',
       entityKeyFn: () => 'compras:landed-costs',
@@ -199,7 +200,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/rfqs',
       kind: WindowKind.LIST,
-      permission: 'procurement:view',
+      permission: PERMISSIONS.PROCUREMENT_VIEW,
       titleKey: 'page_titles.purchase_rfqs',
       icon: 'GitCompareArrows',
       entityKeyFn: () => 'compras:rfqs',
@@ -209,7 +210,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/agreements',
       kind: WindowKind.LIST,
-      permission: 'procurement:view',
+      permission: PERMISSIONS.PROCUREMENT_VIEW,
       titleKey: 'page_titles.purchase_agreements',
       icon: 'ScrollText',
       entityKeyFn: () => 'compras:agreements',
@@ -219,7 +220,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/receipts/new',
       kind: WindowKind.DRAFT,
-      permission: 'procurement:manage',
+      permission: PERMISSIONS.GOODS_RECEIPTS_MANAGE,
       titleKey: 'page_titles.goods_receipt_new',
       icon: 'PackagePlus',
       entityKeyFn: () => 'compras:receipt:new',
@@ -228,7 +229,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/receipts/:id',
       kind: WindowKind.DOCUMENT,
-      permission: 'procurement:view',
+      permission: PERMISSIONS.PROCUREMENT_VIEW,
       titleKey: 'page_titles.goods_receipt',
       icon: 'PackageCheck',
       entityKeyFn: (p) => `compras:receipt:${p['id']}`,
@@ -237,7 +238,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/requisitions',
       kind: WindowKind.LIST,
-      permission: 'procurement:view',
+      permission: PERMISSIONS.PROCUREMENT_VIEW,
       titleKey: 'page_titles.purchase_requisitions',
       icon: 'ClipboardCheck',
       entityKeyFn: () => 'compras:requisitions',
@@ -247,7 +248,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/requisitions/new',
       kind: WindowKind.DRAFT,
-      permission: 'procurement:manage',
+      permission: PERMISSIONS.REQUISITIONS_MANAGE,
       titleKey: 'page_titles.purchase_requisition_new',
       icon: 'ClipboardCheck',
       entityKeyFn: () => 'compras:requisition:new',
@@ -256,7 +257,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'purchasing/requisitions/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'procurement:view',
+      permission: PERMISSIONS.PROCUREMENT_VIEW,
       titleKey: 'page_titles.purchase_requisition_edit',
       icon: 'ClipboardCheck',
       entityKeyFn: (p) => `compras:requisition:${p['id']}`,
@@ -265,7 +266,7 @@ export const COMPRAS_MODULE: ModuleManifest = {
     {
       path: 'reports/aging/payables',
       kind: WindowKind.OVERVIEW,
-      permission: 'accounts_payable:view',
+      permission: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW,
       titleKey: 'page_titles.accounts_payable_aging',
       icon: 'CalendarClock',
       data: { side: 'payables' },

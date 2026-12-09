@@ -5,13 +5,7 @@ import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { TenantBookkeepingProvisioner } from '../provisioning/tenant-bookkeeping.provisioner';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { knownMarket } from '../../markets';
-
-/** Payload emitted by OrganizationsService when an organization is created. */
-export interface OrganizationCreatedEvent {
-  organizationId: string;
-  /** The country whose chart of accounts and fiscal setup should be applied. */
-  country: string;
-}
+import { ORGANIZATION_CREATED, type OrganizationCreatedEvent } from '../../organizations/events/organization-created.event';
 
 /**
  * Initialises bookkeeping for a newly created organization.
@@ -27,12 +21,12 @@ export interface OrganizationCreatedEvent {
  * `InvoicesService`. The *initialization* of bookkeeping now lives here, triggered once when
  * the organization is created, not on every invoice.
  *
- * ## Note on OrganizationsModule ↔ AccountingModule cycle
+ * ## And inside the signup's transaction
  *
- * This handler breaks the need for `InvoicesModule → AccountingModule → TenantBookkeepingProvisioner`
- * for initialization purposes. The remaining cycle between `OrganizationsModule` and
- * `LocalizationModule` (for transactional `applyFiscalPackage`) requires a
- * `LocalizationProvisioningPort` leaf module — a separate architectural work item.
+ * A signup and a subsidiary are provisioned in their own transaction, through the
+ * `FISCAL_PACKAGE` phase of `contracts/tenant-provisioning` (`BookkeepingProvisioning`). This
+ * handler covers every other company `OrganizationsService.create` makes; the provisioner is
+ * idempotent, so a company reached by both is provisioned once.
  */
 @Injectable()
 export class OrganizationProvisioningHandler {
@@ -43,7 +37,7 @@ export class OrganizationProvisioningHandler {
     private readonly dataSource: DataSource,
   ) {}
 
-  @OnEvent('organization.created')
+  @OnEvent(ORGANIZATION_CREATED)
   async onOrganizationCreated(event: OrganizationCreatedEvent): Promise<void> {
     try {
       // Con contexto de la empresa RECIÉN creada. Este manejador corre después del commit, fuera

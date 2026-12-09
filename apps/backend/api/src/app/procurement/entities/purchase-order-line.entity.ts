@@ -13,6 +13,8 @@ import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-own
  * outstanding", which is the one a buyer asks every day.
  */
 @Entity('purchase_order_lines')
+// The partial index the tax link is read through (ARQ-05): only a line that names its tax.
+@Index('IDX_purchase_order_lines_tax', ['taxId'], { where: '"tax_id" IS NOT NULL' })
 @Index('IDX_purchase_order_lines_order', ['orderId'])
 /** The upper bound — ordered plus the company's over-delivery tolerance — is a trigger (CMP-15). */
 @Index('IDX_purchase_order_lines_agreement_line', ['agreementLineId'], { where: '"agreement_line_id" IS NOT NULL' })
@@ -81,6 +83,18 @@ export class PurchaseOrderLine extends BaseEntity {
     transformer: numericTransformerNotNull,
   })
   unitPrice: number;
+
+  /**
+   * The tax of the company's catalogue the line bears (ARQ-05). The rate below is derived from it
+   * when it is named, and checked against the rates in force when it is not. Named, not imported:
+   * the purchase does not depend on Taxes' classes to hold the reference.
+   */
+  @Column({ name: 'tax_id', type: 'uuid', nullable: true })
+  taxId?: string | null;
+
+  @ManyToOne('Tax', { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'tax_id', foreignKeyConstraintName: 'FK_purchase_order_lines_tax' })
+  tax?: unknown;
 
   /** Consumption-tax rate as a fraction (0.18 = 18 %), as it will appear on the bill. */
   @Column('decimal', {

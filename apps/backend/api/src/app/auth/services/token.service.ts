@@ -1,5 +1,5 @@
 
-import { Injectable, UnauthorizedException, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -31,17 +31,12 @@ export class TokenService {
     @InjectRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
     private readonly userCacheService: UserCacheService,
-    @Inject(forwardRef(() => UsersService))
     private readonly usersService: UsersService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private readonly geoService: GeoService,
     private readonly keyManagementService: KeyManagementService,
     private readonly userIdentityService: UserIdentityService,
     private readonly cryptoUtil: CryptoUtil,
-    // `forwardRef` because `SecurityAnalysisService` reaches `UsersService`, which reaches back
-    // here. The cycle is in the module graph, not in the call graph: nothing this service calls
-    // on it calls back.
-    @Inject(forwardRef(() => SecurityAnalysisService))
     private readonly securityAnalysisService: SecurityAnalysisService,
   ) {}
 

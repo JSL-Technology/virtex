@@ -1,7 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany, ManyToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Index, Check } from 'typeorm';
 import { OrganizationSubsidiary } from './organization-subsidiary.entity';
 import { Plan } from '../../saas/entities/plan.entity';
-import { FiscalRegion } from '../../localization/entities/fiscal-region.entity';
 import type { LanguageCode } from '@virtex/shared/types';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
 import { Tenant } from '../../control-plane/entities/tenant.entity';
@@ -138,11 +137,13 @@ export class Organization {
   @Column({ name: 'fiscal_region_id', type: 'uuid', nullable: true })
   fiscalRegionId: string | null;
 
-  @ManyToOne(() => FiscalRegion, { nullable: true, onDelete: 'RESTRICT' })
+  // By entity name, not by class: the catalogue is localization's (Configuration), which Identity
+  // may not import (ARQ-01). The join reads what `FiscalRegionRef` names.
+  @ManyToOne('FiscalRegion', { nullable: true, onDelete: 'RESTRICT' })
   // Named explicitly so the constraint the entity declares and the one the migration creates are
   // the same object; otherwise every `migration:generate` proposes dropping and recreating it.
   @JoinColumn({ name: 'fiscal_region_id', foreignKeyConstraintName: 'FK_organizations_fiscal_region' })
-  fiscalRegion: FiscalRegion;
+  fiscalRegion: FiscalRegionRef;
 
   /**
    * The tenant its data lives in — and through it the customer that contracts VIRTEX and the cell
@@ -231,4 +232,10 @@ export class Organization {
 
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
+}
+
+/** What a company reads of its fiscal region when it is joined: its id and its country. */
+export interface FiscalRegionRef {
+  readonly id: string;
+  readonly countryCode: string;
 }

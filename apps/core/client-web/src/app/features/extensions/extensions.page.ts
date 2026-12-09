@@ -1,3 +1,4 @@
+import { PLATFORM_PERMISSIONS } from '@virtex/shared/types';
 import { AuthService } from '../../core/services/auth';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -86,8 +87,8 @@ export class ExtensionsPage {
    * Exact strings, matching the server's `hasPlatformPermission`.
    */
   private readonly platformPermissions = computed(() => new Set(this.auth.currentUser()?.permissions ?? []));
-  readonly canPublish = computed(() => this.platformPermissions().has('platform:extensions:publish'));
-  readonly canRevoke = computed(() => this.platformPermissions().has('platform:extensions:revoke'));
+  readonly canPublish = computed(() => this.platformPermissions().has(PLATFORM_PERMISSIONS.EXTENSIONS_PUBLISH));
+  readonly canRevoke = computed(() => this.platformPermissions().has(PLATFORM_PERMISSIONS.EXTENSIONS_REVOKE));
 
   readonly registerForm = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2)]],

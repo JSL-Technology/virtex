@@ -413,6 +413,12 @@
         {{ 'invoices.detail.has_no_fiscal_document_number_carries' | translate }}
       </div>
       <div class="draft-actions">
+        <!-- A draft is there to be corrected before it is issued (QA-005). -->
+        @if (canEdit()) {
+          <button type="button" class="secondary-button" (click)="editDraft()">
+            {{ 'invoices.detail.edit_draft' | translate }}
+          </button>
+        }
         <button type="button" class="primary-button" [disabled]="documentBusy() || previewBusy()" (click)="previewIssue()">
           {{
             (documentBusy() ? 'invoices.detail.issuing' : 'invoices.detail.issue_document')

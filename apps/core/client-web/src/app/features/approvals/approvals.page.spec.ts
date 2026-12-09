@@ -1,3 +1,4 @@
+import { DOCUMENT_CHANGED_CODE } from '@virtex/shared/types';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -18,7 +19,7 @@ import { ModuleInbox, ModuleInboxService } from '../../core/inbox/module-inbox.s
  */
 describe('ApprovalsPage', () => {
   let http: HttpTestingController;
-  const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), httpErrorMessage: jest.fn(() => 'x') };
+  const notifications = { showSuccess: jest.fn(), showWarning: jest.fn(), showHttpError: jest.fn(), httpErrorMessage: jest.fn(() => 'x') };
   const dialog = { prompt: jest.fn() };
   const moduleInboxState = signal<ModuleInbox[]>([]);
   const moduleInbox = { modules: moduleInboxState.asReadonly(), refresh: jest.fn(async () => undefined) };
@@ -36,6 +37,7 @@ describe('ApprovalsPage', () => {
     step: null,
     canDecide: true,
     blockedReasonKey: null,
+    version: 4,
   };
   const own: PendingDecision = {
     ...order,
@@ -93,17 +95,32 @@ describe('ApprovalsPage', () => {
     expect(item.detail).toContain('OC-0007');
   });
 
-  it('decides through the source that owns the document', () => {
+  it('decides through the source that owns the document, once confirmed (QA-019)', async () => {
     const fixture = create();
     http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([order]);
 
-    fixture.componentInstance.approve('purchase_order:po-1');
+    dialog.prompt.mockResolvedValueOnce('Conforme con el presupuesto');
+    await fixture.componentInstance.approve('purchase_order:po-1');
+    expect(dialog.prompt).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'approvals.approve_confirm_title', minLength: 0 }),
+    );
     const req = http.expectOne((r) => r.url.endsWith('/approvals/inbox/purchase_order/po-1/approve'));
     expect(req.request.method).toBe('POST');
+    // Taken on the version listed, so it is refused if the order changed since (QA-003).
+    expect(req.request.body).toEqual({ comment: 'Conforme con el presupuesto', expectedVersion: 4 });
     req.flush({});
 
     expect(notifications.showSuccess).toHaveBeenCalledWith('approvals.request_approved');
     http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([]);
+  });
+
+  it('approves nothing if the user backs out of the confirmation (QA-019)', async () => {
+    const fixture = create();
+    http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([order]);
+
+    dialog.prompt.mockResolvedValueOnce(null);
+    await fixture.componentInstance.approve('purchase_order:po-1');
+    http.expectNone((r) => r.url.includes('/approve'));
   });
 
   it('asks for a reason before rejecting, and does nothing if the user backs out', async () => {
@@ -117,7 +134,7 @@ describe('ApprovalsPage', () => {
     dialog.prompt.mockResolvedValueOnce('Precio fuera de contrato');
     await fixture.componentInstance.reject('purchase_order:po-1');
     const req = http.expectOne((r) => r.url.endsWith('/approvals/inbox/purchase_order/po-1/reject'));
-    expect(req.request.body).toEqual({ reason: 'Precio fuera de contrato' });
+    expect(req.request.body).toEqual({ reason: 'Precio fuera de contrato', expectedVersion: 4 });
     req.flush({});
     http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([]);
   });
@@ -132,11 +149,28 @@ describe('ApprovalsPage', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.decide--approve')).toBeNull();
   });
 
-  it('reports the server reason when a decision is refused', () => {
+  it('refreshes the list, deciding nothing, when the document changed since it was listed (QA-003)', async () => {
     const fixture = create();
     http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([order]);
 
-    fixture.componentInstance.approve('purchase_order:po-1');
+    dialog.prompt.mockResolvedValueOnce('');
+    await fixture.componentInstance.approve('purchase_order:po-1');
+    http
+      .expectOne((r) => r.url.endsWith('/approve'))
+      .flush(apiErrorBody(409, DOCUMENT_CHANGED_CODE, { number: 'OC-0007' }, DOCUMENT_CHANGED_CODE), { status: 409, statusText: 'Conflict' });
+
+    expect(notifications.showWarning).toHaveBeenCalledWith('approvals.document_changed');
+    expect(notifications.showHttpError).not.toHaveBeenCalled();
+    http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([{ ...order, version: 6 }]);
+    expect(fixture.componentInstance.deciding()).toBeNull();
+  });
+
+  it('reports the server reason when a decision is refused', async () => {
+    const fixture = create();
+    http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([order]);
+
+    dialog.prompt.mockResolvedValueOnce('');
+    await fixture.componentInstance.approve('purchase_order:po-1');
     http
       .expectOne((r) => r.url.endsWith('/approve'))
       .flush(apiErrorBody(403, 'approvals.not_allowed_to_decide'), { status: 403, statusText: 'Forbidden' });

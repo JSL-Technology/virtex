@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { Product, ProductKind } from './entities/product.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
@@ -39,7 +40,7 @@ describeWithDb('Stock by warehouse', () => {
       entities: [`${__dirname}/../**/*.entity.{js,ts}`],
     });
     await ds.initialize();
-    transfers = new StockTransfersService(ds, ledger);
+    transfers = new StockTransfersService(ds, ledger, numberSeriesFor(ds));
     queries = new StockQueriesService(ds);
   });
 

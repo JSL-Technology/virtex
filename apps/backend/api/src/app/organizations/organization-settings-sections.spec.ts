@@ -60,10 +60,10 @@ describeWithDb('organization settings sections', () => {
   it('sets a default account and reads it back, named', async () => {
     const view = await service.update('accounting', organizationId, {
       accounts: { defaultAccountsReceivableId: account['receivable'] },
-      fields: { defaultPaymentTermDays: 45 },
+      fields: { defaultDepreciationConvention: 'MID_MONTH' },
     });
     expect(view.accounts['defaultAccountsReceivableId']).toEqual(expect.objectContaining({ code: '1102' }));
-    expect(view.fields['defaultPaymentTermDays']).toBe(45);
+    expect(view.fields['defaultDepreciationConvention']).toBe('MID_MONTH');
     expect(view.expectedTypes['defaultAccountsReceivableId']).toBe('ASSET');
   });
 

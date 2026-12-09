@@ -7,7 +7,7 @@
   [empty]="false"
   (reload)="load()"
 >
-  <section class="form-section" *appHasPermission="'procurement:manage'">
+  <section class="form-section" *appHasPermission="'purchase_agreements:manage'">
     <h2 class="form-section__title">{{ 'purchasing.agreements.new_title' | translate }}</h2>
     <div class="form-grid">
       <div class="form-field">
@@ -157,7 +157,7 @@
         </table>
       </div>
       @if (agreement.status === 'ACTIVE') {
-        <button type="button" class="primary-button" *appHasPermission="'procurement:manage'" [disabled]="busy()" (click)="releaseOrder()">
+        <button type="button" class="primary-button" *appHasPermission="['purchase_agreements:manage', 'purchase_orders:manage']" [disabled]="busy()" (click)="releaseOrder()">
           {{ 'purchasing.agreements.release' | translate }}
         </button>
       }

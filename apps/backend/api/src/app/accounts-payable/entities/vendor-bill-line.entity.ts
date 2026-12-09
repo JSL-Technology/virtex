@@ -1,4 +1,4 @@
-import { Check, Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import { Check, Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { PurchaseOrderLine } from '../../procurement/entities/purchase-order-line.entity';
 import type { VendorBill } from './vendor-bill.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -14,6 +14,8 @@ export enum VendorBillLineNature {
 }
 
 @Entity()
+// The partial index the tax link is read through (ARQ-05): only a line that names its tax.
+@Index('IDX_vendor_bill_line_tax', ['taxId'], { where: '"tax_id" IS NOT NULL' })
 @Check('CHK_vendor_bill_line_nature', `"nature" IS NULL OR "nature" IN ('GOODS', 'SERVICES')`)
 export class VendorBillLine {
   @PrimaryGeneratedColumn('uuid')
@@ -59,6 +61,18 @@ export class VendorBillLine {
    */
   @Column({ name: 'nature', type: 'varchar', length: 8, nullable: true })
   nature?: VendorBillLineNature | null;
+
+  /**
+   * The tax of the company's catalogue the line bears (ARQ-05). The rate below is derived from it
+   * when it is named, and checked against the rates in force when it is not. Named, not imported:
+   * the purchase does not depend on Taxes' classes to hold the reference.
+   */
+  @Column({ name: 'tax_id', type: 'uuid', nullable: true })
+  taxId?: string | null;
+
+  @ManyToOne('Tax', { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'tax_id', foreignKeyConstraintName: 'FK_vendor_bill_line_tax' })
+  tax?: unknown;
 
   /** The line's consumption-tax rate as a fraction, when stated (CMP-02). */
   @Column({ name: 'tax_rate', type: 'numeric', precision: 9, scale: 6, nullable: true, transformer: numericTransformer })

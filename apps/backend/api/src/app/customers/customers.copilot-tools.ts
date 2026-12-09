@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { CopilotToolRegistry, agingForModel, opt, s } from '../contracts/copilot/copilot-tools.contract';
 import { PERMISSIONS } from '../shared/permissions';
 import { CustomersService } from './customers.service';
@@ -11,6 +12,7 @@ export class CustomersCopilotTools implements OnModuleInit {
     private readonly registry: CopilotToolRegistry,
     private readonly customers: CustomersService,
     private readonly payments: CustomerPaymentsService,
+    private readonly paymentTerms: PaymentTerms,
   ) {}
 
   onModuleInit(): void {
@@ -29,12 +31,14 @@ export class CustomersCopilotTools implements OnModuleInit {
             search: String(input['query'] ?? ''),
             limit: Math.min(Math.max(Number(input['limit'] ?? 10), 1), 25),
           });
+          // The term by its code, which is what a person reads and says (ARQ-11).
+          const terms = await this.paymentTerms.describe(ctx.organizationId, rows.map((c) => c.paymentTermId ?? ''));
           return rows.map((c) => ({
             id: c.id,
             name: c.companyName,
             taxId: c.taxId ?? null,
             email: c.email,
-            paymentTermDays: c.paymentTermDays ?? null,
+            paymentTerm: c.paymentTermId ? terms.get(c.paymentTermId)?.code ?? null : null,
             creditLimit: c.creditLimit ?? null,
           }));
         },

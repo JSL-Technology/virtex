@@ -60,13 +60,11 @@ describe('QuotesService', () => {
   };
   const dataSource = { manager, transaction: jest.fn((work: (m: typeof manager) => unknown) => work(manager)) };
   const invoices = { preview: jest.fn(async (_dto: any, _org: string) => computed), create: jest.fn() };
-  const sequences = { getNextNumber: jest.fn(async () => 'COT-2026-000001') };
-  const customers = { findOne: jest.fn(async () => ({ id: 'cus-1', paymentTermDays: 15 })) };
-  const settings = { findOne: jest.fn(async () => ({ baseCurrency: 'DOP', defaultPaymentTermDays: 30 })) };
+  const sequences = { allocate: jest.fn(async () => 'COT-00000001') };
+  const customers = { findOne: jest.fn(async () => ({ id: 'cus-1', paymentTermId: null })) };
 
   const service = new QuotesService(
     quoteRepository as never,
-    settings as never,
     { rateTypeFor: jest.fn(), rateFor: jest.fn() } as never,
     dataSource as never,
     customers as never,
@@ -86,14 +84,14 @@ describe('QuotesService', () => {
     Object.assign(new Quote(), {
       id: 'q-1',
       organizationId: ORG,
-      quoteNumber: 'COT-2026-000001',
+      quoteNumber: 'COT-00000001',
       status,
       issueDate: todayIso,
       expiryDate,
       currencyCode: 'DOP',
       documentDiscountRate: 0,
       notes: 'Entrega en 5 días',
-      customer: { id: 'cus-1', paymentTermDays: 15 },
+      customer: { id: 'cus-1', paymentTermId: 'term-15' },
       lines: [
         Object.assign(new QuoteLine(), { lineOrder: 1, description: 'B', quantity: 2, unitPrice: 10, discountRate: 0, product: null }),
         Object.assign(new QuoteLine(), { lineOrder: 0, description: 'A', quantity: 1.5, unitPrice: 200, discountRate: 0.1, product: { id: 'p-1' } }),
@@ -110,7 +108,7 @@ describe('QuotesService', () => {
       expect.objectContaining({ customerId: 'cus-1', lineItems: [expect.objectContaining({ quantity: 1.5, unitPrice: 200, discountRate: 0.1 })] }),
       ORG,
     );
-    expect(saved).toMatchObject({ quoteNumber: 'COT-2026-000001', status: QuoteStatus.DRAFT, subtotal: 270, taxTotal: 48.6, total: 318.6, discountTotal: 30 });
+    expect(saved).toMatchObject({ quoteNumber: 'COT-00000001', status: QuoteStatus.DRAFT, subtotal: 270, taxTotal: 48.6, total: 318.6, discountTotal: 30 });
     expect(saved.lines[0]).toMatchObject({ lineOrder: 0, description: 'Silla', quantity: 1.5, taxRate: 0.18, taxAmount: 48.6, lineTotal: 270 });
     // FAC-PL-01: the line records the list it was typed over.
     expect(saved.lines[0]).toMatchObject({ unitPrice: 200, priceListId: 'pl-wholesale', listPrice: 220 });
@@ -170,7 +168,10 @@ describe('QuotesService', () => {
     const [invoiceDto] = invoices.create.mock.calls[0];
     expect(invoiceDto).toMatchObject({ customerId: 'cus-1', issue: false, notes: 'Entrega en 5 días' });
     expect(invoiceDto.lineItems[0]).toMatchObject({ productId: 'p-1', quantity: 1.5, unitPrice: 200, discountRate: 0.1 });
-    expect(invoiceDto.dueDate).toBe(inDays(15));
+    // No date of its own (ARQ-11): the invoice resolves the customer's term, else the company's
+    // default, through the same contract as an invoice typed by hand. This used to send 30 days.
+    expect(invoiceDto).not.toHaveProperty('dueDate');
+    expect(invoiceDto).not.toHaveProperty('paymentTermId');
     expect(stored).toMatchObject({ status: QuoteStatus.INVOICED, invoiceId: 'inv-1' });
 
     // A second click finds it claimed.

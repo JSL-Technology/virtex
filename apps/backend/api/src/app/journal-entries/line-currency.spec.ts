@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
@@ -66,7 +67,7 @@ describeWithDb('journal entry lines in their own currency', () => {
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       new AuditTrailService(dataSource.getRepository(AuditLog)),
       testExchangeRateResolver(dataSource),
     );

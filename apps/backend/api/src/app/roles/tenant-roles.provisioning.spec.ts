@@ -3,7 +3,7 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { User, UserStatus } from '../users/entities/user.entity/user.entity';
 import { Role } from './entities/role.entity';
 import { RoleEnum } from './enums/role.enum';
-import { DEFAULT_ROLES } from '../config/roles.config';
+import { DEFAULT_ROLES } from './roles.config';
 import { provisionTenantRoles } from './tenant-roles.provisioning';
 
 /**

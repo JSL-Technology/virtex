@@ -1,0 +1,41 @@
+import { DataSource } from 'typeorm';
+import { PaymentTerms } from '../../contracts/payment-terms/payment-terms.contract';
+import { PaymentTerm, PaymentTermMigrationException } from '../entities/payment-term.entity';
+import { PaymentTermsService } from '../payment-terms.service';
+import type { UpdatePaymentTermDto } from '../dto/payment-term.dto';
+
+/**
+ * For suites that build their services by hand (ARQ-11). The module's public surface for tests:
+ * another module's spec imports this, never the service.
+ */
+
+/** The real `PaymentTerms` contract over the database the suite runs against: not a stub. */
+export function paymentTermsFor(dataSource: DataSource): PaymentTerms {
+  return serviceFor(dataSource);
+}
+
+/**
+ * A term of the company, created through the master's own rules, or the existing one with this
+ * code. Returns its id.
+ */
+export async function paymentTermFixture(
+  dataSource: DataSource,
+  organizationId: string,
+  code: string,
+  installments: Array<{ percentage: number; dueDays: number }>,
+  earlyPaymentDiscount?: { percentage: number; withinDays: number },
+): Promise<string> {
+  const service = serviceFor(dataSource);
+  const existing = (await service.findAll(organizationId, { includeInactive: true })).find((term) => term.code === code);
+  if (existing) return existing.id;
+  const dto = { code, name: code, installments, earlyPaymentDiscount } as UpdatePaymentTermDto;
+  return (await service.create(dto, organizationId)).id;
+}
+
+function serviceFor(dataSource: DataSource): PaymentTermsService {
+  return new PaymentTermsService(
+    dataSource.getRepository(PaymentTerm),
+    dataSource.getRepository(PaymentTermMigrationException),
+    dataSource,
+  );
+}

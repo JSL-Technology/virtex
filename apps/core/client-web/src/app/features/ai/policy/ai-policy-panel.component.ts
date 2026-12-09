@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, PERMISSIONS } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
@@ -37,7 +37,7 @@ export class AiPolicyPanelComponent implements OnInit {
 
   readonly policy = signal<AiPolicy | null>(null);
   readonly saving = signal(false);
-  readonly canManage = computed(() => this.auth.hasPermissions(['ai_settings:manage']));
+  readonly canManage = computed(() => this.auth.hasPermissions([PERMISSIONS.AI_SETTINGS_MANAGE]));
 
   /** Share of the month's budget spent, 0–100. */
   readonly spentShare = computed(() => {

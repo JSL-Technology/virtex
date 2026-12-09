@@ -1,5 +1,6 @@
 import type { CatalogueItem } from '../core/pos-api.service';
-import { round2, sum } from './money';
+import { priceRetailLines } from '@virtex/shared/types';
+import { roundMoney, sumMoney } from './money';
 
 /** One line of the open ticket. */
 export interface CartLine {
@@ -57,39 +58,46 @@ export interface CartTotals {
 }
 
 /**
- * Each line priced exactly as the server prices it: per line, rounded to the cent, then summed.
- * The server stays the authority — it re-prices from the catalogue and refuses a sale whose
- * customer saw a different amount (`pos.totals_changed`) — so this only has to agree with it.
+ * Each line priced exactly as the server prices it (ARQ-05): `priceRetailLines`, the same arithmetic
+ * as the API's tax engine — per line rounded to the currency's minor units, then summed — and held
+ * to it by a parity test. The server stays the authority: it re-prices the sale through the engine
+ * and refuses one whose customer saw a different amount (`pos.totals_changed`).
  */
 export function lineSubtotal(
   line: Pick<CartLine, 'price' | 'quantity'>,
+  currency: string,
 ): number {
-  return round2(line.price * line.quantity);
+  return roundMoney(line.price * line.quantity, currency);
 }
 
 export function lineTax(
   line: Pick<CartLine, 'price' | 'quantity' | 'taxRate'>,
+  currency: string,
 ): number {
-  return round2(lineSubtotal(line) * line.taxRate);
+  return roundMoney(lineSubtotal(line, currency) * line.taxRate, currency);
 }
 
 export function lineTotal(
   line: Pick<CartLine, 'price' | 'quantity' | 'taxRate'>,
+  currency: string,
 ): number {
-  return round2(lineSubtotal(line) + lineTax(line));
+  return sumMoney([lineSubtotal(line, currency), lineTax(line, currency)], currency);
 }
 
 export function cartTotals(
   lines: readonly CartLine[],
+  currency: string,
   standardRate = 0,
 ): CartTotals {
-  const subtotal = sum(lines.map(lineSubtotal));
-  const tax = sum(lines.map(lineTax));
+  const priced = priceRetailLines(
+    lines.map((line) => ({ unitPrice: line.price, quantity: line.quantity, taxRate: line.taxRate })),
+    currency,
+  );
   const rates = [...new Set(lines.map((line) => line.taxRate))];
   return {
-    subtotal,
-    tax,
-    total: round2(subtotal + tax),
+    subtotal: priced.subtotal,
+    tax: priced.tax,
+    total: priced.total,
     units: lines.reduce((acc, line) => acc + line.quantity, 0),
     rate:
       rates.length === 0 ? standardRate : rates.length === 1 ? rates[0] : null,

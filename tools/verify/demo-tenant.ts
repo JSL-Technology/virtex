@@ -2,7 +2,7 @@
  * Provisiona un inquilino de demostración con un usuario con el que se puede entrar.
  *
  * Existe para poder VER la aplicación: arranca el mismo camino que usa el webhook de pago
- * —`RegistrationService.completePendingRegistration`—, así que la empresa que crea tiene su
+ * —`TenantOnboardingService.completePendingRegistration`—, así que la empresa que crea tiene su
  * catálogo de cuentas, sus impuestos y sus roles como los tendría un cliente real. No es un
  * atajo que escribe filas a mano: si ese camino se rompe, esto se rompe con él.
  *
@@ -19,11 +19,11 @@ import { DataSource } from 'typeorm';
 import * as argon2 from 'argon2';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
-import { RegistrationService } from '../../apps/backend/api/src/app/auth/services/registration.service';
+import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
 import {
   PendingRegistration,
   PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
+} from '../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { isDevLikeEnvironment } from '../../apps/backend/api/src/app/config/environment';
@@ -52,7 +52,7 @@ async function main() {
   await app.init();
 
   const ds = app.get(DataSource);
-  const registration = app.get(RegistrationService);
+  const registration = app.get(TenantOnboardingService);
   const localization = app.get(LocalizationService);
   const saas = app.get(SaasService);
 

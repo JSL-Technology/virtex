@@ -3070,16 +3070,6 @@
     "en": "Offset for opening balances when you start using the system.",
     "pt": "Contrapartida dos saldos iniciais ao começar a usar o sistema."
   },
-  "settings.sections.fields.payment_term_days": {
-    "es": "Plazo de pago predeterminado (días)",
-    "en": "Default payment term (days)",
-    "pt": "Prazo de pagamento padrão (dias)"
-  },
-  "settings.sections.fields.payment_term_days_help": {
-    "es": "Se propone en clientes y facturas nuevos; cada uno puede cambiarlo.",
-    "en": "Proposed on new customers and invoices; each can change it.",
-    "pt": "Proposto em novos clientes e faturas; cada um pode alterá-lo."
-  },
   "settings.sections.fields.po_receipt_over_tolerance": {
     "es": "Tolerancia de sobre-entrega en recepciones",
     "en": "Over-delivery tolerance on receipts",
@@ -3666,9 +3656,9 @@
     "pt": "Política de segurança"
   },
   "settings.sections_meta.sequences.description": {
-    "es": "Prefijo y próximo número de cada tipo de documento interno. La numeración fiscal se configura en Comprobantes fiscales.",
-    "en": "Prefix and next number for each internal document type. Fiscal numbering is set in Fiscal documents.",
-    "pt": "Prefixo e próximo número de cada tipo de documento interno. A numeração fiscal configura-se em Comprovantes fiscais."
+    "es": "Prefijo, formato y próximo número de cada serie de documentos internos, incluida una por diario. La numeración fiscal se configura en Comprobantes fiscales.",
+    "en": "Prefix, format and next number of each internal document series, including one per journal. Fiscal numbering is set in Fiscal documents.",
+    "pt": "Prefixo, formato e próximo número de cada série de documentos internos, incluindo uma por diário. A numeração fiscal configura-se em Comprovantes fiscais."
   },
   "settings.sections_meta.sequences.keywords": {
     "es": "secuencias numeración prefijo correlativo consecutivo",
@@ -4149,6 +4139,16 @@
     "es": "Contabilidad electrónica (México)",
     "en": "Electronic accounting (Mexico)",
     "pt": "Contabilidade eletrônica (México)"
+  },
+  "settings.security.entity.number_series": {
+    "es": "Serie de numeración",
+    "en": "Numbering series",
+    "pt": "Série de numeração"
+  },
+  "settings.security.entity.number_series_counters": {
+    "es": "Contador de serie de numeración",
+    "en": "Numbering series counter",
+    "pt": "Contador de série de numeração"
   },
   "settings.security.entity.opportunity": {
     "es": "Oportunidad",
@@ -4635,10 +4635,10 @@
     "en": "Revoke session",
     "pt": "Revogar sessão"
   },
-  "settings.sequences.blocked_goes_back": {
-    "es": "Un próximo número no puede bajar: corrígelo para guardar.",
-    "en": "A next number cannot go down: correct it to save.",
-    "pt": "Um próximo número não pode diminuir: corrija-o para salvar."
+  "settings.sequences.blocked_invalid": {
+    "es": "Hay un próximo número que baja o un formato no válido: corrígelos para guardar.",
+    "en": "A next number goes down or a format is not valid: correct them to save.",
+    "pt": "Há um próximo número que diminui ou um formato inválido: corrija-os para salvar."
   },
   "settings.sequences.confirm_action": {
     "es": "Cambiar numeración",
@@ -4671,9 +4671,9 @@
     "pt": "Documento"
   },
   "settings.sequences.empty": {
-    "es": "Esta organización todavía no tiene secuencias de documentos.",
-    "en": "This organization has no document sequences yet.",
-    "pt": "Esta organização ainda não tem sequências de documentos."
+    "es": "Esta organización todavía no tiene series de numeración.",
+    "en": "This organization has no numbering series yet.",
+    "pt": "Esta organização ainda não tem séries de numeração."
   },
   "settings.sequences.fiscal_note": {
     "es": "La numeración fiscal no se configura aquí: es la que autoriza la autoridad tributaria.",
@@ -4700,6 +4700,16 @@
     "en": "Next number",
     "pt": "Próximo número"
   },
+  "settings.sequences.pattern": {
+    "es": "Formato",
+    "en": "Format",
+    "pt": "Formato"
+  },
+  "settings.sequences.pattern_help": {
+    "es": "{{prefix}} pone el prefijo, {{year}} el año y {{number}} el número; {{digits}} lo rellena con ceros hasta N cifras.",
+    "en": "{{prefix}} places the prefix, {{year}} the year and {{number}} the number; {{digits}} pads it with zeros to N digits.",
+    "pt": "{{prefix}} coloca o prefixo, {{year}} o ano e {{number}} o número; {{digits}} o completa com zeros até N dígitos."
+  },
   "settings.sequences.prefix": {
     "es": "Prefijo",
     "en": "Prefix",
@@ -4725,25 +4735,90 @@
     "en": "Sales invoice",
     "pt": "Fatura de venda"
   },
+  "settings.sequences.type.customer_receipt": {
+    "es": "Recibo de cobro",
+    "en": "Customer receipt",
+    "pt": "Recibo de cobrança"
+  },
+  "settings.sequences.type.debit_note": {
+    "es": "Nota de débito",
+    "en": "Debit note",
+    "pt": "Nota de débito"
+  },
+  "settings.sequences.type.fixed_asset": {
+    "es": "Activo fijo",
+    "en": "Fixed asset",
+    "pt": "Ativo imobilizado"
+  },
+  "settings.sequences.type.goods_receipt": {
+    "es": "Recepción de mercancía",
+    "en": "Goods receipt",
+    "pt": "Recebimento de mercadoria"
+  },
+  "settings.sequences.type.inventory_adjustment": {
+    "es": "Ajuste de inventario",
+    "en": "Inventory adjustment",
+    "pt": "Ajuste de estoque"
+  },
   "settings.sequences.type.journal_entry": {
     "es": "Asiento contable",
     "en": "Journal entry",
     "pt": "Lançamento contábil"
+  },
+  "settings.sequences.type.purchase_agreement": {
+    "es": "Contrato de compra",
+    "en": "Purchase agreement",
+    "pt": "Contrato de compra"
+  },
+  "settings.sequences.type.purchase_order": {
+    "es": "Orden de compra",
+    "en": "Purchase order",
+    "pt": "Pedido de compra"
+  },
+  "settings.sequences.type.purchase_requisition": {
+    "es": "Solicitud de compra",
+    "en": "Purchase requisition",
+    "pt": "Requisição de compra"
+  },
+  "settings.sequences.type.purchase_return": {
+    "es": "Devolución a proveedor",
+    "en": "Return to supplier",
+    "pt": "Devolução ao fornecedor"
+  },
+  "settings.sequences.type.purchase_rfq": {
+    "es": "Solicitud de cotización",
+    "en": "Request for quotation",
+    "pt": "Solicitação de cotação"
   },
   "settings.sequences.type.quote": {
     "es": "Cotización",
     "en": "Quote",
     "pt": "Orçamento"
   },
-  "settings.sequences.type.vendor_bill": {
-    "es": "Factura de proveedor",
-    "en": "Vendor bill",
-    "pt": "Fatura de fornecedor"
+  "settings.sequences.type.stock_transfer": {
+    "es": "Transferencia entre almacenes",
+    "en": "Warehouse transfer",
+    "pt": "Transferência entre depósitos"
+  },
+  "settings.sequences.type.vendor_debit_note": {
+    "es": "Nota de débito a proveedor",
+    "en": "Supplier debit note",
+    "pt": "Nota de débito a fornecedor"
+  },
+  "settings.sequences.type.vendor_payment": {
+    "es": "Pago a proveedor",
+    "en": "Supplier payment",
+    "pt": "Pagamento a fornecedor"
   },
   "settings.sequences.was": {
     "es": "Antes: {{value}}",
     "en": "Was: {{value}}",
     "pt": "Antes: {{value}}"
+  },
+  "settings.sequences.yearly": {
+    "es": "Se reinicia cada año",
+    "en": "Restarts every year",
+    "pt": "Reinicia a cada ano"
   },
   "settings.sessions.active_sessions": {
     "es": "Sesiones activas",

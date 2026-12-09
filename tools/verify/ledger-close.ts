@@ -97,7 +97,7 @@ async function main(): Promise<void> {
   });
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
-  await localization.applyFiscalPackage(org, ds.manager);
+  await organizations.provisionFiscalPackage(org, ds.manager);
   const orgId = org.id;
 
   const [fiscalYear] = await ds.query(
@@ -347,7 +347,7 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   });
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
-  await localization.applyFiscalPackage(org, ds.manager);
+  await organizations.provisionFiscalPackage(org, ds.manager);
   const orgId = org.id;
   const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0];
 

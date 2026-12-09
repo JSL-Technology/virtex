@@ -6,7 +6,6 @@ import { LucideAngularModule, ArrowLeftRight, ClipboardCheck } from 'lucide-angu
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
-import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { StockOnHandRow, StockService } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
@@ -19,10 +18,11 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
  * report) and the one this product did not have: the quantity lived on the product, one number for
  * the whole company, edited in the product form. Each row opens its kardex.
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-stock-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent, HasPermissionDirective],
+  imports: [CanOpenDirective, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent],
   templateUrl: './stock.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

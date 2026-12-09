@@ -19,7 +19,7 @@ import { Page, resolvePaging, toPage } from '../common/pagination';
 import { blindIndex } from '../common/database/encrypted-column.transformer';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { IdentityDocumentType } from '../localization/entities/identity-document-type.entity';
-import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
 import { payrollEngineFor } from '../markets';
 import { StatutoryIdentifierSpec } from '../markets/contracts';
 

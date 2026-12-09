@@ -1,3 +1,4 @@
+import { lockRow } from '../shared/concurrency/row-lock';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
@@ -33,18 +34,17 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalAdapterFactory } from './adapters/fiscal-adapter.factory';
-import { DocumentSequencesService } from '../shared/document-sequences/document-sequences.service';
-import { DocumentType } from '../shared/document-sequences/entities/document-sequence.entity';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { InvoicePostingService } from './services/invoice-posting.service';
 import { PriceResolver, type ResolvedPrice } from '../price-lists/price-resolver.service';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
-import { ComputedDocument, computeDocument, TaxableLineInput } from './sales-tax.engine';
-import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
+import { ComputedDocument, computeDocument, TaxableLineInput } from '../taxes/contracts/tax-engine';
+import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import { roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
-import { WithholdingResolverService } from './services/withholding-resolver.service';
+import { WithholdingResolverService } from '../localization/fiscal/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
 import { InvoiceRenderContext } from './services/invoice-renderer.service';
@@ -98,6 +98,7 @@ import {
 } from '../localization/fiscal/tax-determination/tax-determination.types';
 import { Customer } from '../customers/entities/customer.entity';
 import { toIsoDate } from '../common/dates';
+import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import {
   TransitionPreview,
   Precondition,
@@ -201,14 +202,6 @@ export interface InvoicingContext {
   taxIdLabel: string;
   serviceChargeRate: number;
   /**
-   * The tenant's default credit period in days, for a customer with no terms of their own.
-   *
-   * A new invoice used to open with its due date equal to its issue date — "due on receipt" —
-   * whatever terms the business actually sells on, and the ageing report then called the document
-   * overdue the next morning.
-   */
-  defaultPaymentTermDays: number;
-  /**
    * Today in the tenant's own time zone, `YYYY-MM-DD`: the date a new document opens with.
    *
    * The form used to take the BROWSER's date. A browser on UTC — or a person travelling — dated a
@@ -243,7 +236,7 @@ export interface PaginatedInvoices {
  *   without its accounting, and its accounting never exists without the document.
  *
  * Amounts are never taken from the request. Prices and tax treatment come from the catalogue, the
- * arithmetic comes from `sales-tax.engine.ts`, and the request may only choose among options the
+ * arithmetic comes from `taxes/contracts/tax-engine.ts`, and the request may only choose among options the
  * catalogue and the market actually allow.
  */
 @Injectable()
@@ -259,7 +252,9 @@ export class InvoicesService {
     private readonly inventoryService: InventoryService,
     private readonly dataSource: DataSource,
     private readonly eventEmitter: EventEmitter2,
-    private readonly documentSequencesService: DocumentSequencesService,
+    private readonly numberSeries: DocumentNumbering,
+    /** When an invoice falls due: its term, the customer's or the company's (ARQ-11). */
+    private readonly paymentTerms: PaymentTerms,
     private readonly fiscalAdapterFactory: FiscalAdapterFactory,
     private readonly saasService: SaasService,
     private readonly signing: SigningReadinessService,
@@ -274,6 +269,8 @@ export class InvoicesService {
     private readonly prices: PriceResolver,
     /** The electronic regimes of every market but DO: outbox, transmission and verdict (FAC-EINV-01). */
     private readonly fiscalSubmissions: FiscalSubmissionService,
+    /** The tax engine every document is priced by, and the rates in force it checks (ARQ-05). */
+    private readonly taxCalculation: TaxCalculation,
   ) {}
 
   /** Invoices whose regime submission was registered in this process, to transmit after commit. */
@@ -672,48 +669,18 @@ export class InvoicesService {
   }
 
   /**
-   * The rates in the tenant's own tax catalogue, as fractions.
-   *
-   * The catalogue is seeded from the market's taxes at provisioning and editable afterwards,
-   * and until now nothing in the calculation path read it: a tenant that added a reduced rate for
-   * a specific good, or absorbed a rate decreed between releases, had it refused as a rate its
-   * country does not levy. Two sources of truth for one fact, and the maintained one was dead.
-   */
-  private async tenantTaxRates(
-    organizationId: string,
-    manager: EntityManager,
-    onDate?: string,
-  ): Promise<number[]> {
-    const taxes = await manager.getRepository(Tax).find({
-      where: { organizationId },
-      select: { id: true, rate: true, type: true, effectiveFrom: true, effectiveTo: true },
-    });
-    return taxes
-      // A fixed-amount tax is not a rate (audit 2026-11-07, FAC-TX-01): «Fijo 50» used to admit a
-      // 50 % ITBIS on any line.
-      .filter((tax) => (tax.type ?? TaxType.PERCENTAGE) === TaxType.PERCENTAGE)
-      // Only what is in force on the document's date (LOC-06).
-      .filter((tax) => !onDate || ((!tax.effectiveFrom || tax.effectiveFrom <= onDate) && (!tax.effectiveTo || tax.effectiveTo >= onDate)))
-      .map((tax) => Number(tax.rate) / 100)
-      .filter((rate) => Number.isFinite(rate) && rate >= 0 && rate <= 1);
-  }
-
-  /**
    * Everything a document's tax validation needs for its date (audit 2026-11-07, SP-03): the
-   * national rates in force on it, from `statutory_tax_rates`, and the tenant's own rates in force
-   * on it. Never today's rates for yesterday's document.
+   * national rates in force on it and the tenant's own catalogue in force on it, from the tax
+   * engine's contract (ARQ-05) — the same reading a purchase is checked against. Never today's
+   * rates for yesterday's document.
    */
   private async taxRatesOn(
     organizationId: string,
-    countryCode: string | null,
     date: string,
     manager: EntityManager,
   ): Promise<{ tenantTaxRates: number[]; statutoryTaxRates: number[] | null; taxDate: string }> {
-    return {
-      tenantTaxRates: await this.tenantTaxRates(organizationId, manager, date),
-      statutoryTaxRates: await statutoryTaxRatesOn(manager, countryCode, date),
-      taxDate: date,
-    };
+    const { tenantTaxRates, statutoryTaxRates, taxDate } = await this.taxCalculation.ratesOn(manager, organizationId, date);
+    return { tenantTaxRates, statutoryTaxRates, taxDate };
   }
 
   /**
@@ -797,7 +764,7 @@ export class InvoicesService {
     const computed = computeDocument({
       countryCode: organization?.country ?? null,
       currencyCode,
-      ...(await this.taxRatesOn(organizationId, organization?.country ?? null, toIsoDate(dto.issueDate), manager)),
+      ...(await this.taxRatesOn(organizationId, toIsoDate(dto.issueDate), manager)),
       lines: taxInputs,
       documentDiscountRate: dto.documentDiscountRate,
       serviceChargeRate: dto.serviceChargeRate,
@@ -836,10 +803,6 @@ export class InvoicesService {
       select: ['id', 'country', 'state', 'city', 'postalCode'],
     });
     const customer = await this.customersService.findOne(dto.customerId, organizationId);
-
-    if (new Date(dto.dueDate) < new Date(dto.issueDate)) {
-      throw new BadRequestError('invoices.due_date_cannot_earlier_than_issue');
-    }
 
     const { currencyCode, exchangeRate, baseCurrency } = await this.resolveCurrency(
       organizationId,
@@ -907,7 +870,7 @@ export class InvoicesService {
     const computed = computeDocument({
       countryCode: organization?.country ?? null,
       currencyCode,
-      ...(await this.taxRatesOn(organizationId, organization?.country ?? null, toIsoDate(dto.issueDate), manager)),
+      ...(await this.taxRatesOn(organizationId, toIsoDate(dto.issueDate), manager)),
       lines: taxInputs,
       documentDiscountRate: dto.documentDiscountRate,
       serviceChargeRate: dto.serviceChargeRate,
@@ -946,11 +909,7 @@ export class InvoicesService {
       return entity;
     });
 
-    const invoiceNumber = await this.documentSequencesService.getNextNumber(
-      organizationId,
-      DocumentType.CUSTOMER_INVOICE,
-      manager,
-    );
+    const invoiceNumber = await this.numberSeries.allocate(manager, organizationId, 'CUSTOMER_INVOICE');
 
     const costOfSale = roundToCurrency(
       resolved.reduce(
@@ -960,7 +919,27 @@ export class InvoicesService {
       currencyCode,
     );
 
-    const payment = await this.resolvePaymentMethod(dto, organizationId, manager);
+    // When it falls due (ARQ-11): the term chosen on the invoice, else a due date typed on it, else
+    // the customer's term, else the company's default. The contract refuses a date before the issue
+    // date and a typed date that contradicts the chosen term. The invoice keeps the term, its
+    // schedule and the early-payment discount as they stood today: a term edited later does not
+    // move the dates of a document already sent.
+    const due = await this.paymentTerms.dueScheduleFor(
+      {
+        organizationId,
+        issueDate: toIsoDate(dto.issueDate),
+        // What the customer pays: the total less what they withhold and pay to the tax authority
+        // instead. The installments split that, the figure `balance` starts from.
+        total: computed.netReceivable,
+        currencyCode,
+        paymentTermId: dto.paymentTermId,
+        dueDate: dto.dueDate,
+        partyPaymentTermId: customer.paymentTermId,
+      },
+      manager,
+    );
+
+    const payment = await this.resolvePaymentMethod(dto, due.dueDate, organizationId, manager);
 
     return manager.create(Invoice, {
       organizationId,
@@ -970,7 +949,10 @@ export class InvoicesService {
       customerAddress: customer.address ?? null,
       customerTaxId: customer.taxId ?? null,
       issueDate: dto.issueDate,
-      dueDate: dto.dueDate,
+      dueDate: due.dueDate,
+      paymentTermId: due.paymentTermId,
+      paymentSchedule: due.schedule,
+      earlyPaymentDiscount: due.earlyPaymentDiscount,
       lineItems,
       subtotal: computed.subtotal,
       discountTotal: computed.discountTotal,
@@ -1032,11 +1014,12 @@ export class InvoicesService {
    */
   private async resolvePaymentMethod(
     dto: CreateInvoiceDto,
+    dueDate: string,
     organizationId: string,
     manager: EntityManager,
   ): Promise<{ kind: PaymentMethod; code: string | null }> {
     const code = dto.paymentMethodCode?.trim().toUpperCase();
-    if (!code) return { kind: dto.paymentMethod ?? this.inferPaymentMethod(dto), code: null };
+    if (!code) return { kind: dto.paymentMethod ?? this.inferPaymentMethod(dto.issueDate, dueDate), code: null };
 
     const [method]: Array<{ kind: PaymentMethod }> = await manager.query(
       `SELECT "kind" FROM "payment_methods" WHERE "organization_id" = $1 AND "code" = $2 AND "is_active"`,
@@ -1244,9 +1227,12 @@ export class InvoicesService {
     return Object.values(TaxTreatment).includes(raw) ? raw : TaxTreatment.TAXED;
   }
 
-  /** A document due after its issue date is sold on credit; same-day is a cash sale. */
-  private inferPaymentMethod(dto: CreateInvoiceDto): PaymentMethod {
-    return dto.dueDate > dto.issueDate ? PaymentMethod.CREDIT : PaymentMethod.CASH;
+  /**
+   * A document due after its issue date is sold on credit; same-day is a cash sale. Judged on the
+   * date the term gave (ARQ-11), not on one the request may have left out.
+   */
+  private inferPaymentMethod(issueDate: string, dueDate: string): PaymentMethod {
+    return dueDate > toIsoDate(issueDate) ? PaymentMethod.CREDIT : PaymentMethod.CASH;
   }
 
   // ── Currency ───────────────────────────────────────────────────────────────
@@ -1338,6 +1324,12 @@ export class InvoicesService {
   ): Promise<Invoice> {
     return this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
+      // Locked before its status is read, as `issue` does. Unlocked, an edit racing an issue read
+      // DRAFT too, waited on the issuer's row lock, and then wrote its copy — status DRAFT and the
+      // old-new lines — over the invoice just issued, numbered and posted (QA-005).
+      if (!(await lockRow(manager, Invoice, { id: invoiceId, organizationId }))) {
+        throw new NotFoundError('invoices.invoice_invoice_id_not_found', { invoiceId });
+      }
       const existing = await repo.findOne({
         where: { id: invoiceId, organizationId },
         relations: ['lineItems'],
@@ -1358,6 +1350,9 @@ export class InvoicesService {
         customerTaxId: rebuilt.customerTaxId,
         issueDate: rebuilt.issueDate,
         dueDate: rebuilt.dueDate,
+        paymentTermId: rebuilt.paymentTermId,
+        paymentSchedule: rebuilt.paymentSchedule,
+        earlyPaymentDiscount: rebuilt.earlyPaymentDiscount,
         lineItems: rebuilt.lineItems,
         subtotal: rebuilt.subtotal,
         discountTotal: rebuilt.discountTotal,
@@ -1463,7 +1458,7 @@ export class InvoicesService {
         // A credit note re-prices lines of a document that was already accepted, so the rates it
         // carries are the ones in force on THE ORIGINAL's date (SP-03): crediting a March 2024
         // Ecuadorian invoice after the April change still credits 12 %, not 15 %.
-        ...(await this.taxRatesOn(organizationId, creditCountry ?? null, toIsoDate(original.issueDate), manager)),
+        ...(await this.taxRatesOn(organizationId, toIsoDate(original.issueDate), manager)),
         lines: selections.map((s) => ({
           quantity: s.quantity,
           unitPrice: s.line.price,
@@ -1501,11 +1496,7 @@ export class InvoicesService {
         });
       }
 
-      const creditNoteNumber = await this.documentSequencesService.getNextNumber(
-        organizationId,
-        DocumentType.CREDIT_NOTE,
-        manager,
-      );
+      const creditNoteNumber = await this.numberSeries.allocate(manager, organizationId, 'CREDIT_NOTE');
 
       // The credit note's own date, in the TENANT's zone. Taken from the server clock in UTC, a
       // note raised in Santo Domingo after 20:00 was dated tomorrow — and a note dated after the
@@ -1718,7 +1709,7 @@ export class InvoicesService {
       const computed = computeDocument({
         countryCode: country,
         currencyCode: original.currencyCode,
-        ...(await this.taxRatesOn(organizationId, country, taxDate, manager)),
+        ...(await this.taxRatesOn(organizationId, taxDate, manager)),
         lines: lines.map((line) => ({
           quantity: line.quantity,
           unitPrice: line.unitPrice,
@@ -1733,7 +1724,7 @@ export class InvoicesService {
       const baseCurrency = (await this.orgSettings.getForOrg(organizationId, manager))?.baseCurrency ?? original.currencyCode;
       const note = manager.create(Invoice, {
         organizationId,
-        invoiceNumber: await this.documentSequencesService.getNextNumber(organizationId, DocumentType.DEBIT_NOTE, manager),
+        invoiceNumber: await this.numberSeries.allocate(manager, organizationId, 'DEBIT_NOTE'),
         originalInvoiceId: original.id,
         adjustmentReason: dto.reason,
         status: InvoiceStatus.DRAFT,
@@ -2240,7 +2231,7 @@ export class InvoicesService {
     const countryCode = organization?.country ?? null;
     const market = marketFor(countryCode);
     // The rates a new document may carry are the ones in force today in the tenant's time zone.
-    const ratesToday = await this.taxRatesOn(organizationId, countryCode, await this.fiscalToday(organizationId), this.dataSource.manager);
+    const ratesToday = await this.taxRatesOn(organizationId, await this.fiscalToday(organizationId), this.dataSource.manager);
     const tenantRates = [...new Set(ratesToday.tenantTaxRates)].sort(
       (a, b) => b - a,
     );
@@ -2323,11 +2314,6 @@ export class InvoicesService {
       taxIdLabel: fiscalIdentifierLabel(countryCode ?? ''),
       /** The legal service charge the market applies, as a fraction. Zero where none applies. */
       serviceChargeRate: market.taxes.serviceChargeRate,
-      /**
-       * The tenant's default credit period, so a new invoice opens with a due date that means
-       * something. It used to open due on the day it was issued, whatever the tenant sells on.
-       */
-      defaultPaymentTermDays: settings?.defaultPaymentTermDays ?? 0,
       today,
     };
   }

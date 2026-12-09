@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
@@ -50,9 +50,9 @@ import { PayrollController } from './payroll.controller';
       Employee,
       EmployeeCompensation,
     ]),
-    forwardRef(() => AuthModule),
-    forwardRef(() => JournalEntriesModule),
-    forwardRef(() => AccountingModule),
+    AuthModule,
+    JournalEntriesModule,
+    AccountingModule,
     AuditModule,
     // The registry moved to a leaf so HCM can read a country's statutory identifiers without
     // importing all of payroll. Re-imported here so payroll's own consumers are unchanged.

@@ -6,7 +6,6 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VxAmountComponent } from '../../../shared/components/amount';
-import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { RecurringEntriesService, RecurringEntry } from '../data/recurring-entries.service';
@@ -16,10 +15,11 @@ import { RecurringEntriesService, RecurringEntry } from '../data/recurring-entri
  * with what it posts, how often, when it posts next and whether occurrences are waiting to catch
  * up. The server scheduled them; no screen listed, created or paused one.
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-recurring-entries-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, HasPermissionDirective, RowLinkDirective],
+  imports: [CanOpenDirective, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, RowLinkDirective],
   templateUrl: './recurring-entries.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

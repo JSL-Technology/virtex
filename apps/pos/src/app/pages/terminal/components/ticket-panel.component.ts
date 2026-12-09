@@ -21,7 +21,7 @@ import {
 } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
-import { lineTotal } from '../../../domain/cart';
+import { CartLine, lineTotal } from '../../../domain/cart';
 import { TillStore } from '../../../state/till.store';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
@@ -548,7 +548,9 @@ export class TicketPanelComponent {
   protected openingFloat: number | null = 0;
   protected readonly opening = signal(false);
 
-  protected total = lineTotal;
+  protected total(line: CartLine): number {
+    return lineTotal(line, this.till.roundingCurrency());
+  }
 
   protected validFloat(): boolean {
     const value = Number(this.openingFloat);

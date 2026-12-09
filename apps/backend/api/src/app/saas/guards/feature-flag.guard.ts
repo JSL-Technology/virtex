@@ -1,4 +1,4 @@
-import { Injectable, CanActivate, ExecutionContext, Inject, SetMetadata, UseGuards, applyDecorators, forwardRef } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, SetMetadata, UseGuards, applyDecorators } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { SaasService } from '../saas.service';
 import type { SaasFeatureKey } from '../saas.config';
@@ -35,7 +35,7 @@ export const CheckFeature = (featureKey: SaasFeatureKey) =>
 export class FeatureFlagGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
-    @Inject(forwardRef(() => SaasService)) private saasService: SaasService
+    private saasService: SaasService
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

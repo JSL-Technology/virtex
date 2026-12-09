@@ -7,7 +7,7 @@
   [empty]="empty()"
   (reload)="load()"
 >
-  <a listActions *appHasPermission="'journal_entries:create'" routerLink="/accounting/entry-templates/new" class="primary-button">
+  <a listActions routerLink="/accounting/entry-templates/new" class="primary-button">
     <lucide-icon [img]="NewIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'entry_templates.page.new' | translate }}</span>
   </a>

@@ -1,0 +1,60 @@
+# ARQ-11 · Migración 1789980000000-PaymentTerms sobre una copia de virtex_test (pt_scratch) — 2026-12-09
+# Clientes sembrados antes de migrar: (texto libre, días)
+#   Neto 30/30 · Contado/— · 2/10 neto 30/30 · 45 días/— · Neto 60/30 · según acuerdo/— · —/90
+
+## Términos creados para la empresa (agrupando por días + estándar)
+ code  |     name     |             name_translations             | is_default 
+-------+--------------+-------------------------------------------+------------
+ NET00 | Contado      | {"en": "Due on receipt", "pt": "À vista"} | t
+ NET15 | Neto 15 días | {"en": "Net 15", "pt": "Líquido 15 dias"} | f
+ NET30 | Neto 30 días | {"en": "Net 30", "pt": "Líquido 30 dias"} | f
+ NET45 | Neto 45 días | {"en": "Net 45", "pt": "Líquido 45 dias"} | f
+ NET60 | Neto 60 días | {"en": "Net 60", "pt": "Líquido 60 dias"} | f
+ NET90 | Neto 90 días | {"en": "Net 90", "pt": "Líquido 90 dias"} | f
+(6 rows)
+
+## Término asignado a cada cliente
+     companyName      | code  
+----------------------+-------
+ PT 2/10 neto 30      | NET30
+ PT contado           | NET00
+ PT contradice        | NET30
+ PT ilegible          | 
+ PT neto 30 coherente | NET30
+ PT solo dias         | NET90
+ PT texto da dias     | NET45
+(7 rows)
+
+## Informe de excepciones (payment_term_migration_exceptions)
+   party_name    | original_text | original_days |        reason         | asignado 
+-----------------+---------------+---------------+-----------------------+----------
+ PT 2/10 neto 30 | 2/10 neto 30  |            30 | TEXT_CONTRADICTS_DAYS | NET30
+ PT contradice   | Neto 60       |            30 | TEXT_CONTRADICTS_DAYS | NET30
+ PT ilegible     | según acuerdo |               | TEXT_NOT_UNDERSTOOD   | 
+(3 rows)
+
+## Integridad en la base de datos (disparador diferido + FK)
+-- solo 60 %:                 ERROR:  installments of payment term … total 60.00 %, not 100 %
+-- término sin cuotas:        ERROR:  payment term … has no installments
+-- 50 % / 50 % a 30 días:     COMMIT
+-- borrar una de esas cuotas: ERROR:  installments of payment term … total 50.00 %, not 100 %
+-- proveedor con moneda XXX:  ERROR:  … violates foreign key constraint "FK_suppliers_currency"
+
+## Reversión (migration:revert) y vuelta a aplicar
+Migration PaymentTerms1789980000000 has been reverted successfully.
+     companyName      | paymentTerms  | payment_term_days
+ PT 2/10 neto 30      | 2/10 neto 30  |                30   ← texto original recuperado del informe
+ PT contado           | Contado       |                 0
+ PT contradice        | Neto 60       |                30   ← texto original recuperado del informe
+ PT ilegible          | según acuerdo |                     ← texto original recuperado del informe
+ PT neto 30 coherente | Neto 30 días  |                30
+ PT solo dias         | Neto 90 días  |                90
+ PT texto da dias     | 45 días       |                45
+Migration PaymentTerms1789980000000 has been executed successfully.
+
+Hallazgos de esta prueba, corregidos antes de aceptar la migración:
+ - Un NULL en la condición del informe (`NOT (NULL OR false)` es NULL) dejaba fuera «45 días»: ahora IS NOT DISTINCT FROM.
+ - «Contado» sin días quedaba sin término: ahora se le asigna NET00.
+ - PL/pgSQL evaluaba OLD."payment_term_id" sobre payment_terms: ramas IF en vez de CASE.
+ - El disparador diferido impedía los ALTER posteriores: se crea al final, tras una comprobación explícita.
+ - down no podía borrar columnas con guardas de mismo inquilino: se eliminan antes.

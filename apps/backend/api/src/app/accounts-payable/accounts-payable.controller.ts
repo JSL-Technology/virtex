@@ -1,3 +1,4 @@
+import { PurchaseTaxPreviewDto } from '../contracts/tax-calculation/purchase-tax-preview.dto';
 import { BranchScoped } from '../organizations/contracts/branch-scope.interceptor';
 import { VendorBill } from './entities/vendor-bill.entity';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
@@ -42,6 +43,17 @@ import { InModule } from '../shared/product-scope/product-scope';
 @BranchScoped(VendorBill)
 export class AccountsPayableController {
   constructor(private readonly accountsPayableService: AccountsPayableService) {}
+
+  /**
+   * What the bill would come to, priced by the tax engine (ARQ-05). Reads only: no idempotency
+   * key, no period lock. The permission is creation's.
+   */
+  @Post('preview')
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_CREATE)
+  preview(@Body() dto: PurchaseTaxPreviewDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.accountsPayableService.previewTotals(dto, user.organizationId);
+  }
 
   @Post()
   @UseGuards(PeriodLockGuard)

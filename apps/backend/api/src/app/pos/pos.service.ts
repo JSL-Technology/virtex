@@ -14,6 +14,7 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 import {
   SellableCatalogueItem,
   findSellableProduct,
+  SellableProduct,
   isStockedProduct,
   listSellableCatalogue,
   standardSalesTaxRate,
@@ -28,7 +29,8 @@ import { ProcessSaleDto } from './dto/process-sale.dto';
 import { VoidSaleDto } from './dto/void-sale.dto';
 import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
-import { roundAmount, sumAmounts } from '../common/money';
+import { roundAmount, roundToCurrency, sumAmounts } from '../common/money';
+import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import {
   BadRequestError,
   ConflictError,
@@ -131,6 +133,8 @@ export class PosService {
     private readonly prices: PriceResolver,
     /** What each product shows as its picture on the till. */
     private readonly pictures: ProductPicturesPort,
+    /** The tax engine a sale is priced by, as an invoice is (ARQ-05). */
+    private readonly taxes: TaxCalculation,
   ) {}
 
   getActiveShift(organizationId: string, terminalId: string): Promise<PosShift | null> {
@@ -253,20 +257,18 @@ export class PosService {
       const lines: PosSaleItem[] = [];
       // What the books need beyond the ticket: revenue split by goods and services, and the cost
       // of the goods at the unit cost the kardex used (QA R3-C02).
-      let goodsRevenue = 0;
-      let servicesRevenue = 0;
       let costOfSale = 0;
       // A till sale has no customer account, so it is priced at the default list for the base
       // currency, on the organization's date — the same lookup the catalogue made (FAC-PL-01).
+      const currencyCode = await organizationBaseCurrency(manager, organizationId);
+      const today = await organizationToday(manager, organizationId);
       const listPrices = await this.prices.resolve(
         organizationId,
-        {
-          currencyCode: await organizationBaseCurrency(manager, organizationId),
-          date: await organizationToday(manager, organizationId),
-        },
+        { currencyCode, date: today },
         dto.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
         manager,
       );
+      const ringing: Array<{ product: SellableProduct; price: number; priceListId: string | null; quantity: number }> = [];
       for (const [itemIndex, item] of dto.items.entries()) {
         const product = await findSellableProduct(manager, organizationId, item.productId);
         if (!product) {
@@ -274,18 +276,31 @@ export class PosService {
         }
 
         const listed = listPrices[itemIndex];
-        const price = roundAmount(listed?.unitPrice ?? product.price);
+        const price = roundToCurrency(listed?.unitPrice ?? product.price, currencyCode);
         if (Math.abs(price - item.price) > AMOUNT_TOLERANCE) {
           throw new ConflictError('pos.prices_changed', { productId: product.id });
         }
+        ringing.push({ product, price, priceListId: listed?.priceListId ?? null, quantity: item.quantity });
+      }
 
-        const taxRate = product.taxRate;
-        const lineSubtotal = roundAmount(price * item.quantity);
-        const lineTax = roundAmount(lineSubtotal * taxRate);
+      // Priced by the tax engine (ARQ-05), as an invoice is: each rate checked against those in
+      // force today, each line rounded to the currency's minor units, every total the sum of
+      // rounded parts. The till computed its figures with the same arithmetic.
+      const priced = await this.taxes.computeSale(manager, organizationId, {
+        date: today,
+        currencyCode,
+        lines: ringing.map(({ product, price, quantity }) => ({
+          quantity,
+          unitPrice: price,
+          taxRate: product.taxRate,
+          isService: !product.stocked,
+        })),
+      });
 
+      for (const [index, { product, price, priceListId, quantity }] of ringing.entries()) {
+        const { subtotal: lineSubtotal, taxAmount: lineTax } = priced.lines[index];
         if (product.stocked) {
-          goodsRevenue += lineSubtotal;
-          const { unitCost } = await this.inventory.decreaseStock(product.id, item.quantity, manager, organizationId, {
+          const { unitCost } = await this.inventory.decreaseStock(product.id, quantity, manager, organizationId, {
             // The till's shift belongs to a branch; its warehouse is where the goods leave from.
             place: { branchId: shift.branchId },
             type: 'SALE_DISPATCH',
@@ -293,27 +308,23 @@ export class PosService {
             sourceType: 'pos_sale',
             sourceId: saleId,
           });
-          costOfSale += unitCost * item.quantity;
-        } else {
-          servicesRevenue += lineSubtotal;
+          costOfSale += unitCost * quantity;
         }
 
         lines.push({
           productId: product.id,
           productName: product.name,
           price,
-          priceListId: listed?.priceListId ?? null,
-          quantity: item.quantity,
-          taxRate,
+          priceListId,
+          quantity,
+          taxRate: product.taxRate,
           lineSubtotal,
           lineTax,
           isService: !product.stocked,
         });
       }
 
-      const subtotal = sumAmounts(lines.map((line) => line.lineSubtotal));
-      const tax = sumAmounts(lines.map((line) => line.lineTax));
-      const total = sumAmounts([subtotal, tax]);
+      const { subtotal, tax, total, goodsTotal: goodsRevenue, servicesTotal: servicesRevenue } = priced;
 
       // The customer must be charged what they were shown. A difference means the till's copy of
       // the catalogue is stale — refused, so the cashier reloads and shows the real amount.
@@ -345,7 +356,7 @@ export class PosService {
         amountTendered: tender.amountTendered,
         changeDue: tender.changeDue,
         status: PosSaleStatus.PAID,
-        costOfSale: roundAmount(costOfSale),
+        costOfSale: roundToCurrency(costOfSale, currencyCode),
       });
 
       // The authority's receipt for a consumer sale, in a market whose consumers receive one from
@@ -369,13 +380,13 @@ export class PosService {
         sale,
         {
           cash: cashKeptForBooks,
-          nonCash: roundAmount(total - cashKeptForBooks),
-          goodsRevenue: roundAmount(goodsRevenue),
-          servicesRevenue: roundAmount(servicesRevenue),
+          nonCash: roundToCurrency(total - cashKeptForBooks, currencyCode),
+          goodsRevenue,
+          servicesRevenue,
           tax,
           costOfSale,
         },
-        await organizationToday(manager, organizationId),
+        today,
         cashier.id,
       );
       const saved = await manager.save(PosSale, sale);

@@ -10,6 +10,7 @@ describe('CustomersService.remove — the final consumer', () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 
   it('refuses, saying why and that it can be renamed', async () => {

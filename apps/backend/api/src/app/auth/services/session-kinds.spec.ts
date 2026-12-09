@@ -107,6 +107,8 @@ describeWithDb('remembered and ordinary sessions', () => {
       { encrypt: (v: string) => `enc:${v}` } as never,
       { isRevoked: async () => false, revoke: jest.fn() } as never,
       keys,
+      // Revocation is its own service (ARQ-01); these tests only see that it is announced.
+      { announce: jest.fn(), terminateAllSessions: jest.fn() } as never,
     );
   });
 

@@ -86,7 +86,6 @@ export const SETTINGS_SECTIONS = {
       defaultInflationAdjustmentAccountId: null,
     },
     fields: {
-      defaultPaymentTermDays: intField(0, 365),
       // How a new asset's first and last months are charged (FINB-12).
       defaultDepreciationConvention: enumField(DEPRECIATION_CONVENTIONS),
     },

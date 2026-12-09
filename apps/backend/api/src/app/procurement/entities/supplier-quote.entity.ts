@@ -71,6 +71,8 @@ export class SupplierQuote extends BaseEntity {
 }
 
 @Entity('supplier_quote_lines')
+// The partial index the tax link is read through (ARQ-05): only a line that names its tax.
+@Index('IDX_supplier_quote_lines_tax', ['taxId'], { where: '"tax_id" IS NOT NULL' })
 @Index('UQ_supplier_quote_lines', ['quoteId', 'rfqLineId'], { unique: true })
 @Check('CHK_supplier_quote_lines_amounts', `"unit_price" >= 0 AND "tax_rate" >= 0 AND "tax_rate" <= 1`)
 export class SupplierQuoteLine extends BaseEntity {
@@ -90,6 +92,18 @@ export class SupplierQuoteLine extends BaseEntity {
 
   @Column('decimal', { name: 'unit_price', precision: 18, scale: 6, transformer: numericTransformerNotNull })
   unitPrice: number;
+
+  /**
+   * The tax of the company's catalogue the line bears (ARQ-05). The rate below is derived from it
+   * when it is named, and checked against the rates in force when it is not. Named, not imported:
+   * the purchase does not depend on Taxes' classes to hold the reference.
+   */
+  @Column({ name: 'tax_id', type: 'uuid', nullable: true })
+  taxId?: string | null;
+
+  @ManyToOne('Tax', { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'tax_id', foreignKeyConstraintName: 'FK_supplier_quote_lines_tax' })
+  tax?: unknown;
 
   @Column('decimal', { name: 'tax_rate', precision: 9, scale: 6, default: 0, transformer: numericTransformerNotNull })
   taxRate: number;

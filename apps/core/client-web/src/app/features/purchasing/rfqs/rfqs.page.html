@@ -7,7 +7,7 @@
   [empty]="false"
   (reload)="load()"
 >
-  <section class="form-section" *appHasPermission="'procurement:manage'">
+  <section class="form-section" *appHasPermission="'rfqs:manage'">
     <h2 class="form-section__title">{{ 'purchasing.rfqs.new_title' | translate }}</h2>
     <div class="form-grid">
       <div class="form-field">
@@ -119,7 +119,7 @@
       @if (rfq.awardedOrderId) {
         <p><a class="table-link" [routerLink]="['/purchasing/orders', rfq.awardedOrderId, 'edit']">{{ 'purchasing.rfqs.see_order' | translate }}</a></p>
       }
-      <div *appHasPermission="'procurement:manage'">
+      <div *appHasPermission="'rfqs:manage'">
         @if (rfq.status === 'DRAFT') {
           <button type="button" class="primary-button" [disabled]="busy()" (click)="send()">{{ 'purchasing.rfqs.send' | translate }}</button>
         }
@@ -129,7 +129,7 @@
       </div>
 
       @if (rfq.status === 'SENT') {
-        <fieldset class="form-field" *appHasPermission="'procurement:manage'">
+        <fieldset class="form-field" *appHasPermission="'rfqs:manage'">
           <legend>{{ 'purchasing.rfqs.record_quote' | translate }}</legend>
           <div class="form-grid">
             <div class="form-field">

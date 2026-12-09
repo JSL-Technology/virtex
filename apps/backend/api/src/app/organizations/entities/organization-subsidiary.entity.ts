@@ -2,7 +2,6 @@
 
 import { Entity, PrimaryColumn, ManyToOne, JoinColumn, Column, Check } from 'typeorm';
 import type { Organization } from './organization.entity';
-import { Account } from '../../chart-of-accounts/entities/account.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 
 /**
@@ -87,10 +86,12 @@ export class OrganizationSubsidiary {
   @Column({ name: 'investment_account_id', type: 'uuid', nullable: true })
   investmentAccountId: string | null;
 
-  @ManyToOne(() => Account, { nullable: true, onDelete: 'SET NULL' })
+  // By entity name: the account is the chart of accounts' (Accounting), which Identity may not
+  // import (ARQ-01). Nothing joins it here; the relation is what keeps the foreign key declared.
+  @ManyToOne('Account', { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({
     name: 'investment_account_id',
     foreignKeyConstraintName: 'FK_organization_subsidiaries_investment_account',
   })
-  investmentAccount: Account | null;
+  investmentAccount: { readonly id: string } | null;
 }

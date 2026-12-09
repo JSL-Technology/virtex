@@ -4,6 +4,16 @@
     "en": "The end date cannot be before the start date.",
     "pt": "A data de fim não pode ser anterior à de início."
   },
+  "taxes.line_rate_differs_from_tax": {
+    "es": "La tasa {{rate}} de la línea {{line}} no coincide con la de su impuesto ({{expected}}).",
+    "en": "The rate {{rate}} on line {{line}} does not match its tax's ({{expected}}).",
+    "pt": "A taxa {{rate}} da linha {{line}} não coincide com a do seu imposto ({{expected}})."
+  },
+  "taxes.line_tax_not_applicable": {
+    "es": "El impuesto de la línea {{line}} no es de la empresa, no es porcentual o no está vigente el {{date}}.",
+    "en": "The tax on line {{line}} is not the company's, is not a percentage, or is not in force on {{date}}.",
+    "pt": "O imposto da linha {{line}} não é da empresa, não é percentual ou não está em vigor em {{date}}."
+  },
   "taxes.tax_id_not_found": {
     "es": "Impuesto con ID \"{{id}}\" no encontrado.",
     "en": "Tax \"{{id}}\" was not found.",

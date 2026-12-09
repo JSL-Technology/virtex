@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthService } from '../../../core/services/auth';
@@ -58,7 +59,7 @@ export class PinnedChartsComponent implements OnInit {
   readonly busy = signal<string | null>(null);
   // The permission and the plan: a company whose plan has no assistant is not asked at all — the
   // request answered 403 on every overview load, an error in the console of every page (IA-01).
-  private readonly allowed = computed(() => this.auth.hasPermissions(['ai_copilot:use']) && this.auth.hasFeature('ai_assistant'));
+  private readonly allowed = computed(() => this.auth.hasPermissions([PERMISSIONS.AI_COPILOT_USE]) && this.auth.hasFeature('ai_assistant'));
 
   ngOnInit(): void {
     if (!this.allowed()) return;

@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { VX_DATE } from '../../../shared/components/date';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
@@ -111,7 +112,7 @@ export class FiscalReturnsPage implements OnInit {
   /** The month an on-request filing is asked for, keyed by its code. */
   readonly requestMonths = signal<Readonly<Record<string, number>>>({});
 
-  readonly canFile = computed(() => this.auth.hasPermissions(['accounting:close_period']));
+  readonly canFile = computed(() => this.auth.hasPermissions([PERMISSIONS.ACCOUNTING_CLOSE_PERIOD]));
 
   /** The filings with a monthly deadline: the calendar's columns, in the market's own order. */
   readonly kinds = computed(() => this.available().filter((filing) => filing.tracked));

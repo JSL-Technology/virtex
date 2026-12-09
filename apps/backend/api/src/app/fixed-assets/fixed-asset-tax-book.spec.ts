@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FixedAssetsService } from './fixed-assets.service';
@@ -85,7 +86,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       audit as never,
       testExchangeRateResolver(dataSource),
     );
@@ -110,6 +111,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
       taxBooks,
       i18n,
       new FixedAssetCapitalizationService(dataSource, posting, lookup, new LedgerNarrativeService(i18n), testExchangeRateResolver(dataSource)),
+      numberSeriesFor(dataSource),
     );
     categories = new FixedAssetCategoriesService(dataSource);
   });

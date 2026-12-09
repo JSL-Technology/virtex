@@ -384,6 +384,14 @@ jobs:
       # gratis y no requiere tocar nada aquí: `npm run verify:boundaries -- --update` fija el avance.
       # Sin este trinquete, cada corrección de acoplamiento se degrada en semanas — que es
       # exactamente cómo se llegó a 1.686.
+      #
+      # Además del trinquete: metas por fase con fecha (tools/verify/module-boundaries.goals.json;
+      # avisan hasta su `enforceFrom` y bloquean desde entonces), las reglas de SQL crudo sobre
+      # tablas ajenas, entidades ajenas en controladores y SDK de proveedores fuera de su adaptador,
+      # y la tabla del doc 03 §5 generada desde el baseline (ARQ-18, ARQ-16).
+      - name: npm run verify:boundaries:test
+        if: ${{ !cancelled() }}
+        run: npm run verify:boundaries:test
       - name: npm run verify:boundaries
         if: ${{ !cancelled() }}
         run: npm run verify:boundaries

@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FixedAssetsService } from './fixed-assets.service';
@@ -81,7 +82,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
       testExchangeRateResolver(dataSource),
     );
@@ -91,7 +92,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
     const taxBooks = new TaxBookService(dataSource, i18n);
     depreciation = new DepreciationService(posting, new SchedulerLockService(dataSource), dataSource, settingsReader as never, lookup, taxBooks);
     capitalization = new FixedAssetCapitalizationService(dataSource, posting, lookup, new LedgerNarrativeService(i18n), testExchangeRateResolver(dataSource));
-    assets = new FixedAssetsService(dataSource.getRepository(FixedAsset), dataSource, posting, lookup, depreciation, taxBooks, i18n, capitalization);
+    assets = new FixedAssetsService(dataSource.getRepository(FixedAsset), dataSource, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(dataSource));
     balances = new AccountBalancesService(dataSource);
 
     const ledger = await dataSource.getRepository(Ledger).save(

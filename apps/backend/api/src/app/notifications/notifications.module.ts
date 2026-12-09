@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
+import { InAppNotices } from '../contracts/notifications/in-app-notices.contract';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Notification } from './entities/notification.entity';
 import { NotificationsController } from './notifications.controller';
@@ -12,6 +13,12 @@ import { OperationsNotificationsListener } from './listeners/operations-notifica
 import { BudgetNotificationsListener } from './listeners/budget-notifications.listener';
 import { OverdueInvoicesNotifier } from './overdue-invoices.notifier';
 
+/**
+ * The notification centre. Global so that {@link InAppNotices} — the port a module of a lower layer
+ * notifies through (the subscription's billing notices) — is bound once for the whole application,
+ * the way the audit trail's ports are (ARQ-01).
+ */
+@Global()
 @Module({
   imports: [
     TypeOrmModule.forFeature([Notification, PushSubscription]),
@@ -26,7 +33,8 @@ import { OverdueInvoicesNotifier } from './overdue-invoices.notifier';
     OperationsNotificationsListener,
     BudgetNotificationsListener,
     OverdueInvoicesNotifier,
+    { provide: InAppNotices, useExisting: NotificationsService },
   ],
-  exports: [NotificationsService],
+  exports: [NotificationsService, InAppNotices],
 })
 export class NotificationsModule {}

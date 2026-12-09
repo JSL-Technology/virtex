@@ -35,6 +35,12 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0027](0027-prioridad-de-los-verticales.md) | Prioridad de los verticales: Retail, Farmacia, Restaurantes y Real Estate; los demás, placeholders | Aceptada |
 | [ADR-0028](0028-idioma-por-pais.md) | Idioma por país: cada mercado habla su variante, sobre catálogos base neutros | Aceptada |
 | [ADR-0029](0029-virtex-accounting.md) | VIRTEX Accounting: producto para firmas contables, con acceso delegado multicliente | Aceptada |
+| [ADR-0030](0030-numeracion-documental-unica.md) | Una sola numeración documental: series de plataforma, en la transacción del documento | Aceptada |
+| [ADR-0031](0031-motor-fiscal-unico.md) | Un solo motor fiscal y una sola aritmética de dinero para ventas, compras y caja | Aceptada |
+| [ADR-0032](0032-vocabulario-de-permisos.md) | El vocabulario de permisos es un contrato compartido, por contexto y por recurso | Aceptada |
+| [ADR-0033](0033-terminos-de-pago.md) | Los términos de pago son un maestro, y cada documento guarda su calendario | Aceptada |
+| [ADR-0034](0034-alta-de-tenants-y-sesion-compuesta.md) | El alta de una empresa es del plano de control, y la sesión la componen sus dueños | Aceptada |
+| [ADR-0035](0035-capas-sin-ciclos.md) | Las capas no tienen ciclos: el alta se compone por registro y la bitácora es plataforma | Aceptada |
 
 ## Plantilla
 

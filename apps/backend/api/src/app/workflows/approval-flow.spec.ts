@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { WorkflowsService, ApprovalActor } from './workflows.service';
@@ -176,7 +177,7 @@ describeWithDb('approval flow', () => {
       workflows,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       audit,
       testExchangeRateResolver(dataSource),
     );

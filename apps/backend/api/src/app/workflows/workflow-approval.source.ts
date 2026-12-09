@@ -4,6 +4,8 @@ import { In, Repository } from 'typeorm';
 import {
   ApprovalSource,
   ApprovalViewer,
+  ApproveInput,
+  RejectInput,
   PendingDecision,
 } from '../contracts/approvals/approval-source.contract';
 import { ApprovalSourceRegistry } from '../contracts/approvals/approval-source.registry';
@@ -75,15 +77,18 @@ export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
           : inRole
             ? null
             : 'approvals.blocked.not_your_step',
+        // A request is decided at its current step; the document it gates is versioned by its own
+        // domain, which checks its own rules when the decision reaches it.
+        version: null,
       };
     });
   }
 
-  async approve(id: string, viewer: ApprovalViewer, comment?: string): Promise<void> {
+  async approve(id: string, viewer: ApprovalViewer, { comment }: ApproveInput = {}): Promise<void> {
     await this.workflows.approve(id, this.actor(viewer), comment);
   }
 
-  async reject(id: string, viewer: ApprovalViewer, reason: string): Promise<void> {
+  async reject(id: string, viewer: ApprovalViewer, { reason }: RejectInput): Promise<void> {
     await this.workflows.reject(id, this.actor(viewer), reason);
   }
 

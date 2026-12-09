@@ -10,12 +10,13 @@ import { Notification } from './entities/notification.entity';
 import { PushNotificationsService } from '../push-notifications/push-notifications.service';
 import { EventsGateway } from '../websockets/events.gateway';
 import { PushSubscription } from '../push-notifications/entities/push-subscription.entity';
+import { InAppNotice, InAppNotices } from '../contracts/notifications/in-app-notices.contract';
 
 /** How many notices the bell receives: the latest, not the whole history. */
 const NOTIFICATION_PAGE = 100;
 
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements InAppNotices {
   constructor(
     @InjectRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
@@ -88,6 +89,11 @@ export class NotificationsService {
    * `language` is the RECIPIENT's, resolved by the caller — not the language of whoever triggered
    * the event. A Stripe webhook has no reader at all.
    */
+  /** {@link InAppNotices}: a notice for a module that may not import this one. */
+  async notify(userId: string, language: LanguageCode, notice: InAppNotice): Promise<void> {
+    await this.createLocalizedNotification(userId, language, notice);
+  }
+
   async createLocalizedNotification(
     userId: string,
     language: LanguageCode,

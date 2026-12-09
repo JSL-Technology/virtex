@@ -1,5 +1,5 @@
 <vx-draft-shell
-  [title]="'invoices.new.create_sales_invoice' | translate"
+  [title]="editingId() ? ('invoices.new.edit_draft_title' | translate: { number: editingNumber() ?? '' }) : ('invoices.new.create_sales_invoice' | translate)"
   [subtitle]="'invoices.new.invoices' | translate"
   [dirty]="invoiceForm.dirty"
   [saving]="isSaving()"
@@ -118,9 +118,35 @@
               </div>
 
               <div class="form-group">
+                <label class="form-label" for="paymentTermId">{{ 'payment_terms.selector.label' | translate }}</label>
+                <vx-payment-term-select formControlName="paymentTermId" inputId="paymentTermId"
+                  emptyMeans="party" [partyTermId]="customerTermId()" />
+              </div>
+
+              <div class="form-group">
                 <label class="form-label" for="dueDate">{{ 'invoices.new.due_date' | translate }}</label>
                 <vx-date-field inputId="dueDate" formControlName="dueDate" />
+                @if (!termInForce()) {
+                  <small class="field-hint">{{ 'payment_terms.selector.manual_date' | translate }}</small>
+                }
               </div>
+
+              <!-- The installments the term gives, on what the customer pays (ARQ-11). -->
+              @if (schedulePreview(); as schedule) {
+                <div class="form-group invoice-schedule" role="group" [attr.aria-label]="'payment_terms.selector.schedule' | translate">
+                  <span class="form-label">{{ 'payment_terms.selector.schedule' | translate }}</span>
+                  @if (schedule.lines.length > 1) {
+                    <ul class="invoice-schedule__lines">
+                      @for (line of schedule.lines; track line.dueDate) {
+                        <li>{{ line.dueDate | vxDate }} · {{ line.percentage }} % · {{ line.amount | vxMoney: invoiceForm.get('currencyCode')?.value }}</li>
+                      }
+                    </ul>
+                  }
+                  @if (schedule.discount; as discount) {
+                    <small class="field-hint">{{ 'payment_terms.selector.discount_offer' | translate: { percentage: discount.percentage, until: (discount.until | vxDate) } }}</small>
+                  }
+                </div>
+              }
 
               <div class="form-group">
                 <label class="form-label" for="currencyCode">{{ 'invoices.new.currency' | translate }} *</label>
@@ -166,7 +192,7 @@
                 </tr>
               </thead>
               <tbody formArrayName="lineItems">
-                @for (line of lineItems.controls; track $index; let i = $index) {
+                @for (line of lineItems.controls; track line; let i = $index) {
                   <tr [formGroupName]="i">
                     <td>
                       <!--
@@ -206,8 +232,9 @@
                       }
                     </td>
                     <td>
-                      <input type="number" appPercent step="0.01" min="0" max="99" formControlName="discountRate"
+                      <input [id]="'lineItems.' + i + '.discountRate'" type="number" appPercent formControlName="discountRate"
                              class="form-control text-right" />
+                      <vx-field-error [control]="line.get('discountRate')" [fieldId]="'lineItems.' + i + '.discountRate'" labelKey="shell.field.discount_rate" compact />
                     </td>
                     <td>
                       <select formControlName="taxTreatment" class="form-control">
@@ -240,8 +267,9 @@
                           }
                         </select>
                       } @else {
-                        <input type="number" appPercent step="0.01" min="0" max="100" formControlName="taxRate"
+                        <input [id]="'lineItems.' + i + '.taxRate'" type="number" appPercent formControlName="taxRate"
                                class="form-control text-right" />
+                        <vx-field-error [control]="line.get('taxRate')" [fieldId]="'lineItems.' + i + '.taxRate'" labelKey="shell.field.tax_rate" compact />
                       }
                     </td>
                     <td class="line-amount numeric" [class.line-amount--stale]="totalsPending()">
@@ -411,8 +439,9 @@
             <h3 class="section-title">{{ 'invoices.new.discounts_charges' | translate }}</h3>
             <div class="form-group">
               <label class="form-label" for="documentDiscountRate">{{ 'invoices.new.document_discount_fraction' | translate }}</label>
-              <input id="documentDiscountRate" type="number" appPercent step="0.01" min="0" max="99"
+              <input id="documentDiscountRate" type="number" appPercent
                      formControlName="documentDiscountRate" class="form-control" />
+              <vx-field-error [control]="invoiceForm.get('documentDiscountRate')" fieldId="documentDiscountRate" labelKey="invoices.new.document_discount_fraction" />
             </div>
             @if ((context()?.serviceChargeRate ?? 0) > 0) {
               <div class="form-group">
@@ -426,8 +455,9 @@
                       | translate: { rate: (context()?.serviceChargeRate ?? 0) * 100 }
                   }}
                 </label>
-                <input id="serviceChargeRate" type="number" appPercent step="0.01" min="0" max="50"
+                <input id="serviceChargeRate" type="number" appPercent
                        formControlName="serviceChargeRate" class="form-control" />
+                <vx-field-error [control]="invoiceForm.get('serviceChargeRate')" fieldId="serviceChargeRate" labelKey="shell.field.service_charge_rate" />
               </div>
             }
           </div>
@@ -443,13 +473,15 @@
             </p>
             <div class="form-group">
               <label class="form-label" for="taxWithholdingRate">{{ 'invoices.new.tax_withheld_fraction_tax' | translate }}</label>
-              <input id="taxWithholdingRate" type="number" appPercent step="0.01" min="0" max="100"
+              <input id="taxWithholdingRate" type="number" appPercent
                      formControlName="taxWithholdingRate" class="form-control" />
+              <vx-field-error [control]="invoiceForm.get('taxWithholdingRate')" fieldId="taxWithholdingRate" labelKey="invoices.new.tax_withheld_fraction_tax" />
             </div>
             <div class="form-group">
               <label class="form-label" for="incomeTaxWithholdingRate">{{ 'invoices.new.income_tax_withheld_fraction_base' | translate }}</label>
-              <input id="incomeTaxWithholdingRate" type="number" appPercent step="0.01" min="0" max="100"
+              <input id="incomeTaxWithholdingRate" type="number" appPercent
                      formControlName="incomeTaxWithholdingRate" class="form-control" />
+              <vx-field-error [control]="invoiceForm.get('incomeTaxWithholdingRate')" fieldId="incomeTaxWithholdingRate" labelKey="invoices.new.income_tax_withheld_fraction_base" />
             </div>
           </div>
         </div>
@@ -459,6 +491,15 @@
   </div>
   </div>
   <ng-template #totalsList let-variant>
+  <!--
+    No figures, and why — instead of 0.00, which read as «this invoice comes to nothing» (QA-001).
+    `role="status"` so a screen reader hears it when it replaces the figures.
+  -->
+  @if (totalsUnavailable(); as reason) {
+    <p class="totals-unavailable" role="status" [attr.data-variant]="variant">
+      {{ (reason === 'invalid' ? 'invoices.new.totals_wait_for_fields' : 'invoices.new.totals_failed') | translate }}
+    </p>
+  } @else {
   <dl class="summary-totals" [class.summary-totals--stale]="totalsPending()" [attr.data-variant]="variant">
     <dt>{{ 'invoices.new.subtotal' | translate }}</dt>
     <dd><vx-amount [value]="totals().subtotal" /></dd>
@@ -490,6 +531,7 @@
       <dd><vx-amount [value]="totals().netReceivable" /></dd>
     }
   </dl>
+  }
   </ng-template>
 </vx-draft-shell>
 

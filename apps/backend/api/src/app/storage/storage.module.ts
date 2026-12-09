@@ -1,10 +1,12 @@
 import { Global, Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { StorageService } from './storage.service';
 import { LocalStorageStrategy } from './strategies/local-storage.strategy';
 import { S3StorageStrategy } from './strategies/s3-storage.strategy';
 import { StorageLinks } from './storage-links';
 import { StorageObjectsController } from './storage-objects.controller';
+import { StoredPictureLinksInterceptor } from './stored-picture-links.interceptor';
 
 /**
  * One driver, chosen from the validated configuration.
@@ -28,6 +30,8 @@ import { StorageObjectsController } from './storage-objects.controller';
         config.get<string>('STORAGE_DRIVER') === 's3' ? new S3StorageStrategy(config) : new LocalStorageStrategy(config),
     },
     StorageLinks,
+    // Every stored picture a response shows, linked when it is read (ARQ-07: storage's, not auth's).
+    { provide: APP_INTERCEPTOR, useClass: StoredPictureLinksInterceptor },
   ],
   exports: [StorageService, StorageLinks],
 })

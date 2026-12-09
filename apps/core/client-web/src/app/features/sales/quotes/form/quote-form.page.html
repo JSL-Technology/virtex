@@ -72,7 +72,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (line of lines.controls; track $index; let i = $index) {
+            @for (line of lines.controls; track line; let i = $index) {
               <tr [formGroupName]="i">
                 <td>
                   <vx-select formControlName="productId" [search]="searchProducts" [resolveWith]="resolveProduct"
@@ -87,7 +87,10 @@
                     <small class="field-hint">{{ 'sales.quotes.price_from_list' | translate: { list: listName } }}</small>
                   }
                 </td>
-                <td class="numeric"><input type="number" appPercent step="0.01" min="0" max="99.9999" formControlName="discountRate" [attr.aria-label]="'sales.quotes.discount' | translate" /></td>
+                <td class="numeric">
+                  <input [id]="'lines.' + i + '.discountRate'" type="number" appPercent formControlName="discountRate" />
+                  <vx-field-error [control]="line.get('discountRate')" [fieldId]="'lines.' + i + '.discountRate'" labelKey="sales.quotes.discount" compact />
+                </td>
                 <td class="numeric">
                   @if (lineTax(i); as tax) { <vx-amount [value]="tax" /> } @else { — }
                 </td>
@@ -116,8 +119,9 @@
       <div class="totals" [attr.aria-busy]="totalsPending()">
         <label class="totals__line" for="documentDiscountRate">
           <span>{{ 'sales.quotes.document_discount' | translate }}</span>
-          <input id="documentDiscountRate" class="totals__input" type="number" appPercent step="0.01" min="0" max="99.9999" formControlName="documentDiscountRate" />
+          <input id="documentDiscountRate" class="totals__input" type="number" appPercent formControlName="documentDiscountRate" />
         </label>
+        <vx-field-error [control]="form.get('documentDiscountRate')" fieldId="documentDiscountRate" labelKey="sales.quotes.document_discount" />
         @if (totals(); as t) {
           <div class="totals__line"><span>{{ 'sales.quotes.subtotal' | translate }}</span><vx-amount class="amount" [value]="t.subtotal" /></div>
           @if (t.discountTotal) {
@@ -125,6 +129,11 @@
           }
           <div class="totals__line"><span>{{ 'sales.quotes.tax' | translate }}</span><vx-amount class="amount" [value]="t.tax" /></div>
           <div class="totals__line totals__line--grand"><span>{{ 'sales.quotes.total' | translate }}</span><span class="amount">{{ t.total | vxMoney: currencyCode() }}</span></div>
+        } @else if (totalsUnavailable(); as reason) {
+          <!-- No figures, and why — not a silent blank (QA-001). -->
+          <p class="hint totals__unavailable" role="status">
+            {{ (reason === 'invalid' ? 'sales.quotes.totals_wait_for_fields' : 'sales.quotes.totals_failed') | translate }}
+          </p>
         } @else {
           <p class="hint">{{ 'sales.quotes.totals_pending' | translate }}</p>
         }

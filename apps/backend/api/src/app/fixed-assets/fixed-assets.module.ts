@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FixedAsset } from './entities/fixed-asset.entity';
 import { FixedAssetDepreciation } from './entities/fixed-asset-depreciation.entity';
@@ -18,7 +18,7 @@ import { FixedAssetEvent } from './entities/fixed-asset-event.entity';
 // Importing it here lets FixedAssetsModule reuse those providers without re-declaring them.
 import { DepreciationModule } from './depreciation.module';
 // JournalEntriesModule exports JournalLookupService and LedgerNarrativeService, both injected by
-// FixedAssetsService. DepreciationModule imports JournalEntriesModule via forwardRef but does not
+// FixedAssetsService. DepreciationModule imports JournalEntriesModule but does not
 // re-export it, so those two providers were invisible here and Nest could not resolve
 // FixedAssetsService (`can't resolve ... JournalLookupService at index [3]`). Importing it
 // directly does not reintroduce the Accounting → FixedAssets → JournalEntries cycle: Accounting
@@ -45,7 +45,7 @@ import { CurrenciesModule } from '../currencies/currencies.module';
     ]),
     DepreciationModule,
     CurrenciesModule,
-    forwardRef(() => JournalEntriesModule),
+    JournalEntriesModule,
   ],
   // The categories first: `fixed-assets/categories` is a path of its own, never an asset id.
   controllers: [FixedAssetCategoriesController, FixedAssetsController],

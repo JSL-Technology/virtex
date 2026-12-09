@@ -1,3 +1,4 @@
+import { PaymentTermsModule } from '../payment-terms/payment-terms.module';
 import { InvoicesCopilotTools } from './invoices.copilot-tools';
 import { InvoicesDataTransferProvider, SalesLinesDataTransferProvider } from './invoices-data-transfer.provider';
 import { PriceListsModule } from '../price-lists/price-lists.module';
@@ -34,6 +35,7 @@ import { MailModule } from '../mail/mail.module';
 import { InvoicesSearchSource } from './invoices-search.source';
 @Module({
   imports: [
+    PaymentTermsModule,
     // Sending an invoice to the customer by e-mail (QA A-09).
     MailModule,
     WithholdingModule,

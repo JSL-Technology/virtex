@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
@@ -60,7 +61,7 @@ export class EmployeesPage {
         {
           id: 'document',
           items: [
-            { id: 'severance', label: 'hcm.employees.form.severance_calculation', icon: Calculator, permission: 'payroll:view_compensation', run: () => ask('severance') },
+            { id: 'severance', label: 'hcm.employees.form.severance_calculation', icon: Calculator, permission: PERMISSIONS.PAYROLL_VIEW_COMPENSATION, run: () => ask('severance') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.reloadEmployees() }] },

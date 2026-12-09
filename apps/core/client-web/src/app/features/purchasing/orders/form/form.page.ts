@@ -1,6 +1,9 @@
+import { rateRange } from '../../../../shared/validators/rate-range.validator';
+import { RATE_LIMITS, PurchaseTaxPreviewRequest, PurchaseTaxResult } from '@virtex/shared/types';
+import { LivePreview } from '../../../../core/data/live-preview';
 import { VxBranchPickerComponent } from '../../../../shared/components/branch-picker';
 import { handleDocumentIntents } from '../../../../core/navigation/document-intent.service';
-import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -9,7 +12,7 @@ import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday, FormatService } from '@virtex/shared/ui-i18n';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
@@ -24,7 +27,10 @@ import { Supplier } from '../../../../core/models/supplier.model';
 import { InventoryService } from '../../../../core/api/inventory.service';
 import { Product } from '../../../../core/models/product.model';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
+import { lifecycleCan, lifecycleEditable } from '../../../../core/lifecycle/lifecycle-editable';
+import { isDocumentChanged } from '../../../../core/http/document-changed';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxFieldErrorComponent } from '../../../../shared/components/field-error';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxLifecycleStripComponent } from '../../../../shared/components/lifecycle-strip';
 import { VxAmountComponent } from '../../../../shared/components/amount';
@@ -48,7 +54,7 @@ import { AiProvenanceBadgeComponent } from '../../../ai/provenance/ai-provenance
 @Component({
   selector: 'app-purchase-order-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, AiProvenanceBadgeComponent, PercentInputDirective, VxBranchPickerComponent,
+  imports: [VxNumberInputDirective, AiProvenanceBadgeComponent, VxFieldErrorComponent, PercentInputDirective, VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
@@ -86,6 +92,7 @@ export class PurchaseOrderFormPage implements OnInit {
   private readonly inventory = inject(InventoryService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
+  private readonly format = inject(FormatService);
   private readonly locale = inject(LocaleStore);
   private readonly currencies = inject(CurrenciesService);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
@@ -165,16 +172,34 @@ export class PurchaseOrderFormPage implements OnInit {
     }
   });
 
-  /** Once the supplier has seen it, the terms are not ours alone to change. */
-  readonly editable = computed(
-    () => this.isNew() || this.status() === 'DRAFT' || this.status() === 'PENDING_APPROVAL',
-  );
-  readonly canSubmit = computed(() => this.status() === 'DRAFT');
-  readonly canApprove = computed(() => this.status() === 'PENDING_APPROVAL');
-  readonly canSend = computed(() => this.status() === 'APPROVED');
-  readonly canReceive = computed(
-    () => this.status() === 'SENT' || this.status() === 'PARTIALLY_RECEIVED',
-  );
+  /**
+   * Whether the order may be edited — by the lifecycle the server declares and enforces, not a copy
+   * of it (QA-003): only a draft. An order awaiting approval used to stay editable, and the approver
+   * then approved whatever it said at the click. The author withdraws it to draft to change it.
+   */
+  readonly editable = lifecycleEditable('purchase-order', () => this.status());
+
+  /** The form follows `editable`, including when the declared lifecycle arrives after the order. */
+  private readonly followEditable = effect(() => this.applyEditable(this.editable()));
+
+  /**
+   * Enable or disable the whole form. Called by `followEditable` and again by `load`, whose freshly
+   * pushed line controls start enabled even when `editable` itself did not change.
+   */
+  private applyEditable(editable = this.editable()): void {
+    if (!this.form) return;
+    if (editable) this.form.enable({ emitEvent: false });
+    else this.form.disable({ emitEvent: false });
+  }
+  /** The author (or a buyer) takes an order back from approval to correct it. */
+  // Each action is offered exactly when the declared lifecycle allows its step — the table the
+  // server enforces — rather than a copy of it here.
+  readonly canWithdraw = lifecycleCan('purchase-order', () => this.status(), 'DRAFT');
+  readonly canSubmit = lifecycleCan('purchase-order', () => this.status(), 'PENDING_APPROVAL');
+  readonly canApprove = lifecycleCan('purchase-order', () => this.status(), 'APPROVED');
+  readonly canSend = lifecycleCan('purchase-order', () => this.status(), 'SENT');
+  /** Every receipt may complete the order, so «can reach RECEIVED» is «can receive». */
+  readonly canReceive = lifecycleCan('purchase-order', () => this.status(), 'RECEIVED');
   /**
    * Whether a supplier invoice can still be raised from this order: it has been sent and some line
    * is not fully billed. Opens the vendor-bill form pre-filled and tied to the order lines, which is
@@ -191,13 +216,38 @@ export class PurchaseOrderFormPage implements OnInit {
   /** Deliveries recorded against the order, with the entry each one posted. */
   readonly receipts = signal<PurchaseOrderReceipt[]>([]);
 
-  readonly canCancel = computed(
-    () => this.status() !== null && !['RECEIVED', 'CANCELLED'].includes(this.status()!),
-  );
+  /** Not a closed order: the copy here offered it, the lifecycle (and the server) did not. */
+  readonly canCancel = lifecycleCan('purchase-order', () => this.status(), 'CANCELLED');
 
-  readonly subtotal = signal(0);
-  readonly taxTotal = signal(0);
-  readonly total = signal(0);
+  /**
+   * The figures are the server's (ARQ-05): its tax engine rounds each line to the order's currency
+   * and checks every rate against those in force on the order's date. The form used to multiply
+   * and round to two decimals on its own, and could show a total the order would not be saved at.
+   */
+  private readonly preview = new LivePreview<PurchaseTaxPreviewRequest, PurchaseTaxResult>(
+    (input) => this.purchasing.previewOrder(input),
+    inject(DestroyRef),
+  );
+  /** A saved order's own totals, shown until its form is changed: they are what was approved. */
+  private readonly stored = signal<Pick<PurchaseTaxResult, 'subtotal' | 'taxTotal' | 'total'> | null>(null);
+  readonly totals = computed(() => this.stored() ?? this.preview.value());
+  readonly totalsPending = this.preview.pending;
+  /** Why there are no figures, when there are none: a field out of range, or a refusal. */
+  readonly totalsUnavailable = computed<'invalid' | 'failed' | null>(() => {
+    if (this.stored()) return null;
+    const status = this.preview.state().status;
+    return status === 'invalid' || status === 'failed' ? status : null;
+  });
+  /** The server's reason when it refused to price the order — a rate not in force, say — in its words. */
+  readonly totalsFailure = computed(() => {
+    const state = this.preview.state();
+    return state.status === 'failed' && !this.stored()
+      ? this.notifications.httpErrorMessage(state.error, 'purchasing.orders.form.totals_failed')
+      : null;
+  });
+  readonly subtotal = computed(() => this.totals()?.subtotal ?? 0);
+  readonly taxTotal = computed(() => this.totals()?.taxTotal ?? 0);
+  readonly total = computed(() => this.totals()?.total ?? 0);
 
   readonly cancelling = signal(false);
   readonly cancellationReason = signal('');
@@ -257,7 +307,10 @@ export class PurchaseOrderFormPage implements OnInit {
       this.addLine();
     }
 
-    this.form.valueChanges.subscribe(() => this.recomputeTotals());
+    this.form.valueChanges.subscribe(() => {
+      this.stored.set(null);
+      this.requestTotals();
+    });
   }
 
   get lines(): FormArray {
@@ -273,7 +326,7 @@ export class PurchaseOrderFormPage implements OnInit {
         quantity: [1, [Validators.required, Validators.min(0.000001)]],
         receivedQuantity: [0],
         unitPrice: [0, [Validators.required, Validators.min(0)]],
-        taxRate: [0, [Validators.min(0), Validators.max(1)]],
+        taxRate: [0, [rateRange(RATE_LIMITS.tax.min, RATE_LIMITS.tax.max)]],
         unitOfMeasure: ['UND'],
       }),
     );
@@ -281,7 +334,6 @@ export class PurchaseOrderFormPage implements OnInit {
 
   removeLine(index: number): void {
     this.lines.removeAt(index);
-    this.recomputeTotals();
   }
 
   /**
@@ -305,18 +357,15 @@ export class PurchaseOrderFormPage implements OnInit {
     });
   }
 
-  lineNet(line: { quantity: number; unitPrice: number }): number {
-    return round(Number(line.quantity || 0) * Number(line.unitPrice || 0));
-  }
-
-  lineTotal(line: { quantity: number; unitPrice: number; taxRate: number }): number {
-    const net = this.lineNet(line);
-    return round(net + net * Number(line.taxRate || 0));
+  /** A line's amount with its tax, as the server priced it; null until it has. */
+  lineTotal(index: number): number | null {
+    const line = this.preview.value()?.lines[index];
+    return line ? line.amount + line.taxAmount : null;
   }
 
   /** What is still to arrive on a line: the figure a buyer chases. */
   outstanding(line: { quantity: number; receivedQuantity: number }): number {
-    return round(Number(line.quantity || 0) - Number(line.receivedQuantity || 0));
+    return roundQuantity(Number(line.quantity || 0) - Number(line.receivedQuantity || 0));
   }
 
   save(): void {
@@ -329,6 +378,7 @@ export class PurchaseOrderFormPage implements OnInit {
           description: 'purchasing.orders.form.description',
           quantity: 'purchasing.orders.form.quantity',
           unitPrice: 'purchasing.orders.form.unit_price',
+          taxRate: 'purchasing.orders.form.tax_rate',
         }),
       );
       return;
@@ -379,7 +429,39 @@ export class PurchaseOrderFormPage implements OnInit {
   }
 
   submit(): void { this.act(this.purchasing.submitOrder(this.current()!.id), 'purchasing.orders.form.done.submitted'); }
-  approve(): void { this.act(this.purchasing.approveOrder(this.current()!.id), 'purchasing.orders.form.done.approved'); }
+  /**
+   * Approving commits the money: it is confirmed, naming the order and its amount (QA-019). It sat
+   * one click from «Reject», with nothing between the click and the decision.
+   */
+  async approve(): Promise<void> {
+    const order = this.current();
+    if (!order) return;
+    const confirmed = await this.dialog.confirm({
+      title: 'purchasing.orders.form.approve_confirm_title',
+      message: 'purchasing.orders.form.approve_confirm_message',
+      messageParams: { number: order.number, amount: this.format.money(this.total(), this.currencyCode()) },
+      confirmText: 'purchasing.orders.form.approve',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+    // On the version that was on screen: refused if the order changed since (QA-003).
+    this.act(this.purchasing.approveOrder(order.id, order.version), 'purchasing.orders.form.done.approved');
+  }
+
+  /** Back to draft so it can be edited; the approval request is withdrawn with it. */
+  async withdraw(): Promise<void> {
+    const order = this.current();
+    if (!order) return;
+    const confirmed = await this.dialog.confirm({
+      title: 'purchasing.orders.form.withdraw_confirm_title',
+      message: 'purchasing.orders.form.withdraw_confirm_message',
+      messageParams: { number: order.number },
+      confirmText: 'purchasing.orders.form.withdraw',
+      variant: 'warning',
+    });
+    if (!confirmed) return;
+    this.act(this.purchasing.reopenOrder(order.id), 'purchasing.orders.form.done.withdrawn');
+  }
   send(): void { this.act(this.purchasing.sendOrder(this.current()!.id), 'purchasing.orders.form.done.sent'); }
 
   /** Open a supplier invoice for what this order still has to bill. */
@@ -397,7 +479,7 @@ export class PurchaseOrderFormPage implements OnInit {
   }
 
   /** The order will not be delivered in full: close what is outstanding, keep what arrived (CMP-15). */
-  readonly canClose = computed(() => this.status() === 'SENT' || this.status() === 'PARTIALLY_RECEIVED');
+  readonly canClose = lifecycleCan('purchase-order', () => this.status(), 'CLOSED');
 
   async closeOrder(): Promise<void> {
     const reason = await this.dialog.prompt({
@@ -421,7 +503,8 @@ export class PurchaseOrderFormPage implements OnInit {
   confirmReject(): void {
     const reason = this.rejectionReason().trim();
     if (reason.length < 3) return;
-    this.act(this.purchasing.rejectOrder(this.current()!.id, reason), 'purchasing.orders.form.done.rejected');
+    const order = this.current()!;
+    this.act(this.purchasing.rejectOrder(order.id, reason, order.version), 'purchasing.orders.form.done.rejected');
     this.abortReject();
   }
 
@@ -453,9 +536,25 @@ export class PurchaseOrderFormPage implements OnInit {
 
   private fail(error: unknown): void {
     this.saving.set(false);
+    // The order changed while it was on screen (QA-003): show what it says now, and let the person
+    // decide again on that — never retry the decision on their behalf.
+    if (isDocumentChanged(error) && this.current()) {
+      this.refresh(this.current()!.id);
+      return;
+    }
     //  El motivo del servidor —cantidad mayor que la pedida, orden que no se puede aprobar por
     //  quien la creó, cuentas sin configurar— y no un «No se pudo guardar» genérico.
     this.notifications.showHttpError(error, 'purchasing.orders.form.save_failed');
+  }
+
+  private refresh(id: string): void {
+    this.purchasing.getOrder(id).subscribe({
+      next: (order) => {
+        this.load(order);
+        this.notifications.showWarning('purchasing.orders.form.done.reloaded_changed', { number: order.number });
+      },
+      error: () => this.notifications.showError('procurement.order_not_found'),
+    });
   }
 
   private load(order: PurchaseOrder): void {
@@ -470,7 +569,7 @@ export class PurchaseOrderFormPage implements OnInit {
           quantity: [Number(line.quantity), [Validators.required, Validators.min(0.000001)]],
           receivedQuantity: [Number(line.receivedQuantity ?? 0)],
           unitPrice: [Number(line.unitPrice), [Validators.required, Validators.min(0)]],
-          taxRate: [Number(line.taxRate ?? 0), [Validators.min(0), Validators.max(1)]],
+          taxRate: [Number(line.taxRate ?? 0), [rateRange(RATE_LIMITS.tax.min, RATE_LIMITS.tax.max)]],
           unitOfMeasure: [line.unitOfMeasure ?? 'UND'],
         }),
       );
@@ -487,8 +586,7 @@ export class PurchaseOrderFormPage implements OnInit {
       { emitEvent: false },
     );
     this.currencyCode.set(order.currencyCode);
-    if (this.editable()) this.form.enable({ emitEvent: false });
-    else this.form.disable({ emitEvent: false });
+    this.applyEditable();
 
     //  Lo que hay en pantalla es lo que hay en el servidor. Sin esto el encabezado seguía
     //  anunciando «Sin guardar» encima del aviso de «Guardado». Ver la nota en el formulario de
@@ -496,25 +594,42 @@ export class PurchaseOrderFormPage implements OnInit {
     this.form.markAsPristine();
     this.tab?.markClean();
 
-    this.recomputeTotals();
+    // The order's own totals; its lines are priced by the same engine, on the same date.
+    this.stored.set({ subtotal: Number(order.subtotal), taxTotal: Number(order.taxTotal), total: Number(order.total) });
+    this.requestTotals();
   }
 
-  private recomputeTotals(): void {
-    let subtotal = 0;
-    let tax = 0;
-    for (const line of this.lines.controls) {
-      const net = this.lineNet(line.value);
-      subtotal = round(subtotal + net);
-      tax = round(tax + net * Number(line.value.taxRate || 0));
+  private totalsInput(): PurchaseTaxPreviewRequest {
+    const raw = this.form.getRawValue();
+    return {
+      date: raw.orderDate || undefined,
+      currencyCode: raw.currencyCode || undefined,
+      lines: (raw.lines as Record<string, unknown>[]).map((line) => ({
+        quantity: Number(line['quantity']),
+        unitPrice: Number(line['unitPrice']),
+        taxRate: Number(line['taxRate']) || 0,
+      })),
+    };
+  }
+
+  private requestTotals(): void {
+    const input = this.totalsInput();
+    if (input.lines.length === 0 || !input.lines.every((line) => line.quantity > 0 && line.unitPrice >= 0)) {
+      this.preview.hold('idle');
+      return;
     }
-    this.subtotal.set(subtotal);
-    this.taxTotal.set(tax);
-    this.total.set(round(subtotal + tax));
+    // A rate or a price out of range would be refused: the field says why; the panel waits for it.
+    if (this.lines.invalid || this.form.get('orderDate')?.invalid) {
+      this.preview.hold('invalid');
+      return;
+    }
+    this.preview.request(input);
   }
 }
 
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
+/** Quantities carry six decimals, as the order's lines are stored. */
+function roundQuantity(value: number): number {
+  return Math.round(value * 1e6) / 1e6;
 }
 
 function todayIso(): string {

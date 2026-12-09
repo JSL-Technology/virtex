@@ -38,6 +38,12 @@ export interface LifecycleStage<TStatus extends string = string> {
    */
   next: TStatus[];
   /**
+   * Whether the document's contents may still be changed in this stage. Declared here, once, so
+   * the service that refuses the edit and the screen that hides «Save» read the same rule (QA-003).
+   * Absent means not editable: a stage has to opt in.
+   */
+  editable?: boolean;
+  /**
    * Una etapa a la que se llega cuando algo sale mal —rechazada, anulada— y que por eso no va en
    * la línea principal aunque sea alcanzable. Se dibuja aparte para que la línea siga leyéndose
    * como lo que se espera que pase.
@@ -69,6 +75,11 @@ export function canTransition<T extends string>(
  * una línea que incluye «rechazada» entre «aprobada» y «recibida» sugiere que rechazar es un paso
  * del camino, y no lo es.
  */
+/** Whether a document in `status` may still have its contents changed. Unknown status: no. */
+export function isEditable<T extends string>(lifecycle: DocumentLifecycle<T>, status: T): boolean {
+  return lifecycle.stages.find((s) => s.status === status)?.editable === true;
+}
+
 export function mainPath<T extends string>(lifecycle: DocumentLifecycle<T>): T[] {
   const porEstado = new Map(lifecycle.stages.map((s) => [s.status, s]));
   const camino: T[] = [];

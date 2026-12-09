@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, booleanAttribute, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl } from '@angular/forms';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
-import { DraftProblem, problemForControl } from '../gestures';
+import { DraftProblem, cellMessage, localizeProblemParams, problemForControl } from '../gestures';
 
 /**
  * The message under a field that is wrong, worded like the draft summary.
@@ -22,7 +22,7 @@ import { DraftProblem, problemForControl } from '../gestures';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (problem(); as problem) {
-      <p class="vx-field-error" [id]="fieldId() + '-error'">{{ problem.message | translate: problem.params }}</p>
+      <p class="vx-field-error" [class.vx-field-error--compact]="compact()" [id]="fieldId() + '-error'">{{ problem.message | translate: problem.params }}</p>
     }
   `,
   styles: [
@@ -33,18 +33,29 @@ import { DraftProblem, problemForControl } from '../gestures';
         line-height: 1.35;
         color: var(--error-text);
       }
+      .vx-field-error--compact {
+        white-space: normal;
+        overflow-wrap: normal;
+      }
     `,
   ],
 })
 export class VxFieldErrorComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatService);
 
   readonly control = input.required<AbstractControl | null>();
   /** The input's id; the message takes `<fieldId>-error`. */
   readonly fieldId = input.required<string>();
   /** The i18n key of the field's label, the same the `<label>` shows. */
   readonly labelKey = input.required<string>();
+  /**
+   * In a table cell, where the column header already names the field: the short form of the
+   * message («Entre 0 % y 99,99 %»). The summary at the top keeps the full sentence, and the
+   * input's accessible name is the header (`ColumnHeaderLabelDirective`), so nothing is lost.
+   */
+  readonly compact = input(false, { transform: booleanAttribute });
 
   protected readonly problem = signal<DraftProblem | null>(null);
 
@@ -54,7 +65,11 @@ export class VxFieldErrorComponent implements OnInit {
     const refresh = () => {
       const problem = control.touched ? problemForControl(this.fieldId(), this.labelKey(), control) : null;
       // The message names the field in the reader's language, as the summary does.
-      this.problem.set(problem ? { ...problem, params: { ...problem.params, field: this.translate.instant(this.labelKey()) } } : null);
+      this.problem.set(
+        problem
+          ? { ...problem, message: this.compact() ? cellMessage(problem.message) : problem.message, params: { ...localizeProblemParams(problem.params, this.format), field: this.translate.instant(this.labelKey()) } }
+          : null,
+      );
     };
     refresh();
     control.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(refresh);

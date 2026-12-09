@@ -1,3 +1,4 @@
+import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
 import { FormGroup } from '@angular/forms';
 import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
@@ -108,7 +109,16 @@ describe('VendorBillFormPage', () => {
     },
   ];
 
+  /** The company's payment terms (ARQ-11): NET00 is the default, NET30 a supplier's. */
+  const terms = [
+    { id: 't-00', code: 'NET00', name: 'Contado', isDefault: true, installments: [{ percentage: 100, dueDays: 0 }], earlyPaymentDiscount: null },
+    { id: 't-30', code: 'NET30', name: 'Neto 30', isDefault: false, installments: [{ percentage: 100, dueDays: 30 }], earlyPaymentDiscount: null },
+  ];
+  const flushTerms = () =>
+    httpMock.match((r) => r.url === `${API}/payment-terms/options`).forEach((r) => r.flush(terms));
+
   const flushPickers = () => {
+    flushTerms();
     //  Ni la lista de proveedores ni el plan de cuentas se descargan al abrir: los dos selectores
     //  buscan en el servidor mientras el usuario teclea. Lo que queda es lo que la página sí
     //  necesita saber de entrada.
@@ -132,6 +142,7 @@ describe('VendorBillFormPage', () => {
    * dispara lo mismo que la pantalla, así que aquí se responde igual.
    */
   const flushResolvedPickers = () => {
+    flushTerms();
     httpMock.match((r) => r.url === `${API}/suppliers/s1`).forEach((r) => r.flush(suppliers[0]));
     httpMock
       .match((r) => r.url === `${API}/chart-of-accounts/a1`)
@@ -274,6 +285,54 @@ describe('VendorBillFormPage', () => {
     // the request if the two disagree, so a client that guesses differently fails loudly.
     expect(request.request.body.total).toBe(12_800);
     request.flush({ id: 'bill-1' });
+  });
+
+  describe('a bill raised from a purchase order (ARQ-05)', () => {
+    const order = {
+      id: 'po-1',
+      number: 'PO-2026-000009',
+      supplierId: 's1',
+      currencyCode: 'CLP',
+      lines: [{ id: 'l1', description: 'Válvula', quantity: 1, receivedQuantity: 1, billedQuantity: 0, unitPrice: 1003, taxRate: 0.18 }],
+    };
+    const raiseFrom = () =>
+      (component as unknown as { prefillFromPurchaseOrder(id: string): void }).prefillFromPurchaseOrder('po-1');
+
+    it("pre-fills the tax the server's engine computes, on the bill's date and in the order's currency", () => {
+      flushPickers();
+      component.form.patchValue({ date: '2026-09-14' });
+      raiseFrom();
+      httpMock.expectOne(`${API}/procurement/orders/po-1`).flush(order);
+
+      const preview = httpMock.expectOne((r) => r.url === `${API}/accounts-payable/preview` && r.method === 'POST');
+      expect(preview.request.body).toEqual({
+        date: '2026-09-14',
+        currencyCode: 'CLP',
+        lines: [{ quantity: 1, unitPrice: 1003, taxRate: 0.18 }],
+      });
+      // A peso chileno has no cents: 1003 × 18 % is 181, where the form's own cent rounding gave 180.54.
+      preview.flush({ lines: [{ amount: 1003, taxRate: 0.18, taxId: 't18', taxAmount: 181 }], subtotal: 1003, taxTotal: 181, total: 1184 });
+
+      expect(component.form.get('taxAmount')?.value).toBe(181);
+      expect(component.totals()).toMatchObject({ subtotal: 1003, taxAmount: 181, total: 1184 });
+      expect(component.amountFormat()).toBe('1.0-0');
+      expect(component.isLoading()).toBe(false);
+    });
+
+    it('leaves the tax to be typed, and says why, when the server cannot price the order', () => {
+      flushPickers();
+      const notifications = TestBed.inject(NotificationService);
+      const shown = jest.spyOn(notifications, 'showHttpError').mockImplementation(() => undefined);
+      raiseFrom();
+      httpMock.expectOne(`${API}/procurement/orders/po-1`).flush(order);
+      httpMock
+        .expectOne(`${API}/accounts-payable/preview`)
+        .flush({ messageKey: 'invoices.tax_rate_rate_not_valid_country' }, { status: 400, statusText: 'Bad Request' });
+
+      expect(component.form.get('taxAmount')?.value).toBe(0);
+      expect(shown).toHaveBeenCalledWith(expect.anything(), 'accounts_payable.form.order_tax_not_computed');
+      expect(component.isLoading()).toBe(false);
+    });
   });
 
   it('carries the fiscal breakdown the ledger entry is posted from', () => {
@@ -466,5 +525,56 @@ describe('VendorBillFormPage', () => {
     const request = httpMock.expectOne(`${API}/accounts-payable`);
     expect(request.request.body.supplierInvoiceNumber).toBe('FAC-0123');
     request.flush({ id: 'bill-1' });
+  });
+  /**
+   * ARQ-11: the form was born with due date = today and always sent it, so the supplier's term
+   * never applied from this screen. Now the date follows the supplier's term until one is typed,
+   * and the term travels to the server, which computes the dates the bill keeps.
+   */
+  describe('the due date (ARQ-11)', () => {
+    it("follows the supplier's term and sends the term, not a date", () => {
+      flushPickers();
+      component.form.patchValue({ date: '2026-03-15' });
+      expect(component.form.get('dueDate')?.value).toBe('2026-03-15'); // company default: NET00
+
+      component.form.patchValue({ vendorId: 's1' });
+      // The picker resolves the name and the form reads the term: both ask for the same record.
+      httpMock.match(`${API}/suppliers/s1`).forEach((r) => r.flush({ ...suppliers[0], paymentTermId: 't-30' }));
+      expect(component.form.get('dueDate')?.value).toBe('2026-04-14');
+
+      component.lines.at(0).patchValue({ product: 'Hosting', quantity: 1, unitPrice: 100, expenseAccountId: 'a1' });
+      component.save();
+      const request = httpMock.expectOne(`${API}/accounts-payable`);
+      expect(request.request.body.dueDate).toBeUndefined();
+      expect(request.request.body.paymentTermId).toBeUndefined(); // the supplier's: the server resolves it
+      request.flush({ id: 'bill-1' });
+    });
+
+    it('sends a term chosen on the bill', () => {
+      flushPickers();
+      component.form.patchValue({ vendorId: 's1', date: '2026-03-15', paymentTermId: 't-30' });
+      expect(component.form.get('dueDate')?.value).toBe('2026-04-14');
+      component.lines.at(0).patchValue({ product: 'Hosting', quantity: 1, unitPrice: 100, expenseAccountId: 'a1' });
+      component.save();
+      const request = httpMock.expectOne(`${API}/accounts-payable`);
+      expect(request.request.body.paymentTermId).toBe('t-30');
+      expect(request.request.body.dueDate).toBeUndefined();
+      request.flush({ id: 'bill-1' });
+    });
+
+    it('keeps a typed date and sends it alone, without a term', () => {
+      flushPickers();
+      component.form.patchValue({ vendorId: 's1', date: '2026-03-15', paymentTermId: 't-30' });
+      component.form.patchValue({ dueDate: '2026-05-01' });
+      expect(component.form.get('paymentTermId')?.value).toBeNull();
+      component.form.patchValue({ date: '2026-03-20' }); // moving the issue date does not move it
+      expect(component.form.get('dueDate')?.value).toBe('2026-05-01');
+      component.lines.at(0).patchValue({ product: 'Hosting', quantity: 1, unitPrice: 100, expenseAccountId: 'a1' });
+      component.save();
+      const request = httpMock.expectOne(`${API}/accounts-payable`);
+      expect(request.request.body.dueDate).toBe('2026-05-01');
+      expect(request.request.body.paymentTermId).toBeUndefined();
+      request.flush({ id: 'bill-1' });
+    });
   });
 });

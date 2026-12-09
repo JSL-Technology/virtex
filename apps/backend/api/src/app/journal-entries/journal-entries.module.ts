@@ -2,7 +2,7 @@ import { JournalEntryLinesDataTransferProvider } from './journal-entries-data-tr
 import { LedgerPostingGatewayImpl } from './ledger-posting.gateway';
 import { OpeningBalancesDataTransferProvider } from './opening-balances-data-transfer.provider';
 
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JournalEntry } from './entities/journal-entry.entity';
 import { JournalEntryLine } from './entities/journal-entry-line.entity';
@@ -36,7 +36,6 @@ import { JournalEntryLineValuation } from './entities/journal-entry-line-valuati
 import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
 import { BullModule } from '@nestjs/bullmq';
 import { RecurringEntriesProcessor } from './recurring-entries.processor';
-import { JournalEntrySequence } from './entities/journal-entry-sequence.entity';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { AuditModule } from '../audit/audit.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
@@ -58,22 +57,21 @@ import { JournalQueryService } from './services/journal-query.service';
       JournalEntryAttachment,
       Journal,
       DimensionRule,
-      JournalEntrySequence,
       JournalEntryImportBatch,
-      // Account is owned by ChartOfAccountsModule (imported via forwardRef below).
+      // Account is owned by ChartOfAccountsModule (imported below).
       // Ledger is owned by AccountingModule (resolved via LedgerLookupService).
     ]),
 
     BullModule.registerQueue({
       name: 'recurring-entries-processor',
     }),
-    forwardRef(() => ChartOfAccountsModule),
+    ChartOfAccountsModule,
     StorageModule,
     WebsocketsModule,
     // Import only the guard, not the full AccountingModule — breaking the forwardRef cycle.
     PeriodLockModule,
-    forwardRef(() => WorkflowsModule),
-    forwardRef(() => AuditModule),
+    WorkflowsModule,
+    AuditModule,
     // CurrenciesModule no longer imports JournalEntriesModule (CurrencyRevaluationService moved
     // to AccountingModule in Group C). This is now a one-directional dependency.
     CurrenciesModule,

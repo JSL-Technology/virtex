@@ -1,6 +1,7 @@
 import { Directive, ElementRef, effect, inject, signal } from '@angular/core';
 import { NgControl } from '@angular/forms';
 import { Subscription } from 'rxjs';
+import { ColumnHeaderLabelDirective } from './column-header-label.directive';
 
 /**
  * Tells assistive technology which field is the one to fix.
@@ -101,4 +102,4 @@ export class InvalidFieldDirective {
  * in one place — as `aria-describedby` pointing at the error text now is — instead of in
  * sixty.
  */
-export const VX_FORM_A11Y = [InvalidFieldDirective] as const;
+export const VX_FORM_A11Y = [InvalidFieldDirective, ColumnHeaderLabelDirective] as const;

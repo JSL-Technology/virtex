@@ -379,46 +379,6 @@
     "en": "Payment method saved.",
     "pt": "Forma de pagamento salva."
   },
-  "masters.payment_terms.customers_on_it": {
-    "es": "Clientes",
-    "en": "Customers",
-    "pt": "Clientes"
-  },
-  "masters.payment_terms.empty_help": {
-    "es": "Fíjalas en la ficha del cliente: son las que calculan el vencimiento de sus facturas.",
-    "en": "Set them on the customer record: they are what dates their invoices.",
-    "pt": "Define-as na ficha do cliente: são o que data as suas faturas."
-  },
-  "masters.payment_terms.empty_title": {
-    "es": "Ningún cliente tiene condiciones de pago",
-    "en": "No customer has payment terms",
-    "pt": "Nenhum cliente tem condições de pagamento"
-  },
-  "masters.payment_terms.name": {
-    "es": "Nombre",
-    "en": "Name",
-    "pt": "Nome"
-  },
-  "masters.payment_terms.net_days": {
-    "es": "Días",
-    "en": "Net days",
-    "pt": "Dias"
-  },
-  "masters.payment_terms.payment_terms": {
-    "es": "Condiciones de pago",
-    "en": "Payment terms",
-    "pt": "Condições de pagamento"
-  },
-  "masters.payment_terms.set_on_the_customer": {
-    "es": "Las condiciones se fijan en cada cliente; aquí se ve cuáles están en uso.",
-    "en": "Terms are set on each customer; this shows which are in use.",
-    "pt": "As condições definem-se em cada cliente; aqui vê-se quais estão em uso."
-  },
-  "masters.payment_terms.unnamed": {
-    "es": "Sin nombre",
-    "en": "Unnamed",
-    "pt": "Sem nome"
-  },
   "masters.price_lists.actions": {
     "es": "Acciones",
     "en": "Actions",
@@ -759,6 +719,16 @@
     "en": "Billing currency",
     "pt": "Moeda de faturação"
   },
+  "masters.supplier_form.currency_company": {
+    "es": "La moneda de la empresa",
+    "en": "The company's currency",
+    "pt": "A moeda da empresa"
+  },
+  "masters.supplier_form.currency_not_found": {
+    "es": "La moneda {{code}} no existe en el catálogo.",
+    "en": "Currency {{code}} is not in the catalogue.",
+    "pt": "A moeda {{code}} não existe no catálogo."
+  },
   "masters.supplier_form.decides_what_withheld_when_you_pay": {
     "es": "Determina qué se le retiene al pagarle. Si no lo sabes, déjalo sin clasificar: no se retendrá nada automáticamente.",
     "en": "Decides what is withheld when you pay them. If you do not know it, leave it unclassified: nothing is withheld automatically.",
@@ -813,16 +783,6 @@
     "es": "Completa la información detallada de tu proveedor.",
     "en": "Fill in your supplier's details.",
     "pt": "Preencha os dados do seu fornecedor."
-  },
-  "masters.supplier_form.payment_term_days": {
-    "es": "Días de crédito",
-    "en": "Payment terms (days)",
-    "pt": "Dias de crédito"
-  },
-  "masters.supplier_form.payment_term_days_hint": {
-    "es": "El vencimiento de una factura sin fecha de vencimiento se calcula con estos días.",
-    "en": "A bill with no due date is due this many days after its date.",
-    "pt": "O vencimento de uma fatura sem data de vencimento calcula-se com estes dias."
   },
   "masters.supplier_form.phone": {
     "es": "Teléfono",

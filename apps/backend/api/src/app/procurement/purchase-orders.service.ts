@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
-import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import {
@@ -18,25 +17,27 @@ import { GoodsReceiptStatus, PurchaseOrderReceipt } from './entities/purchase-or
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { Page, resolvePaging, toPage } from '../common/pagination';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
+import { PurchaseTaxResult, TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
+import { PurchaseTaxPreviewDto } from '../contracts/tax-calculation/purchase-tax-preview.dto';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { ProcurementService } from './procurement.service';
-import { roundAmount, toCents } from '../common/money';
+import { toCents } from '../common/money';
 import { toIsoDate } from '../common/dates';
-import { canTransition } from '@virtex/shared/types';
+import { canTransition, isEditable } from '@virtex/shared/types';
 import { PURCHASE_ORDER_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from '../workflows/events/approval.events';
 import { PERMISSIONS } from '../shared/permissions';
+import { assertExpectedVersion } from '../shared/concurrency/expected-version';
+import { lockRow } from '../shared/concurrency/row-lock';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
 const QUANTITY_EPSILON = 0.000001;
 const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
 
-/** Once an order has been sent to a supplier, its terms are not ours alone to change. */
-const EDITABLE = [PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.PENDING_APPROVAL];
 
 /**
  * Purchase orders.
@@ -71,6 +72,10 @@ export class PurchaseOrdersService {
     private readonly dataSource: DataSource,
     private readonly requisitions: ProcurementService,
     private readonly inventory: GoodsReceiptPort,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
+    /** The tax engine the order is priced by (ARQ-05). */
+    private readonly taxes: TaxCalculation,
     // Optional only so the suites that build this service by hand for domestic orders keep
     // compiling; the application always injects it.
     @Optional() private readonly exchangeRates?: ExchangeRates,
@@ -157,23 +162,23 @@ export class PurchaseOrdersService {
     // Null for an agent's draft: no person, so no personal branch scope or default.
     actorUserId: string | null,
   ): Promise<PurchaseOrder> {
-    let supplierName: string | null = null;
-    const created = await this.dataSource.transaction(async (manager) => {
-      const order = await this.createIn(manager, dto, organizationId, actorUserId);
-      supplierName = (order.supplier as { name?: string } | null)?.name ?? null;
-      return order;
-    });
+    const created = await this.dataSource.transaction((manager) => this.createIn(manager, dto, organizationId, actorUserId));
+    this.announceCreated(created, organizationId, actorUserId);
+    return created;
+  }
+
+  /** Tell the rest of the system an order exists — after it has committed, never before. */
+  private announceCreated(order: PurchaseOrder, organizationId: string, actorUserId: string | null): void {
     this.events?.emit(BUSINESS_EVENTS.PURCHASE_ORDER_CREATED, {
       organizationId,
       actorUserId,
-      purchaseOrderId: created.id,
-      number: created.number,
-      total: Number(created.total ?? 0),
-      currencyCode: created.currencyCode,
-      supplierId: created.supplierId,
-      supplierName,
+      purchaseOrderId: order.id,
+      number: order.number,
+      total: Number(order.total ?? 0),
+      currencyCode: order.currencyCode,
+      supplierId: order.supplierId,
+      supplierName: (order.supplier as { name?: string } | null)?.name ?? null,
     });
-    return created;
   }
 
   /**
@@ -223,9 +228,18 @@ export class PurchaseOrdersService {
     actorUserId: string | null = null,
   ): Promise<PurchaseOrder> {
     return this.dataSource.transaction(async (manager) => {
-      const order = await this.findOneWith(manager, id, organizationId);
-      if (!EDITABLE.includes(order.status)) {
-        throw new BadRequestError('procurement.order_not_editable', { status: order.status });
+      const order = await this.lockAndLoad(manager, id, organizationId);
+      // Only a draft is edited (QA-003). An order awaiting approval was editable, and the approver
+      // then approved whatever it said at the moment of the click — not what they were asked to
+      // approve. To change it, the author withdraws it to draft (`reopen`), which takes it out of
+      // the approvals inbox, and submits it again.
+      if (!isEditable(PURCHASE_ORDER_LIFECYCLE, order.status)) {
+        throw new BadRequestError(
+          order.status === PurchaseOrderStatus.PENDING_APPROVAL
+            ? 'procurement.order_pending_approval_not_editable'
+            : 'procurement.order_not_editable',
+          { status: order.status, number: order.number },
+        );
       }
       // An order released against an agreement, or awarded from a quotation, carries the terms of
       // that document (CMP-15): its supplier, currency and lines are not edited away from them.
@@ -246,7 +260,27 @@ export class PurchaseOrdersService {
       order.branchId = await reassignDocumentBranch(manager, organizationId, actorUserId, order.branchId, dto.branchId);
       await manager.save(order);
 
-      if (dto.lines) await this.replaceLines(manager, order, dto.lines, organizationId);
+      if (dto.lines) {
+        await this.replaceLines(manager, order, dto.lines, organizationId);
+      } else if (dto.orderDate !== undefined || dto.currencyCode !== undefined) {
+        // The rates in force and the rounding depend on the date and the currency: the same lines
+        // are priced again (only a draft is editable, so nothing has been received against them).
+        await this.replaceLines(
+          manager,
+          order,
+          (order.lines ?? []).map((line) => ({
+            productId: line.productId ?? undefined,
+            description: line.description,
+            quantity: Number(line.quantity),
+            unitPrice: Number(line.unitPrice),
+            taxId: line.taxId ?? undefined,
+            taxRate: line.taxId ? undefined : Number(line.taxRate),
+            unitOfMeasure: line.unitOfMeasure,
+          })),
+          organizationId,
+          (order.lines ?? []).map((line) => line.agreementLineId ?? null),
+        );
+      }
       return this.findOneWith(manager, id, organizationId);
     });
   }
@@ -258,6 +292,11 @@ export class PurchaseOrdersService {
    * only figure anyone has until the supplier quotes; the buyer then edits it to what was actually
    * agreed. The requisition is marked converted and points at the order, so the authorisation and
    * the purchase stay attached to one another.
+   *
+   * One transaction, and the requisition is claimed (locked, its conversion checked) before the
+   * order exists. The order used to be created in a transaction of its own, so a requisition that
+   * could not be converted — not approved, or converted a moment earlier by someone else — left a
+   * committed order behind it, attached to nothing.
    */
   async createFromRequisition(
     requisitionId: string,
@@ -265,17 +304,14 @@ export class PurchaseOrdersService {
     organizationId: string,
     actorUserId: string,
   ): Promise<PurchaseOrder> {
-    return this.dataSource.transaction(async (manager) => {
-      const requisition = await manager.findOne(PurchaseRequisition, {
-        where: { id: requisitionId, organizationId },
-        relations: ['lines'],
-      });
-      if (!requisition) throw new NotFoundError('procurement.requisition_not_found', { id: requisitionId });
+    const created = await this.dataSource.transaction(async (manager) => {
+      const requisition = await this.requisitions.claimForConversion(manager, requisitionId, organizationId);
       if (!requisition.lines?.length) {
         throw new BadRequestError('procurement.requisition_has_no_lines');
       }
 
-      const order = await this.create(
+      const order = await this.createIn(
+        manager,
         {
           supplierId,
           orderDate: toIsoDate(new Date()),
@@ -293,16 +329,17 @@ export class PurchaseOrdersService {
         },
         organizationId,
         actorUserId,
+        { requisitionId },
       );
-
-      await manager.update(PurchaseOrder, { id: order.id }, { requisitionId });
       await this.requisitions.markConverted(manager, requisitionId, organizationId, order.id);
-      return this.findOneWith(manager, order.id, organizationId);
+      return order;
     });
+    this.announceCreated(created, organizationId, actorUserId);
+    return created;
   }
 
   async submit(id: string, organizationId: string, actorUserId: string | null = null): Promise<PurchaseOrder> {
-    const order = await this.transition(id, organizationId, PurchaseOrderStatus.PENDING_APPROVAL, (order) => {
+    const order = await this.transition(id, organizationId, PurchaseOrderStatus.PENDING_APPROVAL, {}, (order) => {
       // A resubmission answers the previous rejection; its reason is history, not the status now.
       order.rejectionReason = null;
       order.rejectedByUserId = null;
@@ -321,11 +358,18 @@ export class PurchaseOrdersService {
    * its author, and the order goes back to draft to be corrected and resubmitted — the same
    * contract as a rejected requisition.
    */
-  async reject(id: string, organizationId: string, actorUserId: string, reason: string): Promise<PurchaseOrder> {
+  async reject(
+    id: string,
+    organizationId: string,
+    actorUserId: string,
+    reason: string,
+    expectedVersion?: number,
+  ): Promise<PurchaseOrder> {
     const trimmed = (reason ?? '').trim();
     if (!trimmed) throw new BadRequestError('procurement.rejection_reason_required');
     const rejected = await this.dataSource.transaction(async (manager) => {
-      const order = await this.findOneWith(manager, id, organizationId);
+      const order = await this.lockAndLoad(manager, id, organizationId);
+      assertExpectedVersion(order, expectedVersion, { number: order.number });
       if (order.status !== PurchaseOrderStatus.PENDING_APPROVAL) {
         throw new BadRequestError('procurement.only_pending_order_can_be_rejected', { status: order.status });
       }
@@ -348,9 +392,13 @@ export class PurchaseOrdersService {
    * exists so that a second person agrees to spend the money. Payroll already enforces this split;
    * purchasing now does too. A company run by a single person has nobody else to ask, so the rule
    * applies only while the organization has another member who could approve.
+   *
+   * `expectedVersion` is the version the approver was shown. When given, the approval is refused
+   * if the order changed since (withdrawn, edited and resubmitted while it sat on their screen):
+   * what is approved is exactly what was read (QA-003). Callers that show the order should pass it.
    */
-  async approve(id: string, organizationId: string, actorUserId: string): Promise<PurchaseOrder> {
-    const approved = await this.transition(id, organizationId, PurchaseOrderStatus.APPROVED, async (order, manager) => {
+  async approve(id: string, organizationId: string, actorUserId: string, expectedVersion?: number): Promise<PurchaseOrder> {
+    const approved = await this.transition(id, organizationId, PurchaseOrderStatus.APPROVED, { expectedVersion }, async (order, manager) => {
       if (order.createdByUserId && order.createdByUserId === actorUserId) {
         const others: Array<{ count: string }> = await manager.query(
           'SELECT COUNT(*)::int AS count FROM user_organizations WHERE organization_id = $1 AND user_id <> $2',
@@ -369,13 +417,13 @@ export class PurchaseOrdersService {
 
   /** Mark it sent to the supplier: from here the terms are not ours alone to change. */
   send(id: string, organizationId: string): Promise<PurchaseOrder> {
-    return this.transition(id, organizationId, PurchaseOrderStatus.SENT, (order) => {
+    return this.transition(id, organizationId, PurchaseOrderStatus.SENT, {}, (order) => {
       order.sentAt = new Date();
     });
   }
 
   reopen(id: string, organizationId: string): Promise<PurchaseOrder> {
-    return this.transition(id, organizationId, PurchaseOrderStatus.DRAFT, (order) => {
+    return this.transition(id, organizationId, PurchaseOrderStatus.DRAFT, {}, (order) => {
       order.approvedByUserId = null;
       order.approvedAt = null;
     });
@@ -387,14 +435,14 @@ export class PurchaseOrdersService {
    * nothing received is cancelled instead. What arrived stays received and billable.
    */
   close(id: string, organizationId: string, reason: string): Promise<PurchaseOrder> {
-    return this.transition(id, organizationId, PurchaseOrderStatus.CLOSED, (order) => {
+    return this.transition(id, organizationId, PurchaseOrderStatus.CLOSED, {}, (order) => {
       order.closedAt = new Date();
       order.closeReason = reason;
     });
   }
 
   cancel(id: string, organizationId: string, reason: string): Promise<PurchaseOrder> {
-    return this.transition(id, organizationId, PurchaseOrderStatus.CANCELLED, (order) => {
+    return this.transition(id, organizationId, PurchaseOrderStatus.CANCELLED, {}, (order) => {
       order.cancelledAt = new Date();
       order.cancellationReason = reason;
     });
@@ -502,13 +550,7 @@ export class PurchaseOrdersService {
           // Received where it was ordered: the order already names the branch the goods go to.
           branchId: order.branchId,
           orderId: order.id,
-          number: await allocateDocumentNumber(
-            manager,
-            organizationId,
-            DOCUMENT_SEQUENCE_SCOPE.GOODS_RECEIPT,
-            'GR',
-            Number(receivedOn.slice(0, 4)),
-          ),
+          number: await this.numberSeries.allocate(manager, organizationId, 'GOODS_RECEIPT', { year: Number(receivedOn.slice(0, 4)) }),
           status: GoodsReceiptStatus.POSTED,
           // The instant it was recorded when that is the day it arrived; otherwise the day stated.
           // It used to be `new Date()` whatever date was given, so a delivery recorded a day late
@@ -593,10 +635,12 @@ export class PurchaseOrdersService {
     id: string,
     organizationId: string,
     to: PurchaseOrderStatus,
+    options: { expectedVersion?: number },
     mutate?: (order: PurchaseOrder, manager: EntityManager) => void | Promise<void>,
   ): Promise<PurchaseOrder> {
     return this.dataSource.transaction(async (manager) => {
-      const order = await this.findOneWith(manager, id, organizationId);
+      const order = await this.lockAndLoad(manager, id, organizationId);
+      assertExpectedVersion(order, options.expectedVersion, { number: order.number });
       // La regla está declarada, no copiada aquí: la misma que lee la pantalla para dibujar en
       // qué punto está la orden y qué puede pasarle después.
       if (!canTransition(PURCHASE_ORDER_LIFECYCLE, order.status, to)) {
@@ -611,6 +655,34 @@ export class PurchaseOrdersService {
       this.logger.log(`Orden ${order.number} → ${to}.`);
       return this.findOneWith(manager, id, organizationId);
     });
+  }
+
+  /**
+   * What an order being written would come to, priced by the tax engine (ARQ-05): the form shows
+   * this, never a sum of its own. Reads only.
+   */
+  async previewTotals(dto: PurchaseTaxPreviewDto, organizationId: string): Promise<PurchaseTaxResult> {
+    return this.dataSource.transaction(async (manager) =>
+      this.taxes.computePurchase(manager, organizationId, {
+        date: dto.date ? toIsoDate(dto.date) : await organizationToday(manager, organizationId),
+        currencyCode: (dto.currencyCode ?? (await this.baseCurrency(manager, organizationId))).toUpperCase(),
+        lines: dto.lines,
+      }),
+    );
+  }
+
+  /**
+   * The order, read for a change that depends on what it says now.
+   *
+   * Its row is locked first (`lockRow`), so two decisions on the same order — an approval and a
+   * withdrawal, two approvers — run one after the other: the second sees the first's outcome
+   * (status, version) instead of overwriting it.
+   */
+  private async lockAndLoad(manager: EntityManager, id: string, organizationId: string): Promise<PurchaseOrder> {
+    if (!(await lockRow(manager, PurchaseOrder, { id, organizationId }))) {
+      throw new NotFoundError('procurement.order_not_found', { id });
+    }
+    return this.findOneWith(manager, id, organizationId);
   }
 
   private async findOneWith(
@@ -637,14 +709,16 @@ export class PurchaseOrdersService {
   ): Promise<void> {
     await manager.delete(PurchaseOrderLine, { orderId: order.id });
 
-    let subtotal = 0;
-    let taxTotal = 0;
-    const rows = lines.map((line, index) => {
-      const amount = roundAmount(line.quantity * line.unitPrice);
-      const tax = roundAmount(amount * (line.taxRate ?? 0));
-      subtotal = roundAmount(subtotal + amount);
-      taxTotal = roundAmount(taxTotal + tax);
-      return manager.create(PurchaseOrderLine, {
+    // The tax engine prices the order (ARQ-05): each line's rate is the catalogue tax it names, or
+    // a rate in force on the order's date; amounts are rounded to the order's currency.
+    const priced = await this.taxes.computePurchase(manager, organizationId, {
+      date: order.orderDate,
+      currencyCode: order.currencyCode,
+      lines,
+    });
+    const { subtotal, taxTotal } = priced;
+    const rows = lines.map((line, index) =>
+      manager.create(PurchaseOrderLine, {
         organizationId,
         orderId: order.id,
         productId: line.productId ?? null,
@@ -652,19 +726,20 @@ export class PurchaseOrdersService {
         quantity: line.quantity,
         receivedQuantity: 0,
         unitPrice: line.unitPrice,
-        taxRate: line.taxRate ?? 0,
+        taxId: priced.lines[index].taxId,
+        taxRate: priced.lines[index].taxRate,
         unitOfMeasure: line.unitOfMeasure ?? 'UND',
         sortOrder: index,
         agreementLineId: lineLinks?.[index] ?? null,
-      });
-    });
+      }),
+    );
     await manager.save(rows);
 
     // `update`, not `save`: the entity in hand still carries the *old* lines in its relation, and
     // `cascade: true` would try to re-insert them alongside the ones just written.
     order.subtotal = subtotal;
     order.taxTotal = taxTotal;
-    order.total = roundAmount(subtotal + taxTotal);
+    order.total = priced.total;
     await manager.update(
       PurchaseOrder,
       { id: order.id },
@@ -710,12 +785,6 @@ export class PurchaseOrdersService {
     organizationId: string,
     orderDate: string,
   ): Promise<string> {
-    return allocateDocumentNumber(
-      manager,
-      organizationId,
-      DOCUMENT_SEQUENCE_SCOPE.PURCHASE_ORDER,
-      'PO',
-      Number(orderDate.slice(0, 4)),
-    );
+    return this.numberSeries.allocate(manager, organizationId, 'PURCHASE_ORDER', { year: Number(orderDate.slice(0, 4)) });
   }
 }

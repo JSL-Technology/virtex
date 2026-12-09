@@ -5,7 +5,7 @@ import { Product, ProductKind } from './entities/product.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { StockLedgerService } from './stock-ledger.service';
 import { SaveStockTransferDto, StockTransferQueryDto } from './dto/stock-transfer.dto';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { toIsoDate } from '../common/dates';
 
@@ -30,6 +30,8 @@ export class StockTransfersService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly ledger: StockLedgerService,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
   ) {}
 
   async findAll(organizationId: string, query: StockTransferQueryDto = {}) {
@@ -92,13 +94,7 @@ export class StockTransfersService {
       const transfer = await manager.save(
         manager.create(StockTransfer, {
           organizationId,
-          number: await allocateDocumentNumber(
-            manager,
-            organizationId,
-            DOCUMENT_SEQUENCE_SCOPE.STOCK_TRANSFER,
-            'TR',
-            Number(date.slice(0, 4)),
-          ),
+          number: await this.numberSeries.allocate(manager, organizationId, 'STOCK_TRANSFER', { year: Number(date.slice(0, 4)) }),
           date,
           fromWarehouseId: dto.fromWarehouseId,
           toWarehouseId: dto.toWarehouseId,

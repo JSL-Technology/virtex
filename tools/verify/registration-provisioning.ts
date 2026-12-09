@@ -13,7 +13,7 @@
  * no journal entry, no invoice, no period close. The whole test suite was green, because no test
  * ever drove the registration path end to end.
  *
- * This drives `RegistrationService.completePendingRegistration` — the exact method the Stripe
+ * This drives `TenantOnboardingService.completePendingRegistration` — the exact method the Stripe
  * webhook and `POST /auth/register-confirm` both call — and then asks the database what the
  * tenant actually got. It runs in CI.
  */
@@ -23,11 +23,11 @@ import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { DataSource } from 'typeorm';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
-import { RegistrationService } from '../../apps/backend/api/src/app/auth/services/registration.service';
+import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
 import {
   PendingRegistration,
   PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
+} from '../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { User } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
@@ -57,7 +57,7 @@ async function main() {
   await app.init();
 
   const ds = app.get(DataSource);
-  const registration = app.get(RegistrationService);
+  const registration = app.get(TenantOnboardingService);
   const localization = app.get(LocalizationService);
 
   // These identities are fixed and well-formed, and `organizations` is uniquely indexed on

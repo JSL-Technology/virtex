@@ -6,7 +6,8 @@ import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purch
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
 import { AwardQuoteDto, CreateRfqDto, RecordQuoteDto } from './dto/rfq.dto';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
+import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
@@ -69,6 +70,10 @@ export class RfqsService {
     private readonly dataSource: DataSource,
     private readonly orders: PurchaseOrdersService,
     private readonly requisitions: ProcurementService,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
+    /** The tax engine a supplier's quote is priced by (ARQ-05). */
+    private readonly taxes: TaxCalculation,
   ) {}
 
   list(organizationId: string, status?: RfqStatus): Promise<PurchaseRfq[]> {
@@ -112,7 +117,7 @@ export class RfqsService {
       await this.assertSuppliers(manager, organizationId, supplierIds);
 
       const today = await organizationToday(manager, organizationId);
-      const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_RFQ, 'RFQ', Number(today.slice(0, 4)));
+      const number = await this.numberSeries.allocate(manager, organizationId, 'PURCHASE_RFQ', { year: Number(today.slice(0, 4)) });
       const rfq = await manager.save(
         manager.create(PurchaseRfq, {
           organizationId,
@@ -186,14 +191,20 @@ export class RfqsService {
       const validUntil = dto.validUntil.slice(0, 10);
       if (validUntil < receivedOn) throw new BadRequestError('procurement.quote_validity_before_receipt');
 
-      // Totals from the lines, at the RFQ's quantities: never a figure the request states.
-      let subtotal = 0;
-      let taxTotal = 0;
-      for (const line of dto.lines) {
-        const amount = roundAmount(Number(rfqLines.get(line.rfqLineId)!.quantity) * line.unitPrice);
-        subtotal = roundAmount(subtotal + amount);
-        taxTotal = roundAmount(taxTotal + roundAmount(amount * (line.taxRate ?? 0)));
-      }
+      // Totals from the lines, at the RFQ's quantities: never a figure the request states. Priced by
+      // the tax engine (ARQ-05): a rate in force on the day the quote was received, or the catalogue
+      // tax the line names, rounded to the RFQ's currency.
+      const priced = await this.taxes.computePurchase(manager, organizationId, {
+        date: receivedOn,
+        currencyCode: rfq.currencyCode,
+        lines: dto.lines.map((line) => ({
+          quantity: Number(rfqLines.get(line.rfqLineId)!.quantity),
+          unitPrice: line.unitPrice,
+          taxId: line.taxId,
+          taxRate: line.taxRate,
+        })),
+      });
+      const { subtotal, taxTotal } = priced;
 
       await manager.delete(SupplierQuote, { organizationId, rfqId, supplierId: dto.supplierId });
       const quote = await manager.save(
@@ -208,10 +219,16 @@ export class RfqsService {
           status: SupplierQuoteStatus.RECEIVED,
           subtotal,
           taxTotal,
-          total: roundAmount(subtotal + taxTotal),
+          total: priced.total,
           notes: dto.notes ?? null,
-          lines: dto.lines.map((line) =>
-            manager.create(SupplierQuoteLine, { organizationId, rfqLineId: line.rfqLineId, unitPrice: line.unitPrice, taxRate: line.taxRate ?? 0 }),
+          lines: dto.lines.map((line, index) =>
+            manager.create(SupplierQuoteLine, {
+              organizationId,
+              rfqLineId: line.rfqLineId,
+              unitPrice: line.unitPrice,
+              taxId: priced.lines[index].taxId,
+              taxRate: priced.lines[index].taxRate,
+            }),
           ),
         }),
       );
@@ -250,6 +267,12 @@ export class RfqsService {
         });
       }
 
+      // The requisition is claimed before the order is created, in the same order as
+      // `PurchaseOrdersService.createFromRequisition` (requisition, then the number sequence):
+      // two paths taking the same locks in opposite orders can deadlock each other. It also refuses
+      // a requisition converted meanwhile before any order exists.
+      if (rfq.requisitionId) await this.requisitions.claimForConversion(manager, rfq.requisitionId, organizationId);
+
       const quote = rfq.quotes.find((q) => q.id === dto.quoteId)!;
       const priceOf = new Map(quote.lines.map((line) => [line.rfqLineId, line]));
       const order = await this.orders.createIn(
@@ -267,7 +290,9 @@ export class RfqsService {
               description: line.description,
               quantity: Number(line.quantity),
               unitPrice: Number(priceOf.get(line.id)!.unitPrice),
-              taxRate: Number(priceOf.get(line.id)!.taxRate),
+              // The catalogue tax the supplier quoted, priced again on the order's date; or the rate.
+              taxId: priceOf.get(line.id)!.taxId ?? undefined,
+              taxRate: priceOf.get(line.id)!.taxId ? undefined : Number(priceOf.get(line.id)!.taxRate),
               unitOfMeasure: line.unitOfMeasure,
             })),
         },

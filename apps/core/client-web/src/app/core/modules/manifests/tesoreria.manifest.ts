@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ModuleManifest, WindowKind } from '../module-manifest';
 
 /**
@@ -19,7 +20,7 @@ export const TESORERIA_MODULE: ModuleManifest = {
     {
       path: 'treasury',
       kind: WindowKind.OVERVIEW,
-      permission: 'treasury:view',
+      permission: PERMISSIONS.TREASURY_VIEW,
       titleKey: 'page_titles.treasury',
       icon: 'Coins',
       entityKeyFn: () => 'tesoreria:dashboard',
@@ -31,7 +32,7 @@ export const TESORERIA_MODULE: ModuleManifest = {
     {
       path: 'treasury/cash-flow',
       kind: WindowKind.OVERVIEW,
-      permission: 'ai_cashflow:view',
+      permission: PERMISSIONS.AI_CASHFLOW_VIEW,
       // On the plans that include the projected cash flow (IA-02).
       feature: 'ai_cashflow',
       // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
@@ -45,7 +46,7 @@ export const TESORERIA_MODULE: ModuleManifest = {
     {
       path: 'treasury/bank-accounts/new',
       kind: WindowKind.DRAFT,
-      permission: 'treasury:manage_accounts',
+      permission: PERMISSIONS.TREASURY_MANAGE_ACCOUNTS,
       titleKey: 'page_titles.bank_account',
       icon: 'Landmark',
       entityKeyFn: () => 'tesoreria:bank-account:new',
@@ -54,7 +55,7 @@ export const TESORERIA_MODULE: ModuleManifest = {
     {
       path: 'treasury/bank-accounts/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'treasury:manage_accounts',
+      permission: PERMISSIONS.TREASURY_MANAGE_ACCOUNTS,
       titleKey: 'page_titles.bank_account',
       icon: 'Landmark',
       entityKeyFn: (p) => `tesoreria:bank-account:${p['id']}`,
@@ -65,7 +66,7 @@ export const TESORERIA_MODULE: ModuleManifest = {
       // import screen is never swallowed by it.
       path: 'reconciliation/import',
       kind: WindowKind.DRAFT,
-      permission: 'reconciliation:import',
+      permission: PERMISSIONS.RECONCILIATION_IMPORT,
       titleKey: 'page_titles.statement_import',
       icon: 'Upload',
       entityKeyFn: () => 'tesoreria:statement-import',
@@ -74,7 +75,7 @@ export const TESORERIA_MODULE: ModuleManifest = {
     {
       path: 'reconciliation',
       kind: WindowKind.OVERVIEW,
-      permission: 'reconciliation:view',
+      permission: PERMISSIONS.RECONCILIATION_VIEW,
       titleKey: 'page_titles.account_reconciliation',
       icon: 'ArrowLeftRight',
       entityKeyFn: () => 'tesoreria:reconciliation',
@@ -103,7 +104,7 @@ export const TESORERIA_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'banks',
       kind: WindowKind.LIST,
-      permission: 'treasury:view',
+      permission: PERMISSIONS.TREASURY_VIEW,
       titleKey: 'masters.banks.banks',
       icon: 'Landmark',
       entityKeyFn: () => 'tesoreria:banks',
@@ -113,7 +114,7 @@ export const TESORERIA_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'banks/new',
       kind: WindowKind.DRAFT,
-      permission: 'treasury:manage_accounts',
+      permission: PERMISSIONS.TREASURY_MANAGE_ACCOUNTS,
       titleKey: 'masters.banks.new_bank',
       icon: 'Landmark',
       entityKeyFn: () => 'tesoreria:bank:new',
@@ -122,7 +123,7 @@ export const TESORERIA_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'banks/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'treasury:manage_accounts',
+      permission: PERMISSIONS.TREASURY_MANAGE_ACCOUNTS,
       titleKey: 'masters.banks.edit_bank',
       icon: 'Landmark',
       entityKeyFn: (p) => `tesoreria:bank:${p['id']}`,
@@ -131,7 +132,7 @@ export const TESORERIA_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'payment-methods',
       kind: WindowKind.LIST,
-      permission: 'treasury:view',
+      permission: PERMISSIONS.TREASURY_VIEW,
       titleKey: 'page_titles.payment_methods',
       icon: 'CreditCard',
       entityKeyFn: () => 'tesoreria:payment-methods',

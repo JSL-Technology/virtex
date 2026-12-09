@@ -1,5 +1,5 @@
 
-import { Entity, Column, Index, OneToMany } from 'typeorm';
+import { Entity, Column, Index, OneToMany, VersionColumn } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { PurchaseRequisitionLine } from './purchase-requisition-line.entity';
@@ -72,4 +72,12 @@ export class PurchaseRequisition extends BaseEntity {
   // Tenant-owned: deleting the tenant deletes this row (see TenantOwned).
   @TenantOwned('FK_purchase_requisitions_organization')
   organization?: TenantRef;
+
+  /**
+   * Optimistic-concurrency counter: changes whenever the document does. A decision (approve,
+   * reject) carries the version its author saw, and is refused when it no longer matches
+   * (`assertExpectedVersion`, QA-003) — so nobody approves content they did not read.
+   */
+  @VersionColumn({ default: 1 })
+  version!: number;
 }

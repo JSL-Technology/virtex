@@ -1,5 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { ApprovalSource, ApprovalViewer, PendingDecision } from '../contracts/approvals/approval-source.contract';
+import { ApprovalSource, ApprovalViewer,
+  ApproveInput,
+  RejectInput, PendingDecision } from '../contracts/approvals/approval-source.contract';
 import { ApprovalSourceRegistry } from '../contracts/approvals/approval-source.registry';
 import { PERMISSIONS } from '../shared/permissions';
 import { WorkflowTasksService } from './workflow-tasks.service';
@@ -51,17 +53,19 @@ export class WorkflowEngineApprovalSource implements ApprovalSource, OnModuleIni
           step: null,
           canDecide: true,
           blockedReasonKey: null,
+          // A task is completed once; the engine refuses a second completion on its own.
+          version: null,
         };
       });
   }
 
-  async approve(id: string, viewer: ApprovalViewer, comment?: string): Promise<void> {
+  async approve(id: string, viewer: ApprovalViewer, { comment }: ApproveInput = {}): Promise<void> {
     const task = await this.tasks.get(id, viewer.organizationId);
     const outcome = task.outcomes.includes('approve') ? 'approve' : task.outcomes[0];
     await this.tasks.complete(id, viewer.organizationId, { outcome, comment }, { userId: viewer.userId, roleIds: viewer.roleIds });
   }
 
-  async reject(id: string, viewer: ApprovalViewer, reason: string): Promise<void> {
+  async reject(id: string, viewer: ApprovalViewer, { reason }: RejectInput): Promise<void> {
     const task = await this.tasks.get(id, viewer.organizationId);
     const outcome = task.outcomes.includes('reject') ? 'reject' : task.outcomes[task.outcomes.length - 1];
     await this.tasks.complete(id, viewer.organizationId, { outcome, comment: reason }, { userId: viewer.userId, roleIds: viewer.roleIds });

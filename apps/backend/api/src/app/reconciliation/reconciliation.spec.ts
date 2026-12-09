@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
@@ -85,7 +86,7 @@ describeWithDb('bank reconciliation', () => {
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       audit,
       testExchangeRateResolver(dataSource),
     );

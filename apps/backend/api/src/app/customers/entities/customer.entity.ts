@@ -52,6 +52,7 @@ export enum CustomerStatus {
   where: '"is_final_consumer"',
 })
 @Entity({ name: 'customers' })
+@Index('IDX_customers_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
 @Index('UQ_customers_org_email', ['organizationId', 'email'], { unique: true })
 @Index('UQ_customers_org_tax_id', ['organizationId', 'taxId'], {
   unique: true,
@@ -253,27 +254,21 @@ export class Customer {
   groupId?: string;
 
   /**
-   * The terms as the tenant words them on the document: "Neto 30", "Contado", "2/10 neto 30".
+   * The customer's payment term (ARQ-11): a master record of the company, referenced. It replaced a
+   * free-text sentence nothing read and a number of days beside it; «2/10 neto 30» and «50 % de
+   * anticipo» are now terms with installments and an early-payment discount, and the sentences the
+   * migration could not map are in the review report (`payment_term_migration_exceptions`).
    *
-   * Kept alongside the number of days because the two answer different questions: this is what is
-   * printed, the number is what a date is computed from. A discount for early payment lives in
-   * this sentence and nowhere else, which is honest — the product does not model it yet, and
-   * inventing a field for something nothing computes would be worse.
+   * Null: the company's default term applies.
    */
-  @Column({ nullable: true })
-  paymentTerms?: string;
+  @Column({ name: 'payment_term_id', type: 'uuid', nullable: true })
+  paymentTermId?: string | null;
 
-  /**
-   * How many days after the issue date this customer's invoices fall due.
-   *
-   * The free-text field above has existed for as long as the customer record has, and nothing has
-   * ever read it — a string cannot be added to a date. So every invoice opened with a due date
-   * equal to its issue date, which says "due on receipt" about a customer the tenant may have
-   * given thirty days, and the ageing report then called the invoice overdue the next morning.
-   *
-   * Null means the tenant has not set terms for this customer, and the organization's own default
-   * applies. Zero is a real value and means due on receipt.
-   */
+  // By name: the term is the payment-terms module's (verify:boundaries).
+  @ManyToOne('PaymentTerm', { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'payment_term_id', foreignKeyConstraintName: 'FK_customers_payment_term' })
+  paymentTerm?: unknown;
+
   /**
    * The company's «Consumidor final»: the buyer of a sale that names nobody. Seeded with the
    * company, one per tenant (partial unique index), and never offered for deletion.
@@ -288,9 +283,6 @@ export class Customer {
    */
   @Column({ name: 'automatic_reminders', type: 'boolean', default: true })
   automaticReminders: boolean;
-
-  @Column({ name: 'payment_term_days', type: 'int', nullable: true })
-  paymentTermDays?: number | null;
 
   @Column({
     type: 'decimal',

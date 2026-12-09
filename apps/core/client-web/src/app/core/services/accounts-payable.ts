@@ -1,3 +1,4 @@
+import type { PurchaseTaxPreviewRequest, PurchaseTaxResult } from '@virtex/shared/types';
 import { BranchesService } from '../tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -77,6 +78,10 @@ export interface VendorBill {
   modifiedSupplierFiscalNumber?: string | null;
   date: string;
   dueDate: string;
+  /** The term it was recorded under, its installments and early-payment discount (ARQ-11). */
+  paymentTermId?: string | null;
+  paymentSchedule?: import('@virtex/shared/types').PaymentScheduleLine[] | null;
+  earlyPaymentDiscount?: import('@virtex/shared/types').EarlyPaymentDiscountOffer | null;
   paidAt?: string | null;
   currencyCode: string;
   exchangeRate: number;
@@ -139,7 +144,10 @@ export interface CreateVendorBillDto {
   /** The receiving branch. Omitted: the person's default branch, else the headquarters. */
   branchId?: string;
   date: string;
-  dueDate: string;
+  /** A due date typed by hand; omitted, the payment term decides it (ARQ-11). */
+  dueDate?: string;
+  /** The term chosen on the bill; omitted, the supplier's, else the company default. */
+  paymentTermId?: string;
   lines: CreateVendorBillLineDto[];
   /** Checked against the lines and the tax breakdown, not stored as given. */
   total?: number;
@@ -417,6 +425,14 @@ export class AccountsPayableService {
 
   getVendorBills(branchId?: string | null): Observable<VendorBill[]> {
     return this.http.get<VendorBill[]>(this.apiUrl, { params: BranchesService.params(branchId) });
+  }
+
+  /**
+   * What a bill's lines come to, priced by the server's tax engine (ARQ-05): each line rounded to
+   * the bill's currency, every rate checked against those in force on its date.
+   */
+  previewTotals(body: PurchaseTaxPreviewRequest): Observable<PurchaseTaxResult> {
+    return this.http.post<PurchaseTaxResult>(`${this.apiUrl}/preview`, body);
   }
 
   getVendorBillById(id: string): Observable<VendorBill> {

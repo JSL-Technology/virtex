@@ -1,3 +1,6 @@
+import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
+import { ConflictException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
@@ -62,12 +65,15 @@ describeWithDb('purchasing', () => {
     requisitions = new ProcurementService(
       dataSource.getRepository(PurchaseRequisition),
       dataSource,
+      numberSeriesFor(dataSource),
     );
     orders = new PurchaseOrdersService(
       dataSource.getRepository(PurchaseOrder),
       dataSource,
       requisitions,
       goodsReceipts,
+      numberSeriesFor(dataSource),
+      taxCalculationFor(),
     );
   });
 
@@ -80,6 +86,9 @@ describeWithDb('purchasing', () => {
       dataSource.getRepository(Organization).create({
         legalName: `PU ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
+        // A company in a country: a purchase is priced at the rates in force there (ARQ-05), and
+        // the 18 % these orders carry is the Dominican standard rate.
+        country: 'DO',
       }),
     );
     organizationId = org.id;
@@ -130,6 +139,20 @@ describeWithDb('purchasing', () => {
       );
       expect(updated.totalAmount).toBe(1_000);
       expect(updated.lines).toHaveLength(1);
+    });
+
+    it('refuses an approval on a version the approver did not see (QA-003)', async () => {
+      const requisition = await newRequisition();
+      const seen = await requisitions.submit(requisition.id, organizationId);
+      await requisitions.reopen(requisition.id, organizationId);
+      await requisitions.update(requisition.id, { lines: [{ description: 'Portátil', quantity: 3, estimatedUnitPrice: 80_000 }] }, organizationId);
+      const current = await requisitions.submit(requisition.id, organizationId);
+
+      await expect(requisitions.approve(requisition.id, organizationId, APPROVER, seen.version)).rejects.toMatchObject({
+        messageKey: 'common.document_changed_since_viewed',
+      });
+      const approved = await requisitions.approve(requisition.id, organizationId, APPROVER, current.version);
+      expect(approved.status).toBe(PurchaseRequisitionStatus.APPROVED);
     });
 
     it('refuses to change under the approver once it is submitted', async () => {
@@ -251,6 +274,82 @@ describeWithDb('purchasing', () => {
       ).rejects.toThrow();
     });
 
+    it('cannot change under the approver while it waits for approval (QA-003)', async () => {
+      const order = await newOrder();
+      await orders.submit(order.id, organizationId);
+
+      // The approver was approving whatever the order said at the click, not what they were asked to.
+      await expect(
+        orders.update(order.id, { notes: 'precio cambiado tras enviarla' }, organizationId),
+      ).rejects.toThrow(/order_pending_approval_not_editable/);
+
+      // Withdrawn to draft it is the author's again, out of the approvals inbox, and editable.
+      const withdrawn = await orders.reopen(order.id, organizationId);
+      expect(withdrawn.status).toBe(PurchaseOrderStatus.DRAFT);
+      const edited = await orders.update(order.id, { notes: 'corregida' }, organizationId);
+      expect(edited.notes).toBe('corregida');
+    });
+
+    it('changes version whenever its content changes, lines included (QA-003)', async () => {
+      const order = await newOrder();
+      const v0 = (await orders.findOne(order.id, organizationId)).version;
+
+      await orders.update(order.id, { notes: 'otra nota' }, organizationId);
+      const v1 = (await orders.findOne(order.id, organizationId)).version;
+      expect(v1).toBeGreaterThan(v0);
+
+      // Only the lines: the header does not change, but what is being approved does.
+      await orders.update(order.id, { lines: [{ description: 'Silla', quantity: 1, unitPrice: 9_999 }] }, organizationId);
+      const v2 = (await orders.findOne(order.id, organizationId)).version;
+      expect(v2).toBeGreaterThan(v1);
+    });
+
+    it('refuses an approval taken on a version that is no longer current (QA-003)', async () => {
+      const order = await newOrder();
+      const seen = await orders.submit(order.id, organizationId);
+
+      // While the approver reads it, the author withdraws it, raises a price and resubmits.
+      await orders.reopen(order.id, organizationId);
+      await orders.update(order.id, { lines: [{ description: 'Silla', quantity: 1, unitPrice: 99_999 }] }, organizationId);
+      const current = await orders.submit(order.id, organizationId);
+      expect(current.version).not.toBe(seen.version);
+
+      const refused = await orders.approve(order.id, organizationId, APPROVER, seen.version).catch((e: unknown) => e);
+      expect(refused).toBeInstanceOf(ConflictException);
+      expect(refused).toMatchObject({ messageKey: 'common.document_changed_since_viewed' });
+      await expect(orders.reject(order.id, organizationId, APPROVER, 'No me gusta', seen.version)).rejects.toMatchObject({
+        messageKey: 'common.document_changed_since_viewed',
+      });
+      // Nothing moved: still waiting, undecided.
+      const untouched = await orders.findOne(order.id, organizationId);
+      expect(untouched.status).toBe(PurchaseOrderStatus.PENDING_APPROVAL);
+      expect(untouched.approvedByUserId).toBeNull();
+
+      // On what is there now, it goes through.
+      const approved = await orders.approve(order.id, organizationId, APPROVER, current.version);
+      expect(approved.status).toBe(PurchaseOrderStatus.APPROVED);
+    });
+
+    it('serialises two decisions on the same order: one wins, the other sees it (QA-003)', async () => {
+      const order = await newOrder();
+      const seen = await orders.submit(order.id, organizationId);
+
+      const outcomes = await Promise.allSettled([
+        orders.approve(order.id, organizationId, APPROVER, seen.version),
+        orders.reopen(order.id, organizationId),
+      ]);
+      expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+      expect(outcomes.filter((o) => o.status === 'rejected')).toHaveLength(1);
+
+      const final = await orders.findOne(order.id, organizationId);
+      // Never «draft but approved»: the order is coherently one or the other.
+      if (final.status === PurchaseOrderStatus.APPROVED) expect(final.approvedByUserId).toBe(APPROVER);
+      else {
+        expect(final.status).toBe(PurchaseOrderStatus.DRAFT);
+        expect(final.approvedByUserId).toBeNull();
+      }
+    });
+
     it('is rejected with a reason, back to draft, and the reason clears on resubmission (QA A-11)', async () => {
       const order = await newOrder();
       await orders.submit(order.id, organizationId);
@@ -283,6 +382,8 @@ describeWithDb('purchasing', () => {
         dataSource,
         requisitions,
         goodsReceipts,
+        numberSeriesFor(dataSource),
+        taxCalculationFor(),
         exchangeRates as never,
       );
       const order = await fx.create(
@@ -406,11 +507,26 @@ describeWithDb('purchasing', () => {
       expect(converted.purchaseOrderId).toBe(order.id);
     });
 
-    it('refuses to order from a requisition nobody approved', async () => {
+    it('refuses to order from a requisition nobody approved — and leaves no order behind', async () => {
       const requisition = await newRequisition();
       await expect(
         orders.createFromRequisition(requisition.id, supplierId, organizationId, REQUESTER),
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({ messageKey: 'procurement.requisition_cannot_move_from_from' });
+      // The order used to be committed in a transaction of its own before the check failed.
+      expect(await dataSource.getRepository(PurchaseOrder).countBy({ organizationId })).toBe(0);
+    });
+
+    it('converts a requisition once, even when two buyers do it at the same moment', async () => {
+      const requisition = await newRequisition();
+      await requisitions.submit(requisition.id, organizationId);
+      await requisitions.approve(requisition.id, organizationId, APPROVER);
+
+      const outcomes = await Promise.allSettled([
+        orders.createFromRequisition(requisition.id, supplierId, organizationId, REQUESTER),
+        orders.createFromRequisition(requisition.id, supplierId, organizationId, REQUESTER),
+      ]);
+      expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+      expect(await dataSource.getRepository(PurchaseOrder).countBy({ organizationId })).toBe(1);
     });
   });
 
@@ -421,7 +537,7 @@ describeWithDb('purchasing', () => {
   describe('goods receipts', () => {
     let receipts: GoodsReceiptsService;
     beforeAll(() => {
-      receipts = new GoodsReceiptsService(dataSource, orders, goodsReceipts as never);
+      receipts = new GoodsReceiptsService(dataSource, orders, goodsReceipts as never, numberSeriesFor(dataSource));
     });
 
     const sentOrder = async () => {

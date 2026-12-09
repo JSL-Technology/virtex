@@ -1,32 +1,218 @@
 <vx-list-shell
-  titleKey="masters.payment_terms.payment_terms"
-  subtitleKey="masters.payment_terms.set_on_the_customer"
+  titleKey="payment_terms.page.title"
+  subtitleKey="payment_terms.page.subtitle"
   [count]="terms().length"
   [loading]="loading()"
   [error]="error()"
   [empty]="!loading() && !error() && terms().length === 0"
   (reload)="load()"
 >
+  <button listActions type="button" class="primary-button" [disabled]="busy()"
+    *appHasPermission="'payment_terms:manage'" (click)="startNew()">
+    <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>
+    <span>{{ 'payment_terms.page.new_term' | translate }}</span>
+  </button>
+
   <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'masters.payment_terms.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'masters.payment_terms.empty_help' | translate }}</p>
+    <p class="ls__state-title">{{ 'payment_terms.page.empty_title' | translate }}</p>
+    <p class="ls__state-help">{{ 'payment_terms.page.empty_help' | translate }}</p>
   </div>
+
+  <!--
+    What the migration from free text could not read for certain: each party, what it said, and the
+    term it was given. A person confirms it, or opens the party and picks another.
+  -->
+  @if (exceptions().length > 0) {
+    <section listToolbar class="pt-review card" role="region" aria-labelledby="pt-review-title">
+      <h2 id="pt-review-title" class="pt-review__title">
+        {{ 'payment_terms.page.review_title' | translate: { count: exceptions().length } }}
+      </h2>
+      <p class="pt-review__help">{{ 'payment_terms.page.review_help' | translate }}</p>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'payment_terms.page.review_party' | translate }}</th>
+            <th>{{ 'payment_terms.page.review_original' | translate }}</th>
+            <th>{{ 'payment_terms.page.review_assigned' | translate }}</th>
+            <th>{{ 'payment_terms.page.review_reason' | translate }}</th>
+            <th class="text-right">{{ 'common.actions' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of exceptions(); track row.id) {
+            <tr>
+              <td>
+                <a [routerLink]="partyRoute(row)">{{ row.partyName || '—' }}</a>
+                <small class="pt-muted">{{ partyLabel[row.partyType] | translate }}</small>
+              </td>
+              <td>
+                @if (row.originalText) { «{{ row.originalText }}» }
+                @if (row.originalDays !== null) {
+                  <small class="pt-muted">{{ 'payment_terms.page.days_count' | translate: { days: row.originalDays } }}</small>
+                }
+              </td>
+              <td>
+                @if (row.assignedTerm) {
+                  <code>{{ row.assignedTerm.code }}</code> {{ row.assignedTerm.name | vxName: row.assignedTerm.nameTranslations }}
+                } @else {
+                  {{ 'payment_terms.page.company_default' | translate }}
+                }
+              </td>
+              <td>{{ reasonLabel[row.reason] | translate }}</td>
+              <td class="text-right">
+                <button type="button" class="secondary-button" [disabled]="busy()"
+                  *appHasPermission="'payment_terms:manage'" (click)="resolve(row)">
+                  {{ 'payment_terms.page.mark_reviewed' | translate }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  @if (editing(); as current) {
+    <form listCreate class="pt-editor card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <h2 class="pt-editor__title">
+        {{ (current === 'new' ? 'payment_terms.page.new_term' : 'payment_terms.page.edit_term') | translate }}
+      </h2>
+      <div class="pt-editor__grid">
+        <label class="pt-field">
+          <span>{{ 'payment_terms.page.code' | translate }} *</span>
+          <input type="text" formControlName="code" maxlength="20" autocomplete="off" [placeholder]="'payment_terms.page.code_placeholder' | translate" />
+          <small class="pt-field__hint">{{ 'payment_terms.page.code_help' | translate }}</small>
+        </label>
+        <label class="pt-field">
+          <span>{{ 'payment_terms.page.name' | translate }} *</span>
+          <input type="text" formControlName="name" maxlength="100" />
+        </label>
+        <label class="pt-check">
+          <input type="checkbox" formControlName="isDefault" />
+          <span>{{ 'payment_terms.page.is_default' | translate }}</span>
+        </label>
+      </div>
+      <vx-name-translations formControlName="nameTranslations" idPrefix="payment-term-name" />
+
+      <fieldset class="pt-installments">
+        <legend>{{ 'payment_terms.page.installments' | translate }}</legend>
+        <div formArrayName="installments" class="pt-installments__rows">
+          @for (part of installments.controls; track part; let i = $index) {
+            <div class="pt-installment" [formGroupName]="i">
+              <span class="pt-installment__number">{{ i + 1 }}</span>
+              <label class="pt-field">
+                <span>{{ 'payment_terms.page.percentage' | translate }}</span>
+                <input type="number" formControlName="percentage" min="0.01" max="100" step="0.01" inputmode="decimal" />
+              </label>
+              <label class="pt-field">
+                <span>{{ 'payment_terms.page.due_days' | translate }}</span>
+                <input type="number" formControlName="dueDays" min="0" [max]="maxDays" step="1" inputmode="numeric" />
+              </label>
+              <button type="button" class="icon-button" [disabled]="installments.length === 1"
+                [attr.aria-label]="'payment_terms.page.remove_installment' | translate: { number: i + 1 }"
+                (click)="removeInstallment(i)">
+                <lucide-icon [img]="TrashIcon" size="16" aria-hidden="true"></lucide-icon>
+              </button>
+            </div>
+          }
+        </div>
+        <div class="pt-installments__footer">
+          <button type="button" class="secondary-button" [disabled]="installments.length >= maxInstallments" (click)="addInstallment()">
+            {{ 'payment_terms.page.add_installment' | translate }}
+          </button>
+          <span class="pt-total" [class.is-off]="percentageTotal() !== 100" aria-live="polite">
+            {{ 'payment_terms.page.percentage_total' | translate: { total: percentageTotal() } }}
+          </span>
+        </div>
+      </fieldset>
+
+      <fieldset class="pt-discount">
+        <legend>
+          <label class="pt-check">
+            <input type="checkbox" formControlName="hasDiscount" />
+            <span>{{ 'payment_terms.page.early_discount' | translate }}</span>
+          </label>
+        </legend>
+        @if (form.controls.hasDiscount.value) {
+          <div class="pt-editor__grid">
+            <label class="pt-field">
+              <span>{{ 'payment_terms.page.discount_percentage' | translate }}</span>
+              <input type="number" formControlName="discountPercentage" min="0.01" max="99.99" step="0.01" inputmode="decimal" />
+            </label>
+            <label class="pt-field">
+              <span>{{ 'payment_terms.page.discount_days' | translate }}</span>
+              <input type="number" formControlName="discountDays" min="0" step="1" inputmode="numeric" />
+            </label>
+          </div>
+          <small class="pt-field__hint">{{ 'payment_terms.page.discount_help' | translate }}</small>
+        }
+      </fieldset>
+
+      @if (problem(); as key) {
+        <p class="field-error" role="alert">{{ key | translate }}</p>
+      } @else if (form.touched && form.invalid) {
+        <p class="field-error" role="alert">{{ 'payment_terms.page.form_invalid' | translate }}</p>
+      }
+      <div class="pt-editor__actions">
+        <button type="submit" class="primary-button" [disabled]="busy()">{{ 'common.save' | translate }}</button>
+        <button type="button" class="secondary-button" (click)="cancel()">{{ 'common.cancel' | translate }}</button>
+      </div>
+    </form>
+  }
 
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">
       <thead>
         <tr>
-          <th appSortHeader="name">{{ 'masters.payment_terms.name' | translate }}</th>
-          <th appSortHeader="days" class="text-center">{{ 'masters.payment_terms.net_days' | translate }}</th>
-          <th appSortHeader="customerCount" class="text-center">{{ 'masters.payment_terms.customers_on_it' | translate }}</th>
+          <th appSortHeader="code">{{ 'payment_terms.page.code' | translate }}</th>
+          <th appSortHeader="name">{{ 'payment_terms.page.name' | translate }}</th>
+          <th appSortHeader="installments">{{ 'payment_terms.page.installments' | translate }}</th>
+          <th>{{ 'payment_terms.page.early_discount' | translate }}</th>
+          <th appSortHeader="isActive">{{ 'payment_terms.page.status' | translate }}</th>
+          <th class="text-right">{{ 'common.actions' | translate }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (term of table.rows(); track term.name + '|' + term.days) {
-          <tr>
-            <td>{{ term.name || ('masters.payment_terms.unnamed' | translate) }}</td>
-            <td class="text-center">{{ term.days ?? '—' }}</td>
-            <td class="text-center">{{ term.customerCount }}</td>
+        @for (term of table.rows(); track term.id) {
+          <tr [class.is-retired]="!term.isActive">
+            <td><code>{{ term.code }}</code></td>
+            <td>
+              {{ term.name | vxName: term.nameTranslations }}
+              @if (term.isDefault) {
+                <vx-badge tone="info">{{ 'payment_terms.page.default_badge' | translate }}</vx-badge>
+              }
+            </td>
+            <td>
+              @for (part of installmentsOf(term); track $index; let last = $last) {
+                <span class="pt-part">{{ 'payment_terms.page.installment_summary' | translate: { percentage: part.percentage, days: part.dueDays } }}</span>
+                @if (!last) { <span aria-hidden="true"> · </span> }
+              }
+            </td>
+            <td>
+              @if (discountOf(term); as discount) {
+                {{ 'payment_terms.page.discount_summary' | translate: { percentage: discount.percentage, days: discount.withinDays } }}
+              } @else { — }
+            </td>
+            <td>
+              <vx-badge [tone]="term.isActive ? 'ok' : 'neutral'">
+                {{ (term.isActive ? 'payment_terms.page.active' : 'payment_terms.page.retired_badge') | translate }}
+              </vx-badge>
+            </td>
+            <td class="text-right">
+              <span class="row-actions" *appHasPermission="'payment_terms:manage'">
+                <button type="button" class="secondary-button" [disabled]="busy()" (click)="startEdit(term)">
+                  {{ 'payment_terms.page.edit' | translate }}
+                </button>
+                @if (!term.isDefault) {
+                  <button type="button" class="secondary-button" [disabled]="busy()" (click)="toggleActive(term)">
+                    {{ (term.isActive ? 'payment_terms.page.retire' : 'payment_terms.page.reinstate') | translate }}
+                  </button>
+                  <button type="button" class="danger-button" [disabled]="busy()" (click)="remove(term)">
+                    {{ 'payment_terms.page.delete' | translate }}
+                  </button>
+                }
+              </span>
+            </td>
           </tr>
         }
       </tbody>

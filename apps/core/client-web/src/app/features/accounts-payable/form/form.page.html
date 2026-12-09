@@ -134,6 +134,12 @@
         </div>
 
         <div class="form-field">
+          <label for="paymentTermId">{{ 'payment_terms.selector.label' | translate }}</label>
+          <vx-payment-term-select formControlName="paymentTermId" inputId="paymentTermId"
+            emptyMeans="party" [partyTermId]="supplierTermId()" />
+        </div>
+
+        <div class="form-field">
           <label for="dueDate">{{ 'accounts_payable.form.due_date' | translate }}@if (confidenceOf('dueDate'); as c) {<span class="ai-badge" [title]="'ai.photo.suggested_hint' | translate">{{ 'ai.photo.suggested_badge' | translate: { confidence: (c | vxPercent) } }}</span>}</label>
           <vx-date-field inputId="dueDate" formControlName="dueDate" />
         </div>
@@ -188,7 +194,7 @@
           <span></span>
         </div>
 
-        @for (line of lines.controls; track $index; let i = $index) {
+        @for (line of lines.controls; track line; let i = $index) {
           <div class="line-grid" [formGroupName]="i">
             <input
               type="text"
@@ -228,7 +234,7 @@
             </select>
             </div>
             }
-            <span class="text-right line-total">{{ lineTotal(i) | vxNumber:'1.2-2' }}</span>
+            <span class="text-right line-total">{{ lineTotal(i) | vxNumber:amountFormat() }}</span>
             <button
               type="button"
               (click)="removeLine(i)"
@@ -329,16 +335,16 @@
       <div class="card-body">
         <dl class="totals">
           <dt>{{ 'accounts_payable.form.subtotal' | translate }}</dt>
-          <dd>{{ totals().subtotal | vxNumber:'1.2-2' }}</dd>
+          <dd>{{ totals().subtotal | vxNumber:amountFormat() }}</dd>
           <dt>{{ 'accounts_payable.form.taxes' | translate }}</dt>
-          <dd>{{ totals().taxAmount | vxNumber:'1.2-2' }}</dd>
+          <dd>{{ totals().taxAmount | vxNumber:amountFormat() }}</dd>
           <dt class="strong">{{ 'accounts_payable.form.document_total' | translate }}</dt>
-          <dd class="strong">{{ totals().total | vxNumber:'1.2-2' }}</dd>
+          <dd class="strong">{{ totals().total | vxNumber:amountFormat() }}</dd>
           @if (withholdingApplies()) {
             <dt>{{ 'accounts_payable.form.withholdings' | translate }}</dt>
-            <dd>−{{ totals().withheld | vxNumber:'1.2-2' }}</dd>
+            <dd>−{{ totals().withheld | vxNumber:amountFormat() }}</dd>
             <dt class="strong">{{ 'accounts_payable.form.net_payable' | translate }}</dt>
-            <dd class="strong">{{ totals().payable | vxNumber:'1.2-2' }}</dd>
+            <dd class="strong">{{ totals().payable | vxNumber:amountFormat() }}</dd>
           }
         </dl>
       </div>

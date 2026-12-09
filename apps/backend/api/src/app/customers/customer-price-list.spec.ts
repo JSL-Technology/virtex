@@ -15,7 +15,7 @@ describe('CustomersService: who may assign a price list', () => {
     };
     // The list is the tenant's: the ownership check counts one row.
     const dataSource = { manager: { query: jest.fn(async () => [{ n: 1 }]) } };
-    const service = new CustomersService(repository as never, dataSource as never, {} as never, {} as never, {} as never);
+    const service = new CustomersService(repository as never, dataSource as never, {} as never, {} as never, {} as never, {} as never);
     return { service, repository };
   };
 

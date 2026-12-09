@@ -1,3 +1,5 @@
+import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
@@ -59,17 +61,18 @@ describeWithDb('quotations and agreements', () => {
       entities: [`${__dirname}/../**/*.entity.{js,ts}`],
     });
     await dataSource.initialize();
-    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource);
-    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts);
-    rfqs = new RfqsService(dataSource, orders, requisitions);
-    agreements = new PurchaseAgreementsService(dataSource, orders);
+    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource, numberSeriesFor(dataSource));
+    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, numberSeriesFor(dataSource), taxCalculationFor());
+    rfqs = new RfqsService(dataSource, orders, requisitions, numberSeriesFor(dataSource), taxCalculationFor());
+    agreements = new PurchaseAgreementsService(dataSource, orders, numberSeriesFor(dataSource), taxCalculationFor());
   });
 
   afterAll(async () => dataSource?.destroy());
 
+  // A Dominican company: a quote's 18 % is checked against the rates in force there (ARQ-05).
   beforeEach(async () => {
     const org = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({ legalName: `CQ ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timezone: 'America/Santo_Domingo' }),
+      dataSource.getRepository(Organization).create({ legalName: `CQ ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timezone: 'America/Santo_Domingo', country: 'DO' }),
     );
     organizationId = org.id;
     const make = async (name: string) =>
@@ -179,6 +182,31 @@ describeWithDb('quotations and agreements', () => {
       await expect(
         orders.update(order.id, { lines: [{ description: 'Resma A4', quantity: 10, unitPrice: 999 }] }, organizationId),
       ).rejects.toMatchObject({ messageKey: 'procurement.order_terms_from_source_document' });
+    });
+
+    it('converts the requisition once when an award and a direct order race for it — no deadlock', async () => {
+      const { rfq, requisition } = await sentRfq();
+      const [paper, toner] = rfq.lines;
+      const quote = await rfqs.recordQuote(rfq.id, { supplierId: supplierA, validUntil: iso(30), lines: [{ rfqLineId: paper.id, unitPrice: 240 }, { rfqLineId: toner.id, unitPrice: 3_400 }] }, organizationId);
+
+      // Both paths lock the requisition and the number sequence. In opposite orders they could
+      // deadlock (Postgres would abort one with «deadlock detected»); in one order, one waits.
+      for (let round = 0; round < 3; round++) {
+        const outcomes = await Promise.allSettled([
+          rfqs.award(rfq.id, { quoteId: quote.id }, organizationId, APPROVER),
+          orders.createFromRequisition(requisition.id, supplierB, organizationId, APPROVER),
+        ]);
+        if (round > 0) {
+          expect(outcomes.every((o) => o.status === 'rejected')).toBe(true);
+        } else {
+          expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+        }
+        for (const o of outcomes) {
+          if (o.status === 'rejected') expect(String((o.reason as Error)?.message)).not.toMatch(/deadlock/i);
+        }
+      }
+      expect(await dataSource.getRepository(PurchaseOrder).countBy({ organizationId, requisitionId: requisition.id })).toBe(1);
+      expect((await requisitions.findOne(requisition.id, organizationId)).status).toBe(PurchaseRequisitionStatus.CONVERTED_TO_PO);
     });
 
     it('awards a dearer quotation only with a reason, and never an expired one or a blocked supplier', async () => {

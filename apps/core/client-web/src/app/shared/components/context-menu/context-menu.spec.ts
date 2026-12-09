@@ -173,7 +173,7 @@ describe('ContextMenuComponent (overlay rendering)', () => {
   it('hides an item the user lacks permission for', async () => {
     TestBed.configureTestingModule({
       imports: [HostApp],
-      providers: [{ provide: AuthService, useValue: { hasPermissions: (perms: string[]) => !perms.includes('secret') } }],
+      providers: [{ provide: AuthService, useValue: { hasPermissions: (perms: string[]) => !perms.includes('payroll:approve') } }],
     });
     const fixture = TestBed.createComponent(HostApp);
     fixture.detectChanges();
@@ -182,7 +182,7 @@ describe('ContextMenuComponent (overlay rendering)', () => {
     const event = new MouseEvent('contextmenu', { clientX: 10, clientY: 10 });
     service.open(event, [{ id: 's', items: [
       { id: 'a', label: 'Alpha' },
-      { id: 'b', label: 'Beta', permission: 'secret' },
+      { id: 'b', label: 'Beta', permission: 'payroll:approve' },
     ] }], { kind: 'row', selection: [], event });
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();

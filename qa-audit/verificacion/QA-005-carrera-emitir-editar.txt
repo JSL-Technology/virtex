@@ -1,0 +1,22 @@
+# Carrera emitir/editar el mismo borrador de factura (8 rondas, API real)
+## ANTES (sin bloqueo en updateDraft)
+ANTES ronda 1: issue=200 edit=200 → estado final=Pending total=5900 asiento=118.00 NCF=B0200000002  ← CORRUPTA: el documento ya no dice lo que se contabilizó
+ANTES ronda 2: issue=200 edit=200 → estado final=Pending total=5900 asiento=118.00 NCF=B0200000003  ← CORRUPTA: el documento ya no dice lo que se contabilizó
+ANTES ronda 3: issue=200 edit=200 → estado final=Pending total=5900 asiento=118.00 NCF=B0200000004  ← CORRUPTA: el documento ya no dice lo que se contabilizó
+ANTES ronda 4: issue=200 edit=200 → estado final=Pending total=5900 asiento=118.00 NCF=B0200000005  ← CORRUPTA: el documento ya no dice lo que se contabilizó
+ANTES ronda 5: issue=200 edit=200 → estado final=Pending total=5900 asiento=118.00 NCF=B0200000006  ← CORRUPTA: el documento ya no dice lo que se contabilizó
+ANTES ronda 6: issue=200 edit=200 → estado final=Pending total=5900 asiento=118.00 NCF=B0200000007  ← CORRUPTA: el documento ya no dice lo que se contabilizó
+ANTES ronda 7: issue=200 edit=200 → estado final=Pending total=5900 asiento=118.00 NCF=B0200000008  ← CORRUPTA: el documento ya no dice lo que se contabilizó
+ANTES ronda 8: issue=200 edit=200 → estado final=Pending total=5900 asiento=118.00 NCF=B0200000009  ← CORRUPTA: el documento ya no dice lo que se contabilizó
+ANTES: 8/8 facturas corruptas
+
+## DESPUÉS (lockRow sin relaciones eager)
+DESPUÉS ronda 1: issue=200 edit=409 (invoices.only_draft_can_edited_issued_document) → estado final=Pending total=118 asiento=118.00 NCF=B0200000027
+DESPUÉS ronda 2: issue=200 edit=409 (invoices.only_draft_can_edited_issued_document) → estado final=Pending total=118 asiento=118.00 NCF=B0200000028
+DESPUÉS ronda 3: issue=200 edit=409 (invoices.only_draft_can_edited_issued_document) → estado final=Pending total=118 asiento=118.00 NCF=B0200000029
+DESPUÉS ronda 4: issue=200 edit=409 (invoices.only_draft_can_edited_issued_document) → estado final=Pending total=118 asiento=118.00 NCF=B0200000030
+DESPUÉS ronda 5: issue=200 edit=409 (invoices.only_draft_can_edited_issued_document) → estado final=Pending total=118 asiento=118.00 NCF=B0200000031
+DESPUÉS ronda 6: issue=200 edit=409 (invoices.only_draft_can_edited_issued_document) → estado final=Pending total=118 asiento=118.00 NCF=B0200000032
+DESPUÉS ronda 7: issue=200 edit=409 (invoices.only_draft_can_edited_issued_document) → estado final=Pending total=118 asiento=118.00 NCF=B0200000033
+DESPUÉS ronda 8: issue=200 edit=409 (invoices.only_draft_can_edited_issued_document) → estado final=Pending total=118 asiento=118.00 NCF=B0200000034
+DESPUÉS: 0/8 facturas corruptas

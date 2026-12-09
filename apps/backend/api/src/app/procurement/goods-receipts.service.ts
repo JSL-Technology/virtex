@@ -7,7 +7,7 @@ import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.en
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
 import { CreateGoodsReceiptDto, GoodsReceiptQueryDto, ReturnGoodsDto, VoidGoodsReceiptDto } from './dto/goods-receipt.dto';
 import { PurchaseReturn, PurchaseReturnLine } from './entities/purchase-return.entity';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
@@ -99,6 +99,8 @@ export class GoodsReceiptsService {
     private readonly dataSource: DataSource,
     private readonly orders: PurchaseOrdersService,
     private readonly inventory: GoodsReceiptPort,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -367,7 +369,7 @@ export class GoodsReceiptsService {
       }
 
       const date = dto.date ? dto.date.slice(0, 10) : await organizationToday(manager, organizationId);
-      const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_RETURN, 'DEV', Number(date.slice(0, 4)));
+      const number = await this.numberSeries.allocate(manager, organizationId, 'PURCHASE_RETURN', { year: Number(date.slice(0, 4)) });
       const journalEntryId = await this.inventory.returnGoods(
         manager,
         organizationId,

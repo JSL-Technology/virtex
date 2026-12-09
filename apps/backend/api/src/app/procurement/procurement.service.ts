@@ -10,14 +10,16 @@ import { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.
 import { UpdatePurchaseRequisitionDto } from './dto/update-purchase-requisition.dto';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { Page, resolvePaging, toPage } from '../common/pagination';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount, toCents } from '../common/money';
-import { canTransition } from '@virtex/shared/types';
+import { canTransition, isEditable } from '@virtex/shared/types';
 import { REQUISITION_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from '../workflows/events/approval.events';
 import { PERMISSIONS } from '../shared/permissions';
+import { assertExpectedVersion } from '../shared/concurrency/expected-version';
+import { lockRow } from '../shared/concurrency/row-lock';
 
 /**
  * Purchase requisitions: somebody in the business asking to buy something.
@@ -42,6 +44,8 @@ export class ProcurementService {
     @InjectRepository(PurchaseRequisition)
     private readonly requisitionRepository: Repository<PurchaseRequisition>,
     private readonly dataSource: DataSource,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
     /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
     @Optional() private readonly events?: EventEmitter2,
   ) {}
@@ -138,8 +142,9 @@ export class ProcurementService {
     organizationId: string,
   ): Promise<PurchaseRequisition> {
     return this.dataSource.transaction(async (manager) => {
-      const requisition = await this.findOneWithManager(manager, id, organizationId);
-      if (requisition.status !== PurchaseRequisitionStatus.DRAFT) {
+      const requisition = await this.lockAndLoad(manager, id, organizationId);
+      // What may be edited is declared on the lifecycle, the rule the screen reads too.
+      if (!isEditable(REQUISITION_LIFECYCLE, requisition.status)) {
         throw new BadRequestError('procurement.requisition_not_editable', {
           status: requisition.status,
         });
@@ -158,17 +163,19 @@ export class ProcurementService {
 
   /** Send it for approval. */
   async submit(id: string, organizationId: string): Promise<PurchaseRequisition> {
-    const requisition = await this.transition(id, organizationId, PurchaseRequisitionStatus.PENDING_APPROVAL);
+    const requisition = await this.transition(id, organizationId, PurchaseRequisitionStatus.PENDING_APPROVAL, {});
     this.announce(requisition, 'REQUESTED');
     return requisition;
   }
 
+  /** `expectedVersion`: the version the approver read; refused if it has changed since (QA-003). */
   async approve(
     id: string,
     organizationId: string,
     actorUserId: string,
+    expectedVersion?: number,
   ): Promise<PurchaseRequisition> {
-    const approved = await this.transition(id, organizationId, PurchaseRequisitionStatus.APPROVED, async (requisition, manager) => {
+    const approved = await this.transition(id, organizationId, PurchaseRequisitionStatus.APPROVED, { expectedVersion }, async (requisition, manager) => {
       // Never your own (QA A-11, as for orders in M-08): a requester approving their own request is
       // no control at all. A one-person company has nobody else to ask, so the rule applies only
       // while the organization has another member.
@@ -194,8 +201,9 @@ export class ProcurementService {
     organizationId: string,
     actorUserId: string,
     reason: string,
+    expectedVersion?: number,
   ): Promise<PurchaseRequisition> {
-    const rejected = await this.transition(id, organizationId, PurchaseRequisitionStatus.REJECTED, (requisition) => {
+    const rejected = await this.transition(id, organizationId, PurchaseRequisitionStatus.REJECTED, { expectedVersion }, (requisition) => {
       requisition.decidedByUserId = actorUserId;
       requisition.decidedAt = new Date();
       requisition.rejectionReason = reason;
@@ -206,7 +214,7 @@ export class ProcurementService {
 
   /** Send a rejected or in-review requisition back to its author to change. */
   reopen(id: string, organizationId: string): Promise<PurchaseRequisition> {
-    return this.transition(id, organizationId, PurchaseRequisitionStatus.DRAFT, (requisition) => {
+    return this.transition(id, organizationId, PurchaseRequisitionStatus.DRAFT, {}, (requisition) => {
       requisition.decidedByUserId = null;
       requisition.decidedAt = null;
     });
@@ -216,7 +224,7 @@ export class ProcurementService {
     const requisition = await this.findOne(id, organizationId);
     // Only a draft disappears. Once it has been through an approver it is part of the record of
     // what the business decided, and deleting it erases their decision along with it.
-    if (requisition.status !== PurchaseRequisitionStatus.DRAFT) {
+    if (!isEditable(REQUISITION_LIFECYCLE, requisition.status)) {
       throw new BadRequestError('procurement.requisition_status_cannot_deleted_part_record', {
         status: requisition.status,
       });
@@ -226,6 +234,16 @@ export class ProcurementService {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
+  /**
+   * Lock a requisition that is about to become an order, and refuse now — before the order is
+   * created — if it cannot become one. Call `markConverted` in the same transaction afterwards.
+   */
+  async claimForConversion(manager: EntityManager, requisitionId: string, organizationId: string): Promise<PurchaseRequisition> {
+    const requisition = await this.lockAndLoad(manager, requisitionId, organizationId);
+    this.assertTransition(requisition.status, PurchaseRequisitionStatus.CONVERTED_TO_PO);
+    return requisition;
+  }
+
   /** Used by the orders service when a requisition becomes an order. */
   async markConverted(
     manager: EntityManager,
@@ -233,7 +251,7 @@ export class ProcurementService {
     organizationId: string,
     purchaseOrderId: string,
   ): Promise<void> {
-    const requisition = await this.findOneWithManager(manager, requisitionId, organizationId);
+    const requisition = await this.lockAndLoad(manager, requisitionId, organizationId);
     this.assertTransition(requisition.status, PurchaseRequisitionStatus.CONVERTED_TO_PO);
     requisition.status = PurchaseRequisitionStatus.CONVERTED_TO_PO;
     requisition.purchaseOrderId = purchaseOrderId;
@@ -244,10 +262,12 @@ export class ProcurementService {
     id: string,
     organizationId: string,
     to: PurchaseRequisitionStatus,
+    options: { expectedVersion?: number },
     mutate?: (requisition: PurchaseRequisition, manager: EntityManager) => void | Promise<void>,
   ): Promise<PurchaseRequisition> {
     return this.dataSource.transaction(async (manager) => {
-      const requisition = await this.findOneWithManager(manager, id, organizationId);
+      const requisition = await this.lockAndLoad(manager, id, organizationId);
+      assertExpectedVersion(requisition, options.expectedVersion, { number: requisition.number });
       this.assertTransition(requisition.status, to);
       // The rule is checked against the state BEFORE it changes, so a refused approval leaves the
       // requisition exactly where it was.
@@ -269,6 +289,14 @@ export class ProcurementService {
     if (!canTransition(REQUISITION_LIFECYCLE, from, to)) {
       throw new BadRequestError('procurement.requisition_cannot_move_from_from', { from, to });
     }
+  }
+
+  /** The requisition, its row locked for a change that depends on what it says now (`lockRow`). */
+  private async lockAndLoad(manager: EntityManager, id: string, organizationId: string): Promise<PurchaseRequisition> {
+    if (!(await lockRow(manager, PurchaseRequisition, { id, organizationId }))) {
+      throw new NotFoundError('procurement.requisition_not_found', { id });
+    }
+    return this.findOneWithManager(manager, id, organizationId);
   }
 
   private async findOneWithManager(
@@ -330,12 +358,6 @@ export class ProcurementService {
     // The year of the company's own today: on the evening of 31 December west of Greenwich the
     // server's clock is already in the new year.
     const today = await organizationToday(manager, organizationId);
-    return allocateDocumentNumber(
-      manager,
-      organizationId,
-      DOCUMENT_SEQUENCE_SCOPE.PURCHASE_REQUISITION,
-      'REQ',
-      Number(today.slice(0, 4)),
-    );
+    return this.numberSeries.allocate(manager, organizationId, 'PURCHASE_REQUISITION', { year: Number(today.slice(0, 4)) });
   }
 }

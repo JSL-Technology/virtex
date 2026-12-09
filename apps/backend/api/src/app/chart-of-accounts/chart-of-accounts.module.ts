@@ -18,6 +18,7 @@ import { AccountJobsProcessor } from './account-jobs.processor';
 import { WebsocketsModule } from '../websockets/websockets.module';
 import { AccountHierarchyVersion } from './entities/account-hierarchy-version.entity';
 import { AccountBalancesService } from './account-balances.service';
+import { AccountStructureProvisioning, CountryChartProvisioning } from './provisioning/chart-of-accounts.provisioning';
 
 @Module({
   imports: [
@@ -30,10 +31,11 @@ import { AccountBalancesService } from './account-balances.service';
       AccountHierarchyVersion,
     ]),
     BullModule.registerQueue({ name: 'account-jobs' }),
-    forwardRef(() => AuditModule),
+    AuditModule,
     // JournalQueryService (from JournalEntriesModule) replaces the direct JournalEntryLine
-    // repository that used to live here. The forwardRef is symmetric: JournalEntries already
-    // imports ChartOfAccounts via forwardRef for account-id resolution during posting.
+    // repository that used to live here. JournalEntries imports ChartOfAccounts back for
+    // account-id resolution during posting: the one cycle inside Accounting, so this side keeps
+    // the `forwardRef` (checked against `verify:boot`; ADR-0035).
     forwardRef(() => JournalEntriesModule),
     WebsocketsModule,
   ],
@@ -52,6 +54,10 @@ import { AccountBalancesService } from './account-balances.service';
     AccountJobsProcessor,
     // «Exportar» in the chart of accounts (QA A-13).
     ChartOfAccountsDataTransferProvider,
+    // The chart's share of setting up a company: its code structure and its opening chart
+    // (contracts/tenant-provisioning).
+    AccountStructureProvisioning,
+    CountryChartProvisioning,
   ],
   exports: [ChartOfAccountsService, AccountBalancesService, AccountSegmentsService],
 })

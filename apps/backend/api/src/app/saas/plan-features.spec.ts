@@ -5,7 +5,10 @@ import { SAAS_FEATURE_KEYS } from '@virtex/shared/types';
 import { SAAS_PLANS } from './saas.config';
 import { SaasService } from './saas.service';
 import { FeatureFlagGuard, FEATURE_FLAG_KEY } from './guards/feature-flag.guard';
-import { PlanFeaturesInterceptor } from '../auth/plan-features.interceptor';
+import { SessionCompositionInterceptor } from '../auth/session-composition.interceptor';
+import { SessionContributorRegistry } from '../contracts/session/session-contributor.contract';
+import { PlanFeaturesSessionContributor } from './plan-features.session-contributor';
+import { CompanyAccessSessionContributor } from '../control-plane/session/company-access.session-contributor';
 import { UserResponseDto } from '../auth/dto/user-response.dto';
 import type { EntitlementsPort } from './contracts/entitlements.contract';
 import type { ProductEntitlementsReader } from '../control-plane/subscriptions/product-entitlements.reader';
@@ -71,6 +74,16 @@ describe('plan features', () => {
   });
 
   describe('the session', () => {
+    /**
+     * The application's composition: Identity finds the companies, Subscriptions says the plan's
+     * features, the control plane says the products and availability (ARQ-07).
+     */
+    const composed = (entitlements: EntitlementsPort, productReader: ProductEntitlementsReader, placementReader: CompanyPlacementReader) => {
+      const registry = new SessionContributorRegistry();
+      new PlanFeaturesSessionContributor(entitlements, registry).onModuleInit();
+      new CompanyAccessSessionContributor(productReader, placementReader, registry).onModuleInit();
+      return new SessionCompositionInterceptor(registry);
+    };
     const context = { getType: () => 'http' } as unknown as ExecutionContext;
     const handler = (body: unknown): CallHandler => ({ handle: () => of(body) });
     const user = (organizationId: string) =>
@@ -99,7 +112,7 @@ describe('plan features', () => {
 
     it('every serialised user’s company carries its plan’s features, one lookup per company', async () => {
       const entitlements = { features: jest.fn(async (id: string) => (id === 'pro' ? ['ai_assistant'] : [])) };
-      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort, products, placements);
+      const interceptor = composed(entitlements as unknown as EntitlementsPort, products, placements);
       const body = { data: [user('pro'), user('pro'), user('starter')] };
 
       const out = (await lastValueFrom(interceptor.intercept(context, handler(body)))) as typeof body;
@@ -110,7 +123,7 @@ describe('plan features', () => {
 
     it('and the products it works under, each with whether it is in service — what the product guard decides with', async () => {
       const entitlements = { features: jest.fn(async () => []) };
-      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort, products, placements);
+      const interceptor = composed(entitlements as unknown as EntitlementsPort, products, placements);
       const out = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('pro') })))) as { user: UserResponseDto };
       expect(JSON.parse(JSON.stringify(out.user)).organization.products).toEqual([
         { code: 'erp', inService: true },
@@ -138,7 +151,7 @@ describe('plan features', () => {
 
     it('serialised: the field survives `excludeExtraneousValues`', async () => {
       const entitlements = { features: jest.fn(async () => ['ai_vision']) };
-      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort, products, placements);
+      const interceptor = composed(entitlements as unknown as EntitlementsPort, products, placements);
       const out = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('org-1') })))) as { user: UserResponseDto };
       expect(JSON.parse(JSON.stringify(out.user)).organization.features).toEqual(['ai_vision']);
     });
@@ -147,7 +160,7 @@ describe('plan features', () => {
       const entitlements = { features: jest.fn(async () => Promise.reject(new Error('redis down'))) };
       const failing = { entitlementsOf: jest.fn(async () => Promise.reject(new Error('redis down'))) } as unknown as ProductEntitlementsReader;
       const failingPlacements = { availabilityOf: jest.fn(async () => Promise.reject(new Error('redis down'))) } as unknown as CompanyPlacementReader;
-      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort, failing, failingPlacements);
+      const interceptor = composed(entitlements as unknown as EntitlementsPort, failing, failingPlacements);
       const out = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('org-1') })))) as { user: UserResponseDto };
       expect(out.user.organization?.features).toEqual([]);
       // And offers no product: the API decides every request anyway.
@@ -156,9 +169,21 @@ describe('plan features', () => {
       expect(out.user.organization?.availability).toBeUndefined();
     });
 
+    it('a contributor failing as a whole costs only its own facts: the session is still served', async () => {
+      const entitlements = { features: jest.fn(async () => ['ai_vision']) };
+      const registry = new SessionContributorRegistry();
+      new PlanFeaturesSessionContributor(entitlements as unknown as EntitlementsPort, registry).onModuleInit();
+      registry.register({ contributorName: 'broken', contribute: async () => Promise.reject(new Error('boom')) });
+      const out = (await lastValueFrom(new SessionCompositionInterceptor(registry).intercept(context, handler({ user: user('org-1') })))) as {
+        user: UserResponseDto;
+      };
+      expect(out.user.organization?.features).toEqual(['ai_vision']);
+      expect(out.user.organization?.products).toBeUndefined();
+    });
+
     it('and whether the company can be served at all, with the reason its routes would answer with', async () => {
       const entitlements = { features: jest.fn(async () => []) };
-      const interceptor = new PlanFeaturesInterceptor(entitlements as unknown as EntitlementsPort, products, placements);
+      const interceptor = composed(entitlements as unknown as EntitlementsPort, products, placements);
       const served = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('pro') })))) as { user: UserResponseDto };
       expect(JSON.parse(JSON.stringify(served.user)).organization.availability).toEqual({ available: true });
       const frozen = (await lastValueFrom(interceptor.intercept(context, handler({ user: user('moving') })))) as { user: UserResponseDto };

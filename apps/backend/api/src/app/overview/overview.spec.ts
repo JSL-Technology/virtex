@@ -152,7 +152,7 @@ describeWithDb('overview', () => {
     it('leaves out the provisioning noise that would otherwise be the whole feed', async () => {
       // A new tenant writes a hundred of these before anybody does any business.
       await audit('accounting_periods', ActionType.CREATE, { name: 'Enero 2026' });
-      await audit('document_sequences', ActionType.CREATE, { prefix: 'FAC' });
+      await audit('number_series', ActionType.CREATE, { prefix: 'FAC' });
       await audit('ledgers', ActionType.CREATE, { name: 'Principal' });
 
       expect(await overview.activity(organizationId, ALL)).toEqual([]);

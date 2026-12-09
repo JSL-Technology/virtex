@@ -1,3 +1,4 @@
+import { IsRate } from '../../shared/validation/is-rate.decorator';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -19,6 +20,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PurchaseOrderStatus } from '../entities/purchase-order.entity';
+import { ExpectedVersionDto } from '../../shared/concurrency/expected-version.dto';
 
 export class PurchaseOrderLineDto {
   @IsUUID()
@@ -39,10 +41,16 @@ export class PurchaseOrderLineDto {
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   unitPrice: number;
 
+  /**
+   * The tax of the company's catalogue the line bears (ARQ-05). The rate is then the catalogue's;
+   * a `taxRate` sent with it must agree.
+   */
+  @IsUUID()
+  @IsOptional()
+  taxId?: string;
+
   /** A fraction, not a percentage: 0.18, never 18. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  @IsRate('tax')
   @IsOptional()
   taxRate?: number;
 
@@ -193,7 +201,25 @@ export class ReceivePurchaseOrderDto {
   notes?: string;
 }
 
-export class RejectDto {
+/** An approval, taken on the version of the document the approver read (QA-003). */
+export class ApproveDto extends ExpectedVersionDto {}
+
+/** Why: closing or cancelling a document records its reason. */
+export class ReasonDto {
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(3, { message: 'validation.constraints.min_length|{"min":3}' })
+  @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
+  reason: string;
+}
+
+/**
+ * A rejection: its reason, and the version of the document the rejecter read (QA-003).
+ * The version rule lives in `ExpectedVersionDto`; the reason rule is repeated from `ReasonDto`
+ * because a class extends one parent, and the two must not drift — `purchase-order.dto.spec`
+ * checks they validate the same.
+ */
+export class RejectDto extends ExpectedVersionDto {
   @IsString()
   @IsNotEmpty()
   @MinLength(3, { message: 'validation.constraints.min_length|{"min":3}' })

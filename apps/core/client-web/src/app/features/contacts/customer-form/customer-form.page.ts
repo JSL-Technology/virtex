@@ -1,3 +1,5 @@
+import { PERMISSIONS } from '@virtex/shared/types';
+import { VxPaymentTermSelectComponent } from '../../../shared/components/payment-term-select';
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, input, effect, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -24,7 +26,7 @@ import { PriceList } from '../../../core/models/price-list.model';
 
 @Component({
   selector: 'app-customer-form-page',
-  imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y],
+  imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, VxPaymentTermSelectComponent],
   templateUrl: './customer-form.page.html',
   styleUrls: ['./customer-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,8 +86,8 @@ export class CustomerFormPage implements OnInit {
    * only by whoever may edit them: assigning the wholesale list is a discount decision, and the
    * server refuses it without `price_lists:edit` too.
    */
-  protected readonly canViewPriceLists = this.auth.hasPermissions(['price_lists:view']);
-  protected readonly canAssignPriceList = this.auth.hasPermissions(['price_lists:edit']);
+  protected readonly canViewPriceLists = this.auth.hasPermissions([PERMISSIONS.PRICE_LISTS_VIEW]);
+  protected readonly canAssignPriceList = this.auth.hasPermissions([PERMISSIONS.PRICE_LISTS_EDIT]);
   protected readonly priceLists = signal<Pick<PriceList, 'id' | 'name' | 'currency' | 'status' | 'isDefault'>[]>([]);
 
   /**
@@ -163,8 +165,7 @@ export class CustomerFormPage implements OnInit {
       //  Los términos de pago: uno para imprimir, otro para calcular. El campo de texto existía en
       //  la base de datos desde el principio y nadie lo leía —una cadena no se le suma a una
       //  fecha—, así que toda factura nacía venciendo el mismo día en que se emitía.
-      paymentTerms: [''],
-      paymentTermDays: [null as number | null],
+      paymentTermId: [null as string | null],
       priceListId: [{ value: '', disabled: !this.canAssignPriceList }],
       //  Si los recordatorios automáticos de la empresa le llegan. Un organismo público que paga en
       //  su calendario, o una cuenta que lleva una persona: se le saca del calendario y se le
@@ -279,8 +280,7 @@ export class CustomerFormPage implements OnInit {
           stateOrProvince: 'contacts.customer_form.state_province',
           postalCode: 'contacts.customer_form.postal_code',
           country: 'contacts.customer_form.country',
-          paymentTerms: 'contacts.customer_form.payment_terms',
-          paymentTermDays: 'contacts.customer_form.credit_days',
+          paymentTermId: 'payment_terms.selector.label',
         }),
       );
       return;
@@ -303,12 +303,8 @@ export class CustomerFormPage implements OnInit {
         taxpayerType: taxpayerType || null,
         // Sent only by whoever may assign it; otherwise the field is not part of the request at all.
         ...(this.canAssignPriceList ? { priceListId: priceListId || null } : {}),
-        //  Vacío no es cero: cero significa «al contado» y vacío «usa el valor por defecto de la
-        //  organización». El `<input type="number">` entrega cadena vacía para ambos.
-        paymentTermDays:
-          rest.paymentTermDays === '' || rest.paymentTermDays === null
-            ? null
-            : Number(rest.paymentTermDays),
+        //  Vacío no es «al contado»: es «la condición predeterminada de la empresa» (ARQ-11).
+        paymentTermId: rest.paymentTermId || null,
       },
       //  Al crear, un campo en blanco no se envía; al editar se envía `null` para poder vaciarlo.
       //  Mandar `""` era lo que hacía imposible dar de alta un cliente (QA C-04): la API lo leía

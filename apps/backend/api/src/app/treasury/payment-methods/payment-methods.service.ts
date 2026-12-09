@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { PaymentMethod } from '../entities/payment-method.entity';
 import { CreatePaymentMethodDto, UpdatePaymentMethodDto } from '../dto/payment-method.dto';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
-import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../../organizations/contracts/tenant-country.resolver';
 import { marketFor } from '../../markets';
 import { translationsAfterEdit } from '../../organizations/contracts/books-language.contract';
 

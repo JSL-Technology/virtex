@@ -1,0 +1,222 @@
+import { DataSource } from 'typeorm';
+import { Organization } from '../../organizations/entities/organization.entity';
+import { NumberSeries } from './entities/number-series.entity';
+import { NumberSeriesCounter } from './entities/number-series-counter.entity';
+import { NumberSeriesService } from './number-series.service';
+import { numberSeriesFor } from './number-series.testing';
+
+/**
+ * The one numbering mechanism every document goes through (ARQ-04).
+ *
+ * What it owes the books: consecutive numbers with no holes and no repeats under any interleaving,
+ * a number given back when the document that took it is rolled back, each company and each journal
+ * counting on its own, and a configuration that can be changed without ever reissuing a number.
+ */
+const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
+const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
+
+describeWithDb('NumberSeriesService', () => {
+  jest.setTimeout(120_000);
+
+  let dataSource: DataSource;
+  let series: NumberSeriesService;
+  let organizationId: string;
+
+  const newOrganization = async (booksLanguage: 'es' | 'en' | 'pt' = 'es'): Promise<string> => {
+    const repo = dataSource.getRepository(Organization);
+    const org = await repo.save(
+      repo.create({
+        legalName: `Numbering ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        timezone: 'America/Santo_Domingo',
+        booksLanguage,
+      } as Partial<Organization>),
+    );
+    return org.id;
+  };
+
+  const allocate = (...args: Parameters<NumberSeriesService['allocate']> extends [unknown, ...infer R] ? R : never) =>
+    dataSource.transaction((manager) => series.allocate(manager, ...args));
+
+  beforeAll(async () => {
+    dataSource = new DataSource({
+      type: 'postgres',
+      host: process.env['DB_HOST'],
+      port: Number(process.env['DB_PORT'] ?? 5432),
+      username: process.env['DB_USERNAME'],
+      password: process.env['DB_PASSWORD'] || undefined,
+      database: process.env['DB_NAME'],
+      synchronize: false,
+      logging: false,
+      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
+    });
+    await dataSource.initialize();
+    series = numberSeriesFor(dataSource);
+  });
+
+  afterAll(async () => {
+    await dataSource?.destroy();
+  });
+
+  beforeEach(async () => {
+    organizationId = await newOrganization();
+  });
+
+  describe('the formats documents already carried', () => {
+    it('numbers sales documents with the books language prefix and eight digits, never restarting', async () => {
+      const english = await newOrganization('en');
+      await dataSource.transaction((manager) => series.provision(manager, english, 'en'));
+
+      expect(await allocate(english, 'CUSTOMER_INVOICE', { year: 2026 })).toBe('INV-00000001');
+      expect(await allocate(english, 'CUSTOMER_INVOICE', { year: 2027 })).toBe('INV-00000002');
+      expect(await allocate(english, 'QUOTE')).toBe('QT-00000001');
+    });
+
+    it('numbers the other documents per year, as PREFIX-YEAR-000001, and restarts each year', async () => {
+      expect(await allocate(organizationId, 'PURCHASE_ORDER', { year: 2026 })).toBe('PO-2026-000001');
+      expect(await allocate(organizationId, 'PURCHASE_ORDER', { year: 2026 })).toBe('PO-2026-000002');
+      expect(await allocate(organizationId, 'PURCHASE_ORDER', { year: 2027 })).toBe('PO-2027-000001');
+      // The earlier year keeps its own count: a late document of 2026 continues it.
+      expect(await allocate(organizationId, 'PURCHASE_ORDER', { year: 2026 })).toBe('PO-2026-000003');
+    });
+
+    it("numbers each journal on its own, with the journal's code", async () => {
+      const sales = { id: '6f1c3a52-0000-4000-8000-000000000001', label: 'VEN' };
+      const general = { id: '6f1c3a52-0000-4000-8000-000000000002', label: 'GEN' };
+
+      expect(await allocate(organizationId, 'JOURNAL_ENTRY', { year: 2026, scope: sales })).toBe('VEN-2026-000001');
+      expect(await allocate(organizationId, 'JOURNAL_ENTRY', { year: 2026, scope: general })).toBe('GEN-2026-000001');
+      expect(await allocate(organizationId, 'JOURNAL_ENTRY', { year: 2026, scope: sales })).toBe('VEN-2026-000002');
+    });
+  });
+
+  describe('fails closed', () => {
+    it('refuses a sales document whose series the company was never given, rather than inventing one', async () => {
+      await expect(allocate(organizationId, 'CUSTOMER_INVOICE')).rejects.toMatchObject({
+        messageKey: 'shared.no_active_document_sequence_found_type',
+      });
+      expect(await dataSource.getRepository(NumberSeries).countBy({ organizationId, type: 'CUSTOMER_INVOICE' })).toBe(0);
+    });
+
+    it('refuses a journal entry without the journal it is numbered in', async () => {
+      await expect(allocate(organizationId, 'JOURNAL_ENTRY', { year: 2026 })).rejects.toMatchObject({
+        messageKey: 'shared.no_active_document_sequence_found_type',
+      });
+    });
+  });
+
+  describe('no holes, no repeats', () => {
+    it('gives the number back when the document that took it is rolled back', async () => {
+      expect(await allocate(organizationId, 'STOCK_TRANSFER', { year: 2026 })).toBe('TR-2026-000001');
+
+      await expect(
+        dataSource.transaction(async (manager) => {
+          expect(await series.allocate(manager, organizationId, 'STOCK_TRANSFER', { year: 2026 })).toBe('TR-2026-000002');
+          throw new Error('the transfer failed after it was numbered');
+        }),
+      ).rejects.toThrow('the transfer failed');
+
+      // Not 000003: a hole is what an auditor reads as a deleted document.
+      expect(await allocate(organizationId, 'STOCK_TRANSFER', { year: 2026 })).toBe('TR-2026-000002');
+    });
+
+    it('hands out every number exactly once to documents issued at the same time', async () => {
+      const issued = await Promise.all(
+        Array.from({ length: 12 }, () => allocate(organizationId, 'GOODS_RECEIPT', { year: 2026 })),
+      );
+      const expected = Array.from({ length: 12 }, (_, i) => `GR-2026-${String(i + 1).padStart(6, '0')}`);
+      expect([...issued].sort()).toEqual(expected);
+    });
+
+    it("keeps each company's numbers its own", async () => {
+      const other = await newOrganization();
+      expect(await allocate(organizationId, 'VENDOR_PAYMENT', { year: 2026 })).toBe('PAY-2026-000001');
+      expect(await allocate(organizationId, 'VENDOR_PAYMENT', { year: 2026 })).toBe('PAY-2026-000002');
+      expect(await allocate(other, 'VENDOR_PAYMENT', { year: 2026 })).toBe('PAY-2026-000001');
+    });
+  });
+
+  describe('configured in Settings', () => {
+    const seriesOf = async (type: NumberSeries['type']) => {
+      const views = await series.list(organizationId);
+      const view = views.find((v) => v.type === type);
+      if (!view) throw new Error(`no ${type} series`);
+      return view;
+    };
+
+    it("lists the company's series in the catalogue's order, each with the number it issues next", async () => {
+      await dataSource.transaction((manager) => series.provision(manager, organizationId, 'es'));
+      await allocate(organizationId, 'CUSTOMER_INVOICE');
+      await allocate(organizationId, 'PURCHASE_ORDER');
+
+      const views = await series.list(organizationId);
+      expect(views.map((v) => v.type).slice(0, 4)).toEqual(['CUSTOMER_INVOICE', 'QUOTE', 'CREDIT_NOTE', 'DEBIT_NOTE']);
+      expect(views.find((v) => v.type === 'CUSTOMER_INVOICE')).toMatchObject({ nextNumber: 2, nextFormatted: 'FAC-00000002', period: 0 });
+      expect(views.find((v) => v.type === 'PURCHASE_ORDER')).toMatchObject({ nextNumber: 2, reset: 'YEARLY' });
+    });
+
+    it('takes a new prefix and format, and documents are numbered with them from then on', async () => {
+      await allocate(organizationId, 'PURCHASE_ORDER', { year: 2026 });
+      const { id } = await seriesOf('PURCHASE_ORDER');
+
+      const view = await series.update(organizationId, id, { prefix: 'OC', pattern: '{prefix}/{year}/{number:4}' });
+
+      expect(view).toMatchObject({ prefix: 'OC', pattern: '{prefix}/{year}/{number:4}' });
+      expect(await allocate(organizationId, 'PURCHASE_ORDER', { year: 2026 })).toBe('OC/2026/0002');
+    });
+
+    it('moves the next number forward, and the next document takes it', async () => {
+      await allocate(organizationId, 'INVENTORY_ADJUSTMENT', { year: 2026 });
+      const { id, period } = await seriesOf('INVENTORY_ADJUSTMENT');
+
+      await series.update(organizationId, id, { nextNumber: 500 });
+
+      expect(await allocate(organizationId, 'INVENTORY_ADJUSTMENT', { year: period })).toBe(`AJ-${period}-000500`);
+    });
+
+    it('refuses to move the next number back: those numbers may already be on documents', async () => {
+      const year = Number(new Date().getFullYear());
+      for (let i = 0; i < 3; i++) await allocate(organizationId, 'FIXED_ASSET', { year });
+      const { id } = await seriesOf('FIXED_ASSET');
+
+      await expect(series.update(organizationId, id, { nextNumber: 2 })).rejects.toMatchObject({
+        messageKey: 'shared.document_sequence_cannot_go_back',
+      });
+      expect(await allocate(organizationId, 'FIXED_ASSET', { year })).toBe(`AF-${year}-000004`);
+    });
+
+    it('refuses a yearly format without the year, which would repeat last year’s numbers', async () => {
+      await allocate(organizationId, 'PURCHASE_REQUISITION', { year: 2026 });
+      const { id } = await seriesOf('PURCHASE_REQUISITION');
+
+      for (const pattern of ['{prefix}-{number:6}', '{prefix}-{year}', 'REQ-{year}-{numero}']) {
+        await expect(series.update(organizationId, id, { pattern })).rejects.toMatchObject({
+          messageKey: 'shared.number_series_pattern_invalid',
+        });
+      }
+      // Nothing of a refused change is kept, not even a valid prefix sent with it.
+      await expect(series.update(organizationId, id, { prefix: 'RQ', pattern: '{prefix}' })).rejects.toBeDefined();
+      expect(await allocate(organizationId, 'PURCHASE_REQUISITION', { year: 2026 })).toBe('REQ-2026-000002');
+    });
+
+    it('refuses a prefix outside letters, digits, dash, slash and underscore', async () => {
+      await allocate(organizationId, 'PURCHASE_RFQ', { year: 2026 });
+      const { id } = await seriesOf('PURCHASE_RFQ');
+
+      await expect(series.update(organizationId, id, { prefix: 'R F Q' })).rejects.toMatchObject({
+        messageKey: 'shared.document_sequence_prefix_format',
+      });
+    });
+
+    it("does not let one company reach another's series", async () => {
+      await allocate(organizationId, 'PURCHASE_AGREEMENT', { year: 2026 });
+      const { id } = await seriesOf('PURCHASE_AGREEMENT');
+      const intruder = await newOrganization();
+
+      await expect(series.update(intruder, id, { nextNumber: 999 })).rejects.toMatchObject({
+        messageKey: 'shared.number_series_not_found',
+      });
+      const counter = await dataSource.getRepository(NumberSeriesCounter).findOneByOrFail({ seriesId: id, period: 2026 });
+      expect(counter.lastNumber).toBe('1');
+    });
+  });
+});

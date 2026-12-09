@@ -13,7 +13,7 @@ import { SigningCertificateService } from './services/signing-certificate.servic
 import { FiscalSubmissionService, visibleSubmission } from './services/fiscal-submission.service';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
 import { FiscalRegimeRegistry } from './regimes/fiscal-regime.registry';
-import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
 import { CounterpartyVerdictDto } from './dto/counterparty-verdict.dto';
 import { VoidSequenceRangeDto } from './dto/void-sequence-range.dto';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from './entities/fiscal-document-event.entity';

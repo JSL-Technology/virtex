@@ -1,5 +1,5 @@
 
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccountingPeriod } from './entities/accounting-period.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
@@ -39,6 +39,7 @@ import { FiscalCalendarService } from './fiscal-calendar.service';
 import { LedgerLookupService } from './services/ledger-lookup.service';
 import { CurrencyRevaluationService } from './services/currency-revaluation.service';
 import { OrganizationProvisioningHandler } from './handlers/organization-provisioning.handler';
+import { BookkeepingProvisioning } from './provisioning/bookkeeping.provisioning';
 import { AccountingInboxProvider } from './inbox/accounting-inbox.provider';
 
 
@@ -61,10 +62,9 @@ import { AccountingInboxProvider } from './inbox/accounting-inbox.provider';
       LedgerMappingRule,
       LedgerMappingRuleCondition,
     ]),
-    // `forwardRef` because AuthModule reaches OrganizationsModule, which reaches this module
-    // through LocalizationProvisioningModule — so AuthModule's class expression is still being
-    // evaluated when this one is defined, and the import resolves to `undefined`.
-    forwardRef(() => AuthModule),
+    // Plain: Identity no longer reaches this module (the tenant's provisioning is a registry in
+    // contracts/tenant-provisioning, ARQ-01), so there is no cycle for a `forwardRef` to break.
+    AuthModule,
     JournalEntriesModule,
     AuditModule,
     // DepreciationModule is a leaf — no upstream dependency on AccountingModule.
@@ -90,6 +90,8 @@ import { AccountingInboxProvider } from './inbox/accounting-inbox.provider';
     LedgerLookupService,
     CurrencyRevaluationService,
     OrganizationProvisioningHandler,
+    // The books: accounting's share of a new company's fiscal package (contracts/tenant-provisioning).
+    BookkeepingProvisioning,
   ],
   controllers: [
     AccountingController,

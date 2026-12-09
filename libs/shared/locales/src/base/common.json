@@ -339,6 +339,11 @@
     "en": "Discard",
     "pt": "Descartar"
   },
+  "common.document_changed_since_viewed": {
+    "es": "{{number}} cambió desde que la abriste. Revisa la versión actual antes de decidir.",
+    "en": "{{number}} changed since you opened it. Review the current version before deciding.",
+    "pt": "{{number}} mudou desde que você o abriu. Revise a versão atual antes de decidir."
+  },
   "common.done": {
     "es": "Listo",
     "en": "Done",

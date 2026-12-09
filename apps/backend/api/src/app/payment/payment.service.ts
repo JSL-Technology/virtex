@@ -2,7 +2,7 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
-import { RegistrationPaymentPort } from '../auth/ports/registration-payment.port';
+import { RegistrationPaymentPort } from '../control-plane/onboarding/ports/registration-payment.port';
 import type { BillingPeriod } from '../saas/enums/billing-period.enum';
 import { BadRequestError, ForbiddenError } from '../i18n/localized.exception';
 import { BillingStateService } from './billing-state.service';

@@ -27,13 +27,13 @@ import * as argon2 from 'argon2';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
-import { RegistrationService } from '../../apps/backend/api/src/app/auth/services/registration.service';
+import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
 import { I18nService } from '../../apps/backend/api/src/app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from '../../apps/backend/api/src/app/i18n/validation-messages';
 import {
   PendingRegistration,
   PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
+} from '../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
 import { AutomaticRemindersService } from '../../apps/backend/api/src/app/collections/automatic-reminders.service';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
@@ -127,7 +127,7 @@ async function main() {
       expiresAt: new Date(Date.now() + 3_600_000),
     } as never),
   );
-  const owner = await app.get(RegistrationService).completePendingRegistration(pending.id, {
+  const owner = await app.get(TenantOnboardingService).completePendingRegistration(pending.id, {
     customerId: `cus_qa_${stamp}`,
     subscriptionId: `sub_qa_${stamp}`,
     status: 'active',

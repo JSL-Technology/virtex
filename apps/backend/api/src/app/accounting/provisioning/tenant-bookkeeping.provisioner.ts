@@ -10,15 +10,12 @@ import { Journal, JournalType } from '../../journal-entries/entities/journal.ent
 import { Ledger } from '../entities/ledger.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
-import {
-  DocumentSequence,
-  DocumentType,
-} from '../../shared/document-sequences/entities/document-sequence.entity';
+import { DocumentNumbering } from '../../contracts/document-numbering/document-numbering.contract';
 import { InternalServerError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
 import { DEFAULT_LANGUAGE, LanguageCode } from '@virtex/shared/types';
 import { seedTenantDefaults } from '../../database/seeds/tenant-defaults';
-import { inflationAccountingOf, languageOfCountry, marketFor } from '../../markets';
+import { baseCurrencyOf, inflationAccountingOf, languageOfCountry, marketFor } from '../../markets';
 import { SYSTEM_JOURNALS } from '../../contracts/ledger-posting/system-journals';
 
 /**
@@ -27,7 +24,7 @@ import { SYSTEM_JOURNALS } from '../../contracts/ledger-posting/system-journals'
  * ## Why this exists
  *
  * A paid signup used to produce an organization with a chart of accounts, taxes, roles and a
- * subscription — and with `organization_settings`, `ledgers`, `journals`, `document_sequences` and
+ * subscription — and with `organization_settings`, `ledgers`, `journals`, `document_sequences` (today `number_series`) and
  * `accounting_periods` all empty. Those five tables are read by eleven services and were written by
  * none: there was no endpoint, no screen and no provisioning step that created a single row in any
  * of them. The observable consequence was that the first invoice a customer tried to issue failed
@@ -51,7 +48,11 @@ import { SYSTEM_JOURNALS } from '../../contracts/ledger-posting/system-journals'
 export class TenantBookkeepingProvisioner {
   private readonly logger = new Logger(TenantBookkeepingProvisioner.name);
 
-  constructor(private readonly i18n: I18nService) {}
+  constructor(
+    private readonly i18n: I18nService,
+    /** The company's numbering series belong to the platform; it is only asked to start them. */
+    private readonly numberSeries: DocumentNumbering,
+  ) {}
 
   /**
    * The journals every tenant starts with, keyed by the code the product's services look up.
@@ -68,40 +69,13 @@ export class TenantBookkeepingProvisioner {
   }> = Object.freeze(Object.values(SYSTEM_JOURNALS));
 
   /**
-   * Prefixes for the internal document numbering, in the language the books are kept in. They were
-   * Spanish for every market, so a company in Texas numbered its invoices «FAC-000001» and its
-   * journal entries «AS-». The fiscal numbering each authority assigns is separate, and every
-   * prefix stays editable per company.
+   * The same, for a company known by id: what the `FISCAL_PACKAGE` provisioning step runs, in the
+   * signup's or the subsidiary's transaction, after the chart of accounts (ARQ-01). The base
+   * currency is the market's — the books currency a company of that country keeps.
    */
-  private static sequencesFor(language: LanguageCode): ReadonlyArray<{ type: DocumentType; prefix: string }> {
-    const prefixes: Record<string, Record<DocumentType, string>> = {
-      es: {
-        [DocumentType.CUSTOMER_INVOICE]: 'FAC-',
-        [DocumentType.QUOTE]: 'COT-',
-        [DocumentType.CREDIT_NOTE]: 'NC-',
-        [DocumentType.DEBIT_NOTE]: 'ND-',
-        [DocumentType.VENDOR_BILL]: 'FP-',
-        [DocumentType.JOURNAL_ENTRY]: 'AS-',
-      },
-      en: {
-        [DocumentType.CUSTOMER_INVOICE]: 'INV-',
-        [DocumentType.QUOTE]: 'QT-',
-        [DocumentType.CREDIT_NOTE]: 'CN-',
-        [DocumentType.DEBIT_NOTE]: 'DN-',
-        [DocumentType.VENDOR_BILL]: 'BILL-',
-        [DocumentType.JOURNAL_ENTRY]: 'JE-',
-      },
-      pt: {
-        [DocumentType.CUSTOMER_INVOICE]: 'FAT-',
-        [DocumentType.QUOTE]: 'ORC-',
-        [DocumentType.CREDIT_NOTE]: 'NC-',
-        [DocumentType.DEBIT_NOTE]: 'ND-',
-        [DocumentType.VENDOR_BILL]: 'FC-',
-        [DocumentType.JOURNAL_ENTRY]: 'LC-',
-      },
-    };
-    const table = prefixes[language] ?? prefixes['es'];
-    return (Object.keys(table) as DocumentType[]).map((type) => ({ type, prefix: table[type] }));
+  async provisionById(organizationId: string, countryCode: string, manager: EntityManager): Promise<void> {
+    const organization = await manager.findOneByOrFail(Organization, { id: organizationId });
+    await this.provision(organization, baseCurrencyOf(countryCode), manager);
   }
 
   /**
@@ -120,7 +94,9 @@ export class TenantBookkeepingProvisioner {
     const settings = await this.provisionSettings(organizationId, baseCurrency, manager, organization.country ?? null);
     await this.provisionLedger(organizationId, baseCurrency, language, manager);
     await this.provisionJournals(organizationId, language, manager);
-    await this.provisionDocumentSequences(organizationId, language, manager);
+    // Every series in the books language: the sales documents' prefixes are per language (FAC-,
+    // INV-, FAT-); the rest are the same in every language (ARQ-04).
+    await this.numberSeries.provision(manager, organizationId, language);
     await this.provisionAccountingPeriods(organizationId, new Date(), manager);
     await this.provisionDefaultWarehouse(organizationId, language, manager);
     // The customer, category, till and payroll lines a company works with from day one.
@@ -424,25 +400,6 @@ export class TenantBookkeepingProvisioner {
 
   // ── Document sequences ─────────────────────────────────────────────────────
 
-  private async provisionDocumentSequences(
-    organizationId: string,
-    language: LanguageCode,
-    manager: EntityManager,
-  ): Promise<void> {
-    const repo = manager.getRepository(DocumentSequence);
-    const existing = await repo.find({ where: { organizationId }, select: ['type'] });
-    const known = new Set(existing.map((s) => s.type));
-
-    const missing = TenantBookkeepingProvisioner.sequencesFor(language).filter((s) => !known.has(s.type));
-    if (missing.length === 0) return;
-
-    await repo.save(
-      missing.map((s) =>
-        repo.create({ organizationId, type: s.type, prefix: s.prefix, nextNumber: 1 }),
-      ),
-    );
-  }
-
   // ── Accounting periods ─────────────────────────────────────────────────────
 
   /**
@@ -534,10 +491,9 @@ export class TenantBookkeepingProvisioner {
       .count({ where: { organizationId, code: 'VENTAS' } });
     if (salesJournal === 0) gaps.push('invoices.gaps.sales_journal');
 
-    const sequences = await manager
-      .getRepository(DocumentSequence)
-      .count({ where: { organizationId, type: DocumentType.CUSTOMER_INVOICE } });
-    if (sequences === 0) gaps.push('invoices.gaps.invoice_sequence');
+    if (!(await this.numberSeries.exists(manager, organizationId, 'CUSTOMER_INVOICE'))) {
+      gaps.push('invoices.gaps.invoice_sequence');
+    }
 
     // A configured chart still cannot post an invoice without a fiscal year and an open period for
     // the invoice date — the "no pertenece a ningún período" dead end. The posting path now opens a

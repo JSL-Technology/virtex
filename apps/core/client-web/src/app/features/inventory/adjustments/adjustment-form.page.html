@@ -204,7 +204,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (line of lines.controls; track $index; let i = $index) {
+            @for (line of lines.controls; track line; let i = $index) {
               @let figure = figures()[i];
               @let product = lineProducts()[i];
               <tr [formGroupName]="i">

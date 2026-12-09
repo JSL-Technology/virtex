@@ -113,7 +113,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (line of lines.controls; track $index) {
+          @for (line of lines.controls; track line) {
             <tr [formGroupName]="$index">
               <td>
                 <!--

@@ -16,6 +16,7 @@ import { SubscriptionsService } from './subscriptions/subscriptions.service';
 import { ProductEntitlementsReader } from './subscriptions/product-entitlements.reader';
 import { CompanyPlacementReader } from './placement/company-placement.reader';
 import { CompanyPlacementGuard } from './placement/company-placement.guard';
+import { CompanyAccessSessionContributor } from './session/company-access.session-contributor';
 
 /**
  * The control plane (ADR-0005, ADR-0011, ADR-0014): customers, their tenants, the cells that host
@@ -46,6 +47,8 @@ import { CompanyPlacementGuard } from './placement/company-placement.guard';
     ProductEntitlementsReader,
     CompanyPlacementReader,
     CompanyPlacementGuard,
+    // What each company works under and whether it can be served, told to the session (ARQ-07).
+    CompanyAccessSessionContributor,
     { provide: TenantDirectoryPort, useExisting: ControlPlaneService },
   ],
   exports: [

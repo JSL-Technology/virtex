@@ -7,8 +7,7 @@ import { Quote, QuoteStatus } from '../entities/quote.entity';
 import { QuoteLine } from '../entities/quote-line.entity';
 import { CreateQuoteDto, UpdateQuoteDto } from '../dto/create-quote.dto';
 import { CustomersService } from '../../customers/customers.service';
-import { DocumentSequencesService } from '../../shared/document-sequences/document-sequences.service';
-import { DocumentType } from '../../shared/document-sequences/entities/document-sequence.entity';
+import { DocumentNumbering } from '../../contracts/document-numbering/document-numbering.contract';
 import { InvoicesService } from '../../invoices/invoices.service';
 import { CreateInvoiceDto } from '../../invoices/dto/create-invoice.dto';
 import { Invoice } from '../../invoices/entities/invoice.entity';
@@ -45,13 +44,11 @@ export class QuotesService {
     @InjectRepository(Quote)
     private readonly quoteRepository: Repository<Quote>,
 
-    @InjectRepository(OrganizationSettings)
-    private readonly orgSettingsRepository: Repository<OrganizationSettings>,
     private readonly exchangeRates: ExchangeRates,
     private readonly dataSource: DataSource,
 
     private readonly customersService: CustomersService,
-    private readonly documentSequencesService: DocumentSequencesService,
+    private readonly numberSeries: DocumentNumbering,
     private readonly invoicesService: InvoicesService,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
@@ -84,7 +81,7 @@ export class QuotesService {
 
       // A quote is not an invoice: drawing its number from the CUSTOMER_INVOICE sequence consumed
       // invoice numbers for documents that may never be invoiced.
-      const quoteNumber = await this.documentSequencesService.getNextNumber(organizationId, DocumentType.QUOTE, manager);
+      const quoteNumber = await this.numberSeries.allocate(manager, organizationId, 'QUOTE');
 
       const branchId = await resolveDocumentBranch(manager, organizationId, owner.id, dto.branchId);
       const quote = manager.create(Quote, {
@@ -278,10 +275,7 @@ export class QuotesService {
     }
 
     try {
-      const settings = await this.orgSettingsRepository.findOne({ where: { organizationId } });
-      const termDays = quote.customer?.paymentTermDays ?? settings?.defaultPaymentTermDays ?? 30;
       const issueDate = await this.todayFor(organizationId);
-      const dueDate = new Date(Date.parse(issueDate) + Math.max(0, termDays) * 86_400_000).toISOString().slice(0, 10);
 
       const invoice = await this.invoicesService.create(
         {
@@ -289,7 +283,10 @@ export class QuotesService {
           // Invoiced from the branch that quoted it.
           branchId: quote.branchId ?? undefined,
           issueDate,
-          dueDate,
+          // No due date and no term (ARQ-11): the invoice takes the customer's term, else the
+          // company's default — the same rule as an invoice typed by hand. This path used to fall
+          // back to 30 days where the invoice form fell back to 0, so the same customer was due on
+          // different days depending on where the invoice came from.
           currencyCode: quote.currencyCode,
           documentDiscountRate: Number(quote.documentDiscountRate) || undefined,
           notes: quote.notes ?? undefined,

@@ -1,3 +1,4 @@
+import { PaymentTermsModule } from '../payment-terms/payment-terms.module';
 import { CustomersDuplicatesSource } from './customers-duplicates.source';
 import { CustomersCopilotTools } from './customers.copilot-tools';
 
@@ -32,6 +33,7 @@ import { CustomersSearchSource } from './customers-search.source';
 
 @Module({
   imports: [
+    PaymentTermsModule,
     CurrenciesModule,
     // Only entities this module owns.
     TypeOrmModule.forFeature([

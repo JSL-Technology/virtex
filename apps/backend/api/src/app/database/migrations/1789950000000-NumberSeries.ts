@@ -1,0 +1,279 @@
+import { MigrationInterface, QueryRunner } from 'typeorm';
+
+/**
+ * One numbering mechanism instead of two (ARQ-04).
+ *
+ * Documents were numbered two ways: sales documents by `document_sequences` (a configurable prefix,
+ * a next number moved forward in Settings, never restarting) and everything else by
+ * `journal_entry_sequences` — a table named after journal entries that twelve unrelated documents
+ * borrowed through reserved "journal" uuids, with prefix and format fixed in code. A purchase order
+ * could not be given a company's own prefix, and the journal-entry table was written by modules that
+ * do not own it.
+ *
+ * Both become `number_series` (how a series numbers: prefix, pattern, reset) and
+ * `number_series_counters` (the last number handed out, per period). Every counter is carried over
+ * exactly, so the next document of every series gets the number it would have got before, in the
+ * same format:
+ *
+ * - a `document_sequences` row becomes a series that never restarts, `{prefix}{number:8}`, whose
+ *   counter is `nextNumber - 1`;
+ * - a `journal_entry_sequences` row under a reserved scope becomes the series of its document type,
+ *   `{prefix}-{year}-{number:6}`, one counter per year;
+ * - any other `journal_entry_sequences` row is a journal's own series, with the journal's code as
+ *   prefix, one counter per year.
+ *
+ * The `VENDOR_BILL` and `JOURNAL_ENTRY` rows of `document_sequences` were never read (supplier bills
+ * carry the supplier's number; journal entries were numbered per journal) and are not carried over.
+ *
+ * An assertion at the end refuses the migration if any counter did not arrive exactly.
+ */
+export class NumberSeries1789950000000 implements MigrationInterface {
+  name = 'NumberSeries1789950000000';
+
+  public async up(q: QueryRunner): Promise<void> {
+    const setting = `NULLIF(current_setting('app.current_organization', true), '')`;
+    const appRole = async (statement: string) => {
+      await q.query(`
+        DO $$ BEGIN
+          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'virtex_app') THEN ${statement}; END IF;
+        END $$`);
+    };
+
+    // Nothing may number a document while the counters move.
+    await q.query(`LOCK TABLE "document_sequences", "journal_entry_sequences" IN EXCLUSIVE MODE`);
+
+    await q.query(`
+      CREATE TABLE "number_series" (
+        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "organization_id" uuid NOT NULL,
+        "document_type" character varying(40) NOT NULL,
+        "scope_id" uuid NOT NULL,
+        "scope_label" character varying(80),
+        "prefix" character varying(20) NOT NULL,
+        "pattern" character varying(60) NOT NULL,
+        "reset_policy" character varying(10) NOT NULL,
+        "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+        "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+        CONSTRAINT "PK_number_series" PRIMARY KEY ("id"),
+        CONSTRAINT "CHK_number_series_reset" CHECK ("reset_policy" IN ('YEARLY', 'NEVER')),
+        CONSTRAINT "CHK_number_series_pattern" CHECK (
+          "pattern" LIKE '%{number%' AND ("reset_policy" = 'NEVER' OR "pattern" LIKE '%{year}%')),
+        CONSTRAINT "FK_number_series_organization" FOREIGN KEY ("organization_id")
+          REFERENCES "organizations"("id") ON DELETE CASCADE
+      )`);
+    await q.query(`
+      CREATE UNIQUE INDEX "UQ_number_series_type_scope"
+        ON "number_series" ("organization_id", "document_type", "scope_id")`);
+
+    await q.query(`
+      CREATE TABLE "number_series_counters" (
+        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "series_id" uuid NOT NULL,
+        "period" integer NOT NULL,
+        "organization_id" uuid NOT NULL,
+        "last_number" bigint NOT NULL DEFAULT 0,
+        CONSTRAINT "PK_number_series_counters" PRIMARY KEY ("series_id", "period"),
+        CONSTRAINT "UQ_number_series_counters_id" UNIQUE ("id"),
+        CONSTRAINT "CHK_number_series_counters_last" CHECK ("last_number" >= 0),
+        CONSTRAINT "FK_number_series_counters_series" FOREIGN KEY ("series_id")
+          REFERENCES "number_series"("id") ON DELETE CASCADE,
+        CONSTRAINT "FK_number_series_counters_organization" FOREIGN KEY ("organization_id")
+          REFERENCES "organizations"("id") ON DELETE CASCADE
+      )`);
+
+    // ── Sales documents: configurable, never restarted ───────────────────────────────────────────
+    await q.query(`
+      INSERT INTO "number_series" ("organization_id", "document_type", "scope_id", "prefix", "pattern", "reset_policy")
+      SELECT "organization_id", "type"::text, '${UNSCOPED}', "prefix", '{prefix}{number:8}', 'NEVER'
+        FROM "document_sequences"
+       WHERE "type"::text IN (${SALES.map((t) => `'${t}'`).join(', ')})`);
+    await q.query(`
+      INSERT INTO "number_series_counters" ("series_id", "period", "organization_id", "last_number")
+      SELECT s."id", 0, s."organization_id", d."nextNumber" - 1
+        FROM "document_sequences" d
+        JOIN "number_series" s
+          ON s."organization_id" = d."organization_id" AND s."document_type" = d."type"::text AND s."scope_id" = '${UNSCOPED}'`);
+
+    // ── Documents that borrowed the journal-entry table under a reserved scope ───────────────────
+    await q.query(`
+      INSERT INTO "number_series" ("organization_id", "document_type", "scope_id", "prefix", "pattern", "reset_policy")
+      SELECT DISTINCT j."organization_id", "reserved"."type", '${UNSCOPED}'::uuid, "reserved"."prefix", '{prefix}-{year}-{number:6}', 'YEARLY'
+        FROM "journal_entry_sequences" j
+        JOIN ${RESERVED_ROWS} ON "reserved"."scope_id" = j."journal_id"`);
+    await q.query(`
+      INSERT INTO "number_series_counters" ("series_id", "period", "organization_id", "last_number")
+      SELECT s."id", j."year", j."organization_id", j."last_number"
+        FROM "journal_entry_sequences" j
+        JOIN ${RESERVED_ROWS} ON "reserved"."scope_id" = j."journal_id"
+        JOIN "number_series" s
+          ON s."organization_id" = j."organization_id" AND s."document_type" = "reserved"."type" AND s."scope_id" = '${UNSCOPED}'`);
+
+    // ── Journals: one series each, prefixed by the journal's code ────────────────────────────────
+    await q.query(`
+      INSERT INTO "number_series" ("organization_id", "document_type", "scope_id", "scope_label", "prefix", "pattern", "reset_policy")
+      SELECT DISTINCT j."organization_id", 'JOURNAL_ENTRY', j."journal_id", jr."code", jr."code", '{prefix}-{year}-{number:6}', 'YEARLY'
+        FROM "journal_entry_sequences" j
+        JOIN "journals" jr ON jr."id" = j."journal_id" AND jr."organization_id" = j."organization_id"
+       WHERE j."journal_id" NOT IN (${RESERVED_SCOPES})`);
+    await q.query(`
+      INSERT INTO "number_series_counters" ("series_id", "period", "organization_id", "last_number")
+      SELECT s."id", j."year", j."organization_id", j."last_number"
+        FROM "journal_entry_sequences" j
+        JOIN "number_series" s
+          ON s."organization_id" = j."organization_id" AND s."document_type" = 'JOURNAL_ENTRY' AND s."scope_id" = j."journal_id"`);
+
+    // ── Every counter arrived, exactly ───────────────────────────────────────────────────────────
+    // A journal-entry counter whose journal no longer exists numbers nothing: nothing can be posted
+    // to a deleted journal. It is the only row allowed not to arrive, and it is counted apart.
+    await q.query(`
+      DO $$
+      DECLARE
+        missing integer;
+      BEGIN
+        SELECT count(*) INTO missing FROM (
+          SELECT d."organization_id", d."type"::text AS "type", '${UNSCOPED}'::uuid AS "scope", 0 AS "period", d."nextNumber" - 1 AS "last"
+            FROM "document_sequences" d
+           WHERE d."type"::text IN (${SALES.map((t) => `'${t}'`).join(', ')})
+          UNION ALL
+          SELECT j."organization_id", "reserved"."type", '${UNSCOPED}'::uuid, j."year", j."last_number"
+            FROM "journal_entry_sequences" j JOIN ${RESERVED_ROWS} ON "reserved"."scope_id" = j."journal_id"
+          UNION ALL
+          SELECT j."organization_id", 'JOURNAL_ENTRY', j."journal_id", j."year", j."last_number"
+            FROM "journal_entry_sequences" j
+            JOIN "journals" jr ON jr."id" = j."journal_id" AND jr."organization_id" = j."organization_id"
+           WHERE j."journal_id" NOT IN (${RESERVED_SCOPES})
+          EXCEPT ALL
+          SELECT s."organization_id", s."document_type", s."scope_id", c."period", c."last_number"
+            FROM "number_series_counters" c JOIN "number_series" s ON s."id" = c."series_id"
+        ) AS "lost";
+        IF missing > 0 THEN
+          RAISE EXCEPTION 'ARQ-04: % numbering counter(s) did not carry over exactly', missing;
+        END IF;
+        IF (SELECT count(*) FROM "number_series_counters") <> (
+              (SELECT count(*) FROM "document_sequences" WHERE "type"::text IN (${SALES.map((t) => `'${t}'`).join(', ')}))
+            + (SELECT count(*) FROM "journal_entry_sequences" j
+                WHERE j."journal_id" IN (${RESERVED_SCOPES})
+                   OR EXISTS (SELECT 1 FROM "journals" jr WHERE jr."id" = j."journal_id" AND jr."organization_id" = j."organization_id"))) THEN
+          RAISE EXCEPTION 'ARQ-04: the number of counters changed in the move';
+        END IF;
+      END $$`);
+
+    // ── Tenancy: each company sees and numbers only its own series ───────────────────────────────
+    for (const table of ['number_series', 'number_series_counters']) {
+      await q.query(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
+      await q.query(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY`);
+      await q.query(`
+        CREATE POLICY tenant_isolation ON "${table}"
+          USING ("organization_id" = ${setting}::uuid)
+          WITH CHECK ("organization_id" = ${setting}::uuid)`);
+    }
+    // A series is configured, not deleted: deleting a series or a counter would restart its numbers
+    // and duplicate documents already issued. Default privileges would grant DELETE; it is taken
+    // back. A company that is removed takes its series with it through the cascade, which runs as
+    // the tables' owner.
+    for (const table of ['number_series', 'number_series_counters']) {
+      await appRole(`GRANT SELECT, INSERT, UPDATE ON TABLE "${table}" TO virtex_app`);
+      await appRole(`REVOKE DELETE, TRUNCATE ON TABLE "${table}" FROM virtex_app`);
+    }
+    // A counter never points at another company's series.
+    await q.query(`SELECT virtex_install_same_tenant_guards()`);
+
+    await q.query(`DROP TABLE "journal_entry_sequences"`);
+    await q.query(`DROP TABLE "document_sequences"`);
+    await q.query(`DROP TYPE "document_sequences_type_enum"`);
+  }
+
+  public async down(q: QueryRunner): Promise<void> {
+    const setting = `NULLIF(current_setting('app.current_organization', true), '')`;
+    const appRole = async (statement: string) => {
+      await q.query(`
+        DO $$ BEGIN
+          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'virtex_app') THEN ${statement}; END IF;
+        END $$`);
+    };
+
+    await q.query(`LOCK TABLE "number_series", "number_series_counters" IN EXCLUSIVE MODE`);
+
+    await q.query(`
+      CREATE TYPE "document_sequences_type_enum" AS ENUM
+        ('CREDIT_NOTE', 'CUSTOMER_INVOICE', 'DEBIT_NOTE', 'JOURNAL_ENTRY', 'QUOTE', 'VENDOR_BILL')`);
+    await q.query(`
+      CREATE TABLE "document_sequences" (
+        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "organization_id" uuid NOT NULL,
+        "type" "document_sequences_type_enum" NOT NULL,
+        "prefix" character varying(20) NOT NULL,
+        "nextNumber" bigint NOT NULL DEFAULT '1',
+        "isElectronic" boolean NOT NULL DEFAULT false,
+        CONSTRAINT "PK_be5517d83b0425544ef91e6c897" PRIMARY KEY ("id"),
+        CONSTRAINT "FK_df2838661664e1f045916622a03" FOREIGN KEY ("organization_id")
+          REFERENCES "organizations"("id") ON DELETE CASCADE
+      )`);
+    await q.query(`CREATE UNIQUE INDEX "IDX_87588032a9f47096209473e85e" ON "document_sequences" ("organization_id", "type")`);
+    await q.query(`
+      CREATE TABLE "journal_entry_sequences" (
+        "organization_id" uuid NOT NULL,
+        "journal_id" uuid NOT NULL,
+        "year" integer NOT NULL,
+        "last_number" integer NOT NULL DEFAULT 0,
+        CONSTRAINT "PK_journal_entry_sequences" PRIMARY KEY ("organization_id", "journal_id", "year"),
+        CONSTRAINT "FK_journal_entry_sequences_organization" FOREIGN KEY ("organization_id")
+          REFERENCES "organizations"("id") ON DELETE CASCADE
+      )`);
+
+    // The earlier tables knew one fixed format per kind: prefixes and counters go back, a pattern
+    // changed in Settings does not (it had nowhere to live).
+    await q.query(`
+      INSERT INTO "document_sequences" ("organization_id", "type", "prefix", "nextNumber")
+      SELECT s."organization_id", s."document_type"::"document_sequences_type_enum", s."prefix",
+             COALESCE((SELECT c."last_number" FROM "number_series_counters" c WHERE c."series_id" = s."id" AND c."period" = 0), 0) + 1
+        FROM "number_series" s
+       WHERE s."document_type" IN (${SALES.map((t) => `'${t}'`).join(', ')})`);
+    await q.query(`
+      INSERT INTO "journal_entry_sequences" ("organization_id", "journal_id", "year", "last_number")
+      SELECT s."organization_id", COALESCE("reserved"."scope_id", s."scope_id"), c."period", c."last_number"
+        FROM "number_series_counters" c
+        JOIN "number_series" s ON s."id" = c."series_id"
+        LEFT JOIN ${RESERVED_ROWS} ON "reserved"."type" = s."document_type"
+       WHERE s."document_type" NOT IN (${SALES.map((t) => `'${t}'`).join(', ')})`);
+
+    for (const table of ['document_sequences', 'journal_entry_sequences']) {
+      await q.query(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
+      await q.query(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY`);
+      await q.query(`
+        CREATE POLICY tenant_isolation ON "${table}"
+          USING ("organization_id" = ${setting}::uuid)
+          WITH CHECK ("organization_id" = ${setting}::uuid)`);
+      await appRole(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "${table}" TO virtex_app`);
+    }
+
+    // Dropping the tables drops the same-tenant guards installed on them.
+    await q.query(`DROP TABLE "number_series_counters"`);
+    await q.query(`DROP TABLE "number_series"`);
+  }
+}
+
+const UNSCOPED = '00000000-0000-0000-0000-000000000000';
+
+/** The sales documents `document_sequences` numbered; its other two types were never read. */
+const SALES = ['CUSTOMER_INVOICE', 'QUOTE', 'CREDIT_NOTE', 'DEBIT_NOTE'] as const;
+
+/** The reserved "journals" other documents numbered under, frozen as they were in code. */
+const RESERVED: ReadonlyArray<readonly [scope: string, type: string, prefix: string]> = [
+  ['00000000-0000-4000-8000-000000000001', 'CUSTOMER_RECEIPT', 'REC'],
+  ['00000000-0000-4000-8000-000000000002', 'PURCHASE_REQUISITION', 'REQ'],
+  ['00000000-0000-4000-8000-000000000003', 'PURCHASE_ORDER', 'PO'],
+  ['00000000-0000-4000-8000-000000000004', 'INVENTORY_ADJUSTMENT', 'AJ'],
+  ['00000000-0000-4000-8000-000000000005', 'STOCK_TRANSFER', 'TR'],
+  ['00000000-0000-4000-8000-000000000006', 'GOODS_RECEIPT', 'GR'],
+  ['00000000-0000-4000-8000-000000000007', 'VENDOR_PAYMENT', 'PAY'],
+  ['00000000-0000-4000-8000-000000000008', 'VENDOR_DEBIT_NOTE', 'ND'],
+  ['00000000-0000-4000-8000-000000000009', 'FIXED_ASSET', 'AF'],
+  ['00000000-0000-4000-8000-00000000000a', 'PURCHASE_RETURN', 'DEV'],
+  ['00000000-0000-4000-8000-00000000000b', 'PURCHASE_RFQ', 'RFQ'],
+  ['00000000-0000-4000-8000-00000000000c', 'PURCHASE_AGREEMENT', 'CTR'],
+];
+
+/** The reserved scopes as a relation, for joining: `(scope_id, type, prefix)`. */
+const RESERVED_ROWS = `(VALUES ${RESERVED.map(([scope, type, prefix]) => `('${scope}'::uuid, '${type}', '${prefix}')`).join(', ')}) AS "reserved"("scope_id", "type", "prefix")`;
+const RESERVED_SCOPES = RESERVED.map(([scope]) => `'${scope}'::uuid`).join(', ');

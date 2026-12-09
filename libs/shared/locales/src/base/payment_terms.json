@@ -1,0 +1,447 @@
+{
+  "payment_terms.changed_by_someone_else": {
+    "es": "Otra persona cambió esta condición de pago mientras la editabas. Recárgala y vuelve a aplicar tus cambios.",
+    "en": "Someone else changed this payment term while you were editing it. Reload it and apply your changes again.",
+    "pt": "Outra pessoa alterou esta condição de pagamento enquanto a editava. Recarregue-a e volte a aplicar as suas alterações."
+  },
+  "payment_terms.code_format": {
+    "es": "El código admite letras, números, guion y guion bajo, hasta 20 caracteres, y empieza por letra o número.",
+    "en": "The code takes letters, digits, hyphens and underscores, up to 20 characters, starting with a letter or digit.",
+    "pt": "O código admite letras, números, hífen e sublinhado, até 20 caracteres, e começa por letra ou número."
+  },
+  "payment_terms.code_taken": {
+    "es": "Ya existe una condición de pago con el código {{code}}.",
+    "en": "A payment term with code {{code}} already exists.",
+    "pt": "Já existe uma condição de pagamento com o código {{code}}."
+  },
+  "payment_terms.default_cannot_be_deactivated": {
+    "es": "La condición predeterminada no se puede desactivar. Marca otra como predeterminada primero.",
+    "en": "The default term cannot be deactivated. Make another one the default first.",
+    "pt": "A condição predefinida não pode ser desativada. Marque outra como predefinida primeiro."
+  },
+  "payment_terms.default_cannot_be_deleted": {
+    "es": "La condición predeterminada no se puede eliminar. Marca otra como predeterminada primero.",
+    "en": "The default term cannot be deleted. Make another one the default first.",
+    "pt": "A condição predefinida não pode ser eliminada. Marque outra como predefinida primeiro."
+  },
+  "payment_terms.default_cannot_be_unset": {
+    "es": "Siempre hay una condición predeterminada: para cambiarla, marca otra como predeterminada.",
+    "en": "There is always a default term: to change it, make another one the default.",
+    "pt": "Há sempre uma condição predefinida: para a mudar, marque outra como predefinida."
+  },
+  "payment_terms.discount_invalid": {
+    "es": "El descuento por pronto pago necesita un porcentaje mayor que 0 y menor que 100, y un plazo anterior al primer vencimiento.",
+    "en": "An early-payment discount needs a percentage above 0 and below 100, and a period shorter than the first installment's.",
+    "pt": "O desconto de pronto pagamento precisa de uma percentagem acima de 0 e abaixo de 100, e de um prazo anterior ao primeiro vencimento."
+  },
+  "payment_terms.due_date_before_issue": {
+    "es": "El vencimiento no puede ser anterior a la fecha de emisión.",
+    "en": "The due date cannot be before the issue date.",
+    "pt": "O vencimento não pode ser anterior à data de emissão."
+  },
+  "payment_terms.due_date_differs_from_term": {
+    "es": "El vencimiento {{dueDate}} no es el que da la condición de pago elegida ({{termDueDate}}). Quita la fecha o cambia la condición.",
+    "en": "The due date {{dueDate}} is not the one the chosen payment term gives ({{termDueDate}}). Remove the date or change the term.",
+    "pt": "O vencimento {{dueDate}} não é o que a condição de pagamento escolhida dá ({{termDueDate}}). Retire a data ou mude a condição."
+  },
+  "payment_terms.exception_not_found": {
+    "es": "Esa revisión de condiciones de pago no existe o ya se resolvió.",
+    "en": "That payment-term review does not exist or was already resolved.",
+    "pt": "Essa revisão de condições de pagamento não existe ou já foi resolvida."
+  },
+  "payment_terms.import_code_contradicts_days": {
+    "es": "La condición {{code}} no es de {{days}} días: la fila dice dos cosas distintas.",
+    "en": "Term {{code}} is not {{days}} days: the row says two different things.",
+    "pt": "A condição {{code}} não é de {{days}} dias: a linha diz duas coisas diferentes."
+  },
+  "payment_terms.import_code_unknown": {
+    "es": "No hay ninguna condición de pago activa con el código {{code}}.",
+    "en": "There is no active payment term with code {{code}}.",
+    "pt": "Não há nenhuma condição de pagamento ativa com o código {{code}}."
+  },
+  "payment_terms.import_days_without_term": {
+    "es": "No hay ninguna condición de pago activa de un solo vencimiento a {{days}} días. Créala, o indica la condición por su código.",
+    "en": "There is no active single-installment payment term of {{days}} days. Create it, or name the term by its code.",
+    "pt": "Não há nenhuma condição de pagamento ativa de um só vencimento a {{days}} dias. Crie-a, ou indique a condição pelo código."
+  },
+  "payment_terms.in_use": {
+    "es": "Esta condición de pago la usan clientes, proveedores o documentos. Desactívala en lugar de eliminarla.",
+    "en": "Customers, suppliers or documents use this payment term. Deactivate it instead of deleting it.",
+    "pt": "Clientes, fornecedores ou documentos usam esta condição de pagamento. Desative-a em vez de a eliminar."
+  },
+  "payment_terms.inactive": {
+    "es": "La condición de pago {{code}} está inactiva.",
+    "en": "Payment term {{code}} is inactive.",
+    "pt": "A condição de pagamento {{code}} está inativa."
+  },
+  "payment_terms.installment_days_invalid": {
+    "es": "Cada vencimiento necesita un número entero de días entre 0 y 3650.",
+    "en": "Each installment needs a whole number of days between 0 and 3650.",
+    "pt": "Cada vencimento precisa de um número inteiro de dias entre 0 e 3650."
+  },
+  "payment_terms.installment_percentage_invalid": {
+    "es": "Cada vencimiento necesita un porcentaje mayor que 0, con dos decimales como máximo.",
+    "en": "Each installment needs a percentage above 0, with at most two decimals.",
+    "pt": "Cada vencimento precisa de uma percentagem acima de 0, com duas casas decimais no máximo."
+  },
+  "payment_terms.installments_out_of_order": {
+    "es": "Los vencimientos van de menor a mayor número de días, sin repetirse.",
+    "en": "Installments go from fewest to most days, with no day count repeated.",
+    "pt": "Os vencimentos vão do menor para o maior número de dias, sem se repetirem."
+  },
+  "payment_terms.installments_required": {
+    "es": "Una condición de pago necesita al menos un vencimiento.",
+    "en": "A payment term needs at least one installment.",
+    "pt": "Uma condição de pagamento precisa de pelo menos um vencimento."
+  },
+  "payment_terms.not_found": {
+    "es": "Esa condición de pago no existe en esta empresa.",
+    "en": "That payment term does not exist in this company.",
+    "pt": "Essa condição de pagamento não existe nesta empresa."
+  },
+  "payment_terms.page.active": {
+    "es": "Activa",
+    "en": "Active",
+    "pt": "Ativa"
+  },
+  "payment_terms.page.add_installment": {
+    "es": "Añadir vencimiento",
+    "en": "Add installment",
+    "pt": "Adicionar vencimento"
+  },
+  "payment_terms.page.code": {
+    "es": "Código",
+    "en": "Code",
+    "pt": "Código"
+  },
+  "payment_terms.page.code_help": {
+    "es": "Lo que nombran los archivos de importación (NET30). No cambia después de creado.",
+    "en": "What import files name it by (NET30). It does not change once created.",
+    "pt": "O que os ficheiros de importação usam (NET30). Não muda depois de criado."
+  },
+  "payment_terms.page.code_placeholder": {
+    "es": "NET30",
+    "en": "NET30",
+    "pt": "NET30"
+  },
+  "payment_terms.page.company_default": {
+    "es": "La predeterminada de la empresa",
+    "en": "The company default",
+    "pt": "A predefinida da empresa"
+  },
+  "payment_terms.page.created": {
+    "es": "Condición de pago creada.",
+    "en": "Payment term created.",
+    "pt": "Condição de pagamento criada."
+  },
+  "payment_terms.page.days_count": {
+    "es": "{{days}} días de crédito",
+    "en": "{{days}} credit days",
+    "pt": "{{days}} dias de crédito"
+  },
+  "payment_terms.page.default_badge": {
+    "es": "Predeterminada",
+    "en": "Default",
+    "pt": "Predefinida"
+  },
+  "payment_terms.page.delete": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "payment_terms.page.delete_message": {
+    "es": "Se elimina {{code}}. Solo es posible si ningún cliente, proveedor ni documento la usa; si no, desactívala.",
+    "en": "{{code}} will be deleted. That is only possible if no customer, supplier or document uses it; otherwise, retire it.",
+    "pt": "{{code}} será eliminada. Só é possível se nenhum cliente, fornecedor ou documento a usar; caso contrário, desative-a."
+  },
+  "payment_terms.page.delete_title": {
+    "es": "¿Eliminar la condición?",
+    "en": "Delete the term?",
+    "pt": "Eliminar a condição?"
+  },
+  "payment_terms.page.deleted": {
+    "es": "{{code}} eliminada.",
+    "en": "{{code}} deleted.",
+    "pt": "{{code}} eliminada."
+  },
+  "payment_terms.page.discount_days": {
+    "es": "Si se paga dentro de (días)",
+    "en": "If paid within (days)",
+    "pt": "Se pago em (dias)"
+  },
+  "payment_terms.page.discount_help": {
+    "es": "Se ofrece y se imprime en el documento; el descuento se aplica al registrar el cobro o el pago.",
+    "en": "It is offered and printed on the document; the discount is applied when the receipt or payment is recorded.",
+    "pt": "É oferecido e impresso no documento; o desconto aplica-se ao registar o recebimento ou o pagamento."
+  },
+  "payment_terms.page.discount_percentage": {
+    "es": "Descuento (%)",
+    "en": "Discount (%)",
+    "pt": "Desconto (%)"
+  },
+  "payment_terms.page.discount_summary": {
+    "es": "{{percentage}} % si se paga en {{days}} días",
+    "en": "{{percentage}}% if paid within {{days}} days",
+    "pt": "{{percentage}} % se pago em {{days}} dias"
+  },
+  "payment_terms.page.due_days": {
+    "es": "Días desde la emisión",
+    "en": "Days after issue",
+    "pt": "Dias após a emissão"
+  },
+  "payment_terms.page.early_discount": {
+    "es": "Descuento por pronto pago",
+    "en": "Early-payment discount",
+    "pt": "Desconto de pronto pagamento"
+  },
+  "payment_terms.page.edit": {
+    "es": "Editar",
+    "en": "Edit",
+    "pt": "Editar"
+  },
+  "payment_terms.page.edit_term": {
+    "es": "Editar condición",
+    "en": "Edit term",
+    "pt": "Editar condição"
+  },
+  "payment_terms.page.empty_help": {
+    "es": "Crea al menos una y márcala como predeterminada: es la que toman los documentos de quien no tenga otra.",
+    "en": "Create at least one and make it the default: documents for anyone without their own take it.",
+    "pt": "Crie pelo menos uma e marque-a como predefinida: é a que os documentos de quem não tiver outra assumem."
+  },
+  "payment_terms.page.empty_title": {
+    "es": "Todavía no hay condiciones de pago",
+    "en": "No payment terms yet",
+    "pt": "Ainda não há condições de pagamento"
+  },
+  "payment_terms.page.form_invalid": {
+    "es": "Revisa los campos marcados.",
+    "en": "Check the highlighted fields.",
+    "pt": "Reveja os campos assinalados."
+  },
+  "payment_terms.page.installment_summary": {
+    "es": "{{percentage}} % a {{days}} días",
+    "en": "{{percentage}}% at {{days}} days",
+    "pt": "{{percentage}} % a {{days}} dias"
+  },
+  "payment_terms.page.installments": {
+    "es": "Vencimientos",
+    "en": "Installments",
+    "pt": "Vencimentos"
+  },
+  "payment_terms.page.is_default": {
+    "es": "Predeterminada de la empresa",
+    "en": "Company default",
+    "pt": "Predefinida da empresa"
+  },
+  "payment_terms.page.load_failed": {
+    "es": "No se pudieron cargar las condiciones de pago.",
+    "en": "The payment terms could not be loaded.",
+    "pt": "Não foi possível carregar as condições de pagamento."
+  },
+  "payment_terms.page.mark_reviewed": {
+    "es": "Marcar revisada",
+    "en": "Mark reviewed",
+    "pt": "Marcar revista"
+  },
+  "payment_terms.page.name": {
+    "es": "Nombre",
+    "en": "Name",
+    "pt": "Nome"
+  },
+  "payment_terms.page.new_term": {
+    "es": "Nueva condición",
+    "en": "New term",
+    "pt": "Nova condição"
+  },
+  "payment_terms.page.party_customer": {
+    "es": "Cliente",
+    "en": "Customer",
+    "pt": "Cliente"
+  },
+  "payment_terms.page.party_supplier": {
+    "es": "Proveedor",
+    "en": "Supplier",
+    "pt": "Fornecedor"
+  },
+  "payment_terms.page.percentage": {
+    "es": "Porcentaje",
+    "en": "Percentage",
+    "pt": "Percentagem"
+  },
+  "payment_terms.page.percentage_total": {
+    "es": "Total: {{total}} %",
+    "en": "Total: {{total}}%",
+    "pt": "Total: {{total}} %"
+  },
+  "payment_terms.page.reason_days_from_text": {
+    "es": "Días tomados del texto",
+    "en": "Days taken from the text",
+    "pt": "Dias tirados do texto"
+  },
+  "payment_terms.page.reason_text_contradicts_days": {
+    "es": "El texto contradice los días",
+    "en": "The text contradicts the days",
+    "pt": "O texto contradiz os dias"
+  },
+  "payment_terms.page.reason_text_not_understood": {
+    "es": "El texto no indica un plazo",
+    "en": "The text names no period",
+    "pt": "O texto não indica um prazo"
+  },
+  "payment_terms.page.reinstate": {
+    "es": "Reactivar",
+    "en": "Reinstate",
+    "pt": "Reativar"
+  },
+  "payment_terms.page.reinstated": {
+    "es": "{{code}} vuelve a ofrecerse.",
+    "en": "{{code}} is offered again.",
+    "pt": "{{code}} volta a ser oferecida."
+  },
+  "payment_terms.page.remove_installment": {
+    "es": "Quitar el vencimiento {{number}}",
+    "en": "Remove installment {{number}}",
+    "pt": "Remover o vencimento {{number}}"
+  },
+  "payment_terms.page.retire": {
+    "es": "Desactivar",
+    "en": "Retire",
+    "pt": "Desativar"
+  },
+  "payment_terms.page.retired": {
+    "es": "{{code}} ya no se ofrece en los formularios.",
+    "en": "{{code}} is no longer offered on forms.",
+    "pt": "{{code}} já não é oferecida nos formulários."
+  },
+  "payment_terms.page.retired_badge": {
+    "es": "Inactiva",
+    "en": "Inactive",
+    "pt": "Inativa"
+  },
+  "payment_terms.page.review_assigned": {
+    "es": "Condición asignada",
+    "en": "Term assigned",
+    "pt": "Condição atribuída"
+  },
+  "payment_terms.page.review_help": {
+    "es": "Al pasar de texto libre a condiciones, estos clientes y proveedores tenían un texto que no se pudo leer con seguridad. Confirma la condición asignada o abre la ficha y elige otra.",
+    "en": "When free text became payment terms, these customers and suppliers had text that could not be read for certain. Confirm the term assigned, or open the record and pick another.",
+    "pt": "Ao passar de texto livre para condições, estes clientes e fornecedores tinham um texto que não pôde ser lido com segurança. Confirme a condição atribuída ou abra a ficha e escolha outra."
+  },
+  "payment_terms.page.review_original": {
+    "es": "Decía",
+    "en": "It said",
+    "pt": "Dizia"
+  },
+  "payment_terms.page.review_party": {
+    "es": "Cliente o proveedor",
+    "en": "Customer or supplier",
+    "pt": "Cliente ou fornecedor"
+  },
+  "payment_terms.page.review_reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "payment_terms.page.review_title": {
+    "es": "{{count}} condiciones por revisar",
+    "en": "{{count}} terms to review",
+    "pt": "{{count}} condições por rever"
+  },
+  "payment_terms.page.save_failed": {
+    "es": "No se pudo guardar la condición de pago.",
+    "en": "The payment term could not be saved.",
+    "pt": "Não foi possível guardar a condição de pagamento."
+  },
+  "payment_terms.page.status": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Estado"
+  },
+  "payment_terms.page.subtitle": {
+    "es": "Cuándo vence lo que vendes y compras: a un plazo o en cuotas, con descuento por pronto pago si lo das. Clientes, proveedores, facturas y facturas de proveedor eligen una de estas.",
+    "en": "When what you sell and buy falls due: at once or in installments, with an early-payment discount if you give one. Customers, suppliers, invoices and bills each pick one of these.",
+    "pt": "Quando vence o que vende e compra: de uma vez ou em prestações, com desconto de pronto pagamento se o der. Clientes, fornecedores, faturas e faturas de fornecedor escolhem uma destas."
+  },
+  "payment_terms.page.title": {
+    "es": "Condiciones de pago",
+    "en": "Payment terms",
+    "pt": "Condições de pagamento"
+  },
+  "payment_terms.page.updated": {
+    "es": "Condición de pago actualizada.",
+    "en": "Payment term updated.",
+    "pt": "Condição de pagamento atualizada."
+  },
+  "payment_terms.percentages_must_total_100": {
+    "es": "Los porcentajes de los vencimientos tienen que sumar 100 %.",
+    "en": "The installments' percentages must add up to 100%.",
+    "pt": "As percentagens dos vencimentos têm de somar 100 %."
+  },
+  "payment_terms.selector.company_default": {
+    "es": "La predeterminada de la empresa ({{name}})",
+    "en": "The company default ({{name}})",
+    "pt": "A predefinida da empresa ({{name}})"
+  },
+  "payment_terms.selector.discount_offer": {
+    "es": "Descuento de {{percentage}} % si se paga hasta el {{until}}",
+    "en": "{{percentage}}% off if paid by {{until}}",
+    "pt": "Desconto de {{percentage}} % se pago até {{until}}"
+  },
+  "payment_terms.selector.help_party": {
+    "es": "Vacío: la predeterminada de la empresa. Fija cuándo vencen sus facturas.",
+    "en": "Empty: the company default. Sets when their documents fall due.",
+    "pt": "Vazio: a predefinida da empresa. Define quando os seus documentos vencem."
+  },
+  "payment_terms.selector.label": {
+    "es": "Condición de pago",
+    "en": "Payment term",
+    "pt": "Condição de pagamento"
+  },
+  "payment_terms.selector.manual_date": {
+    "es": "Fecha escrita a mano",
+    "en": "A date typed by hand",
+    "pt": "Data escrita à mão"
+  },
+  "payment_terms.selector.party_default": {
+    "es": "La del cliente o proveedor ({{name}})",
+    "en": "The customer's or supplier's ({{name}})",
+    "pt": "A do cliente ou fornecedor ({{name}})"
+  },
+  "payment_terms.selector.retired": {
+    "es": "Una condición ya desactivada (se conserva)",
+    "en": "A term since retired (kept)",
+    "pt": "Uma condição já desativada (mantém-se)"
+  },
+  "payment_terms.selector.schedule": {
+    "es": "Calendario de pagos",
+    "en": "Payment schedule",
+    "pt": "Calendário de pagamentos"
+  },
+  "payment_terms.standard.net00": {
+    "es": "Contado",
+    "en": "Due on receipt",
+    "pt": "À vista"
+  },
+  "payment_terms.standard.net15": {
+    "es": "Neto 15 días",
+    "en": "Net 15",
+    "pt": "Líquido 15 dias"
+  },
+  "payment_terms.standard.net30": {
+    "es": "Neto 30 días",
+    "en": "Net 30",
+    "pt": "Líquido 30 dias"
+  },
+  "payment_terms.standard.net60": {
+    "es": "Neto 60 días",
+    "en": "Net 60",
+    "pt": "Líquido 60 dias"
+  },
+  "payment_terms.too_many_installments": {
+    "es": "Una condición de pago admite hasta 24 vencimientos.",
+    "en": "A payment term takes at most 24 installments.",
+    "pt": "Uma condição de pagamento admite até 24 vencimentos."
+  }
+}

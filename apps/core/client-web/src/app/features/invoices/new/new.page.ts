@@ -1,3 +1,15 @@
+import { rateRange } from '../../../shared/validators/rate-range.validator';
+import {
+  RATE_LIMITS,
+  addDaysToIsoDate,
+  earlyPaymentDiscountOffer,
+  paymentSchedule,
+  termCreditDays,
+  type EarlyPaymentDiscountOffer,
+  type PaymentScheduleLine,
+} from '@virtex/shared/types';
+import { PaymentTermOption, PaymentTermsService } from '../../../core/api/payment-terms.service';
+import { VxPaymentTermSelectComponent } from '../../../shared/components/payment-term-select';
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import {
   Component,
@@ -8,8 +20,10 @@ import {
   computed,
   ChangeDetectionStrategy,
   ViewChild,
+  effect,
+  untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Observable, Subject, catchError, debounceTime, merge, of, switchMap, tap } from 'rxjs';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -18,6 +32,7 @@ import { translateOrLiteral, VxNumberInputDirective, tenantToday } from '@virtex
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import {
+  Invoice,
   InvoicesService,
   CreateInvoiceDto,
   CreateInvoiceLine,
@@ -40,6 +55,8 @@ import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { LivePreview } from '../../../core/data/live-preview';
+import { VxFieldErrorComponent } from '../../../shared/components/field-error';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxTabsComponent, VxTab } from '../../../shared/components/tabs';
 import { VxDateFieldComponent, dateOrder } from '../../../shared/components/date';
@@ -77,7 +94,7 @@ import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payme
     VxBranchPickerComponent,
     ...VX_SELECT,
     CustomerQuickCreateComponent,
-    ...VX_FORM_A11Y, VxAmountComponent, VxTabsComponent, VxDateFieldComponent],
+    ...VX_FORM_A11Y, VxFieldErrorComponent, VxAmountComponent, VxTabsComponent, VxDateFieldComponent, VxPaymentTermSelectComponent],
   templateUrl: './new.page.html',
   styleUrls: ['./new.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,6 +107,13 @@ export class NewInvoicePage implements OnInit {
   private fb = inject(FormBuilder);
   protected router = inject(Router);
   private route = inject(ActivatedRoute);
+  /**
+   * The draft being edited, when the page was opened at `invoices/:id/edit` (QA-005). A draft
+   * exists to be corrected before it is issued; the API always allowed it (`PUT /invoices/:id`) but
+   * no screen called it, so a mistake in a draft could only be fixed by deleting it.
+   */
+  readonly editingId = signal<string | null>(this.route.snapshot.paramMap.get('id'));
+  readonly editingNumber = signal<string | null>(null);
   private invoicesService = inject(InvoicesService);
   /** One per form opened: every attempt to create THIS invoice shares the idempotency key. */
   private readonly draftKey = crypto.randomUUID();
@@ -99,6 +123,21 @@ export class NewInvoicePage implements OnInit {
   private notificationService = inject(NotificationService);
   private readonly countryPack = inject(CountryPackService);
   private readonly paymentMethodsService = inject(PaymentMethodsService);
+  /** The company's payment terms (ARQ-11): what the due date and the schedule come from. */
+  readonly paymentTermOptions = toSignal(
+    inject(PaymentTermsService).options().pipe(catchError(() => of([] as PaymentTermOption[]))),
+    { initialValue: [] as PaymentTermOption[] },
+  );
+  /**
+   * The terms arrive after the form is built. Until then the due date is the issue date, so the
+   * default or the party's term is applied again once they are here; a typed date is left alone.
+   */
+  private readonly applyTermsOnArrival = effect(() => {
+    this.paymentTermOptions();
+    untracked(() => {
+      if (this.invoiceForm) this.applyPaymentTerms();
+    });
+  });
   private readonly priceListsApi = inject(PriceListsService);
   /** Lines whose price follows the price list; see `repriceLines`. */
   private readonly repriceRequests = new Subject<void>();
@@ -137,8 +176,11 @@ export class NewInvoicePage implements OnInit {
    */
   readonly taxColumnHeader = computed(() => this.countryPack.pack()?.taxes.principalName ?? null);
 
-  /** Debounces the preview requests; see `requestPreview`. */
-  private readonly previewRequests = new Subject<CreateInvoiceDto>();
+  /** The server's figures for the document as it stands; see `requestPreview`. */
+  private readonly preview = new LivePreview<CreateInvoiceDto, InvoicePreview>(
+    (payload) => this.invoicesService.preview(payload),
+    this.destroyRef,
+  );
   /**
    * Los productos que este formulario ha visto, por id.
    *
@@ -253,6 +295,8 @@ export class NewInvoicePage implements OnInit {
       customerId: ['', Validators.required],
       issueDate: [today(), Validators.required],
       dueDate: [today(), Validators.required],
+      // A term chosen on the invoice (ARQ-11). Empty: the customer's, else the company default.
+      paymentTermId: [null as string | null],
       // Filled from the tenant's context once it loads; never assumed.
       currencyCode: ['', Validators.required],
       // Proposed by the picker (the person's default branch); absent for a company without branches.
@@ -261,10 +305,10 @@ export class NewInvoicePage implements OnInit {
       paymentMethod: ['CASH'],
       // The company's own method, by code, in a market where it keeps its own list.
       paymentMethodCode: [''],
-      documentDiscountRate: [0, [Validators.min(0), Validators.max(0.99)]],
-      serviceChargeRate: [0, [Validators.min(0), Validators.max(0.5)]],
-      taxWithholdingRate: [0, [Validators.min(0), Validators.max(1)]],
-      incomeTaxWithholdingRate: [0, [Validators.min(0), Validators.max(1)]],
+      documentDiscountRate: [0, [rateRange(RATE_LIMITS.discount.min, RATE_LIMITS.discount.max)]],
+      serviceChargeRate: [0, [rateRange(RATE_LIMITS.serviceCharge.min, RATE_LIMITS.serviceCharge.max)]],
+      taxWithholdingRate: [0, [rateRange(RATE_LIMITS.tax.min, RATE_LIMITS.tax.max)]],
+      incomeTaxWithholdingRate: [0, [rateRange(RATE_LIMITS.tax.min, RATE_LIMITS.tax.max)]],
       notes: [''],
       lineItems: this.fb.array([this.createLineItem()]),
     },
@@ -283,7 +327,9 @@ export class NewInvoicePage implements OnInit {
     //  Los clientes ya NO se descargan enteros al abrir: el campo los busca en el servidor. Ver
     //  `searchCustomers` más abajo.
     this.currenciesService.getCurrencies().subscribe((data) => this.currencies.set(data));
-    this.checkCopyFrom();
+    const editing = this.editingId();
+    if (editing) this.loadDraft(editing);
+    else this.checkCopyFrom();
 
     //  El vencimiento sale de las condiciones del cliente, no del día de hoy.
     //
@@ -297,6 +343,15 @@ export class NewInvoicePage implements OnInit {
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.applyPaymentTerms());
+    //  Elegir una condición vuelve a dejar que ella decida el vencimiento, aunque antes se hubiera
+    //  escrito una fecha a mano (ARQ-11).
+    this.invoiceForm
+      .get('paymentTermId')!
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => {
+        if (id) this.dueDateTouched = false;
+        this.applyPaymentTerms();
+      });
 
     //  El precio de cada línea sigue la lista de precios del cliente (FAC-PL-01): se recalcula al
     //  cambiar de cliente, de moneda, de fecha o de cantidad, salvo en las líneas cuyo precio
@@ -348,30 +403,12 @@ export class NewInvoicePage implements OnInit {
       .get('dueDate')!
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        if (!this.settingDueDate) this.dueDateTouched = true;
+        if (!this.settingDueDate) {
+          // A date typed by hand is the invoice's own: one installment on it, no term (ARQ-11).
+          this.dueDateTouched = true;
+          this.invoiceForm.get('paymentTermId')!.setValue(null, { emitEvent: false });
+        }
         this.syncPaymentMethod();
-      });
-
-    // `switchMap` drops the answer to a superseded question: a slow response to an older form
-    // state must never overwrite the figures for a newer one.
-    this.previewRequests
-      .pipe(
-        debounceTime(300),
-        switchMap((payload) => this.invoicesService.preview(payload)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (preview) => {
-          this.totals.set(preview);
-          this.totalsPending.set(false);
-        },
-        error: () => {
-          // A form the server will not price — an unknown product, a rate the market does not
-          // levy — shows no figures rather than stale ones. The refusal itself surfaces on save,
-          // with its own message.
-          this.totals.set(EMPTY_TOTALS);
-          this.totalsPending.set(false);
-        },
       });
 
     this.invoiceForm.valueChanges
@@ -538,18 +575,62 @@ export class NewInvoicePage implements OnInit {
   private applyPaymentTerms(): void {
     if (this.dueDateTouched) return;
 
-    const value = this.invoiceForm.getRawValue();
-    const issueDate = value.issueDate as string;
+    const issueDate = this.invoiceForm.getRawValue().issueDate as string;
     if (!issueDate) return;
 
-    const customer = this.customersById.get(value.customerId);
-    const days = customer?.paymentTermDays ?? this.context()?.defaultPaymentTermDays ?? 0;
+    // The last installment's date: by when everything is due. With no term at all, on receipt.
+    const term = this.termInForce();
+    const dueDate = term ? addDaysToIsoDate(issueDate, termCreditDays(term)) : issueDate;
 
+    const outer = this.settingDueDate;
     this.settingDueDate = true;
-    this.invoiceForm.get('dueDate')!.setValue(addDays(issueDate, days), { emitEvent: false });
-    this.settingDueDate = false;
+    this.invoiceForm.get('dueDate')!.setValue(dueDate, { emitEvent: false });
+    this.settingDueDate = outer;
     this.syncPaymentMethod();
+    this.termTick.update((n) => n + 1);
   }
+
+  /**
+   * The term the invoice falls due under, as the server will resolve it (ARQ-11): the one chosen
+   * here, else the customer's, else the company default. Null when the date was typed by hand.
+   */
+  termInForce(): PaymentTermOption | null {
+    if (this.dueDateTouched && !this.invoiceForm.get('paymentTermId')?.value) return null;
+    const options = this.paymentTermOptions();
+    const value = this.invoiceForm.getRawValue();
+    const customer = this.customersById.get(value.customerId);
+    return (
+      options.find((term) => term.id === value.paymentTermId) ??
+      options.find((term) => term.id === customer?.paymentTermId) ??
+      options.find((term) => term.isDefault) ??
+      null
+    );
+  }
+
+  /** The customer's own term, for the selector's empty option. */
+  customerTermId(): string | null {
+    return this.customersById.get(this.invoiceForm.get('customerId')?.value)?.paymentTermId ?? null;
+  }
+
+  /** Bumped when the term or the dates move, so the schedule below is recomputed. */
+  private readonly termTick = signal(0);
+
+  /**
+   * The installments the invoice will carry, as the server will compute them: the shared
+   * `paymentSchedule` on what the customer pays. Shown when there is more than one, or a discount.
+   */
+  readonly schedulePreview = computed<{ lines: PaymentScheduleLine[]; discount: EarlyPaymentDiscountOffer | null } | null>(() => {
+    this.termTick();
+    this.paymentTermOptions();
+    const totals = this.totals();
+    const term = this.termInForce();
+    const value = this.invoiceForm?.getRawValue();
+    if (!term || !value?.issueDate) return null;
+    const discount = earlyPaymentDiscountOffer(term, value.issueDate) ?? null;
+    if (term.installments.length < 2 && !discount) return null;
+    const currency = value.currencyCode || this.context()?.baseCurrency || 'USD';
+    return { lines: paymentSchedule(term, value.issueDate, totals.netReceivable ?? totals.total ?? 0, currency), discount };
+  });
 
   /**
    * Cash or credit, following the terms, until the person picks a method themselves.
@@ -618,21 +699,67 @@ export class NewInvoicePage implements OnInit {
         notes: `${note} ${invoice.notes ?? ''}`.trim(),
       });
 
-      this.lineItems.clear();
-      for (const item of invoice.lineItems) {
-        const group = this.createLineItem();
-        group.patchValue({
-          productId: item.productId ?? '',
-          description: item.description,
-          quantity: item.quantity,
-          unitPrice: item.price,
-          discountRate: item.discountRate,
-          taxTreatment: item.taxTreatment,
-          taxRate: item.taxRate,
-        });
-        this.lineItems.push(group);
-      }
+      this.fillLines(invoice.lineItems);
       this.notificationService.showInfo('invoices.new.data_loaded_from_invoice_number', { invoiceNumber: invoice.invoiceNumber });
+    });
+  }
+
+  /** Replaces the lines with a document's, as they were saved on it. */
+  private fillLines(items: Invoice['lineItems']): void {
+    this.lineItems.clear();
+    for (const item of items) {
+      const group = this.createLineItem();
+      group.patchValue({
+        productId: item.productId ?? '',
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.price,
+        discountRate: item.discountRate,
+        taxTreatment: item.taxTreatment,
+        taxRate: item.taxRate,
+      });
+      this.lineItems.push(group);
+    }
+    if (this.lineItems.length === 0) this.lineItems.push(this.createLineItem());
+  }
+
+  /**
+   * Opens a saved draft in this same form, so a draft is corrected where it was written (QA-005).
+   * A document that is no longer a draft is immutable — it goes back to its own page, which says
+   * how it is corrected (a credit note).
+   */
+  private loadDraft(id: string): void {
+    this.invoicesService.getInvoiceById(id).subscribe({
+      next: (invoice) => {
+        if (invoice.status !== 'Draft') {
+          this.notificationService.showInfo('invoices.new.only_drafts_editable');
+          void this.router.navigate(['/invoices', id]);
+          return;
+        }
+        this.editingNumber.set(invoice.invoiceNumber);
+        // The dates are the draft's, not today's: the terms do not move them on load. A draft under
+        // a term keeps following it (the same term gives the same dates); one with a typed date
+        // keeps that date.
+        this.dueDateTouched = !invoice.paymentTermId;
+        this.settingDueDate = true;
+        this.invoiceForm.patchValue({
+          customerId: invoice.customerId,
+          issueDate: invoice.issueDate?.slice(0, 10),
+          dueDate: invoice.dueDate?.slice(0, 10),
+          paymentTermId: invoice.paymentTermId ?? null,
+          currencyCode: invoice.currencyCode,
+          branchId: invoice.branchId ?? null,
+          fiscalDocumentType: invoice.fiscalDocumentType ?? '',
+          paymentMethod: invoice.paymentMethod,
+          paymentMethodCode: invoice.paymentMethodCode ?? '',
+          notes: invoice.notes ?? '',
+        });
+        this.settingDueDate = false;
+        this.invoiceForm.get('issueDate')?.markAsDirty();
+        this.fillLines(invoice.lineItems);
+        this.invoiceForm.markAsPristine();
+      },
+      error: (err) => this.notificationService.showHttpError(err, 'errors.load_document'),
     });
   }
 
@@ -647,9 +774,9 @@ export class NewInvoicePage implements OnInit {
       // Fractional quantities: hours, kilos, litres, partial packs.
       quantity: [1, [Validators.required, Validators.min(0.000001)]],
       unitPrice: [0, [Validators.required, Validators.min(0)]],
-      discountRate: [0, [Validators.min(0), Validators.max(0.99)]],
+      discountRate: [0, [rateRange(RATE_LIMITS.discount.min, RATE_LIMITS.discount.max)]],
       taxTreatment: ['TAXED' as TaxTreatment],
-      taxRate: [this.context()?.taxRates[0] ?? 0, [Validators.min(0), Validators.max(1)]],
+      taxRate: [this.context()?.taxRates[0] ?? 0, [rateRange(RATE_LIMITS.tax.min, RATE_LIMITS.tax.max)]],
       //  De la página, no del documento (no se envían): si el precio sigue a la lista de precios y
       //  qué lista lo puso. Escribir un precio a mano apaga lo primero (ver `onUnitPriceTyped`).
       autoPrice: [false],
@@ -760,10 +887,20 @@ export class NewInvoicePage implements OnInit {
    * The form now asks. `POST /invoices/preview` runs the same code that will issue the document
    * and writes nothing, so what is on screen is what will be on the comprobante.
    */
-  readonly totals = signal<InvoicePreview>(EMPTY_TOTALS);
+  readonly totals = computed<InvoicePreview>(() => this.preview.value() ?? EMPTY_TOTALS);
 
   /** True while a preview is in flight, so the panel can say the figures are being recomputed. */
-  readonly totalsPending = signal(false);
+  readonly totalsPending = this.preview.pending;
+
+  /**
+   * Why there are no figures, when there are none: a field out of range, or a refused preview.
+   * The panel says so instead of showing 0.00, which read as «this invoice comes to nothing»
+   * (QA-001).
+   */
+  readonly totalsUnavailable = computed<'invalid' | 'failed' | null>(() => {
+    const status = this.preview.state().status;
+    return status === 'invalid' || status === 'failed' ? status : null;
+  });
 
   /**
    * The form is enough to price.
@@ -796,12 +933,24 @@ export class NewInvoicePage implements OnInit {
    */
   private requestPreview(): void {
     if (!this.canPreview()) {
-      this.totals.set(EMPTY_TOTALS);
-      this.totalsPending.set(false);
+      this.preview.hold('idle');
       return;
     }
-    this.totalsPending.set(true);
-    this.previewRequests.next(this.buildPayload(false));
+    // A rate out of range would be refused (`@IsRate`); the field already says why, and the panel
+    // says the figures wait for it, rather than asking a question whose answer is known.
+    if (this.pricingInvalid()) {
+      this.preview.hold('invalid');
+      return;
+    }
+    this.preview.request(this.buildPayload(false));
+  }
+
+  /** A control that enters the price fails its own validation. */
+  private pricingInvalid(): boolean {
+    return (
+      this.lineItems.invalid ||
+      PRICING_CONTROLS.some((name) => this.invoiceForm.get(name)?.invalid ?? false)
+    );
   }
 
   /** Save without issuing: no fiscal number is consumed and nothing is posted. */
@@ -828,7 +977,11 @@ export class NewInvoicePage implements OnInit {
     return {
       customerId: value.customerId,
       issueDate: value.issueDate,
-      dueDate: value.dueDate,
+      // A date typed by hand travels alone; otherwise the term does, and the server works out the
+      // same dates this form shows (ARQ-11). Empty: the customer's term, else the company default.
+      ...(this.dueDateTouched && !value.paymentTermId
+        ? { dueDate: value.dueDate }
+        : { paymentTermId: value.paymentTermId || undefined }),
       // El servidor valida `@Length(3,3)` y `@IsOptional` NO salta la cadena vacía: enviar
       // `currencyCode: ''` (antes de que el contexto del tenant cargue la moneda) devolvía 400
       // en cada preview. Vacío ⇒ undefined, y el backend resuelve la moneda por defecto.
@@ -881,7 +1034,15 @@ export class NewInvoicePage implements OnInit {
     const payload = this.buildPayload(issue);
 
     this.isSaving.set(true);
-    this.invoicesService.createInvoice(payload, this.draftKey).subscribe({
+    const editing = this.editingId();
+    // Editing a draft replaces its contents (`PUT`) and, to issue it, then issues that same draft —
+    // its number and identity stay; a new document is never created behind the operator's back.
+    const request = editing
+      ? this.invoicesService
+          .updateDraft(editing, { ...payload, issue: false })
+          .pipe(switchMap((saved) => (issue ? this.invoicesService.issue(saved.id, payload.fiscalDocumentType) : of(saved))))
+      : this.invoicesService.createInvoice(payload, this.draftKey);
+    request.subscribe({
       next: (invoice) => {
         //  Estaban compuestos con literales en español dentro del componente, donde ninguna
         //  revisión de plantillas los habría encontrado.
@@ -906,19 +1067,6 @@ export class NewInvoicePage implements OnInit {
 
 function today(): string {
   return tenantToday();
-}
-
-/**
- * `YYYY-MM-DD` plus a number of days, as a calendar date.
- *
- * Built in UTC on purpose: an issue date has no time and no zone, and constructing it in local
- * time is what turns `2026-01-31` into the 30th for every tenant west of Greenwich.
- */
-function addDays(isoDate: string, days: number): string {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().split('T')[0];
 }
 
 function numberOrUndefined(value: unknown): number | undefined {
@@ -950,6 +1098,14 @@ const EMPTY_TOTALS: InvoicePreview = {
 };
 
 /** Rótulo i18n de cada control, para el resumen de errores. El mismo que usa su `<label>`. */
+/** The document-level controls that enter the price; the lines enter it whole. */
+const PRICING_CONTROLS = [
+  'documentDiscountRate',
+  'serviceChargeRate',
+  'taxWithholdingRate',
+  'incomeTaxWithholdingRate',
+] as const;
+
 const INVOICE_FIELD_LABELS: Record<string, string> = {
   customerId: 'invoices.list.customer',
   issueDate: 'invoices.new.issue_date',
@@ -961,4 +1117,9 @@ const INVOICE_FIELD_LABELS: Record<string, string> = {
   price: 'invoices.detail.price',
   taxWithholdingRate: 'invoices.new.tax_withheld_fraction_tax',
   incomeTaxWithholdingRate: 'invoices.new.income_tax_withheld_fraction_base',
+  documentDiscountRate: 'invoices.new.document_discount_fraction',
+  serviceChargeRate: 'shell.field.service_charge_rate',
+  discountRate: 'shell.field.discount_rate',
+  taxRate: 'shell.field.tax_rate',
+  taxTreatment: 'shell.field.tax_treatment',
 };

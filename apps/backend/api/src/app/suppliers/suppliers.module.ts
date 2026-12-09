@@ -1,3 +1,4 @@
+import { PaymentTermsModule } from '../payment-terms/payment-terms.module';
 import { SupplierBankAccount } from './entities/supplier-bank-account.entity';
 import { SupplierBankAccountsService } from './supplier-bank-accounts.service';
 import { SuppliersDuplicatesSource } from './suppliers-duplicates.source';
@@ -14,6 +15,7 @@ import { LocalizationProvisioningModule } from '../localization/localization-pro
 
 @Module({
   imports: [
+    PaymentTermsModule,
     TypeOrmModule.forFeature([Supplier, SupplierBankAccount]),
     AuthModule,
     LocalizationProvisioningModule,

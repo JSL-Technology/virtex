@@ -1,0 +1,54 @@
+# ARQ-11 · Migración de la base de desarrollo erp — 2026-12-09
+## Antes: valores de días y texto libre
+ dias | clientes 
+------+----------
+ 0    |        1
+ 30   |        1
+ —    |        2
+(3 rows)
+
+ dias | proveedores 
+------+-------------
+ —    |           1
+(1 row)
+
+ clientes_con_texto 
+--------------------
+                  0
+(1 row)
+
+ default_payment_term_days | count 
+---------------------------+-------
+                         0 |     1
+(1 row)
+
+## migration:run
+Migration PaymentTerms1789980000000 has been executed successfully.
+Migration InstallmentReadContract1789990000000 has been executed successfully.
+## Después
+ code  |     name     | is_default |   cuotas   | clientes | proveedores 
+-------+--------------+------------+------------+----------+-------------
+ NET00 | Contado      | t          | 100.00%@0  |        1 |           0
+ NET15 | Neto 15 días | f          | 100.00%@15 |        0 |           0
+ NET30 | Neto 30 días | f          | 100.00%@30 |        1 |           0
+ NET60 | Neto 60 días | f          | 100.00%@60 |        0 |           0
+(4 rows)
+
+ party_type | original_text | original_days | reason 
+------------+---------------+---------------+--------
+(0 rows)
+
+        name         | ve_terminos 
+---------------------+-------------
+ ACCOUNTANT          | t
+ ADMINISTRATOR       | f
+ MEMBER              | f
+ Platform Operations | f
+ SELLER              | f
+(5 rows)
+
+ proveedores_con_moneda_valida 
+-------------------------------
+                             0
+(1 row)
+

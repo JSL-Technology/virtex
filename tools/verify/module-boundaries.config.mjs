@@ -30,7 +30,8 @@
  * El maestro de monedas y tasas de cambio lo leen Contabilidad, Ventas, Compras, Inventario y
  * Reportes por igual. Si perteneciera a Finanzas, Contabilidad tendría que depender de Finanzas y
  * Finanzas de Contabilidad — un ciclo creado por una decisión de catálogo. Es `plataforma`. La
- * *revaluación* por diferencia cambiaria sí es Contabilidad, y está en `batch-processes`.
+ * *revaluación* por diferencia cambiaria sí es Contabilidad, y está en
+ * `accounting/services/currency-revaluation.service.ts`.
  */
 
 /**
@@ -56,17 +57,23 @@ export const MODULE_OF_FOLDER = {
   accounting: 'contabilidad',
   'journal-entries': 'contabilidad',
   'chart-of-accounts': 'contabilidad',
+  // Los ajustes que propone una auditoría externa: se aprueban por workflow y se contabilizan como
+  // asientos de ajuste, así que son Contabilidad. Vivían dentro de `audit/`, y arrastraban a la
+  // bitácora —que todo módulo escribe, identidad incluida— a depender del libro mayor (ARQ-01).
+  'audit-adjustments': 'contabilidad',
   'financial-reporting': 'contabilidad',
   consolidation: 'contabilidad',
   intercompany: 'contabilidad',
   'fixed-assets': 'contabilidad',
   dimensions: 'contabilidad',
-  'batch-processes': 'contabilidad',
 
   // ── Finanzas y Tesorería ──────────────────────────────────────────────────────────────────────
   treasury: 'finanzas',
   reconciliation: 'finanzas',
   budgets: 'finanzas',
+  // When a document falls due (ARQ-11, ADR-0033). Sales and purchasing ask through
+  // `contracts/payment-terms`, never by importing the service.
+  'payment-terms': 'finanzas',
 
   // ── Ventas / Facturación ──────────────────────────────────────────────────────────────────────
   invoices: 'ventas',
@@ -93,7 +100,6 @@ export const MODULE_OF_FOLDER = {
   // ── RR.HH. / Nómina ───────────────────────────────────────────────────────────────────────────
   payroll: 'rrhh',
   hcm: 'rrhh',
-  jurisdictions: 'rrhh',
 
   // ── Reportes ──────────────────────────────────────────────────────────────────────────────────
   reports: 'reportes',
@@ -117,7 +123,6 @@ export const MODULE_OF_FOLDER = {
   // The SAP-style Business Workflow engine (process designer + runtime). Owns its own tables and
   // reaches operational modules only through its action registry and trigger service — never by import.
   'workflow-engine': 'configuracion',
-  audit: 'configuracion',
   documents: 'configuracion',
   notifications: 'configuracion',
   'push-notifications': 'configuracion',
@@ -131,6 +136,11 @@ export const MODULE_OF_FOLDER = {
 
   // ── Plataforma (infraestructura; no depende de ningún módulo de negocio) ───────────────────────
   common: 'plataforma',
+  // La bitácora de auditoría: quién hizo qué a qué registro. Es la pieza de infraestructura que
+  // escriben todos los módulos —el inicio de sesión, los usuarios y los pagos de la suscripción
+  // incluidos—, y no conoce ningún dominio: guarda filas con entidad, id y valores (ARQ-01). Cuando
+  // era Configuración, identidad dependía de configuración por 26 imports y cerraba un ciclo.
+  audit: 'plataforma',
   shared: 'plataforma',
   contracts: 'plataforma',
   security: 'plataforma',
@@ -250,4 +260,44 @@ export const RULES = {
   CROSS_MODULE_TRANSACTION: 'cross-module-transaction',
   /** `forwardRef` en un `@Module`: un ciclo que el equipo ya reconoció. */
   FORWARD_REF: 'forward-ref',
+  /**
+   * SQL crudo que escribe (`INSERT INTO`, `UPDATE`, `DELETE FROM`) en una tabla de otro dueño.
+   * Es `foreign-entity-registration` por la puerta de atrás: el mismo «escribo tu tabla» sin pasar
+   * por `forFeature`, y por eso invisible a esa regla (doc 03 §4, ARQ-18).
+   */
+  FOREIGN_RAW_WRITE: 'foreign-raw-write',
+  /**
+   * La superficie HTTP de un módulo maneja una entidad de otro: la devuelve (la tabla ajena se
+   * publica como contrato y su dueño ya no puede cambiarla sin romper a un cliente que no conoce) o
+   * la recibe — el caso más común, `@CurrentUser() user: User`, ata cada controlador a la tabla de
+   * Identidad en lugar de a un contrato del principal de la sesión (doc 03 §4, ARQ-18, ARQ-07).
+   */
+  FOREIGN_ENTITY_IN_CONTROLLER: 'foreign-entity-in-controller',
+  /**
+   * El SDK de un proveedor importado fuera de su adaptador declarado en `VENDOR_SDKS`: cambiar de
+   * proveedor deja de ser cambiar un adaptador y pasa a ser buscarlo por todo el código (doc 03 §4).
+   */
+  VENDOR_SDK_OUTSIDE_ADAPTER: 'vendor-sdk-outside-adapter',
+  /**
+   * Un archivo de producción importa andamiaje de pruebas (`testing/`, `*.testing.ts`). Ese andamiaje
+   * se cuenta como prueba en todas las reglas; esta regla es la que impide que eso esconda una
+   * dependencia real (ARQ-01).
+   */
+  TESTING_HELPER_IN_PRODUCTION: 'testing-helper-in-production',
 };
+
+/**
+ * Los SDK de proveedores externos y el único lugar donde cada uno puede importarse: su adaptador.
+ * Las rutas son relativas a `apps/backend/api/src/app`. Un SDK nuevo en `package.json` que no esté
+ * aquí no se comprueba — añadirlo es parte de integrar al proveedor.
+ */
+export const VENDOR_SDKS = [
+  { sdk: /^@anthropic-ai\/sdk(\/|$)/, adapters: [/^ai\/gateway\//] },
+  { sdk: /^@aws-sdk\//, adapters: [/^storage\/strategies\//] },
+  { sdk: /^stripe$/, adapters: [/^payment\/stripe\//, /^payment\/adapters\//] },
+  { sdk: /^twilio$/, adapters: [/^auth\/services\/sms\.provider\.ts$/] },
+  { sdk: /^(nodemailer|@nestjs-modules\/mailer)(\/|$)/, adapters: [/^mail\//] },
+  // El módulo raíz configura el proveedor; el resto del código usa la superficie propia.
+  { sdk: /^@nestlab\/google-recaptcha(\/|$)/, adapters: [/^app\.module\.ts$/, /^auth\/captcha\//] },
+];
+

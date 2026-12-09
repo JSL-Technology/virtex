@@ -1,16 +1,15 @@
 
-import { ControlPlaneModule } from '../control-plane/control-plane.module';
 import { APP_INTERCEPTOR } from '@nestjs/core';
-import { PlanFeaturesInterceptor } from './plan-features.interceptor';
-import { StoredPictureLinksInterceptor } from './stored-picture-links.interceptor';
-import { Module, forwardRef } from '@nestjs/common';
+import { SessionCompositionInterceptor } from './session-composition.interceptor';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { GoogleRecaptchaGuard } from '@nestlab/google-recaptcha';
+import { HUMAN_VERIFICATION_PROVIDERS } from './captcha/human-verification';
 import { AuthController } from './auth.controller';
-import { AuthRegistrationController } from './auth-registration.controller';
+import { AuthInvitationController } from './auth-invitation.controller';
+import { SignupIdentityService } from './services/signup-identity.service';
 import { AuthSocialController } from './auth-social.controller';
 import { AuthStepUpController } from './auth-step-up.controller';
 import { AuthMfaController } from './auth-mfa.controller';
@@ -21,14 +20,8 @@ import { SessionSwitchPort } from './ports/session-switch.port';
 import { SessionInvalidatorPort } from './ports/session-invalidator.port';
 import { PasswordVerifierPort } from './ports/password-verifier.port';
 import { AuthFacade } from './auth.facade';
-import { RegistrationService } from './services/registration.service';
-import { DevSeederService } from './services/dev-seeder.service';
-import { PendingRegistrationCleanupService } from './services/pending-registration-cleanup.service';
-import { PendingRegistration } from './entities/pending-registration.entity';
-import { LegalAcceptance } from './entities/legal-acceptance.entity';
 import { AccountUnlockService } from './services/account-unlock.service';
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
-import { RegistrationPaymentListener } from './listeners/registration-payment.listener';
 import { TwoFactorAuthService } from './services/two-factor-auth.service';
 import { PasswordRecoveryService } from './services/password-recovery.service';
 import { WebAuthnService } from './services/webauthn.service';
@@ -40,6 +33,7 @@ import { SessionService } from './services/session.service';
 import { SecurityAnalysisService } from './services/security-analysis.service';
 import { TokenService } from './services/token.service';
 import { SessionRegistryService } from './services/session-registry.service';
+import { SessionRevocationService } from './services/session-revocation.service';
 import { UserIdentityService } from './services/user-identity.service';
 import { PrincipalResolverPort } from '../shared/tenancy/ports/active-tenant.ports';
 import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
@@ -57,7 +51,6 @@ import { UserSecurity } from '../users/entities/user-security.entity';
 import { Passkey } from '../users/entities/passkey.entity';
 import { Role } from '../roles/entities/role.entity';
 import { MailModule } from '../mail/mail.module';
-import { LocalizationModule } from '../localization/localization.module';
 import { AuditModule } from '../audit/audit.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { GeoModule } from '../geo/geo.module';
@@ -67,14 +60,10 @@ import { AbstractSmsProvider } from './services/abstract-sms.provider';
 import { SocialAuthService } from './services/social-auth.service';
 import { MfaOrchestratorService } from './services/mfa-orchestrator.service';
 import { UserCacheModule } from './modules/user-cache.module';
-import { PaymentModule } from '../payment/payment.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { PasswordService } from './services/password.service';
 import { AuthSubscriber } from './events/auth.events';
-import { RegistrationStrategyFactory } from './strategies/registration/registration-strategy.factory';
-import { ProfileRegistrationStrategy } from './strategies/registration/profile-registration.strategy';
 import { AuthAuditListener } from './listeners/auth-audit.listener';
-import { WelcomeEmailListener } from './listeners/welcome-email.listener';
 import { CsrfGuard } from './guards/csrf.guard';
 import { StepUpGuard } from './guards/step-up.guard';
 import { IsOrganizationOwnerPolicy } from './policies/is-organization-owner.policy';
@@ -88,7 +77,7 @@ import { KeyManagementModule } from './services/key-management.module';
     OrganizationsModule,
     GeoModule,
     KeyManagementModule,
-    forwardRef(() => UsersModule),
+    UsersModule,
     UserCacheModule,
     TypeOrmModule.forFeature([
       RefreshToken,
@@ -100,8 +89,6 @@ import { KeyManagementModule } from './services/key-management.module';
       IdentityProvider,
       OrganizationDomain,
       Role,
-      PendingRegistration,
-      LegalAcceptance,
       // The ownership policy resolves authority by membership, like the rest of the platform.
       UserOrganization,
     ]),
@@ -130,16 +117,12 @@ import { KeyManagementModule } from './services/key-management.module';
     // "enterprise"` whenever RECAPTCHA_DISABLED was set, so the documented way to turn reCAPTCHA
     // off stopped the entire application from starting.
     MailModule,
-    LocalizationModule,
-    forwardRef(() => PaymentModule),
-    // The person who signs up is the owner of the organization their company creates (ADR-0005).
-    ControlPlaneModule,
   ],
   controllers: [
     // The authentication surface is split across cohesive controllers, each mounted on
     // `@Controller('auth')`. See the docblock on AuthController for the rationale.
     AuthController,
-    AuthRegistrationController,
+    AuthInvitationController,
     AuthSocialController,
     AuthStepUpController,
     AuthMfaController,
@@ -149,20 +132,19 @@ import { KeyManagementModule } from './services/key-management.module';
   providers: [
     AuthService,
     { provide: SessionSwitchPort, useExisting: AuthService },
-    // Every serialised user's company carries what its plan includes (IA-01, IA-02).
-    { provide: APP_INTERCEPTOR, useClass: PlanFeaturesInterceptor },
-    // Every serialised person's photo and company's logo, linked from its storage key when read.
-    { provide: APP_INTERCEPTOR, useClass: StoredPictureLinksInterceptor },
+    // Every serialised user's company carries what its owners say the client may offer — the plan
+    // (Subscriptions), the products and availability (control plane) — through
+    // `SessionContributorRegistry`; Identity imports none of them (ARQ-07). Pictures are linked by
+    // `StorageModule`'s own interceptor.
+    { provide: APP_INTERCEPTOR, useClass: SessionCompositionInterceptor },
     AuthFacade,
-    { provide: SessionInvalidatorPort, useExisting: SessionService },
+    // Revoking sessions needs no person, so it does not reach `UsersService`, and `UsersService`
+    // can end a person's sessions without the Auth ↔ Users provider cycle (ARQ-01).
+    SessionRevocationService,
+    { provide: SessionInvalidatorPort, useExisting: SessionRevocationService },
     { provide: PasswordVerifierPort, useExisting: PasswordService },
-    RegistrationService,
-    DevSeederService,
-    // Enforces the retention limit on `pending_registrations`, whose `expires_at` was written
-    // and never read — leaving the personal data of people who never became customers on record
-    // indefinitely.
-    PendingRegistrationCleanupService,
-    RegistrationPaymentListener,
+    // What onboarding (control-plane/onboarding) asks of Identity, and nothing else (ARQ-07).
+    SignupIdentityService,
     TwoFactorAuthService,
     PasswordRecoveryService,
     // Lifts a sign-in lockout from a link e-mailed to the owner (QA C-09).
@@ -186,7 +168,7 @@ import { KeyManagementModule } from './services/key-management.module';
     // `ActiveTenantGuard`, en cada petición protegida, y el arranque y la renovación de la sesión,
     // que describen al cliente quién es en la empresa de su ventana.
     ActiveCompanyResolver,
-    GoogleRecaptchaGuard,
+    ...HUMAN_VERIFICATION_PROVIDERS,
     OauthStateService,
     OidcProviderService,
     EnterpriseSsoService,
@@ -195,10 +177,7 @@ import { KeyManagementModule } from './services/key-management.module';
     MfaOrchestratorService,
     PasswordService,
     AuthSubscriber,
-    RegistrationStrategyFactory,
-    ProfileRegistrationStrategy,
     AuthAuditListener,
-    WelcomeEmailListener,
     CsrfGuard,
     StepUpGuard,
     // M-05 FIX: register the ABAC policy so PermissionsGuard can resolve it via DI
@@ -240,7 +219,7 @@ import { KeyManagementModule } from './services/key-management.module';
     StepUpGuard,
     IsOrganizationOwnerPolicy,
     KeyManagementModule,
-    DevSeederService,
+    SignupIdentityService,
   ],
 })
 export class AuthModule {}

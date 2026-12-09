@@ -123,7 +123,7 @@ describe('UserResponseDto serialization contract', () => {
         'currency',
         'timezone',
         'booksLanguage',
-        // What the company's plan includes, stamped at the edge (`PlanFeaturesInterceptor`): the
+        // What the company's plan includes, stamped at the edge (`SessionCompositionInterceptor`, from its owners): the
         // client offers a screen only when the plan does (IA-01, IA-02). Capability names, no ids.
         'features',
         // And the products it works under, each with whether it is in service — codes, no ids.

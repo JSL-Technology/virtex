@@ -11,11 +11,11 @@ import { PlanLimitCheckGuard } from './guards/plan-limit-check.guard';
 import { UsageMetricRepository } from './repositories/usage-metric.repository';
 import { MetricsModule } from '../metrics/metrics.module';
 import { UserCacheModule } from '../auth/modules/user-cache.module';
-import { NotificationsModule } from '../notifications/notifications.module';
 import { MailModule } from '../mail/mail.module';
 import { BillingNotificationsListener } from './listeners/billing-notifications.listener';
 import { User } from '../users/entities/user.entity/user.entity';
 import { EntitlementsPort } from './contracts/entitlements.contract';
+import { PlanFeaturesSessionContributor } from './plan-features.session-contributor';
 
 @Global()
 @Module({
@@ -26,7 +26,6 @@ import { EntitlementsPort } from './contracts/entitlements.contract';
     // reads the subscription status from.
     UserCacheModule,
     // Billing and quota events reach the customer through these two.
-    NotificationsModule,
     MailModule,
     // No local CacheModule registration.
     //
@@ -44,6 +43,8 @@ import { EntitlementsPort } from './contracts/entitlements.contract';
   providers: [SaasService, PlanLimitCheckGuard, UsageMetricRepository,
     BillingNotificationsListener,
     { provide: EntitlementsPort, useExisting: SaasService },
+    // What each company's plan includes, told to the session (ARQ-07).
+    PlanFeaturesSessionContributor,
   ],
   exports: [SaasService, PlanLimitCheckGuard, EntitlementsPort],
 })

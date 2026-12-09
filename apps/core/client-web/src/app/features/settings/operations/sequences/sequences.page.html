@@ -19,30 +19,49 @@
           <tr>
             <th scope="col">{{ 'settings.sequences.document' | translate }}</th>
             <th scope="col">{{ 'settings.sequences.prefix' | translate }}</th>
+            <th scope="col">{{ 'settings.sequences.pattern' | translate }}</th>
             <th scope="col">{{ 'settings.sequences.next_number' | translate }}</th>
             <th scope="col">{{ 'settings.sequences.next_document' | translate }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (row of rows(); track row.type) {
-            @let name = 'settings.sequences.type.' + row.type | translate;
+          @for (row of rows(); track row.id) {
+            @let name = nameOf(row);
             <tr [class.seq__row--changed]="changed(row)">
-              <th scope="row">{{ name }}</th>
+              <th scope="row">
+                {{ name }}
+                @if (row.reset === 'YEARLY') {
+                  <small class="seq__was">{{ 'settings.sequences.yearly' | translate }}</small>
+                }
+              </th>
               <td>
-                <input class="seq__input" type="text" maxlength="20" [disabled]="!canEdit() || saving()"
+                <input class="seq__input seq__input--prefix" type="text" maxlength="20" [disabled]="!canEdit() || saving()"
                   [attr.aria-label]="('settings.sequences.prefix' | translate) + ' · ' + name"
                   [value]="draftOf(row).prefix"
                   (input)="edit(row, { prefix: $any($event.target).value })" />
               </td>
               <td>
+                <input class="seq__input seq__input--pattern" type="text" maxlength="60" spellcheck="false" [disabled]="!canEdit() || saving()"
+                  [attr.aria-label]="('settings.sequences.pattern' | translate) + ' · ' + name"
+                  [attr.aria-invalid]="patternInvalid(row)"
+                  [attr.aria-describedby]="patternInvalid(row) ? 'seq-pattern-error-' + row.id : 'seq-pattern-help'"
+                  [value]="draftOf(row).pattern"
+                  (input)="edit(row, { pattern: $any($event.target).value })" />
+                @if (patternInvalid(row)) {
+                  <small class="seq__error" [id]="'seq-pattern-error-' + row.id" role="alert">
+                    {{ 'shared.number_series_pattern_invalid' | translate: tokens }}
+                  </small>
+                }
+              </td>
+              <td>
                 <input class="seq__input seq__input--number" type="number" [min]="row.nextNumber" step="1" [disabled]="!canEdit() || saving()"
                   [attr.aria-label]="('settings.sequences.next_number' | translate) + ' · ' + name"
                   [attr.aria-invalid]="goesBack(row)"
-                  [attr.aria-describedby]="goesBack(row) ? 'seq-error-' + row.type : null"
+                  [attr.aria-describedby]="goesBack(row) ? 'seq-error-' + row.id : null"
                   [value]="draftOf(row).nextNumber"
                   (input)="edit(row, { nextNumber: +$any($event.target).value })" />
                 @if (goesBack(row)) {
-                  <small class="seq__error" [id]="'seq-error-' + row.type" role="alert">
+                  <small class="seq__error" [id]="'seq-error-' + row.id" role="alert">
                     {{ 'shared.document_sequence_cannot_go_back' | translate: { current: row.nextNumber } }}
                   </small>
                 }
@@ -58,6 +77,7 @@
         </tbody>
       </table>
     </div>
+    <p class="seq__note" id="seq-pattern-help">{{ 'settings.sequences.pattern_help' | translate: tokens }}</p>
   }
 
   <p class="seq__note">
@@ -67,7 +87,7 @@
 
   @if (canEdit()) {
     <vx-settings-save-bar [dirty]="dirty()" [saving]="saving()"
-      [blockedKey]="invalid() ? 'settings.sequences.blocked_goes_back' : null"
+      [blockedKey]="invalid() ? 'settings.sequences.blocked_invalid' : null"
       (save)="save()" (discard)="drafts.set({})" />
   }
 </div>

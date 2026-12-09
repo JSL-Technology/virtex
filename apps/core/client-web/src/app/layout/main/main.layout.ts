@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { BrandingService } from '../../core/services/branding';
 import { LanguageService } from '../../core/services/language';
 import { ThemeService } from '../../core/services/theme';
@@ -445,7 +446,7 @@ export class MainLayout implements OnInit {
    */
   readonly isCopilotOpen = signal(false);
   readonly canUseCopilot = computed(
-    () => this.authService.hasPermissions(['ai_copilot:use']) && this.authService.hasFeature('ai_assistant'),
+    () => this.authService.hasPermissions([PERMISSIONS.AI_COPILOT_USE]) && this.authService.hasFeature('ai_assistant'),
   );
 
   toggleCopilot(): void {

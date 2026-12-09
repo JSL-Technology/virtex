@@ -5,7 +5,6 @@ import { SocialUser } from './interfaces/social-user.interface';
 import { SetPasswordFromInvitationDto } from './dto/set-password-from-invitation.dto';
 import { User } from '../users/entities/user.entity/user.entity';
 import { AuthService } from './auth.service';
-import { RegistrationService } from './services/registration.service';
 import { PasswordRecoveryService } from './services/password-recovery.service';
 import { SocialAuthService } from './services/social-auth.service';
 import { TokenService } from './services/token.service';
@@ -19,7 +18,6 @@ import { UsersService } from '../users/users.service';
 export class AuthFacade {
   constructor(
     private readonly authService: AuthService,
-    private readonly registrationService: RegistrationService,
     private readonly passwordRecoveryService: PasswordRecoveryService,
     private readonly socialAuthService: SocialAuthService,
     private readonly tokenService: TokenService,
@@ -27,31 +25,6 @@ export class AuthFacade {
     private readonly eventEmitter: EventEmitter2,
     private readonly usersService: UsersService,
   ) {}
-
-  /** Payment-first signup: validate + stash a pending registration (no account yet). */
-  async createPendingRegistration(
-    ...args: Parameters<RegistrationService['createPendingRegistration']>
-  ) {
-    return this.registrationService.createPendingRegistration(...args);
-  }
-
-  async createPendingAdditionalCompany(
-    ...args: Parameters<RegistrationService['createPendingAdditionalCompany']>
-  ) {
-    return this.registrationService.createPendingAdditionalCompany(...args);
-  }
-
-  async attachSessionToPending(pendingId: string, sessionId: string) {
-    return this.registrationService.attachSessionToPending(pendingId, sessionId);
-  }
-
-  /** Payment-first signup: materialize the account after payment is confirmed. */
-  async completePendingRegistration(
-    pendingId: string,
-    subscription: Parameters<RegistrationService['completePendingRegistration']>[1]
-  ) {
-    return this.registrationService.completePendingRegistration(pendingId, subscription);
-  }
 
   async socialLogin(socialUser: SocialUser, ip?: string, userAgent?: string) {
     return this.socialAuthService.validateOAuthLogin(socialUser, ip, userAgent);

@@ -9,8 +9,8 @@ import {
   taxSchemeFor,
   validateTaxId,
 } from '../../markets';
-import { STATUTORY_PLAN_REQUIRED, buildCountryCoaTemplate } from './coa-builder';
-import { AccountTemplateDto } from '../entities/coa-template.entity';
+import { STATUTORY_PLAN_REQUIRED, buildCountryCoaTemplate } from '../../chart-of-accounts/templates/coa-builder';
+import { AccountTemplateDto } from '../../chart-of-accounts/templates/account-template';
 import { AccountNature, AccountType } from '../../chart-of-accounts/enums/account-enums';
 
 /**

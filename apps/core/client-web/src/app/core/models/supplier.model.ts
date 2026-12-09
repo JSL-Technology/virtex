@@ -37,8 +37,8 @@ export interface Supplier {
    * Null means unclassified, and nothing is withheld automatically.
    */
   taxpayerType?: SupplierTaxpayerType | null;
-  /** Commercial terms (CMP-17). */
-  paymentTermDays?: number | null;
+  /** Commercial terms (CMP-17). The payment term is one of the company's (ARQ-11); null: the default. */
+  paymentTermId?: string | null;
   currencyCode?: string | null;
   defaultExpenseAccountId?: string | null;
   status?: 'ACTIVE' | 'BLOCKED';

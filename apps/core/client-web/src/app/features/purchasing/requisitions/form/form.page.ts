@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { handleDocumentIntents } from '../../../../core/navigation/document-intent.service';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -8,7 +8,7 @@ import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, FormatService } from '@virtex/shared/ui-i18n';
 import { NotificationService } from '../../../../core/services/notification';
 import {
   PurchaseRequisition,
@@ -18,6 +18,9 @@ import {
 import { InventoryService } from '../../../../core/api/inventory.service';
 import { Product } from '../../../../core/models/product.model';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
+import { DialogService } from '../../../../core/services/dialog.service';
+import { lifecycleCan, lifecycleEditable } from '../../../../core/lifecycle/lifecycle-editable';
+import { isDocumentChanged } from '../../../../core/http/document-changed';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxLifecycleStripComponent } from '../../../../shared/components/lifecycle-strip';
@@ -76,6 +79,8 @@ export class RequisitionFormPage implements OnInit {
   private readonly purchasing = inject(PurchasingService);
   private readonly inventory = inject(InventoryService);
   private readonly notifications = inject(NotificationService);
+  private readonly dialog = inject(DialogService);
+  private readonly format = inject(FormatService);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
@@ -110,11 +115,26 @@ export class RequisitionFormPage implements OnInit {
   });
 
   /** Only a draft may be edited: a document under review cannot change under its reviewer. */
-  readonly editable = computed(() => this.isNew() || this.status() === 'DRAFT');
-  readonly canSubmit = computed(() => this.status() === 'DRAFT');
-  readonly canDecide = computed(() => this.status() === 'PENDING_APPROVAL');
+  /** By the lifecycle the server declares and enforces, not a copy of it (QA-003). */
+  readonly editable = lifecycleEditable('purchase-requisition', () => this.status());
+
+  /** The form follows `editable`, including when the declared lifecycle arrives after the document. */
+  private readonly followEditable = effect(() => this.applyEditable(this.editable()));
+
+  /**
+   * Enable or disable the whole form. Called by `followEditable` and again by `load`, whose freshly
+   * pushed line controls start enabled even when `editable` itself did not change.
+   */
+  private applyEditable(editable = this.editable()): void {
+    if (!this.form) return;
+    if (editable) this.form.enable({ emitEvent: false });
+    else this.form.disable({ emitEvent: false });
+  }
+  // Each action is offered exactly when the declared lifecycle allows its step (see the order form).
+  readonly canSubmit = lifecycleCan('purchase-requisition', () => this.status(), 'PENDING_APPROVAL');
+  readonly canDecide = lifecycleCan('purchase-requisition', () => this.status(), 'APPROVED');
   /** An approved requisition becomes an order: the step the lifecycle shows next (QA R3-M07). */
-  readonly canConvert = computed(() => this.status() === 'APPROVED');
+  readonly canConvert = lifecycleCan('purchase-requisition', () => this.status(), 'CONVERTED_TO_PO');
   readonly convertSupplier = new FormControl<string | null>(null, Validators.required);
   private readonly suppliersApi = inject(SuppliersService);
   protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> =>
@@ -123,9 +143,7 @@ export class RequisitionFormPage implements OnInit {
   protected readonly supplierName = (supplier: Supplier): string => supplier.name;
   protected readonly supplierIdOf = (supplier: Supplier): string => supplier.id;
   protected readonly supplierTaxId = (supplier: Supplier): string | null => supplier.taxId ?? null;
-  readonly canReopen = computed(
-    () => this.status() === 'REJECTED' || this.status() === 'PENDING_APPROVAL',
-  );
+  readonly canReopen = lifecycleCan('purchase-requisition', () => this.status(), 'DRAFT');
 
   readonly total = signal(0);
 
@@ -293,8 +311,22 @@ export class RequisitionFormPage implements OnInit {
     });
   }
 
-  approve(): void {
-    this.act(this.purchasing.approveRequisition(this.current()!.id));
+  /**
+   * Approving authorises the spend: it is confirmed, naming the requisition and its amount, as an
+   * order's approval is (QA-019) — and taken on the version on screen (QA-003).
+   */
+  async approve(): Promise<void> {
+    const requisition = this.current();
+    if (!requisition) return;
+    const confirmed = await this.dialog.confirm({
+      title: 'purchasing.requisitions.form.approve_confirm_title',
+      message: 'purchasing.requisitions.form.approve_confirm_message',
+      messageParams: { number: requisition.number, amount: this.format.money(this.total()) },
+      confirmText: 'purchasing.requisitions.form.approve',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+    this.act(this.purchasing.approveRequisition(requisition.id, requisition.version));
   }
 
   /**
@@ -318,7 +350,8 @@ export class RequisitionFormPage implements OnInit {
   confirmReject(): void {
     const reason = this.rejectionReason().trim();
     if (reason.length < 3) return;
-    this.act(this.purchasing.rejectRequisition(this.current()!.id, reason));
+    const requisition = this.current()!;
+    this.act(this.purchasing.rejectRequisition(requisition.id, reason, requisition.version));
     this.cancelReject();
   }
 
@@ -345,7 +378,22 @@ export class RequisitionFormPage implements OnInit {
 
   private fail(error: unknown): void {
     this.saving.set(false);
+    // It changed while it was on screen (QA-003): show what it says now; the person decides again.
+    if (isDocumentChanged(error) && this.current()) {
+      this.refresh(this.current()!.id);
+      return;
+    }
     this.notifications.showHttpError(error, 'purchasing.requisitions.form.save_failed');
+  }
+
+  private refresh(id: string): void {
+    this.purchasing.getRequisition(id).subscribe({
+      next: (requisition) => {
+        this.load(requisition);
+        this.notifications.showWarning('purchasing.requisitions.form.reloaded_changed', { number: requisition.number });
+      },
+      error: () => this.notifications.showError('procurement.requisition_not_found'),
+    });
   }
 
   private load(requisition: PurchaseRequisition): void {
@@ -366,8 +414,7 @@ export class RequisitionFormPage implements OnInit {
       { requiredDate: requisition.requiredDate ?? '', notes: requisition.notes ?? '' },
       { emitEvent: false },
     );
-    if (!this.editable()) this.form.disable({ emitEvent: false });
-    else this.form.enable({ emitEvent: false });
+    this.applyEditable();
 
     //  Lo que hay en pantalla es lo que hay en el servidor. Ver la nota en el formulario de
     //  empleado sobre por qué el indicador de «Sin guardar» tiene que dejar de mentir.
