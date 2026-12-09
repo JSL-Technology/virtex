@@ -30,7 +30,7 @@ describe('cart', () => {
   it('prices each line as the server does: per line, rounded to the cent, then summed', () => {
     const lines = addToCart([], item({ price: 0.335, taxRate: 0.18 }), 3).lines;
     // 3 × 0.335 = 1.005 → 1.01 (line-rounded); tax 0.18 × 1.01 = 0.1818 → 0.18
-    expect(cartTotals(lines)).toMatchObject({
+    expect(cartTotals(lines, 'DOP')).toMatchObject({
       subtotal: 1.01,
       tax: 0.18,
       total: 1.19,
@@ -39,11 +39,19 @@ describe('cart', () => {
     });
   });
 
+  it("rounds in the tenant's currency, as the server's tax engine does (ARQ-05)", () => {
+    const lines = addToCart([], item({ price: 1003, taxRate: 0.18 }), 1).lines;
+    // 1003 × 18 % = 180.54: a peso chileno has no cents, so 181 — what the server charges. The
+    // till used to show 180.54 and the sale was refused with pos.totals_changed.
+    expect(cartTotals(lines, 'CLP')).toMatchObject({ subtotal: 1003, tax: 181, total: 1184 });
+    expect(cartTotals(lines, 'DOP')).toMatchObject({ subtotal: 1003, tax: 180.54, total: 1183.54 });
+  });
+
   it('reports the single rate on the ticket, or null when lines carry different ones', () => {
     let lines = addToCart([], item()).lines;
     lines = addToCart(lines, item({ id: 'p2', taxRate: 0 })).lines;
-    expect(cartTotals(lines).rate).toBeNull();
-    expect(cartTotals([], 0.16).rate).toBe(0.16);
+    expect(cartTotals(lines, 'DOP').rate).toBeNull();
+    expect(cartTotals([], 'DOP', 0.16).rate).toBe(0.16);
   });
 
   it('refuses to sell a good beyond what is on hand, and never limits a service', () => {
@@ -121,7 +129,7 @@ describe('cart', () => {
       expect(lines[0].price).toBe(90);
       lines = setQuantity(lines, 'p1', 11).lines;
       expect(lines[0].price).toBe(100);
-      expect(cartTotals(setQuantity(lines, 'p1', 24).lines).subtotal).toBe(2160);
+      expect(cartTotals(setQuantity(lines, 'p1', 24).lines, 'DOP').subtotal).toBe(2160);
     });
 
     it('below the smallest break, the catalogue price', () => {

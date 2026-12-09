@@ -1,3 +1,4 @@
+import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
@@ -164,6 +165,8 @@ describeWithDb('accounts payable', () => {
       new LedgerNarrativeService(new I18nService()),
       inventory as never,
       numberSeriesFor(dataSource),
+      // The real tax engine: a purchase's tax is checked against the catalogue in force (ARQ-05).
+      taxCalculationFor(),
     );
 
     debitNotes = new VendorDebitNotesService(

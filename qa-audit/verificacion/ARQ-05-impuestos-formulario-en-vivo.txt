@@ -1,0 +1,13 @@
+totales (servidor): Subtotal 0.90 Impuestos 0.16 Total RD$1.06
+total de línea: 1.06
+SHOT ARQ-05-oc-totales-del-servidor
+tasa 7 % → La tasa de impuesto 7.00% no es válida para DO. Tasas permitidas: 0%, 18%, 16%.
+SHOT ARQ-05-oc-tasa-no-vigente
+respuestas de vista previa: [
+  '200 {"lines":[{"amount":0.9,"taxRate":0.18,"taxId":"3ba80bb7-2723-4ec7-b9e5-6aca9cf4a78a","taxAmount":0.16}],"subtotal":0.9,"taxTotal":0.16,"total":1.06}',
+  '400 {"statusCode":400,"code":"invoices.tax_rate_rate_not_valid_country","messageKey":"invoices.tax_rate_rate_not_valid_country","params":{"rate":"7.00%","countryCod'
+]
+consola: [
+  '[http 400] POST /api/v1/procurement/orders/preview',
+  '[error] Failed to load resource: the server responded with a status of 400 (Bad Request)'
+]

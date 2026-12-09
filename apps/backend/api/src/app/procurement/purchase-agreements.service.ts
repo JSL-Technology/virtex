@@ -5,6 +5,7 @@ import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity'
 import { CreateAgreementDto, ReleaseAgreementDto } from './dto/purchase-agreement.dto';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
+import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
@@ -50,6 +51,8 @@ export class PurchaseAgreementsService {
     private readonly orders: PurchaseOrdersService,
     /** Every document number comes from its series (ARQ-04). */
     private readonly numberSeries: DocumentNumbering,
+    /** The tax engine each line's tax is resolved by (ARQ-05). */
+    private readonly taxes: TaxCalculation,
   ) {}
 
   list(organizationId: string): Promise<PurchaseAgreement[]> {
@@ -68,6 +71,14 @@ export class PurchaseAgreementsService {
       const validTo = dto.validTo.slice(0, 10);
       if (validTo < validFrom) throw new BadRequestError('procurement.agreement_validity_inverted');
       const number = await this.numberSeries.allocate(manager, organizationId, 'PURCHASE_AGREEMENT', { year: Number(validFrom.slice(0, 4)) });
+      const currencyCode = (dto.currencyCode ?? (await this.baseCurrency(manager, organizationId))).toUpperCase();
+      // Each line's tax, resolved by the tax engine on the day the agreement takes effect (ARQ-05):
+      // a catalogue tax it names, or a rate in force then. Per unit: an agreement has no quantity.
+      const taxed = await this.taxes.computePurchase(manager, organizationId, {
+        date: validFrom,
+        currencyCode,
+        lines: dto.lines.map((line) => ({ quantity: 1, unitPrice: line.unitPrice, taxId: line.taxId, taxRate: line.taxRate })),
+      });
       const saved = await manager.save(
         manager.create(PurchaseAgreement, {
           organizationId,
@@ -77,7 +88,7 @@ export class PurchaseAgreementsService {
           status: PurchaseAgreementStatus.DRAFT,
           validFrom,
           validTo,
-          currencyCode: (dto.currencyCode ?? (await this.baseCurrency(manager, organizationId))).toUpperCase(),
+          currencyCode,
           maxAmount: dto.maxAmount ?? null,
           notes: dto.notes ?? null,
           createdByUserId: actorUserId,
@@ -87,7 +98,8 @@ export class PurchaseAgreementsService {
               productId: line.productId ?? null,
               description: line.description.trim(),
               unitPrice: line.unitPrice,
-              taxRate: line.taxRate ?? 0,
+              taxId: taxed.lines[index].taxId,
+              taxRate: taxed.lines[index].taxRate,
               maxQuantity: line.maxQuantity ?? null,
               unitOfMeasure: line.unitOfMeasure ?? 'UND',
               sortOrder: index,
@@ -205,7 +217,9 @@ export class PurchaseAgreementsService {
               description: line.description,
               quantity,
               unitPrice: Number(line.unitPrice),
-              taxRate: Number(line.taxRate),
+              // The agreed catalogue tax, priced again on the order's date; or the agreed rate.
+              taxId: line.taxId ?? undefined,
+              taxRate: line.taxId ? undefined : Number(line.taxRate),
               unitOfMeasure: line.unitOfMeasure,
             };
           }),

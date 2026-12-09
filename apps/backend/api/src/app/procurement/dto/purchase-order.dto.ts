@@ -41,6 +41,14 @@ export class PurchaseOrderLineDto {
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   unitPrice: number;
 
+  /**
+   * The tax of the company's catalogue the line bears (ARQ-05). The rate is then the catalogue's;
+   * a `taxRate` sent with it must agree.
+   */
+  @IsUUID()
+  @IsOptional()
+  taxId?: string;
+
   /** A fraction, not a percentage: 0.18, never 18. */
   @IsRate('tax')
   @IsOptional()

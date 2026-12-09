@@ -68,6 +68,8 @@ export class TillStore {
   // ── Company context ──────────────────────────────────────────────────────────
   readonly context = signal<PosContext | null>(null);
   readonly currency = computed(() => this.context()?.currency ?? null);
+  /** The currency every amount on the ticket is rounded in; empty (two decimals) before sign-in. */
+  readonly roundingCurrency = computed(() => this.currency() ?? '');
   readonly standardRate = computed(() => this.context()?.standardTaxRate ?? 0);
   readonly taxNeedsConfiguration = computed(
     () => this.context()?.taxRequiresConfiguration === true,
@@ -122,7 +124,7 @@ export class TillStore {
   /** The line the keyboard acts on (+, −, Delete). */
   readonly selectedId = signal<string | null>(null);
   readonly totals = computed(() =>
-    cartTotals(this.lines(), this.standardRate()),
+    cartTotals(this.lines(), this.roundingCurrency(), this.standardRate()),
   );
   readonly charging = signal(false);
   /** The sale just completed, for the receipt dialog. */
@@ -397,7 +399,7 @@ export class TillStore {
           tax: totals.tax,
           total: totals.total,
           ...(customer ? { customerName: customer } : {}),
-          payments: tenders(draft, totals.total),
+          payments: tenders(draft, totals.total, this.roundingCurrency()),
         },
         this.saleKey,
       )

@@ -1,0 +1,11 @@
+ARQ-05 — Paridad entre la caja (priceRetailLines) y el motor fiscal (computeDocument)
+Fecha: 2026-12-09T13:27:07Z
+
+== Estado actual: 500 tickets pseudoaleatorios por moneda (DOP, USD, CLP, JPY, PYG), un empate y una moneda sin decimales ==
+Tests:       7 passed, 7 total
+
+== Contraprueba: la caja vuelve a su aritmética anterior (Math.round((x + ε) × 100) / 100, sin moneda) ==
+Tests:       5 failed, 2 passed, 7 total
+
+== Restaurado ==
+Tests:       7 passed, 7 total

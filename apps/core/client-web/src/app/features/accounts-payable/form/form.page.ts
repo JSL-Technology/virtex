@@ -48,7 +48,7 @@ import { VX_SELECT } from '../../../shared/components/select';
 import { Supplier } from '../../../core/models/supplier.model';
 import { Account } from '../../../core/models/account.model';
 import { AiService } from '../../ai/data/ai.service';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, minorUnitsFor, roundToCurrency, sumInCurrency } from '@virtex/shared/types';
 import { AuthService } from '../../../core/services/auth';
 import { InboundMailService } from '../../inbound-mail/inbound-mail.service';
 import { FileViewer } from '../../../core/files/file-viewer.service';
@@ -623,20 +623,47 @@ export class VendorBillFormPage implements OnInit {
         for (const seed of seeds) this.lines.push(this.createLine(seed));
         if (this.lines.length === 0) this.addLine();
 
-        const tax = seeds.reduce((sum, seed) => sum + seed.quantity * seed.unitPrice * (seed.taxRate ?? 0), 0);
-        this.form.patchValue({
-          vendorId: order.supplierId,
-          currencyCode: order.currencyCode ?? this.form.get('currencyCode')?.value,
-          taxAmount: round2(tax),
-        });
-        this.isLoading.set(false);
+        const currencyCode = order.currencyCode ?? this.form.get('currencyCode')?.value;
+        this.form.patchValue({ vendorId: order.supplierId, currencyCode });
         this.recomputeTotals();
+        this.prefillTaxFromOrder(seeds, currencyCode);
       },
       error: (err) => {
         this.isLoading.set(false);
         this.notifications.showHttpError(err, 'procurement.order_not_found');
       },
     });
+  }
+
+  /**
+   * The tax the order's lines bear, as the server's engine computes it on the bill's date and in
+   * its currency (ARQ-05). It pre-fills the figure the supplier printed, which the user then checks
+   * against the paper; the form used to multiply and round to cents on its own, so a bill in a
+   * currency without cents arrived with a tax the supplier never charged.
+   */
+  private prefillTaxFromOrder(seeds: readonly BillLineSeed[], currencyCode: string | undefined): void {
+    if (seeds.length === 0) {
+      this.isLoading.set(false);
+      return;
+    }
+    this.accountsPayable
+      .previewTotals({
+        date: this.form.get('date')?.value || undefined,
+        currencyCode: currencyCode || undefined,
+        lines: seeds.map((seed) => ({ quantity: seed.quantity, unitPrice: seed.unitPrice, taxRate: seed.taxRate ?? 0 })),
+      })
+      .subscribe({
+        next: (priced) => {
+          this.form.patchValue({ taxAmount: priced.taxTotal });
+          this.isLoading.set(false);
+        },
+        // The order's rates are not in force on this date, or the server could not be reached:
+        // the tax stays for the user to type from the supplier's document, and they are told why.
+        error: (err) => {
+          this.isLoading.set(false);
+          this.notifications.showHttpError(err, 'accounts_payable.form.order_tax_not_computed');
+        },
+      });
   }
 
   get lines(): FormArray {
@@ -656,36 +683,47 @@ export class VendorBillFormPage implements OnInit {
     this.showFiscalDetail.update((open) => !open);
   }
 
+  /** The bill's currency, in which every amount is rounded; empty (two decimals) until it is known. */
+  private currencyCode(): string {
+    return this.form?.get('currencyCode')?.value || '';
+  }
+
+  /** `1.0-0` for a currency without minor units, `1.2-2` for most: the amounts' own precision. */
+  readonly amountFormat = signal('1.2-2');
+
   lineTotal(index: number): number {
     const line = this.lines.at(index).value;
-    return round2(Number(line.quantity ?? 0) * Number(line.unitPrice ?? 0));
+    return roundToCurrency(Number(line.quantity ?? 0) * Number(line.unitPrice ?? 0), this.currencyCode());
   }
 
   private recomputeTotals(): void {
     const value = this.form.getRawValue();
-    const subtotal = round2(
-      (value.lines ?? []).reduce(
-        (sum: number, line: { quantity: number; unitPrice: number }) =>
-          sum + Number(line.quantity ?? 0) * Number(line.unitPrice ?? 0),
-        0,
+    const currency = this.currencyCode();
+    const round = (amount: number) => roundToCurrency(amount, currency);
+    // Each line rounded to the currency, then summed: the server's rule (ARQ-05).
+    const subtotal = sumInCurrency(
+      (value.lines ?? []).map((line: { quantity: number; unitPrice: number }) =>
+        round(Number(line.quantity ?? 0) * Number(line.unitPrice ?? 0)),
       ),
+      currency,
     );
     const taxAmount = Number(value.taxAmount ?? 0);
     const excise = Number(value.exciseAmount ?? 0);
     const other = Number(value.otherTaxes ?? 0);
     const serviceCharge = Number(value.serviceCharge ?? 0);
-    const withheld =
-      Number(value.taxWithheld ?? 0) + Number(value.incomeTaxWithheld ?? 0);
+    const withheld = sumInCurrency([Number(value.taxWithheld ?? 0), Number(value.incomeTaxWithheld ?? 0)], currency);
 
     // The same arithmetic the server does, so the figure on screen is the figure it will accept:
     // total = subtotal + tax + excise + other + service charge, and the supplier is owed that less
     // whatever is withheld from them.
-    const total = round2(subtotal + taxAmount + excise + other + serviceCharge);
+    const total = sumInCurrency([subtotal, taxAmount, excise, other, serviceCharge], currency);
+    const digits = minorUnitsFor(currency);
+    this.amountFormat.set(`1.${digits}-${digits}`);
     this.totals.set({
       subtotal,
       taxAmount,
-      withheld: round2(withheld),
-      payable: round2(total - withheld),
+      withheld,
+      payable: round(total - withheld),
       total,
     });
   }
@@ -857,7 +895,7 @@ export class VendorBillFormPage implements OnInit {
           product: line.product,
           quantity: Number(line.quantity),
           unitPrice: Number(line.unitPrice),
-          total: round2(Number(line.quantity) * Number(line.unitPrice)),
+          total: roundToCurrency(Number(line.quantity) * Number(line.unitPrice), this.currencyCode()),
           expenseAccountId: line.expenseAccountId || undefined,
           productId: line.productId || undefined,
           purchaseOrderLineId: line.purchaseOrderLineId || undefined,
@@ -959,9 +997,6 @@ interface BillLineSeed {
   nature?: 'GOODS' | 'SERVICES';
 }
 
-function round2(value: number): number {
-  return Math.round((Number(value) || 0) * 100) / 100;
-}
 
 function stripLines(dto: CreateVendorBillDto): Omit<CreateVendorBillDto, 'lines'> {
   const { lines: _lines, ...rest } = dto;

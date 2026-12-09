@@ -1,4 +1,5 @@
-import { Column, JoinColumn, ManyToOne, Entity, Generated, PrimaryColumn } from 'typeorm';
+import { Check, Column, JoinColumn, ManyToOne, Entity, Generated, PrimaryColumn } from 'typeorm';
+import type { NumberSeries } from './number-series.entity';
 
 /**
  * The last number a series handed out in one period.
@@ -13,6 +14,7 @@ import { Column, JoinColumn, ManyToOne, Entity, Generated, PrimaryColumn } from 
  * back and it returns to the series.
  */
 @Entity({ name: 'number_series_counters' })
+@Check('CHK_number_series_counters_last', `"last_number" >= 0`)
 export class NumberSeriesCounter {
   /**
    * Not the key — `(series_id, period)` is — but the handle the financial audit records a change
@@ -25,6 +27,11 @@ export class NumberSeriesCounter {
 
   @PrimaryColumn({ name: 'series_id', type: 'uuid' })
   seriesId: string;
+
+  /** Its series; a series removed with its company takes its counters with it. */
+  @ManyToOne('NumberSeries', { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'series_id', foreignKeyConstraintName: 'FK_number_series_counters_series' })
+  series?: NumberSeries;
 
   /** The year for a yearly series; 0 for one that never restarts. */
   @PrimaryColumn({ type: 'int' })

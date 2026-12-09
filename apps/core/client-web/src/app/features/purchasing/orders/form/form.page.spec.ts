@@ -18,7 +18,14 @@ import { apiErrorBody } from '../../../../../testing/api-errors';
 describe('PurchaseOrderFormPage (QA-003)', () => {
   const API = environment.apiUrl;
   let http: HttpTestingController;
-  const notifications = { showSuccess: jest.fn(), showWarning: jest.fn(), showError: jest.fn(), showHttpError: jest.fn() };
+  const notifications = {
+    showSuccess: jest.fn(),
+    showWarning: jest.fn(),
+    showError: jest.fn(),
+    showHttpError: jest.fn(),
+    // The server's sentence for an error, as the real service resolves it from the error's key.
+    httpErrorMessage: jest.fn((error: { error?: { messageKey?: string } }, fallback: string) => error?.error?.messageKey ?? fallback),
+  };
   const dialog = { confirm: jest.fn(async () => true) };
 
   const LIFECYCLE: DocumentLifecycle = {
@@ -143,5 +150,79 @@ describe('PurchaseOrderFormPage (QA-003)', () => {
     expect(fixture.componentInstance.current()?.version).toBe(5);
     expect(notifications.showWarning).toHaveBeenCalledWith('purchasing.orders.form.done.reloaded_changed', { number: 'PO-2026-000006' });
     expect(notifications.showHttpError).not.toHaveBeenCalled();
+  });
+
+  /**
+   * ARQ-05: the figures are the server's tax engine's — per line rounded to the order's currency,
+   * every rate checked on the order's date. The form used to multiply and round to cents itself.
+   */
+  describe('totals', () => {
+    const previews = () => http.match((r) => r.url === `${API}/procurement/orders/preview`);
+    afterEach(() => jest.useRealTimers());
+
+    it("shows a saved order's own totals, and prices its lines on the order's date and currency", async () => {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+      const fixture = await create();
+      const page = fixture.componentInstance;
+      expect([page.subtotal(), page.taxTotal(), page.total()]).toEqual([500, 90, 590]);
+
+      jest.advanceTimersByTime(300);
+      const [req] = previews();
+      expect(req.request.body).toEqual({ date: '2026-09-01', currencyCode: 'DOP', lines: [{ quantity: 1, unitPrice: 500, taxRate: 0.18 }] });
+      req.flush({ lines: [{ amount: 500, taxRate: 0.18, taxId: 't18', taxAmount: 90 }], subtotal: 500, taxTotal: 90, total: 590 });
+      expect(page.lineTotal(0)).toBe(590);
+    });
+
+    it('shows what the server computed for an edited order, not a sum of its own', async () => {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+      const fixture = await create({ status: 'DRAFT', currencyCode: 'JPY' });
+      const page = fixture.componentInstance;
+      jest.advanceTimersByTime(300);
+      previews().forEach((req) => req.flush({ lines: [{ amount: 500, taxRate: 0.18, taxId: null, taxAmount: 90 }], subtotal: 500, taxTotal: 90, total: 590 }));
+
+      page.lines.at(0).patchValue({ unitPrice: 1003 });
+      // Edited: the figures on screen are the last answer, marked as being recomputed.
+      expect(page.totalsPending()).toBe(true);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.totals').getAttribute('aria-busy')).toBe('true');
+      jest.advanceTimersByTime(300);
+      const [req] = previews();
+      expect(req.request.body.lines).toEqual([{ quantity: 1, unitPrice: 1003, taxRate: 0.18 }]);
+      // A yen has no cents: 1003 × 18 % is 181, where the form's cent rounding gave 180.54.
+      req.flush({ lines: [{ amount: 1003, taxRate: 0.18, taxId: null, taxAmount: 181 }], subtotal: 1003, taxTotal: 181, total: 1184 });
+      expect([page.subtotal(), page.taxTotal(), page.total(), page.lineTotal(0)]).toEqual([1003, 181, 1184, 1184]);
+    });
+
+    it('says why there are no figures when the server refuses, and asks again on the next change', async () => {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+      const fixture = await create({ status: 'DRAFT' });
+      const page = fixture.componentInstance;
+      page.lines.at(0).patchValue({ taxRate: 0.07 });
+      jest.advanceTimersByTime(300);
+      previews().forEach((req) =>
+        req.flush(apiErrorBody(400, 'invoices.tax_rate_rate_not_valid_country'), { status: 400, statusText: 'Bad Request' }),
+      );
+      expect(page.totals()).toBeNull();
+      expect(page.totalsUnavailable()).toBe('failed');
+      fixture.detectChanges();
+      // The server's reason, not a generic «could not be calculated».
+      expect(fixture.nativeElement.querySelector('.totals__unavailable')?.textContent).toContain('invoices.tax_rate_rate_not_valid_country');
+
+      page.lines.at(0).patchValue({ taxRate: 0.18 });
+      jest.advanceTimersByTime(300);
+      expect(previews()).toHaveLength(1);
+    });
+
+    it('asks nothing while a rate is out of range, and says so', async () => {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+      const fixture = await create({ status: 'DRAFT' });
+      const page = fixture.componentInstance;
+      jest.advanceTimersByTime(300);
+      previews().forEach((req) => req.flush({ lines: [], subtotal: 0, taxTotal: 0, total: 0 }));
+      page.lines.at(0).patchValue({ taxRate: 7 });
+      jest.advanceTimersByTime(300);
+      expect(previews()).toHaveLength(0);
+      expect(page.totalsUnavailable()).toBe('invalid');
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -61,16 +62,17 @@ describeWithDb('quotations and agreements', () => {
     });
     await dataSource.initialize();
     requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource, numberSeriesFor(dataSource));
-    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, numberSeriesFor(dataSource));
-    rfqs = new RfqsService(dataSource, orders, requisitions, numberSeriesFor(dataSource));
-    agreements = new PurchaseAgreementsService(dataSource, orders, numberSeriesFor(dataSource));
+    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, numberSeriesFor(dataSource), taxCalculationFor());
+    rfqs = new RfqsService(dataSource, orders, requisitions, numberSeriesFor(dataSource), taxCalculationFor());
+    agreements = new PurchaseAgreementsService(dataSource, orders, numberSeriesFor(dataSource), taxCalculationFor());
   });
 
   afterAll(async () => dataSource?.destroy());
 
+  // A Dominican company: a quote's 18 % is checked against the rates in force there (ARQ-05).
   beforeEach(async () => {
     const org = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({ legalName: `CQ ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timezone: 'America/Santo_Domingo' }),
+      dataSource.getRepository(Organization).create({ legalName: `CQ ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timezone: 'America/Santo_Domingo', country: 'DO' }),
     );
     organizationId = org.id;
     const make = async (name: string) =>

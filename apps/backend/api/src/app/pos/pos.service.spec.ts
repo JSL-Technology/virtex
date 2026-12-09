@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { PosService } from './pos.service';
+import { taxCalculationAt } from '../taxes/contracts/tax-calculation.testing';
 import { PosShiftStatus } from './entities/pos-shift.entity';
 import { PosSaleStatus } from './entities/pos-sale.entity';
 
@@ -26,6 +27,9 @@ const noPictures = {
   urlsFor: async (_org: string, products: Array<{ id: string; imageUrl?: string | null }>) =>
     new Map(products.map((product) => [product.id, product.imageUrl ?? null])),
 } as never;
+
+/** The real tax engine, at the rates a Dominican company's catalogue holds: 18 % and exempt. */
+const tillTaxes = taxCalculationAt({ countryCode: 'DO', tenantTaxRates: [0.18] });
 
 describe('PosService', () => {
   const WIDGET = '11111111-1111-4111-8111-111111111111';
@@ -82,7 +86,7 @@ describe('PosService', () => {
     const posting: any = { post: jest.fn().mockResolvedValue(undefined), reverse: jest.fn().mockResolvedValue(undefined) };
     // The market's numbering. By default a market whose till hands out no authority receipt.
     const numbering: TillNumbering = overrides.numbering ?? { forCountry: jest.fn(() => ({})) };
-    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures);
+    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, tillTaxes);
     return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting };
   };
 
@@ -491,7 +495,7 @@ describe('PosService — reports and voids', () => {
     const inventory: any = { increaseStock: jest.fn().mockResolvedValue(undefined) };
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
-    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures);
+    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, tillTaxes);
     return { service, inventory, manager, posting };
   };
 

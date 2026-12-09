@@ -19,6 +19,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsRate } from '../../shared/validation/is-rate.decorator';
 
 class CreateVendorBillLineDto {
   @IsString()
@@ -63,12 +64,18 @@ class CreateVendorBillLineDto {
   nature?: VendorBillLineNature;
 
   /**
+   * The tax of the company's catalogue the line bears (ARQ-05). The rate is then the catalogue's;
+   * a `taxRate` sent with it must agree.
+   */
+  @IsUUID()
+  @IsOptional()
+  taxId?: string;
+
+  /**
    * The consumption-tax rate of the line, as a fraction (0.18). It must be a rate in force on the
    * bill's date; the bill's tax is computed from it (audit 2026-11-07, CMP-02).
    */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  @IsRate('tax')
   @IsOptional()
   taxRate?: number;
 }

@@ -1517,5 +1517,20 @@
     "es": "Válida hasta",
     "en": "Valid until",
     "pt": "Válida até"
+  },
+  "purchasing.orders.form.totals_pending": {
+    "es": "Completa las líneas para ver los totales con impuestos.",
+    "en": "Complete the lines to see the totals with tax.",
+    "pt": "Complete as linhas para ver os totais com impostos."
+  },
+  "purchasing.orders.form.totals_wait_for_fields": {
+    "es": "Corrige los campos marcados para ver los totales.",
+    "en": "Fix the highlighted fields to see the totals.",
+    "pt": "Corrija os campos destacados para ver os totais."
+  },
+  "purchasing.orders.form.totals_failed": {
+    "es": "No se pudieron calcular los totales. Se volverán a calcular cuando cambies la orden.",
+    "en": "The totals could not be calculated. They will be recalculated when you change the order.",
+    "pt": "Não foi possível calcular os totais. Serão recalculados quando você alterar a ordem."
   }
 }

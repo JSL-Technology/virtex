@@ -1,3 +1,4 @@
+import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { ConflictException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -72,6 +73,7 @@ describeWithDb('purchasing', () => {
       requisitions,
       goodsReceipts,
       numberSeriesFor(dataSource),
+      taxCalculationFor(),
     );
   });
 
@@ -84,6 +86,9 @@ describeWithDb('purchasing', () => {
       dataSource.getRepository(Organization).create({
         legalName: `PU ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
+        // A company in a country: a purchase is priced at the rates in force there (ARQ-05), and
+        // the 18 % these orders carry is the Dominican standard rate.
+        country: 'DO',
       }),
     );
     organizationId = org.id;
@@ -378,6 +383,7 @@ describeWithDb('purchasing', () => {
         requisitions,
         goodsReceipts,
         numberSeriesFor(dataSource),
+        taxCalculationFor(),
         exchangeRates as never,
       );
       const order = await fx.create(

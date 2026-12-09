@@ -1,3 +1,4 @@
+import { TaxesModule } from '../taxes/taxes.module';
 import { PurchaseReturn } from './entities/purchase-return.entity';
 import { LandedCostAllocation } from './entities/landed-cost-allocation.entity';
 import { LandedCostsService } from './landed-costs.service';
@@ -40,6 +41,8 @@ import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module'
 
 @Module({
   imports: [
+    // The tax engine every purchase is priced by (ARQ-05).
+    TaxesModule,
     TypeOrmModule.forFeature([
       PurchaseRequisition,
       PurchaseRequisitionLine,

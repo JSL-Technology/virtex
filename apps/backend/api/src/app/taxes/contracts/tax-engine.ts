@@ -1,7 +1,12 @@
-import { taxSchemeFor } from '../markets';
-import { TaxTreatment } from './entities/invoice-line-item.entity';
-import { allocate, roundToCurrency, sumInCurrency } from '../common/money';
-import { BadRequestError } from '../i18n/localized.exception';
+import { taxSchemeFor } from '../../markets';
+import {
+  ComputedDocument,
+  ComputedLine,
+  DocumentTaxInput,
+  TaxTreatment,
+} from '../../contracts/tax-calculation/tax-calculation.contract';
+import { allocate, roundToCurrency, sumInCurrency } from '../../common/money';
+import { BadRequestError } from '../../i18n/localized.exception';
 
 /**
  * Re-exported so the fiscal components that already import it from here keep working. The
@@ -11,7 +16,11 @@ import { BadRequestError } from '../i18n/localized.exception';
 export { roundToCurrency };
 
 /**
- * The arithmetic of a sales document, in one place.
+ * The arithmetic of a document's tax, in one place — sales and purchases alike (ARQ-05: it lived in
+ * Invoices, where Purchasing could not reach it). The types are the contract's
+ * (`contracts/tax-calculation`); this is the one implementation.
+ *
+ * Originally the arithmetic of a sales document:
  *
  * ## Why this replaces the previous `tax-engine.ts`
  *
@@ -33,121 +42,6 @@ export { roundToCurrency };
  * Everything is pure: no repository, no request, no clock. That is what makes it testable, and the
  * fiscal arithmetic is exactly the part that must be.
  */
-
-export interface TaxableLineInput {
-  quantity: number;
-  /** Unit price, before discount, exclusive of tax. */
-  unitPrice: number;
-  /** Line discount as a fraction (0.10 = 10 %). */
-  discountRate?: number;
-  taxTreatment: TaxTreatment;
-  /** Consumption-tax rate as a fraction. Ignored unless the treatment is TAXED. */
-  taxRate: number;
-  /** Excise (ISC) rate as a fraction. */
-  exciseRate?: number;
-  /**
-   * A fixed tax per unit, in the document's currency (FAC-TX-01): a specific excise per bottle or
-   * litre. Charged as `quantity × amount` beside the ad-valorem excise, and like it inside the
-   * consumption-tax base. Charged whatever the treatment: an exempt good can carry a specific tax.
-   */
-  exciseUnitAmount?: number;
-  isService: boolean;
-}
-
-export interface DocumentTaxInput {
-  /** ISO 3166-1 alpha-2 of the issuing organization; drives which rates are legal. */
-  countryCode: string | null | undefined;
-  /** ISO 4217 code of the document, which fixes the rounding precision. */
-  currencyCode: string;
-  /**
-   * The rates in the tenant's own tax catalogue, as fractions.
-   *
-   * Accepted alongside the country's table, not instead of it. The catalogue is seeded from that
-   * table at provisioning and editable afterwards — it is how a tenant states a reduced rate for a
-   * specific good, or a rate decreed between releases — and nothing in the calculation path read
-   * it, so a rate the tenant had deliberately configured was rejected as one its country does not
-   * levy.
-   */
-  tenantTaxRates?: readonly number[];
-  /**
-   * The national rates in force on the document's date, from `statutory_tax_rates` (audit
-   * 2026-11-07, LOC-06): `null` where the market has no national table, `[]` where nothing is in
-   * force on that date. When omitted (pure calculations with no date, the unit tests) the rates
-   * of the market's tax scheme — today's — apply; every document the service issues passes them.
-   */
-  statutoryTaxRates?: readonly number[] | null;
-  /** The document's date, named in the refusal when no rate is in force on it. */
-  taxDate?: string;
-  lines: readonly TaxableLineInput[];
-  /**
-   * Commercial discount on the whole document, as a fraction of the post-line-discount subtotal.
-   *
-   * It is prorated across the lines and **reduces the taxable base**, which is what a commercial
-   * discount granted at the moment of invoicing does in every regime this product sells into. It
-   * used to be subtracted from the face total only, after the tax had already been accumulated on
-   * the undiscounted line subtotals: a 100 000 invoice with 10 % document discount charged 18 000
-   * of ITBIS where 16 200 was due. The customer was overcharged, the return overstated the tax, and
-   * the e-CF could not validate — the DGII recomputes `ITBIS = MontoGravado × tasa`, and
-   * `MontoGravado` is `taxedTotal`, which is now net of the discount.
-   *
-   * A financial discount for early settlement is a different thing, is granted after the document
-   * exists, and belongs on the collection (`CustomerPaymentLine.discount`), not here.
-   */
-  documentDiscountRate?: number;
-  /** Legally mandated service charge (propina legal), as a fraction. Never part of the tax base. */
-  serviceChargeRate?: number;
-  /** Fraction of the output tax the buyer withholds at source. */
-  taxWithholdingRate?: number;
-  /** Fraction of the taxable base withheld as income tax at source. */
-  incomeTaxWithholdingRate?: number;
-}
-
-export interface ComputedLine {
-  /** quantity × unitPrice, before discount. */
-  gross: number;
-  /** Line-level discount. */
-  discountAmount: number;
-  /** gross − line discount. Not the tax base: the document discount comes off it. */
-  subtotal: number;
-  /** This line's share of the document-level discount, allocated by largest remainder. */
-  documentDiscountAmount: number;
-  /** What tax and excise are actually charged on: `subtotal − documentDiscountAmount`. */
-  taxableBase: number;
-  taxAmount: number;
-  exciseAmount: number;
-  taxRate: number;
-  taxTreatment: TaxTreatment;
-  isService: boolean;
-}
-
-export interface ComputedDocument {
-  lines: ComputedLine[];
-  /** Sum of line subtotals, before the document discount. */
-  subtotal: number;
-  /** Document-level discount only; line discounts are already inside `subtotal`. */
-  discountTotal: number;
-  /**
-   * The taxed and exempt **bases**, net of the document discount.
-   *
-   * These are what the fiscal reports and the e-CF carry as `MontoGravado` / `MontoExento`, and
-   * what the authority multiplies by the rate to check the tax. They are therefore net of every
-   * discount, not just the line ones.
-   */
-  taxedTotal: number;
-  exemptTotal: number;
-  /** Goods and services bases, also net of the document discount, for the 606/607 split. */
-  goodsTotal: number;
-  servicesTotal: number;
-  tax: number;
-  excise: number;
-  serviceCharge: number;
-  taxWithheld: number;
-  incomeTaxWithheld: number;
-  /** Face value: subtotal − documentDiscount + tax + excise + serviceCharge. */
-  total: number;
-  /** What the customer owes: total − amounts withheld at source. */
-  netReceivable: number;
-}
 
 const EPSILON = 1e-6;
 
@@ -181,8 +75,10 @@ export function allowedTaxFractions(
   // its own rates, those are the constraint.
   if (!fromScheme) return tenantRates.length > 0 ? [...tenantRates] : null;
 
-  const combined = [...fromScheme];
-  for (const rate of tenantRates) {
+  // Each rate once: the national table holds 0 % twice in markets that tell exempt from zero-rated
+  // apart, and a refusal listing «0%, 18%, 16%, 0%» reads as a mistake.
+  const combined: number[] = [];
+  for (const rate of [...fromScheme, ...tenantRates]) {
     if (!combined.some((known) => Math.abs(known - rate) < EPSILON)) combined.push(rate);
   }
   return combined;
@@ -391,3 +287,5 @@ function assertRateBetweenZeroAndOne(value: number, label: string): void {
     throw new BadRequestError('invoices.label_must_expressed_fraction_between', { label });
   }
 }
+
+export type { ComputedDocument, ComputedLine, DocumentTaxInput, TaxableLineInput } from '../../contracts/tax-calculation/tax-calculation.contract';

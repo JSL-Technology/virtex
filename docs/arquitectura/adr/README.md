@@ -36,6 +36,7 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0028](0028-idioma-por-pais.md) | Idioma por país: cada mercado habla su variante, sobre catálogos base neutros | Aceptada |
 | [ADR-0029](0029-virtex-accounting.md) | VIRTEX Accounting: producto para firmas contables, con acceso delegado multicliente | Aceptada |
 | [ADR-0030](0030-numeracion-documental-unica.md) | Una sola numeración documental: series de plataforma, en la transacción del documento | Aceptada |
+| [ADR-0031](0031-motor-fiscal-unico.md) | Un solo motor fiscal y una sola aritmética de dinero para ventas, compras y caja | Aceptada |
 
 ## Plantilla
 

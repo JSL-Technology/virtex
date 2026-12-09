@@ -41,8 +41,8 @@ import { SigningReadinessService } from '../einvoicing/services/signing-readines
 import { InvoicePostingService } from './services/invoice-posting.service';
 import { PriceResolver, type ResolvedPrice } from '../price-lists/price-resolver.service';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
-import { ComputedDocument, computeDocument, TaxableLineInput } from './sales-tax.engine';
-import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
+import { ComputedDocument, computeDocument, TaxableLineInput } from '../taxes/contracts/tax-engine';
+import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import { roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
@@ -243,7 +243,7 @@ export interface PaginatedInvoices {
  *   without its accounting, and its accounting never exists without the document.
  *
  * Amounts are never taken from the request. Prices and tax treatment come from the catalogue, the
- * arithmetic comes from `sales-tax.engine.ts`, and the request may only choose among options the
+ * arithmetic comes from `taxes/contracts/tax-engine.ts`, and the request may only choose among options the
  * catalogue and the market actually allow.
  */
 @Injectable()
@@ -274,6 +274,8 @@ export class InvoicesService {
     private readonly prices: PriceResolver,
     /** The electronic regimes of every market but DO: outbox, transmission and verdict (FAC-EINV-01). */
     private readonly fiscalSubmissions: FiscalSubmissionService,
+    /** The tax engine every document is priced by, and the rates in force it checks (ARQ-05). */
+    private readonly taxCalculation: TaxCalculation,
   ) {}
 
   /** Invoices whose regime submission was registered in this process, to transmit after commit. */
@@ -672,48 +674,18 @@ export class InvoicesService {
   }
 
   /**
-   * The rates in the tenant's own tax catalogue, as fractions.
-   *
-   * The catalogue is seeded from the market's taxes at provisioning and editable afterwards,
-   * and until now nothing in the calculation path read it: a tenant that added a reduced rate for
-   * a specific good, or absorbed a rate decreed between releases, had it refused as a rate its
-   * country does not levy. Two sources of truth for one fact, and the maintained one was dead.
-   */
-  private async tenantTaxRates(
-    organizationId: string,
-    manager: EntityManager,
-    onDate?: string,
-  ): Promise<number[]> {
-    const taxes = await manager.getRepository(Tax).find({
-      where: { organizationId },
-      select: { id: true, rate: true, type: true, effectiveFrom: true, effectiveTo: true },
-    });
-    return taxes
-      // A fixed-amount tax is not a rate (audit 2026-11-07, FAC-TX-01): «Fijo 50» used to admit a
-      // 50 % ITBIS on any line.
-      .filter((tax) => (tax.type ?? TaxType.PERCENTAGE) === TaxType.PERCENTAGE)
-      // Only what is in force on the document's date (LOC-06).
-      .filter((tax) => !onDate || ((!tax.effectiveFrom || tax.effectiveFrom <= onDate) && (!tax.effectiveTo || tax.effectiveTo >= onDate)))
-      .map((tax) => Number(tax.rate) / 100)
-      .filter((rate) => Number.isFinite(rate) && rate >= 0 && rate <= 1);
-  }
-
-  /**
    * Everything a document's tax validation needs for its date (audit 2026-11-07, SP-03): the
-   * national rates in force on it, from `statutory_tax_rates`, and the tenant's own rates in force
-   * on it. Never today's rates for yesterday's document.
+   * national rates in force on it and the tenant's own catalogue in force on it, from the tax
+   * engine's contract (ARQ-05) — the same reading a purchase is checked against. Never today's
+   * rates for yesterday's document.
    */
   private async taxRatesOn(
     organizationId: string,
-    countryCode: string | null,
     date: string,
     manager: EntityManager,
   ): Promise<{ tenantTaxRates: number[]; statutoryTaxRates: number[] | null; taxDate: string }> {
-    return {
-      tenantTaxRates: await this.tenantTaxRates(organizationId, manager, date),
-      statutoryTaxRates: await statutoryTaxRatesOn(manager, countryCode, date),
-      taxDate: date,
-    };
+    const { tenantTaxRates, statutoryTaxRates, taxDate } = await this.taxCalculation.ratesOn(manager, organizationId, date);
+    return { tenantTaxRates, statutoryTaxRates, taxDate };
   }
 
   /**
@@ -797,7 +769,7 @@ export class InvoicesService {
     const computed = computeDocument({
       countryCode: organization?.country ?? null,
       currencyCode,
-      ...(await this.taxRatesOn(organizationId, organization?.country ?? null, toIsoDate(dto.issueDate), manager)),
+      ...(await this.taxRatesOn(organizationId, toIsoDate(dto.issueDate), manager)),
       lines: taxInputs,
       documentDiscountRate: dto.documentDiscountRate,
       serviceChargeRate: dto.serviceChargeRate,
@@ -907,7 +879,7 @@ export class InvoicesService {
     const computed = computeDocument({
       countryCode: organization?.country ?? null,
       currencyCode,
-      ...(await this.taxRatesOn(organizationId, organization?.country ?? null, toIsoDate(dto.issueDate), manager)),
+      ...(await this.taxRatesOn(organizationId, toIsoDate(dto.issueDate), manager)),
       lines: taxInputs,
       documentDiscountRate: dto.documentDiscountRate,
       serviceChargeRate: dto.serviceChargeRate,
@@ -1465,7 +1437,7 @@ export class InvoicesService {
         // A credit note re-prices lines of a document that was already accepted, so the rates it
         // carries are the ones in force on THE ORIGINAL's date (SP-03): crediting a March 2024
         // Ecuadorian invoice after the April change still credits 12 %, not 15 %.
-        ...(await this.taxRatesOn(organizationId, creditCountry ?? null, toIsoDate(original.issueDate), manager)),
+        ...(await this.taxRatesOn(organizationId, toIsoDate(original.issueDate), manager)),
         lines: selections.map((s) => ({
           quantity: s.quantity,
           unitPrice: s.line.price,
@@ -1716,7 +1688,7 @@ export class InvoicesService {
       const computed = computeDocument({
         countryCode: country,
         currencyCode: original.currencyCode,
-        ...(await this.taxRatesOn(organizationId, country, taxDate, manager)),
+        ...(await this.taxRatesOn(organizationId, taxDate, manager)),
         lines: lines.map((line) => ({
           quantity: line.quantity,
           unitPrice: line.unitPrice,
@@ -2238,7 +2210,7 @@ export class InvoicesService {
     const countryCode = organization?.country ?? null;
     const market = marketFor(countryCode);
     // The rates a new document may carry are the ones in force today in the tenant's time zone.
-    const ratesToday = await this.taxRatesOn(organizationId, countryCode, await this.fiscalToday(organizationId), this.dataSource.manager);
+    const ratesToday = await this.taxRatesOn(organizationId, await this.fiscalToday(organizationId), this.dataSource.manager);
     const tenantRates = [...new Set(ratesToday.tenantTaxRates)].sort(
       (a, b) => b - a,
     );

@@ -1,4 +1,4 @@
-import { Column, JoinColumn, ManyToOne, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Check, Column, JoinColumn, ManyToOne, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { NumberSeriesReset, NumberSeriesType } from '@virtex/shared/types';
 
 /**
@@ -10,6 +10,10 @@ import type { NumberSeriesReset, NumberSeriesType } from '@virtex/shared/types';
  */
 @Entity({ name: 'number_series' })
 @Index('UQ_number_series_type_scope', ['organizationId', 'type', 'scopeId'], { unique: true })
+// The same rules `isValidSeriesPattern` applies, held by the database too: a series always prints
+// its number, and one that restarts every year prints the year, or it would repeat last year's.
+@Check('CHK_number_series_reset', `"reset_policy" IN ('YEARLY', 'NEVER')`)
+@Check('CHK_number_series_pattern', `"pattern" LIKE '%{number%' AND ("reset_policy" = 'NEVER' OR "pattern" LIKE '%{year}%')`)
 export class NumberSeries {
   @PrimaryGeneratedColumn('uuid')
   id: string;

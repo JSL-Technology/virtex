@@ -18,9 +18,11 @@ import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract'
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
+import { PurchaseTaxResult, TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
+import { PurchaseTaxPreviewDto } from '../contracts/tax-calculation/purchase-tax-preview.dto';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { ProcurementService } from './procurement.service';
-import { roundAmount, toCents } from '../common/money';
+import { toCents } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { canTransition, isEditable } from '@virtex/shared/types';
 import { PURCHASE_ORDER_LIFECYCLE } from './procurement-lifecycles';
@@ -72,6 +74,8 @@ export class PurchaseOrdersService {
     private readonly inventory: GoodsReceiptPort,
     /** Every document number comes from its series (ARQ-04). */
     private readonly numberSeries: DocumentNumbering,
+    /** The tax engine the order is priced by (ARQ-05). */
+    private readonly taxes: TaxCalculation,
     // Optional only so the suites that build this service by hand for domestic orders keep
     // compiling; the application always injects it.
     @Optional() private readonly exchangeRates?: ExchangeRates,
@@ -256,7 +260,27 @@ export class PurchaseOrdersService {
       order.branchId = await reassignDocumentBranch(manager, organizationId, actorUserId, order.branchId, dto.branchId);
       await manager.save(order);
 
-      if (dto.lines) await this.replaceLines(manager, order, dto.lines, organizationId);
+      if (dto.lines) {
+        await this.replaceLines(manager, order, dto.lines, organizationId);
+      } else if (dto.orderDate !== undefined || dto.currencyCode !== undefined) {
+        // The rates in force and the rounding depend on the date and the currency: the same lines
+        // are priced again (only a draft is editable, so nothing has been received against them).
+        await this.replaceLines(
+          manager,
+          order,
+          (order.lines ?? []).map((line) => ({
+            productId: line.productId ?? undefined,
+            description: line.description,
+            quantity: Number(line.quantity),
+            unitPrice: Number(line.unitPrice),
+            taxId: line.taxId ?? undefined,
+            taxRate: line.taxId ? undefined : Number(line.taxRate),
+            unitOfMeasure: line.unitOfMeasure,
+          })),
+          organizationId,
+          (order.lines ?? []).map((line) => line.agreementLineId ?? null),
+        );
+      }
       return this.findOneWith(manager, id, organizationId);
     });
   }
@@ -634,6 +658,20 @@ export class PurchaseOrdersService {
   }
 
   /**
+   * What an order being written would come to, priced by the tax engine (ARQ-05): the form shows
+   * this, never a sum of its own. Reads only.
+   */
+  async previewTotals(dto: PurchaseTaxPreviewDto, organizationId: string): Promise<PurchaseTaxResult> {
+    return this.dataSource.transaction(async (manager) =>
+      this.taxes.computePurchase(manager, organizationId, {
+        date: dto.date ? toIsoDate(dto.date) : await organizationToday(manager, organizationId),
+        currencyCode: (dto.currencyCode ?? (await this.baseCurrency(manager, organizationId))).toUpperCase(),
+        lines: dto.lines,
+      }),
+    );
+  }
+
+  /**
    * The order, read for a change that depends on what it says now.
    *
    * Its row is locked first (`lockRow`), so two decisions on the same order — an approval and a
@@ -671,14 +709,16 @@ export class PurchaseOrdersService {
   ): Promise<void> {
     await manager.delete(PurchaseOrderLine, { orderId: order.id });
 
-    let subtotal = 0;
-    let taxTotal = 0;
-    const rows = lines.map((line, index) => {
-      const amount = roundAmount(line.quantity * line.unitPrice);
-      const tax = roundAmount(amount * (line.taxRate ?? 0));
-      subtotal = roundAmount(subtotal + amount);
-      taxTotal = roundAmount(taxTotal + tax);
-      return manager.create(PurchaseOrderLine, {
+    // The tax engine prices the order (ARQ-05): each line's rate is the catalogue tax it names, or
+    // a rate in force on the order's date; amounts are rounded to the order's currency.
+    const priced = await this.taxes.computePurchase(manager, organizationId, {
+      date: order.orderDate,
+      currencyCode: order.currencyCode,
+      lines,
+    });
+    const { subtotal, taxTotal } = priced;
+    const rows = lines.map((line, index) =>
+      manager.create(PurchaseOrderLine, {
         organizationId,
         orderId: order.id,
         productId: line.productId ?? null,
@@ -686,19 +726,20 @@ export class PurchaseOrdersService {
         quantity: line.quantity,
         receivedQuantity: 0,
         unitPrice: line.unitPrice,
-        taxRate: line.taxRate ?? 0,
+        taxId: priced.lines[index].taxId,
+        taxRate: priced.lines[index].taxRate,
         unitOfMeasure: line.unitOfMeasure ?? 'UND',
         sortOrder: index,
         agreementLineId: lineLinks?.[index] ?? null,
-      });
-    });
+      }),
+    );
     await manager.save(rows);
 
     // `update`, not `save`: the entity in hand still carries the *old* lines in its relation, and
     // `cascade: true` would try to re-insert them alongside the ones just written.
     order.subtotal = subtotal;
     order.taxTotal = taxTotal;
-    order.total = roundAmount(subtotal + taxTotal);
+    order.total = priced.total;
     await manager.update(
       PurchaseOrder,
       { id: order.id },

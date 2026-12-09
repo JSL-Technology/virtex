@@ -1,3 +1,4 @@
+import type { PurchaseTaxPreviewRequest, PurchaseTaxResult } from '@virtex/shared/types';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -415,6 +416,14 @@ export class PurchasingService {
     },
   ): Observable<PurchaseOrder> {
     return this.http.patch<PurchaseOrder>(`${this.ordersUrl}/${id}`, body);
+  }
+
+  /**
+   * What an order being written comes to, priced by the server's tax engine (ARQ-05): each line
+   * rounded to the order's currency, every rate checked against those in force on its date.
+   */
+  previewOrder(body: PurchaseTaxPreviewRequest): Observable<PurchaseTaxResult> {
+    return this.http.post<PurchaseTaxResult>(`${this.ordersUrl}/preview`, body);
   }
 
   /** Turn an approved requisition into an order to one supplier. */

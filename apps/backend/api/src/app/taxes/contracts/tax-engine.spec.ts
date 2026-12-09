@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { computeDocument, assertAllowedTaxRate, roundToCurrency } from './sales-tax.engine';
-import { TaxTreatment } from './entities/invoice-line-item.entity';
+import { computeDocument, assertAllowedTaxRate, roundToCurrency } from './tax-engine';
+import { TaxTreatment } from '../../contracts/tax-calculation/tax-calculation.contract';
 
 /**
  * The arithmetic of a fiscal document, tested.
@@ -10,7 +10,7 @@ import { TaxTreatment } from './entities/invoice-line-item.entity';
  * on the other, so the invoice and the comprobante could disagree by cents with nothing to catch
  * it. Every case below is one the product actually issues.
  */
-describe('sales-tax engine', () => {
+describe('tax engine', () => {
   const taxedGood = {
     quantity: 1,
     unitPrice: 1000,

@@ -1,3 +1,4 @@
+import { PurchaseTaxPreviewDto } from '../contracts/tax-calculation/purchase-tax-preview.dto';
 import { BranchScoped } from '../organizations/contracts/branch-scope.interceptor';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import {
@@ -62,6 +63,17 @@ export class PurchaseOrdersController {
   @HasPermission(PERMISSIONS.PROCUREMENT_VIEW)
   findOne(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.orders.findOne(id, user.organizationId, user.id);
+  }
+
+  /**
+   * What the order would come to, priced by the tax engine (ARQ-05). Reads only, so no idempotency
+   * key; the permission is creation's, because it discloses the company's tax catalogue.
+   */
+  @Post('preview')
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  preview(@Body() dto: PurchaseTaxPreviewDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.orders.previewTotals(dto, user.organizationId);
   }
 
   @Post()

@@ -1,3 +1,4 @@
+import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
 import { FormGroup } from '@angular/forms';
 import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
@@ -274,6 +275,54 @@ describe('VendorBillFormPage', () => {
     // the request if the two disagree, so a client that guesses differently fails loudly.
     expect(request.request.body.total).toBe(12_800);
     request.flush({ id: 'bill-1' });
+  });
+
+  describe('a bill raised from a purchase order (ARQ-05)', () => {
+    const order = {
+      id: 'po-1',
+      number: 'PO-2026-000009',
+      supplierId: 's1',
+      currencyCode: 'CLP',
+      lines: [{ id: 'l1', description: 'Válvula', quantity: 1, receivedQuantity: 1, billedQuantity: 0, unitPrice: 1003, taxRate: 0.18 }],
+    };
+    const raiseFrom = () =>
+      (component as unknown as { prefillFromPurchaseOrder(id: string): void }).prefillFromPurchaseOrder('po-1');
+
+    it("pre-fills the tax the server's engine computes, on the bill's date and in the order's currency", () => {
+      flushPickers();
+      component.form.patchValue({ date: '2026-09-14' });
+      raiseFrom();
+      httpMock.expectOne(`${API}/procurement/orders/po-1`).flush(order);
+
+      const preview = httpMock.expectOne((r) => r.url === `${API}/accounts-payable/preview` && r.method === 'POST');
+      expect(preview.request.body).toEqual({
+        date: '2026-09-14',
+        currencyCode: 'CLP',
+        lines: [{ quantity: 1, unitPrice: 1003, taxRate: 0.18 }],
+      });
+      // A peso chileno has no cents: 1003 × 18 % is 181, where the form's own cent rounding gave 180.54.
+      preview.flush({ lines: [{ amount: 1003, taxRate: 0.18, taxId: 't18', taxAmount: 181 }], subtotal: 1003, taxTotal: 181, total: 1184 });
+
+      expect(component.form.get('taxAmount')?.value).toBe(181);
+      expect(component.totals()).toMatchObject({ subtotal: 1003, taxAmount: 181, total: 1184 });
+      expect(component.amountFormat()).toBe('1.0-0');
+      expect(component.isLoading()).toBe(false);
+    });
+
+    it('leaves the tax to be typed, and says why, when the server cannot price the order', () => {
+      flushPickers();
+      const notifications = TestBed.inject(NotificationService);
+      const shown = jest.spyOn(notifications, 'showHttpError').mockImplementation(() => undefined);
+      raiseFrom();
+      httpMock.expectOne(`${API}/procurement/orders/po-1`).flush(order);
+      httpMock
+        .expectOne(`${API}/accounts-payable/preview`)
+        .flush({ messageKey: 'invoices.tax_rate_rate_not_valid_country' }, { status: 400, statusText: 'Bad Request' });
+
+      expect(component.form.get('taxAmount')?.value).toBe(0);
+      expect(shown).toHaveBeenCalledWith(expect.anything(), 'accounts_payable.form.order_tax_not_computed');
+      expect(component.isLoading()).toBe(false);
+    });
   });
 
   it('carries the fiscal breakdown the ledger entry is posted from', () => {

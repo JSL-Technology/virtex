@@ -299,22 +299,22 @@ export class PaymentDialogComponent {
 
   protected readonly total = computed(() => this.till.totals().total);
   protected readonly draft = signal<TenderDraft>(
-    startTender(this.till.totals().total),
+    startTender(this.till.totals().total, this.till.roundingCurrency()),
   );
   protected readonly paid = computed(() =>
-    paidSoFar(this.draft(), this.total()),
+    paidSoFar(this.draft(), this.total(), this.till.roundingCurrency()),
   );
   protected readonly change = computed(() =>
-    changeDue(this.draft(), this.total()),
+    changeDue(this.draft(), this.total(), this.till.roundingCurrency()),
   );
   protected readonly owed = computed(() =>
-    stillOwed(this.draft(), this.total()),
+    stillOwed(this.draft(), this.total(), this.till.roundingCurrency()),
   );
   protected readonly error = computed(() =>
-    paymentError(this.draft(), this.total()),
+    paymentError(this.draft(), this.total(), this.till.roundingCurrency()),
   );
   protected readonly suggestions = computed(() =>
-    cashSuggestions(this.total()),
+    cashSuggestions(this.total(), this.till.roundingCurrency()),
   );
 
   protected choose(method: PayMethod): void {

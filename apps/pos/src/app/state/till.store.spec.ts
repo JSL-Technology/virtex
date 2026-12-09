@@ -78,7 +78,7 @@ describe('TillStore', () => {
   it('sends the same idempotency key when the same cart is charged again after a failure', () => {
     till.add(coffee);
     till
-      .charge({ ...startTender(118), cash: 200 })
+      .charge({ ...startTender(118, 'DOP'), cash: 200 })
       .subscribe({ error: () => void 0 });
     const first = http.expectOne(`${POS}/sales`);
     const key = first.request.headers.get('Idempotency-Key');
@@ -91,7 +91,7 @@ describe('TillStore', () => {
     });
     first.error(new ProgressEvent('error'), { status: 0 });
 
-    till.charge({ ...startTender(118), cash: 200 }).subscribe();
+    till.charge({ ...startTender(118, 'DOP'), cash: 200 }).subscribe();
     const retry = http.expectOne(`${POS}/sales`);
     expect(retry.request.headers.get('Idempotency-Key')).toBe(key);
     retry.flush({
@@ -112,12 +112,12 @@ describe('TillStore', () => {
 
   it('a new cart gets a new key', () => {
     till.add(coffee);
-    till.charge(startTender(118)).subscribe({ error: () => void 0 });
+    till.charge(startTender(118, 'DOP')).subscribe({ error: () => void 0 });
     const first = http.expectOne(`${POS}/sales`);
     const key = first.request.headers.get('Idempotency-Key');
     first.error(new ProgressEvent('error'), { status: 0 });
     till.increment('p1', 1);
-    till.charge(startTender(236)).subscribe({ error: () => void 0 });
+    till.charge(startTender(236, 'DOP')).subscribe({ error: () => void 0 });
     const second = http.expectOne(`${POS}/sales`);
     expect(second.request.headers.get('Idempotency-Key')).not.toBe(key);
     second.error(new ProgressEvent('error'), { status: 0 });
@@ -125,7 +125,7 @@ describe('TillStore', () => {
 
   it('when the server says prices moved, the catalogue is reloaded and the ticket re-priced', () => {
     till.add(coffee);
-    till.charge(startTender(118)).subscribe({ error: () => void 0 });
+    till.charge(startTender(118, 'DOP')).subscribe({ error: () => void 0 });
     http
       .expectOne(`${POS}/sales`)
       .flush(

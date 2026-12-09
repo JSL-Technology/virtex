@@ -1,8 +1,8 @@
 import { DataSource } from 'typeorm';
 import { describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
-import { assertAllowedTaxRate, computeDocument } from './sales-tax.engine';
-import { TaxTreatment } from './entities/invoice-line-item.entity';
+import { assertAllowedTaxRate, computeDocument } from './contracts/tax-engine';
+import { TaxTreatment } from '../contracts/tax-calculation/tax-calculation.contract';
 
 /**
  * A sales document is validated against the rates in force on its own date (audit 2026-11-07,

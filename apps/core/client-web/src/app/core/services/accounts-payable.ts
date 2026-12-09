@@ -1,3 +1,4 @@
+import type { PurchaseTaxPreviewRequest, PurchaseTaxResult } from '@virtex/shared/types';
 import { BranchesService } from '../tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -417,6 +418,14 @@ export class AccountsPayableService {
 
   getVendorBills(branchId?: string | null): Observable<VendorBill[]> {
     return this.http.get<VendorBill[]>(this.apiUrl, { params: BranchesService.params(branchId) });
+  }
+
+  /**
+   * What a bill's lines come to, priced by the server's tax engine (ARQ-05): each line rounded to
+   * the bill's currency, every rate checked against those in force on its date.
+   */
+  previewTotals(body: PurchaseTaxPreviewRequest): Observable<PurchaseTaxResult> {
+    return this.http.post<PurchaseTaxResult>(`${this.apiUrl}/preview`, body);
   }
 
   getVendorBillById(id: string): Observable<VendorBill> {

@@ -1,3 +1,4 @@
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
 import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
@@ -42,10 +43,11 @@ import {
   NotFoundError,
 } from '../i18n/localized.exception';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
-import { convert, roundAmount, sumAmounts, toCents } from '../common/money';
+import { convert, roundAmount, sumAmounts, toCents, roundToCurrency, sumInCurrency } from '../common/money';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { toIsoDate } from '../common/dates';
-import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
+import { PurchaseTaxResult, TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
+import { PurchaseTaxPreviewDto } from '../contracts/tax-calculation/purchase-tax-preview.dto';
 import {
   checkReceivedDocument,
   fiscalAuthorityOf,
@@ -124,6 +126,8 @@ export class AccountsPayableService {
     private readonly goodsReceipt: GoodsReceiptPort,
     /** Every document number comes from its series (ARQ-04). */
     private readonly numberSeries: DocumentNumbering,
+    /** The tax engine and the rates in force a bill's tax is checked against (ARQ-05). */
+    private readonly taxes: TaxCalculation,
   ) {}
 
   /**
@@ -214,12 +218,13 @@ export class AccountsPayableService {
       const lines = dto.lines.map((line) => ({
         ...line,
         expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : terms.defaultExpenseAccountId ?? undefined),
-        total: roundAmount(line.quantity * line.unitPrice),
+        // In the bill's currency's minor units (ARQ-05): a yen bill has none, a dinar bill three.
+        total: roundToCurrency(line.quantity * line.unitPrice, currencyCode),
       }));
-      const subtotal = sumAmounts(lines.map((line) => line.total));
+      const subtotal = sumInCurrency(lines.map((line) => line.total), currencyCode);
 
       // The tax is computed on the server from the lines' rates (audit 2026-11-07, CMP-02).
-      const taxAmount = await this.resolvePurchaseTax(manager, organizationId, dto, lines, subtotal);
+      const taxAmount = await this.resolvePurchaseTax(manager, organizationId, dto, lines, subtotal, currencyCode);
       const exciseAmount = dto.exciseAmount ?? 0;
       const otherTaxes = dto.otherTaxes ?? 0;
       const serviceCharge = dto.serviceCharge ?? 0;
@@ -482,6 +487,22 @@ export class AccountsPayableService {
   }
 
   /**
+   * What a supplier's bill being written would come to, priced by the tax engine (ARQ-05): the
+   * tax the lines bear, rounded to the bill's currency. The form shows it beside the figure the
+   * supplier printed, which may differ by rounding and is kept. Reads only.
+   */
+  async previewTotals(dto: PurchaseTaxPreviewDto, organizationId: string): Promise<PurchaseTaxResult> {
+    return this.dataSource.transaction(async (manager) => {
+      const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
+      return this.taxes.computePurchase(manager, organizationId, {
+        date: dto.date ? toIsoDate(dto.date) : await organizationToday(manager, organizationId),
+        currencyCode: (dto.currencyCode ?? settings?.baseCurrency ?? 'USD').toUpperCase(),
+        lines: dto.lines,
+      });
+    });
+  }
+
+  /**
    * The consumption tax on a purchase, computed — not taken from the request (audit 2026-11-07,
    * CMP-02; pattern SP-04).
    *
@@ -498,28 +519,23 @@ export class AccountsPayableService {
     manager: EntityManager,
     organizationId: string,
     dto: Pick<CreateVendorBillDto, 'taxAmount' | 'taxOverrideReason' | 'date'> & { lines: CreateVendorBillDto['lines'] },
-    lines: Array<{ total: number; taxRate?: number }>,
+    lines: Array<{ total: number; taxRate?: number | null; taxId?: string | null }>,
     subtotal: number,
+    currencyCode: string,
   ): Promise<number> {
     const date = toIsoDate(dto.date);
-    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    const statutory = await statutoryTaxRatesOn(manager, organization?.country ?? null, date);
-    const own: Array<{ rate: string }> = await manager.query(
-      `SELECT "rate" FROM "taxes"
-        WHERE "organization_id" = $1 AND "type" = 'Porcentaje'
-          AND ("effective_from" IS NULL OR "effective_from" <= $2::date)
-          AND ("effective_to" IS NULL OR "effective_to" >= $2::date)`,
-      [organizationId, date],
-    );
-    const allowed = [...new Set([...(statutory ?? []), ...own.map((row) => Number(row.rate) / 100)])];
+    // The rates in force, as the tax engine reads them for every document (ARQ-05): the national
+    // table and the company's catalogue on the bill's date.
+    const rates = await this.taxes.ratesOn(manager, organizationId, date);
+    const allowed = [...new Set([...(rates.statutoryTaxRates ?? []), ...rates.tenantTaxRates])];
     const isAllowed = (rate: number) => allowed.length === 0 || allowed.some((a) => Math.abs(a - rate) < 1e-9);
     const reason = dto.taxOverrideReason?.trim();
     const tolerance = roundAmount(Math.max(1, lines.length) * 0.01);
 
-    const rated = lines.filter((line) => line.taxRate !== undefined && line.taxRate !== null);
+    const rated = lines.filter((line) => line.taxId || (line.taxRate !== undefined && line.taxRate !== null));
     if (rated.length > 0) {
       for (const line of rated) {
-        if (!isAllowed(line.taxRate as number)) {
+        if (!line.taxId && !isAllowed(line.taxRate as number)) {
           throw new BadRequestError('accounts_payable.line_tax_rate_not_in_force', {
             rate: `${roundAmount((line.taxRate as number) * 100)}%`,
             date,
@@ -527,7 +543,18 @@ export class AccountsPayableService {
           });
         }
       }
-      const computed = sumAmounts(rated.map((line) => roundAmount(line.total * (line.taxRate as number))));
+      // Priced by the engine: each line's tax rounded to the bill's currency, the total their sum.
+      // A line that names a catalogue tax takes its rate from it, and the line records both.
+      const priced = await this.taxes.computePurchase(manager, organizationId, {
+        date,
+        currencyCode,
+        lines: rated.map((line) => ({ quantity: 1, unitPrice: line.total, taxId: line.taxId, taxRate: line.taxRate })),
+      });
+      rated.forEach((line, index) => {
+        line.taxId = priced.lines[index].taxId;
+        line.taxRate = priced.lines[index].taxRate;
+      });
+      const computed = priced.taxTotal;
       if (dto.taxAmount === undefined) return computed;
       if (Math.abs(dto.taxAmount - computed) <= tolerance || reason) return dto.taxAmount;
       throw new BadRequestError('accounts_payable.tax_amount_differs_from_lines', {

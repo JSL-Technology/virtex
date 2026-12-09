@@ -1845,5 +1845,10 @@
     "es": "La factura del proveedor no fue encontrada.",
     "en": "The vendor bill was not found.",
     "pt": "A fatura do fornecedor não foi encontrada."
+  },
+  "accounts_payable.form.order_tax_not_computed": {
+    "es": "No se pudo calcular el impuesto de la orden. Escríbelo como figura en el documento del proveedor.",
+    "en": "The order's tax could not be calculated. Enter it as it appears on the supplier's document.",
+    "pt": "Não foi possível calcular o imposto da ordem. Informe-o como consta no documento do fornecedor."
   }
 }

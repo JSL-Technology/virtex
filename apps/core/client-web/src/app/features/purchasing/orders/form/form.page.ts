@@ -1,8 +1,9 @@
 import { rateRange } from '../../../../shared/validators/rate-range.validator';
-import { RATE_LIMITS } from '@virtex/shared/types';
+import { RATE_LIMITS, PurchaseTaxPreviewRequest, PurchaseTaxResult } from '@virtex/shared/types';
+import { LivePreview } from '../../../../core/data/live-preview';
 import { VxBranchPickerComponent } from '../../../../shared/components/branch-picker';
 import { handleDocumentIntents } from '../../../../core/navigation/document-intent.service';
-import { ChangeDetectionStrategy, Component, Input, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -218,9 +219,35 @@ export class PurchaseOrderFormPage implements OnInit {
   /** Not a closed order: the copy here offered it, the lifecycle (and the server) did not. */
   readonly canCancel = lifecycleCan('purchase-order', () => this.status(), 'CANCELLED');
 
-  readonly subtotal = signal(0);
-  readonly taxTotal = signal(0);
-  readonly total = signal(0);
+  /**
+   * The figures are the server's (ARQ-05): its tax engine rounds each line to the order's currency
+   * and checks every rate against those in force on the order's date. The form used to multiply
+   * and round to two decimals on its own, and could show a total the order would not be saved at.
+   */
+  private readonly preview = new LivePreview<PurchaseTaxPreviewRequest, PurchaseTaxResult>(
+    (input) => this.purchasing.previewOrder(input),
+    inject(DestroyRef),
+  );
+  /** A saved order's own totals, shown until its form is changed: they are what was approved. */
+  private readonly stored = signal<Pick<PurchaseTaxResult, 'subtotal' | 'taxTotal' | 'total'> | null>(null);
+  readonly totals = computed(() => this.stored() ?? this.preview.value());
+  readonly totalsPending = this.preview.pending;
+  /** Why there are no figures, when there are none: a field out of range, or a refusal. */
+  readonly totalsUnavailable = computed<'invalid' | 'failed' | null>(() => {
+    if (this.stored()) return null;
+    const status = this.preview.state().status;
+    return status === 'invalid' || status === 'failed' ? status : null;
+  });
+  /** The server's reason when it refused to price the order — a rate not in force, say — in its words. */
+  readonly totalsFailure = computed(() => {
+    const state = this.preview.state();
+    return state.status === 'failed' && !this.stored()
+      ? this.notifications.httpErrorMessage(state.error, 'purchasing.orders.form.totals_failed')
+      : null;
+  });
+  readonly subtotal = computed(() => this.totals()?.subtotal ?? 0);
+  readonly taxTotal = computed(() => this.totals()?.taxTotal ?? 0);
+  readonly total = computed(() => this.totals()?.total ?? 0);
 
   readonly cancelling = signal(false);
   readonly cancellationReason = signal('');
@@ -280,7 +307,10 @@ export class PurchaseOrderFormPage implements OnInit {
       this.addLine();
     }
 
-    this.form.valueChanges.subscribe(() => this.recomputeTotals());
+    this.form.valueChanges.subscribe(() => {
+      this.stored.set(null);
+      this.requestTotals();
+    });
   }
 
   get lines(): FormArray {
@@ -304,7 +334,6 @@ export class PurchaseOrderFormPage implements OnInit {
 
   removeLine(index: number): void {
     this.lines.removeAt(index);
-    this.recomputeTotals();
   }
 
   /**
@@ -328,18 +357,15 @@ export class PurchaseOrderFormPage implements OnInit {
     });
   }
 
-  lineNet(line: { quantity: number; unitPrice: number }): number {
-    return round(Number(line.quantity || 0) * Number(line.unitPrice || 0));
-  }
-
-  lineTotal(line: { quantity: number; unitPrice: number; taxRate: number }): number {
-    const net = this.lineNet(line);
-    return round(net + net * Number(line.taxRate || 0));
+  /** A line's amount with its tax, as the server priced it; null until it has. */
+  lineTotal(index: number): number | null {
+    const line = this.preview.value()?.lines[index];
+    return line ? line.amount + line.taxAmount : null;
   }
 
   /** What is still to arrive on a line: the figure a buyer chases. */
   outstanding(line: { quantity: number; receivedQuantity: number }): number {
-    return round(Number(line.quantity || 0) - Number(line.receivedQuantity || 0));
+    return roundQuantity(Number(line.quantity || 0) - Number(line.receivedQuantity || 0));
   }
 
   save(): void {
@@ -568,25 +594,42 @@ export class PurchaseOrderFormPage implements OnInit {
     this.form.markAsPristine();
     this.tab?.markClean();
 
-    this.recomputeTotals();
+    // The order's own totals; its lines are priced by the same engine, on the same date.
+    this.stored.set({ subtotal: Number(order.subtotal), taxTotal: Number(order.taxTotal), total: Number(order.total) });
+    this.requestTotals();
   }
 
-  private recomputeTotals(): void {
-    let subtotal = 0;
-    let tax = 0;
-    for (const line of this.lines.controls) {
-      const net = this.lineNet(line.value);
-      subtotal = round(subtotal + net);
-      tax = round(tax + net * Number(line.value.taxRate || 0));
+  private totalsInput(): PurchaseTaxPreviewRequest {
+    const raw = this.form.getRawValue();
+    return {
+      date: raw.orderDate || undefined,
+      currencyCode: raw.currencyCode || undefined,
+      lines: (raw.lines as Record<string, unknown>[]).map((line) => ({
+        quantity: Number(line['quantity']),
+        unitPrice: Number(line['unitPrice']),
+        taxRate: Number(line['taxRate']) || 0,
+      })),
+    };
+  }
+
+  private requestTotals(): void {
+    const input = this.totalsInput();
+    if (input.lines.length === 0 || !input.lines.every((line) => line.quantity > 0 && line.unitPrice >= 0)) {
+      this.preview.hold('idle');
+      return;
     }
-    this.subtotal.set(subtotal);
-    this.taxTotal.set(tax);
-    this.total.set(round(subtotal + tax));
+    // A rate or a price out of range would be refused: the field says why; the panel waits for it.
+    if (this.lines.invalid || this.form.get('orderDate')?.invalid) {
+      this.preview.hold('invalid');
+      return;
+    }
+    this.preview.request(input);
   }
 }
 
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
+/** Quantities carry six decimals, as the order's lines are stored. */
+function roundQuantity(value: number): number {
+  return Math.round(value * 1e6) / 1e6;
 }
 
 function todayIso(): string {
