@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import Anthropic from '@anthropic-ai/sdk';
 import CircuitBreaker from 'opossum';
+import type { ConversationMessage } from './ai-messages';
 import { createHash } from 'node:crypto';
 import { AiRequest, AiRequestStatus } from '../entities/ai-request.entity';
 import { withTenant } from '../../shared/tenancy/tenant-job';
@@ -46,7 +47,7 @@ export interface ConverseRequest {
   /** Stable: no dates, ids or user data, so the prompt cache serves it across every tenant. */
   system: string;
   /** The conversation so far, as stored — assistant turns exactly as the API returned them. */
-  history: Anthropic.Beta.Messages.BetaMessageParam[];
+  history: ConversationMessage[];
   tools: ConverseTool[];
   execute: (name: string, input: Record<string, unknown>) => Promise<ConverseToolOutcome>;
   onText?: TextSink;
@@ -62,7 +63,7 @@ export interface ConverseRequest {
 
 export interface ConverseResult {
   /** The turns this exchange added, to append to the stored conversation unchanged. */
-  appended: Anthropic.Beta.Messages.BetaMessageParam[];
+  appended: ConversationMessage[];
   text: string;
   stopReason: 'end_turn' | 'refusal' | 'max_turns' | 'max_tokens' | 'cancelled';
   requestIds: string[];

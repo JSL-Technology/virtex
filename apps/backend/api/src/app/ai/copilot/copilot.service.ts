@@ -2,7 +2,7 @@ import { recordAiProvenance } from '../../contracts/ai/provenance.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Not, Repository } from 'typeorm';
-import type Anthropic from '@anthropic-ai/sdk';
+import type { ConversationMessage } from '../gateway/ai-messages';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { AiConversation } from '../entities/ai-conversation.entity';
 import { AiMessage } from '../entities/ai-message.entity';
@@ -317,11 +317,11 @@ export class CopilotService {
     // What was read long ago, or under a permission since withdrawn, is not sent again (see
     // `historyForModel`); the stored rows keep the full record.
     const history = historyForModel(
-      stored.map((row) => ({ role: row.role, content: row.content }) as Anthropic.Beta.Messages.BetaMessageParam),
+      stored.map((row) => ({ role: row.role, content: row.content }) as ConversationMessage),
       new Set(tools.map((tool) => tool.name)),
     );
     const today = new Date().toISOString().slice(0, 10);
-    const userTurn: Anthropic.Beta.Messages.BetaMessageParam = {
+    const userTurn: ConversationMessage = {
       role: 'user',
       content: [
         {

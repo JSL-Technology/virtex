@@ -16,7 +16,7 @@ import { User } from '../../users/entities/user.entity/user.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { RoleEnum } from '../../roles/enums/role.enum';
 import { RegisterUserDto } from '../dto/register-user.dto';
-import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
+import { HumanVerifier } from '../captcha/human-verification';
 import { RegistrationStrategyFactory } from '../strategies/registration/registration-strategy.factory';
 import { LocalizationService } from '../../localization/services/localization.service';
 import { MfaOrchestratorService } from './mfa-orchestrator.service';
@@ -79,8 +79,8 @@ describe('RegistrationService', () => {
       findOne: jest.fn()
   };
 
-  const mockRecaptchaValidator = {
-      validate: jest.fn().mockResolvedValue({ success: true, errors: [] })
+  const mockHumanVerifier = {
+      verify: jest.fn().mockResolvedValue({ success: true, errors: [] })
   };
 
   // `provision` is what gives a new tenant its chart of accounts and taxes. It is part of the
@@ -114,7 +114,7 @@ describe('RegistrationService', () => {
         { provide: MailService, useValue: mockMailService },
         { provide: EventEmitter2, useValue: mockEventEmitter },
         { provide: getRepositoryToken(Organization), useValue: mockOrganizationRepo },
-        { provide: GoogleRecaptchaValidator, useValue: mockRecaptchaValidator },
+        { provide: HumanVerifier, useValue: mockHumanVerifier },
         { provide: RegistrationStrategyFactory, useValue: mockStrategyFactory },
         { provide: LocalizationService, useValue: mockLocalizationService },
         { provide: MfaOrchestratorService, useValue: { verifyPublicCode: jest.fn().mockResolvedValue(true) } },
@@ -163,6 +163,19 @@ describe('RegistrationService', () => {
    * carry the region. These exercised `register()` — the unauthenticated, unpaid endpoint that no
    * longer exists — so they now go through the real signup path.
    */
+  describe('human verification (through the HumanVerifier port)', () => {
+    const dto = { email: 'bot@example.com', recaptchaToken: 'token-1' } as never;
+    const consent = {} as never;
+
+    it('refuses the signup when the verifier says it is not a person', async () => {
+      mockHumanVerifier.verify.mockResolvedValueOnce({ success: false, errors: ['low-score'] });
+      await expect(service.createPendingRegistration(dto, 'pro', consent)).rejects.toMatchObject({
+        message: 'auth.security_validation_failed_re_captcha',
+      });
+      expect(mockHumanVerifier.verify).toHaveBeenCalledWith({ token: 'token-1', minimumScore: 0.5, action: 'register' });
+    });
+  });
+
   describe('completePendingRegistration', () => {
     const pending = {
       id: 'pending-1',

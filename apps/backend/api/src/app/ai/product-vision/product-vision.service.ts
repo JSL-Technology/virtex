@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type Anthropic from '@anthropic-ai/sdk';
+import type { ImageInput } from '../gateway/ai-messages';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import {
@@ -145,7 +145,7 @@ export class ProductVisionService {
         {
           type: 'image',
           source: { type: 'base64', media_type: 'image/jpeg', data: image.data.toString('base64') },
-        } as Anthropic.ImageBlockParam,
+        } as ImageInput,
         { type: 'text', text: `Catalogue language: ${language}.\n\n${describeCatalog(context)}` },
       ],
       schema: buildSchema(context),

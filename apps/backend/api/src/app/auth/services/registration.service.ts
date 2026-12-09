@@ -5,7 +5,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
 import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
+import { HumanVerifier } from '../captcha/human-verification';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { RegisterUserDto } from '../dto/register-user.dto';
@@ -104,7 +104,7 @@ export class RegistrationService {
     private readonly organizationsService: OrganizationsService,
     private readonly mailService: MailService,
     private readonly eventEmitter: EventEmitter2,
-    private readonly recaptchaValidator: GoogleRecaptchaValidator,
+    private readonly humanVerifier: HumanVerifier,
     private readonly registrationStrategyFactory: RegistrationStrategyFactory,
     private readonly localizationService: LocalizationService,
     private readonly mfaOrchestratorService: MfaOrchestratorService,
@@ -136,7 +136,7 @@ export class RegistrationService {
     /**
      * reCAPTCHA, honouring the same switch the guards honour.
      *
-     * `GoogleRecaptchaGuard` respects `skipIf`, which the application wires to
+     * `HumanVerificationGuard` (reCAPTCHA) respects `skipIf`, which the application wires to
      * `RECAPTCHA_DISABLED`. This validator does NOT — `validate()` performs the network call
      * whatever the module is configured with. Signup is the one flow whose reCAPTCHA check lives
      * here rather than on a guard, so with the flag on (its default in development) every
@@ -151,9 +151,9 @@ export class RegistrationService {
     const recaptchaDisabled = this.configService.get<boolean>('RECAPTCHA_DISABLED', false) === true;
 
     if (!recaptchaDisabled) {
-      const recaptchaResult = await this.recaptchaValidator.validate({
-        response: recaptchaToken,
-        score: 0.5,
+      const recaptchaResult = await this.humanVerifier.verify({
+        token: recaptchaToken,
+        minimumScore: 0.5,
         action: 'register',
       });
 

@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import type { HttpResponse as Response, HttpRequest as Request } from '../common/http/http.types';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
-import { GoogleRecaptchaGuard } from '@nestlab/google-recaptcha';
+import { HumanVerificationGuard } from './captcha/human-verification';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import { AuthFacade } from './auth.facade';
@@ -327,7 +327,7 @@ export class AuthRegistrationController {
   // request without it, so an endpoint that is public, unauthenticated and issues auth cookies had
   // no rate-limiting protection beyond the invitation token itself. `GoogleRecaptchaGuard` honours
   // `RECAPTCHA_DISABLED`, so local checkouts are unaffected.
-  @UseGuards(GoogleRecaptchaGuard)
+  @UseGuards(HumanVerificationGuard)
   @Throttle({ default: { limit: AuthConfig.THROTTLE_LIMIT, ttl: AuthConfig.THROTTLE_TTL } })
   async setPasswordFromInvitation(
     @Body() setPasswordDto: SetPasswordFromInvitationDto,

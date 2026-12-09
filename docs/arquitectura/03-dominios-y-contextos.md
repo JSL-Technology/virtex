@@ -15,13 +15,13 @@ puerta falla.
 |---|---|---|
 | **Platform** | `identidad` | Identity (`auth`, `users`, `roles`), Tenancy (`organizations` y `control-plane`, dueño del esquema `control_plane`), Subscriptions y Licensing (`saas`, `payment`), `geo`, `legal` |
 | | `configuracion` | Audit (`audit`), Marketplace (`extensions`), Workflow (`workflows`, `workflow-engine`), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `projects` |
-| **Finance** | `contabilidad` | Accounting (`accounting`, `journal-entries`, `chart-of-accounts`, `financial-reporting`, `dimensions`, `batch-processes`), Fixed Assets (`fixed-assets`), Group (`consolidation`, `intercompany`) |
+| **Finance** | `contabilidad` | Accounting (`accounting`, `journal-entries`, `chart-of-accounts`, `financial-reporting`, `dimensions`; la revaluación cambiaria en `accounting/services/currency-revaluation.service.ts`), Fixed Assets (`fixed-assets`), Group (`consolidation`, `intercompany`) |
 | | `finanzas` | Treasury (`treasury`, `reconciliation`), Budgets (`budgets`) |
 | **Sales** | `ventas` | `invoices`, `sales`, `customers`, `collections`, `price-lists`, `customer-service`, `einvoicing` (motor de transmisión), `compliance` (conjuntos de datos de declaraciones) |
 | **Retail** (vertical) | `ventas` hoy; `retail` en la fase 3 | `pos` hoy; en la fase 3, cajas, sesiones de caja, promociones, perecederos y operación sin conexión |
 | **Procurement** | `compras` | `procurement`, `accounts-payable`, `suppliers` |
 | **Inventory** | `inventario` | `inventory`, `supply-chain`, `units-of-measure`, `manufacturing` (base de Factory) |
-| **People** | `rrhh` | `payroll`, `hcm`, `jurisdictions` |
+| **People** | `rrhh` | `payroll`, `hcm` |
 | **Localization** | `plataforma` (`markets`), `configuracion` (`localization`, `taxes`) | Paquetes de país `markets/<cc>`, catálogo de impuestos, provisión por mercado |
 | **Analytics** | `reportes` | `reports`, `analytical-reporting`, `bi`, `dashboard`, `overview`, `datasheets`, `my-work`, `relationship-map` |
 | **Intelligence** | `inteligencia` | `ai` |
@@ -81,11 +81,11 @@ registra al arrancar (`LedgerPostingRegistry`, `PeriodGateRegistry`, `CloseReadi
 
 | Prohibición | Control |
 |---|---|
-| Modificar las tablas internas de otro módulo | `foreign-entity-registration` (registrar en `forFeature` una entidad ajena); `cross-module-transaction` (pasar el `EntityManager` a un servicio ajeno). **Falta**: SQL crudo que escribe en tablas ajenas (fase 1) |
+| Modificar las tablas internas de otro módulo | `foreign-entity-registration` (registrar en `forFeature` una entidad ajena); `cross-module-transaction` (pasar el `EntityManager` a un servicio ajeno).; `foreign-raw-write` (SQL crudo que escribe en una tabla ajena) |
 | Dependencias circulares | `module-cycle` y `forward-ref` |
 | Importar lógica interna de otro dominio | `private-import` (importar fuera de la superficie pública) y `forbidden-dependency` (arista no permitida) |
-| Compartir una entidad de dominio como DTO universal | `verify:body-dto` cubre las entradas. **Falta**: regla de salida que detecte controladores que devuelven entidades de otro módulo (fase 1) |
-| Depender de implementaciones concretas de infraestructura | Puertos en `contracts/` y `ports/`; el contrato `ExchangeRates` es el ejemplo más reciente. **Falta**: regla que prohíba importar SDK de proveedores fuera de los adaptadores (fase 1) |
+| Compartir una entidad de dominio como DTO universal | `verify:body-dto` cubre las entradas.; `foreign-entity-in-controller` cubre la salida: un controlador que devuelve o recibe una entidad de otro módulo |
+| Depender de implementaciones concretas de infraestructura | Puertos en `contracts/` y `ports/`; el contrato `ExchangeRates` es el ejemplo más reciente.; `vendor-sdk-outside-adapter` prohíbe importar el SDK de un proveedor fuera de su adaptador declarado en `VENDOR_SDKS` |
 
 La transacción **sí** puede cruzar un contrato declarado en `contracts/`: es la forma acotada y
 legítima de, por ejemplo, comprobar el período contable dentro de la transacción de un ajuste de
@@ -93,30 +93,39 @@ inventario para que un cierre no se cuele entre ambos.
 
 ## 5. Estado medido y metas
 
-`verify:boundaries` (baseline 1.109; el trinquete impide que suba):
+La tabla se genera desde `module-boundaries.baseline.json` y las metas desde
+`tools/verify/module-boundaries.goals.json`; `verify:boundaries` falla si no coinciden (ARQ-16).
+`--update` la regenera al fijar un avance y `--write-doc` la reescribe sin tocar el baseline.
 
-| Regla | Hoy | Fin de fase 1 | Fin de fase 3 |
+<!-- verify:boundaries:estado — generado por tools/verify/module-boundaries.mjs --write-doc; no editar a mano -->
+Baseline de `verify:boundaries`: 1151 violaciones en total, 825 en código de producción. Metas en `tools/verify/module-boundaries.goals.json`.
+
+| Regla | Hoy (producción) | Fin de fase 1 — Fundación de la plataforma (exigible: sin fecha) | Fin de fase 3 — primer vertical (exigible: sin fecha) |
 |---|---|---|---|
-| `module-cycle` | 5 | **0** | 0 |
-| `forward-ref` | 29 | **0** | 0 |
-| `cross-module-transaction` | 97 | ≤ 40 (todo a contratos) | 0 fuera de contratos |
-| `foreign-entity-registration` | 25 | **0** | 0 |
-| `forbidden-dependency` | 199 (+91 en pruebas) | ≤ 60 | 0 |
-| `private-import` | 431 (+232 en pruebas) | ≤ 200 | 0 en código de producción |
-| **Total** | **1.109** | **≤ 400** | **0 en código de producción** |
+| `forbidden-dependency` | 199 (+91 en pruebas) | 60 | 0 |
+| `module-cycle` | 5 | 0 | 0 |
+| `private-import` | 430 (+232 en pruebas) | 200 | 0 |
+| `foreign-entity-registration` | 31 | 0 | 0 |
+| `cross-module-transaction` | 97 | 40 | 0 |
+| `forward-ref` | 29 | 0 | 0 |
+| `foreign-raw-write` | 11 (+3 en pruebas) | 0 | 0 |
+| `foreign-entity-in-controller` | 23 | 0 | 0 |
+| `vendor-sdk-outside-adapter` | 0 | 0 | 0 |
+| **Total** | **825** | **400** | **0** |
+<!-- /verify:boundaries:estado -->
 
-Los pares con más deuda, por donde empezar:
+La puerta tiene tres capas:
 
-| Regla | Pares principales |
-|---|---|
-| Transacción compartida | ventas → contabilidad (16), compras → contabilidad (12), finanzas → contabilidad (11), compras → inventario (9), rrhh → contabilidad (8), contabilidad → configuración (8) |
-| Dependencia prohibida | ventas → contabilidad (35), identidad → configuración (34), reportes → contabilidad (27), compras → contabilidad (23), reportes → ventas (17) |
-| Registro de entidad ajena | ventas → identidad (5), reportes → identidad (4), contabilidad → identidad (3) |
-| Ciclos | identidad ↔ plataforma, contabilidad ↔ identidad, configuración ↔ ventas, configuración ↔ identidad, configuración ↔ contabilidad |
+1. **Trinquete.** Ningún par `regla|origen|destino` puede subir respecto al baseline.
+2. **Metas por fase.** Topes por regla, por total y por agrupación de origen, solo sobre código de
+   producción. Cada fase tiene `enforceFrom`: hasta esa fecha —o mientras sea `null`— la puerta avisa
+   cuánto falta; desde ella, bloquea. Fijar la fecha es decisión del responsable del producto
+   (ADR-0026); hoy ninguna fase la tiene, así que las metas están en modo aviso.
+3. **Coherencia.** Toda carpeta tiene dueño en `MODULE_OF_FOLDER`, toda clave de ese mapa es una
+   carpeta que existe, y esta tabla dice lo que dice el baseline.
 
-Las metas pasan a ser parte de la puerta en la fase 1: además del trinquete, `verify:boundaries`
-falla si una regla supera la meta de la fase vigente. Así la puerta deja de ser solo un trinquete y
-pasa a ser una meta con fecha por agrupación, como pide el patrón SP-08 de la auditoría.
+Los pares con más deuda, con archivo y línea, salen de `npm run verify:boundaries -- --report`. No se
+copian aquí: una lista escrita a mano es la que ya se había desfasado (1.109 frente a 1.100).
 
 ## 6. Preparación para extraer servicios
 

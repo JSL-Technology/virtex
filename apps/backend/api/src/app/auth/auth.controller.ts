@@ -3,7 +3,7 @@ import { Controller, Post, Body, HttpCode, HttpStatus, Res, Get, UseGuards, Req,
 import type { HttpResponse as Response, HttpRequest as Request } from '../common/http/http.types';
 import { AuthService } from './auth.service';
 import { Throttle } from '@nestjs/throttler';
-import { GoogleRecaptchaGuard } from '@nestlab/google-recaptcha';
+import { HumanVerificationGuard } from './captcha/human-verification';
 import { LoginUserDto } from './dto/login-user.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -92,7 +92,7 @@ export class AuthController {
   @Throttle({
     default: { limit: AuthConfig.THROTTLE_LIMIT, ttl: AuthConfig.THROTTLE_TTL },
   })
-  @UseGuards(GoogleRecaptchaGuard)
+  @UseGuards(HumanVerificationGuard)
   async login(
     @Body() loginUserDto: LoginUserDto,
     @Res({ passthrough: true }) res: Response,
@@ -412,7 +412,7 @@ export class AuthController {
   @Public()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(GoogleRecaptchaGuard)
+  @UseGuards(HumanVerificationGuard)
   @Throttle({ default: { limit: AuthConfig.THROTTLE_LIMIT, ttl: AuthConfig.THROTTLE_TTL } })
   @UsePipes(new ValidationPipe())
   async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {

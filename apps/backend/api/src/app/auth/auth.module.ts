@@ -8,7 +8,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { GoogleRecaptchaGuard } from '@nestlab/google-recaptcha';
+import { HUMAN_VERIFICATION_PROVIDERS } from './captcha/human-verification';
 import { AuthController } from './auth.controller';
 import { AuthRegistrationController } from './auth-registration.controller';
 import { AuthSocialController } from './auth-social.controller';
@@ -186,7 +186,7 @@ import { KeyManagementModule } from './services/key-management.module';
     // `ActiveTenantGuard`, en cada petición protegida, y el arranque y la renovación de la sesión,
     // que describen al cliente quién es en la empresa de su ventana.
     ActiveCompanyResolver,
-    GoogleRecaptchaGuard,
+    ...HUMAN_VERIFICATION_PROVIDERS,
     OauthStateService,
     OidcProviderService,
     EnterpriseSsoService,
