@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ProposedAdjustment } from '../entities/proposed-adjustment.entity';
-import { ProposedAdjustmentEvidence } from '../entities/proposed-adjustment-evidence.entity';
+import { ProposedAdjustment } from './entities/proposed-adjustment.entity';
+import { ProposedAdjustmentEvidence } from './entities/proposed-adjustment-evidence.entity';
 import { AuditAdjustmentsService } from './audit-adjustments.service';
 import { AuditAdjustmentsController } from './audit-adjustments.controller';
 import { AuditAdjustmentApprovalHandler } from './audit-adjustment-approval.handler';
-import { WorkflowsModule } from '../../workflows/workflows.module';
-import { StorageModule } from '../../storage/storage.module';
-import { JournalEntriesModule } from '../../journal-entries/journal-entries.module';
-import { AuthModule } from '../../auth/auth.module';
+import { WorkflowsModule } from '../workflows/workflows.module';
+import { StorageModule } from '../storage/storage.module';
+import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
+import { AuthModule } from '../auth/auth.module';
 
 /**
  * An external audit's proposed corrections to a year that is already closed.

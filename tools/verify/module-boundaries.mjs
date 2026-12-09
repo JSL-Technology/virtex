@@ -78,6 +78,8 @@ const {
 const args = new Set(process.argv.slice(2));
 const MODE_UPDATE = args.has('--update');
 const MODE_REPORT = args.has('--report');
+/** Con `--report`, lista todas las violaciones de cada par en vez de las doce primeras. */
+const REPORT_ALL = args.has('--all');
 const FORCE = args.has('--force');
 /** Reescribe la tabla de estado del doc 03 §5 desde la medición (ARQ-16). */
 const MODE_WRITE_DOC = args.has('--write-doc');
@@ -118,6 +120,19 @@ const unmapped = readdirSync(APP)
  */
 const phantom = Object.keys(MODULE_OF_FOLDER).filter((folder) => !existsSync(join(APP, folder)));
 
+/**
+ * El andamiaje de pruebas (`testing/`, `*.testing.ts`) no se despliega: se cuenta como los `.spec.ts`,
+ * en todas las reglas. Antes solo dos reglas lo hacían, y las de imports contaban como producción un
+ * ayudante que solo importan las pruebas (`numberSeriesFor`, ARQ-01).
+ *
+ * Que eso no esconda nada lo garantiza `testing-helper-in-production`: si un archivo de producción
+ * importa andamiaje, la puerta lo nombra.
+ */
+const isTestSupport = (rel) => /(^|\/)testing\//.test(rel) || /\.testing\.ts$/.test(rel);
+const isTestCode = (rel) => rel.endsWith('.spec.ts') || isTestSupport(rel);
+/** Lo mismo para la ruta de un import, que no lleva extensión. */
+const importsTestSupport = (target) => /(^|\/)testing(\/|$)/.test(target) || /\.testing(\.ts)?$/.test(target);
+
 // ── Reglas 1-3: el grafo de imports ─────────────────────────────────────────────────────────────
 
 const isPublic = (relPath) => PUBLIC_SURFACE.some((re) => re.test(relPath));
@@ -128,7 +143,7 @@ for (const file of files) {
   const fromModule = MODULE_OF_FOLDER[fromFolder];
   if (!fromModule) continue;
 
-  const isSpec = rel.endsWith('.spec.ts');
+  const isSpec = isTestCode(rel);
   const source = stripComments(readFileSync(file, 'utf8'));
   const lines = source.split('\n');
 
@@ -138,6 +153,13 @@ for (const file of files) {
 
     const targetRel = relative(APP, resolve(dirname(file), m[1])).split('\\').join('/');
     if (targetRel.startsWith('..')) return;
+
+    // Producción que importa andamiaje de pruebas: el andamiaje se cuenta como prueba, así que esto
+    // es lo único que impide esconder una dependencia real dentro de un `*.testing.ts`.
+    if (!isSpec && RULES.TESTING_HELPER_IN_PRODUCTION && importsTestSupport(targetRel)) {
+      const to = MODULE_OF_FOLDER[targetRel.split('/')[0]] ?? fromModule;
+      violations.push({ rule: RULES.TESTING_HELPER_IN_PRODUCTION, file: rel, line: i + 1, spec: m[1], from: fromModule, to, isSpec });
+    }
 
     const toFolder = targetRel.split('/')[0];
     const toModule = MODULE_OF_FOLDER[toFolder];
@@ -163,7 +185,7 @@ for (const file of files) {
 const edge = new Set();
 for (const f of files) {
   const rel = relative(APP, f).split('\\').join('/');
-  if (rel.endsWith('.spec.ts')) continue;
+  if (isTestCode(rel)) continue;
   const fromModule = MODULE_OF_FOLDER[rel.split('/')[0]];
   if (!fromModule) continue;
   const source = stripComments(readFileSync(f, 'utf8'));
@@ -221,7 +243,7 @@ const entityOwner = new Map();
 const tableOwner = new Map();
 for (const file of files) {
   const rel = relative(APP, file).split('\\').join('/');
-  if (rel.endsWith('.spec.ts')) continue;
+  if (isTestCode(rel)) continue;
   const folder = rel.split('/')[0];
   const module = MODULE_OF_FOLDER[folder];
   for (const { cls, table } of entitiesIn(stripComments(readFileSync(file, 'utf8')))) {
@@ -232,7 +254,7 @@ for (const file of files) {
 
 for (const file of files) {
   const rel = relative(APP, file).split('\\').join('/');
-  if (rel.endsWith('.spec.ts')) continue;
+  if (isTestCode(rel)) continue;
   const fromModule = MODULE_OF_FOLDER[rel.split('/')[0]];
   if (!fromModule) continue;
   const source = stripComments(readFileSync(file, 'utf8'));
@@ -267,7 +289,7 @@ const HANDOFF =
 
 for (const file of files) {
   const rel = relative(APP, file).split('\\').join('/');
-  if (rel.endsWith('.spec.ts')) continue;
+  if (isTestCode(rel)) continue;
   const fromModule = MODULE_OF_FOLDER[rel.split('/')[0]];
   if (!fromModule) continue;
   const source = stripComments(readFileSync(file, 'utf8'));
@@ -324,7 +346,6 @@ for (const file of files.filter((f) => f.endsWith('.module.ts'))) {
 }
 
 /** Código que existe para probar y no se despliega. */
-const isTestSupport = (rel) => /(^|\/)testing\//.test(rel) || /\.testing\.ts$/.test(rel);
 
 // ── Regla 7: SQL crudo que escribe en tablas ajenas ────────────────────────────────────────────
 
@@ -417,7 +438,7 @@ for (const file of files.filter((f) => f.endsWith('.controller.ts'))) {
 
 for (const file of files) {
   const rel = relative(APP, file).split('\\').join('/');
-  if (rel.endsWith('.spec.ts')) continue;
+  if (isTestCode(rel)) continue;
   const fromModule = MODULE_OF_FOLDER[rel.split('/')[0]] ?? 'plataforma';
   const source = stripComments(readFileSync(file, 'utf8'));
   for (const m of source.matchAll(/(?:from\s+|import\(\s*|require\(\s*)['"]([^.'"][^'"]*)['"]/g)) {
@@ -565,8 +586,9 @@ if (MODE_REPORT) {
     for (const v of list) (pairs[`${v.from} -> ${v.to}`] ??= []).push(v);
     for (const [pair, items] of Object.entries(pairs).sort((a, b) => b[1].length - a[1].length)) {
       console.log(`\n  ${pair}  (${items.length})`);
-      for (const it of items.slice(0, 12)) console.log(`    ${it.file}:${it.line}  ${it.spec}`);
-      if (items.length > 12) console.log(`    … y ${items.length - 12} más`);
+      const shown = REPORT_ALL ? items : items.slice(0, 12);
+      for (const it of shown) console.log(`    ${it.file}:${it.line}  ${it.spec}`);
+      if (items.length > shown.length) console.log(`    … y ${items.length - shown.length} más (--all para verlas todas)`);
     }
   }
 }

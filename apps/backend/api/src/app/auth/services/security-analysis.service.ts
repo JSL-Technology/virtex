@@ -1,4 +1,4 @@
-import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
 import * as argon2 from 'argon2';
@@ -22,7 +22,6 @@ export class SecurityAnalysisService {
   constructor(
     private readonly geoService: GeoService,
     private readonly auditService: AuditTrailService,
-    @Inject(forwardRef(() => UsersService))
     private readonly usersService: UsersService,
     @InjectRepository(VerificationCode)
     private readonly verificationCodeRepository: Repository<VerificationCode>,
@@ -31,7 +30,6 @@ export class SecurityAnalysisService {
     @InjectRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
     private readonly eventEmitter: EventEmitter2,
-    @Inject(forwardRef(() => TwoFactorAuthService))
     private readonly twoFactorAuthService: TwoFactorAuthService,
   ) {}
 

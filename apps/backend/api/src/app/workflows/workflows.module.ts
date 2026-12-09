@@ -1,5 +1,5 @@
 import { WorkflowApprovalSource } from './workflow-approval.source';
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApprovalPolicy } from './entities/approval-policy.entity';
 import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
@@ -20,7 +20,7 @@ import { AuditModule } from '../audit/audit.module';
     ]),
     // Every decision writes an audit row in the deciding transaction: the chain of authority a
     // multi-step policy creates is only a record if it is written down.
-    forwardRef(() => AuditModule),
+    AuditModule,
   ],
   providers: [WorkflowsService, ApprovalHandlerRegistry, WorkflowApprovalSource],
   controllers: [WorkflowsController],

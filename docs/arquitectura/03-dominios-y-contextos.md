@@ -14,8 +14,8 @@ puerta falla.
 | Dominio | Módulo de la puerta | Contextos y carpetas |
 |---|---|---|
 | **Platform** | `identidad` | Identity (`auth`, `users`, `roles`), Tenancy (`organizations` y `control-plane`, dueño del esquema `control_plane` y del alta de empresas en `control-plane/onboarding`, ADR-0034), Subscriptions y Licensing (`saas`, `payment`), `geo`, `legal` |
-| | `configuracion` | Audit (`audit`), Marketplace (`extensions`), Workflow (`workflows`, `workflow-engine`), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `projects` |
-| **Finance** | `contabilidad` | Accounting (`accounting`, `journal-entries`, `chart-of-accounts`, `financial-reporting`, `dimensions`; la revaluación cambiaria en `accounting/services/currency-revaluation.service.ts`), Fixed Assets (`fixed-assets`), Group (`consolidation`, `intercompany`) |
+| | `configuracion` | Marketplace (`extensions`), Workflow (`workflows`, `workflow-engine`), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `projects` |
+| **Finance** | `contabilidad` | Accounting (`accounting`, `journal-entries`, `chart-of-accounts`, `financial-reporting`, `dimensions`, `audit-adjustments` —ajustes propuestos por una auditoría—; la revaluación cambiaria en `accounting/services/currency-revaluation.service.ts`), Fixed Assets (`fixed-assets`), Group (`consolidation`, `intercompany`) |
 | | `finanzas` | Treasury (`treasury`, `reconciliation`), Budgets (`budgets`), Payment terms (`payment-terms`, ADR-0033) |
 | **Sales** | `ventas` | `invoices`, `sales`, `customers`, `collections`, `price-lists`, `customer-service`, `einvoicing` (motor de transmisión), `compliance` (conjuntos de datos de declaraciones) |
 | **Retail** (vertical) | `ventas` hoy; `retail` en la fase 3 | `pos` hoy; en la fase 3, cajas, sesiones de caja, promociones, perecederos y operación sin conexión |
@@ -25,7 +25,7 @@ puerta falla.
 | **Localization** | `plataforma` (`markets`), `configuracion` (`localization`, `taxes`) | Paquetes de país `markets/<cc>`, catálogo de impuestos, provisión por mercado |
 | **Analytics** | `reportes` | `reports`, `analytical-reporting`, `bi`, `dashboard`, `overview`, `datasheets`, `my-work`, `relationship-map` |
 | **Intelligence** | `inteligencia` | `ai` |
-| **Infrastructure y adapters** | `plataforma` | `common`, `shared`, `contracts`, `core`, `config`, `database`, `cache`, `queues`, `websockets`, `mail`, `search`, `health`, `metrics`, `storage`, `security`, `i18n`, `currencies` (datos de referencia) |
+| **Infrastructure y adapters** | `plataforma` | `common`, `shared`, `contracts`, `core`, `config`, `database`, `cache`, `queues`, `websockets`, `mail`, `search`, `health`, `metrics`, `storage`, `security`, `i18n`, `currencies` (datos de referencia), `audit` (la bitácora que escribe todo módulo) |
 
 People y Analytics no figuran en la línea base como dominios con nombre, pero existen y se
 gobiernan igual. Retail nace como módulo propio en la fase 3, con el POS como primer contexto: hoy
@@ -98,20 +98,21 @@ La tabla se genera desde `module-boundaries.baseline.json` y las metas desde
 `--update` la regenera al fijar un avance y `--write-doc` la reescribe sin tocar el baseline.
 
 <!-- verify:boundaries:estado — generado por tools/verify/module-boundaries.mjs --write-doc; no editar a mano -->
-Baseline de `verify:boundaries`: 1145 violaciones en total, 817 en código de producción. Metas en `tools/verify/module-boundaries.goals.json`.
+Baseline de `verify:boundaries`: 918 violaciones en total, 640 en código de producción. Metas en `tools/verify/module-boundaries.goals.json`.
 
 | Regla | Hoy (producción) | Fin de fase 1 — Fundación de la plataforma (exigible: sin fecha) | Fin de fase 3 — primer vertical (exigible: sin fecha) |
 |---|---|---|---|
-| `forbidden-dependency` | 198 (+92 en pruebas) | 60 | 0 |
-| `module-cycle` | 5 | 0 | 0 |
-| `private-import` | 429 (+233 en pruebas) | 200 | 0 |
-| `foreign-entity-registration` | 31 | 0 | 0 |
-| `cross-module-transaction` | 92 | 40 | 0 |
-| `forward-ref` | 29 | 0 | 0 |
+| `forbidden-dependency` | 133 (+85 en pruebas) | 60 | 0 |
+| `module-cycle` | 0 | 0 | 0 |
+| `private-import` | 348 (+190 en pruebas) | 200 | 0 |
+| `foreign-entity-registration` | 30 | 0 | 0 |
+| `cross-module-transaction` | 91 | 40 | 0 |
+| `forward-ref` | 5 | 0 | 0 |
 | `foreign-raw-write` | 10 (+3 en pruebas) | 0 | 0 |
 | `foreign-entity-in-controller` | 23 | 0 | 0 |
 | `vendor-sdk-outside-adapter` | 0 | 0 | 0 |
-| **Total** | **817** | **400** | **0** |
+| `testing-helper-in-production` | 0 | — | — |
+| **Total** | **640** | **400** | **0** |
 <!-- /verify:boundaries:estado -->
 
 La puerta tiene tres capas:

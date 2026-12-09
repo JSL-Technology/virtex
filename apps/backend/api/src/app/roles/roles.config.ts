@@ -1,4 +1,4 @@
-import { RoleEnum } from '../roles/enums/role.enum';
+import { RoleEnum } from './enums/role.enum';
 import { PERMISSIONS, Permission } from '../shared/permissions';
 
 // M-06 FIX: permissions are now built from the PERMISSIONS catalog (single source of truth).

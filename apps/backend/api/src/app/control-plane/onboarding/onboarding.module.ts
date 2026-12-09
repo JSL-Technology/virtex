@@ -3,7 +3,6 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../../auth/auth.module';
 import { OrganizationsModule } from '../../organizations/organizations.module';
-import { LocalizationModule } from '../../localization/localization.module';
 import { MailModule } from '../../mail/mail.module';
 import { PaymentModule } from '../../payment/payment.module';
 import { SaasModule } from '../../saas/saas.module';
@@ -28,14 +27,14 @@ import { ProfileRegistrationStrategy } from './fiscal/profile-registration.strat
  * here, beside the control plane it writes to. It depends on Identity (`AuthModule`) for exactly
  * what is Identity's, through `SignupIdentityService`, and Identity depends on nothing here: the
  * authentication module no longer imports the control plane, Subscriptions, Payments or
- * Localization to sign anybody up.
+ * Localization to sign anybody up. Nor does this module import Localization: it asks the fiscal
+ * region through `FiscalRegionDirectory` and provisions through `contracts/tenant-provisioning`.
  */
 @Module({
   imports: [
     ConfigModule,
     AuthModule,
     OrganizationsModule,
-    LocalizationModule,
     MailModule,
     // Binds `RegistrationPaymentPort` to the payment processor.
     PaymentModule,

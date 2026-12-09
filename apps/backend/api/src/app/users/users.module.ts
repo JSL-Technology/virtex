@@ -33,7 +33,7 @@ import { OrganizationInvitationsController } from './invitations/organization-in
     UserCacheModule,
     StorageModule,
     forwardRef(() => AuthModule),
-    forwardRef(() => AuditModule),
+    AuditModule,
     forwardRef(() => OrganizationsModule),
   ],
 

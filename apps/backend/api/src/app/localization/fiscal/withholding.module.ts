@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
-import { WithholdingResolverService } from '../../invoices/services/withholding-resolver.service';
+import { WithholdingResolverService } from './withholding-resolver.service';
 
 /**
  * The withholding resolver, on its own, because both sides of the ledger need it.
+ *
+ * Declared here, with the withholding regimes it reads: it is fiscal localization. It lived in
+ * `invoices/`, so this module — Configuration — imported Sales to provide it (ARQ-01).
  *
  * It was a private provider of `InvoicesModule`, which is why the purchase side could not use it
  * and took its withholding amounts straight off the request instead. The service injects nothing —

@@ -44,7 +44,7 @@ import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submissio
 import { ComputedDocument, computeDocument, TaxableLineInput } from '../taxes/contracts/tax-engine';
 import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import { roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
-import { WithholdingResolverService } from './services/withholding-resolver.service';
+import { WithholdingResolverService } from '../localization/fiscal/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
 import { InvoiceRenderContext } from './services/invoice-renderer.service';

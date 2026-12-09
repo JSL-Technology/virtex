@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { I18nService } from '../i18n/i18n.service';
 import { provisionedBooksLanguage } from '../organizations/contracts/books-language.contract';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
+import { ORGANIZATION_CREATED, type OrganizationCreatedEvent } from '../organizations/events/organization-created.event';
 import { PaymentTermsService } from './payment-terms.service';
 
 /**
@@ -25,8 +26,8 @@ export class PaymentTermsProvisioningHandler {
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
-  @OnEvent('organization.created')
-  async onOrganizationCreated(event: { organizationId: string }): Promise<void> {
+  @OnEvent(ORGANIZATION_CREATED)
+  async onOrganizationCreated(event: OrganizationCreatedEvent): Promise<void> {
     try {
       await this.provision(event.organizationId);
     } catch (error) {

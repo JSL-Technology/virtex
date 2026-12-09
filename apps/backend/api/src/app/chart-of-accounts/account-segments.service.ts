@@ -5,7 +5,7 @@ import { Repository, DataSource, EntityManager } from 'typeorm';
 import { AccountSegmentDefinition } from './entities/account-segment-definition.entity';
 import { ConfigureAccountSegmentsDto } from './dto/account-segment-definition.dto';
 import { Account } from './entities/account.entity';
-import { coaSegmentsFor } from '../localization/fiscal/coa-builder';
+import { coaSegmentsFor } from './templates/coa-builder';
 import { BadRequestError } from '../i18n/localized.exception';
 
 @Injectable()

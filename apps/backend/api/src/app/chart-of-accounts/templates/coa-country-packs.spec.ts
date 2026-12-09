@@ -1,5 +1,5 @@
 import { AccountRole } from '../../contracts/accounting/account-role.contract';
-import { AccountTemplateDto } from '../entities/coa-template.entity';
+import { AccountTemplateDto } from './account-template';
 import { COUNTRY_SPECIFIC_COA_TERMS, buildCountryCoaTemplate } from './coa-builder';
 import { marketCodes, marketFor } from '../../markets';
 import { SUPPORTED_LANGUAGES } from '@virtex/shared/types';

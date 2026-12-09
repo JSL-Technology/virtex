@@ -6,7 +6,7 @@ import {
   AccountRole,
   AccountType,
 } from '../../chart-of-accounts/enums/account-enums';
-import { AccountTemplateDto } from '../entities/coa-template.entity';
+import { AccountTemplateDto } from './account-template';
 import { SUPPORTED_LANGUAGES, type LanguageCode } from '@virtex/shared/types';
 import { BooksLanguage, PayrollAccountNames, marketFor, splitCoaCode } from '../../markets';
 

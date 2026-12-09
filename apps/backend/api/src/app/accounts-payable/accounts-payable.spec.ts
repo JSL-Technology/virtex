@@ -38,7 +38,7 @@ import {
   BankAccount,
   BankAccountType,
 } from '../treasury/entities/bank-account.entity';
-import { WithholdingResolverService } from '../invoices/services/withholding-resolver.service';
+import { WithholdingResolverService } from '../localization/fiscal/withholding-resolver.service';
 import { TaxpayerType } from '../markets';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';

@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentController } from './payment.controller';
@@ -25,7 +25,7 @@ import { PaymentGateway } from './payment-gateway.port';
     // Plain, not `forwardRef`: Identity no longer imports this module. Signing up — the one reason
     // it did — moved to `control-plane/onboarding` (ARQ-07), which imports both.
     AuthModule,
-    forwardRef(() => AuditModule),
+    AuditModule,
     MetricsModule,
     // The subscriptions billing state is recorded on (`SubscriptionsService`).
     ControlPlaneModule,

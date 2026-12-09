@@ -33,6 +33,7 @@ export const RULES = {
   FOREIGN_RAW_WRITE: 'foreign-raw-write',
   FOREIGN_ENTITY_IN_CONTROLLER: 'foreign-entity-in-controller',
   VENDOR_SDK_OUTSIDE_ADAPTER: 'vendor-sdk-outside-adapter',
+  TESTING_HELPER_IN_PRODUCTION: 'testing-helper-in-production',
 };
 export const VENDOR_SDKS = [{ sdk: /^twilio$/, adapters: [/^sales\\/adapters\\//] }];
 `;
@@ -126,6 +127,24 @@ test('counts test scaffolding apart, as it does with .spec.ts', () => {
   try {
     const { out } = gate(dir, ['--report']);
     assert.match(out, /foreign-raw-write:spec \(1\)[\s\S]*sales\/testing\/seed\.ts/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a test helper counts as a test in the import rules, and production may not import one (ARQ-01)', () => {
+  const dir = fixture({
+    // Test scaffolding that reaches another module's interior: a test edge, not a production one.
+    'app/sales/sales.testing.ts': `import { LedgerClock } from '../ledger/clock';\nexport const salesFor = () => new LedgerClock();\n`,
+    'app/ledger/clock.ts': `export class LedgerClock {}\n`,
+    // And production importing that scaffolding, which is what would hide a real dependency.
+    'app/sales/checkout.ts': `import { salesFor } from './sales.testing';\nexport const checkout = salesFor;\n`,
+  });
+  try {
+    const { out } = gate(dir, ['--report']);
+    assert.match(out, /private-import:spec[\s\S]*sales\/sales\.testing\.ts:\d+\s+\.\.\/ledger\/clock/);
+    assert.doesNotMatch(out.split('═══ private-import:spec')[0], /sales\/sales\.testing\.ts/, 'not counted as production');
+    assert.match(out, /testing-helper-in-production[\s\S]*sales\/checkout\.ts:\d+\s+\.\/sales\.testing/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

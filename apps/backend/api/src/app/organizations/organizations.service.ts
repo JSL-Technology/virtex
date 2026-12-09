@@ -3,17 +3,20 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import type { OrganizationCreatedEvent } from '../accounting/handlers/organization-provisioning.handler';
+import { ORGANIZATION_CREATED, type OrganizationCreatedEvent } from './events/organization-created.event';
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { CreateSubsidiaryDto, LinkSubsidiaryDto, UpdateSubsidiaryDto } from './dto/create-subsidiary.dto';
-import { AccountSegmentsService } from '../chart-of-accounts/account-segments.service';
+import {
+  FiscalRegionDirectory,
+  TenantProvisioningPhase,
+  TenantProvisioningRegistry,
+} from '../contracts/tenant-provisioning/tenant-provisioning.contract';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
-import { LocalizationProvisioningPort } from '../localization/localization-provisioning.port';
 import { MembershipService } from './services/membership.service';
-import { TaxpayerKind, canonicalizeTaxId, coaSegmentsFor, fiscalIdentifierLabel, knownMarket, validateTaxId } from '../markets';
+import { TaxpayerKind, canonicalizeTaxId, fiscalIdentifierLabel, knownMarket, validateTaxId } from '../markets';
 import {
   nextFreeSlug,
   slugifyOrganizationName,
@@ -32,9 +35,10 @@ export class OrganizationsService {
     private readonly organizationRepository: Repository<Organization>,
     @InjectRepository(OrganizationSubsidiary)
     private readonly subsidiaryRepository: Repository<OrganizationSubsidiary>,
-    private readonly accountSegmentsService: AccountSegmentsService,
     private readonly saasService: SaasService,
-    private readonly localizationService: LocalizationProvisioningPort,
+    /** Each owner's share of setting a company up (ARQ-01): Identity runs it without knowing who answers. */
+    private readonly provisioning: TenantProvisioningRegistry,
+    private readonly fiscalRegions: FiscalRegionDirectory,
     private readonly membershipService: MembershipService,
     private readonly eventEmitter: EventEmitter2,
     private readonly controlPlane: ControlPlaneService,
@@ -306,8 +310,8 @@ export class OrganizationsService {
     }
 
     const taxId = canonicalizeTaxId(country, createSubsidiaryDto.taxId);
-    const region = await this.localizationService.findRegionByCountryCode(country);
-    if (!region) {
+    const fiscalRegionId = await this.fiscalRegions.regionIdFor(country);
+    if (!fiscalRegionId) {
       throw new InternalServerError('organizations.tax_configuration_country_not_available_right');
     }
 
@@ -333,7 +337,7 @@ export class OrganizationsService {
 
       // Same rule the signup applies: one fiscal identity per market.
       const duplicate = await manager.findOne(Organization, {
-        where: { taxId, fiscalRegionId: region.id },
+        where: { taxId, fiscalRegionId },
       });
       if (duplicate) {
         throw new ConflictError('organizations.organization_already_registered_with_label', { label: fiscalIdentifierLabel(country) });
@@ -344,7 +348,7 @@ export class OrganizationsService {
           legalName: createSubsidiaryDto.legalName,
           taxId,
           country,
-          fiscalRegionId: region.id,
+          fiscalRegionId,
           taxIdVerifiedAt: new Date(),
           timezone: parent.timezone,
           tenantId,
@@ -361,7 +365,7 @@ export class OrganizationsService {
 
       // Chart of accounts and taxes, in the same transaction that created the books they belong
       // to. A subsidiary without them is exactly the empty tenant a signup used to produce.
-      await this.localizationService.applyFiscalPackage(savedOrg, manager);
+      await this.provisionFiscalPackage(savedOrg, manager);
 
       // Without this the creator cannot switch into the tenant they just created:
       // `resolveOrganizationContext` validates the target against `user_organizations`.
@@ -385,16 +389,14 @@ export class OrganizationsService {
   /**
    * Create an organization together with the account-code structure its chart of accounts needs.
    *
-   * The structure is derived from the country — `coaSegmentsFor` is declared beside the country's
-   * chart-of-accounts template — rather than from a fixed 1-2-2-3 default that no template could
-   * satisfy. See `AccountSegmentsService.initializeDefault`.
+   * The structure is the `STRUCTURE` phase of `contracts/tenant-provisioning`: the chart of accounts
+   * answers it with the country's code structure (`AccountStructureProvisioning`), derived from the
+   * country rather than from a fixed default no template could satisfy.
    */
   async create(
     createOrganizationDto: Partial<Organization>,
     manager?: EntityManager,
   ): Promise<Organization> {
-    const segments = coaSegmentsFor(createOrganizationDto.country ?? '');
-
     // The column defaulted to 'UTC' and nothing ever wrote it, so every tenant in every market
     // looked like it kept books in UTC — and every fiscal timestamp was produced accordingly. Santo
     // Domingo is four hours behind it: a sale made at 20:30 was dated the following day. The zone
@@ -424,7 +426,7 @@ export class OrganizationsService {
       // con «new row violates row-level security policy», que es la respuesta correcta a escribir
       // sin contexto y la razón por la que hay que darlo explícitamente.
       await stampTenantOnTransaction(m, savedOrg.id);
-      await this.accountSegmentsService.initializeDefault(savedOrg.id, m, segments);
+      await this.provisioning.provision(TenantProvisioningPhase.STRUCTURE, provisionedTenant(savedOrg), m);
       return savedOrg;
     };
 
@@ -440,9 +442,41 @@ export class OrganizationsService {
       organizationId: savedOrg.id,
       country: savedOrg.country ?? '',
     };
-    this.eventEmitter.emit('organization.created', event);
+    this.eventEmitter.emit(ORGANIZATION_CREATED, event);
 
     return savedOrg;
+  }
+
+  /**
+   * Make a company able to operate: its taxes, its chart of accounts and its books — the
+   * `FISCAL_PACKAGE` phase of `contracts/tenant-provisioning`, each step from the module that owns
+   * it (ARQ-01). Applied for the region the company was registered under, which is authoritative
+   * over any country typed elsewhere.
+   *
+   * On `manager` when the caller has a transaction (the signup, a subsidiary): a company is either
+   * able to keep books or is not created. Without one, in a transaction of its own that acts as the
+   * company, so its rows pass the isolation policies.
+   */
+  async provisionFiscalPackage(organization: Organization, manager?: EntityManager): Promise<void> {
+    if (!organization.fiscalRegionId) {
+      throw new InternalServerError('localization.organization_id_has_no_tax_region', { id: organization.id });
+    }
+    const run = async (m: EntityManager): Promise<void> => {
+      const countryCode = await this.fiscalRegions.countryOf(organization.fiscalRegionId as string, m);
+      if (!countryCode) {
+        throw new NotFoundError('localization.tax_region_fiscal_region_id_not', { fiscalRegionId: organization.fiscalRegionId });
+      }
+      await this.provisioning.provision(
+        TenantProvisioningPhase.FISCAL_PACKAGE,
+        { id: organization.id, countryCode: countryCode.toUpperCase(), fiscalRegionId: organization.fiscalRegionId },
+        m,
+      );
+    };
+    if (manager) return run(manager);
+    return this.organizationRepository.manager.transaction(async (m) => {
+      await stampTenantOnTransaction(m, organization.id);
+      await run(m);
+    });
   }
 
   /**
@@ -485,4 +519,13 @@ export class OrganizationsService {
     const found = await this.organizationRepository.findOne({ where, select: { id: true } });
     return found?.id ?? null;
   }
+}
+
+/** What a provisioning step is told about a company it sets up. */
+function provisionedTenant(organization: Organization) {
+  return {
+    id: organization.id,
+    countryCode: (organization.country ?? '').toUpperCase(),
+    fiscalRegionId: organization.fiscalRegionId ?? null,
+  };
 }

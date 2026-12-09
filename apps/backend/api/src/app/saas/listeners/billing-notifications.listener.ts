@@ -7,7 +7,7 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PERMISSIONS } from '../../shared/permissions';
-import { NotificationsService } from '../../notifications/notifications.service';
+import { InAppNotices } from '../../contracts/notifications/in-app-notices.contract';
 import { MailService } from '../../mail/mail.service';
 import { SaasResource } from '../enums/saas-resource.enum';
 import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
@@ -77,7 +77,7 @@ export class BillingNotificationsListener {
     private readonly organizationRepository: Repository<Organization>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
-    private readonly notifications: NotificationsService,
+    private readonly notifications: InAppNotices,
     private readonly mailService: MailService,
   ) {}
 
@@ -285,7 +285,7 @@ export class BillingNotificationsListener {
       // Each person in their own language: a tenant is not monolingual, and the one message a
       // customer must not misread is the one telling them their card was declined.
       await this.notifications
-        .createLocalizedNotification(
+        .notify(
           person.id,
           matchLanguage(person.preferredLanguage) ?? DEFAULT_LANGUAGE,
           message,

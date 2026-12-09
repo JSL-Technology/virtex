@@ -15,7 +15,7 @@ import { InternalServerError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
 import { DEFAULT_LANGUAGE, LanguageCode } from '@virtex/shared/types';
 import { seedTenantDefaults } from '../../database/seeds/tenant-defaults';
-import { inflationAccountingOf, languageOfCountry, marketFor } from '../../markets';
+import { baseCurrencyOf, inflationAccountingOf, languageOfCountry, marketFor } from '../../markets';
 import { SYSTEM_JOURNALS } from '../../contracts/ledger-posting/system-journals';
 
 /**
@@ -67,6 +67,16 @@ export class TenantBookkeepingProvisioner {
     nameKey: string;
     type: JournalType;
   }> = Object.freeze(Object.values(SYSTEM_JOURNALS));
+
+  /**
+   * The same, for a company known by id: what the `FISCAL_PACKAGE` provisioning step runs, in the
+   * signup's or the subsidiary's transaction, after the chart of accounts (ARQ-01). The base
+   * currency is the market's — the books currency a company of that country keeps.
+   */
+  async provisionById(organizationId: string, countryCode: string, manager: EntityManager): Promise<void> {
+    const organization = await manager.findOneByOrFail(Organization, { id: organizationId });
+    await this.provision(organization, baseCurrencyOf(countryCode), manager);
+  }
 
   /**
    * Provision the operational bookkeeping of a tenant. Call AFTER the chart of accounts exists —

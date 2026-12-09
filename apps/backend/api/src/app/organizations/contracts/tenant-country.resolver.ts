@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Organization } from '../../organizations/entities/organization.entity';
+import { Organization } from '../entities/organization.entity';
 import { UnprocessableEntityError } from '../../i18n/localized.exception';
 
 /**

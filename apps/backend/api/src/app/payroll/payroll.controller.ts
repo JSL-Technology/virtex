@@ -33,7 +33,7 @@ import { PayrollParametersService } from './services/payroll-parameters.service'
 import { PayrollParametersAdminService } from './services/payroll-parameters-admin.service';
 import { CompanyPayrollParametersService } from './services/company-payroll-parameters.service';
 import { RecordCompanyParameterDto, SetCompanyParameterActiveDto } from './dto/company-parameter.dto';
-import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
 import { CreateRunDto } from './dto/create-run.dto';
 import { CreateConceptDto } from './dto/create-concept.dto';
 import { UpdateConceptDto } from './dto/update-concept.dto';

@@ -1,6 +1,6 @@
 import { ALL_PERMISSIONS } from '../shared/permissions';
 import { I18nService } from '../i18n/i18n.service';
-import { DEFAULT_ROLES } from '../config/roles.config';
+import { DEFAULT_ROLES } from './roles.config';
 import { buildPermissionCatalogue, permissionCatalogueKeys } from './permission-catalogue';
 
 /**

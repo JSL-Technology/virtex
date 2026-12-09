@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { Customer } from '../../customers/entities/customer.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
 import { TenantWithholdingRegime } from '../../localization/fiscal/entities/tenant-withholding-regime.entity';
@@ -73,6 +72,17 @@ export interface WithholdingRequest {
  * A request that states a rate matching what the regimes produce is not an override; it is the
  * client agreeing with the server, and needs no justification.
  */
+/**
+ * The customer a sale's withholdings depend on: who they are and how the authority classifies them.
+ * A shape, not the customer entity — the resolver is fiscal localization, which both the sales and
+ * the purchase sides use, and it may not import either (ARQ-01).
+ */
+export interface WithholdingPayer {
+  readonly id: string;
+  readonly taxpayerType?: TaxpayerType | null;
+  readonly country: string;
+}
+
 @Injectable()
 export class WithholdingResolverService {
   private readonly logger = new Logger(WithholdingResolverService.name);
@@ -88,7 +98,7 @@ export class WithholdingResolverService {
   async resolve(
     manager: EntityManager,
     organizationId: string,
-    customer: Pick<Customer, 'id' | 'taxpayerType' | 'country'>,
+    customer: WithholdingPayer,
     scope: 'SERVICES' | 'GOODS',
     request: WithholdingRequest,
   ): Promise<ResolvedWithholding> {
@@ -283,7 +293,7 @@ export class WithholdingResolverService {
     manager: EntityManager,
     organizationId: string,
     countryCode: string | null,
-    customer: Pick<Customer, 'taxpayerType' | 'country'>,
+    customer: Pick<WithholdingPayer, 'taxpayerType' | 'country'>,
     scope: 'SERVICES' | 'GOODS',
     on: string,
   ): Promise<MarketWithholdingRegime[]> {

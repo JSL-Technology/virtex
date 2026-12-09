@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { RegistrationStrategyFactory } from './registration-strategy.factory';
 import { ProfileRegistrationStrategy } from './profile-registration.strategy';
 import { RegisterUserDto } from '../dto/register-user.dto';
-import { LocalizationService } from '../../../localization/services/localization.service';
+import { OrganizationsService } from '../../../organizations/organizations.service';
 import { knownMarket, marketCodes } from '../../../markets';
 
 /**
@@ -13,8 +13,8 @@ import { knownMarket, marketCodes } from '../../../markets';
  * `validate()` was an empty method body.
  */
 describe('Registration strategy', () => {
-  const localization = { applyFiscalPackage: jest.fn() } as unknown as LocalizationService;
-  const strategy = new ProfileRegistrationStrategy(localization);
+  const organizations = { provisionFiscalPackage: jest.fn() } as unknown as OrganizationsService;
+  const strategy = new ProfileRegistrationStrategy(organizations);
   const factory = new RegistrationStrategyFactory(strategy);
 
   const dto = (over: Partial<RegisterUserDto>): RegisterUserDto =>
@@ -108,7 +108,7 @@ describe('Registration strategy', () => {
       const org = { id: 'org-1' } as never;
       const manager = {} as never;
       await strategy.provision(org, {} as never, manager);
-      expect(localization.applyFiscalPackage).toHaveBeenCalledWith(org, manager);
+      expect(organizations.provisionFiscalPackage).toHaveBeenCalledWith(org, manager);
     });
   });
 });

@@ -1,4 +1,4 @@
-import { Injectable, Logger, UnauthorizedException, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException, Inject } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -51,7 +51,6 @@ export class UserIdentityService {
   ]);
 
   constructor(
-    @Inject(forwardRef(() => UsersService))
     private readonly usersService: UsersService,
     @InjectRepository(Organization)
     private readonly orgRepository: Repository<Organization>,

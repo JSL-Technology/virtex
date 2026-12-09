@@ -14,6 +14,7 @@ import type {
   UserStatusValue,
 } from '@virtex/shared/types';
 import { STORED_PICTURES, type ShowsStoredPictures, type StoredPictureSlot } from '../../storage/stored-pictures';
+import { LOCALE_SUBJECT, type LocaleSlot, type ReceivesLocaleContext } from '../../i18n/locale-subjects';
 
 export class OrganizationResponseDto implements OrganizationContract, ShowsStoredPictures {
   @ApiProperty()
@@ -172,7 +173,7 @@ export class RoleResponseDto implements RoleContract {
  * invitation/reset tokens and the entire `security` relation. `ForbiddenUserFields` in the
  * contract enforces that at the type level.
  */
-export class UserResponseDto implements AuthUserContract, ShowsStoredPictures {
+export class UserResponseDto implements AuthUserContract, ShowsStoredPictures, ReceivesLocaleContext {
   @ApiProperty()
   @Expose()
   id: string;
@@ -321,6 +322,23 @@ export class UserResponseDto implements AuthUserContract, ShowsStoredPictures {
       { storageKey: this.avatarStorageKey, fallback: this.avatarUrl, show: (url) => (this.avatarUrl = url) },
       ...[...companies].flatMap((company) => company[STORED_PICTURES]()),
     ];
+  }
+
+  /**
+   * The locale context the edge stamps on every serialised person (`LocaleInterceptor`): read in
+   * their current company, with their own format over the company's. The company also shows the
+   * books currency from its settings, which the entity does not carry (QA A-12).
+   */
+  [LOCALE_SUBJECT](): LocaleSlot {
+    const organization = this.organization;
+    return {
+      tenant: organization,
+      personalFormat: this.regionalFormat ?? null,
+      receive: (context, tenantCurrency) => {
+        if (organization) organization.currency = tenantCurrency;
+        this.localeContext = context;
+      },
+    };
   }
 
   /** What is sent: everything but the storage key, which is ours and only ever linked. */

@@ -8,19 +8,19 @@ import {
   UploadedFile,
   UseGuards,
 } from '@nestjs/common';
-import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
+import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CurrentUser } from '../../security/decorators/current-user.decorator';
-import { HasPermission } from '../../security/decorators/permissions.decorator';
-import { PERMISSIONS } from '../../shared/permissions';
-import { AuthenticatedUser } from '../../security/principal';
-import { ReceivesFile } from '../../common/uploads/receives-upload.decorator';
-import type { InspectedFile } from '../../common/uploads/upload-inspector';
+import { CurrentUser } from '../security/decorators/current-user.decorator';
+import { HasPermission } from '../security/decorators/permissions.decorator';
+import { PERMISSIONS } from '../shared/permissions';
+import { AuthenticatedUser } from '../security/principal';
+import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { AuditAdjustmentsService } from './audit-adjustments.service';
-import { ApprovalRouteQueryDto, CreateProposedAdjustmentDto } from '../dto/proposed-adjustment.dto';
-import { ListProposedAdjustmentsDto } from '../dto/list-proposed-adjustments.dto';
-import { User } from '../../users/entities/user.entity/user.entity';
-import { InModule } from '../../shared/product-scope/product-scope';
+import { ApprovalRouteQueryDto, CreateProposedAdjustmentDto } from './dto/proposed-adjustment.dto';
+import { ListProposedAdjustmentsDto } from './dto/list-proposed-adjustments.dto';
+import { User } from '../users/entities/user.entity/user.entity';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * An external audit's proposed correction to a year that is already closed.

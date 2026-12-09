@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { RegisterUserDto } from './dto/register-user.dto';
 import type { AdditionalCompanyFields } from './dto/add-company-checkout.dto';
 import { RegistrationStrategyFactory } from './fiscal/registration-strategy.factory';
-import { LocalizationService } from '../../localization/services/localization.service';
+import { FiscalRegionDirectory } from '../../contracts/tenant-provisioning/tenant-provisioning.contract';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { MailService } from '../../mail/mail.service';
@@ -105,7 +105,7 @@ export class TenantOnboardingService {
     private readonly mailService: MailService,
     private readonly eventEmitter: EventEmitter2,
     private readonly registrationStrategyFactory: RegistrationStrategyFactory,
-    private readonly localizationService: LocalizationService,
+    private readonly fiscalRegions: FiscalRegionDirectory,
     @InjectRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
     @InjectRepository(PendingRegistration)
@@ -153,17 +153,15 @@ export class TenantOnboardingService {
    * provisioned under another's. The country is the single input; the row is derived from it.
    */
   private async resolveFiscalRegionId(countryCode: string): Promise<string> {
-    const region = await this.localizationService.findRegionByCountryCode(
-      countryCode.toUpperCase(),
-    );
-    if (!region) {
+    const fiscalRegionId = await this.fiscalRegions.regionIdFor(countryCode.toUpperCase());
+    if (!fiscalRegionId) {
       this.logger.error(
         { event: 'fiscal_region_missing', countryCode },
         '[REGISTRATION] Supported country has no fiscal_regions row; boot seeding failed.',
       );
       throw new InternalServerError('auth.tax_configuration_country_not_available_right');
     }
-    return region.id;
+    return fiscalRegionId;
   }
 
   /**

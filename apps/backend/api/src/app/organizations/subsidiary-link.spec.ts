@@ -74,9 +74,9 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
     service = new OrganizationsService(
       ds.getRepository(Organization),
       ds.getRepository(OrganizationSubsidiary),
-      {} as never,
       saas as never,
-      {} as never,
+      {} as never, // TenantProvisioningRegistry — linking creates no company
+      {} as never, // FiscalRegionDirectory
       membership as never,
       {} as never,
       controlPlane,

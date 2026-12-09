@@ -1,12 +1,12 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DocumentTypeForApproval } from '../../workflows/entities/approval-policy.entity';
+import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
 import {
   ApprovalHandler,
   ApprovalHandlerRegistry,
   ApprovalOutcomeContext,
-} from '../../workflows/approval-handler.registry';
+} from '../workflows/approval-handler.registry';
 import { AuditAdjustmentsService } from './audit-adjustments.service';
-import { ModuleSlug } from '../../journal-entries/accounting-posting.port';
+import { ModuleSlug } from '../journal-entries/accounting-posting.port';
 
 /**
  * Posting an audit adjustment once its approval is granted.

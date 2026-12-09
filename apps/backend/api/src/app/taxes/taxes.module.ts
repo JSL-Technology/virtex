@@ -1,5 +1,5 @@
 
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TaxesService } from './taxes.service';
 import { TaxesController } from './taxes.controller';
@@ -11,7 +11,7 @@ import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.con
 @Module({
   imports: [
     TypeOrmModule.forFeature([Tax]),
-    forwardRef(() => AuthModule)
+    AuthModule
   ],
   controllers: [TaxesController],
   // `TaxCalculation` is the engine every document is priced by (ARQ-05).

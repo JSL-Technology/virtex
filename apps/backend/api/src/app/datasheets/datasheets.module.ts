@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CacheModule } from '@nestjs/cache-manager';
 import { DatasheetBook } from './entities/datasheet-book.entity';
@@ -51,11 +51,11 @@ import { AccountingModule } from '../accounting/accounting.module';
       Organization,
       OrganizationSettings,
     ]),
-    forwardRef(() => FinancialReportingModule),
-    forwardRef(() => TreasuryModule),
-    forwardRef(() => CurrenciesModule),
+    FinancialReportingModule,
+    TreasuryModule,
+    CurrenciesModule,
     SharedModule,
-    forwardRef(() => AccountingModule),
+    AccountingModule,
     CacheModule.register(),
   ],
   controllers: [DatasheetsController],

@@ -10,7 +10,7 @@ import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
-import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
 
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';

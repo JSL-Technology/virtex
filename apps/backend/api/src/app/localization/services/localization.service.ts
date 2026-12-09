@@ -1,47 +1,35 @@
 
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, EntityManager } from 'typeorm';
+import { Repository } from 'typeorm';
 import { FiscalRegion } from '../entities/fiscal-region.entity';
 import { FiscalDocumentTypeDefinition } from '../entities/fiscal-document-type-definition.entity';
-import { LocalizationProvisioningPort } from '../localization-provisioning.port';
-import { Organization } from '../../organizations/entities/organization.entity';
-import { ChartOfAccountsService } from '../../chart-of-accounts/chart-of-accounts.service';
-import { TaxesService } from '../../taxes/taxes.service';
-import { AccountTemplateDto } from '../entities/coa-template.entity';
 import { TaxIdRegistryRegistry } from '../drivers/tax-id-registry-lookup';
 import {
   FISCAL_DOCUMENT_TYPES,
-  STATUTORY_PLAN_REQUIRED,
   STRUCTURAL_CHECKS,
   allMarkets,
   fiscalIdentifierFor,
   isKnownMarket,
-  baseCurrencyOf,
   knownMarket,
   payrollImplemented,
-  requiresStatutoryPlanImport,
-  taxSchemeFor,
   taxpayerKindAffectsValidation,
   validateTaxId,
   type MarketDefinition,
 } from '../../markets';
-import { TaxType } from '../../taxes/entities/tax.entity';
 import {
   PublicCountryConfig,
   PublicIdentityDocumentType,
   TaxIdLookupResult,
 } from '../fiscal/public-country-config';
 import { IdentityDocumentService } from './identity-document.service';
-import { TenantBookkeepingProvisioner } from '../../accounting/provisioning/tenant-bookkeeping.provisioner';
-import { buildCountryCoaTemplate } from '../fiscal/coa-builder';
-import { InternalServerError, NotFoundError } from '../../i18n/localized.exception';
+import { NotFoundError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
 import { currentLanguage } from '../../i18n/request-locale';
 
 
 @Injectable()
-export class LocalizationService extends LocalizationProvisioningPort implements OnModuleInit {
+export class LocalizationService implements OnModuleInit {
   private readonly logger = new Logger(LocalizationService.name);
 
   constructor(
@@ -49,15 +37,10 @@ export class LocalizationService extends LocalizationProvisioningPort implements
     private readonly fiscalRegionRepository: Repository<FiscalRegion>,
     @InjectRepository(FiscalDocumentTypeDefinition)
     private readonly documentTypeRepository: Repository<FiscalDocumentTypeDefinition>,
-    private readonly coaService: ChartOfAccountsService,
-    private readonly taxesService: TaxesService,
     private readonly taxIdRegistries: TaxIdRegistryRegistry,
-    private readonly bookkeeping: TenantBookkeepingProvisioner,
     private readonly i18n: I18nService,
     private readonly identityDocuments: IdentityDocumentService,
-  ) {
-    super();
-  }
+  ) {}
 
   async onModuleInit() {
     await this.seedFiscalRegions();
@@ -441,168 +424,4 @@ export class LocalizationService extends LocalizationProvisioningPort implements
       };
     }
   }
-
-  /**
-   * Give a newly created tenant its chart of accounts and its default taxes.
-   *
-   * Three things were wrong here and all three were silent:
-   *
-   *   1. An organization with no `fiscalRegionId` logged a warning and returned, leaving a tenant
-   *      with an empty ledger. Registration now always resolves a region, so this is a hard error.
-   *   2. Every country except Panama got `usGaapCoaTemplate` — fifteen accounts, in English, with
-   *      no account for the local VAT. A Dominican tenant had nowhere to post ITBIS.
-   *   3. The Dominican default tax was created with `type: 'VAT'`, and `taxes.type` is an enum
-   *      accepting only `Porcentaje` and `Fijo`. The insert raised
-   *      `invalid input value for enum taxes_type_enum: "VAT"` and rolled back the transaction the
-   *      registration ran in.
-   */
-  async applyFiscalPackage(organization: Organization, manager?: EntityManager) {
-    if (!organization.fiscalRegionId) {
-      throw new InternalServerError('localization.organization_id_has_no_tax_region', { id: organization.id });
-    }
-
-    const regionRepo = manager
-      ? manager.getRepository(FiscalRegion)
-      : this.fiscalRegionRepository;
-    const region = await regionRepo.findOne({
-      where: { id: organization.fiscalRegionId },
-    });
-
-    if (!region) {
-      throw new NotFoundError('localization.tax_region_fiscal_region_id_not', { fiscalRegionId: organization.fiscalRegionId });
-    }
-
-    this.logger.log(
-      `Aplicando paquete fiscal de ${region.name} a la organización ${organization.id}`,
-    );
-
-    await this.applyCountryTaxes(region.countryCode, organization.id, manager);
-    await this.applyCountryCoa(region.countryCode, organization.id, manager);
-
-    // A chart of accounts and a tax list are not enough to record a transaction. The tenant also
-    // needs its accounting settings, a ledger, journals, document sequences and open periods —
-    // none of which existed for any tenant, which is why the first invoice always failed. The
-    // provisioner runs in this same transaction, so a tenant is either able to keep books or is
-    // not created at all.
-    const baseCurrency = baseCurrencyOf(region.countryCode);
-    await this.bookkeeping.provision(
-      organization,
-      baseCurrency,
-      manager ?? this.fiscalRegionRepository.manager,
-    );
-  }
-
-  /**
-   * Seed the country's consumption taxes.
-   *
-   * `computation` is what goes into `taxes.type` — the column is an enum of Porcentaje/Fijo. The
-   * regime (VAT, sales tax) is descriptive and deliberately not written there; conflating the two
-   * is what produced the enum error this replaces.
-   */
-  private async applyCountryTaxes(
-    countryCode: string,
-    organizationId: string,
-    manager?: EntityManager,
-  ) {
-    const scheme = taxSchemeFor(countryCode);
-
-    if (!scheme) {
-      throw new InternalServerError('localization.no_tax_scheme_defined_country_code', { countryCode });
-    }
-
-    if (scheme.configurationRequired) {
-      // Not an error: these are the markets whose tax base is sub-national or regime-dependent, so
-      // there is no correct national rate to seed. The tenant configures it during onboarding.
-      this.logger.log(
-        `${countryCode} requiere configuración de impuestos por parte del contribuyente: ${scheme.configurationNote}`,
-      );
-      return;
-    }
-
-    // Each seeded rate is dated from the statutory period it mirrors (audit 2026-11-07, LOC-06), so
-    // the tenant's catalogue never validates a document dated before the rate existed. The table
-    // and the scheme agree on the current rates — `statutory-tax-rates.spec.ts` asserts it.
-    const today = new Date().toISOString().slice(0, 10);
-    const statutory: Array<{ rate: string; effective_from: string; effective_to: string | null }> = await (
-      manager ?? this.taxesService.manager
-    ).query(
-      `SELECT "rate", to_char("effective_from", 'YYYY-MM-DD') AS effective_from,
-              to_char("effective_to", 'YYYY-MM-DD') AS effective_to
-         FROM "statutory_tax_rates"
-        WHERE "country_code" = $1 AND "effective_from" <= $2::date AND ("effective_to" IS NULL OR "effective_to" >= $2::date)`,
-      [countryCode.toUpperCase(), today],
-    );
-    for (const tax of scheme.taxes) {
-      const period = statutory.find((row) => Number(row.rate) === tax.rate);
-      await this.taxesService.create(
-        {
-          name: tax.name,
-          rate: tax.rate,
-          type: tax.computation === 'FIXED' ? TaxType.FIXED : TaxType.PERCENTAGE,
-          countryCode,
-          effectiveFrom: period?.effective_from,
-          effectiveTo: period?.effective_to ?? undefined,
-        },
-        organizationId,
-        manager,
-      );
-    }
-  }
-
-  private async applyCountryCoa(
-    countryCode: string,
-    organizationId: string,
-    manager?: EntityManager,
-  ) {
-    if (requiresStatutoryPlanImport(countryCode)) {
-      this.logger.log(
-        `${countryCode}: ${STATUTORY_PLAN_REQUIRED[countryCode]} Se aplica el plan base NIIF entretanto.`,
-      );
-    }
-
-    const accounts = buildCountryCoaTemplate(countryCode);
-    const created = new Map<string, string>();
-    for (const account of accounts) {
-      await this.createAccountFromTemplate(account, organizationId, null, manager, created);
-    }
-  }
-
-
-  private async createAccountFromTemplate(
-    accountDto: AccountTemplateDto,
-    organizationId: string,
-    parentId: string | null,
-    manager: EntityManager | undefined,
-    created: Map<string, string>,
-  ) {
-    const { children, restatementAccountCode, ...createAccountDto } = accountDto;
-    // An account whose inflation restatement goes to one of its own (capital → «Ajuste de capital»)
-    // names it: the template lists the target first, so it exists by now. Created through the same
-    // rules as the account form.
-    const inflationAdjustmentAccountId = restatementAccountCode ? created.get(restatementAccountCode) : undefined;
-
-    const createdAccount = await this.coaService.create(
-      {
-        ...createAccountDto,
-        ...(inflationAdjustmentAccountId ? { inflationAdjustmentAccountId } : {}),
-        parentId,
-      },
-      organizationId,
-      manager,
-    );
-    created.set(createdAccount.code, createdAccount.id);
-
-    if (children && children.length > 0) {
-      for (const child of children) {
-        await this.createAccountFromTemplate(
-          child,
-          organizationId,
-          createdAccount.id,
-          manager,
-          created,
-        );
-      }
-    }
-  }
 }
-

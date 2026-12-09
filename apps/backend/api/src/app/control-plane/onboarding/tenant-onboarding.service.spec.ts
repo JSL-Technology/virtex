@@ -15,7 +15,7 @@ import { ConflictException, InternalServerErrorException } from '@nestjs/common'
 import { RegisterUserDto } from './dto/register-user.dto';
 import { HumanVerifier } from '../../auth/captcha/human-verification';
 import { RegistrationStrategyFactory } from './fiscal/registration-strategy.factory';
-import { LocalizationService } from '../../localization/services/localization.service';
+import { FiscalRegionDirectory } from '../../contracts/tenant-provisioning/tenant-provisioning.contract';
 import { MfaOrchestratorService } from '../../auth/services/mfa-orchestrator.service';
 import { PendingRegistration } from './entities/pending-registration.entity';
 import { PasswordService } from '../../auth/services/password.service';
@@ -90,8 +90,9 @@ describe('TenantOnboardingService', () => {
       getStrategy: jest.fn().mockReturnValue(mockStrategy)
   };
 
-  const mockLocalizationService = {
-      findById: jest.fn().mockResolvedValue({ countryCode: 'DO' })
+  const mockFiscalRegions = {
+      regionIdFor: jest.fn().mockResolvedValue('region-do'),
+      countryOf: jest.fn().mockResolvedValue('DO'),
   };
 
   const mockSubscriptions = { subscribe: jest.fn(async () => ({ id: 'subscription-1' })) };
@@ -115,7 +116,7 @@ describe('TenantOnboardingService', () => {
         { provide: getRepositoryToken(Organization), useValue: mockOrganizationRepo },
         { provide: HumanVerifier, useValue: mockHumanVerifier },
         { provide: RegistrationStrategyFactory, useValue: mockStrategyFactory },
-        { provide: LocalizationService, useValue: mockLocalizationService },
+        { provide: FiscalRegionDirectory, useValue: mockFiscalRegions },
         { provide: MfaOrchestratorService, useValue: { verifyPublicCode: jest.fn().mockResolvedValue(true) } },
         { provide: JwtService, useValue: { sign: jest.fn(), verify: jest.fn() } },
         { provide: getRepositoryToken(PendingRegistration), useValue: mockPendingRepo },
@@ -399,9 +400,7 @@ describe('TenantOnboardingService', () => {
     };
 
     beforeEach(() => {
-      (mockLocalizationService as unknown as { findRegionByCountryCode: jest.Mock }).findRegionByCountryCode = jest
-        .fn()
-        .mockResolvedValue({ id: 'region-do' });
+      mockFiscalRegions.regionIdFor = jest.fn().mockResolvedValue('region-do');
       mockPendingRepo.create.mockImplementation((row: unknown) => row);
       mockPendingRepo.save.mockImplementation(async (row: unknown) => row);
     });
@@ -487,9 +486,7 @@ describe('TenantOnboardingService', () => {
     } as never;
 
     beforeEach(() => {
-      (mockLocalizationService as Record<string, unknown>)['findRegionByCountryCode'] = jest
-        .fn()
-        .mockResolvedValue({ id: 'region-do' });
+      mockFiscalRegions.regionIdFor = jest.fn().mockResolvedValue('region-do');
       mockPendingRepo.create.mockImplementation((row: unknown) => row);
       mockPendingRepo.save.mockImplementation(async (row: unknown) => ({ id: 'pending-2', ...(row as object) }));
     });

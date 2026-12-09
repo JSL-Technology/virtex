@@ -11,7 +11,6 @@ import { PlanLimitCheckGuard } from './guards/plan-limit-check.guard';
 import { UsageMetricRepository } from './repositories/usage-metric.repository';
 import { MetricsModule } from '../metrics/metrics.module';
 import { UserCacheModule } from '../auth/modules/user-cache.module';
-import { NotificationsModule } from '../notifications/notifications.module';
 import { MailModule } from '../mail/mail.module';
 import { BillingNotificationsListener } from './listeners/billing-notifications.listener';
 import { User } from '../users/entities/user.entity/user.entity';
@@ -27,7 +26,6 @@ import { PlanFeaturesSessionContributor } from './plan-features.session-contribu
     // reads the subscription status from.
     UserCacheModule,
     // Billing and quota events reach the customer through these two.
-    NotificationsModule,
     MailModule,
     // No local CacheModule registration.
     //

@@ -1,6 +1,6 @@
 import { BadRequestError } from '../i18n/localized.exception';
 import { TaxpayerType } from '../markets';
-import { WithholdingResolverService } from './services/withholding-resolver.service';
+import { WithholdingResolverService } from '../localization/fiscal/withholding-resolver.service';
 
 /**
  * Withholding at source follows the market's country pack (QA C-06).

@@ -1,7 +1,7 @@
 
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { SessionCompositionInterceptor } from './session-composition.interceptor';
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
@@ -33,6 +33,7 @@ import { SessionService } from './services/session.service';
 import { SecurityAnalysisService } from './services/security-analysis.service';
 import { TokenService } from './services/token.service';
 import { SessionRegistryService } from './services/session-registry.service';
+import { SessionRevocationService } from './services/session-revocation.service';
 import { UserIdentityService } from './services/user-identity.service';
 import { PrincipalResolverPort } from '../shared/tenancy/ports/active-tenant.ports';
 import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
@@ -76,7 +77,7 @@ import { KeyManagementModule } from './services/key-management.module';
     OrganizationsModule,
     GeoModule,
     KeyManagementModule,
-    forwardRef(() => UsersModule),
+    UsersModule,
     UserCacheModule,
     TypeOrmModule.forFeature([
       RefreshToken,
@@ -137,7 +138,10 @@ import { KeyManagementModule } from './services/key-management.module';
     // `StorageModule`'s own interceptor.
     { provide: APP_INTERCEPTOR, useClass: SessionCompositionInterceptor },
     AuthFacade,
-    { provide: SessionInvalidatorPort, useExisting: SessionService },
+    // Revoking sessions needs no person, so it does not reach `UsersService`, and `UsersService`
+    // can end a person's sessions without the Auth ↔ Users provider cycle (ARQ-01).
+    SessionRevocationService,
+    { provide: SessionInvalidatorPort, useExisting: SessionRevocationService },
     { provide: PasswordVerifierPort, useExisting: PasswordService },
     // What onboarding (control-plane/onboarding) asks of Identity, and nothing else (ARQ-07).
     SignupIdentityService,

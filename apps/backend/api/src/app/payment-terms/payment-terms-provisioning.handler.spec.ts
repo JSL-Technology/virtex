@@ -44,7 +44,7 @@ describeWithDb('PaymentTermsProvisioningHandler', () => {
 
   it('gives a new company the standard terms, receipt as its default, in its books language', async () => {
     const id = await company('US', 'en');
-    await handler.onOrganizationCreated({ organizationId: id });
+    await handler.onOrganizationCreated({ organizationId: id, country: 'DO' });
     const terms = await termsOf(id);
     expect(terms.map((t: { code: string; isDefault: boolean; parts: string[] }) => [t.code, t.isDefault, t.parts])).toEqual([
       ['NET00', true, ['100@0']],
@@ -58,7 +58,7 @@ describeWithDb('PaymentTermsProvisioningHandler', () => {
   it("names them from the country when the books' language is not written yet", async () => {
     // The books are provisioned on the same event; this may run first.
     const id = await company('BR', null);
-    await handler.onOrganizationCreated({ organizationId: id });
+    await handler.onOrganizationCreated({ organizationId: id, country: 'DO' });
     expect((await termsOf(id))[2]).toMatchObject({ code: 'NET30', name: 'Líquido 30 dias', translations: { es: 'Neto 30 días', en: 'Net 30' } });
   });
 
@@ -77,6 +77,6 @@ describeWithDb('PaymentTermsProvisioningHandler', () => {
   });
 
   it('never fails the company it was raised for: an unknown id creates nothing', async () => {
-    await expect(handler.onOrganizationCreated({ organizationId: '00000000-0000-0000-0000-000000000000' })).resolves.toBeUndefined();
+    await expect(handler.onOrganizationCreated({ organizationId: '00000000-0000-0000-0000-000000000000', country: 'DO' })).resolves.toBeUndefined();
   });
 });

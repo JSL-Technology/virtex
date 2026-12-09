@@ -1,5 +1,4 @@
-import { Injectable, UnauthorizedException, Logger, Inject, forwardRef } from '@nestjs/common';
-import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
+import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -20,21 +19,21 @@ import { UsersService } from '../../users/users.service';
 import { SecurityAnalysisService } from './security-analysis.service';
 import { TokenService } from './token.service';
 import { UserSecurity } from '../../users/entities/user-security.entity';
-import { AuthEvents, AuthAuditActionEvent, AuthSessionsRevokedEvent } from '../events/auth.events';
+import { AuthEvents, AuthAuditActionEvent } from '../events/auth.events';
 import { AuthError } from '../enums/auth-error.enum';
 import { GeoService } from '../../geo/geo.service';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { AuthConfig } from '../auth.config';
 import { SessionRegistryService } from './session-registry.service';
 import { KeyManagementService } from './key-management.service';
+import { SessionRevocationService } from './session-revocation.service';
 import { NotFoundError } from '../../i18n/localized.exception';
 
 @Injectable()
-export class SessionService extends SessionInvalidatorPort {
+export class SessionService {
   private readonly logger = new Logger(SessionService.name);
 
   constructor(
-    @Inject(forwardRef(() => UsersService))
     private readonly usersService: UsersService,
     @InjectRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
@@ -49,8 +48,9 @@ export class SessionService extends SessionInvalidatorPort {
     private readonly geoService: GeoService,
     private readonly cryptoUtil: CryptoUtil,
     private readonly sessionRegistry: SessionRegistryService,
-    private readonly keyManagementService: KeyManagementService
-  ) { super(); }
+    private readonly keyManagementService: KeyManagementService,
+    private readonly revocation: SessionRevocationService,
+  ) {}
 
   private sanitizeUserAgent(userAgent?: string): string | null {
       if (!userAgent) return null;
@@ -737,44 +737,13 @@ export class SessionService extends SessionInvalidatorPort {
     this.announceRevocation(userId, [sessionId]);
   }
 
-  /**
-   * Global logout: bump tokenVersion (invalidates every access token at once), revoke every
-   * refresh row, and denylist each family so nothing survives on a stale cache read.
-   */
+  /** Global logout. The revocation itself is `SessionRevocationService`'s (ARQ-01). */
   async terminateAllSessions(userId: string): Promise<void> {
-    const rows = await this.refreshTokenRepository.find({
-      where: { userId, isRevoked: false },
-      select: ['id', 'sessionId'],
-    });
-    const families = [...new Set(rows.map((row) => row.sessionId ?? row.id))];
-
-    await this.userSecurityRepository.increment({ userId }, 'tokenVersion', 1);
-    await this.refreshTokenRepository.update(
-      { userId, isRevoked: false },
-      { isRevoked: true, revokedAt: new Date() },
-    );
-    await this.sessionRegistry.revokeMany(families);
-    await this.userCacheService.clearUserSession(userId);
-    this.announceRevocation(userId, families);
+    await this.revocation.terminateAllSessions(userId);
   }
 
-  /**
-   * Tell the rest of the process that these session families are over.
-   *
-   * The HTTP path does not need telling — `UserIdentityService` consults the denylist on every
-   * request — but a WebSocket that is already connected never makes another authenticated request,
-   * so nothing would re-check it. Without this, "cerrar sesión" left the socket receiving the
-   * tenant's events until the access token expired on its own, up to fifteen minutes later.
-   *
-   * Fire-and-forget by design: a listener that fails must not roll back a revocation that has
-   * already been written to the database and the denylist.
-   */
   private announceRevocation(userId: string, sessionIds: readonly string[]): void {
-    if (!sessionIds.length) return;
-    this.eventEmitter.emit(
-      AuthEvents.SESSIONS_REVOKED,
-      new AuthSessionsRevokedEvent(userId, sessionIds),
-    );
+    this.revocation.announce(userId, sessionIds);
   }
 
   /**

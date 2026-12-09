@@ -20,6 +20,7 @@ import { ProductAccessGuard } from './saas/guards/product-access.guard';
 import { CompanyPlacementGuard } from './control-plane/placement/company-placement.guard';
 import { ControlPlaneModule } from './control-plane/control-plane.module';
 import { OnboardingModule } from './control-plane/onboarding/onboarding.module';
+import { TenantCountryModule } from './organizations/tenant-country.module';
 import { JwtAuthGuard } from './auth/guards/jwt/jwt.guard';
 import { isDevLikeEnvironment } from './config/environment';
 import { CsrfGuard } from './auth/guards/csrf.guard';
@@ -74,7 +75,7 @@ import { WebsocketsModule } from './websockets/websockets.module';
 import { SocketAuthenticationModule } from './auth/socket-authentication.module';
 import { SsoAdminModule } from './auth/sso-admin.module';
 import { AuditModule } from './audit/audit.module';
-import { AuditAdjustmentsModule } from './audit/adjustments/audit-adjustments.module';
+import { AuditAdjustmentsModule } from './audit-adjustments/audit-adjustments.module';
 import { ComplianceModule } from './compliance/compliance.module';
 import { QueuesModule } from './queues/queues.module';
 import { HealthModule } from './health/health.module';
@@ -86,6 +87,7 @@ import { RelationshipMapModule } from './relationship-map/relationship-map.modul
 import { WorkflowEngineModule } from './workflow-engine/workflow-engine.module';
 import { AiModule } from './ai/ai.module';
 import { LocalizationModule } from './localization/localization.module';
+import { FiscalRegionDirectoryModule } from './localization/fiscal-region-directory.module';
 import { UnitsOfMeasureModule } from './units-of-measure/units-of-measure.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PushNotificationsModule } from './push-notifications/push-notifications.module';
@@ -339,6 +341,8 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     OverviewModule,
     DocumentsModule,
     LocalizationModule,
+    // Which fiscal region a country is registered under, for Identity (ARQ-01).
+    FiscalRegionDirectoryModule,
     UnitsOfMeasureModule,
     NotificationsModule,
     PushNotificationsModule,
@@ -364,6 +368,8 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     ControlPlaneModule,
     // Signing a company up (ARQ-07): the control plane's process, not authentication's.
     OnboardingModule,
+    // A tenant's country, for every module (ARQ-01: Identity answers it, not platform).
+    TenantCountryModule,
     ExtensionsModule,
     PosModule,
     RelationshipMapModule,

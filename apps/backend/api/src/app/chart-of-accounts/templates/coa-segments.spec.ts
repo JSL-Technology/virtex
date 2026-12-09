@@ -1,4 +1,4 @@
-import { AccountTemplateDto } from '../entities/coa-template.entity';
+import { AccountTemplateDto } from './account-template';
 import {
   buildCountryCoaTemplate,
   coaCodeLength,

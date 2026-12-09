@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, LessThan, Repository } from 'typeorm';
 import { toIsoDate } from '../../common/dates';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
-import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../../organizations/contracts/tenant-country.resolver';
 import {
   CompanyPayrollParameter,
   WithholdingBracket,

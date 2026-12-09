@@ -4,7 +4,7 @@ import { CountryRegistrationStrategy } from './country-registration.strategy';
 import { RegisterUserDto } from '../dto/register-user.dto';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { User } from '../../../users/entities/user.entity/user.entity';
-import { LocalizationService } from '../../../localization/services/localization.service';
+import { OrganizationsService } from '../../../organizations/organizations.service';
 import { fiscalIdentifierLabel, knownMarket, validateTaxId } from '../../../markets';
 import { BadRequestError } from '../../../i18n/localized.exception';
 
@@ -23,7 +23,7 @@ import { BadRequestError } from '../../../i18n/localized.exception';
  */
 @Injectable()
 export class ProfileRegistrationStrategy implements CountryRegistrationStrategy {
-  constructor(private readonly localizationService: LocalizationService) {}
+  constructor(private readonly organizations: OrganizationsService) {}
 
   async validate(dto: RegisterUserDto): Promise<void> {
     const market = knownMarket(dto.countryCode);
@@ -57,6 +57,7 @@ export class ProfileRegistrationStrategy implements CountryRegistrationStrategy 
     _user: User,
     manager: EntityManager,
   ): Promise<void> {
-    await this.localizationService.applyFiscalPackage(organization, manager);
+    // Taxes, chart of accounts and books, each from its owner, in the signup's transaction (ARQ-01).
+    await this.organizations.provisionFiscalPackage(organization, manager);
   }
 }

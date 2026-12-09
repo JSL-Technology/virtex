@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FixedAsset } from './entities/fixed-asset.entity';
 import { FixedAssetDepreciation } from './entities/fixed-asset-depreciation.entity';
@@ -36,8 +36,8 @@ import { AuthModule } from '../auth/auth.module';
       FixedAssetBook,
       FixedAssetBookCharge,
     ]),
-    forwardRef(() => JournalEntriesModule),
-    forwardRef(() => AuthModule),
+    JournalEntriesModule,
+    AuthModule,
   ],
   providers: [
     AssetPostingService,

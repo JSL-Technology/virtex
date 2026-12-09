@@ -22,7 +22,7 @@ import { PayslipLine } from '../entities/payslip-line.entity';
 import { PayrollConcept } from '../entities/payroll-concept.entity';
 import { PayrollInput } from '../entities/payroll-input.entity';
 import { computesPayroll, payrollEngineFor, marketFor } from '../../markets';
-import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../../organizations/contracts/tenant-country.resolver';
 import { PayrollParametersService } from './payroll-parameters.service';
 import {
   ComputedPayslip,

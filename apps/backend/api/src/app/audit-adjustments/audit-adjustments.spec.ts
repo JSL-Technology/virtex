@@ -1,39 +1,39 @@
-import { numberSeriesFor } from '../../shared/number-series/number-series.testing';
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../../currencies/exchange-rate-resolver.testing';
-import { Organization } from '../../organizations/entities/organization.entity';
-import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
-import { Ledger } from '../../accounting/entities/ledger.entity';
-import { Journal } from '../../journal-entries/entities/journal.entity';
-import { Account } from '../../chart-of-accounts/entities/account.entity';
+import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
+import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
+import { Organization } from '../organizations/entities/organization.entity';
+import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { Ledger } from '../accounting/entities/ledger.entity';
+import { Journal } from '../journal-entries/entities/journal.entity';
+import { Account } from '../chart-of-accounts/entities/account.entity';
 import {
   AccountCategory,
   AccountNature,
   AccountRole,
   AccountType,
-} from '../../chart-of-accounts/enums/account-enums';
-import { AccountingPeriod, PeriodStatus } from '../../accounting/entities/accounting-period.entity';
-import { FiscalYear, FiscalYearStatus } from '../../accounting/entities/fiscal-year.entity';
+} from '../chart-of-accounts/enums/account-enums';
+import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
+import { FiscalYear, FiscalYearStatus } from '../accounting/entities/fiscal-year.entity';
 import {
   JournalEntry,
   JournalEntryType,
-} from '../../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../../journal-entries/journal-entry-numbering.service';
-import { AdjustmentsService } from '../../journal-entries/adjustments.service';
-import { AuditTrailService } from '../audit.service';
-import { AuditLog } from '../entities/audit-log.entity';
-import { ProposedAdjustment, AdjustmentStatus } from '../entities/proposed-adjustment.entity';
-import { User } from '../../users/entities/user.entity/user.entity';
+} from '../journal-entries/entities/journal-entry.entity';
+import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
+import { JournalEntriesService } from '../journal-entries/journal-entries.service';
+import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
+import { AdjustmentsService } from '../journal-entries/adjustments.service';
+import { AuditTrailService } from '../audit/audit.service';
+import { AuditLog } from '../audit/entities/audit-log.entity';
+import { ProposedAdjustment, AdjustmentStatus } from './entities/proposed-adjustment.entity';
+import { User } from '../users/entities/user.entity/user.entity';
 import { AuditAdjustmentsService } from './audit-adjustments.service';
-import { CreateProposedAdjustmentDto } from '../dto/proposed-adjustment.dto';
+import { CreateProposedAdjustmentDto } from './dto/proposed-adjustment.dto';
 import { AuditAdjustmentApprovalHandler } from './audit-adjustment-approval.handler';
-import { ApprovalHandlerRegistry } from '../../workflows/approval-handler.registry';
-import { DocumentTypeForApproval } from '../../workflows/entities/approval-policy.entity';
-import { toIsoDate } from '../../common/dates';
+import { ApprovalHandlerRegistry } from '../workflows/approval-handler.registry';
+import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
+import { toIsoDate } from '../common/dates';
 
 /**
  * The proposal an external auditor makes, from raising it to the entry it becomes.

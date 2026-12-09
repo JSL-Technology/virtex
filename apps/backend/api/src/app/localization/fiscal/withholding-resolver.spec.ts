@@ -1,10 +1,10 @@
 import { DataSource } from 'typeorm';
-import { Organization } from '../organizations/entities/organization.entity';
-import { Customer } from '../customers/entities/customer.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { TenantWithholdingRegime } from '../localization/fiscal/entities/tenant-withholding-regime.entity';
-import { TaxpayerType } from '../markets';
-import { WithholdingResolverService } from './services/withholding-resolver.service';
+import { Organization } from '../../organizations/entities/organization.entity';
+import { Customer } from '../../customers/entities/customer.entity';
+import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
+import { TenantWithholdingRegime } from './entities/tenant-withholding-regime.entity';
+import { TaxpayerType } from '../../markets';
+import { WithholdingResolverService } from './withholding-resolver.service';
 
 /**
  * Who withholds what, decided by the server.
@@ -38,7 +38,7 @@ describeWithDb('withholding resolution', () => {
       database: process.env['DB_NAME'],
       synchronize: false,
       logging: false,
-      entities: [`${__dirname}/../**/*.entity.{js,ts}`],
+      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
     });
     await dataSource.initialize();
     resolver = new WithholdingResolverService();

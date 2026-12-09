@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AccountSegmentsService } from './account-segments.service';
-import { coaSegmentsFor } from '../localization/fiscal/coa-builder';
+import { coaSegmentsFor } from './templates/coa-builder';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { AccountSegmentDefinition } from './entities/account-segment-definition.entity';
 import { Account } from './entities/account.entity';

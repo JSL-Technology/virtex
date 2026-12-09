@@ -19,7 +19,8 @@
  *
  * A verification that substitutes the component containing the defect is not a verification. This
  * one boots the actual `AppModule` and goes through `OrganizationsService.create` and
- * `LocalizationService.applyFiscalPackage`, which is the exact pair the signup calls.
+ * `OrganizationsService.provisionFiscalPackage` — the registered provisioning steps of every owner
+ * (taxes, chart, books) — which is the exact pair the signup calls.
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
@@ -80,9 +81,9 @@ async function main() {
     }
 
     try {
-      await localization.applyFiscalPackage(org);
+      await organizations.provisionFiscalPackage(org);
     } catch (e) {
-      failures.push(`${code}: applyFiscalPackage threw — ${(e as Error).message}`);
+      failures.push(`${code}: provisionFiscalPackage threw — ${(e as Error).message}`);
       continue;
     }
 

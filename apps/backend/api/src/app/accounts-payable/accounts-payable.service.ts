@@ -13,7 +13,7 @@ import { PayVendorBillsDto } from './dto/pay-vendor-bills.dto';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
-import { WithholdingResolverService } from '../invoices/services/withholding-resolver.service';
+import { WithholdingResolverService } from '../localization/fiscal/withholding-resolver.service';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';

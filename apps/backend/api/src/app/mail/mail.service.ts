@@ -3,7 +3,17 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { DEFAULT_LANGUAGE, LanguageCode, matchLanguage } from '@virtex/shared/types';
-import { User } from '../users/entities/user.entity/user.entity';
+/**
+ * Who a mail is for: the three things a message needs from a person.
+ *
+ * Structural, not Identity's `User` entity: mail is platform and may not import Identity (ARQ-01).
+ * A `User` is one, and so is anything else that carries an address and a name.
+ */
+export interface MailRecipient {
+  email: string;
+  firstName?: string | null;
+  preferredLanguage?: string | null;
+}
 import { currentLanguage } from '../i18n/request-locale';
 import { FrontendUrlService } from './frontend-url.service';
 import { MAIL_JOB_OPTIONS, MAIL_QUEUE, MailJob } from './mail.queue';
@@ -126,7 +136,7 @@ export class MailService {
     });
   }
 
-  async sendPasswordResetEmail(user: User, token: string, expiration: string) {
+  async sendPasswordResetEmail(user: MailRecipient, token: string, expiration: string) {
     const language = this.languageFor(user);
 
     await this.enqueue({
@@ -177,7 +187,7 @@ export class MailService {
    * account, so whoever triggered the lock — the owner mistyping, or somebody guessing — is not
    * the one who receives the link.
    */
-  async sendAccountLockedEmail(user: User, token: string, minutes: number, validHours: number) {
+  async sendAccountLockedEmail(user: MailRecipient, token: string, minutes: number, validHours: number) {
     const language = this.languageFor(user);
 
     await this.enqueue({
@@ -197,7 +207,7 @@ export class MailService {
     });
   }
 
-  async sendUserInvitation(user: User, token: string) {
+  async sendUserInvitation(user: MailRecipient, token: string) {
     const language = this.languageFor(user);
 
     await this.enqueue({
@@ -327,7 +337,7 @@ export class MailService {
    * Never used for an invitation: an invitation for an existing account is a request the person
    * accepts (`sendOrganizationInvitationEmail`), not access granted on somebody else's say-so.
    */
-  async sendAddedToOrganizationEmail(user: User, organizationName: string) {
+  async sendAddedToOrganizationEmail(user: MailRecipient, organizationName: string) {
     const language = this.languageFor(user);
 
     await this.enqueue({
@@ -354,7 +364,7 @@ export class MailService {
    * accept, from their own session. This email says so, and links to sign-in rather than to any
    * one-click "accept": accepting is an authenticated act.
    */
-  async sendOrganizationInvitationEmail(user: User, organizationName: string) {
+  async sendOrganizationInvitationEmail(user: MailRecipient, organizationName: string) {
     const language = this.languageFor(user);
 
     await this.enqueue({
@@ -508,7 +518,7 @@ export class MailService {
    * The organization's name travels with it because a customer can own several tenants, and
    * "your account is ready" without saying WHICH account is a question, not an answer.
    */
-  async sendWelcomeEmail(user: User, organizationName: string) {
+  async sendWelcomeEmail(user: MailRecipient, organizationName: string) {
     const language = this.languageFor(user);
 
     await this.enqueue({

@@ -1,7 +1,7 @@
 import { EntityManager } from 'typeorm';
 import { Role } from './entities/role.entity';
 import { RoleEnum } from './enums/role.enum';
-import { DEFAULT_ROLES } from '../config/roles.config';
+import { DEFAULT_ROLES } from './roles.config';
 import { replaceRolesInOrganization } from '../users/persistence/identity-writes';
 import { InternalServerError } from '../i18n/localized.exception';
 

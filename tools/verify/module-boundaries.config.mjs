@@ -57,6 +57,10 @@ export const MODULE_OF_FOLDER = {
   accounting: 'contabilidad',
   'journal-entries': 'contabilidad',
   'chart-of-accounts': 'contabilidad',
+  // Los ajustes que propone una auditoría externa: se aprueban por workflow y se contabilizan como
+  // asientos de ajuste, así que son Contabilidad. Vivían dentro de `audit/`, y arrastraban a la
+  // bitácora —que todo módulo escribe, identidad incluida— a depender del libro mayor (ARQ-01).
+  'audit-adjustments': 'contabilidad',
   'financial-reporting': 'contabilidad',
   consolidation: 'contabilidad',
   intercompany: 'contabilidad',
@@ -119,7 +123,6 @@ export const MODULE_OF_FOLDER = {
   // The SAP-style Business Workflow engine (process designer + runtime). Owns its own tables and
   // reaches operational modules only through its action registry and trigger service — never by import.
   'workflow-engine': 'configuracion',
-  audit: 'configuracion',
   documents: 'configuracion',
   notifications: 'configuracion',
   'push-notifications': 'configuracion',
@@ -133,6 +136,11 @@ export const MODULE_OF_FOLDER = {
 
   // ── Plataforma (infraestructura; no depende de ningún módulo de negocio) ───────────────────────
   common: 'plataforma',
+  // La bitácora de auditoría: quién hizo qué a qué registro. Es la pieza de infraestructura que
+  // escriben todos los módulos —el inicio de sesión, los usuarios y los pagos de la suscripción
+  // incluidos—, y no conoce ningún dominio: guarda filas con entidad, id y valores (ARQ-01). Cuando
+  // era Configuración, identidad dependía de configuración por 26 imports y cerraba un ciclo.
+  audit: 'plataforma',
   shared: 'plataforma',
   contracts: 'plataforma',
   security: 'plataforma',
@@ -270,6 +278,12 @@ export const RULES = {
    * proveedor deja de ser cambiar un adaptador y pasa a ser buscarlo por todo el código (doc 03 §4).
    */
   VENDOR_SDK_OUTSIDE_ADAPTER: 'vendor-sdk-outside-adapter',
+  /**
+   * Un archivo de producción importa andamiaje de pruebas (`testing/`, `*.testing.ts`). Ese andamiaje
+   * se cuenta como prueba en todas las reglas; esta regla es la que impide que eso esconda una
+   * dependencia real (ARQ-01).
+   */
+  TESTING_HELPER_IN_PRODUCTION: 'testing-helper-in-production',
 };
 
 /**
