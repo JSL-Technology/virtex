@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { RegistrationService } from '../services/registration.service';
-import { RegistrationPaymentCompletedEvent } from '../../payment/events/registration-payment-completed.event';
+import { TenantOnboardingService } from '../tenant-onboarding.service';
+import { RegistrationPaymentCompletedEvent } from '../../../payment/events/registration-payment-completed.event';
 
 /**
  * Bridges a successful signup payment (emitted by the payment webhook) to
@@ -13,7 +13,7 @@ import { RegistrationPaymentCompletedEvent } from '../../payment/events/registra
 export class RegistrationPaymentListener {
   private readonly logger = new Logger(RegistrationPaymentListener.name);
 
-  constructor(private readonly registrationService: RegistrationService) {}
+  constructor(private readonly registrationService: TenantOnboardingService) {}
 
   @OnEvent('registration.payment_completed')
   async handle(event: RegistrationPaymentCompletedEvent): Promise<void> {

@@ -13,7 +13,7 @@ import { MetricsModule } from '../metrics/metrics.module';
 import { MetricsService } from '../metrics/metrics.service';
 import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
-import { RegistrationPaymentPort } from '../auth/ports/registration-payment.port';
+import { RegistrationPaymentPort } from '../control-plane/onboarding/ports/registration-payment.port';
 import { BillingStateService } from './billing-state.service';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
 import { PaymentGateway } from './payment-gateway.port';
@@ -22,7 +22,9 @@ import { PaymentGateway } from './payment-gateway.port';
   imports: [
     ConfigModule,
     TypeOrmModule.forFeature([Organization, WebhookEvent]),
-    forwardRef(() => AuthModule),
+    // Plain, not `forwardRef`: Identity no longer imports this module. Signing up — the one reason
+    // it did — moved to `control-plane/onboarding` (ARQ-07), which imports both.
+    AuthModule,
     forwardRef(() => AuditModule),
     MetricsModule,
     // The subscriptions billing state is recorded on (`SubscriptionsService`).
@@ -31,8 +33,8 @@ import { PaymentGateway } from './payment-gateway.port';
   controllers: [PaymentController],
   providers: [
     PaymentService,
-    // Bind the port token so AuthModule consumers can inject RegistrationPaymentPort without
-    // knowing about PaymentService or causing a reverse dependency.
+    // Bind the port token so onboarding can inject RegistrationPaymentPort without knowing about
+    // PaymentService.
     { provide: RegistrationPaymentPort, useExisting: PaymentService },
     stripeProvider,
     StripePaymentAdapter,

@@ -40,6 +40,7 @@ experiencia de uso, y demostrarlo con pruebas y métricas.
 | 26 | Impuestos y dinero | Un solo motor fiscal (`TaxCalculation`) para ventas, compras y caja, y una sola aritmética de dinero en `@virtex/shared/types`: tasas vigentes en la fecha del documento, redondeo por línea a los decimales de la moneda | [0031](adr/0031-motor-fiscal-unico.md) |
 | 27 | Permisos | Vocabulario en `@virtex/shared/types`, un archivo por contexto, que tipa la API y el cliente; compras con un permiso por recurso; un permiso retirado se migra en los roles y se expande por alias para las sesiones anteriores | [0032](adr/0032-vocabulario-de-permisos.md) |
 | 28 | Términos de pago | Maestro de términos en Finanzas (cuotas que suman 100 %, descuento por pronto pago, un predeterminado) tras el contrato `PaymentTerms`; cada factura y factura de proveedor guarda su calendario, y antigüedad, cobranza y avisos leen cuotas | [0033](adr/0033-terminos-de-pago.md) |
+| 29 | Identidad solo autentica | El alta de una empresa es de `control-plane/onboarding` y pide a Identidad solo lo suyo (`SignupIdentityService`); la sesión la componen sus dueños por `SessionContributorRegistry`; las imágenes las enlaza `storage` por declaración (`STORED_PICTURES`). `AuthModule` no importa plano de control, suscripciones, pagos ni localización | [0034](adr/0034-alta-de-tenants-y-sesion-compuesta.md) |
 
 ## 2. Innegociables y cómo se hacen cumplir
 

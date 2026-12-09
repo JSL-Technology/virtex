@@ -1,57 +1,30 @@
-import {
-  Controller,
-  Post,
-  Body,
-  HttpCode,
-  HttpStatus,
-  Req,
-  Res,
-  UseGuards,
-  Ip,
-  Headers,
-  Logger,
-} from '@nestjs/common';
-import type { HttpResponse as Response, HttpRequest as Request } from '../common/http/http.types';
+import { Controller, Post, Body, HttpCode, HttpStatus, Req, Res, UseGuards, Ip, Headers, Logger } from '@nestjs/common';
+import type { HttpResponse as Response, HttpRequest as Request } from '../../common/http/http.types';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
-import { HumanVerificationGuard } from './captcha/human-verification';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
-import { AuthFacade } from './auth.facade';
-import { PasswordRecoveryService } from './services/password-recovery.service';
-import { CookieService } from './services/cookie.service';
-import { Public } from '../security/decorators/public.decorator';
-import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
-import { AuthConfig } from './auth.config';
+import { AuthFacade } from '../../auth/auth.facade';
+import { CookieService } from '../../auth/services/cookie.service';
+import { AuthConfig } from '../../auth/auth.config';
+import { AuthResponseDto } from '../../auth/dto/auth-response.dto';
+import { UserResponseDto } from '../../auth/dto/user-response.dto';
+import { Public } from '../../security/decorators/public.decorator';
+import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
+import { CurrentUser } from '../../security/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../../security/principal';
+import type { BillingPeriod } from '../../saas/enums/billing-period.enum';
+import { SaasService } from '../../saas/saas.service';
+import { AllowInactiveSubscription } from '../../saas/decorators/allow-inactive-subscription.decorator';
+import { FrontendUrlService } from '../../mail/frontend-url.service';
+import { AllowUnavailableCompany } from '../../shared/tenancy/allow-unavailable-company.decorator';
+import { BadRequestError, ForbiddenError, UnauthorizedError } from '../../i18n/localized.exception';
+import { InModule } from '../../shared/product-scope/product-scope';
 import { RegisterCheckoutDto } from './dto/register-checkout.dto';
 import { AddCompanyCheckoutDto } from './dto/add-company-checkout.dto';
-import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { AuthenticatedUser } from '../security/principal';
-import type { BillingPeriod } from '../saas/enums/billing-period.enum';
 import { RegisterConfirmDto } from './dto/register-confirm.dto';
-import { SetPasswordFromInvitationDto } from './dto/set-password-from-invitation.dto';
-import { InvitationDetailsDto } from './dto/security-audit.dto';
-import { AuthResponseDto } from './dto/auth-response.dto';
-import { UserResponseDto } from './dto/user-response.dto';
 import { RegistrationPaymentPort } from './ports/registration-payment.port';
-import { SaasService } from '../saas/saas.service';
-import { FrontendUrlService } from '../mail/frontend-url.service';
-import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
-import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
-import { BadRequestError, ForbiddenError, UnauthorizedError } from '../i18n/localized.exception';
-import { InModule } from '../shared/product-scope/product-scope';
+import { TenantOnboardingService } from './tenant-onboarding.service';
 
-/**
- * Signup and checkout.
- *
- * There is deliberately NO `POST /auth/register`. It existed, it was `@Public()`, and it created an
- * organization, its roles and an administrator user without touching Stripe or assigning a plan —
- * a complete bypass of the product's monetization. Signup is `register-checkout` → Stripe →
- * `register-confirm`: the account is materialised only once payment is confirmed. Invitations and
- * social sign-in reach the same materialisation via their own flows.
- *
- * Split out of `AuthController`; every route keeps its exact guards and throttles.
- * `@AllowInactiveSubscription` so a lapsed tenant can still open a checkout and pay.
- */
 /** The subscription a signup produced, as the post-checkout screen describes it. */
 export interface SignupSubscriptionSummary {
   status: string | null;
@@ -64,20 +37,34 @@ export interface SignupSubscriptionSummary {
   trialDays: number | null;
 }
 
+/**
+ * Signup and checkout: the public door of onboarding (ARQ-07).
+ *
+ * There is deliberately NO `POST /auth/register`. It existed, it was `@Public()`, and it created an
+ * organization, its roles and an administrator user without touching Stripe or assigning a plan —
+ * a complete bypass of the product's monetization. Signup is `register-checkout` → Stripe →
+ * `register-confirm`: the account is materialised only once payment is confirmed.
+ *
+ * The routes keep their `/auth/...` paths, guards and throttles — clients, the Stripe return URL and
+ * `verify:auth-contract` depend on them — but they are onboarding's, not authentication's: they
+ * moved out of `AuthRegistrationController` with the process they start. Identity still issues the
+ * session at the end (`AuthFacade.generateTokens`, `CookieService`). Invitations stay in auth.
+ *
+ * `@AllowInactiveSubscription` so a lapsed tenant can still open a checkout and pay.
+ */
 @ApiTags('Auth')
 @AllowInactiveSubscription()
 @AllowUnavailableCompany(
-  "Identity is the person's, not the company's: signing in and out, the session that says why a company is " +
-    'unavailable, and one\'s own factors and devices must work whatever state the company is in.',
+  "Signing a company up is the person's, not the company's: it must work whatever state their current company is in.",
 )
 @InModule('identidad')
 @Controller('auth')
-export class AuthRegistrationController {
-  private readonly logger = new Logger(AuthRegistrationController.name);
+export class SignupController {
+  private readonly logger = new Logger(SignupController.name);
 
   constructor(
+    private readonly onboarding: TenantOnboardingService,
     private readonly authFacade: AuthFacade,
-    private readonly passwordRecoveryService: PasswordRecoveryService,
     private readonly cookieService: CookieService,
     private readonly paymentService: RegistrationPaymentPort,
     private readonly saasService: SaasService,
@@ -110,7 +97,7 @@ export class AuthRegistrationController {
     // The acceptance of the Terms and the Privacy policy travels with it (QA C-07): the editions
     // the person saw, from the body, and when and from where they accepted, from the request —
     // never from the body, where the applicant could write whatever they liked.
-    const pending = await this.authFacade.createPendingRegistration(dto, plan.slug, {
+    const pending = await this.onboarding.createPendingRegistration(dto, plan.slug, {
       termsVersion: dto.termsVersion,
       privacyVersion: dto.privacyVersion,
       acceptedAt: new Date(),
@@ -149,7 +136,7 @@ export class AuthRegistrationController {
       throw new ForbiddenError('auth.add_company_not_while_impersonating');
     }
     const { plan, priceId } = await this.resolvePlanPrice(dto.planId, dto.billingPeriod);
-    const pending = await this.authFacade.createPendingAdditionalCompany(
+    const pending = await this.onboarding.createPendingAdditionalCompany(
       { email: user.email, firstName: user.firstName, lastName: user.lastName },
       dto,
       plan.slug,
@@ -208,7 +195,7 @@ export class AuthRegistrationController {
       metadata: { pendingRegistrationId: pendingId },
     });
 
-    await this.authFacade.attachSessionToPending(pendingId, session.sessionId);
+    await this.onboarding.attachSessionToPending(pendingId, session.sessionId);
 
     // Bind this pending registration to THIS browser. `register-confirm` will not issue a session
     // without it, so a leaked Stripe session id is no longer enough to take over the account.
@@ -269,7 +256,7 @@ export class AuthRegistrationController {
       throw new UnauthorizedError('auth.payment_session_does_not_belong_browser');
     }
 
-    const user = await this.authFacade.completePendingRegistration(session.pendingRegistrationId, {
+    const user = await this.onboarding.completePendingRegistration(session.pendingRegistrationId, {
       customerId: session.customerId as string,
       subscriptionId: session.subscriptionId,
       status: session.subscriptionStatus || 'active',
@@ -316,45 +303,4 @@ export class AuthRegistrationController {
       return null;
     }
   }
-
-  @Public()
-  @Post('set-password-from-invitation')
-  @HttpCode(HttpStatus.OK)
-  // No CsrfGuard — the invitationToken is proof-of-possession (SHA-256, 32 bytes).
-  // New users have never logged in and therefore have no XSRF-TOKEN cookie.
-  //
-  // The bot check IS applied, and was not: the page obtained a reCAPTCHA token and sent the
-  // request without it, so an endpoint that is public, unauthenticated and issues auth cookies had
-  // no rate-limiting protection beyond the invitation token itself. `GoogleRecaptchaGuard` honours
-  // `RECAPTCHA_DISABLED`, so local checkouts are unaffected.
-  @UseGuards(HumanVerificationGuard)
-  @Throttle({ default: { limit: AuthConfig.THROTTLE_LIMIT, ttl: AuthConfig.THROTTLE_TTL } })
-  async setPasswordFromInvitation(
-    @Body() setPasswordDto: SetPasswordFromInvitationDto,
-    @Res({ passthrough: true }) res: Response
-  ) {
-    const { user, accessToken, refreshToken } =
-      await this.authFacade.setPasswordFromInvitation(setPasswordDto);
-
-    this.cookieService.setAuthCookies(res, accessToken, refreshToken, { userId: user.id });
-
-    return {
-      user: plainToInstance(UserResponseDto, user, { excludeExtraneousValues: true }),
-      // accessToken OMITTED — available exclusively via the __Host-access_token cookie (CWE-200)
-    };
-  }
-
-  // H4/H-02 FIX: Token moved from URL path (:token) to POST body — path/query params are
-  // logged by reverse proxies, CDNs, and browsers, exposing the secret (CWE-598; OWASP ASVS 2.1.7).
-  @Public()
-  @Post('invitation/details')
-  @HttpCode(HttpStatus.OK)
-  async getInvitationDetails(@Body() dto: InvitationDetailsDto) {
-    return this.passwordRecoveryService.getInvitationDetails(dto.token);
-  }
-
-  // `POST /auth/create-checkout-session` lived here: a second implementation of
-  // `POST /payment/checkout-session`, without the MANAGE_PAYMENT step-up the canonical one
-  // requires, and with no caller. Two routes to the same payment, one of them weaker, is the
-  // weaker one's level of protection for both. It was removed rather than hardened.
 }

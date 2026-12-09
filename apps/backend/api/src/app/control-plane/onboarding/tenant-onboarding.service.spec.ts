@@ -1,41 +1,37 @@
 import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { RegisterCheckoutDto } from '../dto/register-checkout.dto';
+import { RegisterCheckoutDto } from './dto/register-checkout.dto';
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { RegistrationService } from './registration.service';
-import { DataSource, QueryRunner, Repository } from 'typeorm';
+import { TenantOnboardingService } from './tenant-onboarding.service';
+import { DataSource } from 'typeorm';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { MailService } from '../../mail/mail.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ConflictException, InternalServerErrorException } from '@nestjs/common';
-import { User } from '../../users/entities/user.entity/user.entity';
-import { Role } from '../../roles/entities/role.entity';
-import { RoleEnum } from '../../roles/enums/role.enum';
-import { RegisterUserDto } from '../dto/register-user.dto';
-import { HumanVerifier } from '../captcha/human-verification';
-import { RegistrationStrategyFactory } from '../strategies/registration/registration-strategy.factory';
+import { RegisterUserDto } from './dto/register-user.dto';
+import { HumanVerifier } from '../../auth/captcha/human-verification';
+import { RegistrationStrategyFactory } from './fiscal/registration-strategy.factory';
 import { LocalizationService } from '../../localization/services/localization.service';
-import { MfaOrchestratorService } from './mfa-orchestrator.service';
-import { PendingRegistration } from '../entities/pending-registration.entity';
-import { PasswordService } from './password.service';
+import { MfaOrchestratorService } from '../../auth/services/mfa-orchestrator.service';
+import { PendingRegistration } from './entities/pending-registration.entity';
+import { PasswordService } from '../../auth/services/password.service';
 import { JwtService } from '@nestjs/jwt';
 import { MembershipService } from '../../organizations/services/membership.service';
-import { PaymentService } from '../../payment/payment.service';
-import { RegistrationPaymentPort } from '../ports/registration-payment.port';
+import { RegistrationPaymentPort } from './ports/registration-payment.port';
 import { ConfigService } from '@nestjs/config';
-import { UserCacheService } from '../modules/user-cache.service';
+import { UserCacheService } from '../../auth/modules/user-cache.service';
 import { expectLocalizedError } from '../../i18n/testing/expect-localized-error';
-import { ControlPlaneService } from '../../control-plane/control-plane.service';
-import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
+import { ControlPlaneService } from '../control-plane.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
+import { SignupIdentityService } from '../../auth/services/signup-identity.service';
 
-describe('RegistrationService', () => {
-  let service: RegistrationService;
-  let dataSource: DataSource;
-  let queryRunner: QueryRunner;
+describe('TenantOnboardingService', () => {
+  let service: TenantOnboardingService;
+  let moduleRef: TestingModule;
 
   const mockQueryRunner = {
     connect: jest.fn(),
@@ -108,7 +104,10 @@ describe('RegistrationService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        RegistrationService,
+        TenantOnboardingService,
+        // The real Identity facade (ARQ-07), over the doubles below: these tests cover the signup
+        // as a whole — the human check and the codes are Identity's, the rest is onboarding's.
+        SignupIdentityService,
         { provide: DataSource, useValue: mockDataSource },
         { provide: OrganizationsService, useValue: mockOrganizationsService },
         { provide: MailService, useValue: mockMailService },
@@ -142,9 +141,8 @@ describe('RegistrationService', () => {
       ],
     }).compile();
 
-    service = module.get<RegistrationService>(RegistrationService);
-    dataSource = module.get<DataSource>(DataSource);
-    queryRunner = dataSource.createQueryRunner();
+    moduleRef = module;
+    service = module.get<TenantOnboardingService>(TenantOnboardingService);
   });
 
   afterEach(() => {
@@ -364,8 +362,8 @@ describe('RegistrationService', () => {
     });
 
     it('still checks a code when one is sent', async () => {
-      const mfa = (service as unknown as { mfaOrchestratorService: { verifyPublicCode: jest.Mock } })
-        .mfaOrchestratorService;
+      // The code is checked by Identity, through the same orchestrator every public code goes to.
+      const mfa = moduleRef.get(MfaOrchestratorService) as unknown as { verifyPublicCode: jest.Mock };
       await validate({ ...dto, phoneVerificationCode: '654321' } as RegisterUserDto);
       expect(mfa.verifyPublicCode).toHaveBeenCalledWith('+18095551234', expect.anything(), '654321');
     });
@@ -516,7 +514,7 @@ describe('RegistrationService', () => {
 
     it('refuses a company whose tax id is already on the platform, before any payment', async () => {
       mockOrganizationRepo.findOne.mockResolvedValue({ id: 'taken' });
-      jest.spyOn(service as unknown as { simulateDelay: () => Promise<void> }, 'simulateDelay').mockResolvedValue();
+      jest.spyOn(moduleRef.get(SignupIdentityService), 'uniformDelay').mockResolvedValue();
 
       await expect(service.createPendingAdditionalCompany(identity, company, 'pro')).rejects.toMatchObject({
         messageKey: 'auth.organization_tax_id_already_registered',

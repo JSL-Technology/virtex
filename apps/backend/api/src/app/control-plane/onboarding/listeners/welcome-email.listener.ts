@@ -1,13 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
-import { MailService } from '../../mail/mail.service';
+import { AfterCommit } from '../../../contracts/transactions/after-commit.contract';
+import { MailService } from '../../../mail/mail.service';
 import { UserRegisteredEvent } from '../events/user-registered.event';
 
 /**
  * The welcome email.
  *
- * ## Why a listener and not a line in `RegistrationService`
+ * ## Why a listener and not a line in `TenantOnboardingService`
  *
  * Sending it inline would put it on the critical path of a paid signup: the person has already
  * been charged, and a mail failure at that point must not decide whether the account exists.

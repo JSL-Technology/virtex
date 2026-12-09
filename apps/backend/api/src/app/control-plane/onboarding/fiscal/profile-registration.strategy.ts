@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { CountryRegistrationStrategy } from './country-registration.strategy';
-import { RegisterUserDto } from '../../dto/register-user.dto';
+import { RegisterUserDto } from '../dto/register-user.dto';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { User } from '../../../users/entities/user.entity/user.entity';
 import { LocalizationService } from '../../../localization/services/localization.service';

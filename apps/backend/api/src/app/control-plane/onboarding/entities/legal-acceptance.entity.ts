@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import type { User } from '../../users/entities/user.entity/user.entity';
-import { Organization } from '../../organizations/entities/organization.entity';
+import type { User } from '../../../users/entities/user.entity/user.entity';
+import { Organization } from '../../../organizations/entities/organization.entity';
 
 /**
  * One person's acceptance of one edition of a legal document (QA C-07).

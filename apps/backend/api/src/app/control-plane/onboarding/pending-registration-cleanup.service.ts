@@ -6,7 +6,7 @@ import { LessThan, Repository } from 'typeorm';
 import {
   PendingRegistration,
   PendingRegistrationStatus,
-} from '../entities/pending-registration.entity';
+} from './entities/pending-registration.entity';
 
 /**
  * Enforce the retention limit on abandoned signups.

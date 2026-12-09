@@ -19,6 +19,7 @@ import { TenantIsolationCheck } from './shared/tenancy/tenant-isolation.check';
 import { ProductAccessGuard } from './saas/guards/product-access.guard';
 import { CompanyPlacementGuard } from './control-plane/placement/company-placement.guard';
 import { ControlPlaneModule } from './control-plane/control-plane.module';
+import { OnboardingModule } from './control-plane/onboarding/onboarding.module';
 import { JwtAuthGuard } from './auth/guards/jwt/jwt.guard';
 import { isDevLikeEnvironment } from './config/environment';
 import { CsrfGuard } from './auth/guards/csrf.guard';
@@ -361,6 +362,8 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     TenancyModule,
     // What each company may use, for the product guard (`ProductAccessGuard`).
     ControlPlaneModule,
+    // Signing a company up (ARQ-07): the control plane's process, not authentication's.
+    OnboardingModule,
     ExtensionsModule,
     PosModule,
     RelationshipMapModule,

@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { User } from '../../users/entities/user.entity/user.entity';
-import { RegistrationService } from './registration.service';
+import { TenantOnboardingService } from './tenant-onboarding.service';
 import { isDevLikeEnvironment } from '../../config/environment';
 
 /**
@@ -25,17 +25,17 @@ import { isDevLikeEnvironment } from '../../config/environment';
  * It is also idempotent (skips if the user exists) and resilient (never throws into application
  * boot).
  *
- * It reuses {@link RegistrationService.provisionTenantDirect} — the same `materializeAccount` the
+ * It reuses {@link TenantOnboardingService.provisionTenantDirect} — the same `materializeAccount` the
  * paid signup uses — so the seeded tenant is a real one (organization, administrator role, chart of
  * accounts), not a hand-assembled shell that would drift from how tenants are actually created.
  */
 @Injectable()
-export class DevSeederService {
-  private readonly logger = new Logger(DevSeederService.name);
+export class DevTenantSeeder {
+  private readonly logger = new Logger(DevTenantSeeder.name);
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    private readonly registration: RegistrationService,
+    private readonly registration: TenantOnboardingService,
     private readonly config: ConfigService,
   ) {}
 

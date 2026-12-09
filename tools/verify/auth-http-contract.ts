@@ -25,7 +25,7 @@ import * as argon2 from 'argon2';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
-import { RegistrationService } from '../../apps/backend/api/src/app/auth/services/registration.service';
+import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { JwtService } from '@nestjs/jwt';
 import { AuthConfig } from '../../apps/backend/api/src/app/auth/auth.config';
@@ -35,7 +35,7 @@ import { purgeProbeAccounts } from './probe-cleanup';
 import {
   PendingRegistration,
   PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
+} from '../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -124,7 +124,7 @@ async function main() {
     server.inject({ remoteAddress: probeAddress, ...(options as object) } as never);
   const ds = app.get(DataSource);
   const localization = app.get(LocalizationService);
-  const registration = app.get(RegistrationService);
+  const registration = app.get(TenantOnboardingService);
   const saas = app.get(SaasService);
 
   // The probe registers a real Dominican RNC, and `organizations` is uniquely indexed on

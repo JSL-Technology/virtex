@@ -1,13 +1,13 @@
-import { IsRecaptchaToken } from './recaptcha-token.decorator';
+import { IsRecaptchaToken } from '../../../auth/dto/recaptcha-token.decorator';
 import {
     IsFiscalProfileValidForCountry,
     IsPostalCodeValidForCountry,
     IsStateValidForCountry,
     IsSupportedCountry,
     IsTaxIdValidForCountry,
-} from '../../common/validators/fiscal-profile.validator';
-import { TaxpayerKind } from '../../markets';
-import { IsE164PhoneNumber } from '../../common/validators/is-e164-phone-number.validator';
+} from '../../../common/validators/fiscal-profile.validator';
+import { TaxpayerKind } from '../../../markets';
+import { IsE164PhoneNumber } from '../../../common/validators/is-e164-phone-number.validator';
 import {
     IsString,
     IsNotEmpty,
@@ -19,8 +19,8 @@ import {
     IsOptional,
     IsUUID,
 } from 'class-validator';
-import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_POLICY_REGEX, PASSWORD_POLICY_MESSAGE } from './password-policy';
-import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
+import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_POLICY_REGEX, PASSWORD_POLICY_MESSAGE } from '../../../auth/dto/password-policy';
+import { NormalizeEmail } from '../../../common/transformers/normalize-email.transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RegisterUserDto {

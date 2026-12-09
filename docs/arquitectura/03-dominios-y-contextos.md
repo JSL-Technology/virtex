@@ -13,7 +13,7 @@ puerta falla.
 
 | Dominio | Módulo de la puerta | Contextos y carpetas |
 |---|---|---|
-| **Platform** | `identidad` | Identity (`auth`, `users`, `roles`), Tenancy (`organizations` y `control-plane`, dueño del esquema `control_plane`), Subscriptions y Licensing (`saas`, `payment`), `geo`, `legal` |
+| **Platform** | `identidad` | Identity (`auth`, `users`, `roles`), Tenancy (`organizations` y `control-plane`, dueño del esquema `control_plane` y del alta de empresas en `control-plane/onboarding`, ADR-0034), Subscriptions y Licensing (`saas`, `payment`), `geo`, `legal` |
 | | `configuracion` | Audit (`audit`), Marketplace (`extensions`), Workflow (`workflows`, `workflow-engine`), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `projects` |
 | **Finance** | `contabilidad` | Accounting (`accounting`, `journal-entries`, `chart-of-accounts`, `financial-reporting`, `dimensions`; la revaluación cambiaria en `accounting/services/currency-revaluation.service.ts`), Fixed Assets (`fixed-assets`), Group (`consolidation`, `intercompany`) |
 | | `finanzas` | Treasury (`treasury`, `reconciliation`), Budgets (`budgets`), Payment terms (`payment-terms`, ADR-0033) |

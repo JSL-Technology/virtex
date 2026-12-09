@@ -1,0 +1,64 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from '../../auth/auth.module';
+import { OrganizationsModule } from '../../organizations/organizations.module';
+import { LocalizationModule } from '../../localization/localization.module';
+import { MailModule } from '../../mail/mail.module';
+import { PaymentModule } from '../../payment/payment.module';
+import { SaasModule } from '../../saas/saas.module';
+import { Organization } from '../../organizations/entities/organization.entity';
+import { ControlPlaneModule } from '../control-plane.module';
+import { PendingRegistration } from './entities/pending-registration.entity';
+import { LegalAcceptance } from './entities/legal-acceptance.entity';
+import { TenantOnboardingService } from './tenant-onboarding.service';
+import { SignupController } from './signup.controller';
+import { DevTenantSeeder } from './dev-tenant.seeder';
+import { PendingRegistrationCleanupService } from './pending-registration-cleanup.service';
+import { RegistrationPaymentListener } from './listeners/registration-payment.listener';
+import { WelcomeEmailListener } from './listeners/welcome-email.listener';
+import { RegistrationStrategyFactory } from './fiscal/registration-strategy.factory';
+import { ProfileRegistrationStrategy } from './fiscal/profile-registration.strategy';
+
+/**
+ * Onboarding: signing a company up, from the form to a tenant that can post its first entry
+ * (ARQ-07, ADR-0034).
+ *
+ * A control-plane process — the customer, their tenant, its founder, its subscription — and so
+ * here, beside the control plane it writes to. It depends on Identity (`AuthModule`) for exactly
+ * what is Identity's, through `SignupIdentityService`, and Identity depends on nothing here: the
+ * authentication module no longer imports the control plane, Subscriptions, Payments or
+ * Localization to sign anybody up.
+ */
+@Module({
+  imports: [
+    ConfigModule,
+    AuthModule,
+    OrganizationsModule,
+    LocalizationModule,
+    MailModule,
+    // Binds `RegistrationPaymentPort` to the payment processor.
+    PaymentModule,
+    SaasModule,
+    // The person who signs up is the owner of the organization their company creates (ADR-0005).
+    ControlPlaneModule,
+    // The tax-id check reads `organizations`; the pending signup and its consent are this module's.
+    TypeOrmModule.forFeature([PendingRegistration, LegalAcceptance, Organization]),
+  ],
+  controllers: [SignupController],
+  providers: [
+    TenantOnboardingService,
+    RegistrationStrategyFactory,
+    ProfileRegistrationStrategy,
+    // Payment confirmed by the processor's webhook → the account is materialised.
+    RegistrationPaymentListener,
+    WelcomeEmailListener,
+    // Enforces the retention limit on `pending_registrations`, whose `expires_at` was written
+    // and never read — leaving the personal data of people who never became customers on record
+    // indefinitely.
+    PendingRegistrationCleanupService,
+    DevTenantSeeder,
+  ],
+  exports: [TenantOnboardingService, DevTenantSeeder],
+})
+export class OnboardingModule {}

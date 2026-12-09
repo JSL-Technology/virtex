@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
-import { User } from '../../users/entities/user.entity/user.entity';
-import { Organization } from '../../organizations/entities/organization.entity';
+import { User } from '../../../users/entities/user.entity/user.entity';
+import { Organization } from '../../../organizations/entities/organization.entity';
 
 /**
  * A tenant has just been materialised.

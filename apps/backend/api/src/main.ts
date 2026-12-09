@@ -12,7 +12,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { I18nService } from './app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from './app/i18n/validation-messages';
-import { DevSeederService } from './app/auth/services/dev-seeder.service';
+import { DevTenantSeeder } from './app/control-plane/onboarding/dev-tenant.seeder';
 import { isDevLikeEnvironment } from './app/config/environment';
 import { httpCorsOptions, parseCorsOrigins } from './app/shared/http/cors-origins';
 import { ConfiguredIoAdapter } from './app/websockets/configured-io.adapter';
@@ -342,7 +342,7 @@ async function bootstrap() {
   // env.validation.ts documents.
   if (isDevLikeEnvironment() && configService.get<boolean>('DEV_SEED') === true) {
     try {
-      await app.get(DevSeederService).seed();
+      await app.get(DevTenantSeeder).seed();
     } catch (err) {
       console.warn('Dev seed skipped:', err instanceof Error ? err.message : err);
     }

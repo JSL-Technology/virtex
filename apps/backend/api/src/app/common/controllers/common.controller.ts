@@ -21,7 +21,7 @@ import { InModule } from '../../shared/product-scope/product-scope';
  *
  * The registration form used them for live feedback. That check now happens server-side when the
  * form is submitted, where the answer is only revealed to someone who has already proven they
- * control the address (see RegistrationService.validateRegistration).
+ * control the address (see TenantOnboardingService.validateRegistration).
  */
 @InModule('plataforma')
 @Controller('common')

@@ -7,7 +7,7 @@ import {
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
-import { Organization } from '../../organizations/entities/organization.entity';
+import { Organization } from '../../../organizations/entities/organization.entity';
 
 export enum PendingRegistrationStatus {
   PENDING = 'pending',

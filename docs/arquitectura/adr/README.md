@@ -39,6 +39,7 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0031](0031-motor-fiscal-unico.md) | Un solo motor fiscal y una sola aritmética de dinero para ventas, compras y caja | Aceptada |
 | [ADR-0032](0032-vocabulario-de-permisos.md) | El vocabulario de permisos es un contrato compartido, por contexto y por recurso | Aceptada |
 | [ADR-0033](0033-terminos-de-pago.md) | Los términos de pago son un maestro, y cada documento guarda su calendario | Aceptada |
+| [ADR-0034](0034-alta-de-tenants-y-sesion-compuesta.md) | El alta de una empresa es del plano de control, y la sesión la componen sus dueños | Aceptada |
 
 ## Plantilla
 

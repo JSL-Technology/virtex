@@ -5,37 +5,31 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
 import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { HumanVerifier } from '../captcha/human-verification';
-import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { RegisterUserDto } from '../dto/register-user.dto';
-import type { AdditionalCompanyFields } from '../dto/add-company-checkout.dto';
-import { RegistrationStrategyFactory } from '../strategies/registration/registration-strategy.factory';
-import { MfaOrchestratorService } from './mfa-orchestrator.service';
-import { VerificationType } from '../entities/verification-code.entity';
+import { RegisterUserDto } from './dto/register-user.dto';
+import type { AdditionalCompanyFields } from './dto/add-company-checkout.dto';
+import { RegistrationStrategyFactory } from './fiscal/registration-strategy.factory';
 import { LocalizationService } from '../../localization/services/localization.service';
-import { replaceRolesInOrganization } from '../../users/persistence/identity-writes';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { MailService } from '../../mail/mail.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
-import { UserRegisteredEvent } from '../events/user-registered.event';
+import { UserRegisteredEvent } from './events/user-registered.event';
 import { createDefaultTenantRoles } from '../../roles/tenant-roles.provisioning';
-import { AuthConfig } from '../auth.config';
-import { UserSecurity } from '../../users/entities/user-security.entity';
-import { PasswordService } from './password.service';
-import { PendingRegistration, PendingRegistrationStatus } from '../entities/pending-registration.entity';
-import { LegalAcceptance } from '../entities/legal-acceptance.entity';
-import type { RegisterCheckoutDto } from '../dto/register-checkout.dto';
+import { AuthConfig } from '../../auth/auth.config';
+import { PendingRegistration, PendingRegistrationStatus } from './entities/pending-registration.entity';
+import { LegalAcceptance } from './entities/legal-acceptance.entity';
+import type { RegisterCheckoutDto } from './dto/register-checkout.dto';
 import { Plan } from '../../saas/entities/plan.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
-import { UserCacheService } from '../modules/user-cache.service';
+import { UserCacheService } from '../../auth/modules/user-cache.service';
 import { canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
-import { RegistrationPaymentPort } from '../ports/registration-payment.port';
-import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } from '../../i18n/localized.exception';
+import { RegistrationPaymentPort } from './ports/registration-payment.port';
+import { BadRequestError, ConflictError, InternalServerError } from '../../i18n/localized.exception';
 import { PlanChangeReason } from '../../saas/plan-change';
-import { ControlPlaneService } from '../../control-plane/control-plane.service';
-import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
+import { ControlPlaneService } from '../control-plane.service';
+import { SignupIdentityService, UNUSABLE_PASSWORD_HASH } from '../../auth/services/signup-identity.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
 /** Subscription facts captured from Stripe when a pending registration is completed. */
 export interface CompletedSubscriptionInfo {
@@ -68,12 +62,6 @@ export interface SignupConsent {
  */
 const PENDING_REGISTRATION_TTL_MS = AuthConfig.PENDING_REGISTRATION_TTL;
 
-/**
- * A password hash no password produces: not a valid argon2 encoding, so verification fails closed.
- * Stored for a company added by an existing identity, whose own password is never replaced.
- */
-const UNUSABLE_PASSWORD_HASH = '!unusable';
-
 interface MaterializeAccountData {
   email: string;
   firstName: string;
@@ -95,25 +83,34 @@ interface MaterializeAccountData {
   fiscalProfile: Record<string, string> | null;
 }
 
+/**
+ * Signing a company up: from the form to a tenant that can post its first entry (ARQ-07).
+ *
+ * A control-plane process, not an authentication one. It used to be `auth/services/
+ * registration.service.ts`, so the module with the most critical security perimeter imported the
+ * control plane, Subscriptions, Localization and Organizations, and every commercial change (a
+ * plan, a market, a provisioning step) was reviewed as a change to authentication. Identity now
+ * does only what is Identity's, through `SignupIdentityService`: prove the applicant, hash the
+ * credential, enrol the founder. Everything else — the pending registration and its consent, the
+ * fiscal validation, the organization, its roles, its membership and founder, the country's
+ * books, the subscription, the compensation when a paid signup cannot be materialised — is here.
+ */
 @Injectable()
-export class RegistrationService {
-  private readonly logger = new Logger(RegistrationService.name);
+export class TenantOnboardingService {
+  private readonly logger = new Logger(TenantOnboardingService.name);
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly organizationsService: OrganizationsService,
     private readonly mailService: MailService,
     private readonly eventEmitter: EventEmitter2,
-    private readonly humanVerifier: HumanVerifier,
     private readonly registrationStrategyFactory: RegistrationStrategyFactory,
     private readonly localizationService: LocalizationService,
-    private readonly mfaOrchestratorService: MfaOrchestratorService,
-    private readonly jwtService: JwtService,
     @InjectRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
     @InjectRepository(PendingRegistration)
     private readonly pendingRegistrationRepository: Repository<PendingRegistration>,
-    private readonly passwordService: PasswordService,
+    private readonly signupIdentity: SignupIdentityService,
     private readonly membershipService: MembershipService,
     private readonly configService: ConfigService,
     // RegistrationPaymentPort is provided by PaymentModule and bound to PaymentService there.
@@ -126,62 +123,17 @@ export class RegistrationService {
   ) {}
 
   /**
-   * Validates a registration (reCAPTCHA, verification codes, fiscal strategy)
+   * Validates a registration (the applicant through Identity, then the country's fiscal rules)
    * WITHOUT persisting anything. Throws on any failure. Honeypot is handled by
    * the caller so it can return a believable success to bots.
    */
   private async validateRegistration(dto: RegisterUserDto): Promise<void> {
-    const { email, phone, emailVerificationCode, phoneVerificationCode, recaptchaToken } = dto;
-
-    /**
-     * reCAPTCHA, honouring the same switch the guards honour.
-     *
-     * `HumanVerificationGuard` (reCAPTCHA) respects `skipIf`, which the application wires to
-     * `RECAPTCHA_DISABLED`. This validator does NOT — `validate()` performs the network call
-     * whatever the module is configured with. Signup is the one flow whose reCAPTCHA check lives
-     * here rather than on a guard, so with the flag on (its default in development) every
-     * `POST /auth/register-checkout` answered
-     * "Error de validación de seguridad (reCAPTCHA)" and the product could not be signed up for
-     * locally at all — while the README described the flag as making the check "skip".
-     *
-     * Read from the same variable rather than from NODE_ENV: staging must keep the check unless
-     * somebody deliberately turns it off, which is the rule `auth.config.ts` and the environment
-     * schema already encode.
-     */
-    const recaptchaDisabled = this.configService.get<boolean>('RECAPTCHA_DISABLED', false) === true;
-
-    if (!recaptchaDisabled) {
-      const recaptchaResult = await this.humanVerifier.verify({
-        token: recaptchaToken,
-        minimumScore: 0.5,
-        action: 'register',
-      });
-
-      if (!recaptchaResult.success) {
-        const emailHash = createHash('sha256').update(email.toLowerCase().trim()).digest('hex').slice(0, 12);
-        this.logger.warn({ event: 'recaptcha_failed', emailHash, errors: recaptchaResult.errors }, 'Recaptcha validation failed');
-        throw new ForbiddenError('auth.security_validation_failed_re_captcha');
-      }
-    }
+    // The person: a human, in control of the mailbox (and of the phone, when a code was sent).
+    await this.signupIdentity.proveApplicant(dto);
 
     if (dto.fax) {
       // Honeypot: stop validating but don't reveal anything. Caller short-circuits.
       return;
-    }
-
-    if (!emailVerificationCode) {
-      throw new BadRequestError('auth.email_verification_code_required');
-    }
-    await this.verifyCode(email, VerificationType.EMAIL_VERIFY, emailVerificationCode);
-
-    // A phone number is optional contact data, and its verification is optional too. The e-mail,
-    // which IS verified above, is what proves the person controls the account. The signup screen
-    // lets a person continue with the number unverified (typically when the SMS channel is down)
-    // and promises they can confirm it later from their profile; this used to refuse exactly that
-    // payload with `mobile_verification_code_required`, so the promise ended in an error on the
-    // last step. A code that IS sent must still be correct: it is never silently ignored.
-    if (phone && phoneVerificationCode) {
-      await this.verifyCode(phone, VerificationType.PHONE_VERIFY, phoneVerificationCode);
     }
 
     // The country's registration rules are not conditional on anything. This used to run only
@@ -223,25 +175,15 @@ export class RegistrationService {
     data: MaterializeAccountData,
     manager: EntityManager,
   ): Promise<{ user: User; organization: Organization; isNewIdentity: boolean }> {
-    /**
-     * Somebody who already uses the product signing their SECOND company up.
-     *
-     * This used to be a `ConflictException`: `users.email` is globally unique, so an existing
-     * address meant "duplicate registration" and the signup was refused after the customer had
-     * paid. For an ERP sold across nineteen markets that is precisely backwards — accountants,
-     * bookkeepers and consultants running several companies are not an edge case, they are the
-     * segment, and the platform's whole multi-tenancy exists so one identity can hold several
-     * tenants. The only thing standing in the way was this branch.
-     *
-     * Reusing the identity is safe because the signup has already PROVEN control of the mailbox:
-     * `validateRegistration` verifies an emailed code against this exact address before anything
-     * reaches here. Nothing about the existing account is touched — not the password, not the
-     * status, not the home organization. What the person gains is a new tenant, a membership in
-     * it, and the administrator role scoped to it.
-     */
-    const existingUser = await manager.findOne(User, {
-      where: { email: data.email },
-      relations: ['roles'],
+    // Who founds it — a new identity, or somebody who already uses the product signing up another
+    // company — is Identity's decision, read before anything is written.
+    const founder = await this.signupIdentity.prepareFounder(manager, {
+      email: data.email,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      phone: data.phone,
+      phoneVerified: data.phoneVerified,
+      passwordHash: data.passwordHash,
     });
 
     // The tax id is stored in the country's canonical form, NOT as bare digits.
@@ -296,46 +238,10 @@ export class RegistrationService {
     // The same provisioning a subsidiary gets, so no path can create a tenant without its roles.
     const { administrator: adminRole } = await createDefaultTenantRoles(manager, organization.id);
 
-    let user: User;
-
-    if (existingUser) {
-      // An identity that already exists gains a role in the NEW tenant and nothing else. Roles
-      // carry `organization_id`, so this grants no rights anywhere they already work, and their
-      // active organization is deliberately left alone — they can switch to the new one when
-      // they choose, rather than being moved out from under whatever they had open.
-      // role-assignment-allow: tenant provisioning. This is the moment an organization is
-      // created and its first administrator is the person who just signed up and paid for it —
-      // there is no prior actor whose rights could be exceeded, and the role being granted is the
-      // one this provisioning just created.
-      // Written through the join table and scoped to the NEW tenant, so the person's roles in
-      // every other tenant are neither read nor rewritten (see `users/persistence/identity-writes`).
-      // role-assignment-allow: tenant provisioning, as above.
-      await replaceRolesInOrganization(manager, existingUser.id, organization.id, [adminRole.id]);
-      existingUser.roles = [...(existingUser.roles ?? []), adminRole];
-      user = existingUser;
-    } else {
-      const userSecurity = manager.create(UserSecurity, {
-        passwordHash: data.passwordHash,
-        failedLoginAttempts: 0,
-        lockoutUntil: null,
-      });
-
-      user = manager.create(User, {
-        firstName: data.firstName,
-        lastName: data.lastName,
-        email: data.email,
-        phone: data.phone ?? undefined,
-        isEmailVerified: true,
-        isPhoneVerified: data.phoneVerified,
-        organization,
-        organizationId: organization.id,
-        roles: [adminRole],
-        status: UserStatus.ACTIVE,
-        security: userSecurity,
-      });
-      // identity-writes-allow: a brand-new identity from signup; it has no roles anywhere else.
-      await manager.save(user);
-    }
+    // The founder signs in to it: the identity decided above, which gains this company's
+    // administrator role and nothing else when it already existed (Identity's rule).
+    const user = await founder.enrol(organization, adminRole);
+    const isNewIdentity = founder.isNewIdentity;
 
     // The owner's membership, written in the same transaction that creates them. Registration
     // never wrote this row, so `user_organizations` held only what a one-off backfill had put
@@ -370,7 +276,7 @@ export class RegistrationService {
     // needs in order to function may depend on a listener existing.
     await this.eventEmitter.emitAsync(
       'user.registered',
-      new UserRegisteredEvent(user, organization, manager, !existingUser)
+      new UserRegisteredEvent(user, organization, manager, isNewIdentity)
     );
 
     // The caller signs the person into the tenant they just paid for, so the principal it gets
@@ -384,7 +290,7 @@ export class RegistrationService {
     // rights this could exceed.
     user.roles = [adminRole];
 
-    return { user, organization, isNewIdentity: !existingUser };
+    return { user, organization, isNewIdentity };
   }
 
   /**
@@ -408,7 +314,7 @@ export class RegistrationService {
     taxpayerKind?: string | null;
     planSlug?: string | null;
   }): Promise<{ user: User; organization: Organization }> {
-    const passwordHash = await this.passwordService.hash(input.password);
+    const passwordHash = await this.signupIdentity.trustedCredentialFor(input.password);
     // Derive the fiscal region from the country (same rule as signup) so the tenant provisions its
     // chart of accounts and taxes. If the country has no region configured, fall back to null —
     // materializeAccount then skips provisioning and the caller still gets a usable admin login.
@@ -595,7 +501,7 @@ export class RegistrationService {
 
     if (dto.fax) {
       this.logger.warn(`Spam registration detected (Honeypot): ${dto.email}`);
-      await this.simulateDelay();
+      await this.signupIdentity.uniformDelay();
       return null;
     }
 
@@ -617,8 +523,7 @@ export class RegistrationService {
      */
     await this.assertTaxIdFree(dto.countryCode, dto.taxId, fiscalRegionId, dto.email);
 
-    await this.passwordService.assertNotBreached(dto.password);
-    const passwordHash = await this.passwordService.hash(dto.password);
+    const passwordHash = await this.signupIdentity.credentialFor(dto.password);
 
     const pending = this.pendingRegistrationRepository.create({
       email: dto.email,
@@ -736,7 +641,7 @@ export class RegistrationService {
       // emailed code for a new signup, and a signed-in session for an added company — so the only party that ever sees this message is one that has PROVEN control
       // of the mailbox it registered with — not an anonymous scraper mapping which companies use
       // the platform. That gate, plus reCAPTCHA, the honeypot, the per-IP throttle and the
-      // constant-time `simulateDelay`, is what makes the helpful message safe to return. The
+      // constant-time `SignupIdentityService.uniformDelay`, is what makes the helpful message safe to return. The
       // message is genuinely needed: a fiscal identifier is one company, so a real employee whose
       // company is already on the platform must be told to ask for an invitation rather than being
       // left to pay for a duplicate tenant that materialisation would then reject.
@@ -756,7 +661,7 @@ export class RegistrationService {
         },
         '[SECURITY] Registration attempted with an already-registered fiscal identifier',
       );
-      await this.simulateDelay();
+      await this.signupIdentity.uniformDelay();
       throw new ConflictError('auth.organization_tax_id_already_registered');
     }
   }
@@ -1008,34 +913,5 @@ export class RegistrationService {
       user.organizationId = organization.id;
       return user;
     });
-  }
-
-  private async verifyCode(target: string, type: VerificationType, code: string) {
-    if (this.isPreVerifiedToken(code)) {
-      let payload: { sub: string; verType: string; type: string };
-      try {
-        // session-revocation-allow: a PRE-VERIFICATION token, issued during signup to record that
-        // an address or phone was confirmed. It stands in for a one-time code, belongs to no
-        // account yet, and cannot authenticate anything.
-        payload = this.jwtService.verify(code, {
-          secret: AuthConfig.JWT_PREVERIFY_SECRET,
-        });
-      } catch {
-        throw new BadRequestError('auth.verification_code_has_expired_invalid');
-      }
-      if (payload.type !== 'VERIFICATION_PRE_VERIFIED' || payload.sub !== target || payload.verType !== type) {
-        throw new BadRequestError('auth.verification_code_does_not_match');
-      }
-    } else {
-      await this.mfaOrchestratorService.verifyPublicCode(target, type, code);
-    }
-  }
-
-  private isPreVerifiedToken(code: string): boolean {
-    return code.split('.').length === 3;
-  }
-
-  private async simulateDelay() {
-    return new Promise((resolve) => setTimeout(resolve, AuthConfig.SIMULATED_DELAY_MS));
   }
 }

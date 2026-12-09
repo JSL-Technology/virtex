@@ -17,7 +17,6 @@ import { UserCacheService } from './modules/user-cache.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CryptoUtil } from '../shared/utils/crypto.util';
 import { OrganizationsService } from '../organizations/organizations.service';
-import { RegistrationService } from './services/registration.service';
 import { EnterpriseSsoService } from './services/enterprise-sso.service';
 import { OidcProviderService } from './services/oidc-provider.service';
 import { GeoService } from '../geo/geo.service';
@@ -63,10 +62,6 @@ describe('AuthService', () => {
       clearUserSession: jest.fn(),
       invalidate: jest.fn(),
   };
-
-  const mockRegistrationService = {
-      register: jest.fn(),
-  }
 
   const mockGeoService = {
       getLocation: jest.fn(),
@@ -114,7 +109,6 @@ describe('AuthService', () => {
         { provide: EventEmitter2, useValue: { emitAsync: jest.fn() } },
         { provide: CryptoUtil, useValue: { decrypt: jest.fn(), encrypt: jest.fn() } },
         { provide: OrganizationsService, useValue: { create: jest.fn() } },
-        { provide: RegistrationService, useValue: mockRegistrationService },
         { provide: GeoService, useValue: mockGeoService },
         {
           provide: PasswordRecoveryService,

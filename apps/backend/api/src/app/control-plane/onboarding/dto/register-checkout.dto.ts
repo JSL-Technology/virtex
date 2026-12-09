@@ -2,7 +2,7 @@ import { IsString, IsNotEmpty, IsIn, IsOptional, Equals } from 'class-validator'
 import { ApiProperty } from '@nestjs/swagger';
 import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { RegisterUserDto } from './register-user.dto';
-import { BILLING_PERIODS, type BillingPeriod } from '../../saas/enums/billing-period.enum';
+import { BILLING_PERIODS, type BillingPeriod } from '../../../saas/enums/billing-period.enum';
 
 /**
  * Payment-first signup payload: the full registration plus the chosen plan.

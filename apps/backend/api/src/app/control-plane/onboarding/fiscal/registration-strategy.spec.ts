@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { RegistrationStrategyFactory } from './registration-strategy.factory';
 import { ProfileRegistrationStrategy } from './profile-registration.strategy';
-import { RegisterUserDto } from '../../dto/register-user.dto';
+import { RegisterUserDto } from '../dto/register-user.dto';
 import { LocalizationService } from '../../../localization/services/localization.service';
 import { knownMarket, marketCodes } from '../../../markets';
 
