@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditoría QA frontend Virtex</title>
+<meta name="claude:search" content="Informe de auditoría QA funcional y de experiencia de usuario del frontend de un ERP web. Reúne hallazgos con severidad, prioridad, pasos para reproducir y capturas reales, una matriz de cobertura, la evaluación por módulo y un plan de corrección. Se lee como un informe de pruebas con tablas, barras de recuento y galería de evidencias.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an inspection report read by a product and QA team; dense, ordered, factual
+   IDEA a test-lab report: verdict first, tally of defects, then numbered case files with photographic evidence
+   PICTURE the defect tally drawn large as severity bars beside the verdict, then per-finding evidence strips
+   COLOUR plum-black ground, white ink, rose for high severity, dusk for medium, pale mauve for low
+   TYPE Inter Tight 300 very large for figures and titles + Inter for text
+   LAYOUT laptop: verdict left, tally right; sections full width below; phone: stacked, tables scroll or stack */
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24172b;--line:#3d2b46;--ink:#f6eff8;--mute:#c6b6cf;--rose:#ff8fa3;--dusk:#8f7aa8;--low:#d9c8e3;--ok:#9fe0bf}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-weight:300;font-size:clamp(32px,4.2vw,46px);text-wrap:balance}
+h2{font-weight:600;font-size:clamp(24px,3vw,32px);margin-bottom:14px;text-wrap:balance}
+h3{font-weight:600;font-size:19px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--rose)}
+.mute{color:var(--mute)}
+.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.nav .scroll{display:flex;gap:18px;padding:12px max(5vw,16px);white-space:nowrap}
+.nav a{color:var(--mute);text-decoration:none;font-size:14px}
+.nav a:hover,.nav a:focus-visible{color:var(--ink)}
+.scroll{overflow-x:auto}
+.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.verdict{font-size:18px}
+.stamp{display:inline-block;border:1px solid var(--rose);color:var(--rose);padding:4px 12px;border-radius:4px;font-weight:600;margin:14px 0 18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:20px}
+.kpis div{background:var(--bg);padding:14px}
+.kpis b{display:block;font:300 clamp(30px,4vw,44px)/1 "Inter Tight",sans-serif}
+.kpis span{font-size:13px;color:var(--mute)}
+.tally{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.5em;gap:10px;align-items:center;margin:8px 0;font-size:14px}
+.bar i{display:block;height:22px;border-radius:3px}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.sev-Alta{background:var(--rose)}.sev-Media{background:var(--dusk)}.sev-Baja{background:var(--low)}.sev-Crítica{background:#ff3b5c}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;color:#1a0f1f;white-space:nowrap}
+.st-Aprobado{background:var(--ok)}.st-Fallido{background:var(--rose)}.st-Parcial{background:var(--dusk);color:#fff}.st-No{background:#5a4766;color:#fff}.st-Bloqueado{background:#5a4766;color:#fff}
+.f{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:clamp(16px,2.4vw,26px);margin:18px 0}
+.f header{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;margin-bottom:12px}
+.f header code{font:600 14px Inter;color:var(--rose)}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:6px 18px;font-size:14px;margin-bottom:14px}
+.meta b{display:block;color:var(--mute);font-weight:400;font-size:12px}
+.f dl{display:grid;grid-template-columns:11em minmax(0,1fr);gap:8px 18px;margin:0;font-size:15px}
+.f dt{color:var(--mute)}
+.f dd{margin:0}
+.f ol{margin:0;padding-left:20px}
+.ev{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;margin:14px 0 4px}
+figure{margin:0}
+figure button{all:unset;cursor:zoom-in;display:block;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff}
+figure button:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+figure img{display:block;width:100%;height:auto;max-width:100%}
+figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+dialog::backdrop{background:rgba(10,4,14,.88)}
+dialog img{max-width:96vw;max-height:86vh;display:block;border-radius:6px}
+dialog p{color:#fff;margin:8px 0 0;font-size:14px;max-width:none}
+dialog button{position:fixed;top:12px;right:16px;background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:6px;min-height:44px;min-width:44px;font-size:20px;cursor:pointer}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.filters button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:8px 14px;min-height:40px;font:14px Inter;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.score{font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.plan h3{margin:18px 0 8px}
+ul.tight{margin:0;padding-left:20px}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}.f dl{grid-template-columns:minmax(0,1fr)}.f dt{margin-top:6px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none;max-width:45%}}
+@media(prefers-reduced-motion:no-preference){figure button img{transition:transform .2s}figure button:hover img{transform:scale(1.02)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="nav" aria-label="Secciones"><div class="scroll">
+<a href="#resumen">Resumen</a><a href="#inventario">Inventario</a><a href="#dashboard">Dashboard</a><a href="#hallazgos">Hallazgos</a><a href="#flujos">Flujos</a><a href="#galeria">Galería</a><a href="#cobertura">Cobertura</a><a href="#modulos">Módulos</a><a href="#transversal">Consistencia</a><a href="#ux">UX</a><a href="#plan">Plan</a><a href="#madurez">Madurez</a><a href="#limites">Limitaciones</a>
+</div></nav>
+
+<section class="band" id="resumen"><div class="wrap top">
+<div>
+<h1>Los flujos centrales del ERP se completan, pero cinco defectos pueden inducir errores en importes y aprobaciones</h1>
+<span class="stamp">Veredicto: funcional pero inmaduro</span>
+<p class="verdict">Se ejecutó la aplicación real (portal web Angular sobre la API local, base de datos de prueba con datos ficticios, usuario administrador sembrado) y se usó como lo haría un usuario: 85 pantallas abiertas desde el menú, 15 de ellas y 5 elementos globales (login, búsqueda, pestañas, 404 y modo sin conexión) probados en profundidad, y 11 flujos de negocio recorridos de punta a punta.</p>
+<p>Los riesgos principales: los totales de una factura se quedan en RD$0.00 tras un valor inválido y no se recuperan; una orden de compra pendiente de aprobación se puede modificar y se aprueba con el importe nuevo; «Copiar a» presenta una línea vacía que sí existe; el diálogo de emisión de comprobantes queda tapado por la barra lateral; y en móvil no se llega al menú de usuario ni a cerrar sesión.</p>
+<p>Fortalezas: navegación y búsqueda global rápidas, validación con resumen enlazado en todos los formularios probados, prevención de doble envío, confirmaciones de borrado claras, estados vacíos explicativos en la mayoría de listados, buen manejo de la pérdida de conexión, tema oscuro coherente y ninguna infracción de contraste WCAG AA detectada por axe-core.</p>
+</div>
+<div><div class="tally">
+<h3>Hallazgos por severidad</h3>
+<div id="sevbars"></div>
+<h3 style="margin-top:18px">Por clasificación</h3>
+<div id="clsbars"></div>
+<h3 style="margin-top:18px">Por prioridad</h3>
+<div id="pribars"></div>
+</div>
+<div class="kpis" id="kpis"></div>
+</div>
+</div></section>
+
+<section class="band" id="inventario"><div class="wrap">
+<h2>Inventario: 8 módulos y 85 pantallas alcanzables desde el menú</h2>
+<p>Todas las pantallas del menú se abrieron con el usuario administrador. 80 cargan sin errores HTTP ni excepciones en consola; 5 llevan a la pantalla «No incluido en tu plan». «Probada a fondo» significa que se ejecutaron sus interacciones y estados principales, no solo que se abrió.</p>
+<div class="scroll"><table class="stack" id="invtable"><thead><tr><th>Módulo</th><th class="n">Pantallas</th><th class="n">Probadas a fondo</th><th class="n">Bloqueadas por plan</th><th>Pantallas probadas a fondo</th></tr></thead><tbody></tbody></table></div>
+<p class="mute" style="margin-top:10px">Fuera del menú también se probaron: inicio de sesión, búsqueda global, «Crear nuevo», notificaciones, asistente, menú de usuario, tema oscuro, ruta inexistente (404) y comportamiento sin conexión.</p>
+</div></section>
+
+<section class="band" id="dashboard"><div class="wrap">
+<h2>Ventas y Compras concentran los defectos de mayor severidad</h2>
+<div class="cols">
+<div><h3>Por módulo</h3><div id="modbars"></div></div>
+<div><h3>Por categoría</h3><div id="catbars"></div></div>
+<div><h3>Flujos completos</h3><div id="flowbars"></div><h3 style="margin-top:18px">Cobertura</h3><div id="covbars"></div></div>
+</div>
+</div></section>
+
+<section class="band" id="hallazgos"><div class="wrap">
+<h2>Registro de hallazgos</h2>
+<p>Cada hallazgo es independiente y puede priorizarse por separado. Las capturas son auténticas, tomadas durante la ejecución con Playwright/Chromium a 1440×900 salvo que se indique otra resolución; pulsa una imagen para ampliarla.</p>
+<div class="filters" role="group" aria-label="Filtrar por severidad" id="flt"></div>
+<div id="flist"></div>
+</div></section>
+
+<section class="band" id="flujos"><div class="wrap">
+<h2>Flujos de negocio: 7 aprobados, 3 parciales y 1 fallido</h2>
+<div class="scroll"><table class="stack" id="flowtable"><thead><tr><th>Flujo</th><th>Inicio y pasos</th><th>Resultado obtenido</th><th>Hallazgos</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="galeria"><div class="wrap">
+<h2>Galería de evidencias por módulo</h2>
+<p>Las mismas capturas del registro, agrupadas por módulo, con el identificador del hallazgo al que pertenecen.</p>
+<div id="gal"></div>
+</div></section>
+
+<section class="band" id="cobertura"><div class="wrap">
+<h2>Matriz de cobertura</h2>
+<p id="covtext"></p>
+<div class="scroll"><table class="stack" id="covtable"><thead><tr><th>Módulo</th><th>Pantalla</th><th>Prueba</th><th>Resultado</th><th>Evidencia</th><th>Observaciones</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="modulos"><div class="wrap">
+<h2>Madurez por módulo</h2>
+<p>Escala 1–10. «NE» = no evaluado (no se pudo probar con rigor); «NA» = no aplica. Las justificaciones remiten a los hallazgos.</p>
+<div class="scroll"><table id="scoretable"><thead><tr><th>Módulo</th><th class="score">Funcio­nalidad</th><th class="score">Facilidad</th><th class="score">Visual</th><th class="score">Formula­rios</th><th class="score">Nave­gación</th><th class="score">Feed­back</th><th class="score">Respon­sive</th><th class="score">Accesi­bilidad</th><th class="score">UX general</th></tr></thead><tbody></tbody></table></div>
+<div id="scorejust" style="margin-top:16px"></div>
+</div></section>
+
+<section class="band" id="transversal"><div class="wrap">
+<h2>Consistencia transversal: tres editores de líneas distintos para el mismo concepto</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Aspecto</th><th>Factura de venta</th><th>Cotización</th><th>Orden de compra</th></tr></thead><tbody>
+<tr><td>Línea sin producto</td><td>«— Concepto libre —»</td><td>«Sin producto (…»</td><td>«Fuera del catálogo»</td></tr>
+<tr><td>Impuesto en la línea</td><td>Selector Tratamiento + selector ITBIS (18/16/0 %)</td><td>Columna calculada, sin selector</td><td>Número libre «ITBIS»</td></tr>
+<tr><td>Precio</td><td>«Precio»</td><td>«Precio unitario»</td><td>«Precio acordado»</td></tr>
+<tr><td>Descuento</td><td>«Desc. %» por línea</td><td>«Descuento (%)» + descuento general</td><td>No tiene</td></tr>
+<tr><td>Fecha por defecto</td><td>08/12/2026 (zona de la empresa)</td><td>09/12/2026 (zona del navegador)</td><td>08/12/2026</td></tr>
+<tr><td>Botón principal</td><td>«Guardar borrador» + «Emitir factura»</td><td>«Guardar»</td><td>«Guardar»</td></tr>
+<tr><td>Editar un borrador</td><td>No existe</td><td>Sí (ruta /edit)</td><td>Sí, incluso pendiente de aprobación</td></tr>
+<tr><td>Moneda</td><td>Selector nativo</td><td>Combobox con buscador</td><td>Selector nativo</td></tr>
+</tbody></table></div>
+<div class="cols" style="margin-top:20px">
+<div><h3>Diseño y formularios</h3><ul class="tight"><li>Cliente: tarjetas en dos columnas; Proveedor: rejilla de tres columnas con un título de sección grande y otro pequeño en el mismo formulario; Empleado: secciones sin tarjeta (QA-016, QA-017).</li><li>Acuerdos de compra, Costos de importación y Solicitudes de cotización incrustan el formulario de alta sobre el listado; el resto usa botón «Nuevo…» y pantalla propia (QA-016).</li><li>Antigüedad de saldos y Cierre de período no tienen margen interior y usan otro tamaño de título (QA-028).</li></ul></div>
+<div><h3>Mensajes y diálogos</h3><ul class="tight"><li>Dos implementaciones de diálogo: la de borrado cubre toda la pantalla; la de emisión queda bajo la barra lateral (QA-002).</li><li>Estados vacíos: unos con explicación y acción («No hay facturas de proveedor. Crea tu primera…»), otros genéricos («Todavía no hay nada aquí.»), incluso en el mismo listado según se filtre o se busque (QA-018).</li><li>Mensajes de validación con nombres técnicos en inglés («Discount rate») y escalas internas (0.99) (QA-009).</li></ul></div>
+<div><h3>Listados y acciones</h3><ul class="tight"><li>Facturas, Productos, Empleados y Asientos tienen búsqueda; Clientes y Proveedores no (QA-015).</li><li>Filas por página por defecto: 25 en Facturas, 50 en la mayoría, 100 en Kárdex y Existencias.</li><li>Botones de guardado con nombres distintos: «Guardar cliente», «Guardar proveedor», «Guardar producto», «Guardar asiento», «Guardar».</li><li>Aprobar o cambiar de estado (OC, cotización) se ejecuta sin confirmación; borrar sí pide confirmación (QA-019).</li></ul></div>
+</div>
+</div></section>
+
+<section class="band" id="ux"><div class="wrap">
+<h2>Experiencia de usuario: lo que más afecta al trabajo diario</h2>
+<div class="cols">
+<div><h3>Defectos funcionales con impacto operativo</h3><ul class="tight"><li>Totales que no se recalculan (QA-001) e importes de línea mal presentados al copiar (QA-004): el usuario puede emitir o enviar un documento sin ver su importe real.</li><li>Control de aprobación eludible desde la interfaz (QA-003).</li><li>Borradores de factura que no se pueden corregir (QA-005): obliga a borrar o copiar, justo la operación que hoy falla.</li><li>Avisos de «cambios sin guardar» que no corresponden a nada (QA-006): enseñan a ignorar el aviso real.</li></ul></div>
+<div><h3>Fricción y comprensión</h3><ul class="tight"><li>El resumen de errores aparece fuera de la vista y el foco no se mueve (QA-011).</li><li>Mensajes que no explican el problema: «es obligatorio» para un valor no numérico, «Revisa «Teléfono»» (QA-012).</li><li>Opciones del menú que llevan a una pantalla de bloqueo sin aviso previo (QA-013).</li><li>«Cancelar» (descartar edición) junto a «Cancelar orden» (anular) en la misma pantalla (QA-019).</li></ul></div>
+<div><h3>Oportunidades de optimización</h3><ul class="tight"><li>Búsqueda en Clientes y Proveedores (QA-015).</li><li>Diario por defecto en el asiento manual (QA-030).</li><li>Unificar editores de líneas y terminología (QA-017).</li><li>Columnas clave visibles o tarjetas en móvil (QA-025).</li><li>Placeholders que no parezcan datos (QA-027).</li></ul></div>
+</div>
+</div></section>
+
+<section class="band plan" id="plan"><div class="wrap">
+<h2>Plan de corrección priorizado</h2>
+<div id="planlist"></div>
+</div></section>
+
+<section class="band" id="madurez"><div class="wrap">
+<h2>Evaluación final: funcional pero inmaduro</h2>
+<div class="cols">
+<div><p>No está en estado inicial ni «en desarrollo»: los 85 destinos del menú cargan, los formularios validan, los flujos venta, compra, aprobación y contabilidad se completan, y hay un trabajo cuidado en mensajes, estados vacíos, sin conexión y tema oscuro.</p><p>Tampoco es todavía «operativamente consistente»: los cinco defectos de severidad alta afectan a importes y controles, el mismo concepto se presenta de tres formas distintas según el módulo, y la experiencia en tablet y móvil no permite trabajar con normalidad.</p></div>
+<div><p><b>Para pasar a «operativamente consistente»</b>: cerrar QA-001 a QA-005, QA-007 y QA-008, y unificar fecha de trabajo y editor de líneas.</p><p><b>Para «maduro para uso empresarial»</b>: además, el programa de accesibilidad (QA-011, QA-022 a QA-024), la consistencia de listados y diálogos, y una segunda auditoría con roles distintos al administrador.</p><p class="mute">Esta evaluación se limita al comportamiento observable del frontend; no certifica seguridad, backend ni preparación integral para producción.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="limites"><div class="wrap">
+<h2>Limitaciones de la auditoría</h2>
+<ul class="tight">
+<li>Entorno: ejecución local en desarrollo (API NestJS + portal Angular, Postgres y Redis locales) con un único usuario administrador sembrado. Todos los datos creados son ficticios («QA …»).</li>
+<li>Permisos por rol: no verificables; solo existía el rol Administrador. No se crearon usuarios ni se alteraron permisos.</li>
+<li>Emisión fiscal de comprobantes: no ejecutada a propósito; requiere configurar RNC y rangos de NCF de la empresa (configuración global). Se verificó que la interfaz explica qué falta y bloquea la emisión.</li>
+<li>No se probaron: envío de correos («Enviar»), exportaciones y descargas (PDF, Excel), importación de archivos, subida de imágenes y adjuntos, el POS (aplicación aparte), nómina, depreciación, cierres y conciliación bancaria más allá de su carga.</li>
+<li>Expiración de sesión: solo observada indirectamente (un token caducado redirige al login conservando la ruta en returnUrl); no se esperó a la caducidad real.</li>
+<li>Los cuadros de diálogo nativos del navegador (beforeunload) no pueden capturarse en modo sin cabeza; QA-006 se documenta con el diálogo propio de la aplicación y el registro del evento.</li>
+<li>Accesibilidad: análisis automático con axe-core (WCAG 2 A/AA) en 8 pantallas y prueba de teclado en una; sin lector de pantalla. No se afirma conformidad WCAG.</li>
+<li>Responsive: emulación de iPad (810 px) e iPhone 13 (390 px) en 6 pantallas, no dispositivos reales.</li>
+</ul>
+</div></section>
+
+<dialog id="lb" aria-label="Captura ampliada"><button type="button" id="lbx" aria-label="Cerrar">×</button><img id="lbi" alt=""><p id="lbc"></p></dialog>
+
+<script>
+{
+const E='evidencias/';
+const F=[
+{id:'QA-001',t:'Los totales de la factura se quedan en RD$0.00 tras un descuento inválido y no se recalculan al corregirlo',cls:'Defecto confirmado',mod:'Ventas',scr:'Facturas › Crear factura de venta',cat:'Funcionalidad',sev:'Alta',pri:'P1',
+d:'Al escribir un descuento de línea fuera de rango (150 %), el bloque de totales pasa a 0.00. Al corregir el descuento a 10 % o cambiar la cantidad, los totales siguen en 0.00 (en gris) durante el resto de la edición. Al guardar, el documento sí se guarda con el importe correcto (RD$3,777.06 en la prueba), por lo que la pantalla y el dato divergen.',
+ev:[['QA-tot2-a-inicial','1. Estado inicial: 1 × 1,500.50, total RD$1,770.59.'],['QA-tot2-b-desc150','2. Descuento 150 %: totales a 0.00, sin mensaje junto al campo.'],['QA-tot2-c-desc10-sin-recalculo','3. Descuento corregido a 10 %: los totales siguen en 0.00 tras 5 s.']],
+pre:'Sesión de administrador; cliente «QA Distribuidora Ficticia SRL» y producto «QA Producto Ficticio A» (1,500.50) existentes.',
+st:['Ventas › Facturas › «Nueva factura de venta».','Elegir el cliente y añadir el producto en la primera línea: total RD$1,770.59.','Escribir 150 en «Desc. %» y salir del campo.','Cambiar el descuento a 10 y esperar varios segundos; después cambiar la cantidad a 3.'],
+act:'Los totales permanecen en 0.00 tras cualquier corrección; solo se recuperan abriendo una factura nueva.',
+exp:'El descuento fuera de rango debe marcarse en el propio campo y, al corregirlo, los totales deben recalcularse de inmediato.',
+imp:'El usuario puede emitir, imprimir o enviar una factura sin ver su importe, o interpretar que el total es cero. Afecta a la operación más frecuente del ERP.',
+jus:'La pantalla muestra un importe distinto del que se guarda, sin aviso. En una prueba previa ocurrió lo mismo tras una cantidad negativa combinada con descuento.',
+rec:'Validar rango del descuento en el campo (0–100 %), mostrar el error junto a la línea y reintentar el cálculo de totales en cada cambio válido aunque el anterior fallara; si el cálculo no es posible, decirlo en el bloque de totales en lugar de mostrar 0.00.',
+sc:'Un módulo (facturas de venta); flujo central.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-002',t:'El diálogo «Qué ocurrirá al emitir» queda tapado por la barra lateral y su texto se corta',cls:'Defecto confirmado',mod:'Ventas',scr:'Factura de venta (borrador) › Emitir comprobante',cat:'UI',sev:'Alta',pri:'P1',
+d:'Al pulsar «Emitir comprobante» en una factura en borrador, el diálogo de precondiciones se dibuja dentro del área de contenido: la barra lateral queda por encima, sin oscurecer, y corta el título y el mensaje de error («…á al emitir», «…de emitir un comprobante fiscal…»). La cabecera del documento tampoco queda cubierta por el fondo del diálogo. El diálogo de borrado de cliente, en cambio, cubre toda la pantalla.',
+ev:[['invd-03-emitir-sin-config','Diálogo de emisión cortado por la barra lateral; la cabecera sigue sin velo.'],['cli-11-confirmar-eliminar','Comparación: el diálogo de eliminar cliente sí cubre toda la ventana.']],
+pre:'Factura FAC-00000001 en borrador; la empresa no tiene RNC configurado.',
+st:['Abrir Ventas › Facturas › FAC-00000001.','Pestaña Logística o Contenido, botón «Emitir comprobante».','Observar el diálogo.'],
+act:'El inicio de cada línea del diálogo queda oculto bajo la barra lateral.',
+exp:'Un diálogo modal debe quedar por encima de toda la interfaz, centrado en la ventana, con el resto bloqueado y oscurecido.',
+imp:'El mensaje que explica por qué no se puede emitir es justo el que se corta; el usuario no puede leer la causa completa. Además puede interactuar con la barra lateral mientras el diálogo está abierto.',
+jus:'Contenido ilegible por superposición de capas; incoherente con los otros diálogos de la aplicación.',
+rec:'Renderizar este diálogo en la capa superior global (el mismo contenedor que el diálogo de confirmación de borrado) y revisar los demás diálogos lanzados desde el detalle de documentos.',
+sc:'Detalle de documentos de venta; probablemente compartido con otros documentos.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-003',t:'Una orden de compra «Por aprobar» se puede modificar y la solicitud de aprobación pasa a mostrar el importe nuevo',cls:'Defecto confirmado',mod:'Compras',scr:'Órdenes de compra › edición / Mi trabajo › Aprobaciones',cat:'Permisos observables',sev:'Alta',pri:'P1',
+d:'Tras «Enviar a aprobación», la orden queda en «Por aprobar» pero el formulario sigue editable (líneas, cantidades, «Guardar», «Agregar línea», eliminar línea). Al cambiar la cantidad de 10 a 500 y guardar, la orden se guarda sin aviso y la solicitud en el Centro de aprobaciones muestra RD$501,500.00 en lugar de RD$10,030.00, sin volver a borrador ni reiniciar la aprobación. La aprobación posterior se hizo con un clic.',
+ev:[['po-07-tras-enviar','1. Orden recién enviada: estado «Por aprobar», todos los campos editables.'],['QA-po-a-editar-por-aprobar','2. Cantidad cambiada a 500 y guardada: «Orden guardada».'],['QA-po-b-aprobaciones-tras-editar','3. La misma solicitud pendiente ahora muestra RD$501,500.00.']],
+pre:'Proveedor «QA Proveedor Ficticio SRL»; orden PO-2026-000001 por 10 unidades a 850 + 18 %.',
+st:['Compras › Órdenes de compra › abrir PO-2026-000001.','Pulsar «Enviar a aprobación».','Cambiar la cantidad de la línea a 500 y pulsar «Guardar».','Abrir Mi trabajo › Aprobaciones.'],
+act:'La orden pendiente se modifica y la solicitud de aprobación refleja el nuevo importe.',
+exp:'Una orden pendiente de aprobación debe quedar de solo lectura, o cualquier cambio debe devolverla a borrador y retirar la solicitud, avisando al usuario.',
+imp:'El aprobador puede autorizar un compromiso distinto del que se le pidió revisar; el control de aprobación pierde su función. Con un solo usuario no pudo verificarse si un segundo aprobador vería un aviso.',
+jus:'Comportamiento observable en la interfaz que contradice el estado mostrado («Por aprobar»). La autorización real en el backend queda fuera de alcance.',
+rec:'Bloquear la edición en estados posteriores a borrador (campos de solo lectura y sin «Guardar»), o pedir confirmación «Editar devolverá la orden a borrador» y reiniciar la solicitud.',
+sc:'Compras y Centro de aprobaciones; posiblemente otros documentos con aprobación.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-004',t:'«Copiar a» abre una factura cuya primera línea aparece vacía aunque sus datos sí se copian',cls:'Defecto confirmado',mod:'Ventas',scr:'Factura de venta › Copiar a',cat:'Funcionalidad',sev:'Alta',pri:'P1',
+d:'Desde una factura con dos líneas, «Copiar a» abre un formulario nuevo donde la primera línea muestra artículo «— Concepto libre —», descripción vacía, cantidad 1 y precio 0, mientras el bloque de totales muestra RD$3,777.06, que corresponde a las dos líneas originales. Al guardar, el borrador resultante contiene el producto, 2 unidades y 1,500.50: la pantalla no muestra lo que se va a guardar.',
+ev:[['QA-copy-a-original','1. Original FAC-00000001: producto ×2 a 1,500.50 y un servicio de 500.'],['QA-copy-b-copia-lineas','2. Copia: primera línea sin artículo, cantidad 1, precio 0; totales de RD$3,777.06.'],['QA-copy-d-copia-guardada','3. Borrador guardado FAC-00000002: sí contiene el producto ×2.']],
+pre:'Factura FAC-00000001 en borrador con un producto de catálogo y una línea libre.',
+st:['Abrir FAC-00000001.','Pulsar «Copiar a».','Revisar la primera línea y los totales.','Pulsar «Guardar borrador» y abrir el nuevo borrador.'],
+act:'La línea de producto se ve en blanco en el formulario pero se guarda completa.',
+exp:'El formulario debe mostrar exactamente las líneas copiadas, con artículo, cantidad y precio.',
+imp:'Un usuario que «arregle» la línea vacía añadiendo de nuevo el producto duplicará importes; uno que la borre perderá una línea que no veía. Riesgo de documentos con importes erróneos.',
+jus:'Divergencia entre lo visible y lo guardado, reproducida dos veces.',
+rec:'Al cargar una copia, poblar el selector de artículo y los campos numéricos con los valores de la línea de catálogo; añadir una prueba de interfaz para copia con líneas de catálogo.',
+sc:'Facturas de venta; revisar «Copiar de» y otros documentos que reutilicen el editor.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-005',t:'Una factura en borrador no ofrece ninguna forma de editarla',cls:'Defecto confirmado',mod:'Ventas',scr:'Factura de venta (borrador)',cat:'Funcionalidad',sev:'Alta',pri:'P1',
+d:'Tras guardar un borrador, la pantalla de detalle solo ofrece Imprimir, Enviar, PDF, Copiar de, Copiar a, Más (Exportar a Excel, Búsqueda sobre documento, Ajustes de comprobantes fiscales, Ayuda), Mapa de relaciones, «Emitir comprobante» y «Eliminar borrador». No hay «Editar» ni la ruta /edit existe (404). En cambio, cotizaciones y órdenes de compra se abren directamente en edición.',
+ev:[['inv-09-tras-borrador','Detalle del borrador: barra de acciones sin «Editar».'],['invd-01-menu-mas','Menú «Más»: tampoco ofrece editar.'],['invd-04-ruta-edit','La ruta /invoices/{id}/edit responde «Página no encontrada».'],['po-05-edit','Comparación: la orden de compra en borrador se abre editable.']],
+pre:'Borrador FAC-00000001 creado en la misma sesión.',
+st:['Crear una factura y pulsar «Guardar borrador».','En el detalle, buscar una acción de edición en la barra, el menú «Más» y el pie.','Probar la ruta /edit.'],
+act:'No es posible corregir el borrador; solo emitirlo, borrarlo o copiarlo (y copiar falla, QA-004).',
+exp:'Un borrador existe para poder corregirse antes de emitirlo; debe tener «Editar» o abrirse en edición, como cotizaciones y órdenes.',
+imp:'Cualquier error en un borrador obliga a eliminarlo y rehacerlo, con pérdida de tiempo y riesgo de duplicados.',
+jus:'Se recorrieron todas las acciones visibles; no se encontró ninguna vía. Confianza media porque podría existir un atajo no descubrible.',
+rec:'Abrir los borradores en el mismo formulario de creación (como cotizaciones) o añadir «Editar» como acción principal mientras el estado sea borrador.',
+sc:'Facturas de venta.',rep:'Siempre',conf:'Media'},
+
+{id:'QA-006',t:'Las pestañas restauradas al volver a iniciar sesión conservan la marca de «cambios sin guardar» pero no los datos',cls:'Defecto confirmado',mod:'Transversal',scr:'Barra de pestañas del área de trabajo',cat:'Estados',sev:'Media',pri:'P2',
+d:'Si se cierra el navegador con un formulario sin guardar, al iniciar sesión de nuevo la pestaña («Nuevo cliente», «Nueva factura», «Nuevo asiento contable», «Nueva orden de compra») reaparece con el punto de cambios pendientes, pero el formulario está vacío y su indicador dice «Sin cambios». Recargar cualquier pantalla dispara el aviso del navegador «¿Salir del sitio?» y cerrar la pestaña muestra «Tienes cambios sin guardar en «Nuevo cliente»».',
+ev:[['QA-bu-a-pestana-sin-cambios','Pestaña restaurada: formulario vacío y «Sin cambios», pero con punto de pendiente en la pestaña.'],['QA-bu-b-dialogo-cambios-sin-guardar','Al cerrarla: «Tienes cambios sin guardar…» sobre un formulario vacío.']],
+pre:'Una sesión anterior se cerró con un formulario de cliente modificado sin guardar.',
+st:['Abrir Nuevo cliente, escribir datos y cerrar el navegador.','Iniciar sesión de nuevo y recargar la página de inicio.','Abrir la pestaña «Nuevo cliente» restaurada y pulsar su ×.'],
+act:'Aviso nativo al recargar y diálogo de cambios sin guardar, aunque no hay datos que guardar; los datos de la sesión anterior se perdieron.',
+exp:'O se restauran los datos del borrador junto con la marca, o la pestaña se restaura limpia.',
+imp:'El usuario recibe avisos que no corresponden a nada y aprende a descartarlos, lo que reduce la protección real contra pérdida de información. Las pestañas fantasma se acumulan (11 abiertas al final de la auditoría).',
+jus:'El estado mostrado por la pestaña contradice el del formulario.',
+rec:'Persistir el contenido de los formularios junto con la marca o limpiar la marca al restaurar; ofrecer «Cerrar todas las pestañas» y caducar las restauradas.',
+sc:'Transversal, todos los formularios en pestañas.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-007',t:'En móvil la cabecera desborda: notificaciones, tema y el menú de usuario (incluido cerrar sesión) quedan fuera de la pantalla',cls:'Defecto confirmado',mod:'Transversal',scr:'Cabecera global, 390 px (iPhone 13)',cat:'Responsive',sev:'Media',pri:'P2',
+d:'A 390 px la cabecera mide 582 px de ancho sin desplazamiento: «Notificaciones» empieza en x=386, «Activar tema oscuro» en 437 y el botón de usuario en 513, fuera de la ventana. El menú lateral no contiene el perfil ni «Cerrar sesión». La búsqueda global se oculta.',
+ev:[['resp-movil-overview','Inicio a 390 px: la cabecera termina en el asistente; campana y usuario no son visibles.'],['QA-mob-b-menu-sin-usuario','Menú lateral en móvil: no ofrece perfil, configuración ni cerrar sesión.']],
+pre:'Sesión iniciada; emulación de iPhone 13.',
+st:['Abrir la aplicación a 390 px.','Buscar notificaciones o el menú de usuario en la cabecera.','Abrir el menú (☰) y buscar perfil o cerrar sesión.'],
+act:'No hay forma visible de cerrar sesión, cambiar de idioma o ver notificaciones.',
+exp:'En pantallas estrechas las acciones secundarias deben agruparse en un menú de desbordamiento o en el menú lateral.',
+imp:'En un dispositivo compartido el usuario no puede cerrar sesión; tampoco ve avisos.',
+jus:'Medición de posiciones con Playwright y capturas en la emulación.',
+rec:'Agrupar acciones de cabecera bajo un botón «Más» por debajo de ~480 px y añadir perfil y «Cerrar sesión» al menú lateral.',
+sc:'Transversal (móvil).',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-008',t:'En tablet el asiento manual es inutilizable: el selector de cuenta se reduce a un icono',cls:'Defecto confirmado',mod:'Contabilidad',scr:'Asientos › Nuevo asiento contable, 810 px (iPad)',cat:'Responsive',sev:'Media',pri:'P2',
+d:'A 810 px la barra lateral de dos niveles permanece fija y ocupa un tercio del ancho; la tabla de líneas comprime el selector de cuenta hasta mostrar solo la lupa y la flecha, sin espacio para el código ni el nombre de la cuenta. El botón de eliminar línea queda recortado y «Totales: 0.00» se parte en dos líneas.',
+ev:[['resp-tablet-accounting_journal-entries_new','Asiento a 810 px: selector de cuenta sin texto visible.']],
+pre:'Emulación iPad (gen 7).',
+st:['Abrir Contabilidad › Asientos › Nuevo asiento a 810 px de ancho.','Observar la tabla de líneas.'],
+act:'No se puede leer qué cuenta se ha elegido.',
+exp:'En anchos de tablet la barra lateral debería plegarse y la tabla reorganizarse (cuenta en una fila propia).',
+imp:'Registrar asientos en tablet induce a errores de cuenta.',
+jus:'Captura en emulación; el mismo patrón afecta a la línea de factura (selectores Tratamiento/ITBIS truncados, QA-021).',
+rec:'Plegar la barra secundaria por debajo de ~1024 px y dar al selector de cuenta un ancho mínimo, pasando la línea a dos filas si es necesario.',
+sc:'Editores de líneas en tablet.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-009',t:'El error de descuento dice «Discount rate» no puede ser mayor que 0.99',cls:'Defecto confirmado',mod:'Ventas',scr:'Crear factura de venta',cat:'Validación',sev:'Media',pri:'P2',
+d:'Con un descuento de 150 en la columna «Desc. %», el resumen de errores muestra «Discount rate» (nombre interno en inglés) y el límite como fracción (0.99) cuando el campo se rellena en porcentaje. El campo no muestra error propio.',
+ev:[['inv-07-guardar-desc150','Resumen: «Revisa 1 punto(s)… «Discount rate» no puede ser mayor que 0.99».']],
+pre:'Factura nueva con cliente y una línea de producto.',
+st:['Escribir 150 en «Desc. %».','Pulsar «Guardar borrador».'],
+act:'Mensaje en inglés y en otra escala.',exp:'«El descuento de la línea 1 no puede superar el 99 %».',
+imp:'El usuario no sabe qué campo ni qué valor corregir.',jus:'Texto visible en el resumen.',
+rec:'Usar la etiqueta visible de la columna, el número de línea y el límite en la misma unidad que el campo.',
+sc:'Facturas; revisar otros editores de línea.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-010',t:'La fecha por defecto cambia según la pantalla: 08/12 en factura y asiento, 09/12 en cotización y antigüedad de saldos',cls:'Defecto confirmado',mod:'Transversal',scr:'Cotización, Factura, Asiento, Antigüedad de saldos',cat:'Consistencia',sev:'Media',pri:'P2',
+d:'Con la empresa en República Dominicana (UTC−4) y el navegador en UTC a las 02:38 del 09/12, la factura, el asiento y el balance proponen 08/12/2026, pero la cotización y «Antigüedad de cuentas por cobrar/pagar» proponen 09/12/2026. Una cotización creada el «09/12» y convertida a factura generó una factura con fecha 08/12, anterior a la cotización.',
+ev:[['q-01-form','Nueva cotización: Fecha 09/12/2026.'],['inv-01-form','Nueva factura en el mismo momento: Fecha de emisión 08/12/2026.'],['QA-fecha-c-antiguedad','Antigüedad de cuentas por cobrar: 09/12/2026.']],
+pre:'Navegador en UTC; empresa en zona America/Santo_Domingo; hora entre 20:00 y 24:00 de la empresa.',
+st:['Abrir Nueva cotización y Nueva factura y comparar la fecha propuesta.','Convertir la cotización en factura y comparar fechas.'],
+act:'Documentos del mismo momento con fechas distintas; factura anterior a su cotización.',
+exp:'Una única «fecha de trabajo» de la empresa en todas las pantallas.',
+imp:'Documentos fechados en días distintos alrededor de medianoche; informes de antigüedad calculados a otra fecha que los documentos.',
+jus:'Valores leídos de los campos de fecha en la misma sesión.',
+rec:'Centralizar la fecha por defecto en la zona horaria de la empresa y mostrarla en la barra de estado.',
+sc:'Transversal.',rep:'Frecuente (depende de la hora)',conf:'Alta'},
+
+{id:'QA-011',t:'Tras guardar con errores, el resumen queda oculto bajo la cabecera fija y el foco no se mueve; los campos no tienen mensaje propio',cls:'Defecto confirmado',mod:'Transversal',scr:'Formularios (Nuevo cliente como ejemplo)',cat:'Accesibilidad',sev:'Media',pri:'P2',
+d:'Si el usuario ha desplazado el formulario y pulsa «Guardar», el resumen «Revisa N punto(s)» aparece en la parte superior del contenido, por debajo de la cabecera fija y fuera de la vista; el foco permanece en el botón. Los campos inválidos solo se marcan con borde rojo: no tienen texto de error ni aria-describedby, y el color es la única señal.',
+ev:[['cli-03-guardar-invalidos','Tras «Guardar»: bordes rojos, sin texto de error visible ni resumen en pantalla.'],['cli-04-resumen-errores','El resumen existe, pero solo se ve al volver arriba.']],
+pre:'Nuevo cliente con email, documento, teléfono y días de crédito inválidos, formulario desplazado.',
+st:['Rellenar datos inválidos y desplazarse hacia abajo.','Pulsar «Guardar cliente».'],
+act:'El usuario ve campos en rojo sin explicación.',exp:'Desplazar y enfocar el resumen o el primer campo inválido, y mostrar el mensaje bajo cada campo, enlazado con aria-describedby.',
+imp:'Usuarios de lector de pantalla no reciben el error; el resto tiene que buscarlo.',jus:'aria-invalid=true sin aria-describedby en los cuatro campos; foco en BUTTON.',
+rec:'Al fallar la validación, mover el foco al resumen (role="alert") y añadir el mensaje bajo cada campo.',
+sc:'Transversal (patrón de formulario compartido).',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-012',t:'Mensajes de validación que no explican el problema',cls:'Defecto confirmado',mod:'Inventario',scr:'Nuevo producto (y Nuevo cliente)',cat:'Validación',sev:'Baja',pri:'P3',
+d:'Con «abc» en «Precio de venta» el mensaje es «es obligatorio» (el campo no está vacío); el campo «Existencia inicial» aparece en el resumen como «Existencias»; en clientes un teléfono «abcdef» produce solo «Revisa «Teléfono»». En cambio «Costo unitario» sí explica «no es un número. Escríbelo como 1234.5».',
+ev:[['prod-06-guardar-letras','Resumen de Nuevo producto con «Precio de venta» es obligatorio y «Existencias».'],['cli-04-resumen-errores','«Revisa «Teléfono»» sin indicar el formato esperado.']],
+pre:'Formulario de producto vacío.',st:['Escribir «abc» en Precio, «12,5» en Costo y «dos» en Existencia inicial.','Guardar.'],
+act:'Mensajes genéricos o con otra etiqueta.',exp:'Mensajes con la etiqueta visible y la regla incumplida, como el de «Costo unitario».',
+imp:'Fricción y dudas al corregir; usuarios que escriben coma decimal no saben qué cambiar.',jus:'Textos visibles en el resumen.',
+rec:'Unificar mensajes de tipo numérico y de formato; aceptar coma decimal o indicarlo antes de enviar.',
+sc:'Varios formularios.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-013',t:'Cinco opciones del menú llevan a «No incluido en tu plan» sin indicarlo y sacan al usuario del área de trabajo',cls:'Defecto confirmado',mod:'Transversal',scr:'Menú › Predicciones de demanda, Flujo de caja proyectado, Consolidación del grupo, Informe del gerente, Anomalías',cat:'Navegación',sev:'Media',pri:'P2',
+d:'Las opciones aparecen igual que las disponibles (sin candado ni etiqueta). Al pulsarlas se navega a /unauthorized, una página a pantalla completa fuera del shell: desaparecen menú, pestañas y búsqueda; solo quedan «Ver los planes» y «Volver al panel».',
+ev:[['inv-Inventario','Menú de Inventario: «Predicciones de dema…» sin indicación de bloqueo (además truncado).'],['crawl-inventory_predictions','Destino: pantalla de plan fuera del área de trabajo.']],
+pre:'Plan actual sin las funciones de IA ni consolidación.',st:['Inventario › Predicciones de demanda.'],
+act:'Página completa de bloqueo; se pierde el contexto.',exp:'Indicar en el menú que la opción requiere otro plan y mostrar el aviso dentro del área de trabajo.',
+imp:'Clics en vano y pérdida de contexto; parece un error.',jus:'5 de 85 entradas del menú.',
+rec:'Marcar las entradas con un distintivo «Plan superior» o ocultarlas; mostrar el aviso como pestaña dentro del shell.',
+sc:'Transversal (Inventario, Tesorería, Contabilidad, Análisis).',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-014',t:'La búsqueda global muestra «Identificación fiscal: null»',cls:'Defecto confirmado',mod:'Transversal',scr:'Búsqueda global',cat:'UI',sev:'Baja',pri:'P3',
+d:'Para un cliente sin número de documento, el resultado muestra literalmente «Identificación fiscal: null».',
+ev:[['QA-null-busqueda-recorte','Resultado del cliente con «null».']],
+pre:'Cliente sin documento fiscal.',st:['Escribir «QA Dist» en la búsqueda global.'],
+act:'Texto «null».',exp:'Ocultar la línea u ofrecer «Sin identificación fiscal».',imp:'Aspecto descuidado; confunde.',jus:'Visible en el resultado.',
+rec:'Tratar valores vacíos en las plantillas de resultados.',sc:'Búsqueda global.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-015',t:'Clientes y Proveedores no tienen búsqueda, filtros ni paginación',cls:'Oportunidad de mejora',mod:'Ventas / Compras',scr:'Clientes, Proveedores',cat:'Consistencia',sev:'Media',pri:'P2',
+d:'Los listados de Clientes y Proveedores solo permiten ordenar por columna. Productos, Facturas, Empleados y Asientos sí tienen búsqueda; la mayoría de documentos tienen filtros y paginación.',
+ev:[['crawl-contacts_customers','Clientes: sin campo de búsqueda ni paginación.'],['crawl-inventory_products','Productos: con búsqueda.']],
+pre:'Listado con 3 clientes.',st:['Ventas › Clientes.','Buscar un control de búsqueda o filtro.'],
+act:'0 controles de búsqueda o filtro en la página.',exp:'Búsqueda por nombre, documento o correo y paginación, como en otros maestros.',
+imp:'Con cientos de clientes, localizar uno exige la búsqueda global o desplazarse.',jus:'Comparación entre maestros del mismo producto.',
+rec:'Reutilizar la barra de búsqueda y paginación de Productos.',sc:'Dos maestros principales.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-016',t:'Tres pantallas de Compras incrustan el formulario de alta sobre el listado, con otro aspecto',cls:'Defecto confirmado',mod:'Compras',scr:'Acuerdos de compra, Costos de importación, Solicitudes de cotización',cat:'Consistencia',sev:'Media',pri:'P2',
+d:'En lugar del botón «Nuevo…» y una pantalla de formulario, estas pantallas muestran el formulario de alta siempre abierto sobre el listado, con campos sin tarjeta ni el patrón de cabecera con «Cancelar/Guardar» y con el botón de acción al final («Crear acuerdo», «Crear solicitud»), deshabilitado sin explicación.',
+ev:[['crawl-purchasing_agreements','Acuerdos de compra: formulario «Nuevo acuerdo» incrustado.'],['crawl-purchasing_rfqs','Solicitudes de cotización: mismo patrón.'],['crawl-purchasing_orders','Órdenes de compra: patrón estándar con «Nueva orden».']],
+pre:'—',st:['Compras › Acuerdos de compra / Costos de importación / Solicitudes de cotización.'],
+act:'Patrón de alta distinto al del resto de módulos.',exp:'El mismo patrón de alta en todas las entidades.',
+imp:'El usuario debe aprender dos formas de crear registros; el listado queda desplazado bajo el formulario.',jus:'Comparación visual entre pantallas hermanas.',
+rec:'Migrar a «Nuevo…» + formulario estándar.',sc:'Compras.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-017',t:'El editor de líneas usa términos, columnas y controles distintos en factura, cotización y orden de compra',cls:'Defecto confirmado',mod:'Transversal',scr:'Nueva factura, Nueva cotización, Nueva orden',cat:'Consistencia',sev:'Baja',pri:'P3',
+d:'Ver la tabla de consistencia transversal: «Concepto libre» / «Sin producto» / «Fuera del catálogo»; impuesto como dos selectores, columna calculada o número libre; precio, descuento y botón de guardado con nombres distintos.',
+ev:[['inv-01-form','Factura: Tratamiento + ITBIS en selectores.'],['q-01-form','Cotización: sin selector de impuesto, «Descuento general».'],['po-01-form','Orden de compra: ITBIS como número libre.']],
+pre:'—',st:['Abrir los tres formularios de alta y comparar la tabla de líneas.'],
+act:'Tres editores distintos.',exp:'Un componente de líneas común con las mismas etiquetas.',
+imp:'Curva de aprendizaje y errores al pasar de un documento a otro (p. ej. escribir 0.18 o 18 en el ITBIS libre).',jus:'Comparación directa.',
+rec:'Unificar en un componente compartido.',sc:'Ventas y Compras.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-018',t:'Al filtrar facturas sin resultados aparece el estado vacío genérico como si no hubiera facturas',cls:'Defecto confirmado',mod:'Ventas',scr:'Facturas',cat:'Estados',sev:'Baja',pri:'P3',
+d:'Buscar un texto sin coincidencias muestra «Nada coincide con «…». Quitar el filtro»; filtrar por Estado «Cobrada» sin coincidencias muestra «Todavía no hay nada aquí.», sin opción de quitar el filtro.',
+ev:[['invl-01-busqueda-sin-resultados','Búsqueda: mensaje correcto con «Quitar el filtro».'],['invl-02-filtro-cobrada','Filtro de estado: «Todavía no hay nada aquí.»']],
+pre:'Tres facturas, todas en borrador.',st:['Facturas › Estado: Cobrada.'],
+act:'Mensaje de lista vacía.',exp:'El mismo mensaje «Nada coincide…» con acción para quitar filtros.',
+imp:'El usuario puede creer que no existen facturas.',jus:'Dos estados distintos para la misma situación.',
+rec:'Distinguir «sin datos» de «sin coincidencias» en todos los listados filtrables.',sc:'Listados con filtros.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-019',t:'Aprobar y cambiar estados se hace con un clic, sin confirmación, junto a acciones opuestas',cls:'Oportunidad de mejora',mod:'Mi trabajo / Compras',scr:'Centro de aprobaciones, Orden de compra',cat:'UX',sev:'Media',pri:'P2',
+d:'«Aprobar» una orden de RD$501,500 se ejecutó con un clic, sin resumen ni confirmación, al lado de «Rechazar». En la orden, «Aprobar», «Rechazar» y «Cancelar orden» están juntos, y «Cancelar» (descartar edición) está en la cabecera de la misma pantalla. «Aceptada por el cliente» en cotizaciones tampoco pide confirmación.',
+ev:[['ap-01-centro','Centro de aprobaciones: Rechazar y Aprobar contiguos.'],['po-07-tras-enviar','Orden: «Cancelar» en la cabecera y «Cancelar orden» al pie.']],
+pre:'Orden pendiente.',st:['Mi trabajo › Aprobaciones › «Aprobar».'],
+act:'Aprobada al instante; mensaje «Solicitud aprobada».',exp:'Confirmación con el importe y opción de comentario; etiquetas sin ambigüedad («Descartar cambios» frente a «Anular orden»).',
+imp:'Aprobaciones o anulaciones accidentales de compromisos económicos.',jus:'Las acciones de borrado sí piden confirmación; las de aprobación no.',
+rec:'Diálogo de confirmación para aprobar/rechazar/anular y renombrar «Cancelar».',sc:'Aprobaciones y documentos con estados.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-020',t:'«Guardar asiento» contabiliza el asiento directamente, sin borrador ni aviso',cls:'Oportunidad de mejora',mod:'Contabilidad',scr:'Nuevo asiento contable',cat:'UX',sev:'Media',pri:'P2',
+d:'Al guardar un asiento manual cuadrado, aparece en el listado como «Contabilizado». El botón no indica que el asiento se registrará en firme ni ofrece guardar como borrador.',
+ev:[['je-05-guardado','Listado tras guardar: estado «Contabilizado».']],
+pre:'—',st:['Crear un asiento cuadrado y pulsar «Guardar asiento».'],
+act:'Asiento contabilizado.',exp:'Botones diferenciados «Guardar borrador» / «Contabilizar», o confirmación.',
+imp:'Asientos erróneos en firme exigen reversión.',jus:'Etiqueta ambigua respecto a la consecuencia.',
+rec:'Separar guardar y contabilizar.',sc:'Contabilidad.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-021',t:'Los selectores «Tratamiento» e «ITBIS» de la línea de factura se ven truncados en escritorio',cls:'Defecto confirmado',mod:'Ventas',scr:'Crear factura de venta (1440 px)',cat:'UI',sev:'Baja',pri:'P3',
+d:'«Gravado» se ve como «Gravad(» y «18%» como «18⁹» porque las columnas son más estrechas que su contenido.',
+ev:[['inv-01-form','Línea de factura a 1440 px con ambos selectores cortados.']],
+pre:'—',st:['Abrir Nueva factura a 1440 px.'],act:'Texto cortado.',exp:'Columnas con ancho suficiente.',imp:'Dificulta comprobar el tratamiento fiscal.',jus:'Captura.',
+rec:'Ancho mínimo por contenido o abreviaturas definidas.',sc:'Facturas.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-022',t:'Los campos de las líneas de factura y asiento no tienen nombre accesible',cls:'Defecto confirmado',mod:'Transversal',scr:'Crear factura, Nuevo asiento',cat:'Accesibilidad',sev:'Media',pri:'P2',
+d:'axe-core (WCAG 2 A/AA) detecta 9 campos sin etiqueta (cantidad, precio, descripción, débito, crédito) y 2 selectores sin nombre (Tratamiento, ITBIS). Un lector de pantalla los anuncia solo como «campo de edición».',
+ev:[['inv-01-form','Línea de factura: los encabezados de columna no están asociados a los campos.']],
+pre:'—',st:['Ejecutar axe-core en /invoices/new y /accounting/journal-entries/new.'],
+act:'Infracciones críticas label y select-name.',exp:'aria-label con columna y número de línea.',imp:'Usuarios de lector de pantalla no pueden registrar documentos.',jus:'Resultado de la herramienta; evidencia visual limitada por naturaleza.',
+rec:'aria-label="Cantidad, línea 1", etc.',sc:'Editores de líneas.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-023',t:'El botón de cerrar pestaña está anidado en la pestaña y fuera del orden del teclado',cls:'Defecto confirmado',mod:'Transversal',scr:'Barra de pestañas',cat:'Accesibilidad',sev:'Baja',pri:'P3',
+d:'Cada pestaña es un elemento enfocable que contiene un botón «Cerrar pestaña» con tabindex=-1 y aria-hidden (axe: nested-interactive, 12 nodos por pantalla). Las flechas no mueven el foco entre pestañas y cada pestaña es una parada de Tab: llegar al contenido exige ~40 pulsaciones (existe el enlace «Saltar al contenido principal»).',
+ev:[],
+pre:'—',st:['Enfocar una pestaña con Tab, pulsar flecha derecha, intentar cerrarla con teclado.'],
+act:'No se puede cerrar con teclado de forma descubrible; flechas sin efecto.',exp:'Patrón de pestañas WAI-ARIA con foco itinerante y Supr o Ctrl+W para cerrar.',imp:'Usuarios de teclado acumulan pestañas.',jus:'Resultado de axe-core y prueba de teclado.',
+rec:'Foco itinerante y atajo de cierre documentado.',sc:'Transversal.',rep:'Siempre',conf:'Media'},
+
+{id:'QA-024',t:'En móvil, Escape no cierra el menú lateral',cls:'Defecto confirmado',mod:'Transversal',scr:'Menú lateral, 390 px',cat:'Accesibilidad',sev:'Baja',pri:'P3',
+d:'Con el menú lateral abierto en móvil, la tecla Escape no lo cierra (con teclado externo).',
+ev:[['QA-mob-b-menu-sin-usuario','Captura tomada después de pulsar Escape: el menú sigue abierto.']],
+pre:'Emulación iPhone 13.',st:['Abrir ☰.','Pulsar Escape.'],act:'Sigue abierto.',exp:'Escape cierra y devuelve el foco al botón.',imp:'Menor.',jus:'Captura posterior a la tecla.',
+rec:'Gestionar Escape en el cajón.',sc:'Móvil.',rep:'Siempre',conf:'Media'},
+
+{id:'QA-025',t:'En móvil las tablas esconden Total, Estado y Acciones sin indicar que hay más columnas',cls:'Oportunidad de mejora',mod:'Transversal',scr:'Facturas, Clientes, Órdenes de compra a 390 px',cat:'Responsive',sev:'Media',pri:'P2',
+d:'Las tablas se desplazan en horizontal dentro de su tarjeta (Clientes: 866 px en 356 px) pero sin sombra ni pista: se ven Factura, e-NCF y Cliente, no el importe ni el estado; en Clientes no se ven Editar/Eliminar.',
+ev:[['resp-movil-invoices','Facturas a 390 px.'],['resp-movil-contacts_customers','Clientes a 390 px: acciones fuera de vista.']],
+pre:'iPhone 13.',st:['Abrir Facturas en móvil.'],act:'Columnas clave ocultas.',exp:'Vista de tarjetas o columnas prioritarias.',imp:'Consultas rápidas en móvil poco útiles.',jus:'Capturas.',
+rec:'Modo tarjeta por debajo de 600 px con importe y estado.',sc:'Listados.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-026',t:'«Documento» es obligatorio en Nuevo empleado pero no lleva asterisco',cls:'Defecto confirmado',mod:'RR.HH. y nómina',scr:'Empleados › Nuevo empleado',cat:'Validación',sev:'Baja',pri:'P3',
+d:'Nombres, Apellidos y Correo llevan «*»; Documento no, pero al guardar vacío el resumen indica «Documento» es obligatorio.',
+ev:[['emp-02-vacio','Resumen con «Documento» es obligatorio; etiqueta sin asterisco.']],
+pre:'—',st:['Nuevo empleado › Guardar vacío.'],act:'Requisito no anunciado.',exp:'Asterisco y required en el campo.',imp:'Errores evitables.',jus:'Captura.',
+rec:'Marcar el campo.',sc:'RR.HH.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-027',t:'Placeholders con aspecto de datos reales («001-1234567-3», «Santo Domingo», «10101», «Neto 30»)',cls:'Oportunidad de mejora',mod:'Ventas / Compras / RR.HH.',scr:'Formularios de cliente, proveedor y empleado',cat:'UX',sev:'Baja',pri:'P3',
+d:'Los textos de ejemplo tienen un gris oscuro y valores verosímiles; con borde rojo de error (QA-026) parecen datos ya introducidos.',
+ev:[['t-cliente-form','Nuevo cliente: Ciudad, Código postal y Términos de pago parecen rellenos.']],
+pre:'—',st:['Abrir Nuevo cliente.'],act:'Ambigüedad entre ejemplo y valor.',exp:'Formato «Ej.: 001-1234567-3» en un tono claramente secundario.',imp:'El usuario puede omitir campos creyendo que están rellenos.',jus:'Captura.',
+rec:'Prefijo «Ej.:» y contraste de placeholder menor.',sc:'Formularios de maestros.',rep:'Siempre',conf:'Media'},
+
+{id:'QA-028',t:'Antigüedad de saldos y Cierre de período no tienen margen y usan otro tamaño de título',cls:'Defecto confirmado',mod:'Ventas / Compras / Contabilidad',scr:'Antigüedad de cuentas por cobrar/pagar, Cierre de período',cat:'UI',sev:'Baja',pri:'P3',
+d:'El título y los controles quedan pegados al borde del panel y el título es mayor que en el resto de pantallas.',
+ev:[['crawl-reports_aging_payables','Antigüedad de cuentas por pagar sin margen.'],['crawl-accounting_closing_checklist','Cierre de período sin margen.'],['crawl-reports_data-quality','Referencia: Calidad de datos con margen estándar.']],
+pre:'—',st:['Abrir las pantallas citadas.'],act:'Diseño fuera del patrón.',exp:'Mismo contenedor de página.',imp:'Aspecto inacabado.',jus:'Comparación.',
+rec:'Usar el layout de página común.',sc:'3 pantallas.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-029',t:'El aviso de éxito al convertir una cotización parece una advertencia',cls:'Oportunidad de mejora',mod:'Ventas',scr:'Cotización › Convertir en factura',cat:'UX',sev:'Baja',pri:'P3',
+d:'La primera conversión muestra «La cotización COT-00000001 ya tiene su factura en borrador.», redactado como si ya existiera antes.',
+ev:[['q-06-tras-convertir','Toast tras la conversión.']],
+pre:'Cotización aceptada.',st:['Convertir en factura.'],act:'Mensaje ambiguo.',exp:'«Factura FAC-00000003 creada en borrador a partir de COT-00000001».',imp:'Duda sobre si se creó un duplicado.',jus:'Texto.',
+rec:'Reescribir el mensaje con el número creado.',sc:'Cotizaciones.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-030',t:'El asiento manual no propone un diario y obliga a elegir entre 13',cls:'Oportunidad de mejora',mod:'Contabilidad',scr:'Nuevo asiento contable',cat:'UX',sev:'Baja',pri:'P3',
+d:'El libro mayor se preselecciona, pero «Diario» empieza en «Selecciona un diario» y el formulario vacío lo marca como error. Para un asiento manual lo habitual es «Diario general».',
+ev:[['je-02-vacio','Guardar vacío: «Diario» es obligatorio.']],
+pre:'—',st:['Nuevo asiento › Guardar.'],act:'Paso extra.',exp:'«Diario general» por defecto, recordando la última elección.',imp:'Paso repetitivo en cada asiento.',jus:'Captura.',
+rec:'Valor por defecto configurable.',sc:'Contabilidad.',rep:'Siempre',conf:'Alta'},
+
+{id:'QA-031',t:'Aviso «salir del sitio» tras guardar correctamente un cliente editado',cls:'Problema probable',mod:'Ventas',scr:'Editar cliente',cat:'Estados',sev:'Baja',pri:'P3',
+d:'En una ejecución, tras editar un cliente, cambiar de pestaña, volver, guardar con éxito y navegar, el navegador mostró el aviso de cambios sin guardar. Al repetir la secuencia dos veces no volvió a ocurrir.',
+ev:[],
+pre:'Varias pestañas con formularios abiertas.',st:['Editar cliente, ir a Facturas desde el menú, volver a la pestaña y guardar.','Navegar a otra URL.'],
+act:'Aviso nativo una vez.',exp:'Sin aviso tras guardar.',imp:'Refuerza QA-006.',jus:'Registrado por el script de prueba; no reproducido de nuevo.',
+rec:'Revisar junto con QA-006.',sc:'Transversal.',rep:'No reproducido nuevamente',conf:'Baja'}
+];
+
+const FLOWS=[
+['Inicio de sesión','Login: vacío, correo inválido, contraseña incorrecta y correcta','Mensajes claros por campo; error genérico sin revelar si existe la cuenta; entra en Inicio','—','Aprobado'],
+['Cliente: crear, listar, editar, eliminar','Ventas › Clientes › Nuevo › validación › guardar (doble clic) › editar › eliminar otro','Un solo POST pese al doble clic; aviso «Cliente creado»; edición conservada en su pestaña; borrado con confirmación','QA-011, QA-012, QA-015','Aprobado'],
+['Producto y uso en factura','Inventario › Nuevo producto con existencia inicial › seleccionarlo en una factura','Producto creado, asiento de inventario inicial automático (RD$90,000), precio aplicado en la línea','QA-012','Aprobado'],
+['Factura de venta: borrador y emisión','Nueva factura › cliente › línea › casos límite › guardar borrador › emitir','Borrador guardado con importes correctos; totales se congelan tras un valor inválido; borrador no editable; emisión bloqueada por falta de RNC (no se configuró a propósito)','QA-001, QA-002, QA-005, QA-009','Parcial'],
+['Copiar una factura','Detalle › Copiar a › guardar','La copia muestra una línea vacía; el documento guardado es correcto','QA-004','Fallido'],
+['Cotización a factura','Nueva cotización › guardar › Aceptada por el cliente › Convertir en factura','FAC-00000003 creada en borrador con las líneas; fecha anterior a la cotización','QA-010, QA-029','Aprobado'],
+['Compra con aprobación','Nuevo proveedor › Nueva orden › Enviar a aprobación › Aprobar en el centro','Se completa, pero la orden pendiente se pudo modificar y se aprobó por el importe nuevo','QA-003, QA-019','Parcial'],
+['Asiento manual','Nuevo asiento › descuadrado › débito y crédito en la misma línea › cuadrado','Bloquea el descuadre con mensaje; permite débito y crédito en la misma línea; contabiliza al guardar','QA-020, QA-030','Aprobado'],
+['Búsqueda global','Buscar cliente, número de factura y texto inexistente','Resultados agrupados y rápidos; estado sin resultados claro','QA-014','Aprobado'],
+['Trabajo sin conexión','Formulario a medio rellenar › desconexión › guardar › reconexión › guardar','Banner «No tienes conexión», datos conservados, error claro y guardado al reconectar','—','Aprobado'],
+['Alta de empleado','Nuevo empleado › validación','Solo se verificó la validación; no se completó el alta','QA-026','Parcial']
+];
+
+const COV=[
+['Acceso','Login','Validación de campos vacíos e inválidos','Aprobado','01-login-vacio, 02-login-email-invalido',''],
+['Acceso','Login','Credenciales incorrectas y correctas','Aprobado','03-login-password-incorrecta, 04-post-login',''],
+['Acceso','Login','Sesión caducada y returnUrl','Parcial','—','Observado al caducar el refresh token; no se esperó a la caducidad real'],
+['Shell','Menú lateral','Carga de las 85 entradas','Aprobado','crawl-*','80 cargan; 5 bloqueadas por plan (QA-013)'],
+['Shell','Ruta inexistente','Página 404 dentro del shell','Aprobado','invd-04-ruta-edit',''],
+['Shell','Pestañas','Persistencia, cambios sin guardar, cierre','Fallido','QA-bu-*','QA-006'],
+['Shell','Búsqueda global','Resultados, sin resultados','Aprobado','g-02, g-03','QA-014'],
+['Shell','Crear nuevo / Notificaciones / Asistente / Menú usuario','Apertura y contenido','Aprobado','g-04 a g-07',''],
+['Shell','Tema oscuro','Listado, detalle y formulario','Aprobado','g-08 a g-10',''],
+['Shell','Sin conexión','Aviso, conservación y recuperación','Aprobado','off-01 a off-03',''],
+['Mi trabajo','Inicio','Accesos rápidos, actividad reciente','Aprobado','04-post-login, g-02','Actividad refleja las operaciones'],
+['Mi trabajo','Aprobaciones','Aprobar orden de compra','Aprobado','ap-01, ap-03','QA-019'],
+['Mi trabajo','Flujos, Ejecuciones, Mis tareas, Documentos','Carga y estado vacío','Parcial','crawl-*','Sin interacciones'],
+['Ventas','Clientes','Listado, orden por columna, acciones de fila','Parcial','cli-07, cli-08','Sin búsqueda (QA-015)'],
+['Ventas','Nuevo/Editar cliente','Validaciones, guardado, doble envío, edición, cambios pendientes','Aprobado','cli-01 a cli-10','QA-011, QA-012'],
+['Ventas','Clientes','Eliminar con confirmación','Aprobado','cli-11, cli-12',''],
+['Ventas','Facturas','Búsqueda, filtro por estado, sin resultados','Parcial','invl-01, invl-02','QA-018'],
+['Ventas','Crear factura','Cliente, producto, vencimiento por crédito, totales','Aprobado','inv-03, inv-04',''],
+['Ventas','Crear factura','Cantidad negativa, 0, descuento >100 %','Fallido','QA-tot*, inv-07','QA-001, QA-009'],
+['Ventas','Crear factura','Línea libre adicional y guardar borrador','Aprobado','inv-08, inv-09',''],
+['Ventas','Detalle de factura','Acciones, menú Más, pestañas Logística y Finanzas','Parcial','invd-01, invd-tab-*','QA-005'],
+['Ventas','Detalle de factura','Emitir comprobante','Bloqueado por permisos o entorno','invd-03','Falta RNC y rangos NCF; QA-002'],
+['Ventas','Detalle de factura','Copiar a','Fallido','QA-copy-*','QA-004'],
+['Ventas','Detalle de factura','Imprimir, PDF, Enviar, Exportar','No ejecutado','—','Descargas y correo fuera del alcance acordado'],
+['Ventas','Cotizaciones','Crear, aceptar, convertir en factura','Aprobado','q-01 a q-06','QA-010, QA-029'],
+['Ventas','Cobranza, Recibos, Tickets, Listas de precios, Antigüedad','Carga y estado vacío','Parcial','crawl-*','QA-028'],
+['Ventas','Punto de venta','Enlace a la app POS','No ejecutado','—','Aplicación aparte'],
+['Compras','Nuevo proveedor','Alta mínima','Aprobado','sup-01, sup-02',''],
+['Compras','Órdenes de compra','Validación, alta, totales','Aprobado','po-02 a po-04',''],
+['Compras','Órdenes de compra','Enviar a aprobación y edición pendiente','Fallido','po-07, QA-po-*','QA-003'],
+['Compras','Facturas, Pagos, Notas de débito, Recepciones, Requisiciones','Carga, filtros visibles, estado vacío','Parcial','crawl-*',''],
+['Compras','Acuerdos, Costos de importación, Solicitudes de cotización','Carga y patrón de alta','Parcial','crawl-*','QA-016'],
+['Inventario','Nuevo producto','Validaciones numéricas, alta','Aprobado','prod-01 a prod-06','QA-012'],
+['Inventario','Productos','Listado tras alta','Aprobado','prod-04',''],
+['Inventario','Ajustes, Transferencias, Existencias, Kárdex, Categorías, Almacenes, Unidades','Carga y estado vacío','Parcial','crawl-*',''],
+['Inventario','Predicciones de demanda','Acceso','Bloqueado por permisos o entorno','crawl-inventory_predictions','Plan'],
+['Tesorería','Tablero, Conciliación, Bancos, Formas de pago','Carga y estado vacío','Parcial','crawl-*',''],
+['Tesorería','Flujo de caja proyectado','Acceso','Bloqueado por permisos o entorno','crawl-*','Plan'],
+['Contabilidad','Nuevo asiento','Selector de cuentas, cuadre, validaciones, guardado','Aprobado','je-02 a je-06','QA-020, QA-030'],
+['Contabilidad','Asientos','Listado tras alta','Aprobado','je-05',''],
+['Contabilidad','Estados financieros y libros','Carga, fecha por defecto','Parcial','QA-fecha-*, crawl-*',''],
+['Contabilidad','Resto (26 pantallas)','Carga y estado vacío','Parcial','crawl-*','Sin interacciones'],
+['Contabilidad','Consolidación del grupo','Acceso','Bloqueado por permisos o entorno','crawl-*','Plan'],
+['RR.HH.','Nuevo empleado','Validación de obligatorios','Parcial','emp-01, emp-02','QA-026'],
+['RR.HH.','Nóminas, Conceptos, Parámetros, Departamentos, Mis volantes','Carga','Parcial','crawl-*',''],
+['Análisis','Calidad de datos, Rentabilidad, Mapa, DataSheets','Carga','Parcial','crawl-*',''],
+['Análisis','Informe del gerente, Anomalías','Acceso','Bloqueado por permisos o entorno','crawl-*','Plan'],
+['Transversal','Responsive 1280 px','6 pantallas','Aprobado','resp-laptop-*',''],
+['Transversal','Responsive 810 px (tablet)','6 pantallas','Fallido','resp-tablet-*','QA-008'],
+['Transversal','Responsive 390 px (móvil)','6 pantallas, cabecera y menú','Fallido','resp-movil-*, QA-mob-*','QA-007, QA-024, QA-025'],
+['Transversal','Accesibilidad automática','axe-core WCAG 2 A/AA en 8 pantallas','Parcial','—','Sin contraste insuficiente; QA-022, QA-023'],
+['Transversal','Teclado','Orden de tabulación y foco visible','Parcial','kb-01, kb-02','QA-023'],
+['Transversal','Permisos por rol','Opciones por rol','Bloqueado por permisos o entorno','—','Solo existe el rol Administrador']
+];
+
+const MODS=[['Mi trabajo',6,1,0,'Inicio, Aprobaciones'],['Ventas',9,5,0,'Clientes, Nuevo/Editar cliente, Facturas, Crear factura, Detalle de factura, Cotizaciones'],['Compras',11,3,0,'Proveedores (alta), Órdenes de compra (alta/edición)'],['Inventario',9,2,1,'Productos, Nuevo producto'],['Tesorería',5,0,1,'—'],['Contabilidad',32,3,1,'Asientos, Nuevo asiento, Balance general (fechas)'],['RR.HH. y nómina',6,1,0,'Nuevo empleado (validación)'],['Análisis',7,0,2,'—']];
+
+const SCORES=[
+['Acceso',[9,9,9,8,8,9,'NE',7,8],'Validación por campo clara y mensaje genérico ante credenciales erróneas; i18n con avisos en consola sin efecto visible.'],
+['Shell y navegación',[7,6,8,'NA',6,7,4,5,6],'Búsqueda global y pestañas rápidas, pero pestañas fantasma (QA-006), menú con destinos bloqueados (QA-013), cabecera móvil rota (QA-007), pestañas poco accesibles (QA-023).'],
+['Mi trabajo',[7,7,8,'NA',7,6,'NE','NE',7],'Aprobaciones funcionan pero sin confirmación (QA-019); actividad reciente útil.'],
+['Ventas',[5,6,7,6,7,6,5,5,5],'Flujos completables, pero totales congelados (QA-001), copia errónea (QA-004), borrador no editable (QA-005), diálogo tapado (QA-002).'],
+['Compras',[5,6,6,6,7,7,6,'NE',5],'Alta y aprobación de OC funcionan; OC pendiente editable (QA-003); patrones de alta inconsistentes (QA-016).'],
+['Inventario',[7,7,7,6,7,7,'NE','NE',7],'Alta de producto sólida con asiento automático; mensajes numéricos mejorables (QA-012). Resto solo cargado.'],
+['Contabilidad',[7,6,7,7,7,7,4,5,6],'Cuadre bien validado; contabiliza sin borrador (QA-020); inusable en tablet (QA-008).'],
+['Tesorería',['NE','NE',7,'NE',7,'NE','NE','NE','NE'],'Solo verificada la carga y los estados vacíos.'],
+['RR.HH. y nómina',['NE','NE',7,6,7,7,'NE','NE','NE'],'Solo validación del alta (QA-026).'],
+['Análisis',['NE','NE',7,'NA',6,'NE','NE','NE','NE'],'Solo carga; 2 de 7 bloqueadas por plan (QA-013).']
+];
+
+const PLAN=[
+['Correcciones inmediatas',[
+['Recalcular totales tras valores inválidos y validar descuento en el campo','QA-001, QA-009','Importe visible siempre coincide con el guardado','P1','—','Con descuento 150 % se marca el campo; al corregir, totales correctos en menos de 1 s'],
+['Bloquear o reiniciar la aprobación al editar una OC pendiente','QA-003','Restablece el control de aprobación','P1','Definir regla con negocio','Una OC «Por aprobar» no se puede guardar sin volver a borrador'],
+['Corregir la carga de líneas de catálogo en «Copiar a/de»','QA-004','Documentos copiados fiables','P1','—','La copia muestra artículo, cantidad y precio de cada línea'],
+['Diálogo de emisión en la capa global','QA-002','Mensajes de emisión legibles','P1','—','El diálogo cubre toda la ventana a 1280, 810 y 390 px'],
+['Permitir editar borradores de factura','QA-005','Evita borrar y rehacer','P1','Tras QA-004','«Editar» disponible mientras el estado sea borrador']]],
+['Corto plazo',[
+['Restaurar pestañas con su contenido o sin marca','QA-006, QA-031','Avisos de pérdida de datos creíbles','P2','—','Tras volver a entrar no aparece ningún aviso sin datos reales'],
+['Cabecera y menú en móvil; barra plegable en tablet','QA-007, QA-008, QA-024','Uso real en dispositivos','P2','—','Cerrar sesión accesible a 390 px; selector de cuenta legible a 810 px'],
+['Fecha de trabajo única de la empresa','QA-010','Documentos coherentes','P2','—','Las cuatro pantallas proponen la misma fecha a cualquier hora'],
+['Errores enfocados y por campo','QA-011, QA-012, QA-026','Correcciones más rápidas y accesibles','P2','—','Foco en el resumen; mensaje bajo cada campo con aria-describedby'],
+['Marcar funciones fuera del plan en el menú','QA-013','Menos clics en vano','P2','—','Distintivo en el menú y aviso dentro del shell'],
+['Etiquetas accesibles en editores de líneas','QA-022','Uso con lector de pantalla','P2','—','axe-core sin infracciones label/select-name']]],
+['Medio plazo',[
+['Búsqueda y paginación en Clientes y Proveedores','QA-015','Productividad en maestros','P2','—','Buscar por nombre, documento o correo'],
+['Patrón de alta único en Compras','QA-016','Consistencia','P2','—','«Nuevo…» + formulario estándar en las tres pantallas'],
+['Confirmar aprobaciones y anulaciones; renombrar «Cancelar»','QA-019, QA-020','Menos errores irreversibles','P2','—','Diálogo con importe; «Descartar cambios» y «Anular orden»'],
+['Tablas en modo tarjeta en móvil','QA-025','Consultas móviles útiles','P2','QA-007','Importe y estado visibles a 390 px']]],
+['Mejoras estratégicas',[
+['Componente único de líneas de documento','QA-017, QA-021, QA-009','Un solo comportamiento para ventas y compras','P3','Refactor de interfaz','Factura, cotización y OC comparten columnas, etiquetas y validaciones'],
+['Guía de diseño de páginas, diálogos y estados vacíos','QA-002, QA-018, QA-028, QA-027, QA-029','Producto visualmente unificado','P3','—','Revisión visual sin desviaciones en las 85 pantallas'],
+['Programa de accesibilidad y pruebas por rol','QA-023 y siguientes','Base para uso empresarial','P3','Usuarios de prueba por rol','Auditoría con lector de pantalla y con al menos tres roles']]]
+];
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const count=(arr,key)=>arr.reduce((m,x)=>(m[key(x)]=(m[key(x)]||0)+1,m),{});
+const bars=(obj,order,cls)=>{const max=Math.max(1,...Object.values(obj));return (order||Object.keys(obj).sort((a,b)=>obj[b]-obj[a])).filter(k=>obj[k]).map(k=>`<div class="bar"><span>${esc(k)}</span><i class="${cls?cls(k):''}" style="width:${obj[k]/max*100}%;${cls?'':'background:var(--dusk)'}"></i><em>${obj[k]}</em></div>`).join('')};
+
+const sev=count(F,f=>f.sev), cls=count(F,f=>f.cls), pri=count(F,f=>f.pri);
+const conf=cls['Defecto confirmado']||0;
+const covExec=COV.filter(c=>['Aprobado','Fallido','Parcial'].includes(c[3])).length, covTot=COV.filter(c=>c[3]!=='No aplicable').length;
+const notRun=COV.filter(c=>c[3]==='No ejecutado'||c[3].startsWith('Bloqueado')).length;
+$('kpis').innerHTML=[[conf,'defectos confirmados'],[cls['Problema probable']||0,'problemas probables'],[cls['Oportunidad de mejora']||0,'oportunidades de mejora'],[notRun,'pruebas no ejecutadas o bloqueadas'],[Math.round(covExec/covTot*100)+'%','cobertura de escenarios'],[FLOWS.length,'flujos de negocio recorridos']].map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
+$('sevbars').innerHTML=bars(sev,['Crítica','Alta','Media','Baja'],k=>'sev-'+k);
+$('clsbars').innerHTML=bars(cls,['Defecto confirmado','Problema probable','Oportunidad de mejora','No verificable']);
+$('pribars').innerHTML=bars(pri,['P0','P1','P2','P3']);
+$('modbars').innerHTML=bars(count(F,f=>f.mod));
+$('catbars').innerHTML=bars(count(F,f=>f.cat));
+$('flowbars').innerHTML=bars(count(FLOWS,f=>f[4]),['Aprobado','Parcial','Fallido','No ejecutado'],k=>'st-'+k.split(' ')[0]);
+$('covbars').innerHTML=bars(count(COV,c=>c[3]),['Aprobado','Parcial','Fallido','No ejecutado','Bloqueado por permisos o entorno'],k=>'st-'+k.split(' ')[0]);
+$('covtext').textContent=`${COV.length} escenarios identificados (pantalla × tipo de prueba). Cobertura = escenarios ejecutados (aprobados, fallidos o parciales) / escenarios aplicables = ${covExec}/${covTot} = ${Math.round(covExec/covTot*100)} %. Si se cuentan solo los escenarios ejecutados por completo (aprobados o fallidos), la cobertura es ${COV.filter(c=>['Aprobado','Fallido'].includes(c[3])).length}/${covTot}. Las «parciales» de carga indican que la pantalla se abrió y se revisó visualmente sin ejecutar sus acciones.`;
+
+$('invtable').tBodies[0].innerHTML=MODS.map(m=>`<tr><td>${esc(m[0])}</td><td class="n">${m[1]}</td><td class="n">${m[2]}</td><td class="n">${m[3]}</td><td>${esc(m[4])}</td></tr>`).join('')+`<tr><td><b>Total</b></td><td class="n"><b>${MODS.reduce((a,m)=>a+m[1],0)}</b></td><td class="n"><b>${MODS.reduce((a,m)=>a+m[2],0)}</b></td><td class="n"><b>${MODS.reduce((a,m)=>a+m[3],0)}</b></td><td>+ Login, Inicio y búsqueda global probados a fondo</td></tr>`;
+
+const fig=(e,id)=>`<figure><button type="button" data-src="${E}${esc(e[0])}.png" data-cap="${esc((id?id+' · ':'')+e[1])}" aria-label="Ampliar: ${esc(e[1])}"><img loading="lazy" src="${E}${esc(e[0])}.png" alt="${esc(e[1])}"></button><figcaption>${id?'<b>'+esc(id)+'</b> · ':''}${esc(e[1])}<br><span class="mute">${esc(e[0])}.png</span></figcaption></figure>`;
+const card=f=>`<article class="f" id="${f.id}" data-sev="${f.sev}"><header><code>[${f.id}]</code><h3>${esc(f.t)}</h3></header>
+<div class="meta"><div><b>Clasificación</b>${esc(f.cls)}</div><div><b>Módulo</b>${esc(f.mod)}</div><div><b>Pantalla</b>${esc(f.scr)}</div><div><b>Categoría</b>${esc(f.cat)}</div><div><b>Severidad / prioridad</b><span class="pill sev-${f.sev}">${f.sev}</span> ${f.pri}</div><div><b>Reproducibilidad / confianza</b>${esc(f.rep)} · ${esc(f.conf)}</div></div>
+<dl><dt>Descripción</dt><dd>${esc(f.d)}</dd>
+<dt>Evidencia visual</dt><dd>${f.ev.length?'<div class="ev">'+f.ev.map(e=>fig(e)).join('')+'</div>':'<span class="mute">Sin captura: hallazgo verificado con herramienta (axe-core, eventos del navegador o medición), ver descripción.</span>'}</dd>
+<dt>Precondiciones</dt><dd>${esc(f.pre)}</dd>
+<dt>Pasos</dt><dd><ol>${f.st.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></dd>
+<dt>Resultado actual</dt><dd>${esc(f.act)}</dd><dt>Resultado esperado</dt><dd>${esc(f.exp)}</dd>
+<dt>Impacto</dt><dd>${esc(f.imp)}</dd><dt>Justificación</dt><dd>${esc(f.jus)}</dd>
+<dt>Recomendación</dt><dd>${esc(f.rec)}</dd><dt>Alcance</dt><dd>${esc(f.sc)}</dd></dl></article>`;
+const render=s=>{$('flist').innerHTML=F.filter(f=>!s||f.sev===s).map(card).join('')};
+$('flt').innerHTML=[['','Todos'],['Alta','Alta'],['Media','Media'],['Baja','Baja']].map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v===''}">${l} (${v?sev[v]||0:F.length})</button>`).join('');
+$('flt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('flt').children)x.setAttribute('aria-pressed',x===b);render(b.dataset.v)});
+render('');
+
+$('flowtable').tBodies[0].innerHTML=FLOWS.map(f=>`<tr><td><b>${esc(f[0])}</b></td><td>${esc(f[1])}</td><td>${esc(f[2])}</td><td>${esc(f[3])}</td><td><span class="pill st-${f[4].split(' ')[0]}">${esc(f[4])}</span></td></tr>`).join('');
+$('covtable').tBodies[0].innerHTML=COV.map(c=>`<tr><td>${esc(c[0])}</td><td>${esc(c[1])}</td><td>${esc(c[2])}</td><td><span class="pill st-${c[3].split(' ')[0]}">${esc(c[3])}</span></td><td>${esc(c[4])}</td><td>${esc(c[5])}</td></tr>`).join('');
+
+const byMod={};F.forEach(f=>f.ev.forEach(e=>{(byMod[f.mod]=byMod[f.mod]||[]).push([e,f.id])}));
+$('gal').innerHTML=Object.keys(byMod).sort().map(m=>`<h3 style="margin:22px 0 4px">${esc(m)}</h3><div class="ev">${byMod[m].map(([e,id])=>fig(e,id)).join('')}</div>`).join('');
+
+$('scoretable').tBodies[0].innerHTML=SCORES.map(s=>`<tr><td><b>${esc(s[0])}</b></td>${s[1].map(v=>`<td class="score">${v}</td>`).join('')}</tr>`).join('');
+$('scorejust').innerHTML='<ul class="tight">'+SCORES.map(s=>`<li><b>${esc(s[0])}:</b> ${esc(s[2])}</li>`).join('')+'</ul>';
+
+$('planlist').innerHTML=PLAN.map(([h,rows])=>`<h3>${esc(h)}</h3><div class="scroll"><table class="stack"><thead><tr><th>Acción</th><th>Hallazgos</th><th>Impacto esperado</th><th>Prioridad</th><th>Dependencias</th><th>Criterio de aceptación</th></tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
+
+const lb=$('lb');
+document.addEventListener('click',e=>{const b=e.target.closest('figure button');if(!b)return;$('lbi').src=b.dataset.src;$('lbi').alt=b.dataset.cap;$('lbc').textContent=b.dataset.cap;lb.showModal()});
+$('lbx').addEventListener('click',()=>lb.close());
+lb.addEventListener('click',e=>{if(e.target===lb)lb.close()});
+}
+</script>
+</body>
+</html>
