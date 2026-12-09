@@ -962,7 +962,6 @@
   "validation.fields.pay_frequency": "Pay frequency",
   "validation.fields.payment_date": "Payment date",
   "validation.fields.payment_method": "Payment method",
-  "validation.fields.payment_term_days": "Payment term (days)",
   "validation.fields.payment_terms": "Payment terms",
   "validation.fields.period": "Period",
   "validation.fields.period_id": "Period",

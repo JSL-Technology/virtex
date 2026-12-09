@@ -107,14 +107,8 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
       }
     ],
     policies: [
-      {
-        field: 'defaultPaymentTermDays',
-        labelKey: 'settings.sections.fields.payment_term_days',
-        helpKey: 'settings.sections.fields.payment_term_days_help',
-        kind: 'integer',
-        min: 0,
-        max: 365
-      },
+      // The company's default payment term is the term marked default in the payment-terms
+      // master (ARQ-11), not a number of days here.
       // How a new asset's first and last months are charged (FINB-12); each asset may name its own.
       {
         field: 'defaultDepreciationConvention',

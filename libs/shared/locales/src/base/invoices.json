@@ -813,11 +813,6 @@
     "en": "A draft is not credited: delete it or edit it directly.",
     "pt": "Um rascunho não recebe nota de crédito: exclua-o ou edite-o diretamente."
   },
-  "invoices.due_date_cannot_earlier_than_issue": {
-    "es": "La fecha de vencimiento no puede ser anterior a la fecha de emisión.",
-    "en": "The due date cannot be earlier than the issue date.",
-    "pt": "A data de vencimento não pode ser anterior à data de emissão."
-  },
   "invoices.effect.cost_entry": {
     "es": "Asiento de costo de venta",
     "en": "Cost of sale entry",

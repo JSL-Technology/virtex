@@ -73,6 +73,9 @@ export const DEFAULT_ROLES: DefaultRole[] = [
         // The journal-entry form and the financial statements read the analytical dimensions; an
         // accountant without them met a 403 on opening either (QA R3-M04).
         PERMISSIONS.DIMENSIONS_VIEW,
+        // The payment terms customers, suppliers and documents fall due under (ARQ-11). Changing
+        // them is `payment_terms:manage`, which an administrator grants.
+        PERMISSIONS.PAYMENT_TERMS_VIEW,
       ],
       isSystemRole: true,
     },

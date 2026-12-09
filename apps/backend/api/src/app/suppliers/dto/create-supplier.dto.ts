@@ -1,9 +1,7 @@
 import {
-  IsInt,
   IsUUID,
+  ValidateIf,
   Matches,
-  Max,
-  Min,
   IsEmail,
   IsEnum,
   IsISO31661Alpha2,
@@ -97,12 +95,17 @@ export class CreateSupplierDto {
 
   // ── Commercial terms (audit 2026-11-07, CMP-17) ─────────────────────────────
 
-  /** Days of credit the supplier gives (0 = cash). A bill's due date defaults from it. */
-  @IsInt()
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(365, { message: 'validation.constraints.max|{"max":365}' })
+  /**
+   * The payment term this supplier's documents fall due under (ARQ-11): one of the company's terms,
+   * with its installments and early-payment discount. `null` leaves the company's default term in
+   * force. It replaces a free-text description and a number of days that nothing kept consistent:
+   * the text said "Neto 30" while the days said 15, and documents followed whichever field the
+   * screen that made them happened to read.
+   */
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
   @IsOptional()
-  paymentTermDays?: number | null;
+  paymentTermId?: string | null;
 
   @Matches(/^[A-Z]{3}$/, { message: 'validation.currency_code' })
   @IsOptional()

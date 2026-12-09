@@ -29,9 +29,13 @@ export class PaymentLikelihoodProvider implements OnModuleInit {
     for (let start = 0; start < invoiceIds.length; start += 500) {
       const rows = await this.items.find({
         where: { organizationId, runId: run.id, kind: 'RECEIVABLE', documentId: In(invoiceIds.slice(start, start + 500)) },
-        select: ['documentId', 'pBy7', 'pBy30', 'expectedDate', 'doubtful'],
+        select: ['documentId', 'dueDate', 'pBy7', 'pBy30', 'expectedDate', 'doubtful'],
+        // An invoice in installments is one item per installment still owed (ARQ-11). What a
+        // collector chases is the earliest, so its odds are the invoice's.
+        order: { dueDate: 'ASC' },
       });
       for (const row of rows) {
+        if (byInvoice.has(row.documentId)) continue;
         byInvoice.set(row.documentId, {
           invoiceId: row.documentId,
           pBy7: row.pBy7,

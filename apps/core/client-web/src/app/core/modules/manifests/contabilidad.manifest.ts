@@ -724,7 +724,8 @@ export const CONTABILIDAD_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'payment-terms',
       kind: WindowKind.LIST,
-      permission: PERMISSIONS.TREASURY_VIEW,
+      // Its own permission (ARQ-11): the master is finance's, not treasury's.
+      permission: PERMISSIONS.PAYMENT_TERMS_VIEW,
       titleKey: 'page_titles.payment_terms',
       icon: 'Clock',
       entityKeyFn: () => 'contabilidad:payment-terms',

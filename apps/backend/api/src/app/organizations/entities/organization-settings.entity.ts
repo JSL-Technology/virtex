@@ -67,15 +67,8 @@ export class OrganizationSettings {
   @Column({ name: 'base_currency', length: 3, default: DEFAULT_BASE_CURRENCY })
   baseCurrency!: string;
 
-  /**
-   * The default credit period, in days, for a customer who has none of their own.
-   *
-   * Zero — due on receipt — is the safe default rather than a guess at thirty: a tenant that sells
-   * on credit sets this once, and one that does not is not told its invoices are overdue tomorrow
-   * because the product assumed terms nobody agreed to.
-   */
-  @Column({ name: 'default_payment_term_days', type: 'int', default: 0 })
-  defaultPaymentTermDays!: number;
+  // The company's default payment term is the term marked default in the payment-terms master
+  // (ARQ-11), not a number of days here: it can have installments and a discount, like any other.
 
   /**
    * Which comprobantes the company issues where the market has two kinds — in the Dominican

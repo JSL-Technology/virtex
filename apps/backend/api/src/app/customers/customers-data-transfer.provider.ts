@@ -6,8 +6,10 @@ import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.r
 import { partyTemplateExample } from '../contracts/data-transfer/party-template-example';
 import { PERMISSIONS } from '../shared/permissions';
 import { CustomersService } from './customers.service';
-import { CreateCustomerDto } from './dto/create-customer.dto';
+import { ImportCustomerDto } from './dto/import-customer.dto';
 import { Customer } from './entities/customer.entity';
+import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
+import { BadRequestError } from '../i18n/localized.exception';
 
 /**
  * Customers, for export and import (QA A-10). Imported rows go through `CreateCustomerDto` and
@@ -18,7 +20,7 @@ import { Customer } from './entities/customer.entity';
  * `correo`…), so a sheet downloaded from one opens in the other.
  */
 @Injectable()
-export class CustomersDataTransferProvider implements DataTransferDataset<CreateCustomerDto>, OnModuleInit {
+export class CustomersDataTransferProvider implements DataTransferDataset<ImportCustomerDto>, OnModuleInit {
   readonly id = 'customers';
   readonly labelKey = 'data_transfer.datasets.customers';
   readonly viewPermission = PERMISSIONS.CUSTOMERS_VIEW;
@@ -38,19 +40,26 @@ export class CustomersDataTransferProvider implements DataTransferDataset<Create
     { key: 'provincia', property: 'stateOrProvince' },
     { key: 'codigo_postal', property: 'postalCode' },
     { key: 'pais', property: 'country', required: true },
-    { key: 'dias_credito', property: 'paymentTermDays', example: '30' },
+    // The payment term by its code (ARQ-11). `dias_credito` is still read, so a sheet exported
+    // before terms existed imports as it did: the company's single-installment term of those days.
+    { key: 'condicion_pago', property: 'paymentTermCode', example: 'NET30' },
+    { key: 'dias_credito', property: 'creditDays' },
   ] as const;
 
   readonly import = {
     createPermission: PERMISSIONS.CUSTOMERS_CREATE,
-    dto: CreateCustomerDto,
+    dto: ImportCustomerDto,
     uniqueBy: 'tax_id',
     exists: async (value: string, context: DataTransferContext) =>
       (await this.customers.count({ where: { organizationId: context.organizationId, taxId: value } })) > 0,
-    check: (dto: CreateCustomerDto, context: DataTransferContext) =>
-      this.service.assertImportable(dto, context.organizationId),
-    create: async (dto: CreateCustomerDto, context: DataTransferContext) => {
-      await this.service.create(dto, context.organizationId);
+    check: async (dto: ImportCustomerDto, context: DataTransferContext) => {
+      await this.resolveTerm(dto, context.organizationId);
+      await this.service.assertImportable(dto, context.organizationId);
+    },
+    create: async (dto: ImportCustomerDto, context: DataTransferContext) => {
+      const paymentTermId = await this.resolveTerm(dto, context.organizationId);
+      const { paymentTermCode: _code, creditDays: _days, ...customer } = dto;
+      await this.service.create({ ...customer, paymentTermId }, context.organizationId);
     },
     templateExample: (context: DataTransferContext) => partyTemplateExample(this.dataSource, context.organizationId),
   };
@@ -60,6 +69,7 @@ export class CustomersDataTransferProvider implements DataTransferDataset<Create
     private readonly service: CustomersService,
     private readonly dataSource: DataSource,
     @InjectRepository(Customer) private readonly customers: Repository<Customer>,
+    private readonly paymentTerms: PaymentTerms,
   ) {}
 
   onModuleInit(): void {
@@ -73,6 +83,43 @@ export class CustomersDataTransferProvider implements DataTransferDataset<Create
       take,
       skip,
     });
-    return { rows: rows as unknown as Array<Record<string, unknown>>, total };
+    const terms = await this.paymentTerms.describe(
+      organizationId,
+      rows.map((row) => row.paymentTermId ?? '').filter(Boolean),
+    );
+    return {
+      rows: rows.map((row) => {
+        const term = row.paymentTermId ? terms.get(row.paymentTermId) : undefined;
+        return { ...row, paymentTermCode: term?.code ?? null, creditDays: term?.creditDays ?? null };
+      }) as unknown as Array<Record<string, unknown>>,
+      total,
+    };
+  }
+
+  /**
+   * The term a row names, as an id: by code, else by days. Null when the row names none — the
+   * company default then applies, as on the form. A code or a number of days the company has no
+   * active term for refuses the row; so does a row whose code and days disagree.
+   */
+  private async resolveTerm(dto: ImportCustomerDto, organizationId: string): Promise<string | null> {
+    const byCode = dto.paymentTermCode
+      ? await this.paymentTerms.activeTermIdByCode(organizationId, dto.paymentTermCode)
+      : null;
+    if (dto.paymentTermCode && !byCode) {
+      throw new BadRequestError('payment_terms.import_code_unknown', { code: dto.paymentTermCode });
+    }
+    const days = dto.creditDays === undefined || dto.creditDays === null ? null : Number(dto.creditDays);
+    if (days === null) return byCode;
+    if (byCode) {
+      // Both stated: they have to be the same term, or the row says two things.
+      const stated = (await this.paymentTerms.describe(organizationId, [byCode])).get(byCode);
+      if (stated?.creditDays !== days) {
+        throw new BadRequestError('payment_terms.import_code_contradicts_days', { code: dto.paymentTermCode, days });
+      }
+      return byCode;
+    }
+    const byDays = await this.paymentTerms.singleInstallmentTermOf(organizationId, days);
+    if (!byDays) throw new BadRequestError('payment_terms.import_days_without_term', { days });
+    return byDays;
   }
 }

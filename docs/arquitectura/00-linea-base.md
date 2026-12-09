@@ -39,6 +39,7 @@ experiencia de uso, y demostrarlo con pruebas y métricas.
 | 25 | Numeración documental | Una sola numeración de plataforma (`number_series`), configurable por empresa, tomada en la transacción del documento tras el contrato `DocumentNumbering`: sin huecos ni repetidos | [0030](adr/0030-numeracion-documental-unica.md) |
 | 26 | Impuestos y dinero | Un solo motor fiscal (`TaxCalculation`) para ventas, compras y caja, y una sola aritmética de dinero en `@virtex/shared/types`: tasas vigentes en la fecha del documento, redondeo por línea a los decimales de la moneda | [0031](adr/0031-motor-fiscal-unico.md) |
 | 27 | Permisos | Vocabulario en `@virtex/shared/types`, un archivo por contexto, que tipa la API y el cliente; compras con un permiso por recurso; un permiso retirado se migra en los roles y se expande por alias para las sesiones anteriores | [0032](adr/0032-vocabulario-de-permisos.md) |
+| 28 | Términos de pago | Maestro de términos en Finanzas (cuotas que suman 100 %, descuento por pronto pago, un predeterminado) tras el contrato `PaymentTerms`; cada factura y factura de proveedor guarda su calendario, y antigüedad, cobranza y avisos leen cuotas | [0033](adr/0033-terminos-de-pago.md) |
 
 ## 2. Innegociables y cómo se hacen cumplir
 

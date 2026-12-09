@@ -12,6 +12,7 @@ import {
 import { of, throwError } from 'rxjs';
 import { provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { PaymentTermOption, PaymentTermsService } from '../../../core/api/payment-terms.service';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { NewInvoicePage } from './new.page';
 import { InvoicesService, InvoicingContext } from '../../../core/services/invoices';
@@ -45,12 +46,30 @@ describe('NewInvoicePage', () => {
   };
   let notifications: { showError: jest.Mock; showSuccess: jest.Mock; showInfo: jest.Mock };
 
-  /** One customer on thirty days, one due on receipt, one with no terms of their own. */
+  /** One customer on thirty days, one due on receipt, one with no term of their own (ARQ-11). */
   const customers = [
-    { id: 'c-30', companyName: 'Constructora del Este', paymentTermDays: 30 },
-    { id: 'c-0', companyName: 'Colmado La Esquina', paymentTermDays: 0 },
-    { id: 'c-none', companyName: 'Sin condiciones', paymentTermDays: null },
+    { id: 'c-30', companyName: 'Constructora del Este', paymentTermId: 't-30' },
+    { id: 'c-0', companyName: 'Colmado La Esquina', paymentTermId: 't-00' },
+    { id: 'c-none', companyName: 'Sin condiciones', paymentTermId: null },
   ];
+
+  /** The company's terms: receipt, 15, 30 and a 50/50 at 30/60 days with 2 % within 10 days. */
+  const termsWithDefault = (defaultId: string): PaymentTermOption[] =>
+    [
+      { id: 't-00', code: 'NET00', name: 'Contado', installments: [{ percentage: 100, dueDays: 0 }], earlyPaymentDiscount: null },
+      { id: 't-15', code: 'NET15', name: 'Neto 15', installments: [{ percentage: 100, dueDays: 15 }], earlyPaymentDiscount: null },
+      { id: 't-30', code: 'NET30', name: 'Neto 30', installments: [{ percentage: 100, dueDays: 30 }], earlyPaymentDiscount: null },
+      {
+        id: 't-5050',
+        code: 'MITAD',
+        name: '50/50',
+        installments: [
+          { percentage: 50, dueDays: 30 },
+          { percentage: 50, dueDays: 60 },
+        ],
+        earlyPaymentDiscount: { percentage: 2, withinDays: 10 },
+      },
+    ].map((term) => ({ ...term, isDefault: term.id === defaultId }));
 
   /**
    * The customer field no longer downloads the book.
@@ -82,12 +101,11 @@ describe('NewInvoicePage', () => {
       { code: 'E46', labelKey: 'fiscal.do.e46', requiresBuyerTaxId: false },
     ],
     serviceChargeRate: 0.1,
-    defaultPaymentTermDays: 0,
     today: '2026-10-10',
     ...overrides,
   });
 
-  async function build(ctx: InvoicingContext = context()): Promise<void> {
+  async function build(ctx: InvoicingContext = context(), defaultTermId = 't-00'): Promise<void> {
     invoicesService = {
       context: jest.fn().mockReturnValue(of(ctx)),
       createInvoice: jest.fn().mockReturnValue(of({ id: 'inv-1', invoiceNumber: 'FAC-1', fiscalNumber: 'E310000000001' })),
@@ -159,6 +177,7 @@ describe('NewInvoicePage', () => {
           },
           { provide: CurrenciesService, useValue: { getCurrencies: () => of([{ code: 'DOP', name: 'Peso', symbol: 'RD$' }]) } },
           { provide: PriceListsService, useValue: priceLists },
+          { provide: PaymentTermsService, useValue: { options: () => of(termsWithDefault(defaultTermId)) } },
           { provide: NotificationService, useValue: notifications },
           provideRouter([]),
         ],
@@ -180,22 +199,54 @@ describe('NewInvoicePage', () => {
    * next morning.
    */
   describe('el vencimiento', () => {
-    it('sale de los días de crédito del cliente', () => {
+    it('sale de la condición de pago del cliente', () => {
       component.invoiceForm.patchValue({ issueDate: '2026-03-05' });
       component.invoiceForm.patchValue({ customerId: 'c-30' });
 
       expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-04-04');
     });
 
-    it('distingue «al contado» de «sin condiciones»', async () => {
-      // Zero days is a real answer; null means "use the organization's default", and the two must
-      // not collapse into each other.
+    it('distingue «al contado» de «sin condición propia»', async () => {
+      // A customer on receipt is due the same day; one with no term of its own takes the company
+      // default — a term in the master now, not a number of days in settings (ARQ-11).
       component.invoiceForm.patchValue({ issueDate: '2026-03-05', customerId: 'c-0' });
       expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-03-05');
 
-      await build(context({ defaultPaymentTermDays: 15 }));
+      await build(context(), 't-15');
       component.invoiceForm.patchValue({ issueDate: '2026-03-05', customerId: 'c-none' });
       expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-03-20');
+    });
+
+    it('vence en la última cuota y muestra el calendario y el descuento (ARQ-11)', fakeAsync(() => {
+      component.invoiceForm.patchValue({ issueDate: '2026-03-01', customerId: 'c-30' });
+      component.invoiceForm.get('paymentTermId')!.setValue('t-5050');
+      // The installments split what the customer pays, as the server prices it: 2 304 here.
+      component.lineItems.at(0).patchValue({ description: 'Consultoría', quantity: 2, unitPrice: 1000, taxRate: 0.18 });
+      tick(300);
+
+      expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-04-30');
+      const schedule = component.schedulePreview();
+      expect(schedule?.lines.map((line) => [line.dueDate, line.percentage, line.amount])).toEqual([
+        ['2026-03-31', 50, 1152],
+        ['2026-04-30', 50, 1152],
+      ]);
+      expect(schedule?.discount).toEqual({ percentage: 2, until: '2026-03-11' });
+      discardPeriodicTasks();
+    }));
+
+    it('envía la condición, no una fecha, salvo que la fecha se escribiera a mano', () => {
+      component.invoiceForm.patchValue({ issueDate: '2026-03-05', customerId: 'c-30' });
+      component.invoiceForm.get('paymentTermId')!.setValue('t-5050');
+      const withTerm = (component as unknown as { buildPayload(issue: boolean): Record<string, unknown> }).buildPayload(false);
+      expect(withTerm['paymentTermId']).toBe('t-5050');
+      expect(withTerm).not.toHaveProperty('dueDate');
+
+      // A typed date drops the term: one installment on that date, and only the date is sent.
+      component.invoiceForm.get('dueDate')!.setValue('2026-06-30');
+      expect(component.invoiceForm.get('paymentTermId')?.value).toBeNull();
+      const typed = (component as unknown as { buildPayload(issue: boolean): Record<string, unknown> }).buildPayload(false);
+      expect(typed['dueDate']).toBe('2026-06-30');
+      expect(typed['paymentTermId']).toBeUndefined();
     });
 
     it('cruza el fin de mes sin inventar un día', () => {
@@ -230,7 +281,7 @@ describe('NewInvoicePage', () => {
 
   it('dates the document with the tenant\'s today, not the browser\'s', async () => {
     // A browser on UTC dated a Dominican invoice the next day every evening after 20:00.
-    await build(context({ today: '2026-10-10', defaultPaymentTermDays: 30 }));
+    await build(context({ today: '2026-10-10' }), 't-30');
     expect(component.invoiceForm.get('issueDate')?.value).toBe('2026-10-10');
     expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-11-09');
   });

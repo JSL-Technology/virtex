@@ -44,8 +44,6 @@ export class QuotesService {
     @InjectRepository(Quote)
     private readonly quoteRepository: Repository<Quote>,
 
-    @InjectRepository(OrganizationSettings)
-    private readonly orgSettingsRepository: Repository<OrganizationSettings>,
     private readonly exchangeRates: ExchangeRates,
     private readonly dataSource: DataSource,
 
@@ -277,10 +275,7 @@ export class QuotesService {
     }
 
     try {
-      const settings = await this.orgSettingsRepository.findOne({ where: { organizationId } });
-      const termDays = quote.customer?.paymentTermDays ?? settings?.defaultPaymentTermDays ?? 30;
       const issueDate = await this.todayFor(organizationId);
-      const dueDate = new Date(Date.parse(issueDate) + Math.max(0, termDays) * 86_400_000).toISOString().slice(0, 10);
 
       const invoice = await this.invoicesService.create(
         {
@@ -288,7 +283,10 @@ export class QuotesService {
           // Invoiced from the branch that quoted it.
           branchId: quote.branchId ?? undefined,
           issueDate,
-          dueDate,
+          // No due date and no term (ARQ-11): the invoice takes the customer's term, else the
+          // company's default — the same rule as an invoice typed by hand. This path used to fall
+          // back to 30 days where the invoice form fell back to 0, so the same customer was due on
+          // different days depending on where the invoice came from.
           currencyCode: quote.currencyCode,
           documentDiscountRate: Number(quote.documentDiscountRate) || undefined,
           notes: quote.notes ?? undefined,

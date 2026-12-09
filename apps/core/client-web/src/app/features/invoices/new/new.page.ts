@@ -1,5 +1,15 @@
 import { rateRange } from '../../../shared/validators/rate-range.validator';
-import { RATE_LIMITS } from '@virtex/shared/types';
+import {
+  RATE_LIMITS,
+  addDaysToIsoDate,
+  earlyPaymentDiscountOffer,
+  paymentSchedule,
+  termCreditDays,
+  type EarlyPaymentDiscountOffer,
+  type PaymentScheduleLine,
+} from '@virtex/shared/types';
+import { PaymentTermOption, PaymentTermsService } from '../../../core/api/payment-terms.service';
+import { VxPaymentTermSelectComponent } from '../../../shared/components/payment-term-select';
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import {
   Component,
@@ -10,8 +20,10 @@ import {
   computed,
   ChangeDetectionStrategy,
   ViewChild,
+  effect,
+  untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Observable, Subject, catchError, debounceTime, merge, of, switchMap, tap } from 'rxjs';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -82,7 +94,7 @@ import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payme
     VxBranchPickerComponent,
     ...VX_SELECT,
     CustomerQuickCreateComponent,
-    ...VX_FORM_A11Y, VxFieldErrorComponent, VxAmountComponent, VxTabsComponent, VxDateFieldComponent],
+    ...VX_FORM_A11Y, VxFieldErrorComponent, VxAmountComponent, VxTabsComponent, VxDateFieldComponent, VxPaymentTermSelectComponent],
   templateUrl: './new.page.html',
   styleUrls: ['./new.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -111,6 +123,21 @@ export class NewInvoicePage implements OnInit {
   private notificationService = inject(NotificationService);
   private readonly countryPack = inject(CountryPackService);
   private readonly paymentMethodsService = inject(PaymentMethodsService);
+  /** The company's payment terms (ARQ-11): what the due date and the schedule come from. */
+  readonly paymentTermOptions = toSignal(
+    inject(PaymentTermsService).options().pipe(catchError(() => of([] as PaymentTermOption[]))),
+    { initialValue: [] as PaymentTermOption[] },
+  );
+  /**
+   * The terms arrive after the form is built. Until then the due date is the issue date, so the
+   * default or the party's term is applied again once they are here; a typed date is left alone.
+   */
+  private readonly applyTermsOnArrival = effect(() => {
+    this.paymentTermOptions();
+    untracked(() => {
+      if (this.invoiceForm) this.applyPaymentTerms();
+    });
+  });
   private readonly priceListsApi = inject(PriceListsService);
   /** Lines whose price follows the price list; see `repriceLines`. */
   private readonly repriceRequests = new Subject<void>();
@@ -268,6 +295,8 @@ export class NewInvoicePage implements OnInit {
       customerId: ['', Validators.required],
       issueDate: [today(), Validators.required],
       dueDate: [today(), Validators.required],
+      // A term chosen on the invoice (ARQ-11). Empty: the customer's, else the company default.
+      paymentTermId: [null as string | null],
       // Filled from the tenant's context once it loads; never assumed.
       currencyCode: ['', Validators.required],
       // Proposed by the picker (the person's default branch); absent for a company without branches.
@@ -314,6 +343,15 @@ export class NewInvoicePage implements OnInit {
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.applyPaymentTerms());
+    //  Elegir una condición vuelve a dejar que ella decida el vencimiento, aunque antes se hubiera
+    //  escrito una fecha a mano (ARQ-11).
+    this.invoiceForm
+      .get('paymentTermId')!
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => {
+        if (id) this.dueDateTouched = false;
+        this.applyPaymentTerms();
+      });
 
     //  El precio de cada línea sigue la lista de precios del cliente (FAC-PL-01): se recalcula al
     //  cambiar de cliente, de moneda, de fecha o de cantidad, salvo en las líneas cuyo precio
@@ -365,7 +403,11 @@ export class NewInvoicePage implements OnInit {
       .get('dueDate')!
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        if (!this.settingDueDate) this.dueDateTouched = true;
+        if (!this.settingDueDate) {
+          // A date typed by hand is the invoice's own: one installment on it, no term (ARQ-11).
+          this.dueDateTouched = true;
+          this.invoiceForm.get('paymentTermId')!.setValue(null, { emitEvent: false });
+        }
         this.syncPaymentMethod();
       });
 
@@ -533,18 +575,62 @@ export class NewInvoicePage implements OnInit {
   private applyPaymentTerms(): void {
     if (this.dueDateTouched) return;
 
-    const value = this.invoiceForm.getRawValue();
-    const issueDate = value.issueDate as string;
+    const issueDate = this.invoiceForm.getRawValue().issueDate as string;
     if (!issueDate) return;
 
-    const customer = this.customersById.get(value.customerId);
-    const days = customer?.paymentTermDays ?? this.context()?.defaultPaymentTermDays ?? 0;
+    // The last installment's date: by when everything is due. With no term at all, on receipt.
+    const term = this.termInForce();
+    const dueDate = term ? addDaysToIsoDate(issueDate, termCreditDays(term)) : issueDate;
 
+    const outer = this.settingDueDate;
     this.settingDueDate = true;
-    this.invoiceForm.get('dueDate')!.setValue(addDays(issueDate, days), { emitEvent: false });
-    this.settingDueDate = false;
+    this.invoiceForm.get('dueDate')!.setValue(dueDate, { emitEvent: false });
+    this.settingDueDate = outer;
     this.syncPaymentMethod();
+    this.termTick.update((n) => n + 1);
   }
+
+  /**
+   * The term the invoice falls due under, as the server will resolve it (ARQ-11): the one chosen
+   * here, else the customer's, else the company default. Null when the date was typed by hand.
+   */
+  termInForce(): PaymentTermOption | null {
+    if (this.dueDateTouched && !this.invoiceForm.get('paymentTermId')?.value) return null;
+    const options = this.paymentTermOptions();
+    const value = this.invoiceForm.getRawValue();
+    const customer = this.customersById.get(value.customerId);
+    return (
+      options.find((term) => term.id === value.paymentTermId) ??
+      options.find((term) => term.id === customer?.paymentTermId) ??
+      options.find((term) => term.isDefault) ??
+      null
+    );
+  }
+
+  /** The customer's own term, for the selector's empty option. */
+  customerTermId(): string | null {
+    return this.customersById.get(this.invoiceForm.get('customerId')?.value)?.paymentTermId ?? null;
+  }
+
+  /** Bumped when the term or the dates move, so the schedule below is recomputed. */
+  private readonly termTick = signal(0);
+
+  /**
+   * The installments the invoice will carry, as the server will compute them: the shared
+   * `paymentSchedule` on what the customer pays. Shown when there is more than one, or a discount.
+   */
+  readonly schedulePreview = computed<{ lines: PaymentScheduleLine[]; discount: EarlyPaymentDiscountOffer | null } | null>(() => {
+    this.termTick();
+    this.paymentTermOptions();
+    const totals = this.totals();
+    const term = this.termInForce();
+    const value = this.invoiceForm?.getRawValue();
+    if (!term || !value?.issueDate) return null;
+    const discount = earlyPaymentDiscountOffer(term, value.issueDate) ?? null;
+    if (term.installments.length < 2 && !discount) return null;
+    const currency = value.currencyCode || this.context()?.baseCurrency || 'USD';
+    return { lines: paymentSchedule(term, value.issueDate, totals.netReceivable ?? totals.total ?? 0, currency), discount };
+  });
 
   /**
    * Cash or credit, following the terms, until the person picks a method themselves.
@@ -651,12 +737,16 @@ export class NewInvoicePage implements OnInit {
           return;
         }
         this.editingNumber.set(invoice.invoiceNumber);
-        // The dates are the draft's, not today's: the terms do not move them on load.
-        this.dueDateTouched = true;
+        // The dates are the draft's, not today's: the terms do not move them on load. A draft under
+        // a term keeps following it (the same term gives the same dates); one with a typed date
+        // keeps that date.
+        this.dueDateTouched = !invoice.paymentTermId;
+        this.settingDueDate = true;
         this.invoiceForm.patchValue({
           customerId: invoice.customerId,
           issueDate: invoice.issueDate?.slice(0, 10),
           dueDate: invoice.dueDate?.slice(0, 10),
+          paymentTermId: invoice.paymentTermId ?? null,
           currencyCode: invoice.currencyCode,
           branchId: invoice.branchId ?? null,
           fiscalDocumentType: invoice.fiscalDocumentType ?? '',
@@ -664,6 +754,7 @@ export class NewInvoicePage implements OnInit {
           paymentMethodCode: invoice.paymentMethodCode ?? '',
           notes: invoice.notes ?? '',
         });
+        this.settingDueDate = false;
         this.invoiceForm.get('issueDate')?.markAsDirty();
         this.fillLines(invoice.lineItems);
         this.invoiceForm.markAsPristine();
@@ -886,7 +977,11 @@ export class NewInvoicePage implements OnInit {
     return {
       customerId: value.customerId,
       issueDate: value.issueDate,
-      dueDate: value.dueDate,
+      // A date typed by hand travels alone; otherwise the term does, and the server works out the
+      // same dates this form shows (ARQ-11). Empty: the customer's term, else the company default.
+      ...(this.dueDateTouched && !value.paymentTermId
+        ? { dueDate: value.dueDate }
+        : { paymentTermId: value.paymentTermId || undefined }),
       // El servidor valida `@Length(3,3)` y `@IsOptional` NO salta la cadena vacía: enviar
       // `currencyCode: ''` (antes de que el contexto del tenant cargue la moneda) devolvía 400
       // en cada preview. Vacío ⇒ undefined, y el backend resuelve la moneda por defecto.
@@ -972,19 +1067,6 @@ export class NewInvoicePage implements OnInit {
 
 function today(): string {
   return tenantToday();
-}
-
-/**
- * `YYYY-MM-DD` plus a number of days, as a calendar date.
- *
- * Built in UTC on purpose: an issue date has no time and no zone, and constructing it in local
- * time is what turns `2026-01-31` into the 30th for every tenant west of Greenwich.
- */
-function addDays(isoDate: string, days: number): string {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().split('T')[0];
 }
 
 function numberOrUndefined(value: unknown): number | undefined {

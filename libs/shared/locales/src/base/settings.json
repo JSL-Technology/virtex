@@ -3070,16 +3070,6 @@
     "en": "Offset for opening balances when you start using the system.",
     "pt": "Contrapartida dos saldos iniciais ao começar a usar o sistema."
   },
-  "settings.sections.fields.payment_term_days": {
-    "es": "Plazo de pago predeterminado (días)",
-    "en": "Default payment term (days)",
-    "pt": "Prazo de pagamento padrão (dias)"
-  },
-  "settings.sections.fields.payment_term_days_help": {
-    "es": "Se propone en clientes y facturas nuevos; cada uno puede cambiarlo.",
-    "en": "Proposed on new customers and invoices; each can change it.",
-    "pt": "Proposto em novos clientes e faturas; cada um pode alterá-lo."
-  },
   "settings.sections.fields.po_receipt_over_tolerance": {
     "es": "Tolerancia de sobre-entrega en recepciones",
     "en": "Over-delivery tolerance on receipts",

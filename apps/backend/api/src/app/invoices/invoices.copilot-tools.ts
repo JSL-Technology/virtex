@@ -13,6 +13,7 @@ import { InvoicesService } from './invoices.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { InvoiceStatus } from './entities/invoice.entity';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 
 const LINE = s.object({
   product_id: s.nullable(s.string('Product id from search_products; null for a free-text line')),
@@ -32,6 +33,8 @@ export class InvoicesCopilotTools implements OnModuleInit {
     private readonly registry: CopilotToolRegistry,
     private readonly invoices: InvoicesService,
     private readonly dataSource: DataSource,
+    /** When the draft falls due, resolved as the invoice form and the service resolve it (ARQ-11). */
+    private readonly paymentTerms: PaymentTerms,
   ) {}
 
   onModuleInit(): void {
@@ -125,7 +128,8 @@ export class InvoicesCopilotTools implements OnModuleInit {
         inputSchema: s.object({
           customer_id: s.string(),
           issue_date: s.nullable(s.string('YYYY-MM-DD; today when null')),
-          due_date: s.nullable(s.string("YYYY-MM-DD; from the customer's payment terms when null")),
+          payment_term_id: s.nullable(s.string("Payment term id; the customer's term, else the company default, when null")),
+          due_date: s.nullable(s.string('YYYY-MM-DD typed by the person; from the payment term when null')),
           notes: s.nullable(s.string()),
           lines: s.array(LINE),
         }),
@@ -134,15 +138,35 @@ export class InvoicesCopilotTools implements OnModuleInit {
           const computed = await this.invoices.preview(dto, ctx.organizationId);
           const names = await productNames(this.dataSource, ctx.organizationId, dto.lineItems.map((line) => line.productId));
           const customer = await partyName(this.dataSource, 'customer', ctx.organizationId, dto.customerId);
+          // The schedule the invoice will carry, by the same contract and precedence as the service
+          // (ARQ-11). This used to read two day counts with its own SQL and its own fallback.
+          const [party]: Array<{ paymentTermId: string | null; baseCurrency: string | null }> = await this.dataSource.query(
+            `SELECT c."payment_term_id" AS "paymentTermId", s."base_currency" AS "baseCurrency"
+               FROM "customers" c
+               LEFT JOIN "organization_settings" s ON s."organization_id" = c."organization_id"
+              WHERE c."id" = $1 AND c."organization_id" = $2`,
+            [dto.customerId, ctx.organizationId],
+          );
+          const due = await this.paymentTerms.dueScheduleFor({
+            organizationId: ctx.organizationId,
+            issueDate: dto.issueDate,
+            total: computed.netReceivable,
+            currencyCode: dto.currencyCode ?? party?.baseCurrency ?? 'USD',
+            paymentTermId: dto.paymentTermId,
+            dueDate: dto.dueDate,
+            partyPaymentTermId: party?.paymentTermId ?? null,
+          });
           return {
             // Dates resolved now: confirmed tomorrow, the invoice still carries the dates shown.
-            input: { ...input, issue_date: dto.issueDate, due_date: dto.dueDate },
+            input: { ...input, issue_date: dto.issueDate, payment_term_id: due.paymentTermId, due_date: due.dueDate },
             summary: `Draft invoice for ${customer} · ${dto.lineItems.length} line(s) · total ${computed.total}`,
             preview: {
               customerId: dto.customerId,
               customerName: customer,
               issueDate: dto.issueDate,
-              dueDate: dto.dueDate,
+              dueDate: due.dueDate,
+              paymentSchedule: due.schedule,
+              earlyPaymentDiscount: due.earlyPaymentDiscount,
               subtotal: computed.subtotal,
               tax: computed.tax,
               total: computed.total,
@@ -166,23 +190,12 @@ export class InvoicesCopilotTools implements OnModuleInit {
 
   private async toDto(ctx: CopilotToolContext, input: Record<string, unknown>): Promise<CreateInvoiceDto> {
     const issueDate = opt<string>(input, 'issue_date') ?? (await organizationToday(this.dataSource.manager, ctx.organizationId));
-    let dueDate = opt<string>(input, 'due_date');
-    if (!dueDate) {
-      const [terms] = await this.dataSource.query(
-        `SELECT c."payment_term_days" AS "customer", s."default_payment_term_days" AS "company"
-           FROM "customers" c
-           LEFT JOIN "organization_settings" s ON s."organization_id" = c."organization_id"
-          WHERE c."id" = $1 AND c."organization_id" = $2`,
-        [String(input['customer_id']), ctx.organizationId],
-      );
-      const days = Number(terms?.customer ?? terms?.company ?? 0);
-      dueDate = new Date(Date.parse(issueDate) + Math.max(0, days) * 86_400_000).toISOString().slice(0, 10);
-    }
     const lines = Array.isArray(input['lines']) ? (input['lines'] as Array<Record<string, unknown>>) : [];
     return asValidDto(CreateInvoiceDto, {
       customerId: input['customer_id'],
       issueDate,
-      dueDate,
+      paymentTermId: opt(input, 'payment_term_id'),
+      dueDate: opt(input, 'due_date'),
       notes: opt(input, 'notes'),
       // Always a draft: issuing assigns the fiscal number and is done on the invoice screen.
       issue: false,

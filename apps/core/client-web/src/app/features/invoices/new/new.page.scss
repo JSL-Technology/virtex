@@ -880,3 +880,11 @@ select.form-control {
     margin-bottom: 0.25rem;
   }
 }
+
+// The installments the payment term gives (ARQ-11).
+.invoice-schedule__lines {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}

@@ -14,6 +14,7 @@ import { IdentityDocumentService } from '../localization/services/identity-docum
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
+import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
 
 /**
@@ -39,6 +40,8 @@ export class CustomersService {
     private readonly saasService: SaasService,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
+    /** The company's payment terms: a customer may only be given an active one of its own (ARQ-11). */
+    private readonly paymentTerms: PaymentTerms,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -142,6 +145,9 @@ export class CustomersService {
         errorKey: 'customers.price_list_not_found',
         field: 'priceListId',
       });
+      if (createCustomerDto.paymentTermId) {
+        await this.paymentTerms.assertAssignable(organizationId, createCustomerDto.paymentTermId, manager);
+      }
 
       const customer = manager.create(Customer, {
         ...createCustomerDto,
@@ -232,6 +238,11 @@ export class CustomersService {
       errorKey: 'customers.price_list_not_found',
       field: 'priceListId',
     });
+    // Only a change is checked: a term deactivated since stays on the customers that have it until
+    // someone picks another, as an inactive price list does.
+    if (updateCustomerDto.paymentTermId && updateCustomerDto.paymentTermId !== customer.paymentTermId) {
+      await this.paymentTerms.assertAssignable(organizationId, updateCustomerDto.paymentTermId);
+    }
 
     // Re-validate when either half moves. Changing only the TYPE — correcting an RNC filed as a
     // cédula — has to re-check the value against the new rule, which a guard on `taxId` alone

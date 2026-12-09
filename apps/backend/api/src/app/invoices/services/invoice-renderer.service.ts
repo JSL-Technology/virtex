@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { nextDueDateOf } from '../../shared/statements/open-installments';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as handlebars from 'handlebars';
@@ -181,7 +182,9 @@ export class InvoiceRendererService implements OnModuleDestroy {
       language,
       total: money(Number(invoice.total ?? 0)),
       balance: money(Number(invoice.balance ?? invoice.total ?? 0)),
-      dueDate: invoice.dueDate ? formatLongDate(invoice.dueDate, locale) : null,
+      // The next installment still owed (ARQ-11): what a reminder asks to be paid by. With one
+      // installment it is the document's due date, as before.
+      dueDate: invoice.dueDate ? formatLongDate(nextDueDateOf(invoice), locale) : null,
     };
   }
 
@@ -294,6 +297,22 @@ export class InvoiceRendererService implements OnModuleDestroy {
       currencyCode: invoice.currencyCode,
       issueDate: formatDate(invoice.issueDate, locale, house),
       dueDate: formatDate(invoice.dueDate, locale, house),
+      // The installments the term gave (ARQ-11), printed when there is more than one: a customer
+      // owes each on its own date, and the document is what they pay from.
+      paymentSchedule:
+        (invoice.paymentSchedule?.length ?? 0) > 1
+          ? invoice.paymentSchedule!.map((line) => ({
+              dueDate: formatDate(line.dueDate, locale, house),
+              percentage: trimTrailingZeros(line.percentage),
+              amount: format(line.amount),
+            }))
+          : null,
+      earlyPaymentDiscount: invoice.earlyPaymentDiscount
+        ? {
+            percentage: trimTrailingZeros(invoice.earlyPaymentDiscount.percentage),
+            until: formatDate(invoice.earlyPaymentDiscount.until, locale, house),
+          }
+        : null,
       totals: {
         subtotal: format(invoice.subtotal),
         discount: invoice.discountTotal > 0 ? format(invoice.discountTotal) : null,

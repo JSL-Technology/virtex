@@ -96,14 +96,21 @@
     <section class="form-section">
       <h2 class="form-section__title">{{ 'masters.supplier_form.commercial_terms' | translate }}</h2>
       <div class="form-grid">
+        <!-- One of the company's terms (ARQ-11), not a number of days. -->
         <div class="form-field">
-          <label for="paymentTermDays">{{ 'masters.supplier_form.payment_term_days' | translate }}</label>
-          <input id="paymentTermDays" type="number" min="0" max="365" step="1" formControlName="paymentTermDays" />
-          <small class="field-hint">{{ 'masters.supplier_form.payment_term_days_hint' | translate }}</small>
+          <label for="paymentTermId">{{ 'payment_terms.selector.label' | translate }}</label>
+          <vx-payment-term-select formControlName="paymentTermId" inputId="paymentTermId" describedBy="paymentTermId-hint" />
+          <small class="field-hint" id="paymentTermId-hint">{{ 'payment_terms.selector.help_party' | translate }}</small>
         </div>
+        <!-- From the currency catalogue: the column references it now (ARQ-11), so free text could only fail. -->
         <div class="form-field">
           <label for="currencyCode">{{ 'masters.supplier_form.currency_code' | translate }}</label>
-          <input id="currencyCode" formControlName="currencyCode" maxlength="3" />
+          <select id="currencyCode" formControlName="currencyCode">
+            <option value="">{{ 'masters.supplier_form.currency_company' | translate }}</option>
+            @for (currency of currencies(); track currency.code) {
+              <option [value]="currency.code">{{ currency.code }} — {{ currency.name }}</option>
+            }
+          </select>
         </div>
         <div class="form-field">
           <label for="defaultExpenseAccountId">{{ 'masters.supplier_form.default_expense_account' | translate }}</label>

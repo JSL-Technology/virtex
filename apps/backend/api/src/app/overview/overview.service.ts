@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { openInstallmentsOf, splitOverInstallments } from '../shared/statements/open-installments';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, In, Repository } from 'typeorm';
+import { In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { AuditLog, ActionType } from '../audit/entities/audit-log.entity';
 import { User } from '../users/entities/user.entity/user.entity';
 import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
@@ -197,54 +198,69 @@ export class OverviewService {
     horizon.setDate(horizon.getDate() + days);
 
     const events: OverviewEventDto[] = [];
+    const windowFrom = isoDate(addDays(today, -365));
+    const windowTo = isoDate(horizon);
+    const inWindow = (date: string) => date >= windowFrom && date <= windowTo;
 
     // The same permission the invoice list takes, not the collections one: "this invoice falls due"
     // is the invoice's own due date, and gating it more tightly than the list it came from would
     // hide from a salesperson what they can already read a click away.
     if (hasPermission(permissions, [PERMISSIONS.INVOICES_VIEW])) {
+      // Every installment still owed that falls in the window (ARQ-11), not only the last: an
+      // invoice in two halves has two dates, and the first is the one to chase. A document's
+      // installments lie between its issue date and its due date, so those bound the read.
       const open = await this.invoices.find({
         where: {
           organizationId,
           status: In([InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID]),
-          dueDate: Between(isoDate(addDays(today, -365)), isoDate(horizon)) as never,
+          dueDate: MoreThanOrEqual(isoDate(addDays(today, -365))) as never,
+          issueDate: LessThanOrEqual(isoDate(horizon)) as never,
         },
         order: { dueDate: 'ASC' },
-        take: limit,
       });
       for (const invoice of open) {
-        events.push({
-          id: `invoice:${invoice.id}`,
-          kind: isoDate(invoice.dueDate) < isoDate(today) ? 'RECEIVABLE_OVERDUE' : 'RECEIVABLE_DUE',
-          date: isoDate(invoice.dueDate),
-          reference: invoice.invoiceNumber ?? null,
-          counterparty: invoice.customerName ?? null,
-          amount: Number(invoice.balance),
-          currencyCode: invoice.currencyCode ?? null,
-          route: '/invoices',
+        const parts = splitOverInstallments(Number(invoice.balance), openInstallmentsOf(invoice));
+        parts.forEach((part, index) => {
+          if (!inWindow(part.dueDate)) return;
+          events.push({
+            id: parts.length > 1 ? `invoice:${invoice.id}:${index}` : `invoice:${invoice.id}`,
+            kind: part.dueDate < isoDate(today) ? 'RECEIVABLE_OVERDUE' : 'RECEIVABLE_DUE',
+            date: part.dueDate,
+            reference: invoice.invoiceNumber ?? null,
+            counterparty: invoice.customerName ?? null,
+            amount: part.amount,
+            currencyCode: invoice.currencyCode ?? null,
+            route: '/invoices',
+          });
         });
       }
     }
 
     if (hasPermission(permissions, [PERMISSIONS.ACCOUNTS_PAYABLE_VIEW])) {
+      // As for invoices: every installment still owed in the window (ARQ-11).
       const open = await this.bills.find({
         where: {
           organizationId,
           status: In([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID]),
-          dueDate: Between(isoDate(addDays(today, -365)), isoDate(horizon)) as never,
+          dueDate: MoreThanOrEqual(isoDate(addDays(today, -365))) as never,
+          date: LessThanOrEqual(isoDate(horizon)) as never,
         },
         order: { dueDate: 'ASC' },
-        take: limit,
       });
       for (const bill of open) {
-        events.push({
-          id: `bill:${bill.id}`,
-          kind: isoDate(bill.dueDate) < isoDate(today) ? 'PAYABLE_OVERDUE' : 'PAYABLE_DUE',
-          date: isoDate(bill.dueDate),
-          reference: bill.supplierFiscalNumber ?? null,
-          counterparty: null,
-          amount: Number(bill.balance),
-          currencyCode: null,
-          route: '/accounts-payable',
+        const parts = splitOverInstallments(Number(bill.balance), openInstallmentsOf({ ...bill, issueDate: bill.date }));
+        parts.forEach((part, index) => {
+          if (!inWindow(part.dueDate)) return;
+          events.push({
+            id: parts.length > 1 ? `bill:${bill.id}:${index}` : `bill:${bill.id}`,
+            kind: part.dueDate < isoDate(today) ? 'PAYABLE_OVERDUE' : 'PAYABLE_DUE',
+            date: part.dueDate,
+            reference: bill.supplierFiscalNumber ?? null,
+            counterparty: null,
+            amount: part.amount,
+            currencyCode: null,
+            route: '/accounts-payable',
+          });
         });
       }
     }

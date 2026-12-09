@@ -98,6 +98,7 @@ import {
 } from '../localization/fiscal/tax-determination/tax-determination.types';
 import { Customer } from '../customers/entities/customer.entity';
 import { toIsoDate } from '../common/dates';
+import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import {
   TransitionPreview,
   Precondition,
@@ -201,14 +202,6 @@ export interface InvoicingContext {
   taxIdLabel: string;
   serviceChargeRate: number;
   /**
-   * The tenant's default credit period in days, for a customer with no terms of their own.
-   *
-   * A new invoice used to open with its due date equal to its issue date — "due on receipt" —
-   * whatever terms the business actually sells on, and the ageing report then called the document
-   * overdue the next morning.
-   */
-  defaultPaymentTermDays: number;
-  /**
    * Today in the tenant's own time zone, `YYYY-MM-DD`: the date a new document opens with.
    *
    * The form used to take the BROWSER's date. A browser on UTC — or a person travelling — dated a
@@ -260,6 +253,8 @@ export class InvoicesService {
     private readonly dataSource: DataSource,
     private readonly eventEmitter: EventEmitter2,
     private readonly numberSeries: DocumentNumbering,
+    /** When an invoice falls due: its term, the customer's or the company's (ARQ-11). */
+    private readonly paymentTerms: PaymentTerms,
     private readonly fiscalAdapterFactory: FiscalAdapterFactory,
     private readonly saasService: SaasService,
     private readonly signing: SigningReadinessService,
@@ -809,10 +804,6 @@ export class InvoicesService {
     });
     const customer = await this.customersService.findOne(dto.customerId, organizationId);
 
-    if (new Date(dto.dueDate) < new Date(dto.issueDate)) {
-      throw new BadRequestError('invoices.due_date_cannot_earlier_than_issue');
-    }
-
     const { currencyCode, exchangeRate, baseCurrency } = await this.resolveCurrency(
       organizationId,
       dto.currencyCode,
@@ -928,7 +919,27 @@ export class InvoicesService {
       currencyCode,
     );
 
-    const payment = await this.resolvePaymentMethod(dto, organizationId, manager);
+    // When it falls due (ARQ-11): the term chosen on the invoice, else a due date typed on it, else
+    // the customer's term, else the company's default. The contract refuses a date before the issue
+    // date and a typed date that contradicts the chosen term. The invoice keeps the term, its
+    // schedule and the early-payment discount as they stood today: a term edited later does not
+    // move the dates of a document already sent.
+    const due = await this.paymentTerms.dueScheduleFor(
+      {
+        organizationId,
+        issueDate: toIsoDate(dto.issueDate),
+        // What the customer pays: the total less what they withhold and pay to the tax authority
+        // instead. The installments split that, the figure `balance` starts from.
+        total: computed.netReceivable,
+        currencyCode,
+        paymentTermId: dto.paymentTermId,
+        dueDate: dto.dueDate,
+        partyPaymentTermId: customer.paymentTermId,
+      },
+      manager,
+    );
+
+    const payment = await this.resolvePaymentMethod(dto, due.dueDate, organizationId, manager);
 
     return manager.create(Invoice, {
       organizationId,
@@ -938,7 +949,10 @@ export class InvoicesService {
       customerAddress: customer.address ?? null,
       customerTaxId: customer.taxId ?? null,
       issueDate: dto.issueDate,
-      dueDate: dto.dueDate,
+      dueDate: due.dueDate,
+      paymentTermId: due.paymentTermId,
+      paymentSchedule: due.schedule,
+      earlyPaymentDiscount: due.earlyPaymentDiscount,
       lineItems,
       subtotal: computed.subtotal,
       discountTotal: computed.discountTotal,
@@ -1000,11 +1014,12 @@ export class InvoicesService {
    */
   private async resolvePaymentMethod(
     dto: CreateInvoiceDto,
+    dueDate: string,
     organizationId: string,
     manager: EntityManager,
   ): Promise<{ kind: PaymentMethod; code: string | null }> {
     const code = dto.paymentMethodCode?.trim().toUpperCase();
-    if (!code) return { kind: dto.paymentMethod ?? this.inferPaymentMethod(dto), code: null };
+    if (!code) return { kind: dto.paymentMethod ?? this.inferPaymentMethod(dto.issueDate, dueDate), code: null };
 
     const [method]: Array<{ kind: PaymentMethod }> = await manager.query(
       `SELECT "kind" FROM "payment_methods" WHERE "organization_id" = $1 AND "code" = $2 AND "is_active"`,
@@ -1212,9 +1227,12 @@ export class InvoicesService {
     return Object.values(TaxTreatment).includes(raw) ? raw : TaxTreatment.TAXED;
   }
 
-  /** A document due after its issue date is sold on credit; same-day is a cash sale. */
-  private inferPaymentMethod(dto: CreateInvoiceDto): PaymentMethod {
-    return dto.dueDate > dto.issueDate ? PaymentMethod.CREDIT : PaymentMethod.CASH;
+  /**
+   * A document due after its issue date is sold on credit; same-day is a cash sale. Judged on the
+   * date the term gave (ARQ-11), not on one the request may have left out.
+   */
+  private inferPaymentMethod(issueDate: string, dueDate: string): PaymentMethod {
+    return dueDate > toIsoDate(issueDate) ? PaymentMethod.CREDIT : PaymentMethod.CASH;
   }
 
   // ── Currency ───────────────────────────────────────────────────────────────
@@ -1332,6 +1350,9 @@ export class InvoicesService {
         customerTaxId: rebuilt.customerTaxId,
         issueDate: rebuilt.issueDate,
         dueDate: rebuilt.dueDate,
+        paymentTermId: rebuilt.paymentTermId,
+        paymentSchedule: rebuilt.paymentSchedule,
+        earlyPaymentDiscount: rebuilt.earlyPaymentDiscount,
         lineItems: rebuilt.lineItems,
         subtotal: rebuilt.subtotal,
         discountTotal: rebuilt.discountTotal,
@@ -2293,11 +2314,6 @@ export class InvoicesService {
       taxIdLabel: fiscalIdentifierLabel(countryCode ?? ''),
       /** The legal service charge the market applies, as a fraction. Zero where none applies. */
       serviceChargeRate: market.taxes.serviceChargeRate,
-      /**
-       * The tenant's default credit period, so a new invoice opens with a due date that means
-       * something. It used to open due on the day it was issued, whatever the tenant sells on.
-       */
-      defaultPaymentTermDays: settings?.defaultPaymentTermDays ?? 0,
       today,
     };
   }

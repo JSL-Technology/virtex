@@ -1,3 +1,4 @@
+import { PaymentTermsModule } from '../payment-terms/payment-terms.module';
 import { TaxesModule } from '../taxes/taxes.module';
 import { BillMailHandler } from './inbox/bill-mail.handler';
 import { InventoryModule } from '../inventory/inventory.module';
@@ -47,6 +48,7 @@ import { UploadsModule } from '../common/uploads/uploads.module';
 
 @Module({
   imports: [
+    PaymentTermsModule,
     // The tax engine every purchase is priced by (ARQ-05).
     TaxesModule,
     TypeOrmModule.forFeature([

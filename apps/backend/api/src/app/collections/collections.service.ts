@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { nextDueDateOf } from '../shared/statements/open-installments';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { AiAssistPort } from '../contracts/ai/ai-assist.contract';
@@ -127,7 +128,10 @@ export class CollectionsService {
 
     const items = open.map((invoice): CollectionsWorklistItem => {
       const balanceBase = this.baseAmount(invoice, baseCurrency);
-      const daysOverdue = daysBetween(invoice.dueDate ?? invoice.issueDate, asOfDate);
+      // From the earliest installment still owed (ARQ-11): a 50/50 invoice whose first half is a
+      // month late is a month overdue, not current until the second half falls due.
+      const dueDate = nextDueDateOf(invoice);
+      const daysOverdue = daysBetween(dueDate, asOfDate);
       const odds = snapshot.byInvoice.get(invoice.id) ?? null;
       const past = history.get(invoice.id) ?? emptyHistory();
       const ranking = rankCollection(
@@ -152,7 +156,7 @@ export class CollectionsService {
         addresses: customerAddresses(invoice),
         phone: invoice.customer?.phone || null,
         issueDate: toIsoDate(invoice.issueDate),
-        dueDate: toIsoDate(invoice.dueDate ?? invoice.issueDate),
+        dueDate,
         daysOverdue,
         currencyCode: invoice.currencyCode ?? baseCurrency,
         balance: roundAmount(Number(invoice.balance)),
@@ -278,7 +282,7 @@ export class CollectionsService {
     const { context } = await this.invoices.renderContext(invoice.id, organizationId);
     const summary = this.renderer.emailSummary(context);
     const today = await organizationToday(this.dataSource.manager, organizationId);
-    const daysOverdue = daysBetween(invoice.dueDate ?? invoice.issueDate, today);
+    const daysOverdue = daysBetween(nextDueDateOf(invoice), today);
     const promise = (await this.historyFor(organizationId, [invoice.id], today)).get(invoice.id)?.openPromise ?? null;
     const { value } = await this.ai.compose({
       feature: 'compose',
@@ -430,7 +434,7 @@ export class CollectionsService {
       companyName: context.organization.legalName,
       balance: summary.balance,
       dueDate: summary.dueDate,
-      overdue: daysBetween(invoice.dueDate ?? invoice.issueDate, today) > 0,
+      overdue: daysBetween(nextDueDateOf(invoice), today) > 0,
       message: options.message,
       pdf,
       jobId: options.jobId,

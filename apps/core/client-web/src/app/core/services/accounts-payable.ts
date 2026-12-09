@@ -78,6 +78,10 @@ export interface VendorBill {
   modifiedSupplierFiscalNumber?: string | null;
   date: string;
   dueDate: string;
+  /** The term it was recorded under, its installments and early-payment discount (ARQ-11). */
+  paymentTermId?: string | null;
+  paymentSchedule?: import('@virtex/shared/types').PaymentScheduleLine[] | null;
+  earlyPaymentDiscount?: import('@virtex/shared/types').EarlyPaymentDiscountOffer | null;
   paidAt?: string | null;
   currencyCode: string;
   exchangeRate: number;
@@ -140,7 +144,10 @@ export interface CreateVendorBillDto {
   /** The receiving branch. Omitted: the person's default branch, else the headquarters. */
   branchId?: string;
   date: string;
-  dueDate: string;
+  /** A due date typed by hand; omitted, the payment term decides it (ARQ-11). */
+  dueDate?: string;
+  /** The term chosen on the bill; omitted, the supplier's, else the company default. */
+  paymentTermId?: string;
   lines: CreateVendorBillLineDto[];
   /** Checked against the lines and the tax breakdown, not stored as given. */
   total?: number;

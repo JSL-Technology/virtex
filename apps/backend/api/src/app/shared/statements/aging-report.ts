@@ -1,4 +1,5 @@
 import { roundAmount, sumAmounts } from '../../common/money';
+import { openInstallmentsOf, splitOverInstallments, type ScheduledDocument } from './open-installments';
 
 /**
  * The ageing report, for receivables and payables alike.
@@ -102,6 +103,17 @@ export function addToAgingRow(row: AgingRow, daysOverdue: number, amount: number
     bucket.amount = roundAmount(bucket.amount + amount);
   }
   row.total = roundAmount(row.total + amount);
+}
+
+/**
+ * Adds an open document to a row, installment by installment (ARQ-11): each part of the balance
+ * goes to the rung of its own due date. `amount` is the balance as the report holds it (in the
+ * books' currency); the document supplies the schedule and the balance in its own currency.
+ */
+export function addDocumentToAgingRow(row: AgingRow, document: ScheduledDocument, amount: number, asOfDate: string): void {
+  for (const part of splitOverInstallments(amount, openInstallmentsOf(document))) {
+    addToAgingRow(row, daysPastDue(part.dueDate, asOfDate), part.amount);
+  }
 }
 
 /** The rows largest first, and the totals line summed over them. */

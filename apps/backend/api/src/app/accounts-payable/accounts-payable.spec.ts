@@ -1,4 +1,5 @@
 import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
+import { paymentTermFixture, paymentTermsFor } from '../payment-terms/contracts/payment-terms.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
@@ -165,6 +166,8 @@ describeWithDb('accounts payable', () => {
       new LedgerNarrativeService(new I18nService()),
       inventory as never,
       numberSeriesFor(dataSource),
+      // The real payment terms: a bill's due date follows the supplier's term (ARQ-11).
+      paymentTermsFor(dataSource),
       // The real tax engine: a purchase's tax is checked against the catalogue in force (ARQ-05).
       taxCalculationFor(),
     );
@@ -616,19 +619,56 @@ describeWithDb('accounts payable', () => {
 
       afterEach(async () => {
         await dataSource.query(
-          `UPDATE suppliers SET status = 'ACTIVE', blocked_reason = NULL, payment_term_days = NULL, default_expense_account_id = NULL WHERE id = $1`,
+          `UPDATE suppliers SET status = 'ACTIVE', blocked_reason = NULL, payment_term_id = NULL, default_expense_account_id = NULL WHERE id = $1`,
           [individualVendorId],
         );
       });
 
-      it('dates the bill from the payment terms and books a free line to the default expense account', async () => {
-        await dataSource.query(`UPDATE suppliers SET payment_term_days = 30, default_expense_account_id = $2 WHERE id = $1`, [
+      /** A term of the test company, created through the master's own service (ARQ-11). */
+      const termOf = (code: string, installments: Array<{ percentage: number; dueDays: number }>, earlyPaymentDiscount?: { percentage: number; withinDays: number }) =>
+        paymentTermFixture(dataSource, organizationId, code, installments, earlyPaymentDiscount);
+
+      it("dates the bill from the supplier's term and books a free line to the default expense account", async () => {
+        await dataSource.query(`UPDATE suppliers SET payment_term_id = $2, default_expense_account_id = $3 WHERE id = $1`, [
           individualVendorId,
+          await termOf('QA-NET30', [{ percentage: 100, dueDays: 30 }]),
           account['expense'],
         ]);
         const bill = await plainBill();
         expect(String(bill.dueDate).slice(0, 10)).toBe('2026-03-03');
+        expect(bill.paymentSchedule).toEqual([{ dueDate: '2026-03-03', percentage: 100, amount: 100 }]);
         expect(bill.lines[0].expenseAccountId).toBe(account['expense']);
+      });
+
+      it('splits the bill into the installments of a 50/50 term and snapshots its discount (ARQ-11)', async () => {
+        const term = await termOf('QA-5050', [{ percentage: 50, dueDays: 30 }, { percentage: 50, dueDays: 60 }], { percentage: 2, withinDays: 10 });
+        const bill = await plainBill({ paymentTermId: term } as Partial<CreateVendorBillDto>);
+        expect(bill.paymentTermId).toBe(term);
+        expect(bill.paymentSchedule).toEqual([
+          { dueDate: '2026-03-03', percentage: 50, amount: 50 },
+          { dueDate: '2026-04-02', percentage: 50, amount: 50 },
+        ]);
+        // Due in full on the last installment.
+        expect(String(bill.dueDate).slice(0, 10)).toBe('2026-04-02');
+        expect(bill.earlyPaymentDiscount).toEqual({ percentage: 2, until: '2026-02-11' });
+      });
+
+      it('takes a typed due date over the supplier term, and refuses one that contradicts a chosen term', async () => {
+        await dataSource.query(`UPDATE suppliers SET payment_term_id = $2 WHERE id = $1`, [
+          individualVendorId,
+          await termOf('QA-NET30', [{ percentage: 100, dueDays: 30 }]),
+        ]);
+        const typed = await plainBill({ dueDate: '2026-02-20' } as Partial<CreateVendorBillDto>);
+        expect(typed.paymentTermId).toBeNull();
+        expect(String(typed.dueDate).slice(0, 10)).toBe('2026-02-20');
+
+        const term = await termOf('QA-NET30', [{ percentage: 100, dueDays: 30 }]);
+        await expect(plainBill({ paymentTermId: term, dueDate: '2026-02-20' } as Partial<CreateVendorBillDto>)).rejects.toMatchObject({
+          messageKey: 'payment_terms.due_date_differs_from_term',
+        });
+        await expect(plainBill({ dueDate: '2026-01-15' } as Partial<CreateVendorBillDto>)).rejects.toMatchObject({
+          messageKey: 'payment_terms.due_date_before_issue',
+        });
       });
 
       it('neither bills nor pays a blocked supplier', async () => {
@@ -903,11 +943,12 @@ describeWithDb('accounts payable', () => {
 
   describe('ageing', () => {
     it('buckets what is owed by how overdue it is', async () => {
-      const open = async (dueDate: string, amount: number) => {
+      // A bill cannot fall due before it is issued (ARQ-11): the long-overdue one is an old bill.
+      const open = async (dueDate: string, amount: number, date = '2026-03-01') => {
         const bill = await payables.create(
           {
             vendorId,
-            date: '2026-03-01',
+            date,
             dueDate,
             lines: [
               { product: 'Insumos', quantity: 1, unitPrice: amount, expenseAccountId: account['expense'] },
@@ -920,7 +961,7 @@ describeWithDb('accounts payable', () => {
 
       await open('2026-04-30', 1_000); // not yet due at the cut-off
       await open('2026-04-10', 2_000); // 5 days overdue
-      await open('2026-02-01', 3_000); // 73 days overdue
+      await open('2026-02-01', 3_000, '2026-01-02'); // 73 days overdue
 
       const aging = await payables.aging(organizationId, '2026-04-15');
       const row = aging.rows.find((candidate) => candidate.partyId === vendorId);

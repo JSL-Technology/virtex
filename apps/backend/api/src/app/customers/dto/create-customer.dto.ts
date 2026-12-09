@@ -3,15 +3,14 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
-  IsInt,
   IsISO31661Alpha2,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  ValidateIf,
   Length,
-  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -130,24 +129,17 @@ export class CreateCustomerDto {
   @IsOptional()
   totalBilled?: number;
 
-  /** The terms as they are printed on the document: "Neto 30", "Contado". */
-  @BlankToUndefined()
-  @IsString()
-  @IsOptional()
-  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
-  paymentTerms?: string;
-
   /**
-   * How many days after issue this customer's invoices fall due.
-   *
-   * Null leaves the organization's own default in force; zero means due on receipt, which is a
-   * real answer and not the same as "not set".
+   * The payment term this customer's documents fall due under (ARQ-11): one of the company's terms,
+   * with its installments and early-payment discount. `null` leaves the company's default term in
+   * force. It replaces a free-text description and a number of days that nothing kept consistent:
+   * the text said "Neto 30" while the days said 15, and documents followed whichever field the
+   * screen that made them happened to read.
    */
-  @IsInt()
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(365, { message: 'validation.constraints.max|{"max":365}' })
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
   @IsOptional()
-  paymentTermDays?: number | null;
+  paymentTermId?: string | null;
 
   /**
    * Active or inactive. A customer that documents still name cannot be deleted, and deactivating

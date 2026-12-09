@@ -656,7 +656,6 @@
   "validation.fields.pay_frequency": "Frequência de pagamento",
   "validation.fields.payment_date": "Data de pagamento",
   "validation.fields.payment_method": "Forma de pagamento",
-  "validation.fields.payment_term_days": "Prazo de pagamento (dias)",
   "validation.fields.payment_terms": "Condições de pagamento",
   "validation.fields.period": "Período",
   "validation.fields.period_id": "Período",

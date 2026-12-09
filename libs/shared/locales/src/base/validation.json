@@ -1151,11 +1151,6 @@
     "en": "Payment method",
     "pt": "Forma de pagamento"
   },
-  "validation.fields.payment_term_days": {
-    "es": "Días de crédito",
-    "en": "Payment term (days)",
-    "pt": "Prazo de pagamento (dias)"
-  },
   "validation.fields.payment_terms": {
     "es": "Condiciones de pago",
     "en": "Payment terms",

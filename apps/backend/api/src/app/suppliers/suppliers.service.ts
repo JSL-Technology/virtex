@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { Repository } from 'typeorm';
 import { Supplier, SupplierStatus } from './entities/supplier.entity';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
@@ -28,6 +29,8 @@ export class SuppliersService {
     private readonly saasService: SaasService,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
+    /** The company's payment terms: a supplier may only be given an active one of its own (ARQ-11). */
+    private readonly paymentTerms: PaymentTerms,
   ) {}
 
   /**
@@ -196,7 +199,7 @@ export class SuppliersService {
       ...updateSupplierDto,
       status: updateSupplierDto.status ?? supplier.status,
       blockedReason: updateSupplierDto.blockedReason !== undefined ? updateSupplierDto.blockedReason : supplier.blockedReason,
-    });
+    }, supplier);
     const updatedSupplier = this.supplierRepository.merge(supplier, updateSupplierDto);
     // Reactivating clears the reason: it described a block that no longer exists.
     if (updatedSupplier.status === SupplierStatus.ACTIVE) updatedSupplier.blockedReason = null;
@@ -233,8 +236,19 @@ export class SuppliersService {
   private async assertCommercialTerms(
     manager: EntityManager,
     organizationId: string,
-    dto: Pick<CreateSupplierDto, 'defaultExpenseAccountId' | 'status' | 'blockedReason'>,
+    dto: Pick<CreateSupplierDto, 'defaultExpenseAccountId' | 'status' | 'blockedReason' | 'paymentTermId' | 'currencyCode'>,
+    current: Pick<Supplier, 'paymentTermId' | 'currencyCode'> | null = null,
   ): Promise<void> {
+    // An active term of the company's own (ARQ-11). Only a change is checked: a term deactivated
+    // since stays on the suppliers that have it until someone picks another.
+    if (dto.paymentTermId && dto.paymentTermId !== current?.paymentTermId) {
+      await this.paymentTerms.assertAssignable(organizationId, dto.paymentTermId, manager);
+    }
+    // A currency the product knows (ARQ-11): `FK_suppliers_currency` guarantees it, this names it.
+    if (dto.currencyCode && dto.currencyCode !== current?.currencyCode) {
+      const [currency] = await manager.query(`SELECT 1 FROM "currency" WHERE "code" = $1`, [dto.currencyCode]);
+      if (!currency) throw new NotFoundError('masters.supplier_form.currency_not_found', { code: dto.currencyCode });
+    }
     if (dto.defaultExpenseAccountId) {
       const [account] = await manager.query(
         `SELECT 1 FROM "accounts" WHERE "id" = $1 AND "organization_id" = $2 AND "isPostable"`,

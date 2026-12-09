@@ -61,6 +61,9 @@
   table.totals tr.grand td { border-top: 1.5px solid #111; font-weight: 700; font-size: 13px; padding-top: 6px; }
 
   .notes { margin-top: 12px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 10px; }
+  table.schedule { margin-top: 4px; border-collapse: collapse; }
+  table.schedule th, table.schedule td { padding: 2px 8px; text-align: left; }
+  table.schedule .num { text-align: right; }
   .legal { margin-top: 14px; font-size: 8.5px; color: #555; text-align: center; }
 </style>
 </head>
@@ -174,6 +177,19 @@
       </table>
     </div>
   </div>
+
+  {{#if paymentSchedule}}
+  <div class="notes">
+    <strong>{{t 'invoice.pdf.payment_schedule'}}</strong>
+    <table class="schedule">
+      <tr><th>{{t 'invoice.pdf.installment_due'}}</th><th class="num">%</th><th class="num">{{t 'invoice.pdf.amount'}}</th></tr>
+      {{#each paymentSchedule}}<tr><td>{{this.dueDate}}</td><td class="num">{{this.percentage}}</td><td class="num">{{this.amount}}</td></tr>{{/each}}
+    </table>
+  </div>
+  {{/if}}
+  {{#if earlyPaymentDiscount}}
+  <div class="notes">{{t 'invoice.pdf.early_payment_discount' percentage=earlyPaymentDiscount.percentage until=earlyPaymentDiscount.until}}</div>
+  {{/if}}
 
   {{#if invoice.notes}}
   <div class="notes"><strong>{{t 'invoice.pdf.notes'}}</strong> {{invoice.notes}}</div>

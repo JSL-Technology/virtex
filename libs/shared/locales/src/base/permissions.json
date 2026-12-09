@@ -549,6 +549,11 @@
     "en": "Manufacturing",
     "pt": "Produção"
   },
+  "permissions.groups.payment_terms": {
+    "es": "Condiciones de pago",
+    "en": "Payment terms",
+    "pt": "Condições de pagamento"
+  },
   "permissions.groups.payroll": {
     "es": "Nómina",
     "en": "Payroll",

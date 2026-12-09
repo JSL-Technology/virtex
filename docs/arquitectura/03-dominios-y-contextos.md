@@ -16,7 +16,7 @@ puerta falla.
 | **Platform** | `identidad` | Identity (`auth`, `users`, `roles`), Tenancy (`organizations` y `control-plane`, dueño del esquema `control_plane`), Subscriptions y Licensing (`saas`, `payment`), `geo`, `legal` |
 | | `configuracion` | Audit (`audit`), Marketplace (`extensions`), Workflow (`workflows`, `workflow-engine`), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `projects` |
 | **Finance** | `contabilidad` | Accounting (`accounting`, `journal-entries`, `chart-of-accounts`, `financial-reporting`, `dimensions`; la revaluación cambiaria en `accounting/services/currency-revaluation.service.ts`), Fixed Assets (`fixed-assets`), Group (`consolidation`, `intercompany`) |
-| | `finanzas` | Treasury (`treasury`, `reconciliation`), Budgets (`budgets`) |
+| | `finanzas` | Treasury (`treasury`, `reconciliation`), Budgets (`budgets`), Payment terms (`payment-terms`, ADR-0033) |
 | **Sales** | `ventas` | `invoices`, `sales`, `customers`, `collections`, `price-lists`, `customer-service`, `einvoicing` (motor de transmisión), `compliance` (conjuntos de datos de declaraciones) |
 | **Retail** (vertical) | `ventas` hoy; `retail` en la fase 3 | `pos` hoy; en la fase 3, cajas, sesiones de caja, promociones, perecederos y operación sin conexión |
 | **Procurement** | `compras` | `procurement`, `accounts-payable`, `suppliers` |

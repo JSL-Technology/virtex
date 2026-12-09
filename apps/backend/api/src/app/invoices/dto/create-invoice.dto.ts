@@ -92,8 +92,23 @@ export class CreateInvoiceDto {
   @IsDateString({ strict: true })
   issueDate: string;
 
+  /**
+   * The payment term the invoice is sold under (ARQ-11). Omitted: a `dueDate` typed on it, else
+   * the customer's term, else the company's default. With both, the date must be the one the term
+   * gives.
+   */
+  @IsUUID()
+  @IsOptional()
+  paymentTermId?: string;
+
+  /**
+   * A single due date typed by hand. Optional since ARQ-11: the term decides it. It used to be
+   * required, so every client invented its own fallback — 30 days on a quote, the issue date on an
+   * invoice — and the company's own terms decided nothing.
+   */
   @IsDateString({ strict: true })
-  dueDate: string;
+  @IsOptional()
+  dueDate?: string;
 
   @IsArray()
   @ArrayMinSize(1, { message: 'validation.constraints.array_min_size|{"min":1}' })

@@ -60,11 +60,6 @@
     "en": "Country",
     "pt": "País"
   },
-  "contacts.customer_form.credit_days": {
-    "es": "Días de crédito",
-    "en": "Credit days",
-    "pt": "Dias de crédito"
-  },
   "contacts.customer_form.customer_abroad": {
     "es": "Cliente del exterior",
     "en": "Customer abroad",
@@ -84,11 +79,6 @@
     "es": "Cliente actualizado exitosamente.",
     "en": "Customer updated.",
     "pt": "Cliente atualizado."
-  },
-  "contacts.customer_form.days_added_issue_date_work_out": {
-    "es": "Días que se le suman a la fecha de emisión para calcular el vencimiento. En blanco usa el valor por defecto de la organización; 0 significa al contado.",
-    "en": "Days added to the issue date to work out the due date. Blank uses the organization default; 0 means due on receipt.",
-    "pt": "Dias somados à data de emissão para calcular o vencimento. Em branco usa o valor por omissão da organização; 0 significa a pronto pagamento."
   },
   "contacts.customer_form.decides_what_customer_withholds_when_paying": {
     "es": "Determina qué retiene este cliente al pagarte. Lo asigna la administración tributaria: si no lo sabes, déjalo sin clasificar y no se retendrá nada automáticamente.",
@@ -154,16 +144,6 @@
     "es": "Información principal",
     "en": "Main information",
     "pt": "Informações principais"
-  },
-  "contacts.customer_form.payment_terms": {
-    "es": "Términos de pago",
-    "en": "Payment terms",
-    "pt": "Condições de pagamento"
-  },
-  "contacts.customer_form.payment_terms_placeholder": {
-    "es": "Neto 30",
-    "en": "Net 30",
-    "pt": "Líquido 30"
   },
   "contacts.customer_form.phone": {
     "es": "Teléfono",

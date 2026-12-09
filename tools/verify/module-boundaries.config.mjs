@@ -67,6 +67,9 @@ export const MODULE_OF_FOLDER = {
   treasury: 'finanzas',
   reconciliation: 'finanzas',
   budgets: 'finanzas',
+  // When a document falls due (ARQ-11, ADR-0033). Sales and purchasing ask through
+  // `contracts/payment-terms`, never by importing the service.
+  'payment-terms': 'finanzas',
 
   // ── Ventas / Facturación ──────────────────────────────────────────────────────────────────────
   invoices: 'ventas',

@@ -54,6 +54,11 @@
     "en": "Due date: {{dueDate}}",
     "pt": "Data de vencimento: {{dueDate}}"
   },
+  "invoice.pdf.early_payment_discount": {
+    "es": "Descuento por pronto pago: {{percentage}} % si se paga hasta el {{until}}.",
+    "en": "Early-payment discount: {{percentage}}% if paid by {{until}}.",
+    "pt": "Desconto de pronto pagamento: {{percentage}} % se pago até {{until}}."
+  },
   "invoice.pdf.electronic_title": {
     "es": "{{title}} ELECTRÓNICA",
     "en": "ELECTRONIC {{title}}",
@@ -68,6 +73,11 @@
     "es": "ISR retenido",
     "en": "Income tax withheld",
     "pt": "Imposto de renda retido"
+  },
+  "invoice.pdf.installment_due": {
+    "es": "Vence",
+    "en": "Due",
+    "pt": "Vence"
   },
   "invoice.pdf.internal_number": {
     "es": "Documento interno: {{number}}",
@@ -116,6 +126,11 @@
     "es": "Factura n.º:",
     "en": "Invoice no.:",
     "pt": "Fatura n.º:"
+  },
+  "invoice.pdf.payment_schedule": {
+    "es": "Calendario de pagos",
+    "en": "Payment schedule",
+    "pt": "Calendário de pagamentos"
   },
   "invoice.pdf.price": {
     "es": "Precio",

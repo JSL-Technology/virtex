@@ -15,7 +15,6 @@ import {
   Length,
   IsObject,
   MaxLength,
-  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -108,7 +107,15 @@ export class CreateVendorBillDto {
   @IsDateString({ strict: true })
   date: string;
 
-  /** Omitted: the bill date plus the supplier's payment terms (CMP-17). */
+  /**
+   * The payment term this bill is under (ARQ-11). Omitted: a `dueDate` typed on the bill, else the
+   * supplier's term, else the company's default term. Given with `dueDate`, the two must agree.
+   */
+  @IsUUID()
+  @IsOptional()
+  paymentTermId?: string;
+
+  /** A single due date typed on the bill. Omitted: what the term gives (see `paymentTermId`). */
   @IsDateString({ strict: true })
   @IsOptional()
   dueDate?: string;

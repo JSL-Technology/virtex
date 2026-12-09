@@ -2,4 +2,122 @@
 
 :host {
   @include list.list-page;
+
+  .pt-editor,
+  .pt-review {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    margin-bottom: var(--space-4);
+  }
+
+  .pt-editor__title,
+  .pt-review__title {
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+
+  .pt-review__help,
+  .pt-muted,
+  .pt-field__hint {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+  }
+
+  .pt-muted { display: block; }
+
+  .pt-editor__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-3);
+    align-items: end;
+  }
+
+  .pt-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
+
+    span { font-weight: 500; }
+  }
+
+  .pt-check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+  }
+
+  .pt-installments,
+  .pt-discount {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: var(--space-3);
+    margin: 0;
+
+    legend { font-size: var(--text-sm); font-weight: 600; padding: 0 var(--space-1); }
+  }
+
+  .pt-installments__rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .pt-installment {
+    display: grid;
+    grid-template-columns: 2rem minmax(120px, 1fr) minmax(120px, 1fr) auto;
+    gap: var(--space-2);
+    align-items: end;
+  }
+
+  .pt-installment__number {
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding-bottom: var(--space-2);
+  }
+
+  .pt-installments__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+
+  .pt-total {
+    font-size: var(--text-sm);
+    font-weight: 600;
+
+    &.is-off { color: var(--error-text); }
+  }
+
+  .pt-part { white-space: nowrap; }
+
+  .pt-editor__actions,
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-content: flex-end;
+  }
+
+  .pt-editor__actions { justify-content: flex-start; }
+
+  tr.is-retired td { color: var(--text-secondary); }
+
+  .field-error {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--error-text);
+  }
+
+  @media (max-width: 600px) {
+    .pt-installment { grid-template-columns: 1.5rem 1fr 1fr auto; }
+  }
 }

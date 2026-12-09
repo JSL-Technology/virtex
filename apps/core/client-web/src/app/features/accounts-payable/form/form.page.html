@@ -134,6 +134,12 @@
         </div>
 
         <div class="form-field">
+          <label for="paymentTermId">{{ 'payment_terms.selector.label' | translate }}</label>
+          <vx-payment-term-select formControlName="paymentTermId" inputId="paymentTermId"
+            emptyMeans="party" [partyTermId]="supplierTermId()" />
+        </div>
+
+        <div class="form-field">
           <label for="dueDate">{{ 'accounts_payable.form.due_date' | translate }}@if (confidenceOf('dueDate'); as c) {<span class="ai-badge" [title]="'ai.photo.suggested_hint' | translate">{{ 'ai.photo.suggested_badge' | translate: { confidence: (c | vxPercent) } }}</span>}</label>
           <vx-date-field inputId="dueDate" formControlName="dueDate" />
         </div>

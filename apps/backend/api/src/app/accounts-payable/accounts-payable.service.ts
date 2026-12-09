@@ -46,6 +46,7 @@ import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contra
 import { convert, roundAmount, sumAmounts, toCents, roundToCurrency, sumInCurrency } from '../common/money';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { toIsoDate } from '../common/dates';
+import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { PurchaseTaxResult, TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import { PurchaseTaxPreviewDto } from '../contracts/tax-calculation/purchase-tax-preview.dto';
 import {
@@ -59,7 +60,7 @@ import {
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { supplierInvoiceKey } from './supplier-invoice-key';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
-import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import { addDocumentToAgingRow, agingRowsAndTotals, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 
@@ -126,6 +127,8 @@ export class AccountsPayableService {
     private readonly goodsReceipt: GoodsReceiptPort,
     /** Every document number comes from its series (ARQ-04). */
     private readonly numberSeries: DocumentNumbering,
+    /** When a bill falls due: its term, the supplier's or the company's (ARQ-11). */
+    private readonly paymentTerms: PaymentTerms,
     /** The tax engine and the rates in force a bill's tax is checked against (ARQ-05). */
     private readonly taxes: TaxCalculation,
   ) {}
@@ -196,21 +199,16 @@ export class AccountsPayableService {
       const baseCurrency = settings?.baseCurrency ?? 'USD';
 
       // The supplier's commercial terms (audit 2026-11-07, CMP-17): a blocked supplier is not
-      // billed; its currency, credit days and default expense account fill what the bill omits.
+      // billed; its currency, payment term and default expense account fill what the bill omits.
       const terms = await manager.findOne(Supplier, {
         where: { id: dto.vendorId, organizationId },
-        select: ['id', 'name', 'status', 'blockedReason', 'currencyCode', 'paymentTermDays', 'defaultExpenseAccountId'],
+        select: ['id', 'name', 'status', 'blockedReason', 'currencyCode', 'paymentTermId', 'defaultExpenseAccountId'],
       });
       if (!terms) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
       if (terms.status === SupplierStatus.BLOCKED) {
         throw new ConflictError('accounts_payable.supplier_blocked', { supplier: terms.name, reason: terms.blockedReason ?? '' });
       }
       const currencyCode = (dto.currencyCode ?? terms.currencyCode ?? baseCurrency).toUpperCase();
-      if (!dto.dueDate) {
-        const due = new Date(`${toIsoDate(dto.date)}T00:00:00.000Z`);
-        due.setUTCDate(due.getUTCDate() + (terms.paymentTermDays ?? 0));
-        billFields.dueDate = due.toISOString().slice(0, 10);
-      }
 
       // Line totals are recomputed, never trusted. The client used to supply `total` per line and
       // for the document, and both were stored verbatim — so the books recorded whatever the
@@ -307,6 +305,24 @@ export class AccountsPayableService {
         });
       }
 
+      // When it falls due (ARQ-11): the term on the bill, else a date typed on it, else the
+      // supplier's term, else the company default — the same precedence a sales invoice follows,
+      // through the same contract. The bill keeps the term, the schedule and any early-payment
+      // discount as they were on the day it was recorded. Checked before the duplicate question,
+      // so a person is not asked to confirm a bill that is then refused for its dates.
+      const due = await this.paymentTerms.dueScheduleFor(
+        {
+          organizationId,
+          issueDate: toIsoDate(dto.date),
+          total: expectedTotal,
+          currencyCode,
+          paymentTermId: dto.paymentTermId,
+          dueDate: dto.dueDate,
+          partyPaymentTermId: terms.paymentTermId,
+        },
+        manager,
+      );
+
       const invoiceKey = await this.assertSupplierDocumentUnique(manager, organizationId, supplier, {
         supplierInvoiceNumber: dto.supplierInvoiceNumber,
         supplierFiscalNumber: supplierFiscalNumber ?? dto.supplierFiscalNumber,
@@ -329,6 +345,10 @@ export class AccountsPayableService {
       const bill = manager.create(VendorBill, {
         branchId: await resolveDocumentBranch(manager, organizationId, actorUserId, dto.branchId),
         ...billFields,
+        dueDate: due.dueDate,
+        paymentTermId: due.paymentTermId,
+        paymentSchedule: due.schedule,
+        earlyPaymentDiscount: due.earlyPaymentDiscount,
         supplierFiscalNumber: supplierFiscalNumber ?? dto.supplierFiscalNumber ?? null,
         fiscalAttributes,
         supplierInvoiceNumber: dto.supplierInvoiceNumber?.trim() || null,
@@ -734,6 +754,35 @@ export class AccountsPayableService {
       merged.fiscalAttributes = await this.purchaseAttributes(this.dataSource.manager, organizationId, statedAttributes, {
         required: false,
       });
+    }
+    // A new date, term, due date or supplier is a new schedule (ARQ-11), worked out by the same
+    // contract and with the same precedence as when the bill was recorded. A term the edit leaves
+    // alone stays; a due date typed with no term replaces it.
+    if (
+      changes.date !== undefined ||
+      changes.dueDate !== undefined ||
+      changes.paymentTermId !== undefined ||
+      changes.vendorId !== undefined
+    ) {
+      const paymentTermId =
+        changes.paymentTermId !== undefined ? changes.paymentTermId : changes.dueDate !== undefined ? null : bill.paymentTermId;
+      const supplier = await this.dataSource.manager.findOne(Supplier, {
+        where: { id: merged.vendorId, organizationId },
+        select: ['id', 'paymentTermId'],
+      });
+      const due = await this.paymentTerms.dueScheduleFor({
+        organizationId,
+        issueDate: toIsoDate(merged.date),
+        total: Number(merged.total),
+        currencyCode: merged.currencyCode,
+        paymentTermId,
+        dueDate: changes.dueDate ?? (paymentTermId ? null : bill.paymentTermId ? null : toIsoDate(bill.dueDate)),
+        partyPaymentTermId: supplier?.paymentTermId ?? null,
+      });
+      merged.dueDate = due.dueDate;
+      merged.paymentTermId = due.paymentTermId;
+      merged.paymentSchedule = due.schedule;
+      merged.earlyPaymentDiscount = due.earlyPaymentDiscount;
     }
     merged.branchId = await reassignDocumentBranch(
       this.dataSource.manager,
@@ -1874,15 +1923,14 @@ export class AccountsPayableService {
 
     for (const bill of bills) {
       if (toCents(bill.balance) === 0) continue;
-      const daysOverdue = daysPastDue(toIsoDate(bill.dueDate), asOfDate);
-
       const currency = (bill.currencyCode ?? baseCurrency).toUpperCase();
       const closingRate = currency === baseCurrency ? 1 : closingRates.get(currency);
       if (currency !== baseCurrency && closingRate === undefined) unconvertedDocuments += 1;
       const amount = convert(bill.balance, closingRate ?? (Number(bill.exchangeRate) || 1));
 
       const row = byVendor.get(bill.vendorId) ?? emptyAgingRow(bill.vendorId, bill.vendor?.name ?? bill.vendorId);
-      addToAgingRow(row, daysOverdue, amount);
+      // Each installment in the rung of its own due date (ARQ-11), not the whole balance at the last.
+      addDocumentToAgingRow(row, bill, amount, asOfDate);
       byVendor.set(bill.vendorId, row);
     }
 

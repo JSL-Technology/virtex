@@ -38,7 +38,7 @@ import {
   AccountBalancesService,
   toIsoDate,
 } from '../chart-of-accounts/account-balances.service';
-import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import { addDocumentToAgingRow, agingRowsAndTotals, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
@@ -765,8 +765,6 @@ export class CustomerPaymentsService {
 
     for (const invoice of invoices) {
       if (toCents(invoice.balance) === 0) continue;
-      const daysOverdue = daysPastDue(toIsoDate(invoice.dueDate ?? invoice.issueDate), asOfDate);
-
       const currency = (invoice.currencyCode ?? baseCurrency).toUpperCase();
       const closingRate = currency === baseCurrency ? 1 : closingRates.get(currency);
       if (currency !== baseCurrency && closingRate === undefined) unconvertedDocuments += 1;
@@ -775,7 +773,8 @@ export class CustomerPaymentsService {
       const row =
         byCustomer.get(invoice.customerId) ??
         emptyAgingRow(invoice.customerId, invoice.customer?.companyName ?? invoice.customerName ?? invoice.customerId);
-      addToAgingRow(row, daysOverdue, amount);
+      // Each installment in the rung of its own due date (ARQ-11), not the whole balance at the last.
+      addDocumentToAgingRow(row, invoice, amount, asOfDate);
       byCustomer.set(invoice.customerId, row);
     }
 

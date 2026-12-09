@@ -32,6 +32,13 @@ export const FINANCE_PERMISSIONS = {
   /** Recording calls and promises, and sending reminders to customers. */
   COLLECTIONS_ACT: 'collections:act',
 
+  /**
+   * The payment-terms master (ARQ-11). Picking a term on a document does not need these: the
+   * document forms read the active terms from `payment-terms/options`, open to anyone signed in.
+   */
+  PAYMENT_TERMS_VIEW: 'payment_terms:view',
+  PAYMENT_TERMS_MANAGE: 'payment_terms:manage',
+
   TREASURY_VIEW: 'treasury:view',
   TREASURY_MANAGE_ACCOUNTS: 'treasury:manage_accounts',
   TREASURY_TRANSFER: 'treasury:transfer',

@@ -118,9 +118,35 @@
               </div>
 
               <div class="form-group">
+                <label class="form-label" for="paymentTermId">{{ 'payment_terms.selector.label' | translate }}</label>
+                <vx-payment-term-select formControlName="paymentTermId" inputId="paymentTermId"
+                  emptyMeans="party" [partyTermId]="customerTermId()" />
+              </div>
+
+              <div class="form-group">
                 <label class="form-label" for="dueDate">{{ 'invoices.new.due_date' | translate }}</label>
                 <vx-date-field inputId="dueDate" formControlName="dueDate" />
+                @if (!termInForce()) {
+                  <small class="field-hint">{{ 'payment_terms.selector.manual_date' | translate }}</small>
+                }
               </div>
+
+              <!-- The installments the term gives, on what the customer pays (ARQ-11). -->
+              @if (schedulePreview(); as schedule) {
+                <div class="form-group invoice-schedule" role="group" [attr.aria-label]="'payment_terms.selector.schedule' | translate">
+                  <span class="form-label">{{ 'payment_terms.selector.schedule' | translate }}</span>
+                  @if (schedule.lines.length > 1) {
+                    <ul class="invoice-schedule__lines">
+                      @for (line of schedule.lines; track line.dueDate) {
+                        <li>{{ line.dueDate | vxDate }} · {{ line.percentage }} % · {{ line.amount | vxMoney: invoiceForm.get('currencyCode')?.value }}</li>
+                      }
+                    </ul>
+                  }
+                  @if (schedule.discount; as discount) {
+                    <small class="field-hint">{{ 'payment_terms.selector.discount_offer' | translate: { percentage: discount.percentage, until: (discount.until | vxDate) } }}</small>
+                  }
+                </div>
+              }
 
               <div class="form-group">
                 <label class="form-label" for="currencyCode">{{ 'invoices.new.currency' | translate }} *</label>
