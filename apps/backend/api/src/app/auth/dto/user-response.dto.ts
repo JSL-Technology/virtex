@@ -13,8 +13,9 @@ import type {
   SaasFeatureKey,
   UserStatusValue,
 } from '@virtex/shared/types';
+import { STORED_PICTURES, type ShowsStoredPictures, type StoredPictureSlot } from '../../storage/stored-pictures';
 
-export class OrganizationResponseDto implements OrganizationContract {
+export class OrganizationResponseDto implements OrganizationContract, ShowsStoredPictures {
   @ApiProperty()
   @Expose()
   id: string;
@@ -83,7 +84,7 @@ export class OrganizationResponseDto implements OrganizationContract {
 
   /**
    * What this company's plan includes, for the active company of a session — so the client offers
-   * only the screens the API will serve (IA-01, IA-02). Not on the entity: `PlanFeaturesInterceptor`
+   * only the screens the API will serve (IA-01, IA-02). Not on the entity: `SessionCompositionInterceptor`
    * stamps it at the edge, the way `localeContext` is, so no call site can forget it.
    */
   @ApiPropertyOptional({ type: [String] })
@@ -93,7 +94,7 @@ export class OrganizationResponseDto implements OrganizationContract {
   /**
    * The products this company works under and whether each is in service, so the client offers
    * only what the API will serve (`ProductAccessGuard`). Stamped at the edge by
-   * `PlanFeaturesInterceptor`, from the control plane, like `features`.
+   * `SessionCompositionInterceptor`, from the control plane, like `features`.
    */
   @ApiPropertyOptional()
   @Expose()
@@ -102,7 +103,7 @@ export class OrganizationResponseDto implements OrganizationContract {
   /**
    * Whether the company can be served at all, as the control plane places it, and if not, why:
    * the reason every one of its routes would answer with (`CompanyPlacementGuard`). Stamped at the
-   * edge by `PlanFeaturesInterceptor`, like `products`.
+   * edge by `SessionCompositionInterceptor`, like `products`.
    */
   @ApiPropertyOptional()
   @Expose()
@@ -111,7 +112,7 @@ export class OrganizationResponseDto implements OrganizationContract {
   /**
    * The platform modules its products in service run on: the client offers a module only when it
    * is here (`ProductAccessGuard` decides every request with the same reading). Stamped at the edge
-   * by `PlanFeaturesInterceptor`.
+   * by `SessionCompositionInterceptor`.
    */
   @ApiPropertyOptional({ type: [String] })
   @Expose()
@@ -119,6 +120,11 @@ export class OrganizationResponseDto implements OrganizationContract {
 
   // NOT exposed, deliberately: stripeCustomerId / stripeSubscriptionId. The client has no use
   // for them and they are valuable to an attacker enumerating billing accounts.
+
+  /** Its logo, which storage links when the company is sent (`StoredPictureLinksInterceptor`). */
+  [STORED_PICTURES](): readonly StoredPictureSlot[] {
+    return [{ storageKey: this.logoStorageKey, fallback: null, show: (url) => (this.logoUrl = url) }];
+  }
 
   /** What is sent: everything but the storage key, which is ours and only ever linked. */
   toJSON(): Record<string, unknown> {
@@ -166,7 +172,7 @@ export class RoleResponseDto implements RoleContract {
  * invitation/reset tokens and the entire `security` relation. `ForbiddenUserFields` in the
  * contract enforces that at the type level.
  */
-export class UserResponseDto implements AuthUserContract {
+export class UserResponseDto implements AuthUserContract, ShowsStoredPictures {
   @ApiProperty()
   @Expose()
   id: string;
@@ -302,6 +308,21 @@ export class UserResponseDto implements AuthUserContract {
   @Expose()
   originalUserId?: string | null;
 
+  /**
+   * Their photo — the one they uploaded over the one their identity provider gave — and the logo of
+   * every company they carry, which storage links when the person is sent.
+   */
+  [STORED_PICTURES](): readonly StoredPictureSlot[] {
+    const companies = new Set<OrganizationResponseDto>();
+    for (const company of [this.organization, ...(this.organizations ?? [])]) {
+      if (company instanceof OrganizationResponseDto) companies.add(company);
+    }
+    return [
+      { storageKey: this.avatarStorageKey, fallback: this.avatarUrl, show: (url) => (this.avatarUrl = url) },
+      ...[...companies].flatMap((company) => company[STORED_PICTURES]()),
+    ];
+  }
+
   /** What is sent: everything but the storage key, which is ours and only ever linked. */
   toJSON(): Record<string, unknown> {
     return sentWithout(this, 'avatarStorageKey');
@@ -326,7 +347,7 @@ function isoCountry(value: unknown): string | null {
 
 /**
  * The serialised users in a response, one level deep — what the edge stamps session facts on
- * (`LocaleInterceptor`, `PlanFeaturesInterceptor`).
+ * (`LocaleInterceptor`, `SessionCompositionInterceptor`).
  *
  * One level is enough for every shape the API actually returns — the DTO itself, `{ user }`,
  * and `{ data: User[] }` — and a full deep walk over an arbitrary payload would be a cost paid
@@ -344,24 +365,3 @@ export function serializedUsersIn(body: unknown): UserResponseDto[] {
   return users;
 }
 
-/**
- * The serialised companies in a response: each serialised user's active company and the companies
- * they belong to, and a company serialised on its own (`OrganizationProfileResponseDto` extends the
- * header), at the top or one level down. The same depth as `serializedUsersIn`, for the same reason.
- */
-export function serializedOrganizationsIn(body: unknown): OrganizationResponseDto[] {
-  if (body === null || typeof body !== 'object') return [];
-  const found = new Set<OrganizationResponseDto>();
-  for (const user of serializedUsersIn(body)) {
-    if (user.organization instanceof OrganizationResponseDto) found.add(user.organization);
-    for (const organization of user.organizations ?? []) {
-      if (organization instanceof OrganizationResponseDto) found.add(organization);
-    }
-  }
-  const candidates = body instanceof OrganizationResponseDto ? [body] : Array.isArray(body) ? body : Object.values(body as Record<string, unknown>);
-  for (const value of candidates) {
-    if (value instanceof OrganizationResponseDto) found.add(value);
-    else if (Array.isArray(value)) for (const item of value) if (item instanceof OrganizationResponseDto) found.add(item);
-  }
-  return [...found];
-}

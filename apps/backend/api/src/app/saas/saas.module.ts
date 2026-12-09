@@ -16,6 +16,7 @@ import { MailModule } from '../mail/mail.module';
 import { BillingNotificationsListener } from './listeners/billing-notifications.listener';
 import { User } from '../users/entities/user.entity/user.entity';
 import { EntitlementsPort } from './contracts/entitlements.contract';
+import { PlanFeaturesSessionContributor } from './plan-features.session-contributor';
 
 @Global()
 @Module({
@@ -44,6 +45,8 @@ import { EntitlementsPort } from './contracts/entitlements.contract';
   providers: [SaasService, PlanLimitCheckGuard, UsageMetricRepository,
     BillingNotificationsListener,
     { provide: EntitlementsPort, useExisting: SaasService },
+    // What each company's plan includes, told to the session (ARQ-07).
+    PlanFeaturesSessionContributor,
   ],
   exports: [SaasService, PlanLimitCheckGuard, EntitlementsPort],
 })

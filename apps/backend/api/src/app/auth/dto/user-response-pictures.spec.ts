@@ -3,16 +3,17 @@ import type { ConfigService } from '@nestjs/config';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { lastValueFrom, of } from 'rxjs';
-import { StoredPictureLinksInterceptor } from './stored-picture-links.interceptor';
-import { OrganizationResponseDto, UserResponseDto } from './dto/user-response.dto';
-import { OrganizationProfileResponseDto } from '../organizations/dto/organization-profile-response.dto';
-import { StorageLinks } from '../storage/storage-links';
+import { StoredPictureLinksInterceptor } from '../../storage/stored-picture-links.interceptor';
+import { OrganizationResponseDto, UserResponseDto } from './user-response.dto';
+import { OrganizationProfileResponseDto } from '../../organizations/dto/organization-profile-response.dto';
+import { StorageLinks } from '../../storage/storage-links';
 
 /**
  * Every person's photo and every company's logo in a response is a link made when it is read, from
- * the key the row keeps — and the key itself never leaves the process.
+ * the key the row keeps — and the key itself never leaves the process. Identity's DTOs declare
+ * their pictures (`STORED_PICTURES`); storage links them (ARQ-07).
  */
-describe('StoredPictureLinksInterceptor', () => {
+describe('the pictures a serialised person and company show', () => {
   const NOW = 1_780_000_123_456;
   const USER = '0b8f3c1e-0000-4000-8000-0000000000aa';
   const ORG_A = '2f0c1d9e-0000-4000-8000-000000000001';
