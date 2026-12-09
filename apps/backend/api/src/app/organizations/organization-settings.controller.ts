@@ -5,6 +5,7 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
 import { OrganizationSettingsSectionsService } from './services/organization-settings-sections.service';
+import { InModule } from '../shared/product-scope/product-scope';
 
 export class UpdateSettingsSectionDto {
   /** Default accounts by field name; `null` clears one. Checked against the section's own list. */
@@ -26,6 +27,7 @@ export class UpdateSettingsSectionDto {
  * The organization's settings, by section (QA M-09): accounting, currencies, taxes, closing,
  * intercompany, inventory. Reading them is part of editing the company; so is changing them.
  */
+@InModule('identidad')
 @Controller('organizations/settings')
 export class OrganizationSettingsController {
   constructor(private readonly sections: OrganizationSettingsSectionsService) {}

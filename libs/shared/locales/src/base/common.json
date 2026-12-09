@@ -144,6 +144,16 @@
     "en": "employee",
     "pt": "funcionário"
   },
+  "common.dependents.fixed_asset": {
+    "es": "activos fijos",
+    "en": "fixed assets",
+    "pt": "ativos imobilizados"
+  },
+  "common.dependents.fixed_asset_one": {
+    "es": "activo fijo",
+    "en": "fixed asset",
+    "pt": "ativo imobilizado"
+  },
   "common.dependents.invoice_lines": {
     "es": "líneas de factura",
     "en": "invoice lines",
@@ -349,20 +359,10 @@
     "en": "There is nothing here yet.",
     "pt": "Ainda não há nada aqui."
   },
-  "common.file_too_large": {
-    "en": "That file is too large.",
-    "es": "El archivo es demasiado grande.",
-    "pt": "Esse ficheiro é demasiado grande."
-  },
-  "common.file_type_not_allowed": {
-    "es": "Ese tipo de archivo no está permitido.",
-    "en": "That file type is not allowed.",
-    "pt": "Esse tipo de arquivo não é permitido."
-  },
-  "common.file_type_not_allowed_mimetype": {
-    "es": "Tipo de archivo no permitido ({{mimetype}}).",
-    "en": "File type not allowed ({{mimetype}}).",
-    "pt": "Tipo de arquivo não permitido ({{mimetype}})."
+  "common.file_tab_blocked": {
+    "es": "El navegador no permitió abrir el archivo en una pestaña, así que se descargó.",
+    "en": "The browser did not let the file open in a tab, so it was downloaded instead.",
+    "pt": "O navegador não permitiu abrir o arquivo em uma aba, então ele foi baixado."
   },
   "common.from": {
     "es": "Desde",
@@ -404,10 +404,15 @@
     "en": "Loading",
     "pt": "Carregando"
   },
-  "common.named_file_too_large": {
-    "en": "The file “{{filename}}” is too large.",
-    "es": "El archivo «{{filename}}» es demasiado grande.",
-    "pt": "O ficheiro «{{filename}}» é demasiado grande."
+  "common.name_translations.hint": {
+    "es": "El nombre de arriba es el oficial, en {{language}}: el que leen los libros, las exportaciones y las declaraciones. Estos son para quien lee en otro idioma; vacíos, se muestra el oficial.",
+    "en": "The name above is the official one, in {{language}}: what the books, the exports and the filings read. These are for whoever reads in another language; left empty, the official one is shown.",
+    "pt": "O nome acima é o oficial, em {{language}}: o que os livros, as exportações e as declarações leem. Estes são para quem lê em outro idioma; vazios, aparece o oficial."
+  },
+  "common.name_translations.legend": {
+    "es": "Nombre en otros idiomas",
+    "en": "Name in other languages",
+    "pt": "Nome em outros idiomas"
   },
   "common.next": {
     "es": "Siguiente",
@@ -459,6 +464,11 @@
     "en": "“{{name}}” was deactivated.",
     "pt": "“{{name}}” foi desativado."
   },
+  "common.referenced_record_not_found": {
+    "es": "Uno de los registros indicados no existe o no está disponible en esta empresa.",
+    "en": "One of the referenced records does not exist or is not available in this company.",
+    "pt": "Um dos registros indicados não existe ou não está disponível nesta empresa."
+  },
   "common.refresh": {
     "es": "Actualizar",
     "en": "Refresh",
@@ -488,11 +498,6 @@
     "es": "Guardando…",
     "en": "Saving…",
     "pt": "A guardar…"
-  },
-  "common.single_file_expected": {
-    "es": "Se esperaba un solo archivo",
-    "en": "A single file is expected.",
-    "pt": "É esperado um único arquivo."
   },
   "common.skip_to_content": {
     "es": "Saltar al contenido principal",
@@ -548,10 +553,5 @@
     "es": "Advertencia",
     "en": "Warning",
     "pt": "Aviso"
-  },
-  "common.too_many_files": {
-    "en": "You selected too many files.",
-    "es": "Seleccionaste demasiados archivos.",
-    "pt": "Selecionaste demasiados ficheiros."
   }
 }

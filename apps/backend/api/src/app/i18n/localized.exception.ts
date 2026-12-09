@@ -6,8 +6,10 @@ import {
   HttpStatus,
   InternalServerErrorException,
   NotFoundException,
+  PayloadTooLargeException,
   UnauthorizedException,
   UnprocessableEntityException,
+  UnsupportedMediaTypeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 
@@ -170,6 +172,37 @@ export class UnprocessableEntityError
   }
 }
 
+/**
+ * 413: what was sent is larger than this route takes — one file, the number of files, or the form.
+ *
+ * Its own status rather than a 400 because the request is not malformed and nothing about it is
+ * wrong except its size; the screen says the limit, and a client may check it before sending.
+ */
+export class PayloadTooLargeError extends PayloadTooLargeException implements LocalizedError {
+  declare readonly [LOCALIZED_ERROR]: true;
+  declare readonly messageKey: string;
+  declare readonly params: Record<string, unknown>;
+  declare readonly code: string;
+
+  constructor(messageKey: string, params: Record<string, unknown> = {}, code?: string) {
+    super(messageKey);
+    localize(this, messageKey, params, code);
+  }
+}
+
+/** 415: the body is not in a form this route reads — a JSON body where a file is expected, say. */
+export class UnsupportedMediaTypeError extends UnsupportedMediaTypeException implements LocalizedError {
+  declare readonly [LOCALIZED_ERROR]: true;
+  declare readonly messageKey: string;
+  declare readonly params: Record<string, unknown>;
+  declare readonly code: string;
+
+  constructor(messageKey: string, params: Record<string, unknown> = {}, code?: string) {
+    super(messageKey);
+    localize(this, messageKey, params, code);
+  }
+}
+
 export class ServiceUnavailableError extends ServiceUnavailableException implements LocalizedError {
   declare readonly [LOCALIZED_ERROR]: true;
   declare readonly messageKey: string;
@@ -209,6 +242,25 @@ export class LockedError extends HttpException implements LocalizedError {
 
   constructor(messageKey: string, params: Record<string, unknown> = {}, code?: string) {
     super(messageKey, HttpStatus.LOCKED);
+    localize(this, messageKey, params, code);
+  }
+}
+
+/**
+ * 421 Misdirected Request: the request reached a server that cannot answer for what it names.
+ *
+ * Used when the company a request acts in lives in another cell (ADR-0011). This cell holds none of
+ * its data, so no other answer would be true: a 403 would say the person may not, and a 404 that
+ * the company does not exist. RFC 9110 §15.5.20.
+ */
+export class MisdirectedRequestError extends HttpException implements LocalizedError {
+  declare readonly [LOCALIZED_ERROR]: true;
+  declare readonly messageKey: string;
+  declare readonly params: Record<string, unknown>;
+  declare readonly code: string;
+
+  constructor(messageKey: string, params: Record<string, unknown> = {}, code?: string) {
+    super(messageKey, HttpStatus.MISDIRECTED);
     localize(this, messageKey, params, code);
   }
 }

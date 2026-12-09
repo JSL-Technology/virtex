@@ -1,4 +1,4 @@
-# Virteex
+# Virtex
 
 Además de los ~55 módulos ERP, se consolidaron desde `special-enigma` (sin microservicios ni
 dominios nuevos):
@@ -12,6 +12,14 @@ dominios nuevos):
 
 Detalle y criterios del merge en [docs/MERGE_FROM_SPECIAL_ENIGMA.md](docs/MERGE_FROM_SPECIAL_ENIGMA.md).
 
+## Cómo se escribe código aquí
+
+Las reglas que el repositorio ya no admite, cada una con la puerta de CI que la sostiene y el
+defecto del que salió: [docs/ESTANDAR_DE_INGENIERIA.md](docs/ESTANDAR_DE_INGENIERIA.md). Léelo antes
+de deducir qué es «correcto» a partir del código que ya existe —algunas partes son anteriores a su
+regla, y la regla es la puerta, no el ejemplo. Cómo se añade o se completa un mercado:
+[docs/ARQUITECTURA_MERCADOS.md](docs/ARQUITECTURA_MERCADOS.md).
+
 ## Ejecutar en local
 
 Necesitas Postgres y Redis. Nada más: con `NODE_ENV` sin definir o en `development`, la API genera
@@ -20,9 +28,9 @@ arranca sin `.env` y sin credenciales de terceros.
 
 ```bash
 # 1. Infraestructura (o usa tus propias instancias)
-docker run -d --name virteex-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
-docker run -d --name virteex-redis -p 6379:6379 redis:7
-docker exec virteex-db psql -U postgres -c 'CREATE DATABASE erp'
+docker run -d --name virtex-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
+docker run -d --name virtex-redis -p 6379:6379 redis:7
+docker exec virtex-db psql -U postgres -c 'CREATE DATABASE erp'
 
 # 2. Esquema (obligatorio: la API aborta al arrancar si las tablas no existen)
 npm run migration:run
@@ -78,7 +86,7 @@ Qué queda desactivado sin credenciales, y cómo se nota:
 | Sin configurar | Efecto |
 | --- | --- |
 | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_*` | El alta de pago responde `Este plan no está disponible para contratación en este momento.` en el paso de checkout. Login, sesiones, validación fiscal y el resto del ERP funcionan. |
-| `AWS_*` | Se usa `LocalStorageStrategy`; los adjuntos van al disco local. Solo hacen falta con `STORAGE_DRIVER=s3`, y entonces se exigen también en desarrollo. |
+| `AWS_*`, `STORAGE_*` | Se usa `LocalStorageStrategy`: los archivos van a `tmp/storage` (o `STORAGE_LOCAL_DIR`), fuera de `public/` e ignorado por git, y nada sirve esa carpeta; fotos, logos y adjuntos se ven por enlaces que firma la API (`/storage/objects?key=…&expires=…&signature=…`). `AWS_S3_BUCKET_NAME` y `AWS_REGION` solo hacen falta con `STORAGE_DRIVER=s3`; fuera de desarrollo y pruebas el único driver es `s3` ([docs/DEPLOYMENT.md §4c](docs/DEPLOYMENT.md)). |
 | `RECAPTCHA_V3_SECRET_KEY` | `RECAPTCHA_DISABLED` vale `true` por defecto en desarrollo: el guard se salta y los DTO dejan de exigir `recaptchaToken`. Ponlo a `false` para probar el flujo real. |
 | `MAIL_*` | Los correos transaccionales se encolan igual y el worker reintenta hasta agotar los 5 intentos; el trabajo queda en la cola fallida de BullMQ, no se pierde, y ningún flujo de usuario se rompe por ello. |
 

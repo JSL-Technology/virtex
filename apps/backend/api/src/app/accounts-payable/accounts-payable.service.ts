@@ -1,32 +1,34 @@
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
 import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
-import { VendorBillLine } from './entities/vendor-bill-line.entity';
+import { VendorBillLine, VendorBillLineNature } from './entities/vendor-bill-line.entity';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, IsNull, DataSource, EntityManager, FindOperator } from 'typeorm';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { MatchException, VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { UpdateVendorBillDto } from './dto/update-vendor-bill.dto';
 import { PayVendorBillsDto } from './dto/pay-vendor-bills.dto';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
-import { Supplier } from '../suppliers/entities/supplier.entity';
+import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
 import { WithholdingResolverService } from '../invoices/services/withholding-resolver.service';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { VendorPayment } from './entities/vendor-payment.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { AfterCommitService } from '../shared/after-commit/after-commit.service';
-import type { VendorBillPostedEvent, VendorBillVoidedEvent } from '../inventory/handlers/vendor-bill-inventory.handler';
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
+import type { VendorBillPostedEvent, VendorBillVoidedEvent } from './events/vendor-bill.events';
+import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
+import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
+import { PurchaseOrderStatus } from '../procurement/entities/purchase-order.entity';
 import {
   CreateJournalEntryDto,
   CreateJournalEntryLineDto,
 } from '../journal-entries/dto/create-journal-entry.dto';
 import { WorkflowsService } from '../workflows/workflows.service';
 import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
-import { BudgetControlService } from '../budgets/budget-control.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { resolveAccountByRole } from './payables-accounts';
@@ -39,77 +41,28 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../i18n/localized.exception';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { convert, roundAmount, sumAmounts, toCents } from '../common/money';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { toIsoDate } from '../common/dates';
-import { isValidDominicanTaxId } from '../localization/contracts/tax-id.contract';
-import { checkReceivedNcf } from '../localization/contracts/ncf.contract';
+import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
+import {
+  checkReceivedDocument,
+  fiscalAuthorityOf,
+  marketFor,
+  purchaseAttributesOf,
+  validatePurchaseAttributes,
+  validateTaxId,
+} from '../markets';
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
+import { supplierInvoiceKey } from './supplier-invoice-key';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
+import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 
-export interface AgingBucket {
-  label: string;
-  from: number;
-  to: number | null;
-  amount: number;
-}
-
-export interface AgingRow {
-  partyId: string;
-  partyName: string;
-  current: number;
-  buckets: AgingBucket[];
-  total: number;
-}
-
-/**
- * The ageing ladder, plus the one figure that makes it auditable.
- *
- * ## Why the reconciliation line is here
- *
- * The ageing converted each open document at the rate it was **booked** at, while the control
- * account in the general ledger is restated at the closing rate by the period-end revaluation. So
- * from the first revaluation onwards the two disagreed, by a growing amount, with nothing anywhere
- * that would show it — and reconciling the subledger against its control account is the basic
- * substantiation an auditor asks for.
- *
- * Two changes fix it. The balance in the books' currency is now converted at the rate **as of the
- * reporting date**, which is what the revaluation restates it to; and the report states the control
- * account's own balance beside its own total, so the difference is a number on the page rather than
- * something somebody has to discover.
- */
-export interface AgingReport {
-  asOfDate: string;
-  /** The currency every figure below is in: the books'. */
-  currencyCode: string;
-  rows: AgingRow[];
-  totals: { current: number; buckets: AgingBucket[]; total: number };
-  /** The control account's balance in the general ledger, on the same date. */
-  controlAccountBalance: number;
-  /** `total − controlAccountBalance`. Anything but zero is a subledger that needs investigating. */
-  controlAccountDifference: number;
-  /**
-   * False when the report covers only some branches — a branch was asked for, or the reader is
-   * limited to some. The general ledger has no branch dimension, so the control-account tie-out
-   * only means something for the whole company; a partial report must not present the gap between
-   * one store's documents and the company's ledger as a difference to investigate.
-   */
-  coversWholeCompany: boolean;
-  /** Documents whose currency has no rate on file for the reporting date, and are therefore held at the booked rate. */
-  unconvertedDocuments: number;
-}
-
-/** The standard ageing ladder. Days past due, oldest bucket open-ended. */
 /** Quantities carry six decimals, like the order lines they are matched against. */
 const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
-
-const AGING_BUCKETS: { label: string; from: number; to: number | null }[] = [
-  { label: '1-30', from: 1, to: 30 },
-  { label: '31-60', from: 31, to: 60 },
-  { label: '61-90', from: 61, to: 90 },
-  { label: '90+', from: 91, to: null },
-];
 
 /**
  * Supplier invoices: recording them, approving them, paying them, and ageing what is left.
@@ -148,10 +101,10 @@ export class AccountsPayableService {
     private readonly journalEntriesService: AccountingPostingPort,
     private readonly dataSource: DataSource,
     private readonly eventEmitter: EventEmitter2,
-    private readonly afterCommit: AfterCommitService,
+    private readonly afterCommit: AfterCommit,
     private readonly workflowsService: WorkflowsService,
-    private readonly budgetControlService: BudgetControlService,
-    private readonly exchangeRates: ExchangeRateResolver,
+    private readonly budgetControl: BudgetControlRegistry,
+    private readonly exchangeRates: ExchangeRates,
     /**
      * The general ledger's own view of what is owed, so the ageing can be tied to its control
      * account on the page instead of by somebody exporting both and subtracting.
@@ -164,6 +117,11 @@ export class AccountsPayableService {
     private readonly withholding: WithholdingResolverService,
     /** The ledger's narrative, in the language the books are kept in. */
     private readonly narrative: LedgerNarrativeService,
+    /**
+     * Goods in and out in the bill's own transaction (AP-05): the same port a purchase-order
+     * receipt uses, so stock, average cost and kardex move with the entry or not at all.
+     */
+    private readonly goodsReceipt: GoodsReceiptPort,
   ) {}
 
   /**
@@ -217,7 +175,7 @@ export class AccountsPayableService {
         select: ['id', 'name', 'taxId'],
       });
       if (!supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
-      await this.assertFiscalIdentity(manager, organizationId, dto.ncf, supplier);
+      await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier);
     });
   }
 
@@ -226,22 +184,40 @@ export class AccountsPayableService {
     organizationId: string,
     actorUserId: string | null = null,
   ): Promise<VendorBill> {
-    const { attachmentIds, ...billFields } = dto;
+    const { attachmentIds, allowPossibleDuplicate, ...billFields } = dto;
     return this.dataSource.transaction(async (manager) => {
       const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
       const baseCurrency = settings?.baseCurrency ?? 'USD';
-      const currencyCode = (dto.currencyCode ?? baseCurrency).toUpperCase();
+
+      // The supplier's commercial terms (audit 2026-11-07, CMP-17): a blocked supplier is not
+      // billed; its currency, credit days and default expense account fill what the bill omits.
+      const terms = await manager.findOne(Supplier, {
+        where: { id: dto.vendorId, organizationId },
+        select: ['id', 'name', 'status', 'blockedReason', 'currencyCode', 'paymentTermDays', 'defaultExpenseAccountId'],
+      });
+      if (!terms) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
+      if (terms.status === SupplierStatus.BLOCKED) {
+        throw new ConflictError('accounts_payable.supplier_blocked', { supplier: terms.name, reason: terms.blockedReason ?? '' });
+      }
+      const currencyCode = (dto.currencyCode ?? terms.currencyCode ?? baseCurrency).toUpperCase();
+      if (!dto.dueDate) {
+        const due = new Date(`${toIsoDate(dto.date)}T00:00:00.000Z`);
+        due.setUTCDate(due.getUTCDate() + (terms.paymentTermDays ?? 0));
+        billFields.dueDate = due.toISOString().slice(0, 10);
+      }
 
       // Line totals are recomputed, never trusted. The client used to supply `total` per line and
       // for the document, and both were stored verbatim — so the books recorded whatever the
       // caller said the arithmetic was.
       const lines = dto.lines.map((line) => ({
         ...line,
+        expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : terms.defaultExpenseAccountId ?? undefined),
         total: roundAmount(line.quantity * line.unitPrice),
       }));
       const subtotal = sumAmounts(lines.map((line) => line.total));
 
-      const taxAmount = dto.taxAmount ?? 0;
+      // The tax is computed on the server from the lines' rates (audit 2026-11-07, CMP-02).
+      const taxAmount = await this.resolvePurchaseTax(manager, organizationId, dto, lines, subtotal);
       const exciseAmount = dto.exciseAmount ?? 0;
       const otherTaxes = dto.otherTaxes ?? 0;
       const serviceCharge = dto.serviceCharge ?? 0;
@@ -264,12 +240,19 @@ export class AccountsPayableService {
       if (!supplier) {
         throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
       }
-      const ncf = await this.assertFiscalIdentity(manager, organizationId, dto.ncf, supplier);
+      const supplierFiscalNumber = await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier);
+      // A draft may still be missing an answer the authority wants; a key it never asks for is not.
+      const fiscalAttributes = await this.purchaseAttributes(manager, organizationId, dto.fiscalAttributes, { required: false });
 
       await this.assertPurchaseOrderLinks(manager, organizationId, dto, lines);
 
-      const servicesAmount = dto.servicesAmount ?? subtotal;
-      const goodsAmount = dto.goodsAmount ?? 0;
+      const { goodsAmount, servicesAmount } = await this.resolveBaseSplit(
+        manager,
+        organizationId,
+        dto,
+        lines,
+        subtotal,
+      );
       // Services when the document contains any: every regime that distinguishes the two withholds
       // on services and not on goods, so treating a mixed bill as goods under-withholds.
       const scope: 'SERVICES' | 'GOODS' = servicesAmount > 0 ? 'SERVICES' : 'GOODS';
@@ -295,6 +278,7 @@ export class AccountsPayableService {
                 ? dto.incomeTaxWithheld / subtotal
                 : 0,
           withholdingOverrideReason: dto.withholdingOverrideReason,
+          documentDate: toIsoDate(dto.date),
         },
       );
 
@@ -316,6 +300,15 @@ export class AccountsPayableService {
         });
       }
 
+      const invoiceKey = await this.assertSupplierDocumentUnique(manager, organizationId, supplier, {
+        supplierInvoiceNumber: dto.supplierInvoiceNumber,
+        supplierFiscalNumber: supplierFiscalNumber ?? dto.supplierFiscalNumber,
+        date: dto.date,
+        currencyCode,
+        total: expectedTotal,
+        allowPossibleDuplicate: allowPossibleDuplicate === true,
+      });
+
       // From the document's currency into the books', which is the direction the conversion is
       // actually needed in. The previous code fetched a base→foreign rate and multiplied by it.
       const { amount: totalInBaseCurrency, rate } = await this.exchangeRates.convertAmount(
@@ -329,7 +322,10 @@ export class AccountsPayableService {
       const bill = manager.create(VendorBill, {
         branchId: await resolveDocumentBranch(manager, organizationId, actorUserId, dto.branchId),
         ...billFields,
-        ncf: ncf ?? dto.ncf,
+        supplierFiscalNumber: supplierFiscalNumber ?? dto.supplierFiscalNumber ?? null,
+        fiscalAttributes,
+        supplierInvoiceNumber: dto.supplierInvoiceNumber?.trim() || null,
+        supplierInvoiceKey: invoiceKey,
         organizationId,
         lines,
         total: expectedTotal,
@@ -341,6 +337,7 @@ export class AccountsPayableService {
         goodsAmount,
         servicesAmount,
         taxAmount,
+        taxOverrideReason: dto.taxOverrideReason?.trim() || null,
         taxWithheld,
         incomeTaxWithheld,
         withholdingRegimeCodes: resolved.regimeCodes,
@@ -406,32 +403,61 @@ export class AccountsPayableService {
    * Outside the Dominican Republic the field is not a DGII comprobante and nothing here applies.
    */
   /**
-   * In the Dominican Republic a purchase from a supplier with an RNC is backed by that supplier's
-   * comprobante, or it cannot be reported in the 606 nor its ITBIS deducted (QA R3-A04): a bill
-   * posted without one took the tax as a credit, and the month's 606 then refused to generate with
-   * no way to repair it. An informal supplier (no RNC) is covered by the B11 the company issues.
+   * Where the market's authority numbers the supplier's document, a purchase from a supplier that
+   * authority knows is backed by that document, or it cannot be reported nor its tax deducted (QA
+   * R3-A04): a bill posted without one took the tax as a credit and the return then refused to
+   * generate, with no way to repair it. A supplier the authority does not know is covered by the
+   * document the company issues itself.
    */
-  private async assertNcfPresent(
+  private async assertSupplierDocumentPresent(
     manager: EntityManager,
     organizationId: string,
-    bill: Pick<VendorBill, 'ncf'> & { vendor?: Pick<Supplier, 'name' | 'taxId'> | null },
+    bill: Pick<VendorBill, 'supplierFiscalNumber'> & { vendor?: Pick<Supplier, 'name' | 'taxId'> | null },
   ): Promise<void> {
-    if (bill.ncf?.trim()) return;
+    if (bill.supplierFiscalNumber?.trim()) return;
     const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    if ((organization?.country ?? '').toUpperCase() !== 'DO') return;
-    if (bill.vendor?.taxId && isValidDominicanTaxId(bill.vendor.taxId)) {
-      throw new BadRequestError('accounts_payable.ncf_required_for_supplier_with_rnc', {
+    const country = (organization?.country ?? '').toUpperCase() || null;
+    if (!marketFor(country).purchases.supplierFiscalNumber) return;
+    if (bill.vendor?.taxId && validateTaxId(country ?? '', bill.vendor.taxId)) {
+      throw new BadRequestError('accounts_payable.supplier_document_required_for_registered_supplier', {
         supplier: bill.vendor.name,
+        authority: fiscalAuthorityOf(country),
       });
     }
   }
 
   /**
-   * Record the supplier's NCF on a bill already posted without one — the repair the 606 asks for
-   * (QA R3-A04). Only when the bill has none: a recorded comprobante is corrected by voiding the
-   * bill, not by overwriting what was declared. The same checks as at entry apply.
+   * Answer, on a bill already posted, what this market's authority asks about the purchase — the
+   * repair a purchases return needs when whoever entered the bill was not the person who classifies
+   * it. Every answer the market asks for must be there, because the return reads them all.
+   *
+   * The bill's figures are not editable here: only what the authority asks about the purchase.
    */
-  async recordNcf(billId: string, organizationId: string, ncf: string): Promise<VendorBill> {
+  async recordFiscalAttributes(
+    billId: string,
+    organizationId: string,
+    values: Record<string, unknown>,
+  ): Promise<VendorBill> {
+    return this.dataSource.transaction(async (manager) => {
+      const bill = await manager.findOne(VendorBill, {
+        where: { id: billId, organizationId },
+        lock: { mode: 'pessimistic_write', tables: ['vendor_bills'] },
+      });
+      if (!bill) throw new NotFoundError('accounts_payable.vendor_bill_id_not_found', { id: billId });
+      if ([VendorBillStatus.VOID, VendorBillStatus.REJECTED].includes(bill.status)) {
+        throw new BadRequestError('accounts_payable.purchase_attributes_not_on_closed_bill');
+      }
+      bill.fiscalAttributes = await this.purchaseAttributes(manager, organizationId, values, { required: true });
+      return manager.save(VendorBill, bill);
+    });
+  }
+
+  /**
+   * Record the supplier's fiscal document number on a bill already posted without one — the repair
+   * a purchases return asks for (QA R3-A04). Only when the bill has none: a recorded document is
+   * corrected by voiding the bill, not by overwriting what was declared. The same checks as at entry.
+   */
+  async recordSupplierFiscalNumber(billId: string, organizationId: string, raw: string): Promise<VendorBill> {
     return this.dataSource.transaction(async (manager) => {
       const bill = await manager.findOne(VendorBill, {
         where: { id: billId, organizationId },
@@ -442,64 +468,192 @@ export class AccountsPayableService {
         throw new NotFoundError('accounts_payable.vendor_bill_id_not_found', { id: billId });
       }
       if ([VendorBillStatus.DRAFT, VendorBillStatus.VOID, VendorBillStatus.REJECTED].includes(bill.status)) {
-        throw new BadRequestError('accounts_payable.ncf_record_only_posted_bills');
+        throw new BadRequestError('accounts_payable.supplier_document_record_only_posted_bills');
       }
-      if (bill.ncf?.trim()) {
-        throw new ConflictError('accounts_payable.ncf_already_recorded_on_bill', { ncf: bill.ncf });
+      if (bill.supplierFiscalNumber?.trim()) {
+        throw new ConflictError('accounts_payable.supplier_document_already_recorded_on_bill', { document: bill.supplierFiscalNumber });
       }
-      const normalized = await this.assertFiscalIdentity(manager, organizationId, ncf, bill.vendor, bill.id);
-      bill.ncf = normalized ?? ncf.trim();
+      const normalized = await this.assertFiscalIdentity(manager, organizationId, raw, bill.vendor, bill.id);
+      bill.supplierFiscalNumber = normalized ?? raw.trim();
       return manager.save(VendorBill, bill);
     });
   }
 
+  /**
+   * The consumption tax on a purchase, computed — not taken from the request (audit 2026-11-07,
+   * CMP-02; pattern SP-04).
+   *
+   * A bill of 1,000 with `taxAmount: 900` was accepted and 900 of ITBIS went to the deductible
+   * credit and the 606. Now each line may state its rate, which must be a rate in force on the
+   * bill's date (the national table or the tenant's own catalogue); the tax is the sum of the lines.
+   * The figure the supplier printed may differ by rounding — a cent per line — and is kept, since
+   * it is the legal document. A larger difference needs a reason, recorded on the bill.
+   *
+   * With no rate on any line (a bill captured as totals), the stated tax cannot exceed the subtotal
+   * at the highest rate in force without a reason: that is the ceiling of any honest mix of rates.
+   */
+  private async resolvePurchaseTax(
+    manager: EntityManager,
+    organizationId: string,
+    dto: Pick<CreateVendorBillDto, 'taxAmount' | 'taxOverrideReason' | 'date'> & { lines: CreateVendorBillDto['lines'] },
+    lines: Array<{ total: number; taxRate?: number }>,
+    subtotal: number,
+  ): Promise<number> {
+    const date = toIsoDate(dto.date);
+    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
+    const statutory = await statutoryTaxRatesOn(manager, organization?.country ?? null, date);
+    const own: Array<{ rate: string }> = await manager.query(
+      `SELECT "rate" FROM "taxes"
+        WHERE "organization_id" = $1 AND "type" = 'Porcentaje'
+          AND ("effective_from" IS NULL OR "effective_from" <= $2::date)
+          AND ("effective_to" IS NULL OR "effective_to" >= $2::date)`,
+      [organizationId, date],
+    );
+    const allowed = [...new Set([...(statutory ?? []), ...own.map((row) => Number(row.rate) / 100)])];
+    const isAllowed = (rate: number) => allowed.length === 0 || allowed.some((a) => Math.abs(a - rate) < 1e-9);
+    const reason = dto.taxOverrideReason?.trim();
+    const tolerance = roundAmount(Math.max(1, lines.length) * 0.01);
+
+    const rated = lines.filter((line) => line.taxRate !== undefined && line.taxRate !== null);
+    if (rated.length > 0) {
+      for (const line of rated) {
+        if (!isAllowed(line.taxRate as number)) {
+          throw new BadRequestError('accounts_payable.line_tax_rate_not_in_force', {
+            rate: `${roundAmount((line.taxRate as number) * 100)}%`,
+            date,
+            allowed: allowed.map((a) => `${roundAmount(a * 100)}%`).join(', '),
+          });
+        }
+      }
+      const computed = sumAmounts(rated.map((line) => roundAmount(line.total * (line.taxRate as number))));
+      if (dto.taxAmount === undefined) return computed;
+      if (Math.abs(dto.taxAmount - computed) <= tolerance || reason) return dto.taxAmount;
+      throw new BadRequestError('accounts_payable.tax_amount_differs_from_lines', {
+        stated: dto.taxAmount,
+        computed,
+      });
+    }
+
+    const stated = dto.taxAmount ?? 0;
+    if (stated === 0 || allowed.length === 0 || reason) return stated;
+    const ceiling = roundAmount(subtotal * Math.max(...allowed));
+    if (stated > ceiling + tolerance) {
+      throw new BadRequestError('accounts_payable.tax_amount_exceeds_highest_rate', {
+        stated,
+        ceiling,
+        rate: `${roundAmount(Math.max(...allowed) * 100)}%`,
+      });
+    }
+    return stated;
+  }
+
+  /**
+   * The number on the supplier's document, checked by the rule of the company's own market, and
+   * recorded once.
+   *
+   * The check used to be `if (dominican) { …the DGII's shape… } else { uppercase and strip }`: only
+   * one market's documents were verified, and the message named the NCF to a Mexican or Brazilian
+   * tenant. Each market's rule is its own (`MarketPurchases.receivedDocument`), including the
+   * honest answer «this number has no published shape the product checks».
+   */
   private async assertFiscalIdentity(
     manager: EntityManager,
     organizationId: string,
-    ncf: string | null | undefined,
+    raw: string | null | undefined,
     supplier: Pick<Supplier, 'name' | 'taxId'> & { id?: string } | null | undefined,
     billId: string | null = null,
   ): Promise<string | null> {
-    if (!ncf?.trim()) return null;
+    if (!raw?.trim()) return null;
     const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    if ((organization?.country ?? '').toUpperCase() !== 'DO') return null;
+    const country = (organization?.country ?? '').toUpperCase() || null;
+    const authority = fiscalAuthorityOf(country);
 
-    const checked = checkReceivedNcf(ncf);
-    if (!checked.ok) {
-      throw new BadRequestError(
-        checked.error === 'format' ? 'accounts_payable.ncf_invalid_format' : 'accounts_payable.ncf_unknown_type',
-        { ncf: ncf.trim() },
-      );
-    }
-    if (checked.ncf.requiresSupplierTaxId && (!supplier?.taxId || !isValidDominicanTaxId(supplier.taxId))) {
-      throw new BadRequestError('accounts_payable.ncf_requires_supplier_tax_id', {
-        supplier: supplier?.name ?? '',
-        ncf: checked.ncf.normalized,
+    const checked = checkReceivedDocument(country, raw);
+    if (checked.status === 'invalid') {
+      throw new BadRequestError('accounts_payable.supplier_document_refused', {
+        document: raw.trim(),
+        authority,
+        reason: checked.error ?? 'format',
       });
     }
-    if (supplier?.id) {
+    // A document the authority issues in the supplier's name cannot be filed for a supplier the
+    // company has not identified — and some are self-issued precisely because the counterparty has
+    // no local identifier (a Dominican B13 for a minor expense, a B17 for a payment abroad).
+    if (checked.requiresSupplierTaxId && !(supplier?.taxId && validateTaxId(country ?? '', supplier.taxId))) {
+      throw new BadRequestError('accounts_payable.supplier_document_requires_supplier_tax_id', {
+        supplier: supplier?.name ?? '',
+        document: checked.normalized ?? raw.trim(),
+        authority,
+      });
+    }
+    const normalized = checked.normalized ?? raw.trim();
+
+    // One live bill per (issuer TAX ID, document number) — not per supplier record (audit
+    // 2026-11-07, CMP-03): two supplier records with the same tax id used to let the same document
+    // in twice, and the purchases return reported one purchase twice.
+    // `UQ_vendor_bills_issuer_fiscal_number` enforces the same rule in the database; this check is
+    // what turns it into a readable 409 before the insert.
+    const issuerKey = (supplier?.taxId ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    // Upper-cased here as the database trigger upper-cases the stored key: a market that keeps the
+    // number as printed can hand back mixed case, and a case-sensitive comparison would miss the
+    // duplicate this check exists to find.
+    const documentKey = normalized.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    if (supplier?.id || issuerKey) {
       // Two people saving the same bill at once must not both pass the check: the second waits for
       // the first's transaction, then sees its row.
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-        `vendor-bill-ncf:${organizationId}:${supplier.id}:${checked.ncf.normalized}`,
+        `vendor-bill-document:${organizationId}:${issuerKey || supplier?.id}:${documentKey}`,
       ]);
       const [duplicate] = await manager.query(
-        `SELECT "id" FROM "vendor_bills"
-          WHERE "organization_id" = $1 AND "vendor_id" = $2
-            AND upper(regexp_replace(coalesce("ncf", ''), '[\\s-]', '', 'g')) = $3
-            AND "status" NOT IN ('VOID', 'REJECTED')
-            AND ($4::uuid IS NULL OR "id" <> $4::uuid)
+        `SELECT b."id" FROM "vendor_bills" b
+          WHERE b."organization_id" = $1
+            AND (CASE WHEN $2::text <> '' THEN b."issuer_tax_key" = $2 ELSE b."vendor_id" = $3::uuid END)
+            AND b."supplier_fiscal_key" = $4
+            AND b."status" NOT IN ('VOID', 'REJECTED')
+            AND ($5::uuid IS NULL OR b."id" <> $5::uuid)
           LIMIT 1`,
-        [organizationId, supplier.id, checked.ncf.normalized, billId],
+        [organizationId, issuerKey, supplier?.id ?? null, documentKey, billId],
       );
       if (duplicate) {
-        throw new ConflictError('accounts_payable.ncf_already_recorded', {
-          ncf: checked.ncf.normalized,
-          supplier: supplier.name ?? '',
+        throw new ConflictError('accounts_payable.supplier_document_already_recorded', {
+          document: normalized,
+          supplier: supplier?.name ?? '',
         });
       }
     }
-    return checked.ncf.normalized;
+    // Stored in the market's canonical form where it has one; as typed where the market keeps the
+    // number as printed, because there is no canonical form to store.
+    return checked.status === 'unverified' ? null : normalized;
+  }
+
+  /**
+   * What this market's authority asks about the purchase, checked against the market's own schema
+   * and kept to the keys it asks for (`MarketPurchases.fiscalAttributes`).
+   *
+   * These were three columns of DGII codes on every purchase of every market, and a market that
+   * asks for something else had nowhere to put it.
+   */
+  private async purchaseAttributes(
+    manager: EntityManager,
+    organizationId: string,
+    values: Record<string, unknown> | undefined,
+    { required }: { required: boolean },
+  ): Promise<Record<string, string>> {
+    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
+    const country = (organization?.country ?? '').toUpperCase() || null;
+    const stated = values ?? {};
+    // An answer may still be missing while whoever enters the bill is not the person who classifies
+    // it — that happens at month end, and {@link recordFiscalAttributes} is how it is answered then.
+    // What never waits is a key the market does not ask for: nothing arbitrary reaches the column,
+    // and a field a market stopped asking for stops being accepted.
+    const errors = validatePurchaseAttributes(country, stated).filter((error) => required || error.reason !== 'required');
+    if (errors.length > 0) {
+      throw new BadRequestError('accounts_payable.purchase_attributes_refused', {
+        authority: fiscalAuthorityOf(country),
+        fields: errors.map((error) => error.label).join(', '),
+      });
+    }
+    return purchaseAttributesOf(country, stated);
   }
 
   async update(
@@ -517,11 +671,25 @@ export class AccountsPayableService {
         'accounts_payable.lines_existing_invoice_must_changed_through',
       );
     }
+    // The goods/services split follows the lines, and the withholding was resolved from it when
+    // the bill was recorded; changing one without the other would report a base nothing withheld on.
+    if (dto.goodsAmount !== undefined || dto.servicesAmount !== undefined) {
+      throw new BadRequestError('accounts_payable.base_split_follows_lines');
+    }
     // The branch is not merged as sent: a new one must be a branch the editor may use.
-    const { branchId, ...changes } = dto;
+    const { branchId, allowPossibleDuplicate: _allow, fiscalAttributes: statedAttributes, ...changes } = dto;
     const merged = this.vendorBillRepository.merge(bill, changes);
-    // A corrected NCF (or a different supplier) is checked now, not first at submission.
-    if (changes.ncf !== undefined || changes.vendorId !== undefined) {
+    if (changes.supplierInvoiceNumber !== undefined || changes.vendorId !== undefined) {
+      merged.supplierInvoiceNumber = merged.supplierInvoiceNumber?.trim() || null;
+      merged.supplierInvoiceKey = await this.assertSupplierDocumentUnique(
+        this.dataSource.manager,
+        organizationId,
+        { id: merged.vendorId, name: null },
+        { supplierInvoiceNumber: merged.supplierInvoiceNumber, supplierFiscalNumber: merged.supplierFiscalNumber, billId: bill.id },
+      );
+    }
+    // A corrected document number (or a different supplier) is checked now, not at submission.
+    if (changes.supplierFiscalNumber !== undefined || changes.vendorId !== undefined) {
       const supplier = await this.dataSource.manager.findOne(Supplier, {
         where: { id: merged.vendorId, organizationId },
         select: ['id', 'name', 'taxId'],
@@ -529,7 +697,14 @@ export class AccountsPayableService {
       if (!supplier) {
         throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: merged.vendorId });
       }
-      merged.ncf = (await this.assertFiscalIdentity(this.dataSource.manager, organizationId, merged.ncf, supplier, bill.id)) ?? merged.ncf;
+      merged.supplierFiscalNumber =
+        (await this.assertFiscalIdentity(this.dataSource.manager, organizationId, merged.supplierFiscalNumber, supplier, bill.id)) ??
+        merged.supplierFiscalNumber;
+    }
+    if (statedAttributes !== undefined) {
+      merged.fiscalAttributes = await this.purchaseAttributes(this.dataSource.manager, organizationId, statedAttributes, {
+        required: false,
+      });
     }
     merged.branchId = await reassignDocumentBranch(
       this.dataSource.manager,
@@ -568,23 +743,32 @@ export class AccountsPayableService {
         );
       }
       // Again here: a draft's supplier and NCF can both change after it was created.
-      await this.assertFiscalIdentity(manager, organizationId, bill.ncf, bill.vendor, bill.id);
-      await this.assertNcfPresent(manager, organizationId, bill);
+      await this.assertFiscalIdentity(manager, organizationId, bill.supplierFiscalNumber, bill.vendor, bill.id);
+      await this.assertSupplierDocumentPresent(manager, organizationId, bill);
+
+      // Three-way match (audit 2026-11-07, CMP-01): a bill that charges for goods not received, or
+      // at a price outside the order's tolerance, is HELD — not posted, not payable — instead of
+      // booked with no exception. Stock it would bring in has not arrived; a price nobody agreed
+      // is not owed. Release is someone else's decision, recorded with its reason.
+      if (!bill.matchReleasedAt) {
+        const exceptions = await this.threeWayMatchExceptions(manager, organizationId, bill);
+        if (exceptions.length > 0) {
+          bill.status = VendorBillStatus.ON_HOLD;
+          bill.matchExceptions = exceptions;
+          bill.matchHeldBy = actorUserId;
+          return manager.save(bill);
+        }
+      }
 
       for (const line of bill.lines) {
         if (!line.expenseAccountId) continue;
-        const budgetCheck = await this.budgetControlService.checkBudget(
+        // In this transaction, so a concurrent posting cannot slip between the check and the bill.
+        await this.budgetControl.enforce(
+          manager,
           organizationId,
-          line.expenseAccountId,
-          line.total,
-          new Date(`${toIsoDate(bill.date)}T00:00:00.000Z`),
+          { accountId: line.expenseAccountId, amount: line.total, date: toIsoDate(bill.date) },
+          { refusalKey: 'accounts_payable.budget_control_failed_message', source: 'vendor_bill', actorUserId },
         );
-        if (budgetCheck.isExceeded) {
-          throw new ForbiddenError('accounts_payable.budget_control_failed_message', {
-            detail: budgetCheck.messageKey,
-            ...(budgetCheck.messageParams ?? {}),
-          });
-        }
       }
 
       const approvalRequest = await this.workflowsService.startApprovalProcess(
@@ -654,26 +838,30 @@ export class AccountsPayableService {
     }
 
     const lines: CreateJournalEntryLineDto[] = [];
-    const debit = (accountId: string, amount: number, description: string) => {
+    const debit = (accountId: string, amount: number, description: LedgerText | string) => {
       if (toCents(amount) === 0) return;
       lines.push({
         accountId,
         debit: amount,
         credit: 0,
-        description,
+        ...described(description),
         valuations: [{ ledgerId: ledger.id, debit: amount, credit: 0 }],
       });
     };
-    const credit = (accountId: string, amount: number, description: string) => {
+    const credit = (accountId: string, amount: number, description: LedgerText | string) => {
       if (toCents(amount) === 0) return;
       lines.push({
         accountId,
         debit: 0,
         credit: amount,
-        description,
+        ...described(description),
         valuations: [{ ledgerId: ledger.id, debit: 0, credit: amount }],
       });
     };
+    /** A difference that can go either way: a debit when positive, a credit when negative. */
+    const signed = (accountId: string, amount: number, description: LedgerText | string) =>
+      amount >= 0 ? debit(accountId, amount, description) : credit(accountId, -amount, description);
+    const rate = Number(bill.exchangeRate) > 0 ? Number(bill.exchangeRate) : 1;
 
     //  El relato del asiento en el idioma de los libros del inquilino. Eran literales castellanos,
     //  de modo que un inquilino que compra y factura en inglés leía su propio mayor en castellano.
@@ -691,7 +879,7 @@ export class AccountsPayableService {
         key: 'ledger.purchase.bill',
         // Without an NCF the bill has no number of its own; it was described by eight characters of
         // its database id. The supplier and the date say which bill it is.
-        params: { number: bill.ncf ?? `${bill.vendor?.name ?? ''} ${toIsoDate(bill.date)}`.trim() },
+        params: { number: bill.supplierFiscalNumber ?? `${bill.vendor?.name ?? ''} ${toIsoDate(bill.date)}`.trim() },
       },
     });
 
@@ -714,13 +902,44 @@ export class AccountsPayableService {
         // itself brings in, and any difference between the billed and the agreed price) debits
         // inventory. Without this, receiving and then billing the same goods counted them twice.
         const matched = await this.matchAgainstReceipts(manager, bill.organizationId, line, bill.exchangeRate);
+        // The part matched against a receipt clears GRNI at the value it was RECEIVED at — all of
+        // it, whatever the invoice says. It used to be capped at the line total, so an invoice
+        // cheaper than the order left a residue in GRNI that nothing would ever clear.
+        const billedMatched = roundAmount(Number(line.unitPrice) * matched.grniQuantity);
         if (matched.grniAmount > 0) {
           if (!settings.defaultGoodsReceivedNotInvoicedAccountId) {
             throw new BadRequestError('accounts_payable.grni_account_not_configured');
           }
           debit(settings.defaultGoodsReceivedNotInvoicedAccountId, matched.grniAmount, goodsLine);
         }
-        debit(settings.defaultInventoryId, roundAmount(line.total - matched.grniAmount), goodsLine);
+        // What the bill itself brings in, at the bill's price; stock moves for it below.
+        debit(settings.defaultInventoryId, roundAmount(line.total - billedMatched), goodsLine);
+
+        // The invoice priced the received goods differently from the order (AP-05). The share of
+        // those goods still on the shelf takes the difference into its average cost, and so into
+        // inventory; the share already sold went out at the old cost, so its part is cost of
+        // sales. Booking all of it to inventory, as before, left the account describing a value
+        // the kardex never held.
+        const priceDifference = roundAmount(billedMatched - matched.grniAmount);
+        if (toCents(priceDifference) !== 0) {
+          const { absorbed, units } = await this.goodsReceipt.absorbReceivedCostDifference(manager, organizationId, {
+            productId: line.productId,
+            quantity: matched.grniQuantity,
+            amount: roundAmount(priceDifference * rate),
+          });
+          const toInventory = roundAmount(absorbed / rate);
+          const toCostOfSales = roundAmount(priceDifference - toInventory);
+          line.receivedCostAbsorbed = absorbed;
+          line.receivedCostUnits = units;
+          await manager.update(VendorBillLine, { id: line.id }, { receivedCostAbsorbed: absorbed, receivedCostUnits: units });
+          signed(settings.defaultInventoryId, toInventory, goodsLine);
+          if (toCents(toCostOfSales) !== 0) {
+            if (!settings.defaultCostOfGoodsSoldId) {
+              throw new BadRequestError('accounts_payable.cost_of_sales_account_not_configured');
+            }
+            signed(settings.defaultCostOfGoodsSoldId, toCostOfSales, goodsLine);
+          }
+        }
       } else {
         if (!line.expenseAccountId) {
           throw new BadRequestError(
@@ -798,7 +1017,7 @@ export class AccountsPayableService {
       manager,
       {
         date: toIsoDate(bill.date),
-        description: words.entry,
+        ...described(words.entry),
         journalId: purchaseJournal.id,
         lines,
         currencyCode: bill.currencyCode,
@@ -808,26 +1027,43 @@ export class AccountsPayableService {
       { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-bill-approved' },
     );
 
-    // Goods received. The ledger debited the inventory account above; the subledger has to move
-    // with it or the two describe different warehouses. Nothing did this before — approval only
-    // touched the ledger — while `voidBill` *increased* stock on annulment, so annulling a purchase
-    // created inventory that had never arrived and the two sides drifted in opposite directions.
-    //
-    // The right long-term home for this is a goods receipt in Procurement, matched three ways
-    // against the purchase order and the invoice. Until that exists, the `vendor.bill.posted` event
-    // (emitted after commit via AfterCommitService) carries the lines and `VendorBillInventoryHandler`
-    // in InventoryModule applies the stock movement. The movement is no longer atomic with the
-    // accounting entry — an accepted trade-off while the modules remain decoupled.
-    // Only what the bill itself brings in moves stock: the part matched against a receipt is
-    // already on the shelf.
+    // Goods received, in THIS transaction (AP-05). The ledger debited the inventory account above;
+    // the stock has to move with it or the two describe different warehouses. It used to move
+    // after commit, from an event handler whose failure was a log line — leaving an entry with no
+    // stock behind it. Only what the bill itself brings in moves: the part matched against a
+    // receipt is already on the shelf.
+    const reference = bill.supplierInvoiceNumber ?? bill.supplierFiscalNumber ?? bill.id.slice(0, 8);
     const billLinesForInventory = bill.lines
       .map((line) => ({
         productId: line.productId,
-        quantity: roundAmount(line.quantity - (line.grniQuantity ?? 0)),
-        unitCost: roundAmount(Number(line.unitPrice) * (Number(bill.exchangeRate) || 1)),
-        reference: bill.ncf ?? bill.id.slice(0, 8),
+        quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
+        unitCost: roundAmount(Number(line.unitPrice) * rate),
+        reference,
       }))
-      .filter((line) => line.quantity > 0);
+      .filter((line) => line.productId && line.quantity > 0);
+    if (billLinesForInventory.length) {
+      const receipt = await this.goodsReceipt.receiveGoods(
+        manager,
+        organizationId,
+        {
+          reference,
+          sourceType: 'vendor_bill',
+          sourceId: bill.id,
+          date: toIsoDate(bill.date),
+          // The bill's own entry values the goods; the receipt must not book them a second time.
+          post: false,
+          place: { branchId: bill.branchId ?? null },
+          lines: billLinesForInventory.map((line) => ({
+            productId: line.productId as string,
+            quantity: line.quantity,
+            unitCost: line.unitCost,
+            description: reference,
+          })),
+        },
+        actorUserId,
+      );
+      bill.receiptWarehouseId = receipt.warehouseId;
+    }
 
     bill.status = VendorBillStatus.OPEN;
     bill.balance = payable;
@@ -844,10 +1080,11 @@ export class AccountsPayableService {
       branchId: bill.branchId,
       lines: billLinesForInventory,
     };
+    // The business fact, for whoever reacts to it (the workflow engine). Stock does not hang on it.
     await this.afterCommit.runAfterCommit(
       manager,
-      `inventory-stock-receipt:${bill.id}`,
-      () => Promise.resolve(this.eventEmitter.emit('vendor.bill.posted', postedPayload)),
+      `vendor-bill-posted:${bill.id}`,
+      () => Promise.resolve(this.eventEmitter.emit(BUSINESS_EVENTS.VENDOR_BILL_POSTED, postedPayload)),
     );
     return saved;
   }
@@ -857,6 +1094,134 @@ export class AccountsPayableService {
    * product of each line the product that was ordered. Lines naming an order line pick up the order
    * when the header did not name it.
    */
+  /**
+   * One live bill per supplier document (AP-03), in every country.
+   *
+   * With the supplier's number: no other live bill of the same supplier may carry it (compared
+   * through `supplierInvoiceKey`, so "FAC-0123" and "fac 123" are the same document). The unique
+   * index `UQ_vendor_bills_supplier_invoice` is the backstop; this answers first with a message.
+   *
+   * With neither that number nor an NCF there is nothing that identifies the document, so a live
+   * bill of the same supplier, date, currency and total is taken for the same one — the double
+   * click, the second person entering the same paper — unless the person confirms it is not.
+   *
+   * Returns the key to store.
+   */
+  private async assertSupplierDocumentUnique(
+    manager: EntityManager,
+    organizationId: string,
+    supplier: { id: string; name?: string | null },
+    document: {
+      supplierInvoiceNumber?: string | null;
+      supplierFiscalNumber?: string | null;
+      date?: string;
+      currencyCode?: string;
+      total?: number;
+      allowPossibleDuplicate?: boolean;
+      billId?: string | null;
+    },
+  ): Promise<string | null> {
+    const key = supplierInvoiceKey(document.supplierInvoiceNumber);
+    const billId = document.billId ?? null;
+    if (key) {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `vendor-bill-number:${organizationId}:${supplier.id}:${key}`,
+      ]);
+      const [duplicate] = await manager.query(
+        `SELECT "id" FROM "vendor_bills"
+          WHERE "organization_id" = $1 AND "vendor_id" = $2 AND "supplier_invoice_key" = $3
+            AND "status" NOT IN ('VOID', 'REJECTED')
+            AND ($4::uuid IS NULL OR "id" <> $4::uuid)
+          LIMIT 1`,
+        [organizationId, supplier.id, key, billId],
+      );
+      if (duplicate) {
+        throw new ConflictError('accounts_payable.supplier_invoice_already_recorded', {
+          number: document.supplierInvoiceNumber?.trim() ?? '',
+          supplier: supplier.name ?? '',
+          id: duplicate.id,
+        });
+      }
+      return key;
+    }
+
+    if (document.supplierFiscalNumber?.trim() || document.allowPossibleDuplicate || document.total === undefined) return null;
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `vendor-bill-unnumbered:${organizationId}:${supplier.id}:${document.date}:${document.currencyCode}:${toCents(document.total)}`,
+    ]);
+    const [probable] = await manager.query(
+      `SELECT "id" FROM "vendor_bills"
+        WHERE "organization_id" = $1 AND "vendor_id" = $2 AND "date" = $3::date
+          AND "currency_code" = $4 AND "total" = $5::numeric
+          AND "status" NOT IN ('VOID', 'REJECTED')
+        LIMIT 1`,
+      [organizationId, supplier.id, document.date, document.currencyCode, document.total],
+    );
+    if (probable) {
+      throw new ConflictError('accounts_payable.possible_duplicate_bill', {
+        supplier: supplier.name ?? '',
+        date: document.date ?? '',
+        total: document.total,
+        id: probable.id,
+      });
+    }
+    return null;
+  }
+
+  /**
+   * The goods and services bases of a bill, which the 606 reports apart and the withholding
+   * regimes treat apart (AP-02).
+   *
+   * Each line is classified — stated on the line, else its catalogue product's kind, else a
+   * service (a free expense line is rent, fees, utilities far more often than merchandise, and
+   * under-withholding is the error a withholding agent answers for) — and the nature is stored on
+   * it. A split stated for the whole document is still accepted, from an integration that knows
+   * better, but it has to add up to the subtotal.
+   */
+  private async resolveBaseSplit(
+    manager: EntityManager,
+    organizationId: string,
+    dto: CreateVendorBillDto,
+    lines: Array<{ productId?: string; nature?: VendorBillLineNature; total: number }>,
+    subtotal: number,
+  ): Promise<{ goodsAmount: number; servicesAmount: number }> {
+    const productIds = [...new Set(lines.map((line) => line.productId).filter((id): id is string => !!id))];
+    const kinds = new Map<string, string>();
+    if (productIds.length) {
+      const rows: Array<{ id: string; kind: string }> = await manager.query(
+        `SELECT id, kind FROM products WHERE organization_id = $1 AND id = ANY($2::uuid[])`,
+        [organizationId, productIds],
+      );
+      for (const row of rows) kinds.set(row.id, row.kind);
+      if (kinds.size !== productIds.length) {
+        throw new BadRequestError('common.referenced_record_not_found');
+      }
+    }
+    for (const line of lines) {
+      line.nature ??= line.productId
+        ? kinds.get(line.productId) === 'SERVICE'
+          ? VendorBillLineNature.SERVICES
+          : VendorBillLineNature.GOODS
+        : VendorBillLineNature.SERVICES;
+    }
+    const fromLines = {
+      goodsAmount: sumAmounts(lines.filter((l) => l.nature === VendorBillLineNature.GOODS).map((l) => l.total)),
+      servicesAmount: sumAmounts(lines.filter((l) => l.nature === VendorBillLineNature.SERVICES).map((l) => l.total)),
+    };
+    if (dto.goodsAmount === undefined && dto.servicesAmount === undefined) return fromLines;
+
+    const goodsAmount = dto.goodsAmount ?? roundAmount(subtotal - (dto.servicesAmount as number));
+    const servicesAmount = dto.servicesAmount ?? roundAmount(subtotal - (dto.goodsAmount as number));
+    if (goodsAmount < 0 || servicesAmount < 0 || toCents(goodsAmount) + toCents(servicesAmount) !== toCents(subtotal)) {
+      throw new BadRequestError('accounts_payable.base_split_does_not_add_up', {
+        goods: goodsAmount,
+        services: servicesAmount,
+        subtotal,
+      });
+    }
+    return { goodsAmount, servicesAmount };
+  }
+
   private async assertPurchaseOrderLinks(
     manager: EntityManager,
     organizationId: string,
@@ -880,6 +1245,7 @@ export class AccountsPayableService {
     const orderId = [...orderIds][0];
     const order = await manager.findOne(PurchaseOrder, { where: { id: orderId, organizationId } });
     if (!order) throw new BadRequestError('accounts_payable.purchase_order_not_found');
+    assertOrderBillable(order);
     if (order.supplierId !== dto.vendorId) {
       throw new BadRequestError('accounts_payable.purchase_order_supplier_mismatch', { order: order.number });
     }
@@ -900,6 +1266,95 @@ export class AccountsPayableService {
   }
 
   /**
+   * The discrepancies between a bill's purchase-order lines and what was received and agreed.
+   *
+   * QUANTITY: the line bills more than was received and not yet billed. PRICE: its unit price, in
+   * the bill's currency, departs from the order's by more than `apMatchPriceToleranceBps`. Read
+   * only — nothing is advanced here; posting does that, under its own locks.
+   */
+  private async threeWayMatchExceptions(
+    manager: EntityManager,
+    organizationId: string,
+    bill: VendorBill,
+  ): Promise<MatchException[]> {
+    const linked = (bill.lines ?? []).filter((line) => line.purchaseOrderLineId);
+    if (linked.length === 0) return [];
+    const settings = await manager.findOne(OrganizationSettings, {
+      where: { organizationId },
+      select: ['organizationId', 'apMatchPriceToleranceBps'],
+    });
+    const tolerance = Math.max(0, settings?.apMatchPriceToleranceBps ?? 200) / 10_000;
+    const billRate = Number(bill.exchangeRate) > 0 ? Number(bill.exchangeRate) : 1;
+    const exceptions: MatchException[] = [];
+    for (const line of linked) {
+      const orderLine = await manager
+        .createQueryBuilder(PurchaseOrderLine, 'line')
+        .innerJoinAndSelect('line.order', 'order')
+        .where('line.id = :id', { id: line.purchaseOrderLineId })
+        .andWhere('order.organizationId = :organizationId', { organizationId })
+        .setLock('pessimistic_read', undefined, ['line'])
+        .getOne();
+      if (!orderLine) continue;
+      const receivedNotBilled = Math.max(roundQuantity(orderLine.receivedQuantity - orderLine.billedQuantity), 0);
+      if (Number(line.quantity) - receivedNotBilled > 0.000001) {
+        exceptions.push({
+          kind: 'QUANTITY',
+          purchaseOrderLineId: orderLine.id,
+          description: orderLine.description,
+          billed: Number(line.quantity),
+          expected: receivedNotBilled,
+        });
+      }
+      const orderRate = Number(orderLine.order?.exchangeRate) > 0 ? Number(orderLine.order.exchangeRate) : 1;
+      const agreed = roundAmount((Number(orderLine.unitPrice) * orderRate) / billRate);
+      if (agreed > 0 && Math.abs(Number(line.unitPrice) - agreed) / agreed > tolerance + 1e-9) {
+        exceptions.push({
+          kind: 'PRICE',
+          purchaseOrderLineId: orderLine.id,
+          description: orderLine.description,
+          billed: Number(line.unitPrice),
+          expected: agreed,
+        });
+      }
+    }
+    return exceptions;
+  }
+
+  /**
+   * Release a bill the three-way match held, and submit it (CMP-01).
+   *
+   * Someone other than the person who submitted it decides, and says why — a partial shipment
+   * invoiced in advance by agreement, a price change accepted by purchasing. The decision and its
+   * reason stay on the bill; the bill then goes through approval as if it had matched.
+   */
+  async releaseMatchHold(
+    billId: string,
+    organizationId: string,
+    actorUserId: string,
+    reason: string,
+  ): Promise<VendorBill> {
+    const submitter = await this.dataSource.transaction(async (manager) => {
+      // The row alone: `FOR UPDATE` cannot be applied to the outer joins its relations produce.
+      await manager.query(`SELECT 1 FROM "vendor_bills" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [billId, organizationId]);
+      const bill = await manager.findOne(VendorBill, { where: { id: billId, organizationId } });
+      if (!bill) throw new NotFoundError('accounts_payable.vendor_bill_id_not_found', { id: billId });
+      if (bill.status !== VendorBillStatus.ON_HOLD) {
+        throw new ConflictError('accounts_payable.bill_not_on_match_hold');
+      }
+      if (bill.matchHeldBy && bill.matchHeldBy === actorUserId) {
+        throw new ForbiddenError('accounts_payable.match_hold_release_requires_another_person');
+      }
+      bill.matchReleasedBy = actorUserId;
+      bill.matchReleasedAt = new Date();
+      bill.matchReleaseReason = reason.trim();
+      bill.status = VendorBillStatus.DRAFT;
+      await manager.save(bill);
+      return bill.matchHeldBy ?? actorUserId;
+    });
+    return this.submitForApproval(billId, organizationId, submitter);
+  }
+
+  /**
    * How much of a bill line clears goods already received against its order line.
    *
    * Locks the order line, takes `min(billed quantity, received − already billed)` as the matched
@@ -912,8 +1367,8 @@ export class AccountsPayableService {
     organizationId: string,
     line: VendorBillLine,
     billRate: number,
-  ): Promise<{ grniAmount: number }> {
-    if (!line.purchaseOrderLineId) return { grniAmount: 0 };
+  ): Promise<{ grniAmount: number; grniQuantity: number }> {
+    if (!line.purchaseOrderLineId) return { grniAmount: 0, grniQuantity: 0 };
     const orderLine = await manager
       .createQueryBuilder(PurchaseOrderLine, 'line')
       .innerJoinAndSelect('line.order', 'order')
@@ -921,7 +1376,9 @@ export class AccountsPayableService {
       .andWhere('order.organizationId = :organizationId', { organizationId })
       .setLock('pessimistic_write', undefined, ['line'])
       .getOne();
-    if (!orderLine) return { grniAmount: 0 };
+    if (!orderLine) return { grniAmount: 0, grniQuantity: 0 };
+    // Checked again at posting: the order may have been cancelled since the bill was drafted.
+    assertOrderBillable(orderLine.order);
 
     const billedAfter = roundQuantity(orderLine.billedQuantity + Number(line.quantity));
     if (billedAfter - orderLine.quantity > 0.000001) {
@@ -939,12 +1396,11 @@ export class AccountsPayableService {
     line.grniQuantity = grniQuantity;
     await manager.update(VendorBillLine, { id: line.id }, { grniQuantity });
 
-    if (grniQuantity <= 0) return { grniAmount: 0 };
+    if (grniQuantity <= 0) return { grniAmount: 0, grniQuantity: 0 };
     const orderRate = Number(orderLine.order?.exchangeRate) > 0 ? Number(orderLine.order.exchangeRate) : 1;
     const receivedValueInBase = grniQuantity * Number(orderLine.unitPrice) * orderRate;
     const rate = Number(billRate) > 0 ? Number(billRate) : 1;
-    const grniAmount = Math.min(roundAmount(receivedValueInBase / rate), Number(line.total));
-    return { grniAmount };
+    return { grniAmount: roundAmount(receivedValueInBase / rate), grniQuantity };
   }
 
   /** Undo what a posted bill advanced on its order lines, when the bill is voided. */
@@ -1028,10 +1484,27 @@ export class AccountsPayableService {
       }
 
       const billIds = dto.lines.map((line) => line.vendorBillId);
+      // Locked in id order before their balances are read: two payers settling the same bill at
+      // once must not both see it open (audit 2026-10-31, AP-04 — the step-up token only stopped a
+      // single session from racing itself). By id, not `find({ lock })`: the bill's eager
+      // relations load through outer joins, which PostgreSQL refuses to lock.
+      await manager.query(
+        `SELECT "id" FROM "vendor_bills" WHERE "id" = ANY($1::uuid[]) AND "organization_id" = $2 ORDER BY "id" FOR UPDATE`,
+        [[...new Set(billIds)].sort(), organizationId],
+      );
       const bills = await manager.find(VendorBill, {
         where: { id: In(billIds), organizationId },
       });
       const billsById = new Map(bills.map((bill) => [bill.id, bill]));
+      // A blocked supplier is not paid (audit 2026-11-07, CMP-17), whatever was billed before.
+      const blocked: Array<{ name: string; blocked_reason: string | null }> = await manager.query(
+        `SELECT DISTINCT s."name", s."blocked_reason" FROM "suppliers" s JOIN "vendor_bills" b ON b."vendor_id" = s."id"
+          WHERE b."id" = ANY($1::uuid[]) AND b."organization_id" = $2 AND s."status" = 'BLOCKED'`,
+        [billIds, organizationId],
+      );
+      if (blocked.length) {
+        throw new ConflictError('accounts_payable.supplier_blocked', { supplier: blocked[0].name, reason: blocked[0].blocked_reason ?? '' });
+      }
       // One branch may pay for another (a head office paying every store's suppliers), but only
       // bills the payer could open: a restricted person cannot settle a branch they cannot see.
       const payerScope = await loadBranchScope(manager, organizationId, actorUserId ?? null);
@@ -1163,13 +1636,13 @@ export class AccountsPayableService {
         );
       }
 
-      const push = (accountId: string, debitAmount: number, creditAmount: number, description: string) => {
+      const push = (accountId: string, debitAmount: number, creditAmount: number, description: LedgerText | string) => {
         if (toCents(debitAmount) === 0 && toCents(creditAmount) === 0) return;
         entryLines.push({
           accountId,
           debit: debitAmount,
           credit: creditAmount,
-          description,
+          ...described(description),
           valuations: [
             { ledgerId: ledger.id, debit: debitAmount, credit: creditAmount },
           ],
@@ -1239,7 +1712,7 @@ export class AccountsPayableService {
         manager,
         {
           date: toIsoDate(dto.paymentDate),
-          description: paid.entry,
+          ...described(paid.entry),
           journalId: paymentJournal.id,
           lines: entryLines,
         } as CreateJournalEntryDto,
@@ -1374,46 +1847,23 @@ export class AccountsPayableService {
       }
     }
 
-    const cutoff = new Date(`${asOfDate}T00:00:00.000Z`).getTime();
     const byVendor = new Map<string, AgingRow>();
 
     for (const bill of bills) {
       if (toCents(bill.balance) === 0) continue;
-      const due = new Date(`${toIsoDate(bill.dueDate)}T00:00:00.000Z`).getTime();
-      const daysOverdue = Math.floor((cutoff - due) / 86_400_000);
+      const daysOverdue = daysPastDue(toIsoDate(bill.dueDate), asOfDate);
 
       const currency = (bill.currencyCode ?? baseCurrency).toUpperCase();
       const closingRate = currency === baseCurrency ? 1 : closingRates.get(currency);
       if (currency !== baseCurrency && closingRate === undefined) unconvertedDocuments += 1;
       const amount = convert(bill.balance, closingRate ?? (Number(bill.exchangeRate) || 1));
 
-      const row =
-        byVendor.get(bill.vendorId) ??
-        ({
-          partyId: bill.vendorId,
-          partyName: bill.vendor?.name ?? bill.vendorId,
-          current: 0,
-          buckets: AGING_BUCKETS.map((bucket) => ({ ...bucket, amount: 0 })),
-          total: 0,
-        } satisfies AgingRow);
-
-      if (daysOverdue <= 0) {
-        row.current = roundAmount(row.current + amount);
-      } else {
-        const bucket =
-          row.buckets.find(
-            (candidate) =>
-              daysOverdue >= candidate.from &&
-              (candidate.to === null || daysOverdue <= candidate.to),
-          ) ?? row.buckets[row.buckets.length - 1];
-        bucket.amount = roundAmount(bucket.amount + amount);
-      }
-      row.total = roundAmount(row.total + amount);
+      const row = byVendor.get(bill.vendorId) ?? emptyAgingRow(bill.vendorId, bill.vendor?.name ?? bill.vendorId);
+      addToAgingRow(row, daysOverdue, amount);
       byVendor.set(bill.vendorId, row);
     }
 
-    const rows = [...byVendor.values()].sort((a, b) => b.total - a.total);
-    const total = sumAmounts(rows.map((row) => row.total));
+    const { rows, totals } = agingRowsAndTotals(byVendor.values());
 
     // The general ledger's own figure for the same thing, so the two can be compared on the page.
     const controlAccountBalance = await this.payablesControlBalance(
@@ -1427,18 +1877,11 @@ export class AccountsPayableService {
       currencyCode: baseCurrency,
       controlAccountBalance,
       // Signed: positive means the subledger claims more is owed than the ledger records.
-      controlAccountDifference: roundAmount(total - controlAccountBalance),
+      controlAccountDifference: roundAmount(totals.total - controlAccountBalance),
       coversWholeCompany: Object.keys(branchFilter).length === 0,
       unconvertedDocuments,
       rows,
-      totals: {
-        current: sumAmounts(rows.map((row) => row.current)),
-        buckets: AGING_BUCKETS.map((bucket, index) => ({
-          ...bucket,
-          amount: sumAmounts(rows.map((row) => row.buckets[index].amount)),
-        })),
-        total,
-      },
+      totals,
     };
   }
 
@@ -1473,6 +1916,12 @@ export class AccountsPayableService {
   ): Promise<VendorBill> {
     const { reason } = dto;
     return this.dataSource.transaction(async (manager) => {
+      // Locked first: a payment or a debit note being recorded against this bill right now must
+      // either finish before the void reads the bill, or see it voided.
+      await manager.query(
+        `SELECT "id" FROM "vendor_bills" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`,
+        [id, organizationId],
+      );
       const bill = await manager.findOne(VendorBill, {
         where: { id, organizationId },
         relations: ['lines', 'vendor'],
@@ -1482,6 +1931,19 @@ export class AccountsPayableService {
       }
       if (bill.status === VendorBillStatus.VOID) {
         throw new BadRequestError('accounts_payable.invoice_has_already_voided');
+      }
+
+      // Same rule as payments: a standing debit note reduces THIS bill, and voiding the bill under
+      // it left the note alive and un-voidable (its bill was gone) while the payables control
+      // account drifted from the aging by the note's amount (audit 2026-10-31, AP-01). The notes
+      // are voided first, each with its own reversal; then the bill.
+      const [{ notes }] = await manager.query(
+        `SELECT COUNT(*)::int AS notes FROM "vendor_debit_note"
+          WHERE "vendor_bill_id" = $1 AND "organization_id" = $2 AND "status" <> 'VOIDED'`,
+        [id, organizationId],
+      );
+      if (notes > 0) {
+        throw new BadRequestError('accounts_payable.bill_with_debit_notes_cannot_voided', { count: notes });
       }
 
       // A bill with payments against it cannot be annulled: the payments would be left pointing at
@@ -1499,26 +1961,90 @@ export class AccountsPayableService {
         throw new BadRequestError('accounts_payable.bill_with_payments_applied_cannot_voided');
       }
 
+      // A bill fixed assets were capitalized from (audit 2026-11-07, FINB-15): voiding it would take
+      // their cost out of the ledger while the register kept them — or, for one already sold, take
+      // it out twice. The assets are deleted, or linked to what really brought them in, first.
+      // An asset capitalized from it, or a later cost added to one from it (FINB-16).
+      const capitalized: Array<{ number: string }> = await manager.query(
+        `SELECT DISTINCT fa."number" FROM "fixed_asset" fa
+          WHERE fa."organization_id" = $2
+            AND ((fa."vendor_bill_id" = $1 AND fa."capitalization_method" = 'VENDOR_BILL')
+              OR EXISTS (SELECT 1 FROM "fixed_asset_events" e
+                          WHERE e."fixed_asset_id" = fa."id" AND e."organization_id" = $2 AND e."type" = 'ADDITION'
+                            AND e."voided_at" IS NULL AND e."vendor_bill_id" = $1))
+          ORDER BY fa."number"`,
+        [id, organizationId],
+      );
+      if (capitalized.length > 0) {
+        throw new ConflictError('accounts_payable.bill_capitalized_as_fixed_assets', {
+          assets: capitalized.map((asset) => asset.number).join(', '),
+        });
+      }
+
       // Only a bill that reached the ledger has anything to reverse or to return. A draft or a
       // rejected bill never posted and never received goods.
       const wasPosted =
         bill.status === VendorBillStatus.OPEN ||
         bill.status === VendorBillStatus.PARTIALLY_PAID;
 
-      // Stock to be returned is collected here; the actual decrease fires post-commit via event.
-      // What the bill itself received. The part matched against a purchase-order receipt stays in
-      // stock: the goods did arrive, and the reversal below puts them back into "received not
-      // invoiced", which is exactly their state once the bill is gone.
+      // What the bill itself received goes back out, in this transaction and at the cost it came
+      // in at, from the warehouse it entered (AP-05). The part matched against a purchase-order
+      // receipt stays in stock: the goods did arrive, and the reversal below puts them back into
+      // "received not invoiced", which is exactly their state once the bill is gone. Goods the
+      // warehouse no longer holds — sold since — cannot be un-received: the stock ledger refuses,
+      // and the void with it, instead of reversing an entry the kardex cannot follow.
+      const rate = Number(bill.exchangeRate) > 0 ? Number(bill.exchangeRate) : 1;
       const voidLines = wasPosted
         ? bill.lines
             .map((line) => ({
               productId: line.productId,
-              quantity: roundAmount(line.quantity - (line.grniQuantity ?? 0)),
+              quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
+              unitCost: roundAmount(Number(line.unitPrice) * rate),
             }))
-            .filter((line) => line.quantity > 0)
+            .filter((line) => line.productId && line.quantity > 0)
         : [];
       if (wasPosted) {
         await this.releaseBilledQuantities(manager, bill);
+        if (voidLines.length) {
+          await this.goodsReceipt.returnGoods(
+            manager,
+            organizationId,
+            {
+              reference: bill.supplierInvoiceNumber ?? bill.supplierFiscalNumber ?? bill.id.slice(0, 8),
+              sourceType: 'vendor_bill_void',
+              sourceId: bill.id,
+              date: toIsoDate(dto.reversalDate ?? new Date()),
+              reason,
+              warehouseId: bill.receiptWarehouseId ?? null,
+              place: { branchId: bill.branchId ?? null },
+              // The reversal of the bill's entry gives the value back; nothing to post here.
+              posted: false,
+              lines: voidLines.map((line) => ({
+                productId: line.productId as string,
+                quantity: line.quantity,
+                unitCost: line.unitCost,
+              })),
+            },
+            actorUserId,
+          );
+        }
+        // A price difference the stock absorbed comes back out of it. If those goods have been
+        // sold since, there is no stock left to carry it back and the reversal would leave the
+        // inventory account and the kardex apart: the bill is corrected with a debit note instead.
+        for (const line of bill.lines) {
+          const absorbed = Number(line.receivedCostAbsorbed ?? 0);
+          if (!line.productId || toCents(absorbed) === 0) continue;
+          const back = await this.goodsReceipt.absorbReceivedCostDifference(manager, organizationId, {
+            productId: line.productId,
+            quantity: Number(line.receivedCostUnits ?? 0),
+            amount: -absorbed,
+          });
+          if (toCents(back.absorbed) !== toCents(-absorbed)) {
+            throw new BadRequestError('accounts_payable.bill_price_difference_already_consumed', {
+              product: line.product,
+            });
+          }
+        }
       }
 
       if (bill.journalEntryId) {
@@ -1554,8 +2080,8 @@ export class AccountsPayableService {
       };
       await this.afterCommit.runAfterCommit(
         manager,
-        `inventory-stock-return:${bill.id}`,
-        () => Promise.resolve(this.eventEmitter.emit('vendor.bill.voided', voidedPayload)),
+        `vendor-bill-voided:${bill.id}`,
+        () => Promise.resolve(this.eventEmitter.emit(BUSINESS_EVENTS.VENDOR_BILL_VOIDED, voidedPayload)),
       );
       this.logger.log(
         `Factura ${id} anulada por ${actorUserId}. Razón: ${reason}. Reversión: ${bill.reversalJournalEntryId ?? 'sin asiento previo'}.`,
@@ -1568,3 +2094,27 @@ export class AccountsPayableService {
     throw new ForbiddenError('accounts_payable.deleting_invoices_not_allowed_use_void');
   }
 }
+
+/**
+ * A bill can be raised only against an order the company actually committed to (AP-05): approved,
+ * sent, or being received. A draft or an order still awaiting approval is not a purchase yet, and
+ * a cancelled one is no longer one — billing against either put goods into stock nobody ordered.
+ */
+const BILLABLE_ORDER_STATUSES: ReadonlySet<string> = new Set([
+  PurchaseOrderStatus.APPROVED,
+  PurchaseOrderStatus.SENT,
+  PurchaseOrderStatus.PARTIALLY_RECEIVED,
+  PurchaseOrderStatus.RECEIVED,
+  // Closed short: what was received is still owed to the supplier and billed (CMP-15).
+  PurchaseOrderStatus.CLOSED,
+]);
+
+function assertOrderBillable(order: { number?: string | null; status?: string | null } | null | undefined): void {
+  if (order && !BILLABLE_ORDER_STATUSES.has(String(order.status))) {
+    throw new BadRequestError('accounts_payable.purchase_order_not_billable', {
+      order: order.number ?? '',
+      status: String(order.status ?? ''),
+    });
+  }
+}
+

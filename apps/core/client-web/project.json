@@ -51,7 +51,6 @@
           "validator/lib/isBase58",
           "validator/lib/isTaxID",
           "validator/lib/isISO4217",
-          "file-saver",
           "html-docx-js-typescript",
           "qrcode",
           "highcharts",

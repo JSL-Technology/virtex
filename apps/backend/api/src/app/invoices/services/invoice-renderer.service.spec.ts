@@ -3,7 +3,9 @@ jest.mock('puppeteer', () => ({ launch: jest.fn() }));
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { Readable } from 'stream';
 import { I18nService } from '../../i18n/i18n.service';
+import { StorageService } from '../../storage/storage.service';
 import { Invoice } from '../entities/invoice.entity';
 import {
   INVOICE_DOCUMENT_TEMPLATE,
@@ -19,6 +21,18 @@ import {
  * `{{number}}` and `{{total}}` unresolved, because the bundle copied the e-mail's `invoice.hbs`
  * over the printed one. These tests pin the template it reads and what the output must contain.
  */
+/** A store with nothing in it: every test that is not about the logo. */
+const noStorage = {
+  getStream: jest.fn().mockRejectedValue(new Error('no object')),
+} as unknown as StorageService;
+
+/** A store holding `bytes` under every key. */
+function storageWith(bytes: Buffer): StorageService {
+  return {
+    getStream: jest.fn().mockImplementation(async () => ({ stream: Readable.from([bytes]), fileSize: bytes.length, mimeType: 'application/octet-stream' })),
+  } as unknown as StorageService;
+}
+
 describe('InvoiceRendererService', () => {
   const organization = {
     id: 'org-1',
@@ -73,7 +87,7 @@ describe('InvoiceRendererService', () => {
   });
 
   it('renders the invoice itself: issuer, buyer, fiscal number, lines and total', async () => {
-    const renderer = new InvoiceRendererService(new I18nService());
+    const renderer = new InvoiceRendererService(new I18nService(), noStorage);
     const html = await renderer.renderHtml({ invoice, organization, language: 'es', locale: 'es-DO' });
 
     expect(html).toContain('Ferretería Demo SRL');
@@ -88,7 +102,7 @@ describe('InvoiceRendererService', () => {
   });
 
   it('prints the province by name, not by the code the address stores (QA D01)', async () => {
-    const renderer = new InvoiceRendererService(new I18nService());
+    const renderer = new InvoiceRendererService(new I18nService(), noStorage);
     const html = await renderer.renderHtml({
       invoice,
       organization: { ...organization, city: 'Santo Domingo Este', state: '32' } as InvoiceRenderContext['organization'],
@@ -100,7 +114,7 @@ describe('InvoiceRendererService', () => {
   });
 
   it('presents an e-CF as electronic, with its DGII verification', async () => {
-    const renderer = new InvoiceRendererService(new I18nService());
+    const renderer = new InvoiceRendererService(new I18nService(), noStorage);
     const html = await renderer.renderHtml({ invoice, organization, language: 'es', locale: 'es-DO' });
     expect(html).toContain('ELECTRÓNICA');
     expect(html).toContain('comprobante fiscal electrónico');
@@ -110,7 +124,7 @@ describe('InvoiceRendererService', () => {
 
   // The same rule in another market: electronic from Colombia's catalogue, verified by the DIAN.
   it("presents another market's electronic document with its own authority", async () => {
-    const renderer = new InvoiceRendererService(new I18nService());
+    const renderer = new InvoiceRendererService(new I18nService(), noStorage);
     const colombian = {
       ...invoice,
       fiscalNumber: 'SETP990000001',
@@ -129,7 +143,7 @@ describe('InvoiceRendererService', () => {
 
   // A market that assigns no fiscal number (the United States): an issued invoice is not a draft.
   it('does not call an issued document of a market without fiscal numbers a draft', async () => {
-    const renderer = new InvoiceRendererService(new I18nService());
+    const renderer = new InvoiceRendererService(new I18nService(), noStorage);
     const american = { ...invoice, fiscalNumber: null, fiscalDocumentType: null, issuedAt: new Date() } as unknown as Invoice;
     const html = await renderer.renderHtml({
       invoice: american,
@@ -144,7 +158,7 @@ describe('InvoiceRendererService', () => {
   // A traditional NCF is numbered and printed; nothing is signed or sent. It printed as
   // «FACTURA ELECTRÓNICA» with an empty «Verificación DGII» box and the e-CF legend.
   it('presents a traditional NCF (serie B) as what it is', async () => {
-    const renderer = new InvoiceRendererService(new I18nService());
+    const renderer = new InvoiceRendererService(new I18nService(), noStorage);
     const traditional = { ...invoice, fiscalNumber: 'B0100000001', fiscalDocumentType: 'B01' } as unknown as Invoice;
     const html = await renderer.renderHtml({ invoice: traditional, organization, language: 'es', locale: 'es-DO' });
     expect(html).toContain('B0100000001');
@@ -155,7 +169,7 @@ describe('InvoiceRendererService', () => {
   });
 
   it('states the e-mail total and due date in the language and format of the document (QA M4)', () => {
-    const renderer = new InvoiceRendererService({} as never);
+    const renderer = new InvoiceRendererService({} as never, noStorage);
     // A Dominican customer with no stated language: Spanish, Dominican figures — not «DOP 7080.00»
     // and «2026-11-09» in the sender's English.
     const dominican = renderer.emailSummary({ invoice, organization });
@@ -173,11 +187,11 @@ describe('InvoiceRendererService', () => {
   });
 
   it('writes the figures and dates in the issuer’s house style when the company chose one', async () => {
-    const renderer = new InvoiceRendererService({} as never);
+    const renderer = new InvoiceRendererService({} as never, noStorage);
     const summary = renderer.emailSummary({ invoice, organization, regionalFormat: { numberFormat: 'dot_comma' } });
     expect(summary.total.replace(/\s/g, ' ')).toBe('DOP 7.080,00');
 
-    const html = await new InvoiceRendererService(new I18nService()).renderHtml({
+    const html = await new InvoiceRendererService(new I18nService(), noStorage).renderHtml({
       invoice,
       organization,
       language: 'es',
@@ -186,5 +200,47 @@ describe('InvoiceRendererService', () => {
     });
     expect(html).toContain('7.080,00');
     expect(html).toContain('2026-11-09');
+  });
+
+  describe('the company logo', () => {
+    // The logo is read from storage and inlined: the template used to point at the URL stored with
+    // the company, which expired (S3) or resolved to nothing (local), so invoices printed without it.
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+    const withLogo = { ...organization, logoStorageKey: 'logos/org-1/1789930000000-0123456789abcdef0123456789abcdef.png' } as InvoiceRenderContext['organization'];
+
+    it('is inlined from storage as a data URI, so the page needs no network', async () => {
+      const storage = storageWith(png);
+      const html = await new InvoiceRendererService(new I18nService(), storage).renderHtml({ invoice, organization: withLogo, language: 'es', locale: 'es-DO' });
+      // Handlebars escapes the base64 padding (`=` as `&#x3D;`), which the HTML parser decodes back.
+      expect(html.replace(/&#x3D;/g, '=')).toContain(`src="data:image/png;base64,${png.toString('base64')}"`);
+      expect(storage.getStream).toHaveBeenCalledWith(withLogo.logoStorageKey);
+    });
+
+    it('is left out when the company has none', async () => {
+      const storage = storageWith(png);
+      const html = await new InvoiceRendererService(new I18nService(), storage).renderHtml({ invoice, organization, language: 'es', locale: 'es-DO' });
+      expect(html).not.toContain('class="logo"');
+      expect(storage.getStream).not.toHaveBeenCalled();
+    });
+
+    it('is left out, and the document still renders, when it cannot be read', async () => {
+      const html = await new InvoiceRendererService(new I18nService(), noStorage).renderHtml({ invoice, organization: withLogo, language: 'es', locale: 'es-DO' });
+      expect(html).not.toContain('class="logo"');
+      expect(html).toContain('Ferretería Demo SRL');
+    });
+
+    it('is left out when it is larger than any logo the API accepts', async () => {
+      const storage = storageWith(Buffer.alloc(2 * 1024 * 1024 + 1));
+      const html = await new InvoiceRendererService(new I18nService(), storage).renderHtml({ invoice, organization: withLogo, language: 'es', locale: 'es-DO' });
+      expect(html).not.toContain('class="logo"');
+    });
+
+    it('is never a type a browser would run: only the raster images a page shows', async () => {
+      const storage = storageWith(Buffer.from('<svg onload="alert(1)"/>'));
+      const svgLogo = { ...organization, logoStorageKey: 'logos/org-1/1789930000000-0123456789abcdef0123456789abcdef.svg' } as InvoiceRenderContext['organization'];
+      const html = await new InvoiceRendererService(new I18nService(), storage).renderHtml({ invoice, organization: svgLogo, language: 'es', locale: 'es-DO' });
+      expect(html).not.toContain('class="logo"');
+      expect(storage.getStream).not.toHaveBeenCalled();
+    });
   });
 });

@@ -4,7 +4,7 @@ import { Repository, EntityManager, DataSource } from 'typeorm';
 import { CostingMethod, Product, ProductKind } from './entities/product.entity';
 import { StockMovementType } from '../supply-chain/entities/stock-movement.entity';
 import { standardSalesTaxRate } from './contracts/sellable-product.contract';
-import { GoodsReceiptPort, GoodsReceiptRequest, GoodsReceiptResult, GoodsReturnRequest } from './contracts/goods-receipt.contract';
+import { GoodsReceiptPort, GoodsReceiptRequest, GoodsReceiptResult, GoodsReturnRequest, ReceivedCostAdjustment } from './contracts/goods-receipt.contract';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
@@ -79,6 +79,17 @@ export class InventoryService implements GoodsReceiptPort {
   ) {}
 
   /**
+   * The tax a product charges per unit is a FIXED tax of the same company (FAC-TX-01). Read by SQL:
+   * the catalogue belongs to configuration, and inventory only checks the row it points at.
+   */
+  private async assertFixedTax(manager: EntityManager, organizationId: string, taxId: string | null | undefined): Promise<void> {
+    if (!taxId) return;
+    const [tax] = await manager.query(`SELECT "name", "type" FROM "taxes" WHERE "id" = $1 AND "organization_id" = $2`, [taxId, organizationId]);
+    if (!tax) throw new BadRequestError('inventory.excise_tax_not_found');
+    if (tax.type !== 'Fijo') throw new BadRequestError('inventory.excise_tax_must_be_fixed', { tax: tax.name });
+  }
+
+  /**
    * Create a product, and recognise the stock it is created holding.
    *
    * One transaction: a product saved without its opening entry is exactly the state that put the
@@ -100,6 +111,7 @@ export class InventoryService implements GoodsReceiptPort {
             ? createProductDto.taxRate
             : await standardSalesTaxRate(manager, organizationId)
           : 0;
+      await this.assertFixedTax(manager, organizationId, createProductDto.exciseTaxId);
       const { stock: openingStock = 0, warehouseId, imageIds = [], ...fields } = createProductDto;
       let product = await manager.save(
         manager.create(Product, {
@@ -112,12 +124,9 @@ export class InventoryService implements GoodsReceiptPort {
         }),
       );
       // Photos uploaded before the product existed are claimed in the same transaction: a product
-      // that failed to save leaves its photos unclaimed, never attached to nothing.
-      const imageUrl = await this.images.claimImages(manager, organizationId, product.id, imageIds);
-      if (imageUrl && !product.imageUrl) {
-        product.imageUrl = imageUrl;
-        product = await manager.save(product);
-      }
+      // that failed to save leaves its photos unclaimed, never attached to nothing. The first is
+      // the product's picture from then on, linked whenever it is read (`ProductPicturesPort`).
+      await this.images.claimImages(manager, organizationId, product.id, imageIds);
       // The opening stock is a movement like any other: it lands in a warehouse and on the kardex.
       if (openingStock > 0 && product.kind !== ProductKind.SERVICE) {
         ({ product } = await this.ledger.move(manager, organizationId, {
@@ -221,6 +230,7 @@ export class InventoryService implements GoodsReceiptPort {
         throw new BadRequestError('inventory.service_holds_no_stock', { name: product.name });
       }
       if (changes.taxTreatment && changes.taxTreatment !== 'TAXED') changes.taxRate = 0;
+      if (changes.exciseTaxId !== undefined) await this.assertFixedTax(manager, organizationId, changes.exciseTaxId);
       if (changes.attributes !== undefined) changes.attributes = normaliseAttributes(changes.attributes);
 
       // A price or cost that changes leaves a row behind: who, when, from what, to what.
@@ -432,7 +442,7 @@ export class InventoryService implements GoodsReceiptPort {
       if (product.kind === ProductKind.SERVICE) continue;
       returned.push({ description: product.name, amount: Math.round(line.quantity * line.unitCost * 100) / 100 });
       const warehouseId =
-        request.warehouseId ?? (await this.ledger.resolveWarehouse(manager, organizationId, {}));
+        request.warehouseId ?? (await this.ledger.resolveWarehouse(manager, organizationId, request.place ?? {}));
 
       const onHand = Number(product.stock);
       const remaining = onHand - line.quantity;
@@ -470,6 +480,32 @@ export class InventoryService implements GoodsReceiptPort {
       },
       actorUserId,
     );
+  }
+
+  /** See `GoodsReceiptPort.absorbReceivedCostDifference`. */
+  async absorbReceivedCostDifference(
+    manager: EntityManager,
+    organizationId: string,
+    adjustment: ReceivedCostAdjustment,
+  ): Promise<{ absorbed: number; units: number }> {
+    const none = { absorbed: 0, units: 0 };
+    if (!adjustment.amount || adjustment.quantity <= 0) return none;
+    const product = await this.lockProduct(adjustment.productId, organizationId, manager);
+    if (product.kind === ProductKind.SERVICE) return none;
+    if (product.costingMethod && product.costingMethod !== CostingMethod.WEIGHTED_AVERAGE) return none;
+
+    const onHand = Math.max(Number(product.stock), 0);
+    if (onHand <= 0) return none;
+    // Of the units this difference is about, at most what is still on the shelf can carry it.
+    const units = Math.min(onHand, adjustment.quantity);
+    const absorbed = Math.round(((adjustment.amount * units) / adjustment.quantity) * 100) / 100;
+    if (absorbed === 0) return none;
+    const value = onHand * Number(product.cost) + absorbed;
+    // Never below zero: a give-back larger than the stock is worth is not absorbed at all.
+    if (value < 0) return none;
+    product.cost = Math.round((value / onHand) * 1e6) / 1e6;
+    await manager.save(Product, product);
+    return { absorbed, units: Math.round(units * 1e6) / 1e6 };
   }
 
   private async lockProduct(

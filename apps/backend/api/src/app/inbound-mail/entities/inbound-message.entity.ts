@@ -1,16 +1,29 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-import type { InboundMailPurpose, InboundMailOutcome } from '../../contracts/inbound-mail/inbound-mail.contract';
+import type { InboundMailPurpose, InboundMailOutcome, InboundMailReview } from '../../contracts/inbound-mail/inbound-mail.contract';
+import type { UploadRefusal } from '../../common/uploads/upload-inspector';
 import { InboundMailbox } from './inbound-mailbox.entity';
 
 export type InboundMessageStatus = 'RECEIVED' | 'PROCESSING' | 'PROCESSED' | 'NEEDS_REVIEW' | 'REJECTED' | 'FAILED' | 'DISMISSED';
 
+/** An attachment the mailbox kept: named and typed by what its bytes are, as stored. */
 export interface StoredInboundAttachment {
   id: string;
   fileName: string;
   mimeType: string;
   size: number;
   storageKey: string;
+}
+
+/**
+ * An attachment the mailbox did not keep, and why — `UploadRefusal` for what its bytes are (an
+ * executable, a document with macros, one too large), `count` for one beyond the most a message
+ * keeps. Shown in the inbox beside the message: a supplier's invoice that was refused is said, not
+ * silently missing.
+ */
+export interface SkippedInboundAttachment {
+  fileName: string;
+  reason: UploadRefusal | 'count';
 }
 
 /** A message received at a company's address, and what became of it. */
@@ -60,6 +73,9 @@ export class InboundMessage {
   @Column({ type: 'jsonb', default: [] })
   attachments: StoredInboundAttachment[];
 
+  @Column({ name: 'skipped_attachments', type: 'jsonb', default: [] })
+  skippedAttachments: SkippedInboundAttachment[];
+
   @Column({ type: 'varchar', length: 16, default: 'RECEIVED' })
   status: InboundMessageStatus;
 
@@ -71,7 +87,7 @@ export class InboundMessage {
   records: InboundMailOutcome['records'];
 
   @Column({ type: 'jsonb', nullable: true })
-  review: Record<string, unknown> | null;
+  review: InboundMailReview | null;
 
   @Column({ type: 'integer', default: 0 })
   attempts: number;

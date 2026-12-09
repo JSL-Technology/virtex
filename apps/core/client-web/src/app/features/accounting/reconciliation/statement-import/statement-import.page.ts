@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, ChevronLeft, Upload } from 'lucide-angular';
-import { TranslateModule, VxNumberInputDirective } from '@virteex/shared/ui-i18n';
+import { TranslateModule, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
 import { BankAccount, TreasuryService } from '../../../../core/api/treasury.service';
 import {
@@ -14,8 +14,8 @@ import {
   ReconciliationApiService,
 } from '../../data/reconciliation.service';
 import { NotificationService } from '../../../../core/services/notification';
-import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
-import { VxDateFieldComponent } from '../../../../shared/components/date';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxDateRangeComponent, dateOrder } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
 
 /**
@@ -45,7 +45,7 @@ import { VX_SELECT } from '../../../../shared/components/select';
 @Component({
   selector: 'app-statement-import-page',
   standalone: true,
-  imports: [VxNumberInputDirective, VxFileInputComponent, CommonModule, ReactiveFormsModule, LucideAngularModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT, VxDateFieldComponent],
+  imports: [VxNumberInputDirective, VxFileInputComponent, CommonModule, ReactiveFormsModule, LucideAngularModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent],
   templateUrl: './statement-import.page.html',
   styleUrls: ['./statement-import.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -123,7 +123,7 @@ export class StatementImportPage implements OnInit {
       dateFormat: ['dd/MM/yyyy', [Validators.required]],
       decimalSeparator: ['.'],
       positiveAmountIsMoneyIn: [true],
-    });
+    }, { validators: dateOrder('startDate', 'endDate') });
 
     this.treasury.listBankAccounts().subscribe({
       next: (accounts) => {

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule, Calendar, FileDown, RefreshCw } from 'lucide-angular';
 
-import { TranslateModule, FORMAT_PIPES } from '@virteex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { StatementExportService } from '../../../../core/export/statement-export.service';
 import {
   FinancialReportingService,
@@ -11,7 +11,10 @@ import {
 import { defaultPeriod } from '../report-period';
 import { VxAmountComponent } from '../../../../shared/components/amount';
 import { VxDimensionFilterComponent } from '../../../accounting/dimensions/dimension-filter.component';
-import { VxDateRangeComponent } from '../../../../shared/components/date';
+import { ACCOUNTING_PRESETS, DateRangeValue, VxDateRangeComponent, completeRange } from '../../../../shared/components/date';
+import { ExportLanguagePreference } from '../../../../core/export/export-language';
+import { VxExportLanguageComponent } from '../../../../shared/components/export-language';
+import { NotificationService } from '../../../../core/services/notification';
 
 /**
  * The income statement.
@@ -27,7 +30,7 @@ import { VxDateRangeComponent } from '../../../../shared/components/date';
 @Component({
   selector: 'app-income-statement-page',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDimensionFilterComponent, VxDateRangeComponent],
+  imports: [VxExportLanguageComponent, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDimensionFilterComponent, VxDateRangeComponent],
   templateUrl: './income-statement.page.html',
   styleUrls: ['../balance-sheet/balance-sheet.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +38,9 @@ import { VxDateRangeComponent } from '../../../../shared/components/date';
 export class IncomeStatementPage {
   private readonly reports = inject(FinancialReportingService);
   private readonly exporter = inject(StatementExportService);
+  /** The language this person exports statements in: theirs, the books', or both. */
+  protected readonly exportLanguage = inject(ExportLanguagePreference);
+  private readonly exportFailed = inject(NotificationService);
 
   protected readonly CalendarIcon = Calendar;
   protected readonly ExportIcon = FileDown;
@@ -80,15 +86,18 @@ export class IncomeStatementPage {
     });
   }
 
-  onStartDateChange(value: string): void {
-    if (!value) return;
-    this.startDate.set(value);
-    this.load();
-  }
+  /** The accounting periods offered beside the calendar; the year to date is the one it opens on. */
+  protected readonly periodPresets = ACCOUNTING_PRESETS;
 
-  onEndDateChange(value: string): void {
-    if (!value) return;
-    this.endDate.set(value);
+  /**
+   * The period chosen in the picker, once per change. Half a period or an inverted one keeps the
+   * report on the last whole period: the field is already saying what is missing or wrong.
+   */
+  onPeriodChange(range: DateRangeValue): void {
+    const period = completeRange(range);
+    if (!period) return;
+    this.startDate.set(period.from);
+    this.endDate.set(period.to);
     this.load();
   }
   /**
@@ -100,6 +109,8 @@ export class IncomeStatementPage {
   exportCsv(): void {
     const data = this.report();
     if (!data) return;
-    this.exporter.exportIncomeStatement(data);
+    this.exporter.exportIncomeStatement(data, this.exportLanguage.language())
+      // An export that could not be prepared — the books language's words did not load — says so.
+      .catch(() => this.exportFailed.showError('reports.export.failed'));
   }
 }

@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
 
 import { Ban, Banknote, LucideAngularModule, RotateCw } from 'lucide-angular';
 import { Observable } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES } from '@virteex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxPagerComponent } from '../../../shared/components/pager';
@@ -26,6 +26,7 @@ import {
   PaymentBatchStatus,
   VendorPaymentRow,
 } from '../../../core/services/accounts-payable';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
 export const PAYMENT_TONE: Record<PaymentBatchStatus, VxTone> = {
   PENDING: 'draft',
@@ -43,7 +44,7 @@ export const PAYMENT_TONE: Record<PaymentBatchStatus, VxTone> = {
   selector: 'app-vendor-payments-page',
   standalone: true,
   imports: [...VX_CONTEXT_MENU, 
-    FormsModule,
+    FormsModule, ...VX_FORM_A11Y,
     RouterLink,
     TranslateModule,
     LucideAngularModule,

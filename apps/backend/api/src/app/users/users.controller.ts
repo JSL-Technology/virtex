@@ -1,13 +1,11 @@
 
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UseInterceptors, UploadedFile, HttpCode, HttpStatus, Ip, Logger } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UploadedFile, HttpCode, HttpStatus, Ip } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import { FastifyFileInterceptor } from '../common/interceptors/fastify-file.interceptor';
-import { toUploadableFile, FastifyFile, spooledUploadPath } from '../common/interfaces/fastify-file.interface';
+import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import { extname } from 'path';
-import * as os from 'os';
-import * as fs from 'fs/promises';
 import { StorageService } from '../storage/storage.service';
+import { StorageLinks } from '../storage/storage-links';
 import { UsersService } from './users.service';
 import { InviteUserDto } from './entities/user.entity/invite-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -32,15 +30,16 @@ import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
 import { BadRequestError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 @ApiTags('Users')
+@InModule('identidad')
 @Controller('users')
 export class UsersController {
-  private readonly logger = new Logger(UsersController.name);
-
   constructor(
     private readonly usersService: UsersService,
     private readonly storageService: StorageService,
+    private readonly storageLinks: StorageLinks,
     private readonly auditTrailService: AuditTrailService
   ) {}
 
@@ -193,44 +192,24 @@ export class UsersController {
   )
   @UseGuards(ThrottlerGuard)
   @ApiOperation({ summary: 'Upload avatar for current user' })
-  @UseInterceptors(FastifyFileInterceptor('file', {
-    fileFilter: (req, file, cb) => {
-        if (!file.mimetype.match(/\/(jpg|jpeg|png|gif)$/)) {
-            return cb(new BadRequestError('users.only_image_files_are_allowed'), false);
-        }
-        cb(null, true);
-    },
-    limits: {
-        fileSize: 5 * 1024 * 1024 // 5MB
+  // A photo, decoded and rewritten at 512 px before it is kept: no EXIF (a phone photo carries the
+  // GPS position it was taken at), the rotation applied, and nothing that only claims to be an image.
+  @ReceivesFile('file', 'avatar')
+  async uploadAvatar(@CurrentUser() user: AuthenticatedUser, @UploadedFile() photo: InspectedFile<'avatar'>) {
+    // Under the person's own prefix, and kept as a key: a URL stored here used to die with the
+    // presigned signature, fifteen minutes after the upload.
+    const stored = await this.storageService.upload(photo, user.id);
+    let previousKey: string | null;
+    try {
+      ({ previousKey } = await this.usersService.replaceAvatar(user.id, stored.storageKey));
+    } catch (error) {
+      // Not recorded anywhere: nothing would ever delete it.
+      await this.storageService.delete(stored.storageKey);
+      throw error;
     }
-  }))
-  async uploadAvatar(
-    @CurrentUser() user: AuthenticatedUser,
-    @UploadedFile() file: FastifyFile
-  ) {
-      if (!file) throw new BadRequestError('users.file_required');
-
-      try {
-        const stored = await this.storageService.upload(toUploadableFile(file), 'avatars');
-        const updatedUser = await this.usersService.updateProfile(
-          user.id,
-          { avatarUrl: stored.url },
-          user.organizationId,
-        );
-        return { avatarUrl: updatedUser.avatarUrl };
-      } finally {
-        // Only ever the interceptor's own temp file: never a path that merely arrived on `file`.
-        const spooled = spooledUploadPath(file);
-        if (spooled) {
-          // The upload has already been stored; a failure to remove the temporary file leaves a
-          // stray byte on disk and must not fail the request the user made.
-          await fs
-            .unlink(spooled)
-            .catch((error) =>
-              this.logger.warn(`Failed to remove temporary upload ${spooled}: ${error.message}`),
-            );
-        }
-      }
+    // The photo it replaces is nobody's any more.
+    if (previousKey) await this.storageService.delete(previousKey);
+    return { avatarUrl: this.storageLinks.objectUrl(stored.storageKey) };
   }
 
   @Delete('profile/avatar')
@@ -281,7 +260,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Remove user' })
   async remove(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser, @Ip() ip: string) {
     try {
-      const result = await this.usersService.remove(id, user.organizationId, user.id);
+      const result = await this.usersService.remove(id, user.organizationId, user);
       await this.auditTrailService.record(user.id, 'User', id, ActionType.DELETE, { action: 'delete-user' }, undefined, ip, user.organizationId);
       return result;
     } catch (e) {
@@ -303,7 +282,7 @@ export class UsersController {
       if (dto.status === UserStatus.BLOCKED && id === user.id) {
           throw new BadRequestError('users.you_cannot_block_your_own_account');
       }
-      const updatedUser = await this.usersService.updateUserStatus(id, dto.status, user.organizationId, user.id);
+      const updatedUser = await this.usersService.updateUserStatus(id, dto.status, user.organizationId, user);
       return plainToInstance(UserResponseDto, updatedUser, { excludeExtraneousValues: true });
   }
 
@@ -315,7 +294,7 @@ export class UsersController {
       @Param('id', UuidParamPipe) id: string,
       @CurrentUser() user: AuthenticatedUser
   ) {
-      await this.usersService.resetPassword(id, user.organizationId);
+      await this.usersService.resetPassword(id, user.organizationId, user);
       return { messageKey: 'users.password_reset_email_sent' };
   }
 
@@ -339,7 +318,7 @@ export class UsersController {
   @StepUp(StepUpScope.MANAGE_USER_CREDENTIALS)
   @HasPermission(PERMISSIONS.USERS_FORCE_LOGOUT)
   async forceLogout(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-      return this.usersService.forceLogout(id, user.organizationId);
+      return this.usersService.forceLogout(id, user.organizationId, user);
   }
 
   @Post(':id/email-change')
@@ -356,7 +335,7 @@ export class UsersController {
     @CurrentUser() user: AuthenticatedUser,
     @Ip() ip: string,
   ) {
-    await this.usersService.adminChangeEmail(id, dto.email, user.organizationId);
+    await this.usersService.adminChangeEmail(id, dto.email, user.organizationId, user);
     await this.auditTrailService.record(
       user.id, 'User', id, ActionType.UPDATE,
       { action: 'admin-change-email' }, undefined, ip, user.organizationId,
@@ -369,6 +348,6 @@ export class UsersController {
   @StepUp(StepUpScope.MANAGE_USER_STATUS)
   @HasPermission(PERMISSIONS.USERS_MANAGE_STATUS)
   async blockAndLogout(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-      return this.usersService.blockAndLogout(id, user.organizationId);
+      return this.usersService.blockAndLogout(id, user.organizationId, user);
   }
 }

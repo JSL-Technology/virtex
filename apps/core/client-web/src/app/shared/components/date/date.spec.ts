@@ -2,8 +2,8 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LocaleStore, TranslateModule } from '@virteex/shared/ui-i18n';
-import { VX_DATE, dateOrder, toCalendarDate } from './index';
+import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
+import { VX_CALENDAR_TODAY, VX_DATE, dateOrder, toCalendarDate } from './index';
 
 @Component({
   standalone: true,
@@ -42,6 +42,7 @@ function dominican(format: { dateOrder?: 'DMY' | 'MDY' | 'YMD'; dateSeparator?: 
 }
 
 const textInputs = (root: HTMLElement): HTMLInputElement[] => Array.from(root.querySelectorAll('input.vx-date-field__input'));
+const rangeInputs = (root: HTMLElement): HTMLInputElement[] => Array.from(root.querySelectorAll('input.vx-date-range__input'));
 const nativeInputs = (root: HTMLElement): HTMLInputElement[] => Array.from(root.querySelectorAll('input[type="date"]'));
 
 describe('campos de fecha', () => {
@@ -49,7 +50,10 @@ describe('campos de fecha', () => {
 
   describe('vx-date-range', () => {
     function build() {
-      TestBed.configureTestingModule({ providers: [provideTranslateService()], imports: [RangeHost] });
+      TestBed.configureTestingModule({
+        providers: [provideTranslateService(), { provide: VX_CALENDAR_TODAY, useValue: () => '2026-03-16' }],
+        imports: [RangeHost],
+      });
       dominican();
       const fixture = TestBed.createComponent(RangeHost);
       fixture.detectChanges();
@@ -57,24 +61,32 @@ describe('campos de fecha', () => {
     }
 
     function inputs(fixture: ReturnType<typeof build>): HTMLInputElement[] {
-      return textInputs(fixture.nativeElement);
+      return rangeInputs(fixture.nativeElement);
     }
 
+    /** Lo escrito se aplica al salir del campo, no en cada tecla. */
     function type(fixture: ReturnType<typeof build>, index: number, value: string): void {
       const input = inputs(fixture)[index];
       input.value = value;
       input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
       fixture.detectChanges();
     }
 
-    it('acota cada extremo con el otro', () => {
+    it('acota cada extremo con el otro: del calendario nunca sale un rango al revés', () => {
       //  Las quince páginas que emparejan dos fechas tenían CERO `min` y CERO `max` entre todas.
+      //  El selector ya no las necesita: un día elegido antes del inicio pasa a ser el inicio.
       const fixture = build();
-      type(fixture, 0, '01/03/2026');
-      expect(nativeInputs(fixture.nativeElement)[1].getAttribute('min')).toBe('2026-03-01');
+      type(fixture, 0, '15/03/2026');
+      (fixture.nativeElement.querySelector('.vx-date-range__trigger') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      (document.querySelector('[data-cell][data-value="2026-03-02"]') as HTMLElement).click();
+      fixture.detectChanges();
+      (document.querySelector('.vx-date-range-panel__action--primary') as HTMLButtonElement).click();
+      fixture.detectChanges();
 
-      type(fixture, 1, '31/03/2026');
-      expect(nativeInputs(fixture.nativeElement)[0].getAttribute('max')).toBe('2026-03-31');
+      expect(fixture.componentInstance.from()).toBe('2026-03-02');
+      expect(fixture.componentInstance.to()).toBe('2026-03-15');
     });
 
     it('dice que el rango está invertido en vez de devolver un informe vacío', () => {
@@ -88,6 +100,8 @@ describe('campos de fecha', () => {
       //  Y los dos campos apuntan al mensaje, porque habla del par y no de uno de los dos.
       expect(inputs(fixture)[0].getAttribute('aria-describedby')).toBe(message.id);
       expect(inputs(fixture)[1].getAttribute('aria-describedby')).toBe(message.id);
+      expect(inputs(fixture)[0].getAttribute('aria-invalid')).toBe('true');
+      expect(inputs(fixture)[1].getAttribute('aria-invalid')).toBe('true');
     });
 
     it('un rango a medio llenar no está mal, está sin terminar', () => {
@@ -99,6 +113,7 @@ describe('campos de fecha', () => {
     it('vaciar un extremo lo deja en nulo, no en cadena vacía', () => {
       const fixture = build();
       type(fixture, 0, '2026-06-30');
+      expect(fixture.componentInstance.from()).toBe('2026-06-30');
       type(fixture, 0, '');
       expect(fixture.componentInstance.from()).toBeNull();
     });

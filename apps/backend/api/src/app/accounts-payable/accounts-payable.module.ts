@@ -1,4 +1,5 @@
 import { BillMailHandler } from './inbox/bill-mail.handler';
+import { InventoryModule } from '../inventory/inventory.module';
 import { AccountsPayableCopilotTools } from './accounts-payable.copilot-tools';
 import { BillCaptureController } from './bill-capture.controller';
 import { BillCaptureService } from './bill-capture.service';
@@ -26,7 +27,6 @@ import { JournalEntriesModule } from '../journal-entries/journal-entries.module'
 import { WorkflowsModule } from '../workflows/workflows.module';
 import { ExchangeRate } from '../currencies/entities/exchange-rate.entity';
 import { CurrenciesModule } from '../currencies/currencies.module';
-import { BudgetsModule } from '../budgets/budgets.module';
 import { VendorDebitNotesController } from './vendor-debit-notes.controller';
 import { VendorDebitNotesService } from './vendor-debit-notes.service';
 import { PeriodLockModule } from '../accounting/period-lock.module';
@@ -42,6 +42,7 @@ import { WithholdingModule } from '../localization/fiscal/withholding.module';
 import { PayablesInboxProvider } from './inbox/payables-inbox.provider';
 // Paying a supplier moves money: the payment routes demand step-up, whose guard lives in Auth.
 import { AuthModule } from '../auth/auth.module';
+import { UploadsModule } from '../common/uploads/uploads.module';
 
 @Module({
   imports: [
@@ -56,11 +57,12 @@ import { AuthModule } from '../auth/auth.module';
       Supplier,
     ]),
     JournalEntriesModule,
-    // InventoryModule removed — stock adjustments are now driven by 'vendor.bill.posted' and
-    // 'vendor.bill.voided' events. VendorBillInventoryHandler in InventoryModule listens.
+    // For `GoodsReceiptPort` only: a bill's goods enter and leave stock in the bill's own
+    // transaction (AP-05). They used to move after commit from an event handler, so a failed
+    // handler left a posted entry with no stock behind it.
+    InventoryModule,
     WorkflowsModule,
     CurrenciesModule,
-    BudgetsModule,
     ChartOfAccountsModule,
     WithholdingModule,
     PeriodLockModule,
@@ -68,6 +70,8 @@ import { AuthModule } from '../auth/auth.module';
     AuthModule,
     SuppliersModule,
     LocalizationProvisioningModule,
+    // Mailed supplier documents are judged as a `vendorBill` before they are read (`BillMailHandler`).
+    UploadsModule,
   ],
   controllers: [BillCaptureController, AccountsPayableController, VendorDebitNotesController, VendorPaymentsController, SupplierStatementsController],
   providers: [AccountsPayableCopilotTools,

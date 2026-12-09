@@ -16,14 +16,14 @@ import {
 import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { GoodsReceiptStatus, PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { ProcurementService } from './procurement.service';
 import { roundAmount, toCents } from '../common/money';
 import { toIsoDate } from '../common/dates';
-import { canTransition } from '@virteex/shared/types';
+import { canTransition } from '@virtex/shared/types';
 import { PURCHASE_ORDER_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
@@ -73,7 +73,7 @@ export class PurchaseOrdersService {
     private readonly inventory: GoodsReceiptPort,
     // Optional only so the suites that build this service by hand for domestic orders keep
     // compiling; the application always injects it.
-    @Optional() private readonly exchangeRates?: ExchangeRateResolver,
+    @Optional() private readonly exchangeRates?: ExchangeRates,
     /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
     @Optional() private readonly events?: EventEmitter2,
   ) {}
@@ -159,29 +159,9 @@ export class PurchaseOrdersService {
   ): Promise<PurchaseOrder> {
     let supplierName: string | null = null;
     const created = await this.dataSource.transaction(async (manager) => {
-      const supplier = await manager.findOneBy(Supplier, { id: dto.supplierId, organizationId });
-      supplierName = (supplier as { name?: string } | null)?.name ?? null;
-      if (!supplier) throw new BadRequestError('procurement.supplier_not_found');
-
-      const orderDate = toIsoDate(dto.orderDate ?? new Date());
-      const order = await manager.save(
-        manager.create(PurchaseOrder, {
-          organizationId,
-          branchId: await resolveDocumentBranch(manager, organizationId, actorUserId, dto.branchId),
-          number: await this.nextNumber(manager, organizationId, orderDate),
-          supplierId: dto.supplierId,
-          orderDate,
-          expectedDate: dto.expectedDate ?? null,
-          status: PurchaseOrderStatus.DRAFT,
-          currencyCode: (dto.currencyCode ?? (await this.baseCurrency(manager, organizationId))).toUpperCase(),
-          exchangeRate: 1,
-          notes: dto.notes ?? null,
-          createdByUserId: actorUserId,
-        } as Partial<PurchaseOrder>),
-      );
-
-      await this.replaceLines(manager, order, dto.lines, organizationId);
-      return this.findOneWith(manager, order.id, organizationId);
+      const order = await this.createIn(manager, dto, organizationId, actorUserId);
+      supplierName = (order.supplier as { name?: string } | null)?.name ?? null;
+      return order;
     });
     this.events?.emit(BUSINESS_EVENTS.PURCHASE_ORDER_CREATED, {
       organizationId,
@@ -196,6 +176,46 @@ export class PurchaseOrdersService {
     return created;
   }
 
+  /**
+   * Create an order inside the caller's transaction: what an awarded quotation and a release
+   * against an agreement do (CMP-15), so the order and the document it came from commit together.
+   * `source` links it back; `lineLinks[i]` is the agreement line line `i` draws on.
+   */
+  async createIn(
+    manager: EntityManager,
+    dto: CreatePurchaseOrderDto,
+    organizationId: string,
+    actorUserId: string | null,
+    source: { requisitionId?: string | null; rfqId?: string | null; supplierQuoteId?: string | null; agreementId?: string | null; lineLinks?: ReadonlyArray<string | null> } = {},
+  ): Promise<PurchaseOrder> {
+    const supplier = await manager.findOneBy(Supplier, { id: dto.supplierId, organizationId });
+    if (!supplier) throw new BadRequestError('procurement.supplier_not_found');
+
+    const orderDate = toIsoDate(dto.orderDate ?? new Date());
+    const order = await manager.save(
+      manager.create(PurchaseOrder, {
+        organizationId,
+        branchId: await resolveDocumentBranch(manager, organizationId, actorUserId, dto.branchId),
+        number: await this.nextNumber(manager, organizationId, orderDate),
+        supplierId: dto.supplierId,
+        orderDate,
+        expectedDate: dto.expectedDate ?? null,
+        status: PurchaseOrderStatus.DRAFT,
+        currencyCode: (dto.currencyCode ?? (await this.baseCurrency(manager, organizationId))).toUpperCase(),
+        exchangeRate: 1,
+        notes: dto.notes ?? null,
+        createdByUserId: actorUserId,
+        requisitionId: source.requisitionId ?? null,
+        rfqId: source.rfqId ?? null,
+        supplierQuoteId: source.supplierQuoteId ?? null,
+        agreementId: source.agreementId ?? null,
+      } as Partial<PurchaseOrder>),
+    );
+
+    await this.replaceLines(manager, order, dto.lines, organizationId, source.lineLinks);
+    return this.findOneWith(manager, order.id, organizationId);
+  }
+
   async update(
     id: string,
     dto: UpdatePurchaseOrderDto,
@@ -206,6 +226,12 @@ export class PurchaseOrdersService {
       const order = await this.findOneWith(manager, id, organizationId);
       if (!EDITABLE.includes(order.status)) {
         throw new BadRequestError('procurement.order_not_editable', { status: order.status });
+      }
+      // An order released against an agreement, or awarded from a quotation, carries the terms of
+      // that document (CMP-15): its supplier, currency and lines are not edited away from them.
+      // The dates, branch and notes still are.
+      if ((order.agreementId || order.supplierQuoteId) && (dto.lines !== undefined || dto.supplierId !== undefined || dto.currencyCode !== undefined)) {
+        throw new BadRequestError('procurement.order_terms_from_source_document', { number: order.number });
       }
 
       if (dto.supplierId !== undefined) {
@@ -355,6 +381,18 @@ export class PurchaseOrdersService {
     });
   }
 
+  /**
+   * Close the outstanding balance of an order that will not be delivered in full (audit
+   * 2026-11-07, CMP-15). Only an order something was or could be received against; one with
+   * nothing received is cancelled instead. What arrived stays received and billable.
+   */
+  close(id: string, organizationId: string, reason: string): Promise<PurchaseOrder> {
+    return this.transition(id, organizationId, PurchaseOrderStatus.CLOSED, (order) => {
+      order.closedAt = new Date();
+      order.closeReason = reason;
+    });
+  }
+
   cancel(id: string, organizationId: string, reason: string): Promise<PurchaseOrder> {
     return this.transition(id, organizationId, PurchaseOrderStatus.CANCELLED, (order) => {
       order.cancelledAt = new Date();
@@ -399,10 +437,27 @@ export class PurchaseOrdersService {
     actorUserId: string | null = null,
   ): Promise<{ order: PurchaseOrder; receipt: PurchaseOrderReceipt }> {
     return this.dataSource.transaction(async (manager) => {
+      // The order's lines, locked before they are read, in id order — the same order voiding a
+      // receipt locks them in, so the two wait for each other instead of deadlocking. Without it,
+      // two concurrent receipts both read "nothing received yet" and both passed the
+      // received ≤ ordered check: an order for 10 received 14 (audit 2026-10-31, FLOW-01).
+      await manager.query(
+        `SELECT l."id" FROM "purchase_order_lines" l
+           JOIN "purchase_orders" o ON o."id" = l."order_id"
+          WHERE l."order_id" = $1 AND o."organization_id" = $2
+          ORDER BY l."id" FOR UPDATE OF l`,
+        [id, organizationId],
+      );
       const order = await this.findOneWith(manager, id, organizationId);
       if (![PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIALLY_RECEIVED].includes(order.status)) {
         throw new BadRequestError('procurement.order_not_receivable', { status: order.status });
       }
+
+      const [tolerance] = await manager.query(
+        `SELECT "po_receipt_over_tolerance_bps" AS bps FROM "organization_settings" WHERE "organization_id" = $1`,
+        [organizationId],
+      );
+      const overTolerance = Math.max(0, Number(tolerance?.bps ?? 0)) / 10_000;
 
       const byId = new Map(order.lines.map((line) => [line.id, line]));
       const requested = dto.lines?.length
@@ -422,7 +477,8 @@ export class PurchaseOrdersService {
         if (received.quantity <= 0) continue;
 
         const total = roundQuantity(line.receivedQuantity + received.quantity);
-        if (total - line.quantity > QUANTITY_EPSILON) {
+        // Over-delivery is accepted only within the company's tolerance (CMP-15; 0 by default).
+        if (total - line.quantity * (1 + overTolerance) > QUANTITY_EPSILON) {
           throw new BadRequestError('procurement.receipt_exceeds_ordered', {
             description: line.description,
             ordered: line.quantity,
@@ -577,6 +633,7 @@ export class PurchaseOrdersService {
     order: PurchaseOrder,
     lines: PurchaseOrderLineDto[],
     organizationId: string,
+    lineLinks?: ReadonlyArray<string | null>,
   ): Promise<void> {
     await manager.delete(PurchaseOrderLine, { orderId: order.id });
 
@@ -598,6 +655,7 @@ export class PurchaseOrdersService {
         taxRate: line.taxRate ?? 0,
         unitOfMeasure: line.unitOfMeasure ?? 'UND',
         sortOrder: index,
+        agreementLineId: lineLinks?.[index] ?? null,
       });
     });
     await manager.save(rows);

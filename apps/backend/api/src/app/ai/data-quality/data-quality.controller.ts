@@ -11,6 +11,7 @@ import { ForbiddenError } from '../../i18n/localized.exception';
 import type { DuplicateEntityType } from '../../contracts/data-quality/duplicate-sources.contract';
 import type { DuplicateStatus } from '../entities/ai-duplicate-suggestion.entity';
 import { DataQualityService } from './data-quality.service';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 export class DuplicateListQueryDto {
   @IsOptional()
@@ -49,6 +50,7 @@ export class DuplicateDecisionDto {
  */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai/data-quality')
 @AuthenticatedOnly('Filtered per record type by that type’s own view and edit permissions, in DataQualityService.')
 export class DataQualityController {

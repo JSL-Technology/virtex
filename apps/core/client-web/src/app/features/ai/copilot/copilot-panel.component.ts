@@ -15,9 +15,9 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Sparkles, X, Plus, History, Trash2, SendHorizontal, Check, ArrowLeft, Square, ThumbsUp, ThumbsDown, Flag, TriangleAlert } from 'lucide-angular';
 import { Subscription } from 'rxjs';
-import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
-import { FORMAT_PIPES } from '@virteex/shared/ui-i18n';
-import { composeKey } from '@virteex/shared/types';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { composeKey } from '@virtex/shared/types';
 import {
   CopilotApiService,
   CopilotCapability,
@@ -32,6 +32,7 @@ import {
 import { renderCopilotMarkdown } from './copilot-markdown';
 import { CopilotChartComponent } from './copilot-chart.component';
 import { DialogService } from '../../../core/services/dialog.service';
+import { saveFile } from '../../../core/files/browser-files';
 
 /** One bubble of the conversation as the panel draws it. */
 interface PanelMessage {
@@ -205,14 +206,11 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
   /** Downloads, as a JSON file, everything the copilot keeps about this person in this company. */
   downloadMyData(): void {
     this.api.exportMyData().subscribe({
-      next: (data) => {
-        const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `copilot-${new Date().toISOString().slice(0, 10)}.json`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      },
+      next: (data) =>
+        saveFile({
+          blob: new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+          fileName: `copilot-${new Date().toISOString().slice(0, 10)}.json`,
+        }),
       error: (error) => this.appendError(this.messageOf(error)),
     });
   }

@@ -28,7 +28,7 @@
   } @else {
     @if (metrics(); as m) {
       <p class="cf__muted">
-        {{ 'ai.cashflow.as_of' | translate: { when: (projection()!.finishedAt | vxDate: 'medium') } }}
+        {{ 'ai.cashflow.as_of' | translate: { when: (projection()!.finishedAt | vxDate: 'dateTime') } }}
         @if (overview()?.latest?.status === 'FAILED') {
           · <span class="cf__error">{{ 'ai.cashflow.last_run_failed' | translate }}</span>
         }
@@ -186,7 +186,7 @@
                   }
                 </ol>
               }
-              <p class="cf__muted">{{ 'ai.cashflow.plan.written_at' | translate: { when: (plan()!.finishedAt | vxDate: 'medium') } }}</p>
+              <p class="cf__muted">{{ 'ai.cashflow.plan.written_at' | translate: { when: (plan()!.finishedAt | vxDate: 'dateTime') } }}</p>
             </article>
           } @else if (!plan()) {
             <p class="cf__muted">{{ 'ai.cashflow.plan.intro' | translate }}</p>

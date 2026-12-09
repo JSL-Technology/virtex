@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virteex/shared/ui-i18n';
+import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { StatementImportPage } from './statement-import.page';
 import { environment } from '../../../../../environments/environment';
 
@@ -178,6 +178,38 @@ describe('StatementImportPage', () => {
     expect(body.get('dateColumn')).toBeNull();
     expect(body.get('dateFormat')).toBeNull();
     request.flush({ id: 's1', transactions: [] });
+    httpMock.verify();
+  });
+
+  it('does not send a period that ends before it starts, and names the end date', () => {
+    component.file.set(csv());
+    fillMapping();
+    component.form.patchValue({ startDate: '2026-03-31', endDate: '2026-03-01' });
+    component.submit();
+
+    httpMock.expectNone((c) => c.url === `${API}/reconciliation/statements`);
+    expect(component.problems()).toContainEqual(expect.objectContaining({ message: 'shell.problem_date_order', fieldId: 'endDate' }));
+    fixture.detectChanges();
+    //  The summary finds the date by its control's name, and the field says the same on both dates.
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('#endDate')?.getAttribute('aria-invalid')).toBe('true');
+    expect(root.querySelector('.vx-date-range__message')).not.toBeNull();
+    httpMock.verify();
+  });
+
+  it('asks for the period of a CSV, and not of a file that states its own', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const required = () => [root.querySelector('#startDate'), root.querySelector('#endDate')].map((input) => input?.getAttribute('aria-required'));
+    expect(required()).toEqual(['true', 'true']);
+
+    choose(new File(['OFXHEADER:100\n<OFX>'], 'octubre.ofx', { type: 'application/x-ofx' }));
+    httpMock
+      .expectOne((c) => c.url === `${API}/reconciliation/column-mapping`)
+      .flush(proposal({ format: 'ofx', headers: [], sample: [], mapping: null, source: 'not_needed' }));
+    fixture.detectChanges();
+    //  The page turns the requirement off without an event; the field follows all the same.
+    expect(required()).toEqual([null, null]);
+    expect(root.querySelector('.vx-date-range__required')).toBeNull();
     httpMock.verify();
   });
 

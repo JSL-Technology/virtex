@@ -7,6 +7,12 @@
   [empty]="empty()"
   (reload)="load()"
 >
+  <a listActions routerLink="/accounting/fixed-assets/categories" class="secondary-button">
+    <span>{{ 'fixed_assets.page.categories' | translate }}</span>
+  </a>
+  <a listActions routerLink="/accounting/fixed-assets/tax-depreciation" class="secondary-button">
+    <span>{{ 'fixed_assets.page.tax_depreciation' | translate }}</span>
+  </a>
   <a listActions *appHasPermission="'fixed_assets:manage'" routerLink="/accounting/fixed-assets/depreciation" class="secondary-button">
     <lucide-icon [img]="RunIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'fixed_assets.page.run_depreciation' | translate }}</span>
@@ -23,14 +29,31 @@
            [placeholder]="'fixed_assets.page.search_placeholder' | translate" />
   </div>
   <div listFilters class="doc-filter">
-    <label for="fa-status">{{ 'fixed_assets.page.status' | translate }}</label>
-    <select id="fa-status" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); applyFilters()">
-      <option value="">{{ 'fixed_assets.page.all' | translate }}</option>
-      <option value="IN_USE">{{ 'fixed_assets.status.in_use' | translate }}</option>
-      <option value="SOLD">{{ 'fixed_assets.status.sold' | translate }}</option>
-      <option value="DISPOSED">{{ 'fixed_assets.status.disposed' | translate }}</option>
-    </select>
+    <label for="fa-as-of">{{ 'fixed_assets.page.as_of' | translate }}</label>
+    <vx-date-field inputId="fa-as-of" [ngModel]="asOf()" (ngModelChange)="asOf.set($event ?? ''); applyFilters()" />
   </div>
+  @if (!asOf()) {
+    <div listFilters class="doc-filter">
+      <label for="fa-status">{{ 'fixed_assets.page.status' | translate }}</label>
+      <select id="fa-status" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); applyFilters()">
+        <option value="">{{ 'fixed_assets.page.all' | translate }}</option>
+        <option value="IN_USE">{{ 'fixed_assets.status.in_use' | translate }}</option>
+        <option value="SOLD">{{ 'fixed_assets.status.sold' | translate }}</option>
+        <option value="DISPOSED">{{ 'fixed_assets.status.disposed' | translate }}</option>
+      </select>
+    </div>
+  }
+  @if (categories().length > 0) {
+    <div listFilters class="doc-filter">
+      <label for="fa-category">{{ 'fixed_assets.form.category' | translate }}</label>
+      <select id="fa-category" [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event); applyFilters()">
+        <option [ngValue]="null">{{ 'fixed_assets.page.all' | translate }}</option>
+        @for (category of categories(); track category.id) {
+          <option [ngValue]="category.id">{{ category.code }} · {{ category.name | vxName: category.nameTranslations }}</option>
+        }
+      </select>
+    </div>
+  }
   <vx-branch-picker
     listFilters
     mode="filter"
@@ -38,6 +61,10 @@
     [ngModel]="branchFilter()"
     (ngModelChange)="branchFilter.set($event); applyFilters()"
   />
+
+  @if (asOf()) {
+    <p listCreate class="ls__state-help" role="status">{{ 'fixed_assets.page.as_of_hint' | translate: ({ date: asOf() } | vxParams) }}</p>
+  }
 
   <div listEmpty class="empty-copy">
     <p class="ls__state-title">{{ 'fixed_assets.page.empty_title' | translate }}</p>
@@ -50,6 +77,7 @@
         <tr>
           <th>{{ 'fixed_assets.page.number' | translate }}</th>
           <th>{{ 'fixed_assets.page.name' | translate }}</th>
+          <th>{{ 'fixed_assets.form.category' | translate }}</th>
           <th>{{ 'fixed_assets.page.acquired' | translate }}</th>
           <th class="numeric">{{ 'fixed_assets.page.cost' | translate }}</th>
           <th class="numeric">{{ 'fixed_assets.page.accumulated' | translate }}</th>
@@ -66,14 +94,15 @@
           <tr appRowLink [appRowMenu]="row">
             <td><a class="table-link" [routerLink]="['/accounting/fixed-assets', row.id]">{{ row.number }}</a></td>
             <td>{{ row.name }}</td>
+            <td>{{ row.category?.code ?? '—' }}</td>
             <td>{{ row.acquisitionDate | vxDate: 'date' : true }}</td>
-            <td class="numeric"><vx-amount [value]="row.cost" /></td>
-            <td class="numeric"><vx-amount [value]="row.accumulatedDepreciation" /></td>
-            <td class="numeric"><vx-amount [value]="row.status === 'IN_USE' ? row.cost - row.accumulatedDepreciation : 0" /></td>
+            <td class="numeric"><vx-amount [value]="figuresOf(row).cost" /></td>
+            <td class="numeric"><vx-amount [value]="figuresOf(row).accumulatedDepreciation" /></td>
+            <td class="numeric"><vx-amount [value]="figuresOf(row).bookValue" /></td>
             <td>{{ row.depreciatedThrough ? (row.depreciatedThrough | vxDate: 'monthYear' : true) : '—' }}</td>
             <td><vx-badge [tone]="tones[row.status]">{{ statusKey(row.status) | translate }}</vx-badge></td>
             @if (branches.hasBranches()) {
-              <td><vx-branch-label [branchId]="row.branchId" /></td>
+              <td><vx-branch-label [branchId]="figuresOf(row).branchId" /></td>
             }
           </tr>
         }
@@ -81,7 +110,7 @@
       @if (rows().length > 1) {
         <tfoot>
           <tr>
-            <th colspan="3">{{ 'fixed_assets.page.page_totals' | translate }}</th>
+            <th colspan="4">{{ 'fixed_assets.page.page_totals' | translate }}</th>
             <th class="numeric"><vx-amount [value]="totals().cost" /></th>
             <th class="numeric"><vx-amount [value]="totals().accumulated" /></th>
             <th class="numeric"><vx-amount [value]="totals().book" /></th>

@@ -1,7 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, catchError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { readBlobError } from '../../../core/http/read-blob-error';
 
 export type DocumentNodeKind = 'FOLDER' | 'FILE';
 export type DocumentTemplateType = 'NONE' | 'INVOICE' | 'QUOTE' | 'EMAIL' | 'CONTRACT' | 'OTHER';
@@ -106,6 +107,6 @@ export class DocumentsService {
    * a bare `<a href>` carries no Authorization header and no CSRF token.
    */
   download(id: string): Observable<Blob> {
-    return this.http.get(`${this.apiUrl}/${id}/download`, { responseType: 'blob' });
+    return this.http.get(`${this.apiUrl}/${id}/download`, { responseType: 'blob' }).pipe(catchError(readBlobError));
   }
 }

@@ -1,6 +1,9 @@
+import sharp from 'sharp';
 import { BillMailHandler, draftFrom, reviewReasons } from './bill-mail.handler';
-import { BillCaptureSuggestion } from '../bill-capture.service';
-import { InboundMailHandlerRegistry, InboundMailMessage } from '../../contracts/inbound-mail/inbound-mail.contract';
+import { BillCaptureSuggestion, SupplierDocument } from '../bill-capture.service';
+import { InboundMailAttachment, InboundMailHandlerRegistry, InboundMailMessage } from '../../contracts/inbound-mail/inbound-mail.contract';
+import { UploadInspector } from '../../common/uploads/upload-inspector';
+import { brokenPng, sampleHeic, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 
 const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCaptureSuggestion =>
@@ -9,12 +12,34 @@ const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCapture
     documentKind: 'invoice',
     market: { countryCode: 'DO', generic: false, documentKind: 'NCF' },
     supplier: { match: { id: 'sup-1', name: 'Distribuidora', taxId: '131246753' }, name: 'Distribuidora', taxId: '131246753', taxIdValid: true, registry: null },
-    bill: { ncf: 'B0100000123', ncfModified: null, date: '2026-10-05', dueDate: null, currencyCode: 'DOP', paymentForm: null, purchaseCategory: '09', taxAmount: 1033.2, serviceCharge: null, subtotal: 5740, total: 6773.2 },
+    bill: {
+      supplierFiscalNumber: 'B0100000123',
+      modifiedSupplierFiscalNumber: null,
+      date: '2026-10-05',
+      dueDate: null,
+      currencyCode: 'DOP',
+      paymentMethodCode: null,
+      // What this market's authority asks about a purchase, by the keys the market declares.
+      fiscalAttributes: { purchaseCategory: '09' },
+      taxAmount: 1033.2,
+      serviceCharge: null,
+      subtotal: 5740,
+      total: 6773.2,
+    },
     lines: [{ description: 'Cemento', quantity: 10, unitPrice: 574, total: 5740, productId: 'cement', expenseAccountId: null, matchedBy: 'history' }],
-    checks: { ncf: { status: 'ok', error: null, type: 'B01', warnings: [] }, arithmetic: [], duplicateBillId: null, sameFileBillId: null },
-    confidence: { supplier: 1, ncf: 1, dates: 1, amounts: 1, lines: 1 },
+    checks: { supplierDocument: { status: 'ok', error: null, type: 'B01', warnings: [] }, arithmetic: [], duplicateBillId: null, sameFileBillId: null },
+    confidence: { supplier: 1, document: 1, dates: 1, amounts: 1, lines: 1 },
     ...overrides,
   }) as BillCaptureSuggestion;
+
+/** An attachment as the mailbox kept it: these bytes, whatever its sender declared them to be. */
+const attached = (id: string, fileName: string, bytes: Buffer, mimeType: string): InboundMailAttachment => ({
+  id,
+  fileName,
+  mimeType,
+  size: bytes.length,
+  read: async () => bytes,
+});
 
 const message: InboundMailMessage = {
   id: 'msg-1',
@@ -25,7 +50,7 @@ const message: InboundMailMessage = {
   subject: 'Factura',
   text: '',
   receivedAt: new Date(),
-  attachments: [{ id: 'a', fileName: 'f.pdf', mimeType: 'application/pdf', size: 5, read: async () => Buffer.from('%PDF-') }],
+  attachments: [attached('a', 'f.pdf', samplePdf(), 'application/pdf')],
   mailboxOwnerUserId: null,
 };
 
@@ -33,17 +58,21 @@ function build(read: BillCaptureSuggestion, poRows: unknown[] = []) {
   const dataSource = fakeTenantDataSource();
   (dataSource as unknown as { query: unknown }).query = jest.fn(async () => poRows);
   const capture = { capture: jest.fn(async () => read) };
-  const bills = { create: jest.fn(async () => ({ id: 'bill-1', ncf: 'B0100000123' })) };
+  const bills = { create: jest.fn(async () => ({ id: 'bill-1', supplierFiscalNumber: 'B0100000123' })) };
   const handler = new BillMailHandler(
     new InboundMailHandlerRegistry(),
     capture as never,
     bills as never,
     { checkFeature: async () => true } as never,
     { available: () => true } as never,
+    new UploadInspector(),
     dataSource,
   );
   return { handler, capture, bills };
 }
+
+/** The document `capture` was handed on its `call`-th call. */
+const readDocument = (capture: { capture: jest.Mock }, call = 0) => (capture.capture.mock.calls[call] as unknown as [string, null, SupplierDocument])[2];
 
 describe('BillMailHandler', () => {
   it('turns a bill nothing is in doubt about into a draft, linked to the order it is clearly for', async () => {
@@ -72,10 +101,66 @@ describe('BillMailHandler', () => {
     expect(await handler.handle({ ...message, attachments: [] })).toMatchObject({ status: 'REJECTED', reason: 'inbound_mail.no_document' });
   });
 
+  it('judges each attachment by its bytes as a supplier document, and names the ones it could not read', async () => {
+    const { handler, capture } = build(suggestion());
+    const outcome = await handler.handle({
+      ...message,
+      attachments: [
+        // A phone's photo in a format the image library cannot decode, and a picture that is not one.
+        attached('h', 'IMG_0001.heic', sampleHeic(), 'image/heic'),
+        attached('b', 'recibo.png', brokenPng(), 'image/png'),
+        // A PDF its mail program declared as anything at all: read as the PDF it is.
+        attached('a', 'factura', samplePdf(), 'application/octet-stream'),
+      ],
+    });
+
+    expect(capture.capture).toHaveBeenCalledTimes(1);
+    expect(readDocument(capture)).toMatchObject({ purpose: 'vendorBill', kind: 'pdf', mimeType: 'application/pdf', fileName: 'factura.pdf' });
+    // The bill read is a draft; the two it could not read keep the message in front of a person.
+    expect(outcome).toEqual({
+      status: 'NEEDS_REVIEW',
+      records: [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123', link: '/accounts-payable/bill-1' }],
+      review: {
+        bills: [],
+        unread: [
+          { attachmentId: 'h', fileName: 'IMG_0001.heic', reason: 'not_allowed' },
+          { attachmentId: 'b', fileName: 'recibo.png', reason: 'unreadable_image' },
+        ],
+      },
+    });
+  });
+
+  it('rejects a message with nothing a bill can be read from, saying why for each attachment', async () => {
+    const { handler, capture } = build(suggestion());
+    const outcome = await handler.handle({ ...message, attachments: [attached('h', 'IMG_0001.heic', sampleHeic(), 'image/heic')] });
+    expect(capture.capture).not.toHaveBeenCalled();
+    expect(outcome).toEqual({
+      status: 'REJECTED',
+      reason: 'inbound_mail.no_document',
+      records: [],
+      review: { unread: [{ attachmentId: 'h', fileName: 'IMG_0001.heic', reason: 'not_allowed' }] },
+    });
+  });
+
+  it('reads a mailed photo as the form would: rewritten, upright and without where it was taken', async () => {
+    const { handler, capture } = build(suggestion());
+    const photo = await sampleJpeg({ width: 3000, height: 1200, orientation: 6, gps: true });
+
+    await handler.handle({ ...message, attachments: [attached('p', 'recibo.jpg', photo, 'image/jpeg')] });
+
+    const document = readDocument(capture);
+    expect(document.buffer.equals(photo)).toBe(false);
+    const read = await sharp(document.buffer).metadata();
+    // Turned as the camera said (portrait), and no longer than the policy's longest side.
+    expect([read.width, read.height]).toEqual([800, 2000]);
+    expect(read.exif).toBeUndefined();
+    expect(read.orientation).toBeUndefined();
+  });
+
   it('names every reason a read bill needs a person', () => {
     const doubtful = suggestion({
       documentKind: 'receipt',
-      checks: { ncf: { status: 'invalid', error: 'format', type: null, warnings: [] }, arithmetic: [{ kind: 'subtotal_tax_vs_total', computed: 1, total: 2 }], duplicateBillId: 'b', sameFileBillId: null },
+      checks: { supplierDocument: { status: 'invalid', error: 'format', type: null, warnings: [] }, arithmetic: [{ kind: 'subtotal_tax_vs_total', computed: 1, total: 2 }], duplicateBillId: 'b', sameFileBillId: null },
       lines: [{ description: 'x', quantity: 1, unitPrice: 1, total: 1, productId: null, expenseAccountId: null, matchedBy: null }],
     });
     expect(reviewReasons(doubtful)).toEqual(['not_a_bill', 'possible_duplicate', 'document_number', 'arithmetic', 'unmatched_lines']);

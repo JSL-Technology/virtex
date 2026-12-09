@@ -1,3 +1,4 @@
+import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -9,7 +10,7 @@ import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.serv
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 
 /** DNS host (relative to the domain) where the verification TXT record lives. */
-const DNS_VERIFICATION_PREFIX = '_virteex-sso';
+const DNS_VERIFICATION_PREFIX = '_virtex-sso';
 
 /**
  * Consecutive daily checks that must fail before a domain loses its verification. A record can
@@ -51,6 +52,7 @@ export class SsoDomainReverificationService {
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM, { name: 'sso-domain-reverification' })
+  @ExclusiveJob()
   async runDaily(): Promise<void> {
     const day = new Date().toISOString().slice(0, 10);
     await this.schedulerLock.runOnce('sso-domain-reverification', day, () => this.recheckAll());

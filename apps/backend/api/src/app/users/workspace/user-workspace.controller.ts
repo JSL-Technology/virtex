@@ -6,6 +6,7 @@ import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { UserWorkspaceService } from './user-workspace.service';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 export class SaveWorkspaceDto {
   @IsInt()
@@ -37,6 +38,7 @@ export class SaveWorkspaceDto {
  * habría que declararlo en el mapa de fronteras y no aporta un límite que no exista ya.
  */
 @ApiTags('Workspace')
+@InModule('identidad')
 @Controller('me/workspace')
 export class UserWorkspaceController {
   constructor(private readonly workspace: UserWorkspaceService) {}

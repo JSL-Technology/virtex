@@ -1,11 +1,16 @@
 import { Client } from 'pg';
 
 import {
+  APPLICATION_SCHEMAS,
+  BASE_TABLES_SQL,
+  BaseTableRow,
   CLASSIFIED_TABLE_NAMES,
   CROSS_TENANT_TABLES,
   GLOBAL_TABLES,
   INHERITED_TENANT_TABLES,
   MATERIALIZED_VIEWS,
+  classifiedName,
+  coverageGaps,
 } from '../../apps/backend/api/src/app/shared/tenancy/tenant-table-classification';
 
 /**
@@ -123,20 +128,21 @@ async function main() {
     check('invoice_line_item tiene política de aislamiento', policy.rows[0].n, 1);
   }
 
-  // 6. Coverage: every table with a mandatory tenant column is protected.
+  // 6. Coverage: every table with a mandatory tenant column is protected, in every schema the
+  // application owns.
   const unprotected = await owner.query(`
-    SELECT c.table_name
+    SELECT c.table_schema, c.table_name
     FROM information_schema.columns c
     JOIN information_schema.tables t
-      ON t.table_name = c.table_name AND t.table_schema = 'public' AND t.table_type = 'BASE TABLE'
-    WHERE c.table_schema = 'public'
+      ON t.table_name = c.table_name AND t.table_schema = c.table_schema AND t.table_type = 'BASE TABLE'
+    WHERE c.table_schema = ANY($1::text[])
       AND c.column_name = 'organization_id'
       AND c.is_nullable = 'NO'
       AND NOT EXISTS (
         SELECT 1 FROM pg_policies p
-        WHERE p.tablename = c.table_name AND p.policyname = 'tenant_isolation'
+        WHERE p.schemaname = c.table_schema AND p.tablename = c.table_name AND p.policyname = 'tenant_isolation'
       )
-    ORDER BY 1`);
+    ORDER BY 1, 2`, [APPLICATION_SCHEMAS]);
   // Salvo las de identidad/tenencia DECLARADAS, cada una con su motivo escrito: una tabla que
   // relaciona a una persona con varias empresas (`user_organizations`) o que lee su destinatario
   // desde otra empresa (`organization_invitations`) lleva `organization_id` obligatorio y aun así
@@ -144,7 +150,7 @@ async function main() {
   const declaredCrossTenant = new Set(CROSS_TENANT_TABLES.map((entry) => entry.table));
   check('ninguna tabla con empresa obligatoria queda sin política',
     unprotected.rows
-      .map((r) => r.table_name)
+      .map((r: { table_schema: string; table_name: string }) => classifiedName(r.table_schema, r.table_name))
       .filter((table: string) => !declaredCrossTenant.has(table)),
     []);
 
@@ -154,14 +160,14 @@ async function main() {
   // política ni aparecían como descubiertas: eran invisibles para el único control que las
   // buscaba. Se renombraron, y esto impide que el nombre vuelva a desviarse.
   const camelCase = await owner.query(`
-    SELECT c.table_name
+    SELECT c.table_schema, c.table_name
     FROM information_schema.columns c
     JOIN information_schema.tables t
-      ON t.table_name = c.table_name AND t.table_schema = 'public' AND t.table_type = 'BASE TABLE'
-    WHERE c.table_schema = 'public' AND c.column_name = 'organizationId'
-    ORDER BY 1`);
+      ON t.table_name = c.table_name AND t.table_schema = c.table_schema AND t.table_type = 'BASE TABLE'
+    WHERE c.table_schema = ANY($1::text[]) AND c.column_name = 'organizationId'
+    ORDER BY 1, 2`, [APPLICATION_SCHEMAS]);
   check('ninguna tabla nombra la empresa en camelCase',
-    camelCase.rows.map((r) => r.table_name), []);
+    camelCase.rows.map((r: { table_schema: string; table_name: string }) => classifiedName(r.table_schema, r.table_name)), []);
 
   // ── 6-ter. TODA tabla clasificada, o el build falla ────────────────────────
   //
@@ -174,29 +180,24 @@ async function main() {
   // Medido cuando se añadió esto: nueve tablas de inquilino sin ninguna política y sin figurar en
   // ningún informe — entre ellas `stock_items`, `stock_movements` y `vendor_payment`.
   //
-  // Así que la pregunta se invierte: cada tabla base de `public` tiene que estar en EXACTAMENTE
-  // uno de cuatro sitios — con política, heredando de un padre declarado, global por diseño, o
-  // fontanería de identidad y tenencia. Lo que no esté en ninguno rompe el build, y añadirla a una
-  // lista es una afirmación que alguien firma.
-  const allTables = await owner.query(`
-    SELECT table_name FROM information_schema.tables
-     WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-     ORDER BY 1`);
+  // Así que la pregunta se invierte: cada tabla base de cada esquema de la aplicación tiene que
+  // estar en EXACTAMENTE uno de cuatro sitios — con política, heredando de un padre declarado,
+  // global por diseño, o fontanería de identidad y tenencia. Lo que no esté en ninguno rompe el
+  // build, y añadirla a una lista es una afirmación que alguien firma. La misma consulta y la misma
+  // función que el arranque (`tenant-isolation.check.ts`): una sola idea de «cubierto».
+  const baseTables: BaseTableRow[] = (await owner.query(BASE_TABLES_SQL)).rows;
+  const gaps = coverageGaps(baseTables);
 
   const protectedTables = new Set<string>(
-    (await owner.query(
-      `SELECT DISTINCT tablename FROM pg_policies
-        WHERE schemaname = 'public' AND policyname = 'tenant_isolation'`,
-    )).rows.map((r: { tablename: string }) => r.tablename),
+    baseTables.filter((row) => row.protected).map((row) => classifiedName(row.schema, row.table)),
   );
+  const tableNames: string[] = baseTables
+    .filter((row) => APPLICATION_SCHEMAS.includes(row.schema))
+    .map((row) => classifiedName(row.schema, row.table));
 
-  const tableNames: string[] = allTables.rows.map((r: { table_name: string }) => r.table_name);
-
-  const unclassified = tableNames
-    .filter((table) => !protectedTables.has(table) && !CLASSIFIED_TABLE_NAMES.has(table))
-    .sort();
-
-  check('toda tabla está protegida o clasificada explícitamente', unclassified, []);
+  check('toda tabla está protegida o clasificada explícitamente', gaps.unclassified, []);
+  // Un esquema nuevo nace fuera de la clasificación a menos que alguien lo declare.
+  check('toda tabla vive en un esquema que la aplicación declara', gaps.undeclaredSchemas, []);
 
   // Una entrada de la clasificación que ya no corresponde a ninguna tabla es una lista
   // envejeciendo: se denuncia igual, porque una lista en la que nadie confía deja de leerse.
@@ -229,11 +230,12 @@ async function main() {
   // No se arregla con una política, así que se hace explícito: cada una se declara con su columna
   // de inquilino, y aparecer sin declarar rompe el build.
   const matviews = await owner.query(
-    `SELECT matviewname FROM pg_matviews WHERE schemaname = 'public' ORDER BY 1`,
+    `SELECT schemaname, matviewname FROM pg_matviews WHERE schemaname = ANY($1::text[]) ORDER BY 1, 2`,
+    [APPLICATION_SCHEMAS],
   );
   const declaredViews = new Set(MATERIALIZED_VIEWS.map((v) => v.view));
   const undeclaredViews = matviews.rows
-    .map((r: { matviewname: string }) => r.matviewname)
+    .map((r: { schemaname: string; matviewname: string }) => classifiedName(r.schemaname, r.matviewname))
     .filter((view: string) => !declaredViews.has(view))
     .sort();
   check('ninguna vista materializada queda sin declarar', undeclaredViews, []);

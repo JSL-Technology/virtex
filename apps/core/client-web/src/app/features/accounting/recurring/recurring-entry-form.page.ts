@@ -4,10 +4,10 @@ import { Router, RouterLink } from '@angular/router';
 
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES, accountNameOf, VxNumberInputDirective, tenantToday } from '@virteex/shared/ui-i18n';
-import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
+import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday, LocaleStore } from '@virtex/shared/ui-i18n';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
-import { VxDateFieldComponent } from '../../../shared/components/date';
+import { VALIDITY_PRESETS, VxDateRangeComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -60,7 +60,7 @@ export function lineTotals(lines: readonly StoredEntryLine[]): { debit: number; 
     ...VX_FORM_A11Y,
     ...VX_SELECT,
     DraftShellComponent,
-    VxDateFieldComponent,
+    VxDateRangeComponent,
     VxAmountComponent,
     VxDimensionTagsComponent,
     HasPermissionDirective,
@@ -70,6 +70,8 @@ export function lineTotals(lines: readonly StoredEntryLine[]): { debit: number; 
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecurringEntryFormPage implements OnInit {
+  /** Names kept in several languages, in the language the company's data is shown in. */
+  protected readonly locale = inject(LocaleStore);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly service = inject(RecurringEntriesService);
@@ -86,6 +88,8 @@ export class RecurringEntryFormPage implements OnInit {
   protected readonly AddIcon = Plus;
   protected readonly RemoveIcon = Trash2;
   protected readonly frequencies = FREQUENCIES;
+  /** From today on: the end is open — an entry with no end date repeats until it is stopped. */
+  protected readonly validityPresets = VALIDITY_PRESETS;
 
   readonly form = this.fb.group({
     description: ['', [Validators.required, Validators.maxLength(500)]],
@@ -107,7 +111,7 @@ export class RecurringEntryFormPage implements OnInit {
   protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
     this.accountingService.searchAccounts(query, limit);
   protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${accountNameOf(account.name)}`;
+  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
   protected readonly accountId = (account: Account): string => account.id;
 
   ngOnInit(): void {

@@ -18,7 +18,7 @@ import { SessionService } from '../auth/services/session.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { MembershipService } from '../organizations/services/membership.service';
 import { AuditTrailService } from '../audit/audit.service';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, Logger } from '@nestjs/common';
 import { expectLocalizedError } from '../i18n/testing/expect-localized-error';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
 import { UserStatus } from './entities/user.entity/user.entity';
@@ -300,7 +300,7 @@ describe('UsersService', () => {
     it('refuses to change the email of a member homed in another organization', async () => {
       userRepositoryMock.findOne.mockResolvedValue(guest());
       await expectLocalizedError(
-        service.adminChangeEmail('victim', 'attacker@evil.test', 'org-b'),
+        service.adminChangeEmail('victim', 'attacker@evil.test', 'org-b', { id: 'admin', permissions: ['*'] } as never),
         'users.identity_managed_by_home_organization',
       );
       expect(managerMock.save).not.toHaveBeenCalled();
@@ -309,7 +309,7 @@ describe('UsersService', () => {
     it('refuses a password reset for a member homed in another organization', async () => {
       userRepositoryMock.findOne.mockResolvedValue(guest());
       await expectLocalizedError(
-        service.resetPassword('victim', 'org-b'),
+        service.resetPassword('victim', 'org-b', { id: 'admin', permissions: ['*'] } as never),
         'users.identity_managed_by_home_organization',
       );
       expect(managerMock.save).not.toHaveBeenCalled();
@@ -318,7 +318,7 @@ describe('UsersService', () => {
     it('refuses to end the global sessions of a member homed in another organization', async () => {
       userRepositoryMock.findOne.mockResolvedValue(guest());
       await expectLocalizedError(
-        service.forceLogout('victim', 'org-b'),
+        service.forceLogout('victim', 'org-b', { id: 'admin', permissions: ['*'] } as never),
         'users.identity_managed_by_home_organization',
       );
       expect(sessionInvalidatorMock.terminateAllSessions).not.toHaveBeenCalled();
@@ -336,7 +336,7 @@ describe('UsersService', () => {
       const user = guest();
       userRepositoryMock.findOne.mockResolvedValue(user);
 
-      await service.updateUserStatus('victim', UserStatus.BLOCKED, 'org-b', 'admin');
+      await service.updateUserStatus('victim', UserStatus.BLOCKED, 'org-b', { id: 'admin', permissions: ['*'] } as never);
 
       expect(membershipMock.suspend).toHaveBeenCalledWith('victim', 'org-b');
       expect(managerMock.save).not.toHaveBeenCalled();
@@ -345,7 +345,7 @@ describe('UsersService', () => {
 
     it('block-and-logout of a guest member suspends the membership only', async () => {
       userRepositoryMock.findOne.mockResolvedValue(guest());
-      const result = await service.blockAndLogout('victim', 'org-b');
+      const result = await service.blockAndLogout('victim', 'org-b', { id: 'admin', permissions: ['*'] } as never);
       expect(result).toEqual({ messageKey: 'users.membership_suspended' });
       expect(membershipMock.suspend).toHaveBeenCalledWith('victim', 'org-b');
       expect(managerMock.save).not.toHaveBeenCalled();
@@ -355,7 +355,7 @@ describe('UsersService', () => {
       const user = Object.assign(guest(), { organizationId: 'org-b' });
       userRepositoryMock.findOne.mockResolvedValue(user);
 
-      await service.updateUserStatus('victim', UserStatus.BLOCKED, 'org-b', 'admin');
+      await service.updateUserStatus('victim', UserStatus.BLOCKED, 'org-b', { id: 'admin', permissions: ['*'] } as never);
 
       expect(user.status).toBe(UserStatus.BLOCKED);
       expect(sessionInvalidatorMock.terminateAllSessions).toHaveBeenCalledWith('victim');
@@ -369,11 +369,57 @@ describe('UsersService', () => {
         Promise.resolve(options?.where?.email ? null : user),
       );
 
-      await service.adminChangeEmail('victim', 'New@B.test', 'org-b');
+      await service.adminChangeEmail('victim', 'New@B.test', 'org-b', { id: 'admin', permissions: ['*'] } as never);
 
       expect(user.email).toBe('new@b.test');
       expect(sessionInvalidatorMock.terminateAllSessions).toHaveBeenCalledWith('victim');
       expect(mailMock.sendEmailChangedNotice).toHaveBeenCalledWith('victim@a.test', undefined, 'new@b.test');
+    });
+  });
+
+  /**
+   * USR-01 (audit 2026-10-31): a user holding `users:edit` rewrote an ADMINISTRATOR's e-mail. Every
+   * administrative action on a person now requires the actor to outrank them, by the same rule
+   * role assignment uses.
+   */
+  describe('the actor must outrank the person they manage', () => {
+    const adminRole = { id: 'role-admin', name: 'ADMINISTRATOR', permissions: ['*'] };
+    const target = () =>
+      Object.assign(new User(), {
+        id: 'boss',
+        email: 'boss@b.test',
+        organizationId: 'org-b',
+        status: UserStatus.ACTIVE,
+        roles: [adminRole],
+        security: { tokenVersion: 0 },
+      });
+    const editor = { id: 'editor', permissions: ['users:view', 'users:edit'] } as never;
+
+    beforeEach(() => {
+      rolesServiceMock.assertCanAssignRole.mockImplementation((_actor: unknown, role: { permissions: string[] }) => {
+        if (role.permissions.includes('*')) throw new Error('users.cannot_manage_higher_role');
+      });
+      userRepositoryMock.findOne.mockImplementation((options?: { where?: { email?: string } }) =>
+        Promise.resolve(options?.where?.email ? null : target()),
+      );
+    });
+
+    it.each([
+      ['change their e-mail', (svc: UsersService) => svc.adminChangeEmail('boss', 'attacker@evil.test', 'org-b', editor)],
+      ['reset their password', (svc: UsersService) => svc.resetPassword('boss', 'org-b', editor)],
+      ['close their sessions', (svc: UsersService) => svc.forceLogout('boss', 'org-b', editor)],
+      ['block and log them out', (svc: UsersService) => svc.blockAndLogout('boss', 'org-b', editor)],
+      ['change their status', (svc: UsersService) => svc.updateUserStatus('boss', UserStatus.BLOCKED, 'org-b', editor)],
+      ['rename them', (svc: UsersService) => svc.updateUser('boss', { firstName: 'X' }, 'org-b', editor)],
+    ])('refuses to %s when the actor does not outrank them', async (_label, act) => {
+      await expect(act(service)).rejects.toThrow('users.cannot_manage_higher_role');
+      expect(managerMock.save).not.toHaveBeenCalled();
+      expect(sessionInvalidatorMock.terminateAllSessions).not.toHaveBeenCalled();
+    });
+
+    it('lets an actor who outranks the target proceed', async () => {
+      await service.forceLogout('boss', 'org-b', { id: 'owner', permissions: ['*'] } as never).catch(() => undefined);
+      expect(rolesServiceMock.assertCanAssignRole).toHaveBeenCalled();
     });
   });
 
@@ -462,6 +508,53 @@ describe('UsersService', () => {
       userRepositoryMock.findOne.mockResolvedValue({ id: 'u-1', email: 'ana@a.test', status: UserStatus.ACTIVE, roles: [] });
       await expect(service.resendInvitation('u-1', 'org-a', actor)).rejects.toMatchObject({ messageKey: 'users.invitation_not_pending' });
       expect(mailMock.sendUserInvitation).not.toHaveBeenCalled();
+    });
+  });
+  /**
+   * A new photo: the row names its key, and the caller learns which object it replaced. The upload
+   * deletes its own object when this fails, so this fails only when nothing was written.
+   */
+  describe('replaceAvatar', () => {
+    const KEY = 'avatars/u1/1780000000000-00112233445566778899aabbccddeeff.png';
+    const OLD = 'avatars/u1/1770000000000-00112233445566778899aabbccddeeff.jpg';
+    let tx: { query: jest.Mock; update: jest.Mock };
+
+    beforeEach(() => {
+      tx = { query: jest.fn().mockResolvedValue([{ key: OLD }]), update: jest.fn().mockResolvedValue(undefined) };
+      managerMock.transaction = jest.fn((work: (manager: unknown) => unknown) => work(tx));
+    });
+
+    it('locks the row, writes the new key, drops the cached session and names the key it replaced', async () => {
+      await expect(service.replaceAvatar('u1', KEY)).resolves.toEqual({ previousKey: OLD });
+      expect(tx.query).toHaveBeenCalledWith(expect.stringContaining('FOR UPDATE'), ['u1']);
+      expect(tx.update).toHaveBeenCalledWith(User, { id: 'u1' }, { avatarStorageKey: KEY });
+      expect(userCacheServiceMock.clearUserSession).toHaveBeenCalledWith('u1');
+    });
+
+    it('names no key to delete when the row already held this one, or none', async () => {
+      tx.query.mockResolvedValueOnce([{ key: KEY }]);
+      await expect(service.replaceAvatar('u1', KEY)).resolves.toEqual({ previousKey: null });
+      tx.query.mockResolvedValueOnce([{ key: null }]);
+      await expect(service.replaceAvatar('u1', KEY)).resolves.toEqual({ previousKey: null });
+    });
+
+    it('keeps a saved photo when the cached session cannot be dropped, and says so in the log', async () => {
+      const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      userCacheServiceMock.clearUserSession.mockRejectedValueOnce(new Error('cache unreachable'));
+      try {
+        await expect(service.replaceAvatar('u1', KEY)).resolves.toEqual({ previousKey: OLD });
+        expect(tx.update).toHaveBeenCalledWith(User, { id: 'u1' }, { avatarStorageKey: KEY });
+        expect(logged).toHaveBeenCalledWith(expect.stringContaining('keeps the previous photo'), expect.anything());
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it('fails, having written nothing, for a person who does not exist', async () => {
+      tx.query.mockResolvedValueOnce([]);
+      await expect(service.replaceAvatar('nobody', KEY)).rejects.toMatchObject({ messageKey: 'users.user_id_not_found' });
+      expect(tx.update).not.toHaveBeenCalled();
+      expect(userCacheServiceMock.clearUserSession).not.toHaveBeenCalled();
     });
   });
 });

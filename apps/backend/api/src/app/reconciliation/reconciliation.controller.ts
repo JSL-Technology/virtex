@@ -2,32 +2,26 @@ import {
   Body,
   Controller,
   Delete,
-  FileTypeValidator,
   Get,
   HttpCode,
   HttpStatus,
-  MaxFileSizeValidator,
   Param,
-  ParseFilePipe,
   Patch,
   Post,
   Query,
   UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
-import { FastifyFileInterceptor } from '../common/interceptors/fastify-file.interceptor';
-import { FastifyFile } from '../common/interfaces/fastify-file.interface';
+import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { ReconciliationService } from './reconciliation.service';
 import { ReconciliationAssistService } from './reconciliation-assist.service';
 import { MatchOrigin } from './entities/reconciliation-match.entity';
 import { ReconciliationSettingsDto } from './dto/reconciliation-settings.dto';
 import { ApplyCategoryDto, ReconciliationAccountSettingsDto } from './dto/reconciliation-autopilot.dto';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
-import { spooledUploadPath } from '../common/interfaces/fastify-file.interface';
-import { readFile } from 'fs/promises';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { UploadStatementDto } from './dto/upload-statement.dto';
 import { ConfirmMatchDto } from './dto/confirm-match.dto';
@@ -42,6 +36,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The reconciliation surface.
@@ -53,6 +48,7 @@ import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/
  */
 @ApiTags('Bank Reconciliation')
 @ApiBearerAuth()
+@InModule('finanzas')
 @Controller('reconciliation')
 export class ReconciliationController {
   constructor(
@@ -86,13 +82,9 @@ export class ReconciliationController {
   @HasPermission(PERMISSIONS.RECONCILIATION_IMPORT)
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  @UseInterceptors(FastifyFileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
-  async columnMapping(@UploadedFile() file: FastifyFile, @CurrentUser() user: AuthenticatedUser) {
-    if (!file) throw new BadRequestError('users.file_required');
-    const spooled = spooledUploadPath(file);
-    const bytes = file.buffer ?? (spooled ? await readFile(spooled) : null);
-    if (!bytes?.length) throw new BadRequestError('reconciliation.uploaded_file_empty_could_not_read');
-    return this.assist.proposeMapping(user.organizationId, user.id, bytes);
+  @ReceivesFile('file', 'statementImport')
+  columnMapping(@UploadedFile() file: InspectedFile<'statementImport'>, @CurrentUser() user: AuthenticatedUser) {
+    return this.assist.proposeMapping(user.organizationId, user.id, file.buffer);
   }
 
   @Get('bank-accounts/:bankAccountId/settings')
@@ -238,22 +230,12 @@ export class ReconciliationController {
 
   @Post('statements')
   @HasPermission(PERMISSIONS.RECONCILIATION_IMPORT)
-  @UseInterceptors(FastifyFileInterceptor('file'))
+  // CSV, OFX or camt.053, by what the bytes are: banks serve all three as text/plain or
+  // octet-stream, and the declared type decided nothing (QA R3-A05).
+  @ReceivesFile('file', 'statementImport')
   @ApiOperation({ summary: 'Importa un estado de cuenta bancario (CSV, OFX o camt.053).' })
   importStatement(
-    @UploadedFile(
-      new ParseFilePipe({
-        validators: [
-          new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }),
-          // CSV, OFX (often served as text/plain or octet-stream) or camt.053 XML; the content
-          // decides which, not the declared type.
-          // Text formats (CSV, OFX) carry no magic number, and Nest 11 rejects them unless it may fall
-          // back to the declared type — every CSV upload here failed with a bare 400 (QA R3-A05).
-          new FileTypeValidator({ fileType: /(csv|xml|ofx|plain|octet-stream|vnd\.ms-excel)/, fallbackToMimetype: true }),
-        ],
-      }),
-    )
-    file: FastifyFile,
+    @UploadedFile() file: InspectedFile<'statementImport'>,
     @Body() dto: UploadStatementDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {

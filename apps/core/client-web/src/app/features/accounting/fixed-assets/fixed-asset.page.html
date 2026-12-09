@@ -46,24 +46,96 @@
         </div>
       }
 
+      @if (doc.capitalizationMethod === 'UNLINKED') {
+        <div class="banner-error" role="status">
+          <strong>{{ 'fixed_assets.capitalization.unlinked_banner' | translate }}</strong>
+          <a *appHasPermission="'fixed_assets:manage'" [routerLink]="['/accounting/fixed-assets', doc.id, 'capitalization']">
+            {{ 'fixed_assets.capitalization.link_now' | translate }}
+          </a>
+        </div>
+      }
+
       <section class="doc-card">
         <dl class="doc-facts">
+          <div>
+            <dt>{{ 'fixed_assets.capitalization.title' | translate }}</dt>
+            <dd>
+              {{ 'fixed_assets.capitalization.methods.' + doc.capitalizationMethod | translate }}
+              @if (doc.capitalizationMethod === 'VENDOR_BILL' && doc.vendorBillId) {
+                · <a [routerLink]="['/accounts-payable', doc.vendorBillId]">{{ 'fixed_assets.document.open_bill' | translate }}</a>
+              } @else if (entryLink(doc.capitalizationEntryId); as link) {
+                · <a [routerLink]="link">{{ 'fixed_assets.document.view_entry' | translate }}</a>
+              }
+              @if (inUse() || doc.capitalizationMethod === 'UNLINKED') {
+                <a *appHasPermission="'fixed_assets:manage'" class="field__note" [routerLink]="['/accounting/fixed-assets', doc.id, 'capitalization']">
+                  · {{ 'fixed_assets.capitalization.change' | translate }}
+                </a>
+              }
+            </dd>
+          </div>
           <div>
             <dt>{{ 'fixed_assets.form.cost' | translate }}</dt>
             <dd><vx-amount [value]="doc.cost" /></dd>
           </div>
+          @if (doc.transactionCurrency) {
+            <div>
+              <dt>{{ 'fixed_assets.document.bought_in' | translate }}</dt>
+              <dd>{{ doc.transactionAmount | vxMoney: doc.transactionCurrency }} · {{ 'fixed_assets.document.at_rate' | translate: ({ rateValue: doc.transactionRate } | vxParams) }}</dd>
+            </div>
+          }
           <div>
             <dt>{{ 'fixed_assets.page.accumulated' | translate }}</dt>
             <dd><vx-amount [value]="doc.accumulatedDepreciation" /></dd>
           </div>
+          @if (impaired()) {
+            <div>
+              <dt>{{ 'fixed_assets.page.accumulated_impairment' | translate }}</dt>
+              <dd><vx-amount [value]="doc.accumulatedImpairment" /></dd>
+            </div>
+          }
           <div>
             <dt>{{ 'fixed_assets.page.book_value' | translate }}</dt>
             <dd><vx-amount [value]="carrying()" /></dd>
           </div>
+          @if (revaluationModel() || doc.revaluedOn) {
+            <div>
+              <dt>{{ 'fixed_assets.measurement.model' | translate }}</dt>
+              <dd>
+                {{ 'fixed_assets.measurement.models.REVALUATION' | translate }}
+                @if (doc.revaluedOn) {
+                  · {{ 'fixed_assets.page.revalued_on' | translate: { date: (doc.revaluedOn | vxDate: 'date' : true) } }}
+                } @else {
+                  · {{ 'fixed_assets.page.not_revalued_yet' | translate }}
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'fixed_assets.page.revaluation_surplus' | translate }}</dt>
+              <dd><vx-amount [value]="doc.revaluationSurplus" /></dd>
+            </div>
+            @if (doc.revaluationDeficit > 0) {
+              <div>
+                <dt>{{ 'fixed_assets.page.revaluation_deficit' | translate }}</dt>
+                <dd><vx-amount [value]="doc.revaluationDeficit" /></dd>
+              </div>
+            }
+            @if (doc.disposalSurplusTransfer > 0) {
+              <div>
+                <dt>{{ 'fixed_assets.page.disposal_surplus_transfer' | translate }}</dt>
+                <dd><vx-amount [value]="doc.disposalSurplusTransfer" /></dd>
+              </div>
+            }
+          }
           <div>
             <dt>{{ 'fixed_assets.form.residual_value' | translate }}</dt>
             <dd><vx-amount [value]="doc.residualValue" /></dd>
           </div>
+          @if (doc.quantity !== 1) {
+            <div>
+              <dt>{{ 'fixed_assets.form.quantity' | translate }}</dt>
+              <dd>{{ doc.quantity | vxNumber: '1.0-4' }}</dd>
+            </div>
+          }
           <div>
             <dt>{{ 'fixed_assets.form.acquisition_date' | translate }}</dt>
             <dd>{{ doc.acquisitionDate | vxDate: 'date' : true }}</dd>
@@ -78,7 +150,22 @@
           </div>
           <div>
             <dt>{{ 'fixed_assets.form.method' | translate }}</dt>
-            <dd>{{ 'fixed_assets.methods.' + doc.depreciationMethod | translate }}</dd>
+            <dd>
+              {{ 'fixed_assets.methods.' + doc.depreciationMethod | translate }}
+              @if (doc.decliningAnnualRate !== null) {
+                · {{ asPercent(doc.decliningAnnualRate) }} %
+              }
+            </dd>
+          </div>
+          @if (doc.category; as category) {
+            <div>
+              <dt>{{ 'fixed_assets.form.category' | translate }}</dt>
+              <dd><a [routerLink]="['/accounting/fixed-assets/categories', category.id]">{{ category.code }} · {{ category.name | vxName: category.nameTranslations }}</a></dd>
+            </div>
+          }
+          <div>
+            <dt>{{ 'fixed_assets.form.convention' | translate }}</dt>
+            <dd>{{ 'fixed_assets.conventions.' + doc.depreciationConvention | translate }}</dd>
           </div>
           <div>
             <dt>{{ 'fixed_assets.page.depreciated_through' | translate }}</dt>
@@ -102,13 +189,138 @@
               <dd><vx-branch-label [branchId]="doc.branchId" /></dd>
             </div>
           }
-          @if (doc.vendorBillId) {
-            <div>
-              <dt>{{ 'fixed_assets.document.bill' | translate }}</dt>
-              <dd><a [routerLink]="['/accounts-payable', doc.vendorBillId]">{{ 'fixed_assets.document.open_bill' | translate }}</a></dd>
-            </div>
-          }
         </dl>
+      </section>
+
+      <section class="doc-card" aria-labelledby="fa-history-title">
+        <h2 id="fa-history-title" class="form-section-title">{{ 'fixed_assets.events.history_title' | translate }}</h2>
+        @if (inUse()) {
+          <div class="doc-actions" *appHasPermission="'fixed_assets:manage'">
+            <a class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'ADDITION' }">
+              {{ 'fixed_assets.events.record_addition' | translate }}
+            </a>
+            <a class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'IMPAIRMENT' }">
+              {{ 'fixed_assets.events.record_impairment' | translate }}
+            </a>
+            @if (impaired()) {
+              <a class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'IMPAIRMENT_REVERSAL' }">
+                {{ 'fixed_assets.events.record_reversal' | translate }}
+              </a>
+            }
+            @if (revaluationModel()) {
+              <a class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'REVALUATION' }">
+                {{ 'fixed_assets.events.record_revaluation' | translate }}
+              </a>
+            }
+            <a *appHasPermission="'fixed_assets:dispose'" class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'PARTIAL_DISPOSAL' }">
+              {{ 'fixed_assets.events.record_partial_disposal' | translate }}
+            </a>
+            @if (branches.hasBranches()) {
+              <a class="secondary-button" [routerLink]="['/accounting/fixed-assets', doc.id, 'events', 'new']" [queryParams]="{ type: 'TRANSFER' }">
+                {{ 'fixed_assets.events.record_transfer' | translate }}
+              </a>
+            }
+          </div>
+        }
+        @if (events().length === 0) {
+          <p class="form-hint">{{ 'fixed_assets.events.history_empty' | translate }}</p>
+        } @else {
+          <div class="table-container">
+            <table class="data-table">
+              <caption class="visually-hidden">{{ 'fixed_assets.events.history_title' | translate }}</caption>
+              <thead>
+                <tr>
+                  <th>{{ 'fixed_assets.events.date' | translate }}</th>
+                  <th>{{ 'fixed_assets.events.type' | translate }}</th>
+                  <th class="numeric">{{ 'fixed_assets.events.recorded_amount' | translate }}</th>
+                  <th class="numeric">{{ 'fixed_assets.events.carrying_after' | translate }}</th>
+                  <th>{{ 'fixed_assets.document.entry' | translate }}</th>
+                  <th>{{ 'fixed_assets.events.reason' | translate }}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (event of events(); track event.id) {
+                  <tr [class.voided]="event.voidedAt">
+                    <td>{{ event.date | vxDate: 'date' : true }}</td>
+                    <td>
+                      {{ 'fixed_assets.events.types.' + event.type | translate }}
+                      @if (event.recoverableAmount !== null) {
+                        <br /><small>{{ 'fixed_assets.events.recoverable_short' | translate: ({ amount: event.recoverableAmount } | vxParams) }}</small>
+                      }
+                      @if (event.fairValue !== null) {
+                        <br /><small>{{ 'fixed_assets.events.fair_value_short' | translate: ({ amount: event.fairValue } | vxParams) }}</small>
+                      }
+                      @if (event.type !== 'ADDITION' && event.surplusChange !== 0) {
+                        <br /><small>{{ 'fixed_assets.events.split_short' | translate: ({ surplusAmount: event.surplusChange, resultAmount: event.resultChange } | vxParams) }}</small>
+                      }
+                      @if (event.lifeExtensionMonths > 0) {
+                        <br /><small>{{ 'fixed_assets.events.extended_by' | translate: { count: event.lifeExtensionMonths } }}</small>
+                      }
+                      @if (event.transactionCurrency) {
+                        <br /><small>{{ event.transactionAmount | vxMoney: event.transactionCurrency }} · {{ 'fixed_assets.document.at_rate' | translate: ({ rateValue: event.transactionRate } | vxParams) }}</small>
+                      }
+                      @if (event.type === 'PARTIAL_DISPOSAL') {
+                        <br /><small>
+                          {{ event.fraction | vxPercent: '1.0-4' }}
+                          @if (event.quantityBefore !== event.quantityAfter) {
+                            · {{ 'fixed_assets.events.units_short' | translate: ({ partQuantity: unitsLeaving(event), ofQuantity: event.quantityBefore } | vxParams) }}
+                          }
+                          · {{ (event.resultChange < 0 ? 'fixed_assets.events.part_loss_short' : 'fixed_assets.events.part_gain_short') | translate: ({ proceedsAmount: event.proceeds ?? 0, resultAmount: event.resultChange < 0 ? -event.resultChange : event.resultChange } | vxParams) }}
+                        </small>
+                      }
+                      @if (event.type === 'TRANSFER') {
+                        <br /><small>
+                          @if (event.fromBranchId) {
+                            <vx-branch-label [branchId]="event.fromBranchId" />
+                          } @else {
+                            {{ 'fixed_assets.events.no_branch' | translate }}
+                          }
+                          →
+                          @if (event.toBranchId) {
+                            <vx-branch-label [branchId]="event.toBranchId" />
+                          } @else {
+                            {{ 'fixed_assets.events.no_branch' | translate }}
+                          }
+                        </small>
+                      }
+                    </td>
+                    <td class="numeric">
+                      @if (event.type === 'TRANSFER') {
+                        —
+                      } @else {
+                        <vx-amount [value]="event.type === 'REVALUATION' ? event.surplusChange + event.resultChange : event.amount" />
+                      }
+                    </td>
+                    <td class="numeric"><vx-amount [value]="event.carryingAfter" /></td>
+                    <td>
+                      @if (entryLink(event.journalEntryId); as link) {
+                        <a [routerLink]="link">{{ event.journalEntryNumber ?? ('fixed_assets.document.view_entry' | translate) }}</a>
+                      } @else if (event.vendorBillId) {
+                        <a [routerLink]="['/accounts-payable', event.vendorBillId]">{{ 'fixed_assets.document.open_bill' | translate }}</a>
+                      } @else if (entryLink(event.sourceEntryId); as link) {
+                        <a [routerLink]="link">{{ 'fixed_assets.document.view_entry' | translate }}</a>
+                      }
+                    </td>
+                    <td class="event-reason">
+                      {{ event.reason }}
+                      @if (event.voidedAt) {
+                        <br /><small>{{ 'fixed_assets.events.voided' | translate: { date: (event.voidedAt | vxDate: 'date'), reason: event.voidReason } }}</small>
+                      }
+                    </td>
+                    <td>
+                      @if (event.voidable) {
+                        <button *appHasPermission="voidPermissions(event)" type="button" class="link-button" [disabled]="busy()" (click)="voidEvent(event)">
+                          {{ 'fixed_assets.events.void' | translate }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       </section>
 
       <section class="doc-card">
@@ -141,6 +353,9 @@
                       @if (entryLink(row.journalEntryId); as link) {
                         <a [routerLink]="link">{{ 'fixed_assets.document.view_entry' | translate }}</a>
                       }
+                      @if (row.runId) {
+                        · <a [routerLink]="['/accounting/fixed-assets/depreciation-runs', row.runId]">{{ 'fixed_assets.document.view_run' | translate }}</a>
+                      }
                     </td>
                   </tr>
                 }
@@ -168,6 +383,117 @@
           }
         }
       </section>
+
+      @if (doc.taxBook; as book) {
+        <section class="doc-card">
+          <h2 class="form-section-title">{{ 'fixed_assets.tax_book.title' | translate }}</h2>
+          <p class="form-hint">{{ 'fixed_assets.tax_book.memo_hint' | translate }}</p>
+          <dl class="doc-facts">
+            <div>
+              <dt>{{ 'fixed_assets.tax_book.category' | translate }}</dt>
+              <dd>{{ book.taxCategoryCode ?? ('fixed_assets.tax_book.own_rate' | translate) }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'fixed_assets.tax_book.method' | translate }}</dt>
+              <dd>{{ 'fixed_assets.tax_methods.' + book.method | translate }} · {{ asPercent(book.annualRate) }} %</dd>
+            </div>
+            <div>
+              <dt>{{ 'fixed_assets.tax_book.basis' | translate }}</dt>
+              <dd><vx-amount [value]="book.cost" /></dd>
+            </div>
+            <div>
+              <dt>{{ 'fixed_assets.tax_book.deducted' | translate }}</dt>
+              <dd><vx-amount [value]="book.accumulatedDepreciation" /></dd>
+            </div>
+            <div>
+              <dt>{{ 'fixed_assets.tax_book.tax_value' | translate }}</dt>
+              <dd><vx-amount [value]="book.taxValue" /></dd>
+            </div>
+            <div>
+              <dt>{{ 'fixed_assets.tax_book.deducted_through' | translate }}</dt>
+              <dd>{{ book.depreciatedThrough ? (book.depreciatedThrough | vxDate: 'monthYear' : true) : '—' }}</dd>
+            </div>
+            @if (book.openingAccumulated > 0) {
+              <div>
+                <dt>{{ 'fixed_assets.tax_book.opening_accumulated' | translate }}</dt>
+                <dd><vx-amount [value]="book.openingAccumulated" /> · {{ book.openingThrough }}</dd>
+              </div>
+            }
+            @if (book.closedOn) {
+              <div>
+                <dt>{{ 'fixed_assets.tax_book.closed_on' | translate }}</dt>
+                <dd>{{ book.closedOn | vxDate: 'date' : true }}</dd>
+              </div>
+            }
+          </dl>
+
+          @if (taxYears().length > 0) {
+            <div class="table-container">
+              <table class="data-table">
+                <caption class="sr-only">{{ 'fixed_assets.tax_book.by_year' | translate }}</caption>
+                <thead>
+                  <tr>
+                    <th>{{ 'fixed_assets.tax_book.fiscal_year' | translate }}</th>
+                    <th class="numeric">{{ 'fixed_assets.tax_book.deduction' | translate }}</th>
+                    <th class="numeric">{{ 'fixed_assets.tax_book.deducted' | translate }}</th>
+                    <th class="numeric">{{ 'fixed_assets.tax_book.tax_value' | translate }}</th>
+                    <th>{{ 'fixed_assets.tax_book.year_state' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (year of taxYears(); track year.label) {
+                    <tr [class.muted]="year.state === 'projected'">
+                      <td>{{ year.label }}</td>
+                      <td class="numeric"><vx-amount [value]="year.deduction" /></td>
+                      <td class="numeric"><vx-amount [value]="year.accumulatedAfter" /></td>
+                      <td class="numeric"><vx-amount [value]="year.taxValueAfter" /></td>
+                      <td>{{ 'fixed_assets.tax_book.states.' + year.state | translate }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (schedule()?.taxBook; as taxSchedule) {
+            @if (taxSchedule.posted.length > 0) {
+              <button type="button" class="secondary-button" (click)="showTaxMonths.set(!showTaxMonths())" [attr.aria-expanded]="showTaxMonths()">
+                {{ (showTaxMonths() ? 'fixed_assets.tax_book.hide_months' : 'fixed_assets.tax_book.show_months') | translate: { count: taxSchedule.posted.length } }}
+              </button>
+              @if (showTaxMonths()) {
+                <div class="table-container">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>{{ 'fixed_assets.document.month' | translate }}</th>
+                        <th class="numeric">{{ 'fixed_assets.tax_book.deduction' | translate }}</th>
+                        <th class="numeric">{{ 'fixed_assets.tax_book.deducted' | translate }}</th>
+                        <th class="numeric">{{ 'fixed_assets.tax_book.tax_value' | translate }}</th>
+                        <th>{{ 'fixed_assets.document.run' | translate }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of taxSchedule.posted; track row.periodEnd) {
+                        <tr>
+                          <td>{{ row.periodEnd | vxDate: 'monthYear' : true }}</td>
+                          <td class="numeric"><vx-amount [value]="row.amount" /></td>
+                          <td class="numeric"><vx-amount [value]="row.accumulatedAfter" /></td>
+                          <td class="numeric"><vx-amount [value]="row.bookValueAfter" /></td>
+                          <td>
+                            @if (row.runId) {
+                              <a [routerLink]="['/accounting/fixed-assets/depreciation-runs', row.runId]">{{ 'fixed_assets.document.view_run' | translate }}</a>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            }
+          }
+        </section>
+      }
     </div>
   }
 </vx-document-shell>

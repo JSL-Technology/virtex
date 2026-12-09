@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Mail, RotateCcw, X } from 'lucide-angular';
-import { FORMAT_PIPES } from '@virteex/shared/ui-i18n';
-import { composeKey } from '@virteex/shared/types';
+import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { composeKey } from '@virtex/shared/types';
 import { VxBadgeComponent, VxTone } from '../../shared/components/badge/badge.component';
-import { InboundMailPurpose, InboundMailService, InboundMessage, InboundMessageStatus } from './inbound-mail.service';
+import { InboundMailPurpose, InboundMailService, InboundMessage, InboundMessageStatus, RefusedAttachment } from './inbound-mail.service';
+import { FileViewer } from '../../core/files/file-viewer.service';
+import { NotificationService } from '../../core/services/notification';
 
 /** One thing in a message a person has to finish, as the purpose's module described it. */
 export interface InboxReviewItem {
@@ -15,6 +17,12 @@ export interface InboxReviewItem {
   /** Where to finish it: the form, prefilled. */
   link: unknown[];
   queryParams: Record<string, string>;
+}
+
+/** Attachments of one message that came to nothing, under what happened to them. */
+export interface RefusedAttachmentGroup {
+  titleKey: string;
+  files: RefusedAttachment[];
 }
 
 const OPEN: InboundMessageStatus[] = ['RECEIVED', 'PROCESSING', 'NEEDS_REVIEW', 'FAILED', 'REJECTED', 'PROCESSED'];
@@ -33,6 +41,8 @@ const OPEN: InboundMessageStatus[] = ['RECEIVED', 'PROCESSING', 'NEEDS_REVIEW', 
 })
 export class InboundMailInboxComponent implements OnInit {
   private readonly api = inject(InboundMailService);
+  private readonly files = inject(FileViewer);
+  private readonly notifications = inject(NotificationService);
 
   readonly purpose = input.required<InboundMailPurpose>();
   readonly messages = signal<InboundMessage[]>([]);
@@ -83,6 +93,19 @@ export class InboundMailInboxComponent implements OnInit {
       : [];
   }
 
+  /**
+   * The attachments a person would otherwise look for in vain: those the mailbox refused to keep,
+   * and those it kept but the purpose could not read (still there to open, above). Either may have
+   * been the bill or the order the message was sent for.
+   */
+  refusedAttachments(message: InboundMessage): RefusedAttachmentGroup[] {
+    const unread = (message.review?.['unread'] as RefusedAttachment[] | undefined) ?? [];
+    return [
+      { titleKey: 'inbound_mail.attachments_not_kept', files: message.skippedAttachments ?? [] },
+      { titleKey: 'inbound_mail.attachments_not_read', files: unread },
+    ].filter((group) => group.files.length > 0);
+  }
+
   retry(message: InboundMessage): void {
     this.busy.set(message.id);
     this.api.retry(this.purpose(), message.id).subscribe({
@@ -105,13 +128,11 @@ export class InboundMailInboxComponent implements OnInit {
     });
   }
 
-  open(message: InboundMessage, attachmentId: string): void {
-    this.api.attachment(this.purpose(), message.id, attachmentId).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      },
+  /** In a tab of its own when it is a PDF or a picture; anything else is saved under its name. */
+  open(message: InboundMessage, attachment: InboundMessage['attachments'][number]): void {
+    this.api.attachment(this.purpose(), message.id, attachment.id).subscribe({
+      next: (blob) => this.files.show({ blob, fileName: attachment.fileName }),
+      error: (error) => this.notifications.showHttpError(error, 'inbound_mail.attachment_unavailable'),
     });
   }
 }

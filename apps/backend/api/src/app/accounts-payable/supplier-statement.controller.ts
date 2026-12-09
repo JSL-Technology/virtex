@@ -7,10 +7,12 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { StatementQueryDto } from '../shared/statements/statement-query.dto';
 import { SupplierStatementService } from './supplier-statement.service';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** The statement of account (audit H-17): the partner ledger, from the subledger documents. */
 @ApiTags('Statements')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('suppliers')
 export class SupplierStatementsController {
   constructor(private readonly statements: SupplierStatementService) {}

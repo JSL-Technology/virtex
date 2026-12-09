@@ -1,5 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { UploadInterceptor } from '../../common/uploads/upload.interceptor';
+import { UploadsModule } from '../../common/uploads/uploads.module';
 import { TenantConnectionInterceptor } from './tenant-connection.interceptor';
 import { patchDataAccessForTenancy } from './tenant-repository.patch';
 
@@ -23,9 +25,22 @@ patchDataAccessForTenancy();
  * Registered as an `APP_INTERCEPTOR` for the same reason the permission guard, CSRF and the
  * entitlement check are `APP_GUARD`s: this repository has measured what happens to a control that
  * has to be remembered per endpoint — "4 of 50", "1 of 67", 47 of 76.
+ *
+ * ## The upload is read first, and the order is this array's
+ *
+ * Global interceptors run in the order they are registered, and within one module that is the
+ * order of `providers`. `UploadInterceptor` comes first so a multipart body is read — within its
+ * route's limits, after every guard — before a pooled connection is pinned to the request: a slow
+ * upload would otherwise hold one of the pool's connections for as long as the sender cared to take.
+ * `tenancy.module.spec.ts` fails if the two are ever swapped or split across modules.
  */
 @Global()
 @Module({
-  providers: [{ provide: APP_INTERCEPTOR, useClass: TenantConnectionInterceptor }],
+  // The interceptor inspects what it reads, with the inspector this module provides.
+  imports: [UploadsModule],
+  providers: [
+    { provide: APP_INTERCEPTOR, useClass: UploadInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: TenantConnectionInterceptor },
+  ],
 })
 export class TenancyModule {}

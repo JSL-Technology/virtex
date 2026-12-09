@@ -8,6 +8,7 @@ import { PERMISSIONS } from '../../shared/permissions';
 import { PaymentMethodsService } from './payment-methods.service';
 import { CreatePaymentMethodDto, UpdatePaymentMethodDto } from '../dto/payment-method.dto';
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /**
  * The company's payment methods: read by every form that records how a document is paid, edited
@@ -18,13 +19,14 @@ import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.
  */
 @ApiTags('Treasury — Payment methods')
 @ApiBearerAuth()
+@InModule('finanzas')
 @Controller('treasury/payment-methods')
 export class PaymentMethodsController {
   constructor(private readonly methods: PaymentMethodsService) {}
 
   @Get()
   @AuthenticatedOnly(
-    'The DGII payment-form catalogue the invoice, receipt and bill forms offer. It holds no balance ' +
+    'The payment-form catalogue the invoice, receipt and bill forms offer. It holds no balance ' +
       'or account data; a seller creating an invoice met a 403 reading it (QA R3-M04).',
   )
   @ApiOperation({ summary: 'Formas de pago de la empresa (incluye las retiradas salvo activeOnly=true).' })

@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, StreamableFile, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { ConfigService } from '@nestjs/config';
 import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
-import { hasPermission } from '@virteex/shared/util-auth';
+import { hasPermission } from '@virtex/shared/util-auth';
 import { Public } from '../security/decorators/public.decorator';
 import { SkipCsrf } from '../security/decorators/skip-csrf.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
@@ -12,11 +12,14 @@ import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
+import { storedFileResponse } from '../common/http/file-response';
+import type { HttpResponse } from '../common/http/http.types';
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '../i18n/localized.exception';
 import { INBOUND_MAIL_PURPOSES, InboundMailPurpose } from '../contracts/inbound-mail/inbound-mail.contract';
 import { InboundMailService } from './inbound-mail.service';
 import { InboundMessageStatus } from './entities/inbound-message.entity';
 import { parseInboundMail, verifySignature } from './inbound-payload';
+import { InModule } from '../shared/product-scope/product-scope';
 
 export class UpdateMailboxDto {
   @IsOptional()
@@ -46,6 +49,7 @@ function requirePermission(user: AuthenticatedUser, permission: string): void {
 }
 
 @ApiTags('Inbound mail')
+@InModule('configuracion')
 @Controller('inbound-mail')
 export class InboundMailController {
   constructor(
@@ -141,14 +145,16 @@ export class InboundMailController {
     @Param('purpose') raw: string,
     @Param('id', UuidParamPipe) id: string,
     @Param('attachmentId', UuidParamPipe) attachmentId: string,
+    @Res({ passthrough: true }) reply: HttpResponse,
   ): Promise<StreamableFile> {
     const purpose = purposeOf(raw);
     requirePermission(user, READ[purpose]);
     const { attachment, file } = await this.inbound.attachment(user.organizationId, purpose, id, attachmentId);
-    return new StreamableFile(file.stream, {
-      type: attachment.mimeType,
-      disposition: `inline; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`,
-      length: file.fileSize,
-    });
+    // Previewed in the inbox when it is a PDF or a photo; anything else is saved.
+    return storedFileResponse(
+      reply,
+      { stream: file.stream, fileSize: file.fileSize, fileName: attachment.fileName, mimeType: attachment.mimeType },
+      'preview',
+    );
   }
 }

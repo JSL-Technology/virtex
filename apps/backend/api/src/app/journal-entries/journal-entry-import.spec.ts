@@ -26,7 +26,8 @@ import { FileParserService } from './parsers/file-parser.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { PreviewImportRequestDto } from './dto/journal-entry-import.dto';
-import { FastifyFile } from '../common/interfaces/fastify-file.interface';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
+import { inspectedFile } from '../common/uploads/testing/inspected-file';
 
 /**
  * Importing a journal from a file.
@@ -80,9 +81,11 @@ describeWithDb('journal entry import', () => {
     decimalSeparator: ',',
   };
 
-  const FILE = { mimetype: 'text/csv' } as FastifyFile;
+  /** The upload as the route hands it over. Its rows come from the parser, which these tests stand in for. */
+  let FILE: InspectedFile<'journalImport'>;
 
   beforeAll(async () => {
+    FILE = await inspectedFile('journalImport', 'diario.csv', 'Fecha,Concepto\n');
     dataSource = new DataSource({
       type: 'postgres',
       host: process.env['DB_HOST'],

@@ -1,3 +1,4 @@
+import { LEDGER_STATUSES_SQL, LedgerStatus } from '../../contracts/accounting/ledger-statuses.contract';
 
 import {
   Entity,
@@ -18,6 +19,7 @@ import { JournalEntryAttachment } from './journal-entry-attachment.entity';
 import { Journal } from './journal.entity';
 import { Ledger } from '../../accounting/entities/ledger.entity';
 import { numericTransformer } from '../../common/database/numeric.transformer';
+import type { NarrativeRef } from '@virtex/shared/types';
 
 export enum JournalEntryStatus {
   DRAFT = 'Draft',
@@ -28,6 +30,17 @@ export enum JournalEntryStatus {
   REJECTED = 'Rejected',
 }
 
+/**
+ * The statuses whose lines count towards balances (see `ledger-statuses.contract.ts`).
+ * Candidate selection for REVERSING something (auto-reversal, undoing a close) keeps using POSTED
+ * alone: a MODIFIED entry has already been reversed.
+ */
+export const LEDGER_STATUSES: readonly JournalEntryStatus[] = [JournalEntryStatus.POSTED, JournalEntryStatus.MODIFIED];
+// Compile-time proof that the platform contract and the enum name the same values.
+const ledgerStatusesMatch: readonly LedgerStatus[] = LEDGER_STATUSES as readonly `${JournalEntryStatus}`[] as never;
+void ledgerStatusesMatch;
+export { LEDGER_STATUSES_SQL };
+
 export enum JournalEntryType {
   MANUAL = 'MANUAL',
   CLOSING_ENTRY = 'CLOSING_ENTRY',
@@ -36,6 +49,10 @@ export enum JournalEntryType {
   AUDIT_ADJUSTMENT = 'AUDIT_ADJUSTMENT',
 }
 
+@Check(
+  'CHK_journal_entries_description_narrative',
+  `("description_key" IS NULL AND "description_params" IS NULL) OR ("description_key" IS NOT NULL AND "description_params" IS NOT NULL AND "description_key" ~ '^[a-z0-9][a-z0-9_]*(\\.[a-z0-9_]+)+$' AND jsonb_typeof("description_params") = 'object')`,
+)
 @Entity({ name: 'journal_entries' })
 // Every balance in the product is a SUM over posted entries in a date range for one tenant.
 // Without this the ledger had no index at all beyond its primary key.
@@ -97,8 +114,20 @@ export class JournalEntry {
   @Column({ name: 'entry_number', type: 'varchar', length: 40, nullable: true })
   entryNumber: string | null;
 
+  /** The narrative as the books record it, in the books language: the record. */
   @Column()
   description: string;
+
+  /**
+   * The message the system wrote `description` from, and its values, so a reader in another
+   * language sees it in theirs (`LanguageAxis.Interface`) while `description` stays the record.
+   * Null for an entry a person narrated, and for one written before narratives were kept so.
+   */
+  @Column({ name: 'description_key', type: 'varchar', length: 160, nullable: true })
+  descriptionKey: string | null;
+
+  @Column({ name: 'description_params', type: 'jsonb', nullable: true })
+  descriptionParams: NarrativeRef['params'] | null;
 
   /**
    * Who posted this entry, and when.

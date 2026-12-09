@@ -1,0 +1,52 @@
+<main class="unavailable-container">
+  <section class="card" aria-labelledby="company-unavailable-title">
+    <div class="icon-container">
+      <div class="icon-circle" [class.icon-circle--temporary]="canRetry()">
+        <lucide-icon [img]="CompanyIcon" size="44" class="icon" aria-hidden="true"></lucide-icon>
+      </div>
+    </div>
+
+    <h1 id="company-unavailable-title">{{ 'organizations.unavailable_page.title' | translate }}</h1>
+
+    @if (company(); as current) {
+      <p class="company-name">{{ current.legalName }}</p>
+    }
+
+    <p class="reason">{{ reasonKey() | translate }}</p>
+
+    @if (stillUnavailable()) {
+      <p class="still-unavailable" role="status">{{ 'organizations.unavailable_page.still_unavailable' | translate }}</p>
+    }
+
+    <div class="actions">
+      @if (canRetry()) {
+        <button type="button" class="btn btn-primary" [disabled]="retrying()" (click)="retry()">
+          <lucide-icon [img]="RetryIcon" size="16" aria-hidden="true" [class.spinning]="retrying()"></lucide-icon>
+          <span>
+            {{ (retrying() ? 'organizations.unavailable_page.retrying' : 'organizations.unavailable_page.retry') | translate }}
+          </span>
+        </button>
+      }
+      <button type="button" class="btn btn-secondary" (click)="signOut()">
+        <lucide-icon [img]="SignOutIcon" size="16" aria-hidden="true"></lucide-icon>
+        <span>{{ 'organizations.unavailable_page.sign_out' | translate }}</span>
+      </button>
+    </div>
+
+    @if (otherCompanies().length) {
+      <nav class="other-companies" [attr.aria-label]="'organizations.unavailable_page.your_companies' | translate">
+        <p class="other-companies__title">{{ 'organizations.unavailable_page.your_companies' | translate }}</p>
+        <ul>
+          @for (other of otherCompanies(); track other.organization.id) {
+            <li>
+              <a class="company-link" [routerLink]="other.url">
+                <lucide-icon [img]="CompanyIcon" size="16" aria-hidden="true"></lucide-icon>
+                <span>{{ other.organization.legalName }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </nav>
+    }
+  </section>
+</main>

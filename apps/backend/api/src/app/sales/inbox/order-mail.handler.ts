@@ -5,8 +5,10 @@ import {
   InboundMailHandlerRegistry,
   InboundMailMessage,
   InboundMailOutcome,
+  UnreadAttachment,
 } from '../../contracts/inbound-mail/inbound-mail.contract';
 import { AiAssistContent, AiAssistPort } from '../../contracts/ai/ai-assist.contract';
+import { InspectedFile, UploadInspector } from '../../common/uploads/upload-inspector';
 import { withTenant } from '../../shared/tenancy/tenant-job';
 import { isLocalizedError } from '../../i18n/localized.exception';
 import { QuotesService } from '../services/quotes.service';
@@ -14,7 +16,10 @@ import { CreateQuoteDto } from '../dto/create-quote.dto';
 import { CatalogueProduct, MatchedItem, ORDER_INTAKE_SYSTEM, ORDER_SCHEMA, ReadOrder, matchItem, parseReadOrder } from './order-reading';
 
 const QUOTE_VALID_DAYS = 15;
+/** Attachments read from one order; the rest are listed as unread. */
 const MAX_ORDER_ATTACHMENTS = 5;
+/** Characters of an XML attachment sent to the model. */
+const MAX_XML_CHARS = 50_000;
 
 export type OrderReviewReason = 'unknown_customer' | 'unmatched_items' | 'no_items' | 'rejected_by_rules';
 
@@ -35,6 +40,10 @@ export interface OrderReview {
  * (else whoever set up the address). A person approves it — accepting the quote is the order —
  * and invoices it as usual. An order with an unknown sender or an item that could not be matched
  * waits in the inbox, read, for a person to finish.
+ *
+ * Each attachment is judged as a `customerOrder` before the model reads it — by its bytes, a photo
+ * rewritten to the size the model reads. One it cannot read (a HEIC, an image that does not decode,
+ * one beyond the fifth) is listed as unread and the message waits for a person: the order may be in it.
  */
 @Injectable()
 export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
@@ -45,6 +54,7 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
     private readonly registry: InboundMailHandlerRegistry,
     private readonly ai: AiAssistPort,
     private readonly quotes: QuotesService,
+    private readonly inspector: UploadInspector,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -70,11 +80,15 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
     const content: AiAssistContent[] = [
       { type: 'text', text: `From: ${message.fromName ?? ''} <${message.from}>\nSubject: ${message.subject}\n\n${message.text}` },
     ];
-    for (const attachment of message.attachments.slice(0, MAX_ORDER_ATTACHMENTS)) {
-      const bytes = await attachment.read();
-      if (attachment.mimeType === 'application/pdf') content.push({ type: 'pdf', data: bytes.toString('base64') });
-      else if (/^image\/(jpeg|png|webp)$/.test(attachment.mimeType)) content.push({ type: 'image', mediaType: attachment.mimeType as 'image/jpeg', data: bytes.toString('base64') });
-      else if (/xml$/.test(attachment.mimeType)) content.push({ type: 'text', text: `Attachment ${attachment.fileName}:\n${bytes.toString('utf8').slice(0, 50_000)}` });
+    const unread: UnreadAttachment[] = [];
+    for (const [index, attachment] of message.attachments.entries()) {
+      if (index >= MAX_ORDER_ATTACHMENTS) {
+        unread.push({ attachmentId: attachment.id, fileName: attachment.fileName, reason: 'count' });
+        continue;
+      }
+      const verdict = await this.inspector.examine({ originalname: attachment.fileName, buffer: await attachment.read() }, 'customerOrder');
+      if ('refused' in verdict) unread.push({ attachmentId: attachment.id, fileName: attachment.fileName, reason: verdict.refused });
+      else content.push(orderContent(verdict.file, attachment.fileName));
     }
     const { value: read } = await this.ai.extract<ReadOrder>({
       feature: 'order_intake',
@@ -87,7 +101,11 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
       validate: parseReadOrder,
       inputFingerprint: message.id,
     });
-    if (!read.isOrder) return { status: 'REJECTED', reason: 'inbound_mail.not_an_order', records: [] };
+    // What could not be read is said whatever became of the rest: the order may have been in it.
+    const withUnread = unread.length ? { unread } : {};
+    if (!read.isOrder) {
+      return { status: 'REJECTED', reason: 'inbound_mail.not_an_order', records: [], ...(unread.length ? { review: withUnread } : {}) };
+    }
 
     const catalogue = await withTenant(this.dataSource, organizationId, () =>
       this.dataSource.query(
@@ -106,7 +124,7 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
     const review = (extra: Partial<OrderReview> = {}): InboundMailOutcome => ({
       status: 'NEEDS_REVIEW',
       records: [],
-      review: { order: { ...toReview(read, items, customer), reasons, ...extra } } as unknown as Record<string, unknown>,
+      review: { order: { ...toReview(read, items, customer), reasons, ...extra }, ...withUnread },
     });
     if (reasons.length || !owner) return review();
 
@@ -114,11 +132,30 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
       const quote = await withTenant(this.dataSource, organizationId, () =>
         this.quotes.create(quoteFrom(customer!.id, read, items, message), organizationId, { id: owner }),
       );
-      return { status: 'PROCESSED', records: [{ type: 'quote', id: quote.id, label: quote.quoteNumber ?? '', link: `/quotes/${quote.id}/edit` }] };
+      const records = [{ type: 'quote', id: quote.id, label: quote.quoteNumber ?? '', link: `/quotes/${quote.id}/edit` }];
+      // The quote is a draft either way; an attachment nobody read keeps the message in front of a person.
+      return unread.length ? { status: 'NEEDS_REVIEW', records, review: withUnread } : { status: 'PROCESSED', records };
     } catch (error) {
       this.logger.log(`Mailed order left for review: ${(error as Error)?.message}`);
       return review({ reasons: ['rejected_by_rules'], refusal: isLocalizedError(error) ? error.messageKey : 'sales.mail_quote_refused' });
     }
+  }
+}
+
+/** An attachment as the model reads it: a PDF as a PDF, XML as its text, a photo as the image the inspector rewrote. */
+function orderContent(file: InspectedFile<'customerOrder'>, name: string): AiAssistContent {
+  switch (file.kind) {
+    case 'pdf':
+      return { type: 'pdf', data: file.buffer.toString('base64') };
+    case 'xml':
+      return { type: 'text', text: `Attachment ${name}:\n${file.buffer.toString('utf8').slice(0, MAX_XML_CHARS)}` };
+    case 'jpeg':
+    case 'png':
+      return { type: 'image', mediaType: file.kind === 'png' ? 'image/png' : 'image/jpeg', data: file.buffer.toString('base64') };
+    default:
+      // `customerOrder` rewrites every photo it takes as a JPEG: another kind is a policy change
+      // this reader was not taught.
+      throw new Error(`An order attachment of kind "${file.kind}" has no reading.`);
   }
 }
 
@@ -140,7 +177,7 @@ function toReview(read: ReadOrder, items: MatchedItem[], customer: { id: string;
   };
 }
 
-/** The draft quote: catalogue prices, today's date, the customer's reference and wishes in the notes. */
+/** The draft quote: the customer's prices (list or catalogue), today's date, the customer's reference and wishes in the notes. */
 export function quoteFrom(customerId: string, read: ReadOrder, items: MatchedItem[], message: Pick<InboundMailMessage, 'from' | 'subject'>, today = new Date()): CreateQuoteDto {
   const issueDate = today.toISOString().slice(0, 10);
   const notes = [
@@ -160,7 +197,7 @@ export function quoteFrom(customerId: string, read: ReadOrder, items: MatchedIte
       productId: item.product!.id,
       description: item.product!.name,
       quantity: item.quantity,
-      unitPrice: item.product!.price,
+      // No price: the quote takes the customer's list, then the default list, then the catalogue.
     })),
   } as CreateQuoteDto;
 }

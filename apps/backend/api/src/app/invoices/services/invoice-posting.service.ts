@@ -21,6 +21,9 @@ import { LedgerLookupService } from '../../accounting/services/ledger-lookup.ser
 import { JournalLookupService } from '../../journal-entries/services/journal-lookup.service';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
 import type { Ledger } from '../../accounting/entities/ledger.entity';
+import type { SystemJournalCode } from '../../contracts/ledger-posting/system-journals';
+import { described, LedgerText } from '../../contracts/ledger-posting/ledger-text';
+import { composeKey } from '@virtex/shared/types';
 
 /**
  * Turns a sales document into a balanced ledger entry.
@@ -93,6 +96,22 @@ export class InvoicePostingService {
     return invoice;
   }
 
+  /**
+   * Cancel an issued invoice without a credit note (audit 2026-11-07, FAC-INV-05): the mirror of its
+   * revenue and cost entries, dated the day it is cancelled — the period it was issued in may
+   * already be closed or declared — with keys of their own, so a retry does not post them twice
+   * and they are never mistaken for the issue's.
+   */
+  async postCancellation(invoice: Invoice, date: string, manager: EntityManager): Promise<{ revenueEntryId: string | null; costEntryId: string | null }> {
+    const settings = await this.requireSettings(invoice.organizationId, manager);
+    const ledger = await this.requireDefaultLedger(invoice.organizationId, manager);
+    const cancellation = { date };
+    return {
+      revenueEntryId: await this.postRevenue(invoice, settings, ledger, manager, true, cancellation),
+      costEntryId: await this.postCost(invoice, settings, ledger, manager, true, cancellation),
+    };
+  }
+
   // ── Revenue / receivable ───────────────────────────────────────────────────
 
   private async postRevenue(
@@ -101,6 +120,7 @@ export class InvoicePostingService {
     ledger: Ledger,
     manager: EntityManager,
     isCredit: boolean,
+    cancellation?: { date: string },
   ): Promise<string | null> {
     const currency = invoice.currencyCode;
     const debits: PostingLine[] = [];
@@ -220,8 +240,8 @@ export class InvoicePostingService {
 
     const journal = await this.requireJournal(invoice.organizationId, 'VENTAS', manager);
     const dto: CreateJournalEntryDto = {
-      date: new Date(`${invoice.issueDate}T00:00:00.000Z`).toISOString(),
-      description: await this.describe(manager, invoice),
+      date: new Date(`${cancellation?.date ?? invoice.issueDate}T00:00:00.000Z`).toISOString(),
+      ...described(cancellation ? await this.describeCancellation(manager, invoice) : await this.describe(manager, invoice)),
       journalId: journal.id,
       currencyCode: currency,
       exchangeRate: invoice.exchangeRate,
@@ -235,8 +255,8 @@ export class InvoicePostingService {
       {
         actorUserId: null,
         module: ModuleSlug.AR,
-        systemReason: 'invoice-issued',
-        idempotencyKey: `invoice:${invoice.id}:revenue`,
+        systemReason: cancellation ? 'invoice-cancelled' : 'invoice-issued',
+        idempotencyKey: cancellation ? `invoice:${invoice.id}:cancellation-revenue` : `invoice:${invoice.id}:revenue`,
       },
     );
     this.logger.log(
@@ -253,17 +273,18 @@ export class InvoicePostingService {
     ledger: Ledger,
     manager: EntityManager,
     isCredit: boolean,
+    cancellation?: { date: string },
   ): Promise<string | null> {
     const cost = roundToCurrency(invoice.costOfSale, settings.baseCurrency);
     if (cost <= 0) return null;
     if (!settings.defaultCostOfGoodsSoldId || !settings.defaultInventoryId) {
-      // Nothing here is worth aborting a sale over: the revenue side is already correct, and a
-      // tenant whose chart has no inventory accounts is not tracking stock in the ledger anyway.
-      this.logger.warn(
-        `La organización ${invoice.organizationId} no tiene cuentas de inventario/costo configuradas; ` +
-          `no se contabilizó el costo de la venta ${invoice.invoiceNumber}.`,
-      );
-      return null;
+      // The goods have already left the stock ledger in this transaction. Posting the sale without
+      // its cost would leave the inventory account overstated by exactly that amount, silently —
+      // it used to be a log warning (audit 2026-10-31, INV-03). Refusing rolls the stock movement
+      // back with it, and the message says which configuration is missing.
+      throw new BadRequestError('invoices.cost_accounts_not_configured', {
+        invoice: invoice.invoiceNumber,
+      });
     }
 
     const journal = await this.requireJournal(invoice.organizationId, 'GENERAL', manager);
@@ -272,20 +293,20 @@ export class InvoicePostingService {
       stock: { key: 'ledger.sales.stock_released' },
     });
     const debits: PostingLine[] = [
-      { accountId: settings.defaultCostOfGoodsSoldId, amount: cost, description: words.cost },
+      { accountId: settings.defaultCostOfGoodsSoldId, amount: cost, ...described(words.cost) },
     ];
     const credits: PostingLine[] = [
-      { accountId: settings.defaultInventoryId, amount: cost, description: words.stock },
+      { accountId: settings.defaultInventoryId, amount: cost, ...described(words.stock) },
     ];
 
     const dto: CreateJournalEntryDto = {
-      date: new Date(`${invoice.issueDate}T00:00:00.000Z`).toISOString(),
-      description: await this.narrative.describe(
+      date: new Date(`${cancellation?.date ?? invoice.issueDate}T00:00:00.000Z`).toISOString(),
+      ...described(await this.narrative.describe(
         manager,
         invoice.organizationId,
         'ledger.sales.cost_of',
-        { document: await this.describe(manager, invoice) },
-      ),
+        { document: cancellation ? await this.describeCancellation(manager, invoice) : await this.describe(manager, invoice) },
+      )),
       journalId: journal.id,
       currencyCode: settings.baseCurrency,
       exchangeRate: 1,
@@ -299,8 +320,8 @@ export class InvoicePostingService {
       {
         actorUserId: null,
         module: ModuleSlug.AR,
-        systemReason: 'invoice-cost-of-sale',
-        idempotencyKey: `invoice:${invoice.id}:cost`,
+        systemReason: cancellation ? 'invoice-cancelled' : 'invoice-cost-of-sale',
+        idempotencyKey: cancellation ? `invoice:${invoice.id}:cancellation-cost` : `invoice:${invoice.id}:cost`,
       },
     );
     return entry.id;
@@ -363,17 +384,27 @@ export class InvoicePostingService {
    * resolves it against `Organization.booksLanguage` — the statutory language of the record, not
    * the reader's — so an entry says the same thing in six years as it does today.
    */
-  private describe(manager: EntityManager, invoice: Invoice): Promise<string> {
+  private describe(manager: EntityManager, invoice: Invoice): Promise<LedgerText> {
     const kind =
       invoice.type === InvoiceType.CREDIT_NOTE
         ? 'CREDIT_NOTE'
         : invoice.type === InvoiceType.DEBIT_NOTE
           ? 'DEBIT_NOTE'
           : 'INVOICE';
-    return this.narrative.describe(manager, invoice.organizationId, `ledger.sales.${kind}`, {
+    // A key composed from data, so composed as one: `ledger.sales.credit_note`, as the catalogue
+    // spells it.
+    return this.narrative.describe(manager, invoice.organizationId, composeKey('ledger.sales', kind), {
       number: invoice.invoiceNumber,
       // The fiscal number in parentheses when there is one, and nothing at all when there is not —
       // an empty pair of brackets reads as a field that failed to fill.
+      fiscal: invoice.fiscalNumber ? ` (${invoice.fiscalNumber})` : '',
+      customer: invoice.customerName,
+    });
+  }
+
+  private describeCancellation(manager: EntityManager, invoice: Invoice): Promise<LedgerText> {
+    return this.narrative.describe(manager, invoice.organizationId, 'ledger.sales.cancellation', {
+      number: invoice.invoiceNumber,
       fiscal: invoice.fiscalNumber ? ` (${invoice.fiscalNumber})` : '',
       customer: invoice.customerName,
     });
@@ -404,7 +435,7 @@ export class InvoicePostingService {
     return ledger;
   }
 
-  private async requireJournal(organizationId: string, code: string, manager: EntityManager) {
+  private async requireJournal(organizationId: string, code: SystemJournalCode, manager: EntityManager) {
     const journal = await this.journalLookup.findByCode(organizationId, code, manager);
     if (!journal) {
       throw new BadRequestError('invoices.no_journal_code_organization_create_under', { code });

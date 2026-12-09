@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { StorageModule } from '../storage/storage.module';
+import { UploadsModule } from '../common/uploads/uploads.module';
 import { InboundMailbox } from './entities/inbound-mailbox.entity';
 import { InboundMessage } from './entities/inbound-message.entity';
 import { InboundMailService, INBOUND_MAIL_QUEUE } from './inbound-mail.service';
@@ -14,7 +15,13 @@ import { InboundMailProcessor } from './inbound-mail.processor';
  * (contracts/inbound-mail) turns a message into drafts.
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([InboundMailbox, InboundMessage]), BullModule.registerQueue({ name: INBOUND_MAIL_QUEUE }), StorageModule],
+  imports: [
+    TypeOrmModule.forFeature([InboundMailbox, InboundMessage]),
+    BullModule.registerQueue({ name: INBOUND_MAIL_QUEUE }),
+    StorageModule,
+    // Each attachment is judged by its bytes before it is kept (`inboundMail`).
+    UploadsModule,
+  ],
   controllers: [InboundMailController],
   providers: [InboundMailService, InboundMailProcessor],
   exports: [InboundMailService],

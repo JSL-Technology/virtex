@@ -68,7 +68,7 @@
           </section>
         }
         <footer class="mr__foot">
-          <p class="mr__muted">{{ 'ai.manager_report.written_at' | translate: { when: (report()!.finishedAt | vxDate: 'medium') } }}</p>
+          <p class="mr__muted">{{ 'ai.manager_report.written_at' | translate: { when: (report()!.finishedAt | vxDate: 'dateTime') } }}</p>
           <p class="mr__muted">{{ 'ai.manager_report.figures_note' | translate }}</p>
           @if (unavailable().length) {
             <p class="mr__muted">{{ 'ai.manager_report.unavailable' | translate: { count: unavailable().length } }}</p>

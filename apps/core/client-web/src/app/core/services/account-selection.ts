@@ -58,9 +58,9 @@ export const CONTROL_ACCOUNT_ROLES: ReadonlySet<string> = new Set([
   'SALARY_EXPENSE',
   'EMPLOYER_CONTRIBUTIONS_EXPENSE',
   'PAYROLL_NET_PAYABLE',
-  'AFP_PAYABLE',
-  'SFS_PAYABLE',
-  'INFOTEP_PAYABLE',
+  'PENSION_CONTRIBUTIONS_PAYABLE',
+  'HEALTH_CONTRIBUTIONS_PAYABLE',
+  'OTHER_PAYROLL_CONTRIBUTIONS_PAYABLE',
   'PAYROLL_TAX_WITHHOLDING_PAYABLE',
 ]);
 
@@ -164,6 +164,16 @@ export function accumulatedDepreciationAccounts(accounts: readonly Account[]): A
       postable(account) &&
       account.type === 'ASSET' &&
       (account.systemRole === 'ACCUMULATED_DEPRECIATION' || (!account.systemRole && account.nature === 'CREDIT')),
+  );
+}
+
+/**
+ * Where a class's revaluation surplus accumulates (IAS 16.39): an equity account no process owns —
+ * not retained earnings, where the realized surplus goes, nor the year's result.
+ */
+export function revaluationSurplusAccounts(accounts: readonly Account[]): Account[] {
+  return accounts.filter(
+    (account) => postable(account) && account.type === 'EQUITY' && account.category !== 'RETAINED_EARNINGS' && !account.systemRole,
   );
 }
 

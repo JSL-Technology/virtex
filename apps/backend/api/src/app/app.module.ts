@@ -1,18 +1,24 @@
 
+import { ExclusiveJobsRegistrar } from './shared/scheduling/exclusive-job';
+import { REQUEST_LOG_CONTEXT, RequestLogContext, requestIdFrom } from './shared/observability/request-id';
+import { accessLogRedaction } from './shared/observability/access-log';
 
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { FinancialAuditSubscriber } from './audit/financial-audit.subscriber';
 import { EventEmitterModule } from '@nestjs/event-emitter';
-import { ThrottlerGuard, ThrottlerModule, ThrottlerModuleOptions } from '@nestjs/throttler';
+import { ThrottlerModule, ThrottlerModuleOptions } from '@nestjs/throttler';
+import { PrincipalThrottlerGuard } from './shared/rate-limit/principal-throttler.guard';
 import { ThrottlerStorageRedisService } from 'nestjs-throttler-storage-redis';
 import { APP_GUARD } from '@nestjs/core';
 import { PermissionsGuard } from './security/guards/permissions.guard';
 import { ExtensionScopeGuard } from './extensions/guards/extension-scope.guard';
 import { ActiveTenantGuard } from './shared/tenancy/active-tenant.guard';
 import { TenantIsolationCheck } from './shared/tenancy/tenant-isolation.check';
-import { SubscriptionActiveGuard } from './saas/guards/subscription-active.guard';
+import { ProductAccessGuard } from './saas/guards/product-access.guard';
+import { CompanyPlacementGuard } from './control-plane/placement/company-placement.guard';
+import { ControlPlaneModule } from './control-plane/control-plane.module';
 import { JwtAuthGuard } from './auth/guards/jwt/jwt.guard';
 import { isDevLikeEnvironment } from './config/environment';
 import { CsrfGuard } from './auth/guards/csrf.guard';
@@ -20,10 +26,7 @@ import { MfaEnrolmentGuard } from './auth/guards/mfa-enrolment.guard';
 import { GoogleRecaptchaModule } from '@nestlab/google-recaptcha';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
-import * as crypto from 'crypto';
 import * as fs from 'fs';
-import { ServeStaticModule } from '@nestjs/serve-static';
-import { join } from 'path';
 
 
 import { CacheModule } from './cache/cache.module';
@@ -35,7 +38,6 @@ import { JournalEntriesModule } from './journal-entries/journal-entries.module';
 import { AccountingModule } from './accounting/accounting.module';
 import { ConsolidationModule } from './consolidation/consolidation.module';
 import { AnalyticalReportingModule } from './analytical-reporting/analytical-reporting.module';
-import { CoaImportModule } from './chart-of-accounts/import/coa-import.module';
 import { CustomerServiceModule } from './customer-service/customer-service.module';
 import { TreasuryModule } from './treasury/treasury.module';
 import { IntercompanyModule } from './intercompany/intercompany.module';
@@ -50,6 +52,7 @@ import { InvoicesModule } from './invoices/invoices.module';
 import { SalesModule } from './sales/sales.module';
 import { ReportsModule } from './reports/reports.module';
 import { EinvoicingModule } from './einvoicing/einvoicing.module';
+import { EinvoicingAdminModule } from './einvoicing/einvoicing-admin.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { CustomersModule } from './customers/customers.module';
 import { CollectionsModule } from './collections/collections.module';
@@ -144,45 +147,18 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
             transport: config.get<string>('NODE_ENV') !== 'production'
               ? { target: 'pino-pretty' }
               : undefined,
-            genReqId: (req) => req.headers['x-correlation-id'] || crypto.randomUUID(),
-            // Redact PII and secrets from HTTP access logs (OWASP Logging Cheat Sheet; CWE-532).
-            //
-            // `pino-http`'s default request serializer writes the ENTIRE header object, so this
-            // list has to name every header that can carry a credential — not only the obvious
-            // two. The `x-*` entries below are why: re-authentication used to accept the raw
-            // account password in `x-reauth-password`, which this list did not cover, so an
-            // administrator's password was written to the access log on every sensitive action.
-            // That mechanism is gone, but the headers stay listed: a redaction rule that is only
-            // correct for today's code is not a redaction rule.
-            //
-            // Response headers matter too — `set-cookie` carries the session on every login.
-            redact: {
-              paths: [
-                'req.headers.authorization',
-                'req.headers.cookie',
-                'req.headers["x-xsrf-token"]',
-                'req.headers["x-reauth-password"]',
-                'req.headers["x-otp-code"]',
-                'req.headers["x-api-key"]',
-                'req.headers["stripe-signature"]',
-                'res.headers["set-cookie"]',
-                'req.body.password',
-                'req.body.newPassword',
-                'req.body.currentPassword',
-                'req.body.confirmPassword',
-                'req.body.token',
-                'req.body.code',
-                'req.body.otpCode',
-                'req.body.recaptchaToken',
-                'req.body.emailVerificationCode',
-                'req.body.phoneVerificationCode',
-                'req.body.clientSecret',
-                'req.body.email',
-                'req.body.phone',
-                'req.body.taxId',
-              ],
-              censor: '[REDACTED]',
+            // Fastify already gave the request its id (main.ts, `requestIdFrom`); the access log
+            // uses that one, so a log line and the `x-request-id` the client got are the same.
+            genReqId: (req) => (req as { id?: string }).id ?? requestIdFrom(req.headers),
+            // Which tenant and user a request was for (OBS-02): the tenant interceptor records it
+            // on the raw request, because the access line is written after the handler returns.
+            customProps: (req) => {
+              const context = (req as unknown as Record<symbol, RequestLogContext | undefined>)[REQUEST_LOG_CONTEXT];
+              return context ? { organizationId: context.organizationId ?? null, userId: context.userId ?? null } : {};
             },
+            // Credentials and personal data stay out of the access log: headers and body fields by
+            // path, and the query string — a signed link to a file, an OAuth code — by serializer.
+            ...accessLogRedaction(),
           },
         };
       },
@@ -190,10 +166,6 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
 
 
     CacheModule,
-    ServeStaticModule.forRoot({
-      rootPath: join(__dirname, '..', 'public'), // Dist structure usually apps/backend/api/public
-      serveRoot: '/',
-    }),
     EventEmitterModule.forRoot(),
     ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
@@ -265,8 +237,15 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
           ? new ThrottlerStorageRedisService(redisConnectionOptions(config))
           : undefined; // Development only: an in-memory bucket, correct for a single process.
 
+        // The one rate-limit configuration of the application (AuthModule used to declare a
+        // second, contradictory one). Validated by the environment schema: TTL in milliseconds.
         return {
-          throttlers: [{ ttl: 60000, limit: 20 }],
+          throttlers: [
+            {
+              ttl: Number(config.get('THROTTLE_TTL', 60_000)),
+              limit: Number(config.get('THROTTLE_LIMIT', 600)),
+            },
+          ],
           storage,
         };
       },
@@ -309,6 +288,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     RolesModule,
     InvoicesModule,
     EinvoicingModule,
+    EinvoicingAdminModule,
     // `SalesModule` and `ReportsModule` were never imported by AppModule or by any other module, so
     // their controllers were never registered: quote-to-invoice conversion and the accounts-
     // receivable aging report did not exist in the deployed application at all.
@@ -325,7 +305,6 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     TreasuryModule,
     IntercompanyModule,
     AnalyticalReportingModule,
-    CoaImportModule,
     CustomerServiceModule,
     InventoryModule,
     CustomersModule,
@@ -380,6 +359,8 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     DocumentSequencesModule,
     IdempotencyModule,
     TenancyModule,
+    // What each company may use, for the product guard (`ProductAccessGuard`).
+    ControlPlaneModule,
     ExtensionsModule,
     PosModule,
     RelationshipMapModule,
@@ -387,10 +368,8 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     AiModule,
   ],
   providers: [
-    {
-      provide: APP_GUARD,
-      useClass: ThrottlerGuard,
-    },
+    // The connection scheduled jobs take their one-replica-at-a-time lock on (`@ExclusiveJob`).
+    ExclusiveJobsRegistrar,
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
@@ -423,6 +402,23 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
       // permisos que tiene en la A.
       provide: APP_GUARD,
       useClass: ActiveTenantGuard,
+    },
+    {
+      // Rate limiting, keyed by the principal in the company it acts in (anonymous requests by
+      // client address). After authentication and the active tenant, so the key can name them;
+      // before authorisation, so a flood of forbidden requests is still counted.
+      provide: APP_GUARD,
+      useClass: PrincipalThrottlerGuard,
+    },
+    {
+      // Whether the company the request acts in can be served here at all, read from the control
+      // plane (M5): a suspended or closed tenant or customer answers 403, a tenant frozen to move to
+      // another cell 503 with Retry-After, and a company another cell hosts 421. After
+      // ActiveTenantGuard, which resolves the company; before PermissionsGuard, because a
+      // permission in a company this cell cannot serve is not a question worth asking. The routes
+      // about the person rather than the company opt out with @AllowUnavailableCompany(reason).
+      provide: APP_GUARD,
+      useExisting: CompanyPlacementGuard,
     },
     {
       // Authorisation, enforced by default. Declared per-endpoint it reached 47 of 76 controllers
@@ -459,18 +455,21 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
       // @AllowWithoutMfaEnrolment(reason), on the same principle as the two guards above.
       //
       // After PermissionsGuard, so a route the caller could not reach anyway is refused for the
-      // reason it is really refused for; before SubscriptionActiveGuard, because "enrol first" is
+      // reason it is really refused for; before ProductAccessGuard, because "enrol first" is
       // a truer answer than "your subscription lapsed" to someone who cannot act at all.
       provide: APP_GUARD,
       useClass: MfaEnrolmentGuard,
     },
     {
-      // Entitlement, enforced by default. Declared per-controller it reached 1 of 67 controllers,
-      // so every module except invoices kept working indefinitely after a subscription lapsed.
-      // Runs after JwtAuthGuard so the tenant and its subscription status are on the request.
+      // Entitlement, enforced by default and product by product. Declared per-controller it reached
+      // 1 of 67 controllers, so every module except invoices kept working indefinitely after a
+      // subscription lapsed. Every route says which platform module it belongs to (`@InModule`,
+      // required by `verify:product-scope`), and only a company working under a subscription in
+      // service of a product that runs on that module gets through — read from the control plane.
+      // Runs after JwtAuthGuard and ActiveTenantGuard so the company it acts in is on the request.
       // Routes a suspended customer must still reach opt out with @AllowInactiveSubscription().
       provide: APP_GUARD,
-      useClass: SubscriptionActiveGuard,
+      useClass: ProductAccessGuard,
     },
   ],
 })

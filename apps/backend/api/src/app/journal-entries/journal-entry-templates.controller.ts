@@ -19,7 +19,9 @@ import { CreateJournalEntryTemplateDto, UpdateJournalEntryTemplateDto, CreateJou
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('contabilidad')
 @Controller('journal-entry-templates')
 export class JournalEntryTemplatesController {
   constructor(private readonly templatesService: JournalEntryTemplatesService) {}

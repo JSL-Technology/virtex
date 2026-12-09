@@ -10,6 +10,7 @@ import { DocumentFlowService, FlowPrincipal } from './document-flow.service';
 import { FlowDocumentType } from './contracts/document-flow.contracts';
 import { FlowDocumentTypePipe } from './flow-document-type.pipe';
 import { RelationshipMapQueryDto, RelationshipMapSearchDto } from './dto/relationship-map.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The document relationship map — SAP Business One's «Mapa de relaciones».
@@ -20,6 +21,7 @@ import { RelationshipMapQueryDto, RelationshipMapSearchDto } from './dto/relatio
  */
 @ApiTags('Relationship map')
 @ApiBearerAuth()
+@InModule('reportes')
 @Controller('relationship-map')
 export class RelationshipMapController {
   constructor(private readonly flow: DocumentFlowService) {}

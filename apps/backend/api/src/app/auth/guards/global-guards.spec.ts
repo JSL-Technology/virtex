@@ -75,7 +75,7 @@ describe('los guards globales', () => {
    * en que se declaran, así que el orden del archivo ES la configuración.
    */
   it('autentica antes de comprobar CSRF, permisos y suscripción', () => {
-    const order = ['JwtAuthGuard', 'CsrfGuard', 'PermissionsGuard', 'SubscriptionActiveGuard'];
+    const order = ['JwtAuthGuard', 'CsrfGuard', 'PermissionsGuard', 'ProductAccessGuard'];
     const positions = order.map((guard) => ({
       guard,
       at: appModule.indexOf(`useClass: ${guard}`),
@@ -83,6 +83,19 @@ describe('los guards globales', () => {
 
     // Nombrado, no por índice: un -1 suelto no dice cuál de los cuatro falta.
     expect(positions.filter((p) => p.at === -1).map((p) => p.guard)).toEqual([]);
+    expect(positions.map((p) => p.at)).toEqual([...positions.map((p) => p.at)].sort((a, b) => a - b));
+  });
+
+  /**
+   * La ubicación de la empresa (M5) se decide con la empresa ya resuelta y antes de los permisos:
+   * `ActiveTenantGuard` pone en la petición la empresa en la que actúa, y un permiso en una empresa
+   * que esta celda no puede servir no es una pregunta que valga la pena hacer.
+   */
+  it('resuelve la empresa, decide si se puede servir y solo después comprueba permisos', () => {
+    const order = ['useClass: ActiveTenantGuard', 'useExisting: CompanyPlacementGuard', 'useClass: PermissionsGuard'];
+    const positions = order.map((declaration) => ({ declaration, at: appModule.indexOf(declaration) }));
+
+    expect(positions.filter((p) => p.at === -1).map((p) => p.declaration)).toEqual([]);
     expect(positions.map((p) => p.at)).toEqual([...positions.map((p) => p.at)].sort((a, b) => a - b));
   });
 });

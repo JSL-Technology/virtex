@@ -1,16 +1,21 @@
 
 import { Type } from 'class-transformer';
+import { VendorBillLineNature } from '../entities/vendor-bill-line.entity';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsDateString,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Length,
+  IsObject,
   MaxLength,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -47,6 +52,25 @@ class CreateVendorBillLineDto {
   @IsUUID()
   @IsOptional()
   purchaseOrderLineId?: string;
+
+  /**
+   * Goods or services. Optional: a line for a catalogue product takes the product's kind, and a
+   * free expense line with nothing stated is a service. Stated, it wins over both — a product kept
+   * as a good can be billed as its installation.
+   */
+  @IsIn(Object.values(VendorBillLineNature))
+  @IsOptional()
+  nature?: VendorBillLineNature;
+
+  /**
+   * The consumption-tax rate of the line, as a fraction (0.18). It must be a rate in force on the
+   * bill's date; the bill's tax is computed from it (audit 2026-11-07, CMP-02).
+   */
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  @IsOptional()
+  taxRate?: number;
 }
 
 export class CreateVendorBillDto {
@@ -74,11 +98,13 @@ export class CreateVendorBillDto {
    * could not record a single purchase. `CreateInvoiceDto` already declares its dates as strings,
    * which is why sales never hit this.
    */
-  @IsDateString()
+  @IsDateString({ strict: true })
   date: string;
 
-  @IsDateString()
-  dueDate: string;
+  /** Omitted: the bill date plus the supplier's payment terms (CMP-17). */
+  @IsDateString({ strict: true })
+  @IsOptional()
+  dueDate?: string;
 
   @IsArray()
   @ValidateNested({ each: true })
@@ -100,13 +126,33 @@ export class CreateVendorBillDto {
   @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
   currencyCode?: string;
 
+  /**
+   * The number the authority assigned to the supplier's document, checked by the market's own rule
+   * (`MarketPurchases.receivedDocument`). It was `ncf`, the DGII's name for it, everywhere.
+   */
   @IsString()
   @IsOptional()
-  ncf?: string;
+  supplierFiscalNumber?: string;
 
+  /** The number of the supplier's document this one modifies, on a note they issued. */
   @IsString()
   @IsOptional()
-  ncfModified?: string;
+  modifiedSupplierFiscalNumber?: string;
+
+  /** The number on the supplier's own document; one live bill per supplier and number. */
+  @IsString()
+  @IsOptional()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  supplierInvoiceNumber?: string;
+
+  /**
+   * A bill with neither an NCF nor a supplier number that matches a live one of the same supplier,
+   * date, currency and total is refused as a probable duplicate; this records it anyway, once the
+   * person has confirmed it is a different document.
+   */
+  @IsBoolean()
+  @IsOptional()
+  allowPossibleDuplicate?: boolean;
 
   // ── Fiscal breakdown ──────────────────────────────────────────────────────
   //
@@ -145,6 +191,15 @@ export class CreateVendorBillDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   withholdingOverrideReason?: string;
 
+  /**
+   * Why the bill's tax differs from what its lines' rates produce (beyond rounding) — a supplier
+   * error being claimed, an exempt item the line does not show. Recorded on the bill (CMP-02).
+   */
+  @IsString()
+  @IsOptional()
+  @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
+  taxOverrideReason?: string;
+
   /** Consumption tax that cannot be deducted and is carried to cost. */
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
@@ -172,7 +227,13 @@ export class CreateVendorBillDto {
   @IsOptional()
   serviceCharge?: number;
 
-  /** Split of the taxable base, which the 606 reports separately. */
+  /**
+   * Split of the taxable base, which the 606 reports separately.
+   *
+   * Derived from the lines when neither is sent. Sent, the two must add up to the subtotal (one
+   * alone takes the rest of it as the other): the bill used to default the WHOLE subtotal to
+   * services, so a purchase of goods was withheld ISR it did not owe and reported as services.
+   */
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   @IsOptional()
@@ -183,17 +244,17 @@ export class CreateVendorBillDto {
   @IsOptional()
   servicesAmount?: number;
 
-  /** DGII 606 "Tipo de Bienes y Servicios Comprados". */
-  @IsString()
+  /**
+   * What this market's authority asks about the purchase, by the keys the market declares
+   * (`MarketPurchases.fiscalAttributes`). Checked against that schema in the service: a key the
+   * market does not ask for is refused, so nothing arbitrary reaches the column.
+   *
+   * Three fields here took DGII codes — the 606's kind of goods and services, its kind of
+   * income-tax withholding and its «forma de pago» — from a tenant of any market.
+   */
+  @IsObject()
   @IsOptional()
-  @Length(2, 2, { message: 'validation.constraints.length|{"min":2,"max":2}' })
-  purchaseCategory?: string;
-
-  /** DGII 606 "Tipo de Retención en ISR". */
-  @IsString()
-  @IsOptional()
-  @Length(2, 2, { message: 'validation.constraints.length|{"min":2,"max":2}' })
-  isrRetentionType?: string;
+  fiscalAttributes?: Record<string, unknown>;
 
   /**
    * The supplier's documents uploaded while the bill was entered (`POST /accounts-payable/capture`
@@ -205,9 +266,9 @@ export class CreateVendorBillDto {
   @IsOptional()
   attachmentIds?: string[];
 
-  /** DGII "Forma de Pago". */
+  /** Which of the company's payment methods settled it (`payment_methods.code`). */
   @IsString()
   @IsOptional()
-  @Length(2, 2, { message: 'validation.constraints.length|{"min":2,"max":2}' })
-  paymentForm?: string;
+  @MaxLength(20, { message: 'validation.constraints.max_length|{"max":20}' })
+  paymentMethodCode?: string;
 }

@@ -10,6 +10,7 @@ import { ModuleManifest, WindowKind } from '../module-manifest';
  */
 export const TESORERIA_MODULE: ModuleManifest = {
   id: 'tesoreria',
+  platformModule: 'finanzas',
   titleKey: 'modules.treasury',
   icon: 'Coins',
   basePath: 'accounting',
@@ -31,6 +32,10 @@ export const TESORERIA_MODULE: ModuleManifest = {
       path: 'treasury/cash-flow',
       kind: WindowKind.OVERVIEW,
       permission: 'ai_cashflow:view',
+      // On the plans that include the projected cash flow (IA-02).
+      feature: 'ai_cashflow',
+      // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
+      platformModule: 'inteligencia',
       titleKey: 'page_titles.ai_cashflow',
       icon: 'TrendingUp',
       entityKeyFn: () => 'tesoreria:ai-cashflow',
@@ -88,6 +93,7 @@ export const TESORERIA_MODULE: ModuleManifest = {
  */
 export const TESORERIA_MASTERS_MODULE: ModuleManifest = {
   id: 'tesoreria-masters',
+  platformModule: 'finanzas',
   titleKey: 'modules.treasury',
   icon: 'Landmark',
   basePath: 'masters',

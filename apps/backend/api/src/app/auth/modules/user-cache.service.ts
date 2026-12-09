@@ -37,7 +37,7 @@ export class UserCacheService {
    * Invalidate the cached principal of every member of an organization.
    *
    * The principal carries the ORGANIZATION, including its `subscriptionStatus` and
-   * `gracePeriodEnd` — and `SubscriptionActiveGuard` decides entitlement from that copy. Nothing
+   * `gracePeriodEnd`, which the session shows — and entitlement was once decided from that copy. Nothing
    * invalidated it when billing changed: `SaasService.clearOrganizationCache` only bumped the
    * limit-cache generation. So a customer who fixed their card stayed locked out for up to the
    * cache TTL, and a cancelled subscription kept working for just as long — in both directions,

@@ -32,9 +32,21 @@
             </div>
           }
 
+          @for (group of refusedAttachments(message); track group.titleKey) {
+            <div class="mail-inbox__refused">
+              <span class="mail-inbox__refused-title">{{ group.titleKey | translate }}</span>
+              @for (file of group.files; track $index) {
+                <span class="mail-inbox__refused-file">
+                  {{ file.fileName }}
+                  <span class="mail-inbox__chip">{{ k('inbound_mail.attachment_reason', file.reason) | translate }}</span>
+                </span>
+              }
+            </div>
+          }
+
           <div class="mail-inbox__actions">
             @for (attachment of message.attachments; track attachment.id) {
-              <button type="button" class="link-button" (click)="open(message, attachment.id)">{{ attachment.fileName }}</button>
+              <button type="button" class="link-button" (click)="open(message, attachment)">{{ attachment.fileName }}</button>
             }
             @if (message.status === 'FAILED' || message.status === 'REJECTED' || message.status === 'NEEDS_REVIEW') {
               <button type="button" class="icon-button" [disabled]="busy() === message.id" (click)="retry(message)"

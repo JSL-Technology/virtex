@@ -1,3 +1,4 @@
+import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
@@ -14,6 +15,13 @@ import { AiSettingsService } from '../settings/ai-settings.service';
 
 /** A tenant that ran this kind in the last 20 hours is fresh enough to skip tonight. */
 const FRESH_FOR_MS = 20 * 60 * 60 * 1000;
+
+/**
+ * 12:41 UTC on the 1st. Noon UTC is midnight at UTC−12, the westernmost calendar, so from then on
+ * the month has ended for every company; and it is after the night's runs, so the report reads a
+ * projection made that morning. Off the round hour other jobs cluster on.
+ */
+export const MONTHLY_REPORTS_CRON = '41 12 1 * *';
 
 /**
  * The nightly forecasting and anomaly runs.
@@ -40,6 +48,7 @@ export class AiSchedulerService {
 
   // Sundays at 03:23: duplicates are looked for weekly; no model is called, so every plan has it.
   @Cron('23 3 * * 0')
+  @ExclusiveJob()
   async weekly(): Promise<void> {
     const runKey = new Date().toISOString().slice(0, 10);
     await this.lock.runOnce('ai-weekly-data-quality', runKey, async () => {
@@ -55,8 +64,16 @@ export class AiSchedulerService {
     });
   }
 
-  // 06:41 on the 1st: after the night's runs, so the report reads a projection made that morning.
-  @Cron('41 6 1 * *')
+  /**
+   * The manager's report for the month that ended, on the 1st at {@link MONTHLY_REPORTS_CRON}.
+   *
+   * It fired at 06:41 UTC, when the month was still running for every company west of UTC−6:41 —
+   * Tijuana, Los Angeles, Honolulu — and their report was written about a month not yet over. At
+   * this hour the month that ended in UTC is the month that ended in every company's calendar, so
+   * one period serves every tenant (the depreciation job fires on the same rule).
+   */
+  @Cron(MONTHLY_REPORTS_CRON)
+  @ExclusiveJob()
   async monthly(): Promise<void> {
     const period = previousMonth();
     await this.lock.runOnce('ai-monthly-reports', period, async () => {
@@ -95,6 +112,7 @@ export class AiSchedulerService {
   // 02:17 server time: after midnight closes the day's sales, away from the round hours other
   // jobs cluster on.
   @Cron('17 2 * * *')
+  @ExclusiveJob()
   async nightly(): Promise<void> {
     const runKey = new Date().toISOString().slice(0, 10);
     await this.lock.runOnce('ai-nightly-runs', runKey, async () => {

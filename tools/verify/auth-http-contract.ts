@@ -1,3 +1,4 @@
+import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 /**
  * Executable proof of the authentication surface, over real HTTP, against a real Postgres.
  *
@@ -166,9 +167,11 @@ async function main() {
       expiresAt: new Date(Date.now() + 3_600_000),
     } as never),
   );
+  // Unique per run: a provider subscription bills one subscription of ours.
+  const providerRun = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await registration.completePendingRegistration(pending.id, {
-    customerId: 'cus_contract',
-    subscriptionId: 'sub_contract',
+    customerId: `cus_contract_${providerRun}`,
+    subscriptionId: `sub_contract_${providerRun}`,
     status: 'active',
     currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
   });
@@ -288,6 +291,12 @@ async function main() {
     city: 'Santo Domingo',
     state: '32',
     postalCode: '10101',
+    // The terms are accepted in the payload itself now (QA: the checkbox was read by nobody), at
+    // the edition in force. Without them the call stops at "terms not accepted" and never reaches
+    // the duplicate-identity gate this probe is for.
+    acceptTerms: true,
+    termsVersion: LEGAL_DOCUMENTS.terms.version,
+    privacyVersion: LEGAL_DOCUMENTS.privacy.version,
   };
 
   let emailGateEnforced = false;
@@ -296,6 +305,13 @@ async function main() {
     await registration.createPendingRegistration(
       { ...baseSignup, email: `unverified-${Date.now()}@example.test` } as never,
       plan.slug,
+      {
+        termsVersion: LEGAL_DOCUMENTS.terms.version,
+        privacyVersion: LEGAL_DOCUMENTS.privacy.version,
+        acceptedAt: new Date(),
+        ipAddress: null,
+        userAgent: 'verify:auth-contract',
+      },
     );
   } catch (e) {
     // The message KEY, not the Spanish sentence it used to carry. Server errors are raised as
@@ -327,6 +343,13 @@ async function main() {
     await registration.createPendingRegistration(
       { ...baseSignup, email: duplicateEmail, emailVerificationCode: preVerified } as never,
       plan.slug,
+      {
+        termsVersion: LEGAL_DOCUMENTS.terms.version,
+        privacyVersion: LEGAL_DOCUMENTS.privacy.version,
+        acceptedAt: new Date(),
+        ipAddress: null,
+        userAgent: 'verify:auth-contract',
+      },
     );
   } catch (e) {
     duplicateRejected = (e as { status?: number }).status === 409;

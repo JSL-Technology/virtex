@@ -20,7 +20,7 @@ import {
   ImportBatchStatus,
   JournalEntryImportBatch,
 } from './entities/journal-entry-import-batch.entity';
-import { FastifyFile } from '../common/interfaces/fastify-file.interface';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { LocalizedResult } from '../i18n/localized-message';
 import { parseDecimal } from '../common/parse-decimal';
@@ -79,13 +79,13 @@ export class JournalEntryImportService {
     private readonly eventsGateway: EventsGateway,
   ) {}
 
-  async getFileHeaders(file: FastifyFile): Promise<string[]> {
+  async getFileHeaders(file: InspectedFile<'journalImport'>): Promise<string[]> {
     const { headers } = await this.fileParser.parse(file);
     return headers;
   }
 
   async preview(
-    file: FastifyFile,
+    file: InspectedFile<'journalImport'>,
     mapping: PreviewImportRequestDto,
     organizationId: string,
     userId: string,

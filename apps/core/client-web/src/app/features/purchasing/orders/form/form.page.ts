@@ -9,9 +9,10 @@ import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday } from '@virteex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
 import { NotificationService } from '../../../../core/services/notification';
+import { DialogService } from '../../../../core/services/dialog.service';
 import {
   PurchaseOrder,
   PurchaseOrderStatus,
@@ -23,7 +24,7 @@ import { Supplier } from '../../../../core/models/supplier.model';
 import { InventoryService } from '../../../../core/api/inventory.service';
 import { Product } from '../../../../core/models/product.model';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
-import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxLifecycleStripComponent } from '../../../../shared/components/lifecycle-strip';
 import { VxAmountComponent } from '../../../../shared/components/amount';
@@ -84,6 +85,7 @@ export class PurchaseOrderFormPage implements OnInit {
   private readonly suppliersApi = inject(SuppliersService);
   private readonly inventory = inject(InventoryService);
   private readonly notifications = inject(NotificationService);
+  private readonly dialog = inject(DialogService);
   private readonly locale = inject(LocaleStore);
   private readonly currencies = inject(CurrenciesService);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
@@ -91,7 +93,7 @@ export class PurchaseOrderFormPage implements OnInit {
 
   @Input() id?: string;
   /** A new order for this supplier — from the supplier's row menu (QA R3-B08). */
-  @Input('supplierId') presetSupplierId?: string;
+  @Input() supplierId?: string;
 
   protected readonly AddIcon = Plus;
   protected readonly RemoveIcon = Trash2;
@@ -107,7 +109,7 @@ export class PurchaseOrderFormPage implements OnInit {
     this.suppliersApi.getSupplierById(id);
 
   protected readonly supplierName = (supplier: Supplier): string => supplier.name;
-  protected readonly supplierId = (supplier: Supplier): string => supplier.id;
+  protected readonly supplierIdOf = (supplier: Supplier): string => supplier.id;
   protected readonly supplierTaxId = (supplier: Supplier): string | null => supplier.taxId ?? null;
 
   /** Busca productos en el servidor: el catálogo ya no se descarga entero por cada línea. */
@@ -242,7 +244,7 @@ export class PurchaseOrderFormPage implements OnInit {
     this.currencyCode.set(this.locale.currency());
     this.form.get('currencyCode')?.valueChanges.subscribe((code: string) => this.currencyCode.set(code || null));
 
-    if (!this.id && this.presetSupplierId) this.form.patchValue({ supplierId: this.presetSupplierId });
+    if (!this.id && this.supplierId) this.form.patchValue({ supplierId: this.supplierId });
     if (this.id) {
       this.purchasing.getOrder(this.id).subscribe({
         next: (order) => {
@@ -392,6 +394,21 @@ export class PurchaseOrderFormPage implements OnInit {
       next: (receipts) => this.receipts.set(receipts),
       error: () => this.receipts.set([]),
     });
+  }
+
+  /** The order will not be delivered in full: close what is outstanding, keep what arrived (CMP-15). */
+  readonly canClose = computed(() => this.status() === 'SENT' || this.status() === 'PARTIALLY_RECEIVED');
+
+  async closeOrder(): Promise<void> {
+    const reason = await this.dialog.prompt({
+      title: 'purchasing.orders.form.close_title',
+      message: 'purchasing.orders.form.close_message',
+      placeholder: 'purchasing.orders.form.close_reason',
+      minLength: 3,
+      tooShort: 'purchasing.orders.form.close_reason_too_short',
+    });
+    if (!reason) return;
+    this.act(this.purchasing.closeOrder(this.current()!.id, reason.trim()), 'purchasing.orders.form.done.closed');
   }
 
   startCancel(): void { this.cancelling.set(true); }

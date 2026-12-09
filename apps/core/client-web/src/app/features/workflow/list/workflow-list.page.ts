@@ -1,8 +1,8 @@
-import { composeKey } from '@virteex/shared/types';
+import { composeKey } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule, FORMAT_PIPES } from '@virteex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import {
   CopyPlus,
   Download,
@@ -31,6 +31,7 @@ import { eventLabel } from '../data/workflow-labels';
 import { WorkflowDefinition, WorkflowDefinitionSummary, WorkflowInstance, WorkflowService } from '../data/workflow.service';
 import { StartRunDialogComponent } from '../shared/start-run-dialog.component';
 import { CreateWorkflowDialogComponent } from './create-workflow-dialog.component';
+import { saveFile } from '../../../core/files/browser-files';
 
 type StatusFilter = 'all' | 'published' | 'draft' | 'pending' | 'inactive';
 type TriggerFilter = 'all' | 'manual' | 'event';
@@ -482,12 +483,10 @@ export class WorkflowListPage {
           trigger: full.trigger,
           graph: full.graph,
         };
-        const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = `${fileSlug(full.name) || full.key}-v${full.version}.json`;
-        anchor.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        saveFile({
+          blob: new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
+          fileName: `${fileSlug(full.name) || full.key}-v${full.version}.json`,
+        });
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.load_failed'),
     });

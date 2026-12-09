@@ -29,6 +29,7 @@ import {
   UpdatePurchaseOrderDto,
 } from './dto/purchase-order.dto';
 import { OrderFromRequisitionDto } from './dto/order-from-requisition.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Purchase orders.
@@ -41,6 +42,7 @@ import { OrderFromRequisitionDto } from './dto/order-from-requisition.dto';
  */
 @ApiTags('Procurement')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('procurement/orders')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(PurchaseOrder)
@@ -136,7 +138,9 @@ export class PurchaseOrdersController {
     return this.orders.send(id, user.organizationId);
   }
 
+  // Idempotent like `POST /procurement/receipts`: a retried delivery is answered once.
   @Post(':id/receive')
+  @Idempotent()
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
   @ApiOperation({ summary: 'Registra lo recibido contra la orden, línea por línea.' })
@@ -156,6 +160,18 @@ export class PurchaseOrdersController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.orders.receipts(id, user.organizationId);
+  }
+
+  /** Close the outstanding balance of a partly delivered order (CMP-15). */
+  @Post(':id/close')
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
+  close(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: RejectDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.orders.close(id, user.organizationId, dto.reason);
   }
 
   @Post(':id/cancel')

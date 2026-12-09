@@ -42,7 +42,8 @@ const source = loadSource();
 const regional = loadRegional();
 const targets = loadTargets();
 const composedFile = JSON.parse(fs.readFileSync(`${SOURCE}/composed-keys.json`, 'utf8'));
-const composed = composedFile.families;
+// Without a prototype, like `source`: `prefix in composed` must not find `constructor` or `toString`.
+const composed = Object.assign(Object.create(null), composedFile.families);
 /** Prefixes that look like keys and are not — see `not_keys_note` in that file. */
 const NOT_KEY_PREFIXES = new Set(composedFile.not_keys ?? []);
 
@@ -95,6 +96,38 @@ for (const [key, entry] of Object.entries(source)) {
         'placeholder mismatch',
         `${key}: ${first} has [${expected}] and ${language} has [${actual}] — a message that drops ` +
           'a parameter renders the literal {{name}} to a reader',
+      );
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3-bis. A placeholder is written {{name}}.
+// ---------------------------------------------------------------------------
+/**
+ * Both interpolators — the server's (`i18n.service.ts`) and the client's — replace `{{name}}` and
+ * nothing else, so a value written with `{name}` passes the parity check above (all three
+ * languages agree on having no placeholder) and shows the reader a literal «{name}». Two refusals
+ * of the group operations shipped exactly like that.
+ *
+ * Keys under these prefixes are not read by either interpolator: they are handed to a library that
+ * fills them with its own template syntax, and say so here.
+ */
+const FOREIGN_TEMPLATE_PREFIXES = [
+  // `core/i18n/chart-language.ts` passes them to Highcharts' `lang` options, which interpolates
+  // `{title}` and `{#eq numPoints 1}…{/eq}` itself.
+  'charts.',
+];
+const SINGLE_BRACE = /(?<!\{)\{([A-Za-z_][\w.]*)\}(?!\})/g;
+
+for (const [key, entry] of Object.entries(source)) {
+  if (FOREIGN_TEMPLATE_PREFIXES.some((prefix) => key.startsWith(prefix))) continue;
+  for (const language of entry.literal !== undefined ? ['literal'] : LANGUAGES) {
+    const stray = [...String(entry[language] ?? '').matchAll(SINGLE_BRACE)].map((m) => m[1]);
+    if (stray.length) {
+      fail(
+        'single-brace placeholder',
+        `${key} (${language}) writes {${stray.join('}, {')}}: no interpolator reads it, so the reader sees it literally — write {{${stray[0]}}}`,
       );
     }
   }
@@ -375,6 +408,71 @@ for (const [prefix, values] of Object.entries(composed)) {
 }
 
 // ---------------------------------------------------------------------------
+// 6d. Every catalogue key a market DECLARES must exist.
+// ---------------------------------------------------------------------------
+/*
+ * The market catalogue (`apps/backend/api/src/app/markets/`) is data: a market declares the label
+ * of a field an authority asks for, of each of its coded options, of the number on a supplier's
+ * document. Those labels travel to the browser as `labelKey`/`helpKey` and are translated there.
+ *
+ * Check 6a cannot catch a mistake in one, because a key that NO catalogue defines is not an error
+ * there (most dotted strings in code are not keys). Here the shape is unambiguous — a declared
+ * `labelKey` is a key, always — so a key that is not defined is a dotted identifier on a screen,
+ * and it fails. A market that declares no key at all is fine: the label it carries is then its own
+ * words, which is what an authority's untranslated term should stay.
+ */
+const MARKETS_ROOT = `${ROOT}/apps/backend/api/src/app/markets`;
+const DECLARED_KEY = /\b(?:labelKey|helpKey|nameKey|titleKey|descriptionKey)\s*:\s*['"`]([^'"`]+)['"`]/g;
+for (const file of walk(MARKETS_ROOT, /\.ts$/)) {
+  if (/\.spec\.ts$/.test(file)) continue;
+  const text = fs.readFileSync(file, 'utf8');
+  for (const match of text.matchAll(DECLARED_KEY)) {
+    // The catalogue's own spelling: a key built from an authority's code (`fiscal.do.B01`) is
+    // looked up the way the runtime looks it up.
+    const key = normalizeKey(match[1]);
+    if (key in source) continue;
+    if (PLURAL_SUFFIXES.some((suffix) => `${key}_${suffix}` in source)) continue;
+    fail(
+      'market declares a key the catalogue does not define',
+      `${path.relative(ROOT, file)} declares ${match[1]}, which no base catalogue defines ` +
+        `(looked up as ${key}): the screen would print the key itself`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 6e. Every key a localized error is raised with must be in the API's catalogue.
+// ---------------------------------------------------------------------------
+/*
+ * The same blind spot as 6d, for refusals: `new BadRequestError('storage.upload_too_large', …)`
+ * names a key the exception filter translates, and a key no catalogue defines is answered as the
+ * key itself — `storage.upload_too_large` on the screen of the person whose upload was refused.
+ * Check 6a lets it through (an undefined dotted string is usually not a key); here the shape is
+ * unambiguous. Five refusals had reached the code that way, unnoticed, before this check existed.
+ *
+ * The classes are read from `localized.exception.ts` itself, so a new one is checked from the day
+ * it is written.
+ */
+const LOCALIZED_EXCEPTIONS = `${ROOT}/apps/backend/api/src/app/i18n/localized.exception.ts`;
+const ERROR_CLASSES = [...fs.readFileSync(LOCALIZED_EXCEPTIONS, 'utf8').matchAll(/export class (\w+)\s+extends\s+\w+\s+implements\s+LocalizedError/g)].map((m) => m[1]);
+if (!ERROR_CLASSES.length) fail('localized errors', `no localized error class found in ${path.relative(ROOT, LOCALIZED_EXCEPTIONS)}`);
+const RAISED_KEY = new RegExp(`\\bnew\\s+(?:${ERROR_CLASSES.join('|')})\\(\\s*['"\`]([^'"\`$]+)['"\`]`, 'g');
+for (const file of walk(APP_ROOTS.api, /\.ts$/)) {
+  if (/\.spec\.ts$/.test(file)) continue;
+  // Code only: a usage example in a doc comment names a key nobody raises.
+  const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+  for (const match of text.matchAll(RAISED_KEY)) {
+    const key = match[1];
+    if (emitted.api.has(key)) continue;
+    if (PLURAL_SUFFIXES.some((suffix) => emitted.api.has(`${key}_${suffix}`))) continue;
+    fail(
+      'error raised with a key the API does not ship',
+      `${path.relative(ROOT, file)} raises ${key}, which ${key in source ? "targets.json does not give the API" : 'no base catalogue defines'}: the reader would see the key itself`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 7. Keys nothing references.
 // ---------------------------------------------------------------------------
 const allReferenced = new Set();
@@ -406,7 +504,7 @@ for (const key of Object.keys(source)) {
  */
 if (orphans.length && process.argv.includes('--prune')) {
   const quoted = new RegExp(
-    `['"\`](${orphans.map((k) => k.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&')).join('|')})['"\`]`,
+    `['"\`](${orphans.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})['"\`]`,
     'g',
   );
   const stillUsed = new Set();

@@ -1,0 +1,5 @@
+{
+  "$comment": "Read by tools/desktop/audit-gate.mjs and apps/desktop/build-config.test.js. Raising minimumElectron is how a security release becomes mandatory for the build. Electron and whatever the installer ships admit no advisory at any severity, so nothing is accepted here. The build tooling is judged with every other copy of the monorepo's locked tree by tools/supply-chain/advisory-gate.mjs, against tools/supply-chain/accepted-advisories.json.",
+  "minimumElectron": "45.2.3",
+  "supportedElectronMajors": 3
+}

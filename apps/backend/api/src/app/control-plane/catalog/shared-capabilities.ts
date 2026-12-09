@@ -1,0 +1,172 @@
+/**
+ * The shared capabilities — of the business layer (2) and, where an industry needs more of it, the
+ * platform (1) — that the vertical products are built on, and where each one stands today
+ * (docs/arquitectura/15 §4, ADR-0025).
+ *
+ * A vertical is a product over shared capabilities, never a copy of them: lots and expiry dates are
+ * the inventory's whether Pharma, Food or Retail asks for them, a calendar of resources is one
+ * thing whether it books a doctor, a room or a service bay. So what a vertical needs and the
+ * platform lacks is built in the module that owns it, once, and the vertical consumes it.
+ *
+ * The status is a statement with evidence, like a market's coverage (`markets/<cc>/coverage`): the
+ * matrix of docs/arquitectura/15 is generated from this file, and a product cannot be generally
+ * available while something it requires is not (`ProductCatalogService`). Promoting a capability to
+ * `available` is a change to this file, reviewed with the code that makes it true.
+ *
+ * - `available`: works end to end today, with its tests;
+ * - `partial`: a base exists, and docs/arquitectura/15 says what it lacks;
+ * - `missing`: nothing of it exists — a field that nothing reads is not a capability.
+ */
+export const SHARED_CAPABILITY_CODES = [
+  'point-of-sale',
+  'cash-sessions',
+  'offline-sales',
+  'store-devices',
+  'promotions',
+  'price-lists',
+  'electronic-invoicing',
+  'recurring-billing',
+  'customer-portal',
+  'party-roles',
+  'inventory-traceability',
+  'warehouse-management',
+  'bills-of-materials',
+  'production-planning',
+  'quality-control',
+  'scheduling',
+  'work-orders',
+  'operational-assets',
+  'project-costing',
+  'field-mobility',
+  'sensitive-data-protection',
+  'delegated-access',
+  'document-management',
+  'electronic-signature',
+  'review-signoff',
+  'obligations-calendar',
+] as const;
+
+export type SharedCapabilityCode = (typeof SHARED_CAPABILITY_CODES)[number];
+
+export const CAPABILITY_STATUSES = ['available', 'partial', 'missing'] as const;
+
+export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number];
+
+export interface SharedCapability {
+  readonly code: SharedCapabilityCode;
+  /** The module of `tools/verify/module-boundaries.config.mjs` that owns it: where it is built. */
+  readonly owner: string;
+  readonly status: CapabilityStatus;
+  /** Paths, from the repository root, of what exists. Required unless the capability is missing. */
+  readonly evidence: readonly string[];
+}
+
+const API = 'apps/backend/api/src/app';
+
+export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCapability>> = {
+  'point-of-sale': {
+    code: 'point-of-sale',
+    owner: 'ventas',
+    status: 'available',
+    evidence: [`${API}/pos/pos.service.ts`, `${API}/pos/pos-posting.service.ts`, 'apps/pos/src/app/pages/terminal'],
+  },
+  // The drawer is counted and a difference explained; the difference is not posted to the books.
+  'cash-sessions': {
+    code: 'cash-sessions',
+    owner: 'ventas',
+    status: 'partial',
+    evidence: [`${API}/pos/entities/pos-shift.entity.ts`],
+  },
+  // The till shows whether it is online; it cannot sell when it is not.
+  'offline-sales': { code: 'offline-sales', owner: 'ventas', status: 'missing', evidence: [] },
+  // A receipt printer; no scale, drawer or customer display.
+  'store-devices': {
+    code: 'store-devices',
+    owner: 'ventas',
+    status: 'partial',
+    evidence: ['apps/pos/src/app/core/printer.service.ts', 'apps/desktop'],
+  },
+  promotions: { code: 'promotions', owner: 'ventas', status: 'missing', evidence: [] },
+  'price-lists': { code: 'price-lists', owner: 'ventas', status: 'available', evidence: [`${API}/price-lists`] },
+  // Built for every market package that has a regime; its transmission is a market's credential,
+  // and its certification an authority's (docs/arquitectura/07).
+  'electronic-invoicing': {
+    code: 'electronic-invoicing',
+    owner: 'ventas',
+    status: 'available',
+    evidence: [`${API}/einvoicing`, `${API}/markets`],
+  },
+  // Recurring JOURNAL ENTRIES exist; contracts that invoice a customer on a schedule do not.
+  'recurring-billing': { code: 'recurring-billing', owner: 'ventas', status: 'missing', evidence: [] },
+  'customer-portal': {
+    code: 'customer-portal',
+    owner: 'ventas',
+    status: 'available',
+    evidence: [`${API}/customer-service/customer-portal.controller.ts`],
+  },
+  // A patient, a guest, a tenant or a driver is a party with a role and its own data; today there
+  // are customers, suppliers and employees.
+  'party-roles': { code: 'party-roles', owner: 'ventas', status: 'missing', evidence: [] },
+  // `products.tracking_method` says LOT or SERIAL_NUMBER, and no balance or movement records either.
+  'inventory-traceability': { code: 'inventory-traceability', owner: 'inventario', status: 'missing', evidence: [] },
+  'warehouse-management': {
+    code: 'warehouse-management',
+    owner: 'inventario',
+    status: 'available',
+    evidence: [`${API}/supply-chain`],
+  },
+  // Bills of materials and the order's life; an order neither consumes stock nor posts its cost.
+  'bills-of-materials': {
+    code: 'bills-of-materials',
+    owner: 'inventario',
+    status: 'partial',
+    evidence: [`${API}/manufacturing`],
+  },
+  'production-planning': { code: 'production-planning', owner: 'inventario', status: 'missing', evidence: [] },
+  'quality-control': { code: 'quality-control', owner: 'inventario', status: 'missing', evidence: [] },
+  scheduling: { code: 'scheduling', owner: 'configuracion', status: 'missing', evidence: [] },
+  'work-orders': { code: 'work-orders', owner: 'configuracion', status: 'missing', evidence: [] },
+  // The accounting register of an asset; nothing of its operation (meters, maintenance, location).
+  'operational-assets': {
+    code: 'operational-assets',
+    owner: 'contabilidad',
+    status: 'partial',
+    evidence: [`${API}/fixed-assets`],
+  },
+  // Projects, tasks and timesheets; no cost rolled up by project.
+  'project-costing': {
+    code: 'project-costing',
+    owner: 'configuracion',
+    status: 'partial',
+    evidence: [`${API}/projects`],
+  },
+  'field-mobility': { code: 'field-mobility', owner: 'ventas', status: 'missing', evidence: [] },
+  // Health data is a special category: encrypted by field under keys of the tenant, every read
+  // audited, emergency access recorded. Row-level isolation exists; none of this does.
+  'sensitive-data-protection': { code: 'sensitive-data-protection', owner: 'plataforma', status: 'missing', evidence: [] },
+  // A firm acting in the company of a client by an explicit grant: scoped by module and action,
+  // with a validity, revocable by either side, every access audited in the client's company, and
+  // only for the members assigned to that client (ADR-0029). Membership is all there is today, and
+  // it grants everything or nothing.
+  'delegated-access': { code: 'delegated-access', owner: 'identidad', status: 'missing', evidence: [] },
+  // Folders and files per company, and documents that arrive by e-mail. Missing: versions,
+  // retention by document type and country, and asking a client for a document and tracking it.
+  'document-management': {
+    code: 'document-management',
+    owner: 'configuracion',
+    status: 'partial',
+    evidence: [`${API}/documents/documents.service.ts`, `${API}/inbound-mail/inbound-mail.service.ts`],
+  },
+  'electronic-signature': { code: 'electronic-signature', owner: 'plataforma', status: 'missing', evidence: [] },
+  // Approval policies with their steps exist. Missing: a deliverable prepared, reviewed and approved
+  // by three different people as a rule the system keeps, its checklist, and the trail of each review.
+  'review-signoff': { code: 'review-signoff', owner: 'configuracion', status: 'partial', evidence: [`${API}/workflows/workflows.service.ts`] },
+  // A return filed with the authority keeps its acknowledgement. Missing: the due date of every
+  // obligation by market and by company, and the calendar that brings them together.
+  'obligations-calendar': {
+    code: 'obligations-calendar',
+    owner: 'ventas',
+    status: 'partial',
+    evidence: [`${API}/compliance/fiscal-report-filings.service.ts`],
+  },
+};

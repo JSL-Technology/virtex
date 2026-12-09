@@ -28,8 +28,8 @@ import { Observable } from 'rxjs';
 export const authGuard: CanActivateFn = (_route, state?: RouterStateSnapshot): Observable<boolean | UrlTree> => {
   const authService = inject(AuthService);
   const router = inject(Router);
-  const languageService = inject(LanguageService);
   const returnUrl = inject(ReturnUrlService);
+  const signIn = injectSignInRedirect();
   const target = state?.url ?? '';
 
   return authService.resolveSession().pipe(
@@ -42,19 +42,38 @@ export const authGuard: CanActivateFn = (_route, state?: RouterStateSnapshot): O
         const pending = returnUrl.consume();
         return pending ? router.parseUrl(pending) : true;
       }
-
-      const lang = languageService.currentLang() || 'es';
-      const destination = returnUrl.remember(target);
-      // A session the client ended while loading — found idle past its window — is explained on
-      // the page the person lands on, like one that ended while they were looking.
-      const reason = authService.consumeSignOutReason();
-      const queryParams: Record<string, string> = {};
-      if (reason) queryParams['reason'] = reason;
-      if (destination) queryParams['returnUrl'] = destination;
-      const login = ['/', lang, 'auth', 'login'];
-      return Object.keys(queryParams).length
-        ? router.createUrlTree(login, { queryParams })
-        : router.createUrlTree(login);
+      return signIn(target);
     }),
   );
 };
+
+/**
+ * The sign-in page for someone turned away from `target`, built one way for every guard: in the
+ * language they were reading, saying why the session ended when it ended on its own, and naming
+ * `target` so that signing in returns there (`ReturnUrlService`).
+ *
+ * Call it in the guard's injection context. It returns the function that builds the answer,
+ * because the answer is built later, inside the observable the guard returns.
+ */
+export function injectSignInRedirect(): (target: string) => UrlTree {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+  const languageService = inject(LanguageService);
+  const returnUrl = inject(ReturnUrlService);
+
+  return (target) => {
+    const lang = languageService.currentLang() || 'es';
+    const destination = returnUrl.remember(target);
+    // A session that ended on its own — found idle past its window while loading, or lost while
+    // the window entered a company — is explained on the page the person lands on, like one that
+    // ended while they were looking.
+    const reason = authService.consumeSignOutReason();
+    const queryParams: Record<string, string> = {};
+    if (reason) queryParams['reason'] = reason;
+    if (destination) queryParams['returnUrl'] = destination;
+    const login = ['/', lang, 'auth', 'login'];
+    return Object.keys(queryParams).length
+      ? router.createUrlTree(login, { queryParams })
+      : router.createUrlTree(login);
+  };
+}

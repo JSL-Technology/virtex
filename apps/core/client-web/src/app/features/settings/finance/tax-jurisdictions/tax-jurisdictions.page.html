@@ -66,15 +66,18 @@
           </select>
           <small class="field-hint">{{ 'settings.pages.tax_jurisdictions.most_states_charge_destination_address_minority' | translate }}</small>
         </label>
-        <label class="form-field" for="effectiveFrom">
-          <span>{{ 'settings.pages.tax_jurisdictions.effective_from' | translate }}</span>
-          <vx-date-field inputId="effectiveFrom" formControlName="effectiveFrom" />
-        </label>
-        <label class="form-field" for="effectiveTo">
-          <span>{{ 'settings.pages.tax_jurisdictions.effective_to' | translate }}</span>
-          <vx-date-field inputId="effectiveTo" formControlName="effectiveTo" />
-          <small class="field-hint">{{ 'settings.pages.tax_jurisdictions.empty_while_current_superseded_rate_keeps' | translate }}</small>
-        </label>
+        <div class="form-field form-field--period">
+          <vx-date-range
+            fromControlName="effectiveFrom"
+            toControlName="effectiveTo"
+            labelKey="shared.date_range.validity"
+            fromLabelKey="settings.pages.tax_jurisdictions.effective_from"
+            toLabelKey="settings.pages.tax_jurisdictions.effective_to"
+            ariaDescribedBy="tj-validity-help"
+            [presets]="validityPresets"
+          />
+          <small class="field-hint" id="tj-validity-help">{{ 'settings.pages.tax_jurisdictions.empty_while_current_superseded_rate_keeps' | translate }}</small>
+        </div>
         <label class="form-field form-field--check">
           <input type="checkbox" formControlName="isRegistered" />
           <span>{{ 'settings.pages.tax_jurisdictions.registered' | translate }}</span>

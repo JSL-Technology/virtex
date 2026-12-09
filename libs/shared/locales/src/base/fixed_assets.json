@@ -14,6 +14,16 @@
     "en": "Name the asset account and the accumulated depreciation account.",
     "pt": "Indique a conta do ativo e a de depreciação acumulada."
   },
+  "fixed_assets.addition_amount_required": {
+    "es": "Indica el costo de la mejora.",
+    "en": "State the cost of the addition.",
+    "pt": "Informe o custo da melhoria."
+  },
+  "fixed_assets.addition_extension_invalid": {
+    "es": "La ampliación de la vida útil son meses enteros, cero o más.",
+    "en": "The extension of the useful life is whole months, zero or more.",
+    "pt": "A extensão da vida útil são meses inteiros, zero ou mais."
+  },
   "fixed_assets.asset_in_books_dispose_instead": {
     "es": "«{{name}}» ya está en los libros (tiene depreciación contabilizada o fue dado de baja), así que no se elimina: el mayor conserva su costo y su depreciación acumulada. Regístralo como baja o venta para retirarlo.",
     "en": "“{{name}}” is already in the books (it has posted depreciation or has been retired), so it cannot be deleted: the ledger still holds its cost and accumulated depreciation. Record a disposal or sale to retire it.",
@@ -29,15 +39,625 @@
     "en": "Asset {{number}} has been retired and cannot be changed.",
     "pt": "O ativo {{number}} já foi baixado e não pode ser alterado."
   },
+  "fixed_assets.branch_changes_by_transfer": {
+    "es": "{{number}} ya está en los libros: cambia de sucursal con un traslado, que guarda la fecha y el motivo.",
+    "en": "{{number}} is already in the books: it changes branch by a transfer, which keeps the date and the reason.",
+    "pt": "{{number}} já está nos livros: muda de filial com uma transferência, que guarda a data e o motivo."
+  },
   "fixed_assets.branch_not_found": {
     "es": "La sucursal indicada no existe o está inactiva.",
     "en": "The branch named does not exist or is inactive.",
     "pt": "A filial indicada não existe ou está inativa."
   },
+  "fixed_assets.capitalization.change": {
+    "es": "Cambiar",
+    "en": "Change",
+    "pt": "Alterar"
+  },
+  "fixed_assets.capitalization.current": {
+    "es": "Ahora: {{method}}.",
+    "en": "Now: {{method}}.",
+    "pt": "Agora: {{method}}."
+  },
+  "fixed_assets.capitalization.date": {
+    "es": "Fecha del asiento",
+    "en": "Entry date",
+    "pt": "Data do lançamento"
+  },
+  "fixed_assets.capitalization.date_hint": {
+    "es": "Vacía, la de adquisición. Para un activo migrado, la de los saldos de apertura.",
+    "en": "Empty, the acquisition date. For a migrated asset, the opening balances date.",
+    "pt": "Vazia, a de aquisição. Para um ativo migrado, a dos saldos de abertura."
+  },
+  "fixed_assets.capitalization.hint": {
+    "es": "El costo del activo está en el mayor por una compra ya contabilizada, o lo registra aquí su asiento de alta. Sin esto, el registro y el mayor no se pueden conciliar.",
+    "en": "The asset's cost is in the ledger through a purchase already posted, or its acquisition entry posts it here. Without this, the register and the ledger cannot be reconciled.",
+    "pt": "O custo do ativo está no razão por uma compra já contabilizada, ou seu lançamento de entrada o registra aqui. Sem isso, o registro e o razão não podem ser conciliados."
+  },
+  "fixed_assets.capitalization.how": {
+    "es": "Origen del costo",
+    "en": "Where the cost came from",
+    "pt": "Origem do custo"
+  },
+  "fixed_assets.capitalization.link_now": {
+    "es": "Vincular con el mayor",
+    "en": "Link to the ledger",
+    "pt": "Vincular ao razão"
+  },
+  "fixed_assets.capitalization.methods.journal_entry": {
+    "es": "Asiento ya contabilizado",
+    "en": "Entry already posted",
+    "pt": "Lançamento já contabilizado"
+  },
+  "fixed_assets.capitalization.methods.posted": {
+    "es": "Asiento de alta registrado aquí",
+    "en": "Acquisition entry posted here",
+    "pt": "Lançamento de entrada registrado aqui"
+  },
+  "fixed_assets.capitalization.methods.unlinked": {
+    "es": "Sin vincular con el mayor",
+    "en": "Not linked to the ledger",
+    "pt": "Sem vínculo com o razão"
+  },
+  "fixed_assets.capitalization.methods.vendor_bill": {
+    "es": "Factura de proveedor",
+    "en": "Supplier bill",
+    "pt": "Fatura de fornecedor"
+  },
+  "fixed_assets.capitalization.mode_posted": {
+    "es": "Registrar aquí el asiento de alta",
+    "en": "Post the acquisition entry here",
+    "pt": "Registrar aqui o lançamento de entrada"
+  },
+  "fixed_assets.capitalization.mode_source": {
+    "es": "De una compra ya contabilizada (factura o asiento)",
+    "en": "From a purchase already posted (bill or entry)",
+    "pt": "De uma compra já contabilizada (fatura ou lançamento)"
+  },
+  "fixed_assets.capitalization.no_sources": {
+    "es": "No hay compras pendientes de registrar en esa cuenta",
+    "en": "No purchases waiting to be registered on that account",
+    "pt": "Não há compras pendentes de registro nessa conta"
+  },
+  "fixed_assets.capitalization.offset": {
+    "es": "Contrapartida del alta",
+    "en": "Acquisition offset",
+    "pt": "Contrapartida da entrada"
+  },
+  "fixed_assets.capitalization.offset_hint": {
+    "es": "A qué se acredita: el banco o la caja, una cuenta por pagar, el patrimonio de apertura de un activo migrado.",
+    "en": "What it is credited to: the bank or cash, a payable, the opening equity of a migrated asset.",
+    "pt": "A que é creditado: o banco ou o caixa, uma conta a pagar, o patrimônio de abertura de um ativo migrado."
+  },
+  "fixed_assets.capitalization.page_subtitle": {
+    "es": "Registra o corrige cómo entró al mayor el costo del activo. No cambia nada de su valoración.",
+    "en": "Record or correct how the asset's cost entered the ledger. Nothing it is valued on changes.",
+    "pt": "Registre ou corrija como o custo do ativo entrou no razão. Nada de sua avaliação muda."
+  },
+  "fixed_assets.capitalization.replaces_posted": {
+    "es": "El asiento de alta registrado aquí se revertirá y se registrará el nuevo.",
+    "en": "The acquisition entry posted here will be reversed and the new one posted.",
+    "pt": "O lançamento de entrada registrado aqui será revertido e o novo registrado."
+  },
+  "fixed_assets.capitalization.save_failed": {
+    "es": "No se pudo guardar la capitalización.",
+    "en": "The capitalization could not be saved.",
+    "pt": "Não foi possível salvar a capitalização."
+  },
+  "fixed_assets.capitalization.saved": {
+    "es": "Capitalización del activo {{number}} guardada.",
+    "en": "Capitalization of asset {{number}} saved.",
+    "pt": "Capitalização do ativo {{number}} salva."
+  },
+  "fixed_assets.capitalization.source": {
+    "es": "Compra",
+    "en": "Purchase",
+    "pt": "Compra"
+  },
+  "fixed_assets.capitalization.source_hint": {
+    "es": "Facturas y asientos que cargaron una cuenta de activo fijo, con lo que falta por registrar de cada uno.",
+    "en": "Bills and entries that debited a fixed-asset account, with what is left to register of each.",
+    "pt": "Faturas e lançamentos que debitaram uma conta de ativo imobilizado, com o que falta registrar de cada um."
+  },
+  "fixed_assets.capitalization.source_placeholder": {
+    "es": "Busca la factura o el asiento",
+    "en": "Search the bill or the entry",
+    "pt": "Busque a fatura ou o lançamento"
+  },
+  "fixed_assets.capitalization.source_required": {
+    "es": "Elige la compra de la que viene el activo.",
+    "en": "Choose the purchase the asset comes from.",
+    "pt": "Escolha a compra de onde vem o ativo."
+  },
+  "fixed_assets.capitalization.title": {
+    "es": "Cómo entró al mayor",
+    "en": "How it entered the ledger",
+    "pt": "Como entrou no razão"
+  },
+  "fixed_assets.capitalization.unlinked_banner": {
+    "es": "Este activo se registró sin decir cómo entró su costo al mayor: la conciliación lo cuenta como diferencia.",
+    "en": "This asset was registered without saying how its cost entered the ledger: the reconciliation counts it as a difference.",
+    "pt": "Este ativo foi registrado sem dizer como seu custo entrou no razão: a conciliação o conta como diferença."
+  },
+  "fixed_assets.capitalization_before_acquisition": {
+    "es": "El asiento de alta no puede ser anterior a la fecha de adquisición.",
+    "en": "The acquisition entry cannot be dated before the acquisition date.",
+    "pt": "O lançamento de entrada não pode ser anterior à data de aquisição."
+  },
+  "fixed_assets.capitalization_bill_not_posted": {
+    "es": "La factura {{bill}} no está contabilizada: un activo se capitaliza de una factura que ya llegó al mayor.",
+    "en": "Bill {{bill}} is not posted: an asset is capitalized from a bill that has reached the ledger.",
+    "pt": "A fatura {{bill}} não está contabilizada: um ativo é capitalizado a partir de uma fatura que já chegou ao razão."
+  },
+  "fixed_assets.capitalization_bill_required": {
+    "es": "Elige la factura de proveedor que compró el activo.",
+    "en": "Choose the supplier bill that bought the asset.",
+    "pt": "Escolha a fatura de fornecedor que comprou o ativo."
+  },
+  "fixed_assets.capitalization_entry_not_found": {
+    "es": "El asiento no existe en esta empresa.",
+    "en": "That entry does not exist in this company.",
+    "pt": "O lançamento não existe nesta empresa."
+  },
+  "fixed_assets.capitalization_entry_not_posted": {
+    "es": "El asiento {{entry}} no está en los libros: está sin contabilizar o fue revertido.",
+    "en": "Entry {{entry}} is not in the books: it is unposted or was reversed.",
+    "pt": "O lançamento {{entry}} não está nos livros: não foi contabilizado ou foi revertido."
+  },
+  "fixed_assets.capitalization_entry_of_register": {
+    "es": "El asiento {{entry}} es del propio registro de activos (alta, depreciación o baja): no es la compra de un activo.",
+    "en": "Entry {{entry}} belongs to the asset register itself (acquisition, depreciation or disposal): it is not the purchase of an asset.",
+    "pt": "O lançamento {{entry}} é do próprio registro de ativos (entrada, depreciação ou baixa): não é a compra de um ativo."
+  },
+  "fixed_assets.capitalization_entry_required": {
+    "es": "Elige el asiento que registró el costo del activo.",
+    "en": "Choose the entry that recorded the asset's cost.",
+    "pt": "Escolha o lançamento que registrou o custo do ativo."
+  },
+  "fixed_assets.capitalization_exceeds_source": {
+    "es": "{{source}} cargó la cuenta {{account}} por menos de lo que ya se registró de ella: quedan {{available}} por registrar.",
+    "en": "{{source}} debited account {{account}} by less than has been registered from it: {{available}} is left to register.",
+    "pt": "{{source}} debitou a conta {{account}} por menos do que já foi registrado dela: restam {{available}} a registrar."
+  },
+  "fixed_assets.capitalization_offset_is_asset_account": {
+    "es": "La contrapartida del alta no puede ser la cuenta del activo ni la de su depreciación acumulada.",
+    "en": "The acquisition's offset cannot be the asset account or its accumulated depreciation account.",
+    "pt": "A contrapartida da entrada não pode ser a conta do ativo nem a de sua depreciação acumulada."
+  },
+  "fixed_assets.capitalization_offset_required": {
+    "es": "Indica la cuenta contra la que se registra el alta: el banco, una cuenta por pagar, el patrimonio de apertura.",
+    "en": "State the account the acquisition is posted against: the bank, a payable, opening equity.",
+    "pt": "Indique a conta contra a qual a entrada é registrada: o banco, uma conta a pagar, o patrimônio de abertura."
+  },
+  "fixed_assets.capitalization_required": {
+    "es": "Indica cómo entró el costo del activo al mayor: la factura de proveedor que lo compró, un asiento que ya lo registró, o el asiento de alta que se registra aquí.",
+    "en": "State how the asset's cost entered the ledger: the supplier bill that bought it, an entry that already recorded it, or the acquisition entry posted here.",
+    "pt": "Indique como o custo do ativo entrou no razão: a fatura de fornecedor que o comprou, um lançamento que já o registrou, ou o lançamento de entrada registrado aqui."
+  },
+  "fixed_assets.capitalization_source_not_on_account": {
+    "es": "{{source}} no cargó la cuenta {{account}} del activo: el costo no entró por ahí.",
+    "en": "{{source}} did not debit the asset's account {{account}}: the cost did not come in through it.",
+    "pt": "{{source}} não debitou a conta {{account}} do ativo: o custo não entrou por ali."
+  },
+  "fixed_assets.categories.activate": {
+    "es": "Activar",
+    "en": "Activate",
+    "pt": "Ativar"
+  },
+  "fixed_assets.categories.activated": {
+    "es": "La categoría {{code}} vuelve a ofrecerse.",
+    "en": "Category {{code}} is offered again.",
+    "pt": "A categoria {{code}} volta a ser oferecida."
+  },
+  "fixed_assets.categories.active": {
+    "es": "Activa",
+    "en": "Active",
+    "pt": "Ativa"
+  },
+  "fixed_assets.categories.active_label": {
+    "es": "Se ofrece para activos nuevos",
+    "en": "Offered for new assets",
+    "pt": "Oferecida para ativos novos"
+  },
+  "fixed_assets.categories.authority_note": {
+    "es": "Las categorías y tasas fiscales son las de {{authority}}.",
+    "en": "The tax categories and rates are {{authority}}'s.",
+    "pt": "As categorias e taxas fiscais são as de {{authority}}."
+  },
+  "fixed_assets.categories.code": {
+    "es": "Código",
+    "en": "Code",
+    "pt": "Código"
+  },
+  "fixed_assets.categories.code_placeholder": {
+    "es": "VEH, EQ-COMP…",
+    "en": "VEH, EQ-COMP…",
+    "pt": "VEH, EQ-COMP…"
+  },
+  "fixed_assets.categories.created": {
+    "es": "Categoría {{code}} creada.",
+    "en": "Category {{code}} created.",
+    "pt": "Categoria {{code}} criada."
+  },
+  "fixed_assets.categories.deactivate": {
+    "es": "Desactivar",
+    "en": "Deactivate",
+    "pt": "Desativar"
+  },
+  "fixed_assets.categories.deactivated": {
+    "es": "La categoría {{code}} ya no se ofrece para activos nuevos.",
+    "en": "Category {{code}} is no longer offered for new assets.",
+    "pt": "A categoria {{code}} não é mais oferecida para ativos novos."
+  },
+  "fixed_assets.categories.defaults": {
+    "es": "Valores por defecto",
+    "en": "Defaults",
+    "pt": "Valores padrão"
+  },
+  "fixed_assets.categories.defaults_hint": {
+    "es": "Lo que se deja vacío lo indica cada activo, o lo toma de la empresa.",
+    "en": "What is left empty is stated on each asset, or taken from the company.",
+    "pt": "O que ficar vazio é informado em cada ativo, ou vem da empresa."
+  },
+  "fixed_assets.categories.delete": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Excluir"
+  },
+  "fixed_assets.categories.delete_failed": {
+    "es": "No se pudo eliminar la categoría.",
+    "en": "The category could not be deleted.",
+    "pt": "Não foi possível excluir a categoria."
+  },
+  "fixed_assets.categories.delete_message": {
+    "es": "Se eliminará la categoría {{code}} · {{name}}. Si hay activos registrados en ella, desactívala en su lugar.",
+    "en": "Category {{code}} · {{name}} will be deleted. If assets are registered in it, deactivate it instead.",
+    "pt": "A categoria {{code}} · {{name}} será excluída. Se houver ativos registrados nela, desative-a."
+  },
+  "fixed_assets.categories.delete_title": {
+    "es": "Eliminar la categoría",
+    "en": "Delete the category",
+    "pt": "Excluir a categoria"
+  },
+  "fixed_assets.categories.deleted": {
+    "es": "Categoría {{code}} eliminada.",
+    "en": "Category {{code}} deleted.",
+    "pt": "Categoria {{code}} excluída."
+  },
+  "fixed_assets.categories.edit": {
+    "es": "Editar",
+    "en": "Edit",
+    "pt": "Editar"
+  },
+  "fixed_assets.categories.empty_help": {
+    "es": "Crea una para no repetir la vida útil, el método y las cuentas en cada alta.",
+    "en": "Create one so the useful life, method and accounts are not typed in for every asset.",
+    "pt": "Crie uma para não repetir a vida útil, o método e as contas em cada cadastro."
+  },
+  "fixed_assets.categories.empty_title": {
+    "es": "Aún no hay categorías",
+    "en": "No categories yet",
+    "pt": "Ainda não há categorias"
+  },
+  "fixed_assets.categories.form_subtitle": {
+    "es": "Un activo nuevo de esta categoría empieza con estos valores; los ya registrados no cambian.",
+    "en": "A new asset of this category starts with these values; those already registered do not change.",
+    "pt": "Um novo ativo desta categoria começa com estes valores; os já registrados não mudam."
+  },
+  "fixed_assets.categories.inactive": {
+    "es": "Desactivada",
+    "en": "Inactive",
+    "pt": "Desativada"
+  },
+  "fixed_assets.categories.include_inactive": {
+    "es": "Incluir las desactivadas",
+    "en": "Include inactive ones",
+    "pt": "Incluir as desativadas"
+  },
+  "fixed_assets.categories.load_failed": {
+    "es": "No se pudieron cargar las categorías.",
+    "en": "The categories could not be loaded.",
+    "pt": "Não foi possível carregar as categorias."
+  },
+  "fixed_assets.categories.name": {
+    "es": "Nombre",
+    "en": "Name",
+    "pt": "Nome"
+  },
+  "fixed_assets.categories.new": {
+    "es": "Nueva categoría",
+    "en": "New category",
+    "pt": "Nova categoria"
+  },
+  "fixed_assets.categories.not_set": {
+    "es": "Sin indicar",
+    "en": "Not set",
+    "pt": "Não informado"
+  },
+  "fixed_assets.categories.residual": {
+    "es": "Residual (% del costo)",
+    "en": "Residual (% of cost)",
+    "pt": "Residual (% do custo)"
+  },
+  "fixed_assets.categories.save_failed": {
+    "es": "No se pudo guardar la categoría.",
+    "en": "The category could not be saved.",
+    "pt": "Não foi possível salvar a categoria."
+  },
+  "fixed_assets.categories.status": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Situação"
+  },
+  "fixed_assets.categories.subtitle": {
+    "es": "Lo que un activo de cada categoría trae por defecto, y la categoría fiscal que sigue su libro fiscal.",
+    "en": "What an asset of each category starts with, and the tax category its tax book follows.",
+    "pt": "O que um ativo de cada categoria traz por padrão, e a categoria fiscal que seu livro fiscal segue."
+  },
+  "fixed_assets.categories.title": {
+    "es": "Categorías de activos fijos",
+    "en": "Fixed-asset categories",
+    "pt": "Categorias de ativos imobilizados"
+  },
+  "fixed_assets.categories.updated": {
+    "es": "Categoría {{code}} actualizada. Los activos ya registrados conservan sus valores.",
+    "en": "Category {{code}} updated. Assets already registered keep their values.",
+    "pt": "Categoria {{code}} atualizada. Os ativos já registrados mantêm seus valores."
+  },
+  "fixed_assets.category_code_format": {
+    "es": "El código de la categoría empieza por una letra o un número y solo lleva letras, números, puntos, guiones y guiones bajos.",
+    "en": "A category code starts with a letter or a digit and holds only letters, digits, dots, hyphens and underscores.",
+    "pt": "O código da categoria começa por uma letra ou um número e só contém letras, números, pontos, hifens e sublinhados."
+  },
+  "fixed_assets.category_code_taken": {
+    "es": "Ya hay una categoría con el código {{code}}.",
+    "en": "There is already a category with the code {{code}}.",
+    "pt": "Já existe uma categoria com o código {{code}}."
+  },
+  "fixed_assets.category_in_use": {
+    "es": "No se puede eliminar la categoría: hay activos registrados en ella ({{summary}}). Desactívala para que deje de ofrecerse a los nuevos.",
+    "en": "The category cannot be deleted: assets are registered in it ({{summary}}). Deactivate it so it is no longer offered for new ones.",
+    "pt": "A categoria não pode ser excluída: há ativos registrados nela ({{summary}}). Desative-a para que deixe de ser oferecida aos novos."
+  },
+  "fixed_assets.category_inactive": {
+    "es": "La categoría {{code}} está desactivada: no se registran activos nuevos en ella.",
+    "en": "Category {{code}} is inactive: new assets are not registered in it.",
+    "pt": "A categoria {{code}} está desativada: não se registram ativos novos nela."
+  },
+  "fixed_assets.category_not_found": {
+    "es": "La categoría de activos fijos no existe en esta empresa.",
+    "en": "That fixed-asset category does not exist in this company.",
+    "pt": "A categoria de ativos imobilizados não existe nesta empresa."
+  },
+  "fixed_assets.category_revalued_assets": {
+    "es": "La categoría {{code}} tiene {{count}} activos en uso ya revaluados: volver al modelo del costo es un cambio de política que se aplica hacia atrás (NIC 8.19), no una edición.",
+    "en": "Category {{code}} has {{count}} assets in use already revalued: going back to the cost model is a change of policy applied retrospectively (IAS 8.19), not an edit.",
+    "pt": "A categoria {{code}} tem {{count}} ativos em uso já reavaliados: voltar ao modelo de custo é uma mudança de política aplicada retrospectivamente (IAS 8.19), não uma edição."
+  },
+  "fixed_assets.category_revalued_assets_one": {
+    "es": "La categoría {{code}} tiene {{count}} activo en uso ya revaluado: volver al modelo del costo es un cambio de política que se aplica hacia atrás (NIC 8.19), no una edición.",
+    "en": "Category {{code}} has {{count}} asset in use already revalued: going back to the cost model is a change of policy applied retrospectively (IAS 8.19), not an edit.",
+    "pt": "A categoria {{code}} tem {{count}} ativo em uso já reavaliado: voltar ao modelo de custo é uma mudança de política aplicada retrospectivamente (IAS 8.19), não uma edição."
+  },
+  "fixed_assets.category_surplus_account_locked": {
+    "es": "Activos de la categoría {{code}} tienen su superávit por revaluación en la cuenta actual: no puede cambiarse mientras lo tengan.",
+    "en": "Assets of category {{code}} hold their revaluation surplus in the current account: it cannot change while they do.",
+    "pt": "Ativos da categoria {{code}} mantêm sua reserva de reavaliação na conta atual: ela não pode mudar enquanto a tiverem."
+  },
+  "fixed_assets.class_not_revaluation_model": {
+    "es": "La categoría {{code}} se lleva al costo: solo se revalúa una clase valorada por el modelo de revaluación.",
+    "en": "Category {{code}} is carried at cost: only a class under the revaluation model is revalued.",
+    "pt": "A categoria {{code}} é mantida ao custo: só se reavalia uma classe pelo modelo de reavaliação."
+  },
+  "fixed_assets.class_revaluation.action": {
+    "es": "Revaluar la clase",
+    "en": "Revalue the class",
+    "pt": "Reavaliar a classe"
+  },
+  "fixed_assets.class_revaluation.asset": {
+    "es": "Activo",
+    "en": "Asset",
+    "pt": "Ativo"
+  },
+  "fixed_assets.class_revaluation.assets_hint": {
+    "es": "El valor razonable de cada uno es obligatorio; el residual y la vida, solo si se revisan con la tasación.",
+    "en": "Each one's fair value is required; the residual value and the life only when the valuation revises them.",
+    "pt": "O valor justo de cada um é obrigatório; o residual e a vida, só se a avaliação os revisar."
+  },
+  "fixed_assets.class_revaluation.assets_title": {
+    "es": "{{count}} activos en uso",
+    "en": "{{count}} assets in use",
+    "pt": "{{count}} ativos em uso"
+  },
+  "fixed_assets.class_revaluation.assets_title_one": {
+    "es": "{{count}} activo en uso",
+    "en": "{{count}} asset in use",
+    "pt": "{{count}} ativo em uso"
+  },
+  "fixed_assets.class_revaluation.date_hint": {
+    "es": "En un mes no depreciado, con los anteriores depreciados.",
+    "en": "In a month not yet charged, the months before it charged.",
+    "pt": "Em um mês não depreciado, com os anteriores depreciados."
+  },
+  "fixed_assets.class_revaluation.empty": {
+    "es": "La clase no tiene activos en uso.",
+    "en": "The class has no assets in use.",
+    "pt": "A classe não tem ativos em uso."
+  },
+  "fixed_assets.class_revaluation.fair_value_each": {
+    "es": "Indica el valor razonable de cada activo de la clase.",
+    "en": "State the fair value of each asset of the class.",
+    "pt": "Informe o valor justo de cada ativo da classe."
+  },
+  "fixed_assets.class_revaluation.load_failed": {
+    "es": "No se pudo cargar la clase y sus activos.",
+    "en": "The class and its assets could not be loaded.",
+    "pt": "Não foi possível carregar a classe e seus ativos."
+  },
+  "fixed_assets.class_revaluation.loading": {
+    "es": "Cargando los activos de la clase…",
+    "en": "Loading the assets of the class…",
+    "pt": "Carregando os ativos da classe…"
+  },
+  "fixed_assets.class_revaluation.saved": {
+    "es": "Clase {{code}} revaluada: {{count}} activos.",
+    "en": "Class {{code}} revalued: {{count}} assets.",
+    "pt": "Classe {{code}} reavaliada: {{count}} ativos."
+  },
+  "fixed_assets.class_revaluation.saved_one": {
+    "es": "Clase {{code}} revaluada: {{count}} activo.",
+    "en": "Class {{code}} revalued: {{count}} asset.",
+    "pt": "Classe {{code}} reavaliada: {{count}} ativo."
+  },
+  "fixed_assets.class_revaluation.subtitle": {
+    "es": "Toda la clase en una fecha (NIC 16.36): cada activo en uso a su valor razonable, todos o ninguno.",
+    "en": "The whole class on one date (IAS 16.36): each asset in use at its fair value, all of them or none.",
+    "pt": "Toda a classe em uma data (IAS 16.36): cada ativo em uso pelo seu valor justo, todos ou nenhum."
+  },
+  "fixed_assets.class_revaluation.title": {
+    "es": "Revaluación de la clase",
+    "en": "Class revaluation",
+    "pt": "Reavaliação da classe"
+  },
+  "fixed_assets.class_revaluation.totals": {
+    "es": "Totales de la clase",
+    "en": "Class totals",
+    "pt": "Totais da classe"
+  },
+  "fixed_assets.class_revaluation_duplicate": {
+    "es": "Un activo aparece dos veces en la revaluación.",
+    "en": "An asset appears twice in the revaluation.",
+    "pt": "Um ativo aparece duas vezes na reavaliação."
+  },
+  "fixed_assets.class_revaluation_empty": {
+    "es": "Indica el valor razonable de cada activo de la clase.",
+    "en": "State the fair value of each asset of the class.",
+    "pt": "Informe o valor justo de cada ativo da classe."
+  },
+  "fixed_assets.class_revaluation_incomplete": {
+    "es": "Se revalúa la clase entera (NIC 16.36): faltan {{count}} activos en uso, entre ellos {{numbers}}.",
+    "en": "The whole class is revalued (IAS 16.36): {{count}} assets in use are missing, among them {{numbers}}.",
+    "pt": "Reavalia-se a classe inteira (IAS 16.36): faltam {{count}} ativos em uso, entre eles {{numbers}}."
+  },
+  "fixed_assets.class_revaluation_incomplete_one": {
+    "es": "Se revalúa la clase entera (NIC 16.36): falta {{count}} activo en uso, {{numbers}}.",
+    "en": "The whole class is revalued (IAS 16.36): {{count}} asset in use is missing, {{numbers}}.",
+    "pt": "Reavalia-se a classe inteira (IAS 16.36): falta {{count}} ativo em uso, {{numbers}}."
+  },
+  "fixed_assets.class_revaluation_not_member": {
+    "es": "No son activos en uso de esta clase: {{numbers}}.",
+    "en": "These are not assets in use of this class: {{numbers}}.",
+    "pt": "Não são ativos em uso desta classe: {{numbers}}."
+  },
+  "fixed_assets.class_revaluation_too_large": {
+    "es": "La clase tiene más de {{limit}} activos en uso: revalúalos activo por activo, dentro de un período corto (NIC 16.38).",
+    "en": "The class has more than {{limit}} assets in use: revalue them asset by asset, within a short period (IAS 16.38).",
+    "pt": "A classe tem mais de {{limit}} ativos em uso: reavalie-os ativo por ativo, em um período curto (IAS 16.38)."
+  },
+  "fixed_assets.closing.depreciation_nothing": {
+    "es": "Ningún activo fijo tiene depreciación pendiente en el período.",
+    "en": "No fixed asset has depreciation left to charge in the period.",
+    "pt": "Nenhum ativo imobilizado tem depreciação pendente no período."
+  },
+  "fixed_assets.closing.depreciation_ready": {
+    "es": "El cierre cargará la depreciación del período a {{count}} activos: {{amount}}.",
+    "en": "The close will charge the period's depreciation to {{count}} assets: {{amount}}.",
+    "pt": "O fechamento lançará a depreciação do período em {{count}} ativos: {{amount}}."
+  },
+  "fixed_assets.closing.depreciation_ready_one": {
+    "es": "El cierre cargará la depreciación del período a {{count}} activo: {{amount}}.",
+    "en": "The close will charge the period's depreciation to {{count}} asset: {{amount}}.",
+    "pt": "O fechamento lançará a depreciação do período em {{count}} ativo: {{amount}}."
+  },
+  "fixed_assets.closing.depreciation_skipped": {
+    "es": "El cierre no puede depreciar {{count}} activos porque les faltan cuentas: {{assets}}.",
+    "en": "The close cannot depreciate {{count}} assets because they lack accounts: {{assets}}.",
+    "pt": "O fechamento não pode depreciar {{count}} ativos porque lhes faltam contas: {{assets}}."
+  },
+  "fixed_assets.closing.depreciation_skipped_one": {
+    "es": "El cierre no puede depreciar {{count}} activo porque le faltan cuentas: {{assets}}.",
+    "en": "The close cannot depreciate {{count}} asset because it lacks accounts: {{assets}}.",
+    "pt": "O fechamento não pode depreciar {{count}} ativo porque lhe faltam contas: {{assets}}."
+  },
+  "fixed_assets.closing.register_not_reconciled": {
+    "es": "El registro de activos fijos no coincide con el mayor al {{date}}: diferencia {{difference}}. Activos sin su costo en el mayor: {{unlinked}}; movimientos del mayor sin activo detrás: {{untraced}}.",
+    "en": "The fixed-asset register does not agree with the ledger on {{date}}: difference {{difference}}. Assets without their cost in the ledger: {{unlinked}}; ledger movements with no asset behind them: {{untraced}}.",
+    "pt": "O registro do ativo imobilizado não coincide com o razão em {{date}}: diferença {{difference}}. Ativos sem seu custo no razão: {{unlinked}}; movimentos do razão sem ativo por trás: {{untraced}}."
+  },
+  "fixed_assets.closing.register_note": {
+    "es": "Es un control: el cierre no lo corrige. La conciliación dice qué explica cada diferencia.",
+    "en": "This is a control: the close does not correct it. The reconciliation says what explains each difference.",
+    "pt": "É um controle: o fechamento não o corrige. A conciliação diz o que explica cada diferença."
+  },
+  "fixed_assets.closing.register_reconciled": {
+    "es": "El registro de activos fijos coincide con el mayor al {{date}}.",
+    "en": "The fixed-asset register agrees with the ledger on {{date}}.",
+    "pt": "O registro do ativo imobilizado coincide com o razão em {{date}}."
+  },
+  "fixed_assets.closing.retained_earnings_missing": {
+    "es": "Entre ellos hay activos revaluados cuyo superávit pasa a ganancias acumuladas mes a mes: falta la cuenta de ganancias acumuladas en la configuración contable.",
+    "en": "Among them are revalued assets whose surplus passes to retained earnings month by month: the retained earnings account is missing from the accounting settings.",
+    "pt": "Entre eles há ativos reavaliados cuja reserva passa para lucros acumulados mês a mês: falta a conta de lucros acumulados na configuração contábil."
+  },
+  "fixed_assets.conventions.daily": {
+    "es": "Por días en servicio",
+    "en": "By days in service",
+    "pt": "Por dias em serviço"
+  },
+  "fixed_assets.conventions.full_month": {
+    "es": "Mes completo",
+    "en": "Full month",
+    "pt": "Mês completo"
+  },
+  "fixed_assets.conventions.mid_month": {
+    "es": "Medio mes",
+    "en": "Mid-month",
+    "pt": "Meio mês"
+  },
+  "fixed_assets.conventions.next_month": {
+    "es": "Desde el mes siguiente",
+    "en": "From the following month",
+    "pt": "A partir do mês seguinte"
+  },
+  "fixed_assets.cost_required": {
+    "es": "Indica el costo del activo, o la moneda y el importe en que se compró.",
+    "en": "State the asset's cost, or the currency and the amount it was bought for.",
+    "pt": "Indique o custo do ativo, ou a moeda e o valor pelo qual foi comprado."
+  },
+  "fixed_assets.currency_not_found": {
+    "es": "La moneda {{currency}} no está en el catálogo de monedas.",
+    "en": "Currency {{currency}} is not in the currency catalogue.",
+    "pt": "A moeda {{currency}} não está no catálogo de moedas."
+  },
+  "fixed_assets.declining_opening_not_year_end": {
+    "es": "El saldo inicial de un saldo decreciente se declara al cierre de un año fiscal, que es donde se aplica la tasa: {{month}} no lo es. El año fiscal anterior cerró en {{yearEnd}}.",
+    "en": "A declining balance's opening is stated at the close of a fiscal year, where its rate applies: {{month}} is not one. The fiscal year before it closed in {{yearEnd}}.",
+    "pt": "O saldo inicial de um saldo decrescente é declarado no encerramento de um ano fiscal, onde a taxa se aplica: {{month}} não é um. O ano fiscal anterior encerrou em {{yearEnd}}."
+  },
+  "fixed_assets.declining_rate_only_for_declining": {
+    "es": "Solo el saldo decreciente lleva una tasa anual.",
+    "en": "Only a declining balance takes a yearly rate.",
+    "pt": "Só o saldo decrescente leva uma taxa anual."
+  },
+  "fixed_assets.declining_rate_required": {
+    "es": "El saldo decreciente necesita su tasa anual.",
+    "en": "A declining balance needs its yearly rate.",
+    "pt": "O saldo decrescente precisa de sua taxa anual."
+  },
   "fixed_assets.depreciation_journal_deprec_not_found_create": {
     "es": "Diario de Depreciación (DEPREC) no encontrado. Crea un diario con este código para continuar.",
     "en": "The Depreciation journal (DEPREC) was not found. Create a journal with that code to continue.",
     "pt": "O diário de Depreciação (DEPREC) não foi encontrado. Crie um diário com esse código para continuar."
+  },
+  "fixed_assets.depreciation_period_not_ended": {
+    "es": "El mes {{period}} todavía no ha terminado (hoy es {{today}}): se deprecia cuando termina, o al cerrarlo.",
+    "en": "The month {{period}} has not ended yet (today is {{today}}): it is depreciated once it ends, or when it is closed.",
+    "pt": "O mês {{period}} ainda não terminou (hoje é {{today}}): ele é depreciado quando terminar, ou ao fechá-lo."
+  },
+  "fixed_assets.depreciation_run_not_found": {
+    "es": "La corrida de depreciación {{id}} no existe.",
+    "en": "Depreciation run {{id}} does not exist.",
+    "pt": "A execução de depreciação {{id}} não existe."
   },
   "fixed_assets.disposal_before_acquisition": {
     "es": "La baja no puede ser anterior a la adquisición ({{date}}).",
@@ -48,6 +668,11 @@
     "es": "El activo {{number}} ya se depreció hasta el {{through}}: la baja debe ser posterior a ese mes, o anula antes esa depreciación.",
     "en": "Asset {{number}} has been depreciated through {{through}}: the disposal must fall after that month, or that depreciation must be reversed first.",
     "pt": "O ativo {{number}} já foi depreciado até {{through}}: a baixa deve ser posterior a esse mês, ou essa depreciação deve ser estornada antes."
+  },
+  "fixed_assets.disposal_depreciation_accounts_missing": {
+    "es": "El activo {{number}} tiene depreciación pendiente hasta su baja y ni él ni la empresa tienen cuenta de gasto por depreciación: indícala antes de darlo de baja.",
+    "en": "Asset {{number}} still has depreciation due up to its disposal, and neither it nor the company has a depreciation expense account: set one before disposing of it.",
+    "pt": "O ativo {{number}} ainda tem depreciação a lançar até a baixa e nem ele nem a empresa têm conta de despesa de depreciação: informe-a antes de baixá-lo."
   },
   "fixed_assets.dispose.before_acquisition": {
     "es": "La baja no puede ser anterior a la adquisición.",
@@ -144,15 +769,20 @@
     "en": "Retire asset",
     "pt": "Baixar ativo"
   },
+  "fixed_assets.document.at_rate": {
+    "es": "a {{rateValue}}",
+    "en": "at {{rateValue}}",
+    "pt": "a {{rateValue}}"
+  },
   "fixed_assets.document.back": {
     "es": "Volver a activos fijos",
     "en": "Back to fixed assets",
     "pt": "Voltar aos ativos imobilizados"
   },
-  "fixed_assets.document.bill": {
-    "es": "Factura de compra",
-    "en": "Purchase bill",
-    "pt": "Fatura de compra"
+  "fixed_assets.document.bought_in": {
+    "es": "Comprado en otra moneda",
+    "en": "Bought in another currency",
+    "pt": "Comprado em outra moeda"
   },
   "fixed_assets.document.charge": {
     "es": "Cargo",
@@ -224,6 +854,11 @@
     "en": "{{count}} months",
     "pt": "{{count}} meses"
   },
+  "fixed_assets.document.months_one": {
+    "es": "{{count}} mes",
+    "en": "{{count}} month",
+    "pt": "{{count}} mês"
+  },
   "fixed_assets.document.nothing_charged": {
     "es": "Aún no se ha registrado depreciación de este activo.",
     "en": "No depreciation has been posted for this asset yet.",
@@ -248,6 +883,11 @@
     "es": "Quedan {{months}} meses por depreciar; termina en {{end}}.",
     "en": "{{months}} months left to depreciate; it ends in {{end}}.",
     "pt": "Restam {{months}} meses para depreciar; termina em {{end}}."
+  },
+  "fixed_assets.document.run": {
+    "es": "Corrida",
+    "en": "Run",
+    "pt": "Execução"
   },
   "fixed_assets.document.schedule": {
     "es": "Tabla de depreciación",
@@ -279,15 +919,625 @@
     "en": "View entry",
     "pt": "Ver lançamento"
   },
+  "fixed_assets.document.view_run": {
+    "es": "corrida",
+    "en": "run",
+    "pt": "execução"
+  },
+  "fixed_assets.event_already_voided": {
+    "es": "Ese evento del activo {{number}} ya se anuló.",
+    "en": "That event of asset {{number}} has already been voided.",
+    "pt": "Esse evento do ativo {{number}} já foi anulado."
+  },
+  "fixed_assets.event_asset_retired": {
+    "es": "El activo {{number}} ya se dio de baja: no admite mejoras, deterioros ni anulaciones.",
+    "en": "Asset {{number}} has been retired: it takes no additions, impairments or voids.",
+    "pt": "O ativo {{number}} já foi baixado: não aceita melhorias, perdas por redução ao valor recuperável nem anulações."
+  },
+  "fixed_assets.event_before_service": {
+    "es": "La fecha no puede ser anterior al {{date}}.",
+    "en": "The date cannot be before {{date}}.",
+    "pt": "A data não pode ser anterior a {{date}}."
+  },
+  "fixed_assets.event_counter_is_register_account": {
+    "es": "La contrapartida no puede ser la cuenta del activo, de su depreciación acumulada ni de su deterioro.",
+    "en": "The counter account cannot be the asset's account, its accumulated depreciation account or its impairment account.",
+    "pt": "A contrapartida não pode ser a conta do ativo, da sua depreciação acumulada nem da sua perda por redução."
+  },
+  "fixed_assets.event_depreciation_due": {
+    "es": "Deprecia antes el activo {{number}} hasta el {{through}}: el evento se mide sobre el valor en libros que encuentra.",
+    "en": "Depreciate asset {{number}} through {{through}} first: the event is measured on the carrying amount it finds.",
+    "pt": "Deprecie antes o ativo {{number}} até {{through}}: o evento é medido sobre o valor contábil que encontra."
+  },
+  "fixed_assets.event_in_future": {
+    "es": "Un evento no puede tener fecha posterior a hoy ({{today}}).",
+    "en": "An event cannot be dated after today ({{today}}).",
+    "pt": "Um evento não pode ter data posterior a hoje ({{today}})."
+  },
+  "fixed_assets.event_month_charged": {
+    "es": "El activo {{number}} ya se depreció hasta el {{through}}: el evento debe caer en un mes posterior.",
+    "en": "Asset {{number}} has been depreciated through {{through}}: the event must fall in a later month.",
+    "pt": "O ativo {{number}} já foi depreciado até {{through}}: o evento deve cair em um mês posterior."
+  },
+  "fixed_assets.event_not_found": {
+    "es": "No se encontró el evento {{id}}.",
+    "en": "Event {{id}} was not found.",
+    "pt": "O evento {{id}} não foi encontrado."
+  },
+  "fixed_assets.event_not_latest": {
+    "es": "Solo se anula el último evento del activo {{number}}: anula antes los posteriores.",
+    "en": "Only the latest event of asset {{number}} can be voided: void the later ones first.",
+    "pt": "Só se anula o último evento do ativo {{number}}: anule antes os posteriores."
+  },
+  "fixed_assets.event_reason_required": {
+    "es": "Di por qué: queda en el registro del activo.",
+    "en": "Say why: it stays on the asset's record.",
+    "pt": "Diga por quê: fica no registro do ativo."
+  },
+  "fixed_assets.event_type_unknown": {
+    "es": "Ese tipo de evento no existe: mejora, deterioro o reversión del deterioro.",
+    "en": "That kind of event does not exist: addition, impairment or impairment reversal.",
+    "pt": "Esse tipo de evento não existe: melhoria, perda por redução ao valor recuperável ou reversão."
+  },
+  "fixed_assets.event_void_after_depreciation": {
+    "es": "El activo {{number}} ya se depreció hasta el {{through}} con este evento aplicado: ya no se puede anular.",
+    "en": "Asset {{number}} has been depreciated through {{through}} with this event applied: it can no longer be voided.",
+    "pt": "O ativo {{number}} já foi depreciado até {{through}} com este evento aplicado: não pode mais ser anulado."
+  },
+  "fixed_assets.events.add_to_tax_basis": {
+    "es": "Sumar también a la base del libro fiscal",
+    "en": "Add it to the tax book's basis too",
+    "pt": "Somar também à base do livro fiscal"
+  },
+  "fixed_assets.events.amount": {
+    "es": "Costo de la mejora",
+    "en": "Cost of the addition",
+    "pt": "Custo da melhoria"
+  },
+  "fixed_assets.events.carrying_after": {
+    "es": "Valor en libros después",
+    "en": "Carrying amount after",
+    "pt": "Valor contábil depois"
+  },
+  "fixed_assets.events.carrying_before": {
+    "es": "Valor en libros antes",
+    "en": "Carrying amount before",
+    "pt": "Valor contábil antes"
+  },
+  "fixed_assets.events.carrying_now": {
+    "es": "Valor en libros hoy: {{value}}.",
+    "en": "Carrying amount today: {{value}}.",
+    "pt": "Valor contábil hoje: {{value}}."
+  },
+  "fixed_assets.events.date": {
+    "es": "Fecha",
+    "en": "Date",
+    "pt": "Data"
+  },
+  "fixed_assets.events.date_hint": {
+    "es": "En un mes aún no depreciado, con los anteriores ya depreciados.",
+    "en": "In a month not yet depreciated, the months before it depreciated.",
+    "pt": "Em um mês ainda não depreciado, com os anteriores já depreciados."
+  },
+  "fixed_assets.events.eliminated": {
+    "es": "Depreciación y deterioro eliminados",
+    "en": "Depreciation and impairment eliminated",
+    "pt": "Depreciação e perda eliminadas"
+  },
+  "fixed_assets.events.extended_by": {
+    "es": "Amplía la vida {{count}} meses",
+    "en": "Extends the life by {{count}} months",
+    "pt": "Estende a vida em {{count}} meses"
+  },
+  "fixed_assets.events.extended_by_one": {
+    "es": "Amplía la vida {{count}} mes",
+    "en": "Extends the life by {{count}} month",
+    "pt": "Estende a vida em {{count}} mês"
+  },
+  "fixed_assets.events.fair_value": {
+    "es": "Valor razonable",
+    "en": "Fair value",
+    "pt": "Valor justo"
+  },
+  "fixed_assets.events.fair_value_hint": {
+    "es": "El precio que se recibiría por venderlo en la fecha (NIIF 13), según la tasación.",
+    "en": "The price that would be received to sell it on the date (IFRS 13), as the valuation states.",
+    "pt": "O preço que seria recebido para vendê-lo na data (IFRS 13), conforme a avaliação."
+  },
+  "fixed_assets.events.fair_value_short": {
+    "es": "Valor razonable: {{amount}}",
+    "en": "Fair value: {{amount}}",
+    "pt": "Valor justo: {{amount}}"
+  },
+  "fixed_assets.events.history_empty": {
+    "es": "Sin eventos desde el alta: ni mejoras, deterioros o revaluaciones, ni bajas parciales o traslados.",
+    "en": "No events since it was registered: no additions, impairments or revaluations, no partial disposals or transfers.",
+    "pt": "Sem eventos desde a entrada: nem melhorias, perdas ou reavaliações, nem baixas parciais ou transferências."
+  },
+  "fixed_assets.events.history_title": {
+    "es": "Historia del valor",
+    "en": "History of the value",
+    "pt": "Histórico do valor"
+  },
+  "fixed_assets.events.income_account": {
+    "es": "Cuenta de ingreso por la reversión",
+    "en": "Reversal income account",
+    "pt": "Conta de receita pela reversão"
+  },
+  "fixed_assets.events.life_extension": {
+    "es": "Meses que amplía la vida útil",
+    "en": "Months it extends the useful life by",
+    "pt": "Meses que estende a vida útil"
+  },
+  "fixed_assets.events.life_extension_hint": {
+    "es": "Cero si la vida no cambia.",
+    "en": "Zero if the life does not change.",
+    "pt": "Zero se a vida não muda."
+  },
+  "fixed_assets.events.load_failed": {
+    "es": "No se pudo cargar la historia del valor.",
+    "en": "The history of the value could not be loaded.",
+    "pt": "Não foi possível carregar o histórico do valor."
+  },
+  "fixed_assets.events.loss_account": {
+    "es": "Cuenta de pérdida por deterioro",
+    "en": "Impairment loss account",
+    "pt": "Conta de perda por redução"
+  },
+  "fixed_assets.events.months_elapsed": {
+    "es": "Lleva {{elapsed}} meses de servicio.",
+    "en": "It has {{elapsed}} months of service.",
+    "pt": "Tem {{elapsed}} meses de serviço."
+  },
+  "fixed_assets.events.no_branch": {
+    "es": "sin sucursal",
+    "en": "no branch",
+    "pt": "sem filial"
+  },
+  "fixed_assets.events.part_carrying": {
+    "es": "Valor en libros de la parte",
+    "en": "The part's carrying amount",
+    "pt": "Valor contábil da parte"
+  },
+  "fixed_assets.events.part_charge": {
+    "es": "Depreciación de sus últimos días",
+    "en": "Depreciation for its last days",
+    "pt": "Depreciação dos seus últimos dias"
+  },
+  "fixed_assets.events.part_cost": {
+    "es": "Costo de la parte",
+    "en": "The part's cost",
+    "pt": "Custo da parte"
+  },
+  "fixed_assets.events.part_cost_hint": {
+    "es": "Del costo del activo ({{cost}}). Si no se conoce, el costo de reponerla sirve de indicio (NIC 16.70).",
+    "en": "Of the asset's cost ({{cost}}). When it is not known, the cost of replacing it is an indication of it (IAS 16.70).",
+    "pt": "Do custo do ativo ({{cost}}). Se não for conhecido, o custo de repô-la serve de indício (IAS 16.70)."
+  },
+  "fixed_assets.events.part_gain_short": {
+    "es": "producto {{proceedsAmount}}, ganancia {{resultAmount}}",
+    "en": "proceeds {{proceedsAmount}}, gain {{resultAmount}}",
+    "pt": "venda {{proceedsAmount}}, ganho {{resultAmount}}"
+  },
+  "fixed_assets.events.part_leaving": {
+    "es": "Parte que sale",
+    "en": "Share leaving",
+    "pt": "Parte que sai"
+  },
+  "fixed_assets.events.part_loss_short": {
+    "es": "producto {{proceedsAmount}}, pérdida {{resultAmount}}",
+    "en": "proceeds {{proceedsAmount}}, loss {{resultAmount}}",
+    "pt": "venda {{proceedsAmount}}, perda {{resultAmount}}"
+  },
+  "fixed_assets.events.part_measure": {
+    "es": "Qué parte sale",
+    "en": "Which part leaves",
+    "pt": "Que parte sai"
+  },
+  "fixed_assets.events.part_measures.cost": {
+    "es": "Por el costo de la parte",
+    "en": "By the part's cost",
+    "pt": "Pelo custo da parte"
+  },
+  "fixed_assets.events.part_measures.share": {
+    "es": "Por porcentaje del activo",
+    "en": "As a share of the asset",
+    "pt": "Por porcentagem do ativo"
+  },
+  "fixed_assets.events.part_measures.units": {
+    "es": "Por unidades",
+    "en": "By units",
+    "pt": "Por unidades"
+  },
+  "fixed_assets.events.part_proceeds": {
+    "es": "Producto de la venta",
+    "en": "Sale proceeds",
+    "pt": "Valor da venda"
+  },
+  "fixed_assets.events.part_result_hint": {
+    "es": "Al revisar o guardar se calcula si la parte sale con ganancia o con pérdida, y se pide la cuenta que hace falta.",
+    "en": "Previewing or saving works out whether the part leaves at a gain or a loss, and asks for the account it needs.",
+    "pt": "Ao revisar ou salvar, calcula-se se a parte sai com ganho ou com perda, e pede-se a conta necessária."
+  },
+  "fixed_assets.events.part_share": {
+    "es": "Porcentaje que sale",
+    "en": "Share leaving (%)",
+    "pt": "Porcentagem que sai"
+  },
+  "fixed_assets.events.part_share_hint": {
+    "es": "Del costo, la depreciación y el deterioro del activo: 25 para una cuarta parte.",
+    "en": "Of the asset's cost, depreciation and impairment: 25 for a quarter.",
+    "pt": "Do custo, da depreciação e da perda do ativo: 25 para uma quarta parte."
+  },
+  "fixed_assets.events.part_surplus_realized": {
+    "es": "Superávit realizado a ganancias acumuladas",
+    "en": "Surplus realized to retained earnings",
+    "pt": "Reserva realizada para lucros acumulados"
+  },
+  "fixed_assets.events.part_units": {
+    "es": "Unidades que salen",
+    "en": "Units leaving",
+    "pt": "Unidades que saem"
+  },
+  "fixed_assets.events.part_units_hint": {
+    "es": "De las {{quantity}} que agrupa el activo; todas juntas son una baja.",
+    "en": "Of the {{quantity}} the asset groups; all of them are a disposal.",
+    "pt": "Das {{quantity}} que o ativo agrupa; todas juntas são uma baixa."
+  },
+  "fixed_assets.events.preview": {
+    "es": "Calcular",
+    "en": "Work it out",
+    "pt": "Calcular"
+  },
+  "fixed_assets.events.preview_failed": {
+    "es": "No se pudo calcular el evento.",
+    "en": "The event could not be worked out.",
+    "pt": "Não foi possível calcular o evento."
+  },
+  "fixed_assets.events.preview_title": {
+    "es": "Lo que registrará",
+    "en": "What it will record",
+    "pt": "O que vai registrar"
+  },
+  "fixed_assets.events.previewing": {
+    "es": "Calculando…",
+    "en": "Working it out…",
+    "pt": "Calculando…"
+  },
+  "fixed_assets.events.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "fixed_assets.events.reason_hint": {
+    "es": "Queda en la historia del activo y en su asiento.",
+    "en": "It stays on the asset's history and on its entry.",
+    "pt": "Fica no histórico do ativo e no seu lançamento."
+  },
+  "fixed_assets.events.record_addition": {
+    "es": "Registrar mejora",
+    "en": "Record an addition",
+    "pt": "Registrar melhoria"
+  },
+  "fixed_assets.events.record_impairment": {
+    "es": "Registrar deterioro",
+    "en": "Record an impairment",
+    "pt": "Registrar perda"
+  },
+  "fixed_assets.events.record_partial_disposal": {
+    "es": "Baja parcial",
+    "en": "Dispose of a part",
+    "pt": "Baixa parcial"
+  },
+  "fixed_assets.events.record_revaluation": {
+    "es": "Revaluar",
+    "en": "Revalue",
+    "pt": "Reavaliar"
+  },
+  "fixed_assets.events.record_reversal": {
+    "es": "Revertir deterioro",
+    "en": "Reverse the impairment",
+    "pt": "Reverter a perda"
+  },
+  "fixed_assets.events.record_transfer": {
+    "es": "Trasladar",
+    "en": "Transfer",
+    "pt": "Transferir"
+  },
+  "fixed_assets.events.recorded_amount": {
+    "es": "Importe",
+    "en": "Amount",
+    "pt": "Valor"
+  },
+  "fixed_assets.events.recoverable": {
+    "es": "Importe recuperable",
+    "en": "Recoverable amount",
+    "pt": "Valor recuperável"
+  },
+  "fixed_assets.events.recoverable_hint": {
+    "es": "El mayor entre el valor razonable menos los costos de venta y el valor en uso (NIC 36).",
+    "en": "The higher of fair value less costs of disposal and value in use (IAS 36).",
+    "pt": "O maior entre o valor justo menos as despesas de venda e o valor em uso (CPC 01)."
+  },
+  "fixed_assets.events.recoverable_short": {
+    "es": "Recuperable: {{amount}}",
+    "en": "Recoverable: {{amount}}",
+    "pt": "Recuperável: {{amount}}"
+  },
+  "fixed_assets.events.residual": {
+    "es": "Valor residual revisado",
+    "en": "Revised residual value",
+    "pt": "Valor residual revisado"
+  },
+  "fixed_assets.events.residual_hint": {
+    "es": "Solo si el importe recuperable queda por debajo del residual actual.",
+    "en": "Only if the recoverable amount falls below the current residual value.",
+    "pt": "Só se o valor recuperável ficar abaixo do residual atual."
+  },
+  "fixed_assets.events.revaluation_change": {
+    "es": "Cambio del valor",
+    "en": "Change in value",
+    "pt": "Mudança do valor"
+  },
+  "fixed_assets.events.revaluation_income_account": {
+    "es": "Cuenta de ingreso por reversión de disminuciones",
+    "en": "Income account for reversed decreases",
+    "pt": "Conta de receita pela reversão de reduções"
+  },
+  "fixed_assets.events.revaluation_loss_account": {
+    "es": "Cuenta de pérdida por revaluación",
+    "en": "Revaluation loss account",
+    "pt": "Conta de perda por reavaliação"
+  },
+  "fixed_assets.events.revaluation_residual_hint": {
+    "es": "Vacío, el que tiene. Revísalo si el valor razonable queda por debajo.",
+    "en": "Empty, the one it has. Revise it if the fair value falls below it.",
+    "pt": "Vazio, o que tem. Revise-o se o valor justo ficar abaixo dele."
+  },
+  "fixed_assets.events.revalued_allocation_hint": {
+    "es": "Activo revaluado: el superávit toma su parte primero. La vista previa dice si los resultados toman algo y pide entonces su cuenta.",
+    "en": "Revalued asset: its surplus takes its share first. The preview says whether profit or loss takes any, and then asks for its account.",
+    "pt": "Ativo reavaliado: a reserva toma sua parte primeiro. A prévia diz se o resultado toma algo e então pede a conta."
+  },
+  "fixed_assets.events.revalued_note": {
+    "es": "Revaluado el {{date}}; superávit {{value}}.",
+    "en": "Revalued on {{date}}; surplus {{value}}.",
+    "pt": "Reavaliado em {{date}}; reserva {{value}}."
+  },
+  "fixed_assets.events.reversal_cap": {
+    "es": "Lo más que puede revertirse",
+    "en": "The most that can be reversed",
+    "pt": "O máximo que pode ser revertido"
+  },
+  "fixed_assets.events.reversible_in_result": {
+    "es": "Reversible en resultados",
+    "en": "Reversible in profit or loss",
+    "pt": "Reversível no resultado"
+  },
+  "fixed_assets.events.revised_life": {
+    "es": "Vida útil revisada (meses)",
+    "en": "Revised useful life (months)",
+    "pt": "Vida útil revisada (meses)"
+  },
+  "fixed_assets.events.revised_life_hint": {
+    "es": "Vacío, la actual ({{life}} meses desde que entró en servicio).",
+    "en": "Empty, the current one ({{life}} months since it entered service).",
+    "pt": "Vazio, a atual ({{life}} meses desde que entrou em serviço)."
+  },
+  "fixed_assets.events.save_failed": {
+    "es": "No se pudo registrar el evento.",
+    "en": "The event could not be recorded.",
+    "pt": "Não foi possível registrar o evento."
+  },
+  "fixed_assets.events.saved": {
+    "es": "Evento registrado en el activo {{number}}.",
+    "en": "Event recorded on asset {{number}}.",
+    "pt": "Evento registrado no ativo {{number}}."
+  },
+  "fixed_assets.events.split_short": {
+    "es": "Superávit {{surplusAmount}} · resultados {{resultAmount}}",
+    "en": "Surplus {{surplusAmount}} · profit or loss {{resultAmount}}",
+    "pt": "Reserva {{surplusAmount}} · resultado {{resultAmount}}"
+  },
+  "fixed_assets.events.subtitle.addition": {
+    "es": "Un costo posterior que forma parte del activo: se deprecia desde el mes siguiente sobre lo que queda de su vida.",
+    "en": "A later cost that is part of the asset: depreciated from the next month over what is left of its life.",
+    "pt": "Um custo posterior que faz parte do ativo: depreciado a partir do mês seguinte sobre o que resta da vida."
+  },
+  "fixed_assets.events.subtitle.impairment": {
+    "es": "El valor en libros baja al importe recuperable; la depreciación sigue sobre lo que queda.",
+    "en": "The carrying amount comes down to the recoverable amount; depreciation carries on over what is left.",
+    "pt": "O valor contábil desce ao valor recuperável; a depreciação continua sobre o que resta."
+  },
+  "fixed_assets.events.subtitle.impairment_reversal": {
+    "es": "El valor en libros sube, nunca por encima de lo que valdría el activo si no se hubiera deteriorado.",
+    "en": "The carrying amount goes back up, never above what the asset would carry had it never been impaired.",
+    "pt": "O valor contábil sobe, nunca acima do que o ativo valeria sem a perda."
+  },
+  "fixed_assets.events.subtitle.partial_disposal": {
+    "es": "Una parte del activo se vende o se desecha: salen su parte del costo, de la depreciación y del deterioro, y lo que queda se sigue depreciando como estaba (NIC 16.67-72).",
+    "en": "Part of the asset is sold or scrapped: its share of the cost, the depreciation and the impairment leaves, and what stays is depreciated as it was (IAS 16.67-72).",
+    "pt": "Uma parte do ativo é vendida ou descartada: saem sua parte do custo, da depreciação e da perda, e o que fica continua sendo depreciado como estava (IAS 16.67-72)."
+  },
+  "fixed_assets.events.subtitle.revaluation": {
+    "es": "El activo pasa a su valor razonable: la depreciación y el deterioro se eliminan contra el costo, y el cambio va al superávit o a resultados según la NIC 16.39-40.",
+    "en": "The asset is carried at its fair value: its depreciation and impairment are eliminated against its cost, and the change goes to the surplus or to profit or loss as IAS 16.39-40 says.",
+    "pt": "O ativo passa ao seu valor justo: a depreciação e a perda são eliminadas contra o custo, e a mudança vai à reserva ou ao resultado conforme a IAS 16.39-40."
+  },
+  "fixed_assets.events.subtitle.transfer": {
+    "es": "El activo pasa a otra sucursal desde una fecha. No registra asiento: queda en su historia.",
+    "en": "The asset moves to another branch from a date. It posts no entry: it stays in its history.",
+    "pt": "O ativo passa para outra filial a partir de uma data. Não gera lançamento: fica no seu histórico."
+  },
+  "fixed_assets.events.surplus_after": {
+    "es": "Superávit después",
+    "en": "Surplus after",
+    "pt": "Reserva depois"
+  },
+  "fixed_assets.events.title.addition": {
+    "es": "Registrar mejora",
+    "en": "Record an addition",
+    "pt": "Registrar melhoria"
+  },
+  "fixed_assets.events.title.impairment": {
+    "es": "Registrar deterioro",
+    "en": "Record an impairment",
+    "pt": "Registrar perda por redução"
+  },
+  "fixed_assets.events.title.impairment_reversal": {
+    "es": "Revertir deterioro",
+    "en": "Reverse an impairment",
+    "pt": "Reverter perda por redução"
+  },
+  "fixed_assets.events.title.partial_disposal": {
+    "es": "Dar de baja una parte",
+    "en": "Dispose of a part",
+    "pt": "Dar baixa de uma parte"
+  },
+  "fixed_assets.events.title.revaluation": {
+    "es": "Revaluar",
+    "en": "Revalue",
+    "pt": "Reavaliar"
+  },
+  "fixed_assets.events.title.transfer": {
+    "es": "Trasladar a otra sucursal",
+    "en": "Transfer to another branch",
+    "pt": "Transferir para outra filial"
+  },
+  "fixed_assets.events.to_result": {
+    "es": "A resultados",
+    "en": "To profit or loss",
+    "pt": "Ao resultado"
+  },
+  "fixed_assets.events.to_surplus": {
+    "es": "Al superávit",
+    "en": "To the surplus",
+    "pt": "À reserva"
+  },
+  "fixed_assets.events.transfer_from": {
+    "es": "Sucursal actual:",
+    "en": "Current branch:",
+    "pt": "Filial atual:"
+  },
+  "fixed_assets.events.transfer_hint": {
+    "es": "El traslado no registra asiento: el mayor no lleva sucursal por línea. Cambia la sucursal del activo desde su fecha y queda en su historia; puede caer en un mes ya depreciado, pero no antes del último evento del activo.",
+    "en": "A transfer posts no entry: the ledger keeps no branch on its lines. It changes the asset's branch from its date and stays in its history; it may fall in a month already depreciated, but not before the asset's latest event.",
+    "pt": "A transferência não gera lançamento: o razão não leva filial por linha. Muda a filial do ativo a partir da sua data e fica no seu histórico; pode cair num mês já depreciado, mas não antes do último evento do ativo."
+  },
+  "fixed_assets.events.transfer_to": {
+    "es": "Sucursal de destino",
+    "en": "Destination branch",
+    "pt": "Filial de destino"
+  },
+  "fixed_assets.events.type": {
+    "es": "Evento",
+    "en": "Event",
+    "pt": "Evento"
+  },
+  "fixed_assets.events.types.addition": {
+    "es": "Mejora",
+    "en": "Addition",
+    "pt": "Melhoria"
+  },
+  "fixed_assets.events.types.impairment": {
+    "es": "Deterioro",
+    "en": "Impairment",
+    "pt": "Perda por redução"
+  },
+  "fixed_assets.events.types.impairment_reversal": {
+    "es": "Reversión del deterioro",
+    "en": "Impairment reversal",
+    "pt": "Reversão da perda"
+  },
+  "fixed_assets.events.types.partial_disposal": {
+    "es": "Baja parcial",
+    "en": "Partial disposal",
+    "pt": "Baixa parcial"
+  },
+  "fixed_assets.events.types.revaluation": {
+    "es": "Revaluación",
+    "en": "Revaluation",
+    "pt": "Reavaliação"
+  },
+  "fixed_assets.events.types.transfer": {
+    "es": "Traslado",
+    "en": "Transfer",
+    "pt": "Transferência"
+  },
+  "fixed_assets.events.units_left": {
+    "es": "quedan {{quantity}} unidades",
+    "en": "{{quantity}} units stay",
+    "pt": "ficam {{quantity}} unidades"
+  },
+  "fixed_assets.events.units_now": {
+    "es": "Agrupa {{quantity}} unidades.",
+    "en": "It groups {{quantity}} units.",
+    "pt": "Agrupa {{quantity}} unidades."
+  },
+  "fixed_assets.events.units_short": {
+    "es": "{{partQuantity}} de {{ofQuantity}} unidades",
+    "en": "{{partQuantity}} of {{ofQuantity}} units",
+    "pt": "{{partQuantity}} de {{ofQuantity}} unidades"
+  },
+  "fixed_assets.events.valuer": {
+    "es": "Tasador",
+    "en": "Valuer",
+    "pt": "Avaliador"
+  },
+  "fixed_assets.events.valuer_independent": {
+    "es": "Tasador independiente de la empresa (NIC 16.77)",
+    "en": "Valuer independent of the company (IAS 16.77)",
+    "pt": "Avaliador independente da empresa (IAS 16.77)"
+  },
+  "fixed_assets.events.void": {
+    "es": "Anular",
+    "en": "Void",
+    "pt": "Anular"
+  },
+  "fixed_assets.events.void_failed": {
+    "es": "No se pudo anular el evento.",
+    "en": "The event could not be voided.",
+    "pt": "Não foi possível anular o evento."
+  },
+  "fixed_assets.events.void_message": {
+    "es": "Se revertirá el asiento del evento del {{date}} ({{amount}}) y el activo volverá a como estaba antes de él. ¿Por qué se anula?",
+    "en": "The entry of the event of {{date}} ({{amount}}) will be reversed and the asset will go back to how it stood before it. Why is it voided?",
+    "pt": "O lançamento do evento de {{date}} ({{amount}}) será estornado e o ativo voltará a como estava antes dele. Por que se anula?"
+  },
+  "fixed_assets.events.void_reason": {
+    "es": "Motivo de la anulación",
+    "en": "Reason for the void",
+    "pt": "Motivo da anulação"
+  },
+  "fixed_assets.events.void_title": {
+    "es": "Anular el evento",
+    "en": "Void the event",
+    "pt": "Anular o evento"
+  },
+  "fixed_assets.events.void_transfer_message": {
+    "es": "El traslado del {{date}} se anulará y el activo volverá a la sucursal de donde salió. ¿Por qué se anula?",
+    "en": "The transfer of {{date}} will be voided and the asset will go back to the branch it came from. Why is it voided?",
+    "pt": "A transferência de {{date}} será anulada e o ativo voltará à filial de onde saiu. Por que se anula?"
+  },
+  "fixed_assets.events.voided": {
+    "es": "Anulado el {{date}}: {{reason}}",
+    "en": "Voided on {{date}}: {{reason}}",
+    "pt": "Anulado em {{date}}: {{reason}}"
+  },
+  "fixed_assets.events.voided_ok": {
+    "es": "Evento del activo {{number}} anulado.",
+    "en": "Event of asset {{number}} voided.",
+    "pt": "Evento do ativo {{number}} anulado."
+  },
+  "fixed_assets.events.without_impairment": {
+    "es": "Valor en libros sin el deterioro",
+    "en": "Carrying amount without the impairment",
+    "pt": "Valor contábil sem a perda"
+  },
   "fixed_assets.fixed_asset_id_not_found": {
     "es": "Activo fijo con ID \"{{id}}\" no encontrado.",
     "en": "Fixed asset \"{{id}}\" was not found.",
     "pt": "Ativo imobilizado \"{{id}}\" não encontrado."
-  },
-  "fixed_assets.fixed_assets_journal_act_fijos_not": {
-    "es": "Diario de Activos Fijos (ACT-FIJOS) no encontrado.",
-    "en": "The Fixed Assets journal (ACT-FIJOS) was not found.",
-    "pt": "O diário de Ativo Imobilizado (ACT-FIJOS) não foi encontrado."
   },
   "fixed_assets.form.accounts": {
     "es": "Cuentas",
@@ -309,20 +1559,80 @@
     "en": "Asset account",
     "pt": "Conta do ativo"
   },
+  "fixed_assets.form.bought_in_foreign": {
+    "es": "Comprado en otra moneda",
+    "en": "Bought in another currency",
+    "pt": "Comprado em outra moeda"
+  },
+  "fixed_assets.form.category": {
+    "es": "Categoría",
+    "en": "Category",
+    "pt": "Categoria"
+  },
+  "fixed_assets.form.category_hint": {
+    "es": "Elegir una categoría completa la vida útil, el método, el residual, las cuentas y el libro fiscal; puedes cambiar cualquiera.",
+    "en": "Choosing a category fills in the useful life, method, residual value, accounts and tax book; you can change any of them.",
+    "pt": "Escolher uma categoria preenche a vida útil, o método, o residual, as contas e o livro fiscal; você pode alterar qualquer um."
+  },
+  "fixed_assets.form.category_reclassify_hint": {
+    "es": "Cambiar la categoría reclasifica el activo: conserva los valores con que se registró.",
+    "en": "Changing the category reclassifies the asset: it keeps the values it was registered with.",
+    "pt": "Mudar a categoria reclassifica o ativo: ele mantém os valores com que foi registrado."
+  },
+  "fixed_assets.form.choose_currency": {
+    "es": "Elige la moneda",
+    "en": "Choose the currency",
+    "pt": "Escolha a moeda"
+  },
   "fixed_assets.form.company_default": {
     "es": "La predeterminada de la empresa",
     "en": "The company's default",
     "pt": "A padrão da empresa"
+  },
+  "fixed_assets.form.convention": {
+    "es": "Convención de prorrata",
+    "en": "Proration convention",
+    "pt": "Convenção de rateio"
+  },
+  "fixed_assets.form.convention_company": {
+    "es": "La de la empresa",
+    "en": "The company's",
+    "pt": "A da empresa"
+  },
+  "fixed_assets.form.convention_help": {
+    "es": "Cuánto se deprecia del mes en que entra en servicio y del mes en que se da de baja: mes completo (todo el primero, nada el de la baja), desde el mes siguiente (nada el primero, todo el de la baja), medio mes (la mitad de cada uno) o por días. Queda fija tras la primera depreciación.",
+    "en": "How much of the month it enters service in, and of the month it is disposed of in, is depreciated: full month (all of the first, none of the last), from the following month (none of the first, all of the last), mid-month (half of each) or by days. It is fixed once the asset has been depreciated.",
+    "pt": "Quanto se deprecia do mês em que entra em serviço e do mês em que é baixado: mês completo (todo o primeiro, nada o da baixa), a partir do mês seguinte (nada o primeiro, todo o da baixa), meio mês (metade de cada um) ou por dias. Fica fixa após a primeira depreciação."
   },
   "fixed_assets.form.cost": {
     "es": "Costo",
     "en": "Cost",
     "pt": "Custo"
   },
+  "fixed_assets.form.cost_at_day_rate": {
+    "es": "El costo será el importe a la tasa del día de la compra, y no se reexpresa después (NIC 21.23(b)).",
+    "en": "The cost will be the amount at the rate of the day of the purchase, and it is not restated afterwards (IAS 21.23(b)).",
+    "pt": "O custo será o valor à taxa do dia da compra, e não é reexpresso depois (IAS 21.23(b))."
+  },
+  "fixed_assets.form.cost_from_currency": {
+    "es": "Costo en {{currency}}: {{cost}}.",
+    "en": "Cost in {{currency}}: {{cost}}.",
+    "pt": "Custo em {{currency}}: {{cost}}."
+  },
   "fixed_assets.form.created": {
     "es": "Activo {{number}} registrado.",
     "en": "Asset {{number}} registered.",
     "pt": "Ativo {{number}} registrado."
+  },
+  "fixed_assets.form.declining_rate": {
+    "es": "Tasa anual (%)",
+    "en": "Yearly rate (%)",
+    "pt": "Taxa anual (%)"
+  },
+  "fixed_assets.form.declining_rate_help": {
+    "es": "Se aplica al valor pendiente al inicio de cada año fiscal.",
+    "en": "Applied to the value left at the start of each fiscal year.",
+    "pt": "Aplicada ao valor pendente no início de cada ano fiscal."
   },
   "fixed_assets.form.description": {
     "es": "Descripción",
@@ -348,6 +1658,21 @@
     "es": "Identificación",
     "en": "Identification",
     "pt": "Identificação"
+  },
+  "fixed_assets.form.impairment_account": {
+    "es": "Cuenta de deterioro acumulado",
+    "en": "Accumulated impairment account",
+    "pt": "Conta de perda acumulada"
+  },
+  "fixed_assets.form.impairment_account_default": {
+    "es": "La de depreciación acumulada",
+    "en": "The accumulated depreciation one",
+    "pt": "A de depreciação acumulada"
+  },
+  "fixed_assets.form.impairment_account_locked_hint": {
+    "es": "El activo tiene deterioro en esta cuenta: queda fija, la baja la debita aquí.",
+    "en": "The asset carries an impairment on this account: it stays fixed, the disposal debits it here.",
+    "pt": "O ativo tem perda nesta conta: ela fica fixa, a baixa a debita aqui."
   },
   "fixed_assets.form.in_service_date": {
     "es": "Puesta en servicio",
@@ -399,6 +1724,11 @@
     "en": "Registering it posts nothing: the cost reached the books with the bill that bought it.",
     "pt": "Registrá-lo não gera lançamento: o custo entrou nos livros com a fatura que o comprou."
   },
+  "fixed_assets.form.no_category": {
+    "es": "Sin categoría",
+    "en": "No category",
+    "pt": "Sem categoria"
+  },
   "fixed_assets.form.opening_accumulated": {
     "es": "Depreciación acumulada inicial",
     "en": "Opening accumulated depreciation",
@@ -414,6 +1744,16 @@
     "en": "The opening accumulated depreciation exceeds the depreciable amount.",
     "pt": "A depreciação acumulada inicial supera o valor depreciável."
   },
+  "fixed_assets.form.quantity": {
+    "es": "Unidades",
+    "en": "Units",
+    "pt": "Unidades"
+  },
+  "fixed_assets.form.quantity_hint": {
+    "es": "Las unidades que agrupa el activo —100 sillas compradas juntas—, para dar de baja una parte por unidades. Una para un bien único.",
+    "en": "The units the asset groups — 100 chairs bought together —, so a part of it can leave by units. One for a single item.",
+    "pt": "As unidades que o ativo agrupa — 100 cadeiras compradas juntas —, para dar baixa de uma parte por unidades. Uma para um bem único."
+  },
   "fixed_assets.form.residual_value": {
     "es": "Valor residual",
     "en": "Residual value",
@@ -428,6 +1768,26 @@
     "es": "Elige una cuenta",
     "en": "Choose an account",
     "pt": "Escolha uma conta"
+  },
+  "fixed_assets.form.transaction_amount": {
+    "es": "Importe en esa moneda",
+    "en": "Amount in that currency",
+    "pt": "Valor nessa moeda"
+  },
+  "fixed_assets.form.transaction_currency": {
+    "es": "Moneda de la compra",
+    "en": "Purchase currency",
+    "pt": "Moeda da compra"
+  },
+  "fixed_assets.form.transaction_rate": {
+    "es": "Tasa de la compra",
+    "en": "Purchase rate",
+    "pt": "Taxa da compra"
+  },
+  "fixed_assets.form.transaction_rate_hint": {
+    "es": "Vacía, se toma la tasa oficial del día de la compra; si se compró con una factura o un asiento en esa moneda, la suya.",
+    "en": "Left empty, the official rate of the day of the purchase is taken; bought through a bill or an entry in that currency, theirs.",
+    "pt": "Vazia, usa-se a taxa oficial do dia da compra; se foi comprado por uma fatura ou um lançamento nessa moeda, a deles."
   },
   "fixed_assets.form.updated": {
     "es": "Activo {{number}} actualizado.",
@@ -459,6 +1819,36 @@
     "en": "The sale exceeds the carrying amount: name the gain account.",
     "pt": "A venda supera o valor contábil: indique a conta de ganho."
   },
+  "fixed_assets.impairment_account_locked": {
+    "es": "El activo {{number}} tiene deterioro registrado en su cuenta actual: esa cuenta ya no cambia.",
+    "en": "Asset {{number}} has an impairment recorded on its current account: that account no longer changes.",
+    "pt": "O ativo {{number}} tem perda registrada na sua conta atual: essa conta não muda mais."
+  },
+  "fixed_assets.impairment_below_residual": {
+    "es": "El importe recuperable ({{recoverable}}) queda por debajo del valor residual ({{residual}}): revisa con él el valor residual.",
+    "en": "The recoverable amount ({{recoverable}}) is below the residual value ({{residual}}): revise the residual value with it.",
+    "pt": "O valor recuperável ({{recoverable}}) fica abaixo do valor residual ({{residual}}): revise com ele o valor residual."
+  },
+  "fixed_assets.impairment_loss_account_required": {
+    "es": "Elige la cuenta de pérdida por deterioro.",
+    "en": "Choose the impairment loss account.",
+    "pt": "Escolha a conta de perda por redução ao valor recuperável."
+  },
+  "fixed_assets.impairment_not_below_carrying": {
+    "es": "El importe recuperable no está por debajo del valor en libros ({{carrying}}): no hay deterioro.",
+    "en": "The recoverable amount is not below the carrying amount ({{carrying}}): there is no impairment.",
+    "pt": "O valor recuperável não está abaixo do valor contábil ({{carrying}}): não há perda."
+  },
+  "fixed_assets.impairment_residual_above_recoverable": {
+    "es": "El valor residual no puede superar el importe recuperable ({{recoverable}}).",
+    "en": "The residual value cannot exceed the recoverable amount ({{recoverable}}).",
+    "pt": "O valor residual não pode superar o valor recuperável ({{recoverable}})."
+  },
+  "fixed_assets.impairment_residual_invalid": {
+    "es": "El valor residual no puede ser negativo.",
+    "en": "The residual value cannot be negative.",
+    "pt": "O valor residual não pode ser negativo."
+  },
   "fixed_assets.in_service_before_acquisition": {
     "es": "La fecha de puesta en servicio no puede ser anterior a la de adquisición.",
     "en": "The in-service date cannot be earlier than the acquisition date.",
@@ -468,6 +1858,71 @@
     "es": "La venta queda por debajo del valor en libros: indica la cuenta de pérdida.",
     "en": "The sale falls short of the carrying amount: name the loss account.",
     "pt": "A venda fica abaixo do valor contábil: indique a conta de perda."
+  },
+  "fixed_assets.measurement.hint": {
+    "es": "Un modelo para toda la clase (NIC 16.29, 16.36). Al costo: costo menos depreciación y deterioro. Por revaluación: valor razonable en la última revaluación menos lo depreciado y deteriorado desde entonces; el aumento va al superávit en el patrimonio.",
+    "en": "One model for the whole class (IAS 16.29, 16.36). At cost: cost less depreciation and impairment. Revaluation: fair value at the latest revaluation less what was depreciated and impaired since; an increase goes to the surplus in equity.",
+    "pt": "Um modelo para toda a classe (IAS 16.29, 16.36). Ao custo: custo menos depreciação e perda. Reavaliação: valor justo na última reavaliação menos o depreciado e a perda desde então; o aumento vai à reserva no patrimônio."
+  },
+  "fixed_assets.measurement.model": {
+    "es": "Modelo de medición",
+    "en": "Measurement model",
+    "pt": "Modelo de mensuração"
+  },
+  "fixed_assets.measurement.models.cost": {
+    "es": "Costo",
+    "en": "Cost",
+    "pt": "Custo"
+  },
+  "fixed_assets.measurement.models.revaluation": {
+    "es": "Revaluación",
+    "en": "Revaluation",
+    "pt": "Reavaliação"
+  },
+  "fixed_assets.measurement.surplus_account": {
+    "es": "Cuenta del superávit por revaluación",
+    "en": "Revaluation surplus account",
+    "pt": "Conta da reserva de reavaliação"
+  },
+  "fixed_assets.measurement.surplus_account_hint": {
+    "es": "Una cuenta de patrimonio. Queda fija mientras un activo de la clase tenga superávit en ella.",
+    "en": "An equity account. It stays fixed while an asset of the class holds a surplus on it.",
+    "pt": "Uma conta de patrimônio. Fica fixa enquanto um ativo da classe tiver reserva nela."
+  },
+  "fixed_assets.measurement.title": {
+    "es": "Medición posterior",
+    "en": "Measurement after recognition",
+    "pt": "Mensuração subsequente"
+  },
+  "fixed_assets.measurement.transfer": {
+    "es": "Realización del superávit",
+    "en": "Realization of the surplus",
+    "pt": "Realização da reserva"
+  },
+  "fixed_assets.measurement.transfer_hint": {
+    "es": "Pasa a ganancias acumuladas, nunca por resultados (NIC 16.41).",
+    "en": "It passes to retained earnings, never through profit or loss (IAS 16.41).",
+    "pt": "Passa para lucros acumulados, nunca pelo resultado (IAS 16.41)."
+  },
+  "fixed_assets.measurement.transfers.none": {
+    "es": "Se mantiene en el patrimonio",
+    "en": "Kept in equity",
+    "pt": "Mantida no patrimônio"
+  },
+  "fixed_assets.measurement.transfers.on_disposal": {
+    "es": "Todo en la baja del activo",
+    "en": "All of it when the asset is disposed of",
+    "pt": "Tudo na baixa do ativo"
+  },
+  "fixed_assets.measurement.transfers.on_use": {
+    "es": "Mes a mes, a medida que se usa el activo; el resto en la baja",
+    "en": "Month by month, as the asset is used; the rest on disposal",
+    "pt": "Mês a mês, à medida que o ativo é usado; o restante na baixa"
+  },
+  "fixed_assets.methods.declining_balance": {
+    "es": "Saldo decreciente a tasa anual",
+    "en": "Declining balance at a yearly rate",
+    "pt": "Saldo decrescente a taxa anual"
   },
   "fixed_assets.methods.double_declining_balance": {
     "es": "Saldo decreciente doble",
@@ -489,6 +1944,11 @@
     "en": "No default ledger has been configured for the organization.",
     "pt": "Nenhum livro contábil padrão foi configurado para a organização."
   },
+  "fixed_assets.offset_account_currency": {
+    "es": "La cuenta {{code}} solo admite movimientos en {{currency}}, y la compra es en {{transactionCurrency}}.",
+    "en": "Account {{code}} only takes entries in {{currency}}, and the purchase is in {{transactionCurrency}}.",
+    "pt": "A conta {{code}} só aceita lançamentos em {{currency}}, e a compra é em {{transactionCurrency}}."
+  },
   "fixed_assets.opening_above_depreciable": {
     "es": "La depreciación acumulada inicial no puede superar el importe depreciable ({{maximum}}).",
     "en": "The opening accumulated depreciation cannot exceed the depreciable amount ({{maximum}}).",
@@ -509,6 +1969,11 @@
     "en": "Accumulated depreciation",
     "pt": "Depreciação acumulada"
   },
+  "fixed_assets.page.accumulated_impairment": {
+    "es": "Deterioro acumulado",
+    "en": "Accumulated impairment",
+    "pt": "Perda acumulada"
+  },
   "fixed_assets.page.acquired": {
     "es": "Adquirido",
     "en": "Acquired",
@@ -519,10 +1984,25 @@
     "en": "All",
     "pt": "Todos"
   },
+  "fixed_assets.page.as_of": {
+    "es": "Al día",
+    "en": "As of",
+    "pt": "Na data"
+  },
+  "fixed_assets.page.as_of_hint": {
+    "es": "El registro al {{date}}: lo que se tenía ese día —aunque después se vendiera o se diera de baja—, con su costo, su depreciación y su valor en libros de entonces, y la sucursal donde estaba.",
+    "en": "The register on {{date}}: what was held that day — even if sold or scrapped since —, at its cost, depreciation and carrying amount then, and at the branch it was at.",
+    "pt": "O registro em {{date}}: o que se tinha nesse dia — ainda que depois vendido ou baixado —, com seu custo, sua depreciação e seu valor contábil de então, e a filial onde estava."
+  },
   "fixed_assets.page.book_value": {
     "es": "Valor en libros",
     "en": "Book value",
     "pt": "Valor contábil"
+  },
+  "fixed_assets.page.categories": {
+    "es": "Categorías",
+    "en": "Categories",
+    "pt": "Categorias"
   },
   "fixed_assets.page.cost": {
     "es": "Costo",
@@ -533,6 +2013,11 @@
     "es": "Depreciado hasta",
     "en": "Depreciated through",
     "pt": "Depreciado até"
+  },
+  "fixed_assets.page.disposal_surplus_transfer": {
+    "es": "Superávit transferido en la baja",
+    "en": "Surplus transferred on disposal",
+    "pt": "Reserva transferida na baixa"
   },
   "fixed_assets.page.empty_help": {
     "es": "Registra los bienes que la empresa usa por más de un año: vehículos, equipos, mobiliario, edificios.",
@@ -559,6 +2044,11 @@
     "en": "New asset",
     "pt": "Novo ativo"
   },
+  "fixed_assets.page.not_revalued_yet": {
+    "es": "aún al costo, sin revaluar",
+    "en": "still at cost, not yet revalued",
+    "pt": "ainda ao custo, sem reavaliar"
+  },
   "fixed_assets.page.number": {
     "es": "Número",
     "en": "Number",
@@ -568,6 +2058,21 @@
     "es": "Totales de la página",
     "en": "Page totals",
     "pt": "Totais da página"
+  },
+  "fixed_assets.page.revaluation_deficit": {
+    "es": "Disminuciones por revertir en resultados",
+    "en": "Decreases to reverse in profit or loss",
+    "pt": "Reduções a reverter no resultado"
+  },
+  "fixed_assets.page.revaluation_surplus": {
+    "es": "Superávit por revaluación",
+    "en": "Revaluation surplus",
+    "pt": "Reserva de reavaliação"
+  },
+  "fixed_assets.page.revalued_on": {
+    "es": "revaluado el {{date}}",
+    "en": "revalued on {{date}}",
+    "pt": "reavaliado em {{date}}"
   },
   "fixed_assets.page.run_depreciation": {
     "es": "Ejecutar depreciación",
@@ -594,15 +2099,280 @@
     "en": "What the company owns, what it cost, what has been depreciated and what it is worth today.",
     "pt": "O que a empresa possui, quanto custou, o que foi depreciado e quanto vale hoje."
   },
+  "fixed_assets.page.tax_depreciation": {
+    "es": "Depreciación fiscal",
+    "en": "Tax depreciation",
+    "pt": "Depreciação fiscal"
+  },
   "fixed_assets.page.title": {
     "es": "Activos fijos",
     "en": "Fixed assets",
     "pt": "Ativos imobilizados"
   },
+  "fixed_assets.partial_disposal_cost_invalid": {
+    "es": "El costo de la parte debe ser mayor que cero y menor que el costo del activo ({{cost}}); todo el costo es una baja.",
+    "en": "The part's cost must be above zero and below the asset's cost ({{cost}}); all of it is a disposal.",
+    "pt": "O custo da parte deve ser maior que zero e menor que o custo do ativo ({{cost}}); todo o custo é uma baixa."
+  },
+  "fixed_assets.partial_disposal_fraction_invalid": {
+    "es": "La parte que sale debe ser más de cero y menos del total del activo.",
+    "en": "The part leaving must be more than nothing and less than the whole asset.",
+    "pt": "A parte que sai deve ser mais de zero e menos que o total do ativo."
+  },
+  "fixed_assets.partial_disposal_measure_required": {
+    "es": "Indica qué parte sale, de una sola manera: unidades, costo de la parte o porcentaje del activo.",
+    "en": "State which part leaves, one way only: units, the part's cost, or a share of the asset.",
+    "pt": "Informe qual parte sai, de uma só forma: unidades, custo da parte ou percentual do ativo."
+  },
+  "fixed_assets.partial_disposal_proceeds_invalid": {
+    "es": "El importe de la venta de la parte no puede ser negativo.",
+    "en": "What the part was sold for cannot be negative.",
+    "pt": "O valor da venda da parte não pode ser negativo."
+  },
+  "fixed_assets.partial_disposal_units_invalid": {
+    "es": "Las unidades que salen deben ser más de cero y menos de las {{quantity}} que agrupa el activo; todas juntas son una baja.",
+    "en": "The units leaving must be more than none and fewer than the {{quantity}} the asset groups; all of them are a disposal.",
+    "pt": "As unidades que saem devem ser mais de zero e menos que as {{quantity}} que o ativo agrupa; todas juntas são uma baixa."
+  },
   "fixed_assets.proceeds_account_required": {
     "es": "Indica la cuenta donde entra el importe de la venta.",
     "en": "Name the account the sale proceeds go to.",
     "pt": "Indique a conta onde entra o valor da venda."
+  },
+  "fixed_assets.reconciliation.account": {
+    "es": "Cuenta",
+    "en": "Account",
+    "pt": "Conta"
+  },
+  "fixed_assets.reconciliation.addition_of": {
+    "es": "Mejora del {{date}}",
+    "en": "Addition of {{date}}",
+    "pt": "Melhoria de {{date}}"
+  },
+  "fixed_assets.reconciliation.amount": {
+    "es": "Importe",
+    "en": "Amount",
+    "pt": "Valor"
+  },
+  "fixed_assets.reconciliation.as_of": {
+    "es": "Al",
+    "en": "As of",
+    "pt": "Em"
+  },
+  "fixed_assets.reconciliation.available": {
+    "es": "Por registrar",
+    "en": "Left to register",
+    "pt": "A registrar"
+  },
+  "fixed_assets.reconciliation.by_account": {
+    "es": "Por cuenta",
+    "en": "By account",
+    "pt": "Por conta"
+  },
+  "fixed_assets.reconciliation.date": {
+    "es": "Fecha",
+    "en": "Date",
+    "pt": "Data"
+  },
+  "fixed_assets.reconciliation.debited": {
+    "es": "Cargado",
+    "en": "Debited",
+    "pt": "Debitado"
+  },
+  "fixed_assets.reconciliation.difference": {
+    "es": "Diferencia",
+    "en": "Difference",
+    "pt": "Diferença"
+  },
+  "fixed_assets.reconciliation.disposed_on": {
+    "es": "Dado de baja el {{date}}",
+    "en": "Disposed of on {{date}}",
+    "pt": "Baixado em {{date}}"
+  },
+  "fixed_assets.reconciliation.empty_help": {
+    "es": "Cuando registres activos, aquí verás cada cuenta frente al mayor.",
+    "en": "Once assets are registered, each account is set against the ledger here.",
+    "pt": "Quando houver ativos registrados, aqui você verá cada conta frente ao razão."
+  },
+  "fixed_assets.reconciliation.empty_title": {
+    "es": "El registro aún no tiene activos",
+    "en": "The register has no assets yet",
+    "pt": "O registro ainda não tem ativos"
+  },
+  "fixed_assets.reconciliation.explained": {
+    "es": "Diferencia = lo que el mayor tiene sin activo detrás − lo que el registro tiene sin su costo en el mayor. El registro cuenta cada activo desde que se adquiere hasta su baja; cada cargo de depreciación, desde su asiento.",
+    "en": "Difference = what the ledger holds with no asset behind it − what the register holds without its cost in the ledger. The register counts each asset from its acquisition to its disposal, and each depreciation charge from its entry.",
+    "pt": "Diferença = o que o razão tem sem ativo por trás − o que o registro tem sem seu custo no razão. O registro conta cada ativo desde a aquisição até a baixa, e cada encargo de depreciação desde seu lançamento."
+  },
+  "fixed_assets.reconciliation.ledger": {
+    "es": "Mayor",
+    "en": "Ledger",
+    "pt": "Razão"
+  },
+  "fixed_assets.reconciliation.load_failed": {
+    "es": "No se pudo cargar la conciliación.",
+    "en": "The reconciliation could not be loaded.",
+    "pt": "Não foi possível carregar a conciliação."
+  },
+  "fixed_assets.reconciliation.net_totals": {
+    "es": "Valor neto en libros",
+    "en": "Net carrying amount",
+    "pt": "Valor contábil líquido"
+  },
+  "fixed_assets.reconciliation.open_asset": {
+    "es": "Ver el activo",
+    "en": "Open the asset",
+    "pt": "Ver o ativo"
+  },
+  "fixed_assets.reconciliation.reason": {
+    "es": "Por qué",
+    "en": "Why",
+    "pt": "Por quê"
+  },
+  "fixed_assets.reconciliation.reasons.never_linked": {
+    "es": "Nunca se dijo cómo entró su costo al mayor",
+    "en": "Nobody ever said how its cost entered the ledger",
+    "pt": "Nunca se disse como seu custo entrou no razão"
+  },
+  "fixed_assets.reconciliation.reasons.source_later": {
+    "es": "Su asiento {{entry}} es del {{date}}, después de esta fecha",
+    "en": "Its entry {{entry}} is dated {{date}}, after this date",
+    "pt": "Seu lançamento {{entry}} é de {{date}}, depois desta data"
+  },
+  "fixed_assets.reconciliation.reasons.source_not_posted": {
+    "es": "Su factura o su asiento no está contabilizado",
+    "en": "Its bill or its entry is not posted",
+    "pt": "Sua fatura ou seu lançamento não está contabilizado"
+  },
+  "fixed_assets.reconciliation.reasons.source_reversed": {
+    "es": "Su asiento {{entry}} se revirtió, o su factura se anuló",
+    "en": "Its entry {{entry}} was reversed, or its bill voided",
+    "pt": "Seu lançamento {{entry}} foi estornado, ou sua fatura cancelada"
+  },
+  "fixed_assets.reconciliation.reconciled": {
+    "es": "El registro y el mayor coinciden en todas las cuentas.",
+    "en": "The register and the ledger agree on every account.",
+    "pt": "O registro e o razão coincidem em todas as contas."
+  },
+  "fixed_assets.reconciliation.register": {
+    "es": "Registro",
+    "en": "Register",
+    "pt": "Registro"
+  },
+  "fixed_assets.reconciliation.register_asset": {
+    "es": "Registrar como activo",
+    "en": "Register as an asset",
+    "pt": "Registrar como ativo"
+  },
+  "fixed_assets.reconciliation.registered": {
+    "es": "Registrado",
+    "en": "Registered",
+    "pt": "Registrado"
+  },
+  "fixed_assets.reconciliation.role": {
+    "es": "Qué guarda",
+    "en": "What it holds",
+    "pt": "O que guarda"
+  },
+  "fixed_assets.reconciliation.roles.accumulated": {
+    "es": "Depreciación acumulada",
+    "en": "Accumulated depreciation",
+    "pt": "Depreciação acumulada"
+  },
+  "fixed_assets.reconciliation.roles.both": {
+    "es": "Costo y depreciación",
+    "en": "Cost and depreciation",
+    "pt": "Custo e depreciação"
+  },
+  "fixed_assets.reconciliation.roles.cost": {
+    "es": "Costo",
+    "en": "Cost",
+    "pt": "Custo"
+  },
+  "fixed_assets.reconciliation.roles.impairment": {
+    "es": "Deterioro acumulado",
+    "en": "Accumulated impairment",
+    "pt": "Perda acumulada"
+  },
+  "fixed_assets.reconciliation.roles.surplus": {
+    "es": "Superávit por revaluación",
+    "en": "Revaluation surplus",
+    "pt": "Reserva de reavaliação"
+  },
+  "fixed_assets.reconciliation.source": {
+    "es": "Compra",
+    "en": "Purchase",
+    "pt": "Compra"
+  },
+  "fixed_assets.reconciliation.subtitle": {
+    "es": "Lo que el registro de activos dice de cada cuenta frente a su saldo en el mayor, y qué explica la diferencia.",
+    "en": "What the asset register says of each account against its ledger balance, and what explains the difference.",
+    "pt": "O que o registro de ativos diz de cada conta frente a seu saldo no razão, e o que explica a diferença."
+  },
+  "fixed_assets.reconciliation.title": {
+    "es": "Conciliación registro↔mayor",
+    "en": "Register↔ledger reconciliation",
+    "pt": "Conciliação registro↔razão"
+  },
+  "fixed_assets.reconciliation.unlinked": {
+    "es": "Sin costo en el mayor",
+    "en": "Not in the ledger",
+    "pt": "Sem custo no razão"
+  },
+  "fixed_assets.reconciliation.unlinked_assets": {
+    "es": "{{count}} activos sin su costo en el mayor a esta fecha",
+    "en": "{{count}} assets without their cost in the ledger on this date",
+    "pt": "{{count}} ativos sem seu custo no razão nesta data"
+  },
+  "fixed_assets.reconciliation.unlinked_assets_one": {
+    "es": "{{count}} activo sin su costo en el mayor a esta fecha",
+    "en": "{{count}} asset without its cost in the ledger on this date",
+    "pt": "{{count}} ativo sem seu custo no razão nesta data"
+  },
+  "fixed_assets.reconciliation.untraced": {
+    "es": "Sin activo detrás",
+    "en": "No asset behind",
+    "pt": "Sem ativo por trás"
+  },
+  "fixed_assets.reconciliation.untraced_postings": {
+    "es": "{{count}} movimientos del mayor sin activo detrás",
+    "en": "{{count}} ledger movements with no asset behind them",
+    "pt": "{{count}} movimentos do razão sem ativo por trás"
+  },
+  "fixed_assets.reconciliation.untraced_postings_one": {
+    "es": "{{count}} movimiento del mayor sin activo detrás",
+    "en": "{{count}} ledger movement with no asset behind it",
+    "pt": "{{count}} movimento do razão sem ativo por trás"
+  },
+  "fixed_assets.reconciliation.waiting": {
+    "es": "{{count}} compras pendientes de registrar como activo",
+    "en": "{{count}} purchases waiting to be registered as assets",
+    "pt": "{{count}} compras pendentes de registro como ativo"
+  },
+  "fixed_assets.reconciliation.waiting_one": {
+    "es": "{{count}} compra pendiente de registrar como activo",
+    "en": "{{count}} purchase waiting to be registered as an asset",
+    "pt": "{{count}} compra pendente de registro como ativo"
+  },
+  "fixed_assets.recoverable_amount_required": {
+    "es": "Indica el importe recuperable medido: el mayor de su valor razonable menos los costos de venta y su valor en uso.",
+    "en": "State the recoverable amount measured: the higher of fair value less costs of disposal and value in use.",
+    "pt": "Informe o valor recuperável medido: o maior entre o valor justo menos as despesas de venda e o valor em uso."
+  },
+  "fixed_assets.register_account_has_currency": {
+    "es": "La cuenta {{code}} solo admite movimientos en {{currency}}, y el registro lleva la depreciación en la moneda de los libros.",
+    "en": "Account {{code}} only takes entries in {{currency}}, and the register carries depreciation in the books' currency.",
+    "pt": "A conta {{code}} só aceita lançamentos em {{currency}}, e o registro leva a depreciação na moeda dos livros."
+  },
+  "fixed_assets.register_account_revalued": {
+    "es": "La cuenta {{code}} se revalúa por tipo de cambio. Un activo fijo se lleva a la tasa del día en que se compró y no se reexpresa (NIC 21.23(b)): usa una cuenta de tratamiento histórico.",
+    "en": "Account {{code}} is revalued for exchange. A fixed asset is carried at the rate of the day it was bought and is not restated (IAS 21.23(b)): use an account with historical treatment.",
+    "pt": "A conta {{code}} é reavaliada por variação cambial. Um ativo imobilizado é mantido à taxa do dia em que foi comprado e não é reexpresso (IAS 21.23(b)): use uma conta de tratamento histórico."
+  },
+  "fixed_assets.report_period_reversed": {
+    "es": "El período termina ({{to}}) antes de empezar ({{from}}).",
+    "en": "The period ends ({{to}}) before it starts ({{from}}).",
+    "pt": "O período termina ({{to}}) antes de começar ({{from}})."
   },
   "fixed_assets.residual_above_cost": {
     "es": "El valor residual no puede superar el costo.",
@@ -614,6 +2384,86 @@
     "en": "With that residual value, asset {{number}} would be over-depreciated: it can be at most {{maximum}}.",
     "pt": "Com esse valor residual, o ativo {{number}} ficaria depreciado em excesso: no máximo pode ser {{maximum}}."
   },
+  "fixed_assets.retained_earnings_account_required": {
+    "es": "El superávit por revaluación pasa a ganancias acumuladas (NIC 16.41) y la empresa no tiene cuenta de ganancias acumuladas en su configuración contable.",
+    "en": "The revaluation surplus passes to retained earnings (IAS 16.41) and the company has no retained earnings account in its accounting settings.",
+    "pt": "A reserva de reavaliação passa para lucros acumulados (IAS 16.41) e a empresa não tem conta de lucros acumulados em sua configuração contábil."
+  },
+  "fixed_assets.revaluation_below_residual": {
+    "es": "El valor razonable ({{fairValue}}) queda por debajo del valor residual ({{residual}}): revisa el residual con la revaluación.",
+    "en": "The fair value ({{fairValue}}) is below the residual value ({{residual}}): revise the residual value with the revaluation.",
+    "pt": "O valor justo ({{fairValue}}) fica abaixo do valor residual ({{residual}}): revise o residual com a reavaliação."
+  },
+  "fixed_assets.revaluation_fair_value_required": {
+    "es": "Indica el valor razonable del activo en la fecha de la revaluación.",
+    "en": "State the asset's fair value on the date of the revaluation.",
+    "pt": "Informe o valor justo do ativo na data da reavaliação."
+  },
+  "fixed_assets.revaluation_income_account_required": {
+    "es": "Parte del aumento revierte en resultados disminuciones anteriores de este activo (NIC 16.39): indica la cuenta de ingresos.",
+    "en": "Part of the increase reverses in profit or loss earlier decreases of this asset (IAS 16.39): state the income account.",
+    "pt": "Parte do aumento reverte no resultado reduções anteriores deste ativo (IAS 16.39): informe a conta de receita."
+  },
+  "fixed_assets.revaluation_life_invalid": {
+    "es": "La vida útil revisada debe ser un número entero de meses mayor que cero.",
+    "en": "The revised useful life must be a whole number of months above zero.",
+    "pt": "A vida útil revisada deve ser um número inteiro de meses maior que zero."
+  },
+  "fixed_assets.revaluation_life_required": {
+    "es": "Al activo no le queda vida útil para depreciar el valor revaluado: lleva {{elapsed}} meses de servicio y su vida es de {{life}}. Indica la vida útil revisada (NIC 16.51).",
+    "en": "The asset has no useful life left to depreciate the revalued amount over: it has {{elapsed}} months of service and a life of {{life}}. State the revised useful life (IAS 16.51).",
+    "pt": "O ativo não tem vida útil restante para depreciar o valor reavaliado: tem {{elapsed}} meses de uso e vida de {{life}}. Informe a vida útil revisada (IAS 16.51)."
+  },
+  "fixed_assets.revaluation_loss_account_required": {
+    "es": "La disminución supera el superávit por revaluación del activo y el resto va a resultados (NIC 16.40): indica la cuenta de pérdida.",
+    "en": "The decrease exceeds the asset's revaluation surplus and the rest goes to profit or loss (IAS 16.40): state the loss account.",
+    "pt": "A redução supera a reserva de reavaliação do ativo e o restante vai ao resultado (IAS 16.40): informe a conta de perda."
+  },
+  "fixed_assets.revaluation_needs_model": {
+    "es": "{{number}} no pertenece a una clase valorada por el modelo de revaluación: su categoría lo lleva al costo (NIC 16.29). Cambia el modelo de la categoría para revaluarla.",
+    "en": "{{number}} does not belong to a class carried under the revaluation model: its category carries it at cost (IAS 16.29). Change the category's model to revalue it.",
+    "pt": "{{number}} não pertence a uma classe mensurada pelo modelo de reavaliação: sua categoria o mantém ao custo (IAS 16.29). Altere o modelo da categoria para reavaliá-la."
+  },
+  "fixed_assets.revaluation_residual_above_fair_value": {
+    "es": "El valor residual no puede superar el valor razonable ({{fairValue}}).",
+    "en": "The residual value cannot exceed the fair value ({{fairValue}}).",
+    "pt": "O valor residual não pode superar o valor justo ({{fairValue}})."
+  },
+  "fixed_assets.revaluation_surplus_account_not_equity": {
+    "es": "La cuenta {{code}} no es de patrimonio: el superávit por revaluación se acumula en el patrimonio (NIC 16.39).",
+    "en": "Account {{code}} is not an equity account: the revaluation surplus accumulates in equity (IAS 16.39).",
+    "pt": "A conta {{code}} não é de patrimônio: a reserva de reavaliação se acumula no patrimônio (IAS 16.39)."
+  },
+  "fixed_assets.revaluation_surplus_account_required": {
+    "es": "El modelo de revaluación necesita la cuenta de patrimonio del superávit por revaluación.",
+    "en": "The revaluation model needs the equity account for the revaluation surplus.",
+    "pt": "O modelo de reavaliação precisa da conta de patrimônio da reserva de reavaliação."
+  },
+  "fixed_assets.revalued_category_locked": {
+    "es": "{{number}} ya fue revaluado: solo puede pasar a otra clase valorada por revaluación que lleve su superávit en la misma cuenta.",
+    "en": "{{number}} has been revalued: it can only move to another class under the revaluation model that keeps its surplus in the same account.",
+    "pt": "{{number}} já foi reavaliado: só pode passar a outra classe pelo modelo de reavaliação que mantenha sua reserva na mesma conta."
+  },
+  "fixed_assets.reversal_capped": {
+    "es": "No queda nada que revertir: sin el deterioro el activo valdría {{without}}, y la reversión no puede superarlo.",
+    "en": "There is nothing left to reverse: without the impairment the asset would carry {{without}}, and a reversal cannot exceed it.",
+    "pt": "Não resta nada a reverter: sem a perda o ativo valeria {{without}}, e a reversão não pode superá-lo."
+  },
+  "fixed_assets.reversal_income_account_required": {
+    "es": "Elige la cuenta de ingreso por reversión del deterioro.",
+    "en": "Choose the impairment reversal income account.",
+    "pt": "Escolha a conta de receita pela reversão da perda."
+  },
+  "fixed_assets.reversal_not_above_carrying": {
+    "es": "El importe recuperable no supera el valor en libros ({{carrying}}): no hay nada que revertir.",
+    "en": "The recoverable amount does not exceed the carrying amount ({{carrying}}): there is nothing to reverse.",
+    "pt": "O valor recuperável não supera o valor contábil ({{carrying}}): não há nada a reverter."
+  },
+  "fixed_assets.reversal_without_impairment": {
+    "es": "El activo {{number}} no tiene deterioro que revertir.",
+    "en": "Asset {{number}} has no impairment to reverse.",
+    "pt": "O ativo {{number}} não tem perda a reverter."
+  },
   "fixed_assets.run.amount": {
     "es": "Importe",
     "en": "Amount",
@@ -624,6 +2474,16 @@
     "en": "A depreciation entry of {{total}} for {{count}} asset(s), through {{period}}, will be posted.",
     "pt": "Será lançado um lançamento de depreciação de {{total}} para {{count}} ativo(s), até {{period}}."
   },
+  "fixed_assets.run.confirm_message_with_tax": {
+    "es": "Se registrará un asiento de depreciación de {{total}} para {{count}} activo(s), hasta {{period}}. En los libros fiscales se registrará una deducción de {{taxTotal}}, que no se contabiliza.",
+    "en": "A depreciation entry of {{total}} will be posted for {{count}} asset(s), through {{period}}. A deduction of {{taxTotal}} will be recorded in the tax books, which is not posted.",
+    "pt": "Será registrado um lançamento de depreciação de {{total}} para {{count}} ativo(s), até {{period}}. Nos livros fiscais será registrada uma dedução de {{taxTotal}}, que não é contabilizada."
+  },
+  "fixed_assets.run.confirm_tax_only_message": {
+    "es": "Hasta {{period}} solo los libros fiscales tienen meses pendientes: se registrará una deducción de {{taxTotal}} para {{taxCount}} activo(s). No se contabiliza nada.",
+    "en": "Through {{period}} only the tax books have months due: a deduction of {{taxTotal}} will be recorded for {{taxCount}} asset(s). Nothing is posted.",
+    "pt": "Até {{period}} só os livros fiscais têm meses pendentes: será registrada uma dedução de {{taxTotal}} para {{taxCount}} ativo(s). Nada é contabilizado."
+  },
   "fixed_assets.run.confirm_title": {
     "es": "Registrar depreciación",
     "en": "Post depreciation",
@@ -633,6 +2493,11 @@
     "es": "No se pudo registrar la depreciación.",
     "en": "Depreciation could not be posted.",
     "pt": "Não foi possível lançar a depreciação."
+  },
+  "fixed_assets.run.history": {
+    "es": "Corridas anteriores",
+    "en": "Past runs",
+    "pt": "Execuções anteriores"
   },
   "fixed_assets.run.load_failed": {
     "es": "No se pudo calcular la depreciación del mes.",
@@ -674,15 +2539,25 @@
     "en": "Depreciation was posted for {{count}} asset(s).",
     "pt": "Foi lançada a depreciação de {{count}} ativo(s)."
   },
+  "fixed_assets.run.posted_tax_only": {
+    "es": "Deducción fiscal registrada para {{count}} activo(s); no se contabilizó nada.",
+    "en": "Tax deduction recorded for {{count}} asset(s); nothing was posted.",
+    "pt": "Dedução fiscal registrada para {{count}} ativo(s); nada foi contabilizado."
+  },
   "fixed_assets.run.posting": {
     "es": "Registrando…",
     "en": "Posting…",
     "pt": "Lançando…"
   },
-  "fixed_assets.run.skipped_missing_accounts": {
+  "fixed_assets.run.skip_reasons.missing_accounts": {
     "es": "sin cuentas de depreciación; indícalas en el activo o en la configuración de la empresa.",
     "en": "no depreciation accounts; set them on the asset or in the company settings.",
     "pt": "sem contas de depreciação; indique-as no ativo ou na configuração da empresa."
+  },
+  "fixed_assets.run.skip_reasons.missing_retained_earnings": {
+    "es": "activo revaluado cuyo superávit pasa a ganancias acumuladas cada mes: indica la cuenta de ganancias acumuladas en la configuración contable.",
+    "en": "revalued asset whose surplus passes to retained earnings each month: set the retained earnings account in the accounting settings.",
+    "pt": "ativo reavaliado cuja reserva passa para lucros acumulados a cada mês: indique a conta de lucros acumulados na configuração contábil."
   },
   "fixed_assets.run.skipped_title": {
     "es": "Estos activos no se pueden depreciar todavía:",
@@ -693,6 +2568,21 @@
     "es": "Cada activo se deprecia todos los meses que tenga pendientes hasta el mes elegido, en un solo asiento. Ejecutarla dos veces no duplica nada.",
     "en": "Each asset is charged every month it is due through the chosen month, in one entry. Running it twice charges nothing twice.",
     "pt": "Cada ativo é depreciado todos os meses pendentes até o mês escolhido, em um único lançamento. Executar duas vezes não duplica nada."
+  },
+  "fixed_assets.run.surplus_transfer": {
+    "es": "Superávit realizado",
+    "en": "Surplus realized",
+    "pt": "Reserva realizada"
+  },
+  "fixed_assets.run.tax_caption": {
+    "es": "Libro fiscal: se registra, no se contabiliza",
+    "en": "Tax book: recorded, not posted",
+    "pt": "Livro fiscal: registrado, não contabilizado"
+  },
+  "fixed_assets.run.tax_total": {
+    "es": "Deducción fiscal",
+    "en": "Tax deduction",
+    "pt": "Dedução fiscal"
   },
   "fixed_assets.run.title": {
     "es": "Ejecutar depreciación",
@@ -709,6 +2599,141 @@
     "en": "View entry",
     "pt": "Ver lançamento"
   },
+  "fixed_assets.run.view_run": {
+    "es": "Ver la corrida",
+    "en": "View the run",
+    "pt": "Ver a execução"
+  },
+  "fixed_assets.runs.assets": {
+    "es": "Activos",
+    "en": "Assets",
+    "pt": "Ativos"
+  },
+  "fixed_assets.runs.back": {
+    "es": "Corridas",
+    "en": "Runs",
+    "pt": "Execuções"
+  },
+  "fixed_assets.runs.by_system": {
+    "es": "El sistema",
+    "en": "The system",
+    "pt": "O sistema"
+  },
+  "fixed_assets.runs.charged": {
+    "es": "Lo que cargó, activo por activo y mes por mes",
+    "en": "What it charged, asset by asset and month by month",
+    "pt": "O que lançou, ativo por ativo e mês a mês"
+  },
+  "fixed_assets.runs.charges": {
+    "es": "Meses cargados",
+    "en": "Months charged",
+    "pt": "Meses lançados"
+  },
+  "fixed_assets.runs.disposed_asset": {
+    "es": "Activo dado de baja",
+    "en": "Asset disposed of",
+    "pt": "Ativo baixado"
+  },
+  "fixed_assets.runs.document_title": {
+    "es": "Depreciación hasta {{month}}",
+    "en": "Depreciation through {{month}}",
+    "pt": "Depreciação até {{month}}"
+  },
+  "fixed_assets.runs.empty_help": {
+    "es": "Aparecen aquí cuando una corrida carga depreciación: la mensual, la de un cierre, la que lanzas desde el tablero o la de una baja.",
+    "en": "They appear here once a run charges depreciation: the monthly one, a close's, the one you start from the board, or a disposal's.",
+    "pt": "Aparecem aqui quando uma execução lança depreciação: a mensal, a de um fechamento, a que você inicia no painel ou a de uma baixa."
+  },
+  "fixed_assets.runs.empty_title": {
+    "es": "Todavía no hay corridas",
+    "en": "No runs yet",
+    "pt": "Ainda não há execuções"
+  },
+  "fixed_assets.runs.entries": {
+    "es": "Asientos",
+    "en": "Entries",
+    "pt": "Lançamentos"
+  },
+  "fixed_assets.runs.entry_date": {
+    "es": "Fecha del asiento",
+    "en": "Entry date",
+    "pt": "Data do lançamento"
+  },
+  "fixed_assets.runs.load_failed": {
+    "es": "No se pudieron cargar las corridas.",
+    "en": "The runs could not be loaded.",
+    "pt": "Não foi possível carregar as execuções."
+  },
+  "fixed_assets.runs.load_one_failed": {
+    "es": "No se pudo cargar la corrida.",
+    "en": "The run could not be loaded.",
+    "pt": "Não foi possível carregar a execução."
+  },
+  "fixed_assets.runs.ran_at": {
+    "es": "Fecha de la corrida",
+    "en": "Ran at",
+    "pt": "Data da execução"
+  },
+  "fixed_assets.runs.ran_by": {
+    "es": "Ejecutada por",
+    "en": "Run by",
+    "pt": "Executada por"
+  },
+  "fixed_assets.runs.subtitle": {
+    "es": "Cada corrida que cargó depreciación: cuándo, por qué, quién, hasta qué mes y cuánto.",
+    "en": "Every run that charged depreciation: when, why, who, through which month and how much.",
+    "pt": "Cada execução que lançou depreciação: quando, por quê, quem, até qual mês e quanto."
+  },
+  "fixed_assets.runs.tax_charged": {
+    "es": "Lo que registró en los libros fiscales",
+    "en": "What it recorded in the tax books",
+    "pt": "O que registrou nos livros fiscais"
+  },
+  "fixed_assets.runs.tax_months": {
+    "es": "{{count}} meses",
+    "en": "{{count}} months",
+    "pt": "{{count}} meses"
+  },
+  "fixed_assets.runs.tax_months_one": {
+    "es": "{{count}} mes",
+    "en": "{{count}} month",
+    "pt": "{{count}} mês"
+  },
+  "fixed_assets.runs.through": {
+    "es": "Hasta el mes",
+    "en": "Through",
+    "pt": "Até o mês"
+  },
+  "fixed_assets.runs.title": {
+    "es": "Corridas de depreciación",
+    "en": "Depreciation runs",
+    "pt": "Execuções de depreciação"
+  },
+  "fixed_assets.runs.trigger.disposal": {
+    "es": "Baja de un activo",
+    "en": "Asset disposal",
+    "pt": "Baixa de um ativo"
+  },
+  "fixed_assets.runs.trigger.manual": {
+    "es": "Manual",
+    "en": "Manual",
+    "pt": "Manual"
+  },
+  "fixed_assets.runs.trigger.period_close": {
+    "es": "Cierre de período",
+    "en": "Period close",
+    "pt": "Fechamento de período"
+  },
+  "fixed_assets.runs.trigger.schedule": {
+    "es": "Programada (mensual)",
+    "en": "Scheduled (monthly)",
+    "pt": "Agendada (mensal)"
+  },
+  "fixed_assets.runs.trigger_label": {
+    "es": "Origen",
+    "en": "Started by",
+    "pt": "Origem"
+  },
   "fixed_assets.status.disposed": {
     "es": "Dado de baja",
     "en": "Retired",
@@ -724,10 +2749,475 @@
     "en": "Sold",
     "pt": "Vendido"
   },
+  "fixed_assets.tax_basis_below_deducted": {
+    "es": "La base fiscal del activo {{number}} no puede quedar por debajo de lo ya deducido ({{deducted}}).",
+    "en": "The tax basis of asset {{number}} cannot fall below what was already deducted ({{deducted}}).",
+    "pt": "A base fiscal do ativo {{number}} não pode ficar abaixo do já deduzido ({{deducted}})."
+  },
+  "fixed_assets.tax_book.basis": {
+    "es": "Base fiscal",
+    "en": "Tax basis",
+    "pt": "Base fiscal"
+  },
+  "fixed_assets.tax_book.basis_placeholder": {
+    "es": "El costo",
+    "en": "The cost",
+    "pt": "O custo"
+  },
+  "fixed_assets.tax_book.by_year": {
+    "es": "El libro fiscal por año fiscal",
+    "en": "The tax book by fiscal year",
+    "pt": "O livro fiscal por ano fiscal"
+  },
+  "fixed_assets.tax_book.category": {
+    "es": "Categoría fiscal",
+    "en": "Tax category",
+    "pt": "Categoria fiscal"
+  },
+  "fixed_assets.tax_book.category_hint": {
+    "es": "Lo que la autoridad fiscal deja deducir: su categoría y su tasa, que el libro fiscal de cada activo sigue.",
+    "en": "What the tax authority lets the company deduct: its category and its rate, which each asset's tax book follows.",
+    "pt": "O que a autoridade fiscal permite deduzir: sua categoria e sua taxa, que o livro fiscal de cada ativo segue."
+  },
+  "fixed_assets.tax_book.category_of": {
+    "es": "Categoría fiscal de {{authority}}",
+    "en": "{{authority}} tax category",
+    "pt": "Categoria fiscal de {{authority}}"
+  },
+  "fixed_assets.tax_book.closed_on": {
+    "es": "Cerrado el",
+    "en": "Closed on",
+    "pt": "Encerrado em"
+  },
+  "fixed_assets.tax_book.convention": {
+    "es": "Convención fiscal",
+    "en": "Tax convention",
+    "pt": "Convenção fiscal"
+  },
+  "fixed_assets.tax_book.deducted": {
+    "es": "Deducido",
+    "en": "Deducted",
+    "pt": "Deduzido"
+  },
+  "fixed_assets.tax_book.deducted_through": {
+    "es": "Deducido hasta",
+    "en": "Deducted through",
+    "pt": "Deduzido até"
+  },
+  "fixed_assets.tax_book.deduction": {
+    "es": "Deducción",
+    "en": "Deduction",
+    "pt": "Dedução"
+  },
+  "fixed_assets.tax_book.fiscal_year": {
+    "es": "Año fiscal",
+    "en": "Fiscal year",
+    "pt": "Ano fiscal"
+  },
+  "fixed_assets.tax_book.hide_months": {
+    "es": "Ocultar los {{count}} meses",
+    "en": "Hide the {{count}} months",
+    "pt": "Ocultar os {{count}} meses"
+  },
+  "fixed_assets.tax_book.hide_months_one": {
+    "es": "Ocultar el mes",
+    "en": "Hide the month",
+    "pt": "Ocultar o mês"
+  },
+  "fixed_assets.tax_book.hint": {
+    "es": "Se carga en las mismas corridas que la depreciación contable y no se contabiliza: es lo que lee la declaración y el impuesto diferido.",
+    "en": "It is charged by the same runs as the accounting depreciation and is not posted: it is what the tax return and the deferred tax read.",
+    "pt": "É calculado nas mesmas execuções da depreciação contábil e não é contabilizado: é o que a declaração e o imposto diferido leem."
+  },
+  "fixed_assets.tax_book.keep": {
+    "es": "Llevar libro fiscal",
+    "en": "Keep a tax book",
+    "pt": "Manter livro fiscal"
+  },
+  "fixed_assets.tax_book.locked_hint": {
+    "es": "El libro fiscal ya registró {{count}} meses: su base, su saldo inicial y su convención ya no cambian. La tasa y el método sí, desde el mes siguiente.",
+    "en": "The tax book has recorded {{count}} months: its basis, opening and convention no longer change. Its rate and method can, from the next month.",
+    "pt": "O livro fiscal já registrou {{count}} meses: sua base, seu saldo inicial e sua convenção não mudam mais. A taxa e o método sim, a partir do mês seguinte."
+  },
+  "fixed_assets.tax_book.locked_hint_one": {
+    "es": "El libro fiscal ya registró {{count}} mes: su base, su saldo inicial y su convención ya no cambian. La tasa y el método sí, desde el mes siguiente.",
+    "en": "The tax book has recorded {{count}} month: its basis, opening and convention no longer change. Its rate and method can, from the next month.",
+    "pt": "O livro fiscal já registrou {{count}} mês: sua base, seu saldo inicial e sua convenção não mudam mais. A taxa e o método sim, a partir do mês seguinte."
+  },
+  "fixed_assets.tax_book.memo_hint": {
+    "es": "Memoria fiscal: se registra, no se contabiliza.",
+    "en": "Tax memorandum: recorded, not posted.",
+    "pt": "Memória fiscal: é registrada, não contabilizada."
+  },
+  "fixed_assets.tax_book.method": {
+    "es": "Método fiscal",
+    "en": "Tax method",
+    "pt": "Método fiscal"
+  },
+  "fixed_assets.tax_book.no_category": {
+    "es": "Ninguna (tasa propia)",
+    "en": "None (own rate)",
+    "pt": "Nenhuma (taxa própria)"
+  },
+  "fixed_assets.tax_book.none": {
+    "es": "Sin libro fiscal",
+    "en": "No tax book",
+    "pt": "Sem livro fiscal"
+  },
+  "fixed_assets.tax_book.opening_accumulated": {
+    "es": "Depreciación fiscal inicial",
+    "en": "Opening tax depreciation",
+    "pt": "Depreciação fiscal inicial"
+  },
+  "fixed_assets.tax_book.opening_through": {
+    "es": "Deducido hasta",
+    "en": "Deducted through",
+    "pt": "Deduzido até"
+  },
+  "fixed_assets.tax_book.own_rate": {
+    "es": "Tasa propia",
+    "en": "Own rate",
+    "pt": "Taxa própria"
+  },
+  "fixed_assets.tax_book.rate": {
+    "es": "Tasa fiscal anual (%)",
+    "en": "Yearly tax rate (%)",
+    "pt": "Taxa fiscal anual (%)"
+  },
+  "fixed_assets.tax_book.same_convention": {
+    "es": "La del libro contable",
+    "en": "The accounting book's",
+    "pt": "A do livro contábil"
+  },
+  "fixed_assets.tax_book.show_months": {
+    "es": "Ver los {{count}} meses registrados",
+    "en": "Show the {{count}} months recorded",
+    "pt": "Ver os {{count}} meses registrados"
+  },
+  "fixed_assets.tax_book.show_months_one": {
+    "es": "Ver el mes registrado",
+    "en": "Show the month recorded",
+    "pt": "Ver o mês registrado"
+  },
+  "fixed_assets.tax_book.states.partial": {
+    "es": "En curso",
+    "en": "In progress",
+    "pt": "Em andamento"
+  },
+  "fixed_assets.tax_book.states.posted": {
+    "es": "Registrado",
+    "en": "Recorded",
+    "pt": "Registrado"
+  },
+  "fixed_assets.tax_book.states.projected": {
+    "es": "Proyectado",
+    "en": "Projected",
+    "pt": "Projetado"
+  },
+  "fixed_assets.tax_book.tax_value": {
+    "es": "Valor fiscal",
+    "en": "Tax value",
+    "pt": "Valor fiscal"
+  },
+  "fixed_assets.tax_book.title": {
+    "es": "Libro fiscal",
+    "en": "Tax book",
+    "pt": "Livro fiscal"
+  },
+  "fixed_assets.tax_book.year_state": {
+    "es": "Estado",
+    "en": "State",
+    "pt": "Situação"
+  },
+  "fixed_assets.tax_book_closed": {
+    "es": "El libro fiscal del activo {{number}} se cerró el {{date}}, con su baja.",
+    "en": "The tax book of asset {{number}} closed on {{date}}, with its disposal.",
+    "pt": "O livro fiscal do ativo {{number}} foi encerrado em {{date}}, com sua baixa."
+  },
+  "fixed_assets.tax_book_has_charges": {
+    "es": "El libro fiscal del activo {{number}} ya registró {{months}} meses de deducción: es el registro de lo deducido y no se puede quitar.",
+    "en": "The tax book of asset {{number}} has recorded {{months}} months of deductions: it is the record of what was deducted and cannot be removed.",
+    "pt": "O livro fiscal do ativo {{number}} já registrou {{months}} meses de dedução: é o registro do que foi deduzido e não pode ser removido."
+  },
+  "fixed_assets.tax_book_method_unsupported": {
+    "es": "El libro fiscal deprecia en línea recta o por saldo decreciente.",
+    "en": "The tax book depreciates by straight line or by declining balance.",
+    "pt": "O livro fiscal deprecia em linha reta ou por saldo decrescente."
+  },
+  "fixed_assets.tax_book_rate_required": {
+    "es": "El libro fiscal necesita su método y su tasa anual: indícalos, o elige una categoría fiscal que los tenga.",
+    "en": "The tax book needs its method and its yearly rate: state them, or choose a tax category that has them.",
+    "pt": "O livro fiscal precisa de seu método e de sua taxa anual: informe-os, ou escolha uma categoria fiscal que os tenha."
+  },
+  "fixed_assets.tax_book_terms_fixed": {
+    "es": "El libro fiscal del activo {{number}} ya registró meses de deducción: estos campos ya no cambian: {{fields}}. El método, la tasa y la categoría fiscal sí, desde el mes siguiente.",
+    "en": "The tax book of asset {{number}} has already recorded deductions: these fields no longer change: {{fields}}. Its method, rate and tax category still can, from the next month on.",
+    "pt": "O livro fiscal do ativo {{number}} já registrou meses de dedução: estes campos não mudam mais: {{fields}}. O método, a taxa e a categoria fiscal ainda podem mudar, a partir do mês seguinte."
+  },
+  "fixed_assets.tax_categories.do_1": {
+    "es": "Categoría 1 — Edificaciones y sus componentes estructurales (5 %)",
+    "en": "Category 1 — Buildings and their structural components (5 %)",
+    "pt": "Categoria 1 — Edificações e seus componentes estruturais (5 %)"
+  },
+  "fixed_assets.tax_categories.do_2": {
+    "es": "Categoría 2 — Automóviles y camiones livianos, mobiliario y equipo de oficina, computadoras y equipo de procesamiento de datos (25 %)",
+    "en": "Category 2 — Cars and light trucks, office furniture and equipment, computers and data-processing equipment (25 %)",
+    "pt": "Categoria 2 — Automóveis e caminhões leves, mobiliário e equipamento de escritório, computadores e equipamento de processamento de dados (25 %)"
+  },
+  "fixed_assets.tax_categories.do_3": {
+    "es": "Categoría 3 — Cualquier otra propiedad depreciable (15 %)",
+    "en": "Category 3 — Any other depreciable property (15 %)",
+    "pt": "Categoria 3 — Qualquer outro bem depreciável (15 %)"
+  },
+  "fixed_assets.tax_categories.do_caveat": {
+    "es": "La DGII deprecia las categorías 2 y 3 en cuentas agrupadas, sobre el saldo de la cuenta al cierre del ejercicio (Ley 11-92, art. 287). Este libro calcula activo por activo a la misma tasa: coincide salvo en las bajas, donde la ley resta lo cobrado del saldo de la cuenta en lugar de reconocer una ganancia o una pérdida. Verificar con un contador local.",
+    "en": "The DGII depreciates categories 2 and 3 in pooled accounts, on the account's balance at the close of the year (Law 11-92, art. 287). This book works asset by asset at the same rate: it agrees except on disposals, where the law takes the proceeds off the account's balance instead of recognising a gain or a loss. Check with a local accountant.",
+    "pt": "A DGII deprecia as categorias 2 e 3 em contas agrupadas, sobre o saldo da conta no fechamento do exercício (Lei 11-92, art. 287). Este livro calcula ativo por ativo à mesma taxa: coincide exceto nas baixas, em que a lei desconta o valor recebido do saldo da conta em vez de reconhecer ganho ou perda. Verificar com um contador local."
+  },
+  "fixed_assets.tax_categories.mx_34_i": {
+    "es": "Construcciones (5 %)",
+    "en": "Buildings (5 %)",
+    "pt": "Construções (5 %)"
+  },
+  "fixed_assets.tax_categories.mx_34_iii": {
+    "es": "Mobiliario y equipo de oficina (10 %)",
+    "en": "Office furniture and equipment (10 %)",
+    "pt": "Mobiliário e equipamento de escritório (10 %)"
+  },
+  "fixed_assets.tax_categories.mx_34_vi": {
+    "es": "Automóviles, autobuses, camiones de carga, tractocamiones, montacargas y remolques (25 %)",
+    "en": "Cars, buses, freight trucks, tractor-trailers, forklifts and trailers (25 %)",
+    "pt": "Automóveis, ônibus, caminhões de carga, cavalos mecânicos, empilhadeiras e reboques (25 %)"
+  },
+  "fixed_assets.tax_categories.mx_34_vii": {
+    "es": "Computadoras personales, servidores, impresoras y equipo periférico de cómputo (30 %)",
+    "en": "Personal computers, servers, printers and computer peripherals (30 %)",
+    "pt": "Computadores pessoais, servidores, impressoras e periféricos de informática (30 %)"
+  },
+  "fixed_assets.tax_categories.mx_34_viii": {
+    "es": "Dados, troqueles, moldes, matrices y herramental (35 %)",
+    "en": "Dies, punches, moulds, matrices and tooling (35 %)",
+    "pt": "Matrizes, punções, moldes e ferramental (35 %)"
+  },
+  "fixed_assets.tax_categories.mx_caveat": {
+    "es": "Son los porcentajes máximos de la LISR (art. 34) sobre el monto original de la inversión, en línea recta; la maquinaria y el equipo se deprecian según la actividad (art. 35). La deducción de cada ejercicio se actualiza con el factor del INPC (art. 31), que este libro no aplica. Verificar con un contador local.",
+    "en": "These are the LISR's maximum rates (art. 34) on the original investment, straight line; machinery and equipment are depreciated by activity (art. 35). Each year's deduction is restated by the INPC factor (art. 31), which this book does not apply. Verify with a local accountant.",
+    "pt": "São as taxas máximas da LISR (art. 34) sobre o valor original do investimento, em linha reta; máquinas e equipamentos se depreciam conforme a atividade (art. 35). A dedução de cada exercício é atualizada pelo fator do INPC (art. 31), que este livro não aplica. Verificar com um contador local."
+  },
+  "fixed_assets.tax_category_unknown": {
+    "es": "{{code}} no es una categoría de {{authority}}. Sus categorías son: {{known}}.",
+    "en": "{{code}} is not a {{authority}} category. Its categories are: {{known}}.",
+    "pt": "{{code}} não é uma categoria de {{authority}}. Suas categorias são: {{known}}."
+  },
+  "fixed_assets.tax_method_and_rate_together": {
+    "es": "El método fiscal y la tasa fiscal van juntos: indica los dos o ninguno.",
+    "en": "The tax method and the tax rate go together: state both or neither.",
+    "pt": "O método fiscal e a taxa fiscal andam juntos: informe os dois ou nenhum."
+  },
+  "fixed_assets.tax_methods.declining_balance": {
+    "es": "Saldo decreciente",
+    "en": "Declining balance",
+    "pt": "Saldo decrescente"
+  },
+  "fixed_assets.tax_methods.straight_line": {
+    "es": "Línea recta",
+    "en": "Straight line",
+    "pt": "Linha reta"
+  },
+  "fixed_assets.tax_opening_above_basis": {
+    "es": "La depreciación fiscal inicial no puede superar la base fiscal ({{maximum}}).",
+    "en": "The opening tax depreciation cannot exceed the tax basis ({{maximum}}).",
+    "pt": "A depreciação fiscal inicial não pode superar a base fiscal ({{maximum}})."
+  },
+  "fixed_assets.tax_opening_through_before_service": {
+    "es": "La depreciación fiscal inicial no puede cubrir meses anteriores a la puesta en servicio.",
+    "en": "The opening tax depreciation cannot cover months before the asset entered service.",
+    "pt": "A depreciação fiscal inicial não pode cobrir meses anteriores à entrada em serviço."
+  },
+  "fixed_assets.tax_opening_through_required": {
+    "es": "Indica hasta qué mes cubre la depreciación fiscal inicial.",
+    "en": "State the month the opening tax depreciation covers through.",
+    "pt": "Informe até que mês cobre a depreciação fiscal inicial."
+  },
+  "fixed_assets.tax_report.accounting_carrying": {
+    "es": "Valor en libros",
+    "en": "Carrying amount",
+    "pt": "Valor contábil"
+  },
+  "fixed_assets.tax_report.accounting_depreciation": {
+    "es": "Depreciación contable del período",
+    "en": "The period's accounting depreciation",
+    "pt": "Depreciação contábil do período"
+  },
+  "fixed_assets.tax_report.assets": {
+    "es": "Activos",
+    "en": "Assets",
+    "pt": "Ativos"
+  },
+  "fixed_assets.tax_report.by_asset": {
+    "es": "Por activo",
+    "en": "By asset",
+    "pt": "Por ativo"
+  },
+  "fixed_assets.tax_report.by_category": {
+    "es": "Por categoría fiscal",
+    "en": "By tax category",
+    "pt": "Por categoria fiscal"
+  },
+  "fixed_assets.tax_report.closing": {
+    "es": "Deducido al cierre",
+    "en": "Deducted at the end",
+    "pt": "Deduzido no fechamento"
+  },
+  "fixed_assets.tax_report.difference": {
+    "es": "Diferencia temporaria",
+    "en": "Temporary difference",
+    "pt": "Diferença temporária"
+  },
+  "fixed_assets.tax_report.difference_hint": {
+    "es": "Valor en libros menos valor fiscal de los activos que siguen en uso al cierre: la base del impuesto diferido (NIC 12).",
+    "en": "Carrying amount less tax value of the assets still in use at the end: the base of deferred tax (IAS 12).",
+    "pt": "Valor contábil menos valor fiscal dos ativos ainda em uso no fechamento: a base do imposto diferido (IAS 12)."
+  },
+  "fixed_assets.tax_report.disposal_date": {
+    "es": "Fecha de baja",
+    "en": "Disposal date",
+    "pt": "Data da baixa"
+  },
+  "fixed_assets.tax_report.empty_help": {
+    "es": "Un activo lleva libro fiscal cuando su categoría tiene tasa fiscal, o cuando se le indica al registrarlo.",
+    "en": "An asset keeps a tax book when its category has a tax rate, or when one is stated as it is registered.",
+    "pt": "Um ativo mantém livro fiscal quando sua categoria tem taxa fiscal, ou quando é indicado no cadastro."
+  },
+  "fixed_assets.tax_report.empty_title": {
+    "es": "Ningún activo lleva libro fiscal en el período",
+    "en": "No asset keeps a tax book in the period",
+    "pt": "Nenhum ativo mantém livro fiscal no período"
+  },
+  "fixed_assets.tax_report.export": {
+    "es": "Exportar",
+    "en": "Export",
+    "pt": "Exportar"
+  },
+  "fixed_assets.tax_report.export_failed": {
+    "es": "No se pudo exportar el informe.",
+    "en": "The report could not be exported.",
+    "pt": "Não foi possível exportar o relatório."
+  },
+  "fixed_assets.tax_report.exporting": {
+    "es": "Exportando…",
+    "en": "Exporting…",
+    "pt": "Exportando…"
+  },
+  "fixed_assets.tax_report.file": {
+    "es": "depreciacion-fiscal",
+    "en": "tax-depreciation",
+    "pt": "depreciacao-fiscal"
+  },
+  "fixed_assets.tax_report.from": {
+    "es": "Desde",
+    "en": "From",
+    "pt": "De"
+  },
+  "fixed_assets.tax_report.left_on": {
+    "es": "dado de baja el {{date}}",
+    "en": "disposed of on {{date}}",
+    "pt": "baixado em {{date}}"
+  },
+  "fixed_assets.tax_report.load_failed": {
+    "es": "No se pudo cargar la depreciación fiscal.",
+    "en": "The tax depreciation could not be loaded.",
+    "pt": "Não foi possível carregar a depreciação fiscal."
+  },
+  "fixed_assets.tax_report.opening": {
+    "es": "Deducido al inicio",
+    "en": "Deducted at the start",
+    "pt": "Deduzido no início"
+  },
+  "fixed_assets.tax_report.period": {
+    "es": "Período: {{from}} a {{to}}",
+    "en": "Period: {{from}} to {{to}}",
+    "pt": "Período: {{from}} a {{to}}"
+  },
+  "fixed_assets.tax_report.retired": {
+    "es": "Retirado con bajas parciales",
+    "en": "Retired with partial disposals",
+    "pt": "Retirado com baixas parciais"
+  },
+  "fixed_assets.tax_report.subtitle": {
+    "es": "La deducción del período por activo y por categoría fiscal, lo que queda por deducir y la diferencia con los libros.",
+    "en": "The period's deduction by asset and by tax category, what is left to deduct and the difference against the books.",
+    "pt": "A dedução do período por ativo e por categoria fiscal, o que resta deduzir e a diferença com os livros."
+  },
+  "fixed_assets.tax_report.title": {
+    "es": "Depreciación fiscal",
+    "en": "Tax depreciation",
+    "pt": "Depreciação fiscal"
+  },
+  "fixed_assets.tax_report.to": {
+    "es": "Hasta",
+    "en": "Through",
+    "pt": "Até"
+  },
+  "fixed_assets.tax_report.totals": {
+    "es": "Totales",
+    "en": "Totals",
+    "pt": "Totais"
+  },
+  "fixed_assets.transaction_amount_required": {
+    "es": "Indica cuánto costó en {{currency}}: el costo en la moneda de los libros sale de ese importe a la tasa del día.",
+    "en": "State what it cost in {{currency}}: the cost in the books' currency is that amount at the day's rate.",
+    "pt": "Indique quanto custou em {{currency}}: o custo na moeda dos livros é esse valor à taxa do dia."
+  },
+  "fixed_assets.transaction_cost_mismatch": {
+    "es": "El costo ({{cost}}) no es el importe a la tasa: {{amount}} {{currency}} a {{rate}} son {{expected}}.",
+    "en": "The cost ({{cost}}) is not the amount at the rate: {{amount}} {{currency}} at {{rate}} is {{expected}}.",
+    "pt": "O custo ({{cost}}) não é o valor à taxa: {{amount}} {{currency}} a {{rate}} são {{expected}}."
+  },
+  "fixed_assets.transaction_currency_differs_from_source": {
+    "es": "{{source}} está en {{currency}}: el activo se compró en esa moneda.",
+    "en": "{{source}} is in {{currency}}: the asset was bought in that currency.",
+    "pt": "{{source}} está em {{currency}}: o ativo foi comprado nessa moeda."
+  },
+  "fixed_assets.transaction_currency_is_functional": {
+    "es": "{{currency}} es la moneda de los libros: un activo comprado en ella no lleva moneda de la transacción.",
+    "en": "{{currency}} is the books' currency: an asset bought in it carries no transaction currency.",
+    "pt": "{{currency}} é a moeda dos livros: um ativo comprado nela não leva moeda da transação."
+  },
+  "fixed_assets.transaction_currency_opening_offset": {
+    "es": "Un activo que llega con depreciación acumulada se contrapartida en la moneda de los libros: la cuenta {{code}} solo admite {{currency}}.",
+    "en": "An asset that arrives with accumulated depreciation is offset in the books' currency: account {{code}} only takes {{currency}}.",
+    "pt": "Um ativo que chega com depreciação acumulada tem contrapartida na moeda dos livros: a conta {{code}} só aceita {{currency}}."
+  },
+  "fixed_assets.transaction_currency_required": {
+    "es": "Indica la moneda en que se compró: el importe y la tasa se refieren a ella.",
+    "en": "State the currency it was bought in: the amount and the rate refer to it.",
+    "pt": "Indique a moeda em que foi comprado: o valor e a taxa referem-se a ela."
+  },
+  "fixed_assets.transaction_rate_differs_from_source": {
+    "es": "{{source}} se registró a la tasa {{rate}}: el activo toma la tasa de su compra (NIC 21.21).",
+    "en": "{{source}} was recorded at a rate of {{rate}}: the asset takes the rate of its purchase (IAS 21.21).",
+    "pt": "{{source}} foi registrado à taxa {{rate}}: o ativo toma a taxa da sua compra (IAS 21.21)."
+  },
+  "fixed_assets.transfer_before_latest_event": {
+    "es": "El traslado va después del último evento del activo ({{date}}): su historia se lee en orden.",
+    "en": "The transfer comes after the asset's latest event ({{date}}): its history reads in order.",
+    "pt": "A transferência vem depois do último evento do ativo ({{date}}): sua história se lê em ordem."
+  },
+  "fixed_assets.transfer_same_branch": {
+    "es": "El activo ya está en esa sucursal.",
+    "en": "The asset is already at that branch.",
+    "pt": "O ativo já está nessa filial."
+  },
+  "fixed_assets.useful_life_required": {
+    "es": "Indica la vida útil, o elige una categoría que la tenga.",
+    "en": "State the useful life, or choose a category that has one.",
+    "pt": "Informe a vida útil, ou escolha uma categoria que a tenha."
+  },
   "fixed_assets.valuation_locked_after_depreciation": {
-    "es": "El activo {{number}} ya tiene depreciación registrada: no se pueden cambiar {{fields}}. Para corregir el costo registra una mejora o un deterioro.",
-    "en": "Asset {{number}} already has depreciation posted: {{fields}} cannot change. To correct the cost, record an improvement or an impairment.",
-    "pt": "O ativo {{number}} já tem depreciação registrada: não é possível alterar {{fields}}. Para corrigir o custo, registre uma melhoria ou uma perda por redução."
+    "es": "El activo {{number}} ya tiene depreciación registrada: estos campos ya no cambian: {{fields}}. Para corregir el costo registra una mejora o un deterioro.",
+    "en": "Asset {{number}} already has depreciation posted: these fields no longer change: {{fields}}. To correct the cost, record an improvement or an impairment.",
+    "pt": "O ativo {{number}} já tem depreciação registrada: estes campos não mudam mais: {{fields}}. Para corrigir o custo, registre uma melhoria ou uma perda por redução."
   },
   "fixed_assets.vendor_bill_not_found": {
     "es": "La factura de proveedor indicada no existe en esta empresa.",

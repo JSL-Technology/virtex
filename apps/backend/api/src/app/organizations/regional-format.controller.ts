@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { normaliseRegionalFormat, RegionalFormat } from '@virteex/shared/types';
+import { normaliseRegionalFormat, RegionalFormat } from '@virtex/shared/types';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
@@ -8,6 +8,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
 import { RegionalFormatDto } from '../i18n/dto/regional-format.dto';
 import { OrgSettingsService } from './services/org-settings.service';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The company's regional format: how dates, numbers and times are written for every member who
@@ -19,6 +20,7 @@ import { OrgSettingsService } from './services/org-settings.service';
  * returns to automatic, which is what «Automático» in the form means.
  */
 @ApiTags('Organizations')
+@InModule('identidad')
 @Controller('organizations/regional-format')
 export class RegionalFormatController {
   constructor(private readonly settings: OrgSettingsService) {}

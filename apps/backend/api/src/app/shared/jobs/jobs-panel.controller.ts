@@ -5,8 +5,10 @@ import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { JobsPanelService } from './jobs-panel.service';
+import { InModule } from '../product-scope/product-scope';
 
 @ApiTags('Jobs')
+@InModule('plataforma')
 @Controller('me/jobs')
 export class JobsPanelController {
   constructor(private readonly jobs: JobsPanelService) {}

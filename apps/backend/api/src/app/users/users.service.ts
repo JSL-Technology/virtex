@@ -1,6 +1,7 @@
-import { normaliseRegionalFormat } from '@virteex/shared/types';
+import { normaliseRegionalFormat } from '@virtex/shared/types';
 
 import { Injectable, Inject, forwardRef, Logger, UnauthorizedException } from '@nestjs/common';
+import { AuthError } from '../auth/enums/auth-error.enum';
 import { UserProfilePort } from './ports/user-profile.port';
 import { SessionInvalidatorPort } from '../auth/ports/session-invalidator.port';
 import { PasswordVerifierPort } from '../auth/ports/password-verifier.port';
@@ -26,7 +27,7 @@ import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { MembershipService } from '../organizations/services/membership.service';
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
 import { AuthenticatedUser } from '../security/principal';
-import { hasPermission } from '@virteex/shared/util-auth';
+import { hasPermission } from '@virtex/shared/util-auth';
 import { SessionService } from '../auth/services/session.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { saveIdentity, replaceRolesInOrganization } from './persistence/identity-writes';
@@ -86,7 +87,6 @@ export class UsersService extends UserProfilePort {
     'lastName',
     'phone',
     'jobTitle',
-    'avatarUrl',
     'preferredLanguage',
   ] as const;
 
@@ -136,6 +136,38 @@ export class UsersService extends UserProfilePort {
     (user as { avatarUrl: string | null }).avatarUrl = null;
     await this.userCacheService.clearUserSession(id);
     return saveIdentity(this.userRepository.manager, user);
+  }
+
+  /**
+   * Make `storageKey` the person's photo, and say which object it replaces, so the caller can
+   * delete that one once this has committed.
+   *
+   * One column, written with an UPDATE rather than through `saveIdentity`: nothing else of the
+   * identity changes. The row is locked while it is read and written, so of two uploads racing,
+   * the second sees the first's key as the one it replaces — no photo is orphaned and none that is
+   * current is deleted.
+   *
+   * It throws only when nothing was written: the caller deletes the uploaded object on a failure,
+   * so a failure after the commit would delete the photo the row now names.
+   */
+  async replaceAvatar(id: string, storageKey: string): Promise<{ previousKey: string | null }> {
+    const previousKey = await this.userRepository.manager.transaction(async (manager) => {
+      const rows: Array<{ key: string | null }> = await manager.query(
+        `SELECT "avatar_storage_key" AS "key" FROM "users" WHERE "id" = $1 FOR UPDATE`,
+        [id],
+      );
+      if (rows.length === 0) throw new NotFoundError('users.user_id_not_found', { id });
+      await manager.update(User, { id }, { avatarStorageKey: storageKey });
+      return rows[0].key;
+    });
+    // The cached session carries the person, photo included. Dropping it is not part of the change:
+    // the photo is saved, and a cache that cannot be reached shows the previous one until it expires.
+    try {
+      await this.userCacheService.clearUserSession(id);
+    } catch (error) {
+      this.logger.error(`The cached session of user ${id} keeps the previous photo: ${(error as Error).message}`, (error as Error).stack);
+    }
+    return { previousKey: previousKey && previousKey !== storageKey ? previousKey : null };
   }
 
   // NOTE: the secure two-step email-change flow (requestEmailChange + confirmEmailChange)
@@ -259,6 +291,7 @@ export class UsersService extends UserProfilePort {
     actor: AuthenticatedUser,
   ): Promise<User> {
     const user = await this.findMemberWithSecurity(id, organizationId);
+    this.assertActorOutranks(actor, user);
 
     const { roleId, firstName, lastName } = updateUserDto;
 
@@ -380,12 +413,34 @@ export class UsersService extends UserProfilePort {
    * There was also no way to do this at all: `MembershipService.revoke` existed and was called
    * from nowhere, so a tenant could add people and never remove them.
    */
-  async remove(id: string, organizationId: string, actorId?: string): Promise<void> {
+  /**
+   * The actor must outrank the person they act on.
+   *
+   * Assigning a role was already limited to roles the actor could hold themselves
+   * (`RolesService.assertCanAssignRole`). Every OTHER administrative action on a person — changing
+   * their e-mail, resetting their password, closing their sessions, blocking, deleting, renaming —
+   * skipped that rule, so a user holding only `users:edit` could rewrite an ADMINISTRATOR's e-mail
+   * and, with a reset sent to the new address, take the account over (audit 2026-10-31, USR-01).
+   *
+   * The rule is the same one assignment uses, applied to each role the target holds: if the actor
+   * could not have granted the target's roles, the actor cannot manage the target. Acting on
+   * oneself is governed by the self-service flows, not by this check.
+   */
+  private assertActorOutranks(actor: AuthenticatedUser, target: User): void {
+    if (actor.id === target.id) return;
+    for (const role of target.roles ?? []) {
+      this.rolesService.assertCanAssignRole(actor, role);
+    }
+  }
+
+  async remove(id: string, organizationId: string, actor: AuthenticatedUser): Promise<void> {
+    const actorId = actor.id;
     const user = await this.findMemberWithSecurity(id, organizationId);
 
     if (actorId && actorId === id) {
       throw new ForbiddenError('users.you_cannot_delete_your_own_account');
     }
+    this.assertActorOutranks(actor, user);
 
     const isSystemUser = (user.roles ?? []).some((role) => role.isSystemRole);
     if (isSystemUser) {
@@ -405,10 +460,6 @@ export class UsersService extends UserProfilePort {
       // role-assignment-allow: an empty list only REMOVES this tenant's roles; it grants nothing.
       await replaceRolesInOrganization(manager, id, organizationId, []);
       const fresh = await manager.findOne(User, { where: { id }, select: ['id', 'organizationId'] });
-
-      // The seat goes back to the tenant. `USERS` is a LIFETIME quota, so without this a tenant
-      // that removed somebody could never replace them: the counter measured hires, not staff.
-      await this.saasService.releaseUsage(manager, organizationId, SaasResource.USERS);
 
       const stillBelongsSomewhere = await manager.count(UserOrganization, { where: { userId: id } });
       if (stillBelongsSomewhere === 0) {
@@ -566,9 +617,11 @@ export class UsersService extends UserProfilePort {
     id: string,
     status: UserStatus,
     organizationId: string,
-    actorId?: string,
+    actor: AuthenticatedUser,
   ): Promise<User> {
+    const actorId = actor.id;
     const user = await this.findMemberWithSecurity(id, organizationId);
+    this.assertActorOutranks(actor, user);
 
     if (actorId && actorId === id && status !== UserStatus.ACTIVE) {
       throw new ForbiddenError('users.you_cannot_deactivate_block_your_own');
@@ -606,8 +659,9 @@ export class UsersService extends UserProfilePort {
     return user;
   }
 
-  async resetPassword(id: string, organizationId: string): Promise<void> {
+  async resetPassword(id: string, organizationId: string, actor: AuthenticatedUser): Promise<void> {
     const user = await this.findMemberWithSecurity(id, organizationId);
+    this.assertActorOutranks(actor, user);
     // Credentials belong to the identity; only the organization that owns it may reset them.
     this.assertHomeOrganization(user, organizationId);
 
@@ -675,10 +729,10 @@ export class UsersService extends UserProfilePort {
       where: { id: userId },
       relations: ['security'],
     });
-    if (!user || !user.security) throw new UnauthorizedException();
+    if (!user || !user.security) throw new UnauthorizedException(AuthError.USER_NOT_FOUND);
 
     if (!alreadyReauthenticated) {
-        if (!user.security.passwordHash) throw new UnauthorizedException();
+        if (!user.security.passwordHash) throw new UnauthorizedException(AuthError.INVALID_CREDENTIALS);
         const passwordValid = await this.passwordService.verify(user.security.passwordHash, dto.currentPassword);
         if (!passwordValid) throw new UnauthorizedError('users.incorrect_credentials');
     }
@@ -997,7 +1051,12 @@ export class UsersService extends UserProfilePort {
    * Restricted to the home organization. From any other tenant this was an account takeover in
    * two steps: point the address at a mailbox you control, then ask for a password reset.
    */
-  async adminChangeEmail(userId: string, newEmail: string, organizationId: string): Promise<void> {
+  async adminChangeEmail(
+    userId: string,
+    newEmail: string,
+    organizationId: string,
+    actor: AuthenticatedUser,
+  ): Promise<void> {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!newEmail || !emailRegex.test(newEmail)) {
       throw new BadRequestError('users.invalid_email_format');
@@ -1005,6 +1064,7 @@ export class UsersService extends UserProfilePort {
 
     const user = await this.findMemberWithSecurity(userId, organizationId);
     this.assertHomeOrganization(user, organizationId);
+    this.assertActorOutranks(actor, user);
 
     const normalized = newEmail.trim().toLowerCase();
     const existing = await this.userRepository.findOne({ where: { email: normalized }, select: ['id'] });
@@ -1041,9 +1101,10 @@ export class UsersService extends UserProfilePort {
    * which takes effect on their very next request without touching their work elsewhere.
    */
   // H-11: org is required so force-logout is always tenant-scoped (no IDOR).
-  async forceLogout(userId: string, organizationId: string): Promise<LocalizedMessage> {
+  async forceLogout(userId: string, organizationId: string, actor: AuthenticatedUser): Promise<LocalizedMessage> {
     const user = await this.findMemberWithSecurity(userId, organizationId);
     this.assertHomeOrganization(user, organizationId);
+    this.assertActorOutranks(actor, user);
 
     await this.sessionService.terminateAllSessions(userId);
 
@@ -1062,8 +1123,9 @@ export class UsersService extends UserProfilePort {
    * its own membership: the person loses access to this tenant immediately and keeps it
    * everywhere else.
    */
-  async blockAndLogout(userId: string, organizationId: string): Promise<LocalizedMessage> {
+  async blockAndLogout(userId: string, organizationId: string, actor: AuthenticatedUser): Promise<LocalizedMessage> {
     const user = await this.findMemberWithSecurity(userId, organizationId);
+    this.assertActorOutranks(actor, user);
 
     if (UsersService.isAdministrator(user)) {
       await this.assertOrganizationRetainsAdministrator(organizationId, userId);

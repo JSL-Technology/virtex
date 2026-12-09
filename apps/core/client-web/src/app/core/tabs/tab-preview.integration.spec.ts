@@ -26,7 +26,7 @@ describe('Vista previa — rutas reales por módulo', () => {
         TabStateService,
         TabRegistryService,
         TabPreferencesService,
-        { provide: AuthService, useValue: { hasPermissions: () => true } },
+        { provide: AuthService, useValue: { hasPermissions: () => true, hasModule: () => true, hasFeature: () => true } },
         { provide: DialogService, useValue: { confirmClose: () => Promise.resolve('discard') } },
         { provide: NotificationService, useValue: { showWarning: jest.fn(), showInfo: jest.fn() } },
         { provide: TabEventBusService, useValue: { on: () => ({ subscribe: () => ({ unsubscribe: jest.fn() }) }), emit: jest.fn() } },

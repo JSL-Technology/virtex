@@ -25,6 +25,8 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { PeriodLockGuard } from '../accounting/guards/period-lock.guard';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
+import { AgingQueryDto } from '../shared/statements/aging-query.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Customer receipts.
@@ -35,6 +37,7 @@ import { Idempotent } from '../shared/idempotency/idempotent.decorator';
  */
 @ApiTags('Accounts Receivable')
 @ApiBearerAuth()
+@InModule('ventas')
 @Controller('customer-payments')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(CustomerPayment)
@@ -72,14 +75,9 @@ export class CustomerPaymentsController {
   @Get('aging')
   @HasPermission(PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW)
   @ApiOperation({ summary: 'Antigüedad de saldos por cliente.' })
-  @ApiQuery({ name: 'asOfDate', required: false, type: String })
-  aging(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('asOfDate') asOfDate?: string,
-    @Query('branchId', new ParseUUIDPipe({ optional: true })) branchId?: string,
-  ) {
-    return this.customerPaymentsService.aging(user.organizationId, asOfDate ?? new Date(), {
-      branchId,
+  aging(@CurrentUser() user: AuthenticatedUser, @Query() query: AgingQueryDto) {
+    return this.customerPaymentsService.aging(user.organizationId, query.asOfDate ?? new Date(), {
+      branchId: query.branchId,
       actorUserId: user.id,
     });
   }

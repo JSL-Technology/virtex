@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { LEGAL_DOCUMENTS, LegalDocumentEdition, LegalDocumentId, matchLanguage } from '@virteex/shared/types';
+import { LEGAL_DOCUMENTS, LegalDocumentEdition, LegalDocumentId, matchLanguage } from '@virtex/shared/types';
 import { MarketWaitlistEntry } from './market-waitlist.entity';
 import { MarketWaitlistDto } from './dto/market-waitlist.dto';
 
@@ -55,6 +55,7 @@ export class LegalService {
    */
   async joinWaitlist(dto: MarketWaitlistDto, ipAddress: string | null): Promise<void> {
     const countryCode = dto.countryCode.toUpperCase();
+    // tenant-scope-guard-allow: market_waitlist is platform data (visitors with no tenant yet), and this is an upsert, not a read.
     await this.waitlist
       // tenant-scope-guard-allow: the waitlist is global — a visitor asking for a country we do not
       // serve yet belongs to no company, and the write happens before any tenant exists.

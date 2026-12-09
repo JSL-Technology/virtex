@@ -21,10 +21,11 @@ import {
   CreateWithholdingRegimeDto,
   UpdateWithholdingRegimeDto,
 } from '../dto/withholding-regime.dto';
-import { coverageFor } from '../fiscal/fiscal-coverage';
+import { coverageFor } from '../../markets';
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
 import { DataSource } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /**
  * The withholding regimes a tenant maintains, and what this product covers in their market.
@@ -35,6 +36,7 @@ import { Organization } from '../../organizations/entities/organization.entity';
  */
 @ApiTags('Localization — Withholding')
 @ApiBearerAuth()
+@InModule('configuracion')
 @Controller('localization')
 export class WithholdingRegimesController {
   constructor(

@@ -45,6 +45,8 @@ export const MODULE_OF_FOLDER = {
   users: 'identidad',
   roles: 'identidad',
   organizations: 'identidad',
+  // El plano de control: el cliente que contrata, sus tenants y su celda (ADR-0005, ADR-0011).
+  'control-plane': 'identidad',
   saas: 'identidad',
   payment: 'identidad',
   geo: 'identidad',
@@ -145,6 +147,12 @@ export const MODULE_OF_FOLDER = {
   config: 'plataforma',
   database: 'plataforma',
   currencies: 'plataforma',
+  // Los paquetes de mercado (docs/ARQUITECTURA_MERCADOS.md): lo que distingue a cada país, con la
+  // misma estructura en todos. Son datos de referencia que lee todo el mundo —incluidas las
+  // migraciones y el seed de aprovisionamiento—, así que son plataforma y no dependen de ningún
+  // módulo de negocio. Que nadie fuera de `markets/` importe un paquete concreto lo comprueba
+  // `verify:country-neutrality`.
+  markets: 'plataforma',
 };
 
 /**

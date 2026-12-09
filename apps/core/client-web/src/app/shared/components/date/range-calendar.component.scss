@@ -1,0 +1,214 @@
+@use 'assets/styles/design-system' as ds;
+
+//  Los colores salen de los tokens del tema: el selector que sustituye a este se pintaba con
+//  hexadecimales de un tema oscuro y era ilegible sobre el claro.
+
+:host {
+  --vx-cal-cell: 2.25rem;
+  --vx-cal-band: rgba(var(--accent-solid-rgb), 0.14);
+  --vx-cal-preview: rgba(var(--accent-solid-rgb), 0.08);
+
+  display: block;
+  color: var(--content-primary);
+}
+
+.vx-cal__live,
+.vx-cal__sr {
+  @include ds.visually-hidden;
+}
+
+.vx-cal__panes {
+  display: flex;
+  gap: var(--space-6);
+}
+
+.vx-cal__pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: calc(var(--vx-cal-cell) * 7);
+}
+
+.vx-cal__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-sm);
+}
+
+.vx-cal__title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--font-semibold);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.vx-cal__nav {
+  @include ds.button-icon('sm');
+  color: var(--content-secondary);
+
+  &:disabled {
+    background: transparent;
+    border-color: transparent;
+    opacity: 0.4;
+  }
+}
+
+.vx-cal__grid {
+  border-collapse: separate;
+  border-spacing: 0 2px;
+  table-layout: fixed;
+  width: calc(var(--vx-cal-cell) * 7);
+}
+
+.vx-cal__weekday {
+  width: var(--vx-cal-cell);
+  height: 1.75rem;
+  padding: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--content-tertiary);
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.vx-cal__cell,
+.vx-cal__blank {
+  width: var(--vx-cal-cell);
+  height: var(--vx-cal-cell);
+  padding: 0;
+  text-align: center;
+}
+
+.vx-cal__cell {
+  position: relative;
+  cursor: pointer;
+  outline: none;
+  @include ds.numeric;
+
+  &:hover:not(.is-disabled) .vx-cal__mark {
+    background-color: var(--surface-hover);
+  }
+
+  &:focus-visible .vx-cal__mark {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 1px;
+  }
+}
+
+.vx-cal__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--vx-cal-cell) - 0.25rem);
+  height: calc(var(--vx-cal-cell) - 0.25rem);
+  border-radius: var(--radius-full, 999px);
+  font-size: var(--text-sm);
+  @include ds.transition(background-color, color);
+}
+
+//  La banda del rango ocupa la celda entera para que se lea continua entre días; el inicio y el
+//  fin la llevan solo hasta la mitad, del lado de dentro.
+.is-in-range {
+  background-color: var(--vx-cal-band);
+}
+
+.is-in-preview {
+  background-color: var(--vx-cal-preview);
+}
+
+.is-start:not(.is-end) {
+  background: linear-gradient(to right, transparent 50%, var(--vx-cal-band) 50%);
+}
+
+.is-end:not(.is-start) {
+  background: linear-gradient(to left, transparent 50%, var(--vx-cal-band) 50%);
+}
+
+.is-in-preview.is-start:not(.is-end) {
+  background: linear-gradient(to right, transparent 50%, var(--vx-cal-preview) 50%);
+}
+
+.is-in-preview.is-end:not(.is-start) {
+  background: linear-gradient(to left, transparent 50%, var(--vx-cal-preview) 50%);
+}
+
+:host-context([dir='rtl']) {
+  .is-start:not(.is-end) {
+    background: linear-gradient(to left, transparent 50%, var(--vx-cal-band) 50%);
+  }
+
+  .is-end:not(.is-start) {
+    background: linear-gradient(to right, transparent 50%, var(--vx-cal-band) 50%);
+  }
+}
+
+.is-start .vx-cal__mark,
+.is-end .vx-cal__mark {
+  background-color: var(--accent-solid);
+  color: var(--accent-on-solid);
+  font-weight: var(--font-semibold);
+}
+
+//  En la vista previa los extremos se marcan con contorno: todavía no son una selección.
+.is-in-preview.is-start .vx-cal__mark,
+.is-in-preview.is-end .vx-cal__mark {
+  background-color: var(--surface-base);
+  color: var(--accent-text);
+  box-shadow: inset 0 0 0 1.5px var(--accent-solid);
+}
+
+.vx-cal__cell.is-start:hover .vx-cal__mark,
+.vx-cal__cell.is-end:hover .vx-cal__mark {
+  background-color: var(--accent-solid-hover);
+}
+
+.is-today:not(.is-start):not(.is-end) .vx-cal__mark {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-weight: var(--font-semibold);
+}
+
+.is-disabled {
+  cursor: not-allowed;
+
+  .vx-cal__mark {
+    color: var(--content-disabled);
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, var(--content-disabled) 60%, transparent);
+  }
+}
+
+// ── Vista de meses ───────────────────────────────────────────────────────────
+
+.vx-cal__grid--months {
+  width: calc(var(--vx-cal-cell) * 7);
+  border-spacing: 0 var(--space-2);
+
+  .vx-cal__cell {
+    height: 2.5rem;
+  }
+
+  .vx-cal__mark {
+    width: calc(100% - var(--space-2));
+    height: 2.25rem;
+    border-radius: var(--radius-md);
+  }
+}
+
+@include ds.bp-down('sm') {
+  :host {
+    --vx-cal-cell: 2.5rem;   // dedo, no puntero
+  }
+
+  .vx-cal__panes {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vx-cal__mark {
+    transition: none;
+  }
+}

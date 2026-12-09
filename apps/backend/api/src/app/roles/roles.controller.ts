@@ -12,10 +12,12 @@ import { CurrentUser } from '../security/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
 import { buildPermissionCatalogue } from './permission-catalogue';
+import { InModule } from '../shared/product-scope/product-scope';
 
 // Every role mutation rewrites the authorization graph, so all of them require
 // PermissionsGuard + CsrfGuard + a fresh step-up proof scoped to MANAGE_ROLES.
 // Without this, any authenticated user could escalate privileges by creating/editing roles.
+@InModule('identidad')
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}

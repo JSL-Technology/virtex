@@ -40,15 +40,8 @@
           }
         </div>
 
-        <label class="field" for="startDate">
-          <span>{{ 'reports.common.from' | translate }}@if (!structured()) { *}</span>
-          <vx-date-field inputId="startDate" formControlName="startDate" />
-        </label>
-
-        <label class="field" for="endDate">
-          <span>{{ 'reports.common.to' | translate }}@if (!structured()) { *}</span>
-          <vx-date-field inputId="endDate" formControlName="endDate" />
-        </label>
+        <!-- Required for a CSV; a structured file states its own period. The field reads which from the validators. -->
+        <vx-date-range fromControlName="startDate" toControlName="endDate" fromLabelKey="reports.common.from" toLabelKey="reports.common.to" />
 
         <label class="field">
           <span>{{ 'accounting.reconciliation.opening_balance' | translate }}@if (!structured()) { *}</span>

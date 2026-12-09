@@ -8,8 +8,8 @@ import { CommonModule } from '@angular/common';
 import { LucideAngularModule, Lock } from 'lucide-angular';
 import { OrganizationProfile, OrganizationService } from '../../../shared/service/organization.service';
 import { NotificationService } from '../../../core/services/notification';
-import { TranslateModule } from '@virteex/shared/ui-i18n';
-import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
+import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { CountryNamesService } from '../../../core/i18n/countries';
 import { CountryFlagComponent } from '../../../shared/components/country-flag/country-flag.component';
 import { exampleNationalNumber } from '../../../shared/utils/phone.util';
@@ -136,7 +136,8 @@ export class CompanyProfilePage implements OnInit {
 
   /** The label the form shows for a control, for the message that names it. */
   private fieldLabel(name: string): string {
-    const label = (globalThis.document?.querySelector(`label[for="${name}"]`)?.textContent ?? name).replace('*', '').trim();
+    // Every required marker goes, not the first: a label may carry more than one asterisk.
+    const label = (globalThis.document?.querySelector(`label[for="${name}"]`)?.textContent ?? name).replace(/\*/g, '').trim();
     return label || name;
   }
 

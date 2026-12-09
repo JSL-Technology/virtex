@@ -13,6 +13,8 @@ import { UpdateLandedCostDto } from './dto/update-landed-cost.dto';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { assertNotInUse } from '../common/database/dependents';
 import { assertBranchUsable } from '../organizations/contracts/branch.contract';
+import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
+import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
 
 /**
  * Warehouse management master data: warehouses, bin locations and landed-cost schemes.
@@ -61,6 +63,7 @@ export class SupplyChainService {
       return manager.save(
         manager.create(Warehouse, {
           ...dto,
+          nameTranslations: await translationsAfterEdit(manager, organizationId, {}, dto.nameTranslations),
           branchId: dto.branchId ?? null,
           organizationId,
           isActive: makeDefault ? true : (dto.isActive ?? true),
@@ -108,8 +111,11 @@ export class SupplyChainService {
         }
         await this.clearDefault(manager, organizationId);
       }
-      const { isDefault, ...changes } = dto;
+      const { isDefault, nameTranslations, ...changes } = dto;
+      const translations = await translationsAfterEdit(manager, organizationId, warehouse.nameTranslations, nameTranslations);
       const merged = manager.merge(Warehouse, warehouse, changes);
+      // After the merge, which deep-merges an object column and would keep a language sent empty.
+      merged.nameTranslations = translations;
       if (isDefault === true) merged.isDefault = true;
       return manager.save(Warehouse, merged);
     });
@@ -201,9 +207,17 @@ export class SupplyChainService {
     return landedCost;
   }
 
-  createLandedCost(dto: CreateLandedCostDto, organizationId: string): Promise<LandedCost> {
+  async createLandedCost(dto: CreateLandedCostDto, organizationId: string): Promise<LandedCost> {
+    await this.assertGlAccount(dto.glAccountId, organizationId);
     const landedCost = this.landedCostRepository.create({ ...dto, organizationId });
     return this.landedCostRepository.save(landedCost);
+  }
+
+  /** The GL account a scheme posts to must be this organization's (audit 2026-10-31, SCM-02). */
+  private assertGlAccount(glAccountId: string | null | undefined, organizationId: string): Promise<void> {
+    return assertTenantOwns(this.landedCostRepository.manager, 'accounts', glAccountId, organizationId, {
+      field: 'glAccountId',
+    });
   }
 
   async updateLandedCost(
@@ -212,6 +226,7 @@ export class SupplyChainService {
     organizationId: string,
   ): Promise<LandedCost> {
     const landedCost = await this.findOneLandedCost(id, organizationId);
+    if (dto.glAccountId !== undefined) await this.assertGlAccount(dto.glAccountId, organizationId);
     return this.landedCostRepository.save(
       this.landedCostRepository.merge(landedCost, dto),
     );

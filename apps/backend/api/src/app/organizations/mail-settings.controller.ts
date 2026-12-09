@@ -9,6 +9,7 @@ import { MailService } from '../mail/mail.service';
 import { BadRequestError } from '../i18n/localized.exception';
 import { UserProfilePort } from '../users/ports/user-profile.port';
 import { OrgSettingsService } from './services/org-settings.service';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /** An empty string or null clears a value back to its default. */
 const present = (_: unknown, value: unknown) => value !== null && value !== undefined && value !== '';
@@ -43,6 +44,7 @@ export class UpdateMailSettingsDto {
  * platform's authenticated domain carries the message; the company decides the name the
  * recipient sees, where replies go, and whether it keeps a copy.
  */
+@InModule('identidad')
 @Controller('organizations/mail-settings')
 export class MailSettingsController {
   constructor(

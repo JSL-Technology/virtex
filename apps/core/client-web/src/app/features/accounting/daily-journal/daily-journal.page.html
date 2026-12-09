@@ -10,6 +10,7 @@
   [empty]="isEmpty()"
   (reload)="load()"
 >
+  <vx-books-view-toggle listActions />
   <button listActions class="primary-button" type="button"
     [disabled]="isEmpty() || exports.exporting() === 'journal_entry_lines'"
     [title]="exportHint() | translate"
@@ -20,12 +21,11 @@
 
   <div listFilters class="journal-filters">
     <vx-date-range
-      [from]="from()"
-      [to]="to()"
+      [(from)]="from"
+      [(to)]="to"
       fromLabelKey="reports.common.from"
       toLabelKey="reports.common.to"
-      (fromChange)="setRange($event, to())"
-      (toChange)="setRange(from(), $event)"
+      (rangeChange)="onRangeChange($event)"
     />
     <label class="journal-filter">
       <span>{{ 'accounting.daily_journal.status' | translate }}</span>
@@ -86,7 +86,7 @@
               }
               <td class="account-cell">{{ accountLabel(line.accountId) }}</td>
               @if (isFirst) {
-                <td [attr.rowspan]="entry.lines.length">{{ entry.description }}</td>
+                <td [attr.rowspan]="entry.lines.length">{{ entry.description | vxNarrative: entry.descriptionKey : entry.descriptionParams }}</td>
               }
               <td class="text-right amount-cell">{{ line.debit | vxMoney: entry.currencyCode }}</td>
               <td class="text-right amount-cell">{{ line.credit | vxMoney: entry.currencyCode }}</td>

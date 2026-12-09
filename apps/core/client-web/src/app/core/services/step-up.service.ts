@@ -37,6 +37,7 @@ export enum StepUpScope {
   MANAGE_COMPENSATION = 'manage_compensation',
   MOVE_FUNDS = 'move_funds',
   MANAGE_BANK_ACCOUNTS = 'manage_bank_accounts',
+  MANAGE_FISCAL_CREDENTIALS = 'manage_fiscal_credentials',
 }
 
 /**
@@ -63,6 +64,7 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.REBUILD_ANALYTICAL_VIEW,
   StepUpScope.MOVE_FUNDS,
   StepUpScope.MANAGE_BANK_ACCOUNTS,
+  StepUpScope.MANAGE_FISCAL_CREDENTIALS,
 ]);
 
 /**
@@ -111,9 +113,6 @@ interface StepUpChallenge {
   ssoStartPath?: string;
   idpName?: string;
 }
-
-/** Marker left behind before leaving for the identity provider, read on the way back. */
-const RESUME_KEY = 'step_up_pending_scope';
 
 @Injectable({
   providedIn: 'root',
@@ -266,14 +265,10 @@ export class StepUpService {
           };
 
           // Federated identity: the credential lives at the provider, so confirming means going
-          // there. The current page is remembered so the server can put the user back on it.
+          // there. The current page travels with the request so the server can put the user back
+          // on it, and the server marks the return (`step_up=ok|failed`), which is all the
+          // application reads on the way back. Nothing about the step-up is kept in the browser.
           instance.federate.pipe(take(1)).subscribe(() => {
-            try {
-              sessionStorage.setItem(RESUME_KEY, scope);
-            } catch {
-              // Private browsing or blocked storage. The redirect still works; only the
-              // "verification complete" message on the way back is lost.
-            }
             const start = challenge.ssoStartPath ?? '/auth/step-up/sso';
             const base = `${environment.apiUrl}${start}`;
             const returnTo = this.currentPath();
@@ -366,19 +361,5 @@ export class StepUpService {
   /** The path the user is on, for the server to return them to. */
   protected currentPath(): string {
     return `${window.location.pathname}${window.location.search}`;
-  }
-
-  /**
-   * The scope the user left to verify at their identity provider, if they are coming back from
-   * one. Consumed on read, so the notice appears once.
-   */
-  consumePendingScope(): StepUpScope | null {
-    try {
-      const scope = sessionStorage.getItem(RESUME_KEY);
-      if (scope) sessionStorage.removeItem(RESUME_KEY);
-      return (scope as StepUpScope) ?? null;
-    } catch {
-      return null;
-    }
   }
 }

@@ -24,12 +24,13 @@ import { AuthModule } from '../auth/auth.module';
 import { InventoryPostingService } from './inventory-posting.service';
 import { StockLedgerService } from './stock-ledger.service';
 import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
-import { VendorBillInventoryHandler } from './handlers/vendor-bill-inventory.handler';
 import { GoodsReceiptPort } from './contracts/goods-receipt.contract';
 import { ProductImage } from './entities/product-image.entity';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
 import { ProductImagesService } from './product-images.service';
+import { ProductPicturesPort } from './contracts/product-pictures.contract';
 import { ProductCatalogPort } from './contracts/product-catalog.contract';
+import { ProductsSearchSource } from './products-search.source';
 
 @Module({
   imports: [
@@ -52,7 +53,9 @@ import { ProductCatalogPort } from './contracts/product-catalog.contract';
   ],
   // The stock controller first: its literal paths must win over the catalogue's `inventory/:id`.
   controllers: [StockController, InventoryController, ProductCategoriesController],
-  providers: [ProductsDuplicatesSource, InventoryCopilotTools, 
+  providers: [
+    // Makes this module searchable without the search knowing it (contracts/search).
+    ProductsSearchSource,ProductsDuplicatesSource, InventoryCopilotTools, 
     InventoryService,
     ProductsDataTransferProvider,
     InventoryPostingService,
@@ -61,13 +64,14 @@ import { ProductCatalogPort } from './contracts/product-catalog.contract';
     InventoryAdjustmentsService,
     StockTransfersService,
     ProductCategoriesService,
-    VendorBillInventoryHandler,
     // Purchasing brings goods into stock through the port, not through the service.
     { provide: GoodsReceiptPort, useExisting: InventoryService },
     ProductImagesService,
     // Photo-assisted entry asks the catalogue through the port, not through the service.
     { provide: ProductCatalogPort, useExisting: ProductImagesService },
+    // What a product shows as its picture: the till and every product read ask the same place.
+    { provide: ProductPicturesPort, useExisting: ProductImagesService },
   ],
-  exports: [InventoryService, ProductCategoriesService, GoodsReceiptPort, StockLedgerService, ProductCatalogPort],
+  exports: [InventoryService, ProductCategoriesService, GoodsReceiptPort, StockLedgerService, ProductCatalogPort, ProductPicturesPort],
 })
 export class InventoryModule {}

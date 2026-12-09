@@ -79,8 +79,16 @@ export class CreateProductDto {
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   reorderLevel?: number;
 
+  /**
+   * An address the product's picture already has — typed in, or found in a barcode database. An
+   * https address: a page shows it as an image, and anything else would load over plain http or
+   * not be a picture at all. An uploaded photo is not given here: it is `imageIds`, and it is
+   * linked on every read.
+   */
   @IsString()
   @IsOptional()
+  @MaxLength(2048, { message: 'validation.constraints.max_length|{"max":2048}' })
+  @Matches(/^https:\/\/[^\s]+$/, { message: 'validation.https_url_required' })
   imageUrl?: string;
 
   @IsEnum(ProductStatus)
@@ -111,6 +119,21 @@ export class CreateProductDto {
   @Max(1, { message: 'validation.product.tax_rate_is_a_fraction' })
   @IsOptional()
   taxRate?: number;
+
+  /**
+   * Ad-valorem excise (ISC) as a fraction. The entity had it and the list duplicated it, but the DTO
+   * did not: «Duplicar» sent it and was refused by the whitelist.
+   */
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @Max(1, { message: 'validation.product.tax_rate_is_a_fraction' })
+  @IsOptional()
+  exciseRate?: number;
+
+  /** A FIXED tax of the tenant's catalogue charged per unit (FAC-TX-01); `null` removes it. */
+  @IsUUID('4', { message: 'validation.constraints.is_uuid' })
+  @IsOptional()
+  exciseTaxId?: string | null;
 
   /** The code on the packaging. Digits, letters and dashes: what a scanner reads, nothing else. */
   @IsString()

@@ -11,6 +11,7 @@ import { PaymentBatch } from './entities/payment-batch.entity';
 import { VendorPaymentsService } from './vendor-payments.service';
 import { VendorPaymentQueryDto } from './dto/vendor-payment-query.dto';
 import { VoidVendorPaymentDto } from './dto/void-vendor-payment.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Payments made to suppliers. Making one is `POST /accounts-payable/payments`; these are the list,
@@ -18,6 +19,7 @@ import { VoidVendorPaymentDto } from './dto/void-vendor-payment.dto';
  */
 @ApiTags('Accounts Payable')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('vendor-payments')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(PaymentBatch)

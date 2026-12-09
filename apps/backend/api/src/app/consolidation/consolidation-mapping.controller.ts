@@ -8,7 +8,9 @@ import { User } from '../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('contabilidad')
 @Controller('consolidation/mapping')
 export class ConsolidationMappingController {
   constructor(private readonly mappingService: ConsolidationMappingService) {}
@@ -19,7 +21,7 @@ export class ConsolidationMappingController {
       @Param('subsidiaryId', UuidParamPipe) subsidiaryId: string,
       @CurrentUser() user: AuthenticatedUser
   ) {
-    return this.mappingService.getMapForSubsidiary(user.organizationId, subsidiaryId);
+    return this.mappingService.getMapForSubsidiary(user.organizationId, subsidiaryId, user);
   }
 
   @HasPermission(PERMISSIONS.FINANCIALS_CONSOLIDATE)
@@ -28,6 +30,6 @@ export class ConsolidationMappingController {
     @Body() dto: CreateConsolidationMapDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.mappingService.createOrUpdateMap(user.organizationId, dto);
+    return this.mappingService.createOrUpdateMap(user.organizationId, dto, user);
   }
 }

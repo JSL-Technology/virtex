@@ -21,6 +21,7 @@ import {
   CreateTaxJurisdictionDto,
   UpdateTaxJurisdictionDto,
 } from '../dto/tax-jurisdiction.dto';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /**
  * Where the tenant is registered to collect sales tax, and at what rate.
@@ -32,6 +33,7 @@ import {
  */
 @ApiTags('Localization — Tax jurisdictions')
 @ApiBearerAuth()
+@InModule('configuracion')
 @Controller('localization/tax-jurisdictions')
 export class TaxJurisdictionsController {
   constructor(private readonly jurisdictions: TaxJurisdictionsService) {}

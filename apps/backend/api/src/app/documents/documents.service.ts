@@ -13,7 +13,8 @@ import {
   RenameDocumentDto,
   UpdateDocumentDto,
 } from './dto/documents.dto';
-import { StorageService, StoredFileStream, UploadableFile } from '../storage/storage.service';
+import { StorageService, StoredFileStream } from '../storage/storage.service';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 
@@ -139,7 +140,7 @@ export class DocumentsService {
    * the object is deleted again rather than left orphaned.
    */
   async upload(
-    file: UploadableFile,
+    file: InspectedFile<'document'>,
     options: {
       parentId?: string;
       templateType?: DocumentTemplateType;
@@ -161,7 +162,7 @@ export class DocumentsService {
     await this.assertNameFree(organizationId, parentId, name);
 
     // Per tenant, so one tenant's objects are never in another's prefix.
-    const stored = await this.storage.upload(file, `documents/${organizationId}`);
+    const stored = await this.storage.upload(file, organizationId);
 
     try {
       return await this.nodes.save(

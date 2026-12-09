@@ -1,4 +1,9 @@
 {
+  "ledger.account_label": {
+    "es": "{{code}} — {{name}}",
+    "en": "{{code}} — {{name}}",
+    "pt": "{{code}} — {{name}}"
+  },
   "ledger.adjustment.audit": {
     "es": "Ajuste de auditoría: {{description}}",
     "en": "Audit adjustment: {{description}}",
@@ -38,6 +43,26 @@
     "es": "Transferencia a la cuenta relacionada {{account}}",
     "en": "Transfer to related account {{account}}",
     "pt": "Transferência para a conta relacionada {{account}}"
+  },
+  "ledger.adjustment_type.accrual": {
+    "es": "devengo",
+    "en": "accrual",
+    "pt": "competência"
+  },
+  "ledger.adjustment_type.deferral": {
+    "es": "diferimiento",
+    "en": "deferral",
+    "pt": "diferimento"
+  },
+  "ledger.adjustment_type.general": {
+    "es": "general",
+    "en": "general",
+    "pt": "geral"
+  },
+  "ledger.adjustment_type.provision": {
+    "es": "provisión",
+    "en": "provision",
+    "pt": "provisão"
   },
   "ledger.collection.advance_applied": {
     "es": "Aplicación de anticipo de cliente",
@@ -114,10 +139,65 @@
     "en": "Depreciation {{month}} — {{asset}}",
     "pt": "Depreciação {{month}} — {{asset}}"
   },
+  "ledger.depreciation.surplus_realized": {
+    "es": "Superávit por revaluación realizado {{month}} — {{asset}}",
+    "en": "Revaluation surplus realized {{month}} — {{asset}}",
+    "pt": "Reserva de reavaliação realizada {{month}} — {{asset}}"
+  },
+  "ledger.depreciation.surplus_retained": {
+    "es": "Superávit realizado a ganancias acumuladas {{month}} — {{asset}}",
+    "en": "Realized surplus to retained earnings {{month}} — {{asset}}",
+    "pt": "Reserva realizada para lucros acumulados {{month}} — {{asset}}"
+  },
   "ledger.fixed_asset.accumulated_reversal": {
     "es": "Baja de depreciación acumulada — {{asset}}",
     "en": "Accumulated depreciation written back — {{asset}}",
     "pt": "Baixa da depreciação acumulada — {{asset}}"
+  },
+  "ledger.fixed_asset.acquisition_accumulated": {
+    "es": "Depreciación acumulada inicial de {{asset}}",
+    "en": "Opening accumulated depreciation of {{asset}}",
+    "pt": "Depreciação acumulada inicial de {{asset}}"
+  },
+  "ledger.fixed_asset.acquisition_cost": {
+    "es": "Costo de {{asset}}",
+    "en": "Cost of {{asset}}",
+    "pt": "Custo de {{asset}}"
+  },
+  "ledger.fixed_asset.acquisition_entry": {
+    "es": "Alta de activo fijo: {{asset}}",
+    "en": "Fixed-asset acquisition: {{asset}}",
+    "pt": "Entrada de ativo imobilizado: {{asset}}"
+  },
+  "ledger.fixed_asset.acquisition_offset": {
+    "es": "Contrapartida del alta de {{asset}}",
+    "en": "Offset of the acquisition of {{asset}}",
+    "pt": "Contrapartida da entrada de {{asset}}"
+  },
+  "ledger.fixed_asset.addition_cost": {
+    "es": "Costo añadido a {{asset}}",
+    "en": "Cost added to {{asset}}",
+    "pt": "Custo adicionado a {{asset}}"
+  },
+  "ledger.fixed_asset.addition_entry": {
+    "es": "Mejora de activo fijo: {{asset}}. Motivo: {{reason}}",
+    "en": "Fixed-asset addition: {{asset}}. Reason: {{reason}}",
+    "pt": "Melhoria de ativo imobilizado: {{asset}}. Motivo: {{reason}}"
+  },
+  "ledger.fixed_asset.addition_offset": {
+    "es": "Contrapartida de la mejora de {{asset}}",
+    "en": "Offset of the addition to {{asset}}",
+    "pt": "Contrapartida da melhoria de {{asset}}"
+  },
+  "ledger.fixed_asset.capitalization_deleted": {
+    "es": "{{asset}} eliminado del registro de activos",
+    "en": "{{asset}} deleted from the asset register",
+    "pt": "{{asset}} excluído do registro de ativos"
+  },
+  "ledger.fixed_asset.capitalization_replaced": {
+    "es": "capitalización de {{asset}} corregida",
+    "en": "capitalization of {{asset}} corrected",
+    "pt": "capitalização de {{asset}} corrigida"
   },
   "ledger.fixed_asset.cost_reversal": {
     "es": "Baja de activo fijo: {{asset}}",
@@ -129,20 +209,155 @@
     "en": "Asset disposal: {{asset}}. Reason: {{reason}}",
     "pt": "Baixa de ativo: {{asset}}. Motivo: {{reason}}"
   },
+  "ledger.fixed_asset.event_voided": {
+    "es": "Anulación de un evento de {{asset}}: {{reason}}",
+    "en": "Void of an event of {{asset}}: {{reason}}",
+    "pt": "Anulação de um evento de {{asset}}: {{reason}}"
+  },
   "ledger.fixed_asset.gain": {
     "es": "Ganancia en venta de activo: {{asset}}",
     "en": "Gain on asset disposal: {{asset}}",
     "pt": "Ganho na venda de ativo: {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_accumulated": {
+    "es": "Deterioro acumulado de {{asset}}",
+    "en": "Accumulated impairment of {{asset}}",
+    "pt": "Perda acumulada de {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_entry": {
+    "es": "Deterioro de activo fijo: {{asset}}. Motivo: {{reason}}",
+    "en": "Fixed-asset impairment: {{asset}}. Reason: {{reason}}",
+    "pt": "Perda por redução ao valor recuperável: {{asset}}. Motivo: {{reason}}"
+  },
+  "ledger.fixed_asset.impairment_loss": {
+    "es": "Pérdida por deterioro de {{asset}}",
+    "en": "Impairment loss on {{asset}}",
+    "pt": "Perda por redução de {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_reversal_accumulated": {
+    "es": "Deterioro revertido de {{asset}}",
+    "en": "Impairment reversed on {{asset}}",
+    "pt": "Perda revertida de {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_reversal_entry": {
+    "es": "Reversión del deterioro de activo fijo: {{asset}}. Motivo: {{reason}}",
+    "en": "Reversal of fixed-asset impairment: {{asset}}. Reason: {{reason}}",
+    "pt": "Reversão da perda por redução: {{asset}}. Motivo: {{reason}}"
+  },
+  "ledger.fixed_asset.impairment_reversal_gain": {
+    "es": "Ingreso por reversión del deterioro de {{asset}}",
+    "en": "Income from the impairment reversal on {{asset}}",
+    "pt": "Receita pela reversão da perda de {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_reversal_on_disposal": {
+    "es": "Baja del deterioro acumulado — {{asset}}",
+    "en": "Accumulated impairment written back — {{asset}}",
+    "pt": "Baixa da perda acumulada — {{asset}}"
+  },
+  "ledger.fixed_asset.impairment_reversal_surplus": {
+    "es": "Reversión del deterioro de {{asset}} a su superávit por revaluación",
+    "en": "Impairment reversal of {{asset}} to its revaluation surplus",
+    "pt": "Reversão da perda de {{asset}} para sua reserva de reavaliação"
+  },
+  "ledger.fixed_asset.impairment_surplus": {
+    "es": "Deterioro de {{asset}} contra su superávit por revaluación",
+    "en": "Impairment of {{asset}} against its revaluation surplus",
+    "pt": "Perda de {{asset}} contra sua reserva de reavaliação"
   },
   "ledger.fixed_asset.loss": {
     "es": "Pérdida en venta de activo: {{asset}}",
     "en": "Loss on asset disposal: {{asset}}",
     "pt": "Perda na venda de ativo: {{asset}}"
   },
+  "ledger.fixed_asset.partial_accumulated": {
+    "es": "Depreciación acumulada de la parte de {{asset}}",
+    "en": "Accumulated depreciation of the part of {{asset}}",
+    "pt": "Depreciação acumulada da parte de {{asset}}"
+  },
+  "ledger.fixed_asset.partial_cost": {
+    "es": "Costo de la parte dada de baja de {{asset}}",
+    "en": "Cost of the part of {{asset}} disposed of",
+    "pt": "Custo da parte baixada de {{asset}}"
+  },
+  "ledger.fixed_asset.partial_disposal_entry": {
+    "es": "Baja parcial de activo: {{asset}}. Motivo: {{reason}}",
+    "en": "Partial disposal of an asset: {{asset}}. Reason: {{reason}}",
+    "pt": "Baixa parcial de ativo: {{asset}}. Motivo: {{reason}}"
+  },
+  "ledger.fixed_asset.partial_gain": {
+    "es": "Ganancia en la baja parcial de {{asset}}",
+    "en": "Gain on the partial disposal of {{asset}}",
+    "pt": "Ganho na baixa parcial de {{asset}}"
+  },
+  "ledger.fixed_asset.partial_impairment": {
+    "es": "Deterioro acumulado de la parte de {{asset}}",
+    "en": "Accumulated impairment of the part of {{asset}}",
+    "pt": "Perda acumulada da parte de {{asset}}"
+  },
+  "ledger.fixed_asset.partial_loss": {
+    "es": "Pérdida en la baja parcial de {{asset}}",
+    "en": "Loss on the partial disposal of {{asset}}",
+    "pt": "Perda na baixa parcial de {{asset}}"
+  },
+  "ledger.fixed_asset.partial_proceeds": {
+    "es": "Venta de una parte de {{asset}}",
+    "en": "Proceeds from a part of {{asset}}",
+    "pt": "Venda de uma parte de {{asset}}"
+  },
+  "ledger.fixed_asset.revaluation_accumulated": {
+    "es": "Depreciación acumulada de {{asset}} eliminada en la revaluación",
+    "en": "Accumulated depreciation of {{asset}} eliminated on revaluation",
+    "pt": "Depreciação acumulada de {{asset}} eliminada na reavaliação"
+  },
+  "ledger.fixed_asset.revaluation_cost_in": {
+    "es": "Valor revaluado de {{asset}}",
+    "en": "Revalued amount of {{asset}}",
+    "pt": "Valor reavaliado de {{asset}}"
+  },
+  "ledger.fixed_asset.revaluation_cost_out": {
+    "es": "Importe bruto anterior de {{asset}}",
+    "en": "Previous gross amount of {{asset}}",
+    "pt": "Valor bruto anterior de {{asset}}"
+  },
+  "ledger.fixed_asset.revaluation_entry": {
+    "es": "Revaluación de activo fijo: {{asset}}. Motivo: {{reason}}",
+    "en": "Fixed-asset revaluation: {{asset}}. Reason: {{reason}}",
+    "pt": "Reavaliação de ativo imobilizado: {{asset}}. Motivo: {{reason}}"
+  },
+  "ledger.fixed_asset.revaluation_gain": {
+    "es": "Reversión en resultados de disminuciones anteriores de {{asset}}",
+    "en": "Reversal in profit or loss of earlier decreases of {{asset}}",
+    "pt": "Reversão no resultado de reduções anteriores de {{asset}}"
+  },
+  "ledger.fixed_asset.revaluation_impairment": {
+    "es": "Deterioro acumulado de {{asset}} eliminado en la revaluación",
+    "en": "Accumulated impairment of {{asset}} eliminated on revaluation",
+    "pt": "Perda acumulada de {{asset}} eliminada na reavaliação"
+  },
+  "ledger.fixed_asset.revaluation_loss": {
+    "es": "Disminución por revaluación de {{asset}} en resultados",
+    "en": "Revaluation decrease of {{asset}} in profit or loss",
+    "pt": "Redução por reavaliação de {{asset}} no resultado"
+  },
+  "ledger.fixed_asset.revaluation_surplus": {
+    "es": "Superávit por revaluación de {{asset}}",
+    "en": "Revaluation surplus of {{asset}}",
+    "pt": "Reserva de reavaliação de {{asset}}"
+  },
   "ledger.fixed_asset.sale_proceeds": {
     "es": "Venta de activo: {{asset}}",
     "en": "Proceeds from asset sale: {{asset}}",
     "pt": "Venda de ativo: {{asset}}"
+  },
+  "ledger.fixed_asset.surplus_realized_on_disposal": {
+    "es": "Superávit por revaluación realizado en la baja — {{asset}}",
+    "en": "Revaluation surplus realized on disposal — {{asset}}",
+    "pt": "Reserva de reavaliação realizada na baixa — {{asset}}"
+  },
+  "ledger.fixed_asset.surplus_retained_on_disposal": {
+    "es": "Superávit realizado a ganancias acumuladas en la baja — {{asset}}",
+    "en": "Realized surplus to retained earnings on disposal — {{asset}}",
+    "pt": "Reserva realizada para lucros acumulados na baixa — {{asset}}"
   },
   "ledger.inflation.counterpart": {
     "es": "Contrapartida ajuste por inflación {{period}}",
@@ -209,6 +424,16 @@
     "en": "Decrease on adjustment — {{product}}",
     "pt": "Saída por ajuste — {{product}}"
   },
+  "ledger.inventory.adjustment_revaluation_down": {
+    "es": "Revaluación de costo de inventario (baja)",
+    "en": "Inventory cost revaluation (decrease)",
+    "pt": "Reavaliação de custo de estoque (baixa)"
+  },
+  "ledger.inventory.adjustment_revaluation_up": {
+    "es": "Revaluación de costo de inventario (alza)",
+    "en": "Inventory cost revaluation (increase)",
+    "pt": "Reavaliação de custo de estoque (alta)"
+  },
   "ledger.inventory.adjustment_shortfall": {
     "es": "Faltante en ajuste de inventario",
     "en": "Shortfall found on stock adjustment",
@@ -259,11 +484,6 @@
     "en": "Opening balance",
     "pt": "Saldo inicial"
   },
-  "ledger.payroll.afp_payable": {
-    "es": "AFP por pagar (TSS)",
-    "en": "AFP payable (TSS)",
-    "pt": "AFP a pagar (TSS)"
-  },
   "ledger.payroll.bank_back": {
     "es": "Reingreso a banco por ajuste",
     "en": "Bank credit on payroll adjustment",
@@ -284,15 +504,15 @@
     "en": "Employer's contributions and benefits",
     "pt": "Contribuições patronais e benefícios"
   },
-  "ledger.payroll.infotep_payable": {
-    "es": "SRL/INFOTEP por pagar",
-    "en": "SRL/INFOTEP payable",
-    "pt": "SRL/INFOTEP a pagar"
+  "ledger.payroll.health_payable": {
+    "es": "Aportes de salud por pagar",
+    "en": "Health contributions payable",
+    "pt": "Contribuições de saúde a pagar"
   },
   "ledger.payroll.isr_payable": {
-    "es": "ISR retenido por pagar (DGII)",
-    "en": "ISR withheld, payable (DGII)",
-    "pt": "ISR retido a pagar (DGII)"
+    "es": "Impuesto sobre la renta retenido por pagar",
+    "en": "Income tax withheld, payable",
+    "pt": "Imposto de renda retido a pagar"
   },
   "ledger.payroll.net_adjusted": {
     "es": "Ajuste de pago de nómina",
@@ -309,6 +529,11 @@
     "en": "Net wages payable",
     "pt": "Vencimentos a pagar (líquido)"
   },
+  "ledger.payroll.other_contributions_payable": {
+    "es": "Otros aportes laborales por pagar",
+    "en": "Other payroll contributions payable",
+    "pt": "Outras contribuições trabalhistas a pagar"
+  },
   "ledger.payroll.other_deductions": {
     "es": "Otras deducciones por pagar",
     "en": "Other deductions payable",
@@ -319,6 +544,11 @@
     "en": "Payroll payment {{run}}",
     "pt": "Pagamento da folha {{run}}"
   },
+  "ledger.payroll.pension_payable": {
+    "es": "Aportes de pensión por pagar",
+    "en": "Pension contributions payable",
+    "pt": "Contribuições de previdência a pagar"
+  },
   "ledger.payroll.run": {
     "es": "Nómina {{run}}",
     "en": "Payroll {{run}}",
@@ -328,11 +558,6 @@
     "es": "Gasto de sueldos y salarios",
     "en": "Wages and salaries expense",
     "pt": "Gasto com vencimentos e salários"
-  },
-  "ledger.payroll.sfs_payable": {
-    "es": "SFS por pagar (TSS)",
-    "en": "SFS payable (TSS)",
-    "pt": "SFS a pagar (TSS)"
   },
   "ledger.pos.cash_in": {
     "es": "Efectivo cobrado en caja",
@@ -409,10 +634,20 @@
     "en": "Depreciation journal",
     "pt": "Diário de depreciação"
   },
+  "ledger.provisioning.journals.fixed_assets": {
+    "es": "Diario de activos fijos",
+    "en": "Fixed assets journal",
+    "pt": "Diário de ativo imobilizado"
+  },
   "ledger.provisioning.journals.general": {
     "es": "Diario general",
     "en": "General journal",
     "pt": "Diário geral"
+  },
+  "ledger.provisioning.journals.inflation_adjustment": {
+    "es": "Diario de ajuste por inflación",
+    "en": "Inflation adjustment journal",
+    "pt": "Diário de correção monetária"
   },
   "ledger.provisioning.journals.payments": {
     "es": "Diario de pagos",
@@ -654,6 +889,11 @@
     "en": "Reversal of {{number}}. Reason: {{reason}}",
     "pt": "Estorno de {{number}}. Motivo: {{reason}}"
   },
+  "ledger.reversal.line": {
+    "es": "Reversión: {{line}}",
+    "en": "Reversal: {{line}}",
+    "pt": "Estorno: {{line}}"
+  },
   "ledger.reversal.line_prefix": {
     "es": "Reversión: ",
     "en": "Reversal: ",
@@ -663,6 +903,11 @@
     "es": "Diferencia de redondeo por conversión de moneda",
     "en": "Rounding difference on currency conversion",
     "pt": "Diferença de arredondamento na conversão de moeda"
+  },
+  "ledger.sales.cancellation": {
+    "es": "Anulación de la factura {{number}}{{fiscal}} — {{customer}}",
+    "en": "Cancellation of invoice {{number}}{{fiscal}} — {{customer}}",
+    "pt": "Anulação da fatura {{number}}{{fiscal}} — {{customer}}"
   },
   "ledger.sales.cost_of": {
     "es": "Costo de {{document}}",
@@ -734,14 +979,9 @@
     "en": "Tax withheld from the supplier",
     "pt": "Retenções efetuadas ao fornecedor"
   },
-  "ledger.inventory.adjustment_revaluation_up": {
-    "es": "Revaluación de costo de inventario (alza)",
-    "en": "Inventory cost revaluation (increase)",
-    "pt": "Reavaliação de custo de estoque (alta)"
-  },
-  "ledger.inventory.adjustment_revaluation_down": {
-    "es": "Revaluación de costo de inventario (baja)",
-    "en": "Inventory cost revaluation (decrease)",
-    "pt": "Reavaliação de custo de estoque (baixa)"
+  "ledger.with_note": {
+    "es": "{{narrative}} — {{note}}",
+    "en": "{{narrative}} — {{note}}",
+    "pt": "{{narrative}} — {{note}}"
   }
 }

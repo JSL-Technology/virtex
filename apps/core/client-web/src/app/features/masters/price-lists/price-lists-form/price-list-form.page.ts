@@ -11,15 +11,15 @@ import { PriceListItem, PriceListStatus } from '../../../../core/models/price-li
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
-import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
-import { VxDateFieldComponent, dateOrder } from '../../../../shared/components/date';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
-import { TranslateModule, LocaleStore, VxCurrencyNamePipe, VxNumberInputDirective, tenantToday } from '@virteex/shared/ui-i18n';
+import { TranslateModule, LocaleStore, VxCurrencyNamePipe, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { CurrenciesService, Currency } from '../../../../core/api/currencies.service';
 
 @Component({
   selector: 'app-price-list-form-page',
-  imports: [VxNumberInputDirective, ReactiveFormsModule, LucideAngularModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT, VxDateFieldComponent, VxCurrencyNamePipe],
+  imports: [VxNumberInputDirective, ReactiveFormsModule, LucideAngularModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, VxCurrencyNamePipe],
   templateUrl: './price-list-form.page.html',
   styleUrls: ['./price-list-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,6 +55,8 @@ export class PriceListFormPage implements OnInit {
 
   protected readonly PlusIcon = Plus;
   protected readonly TrashIcon = Trash2;
+  /** A list is priced for a coming month, quarter or year. */
+  protected readonly validityPresets = VALIDITY_PRESETS;
 
   readonly problems = signal<DraftProblem[]>([]);
 
@@ -113,6 +115,7 @@ export class PriceListFormPage implements OnInit {
       validFrom: [today, Validators.required],
       validTo: [today, Validators.required],
       status: [PriceListStatus.DRAFT, Validators.required],
+      isDefault: [false],
       items: this.fb.array([], [Validators.required, Validators.minLength(1)]),
     },
       {
@@ -137,7 +140,7 @@ export class PriceListFormPage implements OnInit {
         
         this.lines.clear();
         priceList.items.forEach((item: PriceListItem) => {
-            this.lines.push(this.createLine(item.productId, item.price));
+            this.lines.push(this.createLine(item.productId, Number(item.price), Number(item.minQuantity ?? 1)));
         });
 
         this.isLoading.set(false);
@@ -153,10 +156,12 @@ export class PriceListFormPage implements OnInit {
     return this.priceListForm.get('items') as FormArray;
   }
 
-  createLine(productId = '', price = 0): FormGroup {
+  createLine(productId = '', price = 0, minQuantity = 1): FormGroup {
     return this.fb.group({
       productId: [productId, Validators.required],
-      price: [price, [Validators.required, Validators.min(0.01)]],
+      // From quantity: the same product may appear several times, one price per break.
+      minQuantity: [minQuantity, [Validators.required, Validators.min(0.0001)]],
+      price: [price, [Validators.required, Validators.min(0)]],
     });
   }
 
@@ -188,6 +193,7 @@ export class PriceListFormPage implements OnInit {
           validTo: 'masters.price_lists_form.valid_until',
           items: 'masters.price_lists_form.price_list_items',
           productId: 'masters.price_lists_form.product',
+          minQuantity: 'masters.price_lists_form.min_quantity',
           price: 'masters.price_lists_form.price',
         }),
       );

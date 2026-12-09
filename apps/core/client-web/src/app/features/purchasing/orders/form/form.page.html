@@ -56,7 +56,7 @@
             [search]="searchSuppliers"
             [resolveWith]="resolveSupplier"
             [displayWith]="supplierName"
-            [valueWith]="supplierId"
+            [valueWith]="supplierIdOf"
             [describeWith]="supplierTaxId"
             [required]="true"
           />
@@ -201,6 +201,11 @@
         @if (canBill()) {
           <button class="secondary-button" type="button" [disabled]="saving()" (click)="createBill()">
             {{ 'purchasing.orders.form.create_bill' | translate }}
+          </button>
+        }
+        @if (canClose()) {
+          <button class="secondary-button" type="button" [disabled]="saving()" (click)="closeOrder()">
+            {{ 'purchasing.orders.form.close_order' | translate }}
           </button>
         }
         @if (canCancel()) {

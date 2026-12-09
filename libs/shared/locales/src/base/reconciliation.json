@@ -213,10 +213,5 @@
     "es": "Ese movimiento ya está conciliado o apartado.",
     "en": "That bank line is already matched or set aside.",
     "pt": "Esse movimento já está conciliado ou posto de lado."
-  },
-  "reconciliation.uploaded_file_empty_could_not_read": {
-    "es": "El archivo subido está vacío o no se pudo leer.",
-    "en": "The uploaded file is empty, or could not be read.",
-    "pt": "O arquivo enviado está vazio ou não pôde ser lido."
   }
 }

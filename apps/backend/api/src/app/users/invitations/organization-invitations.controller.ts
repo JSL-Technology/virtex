@@ -7,7 +7,9 @@ import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.
 import { AuthenticatedUser } from '../../security/principal';
 import { PERMISSIONS } from '../../shared/permissions';
 import { AllowInactiveSubscription } from '../../saas/decorators/allow-inactive-subscription.decorator';
+import { AllowUnavailableCompany } from '../../shared/tenancy/allow-unavailable-company.decorator';
 import { OrganizationInvitationsService } from './organization-invitations.service';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /**
  * Invitations to an existing account.
@@ -21,12 +23,14 @@ import { OrganizationInvitationsService } from './organization-invitations.servi
  *    inviting in the first place.
  */
 @ApiTags('Users')
+@InModule('identidad')
 @Controller('invitations')
 export class OrganizationInvitationsController {
   constructor(private readonly invitations: OrganizationInvitationsService) {}
 
   @Get('received')
   @AllowInactiveSubscription()
+  @AllowUnavailableCompany('An invitation is answered by the person, about their own account; the company they happen to be in has no part in it.')
   @AuthenticatedOnly(
     'The caller\'s own pending invitations, matched to their user id. Answering an invitation is\n' +
     'a decision about one\'s own account, not an act inside the tenant they happen to be in.',
@@ -39,6 +43,7 @@ export class OrganizationInvitationsController {
   @Post(':id/accept')
   @HttpCode(HttpStatus.OK)
   @AllowInactiveSubscription()
+  @AllowUnavailableCompany('An invitation is answered by the person, about their own account; the company they happen to be in has no part in it.')
   @AuthenticatedOnly(
     'Accepting joins the CALLER to the inviting tenant; the service refuses any invitation not\n' +
     'addressed to the caller\'s own id.',
@@ -52,6 +57,7 @@ export class OrganizationInvitationsController {
   @Post(':id/decline')
   @HttpCode(HttpStatus.OK)
   @AllowInactiveSubscription()
+  @AllowUnavailableCompany('An invitation is answered by the person, about their own account; the company they happen to be in has no part in it.')
   @AuthenticatedOnly(
     'Declining affects only the caller\'s own invitation; the service matches it to their id.',
   )

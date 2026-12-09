@@ -44,6 +44,12 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
     gap: var(--space-4);
+
+    //  Un período son dos fechas y necesita el ancho de dos columnas: va en su fila (el campo
+    //  mismo no pasa del ancho en que las dos se leen juntas). Con una sola columna es esa.
+    > vx-date-range {
+      grid-column: 1 / -1;
+    }
   }
 
   //  Dos columnas de secciones para los formularios largos —cliente, producto,

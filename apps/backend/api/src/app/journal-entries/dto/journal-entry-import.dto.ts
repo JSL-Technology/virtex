@@ -2,6 +2,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsUUID, IsNotEmpty, IsObject, ValidateNested, IsString, IsOptional, IsIn, Length } from 'class-validator';
 import { Type } from 'class-transformer';
+import { JsonFormField } from '../../common/transformers/json-form-field.transformer';
 
 export class CsvParsingOptionsDto {
   @IsString()
@@ -119,6 +120,8 @@ class ColumnMappingDto {
 }
 
 export class PreviewImportRequestDto {
+    /** Sent as JSON text beside the file in the multipart form, and parsed by this declaration. */
+    @JsonFormField(() => ColumnMappingDto)
     @IsObject()
     @ValidateNested()
     @Type(() => ColumnMappingDto)

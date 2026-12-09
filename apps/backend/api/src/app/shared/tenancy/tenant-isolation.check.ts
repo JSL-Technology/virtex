@@ -1,8 +1,9 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { isDevLikeEnvironment } from '../../config/environment';
-import { CLASSIFIED_TABLE_NAMES } from './tenant-table-classification';
+import { BASE_TABLES_SQL, BaseTableRow, coverageGaps } from './tenant-table-classification';
 
 /**
  * Comprueba al arrancar que el aislamiento por empresa RIGE de verdad, y se niega a servir si no.
@@ -47,7 +48,10 @@ import { CLASSIFIED_TABLE_NAMES } from './tenant-table-classification';
 export class TenantIsolationCheck implements OnApplicationBootstrap {
   private readonly logger = new Logger(TenantIsolationCheck.name);
 
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly config: ConfigService,
+  ) {}
 
   /**
    * Instaladas no es lo mismo que suficientes.
@@ -65,47 +69,42 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
    * para que no haya dos ideas distintas de qué cuenta como cubierto.
    */
   private async assertCoverage(user: string): Promise<void> {
-    const rows: Array<{ table_name: string }> = await this.dataSource.query(`
-      SELECT t.table_name
-        FROM information_schema.tables t
-       WHERE t.table_schema = 'public'
-         AND t.table_type = 'BASE TABLE'
-         AND NOT EXISTS (
-           SELECT 1 FROM pg_policies p
-            WHERE p.schemaname = 'public'
-              AND p.tablename = t.table_name
-              AND p.policyname = 'tenant_isolation'
-         )
-       ORDER BY 1
-    `);
+    // Every schema the application owns, not only `public`: the control plane lives in its own, and
+    // a table in a schema nobody declared is as uncovered as one nobody classified.
+    const rows: BaseTableRow[] = await this.dataSource.query(BASE_TABLES_SQL);
+    const { unclassified, undeclaredSchemas } = coverageGaps(rows);
 
-    const unclassified = rows
-      .map((row) => row.table_name)
-      .filter((table) => !CLASSIFIED_TABLE_NAMES.has(table));
+    if (!unclassified.length && !undeclaredSchemas.length) return;
 
-    if (!unclassified.length) return;
-
-    const detail =
-      `${unclassified.length} tabla(s) sin política de aislamiento y sin clasificar: ` +
-      `${unclassified.join(', ')}.`;
+    const detail = [
+      unclassified.length
+        ? `${unclassified.length} tabla(s) sin política de aislamiento y sin clasificar: ${unclassified.join(', ')}.`
+        : '',
+      undeclaredSchemas.length
+        ? `${undeclaredSchemas.length} tabla(s) en un esquema que la aplicación no declara: ${undeclaredSchemas.join(', ')}.`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     if (isDevLikeEnvironment()) {
       this.logger.warn(
-        { event: 'tenant_isolation_coverage_incomplete_dev', user, unclassified },
+        { event: 'tenant_isolation_coverage_incomplete_dev', user, unclassified, undeclaredSchemas },
         `${detail} Se tolera en desarrollo; en un despliegue el arranque se detiene.`,
       );
       return;
     }
 
     this.logger.error(
-      { event: 'tenant_isolation_coverage_incomplete', user, unclassified },
+      { event: 'tenant_isolation_coverage_incomplete', user, unclassified, undeclaredSchemas },
       `FATAL: ${detail}`,
     );
 
     throw new Error(
       `FATAL: tenant isolation does not cover the whole schema. ${detail} ` +
-        `Either the migrations have not all run, or the table is new: classify it in ` +
-        `shared/tenancy/tenant-table-classification.ts and give it a policy if it holds tenant data.`,
+        `Either the migrations have not all run, or the table or the schema is new: classify the ` +
+        `table in shared/tenancy/tenant-table-classification.ts (and declare its schema in ` +
+        `APPLICATION_SCHEMAS), giving it a policy if it holds tenant data.`,
     );
   }
 
@@ -178,7 +177,7 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
       // la correcta desde dentro. Todo funciona […] y nadie se entera hasta que alguien ve datos
       // de otra empresa».
       const bootstrapping =
-        (process.env['DEPLOY_ALLOW_UNPROTECTED_BOOTSTRAP'] ?? '').toLowerCase() === 'true';
+        this.config.get<boolean>('DEPLOY_ALLOW_UNPROTECTED_BOOTSTRAP') === true;
 
       if (isDevLikeEnvironment() || bootstrapping) {
         this.logger.error(

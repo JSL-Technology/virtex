@@ -54,6 +54,7 @@ describeWithDb('OrganizationInvitationsService', () => {
       ds.getRepository(Organization),
       cache as never,
       ds,
+      { runAfterCommit: async (_manager: unknown, _describe: string, run: () => Promise<unknown>) => run() } as never,
     );
     mail = { sendOrganizationInvitationEmail: jest.fn() };
     const roles = new RolesService(ds.getRepository(Role), cache as never, { has: () => false } as never);

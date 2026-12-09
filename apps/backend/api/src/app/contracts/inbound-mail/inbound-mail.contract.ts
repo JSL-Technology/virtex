@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { UploadRefusal } from '../../common/uploads/upload-inspector';
 
 /**
  * Mail a company receives at one of its Virtex addresses, handed to the module that owns its
@@ -13,6 +14,11 @@ export type InboundMailPurpose = 'BILLS' | 'ORDERS';
 
 export const INBOUND_MAIL_PURPOSES: readonly InboundMailPurpose[] = ['BILLS', 'ORDERS'];
 
+/**
+ * An attachment the mailbox kept. Its type and name are what its bytes are (`UploadInspector`, for
+ * the `inboundMail` purpose), never what the sender declared; a handler still reads it for its own
+ * purpose, which may take less.
+ */
 export interface InboundMailAttachment {
   id: string;
   fileName: string;
@@ -20,6 +26,17 @@ export interface InboundMailAttachment {
   size: number;
   /** Reads the bytes from storage. */
   read(): Promise<Buffer>;
+}
+
+/**
+ * A kept attachment a handler did not read, and why: listed in the outcome's `review.unread`, so
+ * the inbox can say it, instead of the document vanishing from what was made of the message.
+ * `count` is an attachment beyond the most the handler reads from one message.
+ */
+export interface UnreadAttachment {
+  attachmentId: string;
+  fileName: string;
+  reason: UploadRefusal | 'count';
 }
 
 export interface InboundMailMessage {
@@ -37,6 +54,16 @@ export interface InboundMailMessage {
   mailboxOwnerUserId: string | null;
 }
 
+/**
+ * What a person needs to finish a message: each handler's own details (a bill suggestion to open
+ * in the form under `bills`, a read order under `order`) and, under `unread`, the attachments the
+ * handler could not read.
+ */
+export interface InboundMailReview {
+  unread?: UnreadAttachment[];
+  [detail: string]: unknown;
+}
+
 /** What a handler made of a message. */
 export interface InboundMailOutcome {
   /** PROCESSED: drafts created; NEEDS_REVIEW: read, but a person must finish it; REJECTED: nothing to do. */
@@ -45,8 +72,8 @@ export interface InboundMailOutcome {
   reason?: string;
   /** The records made, to link from the inbox and to record their provenance. */
   records: Array<{ type: string; id: string; label: string; link: string }>;
-  /** What a person needs to finish it (e.g. a bill suggestion to open in the form). */
-  review?: Record<string, unknown>;
+  /** What a person needs to finish it, and the attachments the handler could not read. */
+  review?: InboundMailReview;
 }
 
 export interface InboundMailHandler {

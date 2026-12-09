@@ -1,0 +1,178 @@
+@if (labelKey(); as label) {
+  <!-- Nombra el par (el grupo lo lleva en aria-labelledby); su `for` es la fecha inicial, donde un
+       clic en él deja el cursor, como en cualquier campo. Esa fecha conserva su propio nombre. -->
+  <label class="vx-date-range__label" [id]="labelId" [for]="fromId()"
+    >{{ label | translate }}@if (fromRequired() || toRequired()) {<span class="vx-date-range__required" aria-hidden="true"> *</span>}</label
+  >
+}
+
+<div
+  #box
+  class="vx-date-range__box"
+  role="group"
+  [attr.aria-labelledby]="labelKey() ? labelId : null"
+  [class.is-invalid]="fromInvalid() || toInvalid()"
+  [class.is-disabled]="isDisabled()"
+  [class.is-readonly]="readonly()"
+  [style.--vx-date-chars]="placeholder().length"
+  (mousedown)="onBoxMousedown($event)"
+  (focusout)="onFocusOut($event)"
+>
+  <button
+    #trigger
+    type="button"
+    class="vx-date-range__icon-button vx-date-range__trigger"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="panelOpen()"
+    [attr.aria-controls]="panelOpen() ? panelId : null"
+    [disabled]="isDisabled() || readonly()"
+    [attr.aria-label]="'shared.date_range.open_calendar' | translate"
+    [title]="'shared.date_range.open_calendar' | translate"
+    (click)="toggle()"
+  >
+    <lucide-icon [img]="CalendarIcon" size="16" aria-hidden="true" />
+  </button>
+  <input
+    #fromInput
+    class="vx-date-range__input vx-date-range__input--from"
+    type="text"
+    inputmode="numeric"
+    autocomplete="off"
+    [id]="fromId()"
+    [value]="fromText()"
+    [placeholder]="placeholder()"
+    [disabled]="isDisabled()"
+    [readOnly]="readonly()"
+    [attr.aria-label]="fromLabelKey() | translate"
+    [attr.aria-required]="fromRequired() ? 'true' : null"
+    [attr.aria-invalid]="fromInvalid() ? 'true' : null"
+    [attr.aria-describedby]="describedBy()"
+    (input)="onInput('from', $event)"
+    (blur)="onBlur('from')"
+    (keydown)="onInputKeydown('from', $event)"
+    (paste)="onPaste($event)"
+  />
+  <span #dash class="vx-date-range__dash" aria-hidden="true">–</span>
+  <input
+    #toInput
+    class="vx-date-range__input vx-date-range__input--to"
+    type="text"
+    inputmode="numeric"
+    autocomplete="off"
+    [id]="toId()"
+    [value]="toText()"
+    [placeholder]="placeholder()"
+    [disabled]="isDisabled()"
+    [readOnly]="readonly()"
+    [attr.aria-label]="toLabelKey() | translate"
+    [attr.aria-required]="toRequired() ? 'true' : null"
+    [attr.aria-invalid]="toInvalid() ? 'true' : null"
+    [attr.aria-describedby]="describedBy()"
+    (input)="onInput('to', $event)"
+    (blur)="onBlur('to')"
+    (keydown)="onInputKeydown('to', $event)"
+    (paste)="onPaste($event)"
+  />
+  <!-- Del ancho del botón del calendario aunque no haya nada que borrar: la raya queda en el centro
+       del campo con fechas y sin ellas. -->
+  <span class="vx-date-range__end">
+    @if (canClear()) {
+      <button
+        type="button"
+        class="vx-date-range__icon-button vx-date-range__clear"
+        [attr.aria-label]="'shared.date_range.clear' | translate"
+        [title]="'shared.date_range.clear' | translate"
+        (click)="clear()"
+      >
+        <lucide-icon [img]="ClearIcon" size="14" aria-hidden="true" />
+      </button>
+    }
+  </span>
+</div>
+
+@if (message(); as problem) {
+  <p class="vx-date-range__message" [id]="messageId" role="alert">{{ problem.key | translate: problem.params }}</p>
+}
+
+<ng-template #panel>
+  <div
+    class="vx-date-range-panel"
+    role="dialog"
+    aria-modal="true"
+    cdkTrapFocus
+    [id]="panelId"
+    [attr.aria-labelledby]="panelTitleId"
+    [attr.aria-describedby]="summaryId"
+    [class.vx-date-range-panel--months]="isMonth()"
+    [class.vx-date-range-panel--sheet]="sheet()"
+  >
+    <h2 class="vx-date-range-panel__title" [id]="panelTitleId">
+      {{ (labelKey() ?? 'shared.date_range.dialog_title') | translate }}
+    </h2>
+
+    <div class="vx-date-range-panel__body" [class.vx-date-range-panel__body--bare]="presetList().length === 0">
+      @if (presetList().length) {
+        <div class="vx-date-range-panel__presets" role="group" [attr.aria-label]="'shared.date_range.presets' | translate">
+          @for (preset of presetList(); track preset.id) {
+            <button
+              type="button"
+              class="vx-date-range-panel__preset"
+              [attr.aria-pressed]="preset.id === activePreset()"
+              [attr.aria-disabled]="preset.available ? null : 'true'"
+              (click)="choosePreset(preset.id)"
+            >
+              {{ 'shared.date_range.preset.' + preset.id | translate }}
+            </button>
+          }
+        </div>
+      }
+
+      <vx-range-calendar
+        [granularity]="granularity()"
+        [start]="draftFrom()"
+        [end]="draftTo()"
+        [min]="calendarMin()"
+        [max]="calendarMax()"
+        [today]="today()"
+        [firstDayOfWeek]="weekStart()"
+        [months]="calendarMonths()"
+        [(anchor)]="anchor"
+        [(active)]="activeCell"
+        (picked)="onPicked($event)"
+      />
+    </div>
+
+    <p class="vx-date-range-panel__hint" role="status" aria-live="polite" aria-atomic="true">
+      @if (hint(); as text) {
+        {{ text.key | translate: text.params }}
+      }
+    </p>
+
+    <div class="vx-date-range-panel__footer">
+      <p class="vx-date-range-panel__summary" [id]="summaryId">
+        @let current = summary();
+        @if (current.from || current.to) {
+          <span class="vx-date-range-panel__dates">{{ current.from ?? '…' }} – {{ current.to ?? '…' }}</span>
+          @if (current.count !== null) {
+            <span class="vx-date-range-panel__count">
+              {{ current.countKey | vxPluralKey: current.count | translate: { count: current.count } }}
+            </span>
+          }
+        } @else {
+          <span class="vx-date-range-panel__dates vx-date-range-panel__dates--empty">{{ placeholder() }} – {{ placeholder() }}</span>
+        }
+      </p>
+      <div class="vx-date-range-panel__actions">
+        <button type="button" class="vx-date-range-panel__action" (click)="goToToday()">
+          {{ (isMonth() ? 'shared.date_range.go_to_current_month' : 'shared.date_range.go_to_today') | translate }}
+        </button>
+        <button type="button" class="vx-date-range-panel__action" (click)="close(true)">
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button type="button" class="vx-date-range-panel__action vx-date-range-panel__action--primary" [disabled]="!canApply()" (click)="apply()">
+          {{ 'shared.date_range.apply' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+</ng-template>

@@ -1,6 +1,6 @@
 # Deployment
 
-How a Virteex environment is built from source. Everything here is executable — if a step in this
+How a Virtex environment is built from source. Everything here is executable — if a step in this
 document does not work, the step is wrong, not the reader.
 
 ## What changed and why it matters
@@ -145,6 +145,65 @@ billing portal or change their own email.
 Set `CORS_ORIGIN` and `FRONTEND_URL` to the client's origin, and `API_URL` to the API's base URL
 including the version prefix.
 
+## 4c. Stored files
+
+Everything people upload — attachments, supplier bills, audit evidence, the document repository,
+received mail, product photos, people's photos and company logos — is kept in one S3 bucket.
+Outside `development` and `test` there is no other driver: `STORAGE_DRIVER` is `s3` by default
+and any other value stops the boot, because the local driver keeps files on one container's disk,
+where another replica cannot read them and the next deploy deletes them.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `AWS_S3_BUCKET_NAME` | yes | A private bucket: Block Public Access on, no policy granting public reads, no website hosting. Only the API reads it. |
+| `AWS_REGION` | yes | The bucket's region. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | no | Leave both unset on AWS: the SDK takes the credentials of the task's or the instance's role, so there is no long-lived key to store or rotate. Both or neither; one without the other stops the boot. |
+| `API_PUBLIC_URL` | yes | The API's public **https** address as a browser reaches it, prefix included. Links to files are built on it. |
+| `STORAGE_LINK_TTL_SECONDS` | no | How long a link to a file works at least — twice that at most. 21 600 (six hours) by default; between 300 and 43 200. |
+
+The role needs exactly this on the bucket:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"], "Resource": "arn:aws:s3:::BUCKET/*" },
+    { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::BUCKET" }
+  ]
+}
+```
+
+`s3:ListBucket` is what lets S3 say that a key does not exist: without it a missing object reads as
+"access denied". The API answers a missing object with 404 and any other failure of the store —
+a permission the role lacks, S3 unreachable or throttling — with 503 `storage.temporarily_unavailable`,
+logged as an error, so a broken role shows up as an error rate rather than as files that seem to
+have been deleted.
+
+**Browsers never talk to the bucket.** A row in the database keeps the object's key, never a URL,
+and every response that shows a file — a person's photo, a logo, a product photo — carries a link
+the API signs as it answers:
+
+```
+{API_PUBLIC_URL}/storage/objects?key=<key, base64url>&expires=<unix seconds>&signature=<HMAC-SHA256>
+```
+
+- The signature uses a key derived (HKDF) from `ENCRYPTION_SECRET`. Rotating that secret
+  invalidates every link in circulation; pages get fresh ones on their next request.
+- Links are cut on fixed windows of `STORAGE_LINK_TTL_SECONDS`, so a file keeps the same link —
+  and the browser its cached copy — for a whole window.
+- The route needs no session (an `<img>` carries no token): it answers 404 for a link it did not
+  sign, 403 `storage.link_expired` for one of its own past its expiry, and serves raster images
+  inline and anything else as a download, always with `X-Content-Type-Options: nosniff` and
+  `Content-Security-Policy: default-src 'none'; sandbox`.
+- A link names one object for a bounded time: treat it as a credential. The API's own access log
+  writes it with `signature=[REDACTED]` (as it does an identity provider's `code` and `state`);
+  keep the query strings of `/storage/objects` out of the load balancer's and the CDN's logs too.
+
+Nothing serves a folder of uploaded files any more. Files uploaded by a development build before
+this change, under `apps/backend/api/public/uploads`, are not moved: the API logs at start where
+they are and how to keep them, and migration `StoredPicturesByKey1789930000000` turns the picture
+URLs saved in the database into keys, clearing — and listing by id — any it cannot attribute.
+
 ## 5. Reverse proxy
 
 Set `TRUST_PROXY` to match the deployment:
@@ -175,6 +234,60 @@ invoice.payment_failed
 
 Put its signing secret in `STRIPE_WEBHOOK_SECRET`. Plans and their limits are provisioned by
 migration, so no seeding flag is involved; the Stripe price ids belong in `STRIPE_PRICE_*`.
+
+Changing plan from inside the product opens Stripe's own confirmation of a **subscription update**
+(a customer-portal session with `flow_data.type = subscription_update_confirm`: the customer sees
+the upcoming invoice and the proration before agreeing). It runs on the customer portal, so
+configure the portal (Stripe dashboard → Settings → Billing → Customer portal) to let customers
+switch between the catalogue's prices, and try a plan change in Stripe's test mode before going
+live: CI runs without Stripe and does not exercise it. A company with no subscription in force is
+sent to Checkout instead.
+
+Two signals on `/metrics` deserve an alert in every environment that is not a developer's machine:
+
+| Alert when | Meaning |
+|---|---|
+| `payment_provider_info{provider="simulated"} == 1` | This process grants subscriptions without charging. The configuration refuses it outside `NODE_ENV=development\|test`, so it means a deployment was started with the wrong `NODE_ENV`. |
+| `increase(saas_webhook_failure_total[15m]) > 0` | Stripe deliveries are failing (`reason`: `rejected` — bad signature or payload; `unavailable` — the gateway is not configured; `failed` — the processing itself). Stripe redelivers for days, so a failure that repeats is a subscription the product is not following. |
+
+## 6b. Official exchange rates
+
+Each market declares who publishes the exchange rate its books and taxes take as official
+(`markets/<cc>/accounting.ts`, `officialExchangeRates`) and, where the product reads it, a **feed**
+(`markets/<cc>/accounting/official-rates.ts`): Colombia's TRM (`CO-TRM`, datos.gov.co), Mexico's FIX
+as published in the DOF (`MX-BANXICO-FIX-DOF`, Banco de México SIE), Argentina's Communication «A»
+3500 (`AR-BCRA-A3500`, BCRA), Peru's SBS selling rate (`PE-SBS-VENTA`, BCRP statistics) and Brazil's
+PTAX (`BR-BCB-PTAX-VENDA`, BCB Olinda). The other markets name their publisher and their companies
+enter or import the official rate, as before; every company sees which case it is in on
+Masters › Exchange rates.
+
+- **Reading a publisher is an external effect** (`reference_data`). `EXTERNAL_EFFECTS` unset is
+  `all` in a real deployment; a development or CI process reads nothing and records each reading as
+  skipped. The feeds' readings never leave a process that does not allow `reference_data`.
+- **Mexico needs a token**: `BANXICO_SIE_TOKEN`, free from Banco de México
+  (<https://www.banxico.org.mx/SieAPIRest/service/v1/token>). Without it its readings are skipped,
+  naming the variable.
+- **A feed starts in shadow.** Every feed's format was established from its publisher's
+  documentation, not from a live response, so in shadow it reads, compares with the official rates
+  on file, and writes nothing. Once its readings are right (`GET /exchange-rate-feeds/:code/runs`:
+  the figures it read, and any day that differs from what is on file), a platform operator activates
+  it: `PUT /exchange-rate-feeds/:code/status` `{ "status": "ACTIVE" }` — which takes the
+  `platform:reference_data:manage` right of the seeded *Platform Operations* role and is recorded in
+  the audit trail. Reading on demand (`POST /exchange-rate-feeds/:code/runs`, a range of up to 370
+  days) takes `platform:exchange_rates:refresh`.
+- **Active, it writes** each figure to `exchange_rate` as `OFFICIAL`, under its own code as the
+  source, on the day it is the official rate for (Mexico's: the day after the DOF publishes it, CFF
+  art. 20). A day another source already holds is left as it is and reported; a publisher's revision
+  is applied and reported; a move beyond the feed's daily bound (10 %; none for Argentina) is reported
+  and written only when an operator reads again with `acceptJumps`. A response the feed does not
+  recognise fails the reading with the reason and writes nothing.
+- **On schedule** every 30 minutes, one replica at a time, each feed is read once its day's figure is
+  out in the publisher's time zone, again after a failure with a growing backoff. Two log events
+  deserve an alert: `official_rate_feed_failing` (three failed readings in a row) and
+  `official_rate_feed_stale` (an active feed whose newest figure is more than five days old).
+
+Which publication is official for which purpose — books, invoices, taxes — and from which day is a
+question for a local accountant in each market; the feed definitions cite the basis they follow.
 
 ## 7. AI platform
 

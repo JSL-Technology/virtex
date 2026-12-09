@@ -1,0 +1,194 @@
+{
+  "$comment": "Read by tools/supply-chain/advisory-gate.mjs (npm run verify:dependency-advisories) and checked by advisory-policy.test.cjs. Every advisory on every package of the lockfiles the gate judges (tools/supply-chain/lockfiles.cjs: package-lock.json, asked of the npm registry; apps/ai-engine/requirements.lock, asked of OSV) must be fixed or accepted here; a critical never is, and neither is an advisory nobody has rated. An acceptance names the ecosystem (npm or PyPI), the package as its lockfile names it, its advisories (GHSA; PYSEC too for PyPI), the highest severity it covers, its VEX justification, why we are not exposed, what blocks the fix, and a review date at most 180 days ahead, or 90 for a high. It names every consumer of the copies it covers: whether that consumer installs at runtime (for npm, npm ci --omit=dev installs it; for PyPI, the image installs the whole lock) or only for development, and how it uses the package. A new consumer, or a development consumer that starts installing at runtime, fails the gate until the reason is reviewed for it.",
+  "acceptedAdvisories": [
+    {
+      "ecosystem": "npm",
+      "package": "tar",
+      "severity": "high",
+      "advisories": [
+        "GHSA-25mm-r35j-6hgm",
+        "GHSA-wpwg-r92p-fjjh",
+        "GHSA-rgjp-p5j7-w36x",
+        "GHSA-qv2w-fc3h-pm27",
+        "GHSA-mpg7-vg3p-wc3m",
+        "GHSA-mhqm-9wj8-w7r4",
+        "GHSA-jmj2-9c5q-vw73",
+        "GHSA-hqgx-p3r3-2cfg",
+        "GHSA-gvrf-jx37-rjv5",
+        "GHSA-6wwr-g865-f46r",
+        "GHSA-4pf9-5fpx-xmr6",
+        "GHSA-3wwj-8j6r-q339",
+        "GHSA-98v3-7xjr-fg83",
+        "GHSA-ffhw-4r4q-5cwv",
+        "GHSA-7c32-79xj-j3jp",
+        "GHSA-72fp-85cc-g945",
+        "GHSA-xm6h-2993-3ch9",
+        "GHSA-9hmx-4f52-v64x",
+        "GHSA-9239-v992-p74f",
+        "GHSA-p96f-8xj2-g85p"
+      ],
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "reason": "The advisories concern reading a crafted archive (symlink and PAX-header escapes, decompression and path-bookkeeping exhaustion) and writing names with newlines. tar installs for development only: nothing npm ci --omit=dev installs depends on it, so it never reaches the API, the web clients or the desktop installer. In development no archive from an untrusted source reaches it; each consumer says why.",
+      "blockedBy": "tar 8 is the only fixed line, and no release of any consumer admits it: app-builder-lib (26.18.0, and 27.0.0-alpha.16) and node-gyp (12.x, and 13.1.0) declare tar ^7.5.7, pacote (21.5.1, which @angular/cli 20 pins, and 22.0.2) ^7.4.3. It cannot be forced by override either: in tar 8.1.3's type declarations extract() returns a Promise, while node-gyp pipes its downloads into the stream tar 7's extract() returns.",
+      "consumers": {
+        "app-builder-lib": {
+          "install": "development",
+          "use": "electron-builder's packager. It extracts only its toolset archives, after checking them against checksums hardcoded in its own code (electronGet.js, toolsets/*.js); Electron itself arrives as a checksum-verified zip read by unzipper; tar.create serves only tar.* targets, which apps/desktop/electron-builder.config.cjs does not build."
+        },
+        "node-gyp": {
+          "install": "development",
+          "use": "Reached through @electron/rebuild and through pacote's @npmcli/run-script, and run by neither here: @electron/rebuild rebuilds the installer's native modules, and the installer has none (apps/desktop/package-lock.json has no install scripts); @npmcli/run-script runs it only for a package pacote builds, and @angular/cli never asks pacote to build one (see pacote)."
+        },
+        "pacote": {
+          "install": "development",
+          "use": "Loaded by @angular/cli for ng add and ng update, which call only pacote.manifest() and pacote.packument() (src/utilities/package-metadata.js): registry metadata, never a tarball, so nothing is extracted."
+        }
+      },
+      "reviewBy": "2027-03-01"
+    },
+    {
+      "ecosystem": "npm",
+      "package": "glob",
+      "severity": "moderate",
+      "advisories": ["GHSA-c6wh-w8c3-cv3g", "GHSA-qxr8-q827-836c", "GHSA-3g3m-2fjr-6pw4"],
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "GHSA-c6wh-w8c3-cv3g skips an absolute ignore pattern when the root or cwd path contains braces; GHSA-qxr8-q827-836c expands an ignore pattern without the brace limit a pattern has; GHSA-3g3m-2fjr-6pw4 lets a traversal go on after its AbortSignal fires. Each needs a caller that passes ignore or signal. Where a consumer runs here it passes neither, and its patterns are fixed in its own code or written in this repository's configuration; the two that pass ignore (js-beautify's command line and test-exclude's glob methods) never run here.",
+      "blockedBy": "glob 14.0.6 is the only fix for GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c, and every consumer declares a major below 14: ^13 (@fastify/static, @nestjs-modules/mailer, jest 30, js-beautify, mjml-cli, cacache, @npmcli/package-json), ^10 (typeorm 0.3, test-exclude 7) or ^7 (archiver-utils, rimraf 2, @electron/asar). GHSA-3g3m-2fjr-6pw4 is fixed in glob 13.0.7, which the glob 13 copy has because the overrides of package.json raise the exact 13.0.6 that @nestjs-modules/mailer pins; no glob 10 release fixes it (it covers >=9.0.0 <13.0.7). Forcing glob 14 by override would hand the glob 7 consumers an API they do not speak (the callback form is gone since glob 9), and neither typeorm 0.3 nor jest 30 is tested against it. The first to move: @electron/asar 4.3.4, which electron-builder 27 (in alpha) admits, declares glob ^14.0.2.",
+      "consumers": {
+        "@fastify/static": {
+          "install": "runtime",
+          "use": "Calls glob only when it is registered with wildcard: false, to list its root once. The API registers it in one place: SwaggerModule.setup in main.ts, in development and test only, which passes { root, prefix, decorateReply: false } and so keeps the default wildcard: true — a single catch-all route that sends files by path, no glob. (@nestjs/serve-static, which registered it with wildcard: false to publish the API's public/ directory, is gone with that directory: PLT-STO-04.)"
+        },
+        "@nestjs-modules/mailer": {
+          "install": "runtime",
+          "use": "Its Handlebars adapter globs <partials dir>/**/*.hbs, with no options, only when the mailer is configured with options.partials; mail.module.ts sets options: { strict: true } and registers its partials itself (mail-brand.ts). The API imports no other adapter."
+        },
+        "js-beautify": {
+          "install": "runtime",
+          "use": "Installed because mjml-core depends on it. Only its command-line entry point (js/src/cli.js) loads glob, with a fixed relative ignore list; nothing here runs that command, and the API never loads js-beautify at all: it reaches it only through mjml, which it never imports (see mjml-cli)."
+        },
+        "mjml-cli": {
+          "install": "runtime",
+          "use": "mjml's command line, installed because @nestjs-modules/mailer lists mjml as an optional dependency and npm installs optional dependencies. The API never imports mjml: it renders mail with the mailer's Handlebars adapter (mail.module.ts), and nothing runs the mjml command."
+        },
+        "typeorm": {
+          "install": "runtime",
+          "use": "Calls glob.sync(pattern) with no options for the string entries of a DataSource's entities, migrations and subscribers (util/DirectoryExportedClassesLoader.js). The only such strings are written in this repository: the migrations path of data-source.ts and the entity path of the test database."
+        },
+        "archiver-utils": {
+          "install": "runtime",
+          "use": "Loads glob in file.js for its expand() helpers, which neither archiver nor zip-stream calls. The API reaches archiver only through exceljs's streaming writer, which it does not use: it calls workbook.xlsx.load() and writeBuffer(), which go through JSZip."
+        },
+        "rimraf": {
+          "install": "runtime",
+          "use": "rimraf 2, in two copies. Under fstream (runtime), which unzipper uses only to extract to disk (Extract, and Open's directory extraction); exceljs uses unzipper only in its streaming reader, through Parse, and the API does not use that reader either. Under temp (development, for electron-winstaller), temp calls it with { maxBusyTries } and rimraf globs with its fixed { nosort, silent }."
+        },
+        "@electron/asar": {
+          "install": "development",
+          "use": "Globs only in createPackageWithOptions, with its caller's options; the one caller in this build is @electron/universal's mergeASARs, which passes { unpack } alone (app-builder-lib packs through createPackageFromStreams, which does not glob)."
+        },
+        "test-exclude": {
+          "install": "development",
+          "use": "Globs, with ignore set to its exclude patterns, only in its glob() and globSync() methods (nyc's --all). Jest reaches it through babel-plugin-istanbul, which calls only shouldInstrument(), and that does not glob."
+        },
+        "@jest/reporters": {
+          "install": "development",
+          "use": "Globs the paths of a coverageThreshold, with { windowsPathsNoEscape } only; no jest configuration here sets one."
+        },
+        "jest-config": {
+          "install": "development",
+          "use": "Globs the string entries of a jest projects list, from the jest configurations in this repository, with { windowsPathsNoEscape } only."
+        },
+        "jest-runtime": {
+          "install": "development",
+          "use": "Globs <module path>.* to suggest a file when a test imports a module that does not exist, with { windowsPathsNoEscape } only."
+        },
+        "cacache": {
+          "install": "development",
+          "use": "The HTTP cache of pacote (through @angular/cli). Globs fixed patterns under the cache directory in rm.all() and verify(), with no ignore and no signal."
+        },
+        "@npmcli/package-json": {
+          "install": "development",
+          "use": "Normalises manifests for pacote (through @angular/cli). Globs fixed patterns (*.gyp, README*, man pages, bin directories) in a package's own directory, with no ignore and no signal."
+        }
+      },
+      "reviewBy": "2027-03-01"
+    },
+    {
+      "ecosystem": "npm",
+      "package": "minimatch",
+      "severity": "moderate",
+      "advisories": ["GHSA-g3hv-75wg-m249", "GHSA-c859-jr93-m5j4"],
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "GHSA-g3hv-75wg-m249 is a denial of service: a crafted pattern makes minimatch expand an exponential number of globparts. GHSA-c859-jr93-m5j4 concerns minimatch.escape(), whose output can match more or less than the literal it escaped. No consumer here compiles a pattern an outsider supplies: every pattern is fixed in the consumer's own code or written in this repository's configuration. The only consumer that calls escape() is editorconfig, which only js-beautify's command line loads, and nothing here runs that command.",
+      "blockedBy": "The fixes are minimatch 11.0.1 (GHSA-g3hv-75wg-m249) and 11.0.8 (GHSA-c859-jr93-m5j4), and every consumer declares a major below 11: nx, @nx/devkit and @nx/jest pin 10.2.5 exactly; glob 13, app-builder-lib, editorconfig, mjml-cli, test-exclude, ignore-walk, @tufjs/models and @typescript-eslint/typescript-estree declare ^10 or ~10; glob 10 and @electron/universal declare ^9. Forcing 11 by override changes the module's exports under every one of them; electron-builder 27 (in alpha) is the first consumer here to move to minimatch 11.",
+      "consumers": {
+        "glob": {
+          "install": "runtime",
+          "use": "glob compiles the patterns its callers pass, which the glob acceptance accounts for caller by caller: fixed in their code or written in this repository's configuration. glob never calls escape() itself; it only re-exports it, and no caller here uses it."
+        },
+        "editorconfig": {
+          "install": "runtime",
+          "use": "Reads .editorconfig files for js-beautify's command line, and is the only consumer that calls escape(), on the directory of each file it reads. Only that command line loads it (js/src/cli.js); nothing here runs it, and the API never loads js-beautify (see the glob acceptance)."
+        },
+        "mjml-cli": {
+          "install": "runtime",
+          "use": "mjml's command line; nothing here runs it, and the API never imports mjml (see the glob acceptance)."
+        },
+        "@electron/universal": {
+          "install": "development",
+          "use": "Matches the x64ArchFiles and singleArchFiles patterns of apps/desktop/electron-builder.config.cjs, which this repository writes, and its own fixed patterns, when it merges the macOS builds. Never calls escape()."
+        },
+        "app-builder-lib": {
+          "install": "development",
+          "use": "Compiles the file patterns of apps/desktop/electron-builder.config.cjs, which this repository writes, and its own fixed patterns. Never calls escape()."
+        },
+        "nx": {
+          "install": "development",
+          "use": "Matches the inputs, outputs and project globs of nx.json and the project.json files in this repository, and Nx's own fixed patterns."
+        },
+        "@nx/devkit": {
+          "install": "development",
+          "use": "Matches the globs of nx.json and the project.json files in this repository for Nx's plugins and generators."
+        },
+        "@nx/jest": {
+          "install": "development",
+          "use": "Matches the workspace globs of the root package.json, which this repository writes, when Nx infers jest targets."
+        },
+        "@typescript-eslint/typescript-estree": {
+          "install": "development",
+          "use": "Matches the allowDefaultProject patterns of an ESLint configuration that enables projectService; no ESLint configuration here does, so it never compiles one."
+        },
+        "test-exclude": {
+          "install": "development",
+          "use": "Compiles the include and exclude patterns of the coverage configuration in this repository, and its own defaults."
+        },
+        "ignore-walk": {
+          "install": "development",
+          "use": "Reads ignore files for npm-packlist when pacote packs a directory; @angular/cli only reads registry metadata through pacote (see the tar acceptance), so nothing is packed."
+        },
+        "@tufjs/models": {
+          "install": "development",
+          "use": "Matches the delegated-role paths of sigstore's TUF metadata, which pacote reads only to verify registry signatures or attestations; @angular/cli never asks it to (it sets neither verifySignatures nor verifyAttestations)."
+        }
+      },
+      "reviewBy": "2027-03-01"
+    },
+    {
+      "ecosystem": "PyPI",
+      "package": "semver",
+      "severity": "high",
+      "advisories": ["GHSA-3qgw-g8j9-rcg4"],
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "A regular-expression denial of service in Version._LAST_NUMBER, which only bump_build() uses, through _increment_string(), also when next_version('build') calls it: a long build identifier without digits backtracks super-quadratically. Nothing here bumps a version. The engine does not import semver (apps/ai-engine/src), and its one consumer only parses and compares the version that the Redis server the engine is configured with reports; Version.parse() and compare() do not use that expression.",
+      "blockedBy": "semver 3.1.3 is the fix, and bullmq requires semver==3.1.0 exactly, both in 3.3.3, pinned here, and in 3.7.0, its latest release (2026-11-26), so pip refuses any other. Installing past that pin would mean installing without dependency resolution, against the set bullmq is tested with.",
+      "consumers": {
+        "bullmq": {
+          "install": "runtime",
+          "use": "bullmq/utils.py isRedisVersionLowerThan() calls semver.Version.parse(<redis_version from the INFO of the Redis server the engine is configured with>).compare(<a literal: '6.0.0', '6.0.6' or '7.0.8'>), to pick the commands that server supports (redis_connection.py, scripts.py, queue_events.py). It never bumps a version."
+        }
+      },
+      "reviewBy": "2027-03-01"
+    }
+  ]
+}

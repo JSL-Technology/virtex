@@ -10,12 +10,14 @@ import type { HttpRequest as Request } from '../common/http/http.types';
 import { AllowInactiveSubscription } from './decorators/allow-inactive-subscription.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Plans and usage remain visible to a suspended tenant: they are what explains the suspension and
  * what the customer needs to see in order to resolve it.
  */
 @AllowInactiveSubscription()
+@InModule('identidad')
 @Controller('saas')
 export class SaasController {
   constructor(private readonly saasService: SaasService) {}

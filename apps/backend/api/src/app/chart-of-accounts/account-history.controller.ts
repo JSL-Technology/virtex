@@ -7,7 +7,9 @@ import { User } from '../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('contabilidad')
 @Controller('chart-of-accounts/:accountId/history')
 export class AccountHistoryController {
   constructor(private readonly chartOfAccountsService: ChartOfAccountsService) {}

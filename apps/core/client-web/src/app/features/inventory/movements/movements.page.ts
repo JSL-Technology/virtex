@@ -3,17 +3,18 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { Observable } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES } from '@virteex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VX_SELECT } from '../../../shared/components/select';
-import { VxDateRangeComponent } from '../../../shared/components/date';
+import { DateRangeValue, VxDateRangeComponent, orderedRange } from '../../../shared/components/date';
 import { NotificationService } from '../../../core/services/notification';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { Product } from '../../../core/models/product.model';
 import { STOCK_MOVEMENT_TYPES, StockMovementRow, StockMovementSort, StockMovementType, StockService } from '../data/stock.service';
 import { TableSort, VX_SORT } from '../../../shared/components/sort';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
 /** Where a movement's source document opens, when it has a screen of its own. */
 const SOURCE_ROUTES: Record<string, (id: string) => string> = {
@@ -37,7 +38,7 @@ const SOURCE_ROUTES: Record<string, (id: string) => string> = {
 @Component({
   selector: 'app-stock-movements-page',
   standalone: true,
-  imports: [...VX_SORT, FormsModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent, VxPagerComponent, VxDateRangeComponent],
+  imports: [...VX_SORT, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent, VxPagerComponent, VxDateRangeComponent],
   templateUrl: './movements.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss', './movements.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -113,6 +114,9 @@ export class StockMovementsPage implements OnInit {
   }
 
   load(): void {
+    //  An inverted period matches nothing: the list stays as it was rather than turning into an
+    //  empty kardex that reads as «no movements» — whichever filter asked.
+    if (!orderedRange({ from: this.from(), to: this.to() })) return;
     this.loading.set(true);
     this.error.set(null);
     this.stock
@@ -146,14 +150,12 @@ export class StockMovementsPage implements OnInit {
     this.load();
   }
 
-  onFrom(value: string | null): void {
-    this.from.set(value || null);
-    this.applyFilters();
-  }
-
-  onTo(value: string | null): void {
-    this.to.set(value || null);
-    this.applyFilters();
+  /**
+   * The period, once per change — both ends are already in `from` and `to`, bound two ways. An
+   * inverted period is not asked for: the field says what is wrong with it.
+   */
+  onRangeChange(range: DateRangeValue): void {
+    if (orderedRange(range)) this.applyFilters();
   }
 
   goToPage(page: number): void {

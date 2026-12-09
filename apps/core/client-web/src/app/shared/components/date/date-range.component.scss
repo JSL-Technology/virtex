@@ -1,32 +1,345 @@
 @use 'assets/styles/design-system' as ds;
 
-:host {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  align-items: start;
-}
+//  El panel se pinta en el overlay del CDK, fuera del elemento anfitrión: sus reglas van sueltas
+//  (encapsuladas por el atributo de la plantilla) y nunca bajo `:host ::ng-deep`, que solo
+//  alcanza lo que está DENTRO del anfitrión — ver `overlay-styles.spec.ts`.
 
-.vx-date-range__field {
+:host {
   display: flex;
   flex-direction: column;
+  //  El campo mide lo que miden sus dos fechas, no lo que le dé la fila o la columna: un período es
+  //  un dato corto, y a todo lo ancho parecería un texto libre, con el calendario y la «x» lejos de
+  //  las fechas.
+  align-items: flex-start;
+  min-width: 0;
+}
 
-  label {
-    @include ds.field-label;
+.vx-date-range__label {
+  @include ds.field-label;
+}
+
+// ── El campo ────────────────────────────────────────────────────────────────
+
+.vx-date-range__box {
+  @include ds.input-base;
+  //  Cuántos caracteres tiene una fecha en el formato en vigor: la plantilla lo fija con la longitud
+  //  de su marcador («dd/mm/aaaa», «mm/aaaa»…); este es el de una fecha completa.
+  --vx-date-chars: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  //  Del ancho de su contenido (`input-base` lo estiraría a todo el sitio) y nunca más que su sitio:
+  //  en una columna más estrecha, las dos fechas se encogen a la par.
+  width: auto;
+  max-width: 100%;
+  padding-inline: var(--space-1);
+  cursor: text;
+
+  //  `input-base` marca el borde al pasar por encima solo de lo que se puede escribir, y una caja
+  //  nunca lo es (`:read-only`): esta sí, por sus dos fechas.
+  &:hover:not(:focus-within):not(.is-invalid):not(.is-disabled):not(.is-readonly) {
+    border-color: var(--content-tertiary);
   }
+
+  &:focus-within {
+    border-color: var(--border-focus);
+    box-shadow: 0 0 0 3px rgba(var(--accent-solid-rgb), 0.22);
+  }
+
+  &.is-invalid {
+    border-color: var(--error-solid);
+
+    &:focus-within {
+      box-shadow: 0 0 0 3px rgba(var(--error-rgb), 0.22);
+    }
+  }
+
+  &.is-disabled {
+    background-color: var(--surface-disabled);
+    border-color: var(--border-subtle);
+    cursor: not-allowed;
+  }
+}
+
+.vx-date-range__input {
+  //  Cada fecha mide lo que mide una fecha en el formato en vigor, y las dos lo mismo: con el
+  //  calendario a un lado y el sitio de la «x», igual de ancho, al otro, la raya queda en el centro
+  //  del campo. `ch` es el ancho de una cifra (las cifras son tabulares): una fecha ocupa unos 9,3ch
+  //  y el marcador más ancho («aaaa-mm-dd») 9,8ch en Inter; el medio `ch` de más es para las fuentes
+  //  de reserva, de letras más anchas. Cada fecha se arrima a la raya —«01/01/2026 – 06/12/2026» se
+  //  lee como un solo período— y, en una columna estrecha, las dos menguan a la par.
+  flex: 0 1 auto;
+  width: calc(var(--vx-date-chars) * 1ch + 0.5ch);
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  @include ds.numeric;
+
+  &::placeholder {
+    color: var(--content-tertiary);
+    opacity: 1;
+  }
+
+  &:disabled {
+    color: var(--content-disabled);
+    cursor: not-allowed;
+  }
+
+  &--from {
+    text-align: end;
+  }
+
+  &--to {
+    text-align: start;
+  }
+}
+
+.vx-date-range__dash {
+  flex: none;
+  color: var(--content-tertiary);
+}
+
+.vx-date-range__icon-button {
+  @include ds.button-icon('sm');
+  //  Van pegados al borde del campo: un anillo exterior se montaría sobre él.
+  @include ds.focus-ring-inset;
+  flex: none;
+  color: var(--content-tertiary);
+
+  &:hover:not(:disabled) {
+    color: var(--content-primary);
+  }
+
+  &:disabled {
+    background: transparent;
+    border-color: transparent;
+    opacity: 0.5;
+  }
+}
+
+//  El sitio de la «x», del ancho del botón del calendario aunque esté vacío: la raya queda en el
+//  centro con fechas y sin ellas.
+.vx-date-range__end {
+  display: flex;
+  flex: none;
+  width: var(--control-height-sm);
+}
+
+.vx-date-range__trigger[aria-expanded='true'] {
+  color: var(--accent-text);
+  background-color: var(--accent-surface);
 }
 
 .vx-date-range__message {
   @include ds.field-error;
-
-  //  Ocupa las dos columnas: el mensaje habla del par, no de uno de los dos
-  //  extremos, y colgarlo de uno haría creer que el otro está bien.
-  grid-column: 1 / -1;
-  margin: 0;
+  margin-bottom: 0;
+  //  Un aviso largo no ensancha el campo: no cuenta en el ancho del componente (`width: 0`) y se
+  //  reparte en el que este tenga (`min-width: 100%`).
+  width: 0;
+  min-width: 100%;
 }
 
-@include ds.bp-down('sm') {
-  :host {
+// ── El panel ────────────────────────────────────────────────────────────────
+
+.vx-date-range-panel {
+  @include ds.surface-overlay;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: calc(100vh - 16px);
+  padding: var(--space-4);
+  overflow: auto;
+  color: var(--content-primary);
+}
+
+.vx-date-range-panel__title {
+  @include ds.visually-hidden;
+}
+
+.vx-date-range-panel__body {
+  display: grid;
+  grid-template-columns: minmax(9.5rem, auto) auto;
+  gap: var(--space-4);
+
+  &--bare {
+    grid-template-columns: auto;
+  }
+}
+
+.vx-date-range-panel__presets {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline-end: var(--space-4);
+  border-inline-end: 1px solid var(--border-subtle);
+}
+
+.vx-date-range-panel__preset {
+  @include ds.button-ghost('sm');
+  justify-content: flex-start;
+  width: 100%;
+  font-size: var(--text-sm);
+  text-align: start;
+
+  &[aria-pressed='true'] {
+    background-color: var(--accent-surface);
+    color: var(--accent-text);
+    font-weight: var(--font-semibold);
+  }
+
+  &[aria-disabled='true'] {
+    color: var(--content-disabled);
+    cursor: not-allowed;
+
+    &:hover {
+      background-color: transparent;
+    }
+  }
+}
+
+.vx-date-range-panel__hint {
+  min-height: 1.25rem;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--content-secondary);
+}
+
+.vx-date-range-panel__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.vx-date-range-panel__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.vx-date-range-panel__dates {
+  font-weight: var(--font-semibold);
+  @include ds.numeric;
+
+  &--empty {
+    font-weight: var(--font-regular, 400);
+    color: var(--content-tertiary);
+  }
+}
+
+.vx-date-range-panel__count {
+  color: var(--content-tertiary);
+}
+
+.vx-date-range-panel__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.vx-date-range-panel__action {
+  @include ds.button-secondary('sm');
+
+  &--primary {
+    @include ds.button-primary('sm');
+  }
+}
+
+// ── En un teléfono: una hoja al pie de la pantalla ──────────────────────────
+//  La decide `SHEET_MEDIA` en el componente —el ancho de `bp-down('sm')`— y no una consulta de
+//  medios propia: así el aspecto no puede separarse de lo demás que la hace hoja (el velo, la
+//  página quieta detrás).
+
+.vx-date-range-panel--sheet {
+  //  Pegada al pie: redondeada solo arriba y sin borde abajo. El relleno inferior aparta los
+  //  botones de la barra de inicio del teléfono.
+  border-bottom: 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  max-height: calc(100vh - var(--space-8));
+  padding: var(--space-3) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+
+  //  Lo que de verdad se ve, sin las barras del navegador que aparecen al desplazarse.
+  @supports (height: 100dvh) {
+    max-height: calc(100dvh - var(--space-8));
+  }
+
+  //  Los períodos van en una fila desplazable encima del mes: una columna al lado dejaría el
+  //  calendario sin sitio.
+  .vx-date-range-panel__body {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  //  El mes, centrado: sus casillas miden lo que un dedo, no lo que la pantalla.
+  vx-range-calendar {
+    justify-self: center;
+  }
+
+  .vx-date-range-panel__presets {
+    flex-direction: row;
+    gap: var(--space-1);
+    padding: 0 0 var(--space-2);
+    overflow-x: auto;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    scrollbar-width: thin;
+  }
+
+  .vx-date-range-panel__preset {
+    width: auto;
+    flex: none;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-full);
+  }
+
+  .vx-date-range-panel__actions {
+    width: 100%;
+
+    .vx-date-range-panel__action {
+      flex: 1;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vx-date-range-panel {
+    animation: vx-date-range-enter var(--duration-fast, 120ms) var(--ease-standard, ease-out);
+  }
+
+  //  La hoja sube desde el pie, que es de donde viene.
+  .vx-date-range-panel--sheet {
+    animation: vx-date-range-sheet-enter var(--duration-normal, 200ms) var(--ease-decelerate, ease-out);
+  }
+
+  @keyframes vx-date-range-sheet-enter {
+    from {
+      transform: translateY(100%);
+    }
+
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes vx-date-range-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 }

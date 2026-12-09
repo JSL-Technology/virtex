@@ -3,77 +3,60 @@ import { ConfigService } from '@nestjs/config';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  GetObjectCommandOutput,
+  NoSuchKey,
   PutObjectCommand,
   S3Client,
+  S3ClientConfig,
 } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import * as path from 'path';
-import { randomBytes } from 'crypto';
 import { Readable } from 'stream';
-import {
-  StorageService,
-  StoredFile,
-  StoredFileStream,
-  UploadableFile,
-} from '../storage.service';
-import { NotFoundError } from '../../i18n/localized.exception';
+import { StorageService, StoredFileStream } from '../storage.service';
+import { NotFoundError, ServiceUnavailableError } from '../../i18n/localized.exception';
 
 /**
- * S3 storage.
+ * S3 storage: the only driver a deployment may use (PLT-STO-01).
  *
- * Two things changed here beyond the contract, and both were exposures rather than tidiness:
+ * Objects are private. `ACL: 'public-read'` once made every uploaded object world-readable,
+ * journal-entry attachments and audit evidence included, and the key was hardcoded to
+ * `avatars/${filename}` with `subPath` ignored, so every object shared one prefix. Both are gone:
+ * the key is grouped by tenant and domain (`object-keys.ts`) and an object is read through the API
+ * — `getStream` behind its permission checks, or a signed link (`StorageLinks`).
  *
- *  - `ACL: 'public-read'` made every uploaded object world-readable at a guessable URL. That
- *    included journal-entry attachments and audit evidence — an accounting product's most
- *    sensitive documents — not just avatars. Objects are private now, and `getUrl` issues a
- *    time-limited presigned URL instead.
- *  - The key was hardcoded to `avatars/${filename}` and `subPath` was ignored, so every object in
- *    the product shared one prefix regardless of tenant or kind. That defeats any per-prefix
- *    lifecycle rule or bucket policy an operator might write.
+ * Credentials: a static key pair when one is configured, otherwise the SDK's default chain — the
+ * role of the ECS task, the instance profile or a web identity — which is what a deployment on AWS
+ * should use. The pair used to be mandatory.
+ *
+ * A read tells a missing object from a failing store. Every failure used to answer 404 "not
+ * available", so a role missing a permission, or S3 unreachable, looked to every reader like files
+ * that had been deleted, and to monitoring like nothing at all: a 404 is not an error rate.
  */
 @Injectable()
-export class S3StorageStrategy implements StorageService {
+export class S3StorageStrategy extends StorageService {
   private readonly logger = new Logger(S3StorageStrategy.name);
-  private readonly s3: S3Client;
+  readonly s3: S3Client;
   private readonly bucketName: string;
-  private readonly region: string;
-  private readonly signedUrlTtlSeconds: number;
 
-  constructor(private readonly configService: ConfigService) {
-    this.region = this.configService.get<string>('AWS_REGION', 'us-east-1');
-    this.bucketName = this.configService.get<string>('AWS_S3_BUCKET_NAME', '');
-    this.signedUrlTtlSeconds = this.configService.get<number>('S3_SIGNED_URL_TTL_SECONDS', 900);
-
-    this.s3 = new S3Client({
-      region: this.region,
-      credentials: {
-        accessKeyId: this.configService.get<string>('AWS_ACCESS_KEY_ID', ''),
-        secretAccessKey: this.configService.get<string>('AWS_SECRET_ACCESS_KEY', ''),
-      },
-    });
+  constructor(configService: ConfigService) {
+    super();
+    this.bucketName = configService.getOrThrow<string>('AWS_S3_BUCKET_NAME');
+    const accessKeyId = configService.get<string>('AWS_ACCESS_KEY_ID');
+    const secretAccessKey = configService.get<string>('AWS_SECRET_ACCESS_KEY');
+    const options: S3ClientConfig = { region: configService.getOrThrow<string>('AWS_REGION') };
+    if (accessKeyId && secretAccessKey) options.credentials = { accessKeyId, secretAccessKey };
+    this.s3 = new S3Client(options);
   }
 
-  async upload(file: UploadableFile, subPath: string): Promise<StoredFile> {
-    const key = `${S3StorageStrategy.sanitizeSubPath(subPath)}/${Date.now()}-${randomBytes(8).toString('hex')}${path.extname(file.fileName)}`;
-    const body = file.buffer ?? (await this.readFromDisk(file));
-
+  protected async put(storageKey: string, bytes: Buffer, mimeType: string): Promise<void> {
     try {
       await this.s3.send(
         new PutObjectCommand({
           Bucket: this.bucketName,
-          Key: key,
-          Body: body,
-          ContentType: file.mimeType,
-          // No ACL: the object is private and reached only through a presigned URL.
+          Key: storageKey,
+          Body: bytes,
+          ContentType: mimeType,
+          // No ACL: the object is private and reached only through the API.
         }),
       );
-
-      return {
-        storageKey: key,
-        url: await this.getUrl(key),
-        fileSize: body.byteLength,
-        mimeType: file.mimeType,
-      };
     } catch (error) {
       this.logger.error(`S3 Upload Error: ${(error as Error).message}`, error);
       throw error;
@@ -81,48 +64,40 @@ export class S3StorageStrategy implements StorageService {
   }
 
   async getStream(storageKey: string): Promise<StoredFileStream> {
+    let result: GetObjectCommandOutput;
     try {
-      const result = await this.s3.send(
-        new GetObjectCommand({ Bucket: this.bucketName, Key: storageKey }),
-      );
-
-      return {
-        stream: result.Body as Readable,
-        fileSize: result.ContentLength ?? 0,
-        mimeType: result.ContentType ?? 'application/octet-stream',
-      };
+      result = await this.s3.send(new GetObjectCommand({ Bucket: this.bucketName, Key: storageKey }));
     } catch (error) {
-      this.logger.warn(`S3 object unavailable (${storageKey}): ${(error as Error).message}`);
-      throw new NotFoundError('storage.file_not_available');
+      if (isMissingObject(error)) throw new NotFoundError('storage.file_not_available');
+      this.logger.error(`S3 read failed (${storageKey}): ${(error as Error).message}`, error);
+      throw new ServiceUnavailableError('storage.temporarily_unavailable');
     }
+    return {
+      stream: result.Body as Readable,
+      fileSize: result.ContentLength ?? 0,
+      mimeType: result.ContentType ?? 'application/octet-stream',
+    };
   }
 
   async delete(storageKey: string): Promise<void> {
     try {
-      await this.s3.send(
-        new DeleteObjectCommand({ Bucket: this.bucketName, Key: storageKey }),
-      );
+      await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucketName, Key: storageKey }));
     } catch (error) {
       this.logger.error(`S3 Delete Error: ${(error as Error).message}`, error);
     }
   }
+}
 
-  /** A time-limited URL. Objects are private, so an unsigned URL would simply be refused. */
-  async getUrl(storageKey: string): Promise<string> {
-    return getSignedUrl(
-      this.s3,
-      new GetObjectCommand({ Bucket: this.bucketName, Key: storageKey }),
-      { expiresIn: this.signedUrlTtlSeconds },
-    );
-  }
-
-  private async readFromDisk(file: UploadableFile): Promise<Buffer> {
-    if (!file.path) throw new Error('File has no buffer or path');
-    const fs = await import('fs/promises');
-    return fs.readFile(file.path);
-  }
-
-  private static sanitizeSubPath(subPath: string): string {
-    return (subPath || 'misc').replace(/[^a-zA-Z0-9/_-]/g, '').replace(/\.{2,}/g, '');
-  }
+/**
+ * Whether S3 said the key is not in the bucket — as opposed to refusing, failing or throttling.
+ *
+ * S3 says so only to a role allowed to list the bucket: to any other, a missing key is "access
+ * denied", indistinguishable from a real denial. That is why the role needs `s3:ListBucket`
+ * (docs/DEPLOYMENT.md §4c); without it a missing object reads as a failing store, never the
+ * reverse.
+ */
+function isMissingObject(error: unknown): boolean {
+  if (error instanceof NoSuchKey) return true;
+  const { name, $metadata } = (error ?? {}) as { name?: string; $metadata?: { httpStatusCode?: number } };
+  return name === 'NoSuchKey' || name === 'NotFound' || $metadata?.httpStatusCode === 404;
 }

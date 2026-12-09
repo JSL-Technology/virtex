@@ -11,10 +11,12 @@ import { currentLanguage } from '../../i18n/request-locale';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../../shared/rate-limit/tenant-rate-limit.guard';
 import { ReportsService } from '../reports/reports.service';
 import { CloseAssistantService } from './close-assistant.service';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /** The period close, as a plan: what is left, in order, and — asked for — written out by the AI. */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai/close-assistant')
 @HasPermission(PERMISSIONS.ACCOUNTING_VIEW)
 export class CloseAssistantController {

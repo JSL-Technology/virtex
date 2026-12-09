@@ -15,7 +15,7 @@ import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-ent
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import {
   BadRequestError,
   ForbiddenError,
@@ -25,6 +25,12 @@ import { convert, roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
+import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { described } from '../contracts/ledger-posting/ledger-text';
+import { GroupScope } from '../shared/tenancy/group-scope';
+import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
+import type { AuthenticatedUser } from '../security/principal';
+import { PERMISSIONS } from '../shared/permissions';
 
 export const INTERCOMPANY_QUEUE = 'intercompany-jobs';
 
@@ -54,8 +60,8 @@ export interface DestinationEntryJobData {
  *    its uuid. Group membership is now a stored fact (`organization_subsidiaries`) and both
  *    companies must belong to the same group.
  * 2. **A silent 1:1 conversion.** `toAmount = amount * (rate?.rate || 1)` — with no rate on file,
- *    1,000,000 DOP arrived as 1,000,000 USD. The rate is resolved through `ExchangeRateResolver`
- *    now, which triangulates and throws rather than inventing a number.
+ *    1,000,000 DOP arrived as 1,000,000 USD. The rate is resolved through the `ExchangeRates`
+ *    contract now, which triangulates and throws rather than inventing a number.
  * 3. **Rates ignored the transaction date.** `order: { date: 'DESC' }` with no upper bound took
  *    today's rate for a back-dated movement.
  * 4. **A dead queue.** The destination entry was enqueued on `intercompany-jobs`, which had no
@@ -77,9 +83,14 @@ export class IntercompanyService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly posting: AccountingPostingPort,
-    private readonly exchangeRates: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     @InjectQueue(INTERCOMPANY_QUEUE)
     private readonly intercompanyQueue: Queue<DestinationEntryJobData>,
+    /**
+     * The receiving company is read in its own row-level context, and only for a person who may
+     * transact there too: its books are written by this movement (PLAT-02).
+     */
+    private readonly groupScope: GroupScope,
     /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */
     private readonly narrative: LedgerNarrativeService = new LedgerNarrativeService(
       new I18nService(),
@@ -89,8 +100,9 @@ export class IntercompanyService {
   async create(
     dto: CreateIntercompanyTransactionDto,
     fromOrganizationId: string,
-    actorUserId: string,
+    actor: AuthenticatedUser,
   ): Promise<IntercompanyTransaction> {
+    const actorUserId = actor.id;
     const { toOrganizationId, date, amount, currency, description, fromAccountId, toAccountId } =
       dto;
 
@@ -111,10 +123,16 @@ export class IntercompanyService {
         throw new NotFoundError('intercompany.one_organizations_not_found');
       }
 
-      const [fromSettings, toSettings] = await Promise.all([
-        manager.findOneBy(OrganizationSettings, { organizationId: fromOrganizationId }),
+      // The movement writes the receiving company's books: whoever records it must be able to
+      // transact there as well, not only in the company they are acting in.
+      await this.groupScope.authorize(actor, [{ organizationId: toOrganizationId, legalName: toOrg.legalName }], [PERMISSIONS.INTERCOMPANY_TRANSACT]);
+
+      // Each company's rows in its own context. One after the other: reading the receiving company
+      // switches this transaction's context for the duration, so nothing may run beside it.
+      const fromSettings = await manager.findOneBy(OrganizationSettings, { organizationId: fromOrganizationId });
+      const toSettings = await actAsTenantWithin(manager, toOrganizationId, () =>
         manager.findOneBy(OrganizationSettings, { organizationId: toOrganizationId }),
-      ]);
+      );
       if (
         !fromSettings?.defaultIntercompanyReceivableAccountId ||
         !toSettings?.defaultIntercompanyPayableAccountId
@@ -129,10 +147,11 @@ export class IntercompanyService {
       // the two companies belong together, and this establishes that each account belongs to the
       // company it is claimed for.
       await this.requireAccount(manager, fromOrganizationId, fromAccountId);
-      await this.requireAccount(manager, toOrganizationId, toAccountId);
-
       const sourceJournal = await this.requireGeneralJournal(manager, fromOrganizationId);
-      await this.requireGeneralJournal(manager, toOrganizationId);
+      await actAsTenantWithin(manager, toOrganizationId, async () => {
+        await this.requireAccount(manager, toOrganizationId, toAccountId);
+        await this.requireGeneralJournal(manager, toOrganizationId);
+      });
 
       const sourceLedger = await manager.findOneBy(Ledger, {
         organizationId: fromOrganizationId,
@@ -174,7 +193,7 @@ export class IntercompanyService {
         manager,
         {
           date: toIsoDate(date),
-          description: sourceWords.header,
+          ...described(sourceWords.header),
           currencyCode,
           journalId: sourceJournal.id,
           lines: [
@@ -182,14 +201,14 @@ export class IntercompanyService {
               accountId: fromSettings.defaultIntercompanyReceivableAccountId,
               debit: amount,
               credit: 0,
-              description: sourceWords.receivable,
+              ...described(sourceWords.receivable),
               valuations: [{ ledgerId: sourceLedger.id, debit: amount, credit: 0 }],
             },
             {
               accountId: fromAccountId,
               debit: 0,
               credit: amount,
-              description: sourceWords.fundsOut,
+              ...described(sourceWords.fundsOut),
               valuations: [{ ledgerId: sourceLedger.id, debit: 0, credit: amount }],
             },
           ],
@@ -308,7 +327,7 @@ export class IntercompanyService {
         manager,
         {
           date: toIsoDate(transaction.transactionDate),
-          description: words.header,
+          ...described(words.header),
           currencyCode: toSettings.baseCurrency ?? undefined,
           journalId: journal.id,
           lines: [
@@ -316,14 +335,14 @@ export class IntercompanyService {
               accountId: transaction.toAccountId,
               debit: amount,
               credit: 0,
-              description: words.fundsIn,
+              ...described(words.fundsIn),
               valuations: [{ ledgerId: ledger.id, debit: amount, credit: 0 }],
             },
             {
               accountId: toSettings.defaultIntercompanyPayableAccountId,
               debit: 0,
               credit: amount,
-              description: words.payable,
+              ...described(words.payable),
               valuations: [{ ledgerId: ledger.id, debit: 0, credit: amount }],
             },
           ],
@@ -444,11 +463,19 @@ export class IntercompanyService {
     return account;
   }
 
+  /**
+   * The company's general journal, by its code.
+   *
+   * It was looked up by TYPE, and a company is created with six journals of type GENERAL — payroll,
+   * general, depreciation, closing, fixed assets, inflation adjustment — so the intercompany entry
+   * landed in whichever the database returned first, numbered in that journal's sequence: a transfer
+   * between companies could appear in the payroll or the closing journal (FINB-40).
+   */
   private async requireGeneralJournal(
     manager: EntityManager,
     organizationId: string,
   ): Promise<Journal> {
-    const journal = await manager.findOneBy(Journal, { organizationId, type: 'GENERAL' });
+    const journal = await manager.findOneBy(Journal, { organizationId, code: SYSTEM_JOURNALS.general.code });
     if (!journal) {
       throw new BadRequestError('intercompany.organization_organization_id_has_no_general', {
         organizationId,
