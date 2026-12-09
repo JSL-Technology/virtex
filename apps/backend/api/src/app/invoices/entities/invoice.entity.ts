@@ -108,7 +108,7 @@ export class Invoice {
   @JoinColumn({ name: 'organization_id' })
   organization: Organization;
 
-  /** Internal, always-present document number from `document_sequences`. */
+  /** Internal, always-present document number from its number series (`number_series`). */
   @Column({ name: 'invoiceNumber' })
   invoiceNumber: string;
 

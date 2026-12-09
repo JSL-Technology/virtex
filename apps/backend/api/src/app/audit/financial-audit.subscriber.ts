@@ -231,7 +231,10 @@ const AUDITED_TABLES: ReadonlySet<string> = new Set([
   'workflow_definitions',
   'accounting_periods',
   'ledgers',
-  'document_sequences',
+  // A company's numbering (ARQ-04): a changed prefix or format, and a next number moved forward —
+  // the gap an auditor would otherwise read as deleted documents.
+  'number_series',
+  'number_series_counters',
   // Access control (audit 2026-10-31, AUD-03): who may do what. A role's permissions changing is
   // the most sensitive configuration change in the product; branch access decides which documents
   // a person sees.

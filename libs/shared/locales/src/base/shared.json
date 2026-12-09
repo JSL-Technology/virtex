@@ -9,15 +9,20 @@
     "en": "The next number must be a positive whole number.",
     "pt": "O próximo número deve ser um inteiro positivo."
   },
-  "shared.document_sequence_not_found": {
-    "es": "No existe la secuencia de {{type}}.",
-    "en": "There is no {{type}} sequence.",
-    "pt": "Não existe a sequência de {{type}}."
-  },
   "shared.document_sequence_prefix_format": {
     "es": "El prefijo solo admite letras, números, guion, barra y guion bajo, hasta 20 caracteres.",
     "en": "The prefix allows only letters, digits, dash, slash and underscore, up to 20 characters.",
     "pt": "O prefixo admite apenas letras, números, hífen, barra e sublinhado, até 20 caracteres."
+  },
+  "shared.number_series_not_found": {
+    "es": "No existe esa serie de numeración.",
+    "en": "That numbering series does not exist.",
+    "pt": "Essa série de numeração não existe."
+  },
+  "shared.number_series_pattern_invalid": {
+    "es": "El formato debe incluir {{number}} (o {{digits}} para N dígitos) y, si la serie se reinicia cada año, también {{year}}: sin el año, el segundo año repetiría los números del primero.",
+    "en": "The format must include {{number}} (or {{digits}} for N digits) and, if the series restarts every year, {{year}} as well: without the year, the second year would repeat the first year's numbers.",
+    "pt": "O formato deve incluir {{number}} (ou {{digits}} para N dígitos) e, se a série reinicia a cada ano, também {{year}}: sem o ano, o segundo ano repetiria os números do primeiro."
   },
   "shared.geo_mismatch_modal.but_you_trying_reach_version": {
     "es": ",\n        pero estás intentando acceder a la versión de",

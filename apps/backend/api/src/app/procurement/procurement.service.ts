@@ -10,7 +10,7 @@ import { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.
 import { UpdatePurchaseRequisitionDto } from './dto/update-purchase-requisition.dto';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { Page, resolvePaging, toPage } from '../common/pagination';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount, toCents } from '../common/money';
 import { canTransition, isEditable } from '@virtex/shared/types';
@@ -44,6 +44,8 @@ export class ProcurementService {
     @InjectRepository(PurchaseRequisition)
     private readonly requisitionRepository: Repository<PurchaseRequisition>,
     private readonly dataSource: DataSource,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
     /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
     @Optional() private readonly events?: EventEmitter2,
   ) {}
@@ -356,12 +358,6 @@ export class ProcurementService {
     // The year of the company's own today: on the evening of 31 December west of Greenwich the
     // server's clock is already in the new year.
     const today = await organizationToday(manager, organizationId);
-    return allocateDocumentNumber(
-      manager,
-      organizationId,
-      DOCUMENT_SEQUENCE_SCOPE.PURCHASE_REQUISITION,
-      'REQ',
-      Number(today.slice(0, 4)),
-    );
+    return this.numberSeries.allocate(manager, organizationId, 'PURCHASE_REQUISITION', { year: Number(today.slice(0, 4)) });
   }
 }

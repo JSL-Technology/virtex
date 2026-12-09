@@ -32,7 +32,7 @@ import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.e
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { resolveAccountByRole } from './payables-accounts';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { BankAccount } from '../treasury/entities/bank-account.entity';
 import { AccountRole } from '../chart-of-accounts/enums/account-enums';
 import {
@@ -122,6 +122,8 @@ export class AccountsPayableService {
      * receipt uses, so stock, average cost and kardex move with the entry or not at all.
      */
     private readonly goodsReceipt: GoodsReceiptPort,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
   ) {}
 
   /**
@@ -1513,13 +1515,7 @@ export class AccountsPayableService {
       const paymentDate = toIsoDate(dto.paymentDate);
       const batch = await manager.save(
         manager.create(PaymentBatch, {
-          number: await allocateDocumentNumber(
-            manager,
-            organizationId,
-            DOCUMENT_SEQUENCE_SCOPE.VENDOR_PAYMENT,
-            'PAY',
-            Number(paymentDate.slice(0, 4)),
-          ),
+          number: await this.numberSeries.allocate(manager, organizationId, 'VENDOR_PAYMENT', { year: Number(paymentDate.slice(0, 4)) }),
           branchId: await resolveDocumentBranch(manager, organizationId, actorUserId, dto.branchId),
           organizationId,
           paymentDate: toIsoDate(dto.paymentDate) as unknown as Date,

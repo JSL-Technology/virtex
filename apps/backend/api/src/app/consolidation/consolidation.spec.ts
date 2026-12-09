@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
@@ -102,7 +103,7 @@ describeWithDb('group consolidation', () => {
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       audit,
       testExchangeRateResolver(dataSource),
     );

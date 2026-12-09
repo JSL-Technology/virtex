@@ -33,7 +33,7 @@ import { CreateJournalEntryDto, CreateJournalEntryLineDto } from '../journal-ent
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { roundAmount, toCents } from '../common/money';
 import { endOfMonthIso, toIsoDate, yearOf, type IsoDate } from '../common/dates';
 import { remainingSchedule, ScheduledCharge } from './depreciation-schedule';
@@ -149,6 +149,8 @@ export class FixedAssetsService {
     private readonly taxBooks: TaxBookService,
     private readonly i18n: I18nService,
     private readonly capitalization: FixedAssetCapitalizationService,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
     /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */
     private readonly narrative: LedgerNarrativeService = new LedgerNarrativeService(new I18nService()),
   ) {}
@@ -208,13 +210,7 @@ export class FixedAssetsService {
       await this.assertReferences(manager, organizationId, values);
       const taxTerms = openingTerms(dto.taxBook, taxBookAssetOf(values), category, await this.marketTaxDepreciation(manager, organizationId));
 
-      const number = await allocateDocumentNumber(
-        manager,
-        organizationId,
-        DOCUMENT_SEQUENCE_SCOPE.FIXED_ASSET,
-        'AF',
-        yearOf(values.acquisitionDate),
-      );
+      const number = await this.numberSeries.allocate(manager, organizationId, 'FIXED_ASSET', { year: yearOf(values.acquisitionDate) });
       const asset = await manager.save(
         manager.create(FixedAsset, {
           ...values,

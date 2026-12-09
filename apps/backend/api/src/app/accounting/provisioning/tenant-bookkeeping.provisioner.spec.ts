@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Ledger } from '../entities/ledger.entity';
@@ -42,7 +43,7 @@ describeWithDb('tenant bookkeeping provisioning', () => {
       entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
     });
     await dataSource.initialize();
-    provisioner = new TenantBookkeepingProvisioner(new I18nService());
+    provisioner = new TenantBookkeepingProvisioner(new I18nService(), numberSeriesFor(dataSource));
   });
 
   afterAll(async () => {

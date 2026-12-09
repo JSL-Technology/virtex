@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
@@ -90,7 +91,7 @@ describeWithDb('fixed-asset transaction currency', () => {
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
       testExchangeRateResolver(dataSource),
     );
@@ -101,7 +102,7 @@ describeWithDb('fixed-asset transaction currency', () => {
     const taxBooks = new TaxBookService(dataSource, i18n);
     depreciation = new DepreciationService(posting, new SchedulerLockService(dataSource), dataSource, settingsReader as never, lookup, taxBooks);
     capitalization = new FixedAssetCapitalizationService(dataSource, posting, lookup, narrative, testExchangeRateResolver(dataSource));
-    assets = new FixedAssetsService(dataSource.getRepository(FixedAsset), dataSource, posting, lookup, depreciation, taxBooks, i18n, capitalization);
+    assets = new FixedAssetsService(dataSource.getRepository(FixedAsset), dataSource, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(dataSource));
     categories = new FixedAssetCategoriesService(dataSource);
     events = new FixedAssetEventsService(dataSource, posting, lookup, depreciation, taxBooks, capitalization, narrative);
 

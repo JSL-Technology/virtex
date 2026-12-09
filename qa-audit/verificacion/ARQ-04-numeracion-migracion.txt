@@ -1,0 +1,67 @@
+== Origen antes de migrar
+document_sequences (ventas)|48|0
+journal_entry_sequences|566|609
+
+== Contraprueba: copia alterada (+1 en contadores de diarios)
+query failed: 
+error: error: ARQ-04: 22 numbering counter(s) did not carry over exactly
+QueryFailedError: ARQ-04: 22 numbering counter(s) did not carry over exactly
+  driverError: error: ARQ-04: 22 numbering counter(s) did not carry over exactly
+tras el fallo: document_sequences=document_sequences number_series=(no existe: rollback)
+
+== Migración real
+Migration NumberSeries1789950000000 has been executed successfully.
+CREDIT_NOTE|12|0
+CUSTOMER_INVOICE|12|0
+DEBIT_NOTE|12|0
+GOODS_RECEIPT|110|121
+INVENTORY_ADJUSTMENT|10|13
+JOURNAL_ENTRY|22|40
+PURCHASE_ORDER|261|261
+PURCHASE_REQUISITION|141|152
+PURCHASE_RETURN|22|22
+QUOTE|12|0
+TOTAL|614|609
+
+== down() y up() de nuevo
+Migration NumberSeries1789950000000 has been reverted successfully.
+document_sequences|48|0
+journal_entry_sequences|566|609
+Migration NumberSeries1789950000000 has been executed successfully.
+TOTAL|614|609
+
+== RLS, guardas y permisos
+number_series|t|t
+number_series_counters|t|t
+number_series_counters|tg_same_tenant_ba8f8b6af2c9aecfd75ebddc
+number_series|DELETE,INSERT,SELECT,UPDATE
+number_series_counters|DELETE,INSERT,SELECT,UPDATE
+
+== Tras revocar DELETE (borrar un contador reiniciaría la serie)
+number_series|INSERT,SELECT,UPDATE
+number_series_counters|INSERT,SELECT,UPDATE
+TOTAL|614|609
+
+== Aislamiento como virtex_app (SET ROLE), tenant A
+BEGIN
+SET
+ tenant_set 
+------------
+ t
+(1 row)
+
+              check               | count 
+----------------------------------+-------
+ series visibles de otros tenants |     0
+(1 row)
+
+                check                 | count 
+--------------------------------------+-------
+ contadores visibles de otros tenants |     0
+(1 row)
+
+SAVEPOINT
+ERROR:  new row violates row-level security policy for table "number_series"
+ROLLBACK
+ERROR:  permission denied for table number_series_counters
+ROLLBACK

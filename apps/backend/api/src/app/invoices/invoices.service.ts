@@ -34,8 +34,7 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalAdapterFactory } from './adapters/fiscal-adapter.factory';
-import { DocumentSequencesService } from '../shared/document-sequences/document-sequences.service';
-import { DocumentType } from '../shared/document-sequences/entities/document-sequence.entity';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
@@ -260,7 +259,7 @@ export class InvoicesService {
     private readonly inventoryService: InventoryService,
     private readonly dataSource: DataSource,
     private readonly eventEmitter: EventEmitter2,
-    private readonly documentSequencesService: DocumentSequencesService,
+    private readonly numberSeries: DocumentNumbering,
     private readonly fiscalAdapterFactory: FiscalAdapterFactory,
     private readonly saasService: SaasService,
     private readonly signing: SigningReadinessService,
@@ -947,11 +946,7 @@ export class InvoicesService {
       return entity;
     });
 
-    const invoiceNumber = await this.documentSequencesService.getNextNumber(
-      organizationId,
-      DocumentType.CUSTOMER_INVOICE,
-      manager,
-    );
+    const invoiceNumber = await this.numberSeries.allocate(manager, organizationId, 'CUSTOMER_INVOICE');
 
     const costOfSale = roundToCurrency(
       resolved.reduce(
@@ -1508,11 +1503,7 @@ export class InvoicesService {
         });
       }
 
-      const creditNoteNumber = await this.documentSequencesService.getNextNumber(
-        organizationId,
-        DocumentType.CREDIT_NOTE,
-        manager,
-      );
+      const creditNoteNumber = await this.numberSeries.allocate(manager, organizationId, 'CREDIT_NOTE');
 
       // The credit note's own date, in the TENANT's zone. Taken from the server clock in UTC, a
       // note raised in Santo Domingo after 20:00 was dated tomorrow — and a note dated after the
@@ -1740,7 +1731,7 @@ export class InvoicesService {
       const baseCurrency = (await this.orgSettings.getForOrg(organizationId, manager))?.baseCurrency ?? original.currencyCode;
       const note = manager.create(Invoice, {
         organizationId,
-        invoiceNumber: await this.documentSequencesService.getNextNumber(organizationId, DocumentType.DEBIT_NOTE, manager),
+        invoiceNumber: await this.numberSeries.allocate(manager, organizationId, 'DEBIT_NOTE'),
         originalInvoiceId: original.id,
         adjustmentReason: dto.reason,
         status: InvoiceStatus.DRAFT,

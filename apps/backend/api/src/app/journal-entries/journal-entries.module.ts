@@ -36,7 +36,6 @@ import { JournalEntryLineValuation } from './entities/journal-entry-line-valuati
 import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
 import { BullModule } from '@nestjs/bullmq';
 import { RecurringEntriesProcessor } from './recurring-entries.processor';
-import { JournalEntrySequence } from './entities/journal-entry-sequence.entity';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { AuditModule } from '../audit/audit.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
@@ -58,7 +57,6 @@ import { JournalQueryService } from './services/journal-query.service';
       JournalEntryAttachment,
       Journal,
       DimensionRule,
-      JournalEntrySequence,
       JournalEntryImportBatch,
       // Account is owned by ChartOfAccountsModule (imported via forwardRef below).
       // Ledger is owned by AccountingModule (resolved via LedgerLookupService).

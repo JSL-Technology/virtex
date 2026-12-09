@@ -60,7 +60,7 @@ describe('QuotesService', () => {
   };
   const dataSource = { manager, transaction: jest.fn((work: (m: typeof manager) => unknown) => work(manager)) };
   const invoices = { preview: jest.fn(async (_dto: any, _org: string) => computed), create: jest.fn() };
-  const sequences = { getNextNumber: jest.fn(async () => 'COT-2026-000001') };
+  const sequences = { allocate: jest.fn(async () => 'COT-00000001') };
   const customers = { findOne: jest.fn(async () => ({ id: 'cus-1', paymentTermDays: 15 })) };
   const settings = { findOne: jest.fn(async () => ({ baseCurrency: 'DOP', defaultPaymentTermDays: 30 })) };
 
@@ -86,7 +86,7 @@ describe('QuotesService', () => {
     Object.assign(new Quote(), {
       id: 'q-1',
       organizationId: ORG,
-      quoteNumber: 'COT-2026-000001',
+      quoteNumber: 'COT-00000001',
       status,
       issueDate: todayIso,
       expiryDate,
@@ -110,7 +110,7 @@ describe('QuotesService', () => {
       expect.objectContaining({ customerId: 'cus-1', lineItems: [expect.objectContaining({ quantity: 1.5, unitPrice: 200, discountRate: 0.1 })] }),
       ORG,
     );
-    expect(saved).toMatchObject({ quoteNumber: 'COT-2026-000001', status: QuoteStatus.DRAFT, subtotal: 270, taxTotal: 48.6, total: 318.6, discountTotal: 30 });
+    expect(saved).toMatchObject({ quoteNumber: 'COT-00000001', status: QuoteStatus.DRAFT, subtotal: 270, taxTotal: 48.6, total: 318.6, discountTotal: 30 });
     expect(saved.lines[0]).toMatchObject({ lineOrder: 0, description: 'Silla', quantity: 1.5, taxRate: 0.18, taxAmount: 48.6, lineTotal: 270 });
     // FAC-PL-01: the line records the list it was typed over.
     expect(saved.lines[0]).toMatchObject({ unitPrice: 200, priceListId: 'pl-wholesale', listPrice: 220 });

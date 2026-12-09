@@ -23,7 +23,7 @@ import { periodCloseDueSql } from '../shared/database/period-close-due';
  *
  * Only business documents appear here. Provisioning writes far more audit rows than anything a
  * person does — a new tenant alone produces a hundred `accounting_periods` and fifty
- * `document_sequences` — and a feed led by those says nothing about the business. Anything not in
+ * `number_series` — and a feed led by those says nothing about the business. Anything not in
  * this table is not activity as far as this page is concerned.
  */
 const ACTIVITY_SOURCES: Record<

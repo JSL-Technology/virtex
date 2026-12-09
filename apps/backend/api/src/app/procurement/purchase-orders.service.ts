@@ -17,7 +17,7 @@ import { GoodsReceiptStatus, PurchaseOrderReceipt } from './entities/purchase-or
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { Page, resolvePaging, toPage } from '../common/pagination';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { ProcurementService } from './procurement.service';
 import { roundAmount, toCents } from '../common/money';
@@ -70,6 +70,8 @@ export class PurchaseOrdersService {
     private readonly dataSource: DataSource,
     private readonly requisitions: ProcurementService,
     private readonly inventory: GoodsReceiptPort,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
     // Optional only so the suites that build this service by hand for domestic orders keep
     // compiling; the application always injects it.
     @Optional() private readonly exchangeRates?: ExchangeRates,
@@ -524,13 +526,7 @@ export class PurchaseOrdersService {
           // Received where it was ordered: the order already names the branch the goods go to.
           branchId: order.branchId,
           orderId: order.id,
-          number: await allocateDocumentNumber(
-            manager,
-            organizationId,
-            DOCUMENT_SEQUENCE_SCOPE.GOODS_RECEIPT,
-            'GR',
-            Number(receivedOn.slice(0, 4)),
-          ),
+          number: await this.numberSeries.allocate(manager, organizationId, 'GOODS_RECEIPT', { year: Number(receivedOn.slice(0, 4)) }),
           status: GoodsReceiptStatus.POSTED,
           // The instant it was recorded when that is the day it arrived; otherwise the day stated.
           // It used to be `new Date()` whatever date was given, so a delivery recorded a day late
@@ -748,12 +744,6 @@ export class PurchaseOrdersService {
     organizationId: string,
     orderDate: string,
   ): Promise<string> {
-    return allocateDocumentNumber(
-      manager,
-      organizationId,
-      DOCUMENT_SEQUENCE_SCOPE.PURCHASE_ORDER,
-      'PO',
-      Number(orderDate.slice(0, 4)),
-    );
+    return this.numberSeries.allocate(manager, organizationId, 'PURCHASE_ORDER', { year: Number(orderDate.slice(0, 4)) });
   }
 }

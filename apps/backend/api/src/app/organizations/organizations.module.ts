@@ -1,3 +1,4 @@
+import { OrganizationClockModule } from './organization-clock';
 import { BrandingController } from './branding.controller';
 import { RegionalFormatController } from './regional-format.controller';
 import { StorageModule } from '../storage/storage.module';
@@ -31,6 +32,8 @@ import { ControlPlaneModule } from '../control-plane/control-plane.module';
 
 @Module({
   imports: [
+    // `OrganizationClock` for the whole application: the platform reads a company's date through it.
+    OrganizationClockModule,
     TypeOrmModule.forFeature([
       Organization,
       OrganizationSettings,

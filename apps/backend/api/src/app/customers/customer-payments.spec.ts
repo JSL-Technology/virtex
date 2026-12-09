@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -97,7 +98,7 @@ describeWithDb('customer collections', () => {
 
     const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
     balances = new AccountBalancesService(dataSource);
-    const numbering = new JournalEntryNumberingService();
+    const numbering = new JournalEntryNumberingService(numberSeriesFor(dataSource));
     entries = new JournalEntriesService(
       dataSource.getRepository(JournalEntry),
       dataSource.getRepository(JournalEntryAttachment),
@@ -114,7 +115,7 @@ describeWithDb('customer collections', () => {
     receipts = new CustomerPaymentsService(
       dataSource.getRepository(CustomerPayment),
       entries,
-      numbering,
+      numberSeriesFor(dataSource),
       testExchangeRateResolver(dataSource),
       dataSource,
       balances,

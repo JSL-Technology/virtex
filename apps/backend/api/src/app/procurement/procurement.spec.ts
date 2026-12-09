@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { ConflictException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -63,12 +64,14 @@ describeWithDb('purchasing', () => {
     requisitions = new ProcurementService(
       dataSource.getRepository(PurchaseRequisition),
       dataSource,
+      numberSeriesFor(dataSource),
     );
     orders = new PurchaseOrdersService(
       dataSource.getRepository(PurchaseOrder),
       dataSource,
       requisitions,
       goodsReceipts,
+      numberSeriesFor(dataSource),
     );
   });
 
@@ -374,6 +377,7 @@ describeWithDb('purchasing', () => {
         dataSource,
         requisitions,
         goodsReceipts,
+        numberSeriesFor(dataSource),
         exchangeRates as never,
       );
       const order = await fx.create(
@@ -527,7 +531,7 @@ describeWithDb('purchasing', () => {
   describe('goods receipts', () => {
     let receipts: GoodsReceiptsService;
     beforeAll(() => {
-      receipts = new GoodsReceiptsService(dataSource, orders, goodsReceipts as never);
+      receipts = new GoodsReceiptsService(dataSource, orders, goodsReceipts as never, numberSeriesFor(dataSource));
     });
 
     const sentOrder = async () => {

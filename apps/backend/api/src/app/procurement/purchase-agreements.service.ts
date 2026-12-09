@@ -4,7 +4,7 @@ import { PurchaseAgreement, PurchaseAgreementLine, PurchaseAgreementStatus } fro
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
 import { CreateAgreementDto, ReleaseAgreementDto } from './dto/purchase-agreement.dto';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
@@ -48,6 +48,8 @@ export class PurchaseAgreementsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly orders: PurchaseOrdersService,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
   ) {}
 
   list(organizationId: string): Promise<PurchaseAgreement[]> {
@@ -65,7 +67,7 @@ export class PurchaseAgreementsService {
       const validFrom = dto.validFrom.slice(0, 10);
       const validTo = dto.validTo.slice(0, 10);
       if (validTo < validFrom) throw new BadRequestError('procurement.agreement_validity_inverted');
-      const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_AGREEMENT, 'CTR', Number(validFrom.slice(0, 4)));
+      const number = await this.numberSeries.allocate(manager, organizationId, 'PURCHASE_AGREEMENT', { year: Number(validFrom.slice(0, 4)) });
       const saved = await manager.save(
         manager.create(PurchaseAgreement, {
           organizationId,

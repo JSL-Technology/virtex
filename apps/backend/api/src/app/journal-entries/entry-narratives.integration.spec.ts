@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { localizedNameIn, renderNarrative, type NarrativeRef } from '@virtex/shared/types';
@@ -83,7 +84,7 @@ describeWithDb('system narratives: the record in the books language, the message
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(ds)),
       // The audit trail is configuration's: what it records is not what this suite is about.
       { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
       testExchangeRateResolver(ds),

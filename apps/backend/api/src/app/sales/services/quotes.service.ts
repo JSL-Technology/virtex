@@ -7,8 +7,7 @@ import { Quote, QuoteStatus } from '../entities/quote.entity';
 import { QuoteLine } from '../entities/quote-line.entity';
 import { CreateQuoteDto, UpdateQuoteDto } from '../dto/create-quote.dto';
 import { CustomersService } from '../../customers/customers.service';
-import { DocumentSequencesService } from '../../shared/document-sequences/document-sequences.service';
-import { DocumentType } from '../../shared/document-sequences/entities/document-sequence.entity';
+import { DocumentNumbering } from '../../contracts/document-numbering/document-numbering.contract';
 import { InvoicesService } from '../../invoices/invoices.service';
 import { CreateInvoiceDto } from '../../invoices/dto/create-invoice.dto';
 import { Invoice } from '../../invoices/entities/invoice.entity';
@@ -51,7 +50,7 @@ export class QuotesService {
     private readonly dataSource: DataSource,
 
     private readonly customersService: CustomersService,
-    private readonly documentSequencesService: DocumentSequencesService,
+    private readonly numberSeries: DocumentNumbering,
     private readonly invoicesService: InvoicesService,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
@@ -84,7 +83,7 @@ export class QuotesService {
 
       // A quote is not an invoice: drawing its number from the CUSTOMER_INVOICE sequence consumed
       // invoice numbers for documents that may never be invoiced.
-      const quoteNumber = await this.documentSequencesService.getNextNumber(organizationId, DocumentType.QUOTE, manager);
+      const quoteNumber = await this.numberSeries.allocate(manager, organizationId, 'QUOTE');
 
       const branchId = await resolveDocumentBranch(manager, organizationId, owner.id, dto.branchId);
       const quote = manager.create(Quote, {

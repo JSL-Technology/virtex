@@ -15,10 +15,7 @@ import {
 import { Customer } from './entities/customer.entity';
 import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
-import {
-  JournalEntryNumberingService,
-  SEQUENCE_SCOPE,
-} from '../journal-entries/journal-entry-numbering.service';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -73,7 +70,7 @@ export class CustomerPaymentsService {
     @InjectRepository(CustomerPayment)
     private readonly paymentRepository: Repository<CustomerPayment>,
     private readonly posting: AccountingPostingPort,
-    private readonly numbering: JournalEntryNumberingService,
+    private readonly numberSeries: DocumentNumbering,
     private readonly exchangeRates: ExchangeRates,
     private readonly dataSource: DataSource,
     /**
@@ -921,13 +918,7 @@ export class CustomerPaymentsService {
     organizationId: string,
     date: Date | string,
   ): Promise<string> {
-    return this.numbering.allocateForScope(
-      manager,
-      organizationId,
-      SEQUENCE_SCOPE.CUSTOMER_RECEIPT,
-      'REC',
-      Number(toIsoDate(date).slice(0, 4)),
-    );
+    return this.numberSeries.allocate(manager, organizationId, 'CUSTOMER_RECEIPT', { year: Number(toIsoDate(date).slice(0, 4)) });
   }
 
   /** Lock invoices by id, always in id order so two receipts naming the same ones cannot deadlock. */

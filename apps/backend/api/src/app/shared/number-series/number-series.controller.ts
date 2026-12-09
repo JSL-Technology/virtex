@@ -1,18 +1,22 @@
-import { Body, Controller, Get, Param, ParseEnumPipe, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
 import { IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { HasPermission } from '../../security/decorators/permissions.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { PERMISSIONS } from '../permissions';
-import { DocumentSequencesService } from './document-sequences.service';
-import { DocumentType } from './entities/document-sequence.entity';
 import { InModule } from '../product-scope/product-scope';
+import { NumberSeriesService } from './number-series.service';
 
-export class UpdateDocumentSequenceDto {
+export class UpdateNumberSeriesDto {
   @IsOptional()
   @IsString()
   @MaxLength(20, { message: 'validation.constraints.max_length|{"max":20}' })
   prefix?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  pattern?: string;
 
   @IsOptional()
   @IsInt()
@@ -20,25 +24,25 @@ export class UpdateDocumentSequenceDto {
   nextNumber?: number;
 }
 
-/** The internal numbering of each document type (QA M-09: «Secuencias» said «En desarrollo»). */
+/** Every numbering series of the company, editable in Settings (ARQ-04). */
 @InModule('plataforma')
-@Controller('document-sequences')
-export class DocumentSequencesController {
-  constructor(private readonly sequences: DocumentSequencesService) {}
+@Controller('number-series')
+export class NumberSeriesController {
+  constructor(private readonly series: NumberSeriesService) {}
 
   @Get()
   @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
   list(@CurrentUser() user: AuthenticatedUser) {
-    return this.sequences.list(user.organizationId);
+    return this.series.list(user.organizationId);
   }
 
-  @Patch(':type')
+  @Patch(':id')
   @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
   update(
-    @Param('type', new ParseEnumPipe(DocumentType)) type: DocumentType,
-    @Body() dto: UpdateDocumentSequenceDto,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateNumberSeriesDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.sequences.update(user.organizationId, type, dto);
+    return this.series.update(user.organizationId, id, dto);
   }
 }

@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { PeriodGateRegistry } from '../contracts/closing/period-gate.contract';
 import { PeriodGateSourceService } from '../accounting/period-gate.source';
 import { DataSource } from 'typeorm';
@@ -103,7 +104,7 @@ describeWithDb('inventory posting', () => {
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       new AuditTrailService(dataSource.getRepository(AuditLog)),
       testExchangeRateResolver(dataSource),
     );
@@ -138,6 +139,7 @@ describeWithDb('inventory posting', () => {
         new JournalLookupService(dataSource.getRepository(Journal)),
       ),
       periodGate(),
+      numberSeriesFor(dataSource),
     );
   });
 
@@ -550,7 +552,7 @@ describeWithDb('inventory posting', () => {
           { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
           new EventEmitter2(),
           { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-          new JournalEntryNumberingService(),
+          new JournalEntryNumberingService(numberSeriesFor(dataSource)),
           new AuditTrailService(dataSource.getRepository(AuditLog)),
           testExchangeRateResolver(dataSource),
         ),

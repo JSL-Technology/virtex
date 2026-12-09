@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
@@ -59,10 +60,10 @@ describeWithDb('quotations and agreements', () => {
       entities: [`${__dirname}/../**/*.entity.{js,ts}`],
     });
     await dataSource.initialize();
-    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource);
-    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts);
-    rfqs = new RfqsService(dataSource, orders, requisitions);
-    agreements = new PurchaseAgreementsService(dataSource, orders);
+    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource, numberSeriesFor(dataSource));
+    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, numberSeriesFor(dataSource));
+    rfqs = new RfqsService(dataSource, orders, requisitions, numberSeriesFor(dataSource));
+    agreements = new PurchaseAgreementsService(dataSource, orders, numberSeriesFor(dataSource));
   });
 
   afterAll(async () => dataSource?.destroy());

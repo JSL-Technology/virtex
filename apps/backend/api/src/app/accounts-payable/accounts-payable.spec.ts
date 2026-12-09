@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
@@ -130,7 +131,7 @@ describeWithDb('accounts payable', () => {
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       audit,
       testExchangeRateResolver(dataSource),
     );
@@ -162,6 +163,7 @@ describeWithDb('accounts payable', () => {
       // carry rather than a stub's.
       new LedgerNarrativeService(new I18nService()),
       inventory as never,
+      numberSeriesFor(dataSource),
     );
 
     debitNotes = new VendorDebitNotesService(
@@ -180,6 +182,7 @@ describeWithDb('accounts payable', () => {
           manager.findOneOrFail(Journal, { where: { organizationId: org, code } }),
       } as never,
       new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      numberSeriesFor(dataSource),
     );
 
     vendorPayments = new VendorPaymentsService(dataSource.getRepository(PaymentBatch), dataSource, entries);

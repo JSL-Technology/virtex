@@ -15,7 +15,7 @@ import {
   ReverseInventoryAdjustmentDto,
   SaveInventoryAdjustmentDto,
 } from './dto/inventory-adjustment.dto';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
@@ -105,6 +105,8 @@ export class InventoryAdjustmentsService {
     private readonly ledger: StockLedgerService,
     private readonly posting: InventoryPostingService,
     private readonly periods: PeriodGateRegistry,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
   ) {}
 
   async findAll(organizationId: string, query: InventoryAdjustmentQueryDto = {}) {
@@ -542,7 +544,7 @@ export class InventoryAdjustmentsService {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   private allocateNumber(manager: EntityManager, organizationId: string, date: string): Promise<string> {
-    return allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.INVENTORY_ADJUSTMENT, 'AJ', Number(date.slice(0, 4)));
+    return this.numberSeries.allocate(manager, organizationId, 'INVENTORY_ADJUSTMENT', { year: Number(date.slice(0, 4)) });
   }
 
   private lineFrom(line: SaveInventoryAdjustmentDto['lines'][number], position: number): Partial<InventoryAdjustmentLine> {

@@ -1,3 +1,4 @@
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { BanksService } from './banks.service';
 import { Bank } from './entities/bank.entity';
 import { DataSource } from 'typeorm';
@@ -99,7 +100,7 @@ describeWithDb('treasury', () => {
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
+      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
       audit,
       testExchangeRateResolver(dataSource),
     );

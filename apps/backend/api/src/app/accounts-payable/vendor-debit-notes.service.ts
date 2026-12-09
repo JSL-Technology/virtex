@@ -20,7 +20,7 @@ import { LedgerLookupService } from '../accounting/services/ledger-lookup.servic
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { roundAmount, toCents } from '../common/money';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { assertPostableAccount, isInventoryAccount, resolvePurchaseTaxAccount } from './payables-accounts';
@@ -72,6 +72,8 @@ export class VendorDebitNotesService {
     private readonly ledgerLookup: LedgerLookupService,
     private readonly journalLookup: JournalLookupService,
     private readonly orgSettings: OrgSettingsService,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
   ) {}
 
   /**
@@ -156,13 +158,7 @@ export class VendorDebitNotesService {
       const journal = await this.journalLookup.requireByCode(organizationId, 'COMPRAS', manager);
 
       const date = dto.date ? dto.date.slice(0, 10) : await organizationToday(manager, organizationId);
-      const number = await allocateDocumentNumber(
-        manager,
-        organizationId,
-        DOCUMENT_SEQUENCE_SCOPE.VENDOR_DEBIT_NOTE,
-        'ND',
-        Number(date.slice(0, 4)),
-      );
+      const number = await this.numberSeries.allocate(manager, organizationId, 'VENDOR_DEBIT_NOTE', { year: Number(date.slice(0, 4)) });
 
       const savedDebitNote = await manager.save(
         manager.create(VendorDebitNote, {

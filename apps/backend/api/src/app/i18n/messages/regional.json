@@ -89,7 +89,7 @@
     "settings.sections_meta.fiscal.description": "Cómo emite la empresa ante la DGII: modalidad, rangos de NCF y certificado.",
     "settings.sections_meta.fiscal.keywords": "comprobantes fiscales ncf e-cf dgii numeración rangos certificado facturación electrónica",
     "settings.sections_meta.profile.keywords": "empresa rnc razón social dirección",
-    "settings.sections_meta.sequences.description": "Prefijo y próximo número de cada tipo de documento interno. Los NCF se configuran en Comprobantes fiscales.",
+    "settings.sections_meta.sequences.description": "Prefijo, formato y próximo número de cada serie de documentos internos, incluida una por diario. Los NCF se configuran en Comprobantes fiscales.",
     "settings.sections_meta.withholding_regimes.keywords": "retenciones isr itbis retención agente de retención",
     "settings.sequences.fiscal_note": "La numeración fiscal (NCF, e-CF) no se configura aquí: son los rangos que autoriza la DGII.",
     "validation.create_employee.social_security_number_format": "El NSS de la TSS debe tener entre 7 y 11 dígitos."

@@ -6,7 +6,7 @@ import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purch
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
 import { AwardQuoteDto, CreateRfqDto, RecordQuoteDto } from './dto/rfq.dto';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
@@ -69,6 +69,8 @@ export class RfqsService {
     private readonly dataSource: DataSource,
     private readonly orders: PurchaseOrdersService,
     private readonly requisitions: ProcurementService,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
   ) {}
 
   list(organizationId: string, status?: RfqStatus): Promise<PurchaseRfq[]> {
@@ -112,7 +114,7 @@ export class RfqsService {
       await this.assertSuppliers(manager, organizationId, supplierIds);
 
       const today = await organizationToday(manager, organizationId);
-      const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_RFQ, 'RFQ', Number(today.slice(0, 4)));
+      const number = await this.numberSeries.allocate(manager, organizationId, 'PURCHASE_RFQ', { year: Number(today.slice(0, 4)) });
       const rfq = await manager.save(
         manager.create(PurchaseRfq, {
           organizationId,
