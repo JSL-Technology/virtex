@@ -22,7 +22,9 @@ import {
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('contabilidad')
 @Controller('recurring-journal-entries')
 export class RecurringJournalEntriesController {
   constructor(

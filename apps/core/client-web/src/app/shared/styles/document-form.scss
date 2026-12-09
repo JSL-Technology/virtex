@@ -29,6 +29,12 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--space-4);
+
+  //  Un período son dos fechas y no caben en una columna de 220px: va en su fila (el campo mismo
+  //  no pasa del ancho en que las dos se leen juntas).
+  > vx-date-range {
+    grid-column: 1 / -1;
+  }
 }
 
 .field {

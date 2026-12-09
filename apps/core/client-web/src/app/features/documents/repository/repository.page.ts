@@ -15,10 +15,11 @@ import {
   CornerLeftUp,
 } from 'lucide-angular';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES } from '@virteex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
 import { DocumentNode, DocumentsService, DocumentTemplateType } from '../data/documents.service';
+import { saveFile } from '../../../core/files/browser-files';
 
 /** What a file can be marked as. `NONE` means an ordinary file. */
 const TEMPLATE_TYPES: readonly DocumentTemplateType[] = ['INVOICE', 'QUOTE', 'EMAIL', 'CONTRACT', 'OTHER'];
@@ -215,19 +216,12 @@ export class RepositoryPage {
   /**
    * Download through the API, not through a bare link.
    *
-   * The route is authenticated; an `<a href>` carries no credentials, which is why the object URL
-   * is built from a blob the client already fetched.
+   * The route is authenticated, and an `<a href>` carries no credentials. So the file is fetched
+   * first, then saved under the name it has in the tree.
    */
   download(node: DocumentNode): void {
     this.documents.download(node.id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = node.name;
-        anchor.click();
-        URL.revokeObjectURL(url);
-      },
+      next: (blob) => saveFile({ blob, fileName: node.name }),
       error: (error) => this.fail(error),
     });
   }

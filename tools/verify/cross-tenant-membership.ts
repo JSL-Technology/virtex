@@ -12,15 +12,15 @@
  * accountant working with two clients is the ordinary case.
  */
 import 'reflect-metadata';
-import { AppDataSource } from '../../apps/backend/api/src/app/database/data-source';
+import { DataSource } from 'typeorm';
 import { User } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
 import { Organization } from '../../apps/backend/api/src/app/organizations/entities/organization.entity';
-import { UserOrganization } from '../../apps/backend/api/src/app/organizations/entities/user-organization.entity';
 import { Role } from '../../apps/backend/api/src/app/roles/entities/role.entity';
 import { MembershipService } from '../../apps/backend/api/src/app/organizations/services/membership.service';
 import { UserIdentityService } from '../../apps/backend/api/src/app/auth/services/user-identity.service';
 import { CachedUser } from '../../apps/backend/api/src/app/auth/interfaces/cached-user.interface';
 import { UserStatus } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
+import { bootApplication } from './support/qa-company-session';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -29,11 +29,12 @@ const check = (label: string, ok: boolean, detail = '') => {
 };
 
 async function main() {
-  const ds = await AppDataSource.initialize();
-  const membership = new MembershipService(
-    ds.getRepository(UserOrganization),
-    ds.getRepository(Organization),
-  );
+  // The service as the application builds it, from its own container. Constructed here by hand it
+  // fell behind its constructor the day `grant` began clearing the identity cache after commit
+  // (PLAT-03): the two collaborators this passed still compiled, and `grant` failed on the third.
+  const app = await bootApplication();
+  const ds = app.get(DataSource);
+  const membership = app.get(MembershipService);
 
   const stamp = Date.now();
   const email = `shared-${stamp}@example.com`;
@@ -104,9 +105,11 @@ async function main() {
   await ds.getRepository(User).delete({ id: user.id });
   await ds.getRepository(Role).delete({ id: adminRole.id });
   await ds.getRepository(Role).delete({ id: viewerRole.id });
+  // The two tenants too, and with them the customers the database placed them in.
+  await ds.getRepository(Organization).delete([orgA.id, orgB.id]);
 
   console.log(failures.length ? `\nFAILURES:\n${failures.join('\n')}` : '\nCROSS-TENANT MEMBERSHIP WORKS END TO END');
-  await ds.destroy();
+  await app.close();
   process.exit(failures.length ? 1 : 0);
 }
 

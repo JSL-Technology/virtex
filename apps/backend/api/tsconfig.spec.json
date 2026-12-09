@@ -4,7 +4,7 @@
     "outDir": "../../../dist/out-tsc-spec",
     "module": "commonjs",
     "moduleResolution": "node10",
-    "types": ["jest", "node", "multer"],
+    "types": ["jest", "node"],
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "strictPropertyInitialization": false,

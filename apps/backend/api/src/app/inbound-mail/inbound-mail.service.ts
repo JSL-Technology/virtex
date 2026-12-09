@@ -4,19 +4,26 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { randomBytes, randomUUID } from 'crypto';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import { StorageService } from '../storage/storage.service';
+import { UploadInspector } from '../common/uploads/upload-inspector';
 import { withTenant } from '../shared/tenancy/tenant-job';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import {
   InboundMailHandlerRegistry,
   InboundMailMessage,
   InboundMailPurpose,
+  InboundMailReview,
 } from '../contracts/inbound-mail/inbound-mail.contract';
 import { recordAiProvenance } from '../contracts/ai/provenance.contract';
 import { InboundMailbox } from './entities/inbound-mailbox.entity';
-import { InboundMessage, InboundMessageStatus, StoredInboundAttachment } from './entities/inbound-message.entity';
-import { ParsedInboundMail, senderAllowed, tokenOf } from './inbound-payload';
+import {
+  InboundMessage,
+  InboundMessageStatus,
+  SkippedInboundAttachment,
+  StoredInboundAttachment,
+} from './entities/inbound-message.entity';
+import { MAX_ATTACHMENTS, ParsedInboundMail, senderAllowed, tokenOf } from './inbound-payload';
 
 export const INBOUND_MAIL_QUEUE = 'inbound-mail';
 
@@ -34,6 +41,11 @@ export type ReceiveResult =
  * then the receiver's SPF/DKIM verdict when it gives one), matched to its company by the token in
  * the address, checked against the mailbox's senders, stored once (by Message-ID) and queued. The
  * module registered for its purpose turns it into drafts in the background.
+ *
+ * Each attachment is judged by its bytes before it is kept (`UploadInspector`, purpose
+ * `inboundMail`): a document or a photo is stored under the type it is, anything else — an
+ * executable, a page, an office document with macros — is not stored at all, and is listed with
+ * the message as skipped, with why.
  */
 @Injectable()
 export class InboundMailService {
@@ -44,6 +56,7 @@ export class InboundMailService {
     @InjectRepository(InboundMessage) private readonly messages: Repository<InboundMessage>,
     private readonly dataSource: DataSource,
     private readonly storage: StorageService,
+    private readonly inspector: UploadInspector,
     private readonly handlers: InboundMailHandlerRegistry,
     private readonly config: ConfigService,
     @InjectQueue(INBOUND_MAIL_QUEUE) private readonly queue: Queue,
@@ -113,35 +126,101 @@ export class InboundMailService {
     }
     if (!found) return { accepted: false, reason: 'unknown_mailbox' };
     if (!senderAllowed(mail.from, found.allowed_senders ?? [])) return { accepted: false, reason: 'sender_not_allowed' };
-    if (!mail.attachments.length && !mail.text.trim()) return { accepted: false, reason: 'no_content' };
+    // A message whose every attachment is refused is still received: the inbox says what was sent.
+    if (!mail.attachments.length && !mail.skipped.length && !mail.text.trim()) return { accepted: false, reason: 'no_content' };
     const mailbox = found;
+    const organizationId = mailbox.organization_id;
 
-    return withTenant(this.dataSource, mailbox.organization_id, async () => {
-      const existing = await this.messages.findOne({ where: { organizationId: mailbox.organization_id, messageId: mail.messageId } });
-      if (existing) return { accepted: true as const, messageId: existing.id, duplicate: true };
-      const attachments: StoredInboundAttachment[] = [];
-      for (const file of mail.attachments) {
-        const stored = await this.storage.upload({ fileName: file.fileName, mimeType: file.mimeType, buffer: file.buffer }, `inbound-mail/${mailbox.organization_id}`);
-        attachments.push({ id: randomUUID(), fileName: file.fileName, mimeType: file.mimeType, size: file.buffer.length, storageKey: stored.storageKey });
-      }
-      const saved = await this.messages.save(
-        this.messages.create({
-          organizationId: mailbox.organization_id,
-          mailboxId: mailbox.mailbox_id,
-          purpose: mailbox.purpose,
-          messageId: mail.messageId,
-          fromAddress: mail.from,
-          fromName: mail.fromName,
-          subject: mail.subject,
-          bodyText: mail.text,
-          attachments,
-          status: 'RECEIVED',
-          receivedAt: new Date(),
-        }),
+    const earlier = await this.receivedAs(organizationId, mail.messageId);
+    if (earlier) return { accepted: true, messageId: earlier, duplicate: true };
+    // Judged and stored before a connection is taken: storing ten attachments takes seconds, and a
+    // connection held for them is one fewer for every other request of every company.
+    const { attachments, skipped } = await this.keep(organizationId, mail);
+    let saved: InboundMessage;
+    try {
+      saved = await withTenant(this.dataSource, organizationId, () =>
+        this.messages.save(
+          this.messages.create({
+            organizationId,
+            mailboxId: mailbox.mailbox_id,
+            purpose: mailbox.purpose,
+            messageId: mail.messageId,
+            fromAddress: mail.from,
+            fromName: mail.fromName,
+            subject: mail.subject,
+            bodyText: mail.text,
+            attachments,
+            skippedAttachments: skipped,
+            status: 'RECEIVED',
+            receivedAt: new Date(),
+          }),
+        ),
       );
-      await this.enqueue(saved);
-      return { accepted: true as const, messageId: saved.id, duplicate: false };
-    });
+    } catch (error) {
+      // Nothing will ever refer to what was stored for a message that was not saved.
+      await this.discard(attachments);
+      // The same message delivered twice at once: the other delivery saved it first.
+      const winner = isSameMessage(error) ? await this.receivedAs(organizationId, mail.messageId) : null;
+      if (winner) return { accepted: true, messageId: winner, duplicate: true };
+      throw error;
+    }
+    await this.enqueue(saved);
+    return { accepted: true, messageId: saved.id, duplicate: false };
+  }
+
+  /** The id under which this company already received the message, if it did. */
+  private async receivedAs(organizationId: string, messageId: string): Promise<string | null> {
+    const existing = await withTenant(this.dataSource, organizationId, () => this.messages.findOne({ where: { organizationId, messageId }, select: { id: true } }));
+    return existing?.id ?? null;
+  }
+
+  /**
+   * The attachments the mailbox keeps, stored as what their bytes are, and the ones it does not,
+   * with why. Kept in the order they came, up to `MAX_ATTACHMENTS`; an attachment refused for what
+   * it is does not use up a place. When storing one fails, the ones already stored are removed:
+   * the message is not received, and the sender's server delivers it again.
+   */
+  private async keep(
+    organizationId: string,
+    mail: ParsedInboundMail,
+  ): Promise<{ attachments: StoredInboundAttachment[]; skipped: SkippedInboundAttachment[] }> {
+    const attachments: StoredInboundAttachment[] = [];
+    const skipped: SkippedInboundAttachment[] = [];
+    try {
+      for (const candidate of mail.attachments) {
+        const verdict = await this.inspector.examine({ originalname: candidate.fileName, buffer: candidate.buffer }, 'inboundMail');
+        if ('refused' in verdict) {
+          skipped.push({ fileName: candidate.fileName, reason: verdict.refused });
+          continue;
+        }
+        if (attachments.length >= MAX_ATTACHMENTS) {
+          skipped.push({ fileName: verdict.file.fileName, reason: 'count' });
+          continue;
+        }
+        const stored = await this.storage.upload(verdict.file, organizationId);
+        attachments.push({
+          id: randomUUID(),
+          fileName: verdict.file.fileName,
+          mimeType: stored.mimeType,
+          size: stored.fileSize,
+          storageKey: stored.storageKey,
+        });
+      }
+    } catch (error) {
+      await this.discard(attachments);
+      throw error;
+    }
+    if (skipped.length) {
+      this.logger.log(`Inbound message skipped ${skipped.length} attachment(s): ${skipped.map((item) => item.reason).join(', ')}`);
+    }
+    return { attachments, skipped: [...skipped, ...mail.skipped] };
+  }
+
+  /** Removes stored attachments nothing refers to. A removal that fails leaves an object, never an error. */
+  private async discard(attachments: StoredInboundAttachment[]): Promise<void> {
+    const removals = await Promise.allSettled(attachments.map((attachment) => this.storage.delete(attachment.storageKey)));
+    const failed = removals.filter((removal) => removal.status === 'rejected').length;
+    if (failed) this.logger.warn(`Could not remove ${failed} attachment(s) of a message that was not received.`);
   }
 
   private async enqueue(message: Pick<InboundMessage, 'id' | 'organizationId'>): Promise<void> {
@@ -230,7 +309,7 @@ export class InboundMailService {
     status: InboundMessageStatus,
     reason: string | null,
     records: InboundMessage['records'],
-    review: Record<string, unknown> | null,
+    review: InboundMailReview | null,
   ) {
     return withTenant(this.dataSource, organizationId, () =>
       this.messages.update({ id: messageId, organizationId }, { status, reason, records, review: review as never, processedAt: new Date() }),
@@ -256,6 +335,7 @@ export class InboundMailService {
       records: row.records,
       review: row.review,
       attachments: row.attachments.map(({ id, fileName, mimeType, size }) => ({ id, fileName, mimeType, size })),
+      skippedAttachments: row.skippedAttachments ?? [],
     }));
   }
 
@@ -288,4 +368,11 @@ export class InboundMailService {
     const file = await this.storage.getStream(attachment.storageKey);
     return { attachment, file };
   }
+}
+
+/** Whether saving failed because the company already has a message with this Message-ID. */
+function isSameMessage(error: unknown): boolean {
+  if (!(error instanceof QueryFailedError)) return false;
+  const driverError = (error as QueryFailedError & { driverError?: { code?: string; constraint?: string } }).driverError;
+  return driverError?.code === '23505' && driverError.constraint === 'UQ_inbound_messages_org_message';
 }

@@ -1,5 +1,9 @@
+import sharp from 'sharp';
 import { OrderMailHandler, quoteFrom } from './order-mail.handler';
-import { InboundMailHandlerRegistry, InboundMailMessage } from '../../contracts/inbound-mail/inbound-mail.contract';
+import { InboundMailAttachment, InboundMailHandlerRegistry, InboundMailMessage } from '../../contracts/inbound-mail/inbound-mail.contract';
+import { AiAssistContent } from '../../contracts/ai/ai-assist.contract';
+import { UploadInspector } from '../../common/uploads/upload-inspector';
+import { sampleExe, sampleHeic, sampleHtml, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 
 const message: InboundMailMessage = {
@@ -14,6 +18,15 @@ const message: InboundMailMessage = {
   attachments: [],
   mailboxOwnerUserId: 'owner-1',
 };
+
+/** An attachment as the mailbox kept it; `read` is watched, to see which ones were never read. */
+const attached = (id: string, fileName: string, bytes: Buffer, mimeType: string): InboundMailAttachment & { read: jest.Mock } => ({
+  id,
+  fileName,
+  mimeType,
+  size: bytes.length,
+  read: jest.fn(async () => bytes),
+});
 
 const catalogue = [
   { id: 'p1', name: 'Café molido 500 g', sku: 'CAF-500', barcode: null, price: 320 },
@@ -33,9 +46,14 @@ function build(customers: unknown[], items: Array<{ description: string; code: s
     })),
   };
   const quotes = { create: jest.fn(async () => ({ id: 'q-1', quoteNumber: 'COT-9' })) };
-  const handler = new OrderMailHandler(new InboundMailHandlerRegistry(), ai as never, quotes as never, dataSource);
+  const handler = new OrderMailHandler(new InboundMailHandlerRegistry(), ai as never, quotes as never, new UploadInspector(), dataSource);
   return { handler, quotes, ai };
 }
+
+/** What the model was given to read. */
+const sentToModel = (ai: { extract: jest.Mock }) => (ai.extract.mock.calls[0] as unknown as [{ content: AiAssistContent[] }])[0].content;
+
+const known = [{ id: 'c-1', name: 'Hotel Bávaro', ownerId: 'rep-1' }];
 
 const items = [
   { description: 'café molido 500 g', code: null, quantity: 12, unit: 'paquete' },
@@ -43,7 +61,7 @@ const items = [
 ];
 
 describe('OrderMailHandler', () => {
-  it('turns a recognised customer\'s order into a draft quote at catalogue prices, for the account owner', async () => {
+  it('turns a recognised customer\'s order into a draft quote at the customer’s prices, for the account owner', async () => {
     const { handler, quotes } = build([{ id: 'c-1', name: 'Hotel Bávaro', ownerId: 'rep-1' }], items);
     const outcome = await handler.handle(message);
     expect(outcome).toEqual({ status: 'PROCESSED', records: [{ type: 'quote', id: 'q-1', label: 'COT-9', link: '/quotes/q-1/edit' }] });
@@ -51,8 +69,9 @@ describe('OrderMailHandler', () => {
     expect(org).toBe('org-1');
     expect(owner).toEqual({ id: 'rep-1' });
     expect(dto['lines']).toEqual([
-      { productId: 'p1', description: 'Café molido 500 g', quantity: 12, unitPrice: 320 },
-      { productId: 'p3', description: 'Azúcar refinada 45 kg', quantity: 2, unitPrice: 2100 },
+      // No unit price: the quote prices them from the customer's list, then the catalogue (FAC-PL-01).
+      { productId: 'p1', description: 'Café molido 500 g', quantity: 12 },
+      { productId: 'p3', description: 'Azúcar refinada 45 kg', quantity: 2 },
     ]);
     expect(dto['notes']).toContain('Ref. PO-77');
   });
@@ -72,10 +91,76 @@ describe('OrderMailHandler', () => {
     expect(await handler.handle(message)).toMatchObject({ status: 'REJECTED', reason: 'inbound_mail.not_an_order' });
   });
 
-  it('prices the quote from the catalogue, never from the e-mail', () => {
+  it('reads at most five attachments of a message, never even opens the rest, and names them', async () => {
+    const { handler, ai } = build(known, items);
+    const pdfs = Array.from({ length: 7 }, (_, index) => attached(`a${index}`, `pedido-${index}.pdf`, samplePdf(), 'application/pdf'));
+
+    const outcome = await handler.handle({ ...message, attachments: pdfs });
+
+    expect(sentToModel(ai).map((part) => part.type)).toEqual(['text', 'pdf', 'pdf', 'pdf', 'pdf', 'pdf']);
+    expect(pdfs.map((pdf) => pdf.read.mock.calls.length)).toEqual([1, 1, 1, 1, 1, 0, 0]);
+    // The quote is a draft either way; the two it left keep the message in front of a person.
+    expect(outcome).toEqual({
+      status: 'NEEDS_REVIEW',
+      records: [{ type: 'quote', id: 'q-1', label: 'COT-9', link: '/quotes/q-1/edit' }],
+      review: {
+        unread: [
+          { attachmentId: 'a5', fileName: 'pedido-5.pdf', reason: 'count' },
+          { attachmentId: 'a6', fileName: 'pedido-6.pdf', reason: 'count' },
+        ],
+      },
+    });
+  });
+
+  it('gives the model only what it can read: a photo at the size it reads, never a page or a program', async () => {
+    const { handler, ai } = build(known, items);
+    const photo = await sampleJpeg({ width: 4000, height: 3000, gps: true });
+
+    const outcome = await handler.handle({
+      ...message,
+      attachments: [
+        attached('p', 'pedido.jpg', photo, 'image/jpeg'),
+        // Declared as a PDF by whoever sent it; its bytes are a program.
+        attached('x', 'pedido.pdf', sampleExe(), 'application/pdf'),
+        attached('w', 'pedido.html', sampleHtml(), 'text/html'),
+      ],
+    });
+
+    const content = sentToModel(ai);
+    expect(content.map((part) => part.type)).toEqual(['text', 'image']);
+    const image = content[1] as Extract<AiAssistContent, { type: 'image' }>;
+    expect(image.mediaType).toBe('image/jpeg');
+    const sent = await sharp(Buffer.from(image.data, 'base64')).metadata();
+    expect([sent.width, sent.height]).toEqual([1568, 1176]);
+    expect(sent.exif).toBeUndefined();
+    expect(outcome).toMatchObject({
+      status: 'NEEDS_REVIEW',
+      records: [{ type: 'quote', id: 'q-1' }],
+      review: {
+        unread: [
+          { attachmentId: 'x', fileName: 'pedido.pdf', reason: 'not_allowed' },
+          { attachmentId: 'w', fileName: 'pedido.html', reason: 'not_allowed' },
+        ],
+      },
+    });
+  });
+
+  it('says what it could not read even of an e-mail that is not an order', async () => {
+    const { handler } = build([{ id: 'c-1', name: 'H', ownerId: null }], [], false);
+    const outcome = await handler.handle({ ...message, attachments: [attached('h', 'IMG_0002.heic', sampleHeic(), 'image/heic')] });
+    expect(outcome).toEqual({
+      status: 'REJECTED',
+      reason: 'inbound_mail.not_an_order',
+      records: [],
+      review: { unread: [{ attachmentId: 'h', fileName: 'IMG_0002.heic', reason: 'not_allowed' }] },
+    });
+  });
+
+  it('never prices the quote from the e-mail: the quote prices it (list, then catalogue)', () => {
     const dto = quoteFrom('c', { isOrder: true, items: [], requestedDate: null, customerReference: null, notes: 'urgente' }, [
       { description: 'x', quantity: 1, unit: null, product: { id: 'p', name: 'P', sku: null, barcode: null, price: 10 }, matchedBy: 'code' },
     ], message, new Date('2026-10-22T00:00:00Z'));
-    expect(dto).toMatchObject({ issueDate: '2026-10-22', expiryDate: '2026-11-06', lines: [{ unitPrice: 10 }] });
+    expect(dto).toMatchObject({ issueDate: '2026-10-22', expiryDate: '2026-11-06', lines: [{ productId: 'p', quantity: 1 }] });
+    expect(dto.lines[0].unitPrice).toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -65,7 +66,7 @@ const SLOT = '__afterCommitSideEffects';
  * that cannot be recomputed from committed state needs a real outbox table, not this.
  */
 @Injectable()
-export class AfterCommitService implements EntitySubscriberInterface, OnModuleInit {
+export class AfterCommitService implements AfterCommit, EntitySubscriberInterface, OnModuleInit {
   private readonly logger = new Logger(AfterCommitService.name);
 
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}

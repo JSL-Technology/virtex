@@ -36,8 +36,10 @@ import { ImpersonateDto } from './dto/auth-payloads.dto';
 import { FrontendUrlService } from '../mail/frontend-url.service';
 import { PERMISSIONS } from '../shared/permissions';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
+import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { BadRequestError, UnauthorizedError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Step-up re-authentication and impersonation.
@@ -51,6 +53,11 @@ import { AuthenticatedOnly } from '../security/decorators/authenticated-only.dec
  */
 @ApiTags('Auth')
 @AllowInactiveSubscription()
+@AllowUnavailableCompany(
+  "Identity is the person's, not the company's: signing in and out, the session that says why a company is " +
+    'unavailable, and one\'s own factors and devices must work whatever state the company is in.',
+)
+@InModule('identidad')
 @Controller('auth')
 @AuthenticatedOnly(
   'Step-up re-verifies the identity the session already carries, so it cannot itself require a\n' +
@@ -192,7 +199,11 @@ export class AuthStepUpController {
     try {
       const query = (req.query ?? {}) as Record<string, string>;
       if (query.error) {
-        throw new UnauthorizedException(query.error_description || query.error);
+        // The provider's own text is NOT forwarded: it is written by a third party, in a language
+        // nobody chose, and it lands in a browser. It goes to the log; the reader gets a sentence
+        // of ours, with the provider's machine code as the one piece worth showing.
+        this.logger.warn(`Verificación: el proveedor rechazó la autenticación (${query.error}): ${query.error_description ?? '—'}`);
+        throw new UnauthorizedError('auth.verification_provider_refused', { reason: String(query.error) });
       }
 
       const tx = this.oauthStateService.readTransaction(req);

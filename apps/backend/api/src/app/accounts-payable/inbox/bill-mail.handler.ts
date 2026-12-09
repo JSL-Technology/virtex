@@ -5,7 +5,9 @@ import {
   InboundMailHandlerRegistry,
   InboundMailMessage,
   InboundMailOutcome,
+  UnreadAttachment,
 } from '../../contracts/inbound-mail/inbound-mail.contract';
+import { UploadInspector } from '../../common/uploads/upload-inspector';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { AiAssistPort } from '../../contracts/ai/ai-assist.contract';
 import { withTenant } from '../../shared/tenancy/tenant-job';
@@ -43,6 +45,11 @@ export interface BillReviewItem {
  * right, no duplicate, every line on a product or an account — linked to the open purchase order
  * it is clearly for. Anything in doubt waits in the inbox with what was read, for a person to
  * finish in the form. Nothing is ever approved or posted from here.
+ *
+ * Each attachment is judged as a supplier's document (`vendorBill`) before it is read: by its
+ * bytes, a photo rewritten as it would be from the form. One that is not a document a bill can be
+ * read from (a HEIC, an image that does not decode) is listed as unread, so the inbox says so
+ * rather than the document silently not becoming anything.
  */
 @Injectable()
 export class BillMailHandler implements InboundMailHandler, OnModuleInit {
@@ -55,6 +62,7 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
     private readonly bills: AccountsPayableService,
     private readonly entitlements: EntitlementsPort,
     private readonly ai: AiAssistPort,
+    private readonly inspector: UploadInspector,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -64,36 +72,38 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
 
   async handle(message: InboundMailMessage): Promise<InboundMailOutcome> {
     const organizationId = message.organizationId;
-    const documents = message.attachments.filter((attachment) => /^(application\/pdf|image\/|application\/xml|text\/xml)/.test(attachment.mimeType));
-    if (!documents.length) return { status: 'REJECTED', reason: 'inbound_mail.no_document', records: [] };
+    if (!message.attachments.length) return { status: 'REJECTED', reason: 'inbound_mail.no_document', records: [] };
     const allowed = await withTenant(this.dataSource, organizationId, () => this.entitlements.checkFeature(organizationId, 'ai_vision'));
     if (!allowed) return { status: 'REJECTED', reason: 'inbound_mail.not_in_plan', records: [] };
     if (!this.ai.available()) throw new Error('AI not available'); // retried later by the queue
 
     const records: InboundMailOutcome['records'] = [];
     const review: BillReviewItem[] = [];
-    for (const document of documents) {
-      const suggestion = await this.capture.capture(
-        organizationId,
-        null,
-        { fileName: document.fileName, mimeType: document.mimeType, buffer: await document.read() },
-        { kind: 'mail', inboundMessageId: message.id },
-      );
+    const unread: UnreadAttachment[] = [];
+    // One at a time: each is read from storage, judged and sent to the model before the next is
+    // read, so a message holds one document in memory, not ten.
+    for (const attachment of message.attachments) {
+      const verdict = await this.inspector.examine({ originalname: attachment.fileName, buffer: await attachment.read() }, 'vendorBill');
+      if ('refused' in verdict) {
+        unread.push({ attachmentId: attachment.id, fileName: attachment.fileName, reason: verdict.refused });
+        continue;
+      }
+      const suggestion = await this.capture.capture(organizationId, null, verdict.file, { kind: 'mail', inboundMessageId: message.id });
       const purchaseOrder = suggestion.supplier.match ? await this.purchaseOrderFor(organizationId, suggestion) : null;
       const reasons = reviewReasons(suggestion);
       if (reasons.length) {
-        review.push({ attachmentId: suggestion.attachment.id, fileName: document.fileName, reasons, suggestion, purchaseOrder: purchaseOrder && { id: purchaseOrder.orderId, number: purchaseOrder.number } });
+        review.push({ attachmentId: suggestion.attachment.id, fileName: attachment.fileName, reasons, suggestion, purchaseOrder: purchaseOrder && { id: purchaseOrder.orderId, number: purchaseOrder.number } });
         continue;
       }
       try {
         const bill = await withTenant(this.dataSource, organizationId, () => this.bills.create(draftFrom(suggestion, purchaseOrder), organizationId, null));
-        records.push({ type: 'vendor_bill', id: bill.id, label: bill.ncf ?? suggestion.supplier.match!.name, link: `/accounts-payable/${bill.id}` });
+        records.push({ type: 'vendor_bill', id: bill.id, label: bill.supplierFiscalNumber ?? suggestion.supplier.match!.name, link: `/accounts-payable/${bill.id}` });
       } catch (error) {
         // The bill's own rules refused it (a closed period, a fiscal check): a person decides.
         this.logger.log(`Mailed bill left for review: ${(error as Error)?.message}`);
         review.push({
           attachmentId: suggestion.attachment.id,
-          fileName: document.fileName,
+          fileName: attachment.fileName,
           reasons: ['rejected_by_rules'],
           refusal: isLocalizedError(error) ? error.messageKey : 'accounts_payable.mail_draft_refused',
           suggestion,
@@ -101,10 +111,16 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
         });
       }
     }
+    // Nothing a bill could be read from: rejected, with what each attachment was refused for.
+    if (!records.length && !review.length) {
+      return { status: 'REJECTED', reason: 'inbound_mail.no_document', records: [], review: { unread } };
+    }
+    // A document that could not be read may be a bill of its own: a person looks.
+    const needsReview = review.length > 0 || unread.length > 0;
     return {
-      status: review.length ? 'NEEDS_REVIEW' : 'PROCESSED',
+      status: needsReview ? 'NEEDS_REVIEW' : 'PROCESSED',
       records,
-      ...(review.length ? { review: { bills: review } as unknown as Record<string, unknown> } : {}),
+      ...(needsReview ? { review: { bills: review, unread } } : {}),
     };
   }
 
@@ -146,7 +162,9 @@ export function reviewReasons(suggestion: BillCaptureSuggestion): BillReviewReas
   if (suggestion.documentKind !== 'invoice') reasons.push('not_a_bill');
   if (!suggestion.supplier.match) reasons.push('unknown_supplier');
   if (suggestion.checks.duplicateBillId || suggestion.checks.sameFileBillId) reasons.push('possible_duplicate');
-  if (suggestion.checks.ncf.status === 'invalid' || suggestion.checks.ncf.status === 'missing') reasons.push('document_number');
+  if (suggestion.checks.supplierDocument.status === 'invalid' || suggestion.checks.supplierDocument.status === 'missing') {
+    reasons.push('document_number');
+  }
   if (suggestion.checks.arithmetic.length) reasons.push('arithmetic');
   if (!suggestion.lines.length || suggestion.lines.some((line) => !line.productId && !line.expenseAccountId)) reasons.push('unmatched_lines');
   if (!suggestion.bill.total || !suggestion.bill.date) reasons.push('no_total');
@@ -172,12 +190,13 @@ export function draftFrom(suggestion: BillCaptureSuggestion, order: OrderMatch |
     })),
     total: bill.total ?? undefined,
     ...(bill.currencyCode ? { currencyCode: bill.currencyCode } : {}),
-    ...(bill.ncf ? { ncf: bill.ncf } : {}),
-    ...(bill.ncfModified ? { ncfModified: bill.ncfModified } : {}),
+    ...(bill.supplierFiscalNumber ? { supplierFiscalNumber: bill.supplierFiscalNumber } : {}),
+    ...(bill.modifiedSupplierFiscalNumber ? { modifiedSupplierFiscalNumber: bill.modifiedSupplierFiscalNumber } : {}),
     ...(bill.taxAmount !== null ? { taxAmount: bill.taxAmount } : {}),
     ...(bill.serviceCharge !== null ? { serviceCharge: bill.serviceCharge } : {}),
-    ...(bill.purchaseCategory ? { purchaseCategory: bill.purchaseCategory } : {}),
-    ...(bill.paymentForm ? { paymentForm: bill.paymentForm } : {}),
+    // What the market asked about the purchase, as far as the document said it.
+    ...(Object.keys(bill.fiscalAttributes).length ? { fiscalAttributes: bill.fiscalAttributes } : {}),
+    ...(bill.paymentMethodCode ? { paymentMethodCode: bill.paymentMethodCode } : {}),
     attachmentIds: [suggestion.attachment.id],
   } as CreateVendorBillDto;
 }

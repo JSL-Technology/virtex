@@ -6,6 +6,9 @@ import { CreateConsolidationMapDto } from './dto/create-consolidation-map.dto';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { OrganizationSubsidiary } from '../organizations/entities/organization-subsidiary.entity';
 import { NotFoundError } from '../i18n/localized.exception';
+import { GroupScope, type GroupMemberRef } from '../shared/tenancy/group-scope';
+import type { AuthenticatedUser } from '../security/principal';
+import { PERMISSIONS } from '../shared/permissions';
 
 /**
  * El mapeo de cuentas entre una matriz y una de sus subsidiarias.
@@ -47,6 +50,11 @@ export class ConsolidationMappingService {
     private readonly subsidiaryRepository: Repository<OrganizationSubsidiary>,
     @InjectRepository(Account)
     private readonly accountRepository: Repository<Account>,
+    /**
+     * The subsidiary's accounts are checked and described in the subsidiary's own row-level
+     * context, for a person who may read it there: from the parent's, they read as nothing (PLAT-02).
+     */
+    private readonly groupScope: GroupScope,
   ) {}
 
   /**
@@ -59,9 +67,10 @@ export class ConsolidationMappingService {
   private async assertIsSubsidiaryOf(
     parentOrganizationId: string,
     subsidiaryOrganizationId: string,
-  ): Promise<void> {
-    const linked = await this.subsidiaryRepository.exist({
+  ): Promise<GroupMemberRef> {
+    const linked = await this.subsidiaryRepository.findOne({
       where: { parentOrganizationId, subsidiaryOrganizationId },
+      relations: ['subsidiary'],
     });
 
     if (!linked) {
@@ -75,6 +84,15 @@ export class ConsolidationMappingService {
       );
       throw new NotFoundError('consolidation.organization_not_found');
     }
+    return { organizationId: subsidiaryOrganizationId, legalName: linked.subsidiary?.legalName ?? subsidiaryOrganizationId };
+  }
+
+  /** The subsidiary, for a person who may read its books — the mapping shows and names its accounts. */
+  private async reachSubsidiary(parentOrganizationId: string, subsidiaryOrganizationId: string, actor: AuthenticatedUser | null): Promise<GroupMemberRef> {
+    const member = await this.assertIsSubsidiaryOf(parentOrganizationId, subsidiaryOrganizationId);
+    if (actor) await this.groupScope.authorize(actor, [member], [PERMISSIONS.REPORTS_VIEW_FINANCIAL]);
+    else await this.groupScope.confine(parentOrganizationId, [member]);
+    return member;
   }
 
   /**
@@ -90,10 +108,13 @@ export class ConsolidationMappingService {
     const unique = [...new Set(accountIds)];
     if (unique.length === 0) return;
 
-    const found = await this.accountRepository.find({
-      where: unique.map((id) => ({ id, organizationId })),
-      select: ['id'],
-    });
+    // In the company the accounts are claimed for: only there are its accounts visible.
+    const found = await this.groupScope.read(organizationId, () =>
+      this.accountRepository.find({
+        where: unique.map((id) => ({ id, organizationId })),
+        select: ['id'],
+      }),
+    );
 
     if (found.length !== unique.length) {
       const seen = new Set(found.map((account) => account.id));
@@ -106,19 +127,33 @@ export class ConsolidationMappingService {
     }
   }
 
-  async getMapForSubsidiary(parentOrganizationId: string, subsidiaryOrganizationId: string) {
-    await this.assertIsSubsidiaryOf(parentOrganizationId, subsidiaryOrganizationId);
+  async getMapForSubsidiary(parentOrganizationId: string, subsidiaryOrganizationId: string, actor: AuthenticatedUser | null = null) {
+    await this.reachSubsidiary(parentOrganizationId, subsidiaryOrganizationId, actor);
 
-    return this.mapRepository.find({
+    // The map is the parent's; its accounts on the parent's side are visible here. The
+    // subsidiary's side is read where it lives and set on each row.
+    const rows = await this.mapRepository.find({
       where: { parentOrganizationId, subsidiaryOrganizationId },
-      relations: ['subsidiaryAccount', 'parentAccount'],
+      relations: ['parentAccount'],
     });
+    const ids = [...new Set(rows.map((row) => row.subsidiaryAccountId))];
+    const accounts = ids.length
+      ? await this.groupScope.read(subsidiaryOrganizationId, () =>
+          this.accountRepository.find({ where: ids.map((id) => ({ id, organizationId: subsidiaryOrganizationId })) }),
+        )
+      : [];
+    const byId = new Map(accounts.map((account) => [account.id, account]));
+    for (const row of rows) {
+      const account = byId.get(row.subsidiaryAccountId);
+      if (account) row.subsidiaryAccount = account;
+    }
+    return rows;
   }
 
-  async createOrUpdateMap(parentOrganizationId: string, dto: CreateConsolidationMapDto) {
+  async createOrUpdateMap(parentOrganizationId: string, dto: CreateConsolidationMapDto, actor: AuthenticatedUser | null = null) {
     const { subsidiaryOrganizationId, mappings } = dto;
 
-    await this.assertIsSubsidiaryOf(parentOrganizationId, subsidiaryOrganizationId);
+    await this.reachSubsidiary(parentOrganizationId, subsidiaryOrganizationId, actor);
 
     await Promise.all([
       this.assertAccountsBelongTo(

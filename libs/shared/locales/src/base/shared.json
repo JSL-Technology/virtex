@@ -283,5 +283,305 @@
     "es": "Debe ser el {{date}} o anterior.",
     "en": "Must be {{date}} or earlier.",
     "pt": "Deve ser {{date}} ou anterior."
+  },
+  "shared.date_range.label": {
+    "es": "Período",
+    "en": "Period",
+    "pt": "Período"
+  },
+  "shared.date_range.dialog_title": {
+    "es": "Elegir período",
+    "en": "Choose a period",
+    "pt": "Escolher período"
+  },
+  "shared.date_range.open_calendar": {
+    "es": "Abrir el calendario del período",
+    "en": "Open the period calendar",
+    "pt": "Abrir o calendário do período"
+  },
+  "shared.date_range.clear": {
+    "es": "Borrar el período",
+    "en": "Clear the period",
+    "pt": "Limpar o período"
+  },
+  "shared.date_range.presets": {
+    "es": "Períodos rápidos",
+    "en": "Quick periods",
+    "pt": "Períodos rápidos"
+  },
+  "shared.date_range.preset.today": {
+    "es": "Hoy",
+    "en": "Today",
+    "pt": "Hoje"
+  },
+  "shared.date_range.preset.yesterday": {
+    "es": "Ayer",
+    "en": "Yesterday",
+    "pt": "Ontem"
+  },
+  "shared.date_range.preset.this_week": {
+    "es": "Esta semana",
+    "en": "This week",
+    "pt": "Esta semana"
+  },
+  "shared.date_range.preset.last_week": {
+    "es": "Semana pasada",
+    "en": "Last week",
+    "pt": "Semana passada"
+  },
+  "shared.date_range.preset.last_7_days": {
+    "es": "Últimos 7 días",
+    "en": "Last 7 days",
+    "pt": "Últimos 7 dias"
+  },
+  "shared.date_range.preset.last_30_days": {
+    "es": "Últimos 30 días",
+    "en": "Last 30 days",
+    "pt": "Últimos 30 dias"
+  },
+  "shared.date_range.preset.this_month": {
+    "es": "Este mes",
+    "en": "This month",
+    "pt": "Este mês"
+  },
+  "shared.date_range.preset.last_month": {
+    "es": "Mes anterior",
+    "en": "Last month",
+    "pt": "Mês passado"
+  },
+  "shared.date_range.preset.next_month": {
+    "es": "Mes siguiente",
+    "en": "Next month",
+    "pt": "Próximo mês"
+  },
+  "shared.date_range.preset.this_quarter": {
+    "es": "Este trimestre",
+    "en": "This quarter",
+    "pt": "Este trimestre"
+  },
+  "shared.date_range.preset.last_quarter": {
+    "es": "Trimestre anterior",
+    "en": "Last quarter",
+    "pt": "Trimestre passado"
+  },
+  "shared.date_range.preset.next_quarter": {
+    "es": "Trimestre siguiente",
+    "en": "Next quarter",
+    "pt": "Próximo trimestre"
+  },
+  "shared.date_range.preset.this_year": {
+    "es": "Este año",
+    "en": "This year",
+    "pt": "Este ano"
+  },
+  "shared.date_range.preset.last_year": {
+    "es": "Año anterior",
+    "en": "Last year",
+    "pt": "Ano passado"
+  },
+  "shared.date_range.preset.next_year": {
+    "es": "Año siguiente",
+    "en": "Next year",
+    "pt": "Próximo ano"
+  },
+  "shared.date_range.preset.year_to_date": {
+    "es": "En lo que va de año",
+    "en": "Year to date",
+    "pt": "Acumulado do ano"
+  },
+  "shared.date_range.preset.last_12_months": {
+    "es": "Últimos 12 meses",
+    "en": "Last 12 months",
+    "pt": "Últimos 12 meses"
+  },
+  "shared.date_range.previous_year": {
+    "es": "Ir al año anterior",
+    "en": "Go to the previous year",
+    "pt": "Ir para o ano anterior"
+  },
+  "shared.date_range.previous_month": {
+    "es": "Ir al mes anterior",
+    "en": "Go to the previous month",
+    "pt": "Ir para o mês anterior"
+  },
+  "shared.date_range.next_month": {
+    "es": "Ir al mes siguiente",
+    "en": "Go to the next month",
+    "pt": "Ir para o próximo mês"
+  },
+  "shared.date_range.next_year": {
+    "es": "Ir al año siguiente",
+    "en": "Go to the next year",
+    "pt": "Ir para o próximo ano"
+  },
+  "shared.date_range.go_to_today": {
+    "es": "Ir a hoy",
+    "en": "Go to today",
+    "pt": "Ir para hoje"
+  },
+  "shared.date_range.go_to_current_month": {
+    "es": "Ir al mes actual",
+    "en": "Go to this month",
+    "pt": "Ir para o mês atual"
+  },
+  "shared.date_range.apply": {
+    "es": "Aplicar",
+    "en": "Apply",
+    "pt": "Aplicar"
+  },
+  "shared.date_range.range_start": {
+    "es": "inicio del período",
+    "en": "start of the period",
+    "pt": "início do período"
+  },
+  "shared.date_range.range_end": {
+    "es": "fin del período",
+    "en": "end of the period",
+    "pt": "fim do período"
+  },
+  "shared.date_range.day_count.one": {
+    "es": "{{count}} día",
+    "en": "{{count}} day",
+    "pt": "{{count}} dia"
+  },
+  "shared.date_range.day_count.other": {
+    "es": "{{count}} días",
+    "en": "{{count}} days",
+    "pt": "{{count}} dias"
+  },
+  "shared.date_range.month_count.one": {
+    "es": "{{count}} mes",
+    "en": "{{count}} month",
+    "pt": "{{count}} mês"
+  },
+  "shared.date_range.month_count.other": {
+    "es": "{{count}} meses",
+    "en": "{{count}} months",
+    "pt": "{{count}} meses"
+  },
+  "shared.date_range.hint.pick_start_day": {
+    "es": "Elige la fecha inicial.",
+    "en": "Choose the start date.",
+    "pt": "Escolha a data inicial."
+  },
+  "shared.date_range.hint.pick_start_month": {
+    "es": "Elige el mes inicial.",
+    "en": "Choose the start month.",
+    "pt": "Escolha o mês inicial."
+  },
+  "shared.date_range.hint.pick_end_day": {
+    "es": "Desde el {{start}}. Elige la fecha final.",
+    "en": "From {{start}}. Choose the end date.",
+    "pt": "A partir de {{start}}. Escolha a data final."
+  },
+  "shared.date_range.hint.pick_end_month": {
+    "es": "Desde {{start}}. Elige el mes final.",
+    "en": "From {{start}}. Choose the end month.",
+    "pt": "A partir de {{start}}. Escolha o mês final."
+  },
+  "shared.date_range.hint.pick_end_or_apply_day": {
+    "es": "Desde el {{start}}. Elige la fecha final, o pulsa Aplicar para dejar el período abierto.",
+    "en": "From {{start}}. Choose the end date, or press Apply to leave the period open.",
+    "pt": "A partir de {{start}}. Escolha a data final ou clique em Aplicar para deixar o período em aberto."
+  },
+  "shared.date_range.hint.pick_end_or_apply_month": {
+    "es": "Desde {{start}}. Elige el mes final, o pulsa Aplicar para dejar el período abierto.",
+    "en": "From {{start}}. Choose the end month, or press Apply to leave the period open.",
+    "pt": "A partir de {{start}}. Escolha o mês final ou clique em Aplicar para deixar o período em aberto."
+  },
+  "shared.date_range.hint.ready_day": {
+    "es": "Del {{start}} al {{end}}. Pulsa Aplicar para confirmarlo.",
+    "en": "From {{start}} to {{end}}. Press Apply to confirm it.",
+    "pt": "De {{start}} a {{end}}. Clique em Aplicar para confirmar."
+  },
+  "shared.date_range.hint.ready_month": {
+    "es": "De {{start}} a {{end}}. Pulsa Aplicar para confirmarlo.",
+    "en": "From {{start}} to {{end}}. Press Apply to confirm it.",
+    "pt": "De {{start}} a {{end}}. Clique em Aplicar para confirmar."
+  },
+  "shared.date_range.hint.preset_unavailable": {
+    "es": "Ese período queda fuera de las fechas permitidas.",
+    "en": "That period falls outside the dates allowed.",
+    "pt": "Esse período fica fora das datas permitidas."
+  },
+  "shared.date_range.hint.today_out_of_bounds": {
+    "es": "Hoy queda fuera de las fechas permitidas; se muestra la más cercana.",
+    "en": "Today falls outside the dates allowed; the nearest one is shown.",
+    "pt": "Hoje fica fora das datas permitidas; é mostrada a mais próxima."
+  },
+  "shared.date_range.unreadable_from_day": {
+    "es": "La fecha inicial no es válida. Escríbela como {{pattern}}.",
+    "en": "The start date is not valid. Write it as {{pattern}}.",
+    "pt": "A data inicial não é válida. Escreva como {{pattern}}."
+  },
+  "shared.date_range.unreadable_to_day": {
+    "es": "La fecha final no es válida. Escríbela como {{pattern}}.",
+    "en": "The end date is not valid. Write it as {{pattern}}.",
+    "pt": "A data final não é válida. Escreva como {{pattern}}."
+  },
+  "shared.date_range.unreadable_from_month": {
+    "es": "El mes inicial no es válido. Escríbelo como {{pattern}}.",
+    "en": "The start month is not valid. Write it as {{pattern}}.",
+    "pt": "O mês inicial não é válido. Escreva como {{pattern}}."
+  },
+  "shared.date_range.unreadable_to_month": {
+    "es": "El mes final no es válido. Escríbelo como {{pattern}}.",
+    "en": "The end month is not valid. Write it as {{pattern}}.",
+    "pt": "O mês final não é válido. Escreva como {{pattern}}."
+  },
+  "shared.date_range.before_min_day": {
+    "es": "Elige fechas a partir del {{date}}.",
+    "en": "Choose dates from {{date}} onwards.",
+    "pt": "Escolha datas a partir de {{date}}."
+  },
+  "shared.date_range.after_max_day": {
+    "es": "Elige fechas hasta el {{date}}.",
+    "en": "Choose dates up to {{date}}.",
+    "pt": "Escolha datas até {{date}}."
+  },
+  "shared.date_range.before_min_month": {
+    "es": "Elige meses a partir de {{date}}.",
+    "en": "Choose months from {{date}} onwards.",
+    "pt": "Escolha meses a partir de {{date}}."
+  },
+  "shared.date_range.after_max_month": {
+    "es": "Elige meses hasta {{date}}.",
+    "en": "Choose months up to {{date}}.",
+    "pt": "Escolha meses até {{date}}."
+  },
+  "shared.date_range.inverted_month": {
+    "es": "El mes inicial es posterior al final: no hay ningún período entre los dos.",
+    "en": "The start month is after the end month, so there is no period between the two.",
+    "pt": "O mês inicial é posterior ao final: não há período entre os dois."
+  },
+  "shared.date_range.missing_from_day": {
+    "es": "Falta la fecha inicial.",
+    "en": "The start date is missing.",
+    "pt": "Falta a data inicial."
+  },
+  "shared.date_range.missing_to_day": {
+    "es": "Falta la fecha final.",
+    "en": "The end date is missing.",
+    "pt": "Falta a data final."
+  },
+  "shared.date_range.missing_from_month": {
+    "es": "Falta el mes inicial.",
+    "en": "The start month is missing.",
+    "pt": "Falta o mês inicial."
+  },
+  "shared.date_range.missing_to_month": {
+    "es": "Falta el mes final.",
+    "en": "The end month is missing.",
+    "pt": "Falta o mês final."
+  },
+  "shared.date_range.validity": {
+    "es": "Vigencia",
+    "en": "Validity",
+    "pt": "Vigência"
+  },
+  "shared.organization_settings_not_found": {
+    "es": "No se encontró la configuración de la empresa.",
+    "en": "The company's settings were not found.",
+    "pt": "As configurações da empresa não foram encontradas."
   }
 }

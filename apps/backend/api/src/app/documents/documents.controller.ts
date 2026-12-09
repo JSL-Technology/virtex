@@ -1,3 +1,4 @@
+import { UploadDocumentFieldsDto } from './dto/upload-document.dto';
 import {
   Body,
   Controller,
@@ -10,22 +11,20 @@ import {
   Post,
   Query,
   Res,
+  StreamableFile,
   UploadedFile,
-  UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import type { FastifyReply } from 'fastify';
-import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { storedFileResponse } from '../common/http/file-response';
+import type { HttpResponse } from '../common/http/http.types';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
-import { FastifyFileInterceptor } from '../common/interceptors/fastify-file.interceptor';
-import { FastifyFile, toUploadableFile } from '../common/interfaces/fastify-file.interface';
-import { BadRequestError } from '../i18n/localized.exception';
+import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { DocumentsService } from './documents.service';
-import { DocumentTemplateType } from './entities/document-node.entity';
 import {
   CreateFolderDto,
   ListDocumentsDto,
@@ -33,9 +32,7 @@ import {
   RenameDocumentDto,
   UpdateDocumentDto,
 } from './dto/documents.dto';
-
-/** 50 MB. Beyond this a document repository is a file-sync product, which this is not. */
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The tenant's document repository.
@@ -45,6 +42,7 @@ const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
  */
 @ApiTags('Documents')
 @ApiBearerAuth()
+@InModule('configuracion')
 @Controller('documents')
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
@@ -69,19 +67,16 @@ export class DocumentsController {
   async download(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Res() reply: FastifyReply,
-  ): Promise<void> {
+    @Res({ passthrough: true }) reply: HttpResponse,
+  ): Promise<StreamableFile> {
     const { node, file } = await this.documents.stream(id, user.organizationId);
-    // Quoted and escaped: a filename with a quote in it would otherwise truncate the header and
-    // let the rest of the name be read as further parameters.
-    const safeName = node.name.replace(/["\\]/g, '_');
-    reply
-      // The type recorded at upload wins: storage infers it from the object and a local filesystem
-      // has nothing to infer it from, so a text file came back as `application/octet-stream`.
-      .header('Content-Type', node.mimeType || file.mimeType || 'application/octet-stream')
-      .header('Content-Length', String(file.fileSize))
-      .header('Content-Disposition', `attachment; filename="${safeName}"`)
-      .send(file.stream);
+    // The type recorded at upload, not what storage infers from the object (a local filesystem has
+    // nothing to infer it from).
+    return storedFileResponse(
+      reply,
+      { stream: file.stream, fileSize: file.fileSize, fileName: node.name, mimeType: node.mimeType || file.mimeType },
+      'download',
+    );
   }
 
   @Get(':id')
@@ -99,17 +94,17 @@ export class DocumentsController {
 
   @Post('upload')
   @HasPermission(PERMISSIONS.DOCUMENTS_MANAGE)
-  @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Sube un archivo a una carpeta.' })
-  @UseInterceptors(FastifyFileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
-  async upload(
-    @UploadedFile() file: FastifyFile,
-    @Body() body: { parentId?: string; templateType?: DocumentTemplateType; description?: string },
+  @ApiOperation({ summary: 'Sube un archivo a una carpeta (hasta 25 MB).' })
+  // 25 MB, of the kinds a business keeps as a document (`UPLOAD_POLICIES.document`). The route used
+  // to announce 50 MB while the multipart plugin refused anything above 10.
+  @ReceivesFile('file', 'document')
+  upload(
+    @UploadedFile() file: InspectedFile<'document'>,
+    @Body() body: UploadDocumentFieldsDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    if (!file) throw new BadRequestError('documents.file_required');
     return this.documents.upload(
-      toUploadableFile(file),
+      file,
       {
         parentId: body?.parentId || undefined,
         templateType: body?.templateType,

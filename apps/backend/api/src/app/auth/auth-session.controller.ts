@@ -22,7 +22,9 @@ import { AuthenticatedUser } from '../security/principal';
 import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
+import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Session (device) management: list the active sessions and revoke them.
@@ -36,6 +38,11 @@ import { AuthenticatedOnly } from '../security/decorators/authenticated-only.dec
  */
 @ApiTags('Auth')
 @AllowInactiveSubscription()
+@AllowUnavailableCompany(
+  "Identity is the person's, not the company's: signing in and out, the session that says why a company is " +
+    'unavailable, and one\'s own factors and devices must work whatever state the company is in.',
+)
+@InModule('identidad')
 @Controller('auth')
 @AuthenticatedOnly(
   'Listing and revoking your own sessions. This is the screen a person opens when they suspect\n' +

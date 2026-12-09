@@ -14,15 +14,18 @@ import {
   HttpStatus,
   Res,
   ParseUUIDPipe,
+  StreamableFile,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { InvoicesService, InvoiceListQuery } from './invoices.service';
 import { InvoiceRendererService } from './services/invoice-renderer.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { CreditNoteBodyDto } from './dto/create-credit-note.dto';
+import { CancelInvoiceBodyDto, DebitNoteBodyDto } from './dto/debit-note.dto';
 import { IssueInvoiceDto } from './dto/issue-invoice.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import type { HttpResponse as Response } from '../common/http/http.types';
+import { generatedFileResponse } from '../common/http/file-response';
 import { PeriodLockGuard } from '../accounting/guards/period-lock.guard';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
@@ -41,6 +44,7 @@ import { CheckFeature } from '../saas/contracts/entitlements.contract';
 import { Throttle } from '@nestjs/throttler';
 import { BadRequestError } from '../i18n/localized.exception';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../shared/product-scope/product-scope';
 /**
  * Sales documents.
  *
@@ -51,6 +55,7 @@ import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/
  * annul one. The credit-note route also bypassed `PeriodLockGuard`, letting a closed accounting
  * period be modified.
  */
+@InModule('ventas')
 @Controller('invoices')
 // Every `:id` here is one of these documents: acting on it needs access to its branch.
 @BranchScoped(Invoice)
@@ -206,27 +211,58 @@ export class InvoicesController {
     );
   }
 
+  /** A charge added to an issued invoice: B03 / E33 in the Dominican Republic (FAC-INV-05). */
+  @Post(':id/debit-note')
+  @Idempotent()
+  @UseGuards(PeriodLockGuard)
+  @HasPermission(PERMISSIONS.INVOICES_CREATE)
+  @HttpCode(HttpStatus.CREATED)
+  createDebitNote(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: DebitNoteBodyDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.invoicesService.createDebitNote(id, dto, user.organizationId, user.id);
+  }
+
+  /**
+   * How this invoice can be cancelled in its market, and with which of the authority's reasons
+   * (FAC-INV-05): void, annul and report, a credit note only, or not yet through the product.
+   */
+  @Get(':id/cancellation')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  cancellationOptions(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.invoicesService.cancellationOptions(id, user.organizationId);
+  }
+
+  /** Cancel an issued invoice nothing has touched, as its market allows (FAC-INV-05). */
+  @Post(':id/cancel')
+  @Idempotent()
+  @UseGuards(PeriodLockGuard)
+  @HasPermission(PERMISSIONS.INVOICES_VOID)
+  @HttpCode(HttpStatus.OK)
+  cancel(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: CancelInvoiceBodyDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.invoicesService.cancel(id, dto, user.organizationId, user.id);
+  }
+
   @Get(':id/pdf')
   @HasPermission(PERMISSIONS.INVOICES_VIEW)
   async downloadPdf(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Res() res: Response,
-  ) {
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
     const { invoice, context } = await this.invoicesService.renderContext(id, user.organizationId);
     const pdf = await this.renderer.renderPdf(context);
-
-    // `res.setHeader` is Express; the application boots on Fastify, whose API is `header()`. The
-    // route compiled cleanly because it typed its response as `express.Response` and threw
-    // `res.setHeader is not a function` on every call in production.
-    res
-      .header('Content-Type', 'application/pdf')
-      .header(
-        'Content-Disposition',
-        `attachment; filename="${invoice.fiscalNumber ?? invoice.invoiceNumber}.pdf"`,
-      )
-      .header('Content-Length', String(pdf.length))
-      .send(pdf);
+    return generatedFileResponse(res, {
+      body: pdf,
+      fileName: `${invoice.fiscalNumber ?? invoice.invoiceNumber}.pdf`,
+      contentType: 'application/pdf',
+    });
   }
 
   /**
@@ -327,17 +363,28 @@ export class InvoicesController {
     return { message: value.body.slice(0, 1000) };
   }
 
-  /** The same representation as HTML, for on-screen printing without a round trip to Chromium. */
+  /**
+   * The same representation as HTML, for on-screen printing without a round trip to Chromium. The
+   * client lays it out in a sandboxed frame and prints it from there (`printDocument`).
+   *
+   * It is a generated file like the PDF: a browser that reaches it directly saves it, and one that
+   * shows it anyway runs nothing in it. It used to be sent as a page of the API's origin, which only
+   * the template's escaping kept inert.
+   */
   @Get(':id/print')
   @HasPermission(PERMISSIONS.INVOICES_VIEW)
   async printable(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Res() res: Response,
-  ) {
-    const { context } = await this.invoicesService.renderContext(id, user.organizationId);
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { invoice, context } = await this.invoicesService.renderContext(id, user.organizationId);
     const html = await this.renderer.renderHtml(context);
-    res.header('Content-Type', 'text/html; charset=utf-8').send(html);
+    return generatedFileResponse(res, {
+      body: html,
+      fileName: `${invoice.fiscalNumber ?? invoice.invoiceNumber}.html`,
+      contentType: 'text/html; charset=utf-8',
+    });
   }
 }
 

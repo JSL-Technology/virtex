@@ -164,6 +164,16 @@
     "en": "It must be a number between {{min}} and {{max}}.",
     "pt": "Deve ser um número entre {{min}} e {{max}}."
   },
+  "organizations.settings.reminder_days_count": {
+    "es": "Indica entre 1 y {{max}} días de recordatorio.",
+    "en": "Give between 1 and {{max}} reminder days.",
+    "pt": "Informe entre 1 e {{max}} dias de lembrete."
+  },
+  "organizations.settings.reminder_days_range": {
+    "es": "Cada día de recordatorio debe ser un número entero entre {{min}} (antes del vencimiento) y {{max}} (después).",
+    "en": "Each reminder day must be a whole number between {{min}} (before the due date) and {{max}} (after it).",
+    "pt": "Cada dia de lembrete deve ser um número inteiro entre {{min}} (antes do vencimento) e {{max}} (depois)."
+  },
   "organizations.settings.unknown_field": {
     "es": "Esta sección no configura «{{field}}».",
     "en": "This section does not configure “{{field}}”.",
@@ -174,15 +184,50 @@
     "en": "That settings section does not exist.",
     "pt": "Essa seção da configuração não existe."
   },
+  "organizations.settings.yes_or_no": {
+    "es": "Debe ser sí o no.",
+    "en": "It must be yes or no.",
+    "pt": "Deve ser sim ou não."
+  },
+  "organizations.subsidiary_already_linked": {
+    "es": "Esa empresa ya es subsidiaria de esta.",
+    "en": "That company is already a subsidiary of this one.",
+    "pt": "Essa empresa já é subsidiária desta."
+  },
+  "organizations.subsidiary_billing_account_shared": {
+    "es": "La suscripción de {{company}} se paga con la misma cuenta del proveedor de pago que otras suscripciones de su organización actual. Sepáralas antes de integrarla en otra organización.",
+    "en": "The subscription of {{company}} is paid with the same payment-provider account as other subscriptions of its current organization. Separate them before bringing it into another organization.",
+    "pt": "A assinatura de {{company}} é paga com a mesma conta do provedor de pagamento que outras assinaturas da sua organização atual. Separe-as antes de integrá-la a outra organização."
+  },
+  "organizations.subsidiary_cannot_be_itself": {
+    "es": "Una empresa no puede ser subsidiaria de sí misma.",
+    "en": "A company cannot be its own subsidiary.",
+    "pt": "Uma empresa não pode ser subsidiária de si mesma."
+  },
+  "organizations.subsidiary_contract_not_administered": {
+    "es": "{{company}} pertenece a otra organización, y solo quien administra esa organización puede integrarla en este grupo.",
+    "en": "{{company}} belongs to another organization, and only someone who administers that organization can bring it into this group.",
+    "pt": "{{company}} pertence a outra organização, e só quem administra essa organização pode integrá-la a este grupo."
+  },
   "organizations.subsidiary_control_ends_before_acquisition": {
     "es": "El fin del control no puede ser anterior a la adquisición.",
     "en": "Control cannot end before the acquisition.",
     "pt": "O fim do controle não pode ser anterior à aquisição."
   },
+  "organizations.subsidiary_controlled_by_another_parent": {
+    "es": "Esa empresa está controlada por otra matriz. Registra primero el fin de ese control.",
+    "en": "That company is controlled by another parent. Record the end of that control first.",
+    "pt": "Essa empresa é controlada por outra matriz. Registe primeiro o fim desse controlo."
+  },
   "organizations.subsidiary_country_code": {
     "es": "Indica el país de la subsidiaria con su código ISO de dos letras (por ejemplo, DO).",
     "en": "Give the subsidiary's country as its two-letter ISO code (for example, DO).",
     "pt": "Informe o país da subsidiária com o código ISO de duas letras (por exemplo, DO)."
+  },
+  "organizations.subsidiary_in_another_cell": {
+    "es": "{{company}} está alojada en otra infraestructura. Para integrarla en el grupo hay que mudar antes sus datos; pide la mudanza a soporte.",
+    "en": "{{company}} is hosted on other infrastructure. Its data has to be moved before it can join the group; ask support for the move.",
+    "pt": "{{company}} está hospedada em outra infraestrutura. Para integrá-la ao grupo, é preciso mover os dados dela antes; peça a mudança ao suporte."
   },
   "organizations.subsidiary_investment_account_not_parent": {
     "es": "La cuenta de inversión tiene que ser del plan de cuentas de la matriz.",
@@ -199,24 +244,99 @@
     "en": "That company is not a subsidiary of yours.",
     "pt": "Essa empresa não é subsidiária da sua."
   },
+  "organizations.subsidiary_product_not_contracted": {
+    "es": "{{company}} usa {{product}} con el contrato de su grupo anterior, y la nueva matriz no lo tiene contratado. Contrata {{product}} para la matriz antes de integrarla.",
+    "en": "{{company}} uses {{product}} under its former group's contract, and the new parent does not have it. Subscribe the parent to {{product}} before bringing the company in.",
+    "pt": "{{company}} usa {{product}} pelo contrato do seu grupo anterior, e a nova matriz não o tem contratado. Contrate {{product}} para a matriz antes de integrá-la."
+  },
+  "organizations.subsidiary_would_create_cycle": {
+    "es": "Esa empresa ya está por encima de esta en el grupo: vincularla crearía un ciclo.",
+    "en": "That company is already above this one in the group: linking it would create a cycle.",
+    "pt": "Essa empresa já está acima desta no grupo: vinculá-la criaria um ciclo."
+  },
   "organizations.tax_configuration_country_not_available_right": {
     "es": "La configuración fiscal de ese país no está disponible en este momento.",
     "en": "The tax configuration for that country is not available right now.",
     "pt": "A configuração fiscal desse país não está disponível no momento."
+  },
+  "organizations.tenant_not_accepting_companies": {
+    "es": "El espacio de datos de {{company}} no admite empresas en este momento: está suspendido, en mudanza o cerrado.",
+    "en": "The data space of {{company}} is not taking companies right now: it is suspended, being moved or closed.",
+    "pt": "O espaço de dados de {{company}} não aceita empresas no momento: está suspenso, em mudança ou encerrado."
   },
   "organizations.you_do_not_have_access_organization": {
     "es": "No tienes acceso a esa organización.",
     "en": "You do not have access to that organization.",
     "pt": "Você não tem acesso a essa organização."
   },
-  "organizations.logo_type_not_allowed": {
-    "es": "El logo debe ser una imagen PNG, JPEG o WebP.",
-    "en": "The logo must be a PNG, JPEG or WebP image.",
-    "pt": "O logotipo deve ser uma imagem PNG, JPEG ou WebP."
+  "organizations.unavailable.tenant_moving": {
+    "es": "Estamos trasladando los datos de esta empresa a otra ubicación. Mientras dura el traslado no se puede trabajar en ella. Vuelve a intentarlo en unos minutos.",
+    "en": "This company's data is being moved to another location, and it cannot be worked in until the move ends. Try again in a few minutes.",
+    "pt": "Os dados desta empresa estão sendo transferidos para outro local. Enquanto a transferência durar, não é possível trabalhar nela. Tente de novo em alguns minutos."
   },
-  "organizations.logo_file_required": {
-    "es": "Elige el archivo del logo.",
-    "en": "Choose the logo file.",
-    "pt": "Escolha o arquivo do logotipo."
+  "organizations.unavailable.tenant_suspended": {
+    "es": "Esta empresa está suspendida. Mientras lo esté, nadie puede trabajar en ella. Si crees que es un error, comunícate con soporte.",
+    "en": "This company is suspended, and no one can work in it while it is. If you think this is a mistake, contact support.",
+    "pt": "Esta empresa está suspensa. Enquanto estiver, ninguém pode trabalhar nela. Se você acha que é um erro, fale com o suporte."
+  },
+  "organizations.unavailable.tenant_closed": {
+    "es": "Esta empresa está cerrada y ya no se puede trabajar en ella.",
+    "en": "This company is closed and can no longer be worked in.",
+    "pt": "Esta empresa está encerrada e não é mais possível trabalhar nela."
+  },
+  "organizations.unavailable.organization_suspended": {
+    "es": "La organización a la que pertenece esta empresa está suspendida. Mientras lo esté, nadie puede trabajar en sus empresas. Si crees que es un error, comunícate con soporte.",
+    "en": "The organization this company belongs to is suspended, and no one can work in its companies while it is. If you think this is a mistake, contact support.",
+    "pt": "A organização à qual esta empresa pertence está suspensa. Enquanto estiver, ninguém pode trabalhar nas empresas dela. Se você acha que é um erro, fale com o suporte."
+  },
+  "organizations.unavailable.organization_closed": {
+    "es": "La organización a la que pertenece esta empresa está cerrada, y ya no se puede trabajar en sus empresas.",
+    "en": "The organization this company belongs to is closed, and its companies can no longer be worked in.",
+    "pt": "A organização à qual esta empresa pertence está encerrada, e não é mais possível trabalhar nas empresas dela."
+  },
+  "organizations.unavailable.other_cell": {
+    "es": "Los datos de esta empresa están en otra ubicación del servicio, y esta no puede atenderla. Vuelve a abrirla desde el inicio.",
+    "en": "This company's data is held in another location of the service, which this one cannot serve. Open it again from the start page.",
+    "pt": "Os dados desta empresa estão em outro local do serviço, e este não pode atendê-la. Abra-a de novo pela página inicial."
+  },
+  "organizations.unavailable.cell_closed": {
+    "es": "Esta ubicación del servicio ya no atiende empresas. Vuelve a abrir la tuya desde el inicio.",
+    "en": "This location of the service no longer serves companies. Open yours again from the start page.",
+    "pt": "Este local do serviço não atende mais empresas. Abra a sua de novo pela página inicial."
+  },
+  "organizations.unavailable.unknown_company": {
+    "es": "No encontramos esta empresa en el servicio. Vuelve a abrirla desde el inicio, y si sigue sin aparecer, comunícate con soporte.",
+    "en": "We could not find this company in the service. Open it again from the start page, and if it still does not appear, contact support.",
+    "pt": "Não encontramos esta empresa no serviço. Abra-a de novo pela página inicial e, se ela continuar sem aparecer, fale com o suporte."
+  },
+  "organizations.unavailable_page.title": {
+    "es": "Esta empresa no está disponible",
+    "en": "This company is not available",
+    "pt": "Esta empresa não está disponível"
+  },
+  "organizations.unavailable_page.retry": {
+    "es": "Volver a intentarlo",
+    "en": "Try again",
+    "pt": "Tentar de novo"
+  },
+  "organizations.unavailable_page.retrying": {
+    "es": "Comprobando…",
+    "en": "Checking…",
+    "pt": "Verificando…"
+  },
+  "organizations.unavailable_page.still_unavailable": {
+    "es": "Todavía no está disponible. Vuelve a intentarlo en unos minutos.",
+    "en": "It is still not available. Try again in a few minutes.",
+    "pt": "Ainda não está disponível. Tente de novo em alguns minutos."
+  },
+  "organizations.unavailable_page.your_companies": {
+    "es": "Puedes seguir trabajando en tus otras empresas:",
+    "en": "You can keep working in your other companies:",
+    "pt": "Você pode continuar trabalhando nas suas outras empresas:"
+  },
+  "organizations.unavailable_page.sign_out": {
+    "es": "Cerrar sesión",
+    "en": "Sign out",
+    "pt": "Sair"
   }
 }

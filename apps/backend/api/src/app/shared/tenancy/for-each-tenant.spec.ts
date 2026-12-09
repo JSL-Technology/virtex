@@ -1,0 +1,108 @@
+import { DataSource } from 'typeorm';
+import { forEachTenant } from './tenant-job';
+import { CellStatus, SubscriberOrganizationStatus, TenantStatus, type CompanyPlacement } from './placement';
+
+/** Where the control plane places a fake company: in service unless told otherwise. */
+const placed = (legalEntityId: string, overrides: Partial<CompanyPlacement> = {}): CompanyPlacement => ({
+  legalEntityId,
+  tenantId: `tenant-${legalEntityId}`,
+  tenantStatus: TenantStatus.ACTIVE,
+  cellCode: 'primary',
+  cellStatus: CellStatus.ACTIVE,
+  subscriberOrganizationId: `customer-${legalEntityId}`,
+  organizationStatus: SubscriberOrganizationStatus.ACTIVE,
+  ...overrides,
+});
+
+function fakeDataSource(placements: CompanyPlacement[], state = { initialized: true }) {
+  const runner = {
+    connect: jest.fn(async () => undefined),
+    query: jest.fn(async () => undefined),
+    release: jest.fn(async () => undefined),
+  };
+  const dataSource = {
+    get isInitialized() {
+      return state.initialized;
+    },
+    createQueryRunner: () => runner,
+    createEntityManager: () => ({}),
+    // The listing: the placements the control plane reads, as `readPlacements` returns them.
+    query: jest.fn(async () => placements),
+  } as unknown as DataSource;
+  return { dataSource, state };
+}
+
+/** A job over every company visits only the ones the control plane lets this cell serve. */
+describe('forEachTenant', () => {
+  it('stops at shutdown instead of failing every company left, one by one', async () => {
+    const { dataSource, state } = fakeDataSource(['a', 'b', 'c', 'd'].map((id) => placed(id)));
+    const seen: string[] = [];
+    const errors: string[] = [];
+
+    await forEachTenant(
+      dataSource,
+      async (organizationId) => {
+        seen.push(organizationId);
+        if (organizationId === 'b') state.initialized = false; // `app.close()` while the job runs
+      },
+      ['a', 'b', 'c', 'd'],
+      (organizationId) => errors.push(organizationId),
+    );
+
+    expect(seen).toEqual(['a', 'b']);
+    expect(errors).toEqual([]);
+  });
+
+  it('leaves out a suspended, closed or moving tenant and a suspended customer, and says so once', async () => {
+    const { dataSource } = fakeDataSource([
+      placed('served'),
+      placed('suspended', { tenantStatus: TenantStatus.SUSPENDED }),
+      placed('moving', { tenantStatus: TenantStatus.MOVING }),
+      placed('closed', { tenantStatus: TenantStatus.CLOSED }),
+      placed('customer-suspended', { organizationStatus: SubscriberOrganizationStatus.SUSPENDED }),
+      // A draining cell still serves the tenants it hosts until they move.
+      placed('draining', { cellStatus: CellStatus.DRAINING }),
+    ]);
+    const seen: string[] = [];
+    const reports: Array<ReadonlyArray<{ organizationId: string; reason: string }>> = [];
+
+    await forEachTenant(dataSource, async (organizationId) => void seen.push(organizationId), undefined, undefined, (skipped) =>
+      reports.push(skipped),
+    );
+
+    expect(seen).toEqual(['served', 'draining']);
+    expect(reports).toEqual([
+      [
+        { organizationId: 'suspended', reason: 'tenant_suspended' },
+        { organizationId: 'moving', reason: 'tenant_moving' },
+        { organizationId: 'closed', reason: 'tenant_closed' },
+        { organizationId: 'customer-suspended', reason: 'organization_suspended' },
+      ],
+    ]);
+  });
+
+  it('holds a named run to the same rule, keeps the order asked for, and names a company nobody knows', async () => {
+    const { dataSource } = fakeDataSource([placed('a'), placed('b', { tenantStatus: TenantStatus.SUSPENDED }), placed('c')]);
+    const seen: string[] = [];
+    const reports: Array<ReadonlyArray<{ organizationId: string; reason: string }>> = [];
+
+    await forEachTenant(dataSource, async (organizationId) => void seen.push(organizationId), ['c', 'b', 'ghost', 'a'], undefined, (skipped) =>
+      reports.push(skipped),
+    );
+
+    expect(seen).toEqual(['c', 'a']);
+    expect(reports).toEqual([
+      [
+        { organizationId: 'b', reason: 'tenant_suspended' },
+        { organizationId: 'ghost', reason: 'unknown_company' },
+      ],
+    ]);
+  });
+
+  it('says nothing when every company may be served', async () => {
+    const { dataSource } = fakeDataSource([placed('a')]);
+    const onSkip = jest.fn();
+    await forEachTenant(dataSource, async () => undefined, undefined, undefined, onSkip);
+    expect(onSkip).not.toHaveBeenCalled();
+  });
+});

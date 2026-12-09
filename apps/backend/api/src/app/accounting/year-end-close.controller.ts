@@ -9,9 +9,11 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { toIsoDate } from '../common/dates';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 @ApiTags('Accounting — Year end')
 @ApiBearerAuth()
+@InModule('contabilidad')
 @Controller('accounting/year-end-close')
 export class YearEndCloseController {
   constructor(private readonly yearEndCloseService: YearEndCloseService) {}

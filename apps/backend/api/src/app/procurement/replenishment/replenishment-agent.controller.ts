@@ -8,6 +8,7 @@ import { AuthenticatedUser } from '../../security/principal';
 import { PERMISSIONS } from '../../shared/permissions';
 import { CheckFeature } from '../../saas/contracts/entitlements.contract';
 import { ReplenishmentAgentService } from './replenishment-agent.service';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 export class ReplenishmentSettingsDto {
   @IsOptional()
@@ -38,6 +39,7 @@ export class ReplenishmentSettingsDto {
  */
 @ApiTags('Procurement')
 @ApiBearerAuth()
+@InModule('compras')
 @Controller('procurement/replenishment-agent')
 @CheckFeature('ai_agents')
 export class ReplenishmentAgentController {

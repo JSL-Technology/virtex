@@ -6,6 +6,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Journals (QA A-13).
@@ -15,6 +16,7 @@ import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
  * whoever reads entries can read the journals they belong to, and only a ledger manager changes
  * them. Reading one, editing and deleting it did not exist at all; the edit screen answered 404.
  */
+@InModule('contabilidad')
 @Controller('journals')
 export class JournalsController {
   constructor(private readonly journalsService: JournalsService) {}

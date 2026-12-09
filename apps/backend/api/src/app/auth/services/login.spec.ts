@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ActiveCompanyResolver } from '../../shared/tenancy/active-company';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -104,6 +105,8 @@ describe('AuthService — sign in', () => {
         { provide: TwoFactorAuthService, useValue: { verifyCode: jest.fn() } },
         { provide: PasswordService, useValue: passwordService },
         { provide: AccountUnlockService, useValue: accountUnlockService },
+        // The session describes the company of the asking window; these suites ask with none.
+        { provide: ActiveCompanyResolver, useValue: { principalFor: jest.fn(async (user: unknown) => user) } },
         { provide: EventEmitter2, useValue: eventEmitter },
         { provide: EnterpriseSsoService, useValue: { discoverByEmail: jest.fn() } },
         { provide: OidcProviderService, useValue: { isProviderConfigured: jest.fn() } },

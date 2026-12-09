@@ -1,5 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import { UserResponseDto } from './user-response.dto';
+import { OrganizationResponseDto, UserResponseDto } from './user-response.dto';
 
 /**
  * H3 FIX (contract test): the user payload returned to clients must never carry secret or
@@ -102,8 +102,10 @@ describe('UserResponseDto serialization contract', () => {
   });
 
   it('strips secrets from the nested organization object', () => {
-    const result = serialize() as unknown as { organization: Record<string, unknown> };
-    expect(Object.keys(result.organization).sort()).toEqual(
+    const result = serialize() as unknown as { organization: OrganizationResponseDto };
+    // What is sent is what `toJSON` gives: the instance also carries the logo's storage key, for
+    // the edge to turn into a link (`StoredPictureLinksInterceptor`), and that key is never sent.
+    expect(Object.keys(result.organization.toJSON()).sort()).toEqual(
       [
         'id',
         'legalName',
@@ -121,8 +123,42 @@ describe('UserResponseDto serialization contract', () => {
         'currency',
         'timezone',
         'booksLanguage',
+        // What the company's plan includes, stamped at the edge (`PlanFeaturesInterceptor`): the
+        // client offers a screen only when the plan does (IA-01, IA-02). Capability names, no ids.
+        'features',
+        // And the products it works under, each with whether it is in service — codes, no ids.
+        'products',
+        // And whether it can be served at all, with the reason when not (`CompanyPlacementGuard`):
+        // a state and a reason code, never the tenant, the customer or the cell it lives in.
+        'availability',
+        // And the platform modules its products in service run on — module names, no ids.
+        'modules',
       ].sort(),
     );
+  });
+
+  it('carries the storage keys of the photo and the logo for their links, and never sends them', () => {
+    const avatarKey = 'avatars/user-uuid/1780000000000-00112233445566778899aabbccddeeff.png';
+    const logoKey = 'logos/org-uuid/1780000000000-0123456789abcdef0123456789abcdef.png';
+    const result = plainToInstance(
+      UserResponseDto,
+      {
+        ...dirtyUser,
+        avatarStorageKey: avatarKey,
+        organization: { ...dirtyUser.organization, logoStorageKey: logoKey },
+        organizations: [{ ...dirtyUser.organization, logoStorageKey: logoKey }],
+      },
+      { excludeExtraneousValues: true },
+    );
+
+    expect(result.avatarStorageKey).toBe(avatarKey);
+    expect(result.organization?.logoStorageKey).toBe(logoKey);
+    expect(Object.keys(result.toJSON())).not.toContain('avatarStorageKey');
+    expect(Object.keys(result.organization?.toJSON() ?? {})).not.toContain('logoStorageKey');
+    const sent = JSON.stringify(result);
+    expect(sent).not.toContain('StorageKey');
+    expect(sent).not.toContain(avatarKey);
+    expect(sent).not.toContain(logoKey);
   });
 
   it('never exposes billing identifiers on the organization', () => {

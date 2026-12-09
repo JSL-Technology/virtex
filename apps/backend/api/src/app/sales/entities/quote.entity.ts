@@ -146,9 +146,18 @@ export class Quote {
   @Column({ type: 'enum', enum: QuoteStatus, default: QuoteStatus.DRAFT })
   status: QuoteStatus;
 
-  @ManyToOne(() => User, { eager: true })
+  /**
+   * The salesperson the quote belongs to. Not eager: an eager relation is loaded by every `find`
+   * and serialised with the quote, and it sent the owner's whole `users` row — e-mail, phone, the
+   * identity provider's subject, the hash of a pending invitation — to everyone who could list
+   * quotes, for a screen that reads none of it. Who owns a quote travels as `ownerId`.
+   */
+  @ManyToOne(() => User)
   @JoinColumn({ name: 'owner_id' })
   owner: User;
+
+  @Column({ name: 'owner_id', type: 'uuid', nullable: true })
+  ownerId: string | null;
 
   @CreateDateColumn()
   createdAt: Date;

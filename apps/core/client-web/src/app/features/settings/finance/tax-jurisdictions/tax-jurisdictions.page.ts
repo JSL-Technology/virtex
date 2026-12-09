@@ -18,9 +18,9 @@ import {
   TaxJurisdiction,
 } from '../../../../core/api/fiscal-settings.service';
 import { NotificationService } from '../../../../core/services/notification';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virteex/shared/ui-i18n';
-import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
-import { VxDateFieldComponent, dateOrder } from '../../../../shared/components/date';
+import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../shared/components/date';
 
 /**
  * Where the tenant is registered to collect sales tax, and at what rate.
@@ -39,7 +39,7 @@ import { VxDateFieldComponent, dateOrder } from '../../../../shared/components/d
 @Component({
   selector: 'app-tax-jurisdictions-page',
   standalone: true,
-  imports: [VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDateFieldComponent],
+  imports: [VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDateRangeComponent],
   templateUrl: './tax-jurisdictions.page.html',
   styleUrls: ['./tax-jurisdictions.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +76,9 @@ export class TaxJurisdictionsPage implements OnInit {
    * A tenant reads their state's rate as `6.25`, and asking them to type `0.0625` is how a rate
    * ends up a hundred times too small in a filing.
    */
+  /** A rate takes effect on a date and stays until another supersedes it. */
+  protected readonly validityPresets = VALIDITY_PRESETS;
+
   readonly form = this.fb.group({
     countryCode: ['US', [Validators.required, Validators.minLength(2), Validators.maxLength(2)]],
     stateCode: ['', Validators.required],

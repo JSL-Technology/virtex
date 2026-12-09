@@ -1,6 +1,9 @@
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 import { buildSchema, ProductVisionService, validateAnswer } from './product-vision.service';
 import type { CatalogContext } from '../../inventory/contracts/product-catalog.contract';
+import type { InspectedFile } from '../../common/uploads/upload-inspector';
+import { inspectedFile } from '../../common/uploads/testing/inspected-file';
+import { sampleJpeg } from '../../common/uploads/testing/sample-files';
 
 const CATEGORY_A = '11111111-1111-4111-8111-111111111111';
 const CATEGORY_B = '22222222-2222-4222-8222-222222222222';
@@ -134,7 +137,11 @@ describe('ProductVisionService.suggestFromImage', () => {
     return { service, catalog, gateway, embeddings, barcodes };
   };
 
-  const upload = { fileName: 'cafe.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('raw') };
+  /** The photo as the route hands it over: inspected for the catalogue, already rewritten. */
+  let upload: InspectedFile<'productPhoto'>;
+  beforeAll(async () => {
+    upload = await inspectedFile('productPhoto', 'cafe.jpg', await sampleJpeg());
+  });
 
   it('returns a suggestion and creates no product', async () => {
     const { service, catalog } = build();

@@ -1,4 +1,4 @@
-import { hasPermission } from '@virteex/shared/util-auth';
+import { hasPermission } from '@virtex/shared/util-auth';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
@@ -20,9 +20,9 @@ import { OrganizationSettings } from '../../organizations/entities/organization-
 import { AuthenticatedUser } from '../../security/principal';
 import { FinancialReportingService } from '../../financial-reporting/financial-reporting.service';
 import { TreasuryService } from '../../treasury/treasury.service';
-import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalCalendarService } from '../../accounting/fiscal-calendar.service';
-import { findTaxScheme } from '../../localization/fiscal/country-tax-schemes';
+import { taxSchemeFor } from '../../markets';
 import { roundAmount, sumAmounts } from '../../common/money';
 import { addDaysIso, toIsoDate } from '../../common/dates';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
@@ -95,7 +95,7 @@ export class DatasheetVariablesService {
     private readonly settings: Repository<OrganizationSettings>,
     private readonly reporting: FinancialReportingService,
     private readonly treasury: TreasuryService,
-    private readonly exchangeRates: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     private readonly calendar: FiscalCalendarService,
   ) {}
 
@@ -350,7 +350,7 @@ export class DatasheetVariablesService {
           where: { id: org },
           select: ['id', 'country'],
         });
-        const scheme = findTaxScheme(organization?.country ?? '');
+        const scheme = taxSchemeFor(organization?.country);
         const standard = scheme?.taxes.find((tax) => tax.rate > 0);
         if (!standard) {
           // A country whose base is sub-national (US, BR) has no single national rate to state.

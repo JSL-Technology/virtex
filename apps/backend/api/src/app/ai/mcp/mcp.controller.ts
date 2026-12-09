@@ -9,6 +9,7 @@ import { SkipCsrf } from '../../security/decorators/skip-csrf.decorator';
 import { McpService } from './mcp.service';
 import { McpOAuthService } from './mcp-oauth.service';
 import { publicOrigin } from './mcp-urls';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 const REFUSAL_MESSAGE: Record<string, string> = {
   not_a_member: 'This person no longer belongs to the company.',
@@ -22,6 +23,7 @@ const REFUSAL_MESSAGE: Record<string, string> = {
  * by an OAuth access token. Not a session: no cookie, so no CSRF; the token is the credential.
  */
 @ApiExcludeController()
+@InModule('inteligencia')
 @Controller('mcp')
 export class McpController {
   constructor(

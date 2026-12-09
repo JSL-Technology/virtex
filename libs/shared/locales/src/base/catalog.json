@@ -1,0 +1,114 @@
+{
+  "catalog.products.accounting.description": {
+    "es": "Firmas contables y de asesoría fiscal: sus clientes, contratos de servicio, tareas, horas y honorarios, y la contabilidad, los impuestos y las nóminas de las empresas que les autorizan.",
+    "en": "Accounting and tax advisory firms: their clients, engagements, tasks, hours and fees, and the books, taxes and payroll of the companies that authorize them.",
+    "pt": "Escritórios de contabilidade e de assessoria fiscal: seus clientes, contratos de serviço, tarefas, horas e honorários, e a contabilidade, os impostos e as folhas de pagamento das empresas que os autorizam."
+  },
+  "catalog.products.accounting.name": {
+    "literal": "VIRTEX Accounting"
+  },
+  "catalog.products.agro.description": {
+    "es": "Agricultura: fincas y parcelas, campañas y cosechas, insumos trazables y labores de campo.",
+    "en": "Agriculture: farms and plots, seasons and harvests, traceable inputs and field work.",
+    "pt": "Agricultura: fazendas e talhões, safras e colheitas, insumos rastreáveis e trabalhos de campo."
+  },
+  "catalog.products.agro.name": {
+    "literal": "VIRTEX Agro"
+  },
+  "catalog.products.auto.description": {
+    "es": "Talleres y concesionarios: vehículos, citas, órdenes de reparación, repuestos y garantías.",
+    "en": "Workshops and dealers: vehicles, appointments, repair orders, parts and warranties.",
+    "pt": "Oficinas e concessionárias: veículos, agendamentos, ordens de serviço, peças e garantias."
+  },
+  "catalog.products.auto.name": {
+    "literal": "VIRTEX Auto"
+  },
+  "catalog.products.build.description": {
+    "es": "Construcción: obras, presupuesto por partidas, certificaciones de avance, subcontratos y equipos.",
+    "en": "Construction: projects, itemized budgets, progress billing, subcontracts and equipment.",
+    "pt": "Construção: obras, orçamento por itens, medições de avanço, subempreitadas e equipamentos."
+  },
+  "catalog.products.build.name": {
+    "literal": "VIRTEX Build"
+  },
+  "catalog.products.erp.description": {
+    "es": "Contabilidad, ventas, compras, inventario, nómina e informes de cada empresa, con su punto de venta.",
+    "en": "Accounting, sales, purchasing, inventory, payroll and reports for each company, with its point of sale.",
+    "pt": "Contabilidade, vendas, compras, estoque, folha de pagamento e relatórios de cada empresa, com seu ponto de venda."
+  },
+  "catalog.products.erp.name": {
+    "literal": "VIRTEX ERP"
+  },
+  "catalog.products.estate.description": {
+    "es": "Inmuebles: propiedades y unidades, contratos de alquiler con su cobro recurrente y el mantenimiento.",
+    "en": "Real estate: properties and units, leases with their recurring billing, and maintenance.",
+    "pt": "Imóveis: propriedades e unidades, contratos de locação com sua cobrança recorrente e a manutenção."
+  },
+  "catalog.products.estate.name": {
+    "literal": "VIRTEX Estate"
+  },
+  "catalog.products.factory.description": {
+    "es": "Manufactura: planificación de la producción, planta, calidad y el costo de lo que está en proceso.",
+    "en": "Manufacturing: production planning, the shop floor, quality and the cost of work in process.",
+    "pt": "Manufatura: planejamento da produção, chão de fábrica, qualidade e o custo do que está em processo."
+  },
+  "catalog.products.factory.name": {
+    "literal": "VIRTEX Factory"
+  },
+  "catalog.products.food.description": {
+    "es": "Restaurantes: mesas, comandas a cocina, recetas con su costo, delivery y una caja que funciona sin conexión.",
+    "en": "Restaurants: tables, kitchen orders, recipes with their cost, delivery and a checkout that works offline.",
+    "pt": "Restaurantes: mesas, comandas para a cozinha, receitas com seu custo, delivery e um caixa que funciona sem conexão."
+  },
+  "catalog.products.food.name": {
+    "literal": "VIRTEX Food"
+  },
+  "catalog.products.health.description": {
+    "es": "Clínicas y consultorios: pacientes, citas, historia clínica y facturación a aseguradoras.",
+    "en": "Clinics and practices: patients, appointments, clinical records and billing to insurers.",
+    "pt": "Clínicas e consultórios: pacientes, agendamentos, prontuário e faturamento para convênios."
+  },
+  "catalog.products.health.name": {
+    "literal": "VIRTEX Health"
+  },
+  "catalog.products.logistics.description": {
+    "es": "Transporte y logística: envíos, despacho, flota y conductores, y la prueba de entrega.",
+    "en": "Transport and logistics: shipments, dispatch, fleet and drivers, and proof of delivery.",
+    "pt": "Transporte e logística: remessas, despacho, frota e motoristas, e o comprovante de entrega."
+  },
+  "catalog.products.logistics.name": {
+    "literal": "VIRTEX Logistics"
+  },
+  "catalog.products.pharma.description": {
+    "es": "Farmacias y distribución farmacéutica: lotes y caducidad, sustancias controladas, recetas y retiros del mercado.",
+    "en": "Pharmacies and pharmaceutical distribution: lots and expiry dates, controlled substances, prescriptions and recalls.",
+    "pt": "Farmácias e distribuição farmacêutica: lotes e validade, substâncias controladas, receitas e recolhimentos."
+  },
+  "catalog.products.pharma.name": {
+    "literal": "VIRTEX Pharma"
+  },
+  "catalog.products.retail.description": {
+    "es": "Tiendas y cadenas: caja rápida que funciona sin conexión, promociones e inventario por sucursal.",
+    "en": "Stores and chains: a fast checkout that works offline, promotions and inventory per branch.",
+    "pt": "Lojas e redes: caixa rápido que funciona sem conexão, promoções e estoque por filial."
+  },
+  "catalog.products.retail.name": {
+    "literal": "VIRTEX Retail"
+  },
+  "catalog.products.stay.description": {
+    "es": "Hotelería: habitaciones, tarifas y disponibilidad, reservas y la cuenta del huésped.",
+    "en": "Hospitality: rooms, rates and availability, reservations and the guest folio.",
+    "pt": "Hotelaria: quartos, tarifas e disponibilidade, reservas e a conta do hóspede."
+  },
+  "catalog.products.stay.name": {
+    "literal": "VIRTEX Stay"
+  },
+  "catalog.products.trade.description": {
+    "es": "Distribuidores y mayoristas: rutas y vendedores en campo, precios por volumen, crédito y almacenes.",
+    "en": "Distributors and wholesalers: routes and field sales, volume pricing, credit and warehouses.",
+    "pt": "Distribuidores e atacadistas: rotas e vendedores externos, preços por volume, crédito e armazéns."
+  },
+  "catalog.products.trade.name": {
+    "literal": "VIRTEX Trade"
+  }
+}

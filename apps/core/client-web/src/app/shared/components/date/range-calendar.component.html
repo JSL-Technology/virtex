@@ -1,0 +1,167 @@
+<!-- What the start and the end of the range are, read after a day's own name. -->
+<span [id]="startDescriptionId" hidden>{{ 'shared.date_range.range_start' | translate }}</span>
+<span [id]="endDescriptionId" hidden>{{ 'shared.date_range.range_end' | translate }}</span>
+<!-- One announcement when the months on screen change, rather than one per title. -->
+<span class="vx-cal__live" aria-live="polite" aria-atomic="true">{{ visibleSpan() }}</span>
+
+@if (monthPane(); as pane) {
+  <div class="vx-cal__pane">
+    <div class="vx-cal__header">
+      <button
+        type="button"
+        class="vx-cal__nav"
+        [disabled]="!canGoBackYear()"
+        [attr.aria-label]="'shared.date_range.previous_year' | translate"
+        [title]="'shared.date_range.previous_year' | translate"
+        (click)="navigate(-12)"
+      >
+        <lucide-icon [img]="PreviousMonthIcon" size="16" aria-hidden="true" />
+      </button>
+      <h3 class="vx-cal__title" [id]="pane.titleId">{{ pane.year }}</h3>
+      <button
+        type="button"
+        class="vx-cal__nav"
+        [disabled]="!canGoForwardYear()"
+        [attr.aria-label]="'shared.date_range.next_year' | translate"
+        [title]="'shared.date_range.next_year' | translate"
+        (click)="navigate(12)"
+      >
+        <lucide-icon [img]="NextMonthIcon" size="16" aria-hidden="true" />
+      </button>
+    </div>
+    <table class="vx-cal__grid vx-cal__grid--months" role="grid" [attr.aria-labelledby]="pane.titleId" (pointerleave)="hovered.set(null)">
+      <tbody>
+        @for (row of pane.rows; track $index) {
+          <tr>
+            @for (item of row; track item.month) {
+              @let state = cell(item.month);
+              <td
+                class="vx-cal__cell"
+                data-cell
+                [attr.data-value]="item.month"
+                [attr.tabindex]="item.month === active() ? 0 : -1"
+                [attr.aria-label]="item.label"
+                [attr.aria-selected]="state.selected"
+                [attr.aria-disabled]="state.disabled ? 'true' : null"
+                [attr.aria-current]="state.today ? 'date' : null"
+                [attr.aria-describedby]="describedBy(item.month)"
+                [class.is-start]="state.start"
+                [class.is-end]="state.end"
+                [class.is-in-range]="state.inRange"
+                [class.is-in-preview]="state.inPreview"
+                [class.is-today]="state.today"
+                [class.is-disabled]="state.disabled"
+                (click)="choose(item.month)"
+                (keydown)="onKeydown($event)"
+                (pointerenter)="hovered.set(item.month)"
+              >
+                <span class="vx-cal__mark">{{ item.name }}</span>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+} @else {
+  <div class="vx-cal__panes">
+    @for (pane of dayPanes(); track pane.month; let first = $first; let last = $last) {
+      <div class="vx-cal__pane">
+        <div class="vx-cal__header">
+          @if (first) {
+            <button
+              type="button"
+              class="vx-cal__nav"
+              [disabled]="!canGoBackYear()"
+              [attr.aria-label]="'shared.date_range.previous_year' | translate"
+              [title]="'shared.date_range.previous_year' | translate"
+              (click)="navigate(-12)"
+            >
+              <lucide-icon [img]="PreviousYearIcon" size="16" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="vx-cal__nav"
+              [disabled]="!canGoBackMonth()"
+              [attr.aria-label]="'shared.date_range.previous_month' | translate"
+              [title]="'shared.date_range.previous_month' | translate"
+              (click)="navigate(-1)"
+            >
+              <lucide-icon [img]="PreviousMonthIcon" size="16" aria-hidden="true" />
+            </button>
+          }
+          <h3 class="vx-cal__title" [id]="pane.titleId">{{ pane.title }}</h3>
+          @if (last) {
+            <button
+              type="button"
+              class="vx-cal__nav"
+              [disabled]="!canGoForwardMonth()"
+              [attr.aria-label]="'shared.date_range.next_month' | translate"
+              [title]="'shared.date_range.next_month' | translate"
+              (click)="navigate(1)"
+            >
+              <lucide-icon [img]="NextMonthIcon" size="16" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="vx-cal__nav"
+              [disabled]="!canGoForwardYear()"
+              [attr.aria-label]="'shared.date_range.next_year' | translate"
+              [title]="'shared.date_range.next_year' | translate"
+              (click)="navigate(12)"
+            >
+              <lucide-icon [img]="NextYearIcon" size="16" aria-hidden="true" />
+            </button>
+          }
+        </div>
+        <table class="vx-cal__grid" role="grid" [attr.aria-labelledby]="pane.titleId" (pointerleave)="hovered.set(null)">
+          <thead>
+            <tr>
+              @for (weekday of weekdays(); track weekday.weekday) {
+                <th scope="col" class="vx-cal__weekday">
+                  <span class="vx-cal__sr">{{ weekday.long }}</span>
+                  <span aria-hidden="true">{{ weekday.short }}</span>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (week of pane.weeks; track $index) {
+              <tr>
+                @for (day of week; track $index) {
+                  @if (day) {
+                    @let state = cell(day);
+                    <td
+                      class="vx-cal__cell"
+                      data-cell
+                      [attr.data-value]="day"
+                      [attr.tabindex]="day === active() ? 0 : -1"
+                      [attr.aria-label]="dayLabel(day)"
+                      [attr.aria-selected]="state.selected"
+                      [attr.aria-disabled]="state.disabled ? 'true' : null"
+                      [attr.aria-current]="state.today ? 'date' : null"
+                      [attr.aria-describedby]="describedBy(day)"
+                      [class.is-start]="state.start"
+                      [class.is-end]="state.end"
+                      [class.is-in-range]="state.inRange"
+                      [class.is-in-preview]="state.inPreview"
+                      [class.is-today]="state.today"
+                      [class.is-disabled]="state.disabled"
+                      (click)="choose(day)"
+                      (keydown)="onKeydown($event)"
+                      (pointerenter)="hovered.set(day)"
+                    >
+                      <span class="vx-cal__mark">{{ dayNumber(day) }}</span>
+                    </td>
+                  } @else {
+                    <td class="vx-cal__blank"></td>
+                  }
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+}

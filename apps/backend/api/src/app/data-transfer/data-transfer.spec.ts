@@ -14,6 +14,7 @@ import { I18nService } from '../i18n/i18n.service';
 import { AuthenticatedUser } from '../security/principal';
 import { DataTransferService } from './data-transfer.service';
 import { DataTransferRun, DataTransferStatus } from './entities/data-transfer-run.entity';
+import { inspectedFile } from '../common/uploads/testing/inspected-file';
 
 class ContactDto {
   @IsString()
@@ -124,7 +125,8 @@ describeWithDb('data transfer', () => {
   };
   const ledgerUser = () => user(['balances:view', 'balances:create']);
 
-  const csv = (text: string) => ({ originalname: 'contactos.csv', mimetype: 'text/csv', buffer: Buffer.from(text, 'utf-8') });
+  /** A CSV as the import routes hand it over: inspected, typed by its bytes. */
+  const csvFile = (text: string) => inspectedFile('dataImport', 'contactos.csv', text);
 
   beforeAll(async () => {
     dataSource = await openTestDataSource();
@@ -147,7 +149,7 @@ describeWithDb('data transfer', () => {
     const report = await service.import(
       admin(),
       'contacts',
-      csv('nombre,correo,codigo\nAna,ana@example.test,C-1\n,no-es-correo,C-2\nLuis,,c-1\nMara,,taken\nProhibido,,C-9\n'),
+      await csvFile('nombre,correo,codigo\nAna,ana@example.test,C-1\n,no-es-correo,C-2\nLuis,,c-1\nMara,,taken\nProhibido,,C-9\n'),
       'commit',
     );
 
@@ -165,7 +167,7 @@ describeWithDb('data transfer', () => {
   });
 
   it('validates without writing, then commits the same file', async () => {
-    const file = csv('nombre;correo;codigo\nAna;ana@example.test;C-1\nLuis;luis@example.test;C-2\n');
+    const file = await csvFile('nombre;correo;codigo\nAna;ana@example.test;C-1\nLuis;luis@example.test;C-2\n');
 
     const checked = await service.import(admin(), 'contacts', file, 'validate');
     expect(checked).toMatchObject({ status: DataTransferStatus.VALIDATED, totalRows: 2, importedRows: 0 });
@@ -177,14 +179,14 @@ describeWithDb('data transfer', () => {
   });
 
   it('refuses a file with unknown or missing columns before reading any row', async () => {
-    const report = await service.import(admin(), 'contacts', csv('correo,telefono\na@example.test,1\n'), 'commit');
+    const report = await service.import(admin(), 'contacts', await csvFile('correo,telefono\na@example.test,1\n'), 'commit');
     expect(report.problems.map((p) => p.key)).toEqual(
       expect.arrayContaining(['data_transfer.unknown_columns', 'data_transfer.missing_columns']),
     );
   });
 
   it('imports a file not made from the template, under the mapping the person confirmed', async () => {
-    const file = csv('Nombre del contacto,E-mail,Notas\nAna,ana@example.test,vip\n');
+    const file = await csvFile('Nombre del contacto,E-mail,Notas\nAna,ana@example.test,vip\n');
     const report = await service.import(admin(), 'contacts', file, 'commit', {
       'Nombre del contacto': 'nombre',
       'E-mail': 'correo',
@@ -212,12 +214,12 @@ describeWithDb('data transfer', () => {
       compose: jest.fn(),
     } as never);
 
-    const proposal = await withAi.proposeMapping(admin(), 'contacts', csv('NOMBRE,Mail del cliente,Notas\nAna,ana@example.test,vip\n'));
+    const proposal = await withAi.proposeMapping(admin(), 'contacts', await csvFile('NOMBRE,Mail del cliente,Notas\nAna,ana@example.test,vip\n'));
 
     expect(proposal.mapping).toEqual({ nombre: 'nombre', 'mail del cliente': 'correo', notas: null });
     expect(proposal).toMatchObject({ source: 'ai', missing: [] });
     expect(stored).toEqual([]);
-    await expect(withAi.proposeMapping(user(['contacts:view']), 'contacts', csv('a\n1\n'))).rejects.toMatchObject({
+    await expect(withAi.proposeMapping(user(['contacts:view']), 'contacts', await csvFile('a\n1\n'))).rejects.toMatchObject({
       messageKey: 'data_transfer.not_allowed_to_import',
     });
   });
@@ -231,7 +233,7 @@ describeWithDb('data transfer', () => {
     const report = await service.import(
       admin(),
       'contacts',
-      { originalname: 'contactos.xlsx', mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer },
+      await inspectedFile('dataImport', 'contactos.xlsx', buffer),
       'commit',
     );
     expect(report.status).toBe(DataTransferStatus.COMPLETED);
@@ -255,7 +257,7 @@ describeWithDb('data transfer', () => {
     const report = await service.import(
       ledgerUser(),
       'balances',
-      csv('sep=;\ncuenta;importe\nA;100\nB;-100\n'),
+      await csvFile('sep=;\ncuenta;importe\nA;100\nB;-100\n'),
       'validate',
     );
     expect(report.problems.filter((problem) => problem.key === 'data_transfer.file_unreadable')).toEqual([]);
@@ -263,7 +265,7 @@ describeWithDb('data transfer', () => {
   });
 
   it('checks the file as a whole, and names the row a file-level problem is about', async () => {
-    const report = await service.import(ledgerUser(), 'balances', csv('cuenta,importe\nA,100\nX,-40\n'), 'commit');
+    const report = await service.import(ledgerUser(), 'balances', await csvFile('cuenta,importe\nA,100\nX,-40\n'), 'commit');
 
     expect(report.status).toBe(DataTransferStatus.FAILED);
     expect(posted).toEqual([]);
@@ -277,7 +279,7 @@ describeWithDb('data transfer', () => {
   });
 
   it('commits rows that belong together in one call, or not at all', async () => {
-    const file = csv('cuenta,importe\nA,100\nB,-100\n');
+    const file = await csvFile('cuenta,importe\nA,100\nB,-100\n');
 
     expect(await service.import(ledgerUser(), 'balances', file, 'validate')).toMatchObject({ status: DataTransferStatus.VALIDATED });
     expect(posted).toEqual([]);
@@ -297,7 +299,7 @@ describeWithDb('data transfer', () => {
     await expect(service.export(user([]), 'contacts', 'csv')).rejects.toMatchObject({
       messageKey: 'data_transfer.not_allowed_to_export',
     });
-    await expect(service.import(user(['contacts:view']), 'contacts', csv('nombre\nAna\n'), 'commit')).rejects.toMatchObject(
+    await expect(service.import(user(['contacts:view']), 'contacts', await csvFile('nombre\nAna\n'), 'commit')).rejects.toMatchObject(
       { messageKey: 'data_transfer.not_allowed_to_import' },
     );
     expect(service.datasets(user(['contacts:view']))).toEqual([

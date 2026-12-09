@@ -22,6 +22,8 @@
  * Frontend: `User extends AuthUserContract`.
  */
 
+import type { SaasFeatureKey } from './plan-features.contract';
+import type { ProductCode, PlatformModule } from './product-catalog.contract';
 import type { LanguageCode, LocaleContextContract } from '../i18n/locale.contract';
 import type { RegionalFormat } from '../i18n/regional-format.contract';
 
@@ -40,10 +42,13 @@ export interface RoleContract {
 /**
  * Organization data the client is allowed to see.
  *
- * `logoUrl`, `subscriptionStatus` and `gracePeriodEnd` exist as columns on the Organization
- * entity and are read by the UI (the sidebar logo and the subscription/grace-period banner), but
- * the response DTO never exposed them — so, like `roles` on the user, they arrived as `undefined`
- * and those features silently rendered nothing.
+ * `subscriptionStatus` and `gracePeriodEnd` exist as columns on the Organization entity and are
+ * read by the UI (the subscription/grace-period banner), but the response DTO never exposed them —
+ * so, like `roles` on the user, they arrived as `undefined` and the banner silently rendered nothing.
+ *
+ * `logoUrl` is not a column: the company keeps the storage key of its logo, which never leaves the
+ * server, and `logoUrl` is a signed link made from it as each response is sent, valid for hours. A
+ * client shows it and keeps no copy of it.
  *
  * Financial identifiers (`stripeCustomerId`, `stripeSubscriptionId`) are deliberately excluded:
  * the client never needs them and they are useful to an attacker enumerating billing accounts.
@@ -73,6 +78,73 @@ export interface OrganizationContract {
   timezone?: string | null;
   /** Statutory language of the ledger — see `LanguageAxis.Books`. Fixed at provisioning. */
   booksLanguage?: LanguageCode | null;
+  /**
+   * What this company's plan includes, for the active company of a session: the screens and
+   * buttons the client may offer. The API still decides every request; this is so the client does
+   * not offer a door the API will close (IA-01, IA-02). Absent means nothing gated is offered.
+   */
+  features?: SaasFeatureKey[];
+  /**
+   * The products this company works under, and whether each is in service right now: what the
+   * client may offer, product by product (docs/arquitectura/15). The API still decides every
+   * request (`ProductAccessGuard`); absent means nothing is offered.
+   */
+  products?: ProductAccessContract[];
+  /**
+   * The platform modules this company may use now: those its products in service run on. The client
+   * offers a module's screens only when it is here; the API decides every request with the same
+   * reading (`ProductAccessGuard`). Absent means nothing gated by product is offered.
+   */
+  modules?: PlatformModule[];
+  /**
+   * Whether this company can be served at all, as the control plane places it (M5): its tenant,
+   * its organization and the cell it lives in. When it cannot, every route of the company answers
+   * with the same reason and the client shows that instead of a screen of refusals. The API
+   * decides every request (`CompanyPlacementGuard`); absent means it was not read.
+   */
+  availability?: CompanyAvailabilityContract;
+}
+
+/**
+ * Why a company cannot be served right now. Each one is a state of the control plane, not of the
+ * person: no permission, plan or product changes it.
+ *
+ * - `tenant_moving`: its data is being moved to another cell; temporary, retry later.
+ * - `tenant_suspended`, `tenant_closed`: its tenant was suspended or closed.
+ * - `organization_suspended`, `organization_closed`: the same, for the customer above it.
+ * - `other_cell`: its data lives in another cell; this one cannot answer for it.
+ * - `cell_closed`: this cell no longer serves anyone.
+ * - `unknown_company`: the control plane does not know it.
+ */
+export const COMPANY_UNAVAILABLE_REASONS = [
+  'tenant_moving',
+  'tenant_suspended',
+  'tenant_closed',
+  'organization_suspended',
+  'organization_closed',
+  'other_cell',
+  'cell_closed',
+  'unknown_company',
+] as const;
+
+export type CompanyUnavailableReason = (typeof COMPANY_UNAVAILABLE_REASONS)[number];
+
+/** Whether `value` is one of the reasons a company cannot be served. */
+export function isCompanyUnavailableReason(value: unknown): value is CompanyUnavailableReason {
+  return typeof value === 'string' && (COMPANY_UNAVAILABLE_REASONS as readonly string[]).includes(value);
+}
+
+/** Whether a company can be served, and if not, why. */
+export interface CompanyAvailabilityContract {
+  available: boolean;
+  reason?: CompanyUnavailableReason;
+}
+
+/** A product a company is enabled for, as the session states it. */
+export interface ProductAccessContract {
+  code: ProductCode;
+  /** In force, or inside a grace period granted. */
+  inService: boolean;
 }
 
 export interface AuthUserContract {
@@ -102,6 +174,11 @@ export interface AuthUserContract {
   organizations: OrganizationContract[];
 
   // ---- Profile ----
+  /**
+   * The photo to show: a signed link, valid for hours, to the one this person uploaded, or else
+   * the one their identity provider gave. Never kept by a client, and never sent back: a photo
+   * changes only by uploading one.
+   */
   avatarUrl?: string | null;
   phone?: string | null;
   jobTitle?: string | null;

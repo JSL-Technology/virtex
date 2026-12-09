@@ -4,7 +4,9 @@ import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { SearchQueryDto } from './dto/search-query.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('plataforma')
 @Controller('search')
 @AuthenticatedOnly(
   'Global search over records the caller can already reach. There is no permission of its own:\n' +

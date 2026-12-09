@@ -9,7 +9,9 @@ import { AuthenticatedUser } from '../../security/principal';
 import { HasPermission } from '../../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../../shared/permissions';
 import { Idempotent } from '../../shared/idempotency/idempotent.decorator';
+import { InModule } from '../../shared/product-scope/product-scope';
 
+@InModule('ventas')
 @Controller('sales/leads')
 export class LeadsController {
   constructor(private readonly leadsService: LeadsService) {}

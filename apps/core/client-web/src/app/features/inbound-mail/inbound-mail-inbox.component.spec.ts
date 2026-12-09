@@ -15,6 +15,7 @@ const message = (overrides: Partial<InboundMessage> = {}): InboundMessage => ({
   records: [],
   review: { bills: [{ attachmentId: 'a1', fileName: 'factura.pdf', reasons: ['unknown_supplier'], purchaseOrder: { id: 'po-1' } }] },
   attachments: [{ id: 'x1', fileName: 'factura.pdf', mimeType: 'application/pdf', size: 10 }],
+  skippedAttachments: [],
   ...overrides,
 });
 
@@ -42,6 +43,29 @@ describe('InboundMailInboxComponent', () => {
     expect(api.dismiss).toHaveBeenCalledWith('BILLS', 'm1');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.mail-inbox')).toBeNull();
+  });
+
+  it('names every attachment that came to nothing, and why: refused by the mailbox, or kept and not read', () => {
+    const { fixture } = render([
+      message({
+        skippedAttachments: [{ fileName: 'factura.pdf.exe', reason: 'not_allowed' }],
+        review: { bills: [], unread: [{ attachmentId: 'x2', fileName: 'recibo.heic', reason: 'not_allowed' }, { attachmentId: 'x3', fileName: 'foto.jpg', reason: 'unreadable_image' }] },
+      }),
+    ]);
+    const groups = Array.from(fixture.nativeElement.querySelectorAll('.mail-inbox__refused') as NodeListOf<HTMLElement>);
+    expect(groups.map((group) => group.querySelector('.mail-inbox__refused-title')?.textContent?.trim())).toEqual([
+      'inbound_mail.attachments_not_kept',
+      'inbound_mail.attachments_not_read',
+    ]);
+    const files = (group: HTMLElement) =>
+      Array.from(group.querySelectorAll('.mail-inbox__refused-file') as NodeListOf<HTMLElement>).map((file) => file.textContent?.replace(/\s+/g, ' ').trim());
+    expect(files(groups[0])).toEqual(['factura.pdf.exe inbound_mail.attachment_reason.not_allowed']);
+    expect(files(groups[1])).toEqual(['recibo.heic inbound_mail.attachment_reason.not_allowed', 'foto.jpg inbound_mail.attachment_reason.unreadable_image']);
+  });
+
+  it('lists no refused attachments when every one was read', () => {
+    const { fixture } = render([message()]);
+    expect(fixture.nativeElement.querySelector('.mail-inbox__refused')).toBeNull();
   });
 
   it('shows nothing when nothing arrived', () => {

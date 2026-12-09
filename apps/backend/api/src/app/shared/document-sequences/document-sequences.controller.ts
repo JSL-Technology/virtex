@@ -6,6 +6,7 @@ import { AuthenticatedUser } from '../../security/principal';
 import { PERMISSIONS } from '../permissions';
 import { DocumentSequencesService } from './document-sequences.service';
 import { DocumentType } from './entities/document-sequence.entity';
+import { InModule } from '../product-scope/product-scope';
 
 export class UpdateDocumentSequenceDto {
   @IsOptional()
@@ -20,6 +21,7 @@ export class UpdateDocumentSequenceDto {
 }
 
 /** The internal numbering of each document type (QA M-09: «Secuencias» said «En desarrollo»). */
+@InModule('plataforma')
 @Controller('document-sequences')
 export class DocumentSequencesController {
   constructor(private readonly sequences: DocumentSequencesService) {}

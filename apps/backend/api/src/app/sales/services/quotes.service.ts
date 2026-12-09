@@ -12,9 +12,9 @@ import { DocumentType } from '../../shared/document-sequences/entities/document-
 import { InvoicesService } from '../../invoices/invoices.service';
 import { CreateInvoiceDto } from '../../invoices/dto/create-invoice.dto';
 import { Invoice } from '../../invoices/entities/invoice.entity';
-import { ComputedDocument } from '../../invoices/sales-tax.engine';
+import type { PreviewedDocument } from '../../invoices/invoices.service';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
-import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
+import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
 import { fiscalDate } from '../../shared/fiscal-clock';
@@ -47,7 +47,7 @@ export class QuotesService {
 
     @InjectRepository(OrganizationSettings)
     private readonly orgSettingsRepository: Repository<OrganizationSettings>,
-    private readonly exchangeRateResolver: ExchangeRateResolver,
+    private readonly exchangeRates: ExchangeRates,
     private readonly dataSource: DataSource,
 
     private readonly customersService: CustomersService,
@@ -70,7 +70,7 @@ export class QuotesService {
   }
 
   /** What the quote comes to, without saving: the invoice engine on the quote's lines. */
-  async preview(dto: CreateQuoteDto, organizationId: string): Promise<ComputedDocument> {
+  async preview(dto: CreateQuoteDto, organizationId: string): Promise<PreviewedDocument> {
     this.assertDates(dto);
     return this.invoicesService.preview(this.asInvoice(dto), organizationId);
   }
@@ -148,8 +148,6 @@ export class QuotesService {
       .createQueryBuilder('quote')
       .leftJoinAndSelect('quote.customer', 'customer')
       .leftJoinAndSelect('quote.lines', 'lines')
-      // The relations `find` loaded eagerly, so the payload is the one the client already reads.
-      .leftJoinAndSelect('quote.owner', 'owner')
       .where('quote.organizationId = :organizationId', { organizationId });
     if (filters.status && statuses.includes(filters.status)) {
       query.andWhere('quote.status = :status', { status: filters.status });
@@ -342,15 +340,19 @@ export class QuotesService {
     } as CreateInvoiceDto;
   }
 
-  private applyComputation(quote: Quote, dto: CreateQuoteDto, computed: ComputedDocument, exchangeRate: number): void {
+  private applyComputation(quote: Quote, dto: CreateQuoteDto, computed: PreviewedDocument, exchangeRate: number): void {
     quote.lines = dto.lines.map((line, index) => {
       const result = computed.lines[index];
+      const priced = computed.pricing[index];
       return Object.assign(new QuoteLine(), {
         lineOrder: index,
         product: line.productId ? { id: line.productId } : null,
         description: line.description.trim(),
         quantity: line.quantity,
-        unitPrice: line.unitPrice,
+        // The price the preview settled on: the one sent, or the list's / catalogue's.
+        unitPrice: priced?.unitPrice ?? line.unitPrice ?? 0,
+        priceListId: priced?.priceListId ?? null,
+        listPrice: priced?.listPrice ?? null,
         discountRate: line.discountRate ?? 0,
         taxRate: result?.taxRate ?? 0,
         taxAmount: result?.taxAmount ?? 0,
@@ -378,8 +380,8 @@ export class QuotesService {
     if (currencyCode === baseCurrency) return { currencyCode, exchangeRate: 1 };
     // Through the resolver: direct, inverted, or crossed through the dollar, in the direction the
     // document stores — units of base currency per one unit of transaction currency.
-    const rateType = await this.exchangeRateResolver.rateTypeFor(organizationId, manager);
-    const exchangeRate = await this.exchangeRateResolver.rateFor(currencyCode, baseCurrency, dto.issueDate, manager, rateType);
+    const rateType = await this.exchangeRates.rateTypeFor(organizationId, manager);
+    const exchangeRate = await this.exchangeRates.rateFor(currencyCode, baseCurrency, dto.issueDate, manager, rateType);
     if (!Number.isFinite(exchangeRate) || exchangeRate <= 0) {
       throw new BadRequestError('sales.exchange_rate_configured_currency_code_not', { currencyCode });
     }

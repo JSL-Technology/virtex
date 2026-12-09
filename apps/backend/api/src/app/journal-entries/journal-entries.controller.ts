@@ -7,26 +7,23 @@ import {
   Param,
   UseGuards,
   Query,
-  UseInterceptors,
   UploadedFile,
   UploadedFiles,
-  ParseFilePipe,
-  MaxFileSizeValidator,
-  FileTypeValidator,
   Patch,
   Delete,
   StreamableFile,
   HttpCode,
   HttpStatus,
+  Res,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import { FastifyFileInterceptor } from '../common/interceptors/fastify-file.interceptor';
-import { FastifyFilesInterceptor } from '../common/interceptors/fastify-files.interceptor';
-import { FastifyFile } from '../common/interfaces/fastify-file.interface';
+import { storedFileResponse } from '../common/http/file-response';
+import type { HttpResponse } from '../common/http/http.types';
+import { ReceivesFile, ReceivesFiles } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { JournalEntriesService } from './journal-entries.service';
 import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { JournalEntryListQueryDto } from './dto/journal-entry-list-query.dto';
@@ -40,7 +37,9 @@ import { ConfirmImportDto, PreviewImportRequestDto } from './dto/journal-entry-i
 import { TemporalValidityGuard } from '../financial-reporting/guards/temporal-validity.guard';
 import { AuthenticatedUser } from '../security/principal';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('contabilidad')
 @Controller('journal-entries')
 export class JournalEntriesController {
   constructor(
@@ -53,15 +52,12 @@ export class JournalEntriesController {
   @Idempotent()
   @UseGuards(PeriodLockGuard, TemporalValidityGuard)
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
-  create(
+  async create(
     @Body() createJournalEntryDto: CreateJournalEntryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.journalEntriesService.create(
-      createJournalEntryDto,
-      user.organizationId,
-      { actorUserId: user.id },
-    );
+    const entry = await this.journalEntriesService.create(createJournalEntryDto, user.organizationId, { actorUserId: user.id });
+    return this.asRead(entry.id, user);
   }
 
   @Get()
@@ -79,38 +75,47 @@ export class JournalEntriesController {
   @Patch(':id')
   @UseGuards(PeriodLockGuard)
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_EDIT)
-  update(
+  async update(
     @Param('id', UuidParamPipe) id: string,
     @Body() updateDto: UpdateJournalEntryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.journalEntriesService.update(id, user.organizationId, updateDto, {
-      actorUserId: user.id,
-    });
+    const entry = await this.journalEntriesService.update(id, user.organizationId, updateDto, { actorUserId: user.id });
+    return this.asRead(entry.id, user);
   }
 
   @Post(':id/reverse')
   @Idempotent()
   @UseGuards(PeriodLockGuard)
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
-  reverse(
+  async reverse(
     @Param('id', UuidParamPipe) id: string,
     @Body() reverseDto: ReverseJournalEntryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.journalEntriesService.reverse(id, user.organizationId, reverseDto, {
-      actorUserId: user.id,
-    });
+    const entry = await this.journalEntriesService.reverse(id, user.organizationId, reverseDto, { actorUserId: user.id });
+    return this.asRead(entry.id, user);
   }
   
   @Post(':id/create-reversal')
   @Idempotent()
   @HttpCode(HttpStatus.CREATED)
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
-  createReversal(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-      return this.journalEntriesService.createReversalEntry(id, user.organizationId, {
-        actorUserId: user.id,
-      });
+  async createReversal(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    const entry = await this.journalEntriesService.createReversalEntry(id, user.organizationId, { actorUserId: user.id });
+    return this.asRead(entry.id, user);
+  }
+
+  /**
+   * The entry as `GET /journal-entries/:id` answers it, read after the write committed (FIN-JE-03).
+   *
+   * Each route answered with the entity it had in hand: the create, the entity built before posting,
+   * its lines carrying the entry back in its intermediate state (`Draft`, no number) beside an entry
+   * already `Posted`; a replayed request, whatever the first had stored. One representation now, the
+   * same on the first request, on a replay and on a read.
+   */
+  private asRead(id: string, user: AuthenticatedUser) {
+    return this.journalEntriesService.findOne(id, user.organizationId);
   }
 
   /**
@@ -122,35 +127,17 @@ export class JournalEntriesController {
    */
   @Post('import/headers')
   @HttpCode(HttpStatus.OK)
-  @UseInterceptors(FastifyFileInterceptor('file'))
+  @ReceivesFile('file', 'journalImport')
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
-  readImportHeaders(
-    @UploadedFile(
-      new ParseFilePipe({
-        validators: [
-          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }),
-          new FileTypeValidator({ fileType: /(text\/csv|spreadsheetml\.sheet)/, fallbackToMimetype: true }),
-        ],
-      }),
-    )
-    file: FastifyFile,
-  ) {
+  readImportHeaders(@UploadedFile() file: InspectedFile<'journalImport'>) {
     return this.importService.getFileHeaders(file);
   }
 
   @Post('import/preview')
-  @UseInterceptors(FastifyFileInterceptor('file'))
+  @ReceivesFile('file', 'journalImport')
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
   previewImportFromCsv(
-    @UploadedFile(
-      new ParseFilePipe({
-        validators: [
-          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }),
-          new FileTypeValidator({ fileType: /(text\/csv|spreadsheetml\.sheet)/, fallbackToMimetype: true }),
-        ],
-      }),
-    )
-    file: FastifyFile,
+    @UploadedFile() file: InspectedFile<'journalImport'>,
     @Body() mapping: PreviewImportRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -167,18 +154,14 @@ export class JournalEntriesController {
   }
 
   @Post(':id/attachments')
-  @UseInterceptors(FastifyFilesInterceptor('files', 10, { limits: { fileSize: 10 * 1024 * 1024 } }))
+  @ReceivesFiles('files', 'journalAttachment', 10)
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_EDIT)
   uploadAttachments(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @UploadedFiles() files: Array<FastifyFile>,
+    @UploadedFiles() files: InspectedFile<'journalAttachment'>[],
   ) {
-    const uploadPromises = files.map((file) =>
-
-      this.journalEntriesService.addAttachment(id, file, user.organizationId, user.id),
-    );
-    return Promise.all(uploadPromises);
+    return Promise.all(files.map((file) => this.journalEntriesService.addAttachment(id, file, user.organizationId, user.id)));
   }
 
   @Get(':id/attachments')
@@ -199,6 +182,7 @@ export class JournalEntriesController {
   async downloadAttachment(
     @Param('attachmentId', UuidParamPipe) attachmentId: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reply: HttpResponse,
   ): Promise<StreamableFile> {
     const { metadata, streamable } =
       await this.journalEntriesService.getAttachment(
@@ -206,11 +190,12 @@ export class JournalEntriesController {
         user.organizationId,
       );
 
-    return new StreamableFile(streamable.stream, {
-      type: streamable.mimeType,
-      disposition: `attachment; filename="${metadata.fileName}"`,
-      length: streamable.fileSize,
-    });
+    // The type the row recorded at upload, not what storage infers from the object.
+    return storedFileResponse(
+      reply,
+      { stream: streamable.stream, fileSize: streamable.fileSize, fileName: metadata.fileName, mimeType: metadata.fileType },
+      'download',
+    );
   }
 
   @Delete('attachments/:attachmentId')

@@ -1,24 +1,21 @@
 
-import { Controller, Get, Body, Patch, UseGuards, Put, Param } from '@nestjs/common';
+import { Controller, Get, Body, Patch, UseGuards, Param, Post, Ip, Headers, Res, HttpCode, HttpStatus } from '@nestjs/common';
 import { OrganizationsService } from './organizations.service';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CheckPermissions } from '../security/decorators/check-permissions.decorator';
 import { IsOrganizationOwnerPolicy } from '../auth/policies/is-organization-owner.policy';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { OrganizationProfileResponseDto } from './dto/organization-profile-response.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { UpdateSecuritySettingsDto } from './dto/update-security-settings.dto';
 import { OrgSettingsService } from './services/org-settings.service';
-import { CreateSubsidiaryDto, UpdateSubsidiaryDto } from './dto/create-subsidiary.dto';
-import { Organization } from './entities/organization.entity';
-import { Post } from '@nestjs/common';
+import { CreateSubsidiaryDto, LinkSubsidiaryDto, UpdateSubsidiaryDto } from './dto/create-subsidiary.dto';
+import { SubsidiaryResponseDto } from './dto/subsidiary-response.dto';
+import type { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { plainToInstance } from 'class-transformer';
-import { OrganizationResponseDto } from '../auth/dto/user-response.dto';
 import { StepUpGuard } from '../auth/guards/step-up.guard';
 import { StepUp } from '../auth/decorators/step-up.decorator';
 import { StepUpScope } from '../auth/enums/step-up-scope.enum';
-import { Ip, Headers, Res, HttpCode, HttpStatus, ForbiddenException } from '@nestjs/common';
 import type { HttpResponse as Response } from '../common/http/http.types';
 import { MembershipService } from './services/membership.service';
 import { SwitchOrganizationDto } from './dto/switch-organization.dto';
@@ -28,12 +25,15 @@ import { CookieService } from '../auth/services/cookie.service';
 import { UserProfilePort } from '../users/ports/user-profile.port';
 import { UserResponseDto } from '../auth/dto/user-response.dto';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
+import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { ForbiddenError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('identidad')
 @Controller('organizations')
 export class OrganizationsController {
   constructor(
@@ -58,6 +58,7 @@ export class OrganizationsController {
   // move to one that is in good standing. Gating this on the suspended tenant's own subscription
   // would trap them there.
   @AllowInactiveSubscription()
+  @AllowUnavailableCompany('The list of the person\'s companies is how they leave one that cannot be served for another.')
   @Get('memberships')
   @AuthenticatedOnly(
     'The tenants this person belongs to. It is the list they choose from before any tenant context\n' +
@@ -79,6 +80,7 @@ export class OrganizationsController {
    * was minted before this request and a membership can have been revoked since.
    */
   @AllowInactiveSubscription()
+  @AllowUnavailableCompany('Switching is how a person leaves a company that cannot be served for one that can.')
   @Post('switch')
   @AuthenticatedOnly(
     'Moves the session to another tenant this person is already a member of. Membership is re-checked\n' +
@@ -147,9 +149,9 @@ export class OrganizationsController {
     'requires organization ownership.',
   )
   async getProfile(@CurrentUser() user: AuthenticatedUser) {
-    // Serialised, not returned raw. The entity carries `stripe_customer_id` and
-    // `stripe_subscription_id`, which OrganizationResponseDto excludes on purpose — this endpoint
-    // handed both to any authenticated member of the organization.
+    // Serialised, not returned raw. The entity carries the payment provider's customer and
+    // subscription ids, which OrganizationResponseDto excludes on purpose — this endpoint handed
+    // both to any authenticated member of the organization.
     const organization = await this.organizationsService.findOne(user.organizationId);
     // The profile shape, not the header: it carries the address and the rest of what signup
     // collected, which the header deliberately leaves out (QA A-02).
@@ -207,8 +209,8 @@ export class OrganizationsController {
 
   @Get('subsidiaries')
   @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
-  async getSubsidiaries(@CurrentUser() user: AuthenticatedUser) {
-    return this.organizationsService.getSubsidiaries(user.organizationId);
+  async getSubsidiaries(@CurrentUser() user: AuthenticatedUser): Promise<SubsidiaryResponseDto[]> {
+    return subsidiaryResponse(await this.organizationsService.getSubsidiaries(user.organizationId));
   }
 
   /**
@@ -227,12 +229,22 @@ export class OrganizationsController {
   async createSubsidiary(
     @CurrentUser() user: AuthenticatedUser,
     @Body() createSubsidiaryDto: CreateSubsidiaryDto,
-  ) {
-    return this.organizationsService.createSubsidiary(
-      user.organizationId,
-      createSubsidiaryDto,
-      user.id,
+  ): Promise<SubsidiaryResponseDto> {
+    return subsidiaryResponse(
+      await this.organizationsService.createSubsidiary(user.organizationId, createSubsidiaryDto, user.id),
     );
+  }
+
+  /**
+   * Bring an existing organization under this one — an acquisition (FINB-35). Same guards as
+   * creating one, and the service also requires that the caller administers the company linked.
+   */
+  @Post('subsidiaries/link')
+  @UseGuards(StepUpGuard)
+  @StepUp(StepUpScope.MANAGE_ROLES)
+  @CheckPermissions(IsOrganizationOwnerPolicy)
+  async linkSubsidiary(@CurrentUser() user: AuthenticatedUser, @Body() dto: LinkSubsidiaryDto): Promise<SubsidiaryResponseDto> {
+    return subsidiaryResponse(await this.organizationsService.linkSubsidiary(user.organizationId, dto, user.id));
   }
 
   /** The same ownership policy and step-up as creating one: it changes the consolidation. */
@@ -240,11 +252,18 @@ export class OrganizationsController {
   @UseGuards(StepUpGuard)
   @StepUp(StepUpScope.MANAGE_ROLES)
   @CheckPermissions(IsOrganizationOwnerPolicy)
-  updateSubsidiary(
+  async updateSubsidiary(
     @CurrentUser() user: AuthenticatedUser,
     @Param('subsidiaryId', UuidParamPipe) subsidiaryId: string,
     @Body() dto: UpdateSubsidiaryDto,
-  ) {
-    return this.organizationsService.updateSubsidiary(user.organizationId, subsidiaryId, dto);
+  ): Promise<SubsidiaryResponseDto> {
+    return subsidiaryResponse(await this.organizationsService.updateSubsidiary(user.organizationId, subsidiaryId, dto));
   }
+}
+
+/** What is sent about the group's structure: the link and who the company is (`SubsidiaryResponseDto`). */
+function subsidiaryResponse(links: OrganizationSubsidiary[]): SubsidiaryResponseDto[];
+function subsidiaryResponse(link: OrganizationSubsidiary): SubsidiaryResponseDto;
+function subsidiaryResponse(value: OrganizationSubsidiary | OrganizationSubsidiary[]): SubsidiaryResponseDto | SubsidiaryResponseDto[] {
+  return plainToInstance(SubsidiaryResponseDto, value, { excludeExtraneousValues: true });
 }

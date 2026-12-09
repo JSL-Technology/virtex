@@ -21,6 +21,7 @@ import {
   UpdateApprovalPolicyDto,
 } from './dto/approval-policy.dto';
 import { AuthenticatedUser } from '../security/principal';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * ## Why every route here carries a permission now
@@ -36,6 +37,7 @@ import { AuthenticatedUser } from '../security/principal';
  * applying it are different jobs, and giving the second to whoever holds the first defeats the
  * separation the policy exists to create.
  */
+@InModule('configuracion')
 @Controller('workflows')
 export class WorkflowsController {
   constructor(private readonly workflowsService: WorkflowsService) {}

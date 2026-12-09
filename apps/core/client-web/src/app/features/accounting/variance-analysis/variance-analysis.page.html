@@ -9,14 +9,16 @@
 >
   <a listActions routerLink="/accounting/budgets" class="secondary-button">{{ 'budgets.variance.budgets' | translate }}</a>
 
-  <div listFilters class="doc-filter">
-    <label for="var-from">{{ 'budgets.variance.from' | translate }}</label>
-    <input id="var-from" type="month" [ngModel]="fromPeriod()" (ngModelChange)="fromPeriod.set($event); load()" />
-  </div>
-  <div listFilters class="doc-filter">
-    <label for="var-to">{{ 'budgets.variance.to' | translate }}</label>
-    <input id="var-to" type="month" [ngModel]="toPeriod()" (ngModelChange)="toPeriod.set($event); load()" />
-  </div>
+  <vx-date-range
+    listFilters
+    granularity="month"
+    [required]="true"
+    fromLabelKey="budgets.variance.from"
+    toLabelKey="budgets.variance.to"
+    [from]="fromPeriod()"
+    [to]="toPeriod()"
+    (rangeChange)="onPeriodChange($event)"
+  />
 
   <div listEmpty class="empty-copy">
     <p class="ls__state-title">{{ 'budgets.variance.empty_title' | translate }}</p>
@@ -32,6 +34,7 @@
           <th appSortHeader="actualAmount" class="numeric">{{ 'budgets.variance.actual' | translate }}</th>
           <th appSortHeader="difference" class="numeric">{{ 'budgets.variance.difference' | translate }}</th>
           <th appSortHeader="consumedRatio" class="numeric">{{ 'budgets.variance.consumed' | translate }}</th>
+          <th appSortHeader="unbudgetedActual" class="numeric" [title]="'budgets.variance.outside_budget_hint' | translate">{{ 'budgets.variance.outside_budget' | translate }}</th>
         </tr>
       </thead>
       <tbody>
@@ -46,6 +49,7 @@
               <span class="sr-only">{{ (favourable(line) ? 'budgets.variance.favourable' : 'budgets.variance.unfavourable') | translate }}</span>
             </td>
             <td class="numeric">{{ line.consumedRatio === null ? '—' : (line.consumedRatio | vxPercent) }}</td>
+            <td class="numeric">{{ line.unbudgetedActual === 0 ? '—' : (line.unbudgetedActual | vxNumber: '1.2-2') }}</td>
           </tr>
         }
       </tbody>
@@ -57,6 +61,7 @@
             <th class="numeric">{{ r.totals.actual | vxNumber: '1.2-2' }}</th>
             <th class="numeric">{{ r.totals.difference | vxNumber: '1.2-2' }}</th>
             <th></th>
+            <th class="numeric">{{ r.totals.unbudgetedActual | vxNumber: '1.2-2' }}</th>
           </tr>
         </tfoot>
       }

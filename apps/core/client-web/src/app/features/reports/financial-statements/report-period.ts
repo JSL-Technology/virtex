@@ -1,15 +1,17 @@
+import { tenantToday } from '@virtex/shared/ui-i18n';
 import { toIsoDate } from '../../../shared/utils/date.util';
 
 /**
- * The range a financial report opens on: the year to date, in the reader's own calendar.
+ * The range a financial report opens on: the year to date, in the COMPANY's calendar.
  *
- * Shared rather than repeated, so the three statements never disagree about what "this year"
- * means. The calendar-date helper it builds on now lives in `shared/utils/date.util`, so features
- * outside reports (treasury, AP) no longer reach across into the reports feature for it.
+ * Shared rather than repeated, so the statements never disagree about what "this year" means.
+ * Today is the company's, as the period picker reads it: from the browser's clock, a reader west of
+ * the company on the night of 31 December opened the new year's statements on the old year, and
+ * the picker's «year to date» was a different period from the one on screen.
  */
 export function defaultPeriod(): { startDate: string; endDate: string } {
-  const now = new Date();
-  return { startDate: `${now.getFullYear()}-01-01`, endDate: toIsoDate(now) };
+  const today = tenantToday();
+  return { startDate: `${today.slice(0, 4)}-01-01`, endDate: today };
 }
 
 // Re-exported so report pages that already import `toIsoDate` from here keep compiling; its

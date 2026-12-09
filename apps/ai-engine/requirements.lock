@@ -122,7 +122,7 @@ pandas==3.0.6
     #   utilsforecast
 patsy==1.0.3
     # via statsmodels
-pillow==12.3.0
+pillow==13.0.0
     # via matplotlib
 pluggy==1.6.0
     # via pytest

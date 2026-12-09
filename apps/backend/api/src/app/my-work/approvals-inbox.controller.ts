@@ -5,7 +5,9 @@ import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { ApprovalsInboxService } from './approvals-inbox.service';
 import { ApproveDecisionDto, DecisionParamsDto, RejectDecisionDto } from './dto/approvals-inbox.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
+@InModule('reportes')
 @Controller('approvals/inbox')
 export class ApprovalsInboxController {
   constructor(private readonly inbox: ApprovalsInboxService) {}

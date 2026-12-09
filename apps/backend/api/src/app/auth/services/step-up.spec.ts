@@ -1,4 +1,5 @@
 import { AccountUnlockService } from './account-unlock.service';
+import { ActiveCompanyResolver } from '../../shared/tenancy/active-company';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
@@ -101,6 +102,8 @@ describe('AuthService — step-up re-authentication', () => {
         { provide: TwoFactorAuthService, useValue: twoFactorAuthService },
         { provide: PasswordService, useValue: passwordService },
         { provide: AccountUnlockService, useValue: { notifyLocked: jest.fn() } },
+        // The session describes the company of the asking window; these suites ask with none.
+        { provide: ActiveCompanyResolver, useValue: { principalFor: jest.fn(async (user: unknown) => user) } },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: EnterpriseSsoService, useValue: enterpriseSsoService },
         { provide: OidcProviderService, useValue: oidcProviderService },

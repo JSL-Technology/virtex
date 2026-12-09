@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virteex/shared/ui-i18n';
+import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth';
 import { DialogService } from '../../../../core/services/dialog.service';
@@ -84,14 +84,39 @@ describe('SecuritySettingsPage', () => {
     req.flush({ rows: [], page: 1, pageSize: 50, total: 0, hasMore: false });
   });
 
-  it('refuses a range that ends before it starts, without asking the server', () => {
-    const page = create().componentInstance;
+  it('refuses a range that ends before it starts, without asking the server; the period field says why', () => {
+    const fixture = create();
+    const page = fixture.componentInstance;
     http.expectOne((r) => r.url.endsWith('/audit/entities')).flush([]);
     http.expectOne((r) => r.url.endsWith('/audit')).flush({ rows: [], page: 1, pageSize: 50, total: 0, hasMore: false });
 
     page.setFilter({ from: '2026-10-31', to: '2026-10-01' });
     http.expectNone((r) => r.url.endsWith('/audit'));
-    expect(page.trailError()).toBe('settings.security.range_invalid');
+    fixture.detectChanges();
+    //  Said once, where it is fixed: on the period, with both of its dates marked — not a second
+    //  time over the trail with a «retry» that cannot help.
+    const root = fixture.nativeElement as HTMLElement;
+    expect(page.trailError()).toBeNull();
+    expect(root.querySelector('.vx-date-range__message')?.textContent).toContain('common.date_range_inverted');
+    expect(root.querySelectorAll('.vx-date-range__input[aria-invalid="true"]')).toHaveLength(2);
+  });
+
+  it('keeps the period field and the filters in step: clearing the filters empties it', () => {
+    const fixture = create();
+    const page = fixture.componentInstance;
+    http.expectOne((r) => r.url.endsWith('/audit/entities')).flush([]);
+    http.expectOne((r) => r.url.endsWith('/audit')).flush({ rows: [], page: 1, pageSize: 50, total: 0, hasMore: false });
+
+    page.setFilter({ from: '2026-10-01', to: '2026-10-31' });
+    http.expectOne((r) => r.url.endsWith('/audit')).flush({ rows: [], page: 1, pageSize: 50, total: 0, hasMore: false });
+    fixture.detectChanges();
+    const dates = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('.vx-date-range__input'));
+    expect(dates().every((input) => input.value !== '')).toBe(true);
+
+    page.clearFilters();
+    http.expectOne((r) => r.url.endsWith('/audit')).flush({ rows: [], page: 1, pageSize: 50, total: 0, hasMore: false });
+    fixture.detectChanges();
+    expect(dates().map((input) => input.value)).toEqual(['', '']);
   });
 
   it('shows only what changed, and names the record type in the reader’s language', () => {

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import CircuitBreaker = require('opossum');
+import CircuitBreaker from 'opossum';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { UsersService } from '../../users/users.service';
@@ -124,7 +124,11 @@ export class UserIdentityService {
     }
     this.assertAuthenticable(user);
 
-    return this.buildPrincipal(user, current.organization?.id, {
+    // The company the session acts in is `organizationId`. In a principal built here the two
+    // agree, but the user a token rotation returns carries the rotated token's company in
+    // `organizationId` and the person's home company in `organization` — re-reading it by
+    // `organization.id` moved a renewed session back to the home company.
+    return this.buildPrincipal(user, current.organizationId ?? current.organization?.id, {
       isImpersonating: current.isImpersonating ?? false,
       originalUserId: current.originalUserId,
       sessionId: current.sessionId,

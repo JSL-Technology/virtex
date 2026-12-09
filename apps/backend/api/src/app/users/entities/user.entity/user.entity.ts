@@ -12,12 +12,13 @@ import {
   OneToMany,
   OneToOne,
   Index,
+  Check,
 } from 'typeorm';
 import type { Organization } from '../../../organizations/entities/organization.entity';
 import { Role } from '../../../roles/entities/role.entity';
 import { Passkey } from '../passkey.entity';
 import { UserSecurity } from '../user-security.entity';
-import type { LanguageCode, RegionalFormat } from '@virteex/shared/types';
+import type { LanguageCode, RegionalFormat } from '@virtex/shared/types';
 
 export enum UserStatus {
   PENDING = 'PENDING',
@@ -28,6 +29,8 @@ export enum UserStatus {
 }
 
 @Entity({ name: 'users' })
+// A person's photo is under `avatars/` — their own `avatars/<id>/` for every upload since keys were kept.
+@Check('CHK_users_avatar_storage_key', `"avatar_storage_key" IS NULL OR "avatar_storage_key" ~ ('^avatars/(' || "id"::text || '/)?[^/]+$')`)
 export class User {
 
   @PrimaryGeneratedColumn('uuid')
@@ -48,8 +51,21 @@ export class User {
   @Column({ name: 'auth_provider_id', nullable: true })
   authProviderId?: string;
 
+  /**
+   * The photo an identity provider gave at sign-in (a Google account's picture), shown when the
+   * person has not uploaded one. An address of the provider's, not ours: it is shown as it is.
+   *
+   * It used to hold the uploaded photo's URL too, and that URL did not last (see `avatarStorageKey`).
+   */
   @Column({ nullable: true })
   avatarUrl?: string;
+
+  /**
+   * The storage key of the photo the person uploaded, or null. A response links it when it is read
+   * (`StoredPictureLinksInterceptor`), and it is shown over `avatarUrl`.
+   */
+  @Column({ name: 'avatar_storage_key', type: 'varchar', length: 512, nullable: true })
+  avatarStorageKey?: string | null;
 
   @Column({ nullable: true })
   department?: string;

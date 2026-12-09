@@ -4,17 +4,14 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Logger,
   Param,
   Post,
   Query,
   UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import * as fs from 'fs/promises';
 import { DataSource } from 'typeorm';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { ShortLivedConnections } from '../shared/tenancy/short-lived-connections.decorator';
@@ -23,8 +20,8 @@ import { AuthenticatedUser } from '../security/principal';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import { FastifyFileInterceptor } from '../common/interceptors/fastify-file.interceptor';
-import { FastifyFile, spooledUploadPath } from '../common/interfaces/fastify-file.interface';
+import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { BadRequestError } from '../i18n/localized.exception';
 import { CheckFeature, EntitlementsPort, SaasResource } from '../saas/contracts/entitlements.contract';
 import { AiModelRun } from './entities/ai-model-run.entity';
@@ -33,7 +30,7 @@ import { BarcodeLookupService } from './product-vision/barcode-lookup.service';
 import { ForecastingService } from './forecasting/forecasting.service';
 import { AnomaliesService, AnomalyReader } from './anomalies/anomalies.service';
 import { loadBranchScope } from '../organizations/contracts/branch.contract';
-import { hasPermission } from '@virteex/shared/util-auth';
+import { hasPermission } from '@virtex/shared/util-auth';
 import { EngineRunsService } from './engine/engine-runs.service';
 import { AiGatewayService } from './gateway/ai-gateway.service';
 import { EmbeddingsService } from './embeddings/embeddings.service';
@@ -45,9 +42,7 @@ import {
   TopByBranchQueryDto,
 } from './dto/ai-queries.dto';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
-
-/** The largest photo accepted. A phone's full-resolution JPEG is 3–8 MB; the image is resized anyway. */
-const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The AI features, over HTTP.
@@ -59,10 +54,9 @@ const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
  */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai')
 export class AiController {
-  private readonly logger = new Logger(AiController.name);
-
   constructor(
     private readonly vision: ProductVisionService,
     private readonly barcodes: BarcodeLookupService,
@@ -182,36 +176,11 @@ export class AiController {
   @ApiOperation({
     summary: 'Propose a catalogue entry from a product photo. Stores the photo; creates no product.',
   })
-  @UseInterceptors(
-    FastifyFileInterceptor('file', {
-      fileFilter: (_req, file, cb) => {
-        // The declared type is only a first filter; the bytes are decoded before anything trusts them.
-        if (!/^image\/(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(file.mimetype)) {
-          return cb(new BadRequestError('inventory.product_image.not_an_image'), false);
-        }
-        cb(null, true);
-      },
-      limits: { fileSize: MAX_PHOTO_BYTES },
-    }),
-  )
-  async productFromImage(@CurrentUser() user: AuthenticatedUser, @UploadedFile() file: FastifyFile) {
-    if (!file) throw new BadRequestError('users.file_required');
-    const spooled = spooledUploadPath(file);
-    try {
-      const buffer = file.buffer ?? (spooled ? await fs.readFile(spooled) : null);
-      if (!buffer?.length) throw new BadRequestError('users.file_required');
-      return await this.vision.suggestFromImage(user.organizationId, user.id, {
-        fileName: file.originalname ?? file.filename,
-        mimeType: file.mimetype,
-        buffer,
-      });
-    } finally {
-      if (spooled) {
-        await fs
-          .unlink(spooled)
-          .catch((error) => this.logger.warn(`Failed to remove temporary upload ${spooled}: ${error.message}`));
-      }
-    }
+  // A phone's full-resolution photo is 3–8 MB; it is decoded, stripped and resized before the
+  // model or the catalogue sees it (`UPLOAD_POLICIES.productPhoto`).
+  @ReceivesFile('file', 'productPhoto')
+  productFromImage(@CurrentUser() user: AuthenticatedUser, @UploadedFile() photo: InspectedFile<'productPhoto'>) {
+    return this.vision.suggestFromImage(user.organizationId, user.id, photo);
   }
 
   /**

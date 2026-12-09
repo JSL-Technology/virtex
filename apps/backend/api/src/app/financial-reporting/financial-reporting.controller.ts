@@ -16,6 +16,7 @@ import {
 import { AuditAccessInterceptor } from '../audit/audit-access.interceptor';
 import { AuditAccess } from '../audit/audit-access.decorator';
 import { ActionType } from '../audit/entities/audit-log.entity';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The four statements.
@@ -26,6 +27,7 @@ import { ActionType } from '../audit/entities/audit-log.entity';
  */
 @ApiTags('Financial Reporting')
 @ApiBearerAuth()
+@InModule('contabilidad')
 @Controller('financial-reporting')
 // Reading a financial statement is an auditable event. There was no audit of access to financial
 // data at all — only of changes to it — which in a product sold to tenants under external audit

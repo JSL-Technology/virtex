@@ -1,0 +1,203 @@
+// =============================================================================
+//  La empresa de la ventana no se puede atender. Misma composición que la de
+//  acceso denegado —una tarjeta centrada fuera del armazón— y los mismos tokens
+//  semánticos, para que se lea igual en tema claro y oscuro.
+//
+//  El tono dice si puede pasar solo: aviso (ámbar) para un traslado o una
+//  celda, error (rojo) para una suspensión o un cierre.
+// =============================================================================
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--space-6);
+  background-color: var(--surface-canvas);
+}
+
+.unavailable-container {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.card {
+  background-color: var(--surface-raised);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  padding: 3rem 2rem;
+}
+
+.icon-container {
+  margin-bottom: var(--space-6);
+  display: flex;
+  justify-content: center;
+}
+
+.icon-circle {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(var(--error-rgb), 0.15), rgba(var(--error-rgb), 0.05));
+
+  .icon {
+    color: var(--error-text);
+  }
+
+  &--temporary {
+    background: linear-gradient(135deg, rgba(var(--warning-rgb), 0.18), rgba(var(--warning-rgb), 0.05));
+
+    .icon {
+      color: var(--warning-text);
+    }
+  }
+}
+
+h1 {
+  font-size: var(--text-3xl);
+  font-weight: var(--font-bold);
+  color: var(--content-primary);
+  margin-bottom: var(--space-2);
+}
+
+.company-name {
+  font-size: var(--text-lg);
+  font-weight: var(--font-medium);
+  color: var(--content-primary);
+  margin-bottom: var(--space-4);
+}
+
+.reason {
+  font-size: var(--text-lg);
+  color: var(--content-secondary);
+  line-height: 1.5;
+  margin-bottom: var(--space-6);
+}
+
+.still-unavailable {
+  color: var(--warning-text);
+  background-color: var(--warning-surface);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: 0.75rem 1.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  font-weight: var(--font-medium);
+  font-size: var(--text-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  transition: all var(--duration-fast) var(--ease-standard);
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+}
+
+.btn-primary {
+  background-color: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--accent-on-solid);
+
+  &:hover:not(:disabled) {
+    background-color: var(--accent-solid-hover);
+  }
+}
+
+.btn-secondary {
+  background-color: transparent;
+  color: var(--content-primary);
+
+  &:hover {
+    background-color: var(--surface-sunken);
+  }
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+.other-companies {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border-default);
+  text-align: left;
+
+  &__title {
+    color: var(--content-secondary);
+    margin-bottom: var(--space-3);
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+}
+
+.company-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--content-primary);
+  text-decoration: none;
+  transition: all var(--duration-fast) var(--ease-standard);
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--accent-border);
+    background-color: var(--accent-surface);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinning {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .card {
+    padding: 2rem 1.5rem;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+
+  .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

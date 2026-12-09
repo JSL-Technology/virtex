@@ -6,7 +6,7 @@ import * as puppeteer from 'puppeteer';
 import * as QRCode from 'qrcode';
 import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { EcfSubmission } from '../../einvoicing/entities/ecf-submission.entity';
+import { FiscalSubmission } from '../../einvoicing/entities/fiscal-submission.entity';
 import { minorUnitsFor } from '../../currencies/currency-catalogue';
 import { InternalServerError } from '../../i18n/localized.exception';
 import {
@@ -20,22 +20,25 @@ import {
   normaliseRegionalFormat,
   withDateFormat,
   withNumberSymbols,
-} from '@virteex/shared/types';
+} from '@virtex/shared/types';
 import { I18nService } from '../../i18n/i18n.service';
+import { StorageService } from '../../storage/storage.service';
+import { readStoredObject } from '../../storage/read-object';
+import { displayTypeOf } from '../../storage/display-types';
 import {
-  fiscalIdentifierLabel,
+  divisionName,
   findIdentityDocumentSpec,
-} from '../../localization/fiscal/identity-document-catalogue';
-import { languageOfCountry } from '../../localization/fiscal/country-language';
-import { fiscalDocumentTypesFor } from '../../localization/contracts/fiscal-document-types.contract';
-import { findCountryProfile } from '../../localization/contracts/country-profile.contract';
-import { divisionName } from '../../localization/contracts/administrative-divisions.contract';
+  fiscalDocumentTypesFor,
+  fiscalIdentifierLabel,
+  knownMarket,
+  languageOfCountry,
+} from '../../markets';
 
 /** Everything the template needs, resolved before rendering. */
 export interface InvoiceRenderContext {
   invoice: Invoice;
   organization: Organization;
-  submission?: EcfSubmission | null;
+  submission?: FiscalSubmission | null;
   /**
    * Overrides the language and locale the document is written in.
    *
@@ -112,7 +115,13 @@ export class InvoiceRendererService implements OnModuleDestroy {
   private active = 0;
   private static readonly MAX_CONCURRENT_RENDERS = 4;
 
-  constructor(private readonly i18n: I18nService) {}
+  /** A logo is at most 2 MB when uploaded (`BrandingController`); anything larger is not one of ours. */
+  private static readonly MAX_LOGO_BYTES = 2 * 1024 * 1024;
+
+  constructor(
+    private readonly i18n: I18nService,
+    private readonly storage: StorageService,
+  ) {}
 
   /**
    * The language a document is written in and the locale its figures follow.
@@ -201,7 +210,10 @@ export class InvoiceRendererService implements OnModuleDestroy {
     const { invoice, organization, submission } = context;
     const house = normaliseRegionalFormat(context.regionalFormat);
 
-    const qrDataUri = submission?.qrUrl ? await this.qrDataUri(submission.qrUrl) : null;
+    const [qrDataUri, logoDataUri] = await Promise.all([
+      submission?.verificationUrl ? this.qrDataUri(submission.verificationUrl) : Promise.resolve(null),
+      this.logoDataUri(organization),
+    ]);
     const decimals = minorUnitsFor(invoice.currencyCode);
 
     /*
@@ -220,7 +232,11 @@ export class InvoiceRendererService implements OnModuleDestroy {
     const documentKind = this.documentKind(issuerCountry, invoice);
     const electronic = documentKind?.isElectronic === true;
     const issued = invoice.status !== InvoiceStatus.DRAFT && Boolean(invoice.issuedAt ?? invoice.fiscalNumber);
-    const authority = findCountryProfile(issuerCountry)?.fiscalAuthority ?? null;
+    const authority = knownMarket(issuerCountry)?.profile.fiscalAuthority ?? null;
+    // The issuer's market names its own consumption tax; the column used to read whatever the
+    // reader's regional patch said, so a Honduran invoice printed «Impuesto» for its ISV.
+    const taxColumnHeader =
+      knownMarket(issuerCountry)?.taxes.principalTaxName ?? this.i18n.translate('invoice.pdf.tax_column_header', language);
 
     // The buyer's document is named by ITS OWN row, resolved from what the customer record carries,
     // not from the issuer's profile — a Dominican tenant invoicing a Colombian customer must print
@@ -245,6 +261,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
 
     return template({
       organization,
+      logoDataUri,
       // The province's name, not the code the address stores (QA D01).
       organizationState:
         divisionName(organization.country, organization.state) ?? organization.state ?? null,
@@ -273,6 +290,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
           ? this.i18n.translate(customerDoc.labelKey, language)
           : this.i18n.translate('invoices.detail.tax_id_generic', language)),
       title: this.i18n.translate(this.documentTitleKey(invoice), language),
+      taxColumnHeader,
       currencyCode: invoice.currencyCode,
       issueDate: formatDate(invoice.issueDate, locale, house),
       dueDate: formatDate(invoice.dueDate, locale, house),
@@ -291,14 +309,14 @@ export class InvoiceRendererService implements OnModuleDestroy {
           invoice.netReceivable !== invoice.total ? format(invoice.netReceivable) : null,
       },
       fiscal: {
-        ncf: invoice.fiscalNumber,
+        number: invoice.fiscalNumber,
         documentType: invoice.fiscalDocumentType,
         validUntil: invoice.fiscalNumberExpiresAt ? formatDate(invoice.fiscalNumberExpiresAt, locale, house) : null,
-        securityCode: submission?.securityCode ?? null,
+        securityCode: submission?.documentKey ?? null,
         signedAt: submission?.sentAt ? formatDateTime(submission.sentAt, locale, house) : null,
         status: submission?.status ?? null,
         qrDataUri,
-        qrUrl: submission?.qrUrl ?? null,
+        qrUrl: submission?.verificationUrl ?? null,
         // A draft is a document not yet issued. It used to be "has no fiscal number", which printed
         // the draft legend on every issued invoice of a market that assigns none (the United States,
         // or Mexico, where the PAC's UUID is the fiscal identity).
@@ -349,6 +367,28 @@ export class InvoiceRendererService implements OnModuleDestroy {
 
     this.template = handlebars.compile(source);
     return this.template;
+  }
+
+  /**
+   * The company's logo, inlined in the document, or null.
+   *
+   * Inlined because the document must carry it: the template used to point at the URL stored with
+   * the company, which on S3 stopped working fifteen minutes after the upload and with the local
+   * driver was relative to nothing the renderer could load — so every invoice printed without its
+   * logo. Read from storage the way the QR is drawn, so the page needs no network at all. A logo
+   * that cannot be read leaves the document without it; it never stops the document.
+   */
+  private async logoDataUri(organization: Organization): Promise<string | null> {
+    const key = organization.logoStorageKey;
+    const type = key ? displayTypeOf(key) : null;
+    if (!key || !type) return null;
+    try {
+      const bytes = await readStoredObject(this.storage, key, InvoiceRendererService.MAX_LOGO_BYTES);
+      return `data:${type};base64,${bytes.toString('base64')}`;
+    } catch (error) {
+      this.logger.warn(`The logo of ${organization.id} could not be read; the document prints without it: ${(error as Error).message}`);
+      return null;
+    }
   }
 
   private async qrDataUri(url: string): Promise<string | null> {

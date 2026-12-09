@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule, AlertTriangle, Calendar, FileDown, RefreshCw } from 'lucide-angular';
 
-import { TranslateModule, FORMAT_PIPES } from '@virteex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { StatementExportService } from '../../../../core/export/statement-export.service';
 import {
   CashFlowStatementReport,
@@ -10,7 +10,10 @@ import {
 } from '../../../../core/api/financial-reporting.service';
 import { defaultPeriod } from '../report-period';
 import { VxAmountComponent } from '../../../../shared/components/amount';
-import { VxDateRangeComponent } from '../../../../shared/components/date';
+import { ACCOUNTING_PRESETS, DateRangeValue, VxDateRangeComponent, completeRange } from '../../../../shared/components/date';
+import { ExportLanguagePreference } from '../../../../core/export/export-language';
+import { VxExportLanguageComponent } from '../../../../shared/components/export-language';
+import { NotificationService } from '../../../../core/services/notification';
 
 /**
  * The statement of cash flows.
@@ -24,7 +27,7 @@ import { VxDateRangeComponent } from '../../../../shared/components/date';
 @Component({
   selector: 'app-cash-flow-page',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateRangeComponent],
+  imports: [VxExportLanguageComponent, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateRangeComponent],
   templateUrl: './cash-flow.page.html',
   styleUrls: ['../balance-sheet/balance-sheet.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +35,9 @@ import { VxDateRangeComponent } from '../../../../shared/components/date';
 export class CashFlowPage {
   private readonly reports = inject(FinancialReportingService);
   private readonly exporter = inject(StatementExportService);
+  /** The language this person exports statements in: theirs, the books', or both. */
+  protected readonly exportLanguage = inject(ExportLanguagePreference);
+  private readonly exportFailed = inject(NotificationService);
 
   protected readonly CalendarIcon = Calendar;
   protected readonly ExportIcon = FileDown;
@@ -64,15 +70,18 @@ export class CashFlowPage {
     });
   }
 
-  onStartDateChange(value: string): void {
-    if (!value) return;
-    this.startDate.set(value);
-    this.load();
-  }
+  /** The accounting periods offered beside the calendar; the year to date is the one it opens on. */
+  protected readonly periodPresets = ACCOUNTING_PRESETS;
 
-  onEndDateChange(value: string): void {
-    if (!value) return;
-    this.endDate.set(value);
+  /**
+   * The period chosen in the picker, once per change. Half a period or an inverted one keeps the
+   * report on the last whole period: the field is already saying what is missing or wrong.
+   */
+  onPeriodChange(range: DateRangeValue): void {
+    const period = completeRange(range);
+    if (!period) return;
+    this.startDate.set(period.from);
+    this.endDate.set(period.to);
     this.load();
   }
   /**
@@ -84,6 +93,8 @@ export class CashFlowPage {
   exportCsv(): void {
     const data = this.report();
     if (!data) return;
-    this.exporter.exportCashFlow(data);
+    this.exporter.exportCashFlow(data, this.exportLanguage.language())
+      // An export that could not be prepared — the books language's words did not load — says so.
+      .catch(() => this.exportFailed.showError('reports.export.failed'));
   }
 }

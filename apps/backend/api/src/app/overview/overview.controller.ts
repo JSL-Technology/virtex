@@ -5,6 +5,7 @@ import { AuthenticatedOnly } from '../security/decorators/authenticated-only.dec
 import { AuthenticatedUser } from '../security/principal';
 import { OverviewService } from './overview.service';
 import { ActivityQueryDto, EventsQueryDto } from './dto/overview.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * The workspace's home page.
@@ -18,6 +19,7 @@ import { ActivityQueryDto, EventsQueryDto } from './dto/overview.dto';
  */
 @ApiTags('Overview')
 @ApiBearerAuth()
+@InModule('reportes')
 @Controller('overview')
 export class OverviewController {
   constructor(private readonly overview: OverviewService) {}

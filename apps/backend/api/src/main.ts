@@ -8,15 +8,15 @@ import { ConfigService } from '@nestjs/config';
 import { useContainer } from 'class-validator';
 import fastifyCookie from '@fastify/cookie';
 import fastifyHelmet from '@fastify/helmet';
-import fastifyMultipart from '@fastify/multipart';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { I18nService } from './app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from './app/i18n/validation-messages';
 import { DevSeederService } from './app/auth/services/dev-seeder.service';
 import { isDevLikeEnvironment } from './app/config/environment';
-import { parseCorsOrigins } from './app/shared/http/cors-origins';
+import { httpCorsOptions, parseCorsOrigins } from './app/shared/http/cors-origins';
 import { ConfiguredIoAdapter } from './app/websockets/configured-io.adapter';
+import { REQUEST_RECEIVE_TIMEOUT_MS, registerMultipart } from './app/common/uploads/multipart-plugin';
 
 import {
   FastifyAdapter,
@@ -119,6 +119,8 @@ async function bootstrap() {
     new FastifyAdapter({
       logger: false, // controlled by pino
       bodyLimit: 10 * 1024 * 1024, // 10MB
+      // Node's own bound on receiving a request, which Fastify turns off (see the constant).
+      requestTimeout: REQUEST_RECEIVE_TIMEOUT_MS,
       trustProxy: parseTrustProxy(process.env['TRUST_PROXY']),
       // One id per request across replicas, taken from the caller only when it is an id (OBS-01).
       requestIdHeader: false,
@@ -194,20 +196,13 @@ async function bootstrap() {
 
   await app.register(fastifyCookie);
 
-  // Register Multipart with attachFieldsToBody: true to populate req.body
-  await app.register(fastifyMultipart, {
-     limits: {
-         fileSize: 10 * 1024 * 1024, // 10MB
-     },
-     attachFieldsToBody: true,
-  });
+  // Multipart is parsed per route, after the guards and within the route's limits (`UploadInterceptor`).
+  await registerMultipart(app);
 
   // H-01 FIX: corsOrigins already declared at top of bootstrap — reuse it here (CWE-703)
-  app.enableCors({
-    origin: [...corsOrigins],
-    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
-    credentials: true,
-  });
+  // A cross-origin page reads only the response headers it is allowed to: the notices of a request
+  // that succeeded with a caveat, and the name the API gave a file (`httpCorsOptions`).
+  app.enableCors(httpCorsOptions(corsOrigins));
 
   app.useGlobalPipes(
     new ValidationPipe({

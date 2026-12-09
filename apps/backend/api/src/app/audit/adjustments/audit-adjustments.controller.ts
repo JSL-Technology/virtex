@@ -7,24 +7,20 @@ import {
   Query,
   UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
-import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { HasPermission } from '../../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../../shared/permissions';
 import { AuthenticatedUser } from '../../security/principal';
-import { FastifyFileInterceptor } from '../../common/interceptors/fastify-file.interceptor';
-import { FastifyFile } from '../../common/interfaces/fastify-file.interface';
-import { BadRequestError } from '../../i18n/localized.exception';
+import { ReceivesFile } from '../../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../../common/uploads/upload-inspector';
 import { AuditAdjustmentsService } from './audit-adjustments.service';
 import { ApprovalRouteQueryDto, CreateProposedAdjustmentDto } from '../dto/proposed-adjustment.dto';
 import { ListProposedAdjustmentsDto } from '../dto/list-proposed-adjustments.dto';
 import { User } from '../../users/entities/user.entity/user.entity';
-
-/** 20 MB. Audit evidence is a working paper or a scan, not a video. */
-const MAX_EVIDENCE_BYTES = 20 * 1024 * 1024;
+import { InModule } from '../../shared/product-scope/product-scope';
 
 /**
  * An external audit's proposed correction to a year that is already closed.
@@ -52,6 +48,7 @@ const MAX_EVIDENCE_BYTES = 20 * 1024 * 1024;
  */
 @ApiTags('Audit adjustments')
 @ApiBearerAuth()
+@InModule('configuracion')
 @Controller('audit/adjustments')
 export class AuditAdjustmentsController {
   constructor(private readonly adjustments: AuditAdjustmentsService) {}
@@ -97,15 +94,14 @@ export class AuditAdjustmentsController {
 
   @Post(':id/evidence')
   @HasPermission(PERMISSIONS.AUDIT_PROPOSE_ADJUSTMENT)
-  @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Adjunta un papel de trabajo a una propuesta pendiente.' })
-  @UseInterceptors(FastifyFileInterceptor('file', { limits: { fileSize: MAX_EVIDENCE_BYTES } }))
+  // A working paper or a scan, up to 20 MB, of the kinds a business keeps as a document.
+  @ReceivesFile('file', 'auditEvidence')
   addEvidence(
     @Param('id', UuidParamPipe) id: string,
-    @UploadedFile() file: FastifyFile,
+    @UploadedFile() file: InspectedFile<'auditEvidence'>,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    if (!file) throw new BadRequestError('audit.attach_evidence_file');
     return this.adjustments.addEvidence(id, file, user.organizationId, user.id);
   }
 }

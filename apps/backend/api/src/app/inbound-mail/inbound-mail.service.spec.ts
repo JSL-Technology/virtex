@@ -6,6 +6,9 @@ import { InboundMailHandlerRegistry } from '../contracts/inbound-mail/inbound-ma
 import { parseInboundMail } from './inbound-payload';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
 import { patchDataAccessForTenancy } from '../shared/tenancy/tenant-repository.patch';
+import { withTenant } from '../shared/tenancy/tenant-job';
+import { InspectedFile, UploadInspector } from '../common/uploads/upload-inspector';
+import { sampleDocm, sampleExe, sampleHtml, samplePdf } from '../common/uploads/testing/sample-files';
 
 // What TenancyModule installs in the application: repositories follow the tenant's connection.
 patchDataAccessForTenancy();
@@ -18,6 +21,8 @@ patchDataAccessForTenancy();
 const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
 
 (APP_PASSWORD ? describeWithDb : describe.skip)('InboundMailService (as virtex_app)', () => {
+  // Removing the test company cascades through every table that refers to a company.
+  jest.setTimeout(60_000);
   let admin: DataSource;
   let app: DataSource;
   let organizationId: string;
@@ -27,18 +32,22 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
   const queued: unknown[] = [];
   const stored = new Map<string, Buffer>();
   const handled: string[] = [];
+  let nextKey = 0;
 
   beforeAll(async () => {
     admin = await openTestDataSource();
     organizationId = await createTestOrganization(admin, 'inbound-mail');
     app = await new DataSource({ ...(admin.options as object), username: 'virtex_app', password: APP_PASSWORD } as never).initialize();
     const storage = {
-      upload: async (file: { fileName: string; buffer: Buffer }) => {
-        const key = `k-${stored.size}`;
+      upload: async (file: InspectedFile) => {
+        const key = `k-${nextKey++}`;
         stored.set(key, file.buffer);
-        return { storageKey: key };
+        return { storageKey: key, fileSize: file.size, mimeType: file.mimeType };
       },
       getStream: async (key: string) => ({ stream: (async function* () { yield stored.get(key)!; })(), fileSize: 0, mimeType: '' }),
+      delete: async (key: string) => {
+        stored.delete(key);
+      },
     };
     registry.register({
       purpose: 'BILLS',
@@ -52,6 +61,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       app.getRepository(InboundMessage),
       app,
       storage as never,
+      new UploadInspector(),
       registry,
       { get: (key: string) => ({ INBOUND_MAIL_DOMAIN: 'in.virtex.test', INBOUND_MAIL_WEBHOOK_SECRET: 'x'.repeat(40) })[key] } as never,
       { add: async (_name: string, data: unknown) => queued.push(data) } as never,
@@ -75,7 +85,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       subject: 'Factura',
       messageId: '<m1@supplier.com>',
       text: 'adjunta',
-      attachments: [{ fileName: 'f.pdf', contentType: 'application/pdf', contentBase64: Buffer.from('%PDF-1').toString('base64') }],
+      attachments: [{ fileName: 'f.pdf', contentType: 'application/pdf', contentBase64: samplePdf().toString('base64') }],
       ...overrides,
     });
 
@@ -101,7 +111,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
     const messageId = (first as { messageId: string }).messageId;
 
     await service.process(organizationId, messageId, true);
-    expect(handled).toEqual(['%PDF-1']);
+    expect(handled).toEqual([samplePdf().toString()]);
     const [row] = await admin.query(`SELECT status, records FROM inbound_messages WHERE id = $1`, [messageId]);
     expect(row.status).toBe('PROCESSED');
     const [provenance] = await admin.query(`SELECT source, detail FROM ai_record_provenance WHERE organization_id = $1 AND entity_id = $2`, [
@@ -109,5 +119,76 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       '11111111-1111-4111-8111-111111111111',
     ]);
     expect(provenance).toMatchObject({ source: 'AI_MAIL', detail: { inboundMessageId: messageId, from: 'ana@supplier.com' } });
+  });
+
+  const attachment = (fileName: string, contentType: string, bytes: Buffer) => ({ fileName, contentType, contentBase64: bytes.toString('base64') });
+  const saved = async (messageId: string) =>
+    (await admin.query(`SELECT attachments, skipped_attachments FROM inbound_messages WHERE id = $1`, [messageId]))[0] as {
+      attachments: Array<{ fileName: string; mimeType: string; size: number; storageKey: string }>;
+      skipped_attachments: Array<{ fileName: string; reason: string }>;
+    };
+
+  it('keeps each attachment as what its bytes are, and lists the ones it did not keep with why', async () => {
+    const result = await service.receive(
+      mail({
+        messageId: '<m2@supplier.com>',
+        attachments: [
+          // A PDF its mail program declared as anything at all, and named without an extension.
+          attachment('factura', 'application/octet-stream', samplePdf()),
+          attachment('factura.pdf', 'application/pdf', sampleHtml()),
+          attachment('pago.pdf.exe', 'application/pdf', sampleExe()),
+          attachment('pedido.docm', 'application/vnd.ms-word.document.macroEnabled.12', sampleDocm()),
+          attachment('vacio.pdf', 'application/pdf', Buffer.alloc(0)),
+        ],
+      }),
+    );
+    const messageId = (result as { messageId: string }).messageId;
+
+    const row = await saved(messageId);
+    expect(row.attachments).toEqual([expect.objectContaining({ fileName: 'factura.pdf', mimeType: 'application/pdf', size: samplePdf().length })]);
+    expect(stored.get(row.attachments[0].storageKey)?.equals(samplePdf())).toBe(true);
+    expect(row.skipped_attachments).toEqual([
+      { fileName: 'factura.pdf', reason: 'not_allowed' },
+      { fileName: 'pago.pdf.exe', reason: 'not_allowed' },
+      { fileName: 'pedido.docm', reason: 'macros' },
+      { fileName: 'vacio.pdf', reason: 'empty' },
+    ]);
+    // The inbox shows them beside the message.
+    const listed = (await withTenant(app, organizationId, () => service.list(organizationId, 'BILLS'))).find((message) => message.id === messageId);
+    expect(listed?.skippedAttachments).toEqual(row.skipped_attachments);
+  });
+
+  it('receives a message whose every attachment was refused, so the inbox can say what was sent', async () => {
+    const result = await service.receive(mail({ messageId: '<m3@supplier.com>', text: '', attachments: [attachment('pago.exe', 'application/pdf', sampleExe())] }));
+    expect(result).toMatchObject({ accepted: true, duplicate: false });
+    const row = await saved((result as { messageId: string }).messageId);
+    expect(row.attachments).toEqual([]);
+    expect(row.skipped_attachments).toEqual([{ fileName: 'pago.exe', reason: 'not_allowed' }]);
+  });
+
+  it('keeps at most ten attachments of a message, and names the ones beyond', async () => {
+    const pdfs = Array.from({ length: 12 }, (_, index) => attachment(`f-${index}.pdf`, 'application/pdf', samplePdf()));
+    const result = await service.receive(mail({ messageId: '<m4@supplier.com>', attachments: pdfs }));
+    const row = await saved((result as { messageId: string }).messageId);
+    expect(row.attachments.map((kept) => kept.fileName)).toEqual(pdfs.slice(0, 10).map((pdf) => pdf.fileName));
+    expect(row.skipped_attachments).toEqual([
+      { fileName: 'f-10.pdf', reason: 'count' },
+      { fileName: 'f-11.pdf', reason: 'count' },
+    ]);
+  });
+
+  it('receives the same message delivered twice at once only once, and keeps no attachment of the other', async () => {
+    const twice = mail({ messageId: '<m5@supplier.com>' });
+    const results = await Promise.all([service.receive(twice), service.receive(twice)]);
+
+    const ids = results.map((result) => (result as { messageId: string }).messageId);
+    expect(new Set(ids).size).toBe(1);
+    expect(results.map((result) => (result as { duplicate: boolean }).duplicate).sort()).toEqual([false, true]);
+    // Every object in storage belongs to a message that was received.
+    const rows: Array<{ attachments: Array<{ storageKey: string }> }> = await admin.query(`SELECT attachments FROM inbound_messages WHERE organization_id = $1`, [
+      organizationId,
+    ]);
+    const referenced = new Set(rows.flatMap((row) => row.attachments.map((kept) => kept.storageKey)));
+    expect([...stored.keys()].filter((key) => !referenced.has(key))).toEqual([]);
   });
 });

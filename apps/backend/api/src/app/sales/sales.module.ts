@@ -22,6 +22,7 @@ import { AuthModule } from '../auth/auth.module';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { Customer } from '../customers/entities/customer.entity';
+import { UploadsModule } from '../common/uploads/uploads.module';
 
 @Module({
   imports: [
@@ -41,6 +42,8 @@ import { Customer } from '../customers/entities/customer.entity';
     SharedModule,
     InvoicesModule,
     CurrenciesModule,
+    // Mailed order attachments are judged as a `customerOrder` before the model reads them.
+    UploadsModule,
   ],
   controllers: [
     LeadsController, 

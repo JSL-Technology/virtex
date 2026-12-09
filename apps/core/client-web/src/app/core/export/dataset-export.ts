@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { DataTransferFormat, DataTransferService, saveFile } from '../api/data-transfer.service';
+import { DataTransferFormat, DataTransferService } from '../api/data-transfer.service';
+import { saveFile } from '../files/browser-files';
 import { NotificationService } from '../services/notification';
 
 /**

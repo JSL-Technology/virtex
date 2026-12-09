@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, ViewContainerRef } from '@angular/core';
 import { Router, RouterOutlet, NavigationStart, NavigationEnd, NavigationCancel, NavigationError } from '@angular/router';
-import { TranslateModule } from '@virteex/shared/ui-i18n';
+import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { ThemeService } from './core/services/theme';
 import { LanguageService } from './core/services/language';
 import { AuthService } from './core/services/auth';
@@ -94,9 +94,6 @@ export class App implements OnInit {
     if (!query) return;
     const outcome = new URLSearchParams(query).get('step_up');
     if (outcome !== 'ok' && outcome !== 'failed') return;
-
-    // Consumed either way, so a reload does not repeat the message.
-    this.stepUpService.consumePendingScope();
 
     if (outcome === 'ok') {
       this.notificationService.showSuccess('auth.step_up.identity_verified_click_action_you_wanted');

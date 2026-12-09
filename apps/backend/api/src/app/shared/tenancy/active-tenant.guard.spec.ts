@@ -2,6 +2,7 @@ import { ExecutionContext } from '@nestjs/common';
 
 import { ActiveTenantGuard, ACTIVE_ORGANIZATION_HEADER } from './active-tenant.guard';
 import { OrganizationLookupPort, PrincipalResolverPort } from './ports/active-tenant.ports';
+import { ActiveCompanyResolver } from './active-company';
 import { AuthenticatedUser } from '../../security/principal';
 
 /**
@@ -37,7 +38,7 @@ describe('ActiveTenantGuard', () => {
     resolver = {
       resolveForOrganization: jest.fn(),
     } as unknown as jest.Mocked<PrincipalResolverPort>;
-    guard = new ActiveTenantGuard(lookup, resolver);
+    guard = new ActiveTenantGuard(new ActiveCompanyResolver(lookup, resolver));
   });
 
   it('sin cabecera, la empresa sigue siendo la del token', async () => {

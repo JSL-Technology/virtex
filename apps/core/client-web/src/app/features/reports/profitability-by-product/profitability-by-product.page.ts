@@ -4,16 +4,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule, AlertTriangle, Calendar, FileDown, RefreshCw } from 'lucide-angular';
 
-import { TranslateModule, FORMAT_PIPES } from '@virteex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import {
   ProfitabilityApiService,
   ProfitabilityReport,
 } from '../../../core/api/profitability.service';
 import { StatementExportService } from '../../../core/export/statement-export.service';
 import { defaultPeriod } from '../financial-statements/report-period';
-import { VxDateRangeComponent } from '../../../shared/components/date';
+import { ACCOUNTING_PRESETS, DateRangeValue, VxDateRangeComponent, completeRange } from '../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
-import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { ExportLanguagePreference } from '../../../core/export/export-language';
+import { VxExportLanguageComponent } from '../../../shared/components/export-language';
+import { NotificationService } from '../../../core/services/notification';
 
 /**
  * Gross margin by product.
@@ -32,7 +35,7 @@ import { VX_FORM_A11Y } from '@virteex/shared/ui-a11y';
 @Component({
   selector: 'app-profitability-by-product-page',
   standalone: true,
-  imports: [...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
+  imports: [VxExportLanguageComponent, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
   templateUrl: './profitability-by-product.page.html',
   styleUrls: ['./profitability-by-product.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +45,9 @@ export class ProfitabilityByProductPage {
   readonly table = sortable(() => this.report()?.rows);
   private readonly api = inject(ProfitabilityApiService);
   private readonly exporter = inject(StatementExportService);
+  /** The language this person exports statements in: theirs, the books', or both. */
+  protected readonly exportLanguage = inject(ExportLanguagePreference);
+  private readonly exportFailed = inject(NotificationService);
 
   protected readonly ExportIcon = FileDown;
   protected readonly RefreshIcon = RefreshCw;
@@ -84,15 +90,18 @@ export class ProfitabilityByProductPage {
     this.load();
   }
 
-  onStartDateChange(value: string): void {
-    if (!value) return;
-    this.startDate.set(value);
-    this.load();
-  }
+  /** The accounting periods offered beside the calendar; the year to date is the one it opens on. */
+  protected readonly periodPresets = ACCOUNTING_PRESETS;
 
-  onEndDateChange(value: string): void {
-    if (!value) return;
-    this.endDate.set(value);
+  /**
+   * The period chosen in the picker, once per change. Half a period or an inverted one keeps the
+   * report on the last whole period: the field is already saying what is missing or wrong.
+   */
+  onPeriodChange(range: DateRangeValue): void {
+    const period = completeRange(range);
+    if (!period) return;
+    this.startDate.set(period.from);
+    this.endDate.set(period.to);
     this.load();
   }
 
@@ -100,6 +109,8 @@ export class ProfitabilityByProductPage {
   exportCsv(): void {
     const data = this.report();
     if (!data) return;
-    this.exporter.exportProfitability(data, 'product');
+    this.exporter.exportProfitability(data, 'product', this.exportLanguage.language())
+      // An export that could not be prepared — the books language's words did not load — says so.
+      .catch(() => this.exportFailed.showError('reports.export.failed'));
   }
 }

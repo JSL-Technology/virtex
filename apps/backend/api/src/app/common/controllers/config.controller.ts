@@ -1,9 +1,11 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { Industry, CompanySize } from '@virteex/shared/types';
+import { Industry, CompanySize } from '@virtex/shared/types';
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 @ApiTags('Config')
+@InModule('plataforma')
 @Controller('config')
 export class ConfigController {
   @Get('registration-options')

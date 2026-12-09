@@ -2,10 +2,8 @@ import { Injectable, Injector, afterNextRender, inject } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TabStateService } from '../tabs/tab-state.service';
 import { TabCommandsService } from '../tabs/tab-command.service';
-import {
-  ActiveOrganizationService,
-  pathWithoutOrganization,
-} from '../tenancy/active-organization.service';
+import { ActiveOrganizationService } from '../tenancy/active-organization.service';
+import { pathWithoutOrganization } from '../tenancy/organization-url';
 import { NotificationService } from '../services/notification';
 
 /**

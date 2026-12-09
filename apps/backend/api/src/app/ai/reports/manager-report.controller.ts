@@ -11,11 +11,11 @@ import { CheckFeature } from '../../saas/contracts/entitlements.contract';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 import { currentLanguage } from '../../i18n/request-locale';
 import { ReportsService } from './reports.service';
-import { previousMonth } from './manager-report.builder';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../../shared/rate-limit/tenant-rate-limit.guard';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 export class ManagerReportRequestDto {
-  /** `YYYY-MM`; the month that just ended when left out. */
+  /** `YYYY-MM`; when left out, the last month that has ended in the company's calendar. */
   @IsOptional()
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'validation.constraints.matches' })
   period?: string;
@@ -27,6 +27,7 @@ export class ManagerReportRequestDto {
  */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai/reports/manager')
 @HasPermission(PERMISSIONS.AI_REPORTS_VIEW)
 @CheckFeature('ai_manager_reports')
@@ -65,10 +66,11 @@ export class ManagerReportController {
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 4, ttl: 60_000 } })
   @ApiOperation({ summary: 'Have the report for a closed month written (in the background).' })
-  request(@CurrentUser() user: AuthenticatedUser, @Body() dto: ManagerReportRequestDto) {
-    const period = dto.period ?? previousMonth();
-    // A month still running has no result to report yet.
-    if (period > previousMonth()) throw new BadRequestError('ai.reports.period_not_closed');
+  async request(@CurrentUser() user: AuthenticatedUser, @Body() dto: ManagerReportRequestDto) {
+    // A month still running has no result to report yet — still running in the company's calendar.
+    const lastEnded = await this.reports.lastEndedMonth(user.organizationId);
+    const period = dto.period ?? lastEnded;
+    if (period > lastEnded) throw new BadRequestError('ai.reports.period_not_closed');
     return this.reports.request(user.organizationId, user.id, 'MANAGER_MONTHLY', { period, language: currentLanguage() ?? 'es' });
   }
 }

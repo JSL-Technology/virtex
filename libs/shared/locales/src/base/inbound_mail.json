@@ -19,6 +19,61 @@
     "en": "ana@supplier.com, @other-supplier.com",
     "pt": "ana@fornecedor.com, @outro-fornecedor.com"
   },
+  "inbound_mail.attachment_reason.count": {
+    "es": "Más adjuntos de los que se leen por mensaje",
+    "en": "More attachments than are read per message",
+    "pt": "Mais anexos do que são lidos por mensagem"
+  },
+  "inbound_mail.attachment_reason.empty": {
+    "es": "Vacío",
+    "en": "Empty",
+    "pt": "Vazio"
+  },
+  "inbound_mail.attachment_reason.encrypted": {
+    "es": "Protegido con contraseña",
+    "en": "Password-protected",
+    "pt": "Protegido por senha"
+  },
+  "inbound_mail.attachment_reason.macros": {
+    "es": "Contiene macros",
+    "en": "Contains macros",
+    "pt": "Contém macros"
+  },
+  "inbound_mail.attachment_reason.not_allowed": {
+    "es": "Tipo de archivo no admitido",
+    "en": "File type not accepted",
+    "pt": "Tipo de arquivo não aceito"
+  },
+  "inbound_mail.attachment_reason.too_large": {
+    "es": "Demasiado grande",
+    "en": "Too large",
+    "pt": "Grande demais"
+  },
+  "inbound_mail.attachment_reason.unpacks_too_large": {
+    "es": "Contenido comprimido excesivo",
+    "en": "Too much compressed content",
+    "pt": "Conteúdo compactado excessivo"
+  },
+  "inbound_mail.attachment_reason.unreadable_image": {
+    "es": "Imagen dañada o ilegible",
+    "en": "Damaged or unreadable image",
+    "pt": "Imagem danificada ou ilegível"
+  },
+  "inbound_mail.attachment_unavailable": {
+    "es": "No se pudo abrir el adjunto.",
+    "en": "The attachment could not be opened.",
+    "pt": "Não foi possível abrir o anexo."
+  },
+  "inbound_mail.attachments_not_kept": {
+    "es": "No se guardaron",
+    "en": "Not kept",
+    "pt": "Não guardados"
+  },
+  "inbound_mail.attachments_not_read": {
+    "es": "No se pudieron leer",
+    "en": "Could not be read",
+    "pt": "Não puderam ser lidos"
+  },
   "inbound_mail.bill_reason.arithmetic": {
     "es": "Los totales no cuadran",
     "en": "Totals do not add up",

@@ -1,4 +1,4 @@
-import { hasPermission } from '@virteex/shared/util-auth';
+import { hasPermission } from '@virtex/shared/util-auth';
 import { ForbiddenError } from '../i18n/localized.exception';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
 import {
@@ -31,6 +31,7 @@ import { UpdateDepartmentDto } from './dto/update-department.dto';
 import { CreateCompensationDto } from './dto/create-compensation.dto';
 import { Employee } from './entities/employee.entity';
 import { Page } from '../common/pagination';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Whether a request touches where an employee's wages are paid: the bank, the account number or
@@ -47,6 +48,7 @@ function touchesPay(request: { body?: unknown }): boolean {
   return changesPayoutDestination(request) || 'initialCompensation' in body;
 }
 
+@InModule('rrhh')
 @Controller('hcm')
 @UseInterceptors(AuditAccessInterceptor)
 export class HcmController {

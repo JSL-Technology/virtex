@@ -1,60 +1,25 @@
-import { tmpdir } from 'os';
-import { basename, dirname, resolve, sep } from 'path';
-
+/**
+ * A file as it arrived in a multipart upload (`readMultipartUpload`): what the sender called it,
+ * what they said it was, and its bytes — before `UploadInspector` has judged it. Handlers never see
+ * one: they receive the `InspectedFile` it became.
+ *
+ * Nothing here is a decision. `originalname` is for showing and storing as a label; `mimetype` is
+ * the sender's claim. Only the bytes are evidence of what the file is.
+ *
+ * There is no path. Uploads used to be spooled to `os.tmpdir()` under a name partly taken from the
+ * client, handed around as `file.path`, and read, copied and deleted by eight call sites, each of
+ * which had to re-check that the path was really the interceptor's own. The bytes are now always in
+ * memory, bounded by the purpose's limit, so no filesystem path ever travels from a request to
+ * storage — nothing to validate, and nothing left behind on a crash.
+ */
 export interface FastifyFile {
+  /** The form field it arrived in. */
   fieldname: string;
+  /** The name the sender gave it: last path segment only, no control or bidi characters (`safeFileName`). */
   originalname: string;
-  encoding: string;
+  /** The type the sender declared. */
   mimetype: string;
-  filename: string;
-  /** Present only when the interceptor was asked to persist the upload. */
-  path?: string;
+  encoding: string;
   size: number;
-  /** The uploaded bytes, always present: the interceptor reads them to apply its own limits. */
-  buffer?: Buffer;
-}
-
-/** The name `FastifyFileInterceptor` gives a spooled upload: 16 random bytes and a sanitized extension. */
-const SPOOLED_UPLOAD_NAME = /^[0-9a-f]{32}(\.[a-z0-9]{1,10})?$/;
-
-/**
- * The on-disk path of an upload, but only if it is one the upload interceptor spooled itself.
- *
- * `FastifyFileInterceptor` never uses the client's file name as a path component, so a path it
- * produces is always `<tmpdir>/<random hex><ext>`. Everything downstream reads, copies and deletes
- * `file.path`; if a file object ever reached it by another route — a different interceptor, a
- * DTO spread, a test double promoted to production — those calls would read or unlink wherever it
- * pointed. So the path is re-checked where it is used: inside the temp directory and named as the
- * interceptor names it, or treated as absent. Fails closed.
- */
-export function spooledUploadPath(file: Pick<FastifyFile, 'path'>): string | null {
-  if (!file.path) return null;
-  const root = resolve(tmpdir());
-  const candidate = resolve(file.path);
-  // Directly inside the temp dir — the interceptor never nests — and named as it names files.
-  if (!candidate.startsWith(root + sep) || dirname(candidate) !== root) return null;
-  if (!SPOOLED_UPLOAD_NAME.test(basename(candidate))) return null;
-  return candidate;
-}
-
-/**
- * Adapt an uploaded file to the storage contract.
- *
- * The application serves on Fastify and its own `FastifyFileInterceptor` produces this shape, but
- * the storage layer was typed against ``Express.Multer.File`` — a framework this application does
- * not run. Every upload path therefore either cast or failed to compile. One conversion, named,
- * beats a cast at each call site.
- */
-export function toUploadableFile(file: FastifyFile): {
-  fileName: string;
-  mimeType: string;
-  buffer?: Buffer;
-  path?: string;
-} {
-  return {
-    fileName: file.originalname ?? file.filename,
-    mimeType: file.mimetype,
-    buffer: file.buffer,
-    path: spooledUploadPath(file) ?? undefined,
-  };
+  buffer: Buffer;
 }

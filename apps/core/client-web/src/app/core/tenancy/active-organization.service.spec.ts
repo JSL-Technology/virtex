@@ -3,11 +3,7 @@ import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { NavigationEnd } from '@angular/router';
 
-import {
-  ActiveOrganizationService,
-  pathWithoutOrganization,
-  slugFromUrl,
-} from './active-organization.service';
+import { ActiveOrganizationService } from './active-organization.service';
 import { AuthService } from '../services/auth';
 
 /**
@@ -43,36 +39,6 @@ describe('ActiveOrganizationService', () => {
   beforeEach(() => {
     url = '/e/cliente-a/overview';
     localStorage.clear();
-  });
-
-  describe('slugFromUrl', () => {
-    it.each([
-      ['/e/cliente-a/overview', 'cliente-a'],
-      ['/e/cliente-a', 'cliente-a'],
-      ['/e/cliente-a/invoices?status=overdue', 'cliente-a'],
-      ['/e/cliente-a/settings#settings/profile', 'cliente-a'],
-      ['/overview', null],
-      ['/', null],
-      ['/es/auth/login', null],
-      ['/e', null],
-    ])('%s → %s', (input, expected) => {
-      expect(slugFromUrl(input)).toBe(expected);
-    });
-  });
-
-  describe('pathWithoutOrganization', () => {
-    it.each([
-      ['/e/cliente-a/accounting/journal-entries', '/accounting/journal-entries'],
-      ['/e/cliente-a', '/'],
-      ['/e/cliente-a/invoices?status=overdue', '/invoices?status=overdue'],
-      ['/overview', '/overview'],
-    ])('%s → %s', (input, expected) => {
-      expect(pathWithoutOrganization(input)).toBe(expected);
-    });
-
-    it('descarta el fragmento, que es de la ventana y no de la ruta', () => {
-      expect(pathWithoutOrganization('/e/cliente-a/invoices#settings/profile')).toBe('/invoices');
-    });
   });
 
   it('lee la empresa de la URL', () => {

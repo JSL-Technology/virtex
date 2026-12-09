@@ -1,5 +1,6 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { HttpClient, HttpErrorResponse, HttpContext } from '@angular/common/http';
+import { Location } from '@angular/common';
+import { HttpClient, HttpErrorResponse, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
 import {
   Observable,
@@ -14,7 +15,12 @@ import {
   timeout,
 } from 'rxjs';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
+import {
+  startRegistration,
+  startAuthentication,
+  type PublicKeyCredentialCreationOptionsJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
+} from '@simplewebauthn/browser';
 
 import { API_URL } from '../tokens/api-url.token';
 import { RegisterPayload } from '../../shared/interfaces/register-payload.interface';
@@ -28,6 +34,16 @@ import { WebSocketService } from './websocket.service';
 import { DialogService } from './dialog.service';
 import { ErrorHandlerService } from './error-handler.service';
 import { IS_PUBLIC_API } from '../tokens/http-context.tokens';
+import { ACTIVE_ORGANIZATION_HEADER, slugFromUrl } from '../tenancy/organization-url';
+
+/** What a social sign-in hands the signup form (`GET /auth/social-register-info`). */
+export interface SocialRegisterInfo {
+  email: string;
+  firstName: string;
+  lastName: string;
+  provider?: string;
+  picture?: string | null;
+}
 
 /** The company half of a signup and its plan; see `addCompanyCheckout`. */
 export interface AddCompanyPayload {
@@ -47,7 +63,8 @@ export interface AddCompanyPayload {
 }
 import { readCsrfCookie } from '../auth/csrf-token';
 import { ReturnUrlService } from '../auth/return-url';
-import { hasPermission } from '@virteex/shared/util-auth';
+import { hasPermission } from '@virtex/shared/util-auth';
+import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { LanguageService } from './language';
 import { ActivityTrackerService } from './activity-tracker.service';
@@ -121,6 +138,25 @@ function isTwoFactorRequired(res: LoginResult): res is TwoFactorRequiredResponse
  */
 export type SignOutReason = 'expired' | 'idle' | 'unverified';
 
+/**
+ * What entering a company did to the session (`AuthService.adoptOrganization`).
+ *
+ * - `adopted`: the session now describes the company entered.
+ * - `refused`: the server answered for another company, and the session now describes that one.
+ *   The person no longer belongs to the company entered, or an impersonation cannot follow them
+ *   there. The server says neither which, nor whether the company exists.
+ * - `signed-out`: the session is gone. The client is signed out, here and in this browser's other
+ *   windows, and the sign-in page will say that it expired.
+ * - `failed`: the API did not answer, or answered with an error that says nothing about the
+ *   session. Nothing changed.
+ */
+export type OrganizationAdoption = 'adopted' | 'refused' | 'signed-out' | 'failed';
+
+/** The header that names the company a request is about, or none. */
+function companyHeader(company: string | null): HttpHeaders | undefined {
+  return company ? new HttpHeaders({ [ACTIVE_ORGANIZATION_HEADER]: company }) : undefined;
+}
+
 /** How long the bootstrap waits for `GET /auth/session` before treating the API as unreachable. */
 const SESSION_RESOLUTION_TIMEOUT_MS = 15_000;
 /** How long a failed session check is trusted before the next navigation asks the API again. */
@@ -151,6 +187,7 @@ export interface RegistrationConfirmation {
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
+  private location = inject(Location);
   private returnUrl = inject(ReturnUrlService);
   private notificationService = inject(NotificationService);
   private webSocketService = inject(WebSocketService);
@@ -268,10 +305,8 @@ export class AuthService {
   }
 
   /**
-   * ✅ NUEVO Y CORREGIDO: Verifica si el usuario actual tiene un conjunto de permisos.
-   * Soporta wildcards (ej: 'sales.*' permite 'sales.create').
-   * @param requiredPermissions Los permisos requeridos para realizar una acción.
-   * @returns `true` si el usuario tiene todos los permisos, `false` de lo contrario.
+   * Whether the current user holds every one of `requiredPermissions`. Wildcards are honoured
+   * (`sales.*` grants `sales.create`, `*` grants everything).
    */
   hasPermissions(requiredPermissions: string[]): boolean {
     const user = this.currentUser();
@@ -279,14 +314,37 @@ export class AuthService {
   }
 
   /**
+   * Whether the active company's plan includes `feature`, as the session states it
+   * (`organization.features`). Closed when the session does not say: nothing gated is offered, and
+   * the API decides every request anyway (IA-01, IA-02).
+   */
+  hasFeature(feature: SaasFeatureKey): boolean {
+    return this.currentUser()?.organization?.features?.includes(feature) ?? false;
+  }
+
+  /**
+   * Whether a product the active company works under, in service, runs on `module`, as the session
+   * states it (`organization.modules`). Closed when the session does not say, like `hasFeature`:
+   * nothing gated by product is offered, and the API decides every request anyway.
+   */
+  hasModule(module: PlatformModule): boolean {
+    return this.currentUser()?.organization?.modules?.includes(module) ?? false;
+  }
+
+  /**
    * Refresca el token de acceso utilizando el token de refresco (almacenado en una cookie segura).
    * @returns Un observable que, al completarse, actualiza el estado de autenticación.
    */
   // H5 FIX: Refresh must be POST (state-changing) — backend now requires POST + CSRF.
-  refreshAccessToken(): Observable<LoginResponse> {
+  //
+  // The renewed session describes the company the request names. Without `company`, that is this
+  // window's, which the header interceptor adds from its address; the bootstrap and a company being
+  // entered name theirs, because the address does not say it yet.
+  refreshAccessToken(company: string | null = null): Observable<LoginResponse> {
     return this.http
       .post<LoginResponse>(`${this.apiUrl}/refresh`, {}, {
         withCredentials: true,
+        headers: companyHeader(company),
         context: new HttpContext().set(IS_PUBLIC_API, true)
       })
       .pipe(
@@ -438,14 +496,8 @@ export class AuthService {
       .pipe(tap((response) => this.applyAuthenticated(response.user)));
   }
 
-  // Re-authentication travels as the httpOnly step-up cookie, not as a password in the body.
-  enable2fa(token: string): Observable<unknown> {
-      return this.http.post(`${this.apiUrl}/2fa/enable`, { token });
-  }
-
-  disable2fa(): Observable<any> {
-      return this.http.post(`${this.apiUrl}/2fa/disable`, {});
-  }
+  // Turning two-factor authentication on and off is `SecurityService`'s (Settings › Security). A
+  // copy here, untyped and called by nobody, had drifted from it.
 
   // ------------------------------------------------------------------
   // Session lifecycle
@@ -479,6 +531,83 @@ export class AuthService {
   }
 
   /**
+   * Make the session describe the company this window is entering.
+   *
+   * The session describes the company of the window that asks. Entering another one — the company
+   * switcher, a link, the back button — changes what the window may do: permissions, products and
+   * modules, plan, availability, country, currency and time zone. Without this the window kept the
+   * company it came from until the next renewal. The menu offered what the new company does not
+   * have and hid what it has, and amounts and dates read in the other company's calendar.
+   *
+   * The company is named here, explicitly: while the navigation runs, the window's address is still
+   * the company it leaves. An access token that lapsed in the meantime is renewed for the same
+   * company. The socket is not reopened and no activity is recorded: the session is the same one.
+   *
+   * See {@link OrganizationAdoption} for the four outcomes. On `failed` nothing changes, so the
+   * window stays where it was. Showing the company it enters with the rights of the one it leaves
+   * is exactly what this exists to stop.
+   */
+  adoptOrganization(slug: string): Observable<OrganizationAdoption> {
+    const outcome = (user: User): OrganizationAdoption =>
+      user.organization?.slug === slug ? 'adopted' : 'refused';
+
+    return this.http
+      .get<SessionSnapshot>(`${this.apiUrl}/session`, {
+        withCredentials: true,
+        headers: companyHeader(slug),
+        context: new HttpContext().set(IS_PUBLIC_API, true),
+      })
+      .pipe(
+        timeout(SESSION_RESOLUTION_TIMEOUT_MS),
+        switchMap((snapshot): Observable<OrganizationAdoption> => {
+          if (snapshot.authenticated && snapshot.user) {
+            this.describeSession(snapshot.user, snapshot.session);
+            return of(outcome(snapshot.user));
+          }
+          if (snapshot.refreshable) {
+            // The renewal adopts what it answers (`refreshAccessToken`), for the company named.
+            // Another request of this window may be renewing at the same moment; the server
+            // tolerates a concurrent rotation (`SessionService`, RFC 9700 §4.14.2), as it does for
+            // the bootstrap.
+            return this.refreshAccessToken(slug).pipe(
+              map((response): OrganizationAdoption =>
+                response?.user ? outcome(response.user) : this.sessionLostWhileEntering(),
+              ),
+              catchError((error: unknown) => of(this.renewalFailedWhileEntering(error))),
+            );
+          }
+          return of(this.sessionLostWhileEntering());
+        }),
+        catchError(() => of<OrganizationAdoption>('failed')),
+      );
+  }
+
+  /**
+   * A renewal that failed while entering a company. Refused (401: expired, revoked, replayed or
+   * bound to another device, and the server has cleared the cookies), the session is gone.
+   * Anything else — no answer, a server error, too many requests — says nothing about the session,
+   * so nothing changes.
+   */
+  private renewalFailedWhileEntering(error: unknown): OrganizationAdoption {
+    if (error instanceof HttpErrorResponse && error.status === 401) {
+      return this.sessionLostWhileEntering();
+    }
+    return 'failed';
+  }
+
+  /**
+   * The session ended while this window was entering a company. It ends as when a renewal is
+   * refused in the middle of the work (`authInterceptor`): here and in this browser's other windows,
+   * which share its cookies. The guard that asked sends the person to sign in, and the page says
+   * why.
+   */
+  private sessionLostWhileEntering(): OrganizationAdoption {
+    this.endSessionLocally('expired', true);
+    this.pendingSignOutReason = 'expired';
+    return 'signed-out';
+  }
+
+  /**
    * The bootstrap itself: one request, and a second one only when the server has said it can
    * succeed.
    *
@@ -495,9 +624,15 @@ export class AuthService {
    * 403, three times over.
    */
   private readSession(): Observable<boolean> {
+    // The session describes the company of the window that asks. At bootstrap the router has not
+    // navigated yet, so the header interceptor has no company to send: the address bar is the only
+    // place that says it. Without this the first answer described the token's company — perhaps
+    // another window's — with its permissions, products and calendar, until the first renewal.
+    const company = slugFromUrl(this.location.path());
     return this.http
       .get<SessionSnapshot>(`${this.apiUrl}/session`, {
         withCredentials: true,
+        headers: companyHeader(company),
         context: new HttpContext().set(IS_PUBLIC_API, true),
       })
       .pipe(
@@ -514,7 +649,7 @@ export class AuthService {
           if (snapshot.refreshable) {
             // `refreshAccessToken()` adopts the principal itself on success, so this only has to
             // report the outcome — applying it twice would re-open the socket for no reason.
-            return this.refreshAccessToken().pipe(
+            return this.refreshAccessToken(company).pipe(
               map((response) => {
                 if (!response?.user) return this.applySignedOut();
                 // Checked AFTER the refresh, because only the refresh says what kind of session
@@ -564,14 +699,28 @@ export class AuthService {
     options: { freshSignIn?: boolean } = {},
   ): boolean {
     const { freshSignIn = true } = options;
-    // The server's statement wins. A route that did not make one (an organization switch, a
-    // passkey sign-in) keeps what is known, and an unknown session is an ordinary one.
-    this._sessionPolicy.set(policy ?? this._sessionPolicy() ?? ORDINARY_SESSION_POLICY);
     if (freshSignIn) {
       // A sign-in is activity, and must be recorded at once: a record left from an earlier
       // session would otherwise sign this one out as soon as it began.
       this.activity.touch(true);
     }
+    this.describeSession(user, policy);
+
+    this.webSocketService.connect();
+    this.webSocketService.emit('user-status', { isOnline: true });
+    this.listenForForcedLogout();
+    return true;
+  }
+
+  /**
+   * What the session says, adopted: the principal, the session's rules and the language and
+   * locale they bring. Signing in and entering a company both go through here; only signing in
+   * opens the socket and counts as activity (`applyAuthenticated`).
+   */
+  private describeSession(user: User, policy?: SessionPolicy | null): void {
+    // The server's statement wins. A route that did not make one (a passkey sign-in) keeps what is
+    // known, and an unknown session is an ordinary one.
+    this._sessionPolicy.set(policy ?? this._sessionPolicy() ?? ORDINARY_SESSION_POLICY);
     this._currentUser.set(user);
     this._authStatus.set(AuthStatus.authenticated);
     this.sessionResolution = of(true);
@@ -589,11 +738,20 @@ export class AuthService {
       user.preferredLanguage,
       user.localeContext,
     );
+  }
 
-    this.webSocketService.connect();
-    this.webSocketService.emit('user-status', { isOnline: true });
-    this.listenForForcedLogout();
-    return true;
+  /**
+   * The local half of ending a session: the principal, the activity record and, when `broadcast`,
+   * this browser's other windows, which share the cookies and so the session. Where the person goes
+   * next is the caller's: `logout` navigates to the sign-in page, a guard answers with it.
+   */
+  private endSessionLocally(reason: SignOutReason | undefined, broadcast: boolean): void {
+    this.webSocketService.emit('user-status', { isOnline: false });
+    this.applySignedOut();
+    this.activity.clear();
+    if (broadcast) {
+      this.activity.broadcast({ type: 'signed-out', reason });
+    }
   }
 
   /** The mirror image: the single way the client enters a signed-out state. */
@@ -632,8 +790,8 @@ export class AuthService {
 
   // H12 FIX: Token is now read from the httpOnly social_register_token cookie by the backend;
   // do not pass it as a query param (URLs leak to browser history, server logs, Referer).
-  getSocialRegisterInfo(): Observable<any> {
-      return this.http.get(`${this.apiUrl}/social-register-info`, {
+  getSocialRegisterInfo(): Observable<SocialRegisterInfo> {
+      return this.http.get<SocialRegisterInfo>(`${this.apiUrl}/social-register-info`, {
           withCredentials: true,
           context: new HttpContext().set(IS_PUBLIC_API, true)
       });
@@ -665,12 +823,7 @@ export class AuthService {
     // that run during the redirect below settle without a request — and, because the server
     // clears the session marker cookie, a later hard reload is told `refreshable: false` and does
     // not probe either.
-    this.webSocketService.emit('user-status', { isOnline: false });
-    this.applySignedOut();
-    this.activity.clear();
-    if (broadcast) {
-      this.activity.broadcast({ type: 'signed-out', reason });
-    }
+    this.endSessionLocally(reason, broadcast);
     // The sign-in page the user lands on must be in the language they were just using. The
     // language lives in one place — `LanguageService` — rather than being re-derived here from a
     // storage key this file also had to know the name of.
@@ -784,7 +937,7 @@ export class AuthService {
   async registerPasskey(): Promise<void> {
     try {
       // 1. Get options from backend
-      const options = await firstValueFrom(this.http.get<any>(`${this.apiUrl}/webauthn/register/options`));
+      const options = await firstValueFrom(this.http.get<PublicKeyCredentialCreationOptionsJSON>(`${this.apiUrl}/webauthn/register/options`));
 
       // 2. Pass options to browser
       const credential = await startRegistration({ optionsJSON: options });
@@ -803,7 +956,8 @@ export class AuthService {
   async loginWithPasskey(email?: string): Promise<User | null> {
     try {
       // 1. Get options from backend
-      const options = await firstValueFrom(this.http.post<any>(`${this.apiUrl}/webauthn/login/options`, { email }, {
+      // The options, and the id of the challenge the server holds for them (`challengeId`).
+      const options = await firstValueFrom(this.http.post<PublicKeyCredentialRequestOptionsJSON & { challengeId: string }>(`${this.apiUrl}/webauthn/login/options`, { email }, {
           context: new HttpContext().set(IS_PUBLIC_API, true)
       }));
 

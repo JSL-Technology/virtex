@@ -1,3 +1,4 @@
+import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
 import { Routes } from '@angular/router';
 import { ModuleManifest, ModuleRoute, MenuGroup, fullPath, requiredPermissionsFor} from './module-manifest';
 import { WORKSPACE_MODULE } from './manifests/workspace.manifest';
@@ -13,6 +14,7 @@ import {
 import { ANALISIS_MODULE, DATASHEETS_MODULE } from './manifests/analisis.manifest';
 import { RRHH_MODULE } from './manifests/rrhh.manifest';
 import { MOVED_ROUTES } from './moved-routes';
+import type { AccessRequirement } from './route-access';
 
 /**
  * Every module the ERP has. The one list.
@@ -42,6 +44,18 @@ export interface RegisteredRoute {
   /** `/accounting/journal-entries/:id/edit` */
   path: string;
   segments: string[];
+  /** What opening it takes: its permission, its platform module and its plan feature (`canAccess`). */
+  access: AccessRequirement;
+}
+
+/** The platform module a route belongs to: its own when it names one, otherwise its manifest's. */
+export function platformModuleOf(module: ModuleManifest, route: ModuleRoute): PlatformModule {
+  return route.platformModule ?? module.platformModule;
+}
+
+/** What opening a route takes, in the shape the one access rule reads (`canAccess`). */
+export function accessOf(module: ModuleManifest, route: ModuleRoute): AccessRequirement {
+  return { permission: route.permission, module: platformModuleOf(module, route), ...(route.feature ? { feature: route.feature } : {}) };
 }
 
 /**
@@ -55,7 +69,7 @@ export interface RegisteredRoute {
 export const ROUTE_INDEX: RegisteredRoute[] = MODULES.flatMap((module) =>
   module.routes.map((route) => {
     const path = fullPath(module, route);
-    return { module, route, path, segments: path.split('/').filter(Boolean) };
+    return { module, route, path, segments: path.split('/').filter(Boolean), access: accessOf(module, route) };
   }),
 ).sort((a, b) => {
   const literals = (r: RegisteredRoute) => r.segments.filter((s) => !s.startsWith(':')).length;
@@ -143,7 +157,7 @@ export function buildModuleRoutes(): Routes {
     pathMatch: 'full' as const,
     redirectTo: moved.to.slice(1),
   }));
-  const pages: Routes = ROUTE_INDEX.map(({ route, path }) => ({
+  const pages: Routes = ROUTE_INDEX.map(({ route, path, access }) => ({
     path: path.slice(1),
     loadComponent: route.load,
     title: route.titleKey,
@@ -152,17 +166,27 @@ export function buildModuleRoutes(): Routes {
       // `authenticated` is not grantable — see `requiredPermissionsFor`. Passing it through
       // as a required permission is what locked every non-wildcard role out of Home.
       permissions: requiredPermissionsFor(route.permission),
+      // The plan capability, checked by the same guard: an address typed or bookmarked does not
+      // open what the menu does not offer.
+      ...(route.feature ? { feature: route.feature } : {}),
+      // The platform module, checked by the same guard: a window no product of the company runs on
+      // does not open by its address either.
+      platformModule: access.module,
       windowKind: route.kind,
     },
   }));
   return [...pages, ...redirects];
 }
 
-export interface MenuEntry {
+export interface MenuEntry extends AccessRequirement {
   path: string;
   labelKey: string;
   icon: string;
   permission: string;
+  /** The platform module the window belongs to (`platformModuleOf`). */
+  module: PlatformModule;
+  /** The plan capability the window needs, when it needs one (`ModuleRoute.feature`). */
+  feature?: SaasFeatureKey;
 }
 
 export interface MenuSection {
@@ -193,6 +217,8 @@ export function buildMenu(module: ModuleManifest): MenuSection[] {
         labelKey: route.menu.labelKey,
         icon: route.icon ?? source.icon,
         permission: route.permission,
+        module: platformModuleOf(source, route),
+        ...(route.feature ? { feature: route.feature } : {}),
       };
       const list = sections.get(route.menu.group);
       if (list) list.push(entry);

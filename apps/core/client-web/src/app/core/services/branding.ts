@@ -66,7 +66,13 @@ export interface BrandingSettings {
 }
 
 const SETTINGS_KEY = 'branding_settings';
-const LOGO_KEY = 'branding_logoUrl';
+/**
+ * Where the logo's address used to be kept in this browser. It is no longer written, and what an
+ * earlier version left there is removed: the address is a link that expires within hours, and
+ * `localStorage` is shared by every company and every person who signs in on this browser — it
+ * painted one company's logo, or a dead link, on another's screen until the server answered.
+ */
+const LEGACY_LOGO_KEY = 'branding_logoUrl';
 const DENSITY_KEY = 'vx-density';
 const STYLE_TAG_ID = 'vx-branding-tokens';
 
@@ -305,9 +311,10 @@ export class BrandingService {
     try {
       const storage = this.document.defaultView?.localStorage;
       const raw = storage?.getItem(SETTINGS_KEY);
-      const logoUrl = storage?.getItem(LOGO_KEY) ?? null;
+      //  El logo llega con la marca de la empresa (`loadFromServer`), nunca de aquí.
+      storage?.removeItem(LEGACY_LOGO_KEY);
 
-      if (!raw) return { ...DEFAULTS, logoUrl };
+      if (!raw) return { ...DEFAULTS };
 
       const parsed = JSON.parse(raw) as Partial<BrandingSettings> & {
         uiMode?: string;
@@ -329,7 +336,8 @@ export class BrandingService {
       //  aplicación desde un selector de color.
       const { uiMode: _uiMode, grayColor: _grayColor, ...rest } = parsed;
 
-      return { ...DEFAULTS, ...rest, logoUrl };
+      //  Un logo guardado por una versión anterior no se usa: el de la empresa llega del servidor.
+      return { ...DEFAULTS, ...rest, logoUrl: null };
     } catch {
       return { ...DEFAULTS };
     }
@@ -340,16 +348,10 @@ export class BrandingService {
 
     try {
       const storage = this.document.defaultView?.localStorage;
-      const { logoUrl, ...rest } = settings;
-
-      storage?.setItem(SETTINGS_KEY, JSON.stringify(rest));
+      //  Sin el logo (`JSON.stringify` omite lo `undefined`): es un enlace que caduca, de una
+      //  empresa, en un almacenamiento que comparten todas las empresas y personas de este navegador.
+      storage?.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, logoUrl: undefined }));
       storage?.setItem(DENSITY_KEY, settings.density);
-
-      if (logoUrl) {
-        storage?.setItem(LOGO_KEY, logoUrl);
-      } else {
-        storage?.removeItem(LOGO_KEY);
-      }
     } catch {
       /* Almacenamiento no disponible: los ajustes solo duran la sesión. */
     }

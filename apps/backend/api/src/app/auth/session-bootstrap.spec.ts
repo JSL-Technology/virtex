@@ -37,11 +37,17 @@ describe('GET /auth/session — bootstrap', () => {
 
   let controller: AuthController;
 
-  const request = (cookies: Record<string, string> = {}) => ({ cookies }) as never;
+  const request = (cookies: Record<string, string> = {}) => ({ cookies, headers: {} }) as never;
+  /** A request from a window open in company `slug`: the client names it in every call. */
+  const windowRequest = (slug: string, cookies: Record<string, string> = {}) =>
+    ({ cookies, headers: { 'x-virtex-organization': slug } }) as never;
   const response = () => ({ cookie: jest.fn(), clearCookie: jest.fn() }) as never;
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    // Reset, not only cleared: an implementation left by one test must not decide the next.
+    authService.status.mockReset();
+    authService.refreshAccessToken.mockReset();
     cookieService.hasSessionMarker.mockReturnValue(false);
 
     const moduleRef = await Test.createTestingModule({ controllers: [AuthController] })
@@ -92,9 +98,21 @@ describe('GET /auth/session — bootstrap', () => {
 
       const result = await controller.getSession(principal, request(), response());
 
-      expect(authService.status).toHaveBeenCalledWith(principal);
+      expect(authService.status).toHaveBeenCalledWith(principal, null);
       expect(result.authenticated).toBe(true);
       expect(result.user).toMatchObject({ id: 'user-1' });
+    });
+
+    it('describes the company the asking window names, not the token company', async () => {
+      // A window open in another company learns here what it may offer there: its permissions,
+      // plan, products and availability. Described for the token company, it offered what that
+      // company lacks while the API — resolving the window's company on every request — refused.
+      authService.status.mockResolvedValue({ user: { ...principal, organizationId: 'org-b' } });
+
+      const result = await controller.getSession(principal, windowRequest('beta'), response());
+
+      expect(authService.status).toHaveBeenCalledWith(principal, 'beta');
+      expect(result.user).toMatchObject({ organizationId: 'org-b' });
     });
 
     it('never reports itself refreshable — the token presented is already valid', async () => {
@@ -175,6 +193,7 @@ describe('GET /auth/session — bootstrap', () => {
         refreshToken: 'r',
         rememberMe: true,
       });
+      authService.status.mockResolvedValue({ user: principal });
 
       await controller.refresh(request({ refresh_token: 'live' }), response(), '127.0.0.1', 'jest');
 
@@ -184,6 +203,48 @@ describe('GET /auth/session — bootstrap', () => {
         'r',
         expect.objectContaining({ rememberMe: true, userId: 'user-1' }),
       );
+    });
+  });
+
+  describe('POST /auth/refresh answers for the company of the window that renews', () => {
+    const rotated = { user: principal, accessToken: 'a', refreshToken: 'r', rememberMe: false };
+
+    it('answers with the user of the window company, by the same rule as the bootstrap', async () => {
+      // The client adopts what the renewal answers. Answered for the token company, a window open
+      // in another company went back to the token company's permissions every fifteen minutes.
+      authService.refreshAccessToken.mockResolvedValue(rotated);
+      authService.status.mockResolvedValue({ user: { ...principal, organizationId: 'org-b' } });
+
+      const result = await controller.refresh(windowRequest('beta', { refresh_token: 'live' }), response(), '127.0.0.1', 'jest');
+
+      expect(authService.status).toHaveBeenCalledWith(principal, 'beta');
+      expect(result.user).toMatchObject({ organizationId: 'org-b' });
+      expect(cookieService.setAuthCookies).toHaveBeenCalled();
+    });
+
+    it('ends the session when the person may no longer sign in, handing out no credentials', async () => {
+      authService.refreshAccessToken.mockResolvedValue(rotated);
+      authService.status.mockRejectedValue(new UnauthorizedException('USER_INACTIVE'));
+
+      await expect(
+        controller.refresh(windowRequest('beta', { refresh_token: 'live' }), response(), '127.0.0.1', 'jest'),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+
+      expect(cookieService.setAuthCookies).not.toHaveBeenCalled();
+      expect(cookieService.clearAuthCookies).toHaveBeenCalled();
+    });
+
+    it('still renews when describing the window fails for another reason: the spent token cannot be presented again', async () => {
+      // The rotation is committed. Failing here would cost the session: presenting the spent
+      // refresh token again outside the grace window reads as reuse and revokes the family.
+      authService.refreshAccessToken.mockResolvedValue(rotated);
+      authService.status.mockRejectedValue(new InternalServerErrorException('cache down'));
+
+      const result = await controller.refresh(windowRequest('beta', { refresh_token: 'live' }), response(), '127.0.0.1', 'jest');
+
+      expect(result.user).toMatchObject({ id: 'user-1' });
+      expect(cookieService.setAuthCookies).toHaveBeenCalledWith(expect.anything(), 'a', 'r', expect.anything());
+      expect(cookieService.clearAuthCookies).not.toHaveBeenCalled();
     });
   });
 

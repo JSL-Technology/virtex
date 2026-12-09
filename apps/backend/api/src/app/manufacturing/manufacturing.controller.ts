@@ -23,12 +23,14 @@ import { CreateWorkCenterDto } from './dto/create-work-center.dto';
 import { UpdateWorkCenterDto } from './dto/update-work-center.dto';
 import { CreateBillOfMaterialDto } from './dto/create-bill-of-material.dto';
 import { UpdateBillOfMaterialDto } from './dto/update-bill-of-material.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Every handler resolves the tenant from the authenticated principal (`user.organizationId`) and
  * passes it to the service. Nothing here reads an organization id from the body or the query — the
  * previous controller took `@Body() : any` and let the caller decide.
  */
+@InModule('inventario')
 @Controller('manufacturing')
 export class ManufacturingController {
   constructor(private readonly manufacturingService: ManufacturingService) {}

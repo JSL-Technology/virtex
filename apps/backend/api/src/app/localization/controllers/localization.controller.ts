@@ -2,10 +2,7 @@ import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { LocalizationService } from '../services/localization.service';
 import { IdentityDocumentService } from '../services/identity-document.service';
-import {
-  DocumentAppliesTo,
-  DocumentContext,
-} from '../fiscal/identity-document-catalogue';
+import type { DocumentAppliesTo, DocumentContext } from '../../markets';
 import { FiscalRegion } from '../entities/fiscal-region.entity';
 import { Public } from '../../security/decorators/public.decorator';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
@@ -14,6 +11,7 @@ import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resol
 import { publicCountryPack } from '../fiscal/public-country-pack';
 
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
+import { InModule } from '../../shared/product-scope/product-scope';
 /**
  * Fiscal configuration the signup form needs before anyone has an account.
  *
@@ -22,6 +20,7 @@ import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.
  * rate limit being spent under this platform's IP reputation, and a free bulk-lookup service
  * operated by accident. Throttling is now per-route and the lookup is the strictest of them.
  */
+@InModule('configuracion')
 @Controller('localization')
 export class LocalizationController {
   constructor(

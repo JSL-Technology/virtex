@@ -17,6 +17,7 @@ import { ExtensionsService } from './extensions.service';
 import { RegisterPluginDto } from './dto/register-plugin.dto';
 import { ExecutePluginDto } from './dto/execute-plugin.dto';
 import { GrantConsentDto } from './dto/grant-consent.dto';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * HTTP surface for the extensions marketplace and sandbox.
@@ -44,6 +45,7 @@ import { GrantConsentDto } from './dto/grant-consent.dto';
  * nor `@AuthenticatedOnly`, so without it these would be unreachable rather than protected, and
  * `route-authorisation.spec.ts` would fail.
  */
+@InModule('configuracion')
 @Controller('extensions')
 export class ExtensionsController {
   constructor(private readonly extensions: ExtensionsService) {}

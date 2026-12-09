@@ -1,5 +1,7 @@
 import * as Joi from 'joi';
 import * as crypto from 'crypto';
+import { parseExternalEffects } from './external-effects';
+import { parseProductUrls } from './product-deployments';
 
 /**
  * Startup validation for the process environment.
@@ -71,7 +73,7 @@ const requiredForS3 = () =>
  * down; this applies it early enough for the process to actually reach that code.
  */
 export const devSecret = (name: string): string =>
-  crypto.createHash('sha256').update(`virteex-dev-only:${name}`).digest('hex');
+  crypto.createHash('sha256').update(`virtex-dev-only:${name}`).digest('hex');
 
 /**
  * Placeholder values that indicate a secret was shipped rather than chosen.
@@ -175,6 +177,12 @@ export const envValidation = Joi.object({
   }),
   XE_API_BASE_URL: Joi.string().uri().default('https://xecdapi.xe.com/v1'),
 
+  // Banco de México's SIE API token, which Mexico's official-rate feed sends in `Bmx-Token`
+  // (markets/mx/accounting/official-rates.ts; FINB-03). Free, issued per requester by Banxico.
+  // Without it the feed records each reading as skipped, naming this variable, and Mexican companies
+  // enter the DOF rate themselves, as they did before.
+  BANXICO_SIE_TOKEN: Joi.string().allow('').optional(),
+
   /**
    * The AI platform. Every key is optional: without `ANTHROPIC_API_KEY` the features that need a
    * language model answer 503 and the forms they assist work exactly as before, and without
@@ -194,10 +202,24 @@ export const envValidation = Joi.object({
   INBOUND_MAIL_DOMAIN: Joi.string().hostname().allow('').optional(),
   INBOUND_MAIL_WEBHOOK_SECRET: Joi.string().min(32).allow('').optional(),
   /**
-   * The API's public origin (https://api.example.com), as MCP agents reach it: the OAuth issuer and
-   * the resource they are authorised for. Unset, it is taken from each request's host.
+   * Where the API is reached from outside, with its prefix: `https://api.example.com/api/v1`.
+   *
+   * Everything the API hands out that must come back to it is built from this: the SSO and step-up
+   * redirect URIs registered at each identity provider (docs/DEPLOYMENT.md), the OAuth issuer and
+   * resource of the MCP endpoint (which take its origin), and the signed links to stored files that
+   * a browser fetches (`StorageLinks`).
+   *
+   * It was optional, and each reader supplied its own fallback: the SSO services
+   * `http://localhost:3000/api/v1` — so a deployment that forgot it registered localhost callbacks
+   * with its identity providers — and the MCP endpoint the request's own host. Outside development it
+   * is now required, and https: a link to a stored file is a credential for that file for as long
+   * as it lasts, and it must not travel in the clear.
    */
-  API_PUBLIC_URL: Joi.string().uri({ scheme: ['https', 'http'] }).allow('').optional(),
+  API_PUBLIC_URL: Joi.when('NODE_ENV', {
+    is: DEV_LIKE,
+    then: Joi.string().empty('').uri({ scheme: ['https', 'http'] }).default('http://localhost:3000/api/v1'),
+    otherwise: Joi.string().uri({ scheme: ['https'] }).required(),
+  }),
   AI_MODEL_VISION: Joi.string().default('claude-opus-5-5'),
   AI_MODEL_NARRATIVE: Joi.string().default('claude-opus-5-5'),
   AI_MODEL_DEEP_ANALYSIS: Joi.string().default('claude-fable-5-1'),
@@ -295,8 +317,18 @@ export const envValidation = Joi.object({
   WEBAUTHN_RP_ID: devDefault('localhost', Joi.string().hostname()),
 
   // Where the client lives. Every emailed link and OAuth redirect is built from it. Defaulted to
-  // the Angular dev server in development so a local run needs no configuration at all.
+  // the Angular dev server in development so a local run needs no configuration at all. It is also
+  // where this cell serves the ERP (`config/product-deployments.ts`).
   FRONTEND_URL: devDefault('http://localhost:4200', Joi.string().uri()),
+  // The cell this deployment is (ADR-0011): its code in `control_plane.cells`, checked at boot.
+  // There is one cell today.
+  CELL_CODE: Joi.string().pattern(/^[a-z0-9][a-z0-9-]*$/).default('primary'),
+  // The products this cell serves besides the ERP, and where: a JSON object from product code to
+  // address, e.g. {"retail":"https://retail.example.com"}. Unset, it serves only the ERP.
+  PRODUCT_URLS: Joi.string().optional().custom((value: string | undefined) => {
+    parseProductUrls(value); // throws with the reason
+    return value;
+  }),
   // Comma-separated. In development: the ERP (4200) and the point of sale (4300), each its own app.
   CORS_ORIGIN: devDefault('http://localhost:4200,http://localhost:4300'),
   API_PREFIX: Joi.string().optional().default('api/v1'),
@@ -313,37 +345,102 @@ export const envValidation = Joi.object({
   SMS_ALLOWED_COUNTRY_CODES: Joi.string().optional(),
   SMS_GLOBAL_DAILY_LIMIT: Joi.number().integer().positive().optional(),
 
-  // Electronic invoicing (e-CF, Dominican Republic / DGII).
-  // AES-256-GCM key that encrypts DGII signing certificates at rest. Mandatory to ISSUE e-CF — the
-  // certificate vault refuses to operate without it — but optional in a deployment so tenants that
-  // do not use electronic invoicing can boot without configuring it. In development it gets the
-  // same stable generated value as every other local secret: without one a developer could not
-  // load a certificate, and so could not issue a single electronic document.
-  ECF_CERT_ENCRYPTION_KEY: Joi.when('NODE_ENV', {
+  // Electronic invoicing — the same variables in every market.
+  // AES-256-GCM key that encrypts signing certificates at rest, whichever authority issued them.
+  // Mandatory to issue an electronic document — the certificate vault refuses to operate without
+  // it — but optional in a deployment so tenants in a market with no regime, or that do not use
+  // one, can boot without configuring it. In development it gets the same stable generated value
+  // as every other local secret: without one a developer could not load a certificate, and so
+  // could not issue a single electronic document.
+  SIGNING_CERT_ENCRYPTION_KEY: Joi.when('NODE_ENV', {
     is: DEV_LIKE,
-    then: Joi.string().min(16).default(devSecret('ECF_CERT_ENCRYPTION_KEY')),
+    then: Joi.string().min(16).default(devSecret('SIGNING_CERT_ENCRYPTION_KEY')),
     otherwise: Joi.string().min(16).optional(),
   }),
-  // Accept a SELF-SIGNED signing certificate (the fixtures in tools/fixtures/ecf-certificates) so
-  // the e-CF flow can be exercised locally. Only a development or test process may set it: in any
-  // other environment a deployment that carried it would sign documents the DGII cannot trust, so
-  // it fails validation rather than being ignored.
-  ECF_ALLOW_TEST_CERTIFICATES: Joi.when('NODE_ENV', {
+  // Accept a SELF-SIGNED signing certificate (the fixtures in tools/fixtures/signing-certificates)
+  // so the electronic-document flow can be exercised locally. Only a development or test process
+  // may set it: in any other environment a deployment that carried it would sign documents no
+  // authority can trust, so it fails validation rather than being ignored.
+  SIGNING_ALLOW_TEST_CERTIFICATES: Joi.when('NODE_ENV', {
     is: DEV_LIKE,
     then: Joi.boolean().truthy('true').falsy('false').default(false),
     otherwise: Joi.boolean().truthy('true').falsy('false').valid(false).default(false),
   }),
-  // Which DGII environment to transmit to, and optional per-service endpoint overrides (the DGII
-  // versions its paths; overrides let an operator pin the exact ones its environment publishes).
-  DGII_ECF_ENVIRONMENT: Joi.string().valid('TesteCF', 'CerteCF', 'Produccion').optional(),
-  DGII_ECF_BASE_URL: Joi.string().uri().optional(),
-  DGII_ECF_SEED_URL: Joi.string().uri().optional(),
-  DGII_ECF_VALIDATE_SEED_URL: Joi.string().uri().optional(),
-  DGII_ECF_RECEPTION_URL: Joi.string().uri().optional(),
-  DGII_ECF_STATUS_URL: Joi.string().uri().optional(),
-  DGII_ECF_TRACKIDS_URL: Joi.string().uri().optional(),
-  DGII_ECF_APPROVAL_URL: Joi.string().uri().optional(),
-  DGII_ECF_HTTP_TIMEOUT_MS: Joi.number().integer().positive().optional(),
+  // Which outbound effects this process may cause (config/external-effects.ts): `all`, `none`, or a
+  // comma-separated list of kinds. Unset: `all` in a real deployment, `none` when development-like.
+  // A real deployment may NOT be configured with `none`: one that silently stops transmitting fiscal
+  // documents is worse than one that refuses to start.
+  EXTERNAL_EFFECTS: Joi.when('NODE_ENV', {
+    is: DEV_LIKE,
+    then: Joi.string().lowercase().pattern(/^[a-z_]+(,[a-z_]+)*$/).optional(),
+    otherwise: Joi.string().lowercase().pattern(/^[a-z_]+(,[a-z_]+)*$/).invalid('none').optional().messages({
+      'any.invalid': 'EXTERNAL_EFFECTS cannot be "none" outside development and test',
+    }),
+  }).custom((value: string | undefined) => {
+    if (value !== undefined) parseExternalEffects(value, false); // throws on an unknown kind
+    return value;
+  }),
+  // Whether this deployment may configure a fiscal channel process-wide at all. A SaaS may not:
+  // each tenant's channel is its own (`fiscal_regime_settings`). Set to `allow`, a single-tenant
+  // deployment's `EINVOICE_<CC>_*` variables are read for tenants that saved no settings.
+  EINVOICE_PROCESS_CREDENTIALS: Joi.string().valid('allow').optional(),
+  // How long a regime's transport waits for its authority, in milliseconds. Not a channel: it
+  // applies in every process.
+  EINVOICE_TIMEOUT_MS: Joi.number().integer().positive().optional(),
+
+  // ── Extensions: admission pipeline and marketplace signing ────────────────
+  //
+  // Declared here, like everything else a deployment can set. They were read straight from
+  // `process.env` in the services that use them, so the schema — the one description of what a
+  // deployment's inputs are — did not know they existed: a misspelt name was silent, the defaults
+  // lived in four different files, and two of them are switches that decide whether code is
+  // scanned and whether an extension is signed with a key that survives a restart.
+  //
+  // Static and dynamic analysis of an extension's code before it is admitted. Without a URL the
+  // step is skipped, which is why the MODE matters: `required` (the default outside development)
+  // refuses an extension the scanner could not reach, `best-effort` admits it.
+  SONAR_HOST_URL: Joi.string().uri().optional(),
+  SONAR_TOKEN: Joi.string().allow('').optional(),
+  PLUGIN_DAST_URL: Joi.string().uri().allow('').optional(),
+  PLUGIN_DAST_TOKEN: Joi.string().allow('').optional(),
+  PLUGIN_DAST_MODE: Joi.when('NODE_ENV', {
+    is: DEV_LIKE,
+    then: Joi.string().valid('required', 'best-effort').default('best-effort'),
+    // A deployment may still say `best-effort` on purpose; what it may not do is end up there by
+    // leaving the variable unset.
+    otherwise: Joi.string().valid('required', 'best-effort').default('required'),
+  }),
+  // The policy engine the admission pipeline evaluates its rules with.
+  OPA_BIN: Joi.string().optional(),
+  PLUGIN_OPA_POLICY: Joi.string().optional(),
+  // The keys the marketplace signs an admitted extension with, and the sandbox verifies before
+  // running it. MANDATORY outside development: `signing-key.provider.ts` refuses to start without
+  // them, because an unsigned extension running in the sandbox is arbitrary code in the tenant's
+  // process. Either the bundle, or the pair.
+  MARKETPLACE_SIGNING_KEYS: Joi.string().optional(),
+  MARKETPLACE_SIGNING_PRIVATE_KEY: Joi.string().optional(),
+  MARKETPLACE_SIGNING_PUBLIC_KEY: Joi.string().optional(),
+  // Generate a throwaway signing pair at boot. Development and test only, and refused elsewhere:
+  // an extension signed with it stops verifying at the next restart, so a deployment that carried
+  // this would admit extensions nothing could check afterwards.
+  ALLOW_EPHEMERAL_PLUGIN_KEYS: Joi.when('NODE_ENV', {
+    is: DEV_LIKE,
+    then: Joi.boolean().truthy('true').falsy('false').default(false),
+    otherwise: Joi.boolean().truthy('true').falsy('false').valid(false).default(false),
+  }),
+
+  // ── Operational doors ─────────────────────────────────────────────────────
+  //
+  // Start with NO row-level isolation policies in the database. The first deployment, before the
+  // migrations have run, is a legitimate case and this is how it is allowed: deliberately, by
+  // name, rather than as the default behaviour — a database without isolation is indistinguishable
+  // from a correct one from inside, and nobody finds out until somebody sees another company's
+  // data (`shared/tenancy/tenant-isolation.check.ts`).
+  DEPLOY_ALLOW_UNPROTECTED_BOOTSTRAP: Joi.boolean().truthy('true').falsy('false').default(false),
+  // Where the development SMS provider writes the messages it does not send.
+  SMS_OUTBOX_DIR: Joi.string().optional(),
+  // The currency the platform bills its own subscriptions in — the product's, not a tenant's.
+  SAAS_BASE_CURRENCY: Joi.string().uppercase().length(3).default('USD'),
 
   // RS256 keys: required in production, optional in development (ephemeral key is generated).
   RS_PRIVATE_KEY: Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: Joi.string().optional() }),
@@ -391,7 +488,7 @@ export const envValidation = Joi.object({
   REDIS_PASSWORD: Joi.string().optional(),
   // Declared so Joi coerces it; see the DB_SSL note above for why a bare string flag is a hazard.
   REDIS_TLS: Joi.boolean().default(false),
-  REDIS_NAMESPACE: Joi.string().default('virteex'),
+  REDIS_NAMESPACE: Joi.string().default('virtex'),
 
   /**
    * Rate limiting (one configuration, AppModule). Counted per person per company when signed in,
@@ -419,7 +516,7 @@ export const envValidation = Joi.object({
   MAIL_PASSWORD: optionalInDev(),
   MAIL_FROM_ADDRESS: Joi.when('NODE_ENV', {
     is: DEV_LIKE,
-    // The product is Virtex: the sender read «no-reply@virteex.local» to every recipient (CG-30).
+    // The product is Virtex: the sender read «no-reply@virtex.local» to every recipient (CG-30).
     then: Joi.string().email().default('no-reply@virtex.local'),
     otherwise: Joi.string().email().required(),
   }),
@@ -465,17 +562,52 @@ export const envValidation = Joi.object({
     .optional(),
 
   /**
-   * Object storage. Required only when the S3 driver is actually selected.
+   * Where the files people upload are kept: attachments, supplier bills, audit evidence, the
+   * document repository, received mail, photos and logos.
    *
-   * `StorageModule` picks `LocalStorageStrategy` unless `STORAGE_DRIVER === 's3'`, so demanding
-   * these four credentials unconditionally demanded them for a driver that is not in use. It was
-   * the single largest reason a developer could not start the API.
+   * `local` writes them to this process's own disk and exists for development and tests. It used to
+   * be the default everywhere, production included (PLT-STO-01): a deployment with two replicas, or
+   * one container recreated by a deploy, lost or could not find what had been uploaded, without an
+   * error until somebody asked for the file. Outside development the only driver is `s3`, and it is
+   * the default there, so the bucket and region below are what a deployment must supply.
    */
-  STORAGE_DRIVER: Joi.string().valid('local', 's3').default('local'),
+  STORAGE_DRIVER: Joi.when('NODE_ENV', {
+    is: DEV_LIKE,
+    then: Joi.string().valid('local', 's3').default('local'),
+    otherwise: Joi.string().valid('s3').default('s3').messages({
+      'any.only':
+        'STORAGE_DRIVER must be "s3" outside development and test (got "{{#value}}"). The local driver keeps ' +
+        "uploaded files on one container's disk: another replica cannot read them and a redeploy deletes them.",
+    }),
+  }),
+  /**
+   * The local driver's directory, relative to the working directory unless absolute. Outside the
+   * source tree's `public/` folder on purpose (PLT-STO-04): nothing serves it, and every file in it
+   * is reached through `StorageService`, the API's checks and a signed link.
+   */
+  STORAGE_LOCAL_DIR: Joi.string().default('tmp/storage'),
+  /**
+   * How long a link to a stored file works, at least: twice as long at most, because links are cut
+   * on fixed windows so that the same file keeps the same link (and the browser's cached copy) for a
+   * whole window. Six hours by default; between five minutes and twelve hours.
+   */
+  STORAGE_LINK_TTL_SECONDS: Joi.number().integer().min(300).max(43_200).default(21_600),
   AWS_S3_BUCKET_NAME: requiredForS3(),
   AWS_REGION: requiredForS3(),
-  AWS_ACCESS_KEY_ID: requiredForS3(),
-  AWS_SECRET_ACCESS_KEY: requiredForS3(),
+  /**
+   * Static S3 keys, as a pair or not at all. Without them the SDK's own chain supplies credentials —
+   * the role of the task or the instance, or a web identity — which is what a deployment on AWS
+   * should use: nothing long-lived to store, leak or rotate by hand. They used to be required, so
+   * the only way to run on S3 was with a permanent access key in the environment.
+   */
+  AWS_ACCESS_KEY_ID: Joi.string().optional(),
+  AWS_SECRET_ACCESS_KEY: Joi.when('AWS_ACCESS_KEY_ID', {
+    is: Joi.exist(),
+    then: Joi.string().required(),
+    otherwise: Joi.forbidden().messages({
+      'any.unknown': 'AWS_SECRET_ACCESS_KEY is set without AWS_ACCESS_KEY_ID: set both, or neither to use the role of the task.',
+    }),
+  }),
 
   // Billing. `stripeProvider` returns null without a key and `ensureStripe()` answers 503, so a
   // local run works with billing disabled instead of not running at all.
@@ -508,4 +640,18 @@ export const envValidation = Joi.object({
     then: Joi.boolean().default(false),
     otherwise: Joi.boolean().default(true),
   }),
-});
+})
+  /**
+   * Every market's electronic-invoicing channel, by shape rather than by name.
+   *
+   * `EINVOICE_<CC>_…` is the one spelling a deployment configures a market with, so nineteen
+   * markets need no nineteen blocks here and this file names no country. A URL is checked as a
+   * URL; what a value MEANS is the regime's own business, and its adapter says so — the Dominican
+   * environment used to be `DGII_ECF_ENVIRONMENT` with its three authority-specific values listed
+   * here, which is how the core came to know one authority's vocabulary.
+   *
+   * `allow('')` because a variable left empty in a `.env` is how an operator turns an override
+   * off; the regimes read a blank as unset.
+   */
+  .pattern(/^EINVOICE_[A-Z]{2}_[A-Z0-9_]*(?:URL|ENDPOINT)$/, Joi.string().uri().allow(''))
+  .pattern(/^EINVOICE_[A-Z]{2}_(?:TOKEN|USERNAME|PASSWORD|SOAP_ACTION|ENVIRONMENT)$/, Joi.string().allow(''));

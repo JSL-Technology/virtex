@@ -8,6 +8,7 @@ import { AuthenticatedUser } from '../../security/principal';
 import { PERMISSIONS } from '../../shared/permissions';
 import { ChangeAuditPort } from '../../contracts/audit/access-audit.contract';
 import { AI_FEATURES, AiSettingsService } from './ai-settings.service';
+import { InModule } from '../../shared/product-scope/product-scope';
 
 export class UpdateAiSettingsDto {
   @IsOptional()
@@ -66,6 +67,7 @@ export class UpdateAiSettingsDto {
  */
 @ApiTags('AI')
 @ApiBearerAuth()
+@InModule('inteligencia')
 @Controller('ai/settings')
 export class AiSettingsController {
   constructor(
