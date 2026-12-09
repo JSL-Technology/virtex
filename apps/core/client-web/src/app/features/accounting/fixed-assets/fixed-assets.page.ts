@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
@@ -42,10 +43,11 @@ export function figuresOf(asset: FixedAsset): { cost: number; accumulatedDepreci
  * written off and what each is worth today — Odoo's *Assets*, NetSuite's *Fixed Assets*, SAP's
  * asset explorer. The server kept the register; nothing on screen showed it.
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-fixed-assets-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, 
+  imports: [CanOpenDirective, ...VX_CONTEXT_MENU, 
     FormsModule, ...VX_FORM_A11Y,
     RouterLink,
     TranslateModule,
@@ -81,14 +83,14 @@ export class FixedAssetsPage implements OnInit {
         {
           id: 'document',
           items: [
-            { id: 'edit', label: 'fixed_assets.document.edit', icon: Pencil, permission: 'fixed_assets:manage', visible: () => asset.status === 'IN_USE', run: () => this.menuNavigation.open(`/accounting/fixed-assets/${asset.id}/edit`, 'preview') },
-            { id: 'dispose', label: 'fixed_assets.document.dispose', icon: PackageX, permission: 'fixed_assets:dispose', visible: () => asset.status === 'IN_USE', run: () => this.menuNavigation.open(`/accounting/fixed-assets/${asset.id}/dispose`, 'preview') },
+            { id: 'edit', label: 'fixed_assets.document.edit', icon: Pencil, permission: PERMISSIONS.FIXED_ASSETS_MANAGE, visible: () => asset.status === 'IN_USE', run: () => this.menuNavigation.open(`/accounting/fixed-assets/${asset.id}/edit`, 'preview') },
+            { id: 'dispose', label: 'fixed_assets.document.dispose', icon: PackageX, permission: PERMISSIONS.FIXED_ASSETS_DISPOSE, visible: () => asset.status === 'IN_USE', run: () => this.menuNavigation.open(`/accounting/fixed-assets/${asset.id}/dispose`, 'preview') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'delete', label: 'fixed_assets.document.delete', icon: Trash2, danger: true, permission: 'fixed_assets:manage', visible: () => asset.status === 'IN_USE' && !hasBeenDepreciated(asset), run: () => ask('delete') },
+            { id: 'delete', label: 'fixed_assets.document.delete', icon: Trash2, danger: true, permission: PERMISSIONS.FIXED_ASSETS_MANAGE, visible: () => asset.status === 'IN_USE' && !hasBeenDepreciated(asset), run: () => ask('delete') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },

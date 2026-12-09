@@ -7,7 +7,7 @@
   [empty]="empty()"
   (reload)="load()"
 >
-  <a listActions *appHasPermission="'journal_entries:create'" routerLink="/accounting/recurring-entries/new" class="primary-button">
+  <a listActions routerLink="/accounting/recurring-entries/new" class="primary-button">
     <lucide-icon [img]="NewIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'recurring_entries.page.new' | translate }}</span>
   </a>

@@ -1,4 +1,4 @@
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -101,7 +101,7 @@ export class WorkflowInstancePage {
   protected readonly PauseIcon = Pause;
   protected readonly OpenIcon = ExternalLink;
 
-  readonly canRun = computed(() => this.auth.hasPermissions(['workflow_engine:run']));
+  readonly canRun = computed(() => this.auth.hasPermissions([PERMISSIONS.WORKFLOW_RUN]));
   readonly instance = computed(() => this.detail()?.instance ?? null);
   readonly graph = computed(() => this.detail()?.definition?.graph ?? { nodes: [], edges: [] });
   readonly isRunning = computed(() => this.instance()?.status === 'RUNNING');

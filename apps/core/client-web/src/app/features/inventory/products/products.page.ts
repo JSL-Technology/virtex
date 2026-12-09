@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, effect } from '@angular/core';
 import { DialogService } from '../../../core/services/dialog.service';
 import { Router, RouterLink } from '@angular/router';
@@ -88,7 +89,7 @@ export class ProductsPage implements OnInit {
       {
         id: 'crud',
         items: [
-          { id: 'new', label: 'inventory.products.new_product', icon: PlusCircle, permission: 'products:create', run: () => this.newProduct() },
+          { id: 'new', label: 'inventory.products.new_product', icon: PlusCircle, permission: PERMISSIONS.PRODUCTS_CREATE, run: () => this.newProduct() },
           { id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadProducts() },
           { id: 'export', label: 'actions.export', icon: Download, run: () => this.datasetExport.export('products') },
         ],
@@ -102,8 +103,8 @@ export class ProductsPage implements OnInit {
           {
             id: 'bulk',
             items: [
-              { id: 'archive', label: () => ({ key: 'actions.archive_n', params: { n } }), icon: Archive, permission: 'products:edit', run: () => this.archiveMany(items) },
-              { id: 'delete', label: () => ({ key: 'actions.delete_n', params: { n } }), icon: Trash2, danger: true, permission: 'products:delete', run: () => this.deleteMany(items) },
+              { id: 'archive', label: () => ({ key: 'actions.archive_n', params: { n } }), icon: Archive, permission: PERMISSIONS.PRODUCTS_EDIT, run: () => this.archiveMany(items) },
+              { id: 'delete', label: () => ({ key: 'actions.delete_n', params: { n } }), icon: Trash2, danger: true, permission: PERMISSIONS.PRODUCTS_DELETE, run: () => this.deleteMany(items) },
               { id: 'export', label: () => ({ key: 'actions.export_n', params: { n } }), icon: Download, run: () => this.exportSelected(items) },
             ],
           },
@@ -114,10 +115,10 @@ export class ProductsPage implements OnInit {
         {
           id: 'row',
           items: [
-            { id: 'edit', label: 'inventory.products.edit', icon: Pencil, permission: 'products:edit', run: () => this.editProduct(product) },
-            { id: 'duplicate', label: 'actions.duplicate', icon: Copy, permission: 'products:create', run: () => this.duplicateProduct(product) },
-            { id: 'archive', label: 'actions.archive', icon: Archive, permission: 'products:edit', visible: () => product.status === 'Active', run: () => this.archiveProduct(product) },
-            { id: 'delete', label: 'inventory.products.delete', icon: Trash2, danger: true, permission: 'products:delete', run: () => this.deleteProduct(product) },
+            { id: 'edit', label: 'inventory.products.edit', icon: Pencil, permission: PERMISSIONS.PRODUCTS_EDIT, run: () => this.editProduct(product) },
+            { id: 'duplicate', label: 'actions.duplicate', icon: Copy, permission: PERMISSIONS.PRODUCTS_CREATE, run: () => this.duplicateProduct(product) },
+            { id: 'archive', label: 'actions.archive', icon: Archive, permission: PERMISSIONS.PRODUCTS_EDIT, visible: () => product.status === 'Active', run: () => this.archiveProduct(product) },
+            { id: 'delete', label: 'inventory.products.delete', icon: Trash2, danger: true, permission: PERMISSIONS.PRODUCTS_DELETE, run: () => this.deleteProduct(product) },
           ],
         },
       ];

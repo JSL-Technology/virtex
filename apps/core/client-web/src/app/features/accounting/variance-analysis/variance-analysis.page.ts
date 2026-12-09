@@ -26,10 +26,11 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
  * other months of the range has its own column (FINB-21). Adding it to the actual set one month's
  * target against a year of postings.
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-variance-analysis-page',
   standalone: true,
-  imports: [...VX_SORT, ...VX_FORM_A11Y, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxDateRangeComponent],
+  imports: [CanOpenDirective, ...VX_SORT, ...VX_FORM_A11Y, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxDateRangeComponent],
   templateUrl: './variance-analysis.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss', './variance-analysis.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

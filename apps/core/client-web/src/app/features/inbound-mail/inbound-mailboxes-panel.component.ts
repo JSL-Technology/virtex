@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Copy, RefreshCw } from 'lucide-angular';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, PERMISSIONS } from '@virtex/shared/types';
 import { DialogService } from '../../core/services/dialog.service';
 import { NotificationService } from '../../core/services/notification';
 import { AuthService } from '../../core/services/auth';
@@ -38,7 +38,7 @@ export class InboundMailboxesPanelComponent implements OnInit {
   protected readonly k = composeKey;
 
   ngOnInit(): void {
-    this.canManage.set(this.auth.hasPermissions(['inbound_mail:manage']));
+    this.canManage.set(this.auth.hasPermissions([PERMISSIONS.INBOUND_MAIL_MANAGE]));
     if (!this.canManage()) return;
     this.api.mailboxes().subscribe({
       next: ({ configured, mailboxes }) => {

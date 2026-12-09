@@ -7,7 +7,7 @@
   [empty]="false"
   (reload)="load()"
 >
-  <section class="form-section" *appHasPermission="'procurement:manage'">
+  <section class="form-section" *appHasPermission="'landed_costs:manage'">
     <h2 class="form-section__title">{{ 'purchasing.landed_costs.apply_title' | translate }}</h2>
     <div class="form-grid">
       <div class="form-field">
@@ -69,7 +69,7 @@
             <td>{{ (row.status === 'VOID' ? 'purchasing.landed_costs.status_void' : 'purchasing.landed_costs.status_posted') | translate }}</td>
             <td>
               @if (row.status === 'POSTED') {
-                <button type="button" class="link-button" *appHasPermission="'procurement:manage'" (click)="voidApplication(row.id)">
+                <button type="button" class="link-button" *appHasPermission="'landed_costs:manage'" (click)="voidApplication(row.id)">
                   {{ 'purchasing.landed_costs.void' | translate }}
                 </button>
               }
@@ -80,7 +80,7 @@
     </table>
   </div>
 
-  <section class="form-section" *appHasPermission="'procurement:manage'">
+  <section class="form-section" *appHasPermission="'landed_costs:manage'">
     <h2 class="form-section__title">{{ 'purchasing.landed_costs.types_title' | translate }}</h2>
     <div class="form-grid">
       <div class="form-field">

@@ -64,7 +64,7 @@ export class ProcurementCopilotTools implements OnModuleInit {
         description:
           "PROPOSE a purchase order as a draft. Prices default to each product's last unit cost. Use inventory_forecast " +
           '(suggested order quantities) and search_suppliers / search_products first. The person confirms it themselves.',
-        permissions: [PERMISSIONS.PROCUREMENT_MANAGE],
+        permissions: [PERMISSIONS.PURCHASE_ORDERS_MANAGE],
         inputSchema: s.object({
           supplier_id: s.string(),
           expected_date: s.nullable(s.string('YYYY-MM-DD')),

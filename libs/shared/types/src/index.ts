@@ -5,6 +5,7 @@ export * from './lib/contracts/document-concurrency.contract';
 export * from './lib/contracts/rate-limits.contract';
 export * from './lib/contracts/number-series.contract';
 export * from './lib/contracts/purchase-tax.contract';
+export * from './lib/permissions';
 export * from './lib/money/currencies';
 export * from './lib/money/money';
 export * from './lib/money/retail-pricing';

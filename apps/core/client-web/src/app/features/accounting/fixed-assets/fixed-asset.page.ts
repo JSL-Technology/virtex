@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -176,7 +177,7 @@ export class FixedAssetPage implements OnInit {
 
   /** Who may void an event: a part's leaving is a disposal, taken back by whoever may dispose of assets (FINB-16). */
   voidPermissions(event: FixedAssetEvent): string[] {
-    return event.type === 'PARTIAL_DISPOSAL' ? ['fixed_assets:manage', 'fixed_assets:dispose'] : ['fixed_assets:manage'];
+    return event.type === 'PARTIAL_DISPOSAL' ? [PERMISSIONS.FIXED_ASSETS_MANAGE, PERMISSIONS.FIXED_ASSETS_DISPOSE] : [PERMISSIONS.FIXED_ASSETS_MANAGE];
   }
 
   entryLink(entryId: string | null | undefined): string | null {

@@ -1,3 +1,4 @@
+import { PLATFORM_PERMISSIONS } from '@virtex/shared/types';
 import { Component, ChangeDetectionStrategy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -51,7 +52,7 @@ export class CurrenciesPage implements OnInit {
    * Held only by platform operators: a tenant administrator's `'*'` does not reach it (see
    * `hasPermission`), so the actions are not offered to someone the server would refuse.
    */
-  readonly canManage = computed(() => this.auth.hasPermissions(['platform:reference_data:manage']));
+  readonly canManage = computed(() => this.auth.hasPermissions([PLATFORM_PERMISSIONS.REFERENCE_DATA_MANAGE]));
   private readonly errors = inject(ErrorHandlerService);
   private readonly notifications = inject(NotificationService);
   private readonly locale = inject(LocaleStore);

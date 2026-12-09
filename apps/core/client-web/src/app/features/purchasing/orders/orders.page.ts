@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
@@ -76,18 +77,18 @@ export class OrdersPage {
         {
           id: 'document',
           items: [
-            { id: 'submit', label: 'purchasing.orders.form.submit', icon: Send, permission: 'procurement:manage', visible: () => allows('PENDING_APPROVAL'), run: () => ask('submit') },
-            { id: 'approve', label: 'purchasing.orders.form.approve', icon: CheckCircle, permission: 'procurement:approve', visible: () => allows('APPROVED'), run: () => ask('approve') },
-            { id: 'send', label: 'purchasing.orders.form.send', icon: Mail, permission: 'procurement:manage', visible: () => allows('SENT'), run: () => ask('send') },
-            { id: 'receive', label: 'purchasing.orders.form.receive', icon: PackageCheck, permission: 'procurement:manage', visible: () => allows('RECEIVED'), run: () => this.menuNavigation.open(`/purchasing/receipts/new?orderId=${order.id}`, 'preview') },
-            { id: 'create-bill', label: 'purchasing.orders.form.create_bill', icon: FileText, permission: 'accounts_payable:create', visible: () => ['SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(order.status), run: () => ask('create-bill') },
+            { id: 'submit', label: 'purchasing.orders.form.submit', icon: Send, permission: PERMISSIONS.PURCHASE_ORDERS_MANAGE, visible: () => allows('PENDING_APPROVAL'), run: () => ask('submit') },
+            { id: 'approve', label: 'purchasing.orders.form.approve', icon: CheckCircle, permission: PERMISSIONS.PROCUREMENT_APPROVE, visible: () => allows('APPROVED'), run: () => ask('approve') },
+            { id: 'send', label: 'purchasing.orders.form.send', icon: Mail, permission: PERMISSIONS.PURCHASE_ORDERS_MANAGE, visible: () => allows('SENT'), run: () => ask('send') },
+            { id: 'receive', label: 'purchasing.orders.form.receive', icon: PackageCheck, permission: PERMISSIONS.GOODS_RECEIPTS_MANAGE, visible: () => allows('RECEIVED'), run: () => this.menuNavigation.open(`/purchasing/receipts/new?orderId=${order.id}`, 'preview') },
+            { id: 'create-bill', label: 'purchasing.orders.form.create_bill', icon: FileText, permission: PERMISSIONS.ACCOUNTS_PAYABLE_CREATE, visible: () => ['SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(order.status), run: () => ask('create-bill') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'reject', label: 'purchasing.orders.form.reject', icon: XCircle, danger: true, permission: 'procurement:approve', visible: () => allows('APPROVED'), run: () => ask('reject') },
-            { id: 'cancel', label: 'purchasing.orders.form.cancel_order', icon: Ban, danger: true, permission: 'procurement:approve', visible: () => allows('CANCELLED'), run: () => ask('cancel') },
+            { id: 'reject', label: 'purchasing.orders.form.reject', icon: XCircle, danger: true, permission: PERMISSIONS.PROCUREMENT_APPROVE, visible: () => allows('APPROVED'), run: () => ask('reject') },
+            { id: 'cancel', label: 'purchasing.orders.form.cancel_order', icon: Ban, danger: true, permission: PERMISSIONS.PROCUREMENT_APPROVE, visible: () => allows('CANCELLED'), run: () => ask('cancel') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.refresh() }] },

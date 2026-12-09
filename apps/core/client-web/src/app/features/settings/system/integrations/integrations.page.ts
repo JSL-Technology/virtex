@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -112,7 +113,7 @@ export class IntegrationSettingsPage implements OnInit {
   ]);
 
   ngOnInit(): void {
-    this.read('extensions', 'extensions:view', () =>
+    this.read('extensions', PERMISSIONS.EXTENSIONS_VIEW, () =>
       this.extensions.consents().pipe(
         map((consents) => {
           const enabled = consents.filter((consent) => consent.enabled).length;
@@ -120,7 +121,7 @@ export class IntegrationSettingsPage implements OnInit {
         }),
       ),
     );
-    if (this.auth.hasFeature('enterprise_sso')) this.read('sso', 'settings:edit_company', () =>
+    if (this.auth.hasFeature('enterprise_sso')) this.read('sso', PERMISSIONS.SETTINGS_EDIT_COMPANY, () =>
       this.sso.listProviders().pipe(
         map((providers) => {
           const enabled = providers.filter((provider) => provider.enabled).length;
@@ -128,7 +129,7 @@ export class IntegrationSettingsPage implements OnInit {
         }),
       ),
     );
-    this.read('einvoicing', 'taxes:view', () =>
+    this.read('einvoicing', PERMISSIONS.TAXES_VIEW, () =>
       this.http
         .get<object | null>(`${environment.apiUrl}/einvoicing/regime/settings`)
         .pipe(map((settings) => ({ state: settings ? 'active' : 'inactive', params: {} }) as const)),

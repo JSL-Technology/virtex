@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ModuleManifest, WindowKind } from '../module-manifest';
 
 /**
@@ -19,7 +20,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'chart-of-accounts',
       kind: WindowKind.LIST,
-      permission: 'coa:view',
+      permission: PERMISSIONS.CHART_OF_ACCOUNTS_VIEW,
       titleKey: 'page_titles.chart_of_accounts',
       icon: 'ListTree',
       entityKeyFn: () => 'contabilidad:coa',
@@ -29,7 +30,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'chart-of-accounts/segments-configuration',
       kind: WindowKind.DRAFT,
-      permission: 'coa:edit',
+      permission: PERMISSIONS.CHART_OF_ACCOUNTS_EDIT,
       titleKey: 'page_titles.segment_configuration',
       icon: 'Blocks',
       entityKeyFn: () => 'contabilidad:coa-segments',
@@ -40,7 +41,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       //  records nor a document's draft. Opened from the chart of accounts.
       path: 'chart-of-accounts/merge',
       kind: WindowKind.CANVAS,
-      permission: 'coa:merge',
+      permission: PERMISSIONS.CHART_OF_ACCOUNTS_MERGE,
       titleKey: 'accounting.merge_tool.account_merge_tool',
       icon: 'GitMerge',
       entityKeyFn: () => 'contabilidad:coa-merge',
@@ -49,7 +50,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'chart-of-accounts/new',
       kind: WindowKind.DRAFT,
-      permission: 'coa:create',
+      permission: PERMISSIONS.CHART_OF_ACCOUNTS_CREATE,
       titleKey: 'page_titles.account_new',
       icon: 'FilePlus',
       entityKeyFn: () => 'contabilidad:account:new',
@@ -58,7 +59,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'chart-of-accounts/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'coa:edit',
+      permission: PERMISSIONS.CHART_OF_ACCOUNTS_EDIT,
       titleKey: 'page_titles.account_edit',
       icon: 'FilePen',
       entityKeyFn: (p) => `contabilidad:account:${p['id']}`,
@@ -67,7 +68,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'journal-entries',
       kind: WindowKind.LIST,
-      permission: 'journal_entries:view',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_VIEW,
       titleKey: 'page_titles.journal_entries',
       icon: 'BookOpen',
       entityKeyFn: () => 'contabilidad:journal-entries',
@@ -77,7 +78,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'journal-entries/new',
       kind: WindowKind.DRAFT,
-      permission: 'journal_entries:create',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_CREATE,
       titleKey: 'page_titles.journal_entry_new',
       icon: 'FilePlus',
       entityKeyFn: () => 'contabilidad:entry:new',
@@ -90,7 +91,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       //  significa nada. Es la misma forma que la importación de datos del área de trabajo.
       path: 'journal-entries/import',
       kind: WindowKind.CANVAS,
-      permission: 'journal_entries:create',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_CREATE,
       titleKey: 'page_titles.journal_entry_import',
       icon: 'Upload',
       entityKeyFn: () => 'contabilidad:entry-import',
@@ -99,7 +100,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'journal-entries/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'journal_entries:edit',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_EDIT,
       titleKey: 'page_titles.journal_entry_edit',
       icon: 'FilePen',
       entityKeyFn: (p) => `contabilidad:entry:${p['id']}`,
@@ -108,7 +109,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'daily-journal',
       kind: WindowKind.LIST,
-      permission: 'journal_entries:view',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_VIEW,
       titleKey: 'page_titles.daily_journal',
       icon: 'BookText',
       entityKeyFn: () => 'contabilidad:daily-journal',
@@ -118,7 +119,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'general-ledger',
       kind: WindowKind.LIST,
-      permission: 'accounting:view',
+      permission: PERMISSIONS.ACCOUNTING_VIEW,
       titleKey: 'page_titles.general_ledger',
       icon: 'Library',
       entityKeyFn: () => 'contabilidad:general-ledger',
@@ -128,7 +129,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'ledgers/new',
       kind: WindowKind.DRAFT,
-      permission: 'accounting:manage_ledgers',
+      permission: PERMISSIONS.ACCOUNTING_MANAGE_LEDGERS,
       titleKey: 'page_titles.ledger_new',
       icon: 'FilePlus',
       entityKeyFn: () => 'contabilidad:ledger:new',
@@ -140,7 +141,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       //  una cuenta y la configuración de un libro paralelo— compartiendo dirección.
       path: 'ledgers/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'accounting:manage_ledgers',
+      permission: PERMISSIONS.ACCOUNTING_MANAGE_LEDGERS,
       titleKey: 'page_titles.ledger_edit',
       icon: 'Layers3',
       entityKeyFn: (p) => `contabilidad:ledger:${p['id']}`,
@@ -152,7 +153,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       //  documento con estado — la cuenta no se emite ni se anula.
       path: 'general-ledger/:accountId',
       kind: WindowKind.LIST,
-      permission: 'accounting:view',
+      permission: PERMISSIONS.ACCOUNTING_VIEW,
       icon: 'Library',
       //  El código y el nombre de la cuenta los pone la propia página al cargarla; aquí solo
       //  había un UUID y la palabra «Mayor» en castellano fijo.
@@ -165,7 +166,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'partner-ledger',
       kind: WindowKind.LIST,
-      permission: 'accounting:view',
+      permission: PERMISSIONS.ACCOUNTING_VIEW,
       titleKey: 'page_titles.partner_ledger',
       icon: 'Layers',
       entityKeyFn: () => 'contabilidad:partner-ledger',
@@ -176,7 +177,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'subsidiary-ledgers',
       kind: WindowKind.LIST,
-      permission: 'accounting:view',
+      permission: PERMISSIONS.ACCOUNTING_VIEW,
       titleKey: 'page_titles.partner_ledger',
       icon: 'Layers',
       entityKeyFn: () => 'contabilidad:partner-ledger',
@@ -187,7 +188,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'consolidation',
       kind: WindowKind.LIST,
-      permission: 'financials:consolidate',
+      permission: PERMISSIONS.FINANCIALS_CONSOLIDATE,
       // On the plans that include group consolidation, as the API (`@CheckFeature`).
       feature: 'group_consolidation',
       titleKey: 'consolidation.page.title',
@@ -201,7 +202,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'recurring-entries',
       kind: WindowKind.LIST,
-      permission: 'journal_entries:view',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_VIEW,
       titleKey: 'page_titles.recurring_entries',
       icon: 'CalendarRange',
       entityKeyFn: () => 'contabilidad:recurring-entries',
@@ -211,7 +212,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'recurring-entries/new',
       kind: WindowKind.DRAFT,
-      permission: 'journal_entries:create',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_CREATE,
       titleKey: 'page_titles.recurring_entry_new',
       icon: 'CalendarRange',
       entityKeyFn: () => 'contabilidad:recurring-entry:new',
@@ -220,7 +221,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'recurring-entries/:id',
       kind: WindowKind.DRAFT,
-      permission: 'journal_entries:view',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_VIEW,
       titleKey: 'page_titles.recurring_entry',
       icon: 'CalendarRange',
       entityKeyFn: (p) => `contabilidad:recurring-entry:${p['id']}`,
@@ -229,7 +230,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'entry-templates',
       kind: WindowKind.LIST,
-      permission: 'journal_entries:view',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_VIEW,
       titleKey: 'page_titles.entry_templates',
       icon: 'ClipboardList',
       entityKeyFn: () => 'contabilidad:entry-templates',
@@ -239,7 +240,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'entry-templates/new',
       kind: WindowKind.DRAFT,
-      permission: 'journal_entries:create',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_CREATE,
       titleKey: 'page_titles.entry_template_new',
       icon: 'ClipboardList',
       entityKeyFn: () => 'contabilidad:entry-template:new',
@@ -248,7 +249,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'entry-templates/:id',
       kind: WindowKind.DRAFT,
-      permission: 'journal_entries:view',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_VIEW,
       titleKey: 'page_titles.entry_template',
       icon: 'ClipboardList',
       entityKeyFn: (p) => `contabilidad:entry-template:${p['id']}`,
@@ -259,7 +260,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'dimensions',
       kind: WindowKind.LIST,
-      permission: 'dimensions:view',
+      permission: PERMISSIONS.DIMENSIONS_VIEW,
       titleKey: 'page_titles.dimensions',
       icon: 'Network',
       entityKeyFn: () => 'contabilidad:dimensions',
@@ -269,7 +270,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'ledgers',
       kind: WindowKind.LIST,
-      permission: 'accounting:manage_ledgers',
+      permission: PERMISSIONS.ACCOUNTING_MANAGE_LEDGERS,
       titleKey: 'page_titles.ledgers',
       icon: 'Layers3',
       entityKeyFn: () => 'contabilidad:ledgers',
@@ -279,7 +280,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'journals',
       kind: WindowKind.LIST,
-      permission: 'journal_entries:view',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_VIEW,
       titleKey: 'page_titles.journals',
       icon: 'NotebookTabs',
       entityKeyFn: () => 'contabilidad:journals',
@@ -289,7 +290,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'journals/new',
       kind: WindowKind.DRAFT,
-      permission: 'journal_entries:create',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_CREATE,
       titleKey: 'page_titles.journal_new',
       icon: 'FilePlus',
       entityKeyFn: () => 'contabilidad:journal:new',
@@ -301,7 +302,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       //  como vista previa.
       path: 'journals/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'journal_entries:view',
+      permission: PERMISSIONS.JOURNAL_ENTRIES_VIEW,
       titleKey: 'page_titles.journal_edit',
       icon: 'NotebookTabs',
       entityKeyFn: (p) => `contabilidad:journal:${p['id']}`,
@@ -310,7 +311,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'periods',
       kind: WindowKind.LIST,
-      permission: 'accounting:view',
+      permission: PERMISSIONS.ACCOUNTING_VIEW,
       titleKey: 'page_titles.accounting_periods',
       icon: 'CalendarRange',
       entityKeyFn: () => 'contabilidad:periods',
@@ -322,7 +323,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets',
       kind: WindowKind.LIST,
-      permission: 'fixed_assets:view',
+      permission: PERMISSIONS.FIXED_ASSETS_VIEW,
       titleKey: 'page_titles.fixed_assets',
       icon: 'Factory',
       entityKeyFn: () => 'contabilidad:fixed-assets',
@@ -332,7 +333,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/new',
       kind: WindowKind.DRAFT,
-      permission: 'fixed_assets:manage',
+      permission: PERMISSIONS.FIXED_ASSETS_MANAGE,
       titleKey: 'page_titles.fixed_asset_new',
       icon: 'FilePlus',
       entityKeyFn: () => 'contabilidad:fixed-asset:new',
@@ -341,7 +342,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/depreciation',
       kind: WindowKind.LIST,
-      permission: 'fixed_assets:view',
+      permission: PERMISSIONS.FIXED_ASSETS_VIEW,
       titleKey: 'page_titles.depreciation_run',
       icon: 'CalendarClock',
       entityKeyFn: () => 'contabilidad:depreciation-run',
@@ -352,7 +353,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/depreciation-runs',
       kind: WindowKind.LIST,
-      permission: 'fixed_assets:view',
+      permission: PERMISSIONS.FIXED_ASSETS_VIEW,
       titleKey: 'page_titles.depreciation_runs',
       icon: 'History',
       entityKeyFn: () => 'contabilidad:depreciation-runs',
@@ -361,7 +362,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/depreciation-runs/:id',
       kind: WindowKind.DOCUMENT,
-      permission: 'fixed_assets:view',
+      permission: PERMISSIONS.FIXED_ASSETS_VIEW,
       titleKey: 'page_titles.depreciation_run_detail',
       icon: 'CalendarClock',
       entityKeyFn: (p) => `contabilidad:depreciation-run:${p['id']}`,
@@ -373,7 +374,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/categories',
       kind: WindowKind.LIST,
-      permission: 'fixed_assets:view',
+      permission: PERMISSIONS.FIXED_ASSETS_VIEW,
       titleKey: 'page_titles.fixed_asset_categories',
       icon: 'Tag',
       entityKeyFn: () => 'contabilidad:fixed-asset-categories',
@@ -383,7 +384,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/categories/new',
       kind: WindowKind.DRAFT,
-      permission: 'fixed_assets:manage',
+      permission: PERMISSIONS.FIXED_ASSETS_MANAGE,
       titleKey: 'page_titles.fixed_asset_category_new',
       icon: 'FilePlus',
       entityKeyFn: () => 'contabilidad:fixed-asset-category:new',
@@ -392,7 +393,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/categories/:id',
       kind: WindowKind.DRAFT,
-      permission: 'fixed_assets:manage',
+      permission: PERMISSIONS.FIXED_ASSETS_MANAGE,
       titleKey: 'page_titles.fixed_asset_category_edit',
       icon: 'FilePen',
       entityKeyFn: (p) => `contabilidad:fixed-asset-category:${p['id']}`,
@@ -402,7 +403,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/categories/:id/revaluation',
       kind: WindowKind.DRAFT,
-      permission: 'fixed_assets:manage',
+      permission: PERMISSIONS.FIXED_ASSETS_MANAGE,
       titleKey: 'page_titles.fixed_asset_class_revaluation',
       icon: 'Scale',
       entityKeyFn: (p) => `contabilidad:fixed-asset-category:${p['id']}:revaluation`,
@@ -412,7 +413,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/reconciliation',
       kind: WindowKind.LIST,
-      permission: 'fixed_assets:view',
+      permission: PERMISSIONS.FIXED_ASSETS_VIEW,
       titleKey: 'page_titles.fixed_asset_reconciliation',
       icon: 'GitCompareArrows',
       entityKeyFn: () => 'contabilidad:fixed-asset-reconciliation',
@@ -422,7 +423,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/tax-depreciation',
       kind: WindowKind.LIST,
-      permission: 'fixed_assets:view',
+      permission: PERMISSIONS.FIXED_ASSETS_VIEW,
       titleKey: 'page_titles.tax_depreciation',
       icon: 'Receipt',
       entityKeyFn: () => 'contabilidad:tax-depreciation',
@@ -435,7 +436,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'inflation-adjustment',
       kind: WindowKind.LIST,
-      permission: 'accounting:view',
+      permission: PERMISSIONS.ACCOUNTING_VIEW,
       titleKey: 'page_titles.inflation_adjustment',
       icon: 'TrendingUp',
       entityKeyFn: () => 'contabilidad:inflation-adjustment',
@@ -445,7 +446,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/:id',
       kind: WindowKind.DOCUMENT,
-      permission: 'fixed_assets:view',
+      permission: PERMISSIONS.FIXED_ASSETS_VIEW,
       titleKey: 'page_titles.fixed_asset',
       icon: 'Factory',
       entityKeyFn: (p) => `contabilidad:fixed-asset:${p['id']}`,
@@ -454,7 +455,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'fixed_assets:manage',
+      permission: PERMISSIONS.FIXED_ASSETS_MANAGE,
       titleKey: 'page_titles.fixed_asset_edit',
       icon: 'FilePen',
       entityKeyFn: (p) => `contabilidad:fixed-asset:${p['id']}:edit`,
@@ -463,7 +464,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/:id/capitalization',
       kind: WindowKind.DRAFT,
-      permission: 'fixed_assets:manage',
+      permission: PERMISSIONS.FIXED_ASSETS_MANAGE,
       titleKey: 'page_titles.fixed_asset_capitalization',
       icon: 'FilePen',
       entityKeyFn: (p) => `contabilidad:fixed-asset:${p['id']}:capitalization`,
@@ -473,7 +474,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       // An addition, an impairment or its reversal (FINB-16): `?type=`.
       path: 'fixed-assets/:id/events/new',
       kind: WindowKind.DRAFT,
-      permission: 'fixed_assets:manage',
+      permission: PERMISSIONS.FIXED_ASSETS_MANAGE,
       titleKey: 'page_titles.fixed_asset_event',
       icon: 'FilePen',
       entityKeyFn: (p, q) => `contabilidad:fixed-asset:${p['id']}:event:${q?.['type'] ?? 'ADDITION'}`,
@@ -482,7 +483,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'fixed-assets/:id/dispose',
       kind: WindowKind.DRAFT,
-      permission: 'fixed_assets:dispose',
+      permission: PERMISSIONS.FIXED_ASSETS_DISPOSE,
       titleKey: 'page_titles.fixed_asset_dispose',
       icon: 'FileMinus',
       entityKeyFn: (p) => `contabilidad:fixed-asset:${p['id']}:dispose`,
@@ -492,7 +493,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'budgets',
       kind: WindowKind.LIST,
-      permission: 'budgets:view',
+      permission: PERMISSIONS.BUDGETS_VIEW,
       titleKey: 'page_titles.budgets',
       icon: 'Scale',
       entityKeyFn: () => 'contabilidad:budgets',
@@ -502,7 +503,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'budgets/new',
       kind: WindowKind.DRAFT,
-      permission: 'budgets:manage',
+      permission: PERMISSIONS.BUDGETS_MANAGE,
       titleKey: 'page_titles.budget_new',
       icon: 'Scale',
       entityKeyFn: () => 'contabilidad:budget:new',
@@ -511,7 +512,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'budgets/:id',
       kind: WindowKind.DRAFT,
-      permission: 'budgets:view',
+      permission: PERMISSIONS.BUDGETS_VIEW,
       titleKey: 'page_titles.budget',
       icon: 'Scale',
       entityKeyFn: (p) => `contabilidad:budget:${p['id']}`,
@@ -520,7 +521,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'variance-analysis',
       kind: WindowKind.OVERVIEW,
-      permission: 'budgets:view',
+      permission: PERMISSIONS.BUDGETS_VIEW,
       titleKey: 'page_titles.variance_analysis',
       icon: 'GitCompareArrows',
       entityKeyFn: () => 'contabilidad:variance',
@@ -530,7 +531,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'closing/annual-close',
       kind: WindowKind.OVERVIEW,
-      permission: 'accounting:close_year',
+      permission: PERMISSIONS.ACCOUNTING_CLOSE_YEAR,
       titleKey: 'page_titles.close_year',
       icon: 'CalendarCheck',
       entityKeyFn: () => 'contabilidad:annual-close',
@@ -547,7 +548,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'audit-adjustments',
       kind: WindowKind.LIST,
-      permission: 'audit:view_trail',
+      permission: PERMISSIONS.AUDIT_VIEW_TRAIL,
       titleKey: 'page_titles.audit_adjustments',
       icon: 'ScrollText',
       entityKeyFn: () => 'contabilidad:audit-adjustments',
@@ -557,7 +558,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'audit-adjustments/new',
       kind: WindowKind.DRAFT,
-      permission: 'audit:propose_adjustment',
+      permission: PERMISSIONS.AUDIT_PROPOSE_ADJUSTMENT,
       titleKey: 'page_titles.audit_adjustment_new',
       icon: 'FilePlus',
       entityKeyFn: () => 'contabilidad:audit-adjustment:new',
@@ -569,7 +570,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'audit-adjustments/:id',
       kind: WindowKind.DOCUMENT,
-      permission: 'audit:view_trail',
+      permission: PERMISSIONS.AUDIT_VIEW_TRAIL,
       titleKey: 'page_titles.audit_adjustment',
       icon: 'ScrollText',
       entityKeyFn: (p) => `contabilidad:audit-adjustment:${p['id']}`,
@@ -578,7 +579,7 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
     {
       path: 'closing/checklist',
       kind: WindowKind.OVERVIEW,
-      permission: 'accounting:view',
+      permission: PERMISSIONS.ACCOUNTING_VIEW,
       titleKey: 'page_titles.closing_checklists',
       icon: 'ListChecks',
       entityKeyFn: () => 'contabilidad:closing-checklist',
@@ -608,7 +609,7 @@ export const CONTABILIDAD_REPORTS_MODULE: ModuleManifest = {
     {
       path: 'financial-statements/balance-sheet',
       kind: WindowKind.OVERVIEW,
-      permission: 'reports:view_financial',
+      permission: PERMISSIONS.REPORTS_VIEW_FINANCIAL,
       titleKey: 'page_titles.balance_sheet',
       icon: 'Scale',
       entityKeyFn: () => 'analisis:balance-sheet',
@@ -618,7 +619,7 @@ export const CONTABILIDAD_REPORTS_MODULE: ModuleManifest = {
     {
       path: 'financial-statements/income-statement',
       kind: WindowKind.OVERVIEW,
-      permission: 'reports:view_financial',
+      permission: PERMISSIONS.REPORTS_VIEW_FINANCIAL,
       titleKey: 'page_titles.income_statement',
       icon: 'TrendingUp',
       entityKeyFn: () => 'analisis:income-statement',
@@ -628,7 +629,7 @@ export const CONTABILIDAD_REPORTS_MODULE: ModuleManifest = {
     {
       path: 'financial-statements/trial-balance',
       kind: WindowKind.OVERVIEW,
-      permission: 'reports:view_financial',
+      permission: PERMISSIONS.REPORTS_VIEW_FINANCIAL,
       titleKey: 'page_titles.trial_balance',
       icon: 'Scale',
       entityKeyFn: () => 'analisis:trial-balance',
@@ -638,7 +639,7 @@ export const CONTABILIDAD_REPORTS_MODULE: ModuleManifest = {
     {
       path: 'financial-statements/cash-flow',
       kind: WindowKind.OVERVIEW,
-      permission: 'reports:view_financial',
+      permission: PERMISSIONS.REPORTS_VIEW_FINANCIAL,
       titleKey: 'page_titles.cash_flow',
       icon: 'Waves',
       entityKeyFn: () => 'analisis:cash-flow',
@@ -651,7 +652,7 @@ export const CONTABILIDAD_REPORTS_MODULE: ModuleManifest = {
     {
       path: 'fiscal-returns',
       kind: WindowKind.LIST,
-      permission: 'reports:view_financial',
+      permission: PERMISSIONS.REPORTS_VIEW_FINANCIAL,
       titleKey: 'page_titles.fiscal_returns',
       icon: 'CalendarCheck',
       entityKeyFn: () => 'contabilidad:fiscal-returns',
@@ -683,7 +684,7 @@ export const CONTABILIDAD_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'taxes',
       kind: WindowKind.LIST,
-      permission: 'taxes:view',
+      permission: PERMISSIONS.TAXES_VIEW,
       titleKey: 'page_titles.taxes',
       icon: 'Percent',
       entityKeyFn: () => 'contabilidad:taxes',
@@ -693,7 +694,7 @@ export const CONTABILIDAD_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'taxes/new',
       kind: WindowKind.DRAFT,
-      permission: 'taxes:create',
+      permission: PERMISSIONS.TAXES_CREATE,
       titleKey: 'page_titles.tax_new',
       icon: 'Percent',
       entityKeyFn: () => 'contabilidad:tax:new',
@@ -702,7 +703,7 @@ export const CONTABILIDAD_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'currencies',
       kind: WindowKind.LIST,
-      permission: 'currencies:view',
+      permission: PERMISSIONS.CURRENCIES_VIEW,
       titleKey: 'page_titles.currencies',
       icon: 'Banknote',
       entityKeyFn: () => 'contabilidad:currencies',
@@ -713,7 +714,7 @@ export const CONTABILIDAD_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'currencies/exchange-rates',
       kind: WindowKind.LIST,
-      permission: 'currencies:view',
+      permission: PERMISSIONS.CURRENCIES_VIEW,
       titleKey: 'page_titles.exchange_rates',
       icon: 'Coins',
       entityKeyFn: () => 'contabilidad:exchange-rates',
@@ -723,7 +724,7 @@ export const CONTABILIDAD_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'payment-terms',
       kind: WindowKind.LIST,
-      permission: 'treasury:view',
+      permission: PERMISSIONS.TREASURY_VIEW,
       titleKey: 'page_titles.payment_terms',
       icon: 'Clock',
       entityKeyFn: () => 'contabilidad:payment-terms',

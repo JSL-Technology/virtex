@@ -9,7 +9,7 @@ import { AiGatewayService, numbersNotInFacts } from '../gateway/ai-gateway.servi
 import { AiReport, AiReportAudience, AiReportKind } from '../entities/ai-report.entity';
 import { NotFoundError } from '../../i18n/localized.exception';
 import { MemberAccess, holdsAll, loadMemberAccess } from '../../roles/contracts/member-access.contract';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
+import { AI_PERMISSIONS } from '@virtex/shared/types';
 import { ServiceUnavailableError } from '../../i18n/localized.exception';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { endOfLastEndedMonth, toIsoMonth, type IsoMonth } from '../../common/dates';

@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ModuleManifest, WindowKind } from '../module-manifest';
 
 /**
@@ -25,7 +26,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       // An external AI agent asking to act as the signed-in person (MCP, OAuth). Reached from the agent, not the menu.
       path: 'oauth/consent',
       kind: WindowKind.OVERVIEW,
-      permission: 'ai_copilot:use',
+      permission: PERMISSIONS.AI_COPILOT_USE,
       // An external agent acts through the assistant: on the plans that include it.
       feature: 'ai_assistant',
       // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
@@ -39,7 +40,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       // A draft an external agent (or the assistant) proposed, to confirm or discard.
       path: 'ai/proposals/:id',
       kind: WindowKind.DOCUMENT,
-      permission: 'ai_copilot:use',
+      permission: PERMISSIONS.AI_COPILOT_USE,
       // A draft the assistant proposed: on the plans that include it.
       feature: 'ai_assistant',
       // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
@@ -66,7 +67,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
     {
       path: 'approvals',
       kind: WindowKind.INBOX,
-      permission: 'workflows:decide',
+      permission: PERMISSIONS.WORKFLOWS_DECIDE,
       titleKey: 'page_titles.approvals',
       icon: 'CheckSquare',
       entityKeyFn: () => 'workspace:approvals',
@@ -77,7 +78,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       //  SAP Business Workflow: the process catalogue. The designer and the runs hang off it.
       path: 'workflows',
       kind: WindowKind.LIST,
-      permission: 'workflow_engine:view',
+      permission: PERMISSIONS.WORKFLOW_VIEW,
       titleKey: 'workflow_engine.title',
       icon: 'Workflow',
       entityKeyFn: () => 'workspace:workflows',
@@ -89,7 +90,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       //  server enforces DESIGN on save and publish, so a viewer sees the graph read-only.
       path: 'workflows/:id/edit',
       kind: WindowKind.CANVAS,
-      permission: 'workflow_engine:view',
+      permission: PERMISSIONS.WORKFLOW_VIEW,
       titleKey: 'workflow_engine.title',
       icon: 'Workflow',
       entityKeyFn: (p) => `workspace:workflow:${p['id']}`,
@@ -98,7 +99,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
     {
       path: 'workflow-instances',
       kind: WindowKind.LIST,
-      permission: 'workflow_engine:view',
+      permission: PERMISSIONS.WORKFLOW_VIEW,
       titleKey: 'workflow_engine.nav.instances',
       icon: 'History',
       entityKeyFn: () => 'workspace:workflow-instances',
@@ -109,7 +110,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       //  The runtime view: the instance's path through its graph, drawn on the shared canvas.
       path: 'workflow-instances/:id',
       kind: WindowKind.CANVAS,
-      permission: 'workflow_engine:view',
+      permission: PERMISSIONS.WORKFLOW_VIEW,
       titleKey: 'workflow_engine.nav.instances',
       icon: 'History',
       entityKeyFn: (p) => `workspace:workflow-instance:${p['id']}`,
@@ -118,7 +119,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
     {
       path: 'workflow-tasks',
       kind: WindowKind.INBOX,
-      permission: 'workflow_engine:act',
+      permission: PERMISSIONS.WORKFLOW_TASK_ACT,
       titleKey: 'workflow_engine.nav.tasks',
       icon: 'CheckSquare',
       entityKeyFn: () => 'workspace:workflow-tasks',
@@ -150,7 +151,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       //  revisar el resultado. Declararlo LIST obligaba a medirlo con la anatomía de una lista.
       path: 'data-imports',
       kind: WindowKind.CANVAS,
-      permission: 'settings:edit_company',
+      permission: PERMISSIONS.SETTINGS_EDIT_COMPANY,
       titleKey: 'page_titles.data_imports',
       icon: 'UploadCloud',
       entityKeyFn: () => 'workspace:data-imports',
@@ -161,7 +162,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       //  SÍ es una lista —la de exportaciones— con su formulario proyectado dentro.
       path: 'data-exports',
       kind: WindowKind.LIST,
-      permission: 'settings:edit_company',
+      permission: PERMISSIONS.SETTINGS_EDIT_COMPANY,
       titleKey: 'page_titles.data_exports',
       icon: 'DownloadCloud',
       entityKeyFn: () => 'workspace:data-exports',
@@ -172,7 +173,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       kind: WindowKind.LIST,
       // The repository holds whatever a business keeps — contracts, bank statements, personnel
       // files — so "is signed in" is not the right test for reading all of it.
-      permission: 'documents:view',
+      permission: PERMISSIONS.DOCUMENTS_VIEW,
       titleKey: 'page_titles.document_repository',
       icon: 'FolderArchive',
       entityKeyFn: () => 'workspace:documents',
@@ -184,7 +185,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       // its own sandboxed iframe host.
       path: 'extensions/run',
       kind: WindowKind.CANVAS,
-      permission: 'extensions:view',
+      permission: PERMISSIONS.EXTENSIONS_VIEW,
       titleKey: 'page_titles.extensions_runtime',
       icon: 'Puzzle',
       entityKeyFn: () => 'workspace:extensions-runtime',

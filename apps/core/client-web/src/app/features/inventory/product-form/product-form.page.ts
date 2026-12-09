@@ -4,7 +4,7 @@ import { InvoicesService } from '../../../core/services/invoices';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, PERMISSIONS } from '@virtex/shared/types';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, Image, ScanBarcode, Sparkles, X } from 'lucide-angular';
@@ -87,7 +87,7 @@ export class ProductFormPage implements OnInit {
    */
   private readonly aiStatus = toSignal(this.ai.status().pipe(catchError(() => of(null))), { initialValue: null });
   readonly canUseAi = computed(
-    () => !this.isEditMode() && !!this.aiStatus()?.vision.available && this.auth.hasPermissions(['ai_vision:use']),
+    () => !this.isEditMode() && !!this.aiStatus()?.vision.available && this.auth.hasPermissions([PERMISSIONS.AI_VISION_USE]),
   );
 
   /** Where the photo is in its journey: stored, being read, read, or failed. */

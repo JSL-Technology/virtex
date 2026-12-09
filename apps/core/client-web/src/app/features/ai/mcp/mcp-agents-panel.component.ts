@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -47,7 +48,7 @@ export class McpAgentsPanelComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   // External agents act through the assistant: on the plans that include it.
   private readonly auth = inject(AuthService);
-  readonly allowed = this.auth.hasPermissions(['ai_copilot:use']) && this.auth.hasFeature('ai_assistant');
+  readonly allowed = this.auth.hasPermissions([PERMISSIONS.AI_COPILOT_USE]) && this.auth.hasFeature('ai_assistant');
   readonly endpoint = this.api.endpoint;
   readonly grants = signal<McpGrant[]>([]);
 

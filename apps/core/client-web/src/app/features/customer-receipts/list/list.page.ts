@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
@@ -55,14 +56,14 @@ export class CustomerReceiptsListPage implements OnInit {
         {
           id: 'customer',
           items: [
-            { id: 'collect', label: 'contacts.customers.menu.register_collection', icon: HandCoins, permission: 'accounts_receivable:collect', run: () => open(`/customer-receipts/new?customerId=${receipt.customerId}`) },
-            { id: 'statement', label: 'contacts.customers.menu.statement', icon: ScrollText, permission: 'accounting:view', run: () => open(`/accounting/partner-ledger?type=customer&partnerId=${receipt.customerId}`) },
+            { id: 'collect', label: 'contacts.customers.menu.register_collection', icon: HandCoins, permission: PERMISSIONS.ACCOUNTS_RECEIVABLE_COLLECT, run: () => open(`/customer-receipts/new?customerId=${receipt.customerId}`) },
+            { id: 'statement', label: 'contacts.customers.menu.statement', icon: ScrollText, permission: PERMISSIONS.ACCOUNTING_VIEW, run: () => open(`/accounting/partner-ledger?type=customer&partnerId=${receipt.customerId}`) },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'void', label: 'customer_receipts.void', icon: Ban, danger: true, permission: 'accounts_receivable:void', visible: () => receipt.status !== 'VOID', run: () => this.voidReceipt(receipt) },
+            { id: 'void', label: 'customer_receipts.void', icon: Ban, danger: true, permission: PERMISSIONS.ACCOUNTS_RECEIVABLE_VOID, visible: () => receipt.status !== 'VOID', run: () => this.voidReceipt(receipt) },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },

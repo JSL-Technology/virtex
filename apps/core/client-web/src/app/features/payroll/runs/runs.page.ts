@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
@@ -69,15 +70,15 @@ export class PayrollRunsPage {
         {
           id: 'document',
           items: [
-            { id: 'calculate', label: 'payroll.runs.calculate', icon: Calculator, permission: 'payroll:process', visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('calculate') },
-            { id: 'approve', label: 'payroll.runs.approve', icon: CheckCircle, permission: 'payroll:approve', visible: () => run.status === 'CALCULATED', run: () => ask('approve') },
-            { id: 'pay', label: 'payroll.runs.pay', icon: Banknote, permission: 'payroll:pay', visible: () => run.status === 'APPROVED', run: () => ask('pay') },
+            { id: 'calculate', label: 'payroll.runs.calculate', icon: Calculator, permission: PERMISSIONS.PAYROLL_PROCESS, visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('calculate') },
+            { id: 'approve', label: 'payroll.runs.approve', icon: CheckCircle, permission: PERMISSIONS.PAYROLL_APPROVE, visible: () => run.status === 'CALCULATED', run: () => ask('approve') },
+            { id: 'pay', label: 'payroll.runs.pay', icon: Banknote, permission: PERMISSIONS.PAYROLL_PAY, visible: () => run.status === 'APPROVED', run: () => ask('pay') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'cancel', label: 'payroll.runs.cancel', icon: Ban, danger: true, permission: 'payroll:process', visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('cancel') },
+            { id: 'cancel', label: 'payroll.runs.cancel', icon: Ban, danger: true, permission: PERMISSIONS.PAYROLL_PROCESS, visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('cancel') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.reload() }] },

@@ -1,5 +1,6 @@
 import { Type } from '@angular/core';
 import type { SaasFeatureKey } from '@virtex/shared/types';
+import { PERMISSIONS } from '@virtex/shared/types';
 import {
   BellRing,
   BookOpenCheck,
@@ -127,43 +128,43 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   {
     id: 'profile', group: 'company', scope: 'company', icon: Building,
     labelKey: 'settings.sections_meta.profile.label', descriptionKey: 'settings.sections_meta.profile.description',
-    keywordsKey: 'settings.sections_meta.profile.keywords', editPermission: 'settings:edit_company',
+    keywordsKey: 'settings.sections_meta.profile.keywords', editPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY,
     load: () => import('../company-profile/company-profile.page').then((m) => m.CompanyProfilePage),
   },
   {
     id: 'regional-format', group: 'company', scope: 'company', icon: Languages,
     labelKey: 'settings.sections_meta.regional_format.label', descriptionKey: 'settings.sections_meta.regional_format.description',
-    keywordsKey: 'settings.sections_meta.regional_format.keywords', editPermission: 'settings:edit_company', inputs: { view: 'company' },
+    keywordsKey: 'settings.sections_meta.regional_format.keywords', editPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY, inputs: { view: 'company' },
     load: () => import('../regional-format/regional-format.page').then((m) => m.RegionalFormatPage),
   },
   {
     id: 'branding', group: 'company', scope: 'company', icon: Palette,
     labelKey: 'settings.sections_meta.branding.label', descriptionKey: 'settings.sections_meta.branding.description',
-    keywordsKey: 'settings.sections_meta.branding.keywords', editPermission: 'settings:edit_branding', inputs: { view: 'company' },
+    keywordsKey: 'settings.sections_meta.branding.keywords', editPermission: PERMISSIONS.SETTINGS_EDIT_BRANDING, inputs: { view: 'company' },
     load: () => import('../branding/branding.page').then((m) => m.BrandingPage),
   },
   {
     id: 'subsidiaries', group: 'company', scope: 'company', icon: Database,
     labelKey: 'settings.sections_meta.subsidiaries.label', descriptionKey: 'settings.sections_meta.subsidiaries.description',
-    keywordsKey: 'settings.sections_meta.subsidiaries.keywords', viewPermission: 'settings:edit_company',
+    keywordsKey: 'settings.sections_meta.subsidiaries.keywords', viewPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY,
     load: () => import('../organization/subsidiaries/subsidiaries.page').then((m) => m.SubsidiariesPage),
   },
   {
     id: 'branches', group: 'company', scope: 'company', icon: MapPin,
     labelKey: 'settings.sections_meta.branches.label', descriptionKey: 'settings.sections_meta.branches.description',
-    keywordsKey: 'settings.sections_meta.branches.keywords', viewPermission: 'branches:view', editPermission: 'branches:manage',
+    keywordsKey: 'settings.sections_meta.branches.keywords', viewPermission: PERMISSIONS.BRANCHES_VIEW, editPermission: PERMISSIONS.BRANCHES_MANAGE,
     load: () => import('../organization/branches/branches.page').then((m) => m.BranchesSettingsPage),
   },
   {
     id: 'smtp', group: 'company', scope: 'company', icon: Mail,
     labelKey: 'settings.sections_meta.smtp.label', descriptionKey: 'settings.sections_meta.smtp.description',
-    keywordsKey: 'settings.sections_meta.smtp.keywords', viewPermission: 'settings:edit_company',
+    keywordsKey: 'settings.sections_meta.smtp.keywords', viewPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY,
     load: () => import('../system/smtp/smtp.page').then((m) => m.SmtpSettingsPage),
   },
   {
     id: 'billing', group: 'company', scope: 'company', icon: CreditCard,
     labelKey: 'settings.sections_meta.billing.label', descriptionKey: 'settings.sections_meta.billing.description',
-    keywordsKey: 'settings.sections_meta.billing.keywords', viewPermission: 'billing:view', editPermission: 'billing:manage',
+    keywordsKey: 'settings.sections_meta.billing.keywords', viewPermission: PERMISSIONS.BILLING_VIEW, editPermission: PERMISSIONS.BILLING_MANAGE,
     load: () => import('../billing/billing.page').then((m) => m.BillingPage),
   },
 
@@ -171,43 +172,43 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   {
     id: 'default-accounts', group: 'accounting', scope: 'company', icon: BookOpenCheck,
     labelKey: 'settings.sections_meta.default_accounts.label', descriptionKey: 'settings.sections_meta.default_accounts.description',
-    keywordsKey: 'settings.sections_meta.default_accounts.keywords', viewPermission: 'settings:edit_company', focusable: true,
+    keywordsKey: 'settings.sections_meta.default_accounts.keywords', viewPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY, focusable: true,
     load: () => import('../finance/default-accounts/default-accounts.page').then((m) => m.DefaultAccountsPage),
   },
   {
     id: 'accounting-policies', group: 'accounting', scope: 'company', icon: Scale,
     labelKey: 'settings.sections_meta.accounting_policies.label', descriptionKey: 'settings.sections_meta.accounting_policies.description',
-    keywordsKey: 'settings.sections_meta.accounting_policies.keywords', viewPermission: 'settings:edit_company', focusable: true,
+    keywordsKey: 'settings.sections_meta.accounting_policies.keywords', viewPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY, focusable: true,
     load: () => import('../finance/accounting-policies/accounting-policies.page').then((m) => m.AccountingPoliciesPage),
   },
   {
     id: 'fiscal', group: 'accounting', scope: 'company', icon: ReceiptText, countries: ['DO'],
     labelKey: 'settings.sections_meta.fiscal.label', descriptionKey: 'settings.sections_meta.fiscal.description',
-    keywordsKey: 'settings.sections_meta.fiscal.keywords', viewPermission: 'taxes:view', editPermission: 'taxes:edit',
+    keywordsKey: 'settings.sections_meta.fiscal.keywords', viewPermission: PERMISSIONS.TAXES_VIEW, editPermission: PERMISSIONS.TAXES_EDIT,
     load: () => import('../fiscal/fiscal.page').then((m) => m.FiscalSettingsPage),
   },
   {
     id: 'einvoicing-regime', group: 'accounting', scope: 'company', icon: Landmark, exceptCountries: ['DO'],
     labelKey: 'settings.sections_meta.einvoicing_regime.label', descriptionKey: 'settings.sections_meta.einvoicing_regime.description',
-    keywordsKey: 'settings.sections_meta.einvoicing_regime.keywords', viewPermission: 'taxes:view', editPermission: 'taxes:edit',
+    keywordsKey: 'settings.sections_meta.einvoicing_regime.keywords', viewPermission: PERMISSIONS.TAXES_VIEW, editPermission: PERMISSIONS.TAXES_EDIT,
     load: () => import('../finance/einvoicing-regime/einvoicing-regime.page').then((m) => m.EinvoicingRegimePage),
   },
   {
     id: 'withholding-regimes', group: 'accounting', scope: 'company', icon: ShieldCheck,
     labelKey: 'settings.sections_meta.withholding_regimes.label', descriptionKey: 'settings.sections_meta.withholding_regimes.description',
-    keywordsKey: 'settings.sections_meta.withholding_regimes.keywords', viewPermission: 'taxes:view', editPermission: 'taxes:edit',
+    keywordsKey: 'settings.sections_meta.withholding_regimes.keywords', viewPermission: PERMISSIONS.TAXES_VIEW, editPermission: PERMISSIONS.TAXES_EDIT,
     load: () => import('../finance/withholding-regimes/withholding-regimes.page').then((m) => m.WithholdingRegimesPage),
   },
   {
     id: 'tax-jurisdictions', group: 'accounting', scope: 'company', icon: MapPinned, countries: ['US', 'BR'],
     labelKey: 'settings.sections_meta.tax_jurisdictions.label', descriptionKey: 'settings.sections_meta.tax_jurisdictions.description',
-    keywordsKey: 'settings.sections_meta.tax_jurisdictions.keywords', viewPermission: 'taxes:view', editPermission: 'taxes:edit',
+    keywordsKey: 'settings.sections_meta.tax_jurisdictions.keywords', viewPermission: PERMISSIONS.TAXES_VIEW, editPermission: PERMISSIONS.TAXES_EDIT,
     load: () => import('../finance/tax-jurisdictions/tax-jurisdictions.page').then((m) => m.TaxJurisdictionsPage),
   },
   {
     id: 'sequences', group: 'accounting', scope: 'company', icon: Hash,
     labelKey: 'settings.sections_meta.sequences.label', descriptionKey: 'settings.sections_meta.sequences.description',
-    keywordsKey: 'settings.sections_meta.sequences.keywords', viewPermission: 'settings:edit_company',
+    keywordsKey: 'settings.sections_meta.sequences.keywords', viewPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY,
     load: () => import('../operations/sequences/sequences.page').then((m) => m.SequenceSettingsPage),
   },
 
@@ -215,13 +216,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   {
     id: 'collections', group: 'operations', scope: 'company', icon: BellRing,
     labelKey: 'settings.sections_meta.collections.label', descriptionKey: 'settings.sections_meta.collections.description',
-    keywordsKey: 'settings.sections_meta.collections.keywords', viewPermission: 'settings:edit_company',
+    keywordsKey: 'settings.sections_meta.collections.keywords', viewPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY,
     load: () => import('../operations/collections/collections-settings.page').then((m) => m.CollectionsSettingsPage),
   },
   {
     id: 'approvals', group: 'operations', scope: 'company', icon: Workflow,
     labelKey: 'settings.sections_meta.approvals.label', descriptionKey: 'settings.sections_meta.approvals.description',
-    keywordsKey: 'settings.sections_meta.approvals.keywords', viewPermission: 'workflows:manage',
+    keywordsKey: 'settings.sections_meta.approvals.keywords', viewPermission: PERMISSIONS.WORKFLOWS_MANAGE,
     load: () => import('../operations/approvals/approvals.page').then((m) => m.ApprovalPoliciesPage),
   },
 
@@ -229,49 +230,49 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   {
     id: 'users', group: 'admin', scope: 'admin', icon: Users,
     labelKey: 'settings.sections_meta.users.label', descriptionKey: 'settings.sections_meta.users.description',
-    keywordsKey: 'settings.sections_meta.users.keywords', viewPermission: 'users:view', editPermission: 'users:edit',
+    keywordsKey: 'settings.sections_meta.users.keywords', viewPermission: PERMISSIONS.USERS_VIEW, editPermission: PERMISSIONS.USERS_EDIT,
     load: () => import('../user-management/user-management.page').then((m) => m.UserManagementPage),
   },
   {
     id: 'roles', group: 'admin', scope: 'admin', icon: Shield,
     labelKey: 'settings.sections_meta.roles.label', descriptionKey: 'settings.sections_meta.roles.description',
-    keywordsKey: 'settings.sections_meta.roles.keywords', viewPermission: 'roles:view', editPermission: 'roles:edit',
+    keywordsKey: 'settings.sections_meta.roles.keywords', viewPermission: PERMISSIONS.ROLES_VIEW, editPermission: PERMISSIONS.ROLES_EDIT,
     load: () => import('../roles/roles.page').then((m) => m.RolesManagementPage),
   },
   {
     id: 'security', group: 'admin', scope: 'admin', icon: Lock,
     labelKey: 'settings.sections_meta.security.label', descriptionKey: 'settings.sections_meta.security.description',
-    keywordsKey: 'settings.sections_meta.security.keywords', editPermission: 'settings:edit_company', inputs: { view: 'policy' },
+    keywordsKey: 'settings.sections_meta.security.keywords', editPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY, inputs: { view: 'policy' },
     load: () => import('../system/security/security.page').then((m) => m.SecuritySettingsPage),
   },
   {
     id: 'audit-trail', group: 'admin', scope: 'admin', icon: ScrollText,
     labelKey: 'settings.sections_meta.audit_trail.label', descriptionKey: 'settings.sections_meta.audit_trail.description',
-    keywordsKey: 'settings.sections_meta.audit_trail.keywords', viewPermission: 'audit:view_trail', inputs: { view: 'trail' },
+    keywordsKey: 'settings.sections_meta.audit_trail.keywords', viewPermission: PERMISSIONS.AUDIT_VIEW_TRAIL, inputs: { view: 'trail' },
     load: () => import('../system/security/security.page').then((m) => m.SecuritySettingsPage),
   },
   {
     id: 'sso', group: 'admin', scope: 'admin', icon: KeyRound, feature: 'enterprise_sso',
     labelKey: 'settings.sections_meta.sso.label', descriptionKey: 'settings.sections_meta.sso.description',
-    keywordsKey: 'settings.sections_meta.sso.keywords', viewPermission: 'settings:edit_company',
+    keywordsKey: 'settings.sections_meta.sso.keywords', viewPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY,
     load: () => import('../system/sso/sso.page').then((m) => m.SsoSettingsPage),
   },
   {
     id: 'integrations', group: 'admin', scope: 'admin', icon: Server,
     labelKey: 'settings.sections_meta.integrations.label', descriptionKey: 'settings.sections_meta.integrations.description',
-    keywordsKey: 'settings.sections_meta.integrations.keywords', viewPermission: 'settings:edit_company',
+    keywordsKey: 'settings.sections_meta.integrations.keywords', viewPermission: PERMISSIONS.SETTINGS_EDIT_COMPANY,
     load: () => import('../system/integrations/integrations.page').then((m) => m.IntegrationSettingsPage),
   },
   {
     id: 'ai', group: 'admin', scope: 'admin', icon: Sparkles,
     labelKey: 'settings.sections_meta.ai.label', descriptionKey: 'settings.sections_meta.ai.description',
-    keywordsKey: 'settings.sections_meta.ai.keywords', viewPermission: 'ai_usage:view', editPermission: 'ai_settings:manage',
+    keywordsKey: 'settings.sections_meta.ai.keywords', viewPermission: PERMISSIONS.AI_USAGE_VIEW, editPermission: PERMISSIONS.AI_SETTINGS_MANAGE,
     load: () => import('../system/ai/ai-settings.page').then((m) => m.AiSettingsPage),
   },
   {
     id: 'extensions', group: 'admin', scope: 'admin', icon: Puzzle,
     labelKey: 'settings.sections_meta.extensions.label', descriptionKey: 'settings.sections_meta.extensions.description',
-    keywordsKey: 'settings.sections_meta.extensions.keywords', viewPermission: 'extensions:view', editPermission: 'extensions:manage', inputs: { embedded: true },
+    keywordsKey: 'settings.sections_meta.extensions.keywords', viewPermission: PERMISSIONS.EXTENSIONS_VIEW, editPermission: PERMISSIONS.EXTENSIONS_MANAGE, inputs: { embedded: true },
     load: () => import('../../extensions/extensions.page').then((m) => m.ExtensionsPage),
   },
 ];

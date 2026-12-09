@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, input, effect, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -84,8 +85,8 @@ export class CustomerFormPage implements OnInit {
    * only by whoever may edit them: assigning the wholesale list is a discount decision, and the
    * server refuses it without `price_lists:edit` too.
    */
-  protected readonly canViewPriceLists = this.auth.hasPermissions(['price_lists:view']);
-  protected readonly canAssignPriceList = this.auth.hasPermissions(['price_lists:edit']);
+  protected readonly canViewPriceLists = this.auth.hasPermissions([PERMISSIONS.PRICE_LISTS_VIEW]);
+  protected readonly canAssignPriceList = this.auth.hasPermissions([PERMISSIONS.PRICE_LISTS_EDIT]);
   protected readonly priceLists = signal<Pick<PriceList, 'id' | 'name' | 'currency' | 'status' | 'isDefault'>[]>([]);
 
   /**

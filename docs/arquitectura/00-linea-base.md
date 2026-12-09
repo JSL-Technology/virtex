@@ -38,6 +38,7 @@ experiencia de uso, y demostrarlo con pruebas y métricas.
 | 24 | VIRTEX Accounting | Un producto para firmas contables, quinto en la prioridad: la gestión de la firma y el trabajo en las empresas de sus clientes por acceso delegado (explícito, acotado, revocable y auditado), nunca por pertenencia | [0029](adr/0029-virtex-accounting.md) |
 | 25 | Numeración documental | Una sola numeración de plataforma (`number_series`), configurable por empresa, tomada en la transacción del documento tras el contrato `DocumentNumbering`: sin huecos ni repetidos | [0030](adr/0030-numeracion-documental-unica.md) |
 | 26 | Impuestos y dinero | Un solo motor fiscal (`TaxCalculation`) para ventas, compras y caja, y una sola aritmética de dinero en `@virtex/shared/types`: tasas vigentes en la fecha del documento, redondeo por línea a los decimales de la moneda | [0031](adr/0031-motor-fiscal-unico.md) |
+| 27 | Permisos | Vocabulario en `@virtex/shared/types`, un archivo por contexto, que tipa la API y el cliente; compras con un permiso por recurso; un permiso retirado se migra en los roles y se expande por alias para las sesiones anteriores | [0032](adr/0032-vocabulario-de-permisos.md) |
 
 ## 2. Innegociables y cómo se hacen cumplir
 

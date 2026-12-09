@@ -48,7 +48,7 @@ import { VX_SELECT } from '../../../shared/components/select';
 import { Supplier } from '../../../core/models/supplier.model';
 import { Account } from '../../../core/models/account.model';
 import { AiService } from '../../ai/data/ai.service';
-import { composeKey, minorUnitsFor, roundToCurrency, sumInCurrency } from '@virtex/shared/types';
+import { composeKey, minorUnitsFor, roundToCurrency, sumInCurrency, PERMISSIONS } from '@virtex/shared/types';
 import { AuthService } from '../../../core/services/auth';
 import { InboundMailService } from '../../inbound-mail/inbound-mail.service';
 import { FileViewer } from '../../../core/files/file-viewer.service';
@@ -429,7 +429,7 @@ export class VendorBillFormPage implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.auth.hasPermissions(['ai_bill_capture:use'])) {
+    if (this.auth.hasPermissions([PERMISSIONS.AI_BILL_CAPTURE_USE])) {
       this.ai.status().pipe(catchError(() => of(null))).subscribe((status) => this.visionAvailable.set(!!status?.vision.available));
     }
     this.initForm();

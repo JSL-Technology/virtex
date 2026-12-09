@@ -504,6 +504,11 @@
     "en": "Fixed assets",
     "pt": "Ativos fixos"
   },
+  "permissions.groups.goods_receipts": {
+    "es": "Recepciones de mercancía",
+    "en": "Goods receipts",
+    "pt": "Recebimentos de mercadoria"
+  },
   "permissions.groups.hcm": {
     "es": "Personal",
     "en": "People",
@@ -533,6 +538,11 @@
     "es": "Asientos contables",
     "en": "Journal entries",
     "pt": "Lançamentos contábeis"
+  },
+  "permissions.groups.landed_costs": {
+    "es": "Costos de importación",
+    "en": "Landed costs",
+    "pt": "Custos de importação"
   },
   "permissions.groups.manufacturing": {
     "es": "Producción",
@@ -569,6 +579,16 @@
     "en": "Projects",
     "pt": "Projetos"
   },
+  "permissions.groups.purchase_agreements": {
+    "es": "Acuerdos de compra",
+    "en": "Purchase agreements",
+    "pt": "Acordos de compra"
+  },
+  "permissions.groups.purchase_orders": {
+    "es": "Órdenes de compra",
+    "en": "Purchase orders",
+    "pt": "Pedidos de compra"
+  },
   "permissions.groups.reconciliation": {
     "es": "Conciliación bancaria",
     "en": "Bank reconciliation",
@@ -583,6 +603,16 @@
     "es": "Reportes",
     "en": "Reports",
     "pt": "Relatórios"
+  },
+  "permissions.groups.requisitions": {
+    "es": "Solicitudes de compra",
+    "en": "Purchase requisitions",
+    "pt": "Requisições de compra"
+  },
+  "permissions.groups.rfqs": {
+    "es": "Solicitudes de cotización",
+    "en": "Requests for quotation",
+    "pt": "Solicitações de cotação"
   },
   "permissions.groups.roles": {
     "es": "Roles",

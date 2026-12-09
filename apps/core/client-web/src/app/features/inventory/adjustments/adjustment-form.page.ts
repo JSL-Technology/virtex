@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -163,7 +164,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
   private readonly revision = signal(0);
 
   readonly status = computed(() => this.current()?.status ?? null);
-  readonly canAdjust = computed(() => this.auth.hasPermissions(['inventory:adjust']));
+  readonly canAdjust = computed(() => this.auth.hasPermissions([PERMISSIONS.INVENTORY_ADJUST]));
   /** A draft the person may change. Posted, cancelled or without permission: read only. */
   readonly editable = computed(() => this.canAdjust() && (!this.current() || this.status() === 'DRAFT'));
   readonly tone = computed<VxTone>(() => STOCK_DOCUMENT_TONE[this.status() ?? 'DRAFT']);

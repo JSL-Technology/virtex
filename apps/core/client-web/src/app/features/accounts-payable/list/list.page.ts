@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { FormsModule } from '@angular/forms';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
@@ -43,17 +44,17 @@ export class VendorBillsListPage implements OnInit {
         {
           id: 'document',
           items: [
-            { id: 'edit', label: 'accounts_payable.detail.edit', icon: Pencil, permission: 'accounts_payable:edit', visible: () => bill.status === 'DRAFT', run: () => this.menuNavigation.open(`/accounts-payable/${bill.id}/edit`, 'preview') },
-            { id: 'submit', label: 'accounts_payable.detail.submit_approval', icon: Send, permission: 'accounts_payable:approve', visible: () => bill.status === 'DRAFT', run: () => ask('submit') },
-            { id: 'pay', label: 'accounts_payable.detail.pay', icon: HandCoins, permission: 'accounts_payable:pay', visible: () => ['OPEN', 'PARTIALLY_PAID'].includes(bill.status) && Number(bill.balance) > 0, run: () => this.menuNavigation.open(`/accounts-payable/payments/new?billId=${bill.id}`, 'preview') },
-            { id: 'debit-note', label: 'accounts_payable.detail.debit_note', icon: FileMinus, permission: 'accounts_payable:create', visible: () => ['OPEN', 'PARTIALLY_PAID'].includes(bill.status) && Number(bill.balance) > 0, run: () => this.menuNavigation.open(`/accounts-payable/debit-notes/new?billId=${bill.id}`, 'preview') },
-            { id: 'record-supplier-document', label: 'accounts_payable.detail.record_document', icon: FileCheck, permission: 'accounts_payable:edit', visible: () => !bill.supplierFiscalNumber && !['DRAFT', 'VOID', 'REJECTED'].includes(bill.status), run: () => ask('record-supplier-document') },
+            { id: 'edit', label: 'accounts_payable.detail.edit', icon: Pencil, permission: PERMISSIONS.ACCOUNTS_PAYABLE_EDIT, visible: () => bill.status === 'DRAFT', run: () => this.menuNavigation.open(`/accounts-payable/${bill.id}/edit`, 'preview') },
+            { id: 'submit', label: 'accounts_payable.detail.submit_approval', icon: Send, permission: PERMISSIONS.ACCOUNTS_PAYABLE_APPROVE, visible: () => bill.status === 'DRAFT', run: () => ask('submit') },
+            { id: 'pay', label: 'accounts_payable.detail.pay', icon: HandCoins, permission: PERMISSIONS.ACCOUNTS_PAYABLE_PAY, visible: () => ['OPEN', 'PARTIALLY_PAID'].includes(bill.status) && Number(bill.balance) > 0, run: () => this.menuNavigation.open(`/accounts-payable/payments/new?billId=${bill.id}`, 'preview') },
+            { id: 'debit-note', label: 'accounts_payable.detail.debit_note', icon: FileMinus, permission: PERMISSIONS.ACCOUNTS_PAYABLE_CREATE, visible: () => ['OPEN', 'PARTIALLY_PAID'].includes(bill.status) && Number(bill.balance) > 0, run: () => this.menuNavigation.open(`/accounts-payable/debit-notes/new?billId=${bill.id}`, 'preview') },
+            { id: 'record-supplier-document', label: 'accounts_payable.detail.record_document', icon: FileCheck, permission: PERMISSIONS.ACCOUNTS_PAYABLE_EDIT, visible: () => !bill.supplierFiscalNumber && !['DRAFT', 'VOID', 'REJECTED'].includes(bill.status), run: () => ask('record-supplier-document') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'void', label: 'accounts_payable.detail.void', icon: Ban, danger: true, permission: 'accounts_payable:void', visible: () => !['VOID', 'PAID', 'PARTIALLY_PAID'].includes(bill.status), run: () => ask('void') },
+            { id: 'void', label: 'accounts_payable.detail.void', icon: Ban, danger: true, permission: PERMISSIONS.ACCOUNTS_PAYABLE_VOID, visible: () => !['VOID', 'PAID', 'PARTIALLY_PAID'].includes(bill.status), run: () => ask('void') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadVendorBills() }] },

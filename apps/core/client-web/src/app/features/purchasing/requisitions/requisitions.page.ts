@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
@@ -67,16 +68,16 @@ export class RequisitionsPage {
         {
           id: 'document',
           items: [
-            { id: 'submit', label: 'purchasing.requisitions.form.submit', icon: Send, permission: 'procurement:manage', visible: () => allows('PENDING_APPROVAL'), run: () => ask('submit') },
-            { id: 'approve', label: 'purchasing.requisitions.form.approve', icon: CheckCircle, permission: 'procurement:approve', visible: () => allows('APPROVED'), run: () => ask('approve') },
-            { id: 'convert', label: 'purchasing.requisitions.form.convert_to_order', icon: ShoppingCart, permission: 'procurement:manage', visible: () => allows('CONVERTED_TO_PO'), run: () => ask('convert') },
-            { id: 'reopen', label: 'purchasing.requisitions.form.reopen', icon: RotateCcw, permission: 'procurement:manage', visible: () => ['REJECTED', 'PENDING_APPROVAL'].includes(req.status), run: () => ask('reopen') },
+            { id: 'submit', label: 'purchasing.requisitions.form.submit', icon: Send, permission: PERMISSIONS.REQUISITIONS_MANAGE, visible: () => allows('PENDING_APPROVAL'), run: () => ask('submit') },
+            { id: 'approve', label: 'purchasing.requisitions.form.approve', icon: CheckCircle, permission: PERMISSIONS.PROCUREMENT_APPROVE, visible: () => allows('APPROVED'), run: () => ask('approve') },
+            { id: 'convert', label: 'purchasing.requisitions.form.convert_to_order', icon: ShoppingCart, permission: PERMISSIONS.PURCHASE_ORDERS_MANAGE, visible: () => allows('CONVERTED_TO_PO'), run: () => ask('convert') },
+            { id: 'reopen', label: 'purchasing.requisitions.form.reopen', icon: RotateCcw, permission: PERMISSIONS.REQUISITIONS_MANAGE, visible: () => ['REJECTED', 'PENDING_APPROVAL'].includes(req.status), run: () => ask('reopen') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'reject', label: 'purchasing.requisitions.form.reject', icon: XCircle, danger: true, permission: 'procurement:approve', visible: () => allows('REJECTED'), run: () => ask('reject') },
+            { id: 'reject', label: 'purchasing.requisitions.form.reject', icon: XCircle, danger: true, permission: PERMISSIONS.PROCUREMENT_APPROVE, visible: () => allows('REJECTED'), run: () => ask('reject') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.refresh() }] },

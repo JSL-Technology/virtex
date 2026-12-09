@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit, computed, effect, untracked } from '@angular/core';
@@ -85,7 +86,7 @@ export class InvoicesListPage implements OnInit {
       {
         id: 'list',
         items: [
-          { id: 'new', label: 'invoices.list.new_sales_invoice', icon: PlusCircle, permission: 'invoices:create', run: () => void this.router.navigate(['/invoices/new']) },
+          { id: 'new', label: 'invoices.list.new_sales_invoice', icon: PlusCircle, permission: PERMISSIONS.INVOICES_CREATE, run: () => void this.router.navigate(['/invoices/new']) },
           { id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadInvoices() },
           { id: 'export', label: 'actions.export', icon: Download, run: () => this.exportToCsv() },
         ],
@@ -100,21 +101,21 @@ export class InvoicesListPage implements OnInit {
         {
           id: 'document',
           items: [
-            { id: 'edit', label: 'invoices.detail.edit_draft', icon: FilePen, permission: 'invoices:edit', visible: () => draft, run: ask('edit') },
-            { id: 'issue', label: 'invoices.detail.issue_document', icon: Send, permission: 'invoices:create', visible: () => draft, run: ask('issue') },
-            { id: 'collect', label: 'invoices.invoice_toolbar.collect', icon: HandCoins, permission: 'accounts_receivable:collect', visible: () => this.canCollect(invoice), run: ask('collect') },
+            { id: 'edit', label: 'invoices.detail.edit_draft', icon: FilePen, permission: PERMISSIONS.INVOICES_EDIT, visible: () => draft, run: ask('edit') },
+            { id: 'issue', label: 'invoices.detail.issue_document', icon: Send, permission: PERMISSIONS.INVOICES_CREATE, visible: () => draft, run: ask('issue') },
+            { id: 'collect', label: 'invoices.invoice_toolbar.collect', icon: HandCoins, permission: PERMISSIONS.ACCOUNTS_RECEIVABLE_COLLECT, visible: () => this.canCollect(invoice), run: ask('collect') },
             { id: 'email', label: 'invoices.invoice_toolbar.send', icon: Mail, visible: () => issued, run: ask('email') },
             { id: 'pdf', label: 'invoices.invoice_toolbar.pdf', icon: FileDown, visible: () => !draft, run: ask('pdf') },
             { id: 'print', label: 'invoices.invoice_toolbar.print', icon: Printer, visible: () => !draft, run: ask('print') },
-            { id: 'duplicate', label: 'actions.duplicate', icon: Copy, permission: 'invoices:create', visible: () => invoice.type === 'INVOICE', run: ask('duplicate') },
+            { id: 'duplicate', label: 'actions.duplicate', icon: Copy, permission: PERMISSIONS.INVOICES_CREATE, visible: () => invoice.type === 'INVOICE', run: ask('duplicate') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'credit-note', label: 'invoices.detail.credit_note', icon: FileMinus, permission: 'invoices:void', visible: () => creditable(invoice), run: ask('credit-note') },
-            { id: 'void', label: 'invoices.detail.void_invoice', icon: Ban, danger: true, permission: 'invoices:void', visible: () => creditable(invoice), run: ask('void') },
-            { id: 'delete-draft', label: 'invoices.detail.delete_draft', icon: Trash2, danger: true, permission: 'invoices:edit', visible: () => draft, run: ask('delete-draft') },
+            { id: 'credit-note', label: 'invoices.detail.credit_note', icon: FileMinus, permission: PERMISSIONS.INVOICES_VOID, visible: () => creditable(invoice), run: ask('credit-note') },
+            { id: 'void', label: 'invoices.detail.void_invoice', icon: Ban, danger: true, permission: PERMISSIONS.INVOICES_VOID, visible: () => creditable(invoice), run: ask('void') },
+            { id: 'delete-draft', label: 'invoices.detail.delete_draft', icon: Trash2, danger: true, permission: PERMISSIONS.INVOICES_EDIT, visible: () => draft, run: ask('delete-draft') },
           ],
         },
       ];

@@ -24,7 +24,7 @@ import {
 } from '../data/dimensions.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxNameTranslationsComponent } from '../../../shared/components/name-translations';
-import { LANGUAGE_ENDONYMS, SUPPORTED_LANGUAGES, type LocalizedName } from '@virtex/shared/types';
+import { LANGUAGE_ENDONYMS, SUPPORTED_LANGUAGES, type LocalizedName, PERMISSIONS } from '@virtex/shared/types';
 
 /** The dimension being edited: a copy, so the list does not change until it is saved. */
 interface Draft {
@@ -88,7 +88,7 @@ export class DimensionsPage implements OnInit {
   readonly ruleAccount = signal<string | null>(null);
   readonly ruleDimension = signal<string>('');
 
-  readonly canManage = computed(() => this.auth.hasPermissions(['dimensions:manage']));
+  readonly canManage = computed(() => this.auth.hasPermissions([PERMISSIONS.DIMENSIONS_MANAGE]));
   readonly empty = computed(() => !this.loading() && !this.error() && this.list().length === 0 && !this.draft());
   /** The draft's values in tree order, with the depth to indent them by. */
   readonly tree = computed(() => valueTree(this.draft()?.values ?? []));

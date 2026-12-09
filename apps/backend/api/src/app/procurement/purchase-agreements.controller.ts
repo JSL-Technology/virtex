@@ -33,7 +33,7 @@ export class PurchaseAgreementsController {
 
   @Post()
   @Idempotent()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_AGREEMENTS_MANAGE)
   create(@Body() dto: CreateAgreementDto, @CurrentUser() user: AuthenticatedUser) {
     return this.agreements.create(dto, user.organizationId, user.id);
   }
@@ -55,7 +55,9 @@ export class PurchaseAgreementsController {
 
   @Post(':id/release')
   @Idempotent()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  // Releasing IS issuing a purchase order: whoever may not create orders may not release one
+  // either, however many agreements they administer (ARQ-10).
+  @HasPermission(PERMISSIONS.PURCHASE_AGREEMENTS_MANAGE, PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   @ApiOperation({ summary: 'Emite una orden de compra contra el acuerdo, a sus precios.' })
   release(@Param('id', UuidParamPipe) id: string, @Body() dto: ReleaseAgreementDto, @CurrentUser() user: AuthenticatedUser) {
     return this.agreements.release(id, dto, user.organizationId, user.id);

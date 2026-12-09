@@ -37,6 +37,7 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0029](0029-virtex-accounting.md) | VIRTEX Accounting: producto para firmas contables, con acceso delegado multicliente | Aceptada |
 | [ADR-0030](0030-numeracion-documental-unica.md) | Una sola numeración documental: series de plataforma, en la transacción del documento | Aceptada |
 | [ADR-0031](0031-motor-fiscal-unico.md) | Un solo motor fiscal y una sola aritmética de dinero para ventas, compras y caja | Aceptada |
+| [ADR-0032](0032-vocabulario-de-permisos.md) | El vocabulario de permisos es un contrato compartido, por contexto y por recurso | Aceptada |
 
 ## Plantilla
 

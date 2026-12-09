@@ -47,7 +47,7 @@ export class ProcurementController {
   }
 
   @Post()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.REQUISITIONS_MANAGE)
   create(
     @Body() dto: CreatePurchaseRequisitionDto,
     @CurrentUser() user: AuthenticatedUser,
@@ -56,7 +56,7 @@ export class ProcurementController {
   }
 
   @Patch(':id')
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.REQUISITIONS_MANAGE)
   update(
     @Param('id', UuidParamPipe) id: string,
     @Body() dto: UpdatePurchaseRequisitionDto,
@@ -67,7 +67,7 @@ export class ProcurementController {
 
   @Post(':id/submit')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.REQUISITIONS_MANAGE)
   submit(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.procurementService.submit(id, user.organizationId);
   }
@@ -96,14 +96,14 @@ export class ProcurementController {
 
   @Post(':id/reopen')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.REQUISITIONS_MANAGE)
   reopen(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.procurementService.reopen(id, user.organizationId);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.REQUISITIONS_MANAGE)
   remove(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,

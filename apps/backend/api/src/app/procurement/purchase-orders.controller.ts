@@ -71,14 +71,14 @@ export class PurchaseOrdersController {
    */
   @Post('preview')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   preview(@Body() dto: PurchaseTaxPreviewDto, @CurrentUser() user: AuthenticatedUser) {
     return this.orders.previewTotals(dto, user.organizationId);
   }
 
   @Post()
   @Idempotent()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   @ApiOperation({ summary: 'Crea una orden de compra en borrador.' })
   create(@Body() dto: CreatePurchaseOrderDto, @CurrentUser() user: AuthenticatedUser) {
     return this.orders.create(dto, user.organizationId, user.id);
@@ -86,7 +86,7 @@ export class PurchaseOrdersController {
 
   @Post('from-requisition/:requisitionId')
   @Idempotent()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   @ApiOperation({ summary: 'Convierte una requisición aprobada en una orden a un proveedor.' })
   fromRequisition(
     @Param('requisitionId', UuidParamPipe) requisitionId: string,
@@ -102,7 +102,7 @@ export class PurchaseOrdersController {
   }
 
   @Patch(':id')
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   update(
     @Param('id', UuidParamPipe) id: string,
     @Body() dto: UpdatePurchaseOrderDto,
@@ -113,7 +113,7 @@ export class PurchaseOrdersController {
 
   @Post(':id/submit')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   submit(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.orders.submit(id, user.organizationId, user.id);
   }
@@ -150,7 +150,7 @@ export class PurchaseOrdersController {
 
   @Post(':id/send')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   @ApiOperation({ summary: 'Marca la orden como enviada al proveedor.' })
   send(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.orders.send(id, user.organizationId);
@@ -160,7 +160,7 @@ export class PurchaseOrdersController {
   @Post(':id/receive')
   @Idempotent()
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.GOODS_RECEIPTS_MANAGE)
   @ApiOperation({ summary: 'Registra lo recibido contra la orden, línea por línea.' })
   receive(
     @Param('id', UuidParamPipe) id: string,
@@ -205,7 +205,7 @@ export class PurchaseOrdersController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   remove(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.orders.remove(id, user.organizationId);
   }
