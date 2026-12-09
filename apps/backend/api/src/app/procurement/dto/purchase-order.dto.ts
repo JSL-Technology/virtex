@@ -19,6 +19,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PurchaseOrderStatus } from '../entities/purchase-order.entity';
+import { ExpectedVersionDto } from '../../shared/concurrency/expected-version.dto';
 
 export class PurchaseOrderLineDto {
   @IsUUID()
@@ -193,7 +194,25 @@ export class ReceivePurchaseOrderDto {
   notes?: string;
 }
 
-export class RejectDto {
+/** An approval, taken on the version of the document the approver read (QA-003). */
+export class ApproveDto extends ExpectedVersionDto {}
+
+/** Why: closing or cancelling a document records its reason. */
+export class ReasonDto {
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(3, { message: 'validation.constraints.min_length|{"min":3}' })
+  @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
+  reason: string;
+}
+
+/**
+ * A rejection: its reason, and the version of the document the rejecter read (QA-003).
+ * The version rule lives in `ExpectedVersionDto`; the reason rule is repeated from `ReasonDto`
+ * because a class extends one parent, and the two must not drift — `purchase-order.dto.spec`
+ * checks they validate the same.
+ */
+export class RejectDto extends ExpectedVersionDto {
   @IsString()
   @IsNotEmpty()
   @MinLength(3, { message: 'validation.constraints.min_length|{"min":3}' })

@@ -1,6 +1,6 @@
 import { VxBranchPickerComponent } from '../../../../shared/components/branch-picker';
 import { handleDocumentIntents } from '../../../../core/navigation/document-intent.service';
-import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -9,7 +9,7 @@ import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday, FormatService } from '@virtex/shared/ui-i18n';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
@@ -24,6 +24,8 @@ import { Supplier } from '../../../../core/models/supplier.model';
 import { InventoryService } from '../../../../core/api/inventory.service';
 import { Product } from '../../../../core/models/product.model';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
+import { lifecycleEditable } from '../../../../core/lifecycle/lifecycle-editable';
+import { isDocumentChanged } from '../../../../core/http/document-changed';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxLifecycleStripComponent } from '../../../../shared/components/lifecycle-strip';
@@ -86,6 +88,7 @@ export class PurchaseOrderFormPage implements OnInit {
   private readonly inventory = inject(InventoryService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
+  private readonly format = inject(FormatService);
   private readonly locale = inject(LocaleStore);
   private readonly currencies = inject(CurrenciesService);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
@@ -165,10 +168,27 @@ export class PurchaseOrderFormPage implements OnInit {
     }
   });
 
-  /** Once the supplier has seen it, the terms are not ours alone to change. */
-  readonly editable = computed(
-    () => this.isNew() || this.status() === 'DRAFT' || this.status() === 'PENDING_APPROVAL',
-  );
+  /**
+   * Whether the order may be edited — by the lifecycle the server declares and enforces, not a copy
+   * of it (QA-003): only a draft. An order awaiting approval used to stay editable, and the approver
+   * then approved whatever it said at the click. The author withdraws it to draft to change it.
+   */
+  readonly editable = lifecycleEditable('purchase-order', () => this.status());
+
+  /** The form follows `editable`, including when the declared lifecycle arrives after the order. */
+  private readonly followEditable = effect(() => this.applyEditable(this.editable()));
+
+  /**
+   * Enable or disable the whole form. Called by `followEditable` and again by `load`, whose freshly
+   * pushed line controls start enabled even when `editable` itself did not change.
+   */
+  private applyEditable(editable = this.editable()): void {
+    if (!this.form) return;
+    if (editable) this.form.enable({ emitEvent: false });
+    else this.form.disable({ emitEvent: false });
+  }
+  /** The author (or a buyer) takes an order back from approval to correct it. */
+  readonly canWithdraw = computed(() => this.status() === 'PENDING_APPROVAL');
   readonly canSubmit = computed(() => this.status() === 'DRAFT');
   readonly canApprove = computed(() => this.status() === 'PENDING_APPROVAL');
   readonly canSend = computed(() => this.status() === 'APPROVED');
@@ -379,7 +399,39 @@ export class PurchaseOrderFormPage implements OnInit {
   }
 
   submit(): void { this.act(this.purchasing.submitOrder(this.current()!.id), 'purchasing.orders.form.done.submitted'); }
-  approve(): void { this.act(this.purchasing.approveOrder(this.current()!.id), 'purchasing.orders.form.done.approved'); }
+  /**
+   * Approving commits the money: it is confirmed, naming the order and its amount (QA-019). It sat
+   * one click from «Reject», with nothing between the click and the decision.
+   */
+  async approve(): Promise<void> {
+    const order = this.current();
+    if (!order) return;
+    const confirmed = await this.dialog.confirm({
+      title: 'purchasing.orders.form.approve_confirm_title',
+      message: 'purchasing.orders.form.approve_confirm_message',
+      messageParams: { number: order.number, amount: this.format.money(this.total(), this.currencyCode()) },
+      confirmText: 'purchasing.orders.form.approve',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+    // On the version that was on screen: refused if the order changed since (QA-003).
+    this.act(this.purchasing.approveOrder(order.id, order.version), 'purchasing.orders.form.done.approved');
+  }
+
+  /** Back to draft so it can be edited; the approval request is withdrawn with it. */
+  async withdraw(): Promise<void> {
+    const order = this.current();
+    if (!order) return;
+    const confirmed = await this.dialog.confirm({
+      title: 'purchasing.orders.form.withdraw_confirm_title',
+      message: 'purchasing.orders.form.withdraw_confirm_message',
+      messageParams: { number: order.number },
+      confirmText: 'purchasing.orders.form.withdraw',
+      variant: 'warning',
+    });
+    if (!confirmed) return;
+    this.act(this.purchasing.reopenOrder(order.id), 'purchasing.orders.form.done.withdrawn');
+  }
   send(): void { this.act(this.purchasing.sendOrder(this.current()!.id), 'purchasing.orders.form.done.sent'); }
 
   /** Open a supplier invoice for what this order still has to bill. */
@@ -421,7 +473,8 @@ export class PurchaseOrderFormPage implements OnInit {
   confirmReject(): void {
     const reason = this.rejectionReason().trim();
     if (reason.length < 3) return;
-    this.act(this.purchasing.rejectOrder(this.current()!.id, reason), 'purchasing.orders.form.done.rejected');
+    const order = this.current()!;
+    this.act(this.purchasing.rejectOrder(order.id, reason, order.version), 'purchasing.orders.form.done.rejected');
     this.abortReject();
   }
 
@@ -453,9 +506,25 @@ export class PurchaseOrderFormPage implements OnInit {
 
   private fail(error: unknown): void {
     this.saving.set(false);
+    // The order changed while it was on screen (QA-003): show what it says now, and let the person
+    // decide again on that — never retry the decision on their behalf.
+    if (isDocumentChanged(error) && this.current()) {
+      this.refresh(this.current()!.id);
+      return;
+    }
     //  El motivo del servidor —cantidad mayor que la pedida, orden que no se puede aprobar por
     //  quien la creó, cuentas sin configurar— y no un «No se pudo guardar» genérico.
     this.notifications.showHttpError(error, 'purchasing.orders.form.save_failed');
+  }
+
+  private refresh(id: string): void {
+    this.purchasing.getOrder(id).subscribe({
+      next: (order) => {
+        this.load(order);
+        this.notifications.showWarning('purchasing.orders.form.done.reloaded_changed', { number: order.number });
+      },
+      error: () => this.notifications.showError('procurement.order_not_found'),
+    });
   }
 
   private load(order: PurchaseOrder): void {
@@ -487,8 +556,7 @@ export class PurchaseOrderFormPage implements OnInit {
       { emitEvent: false },
     );
     this.currencyCode.set(order.currencyCode);
-    if (this.editable()) this.form.enable({ emitEvent: false });
-    else this.form.disable({ emitEvent: false });
+    this.applyEditable();
 
     //  Lo que hay en pantalla es lo que hay en el servidor. Sin esto el encabezado seguía
     //  anunciando «Sin guardar» encima del aviso de «Guardado». Ver la nota en el formulario de

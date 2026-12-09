@@ -72,7 +72,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (line of lines.controls; track $index; let i = $index) {
+            @for (line of lines.controls; track line; let i = $index) {
               <tr [formGroupName]="i">
                 <td>
                   <vx-select formControlName="productId" [search]="searchProducts" [resolveWith]="resolveProduct"

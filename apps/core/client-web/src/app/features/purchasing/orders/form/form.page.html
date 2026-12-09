@@ -8,6 +8,8 @@
   [invalid]="form.invalid"
   [problems]="problems()"
   [form]="form"
+  [readOnly]="!editable()"
+  [cancelLabelKey]="editable() ? 'common.discard' : 'common.close'"
   (save)="save()"
   (cancelled)="cancel()"
 >
@@ -111,7 +113,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (line of lines.controls; track $index; let i = $index) {
+            @for (line of lines.controls; track line; let i = $index) {
               <tr [formGroupName]="i">
                 <td>
                   <vx-select
@@ -186,6 +188,11 @@
           </button>
           <button class="danger-button" type="button" [disabled]="saving()" (click)="startReject()">
             {{ 'purchasing.orders.form.reject' | translate }}
+          </button>
+        }
+        @if (canWithdraw()) {
+          <button class="secondary-button" type="button" [disabled]="saving()" (click)="withdraw()">
+            {{ 'purchasing.orders.form.withdraw' | translate }}
           </button>
         }
         @if (canSend()) {

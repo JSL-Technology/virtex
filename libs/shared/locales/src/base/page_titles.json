@@ -389,6 +389,11 @@
     "en": "Invoice",
     "pt": "Fatura"
   },
+  "page_titles.invoice_edit": {
+    "es": "Editar factura",
+    "en": "Edit invoice",
+    "pt": "Editar fatura"
+  },
   "page_titles.invoice_new": {
     "es": "Nueva factura",
     "en": "New invoice",

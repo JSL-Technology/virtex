@@ -9,7 +9,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { RfqsService } from './rfqs.service';
 import { AwardQuoteDto, CreateRfqDto, RecordQuoteDto } from './dto/rfq.dto';
-import { RejectDto } from './dto/purchase-order.dto';
+import { ReasonDto } from './dto/purchase-order.dto';
 import { RfqStatus } from './entities/purchase-rfq.entity';
 import { InModule } from '../shared/product-scope/product-scope';
 
@@ -63,7 +63,7 @@ export class RfqsController {
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
-  cancel(@Param('id', UuidParamPipe) id: string, @Body() dto: RejectDto, @CurrentUser() user: AuthenticatedUser) {
+  cancel(@Param('id', UuidParamPipe) id: string, @Body() dto: ReasonDto, @CurrentUser() user: AuthenticatedUser) {
     return this.rfqs.cancel(id, user.organizationId, dto.reason);
   }
 

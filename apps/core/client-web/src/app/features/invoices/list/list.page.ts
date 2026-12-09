@@ -3,7 +3,7 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit, computed, effect, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Ban, Copy, Download, FileDown, FileMinus, FileSpreadsheet, HandCoins, LucideAngularModule, Mail, PlusCircle, Printer, RotateCw, Send, Trash2 } from 'lucide-angular';
+import { Ban, Copy, Download, FileDown, FileMinus, FilePen, FileSpreadsheet, HandCoins, LucideAngularModule, Mail, PlusCircle, Printer, RotateCw, Send, Trash2 } from 'lucide-angular';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import {
@@ -100,6 +100,7 @@ export class InvoicesListPage implements OnInit {
         {
           id: 'document',
           items: [
+            { id: 'edit', label: 'invoices.detail.edit_draft', icon: FilePen, permission: 'invoices:edit', visible: () => draft, run: ask('edit') },
             { id: 'issue', label: 'invoices.detail.issue_document', icon: Send, permission: 'invoices:create', visible: () => draft, run: ask('issue') },
             { id: 'collect', label: 'invoices.invoice_toolbar.collect', icon: HandCoins, permission: 'accounts_receivable:collect', visible: () => this.canCollect(invoice), run: ask('collect') },
             { id: 'email', label: 'invoices.invoice_toolbar.send', icon: Mail, visible: () => issued, run: ask('email') },

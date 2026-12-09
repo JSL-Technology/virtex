@@ -152,7 +152,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (line of lines.controls; track $index; let i = $index) {
+            @for (line of lines.controls; track line; let i = $index) {
               <tr [formGroupName]="i">
                 <td>{{ line.value.invoiceNumber }}</td>
                 <td class="numeric"><vx-amount [value]="line.value.balance" /></td>

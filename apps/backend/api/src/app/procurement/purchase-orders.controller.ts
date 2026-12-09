@@ -25,6 +25,8 @@ import {
   CreatePurchaseOrderDto,
   PurchaseOrderQueryDto,
   ReceivePurchaseOrderDto,
+  ApproveDto,
+  ReasonDto,
   RejectDto,
   UpdatePurchaseOrderDto,
 } from './dto/purchase-order.dto';
@@ -107,8 +109,12 @@ export class PurchaseOrdersController {
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
-  approve(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.orders.approve(id, user.organizationId, user.id);
+  approve(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ApproveDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.orders.approve(id, user.organizationId, user.id, dto.expectedVersion);
   }
 
   /** Send it back to its author with the reason (QA A-11). */
@@ -120,7 +126,7 @@ export class PurchaseOrdersController {
     @Body() dto: RejectDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.orders.reject(id, user.organizationId, user.id, dto.reason);
+    return this.orders.reject(id, user.organizationId, user.id, dto.reason, dto.expectedVersion);
   }
 
   @Post(':id/reopen')
@@ -168,7 +174,7 @@ export class PurchaseOrdersController {
   @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
   close(
     @Param('id', UuidParamPipe) id: string,
-    @Body() dto: RejectDto,
+    @Body() dto: ReasonDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.orders.close(id, user.organizationId, dto.reason);
@@ -179,7 +185,7 @@ export class PurchaseOrdersController {
   @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
   cancel(
     @Param('id', UuidParamPipe) id: string,
-    @Body() dto: RejectDto,
+    @Body() dto: ReasonDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.orders.cancel(id, user.organizationId, dto.reason);

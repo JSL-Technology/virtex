@@ -262,6 +262,11 @@
     "en": "The certificate could not be loaded.",
     "pt": "Não foi possível carregar o certificado."
   },
+  "errors.load_document": {
+    "es": "No se pudo cargar el documento.",
+    "en": "The document could not be loaded.",
+    "pt": "Não foi possível carregar o documento."
+  },
   "errors.network": {
     "es": "No hay conexión con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.",
     "en": "There is no connection to the server. Check your internet connection and try again.",

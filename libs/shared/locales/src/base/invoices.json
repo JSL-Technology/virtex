@@ -399,6 +399,11 @@
     "en": "Due",
     "pt": "Vencimento"
   },
+  "invoices.detail.edit_draft": {
+    "es": "Editar borrador",
+    "en": "Edit draft",
+    "pt": "Editar rascunho"
+  },
   "invoices.detail.email_failed": {
     "es": "No se pudo enviar la factura.",
     "en": "The invoice could not be sent.",
@@ -1567,6 +1572,11 @@
     "en": "Due date",
     "pt": "Data de vencimento"
   },
+  "invoices.new.edit_draft_title": {
+    "es": "Editar borrador {{number}}",
+    "en": "Edit draft {{number}}",
+    "pt": "Editar rascunho {{number}}"
+  },
   "invoices.new.excise_duty": {
     "es": "Impuesto selectivo",
     "en": "Excise duty",
@@ -1676,6 +1686,11 @@
     "es": "En tu país la factura de venta no lleva número ni sello de la autoridad tributaria: se numera internamente y queda completa así.",
     "en": "In your country a sales invoice carries no tax authority number or stamp: it is numbered internally, and that is complete.",
     "pt": "No seu país a fatura de venda não leva número nem selo da autoridade tributária: é numerada internamente e isso basta."
+  },
+  "invoices.new.only_drafts_editable": {
+    "es": "Solo se editan los borradores. Un comprobante emitido se corrige con una nota de crédito.",
+    "en": "Only drafts can be edited. An issued document is corrected with a credit note.",
+    "pt": "Só os rascunhos podem ser editados. Um documento emitido corrige-se com uma nota de crédito."
   },
   "invoices.new.other": {
     "es": "Otra",

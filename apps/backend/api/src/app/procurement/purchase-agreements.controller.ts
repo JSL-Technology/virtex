@@ -8,7 +8,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { PurchaseAgreementsService } from './purchase-agreements.service';
 import { CreateAgreementDto, ReleaseAgreementDto } from './dto/purchase-agreement.dto';
-import { RejectDto } from './dto/purchase-order.dto';
+import { ReasonDto } from './dto/purchase-order.dto';
 import { InModule } from '../shared/product-scope/product-scope';
 
 /** Purchase agreements — blanket orders (audit 2026-11-07, CMP-15). */
@@ -49,7 +49,7 @@ export class PurchaseAgreementsController {
   @Post(':id/close')
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
-  close(@Param('id', UuidParamPipe) id: string, @Body() dto: RejectDto, @CurrentUser() user: AuthenticatedUser) {
+  close(@Param('id', UuidParamPipe) id: string, @Body() dto: ReasonDto, @CurrentUser() user: AuthenticatedUser) {
     return this.agreements.close(id, user.organizationId, dto.reason);
   }
 

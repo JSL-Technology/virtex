@@ -1,5 +1,5 @@
 <vx-draft-shell
-  [title]="'invoices.new.create_sales_invoice' | translate"
+  [title]="editingId() ? ('invoices.new.edit_draft_title' | translate: { number: editingNumber() ?? '' }) : ('invoices.new.create_sales_invoice' | translate)"
   [subtitle]="'invoices.new.invoices' | translate"
   [dirty]="invoiceForm.dirty"
   [saving]="isSaving()"
@@ -166,7 +166,7 @@
                 </tr>
               </thead>
               <tbody formArrayName="lineItems">
-                @for (line of lineItems.controls; track $index; let i = $index) {
+                @for (line of lineItems.controls; track line; let i = $index) {
                   <tr [formGroupName]="i">
                     <td>
                       <!--

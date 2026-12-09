@@ -4,7 +4,9 @@ import { DataSource, Repository } from 'typeorm';
 import {
   ApprovalSource,
   ApprovalViewer,
+  ApproveInput,
   PendingDecision,
+  RejectInput,
 } from '../contracts/approvals/approval-source.contract';
 import { ApprovalSourceRegistry } from '../contracts/approvals/approval-source.registry';
 import { PERMISSIONS } from '../shared/permissions';
@@ -65,18 +67,19 @@ export class PurchaseOrderApprovalSource implements ApprovalSource, OnModuleInit
         step: null,
         canDecide: !own,
         blockedReasonKey: own ? 'approvals.blocked.own_request' : null,
+        version: order.version,
       };
     });
   }
 
-  async approve(id: string, viewer: ApprovalViewer): Promise<void> {
+  async approve(id: string, viewer: ApprovalViewer, input: ApproveInput = {}): Promise<void> {
     await this.ensurePending(id, viewer);
-    await this.orders.approve(id, viewer.organizationId, viewer.userId);
+    await this.orders.approve(id, viewer.organizationId, viewer.userId, input.expectedVersion);
   }
 
-  async reject(id: string, viewer: ApprovalViewer, reason: string): Promise<void> {
+  async reject(id: string, viewer: ApprovalViewer, input: RejectInput): Promise<void> {
     await this.ensurePending(id, viewer);
-    await this.orders.reject(id, viewer.organizationId, viewer.userId, reason);
+    await this.orders.reject(id, viewer.organizationId, viewer.userId, input.reason, input.expectedVersion);
   }
 
   /**
@@ -133,16 +136,17 @@ export class RequisitionApprovalSource implements ApprovalSource, OnModuleInit {
         step: null,
         canDecide: !own,
         blockedReasonKey: own ? 'approvals.blocked.own_request' : null,
+        version: requisition.version,
       };
     });
   }
 
-  async approve(id: string, viewer: ApprovalViewer): Promise<void> {
-    await this.requisitions.approve(id, viewer.organizationId, viewer.userId);
+  async approve(id: string, viewer: ApprovalViewer, input: ApproveInput = {}): Promise<void> {
+    await this.requisitions.approve(id, viewer.organizationId, viewer.userId, input.expectedVersion);
   }
 
-  async reject(id: string, viewer: ApprovalViewer, reason: string): Promise<void> {
-    await this.requisitions.reject(id, viewer.organizationId, viewer.userId, reason);
+  async reject(id: string, viewer: ApprovalViewer, input: RejectInput): Promise<void> {
+    await this.requisitions.reject(id, viewer.organizationId, viewer.userId, input.reason, input.expectedVersion);
   }
 
   /** The requesters' names only — the inbox shows who asked, nothing else about them. */

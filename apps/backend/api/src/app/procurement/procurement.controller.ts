@@ -19,7 +19,7 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
 import { UpdatePurchaseRequisitionDto } from './dto/update-purchase-requisition.dto';
-import { RejectDto } from './dto/purchase-order.dto';
+import { ApproveDto, RejectDto } from './dto/purchase-order.dto';
 import { InModule } from '../shared/product-scope/product-scope';
 
 @InModule('compras')
@@ -75,8 +75,12 @@ export class ProcurementController {
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
-  approve(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.procurementService.approve(id, user.organizationId, user.id);
+  approve(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ApproveDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.procurementService.approve(id, user.organizationId, user.id, dto.expectedVersion);
   }
 
   @Post(':id/reject')
@@ -87,7 +91,7 @@ export class ProcurementController {
     @Body() dto: RejectDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.procurementService.reject(id, user.organizationId, user.id, dto.reason);
+    return this.procurementService.reject(id, user.organizationId, user.id, dto.reason, dto.expectedVersion);
   }
 
   @Post(':id/reopen')

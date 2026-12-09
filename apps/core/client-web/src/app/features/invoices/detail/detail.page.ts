@@ -280,6 +280,7 @@ export class InvoiceDetailPage implements OnInit {
       'credit-note': () => this.createCreditNote(),
       void: () => this.withInvoice((invoice) => this.voidInvoice(invoice)),
       'delete-draft': () => this.discardDraft(),
+      edit: () => this.editDraft(),
     },
   });
 
@@ -445,6 +446,16 @@ export class InvoiceDetailPage implements OnInit {
   readonly isEmailOpen = signal(false);
   // The note is the assistant's: the permission, and a plan that includes it (`ai_assistant`).
   readonly canComposeEmail = computed(() => this.auth.hasPermissions(['ai_copilot:use']) && this.auth.hasFeature('ai_assistant'));
+
+  /** Only a draft is edited, and only by someone who may edit invoices. */
+  readonly canEdit = computed(() => this.invoice()?.status === 'Draft' && this.auth.hasPermissions(['invoices:edit']));
+
+  /** Open the draft in the form it was written in (QA-005). */
+  editDraft(): void {
+    const invoice = this.invoice();
+    if (!invoice || invoice.status !== 'Draft') return;
+    void this.router.navigate(['/invoices', invoice.id, 'edit']);
+  }
 
   /** Send the document to the customer, with its PDF attached. */
   emailInvoice(): void {

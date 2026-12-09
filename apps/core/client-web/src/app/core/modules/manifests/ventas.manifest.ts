@@ -37,6 +37,16 @@ export const VENTAS_MODULE: ModuleManifest = {
       load: () => import('../../../features/invoices/new/new.page').then((m) => m.NewInvoicePage),
     },
     {
+      // A saved draft, reopened in the same form it was written in (QA-005).
+      path: 'invoices/:id/edit',
+      kind: WindowKind.DRAFT,
+      permission: 'invoices:edit',
+      titleKey: 'page_titles.invoice_edit',
+      icon: 'FilePen',
+      entityKeyFn: (p) => `ventas:invoice:${p['id']}:edit`,
+      load: () => import('../../../features/invoices/new/new.page').then((m) => m.NewInvoicePage),
+    },
+    {
       path: 'invoices/:id',
       kind: WindowKind.DOCUMENT,
       permission: 'invoices:view',

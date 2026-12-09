@@ -18,6 +18,7 @@ import { translateOrLiteral, VxNumberInputDirective, tenantToday } from '@virtex
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import {
+  Invoice,
   InvoicesService,
   CreateInvoiceDto,
   CreateInvoiceLine,
@@ -90,6 +91,13 @@ export class NewInvoicePage implements OnInit {
   private fb = inject(FormBuilder);
   protected router = inject(Router);
   private route = inject(ActivatedRoute);
+  /**
+   * The draft being edited, when the page was opened at `invoices/:id/edit` (QA-005). A draft
+   * exists to be corrected before it is issued; the API always allowed it (`PUT /invoices/:id`) but
+   * no screen called it, so a mistake in a draft could only be fixed by deleting it.
+   */
+  readonly editingId = signal<string | null>(this.route.snapshot.paramMap.get('id'));
+  readonly editingNumber = signal<string | null>(null);
   private invoicesService = inject(InvoicesService);
   /** One per form opened: every attempt to create THIS invoice shares the idempotency key. */
   private readonly draftKey = crypto.randomUUID();
@@ -283,7 +291,9 @@ export class NewInvoicePage implements OnInit {
     //  Los clientes ya NO se descargan enteros al abrir: el campo los busca en el servidor. Ver
     //  `searchCustomers` más abajo.
     this.currenciesService.getCurrencies().subscribe((data) => this.currencies.set(data));
-    this.checkCopyFrom();
+    const editing = this.editingId();
+    if (editing) this.loadDraft(editing);
+    else this.checkCopyFrom();
 
     //  El vencimiento sale de las condiciones del cliente, no del día de hoy.
     //
@@ -618,21 +628,62 @@ export class NewInvoicePage implements OnInit {
         notes: `${note} ${invoice.notes ?? ''}`.trim(),
       });
 
-      this.lineItems.clear();
-      for (const item of invoice.lineItems) {
-        const group = this.createLineItem();
-        group.patchValue({
-          productId: item.productId ?? '',
-          description: item.description,
-          quantity: item.quantity,
-          unitPrice: item.price,
-          discountRate: item.discountRate,
-          taxTreatment: item.taxTreatment,
-          taxRate: item.taxRate,
-        });
-        this.lineItems.push(group);
-      }
+      this.fillLines(invoice.lineItems);
       this.notificationService.showInfo('invoices.new.data_loaded_from_invoice_number', { invoiceNumber: invoice.invoiceNumber });
+    });
+  }
+
+  /** Replaces the lines with a document's, as they were saved on it. */
+  private fillLines(items: Invoice['lineItems']): void {
+    this.lineItems.clear();
+    for (const item of items) {
+      const group = this.createLineItem();
+      group.patchValue({
+        productId: item.productId ?? '',
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.price,
+        discountRate: item.discountRate,
+        taxTreatment: item.taxTreatment,
+        taxRate: item.taxRate,
+      });
+      this.lineItems.push(group);
+    }
+    if (this.lineItems.length === 0) this.lineItems.push(this.createLineItem());
+  }
+
+  /**
+   * Opens a saved draft in this same form, so a draft is corrected where it was written (QA-005).
+   * A document that is no longer a draft is immutable — it goes back to its own page, which says
+   * how it is corrected (a credit note).
+   */
+  private loadDraft(id: string): void {
+    this.invoicesService.getInvoiceById(id).subscribe({
+      next: (invoice) => {
+        if (invoice.status !== 'Draft') {
+          this.notificationService.showInfo('invoices.new.only_drafts_editable');
+          void this.router.navigate(['/invoices', id]);
+          return;
+        }
+        this.editingNumber.set(invoice.invoiceNumber);
+        // The dates are the draft's, not today's: the terms do not move them on load.
+        this.dueDateTouched = true;
+        this.invoiceForm.patchValue({
+          customerId: invoice.customerId,
+          issueDate: invoice.issueDate?.slice(0, 10),
+          dueDate: invoice.dueDate?.slice(0, 10),
+          currencyCode: invoice.currencyCode,
+          branchId: invoice.branchId ?? null,
+          fiscalDocumentType: invoice.fiscalDocumentType ?? '',
+          paymentMethod: invoice.paymentMethod,
+          paymentMethodCode: invoice.paymentMethodCode ?? '',
+          notes: invoice.notes ?? '',
+        });
+        this.invoiceForm.get('issueDate')?.markAsDirty();
+        this.fillLines(invoice.lineItems);
+        this.invoiceForm.markAsPristine();
+      },
+      error: (err) => this.notificationService.showHttpError(err, 'errors.load_document'),
     });
   }
 
@@ -881,7 +932,15 @@ export class NewInvoicePage implements OnInit {
     const payload = this.buildPayload(issue);
 
     this.isSaving.set(true);
-    this.invoicesService.createInvoice(payload, this.draftKey).subscribe({
+    const editing = this.editingId();
+    // Editing a draft replaces its contents (`PUT`) and, to issue it, then issues that same draft —
+    // its number and identity stay; a new document is never created behind the operator's back.
+    const request = editing
+      ? this.invoicesService
+          .updateDraft(editing, { ...payload, issue: false })
+          .pipe(switchMap((saved) => (issue ? this.invoicesService.issue(saved.id, payload.fiscalDocumentType) : of(saved))))
+      : this.invoicesService.createInvoice(payload, this.draftKey);
+    request.subscribe({
       next: (invoice) => {
         //  Estaban compuestos con literales en español dentro del componente, donde ninguna
         //  revisión de plantillas los habría encontrado.
