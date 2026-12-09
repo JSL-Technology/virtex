@@ -1,3 +1,4 @@
+import { IsRate } from '../../shared/validation/is-rate.decorator';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -85,9 +86,7 @@ export class QuoteLineDto {
   unitPrice: number;
 
   /** A fraction: 0.18, never 18. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  @IsRate('tax')
   @IsOptional()
   taxRate?: number;
 }

@@ -480,6 +480,7 @@
   "validation.constraints.property_must_whole_number": "{{property}} must be a whole number.",
   "validation.constraints.property_not_allowed_field": "{{property}} is not an allowed field.",
   "validation.constraints.property_not_valid_date": "{{property}} is not a valid date.",
+  "validation.constraints.rate_range": "{{property}} must be between {{min}}% and {{max}}%.",
   "validation.constraints.whitelist_validation": "{{property}} is not an allowed field.",
   "validation.counterparty_verdict.document_number_format": "The document number is not in a valid format.",
   "validation.counterparty_verdict.issue_date_format": "The issue date must be an ISO date (YYYY-MM-DD).",

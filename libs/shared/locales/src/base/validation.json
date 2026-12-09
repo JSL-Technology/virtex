@@ -2155,5 +2155,10 @@
     "es": "El año está fuera del rango permitido.",
     "en": "The year is outside the allowed range.",
     "pt": "O ano está fora do intervalo permitido."
+  },
+  "validation.constraints.rate_range": {
+    "es": "{{property}} debe estar entre {{min}} % y {{max}} %.",
+    "en": "{{property}} must be between {{min}}% and {{max}}%.",
+    "pt": "{{property}} deve estar entre {{min}} % e {{max}} %."
   }
 }

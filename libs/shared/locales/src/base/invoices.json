@@ -2073,5 +2073,15 @@
     "es": "Pediste el tipo {{requested}} y este documento corresponde al tipo {{resolved}}. El tipo lo determina el documento, no la solicitud.",
     "en": "You asked for type {{requested}} and this document is type {{resolved}}. The document determines the type, not the request.",
     "pt": "Você pediu o tipo {{requested}} e este documento corresponde ao tipo {{resolved}}. O tipo é determinado pelo documento, não pela solicitação."
+  },
+  "invoices.new.totals_wait_for_fields": {
+    "es": "Corrige los campos marcados para ver los totales.",
+    "en": "Fix the highlighted fields to see the totals.",
+    "pt": "Corrija os campos destacados para ver os totais."
+  },
+  "invoices.new.totals_failed": {
+    "es": "No se pudieron calcular los totales. Se volverán a calcular cuando cambies el documento.",
+    "en": "The totals could not be calculated. They will be recalculated when you change the document.",
+    "pt": "Não foi possível calcular os totais. Serão recalculados quando você alterar o documento."
   }
 }

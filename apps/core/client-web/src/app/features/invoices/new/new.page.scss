@@ -217,6 +217,17 @@
 }
 
 // ── The summary: one definition list, in the side column or under the lines ──────────────────────
+.totals-unavailable {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--warning-border);
+  background: var(--warning-surface);
+  color: var(--warning-text);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
 .summary-totals {
   display: grid;
   grid-template-columns: 1fr auto;

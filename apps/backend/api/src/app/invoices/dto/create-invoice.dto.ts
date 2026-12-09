@@ -1,3 +1,4 @@
+import { IsRate } from '../../shared/validation/is-rate.decorator';
 import {
   IsUUID,
   IsArray,
@@ -9,7 +10,6 @@ import {
   IsBoolean,
   IsEnum,
   Min,
-  Max,
   Length,
   ArrayMinSize,
   MaxLength,
@@ -48,9 +48,7 @@ export class InvoiceLineDto {
   unitPrice?: number;
 
   /** Line discount as a fraction: 0.10 is 10 %. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(0.999999)
+  @IsRate('discount')
   @IsOptional()
   discountRate?: number;
 
@@ -67,9 +65,7 @@ export class InvoiceLineDto {
    * Explicit rate, for the markets whose base is sub-national and therefore cannot be derived
    * (United States, Brazil). Where a national rate exists it is still validated against it.
    */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  @IsRate('tax')
   @IsOptional()
   taxRate?: number;
 
@@ -116,16 +112,12 @@ export class CreateInvoiceDto {
   currencyCode?: string;
 
   /** Discount on the whole document, as a fraction of the post-line-discount subtotal. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(0.999999)
+  @IsRate('discount')
   @IsOptional()
   documentDiscountRate?: number;
 
   /** Legally mandated service charge (propina legal), as a fraction. 0.10 in the DR. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(0.5)
+  @IsRate('serviceCharge')
   @IsOptional()
   serviceChargeRate?: number;
 
@@ -136,9 +128,7 @@ export class CreateInvoiceDto {
    * country and what is being sold. Supplying a rate that the applicable regime does not produce
    * is an exception, and is refused unless `withholdingOverrideReason` says why.
    */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  @IsRate('tax')
   @IsOptional()
   taxWithholdingRate?: number;
 
@@ -147,9 +137,7 @@ export class CreateInvoiceDto {
    *
    * Resolved on the server like the one above, and subject to the same exception rule.
    */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  @IsRate('tax')
   @IsOptional()
   incomeTaxWithholdingRate?: number;
 

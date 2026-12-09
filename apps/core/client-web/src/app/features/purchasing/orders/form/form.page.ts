@@ -1,3 +1,5 @@
+import { rateRange } from '../../../../shared/validators/rate-range.validator';
+import { RATE_LIMITS } from '@virtex/shared/types';
 import { VxBranchPickerComponent } from '../../../../shared/components/branch-picker';
 import { handleDocumentIntents } from '../../../../core/navigation/document-intent.service';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, effect, inject, signal } from '@angular/core';
@@ -27,6 +29,7 @@ import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { lifecycleCan, lifecycleEditable } from '../../../../core/lifecycle/lifecycle-editable';
 import { isDocumentChanged } from '../../../../core/http/document-changed';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxFieldErrorComponent } from '../../../../shared/components/field-error';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxLifecycleStripComponent } from '../../../../shared/components/lifecycle-strip';
 import { VxAmountComponent } from '../../../../shared/components/amount';
@@ -50,7 +53,7 @@ import { AiProvenanceBadgeComponent } from '../../../ai/provenance/ai-provenance
 @Component({
   selector: 'app-purchase-order-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, AiProvenanceBadgeComponent, PercentInputDirective, VxBranchPickerComponent,
+  imports: [VxNumberInputDirective, AiProvenanceBadgeComponent, VxFieldErrorComponent, PercentInputDirective, VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
@@ -293,7 +296,7 @@ export class PurchaseOrderFormPage implements OnInit {
         quantity: [1, [Validators.required, Validators.min(0.000001)]],
         receivedQuantity: [0],
         unitPrice: [0, [Validators.required, Validators.min(0)]],
-        taxRate: [0, [Validators.min(0), Validators.max(1)]],
+        taxRate: [0, [rateRange(RATE_LIMITS.tax.min, RATE_LIMITS.tax.max)]],
         unitOfMeasure: ['UND'],
       }),
     );
@@ -349,6 +352,7 @@ export class PurchaseOrderFormPage implements OnInit {
           description: 'purchasing.orders.form.description',
           quantity: 'purchasing.orders.form.quantity',
           unitPrice: 'purchasing.orders.form.unit_price',
+          taxRate: 'purchasing.orders.form.tax_rate',
         }),
       );
       return;
@@ -539,7 +543,7 @@ export class PurchaseOrderFormPage implements OnInit {
           quantity: [Number(line.quantity), [Validators.required, Validators.min(0.000001)]],
           receivedQuantity: [Number(line.receivedQuantity ?? 0)],
           unitPrice: [Number(line.unitPrice), [Validators.required, Validators.min(0)]],
-          taxRate: [Number(line.taxRate ?? 0), [Validators.min(0), Validators.max(1)]],
+          taxRate: [Number(line.taxRate ?? 0), [rateRange(RATE_LIMITS.tax.min, RATE_LIMITS.tax.max)]],
           unitOfMeasure: [line.unitOfMeasure ?? 'UND'],
         }),
       );

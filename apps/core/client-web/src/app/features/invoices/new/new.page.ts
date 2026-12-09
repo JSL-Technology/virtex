@@ -1,3 +1,5 @@
+import { rateRange } from '../../../shared/validators/rate-range.validator';
+import { RATE_LIMITS } from '@virtex/shared/types';
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import {
   Component,
@@ -41,6 +43,8 @@ import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { LivePreview } from '../../../core/data/live-preview';
+import { VxFieldErrorComponent } from '../../../shared/components/field-error';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxTabsComponent, VxTab } from '../../../shared/components/tabs';
 import { VxDateFieldComponent, dateOrder } from '../../../shared/components/date';
@@ -78,7 +82,7 @@ import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payme
     VxBranchPickerComponent,
     ...VX_SELECT,
     CustomerQuickCreateComponent,
-    ...VX_FORM_A11Y, VxAmountComponent, VxTabsComponent, VxDateFieldComponent],
+    ...VX_FORM_A11Y, VxFieldErrorComponent, VxAmountComponent, VxTabsComponent, VxDateFieldComponent],
   templateUrl: './new.page.html',
   styleUrls: ['./new.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -145,8 +149,11 @@ export class NewInvoicePage implements OnInit {
    */
   readonly taxColumnHeader = computed(() => this.countryPack.pack()?.taxes.principalName ?? null);
 
-  /** Debounces the preview requests; see `requestPreview`. */
-  private readonly previewRequests = new Subject<CreateInvoiceDto>();
+  /** The server's figures for the document as it stands; see `requestPreview`. */
+  private readonly preview = new LivePreview<CreateInvoiceDto, InvoicePreview>(
+    (payload) => this.invoicesService.preview(payload),
+    this.destroyRef,
+  );
   /**
    * Los productos que este formulario ha visto, por id.
    *
@@ -269,10 +276,10 @@ export class NewInvoicePage implements OnInit {
       paymentMethod: ['CASH'],
       // The company's own method, by code, in a market where it keeps its own list.
       paymentMethodCode: [''],
-      documentDiscountRate: [0, [Validators.min(0), Validators.max(0.99)]],
-      serviceChargeRate: [0, [Validators.min(0), Validators.max(0.5)]],
-      taxWithholdingRate: [0, [Validators.min(0), Validators.max(1)]],
-      incomeTaxWithholdingRate: [0, [Validators.min(0), Validators.max(1)]],
+      documentDiscountRate: [0, [rateRange(RATE_LIMITS.discount.min, RATE_LIMITS.discount.max)]],
+      serviceChargeRate: [0, [rateRange(RATE_LIMITS.serviceCharge.min, RATE_LIMITS.serviceCharge.max)]],
+      taxWithholdingRate: [0, [rateRange(RATE_LIMITS.tax.min, RATE_LIMITS.tax.max)]],
+      incomeTaxWithholdingRate: [0, [rateRange(RATE_LIMITS.tax.min, RATE_LIMITS.tax.max)]],
       notes: [''],
       lineItems: this.fb.array([this.createLineItem()]),
     },
@@ -360,28 +367,6 @@ export class NewInvoicePage implements OnInit {
       .subscribe(() => {
         if (!this.settingDueDate) this.dueDateTouched = true;
         this.syncPaymentMethod();
-      });
-
-    // `switchMap` drops the answer to a superseded question: a slow response to an older form
-    // state must never overwrite the figures for a newer one.
-    this.previewRequests
-      .pipe(
-        debounceTime(300),
-        switchMap((payload) => this.invoicesService.preview(payload)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (preview) => {
-          this.totals.set(preview);
-          this.totalsPending.set(false);
-        },
-        error: () => {
-          // A form the server will not price — an unknown product, a rate the market does not
-          // levy — shows no figures rather than stale ones. The refusal itself surfaces on save,
-          // with its own message.
-          this.totals.set(EMPTY_TOTALS);
-          this.totalsPending.set(false);
-        },
       });
 
     this.invoiceForm.valueChanges
@@ -698,9 +683,9 @@ export class NewInvoicePage implements OnInit {
       // Fractional quantities: hours, kilos, litres, partial packs.
       quantity: [1, [Validators.required, Validators.min(0.000001)]],
       unitPrice: [0, [Validators.required, Validators.min(0)]],
-      discountRate: [0, [Validators.min(0), Validators.max(0.99)]],
+      discountRate: [0, [rateRange(RATE_LIMITS.discount.min, RATE_LIMITS.discount.max)]],
       taxTreatment: ['TAXED' as TaxTreatment],
-      taxRate: [this.context()?.taxRates[0] ?? 0, [Validators.min(0), Validators.max(1)]],
+      taxRate: [this.context()?.taxRates[0] ?? 0, [rateRange(RATE_LIMITS.tax.min, RATE_LIMITS.tax.max)]],
       //  De la página, no del documento (no se envían): si el precio sigue a la lista de precios y
       //  qué lista lo puso. Escribir un precio a mano apaga lo primero (ver `onUnitPriceTyped`).
       autoPrice: [false],
@@ -811,10 +796,20 @@ export class NewInvoicePage implements OnInit {
    * The form now asks. `POST /invoices/preview` runs the same code that will issue the document
    * and writes nothing, so what is on screen is what will be on the comprobante.
    */
-  readonly totals = signal<InvoicePreview>(EMPTY_TOTALS);
+  readonly totals = computed<InvoicePreview>(() => this.preview.value() ?? EMPTY_TOTALS);
 
   /** True while a preview is in flight, so the panel can say the figures are being recomputed. */
-  readonly totalsPending = signal(false);
+  readonly totalsPending = this.preview.pending;
+
+  /**
+   * Why there are no figures, when there are none: a field out of range, or a refused preview.
+   * The panel says so instead of showing 0.00, which read as «this invoice comes to nothing»
+   * (QA-001).
+   */
+  readonly totalsUnavailable = computed<'invalid' | 'failed' | null>(() => {
+    const status = this.preview.state().status;
+    return status === 'invalid' || status === 'failed' ? status : null;
+  });
 
   /**
    * The form is enough to price.
@@ -847,12 +842,24 @@ export class NewInvoicePage implements OnInit {
    */
   private requestPreview(): void {
     if (!this.canPreview()) {
-      this.totals.set(EMPTY_TOTALS);
-      this.totalsPending.set(false);
+      this.preview.hold('idle');
       return;
     }
-    this.totalsPending.set(true);
-    this.previewRequests.next(this.buildPayload(false));
+    // A rate out of range would be refused (`@IsRate`); the field already says why, and the panel
+    // says the figures wait for it, rather than asking a question whose answer is known.
+    if (this.pricingInvalid()) {
+      this.preview.hold('invalid');
+      return;
+    }
+    this.preview.request(this.buildPayload(false));
+  }
+
+  /** A control that enters the price fails its own validation. */
+  private pricingInvalid(): boolean {
+    return (
+      this.lineItems.invalid ||
+      PRICING_CONTROLS.some((name) => this.invoiceForm.get(name)?.invalid ?? false)
+    );
   }
 
   /** Save without issuing: no fiscal number is consumed and nothing is posted. */
@@ -1009,6 +1016,14 @@ const EMPTY_TOTALS: InvoicePreview = {
 };
 
 /** Rótulo i18n de cada control, para el resumen de errores. El mismo que usa su `<label>`. */
+/** The document-level controls that enter the price; the lines enter it whole. */
+const PRICING_CONTROLS = [
+  'documentDiscountRate',
+  'serviceChargeRate',
+  'taxWithholdingRate',
+  'incomeTaxWithholdingRate',
+] as const;
+
 const INVOICE_FIELD_LABELS: Record<string, string> = {
   customerId: 'invoices.list.customer',
   issueDate: 'invoices.new.issue_date',
@@ -1020,4 +1035,9 @@ const INVOICE_FIELD_LABELS: Record<string, string> = {
   price: 'invoices.detail.price',
   taxWithholdingRate: 'invoices.new.tax_withheld_fraction_tax',
   incomeTaxWithholdingRate: 'invoices.new.income_tax_withheld_fraction_base',
+  documentDiscountRate: 'invoices.new.document_discount_fraction',
+  serviceChargeRate: 'shell.field.service_charge_rate',
+  discountRate: 'shell.field.discount_rate',
+  taxRate: 'shell.field.tax_rate',
+  taxTreatment: 'shell.field.tax_treatment',
 };

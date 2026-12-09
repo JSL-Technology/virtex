@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
 import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
 import { provideTestBranches } from '../../../core/tenancy/branches.service.testing';
@@ -355,6 +356,55 @@ describe('NewInvoicePage', () => {
     expect(payload).not.toHaveProperty('subtotal');
     discardPeriodicTasks();
   }));
+
+  describe('when the figures cannot be computed (QA-001, QA-009)', () => {
+    function priceableLine(discountRate: number): void {
+      component.invoiceForm.patchValue({ customerId: 'c-1' });
+      component.lineItems.at(0).patchValue({ description: 'Consultoría', quantity: 2, unitPrice: 1000, discountRate, taxRate: 0.18 });
+    }
+
+    function panelText(): string {
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('.summary-panel')?.textContent ?? '';
+    }
+
+    it('says a field is out of range instead of showing 0.00, and prices again once it is fixed', fakeAsync(() => {
+      // 100 % — the QA reproduction. The server refuses it (`@IsRate`), so the page does not ask.
+      priceableLine(1);
+      tick(300);
+      expect(invoicesService.preview).not.toHaveBeenCalled();
+      expect(component.totalsUnavailable()).toBe('invalid');
+      expect(panelText()).toContain('invoices.new.totals_wait_for_fields');
+      // The field itself says why, in percent, the unit the operator typed.
+      component.lineItems.at(0).get('discountRate')!.markAsTouched();
+      fixture.detectChanges();
+      const error = (fixture.nativeElement as HTMLElement).querySelector('[id="lineItems.0.discountRate-error"]');
+      expect(error?.textContent).toContain('shell.problem_rate_range_cell');
+
+      component.lineItems.at(0).patchValue({ discountRate: 0.1 });
+      tick(300);
+      expect(invoicesService.preview).toHaveBeenCalledTimes(1);
+      expect(component.totalsUnavailable()).toBeNull();
+      expect(component.totals().total).toBe(2304);
+      discardPeriodicTasks();
+    }));
+
+    it('keeps pricing after the server refuses one preview — the stream does not die', fakeAsync(() => {
+      const answer = invoicesService.preview.getMockImplementation()!;
+      invoicesService.preview.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400 })));
+      priceableLine(0.1);
+      tick(300);
+      expect(component.totalsUnavailable()).toBe('failed');
+      expect(panelText()).toContain('invoices.new.totals_failed');
+
+      invoicesService.preview.mockImplementation(answer);
+      component.lineItems.at(0).patchValue({ quantity: 3 });
+      tick(300);
+      expect(component.totalsUnavailable()).toBeNull();
+      expect(component.totals().total).toBe(2304);
+      discardPeriodicTasks();
+    }));
+  });
 
   it('asks for nothing while the form cannot be priced', fakeAsync(() => {
     // No customer: the buyer's regime decides the withholding, so there is nothing to ask for and
