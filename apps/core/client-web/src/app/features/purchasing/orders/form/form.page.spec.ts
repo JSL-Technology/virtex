@@ -26,8 +26,9 @@ describe('PurchaseOrderFormPage (QA-003)', () => {
     labelKey: 'x',
     stages: [
       { status: 'DRAFT', labelKey: 'x', next: ['PENDING_APPROVAL'], editable: true },
-      { status: 'PENDING_APPROVAL', labelKey: 'x', next: ['APPROVED', 'DRAFT'] },
+      { status: 'PENDING_APPROVAL', labelKey: 'x', next: ['APPROVED', 'DRAFT', 'CANCELLED'] },
       { status: 'APPROVED', labelKey: 'x', next: [] },
+      { status: 'CLOSED', labelKey: 'x', next: [] },
     ],
   };
 
@@ -50,20 +51,23 @@ describe('PurchaseOrderFormPage (QA-003)', () => {
     ...overrides,
   });
 
+  let current = order();
+
   /** Answers the requests the form makes besides the ones a test is about. */
   function answerTheRest(): void {
     for (const req of http.match(() => true)) {
       if (req.cancelled) continue;
       const url = req.request.url;
       if (url.endsWith('/lifecycles')) req.flush([LIFECYCLE]);
-      else if (url.endsWith('/procurement/orders/po-1') && req.request.method === 'GET') req.flush(order());
+      else if (url.endsWith('/procurement/orders/po-1') && req.request.method === 'GET') req.flush(current);
       else if (url.includes('/receipts')) req.flush([]);
       else if (url.includes('/currencies')) req.flush([]);
       else req.flush(url.includes('suppliers') || url.includes('products') ? { rows: [], page: 1, pageSize: 50, total: 0, hasMore: false } : []);
     }
   }
 
-  function create() {
+  async function create(initial: Record<string, unknown> = {}) {
+    current = order(initial);
     TestBed.configureTestingModule({
       imports: [PurchaseOrderFormPage],
       providers: [
@@ -80,21 +84,44 @@ describe('PurchaseOrderFormPage (QA-003)', () => {
     fixture.componentInstance.id = 'po-1';
     fixture.detectChanges();
     answerTheRest();
+    // The lifecycles arrive through a promise: let it settle, or every test would only ever see
+    // the fail-closed state and pass for the wrong reason.
+    await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
   }
 
   afterEach(() => jest.clearAllMocks());
 
-  it('shows an order awaiting approval read-only, by the declared lifecycle', () => {
-    const fixture = create();
+  it('lets a draft be edited, by the declared lifecycle', async () => {
+    const fixture = await create({ status: 'DRAFT' });
+    expect(fixture.componentInstance.editable()).toBe(true);
+    expect(fixture.componentInstance.form.enabled).toBe(true);
+    expect(fixture.componentInstance.lines.at(0).enabled).toBe(true);
+  });
+
+  it('shows an order awaiting approval read-only, by the declared lifecycle', async () => {
+    const fixture = await create();
     expect(fixture.componentInstance.editable()).toBe(false);
     expect(fixture.componentInstance.form.disabled).toBe(true);
+    // Including the lines loaded after the form was disabled.
+    expect(fixture.componentInstance.lines.at(0).disabled).toBe(true);
     expect(fixture.componentInstance.canWithdraw()).toBe(true);
   });
 
+  it('offers each step exactly when the declared lifecycle allows it', async () => {
+    const fixture = await create();
+    const page = fixture.componentInstance;
+    // PENDING_APPROVAL → APPROVED | DRAFT (withdraw) | CANCELLED, per LIFECYCLE above.
+    expect([page.canApprove(), page.canWithdraw(), page.canSubmit(), page.canSend()]).toEqual([true, true, false, false]);
+    // A closed order is final: the old copy offered «Anular» on it, and the server refused.
+    page.current.set({ ...page.current()!, status: 'CLOSED' } as never);
+    expect(page.canCancel()).toBe(false);
+    expect(page.canClose()).toBe(false);
+  });
+
   it('approves the version that is on screen', async () => {
-    const fixture = create();
+    const fixture = await create();
     await fixture.componentInstance.approve();
     const req: TestRequest = http.expectOne((r) => r.url === `${API}/procurement/orders/po-1/approve`);
     expect(req.request.body).toEqual({ expectedVersion: 3 });
@@ -103,7 +130,7 @@ describe('PurchaseOrderFormPage (QA-003)', () => {
   });
 
   it('reloads, and decides nothing, when the order changed since it was shown', async () => {
-    const fixture = create();
+    const fixture = await create();
     await fixture.componentInstance.approve();
     http
       .expectOne((r) => r.url === `${API}/procurement/orders/po-1/approve`)

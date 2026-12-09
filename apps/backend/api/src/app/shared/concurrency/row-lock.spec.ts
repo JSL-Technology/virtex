@@ -25,6 +25,8 @@ describe('lockRow', () => {
     expect(findOne).toHaveBeenCalledWith(entity, {
       where: { id: 'a' },
       select: { id: true },
+      relations: {},
+      loadEagerRelations: false,
       lock: { mode: 'pessimistic_write' },
     });
 

@@ -24,7 +24,7 @@ import { Supplier } from '../../../../core/models/supplier.model';
 import { InventoryService } from '../../../../core/api/inventory.service';
 import { Product } from '../../../../core/models/product.model';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
-import { lifecycleEditable } from '../../../../core/lifecycle/lifecycle-editable';
+import { lifecycleCan, lifecycleEditable } from '../../../../core/lifecycle/lifecycle-editable';
 import { isDocumentChanged } from '../../../../core/http/document-changed';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
@@ -188,13 +188,14 @@ export class PurchaseOrderFormPage implements OnInit {
     else this.form.disable({ emitEvent: false });
   }
   /** The author (or a buyer) takes an order back from approval to correct it. */
-  readonly canWithdraw = computed(() => this.status() === 'PENDING_APPROVAL');
-  readonly canSubmit = computed(() => this.status() === 'DRAFT');
-  readonly canApprove = computed(() => this.status() === 'PENDING_APPROVAL');
-  readonly canSend = computed(() => this.status() === 'APPROVED');
-  readonly canReceive = computed(
-    () => this.status() === 'SENT' || this.status() === 'PARTIALLY_RECEIVED',
-  );
+  // Each action is offered exactly when the declared lifecycle allows its step — the table the
+  // server enforces — rather than a copy of it here.
+  readonly canWithdraw = lifecycleCan('purchase-order', () => this.status(), 'DRAFT');
+  readonly canSubmit = lifecycleCan('purchase-order', () => this.status(), 'PENDING_APPROVAL');
+  readonly canApprove = lifecycleCan('purchase-order', () => this.status(), 'APPROVED');
+  readonly canSend = lifecycleCan('purchase-order', () => this.status(), 'SENT');
+  /** Every receipt may complete the order, so «can reach RECEIVED» is «can receive». */
+  readonly canReceive = lifecycleCan('purchase-order', () => this.status(), 'RECEIVED');
   /**
    * Whether a supplier invoice can still be raised from this order: it has been sent and some line
    * is not fully billed. Opens the vendor-bill form pre-filled and tied to the order lines, which is
@@ -211,9 +212,8 @@ export class PurchaseOrderFormPage implements OnInit {
   /** Deliveries recorded against the order, with the entry each one posted. */
   readonly receipts = signal<PurchaseOrderReceipt[]>([]);
 
-  readonly canCancel = computed(
-    () => this.status() !== null && !['RECEIVED', 'CANCELLED'].includes(this.status()!),
-  );
+  /** Not a closed order: the copy here offered it, the lifecycle (and the server) did not. */
+  readonly canCancel = lifecycleCan('purchase-order', () => this.status(), 'CANCELLED');
 
   readonly subtotal = signal(0);
   readonly taxTotal = signal(0);
@@ -449,7 +449,7 @@ export class PurchaseOrderFormPage implements OnInit {
   }
 
   /** The order will not be delivered in full: close what is outstanding, keep what arrived (CMP-15). */
-  readonly canClose = computed(() => this.status() === 'SENT' || this.status() === 'PARTIALLY_RECEIVED');
+  readonly canClose = lifecycleCan('purchase-order', () => this.status(), 'CLOSED');
 
   async closeOrder(): Promise<void> {
     const reason = await this.dialog.prompt({

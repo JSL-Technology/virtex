@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
+import { DocumentLifecycleService } from '../../../core/lifecycle/document-lifecycle.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -58,6 +59,11 @@ export class OrdersPage {
   private readonly menuIntents = inject(DocumentIntentService);
   private readonly menuNavigation = inject(NavigationActionsService);
 
+  /** The row menu offers each step when the declared lifecycle allows it, as the form does. */
+  private readonly lifecycles = inject(DocumentLifecycleService);
+  /** Started with the page, so the rules are there by the time a menu is opened. */
+  private readonly lifecyclesLoaded = this.lifecycles.load();
+
   readonly ordersMenu: ListMenuConfig<PurchaseOrder> = {
     resource: 'purchase-orders',
     relationshipMapType: 'PURCHASE_ORDER',
@@ -65,22 +71,23 @@ export class OrdersPage {
       const order = ctx.entity as PurchaseOrder;
       const path = `/purchasing/orders/${order.id}/edit`;
       const ask = (action: string) => this.menuIntents.request(path, action);
+      const allows = (to: string) => this.lifecycles.allows('purchase-order', order.status, to);
       return [
         {
           id: 'document',
           items: [
-            { id: 'submit', label: 'purchasing.orders.form.submit', icon: Send, permission: 'procurement:manage', visible: () => order.status === 'DRAFT', run: () => ask('submit') },
-            { id: 'approve', label: 'purchasing.orders.form.approve', icon: CheckCircle, permission: 'procurement:approve', visible: () => order.status === 'PENDING_APPROVAL', run: () => ask('approve') },
-            { id: 'send', label: 'purchasing.orders.form.send', icon: Mail, permission: 'procurement:manage', visible: () => order.status === 'APPROVED', run: () => ask('send') },
-            { id: 'receive', label: 'purchasing.orders.form.receive', icon: PackageCheck, permission: 'procurement:manage', visible: () => ['SENT', 'PARTIALLY_RECEIVED'].includes(order.status), run: () => this.menuNavigation.open(`/purchasing/receipts/new?orderId=${order.id}`, 'preview') },
+            { id: 'submit', label: 'purchasing.orders.form.submit', icon: Send, permission: 'procurement:manage', visible: () => allows('PENDING_APPROVAL'), run: () => ask('submit') },
+            { id: 'approve', label: 'purchasing.orders.form.approve', icon: CheckCircle, permission: 'procurement:approve', visible: () => allows('APPROVED'), run: () => ask('approve') },
+            { id: 'send', label: 'purchasing.orders.form.send', icon: Mail, permission: 'procurement:manage', visible: () => allows('SENT'), run: () => ask('send') },
+            { id: 'receive', label: 'purchasing.orders.form.receive', icon: PackageCheck, permission: 'procurement:manage', visible: () => allows('RECEIVED'), run: () => this.menuNavigation.open(`/purchasing/receipts/new?orderId=${order.id}`, 'preview') },
             { id: 'create-bill', label: 'purchasing.orders.form.create_bill', icon: FileText, permission: 'accounts_payable:create', visible: () => ['SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(order.status), run: () => ask('create-bill') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'reject', label: 'purchasing.orders.form.reject', icon: XCircle, danger: true, permission: 'procurement:approve', visible: () => order.status === 'PENDING_APPROVAL', run: () => ask('reject') },
-            { id: 'cancel', label: 'purchasing.orders.form.cancel_order', icon: Ban, danger: true, permission: 'procurement:approve', visible: () => !['RECEIVED', 'CANCELLED'].includes(order.status), run: () => ask('cancel') },
+            { id: 'reject', label: 'purchasing.orders.form.reject', icon: XCircle, danger: true, permission: 'procurement:approve', visible: () => allows('APPROVED'), run: () => ask('reject') },
+            { id: 'cancel', label: 'purchasing.orders.form.cancel_order', icon: Ban, danger: true, permission: 'procurement:approve', visible: () => allows('CANCELLED'), run: () => ask('cancel') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.refresh() }] },

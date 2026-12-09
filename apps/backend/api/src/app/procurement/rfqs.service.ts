@@ -250,6 +250,12 @@ export class RfqsService {
         });
       }
 
+      // The requisition is claimed before the order is created, in the same order as
+      // `PurchaseOrdersService.createFromRequisition` (requisition, then the number sequence):
+      // two paths taking the same locks in opposite orders can deadlock each other. It also refuses
+      // a requisition converted meanwhile before any order exists.
+      if (rfq.requisitionId) await this.requisitions.claimForConversion(manager, rfq.requisitionId, organizationId);
+
       const quote = rfq.quotes.find((q) => q.id === dto.quoteId)!;
       const priceOf = new Map(quote.lines.map((line) => [line.rfqLineId, line]));
       const order = await this.orders.createIn(

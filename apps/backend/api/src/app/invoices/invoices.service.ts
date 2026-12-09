@@ -1,3 +1,4 @@
+import { lockRow } from '../shared/concurrency/row-lock';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
@@ -1338,6 +1339,12 @@ export class InvoicesService {
   ): Promise<Invoice> {
     return this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
+      // Locked before its status is read, as `issue` does. Unlocked, an edit racing an issue read
+      // DRAFT too, waited on the issuer's row lock, and then wrote its copy — status DRAFT and the
+      // old-new lines — over the invoice just issued, numbered and posted (QA-005).
+      if (!(await lockRow(manager, Invoice, { id: invoiceId, organizationId }))) {
+        throw new NotFoundError('invoices.invoice_invoice_id_not_found', { invoiceId });
+      }
       const existing = await repo.findOne({
         where: { id: invoiceId, organizationId },
         relations: ['lineItems'],

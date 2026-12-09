@@ -1,5 +1,5 @@
 import { Signal, computed, inject } from '@angular/core';
-import { isEditable } from '@virtex/shared/types';
+import { canTransition, isEditable } from '@virtex/shared/types';
 import { DocumentLifecycleService } from './document-lifecycle.service';
 
 /**
@@ -23,5 +23,24 @@ export function lifecycleEditable(documentType: string, status: () => string | n
     if (current === null) return true;
     const lifecycle = lifecycles.get(documentType);
     return lifecycle !== null && isEditable(lifecycle, current);
+  });
+}
+
+/**
+ * Whether a document in `status` may move to `to`, by the lifecycle the server declares and
+ * enforces. A form shows an action's button when this is true — the same table the server checks,
+ * so a button never offers a step the server will refuse (an «Anular» on a closed order was the
+ * case that copies of the rule produced).
+ *
+ * Fails closed like `lifecycleEditable`: no lifecycle yet, no action offered. Call in an injection
+ * context.
+ */
+export function lifecycleCan(documentType: string, status: () => string | null, to: string): Signal<boolean> {
+  const lifecycles = inject(DocumentLifecycleService);
+  void lifecycles.load();
+  return computed(() => {
+    const current = status();
+    const lifecycle = lifecycles.get(documentType);
+    return current !== null && lifecycle !== null && canTransition(lifecycle, current, to);
   });
 }

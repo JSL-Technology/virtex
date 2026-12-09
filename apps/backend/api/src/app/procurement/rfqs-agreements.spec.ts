@@ -181,6 +181,31 @@ describeWithDb('quotations and agreements', () => {
       ).rejects.toMatchObject({ messageKey: 'procurement.order_terms_from_source_document' });
     });
 
+    it('converts the requisition once when an award and a direct order race for it — no deadlock', async () => {
+      const { rfq, requisition } = await sentRfq();
+      const [paper, toner] = rfq.lines;
+      const quote = await rfqs.recordQuote(rfq.id, { supplierId: supplierA, validUntil: iso(30), lines: [{ rfqLineId: paper.id, unitPrice: 240 }, { rfqLineId: toner.id, unitPrice: 3_400 }] }, organizationId);
+
+      // Both paths lock the requisition and the number sequence. In opposite orders they could
+      // deadlock (Postgres would abort one with «deadlock detected»); in one order, one waits.
+      for (let round = 0; round < 3; round++) {
+        const outcomes = await Promise.allSettled([
+          rfqs.award(rfq.id, { quoteId: quote.id }, organizationId, APPROVER),
+          orders.createFromRequisition(requisition.id, supplierB, organizationId, APPROVER),
+        ]);
+        if (round > 0) {
+          expect(outcomes.every((o) => o.status === 'rejected')).toBe(true);
+        } else {
+          expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+        }
+        for (const o of outcomes) {
+          if (o.status === 'rejected') expect(String((o.reason as Error)?.message)).not.toMatch(/deadlock/i);
+        }
+      }
+      expect(await dataSource.getRepository(PurchaseOrder).countBy({ organizationId, requisitionId: requisition.id })).toBe(1);
+      expect((await requisitions.findOne(requisition.id, organizationId)).status).toBe(PurchaseRequisitionStatus.CONVERTED_TO_PO);
+    });
+
     it('awards a dearer quotation only with a reason, and never an expired one or a blocked supplier', async () => {
       const { rfq } = await sentRfq();
       const [paper, toner] = rfq.lines;

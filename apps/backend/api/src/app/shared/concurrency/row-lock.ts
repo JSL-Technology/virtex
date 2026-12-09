@@ -8,9 +8,10 @@ import { EntityManager, EntityTarget, FindOptionsWhere, ObjectLiteral } from 'ty
  * transition, an approval, an edit): two such changes on the same document then run one after the
  * other, and the second reads the first's outcome instead of overwriting it.
  *
- * Only the key is read. Postgres refuses `FOR UPDATE` on the nullable side of an outer join, so the
- * caller locks here first and loads the document, with its relations, afterwards — inside the same
- * transaction, where the lock holds.
+ * Only the key is read, and no relation — eager ones included (`loadEagerRelations: false`): Postgres
+ * refuses `FOR UPDATE` on the nullable side of an outer join, and an entity with an eager relation
+ * (an invoice and its lines) would otherwise be joined in. The caller loads the document, with its
+ * relations, afterwards — inside the same transaction, where the lock holds.
  */
 export async function lockRow<T extends ObjectLiteral>(
   manager: EntityManager,
@@ -23,6 +24,12 @@ export async function lockRow<T extends ObjectLiteral>(
   }
   const metadata = manager.connection.getMetadata(target);
   const select = Object.fromEntries(metadata.primaryColumns.map((column) => [column.propertyName, true]));
-  const row = await manager.findOne(target, { where, select, lock: { mode: 'pessimistic_write' } } as never);
+  const row = await manager.findOne(target, {
+    where,
+    select,
+    relations: {},
+    loadEagerRelations: false,
+    lock: { mode: 'pessimistic_write' },
+  } as never);
   return row !== null;
 }

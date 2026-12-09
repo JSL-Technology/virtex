@@ -19,7 +19,7 @@ import { InventoryService } from '../../../../core/api/inventory.service';
 import { Product } from '../../../../core/models/product.model';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { DialogService } from '../../../../core/services/dialog.service';
-import { lifecycleEditable } from '../../../../core/lifecycle/lifecycle-editable';
+import { lifecycleCan, lifecycleEditable } from '../../../../core/lifecycle/lifecycle-editable';
 import { isDocumentChanged } from '../../../../core/http/document-changed';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
@@ -130,10 +130,11 @@ export class RequisitionFormPage implements OnInit {
     if (editable) this.form.enable({ emitEvent: false });
     else this.form.disable({ emitEvent: false });
   }
-  readonly canSubmit = computed(() => this.status() === 'DRAFT');
-  readonly canDecide = computed(() => this.status() === 'PENDING_APPROVAL');
+  // Each action is offered exactly when the declared lifecycle allows its step (see the order form).
+  readonly canSubmit = lifecycleCan('purchase-requisition', () => this.status(), 'PENDING_APPROVAL');
+  readonly canDecide = lifecycleCan('purchase-requisition', () => this.status(), 'APPROVED');
   /** An approved requisition becomes an order: the step the lifecycle shows next (QA R3-M07). */
-  readonly canConvert = computed(() => this.status() === 'APPROVED');
+  readonly canConvert = lifecycleCan('purchase-requisition', () => this.status(), 'CONVERTED_TO_PO');
   readonly convertSupplier = new FormControl<string | null>(null, Validators.required);
   private readonly suppliersApi = inject(SuppliersService);
   protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> =>
@@ -142,9 +143,7 @@ export class RequisitionFormPage implements OnInit {
   protected readonly supplierName = (supplier: Supplier): string => supplier.name;
   protected readonly supplierIdOf = (supplier: Supplier): string => supplier.id;
   protected readonly supplierTaxId = (supplier: Supplier): string | null => supplier.taxId ?? null;
-  readonly canReopen = computed(
-    () => this.status() === 'REJECTED' || this.status() === 'PENDING_APPROVAL',
-  );
+  readonly canReopen = lifecycleCan('purchase-requisition', () => this.status(), 'DRAFT');
 
   readonly total = signal(0);
 
