@@ -100,16 +100,26 @@ describeWithDb('withholding resolution', () => {
     beforeEach(() => tenantIn('DO'));
 
     it('withholds all of the ITBIS when a company pays an individual for services', async () => {
-      // Norma General 02-05: a company paying a natural person for services withholds 100 % of the
-      // ITBIS, and Ley 11-92 art. 309 withholds 10 % of the base on account of income tax. The
+      // A company paying a natural person for services withholds 100 % of the ITBIS, and Ley 11-92
+      // art. 309 withholds part of the base on account of income tax: 15 % since Ley 30-26
+      // (01-07-2026), and this document is dated 2026-08-01. The
       // seller being a natural person is what triggers both — a *negocio de único dueño*, which is
       // a large share of this product's Dominican market.
       await tenantIn('DO', TaxpayerType.INDIVIDUAL);
       const resolved = await resolve(buyer(TaxpayerType.COMPANY), 'SERVICES');
 
       expect(resolved.taxWithholdingRate).toBe(1);
-      expect(resolved.incomeTaxWithholdingRate).toBe(0.1);
-      expect(resolved.regimeCodes).toEqual(['DO-ITBIS-100-PF', 'DO-ISR-10-SERV-PF']);
+      expect(resolved.incomeTaxWithholdingRate).toBe(0.15);
+      expect(resolved.regimeCodes).toEqual(['DO-ITBIS-100-PF', 'DO-ISR-15-SERV-PF']);
+    });
+
+    it('withholds ISR at the rate of the document’s own date, across Ley 30-26', async () => {
+      await tenantIn('DO', TaxpayerType.INDIVIDUAL);
+      const before = await resolve(buyer(TaxpayerType.COMPANY), 'SERVICES', { documentDate: '2026-06-30' });
+      const after = await resolve(buyer(TaxpayerType.COMPANY), 'SERVICES', { documentDate: '2026-07-01' });
+
+      expect([before.incomeTaxWithholdingRate, before.regimeCodes]).toEqual([0.1, ['DO-ITBIS-100-PF', 'DO-ISR-10-SERV-PF']]);
+      expect([after.incomeTaxWithholdingRate, after.regimeCodes]).toEqual([0.15, ['DO-ITBIS-100-PF', 'DO-ISR-15-SERV-PF']]);
     });
 
     it('withholds nothing between two companies for the same services', async () => {
@@ -253,12 +263,12 @@ describeWithDb('withholding resolution', () => {
     it('is accepted without ceremony when it agrees with the regime', async () => {
       const resolved = await resolve(buyer(TaxpayerType.COMPANY), 'SERVICES', {
         taxWithholdingRate: 1,
-        incomeTaxWithholdingRate: 0.1,
+        incomeTaxWithholdingRate: 0.15,
       });
 
       // The client agreeing with the server is not an override and needs no justification.
       expect(resolved.override).toBeUndefined();
-      expect(resolved.regimeCodes).toEqual(['DO-ITBIS-100-PF', 'DO-ISR-10-SERV-PF']);
+      expect(resolved.regimeCodes).toEqual(['DO-ITBIS-100-PF', 'DO-ISR-15-SERV-PF']);
     });
 
     it('is refused when it differs and no reason is given', async () => {
@@ -278,11 +288,11 @@ describeWithDb('withholding resolution', () => {
       expect(resolved.taxWithholdingRate).toBe(0.3);
       // The unstated one keeps the regime's figure rather than falling to zero: the exception is
       // about the rate the caller named, not about the whole document.
-      expect(resolved.incomeTaxWithholdingRate).toBe(0.1);
+      expect(resolved.incomeTaxWithholdingRate).toBe(0.15);
       expect(resolved.override?.reason).toContain('designado agente de retención');
       expect(resolved.override?.supersededRegimeCodes).toEqual([
         'DO-ITBIS-100-PF',
-        'DO-ISR-10-SERV-PF',
+        'DO-ISR-15-SERV-PF',
       ]);
       // An overridden document names no regime: it followed none.
       expect(resolved.regimeCodes).toEqual([]);

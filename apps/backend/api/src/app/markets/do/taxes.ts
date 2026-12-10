@@ -4,10 +4,24 @@ import { valueAddedTax } from '../kit/taxes';
 import { implemented } from '../kit/coverage';
 
 /**
- * The four regimes below are the ones that arise on an ordinary sales invoice. Withholding on
+ * The regimes below are the ones that arise on an ordinary sales invoice. Withholding on
  * dividends, on payments abroad, and the rates that apply to specific professions are not here:
  * they are not sales-invoice events, and inventing entries for them would put rates in front of a
  * user for transactions this document cannot represent.
+ *
+ * ## 2026 changes (audit 2026-12-10, C-07)
+ *
+ * - Ley 30-26 (promulgated 18-06-2026) raises the ISR withheld on services of natural persons
+ *   (art. 309 of the Código Tributario) from 10 % to 15 % from 01-07-2026: the 10 % regime closes
+ *   the day before and a 15 % regime opens. A document is withheld at the rate of its own date.
+ *   The figures were taken from DGII answers and secondary sources (the official PDF's text layer
+ *   is unreadable): confirm against the Gaceta Oficial.
+ * - Norma General 02-2026 (16-09-2026): a company acting as withholding agent does not withhold
+ *   the ITBIS of Norma General 02-05 when it pays a company that is an authorised electronic
+ *   issuer for an operation covered by an e-CF. That retention between companies (30 % on certain
+ *   services) is not in this table — it was never applied automatically — so the exception changes
+ *   nothing the product does. A tenant that must still withhold it from a supplier who is NOT an
+ *   electronic issuer records it as a stated exception on the bill.
  */
 const WITHHOLDING: MarketWithholding = {
   applies: true,
@@ -21,7 +35,9 @@ const WITHHOLDING: MarketWithholding = {
       payees: ['INDIVIDUAL'],
       scope: 'SERVICES',
       label: 'ITBIS retenido 100 % — servicios prestados por persona física',
-      legalBasis: 'Norma General 02-05, art. 2 (DGII)',
+      // Previously cited as Norma General 02-05 art. 2, which concerns professional services between
+      // companies. Verificar con contabilidad/legal.
+      legalBasis: 'Norma General 08-2004 (DGII); Reglamento de ITBIS, Decreto 293-11, art. 25',
       effectiveFrom: '2005-01-01',
       effectiveTo: null,
     },
@@ -46,6 +62,19 @@ const WITHHOLDING: MarketWithholding = {
       label: 'ISR retenido 10 % — honorarios y servicios de persona física',
       legalBasis: 'Ley 11-92 (Código Tributario), art. 309',
       effectiveFrom: '1992-05-16',
+      // Raised to 15 % by Ley 30-26 from 01-07-2026.
+      effectiveTo: '2026-06-30',
+    },
+    {
+      code: 'DO-ISR-15-SERV-PF',
+      kind: 'INCOME',
+      rate: 0.15,
+      payers: ['COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT'],
+      payees: ['INDIVIDUAL'],
+      scope: 'SERVICES',
+      label: 'ISR retenido 15 % — honorarios y servicios de persona física',
+      legalBasis: 'Ley 11-92, art. 309, modificado por la Ley 30-26, art. 17 (confirmar con Gaceta Oficial)',
+      effectiveFrom: '2026-07-01',
       effectiveTo: null,
     },
     {
@@ -80,6 +109,6 @@ export const taxes: MarketTaxes = {
   serviceChargeRate: 0.1,
   coverage: {
     taxDetermination: implemented('ITBIS 18 % / 16 % / exento'),
-    withholding: implemented('ITBIS e ISR retenidos, Norma 02-05 y Ley 11-92'),
+    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR 15 % desde 01-07-2026, Ley 30-26); retención de ITBIS entre sociedades (NG 02-05 / NG 02-2026) no automatizada'),
   },
 };
