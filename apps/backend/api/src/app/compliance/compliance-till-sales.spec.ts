@@ -17,7 +17,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
   beforeAll(async () => {
     ds = await openTestDataSource();
     organizationId = await createTestOrganization(ds, 'dgii-till');
-    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '131246753' WHERE id = $1`, [organizationId]);
+    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '131246753', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`, [organizationId]);
     const sale = (ncf: string, status: string, voidReason: string | null) =>
       ds.query(
         `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
@@ -35,6 +35,13 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
       );
     await sale('B0200000101', 'PAID', null);
     await sale('B0200000102', 'CANCELLED', 'QA error de digitación');
+    // A large factura de consumo: a 607 line of its own (Norma General 10-18).
+    await ds.query(
+      `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
+                              payments, amount_tendered, change_due, fiscal_number, fiscal_document_type)
+       VALUES ($1, 'QA-T1', $2, 300000, 54000, 354000, 'cash', 'PAID', '2026-10-16T15:00:00Z', $3, 354000, 0, 'B0200000103', 'B02')`,
+      [organizationId, JSON.stringify([{ lineSubtotal: 300000, isService: false }]), JSON.stringify([{ method: 'cash', amount: 354000 }])],
+    );
 
     returns = new ReturnsService(
       // By entity name: the class belongs to another module (verify:boundaries).
@@ -50,14 +57,29 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
 
   afterAll(() => dropTestOrganization(ds, organizationId));
 
-  it('the 607 is generated and declares the paid ticket', async () => {
-    const report = (await returns.generate(organizationId, '607', { year: 2026, month: 10 })).body;
-    expect(report).toContain('B0200000101');
+  it('the 607 leaves the small paid ticket to the consumer summary and refuses the large one without a buyer', async () => {
+    // A till ticket names no buyer, and a factura de consumo of RD$250,000 or more is a 607 line
+    // that must: the file is refused, naming it.
+    await expect(returns.generate(organizationId, '607', { year: 2026, month: 10 })).rejects.toMatchObject({
+      messageKey: 'compliance.report_607_record_incomplete',
+      params: { count: 1, documents: 'B0200000103 (1)' },
+    });
   });
 
-  it('the 608 is generated and declares the voided ticket', async () => {
-    const report = (await returns.generate(organizationId, '608', { year: 2026, month: 10 })).body;
-    expect(report).toContain('B0200000102');
+  it('the 607-FC summary counts every paid ticket, small and large, and not the voided one', async () => {
+    const summary = (await returns.generate(organizationId, '607-FC', { year: 2026, month: 10 })).body.split('\r\n');
+    expect(summary).toContain('Cantidad NCFs Emitidos de F.C.|2');
+    expect(summary).toContain('Total Monto Facturado|300100.00');
+    expect(summary).toContain('De ellas, menores de RD$250,000.00|1');
+  });
+
+  it('the 608 is generated and declares the voided ticket, with the type the filer states', async () => {
+    // «Error de digitación» is none of the DGII's ten types: the filer states it.
+    await expect(returns.generate(organizationId, '608', { year: 2026, month: 10 })).rejects.toMatchObject({
+      messageKey: 'compliance.report_608_annulment_type_missing',
+    });
+    const report = (await returns.generate(organizationId, '608', { year: 2026, month: 10 }, { tipoAnulacion: '04' })).body;
+    expect(report).toContain('B0200000102|20261015|04');
     expect(report).not.toContain('B0200000101');
   });
 });

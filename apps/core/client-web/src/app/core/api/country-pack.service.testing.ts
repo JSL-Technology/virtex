@@ -27,8 +27,8 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
         type: 'select',
         multiple: false,
         options: [
-          { code: '06', label: 'Merchandise purchases', labelKey: 'accounts_payable.purchase_category.merchandise_purchases' },
-          { code: '09', label: 'Extraordinary expenses', labelKey: 'accounts_payable.purchase_category.extraordinary_expenses' },
+          { code: '06', label: 'Other admitted deductions', labelKey: 'accounts_payable.purchase_category.other_admitted_deductions' },
+          { code: '09', label: 'Purchases and expenses forming part of the cost of sales', labelKey: 'accounts_payable.purchase_category.cost_of_sales' },
         ],
         pattern: null,
         example: null,

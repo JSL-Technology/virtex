@@ -18,7 +18,7 @@ describe('ReturnsService — one door for every market', () => {
 
   const datasets = {
     of: jest.fn(() => ({
-      filer: { taxId: '131190317', legalName: 'QA', country: 'DO', fiscalProfile: {} },
+      filer: { taxId: '131190317', legalName: 'QA', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
       period: { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' },
       sales: async () => [],
       purchases: async () => [],
@@ -36,6 +36,7 @@ describe('ReturnsService — one door for every market', () => {
     expect((await service('DO').available('org-1')).map((filing) => filing.code)).toEqual([
       '606',
       '607',
+      '607-FC',
       '608',
       '609',
       'novedades',

@@ -60,6 +60,24 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
       this.paymentFiscalCodes(query.organizationId),
     ]);
 
+    // A bill issued in an earlier month and paid in this one with a withholding is sent again: the
+    // DGII's 606 instructivo («Remisión de facturas por segunda vez para reportar retenciones») has
+    // the withholding reported in the month it was made, on the bill's NCF and original date. The
+    // first remission carried the bill without it (see `purchases606`).
+    const paidLater = await this.bills
+      .createQueryBuilder('bill')
+      .leftJoinAndSelect('bill.vendor', 'vendor')
+      .where('bill.organizationId = :organizationId', { organizationId: query.organizationId })
+      .andWhere('bill.date < :fromDate', { fromDate: query.from })
+      .andWhere('bill.paidAt BETWEEN :fromDate AND :toDate', { fromDate: query.from, toDate: query.to })
+      .andWhere('bill.supplierFiscalNumber IS NOT NULL')
+      .andWhere('bill.status NOT IN (:...excluded)', { excluded: NOT_ISSUED })
+      .andWhere('(bill.taxWithheld > 0 OR bill.incomeTaxWithheld > 0)')
+      .orderBy('bill.date', 'ASC')
+      .addOrderBy('bill.supplierFiscalNumber', 'ASC')
+      .getMany();
+    bills.push(...paidLater);
+
     // One chronology: a note sits after the bills of its own day, as it was received after them.
     return [...bills.map((bill) => fromBill(bill, paymentCodes)), ...notes.map(fromCreditNote)]
       .map((document, index) => ({ document, index }))

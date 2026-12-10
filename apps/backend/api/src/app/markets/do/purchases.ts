@@ -106,14 +106,11 @@ const RECEIVED_DOCUMENT: MarketReceivedDocument = {
  * What the 606 asks of every purchase besides its figures: what was bought, and what income tax was
  * withheld from the supplier. Without the first the return cannot be produced at all.
  *
- * The codes and their meanings are the ones this product has been filing with — moved here verbatim
- * from the `PurchaseCategory` and `IsrRetentionType` enums of `vendor_bills`, because they are on
- * every purchase already recorded and renumbering them would restate what was declared.
- *
- * *Verificar con contabilidad/legal*: la DGII publica estos catálogos en la Norma General 07-2018
- * («Formato de Envío 606»), y la lista de tipos de bienes y servicios de esa norma puede no coincidir
- * con estas doce entradas. Confirmar código por código antes de la próxima declaración; corregirlos
- * exige además decidir qué hacer con las compras ya clasificadas.
+ * The two 606 catalogues are the DGII's, code for code: «Tipo de bienes y servicios comprados» 01–11
+ * and «Tipo de retención en ISR» 01–09, as the DGII's own tool lists them («Formato de Envío 606»,
+ * NG 07-2018 y 05-2019, versión 2025) and its instructivo (julio 2025) describes them. An earlier
+ * list of twelve purchase categories of the product's own coded 04–12 differently; migration
+ * `1789970000000-Dgii606Catalogues` translated what had been recorded under it.
  */
 const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
   {
@@ -128,15 +125,14 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
       { code: '01', label: 'Gastos de personal', labelKey: 'accounts_payable.purchase_category.personnel_expenses' },
       { code: '02', label: 'Gastos por trabajos, suministros y servicios', labelKey: 'accounts_payable.purchase_category.work_goods_services' },
       { code: '03', label: 'Arrendamientos', labelKey: 'accounts_payable.purchase_category.leasing' },
-      { code: '04', label: 'Arrendamiento de activos fijos', labelKey: 'accounts_payable.purchase_category.fixed_asset_leasing' },
-      { code: '05', label: 'Gastos de mejoras', labelKey: 'accounts_payable.purchase_category.improvement_expenses' },
-      { code: '06', label: 'Compras de mercancías', labelKey: 'accounts_payable.purchase_category.merchandise_purchases' },
-      { code: '07', label: 'Servicios conexos', labelKey: 'accounts_payable.purchase_category.related_services' },
-      { code: '08', label: 'Gastos financieros', labelKey: 'accounts_payable.purchase_category.financial_expenses' },
-      { code: '09', label: 'Gastos extraordinarios', labelKey: 'accounts_payable.purchase_category.extraordinary_expenses' },
-      { code: '10', label: 'Costo de ventas', labelKey: 'accounts_payable.purchase_category.cost_of_sales' },
-      { code: '11', label: 'Adquisición de activos', labelKey: 'accounts_payable.purchase_category.asset_acquisitions' },
-      { code: '12', label: 'Gastos de seguros', labelKey: 'accounts_payable.purchase_category.insurance_expenses' },
+      { code: '04', label: 'Gastos de activos fijos', labelKey: 'accounts_payable.purchase_category.fixed_asset_expenses' },
+      { code: '05', label: 'Gastos de representación', labelKey: 'accounts_payable.purchase_category.representation_expenses' },
+      { code: '06', label: 'Otras deducciones admitidas', labelKey: 'accounts_payable.purchase_category.other_admitted_deductions' },
+      { code: '07', label: 'Gastos financieros', labelKey: 'accounts_payable.purchase_category.financial_expenses' },
+      { code: '08', label: 'Gastos extraordinarios', labelKey: 'accounts_payable.purchase_category.extraordinary_expenses' },
+      { code: '09', label: 'Compras y gastos que formarán parte del costo de venta', labelKey: 'accounts_payable.purchase_category.cost_of_sales' },
+      { code: '10', label: 'Adquisiciones de activos', labelKey: 'accounts_payable.purchase_category.asset_acquisitions' },
+      { code: '11', label: 'Gastos de seguros', labelKey: 'accounts_payable.purchase_category.insurance_expenses' },
     ],
   },
   {
@@ -151,9 +147,12 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
       { code: '01', label: 'Alquileres', labelKey: 'accounts_payable.isr_retention_type.rentals' },
       { code: '02', label: 'Honorarios por servicios', labelKey: 'accounts_payable.isr_retention_type.service_fees' },
       { code: '03', label: 'Otras rentas', labelKey: 'accounts_payable.isr_retention_type.other_income' },
-      { code: '04', label: 'Rentas presuntas', labelKey: 'accounts_payable.isr_retention_type.presumed_income' },
-      { code: '05', label: 'Bienes muebles no declarados', labelKey: 'accounts_payable.isr_retention_type.undeclared_movable_property' },
-      { code: '06', label: 'Otros', labelKey: 'accounts_payable.isr_retention_type.other' },
+      { code: '04', label: 'Otras rentas (rentas presuntas)', labelKey: 'accounts_payable.isr_retention_type.presumed_income' },
+      { code: '05', label: 'Intereses pagados a personas jurídicas residentes', labelKey: 'accounts_payable.isr_retention_type.interest_resident_companies' },
+      { code: '06', label: 'Intereses pagados a personas físicas residentes', labelKey: 'accounts_payable.isr_retention_type.interest_resident_individuals' },
+      { code: '07', label: 'Retención por proveedores del Estado', labelKey: 'accounts_payable.isr_retention_type.state_suppliers' },
+      { code: '08', label: 'Juegos telefónicos', labelKey: 'accounts_payable.isr_retention_type.phone_games' },
+      { code: '09', label: 'Retenciones subsector de ganadería de carne bovina', labelKey: 'accounts_payable.isr_retention_type.beef_cattle' },
     ],
   },
   // The 609 (pagos al exterior) states, on every line, what was paid for, to whom and whether they

@@ -9,6 +9,11 @@
     "en": "607 · Sales",
     "pt": "607 · Vendas"
   },
+  "returns.do.607_fc": {
+    "es": "607 · Resumen de facturas de consumo",
+    "en": "607 · Consumer invoices summary",
+    "pt": "607 · Resumo de faturas de consumo"
+  },
   "returns.do.608": {
     "es": "608 · Anulados",
     "en": "608 · Voided",
@@ -23,6 +28,11 @@
     "es": "Novedades TSS",
     "en": "Social-security events (TSS)",
     "pt": "Novidades TSS"
+  },
+  "returns.do.option.tipo_anulacion": {
+    "es": "Tipo de anulación (para anulaciones sin código)",
+    "en": "Annulment type (for annulments without a code)",
+    "pt": "Tipo de anulação (para anulações sem código)"
   },
   "returns.do.suir": {
     "es": "SUIR · Autodeterminación TSS",

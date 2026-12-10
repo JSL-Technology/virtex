@@ -24,7 +24,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
   beforeAll(async () => {
     ds = await openTestDataSource();
     organizationId = await createTestOrganization(ds, 'dgii-reports');
-    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '130000001' WHERE id = $1`, [organizationId]);
+    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '130000001', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`, [organizationId]);
     const org = organizationId;
     const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
 
@@ -41,7 +41,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
         [org, number, ncf, issueDate, customer, status, type, original, CUSTOMER_RNC, extra.voidReason ?? null],
       );
     const issued = await invoice('FAC-1', 'B0100000011', 'Pending', 'INVOICE', '2026-10-05', null);
-    await invoice('FAC-2', 'B0100000012', 'Void', 'INVOICE', '2026-10-06', null, { voidReason: 'Error en la digitación' });
+    await invoice('FAC-2', 'B0100000012', 'Void', 'INVOICE', '2026-10-06', null, { voidReason: 'Errores de impresión' });
     await invoice('FAC-3', null, 'Draft', 'INVOICE', '2026-10-07', null);
     await invoice('FAC-4', 'B0100000099', 'Pending', 'INVOICE', '2026-09-30', null); // another month
     await invoice('NC-1', 'B0400000005', 'Credit Note', 'CREDIT_NOTE', '2026-10-20', issued);
@@ -78,7 +78,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
         {} as never, // PayrollFiscalRecordsRegistry: nor any payslip
       ),
     );
-    report = async (kind) => (await returns.generate(org, kind, { year: 2026, month: 10 })).body.split('\n');
+    report = async (kind) => (await returns.generate(org, kind, { year: 2026, month: 10 })).body.split('\r\n');
   });
 
   afterAll(() => dropTestOrganization(ds, organizationId));

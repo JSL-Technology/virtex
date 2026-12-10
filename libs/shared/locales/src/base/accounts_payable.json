@@ -1268,20 +1268,35 @@
     "en": "The invoice to void, \"{{id}}\", was not found.",
     "pt": "A fatura a cancelar, \"{{id}}\", não foi encontrada."
   },
-  "accounts_payable.isr_retention_type.other": {
-    "es": "Otros",
-    "en": "Other",
-    "pt": "Outros"
+  "accounts_payable.isr_retention_type.beef_cattle": {
+    "es": "Retenciones subsector de ganadería de carne bovina",
+    "en": "Beef cattle subsector withholdings",
+    "pt": "Retenções do subsetor de pecuária de corte bovina"
+  },
+  "accounts_payable.isr_retention_type.interest_resident_companies": {
+    "es": "Intereses pagados a personas jurídicas residentes",
+    "en": "Interest paid to resident legal entities",
+    "pt": "Juros pagos a pessoas jurídicas residentes"
+  },
+  "accounts_payable.isr_retention_type.interest_resident_individuals": {
+    "es": "Intereses pagados a personas físicas residentes",
+    "en": "Interest paid to resident individuals",
+    "pt": "Juros pagos a pessoas físicas residentes"
   },
   "accounts_payable.isr_retention_type.other_income": {
     "es": "Otras rentas",
     "en": "Other income",
     "pt": "Outras rendas"
   },
+  "accounts_payable.isr_retention_type.phone_games": {
+    "es": "Juegos telefónicos",
+    "en": "Telephone games",
+    "pt": "Jogos telefônicos"
+  },
   "accounts_payable.isr_retention_type.presumed_income": {
-    "es": "Rentas presuntas",
-    "en": "Presumed income",
-    "pt": "Rendas presumidas"
+    "es": "Otras rentas (rentas presuntas)",
+    "en": "Other income (presumed income)",
+    "pt": "Outras rendas (rendas presumidas)"
   },
   "accounts_payable.isr_retention_type.rentals": {
     "es": "Alquileres",
@@ -1293,10 +1308,10 @@
     "en": "Service fees",
     "pt": "Honorários por serviços"
   },
-  "accounts_payable.isr_retention_type.undeclared_movable_property": {
-    "es": "Bienes muebles no declarados",
-    "en": "Undeclared movable property",
-    "pt": "Bens móveis não declarados"
+  "accounts_payable.isr_retention_type.state_suppliers": {
+    "es": "Retención por proveedores del Estado",
+    "en": "Withholding on State suppliers",
+    "pt": "Retenção de fornecedores do Estado"
   },
   "accounts_payable.line_product_not_inventory_item_requires": {
     "es": "La línea \"{{product}}\" no es de inventario y requiere una cuenta de gasto.",
@@ -1787,9 +1802,9 @@
     "pt": "Aquisições de ativos"
   },
   "accounts_payable.purchase_category.cost_of_sales": {
-    "es": "Costo de ventas",
-    "en": "Cost of sales",
-    "pt": "Custo das vendas"
+    "es": "Compras y gastos que formarán parte del costo de venta",
+    "en": "Purchases and expenses forming part of the cost of sales",
+    "pt": "Compras e despesas que farão parte do custo das vendas"
   },
   "accounts_payable.purchase_category.extraordinary_expenses": {
     "es": "Gastos extraordinarios",
@@ -1801,15 +1816,10 @@
     "en": "Financial expenses",
     "pt": "Despesas financeiras"
   },
-  "accounts_payable.purchase_category.fixed_asset_leasing": {
-    "es": "Arrendamiento de activos fijos",
-    "en": "Fixed asset leasing",
-    "pt": "Locação de ativos fixos"
-  },
-  "accounts_payable.purchase_category.improvement_expenses": {
-    "es": "Gastos de mejoras",
-    "en": "Improvement expenses",
-    "pt": "Despesas de melhorias"
+  "accounts_payable.purchase_category.fixed_asset_expenses": {
+    "es": "Gastos de activos fijos",
+    "en": "Fixed asset expenses",
+    "pt": "Despesas com ativos fixos"
   },
   "accounts_payable.purchase_category.insurance_expenses": {
     "es": "Gastos de seguros",
@@ -1821,20 +1831,20 @@
     "en": "Leases",
     "pt": "Arrendamentos"
   },
-  "accounts_payable.purchase_category.merchandise_purchases": {
-    "es": "Compras de mercancías",
-    "en": "Merchandise purchases",
-    "pt": "Compras de mercadorias"
+  "accounts_payable.purchase_category.other_admitted_deductions": {
+    "es": "Otras deducciones admitidas",
+    "en": "Other admitted deductions",
+    "pt": "Outras deduções admitidas"
   },
   "accounts_payable.purchase_category.personnel_expenses": {
     "es": "Gastos de personal",
     "en": "Personnel expenses",
     "pt": "Despesas com pessoal"
   },
-  "accounts_payable.purchase_category.related_services": {
-    "es": "Servicios relacionados",
-    "en": "Related services",
-    "pt": "Serviços relacionados"
+  "accounts_payable.purchase_category.representation_expenses": {
+    "es": "Gastos de representación",
+    "en": "Representation expenses",
+    "pt": "Despesas de representação"
   },
   "accounts_payable.purchase_category.work_goods_services": {
     "es": "Bienes y servicios para el trabajo",

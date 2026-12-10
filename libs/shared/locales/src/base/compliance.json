@@ -59,10 +59,30 @@
     "en": "{{count}} purchase(s) do not state what was bought, and the 606 declares it on every line: {{bills}}. Classify them on the bill and generate the file again.",
     "pt": "{{count}} compra(s) não dizem o que foi comprado, e o 606 declara isso em cada linha: {{bills}}. Classifique-as na fatura e gere o arquivo novamente."
   },
+  "compliance.report_606_record_incomplete": {
+    "es": "{{count}} compra(s) no cumplen lo que la herramienta de la DGII valida en cada línea del 606 (entre paréntesis, los campos del formato afectados: 1 cédula del proveedor informal en un comprobante de compras, 10 monto facturado mayor que cero, 17 tipo de retención en ISR, 23 forma de pago con código DGII): {{bills}}. Corrígelas en la factura y vuelve a generar el formato.",
+    "en": "{{count}} purchase(s) fail what the DGII's tool checks on every 606 line (in brackets, the fields of the format concerned: 1 the informal supplier's cédula on a purchase voucher, 10 billed amount above zero, 17 ISR withholding type, 23 payment form with a DGII code): {{bills}}. Correct them on the bill and generate the file again.",
+    "pt": "{{count}} compra(s) não cumprem o que a ferramenta da DGII valida em cada linha do 606 (entre parênteses, os campos do formato afetados: 1 cédula do fornecedor informal num comprovante de compras, 10 valor faturado maior que zero, 17 tipo de retenção do ISR, 23 forma de pagamento com código DGII): {{bills}}. Corrija-as na fatura e gere o arquivo novamente."
+  },
   "compliance.report_606_supplier_tax_id_missing": {
     "es": "El 606 no se generó: {{count}} factura(s) de proveedor con NCF no tienen un RNC o cédula válido del proveedor ({{bills}}). Corrige el RNC en la ficha del proveedor y vuelve a generarlo.",
     "en": "The 606 was not generated: {{count}} vendor bill(s) with an NCF have no valid supplier RNC or cédula ({{bills}}). Correct the RNC on the supplier record and generate it again.",
     "pt": "O 606 não foi gerado: {{count}} fatura(s) de fornecedor com NCF não têm RNC ou cédula válido do fornecedor ({{bills}}). Corrija o RNC no cadastro do fornecedor e gere novamente."
+  },
+  "compliance.report_607_income_type_missing": {
+    "es": "El perfil fiscal de la empresa no indica su tipo de ingreso (01 a 06), y el 607 lo declara en cada línea. Indícalo en la configuración fiscal de la empresa y vuelve a generar el formato.",
+    "en": "The company's fiscal profile does not state its income type (01 to 06), which the 607 declares on every line. Set it in the company's fiscal settings and generate the file again.",
+    "pt": "O perfil fiscal da empresa não indica o seu tipo de rendimento (01 a 06), que o 607 declara em cada linha. Indique-o na configuração fiscal da empresa e gere o arquivo novamente."
+  },
+  "compliance.report_607_record_incomplete": {
+    "es": "{{count}} comprobante(s) no cumplen lo que la herramienta de la DGII valida en cada línea del 607 (entre paréntesis, los campos del formato afectados: 1 identificación del comprador, obligatoria salvo en notas sobre facturas de consumo menores de RD$250,000; 4 comprobante modificado de una nota; 8 monto facturado menor que el ITBIS; 17 forma de pago): {{documents}}. Corrígelos y vuelve a generar el formato.",
+    "en": "{{count}} document(s) fail what the DGII's tool checks on every 607 line (in brackets, the fields of the format concerned: 1 the buyer's identification, required except on notes against consumer invoices under RD$250,000; 4 the document a note modifies; 8 billed amount below the ITBIS; 17 payment form): {{documents}}. Correct them and generate the file again.",
+    "pt": "{{count}} comprovante(s) não cumprem o que a ferramenta da DGII valida em cada linha do 607 (entre parênteses, os campos do formato afetados: 1 identificação do comprador, obrigatória exceto em notas sobre faturas de consumo menores de RD$250,000; 4 comprovante modificado de uma nota; 8 valor faturado menor que o ITBIS; 17 forma de pagamento): {{documents}}. Corrija-os e gere o arquivo novamente."
+  },
+  "compliance.report_608_annulment_type_missing": {
+    "es": "{{count}} comprobante(s) anulado(s) no tienen el tipo de anulación de la DGII (01 a 10) y su motivo no nombra uno: {{documents}}. Elige el tipo en la opción «Tipo de anulación» del 608 y vuelve a generarlo.",
+    "en": "{{count}} annulled document(s) have no DGII annulment type (01 to 10) and their reason names none: {{documents}}. Choose the type in the 608's «Annulment type» option and generate it again.",
+    "pt": "{{count}} comprovante(s) anulado(s) não têm o tipo de anulação da DGII (01 a 10) e o motivo não indica nenhum: {{documents}}. Escolha o tipo na opção «Tipo de anulação» do 608 e gere-o novamente."
   },
   "compliance.report_609_payment_incomplete": {
     "es": "{{count}} pago(s) al exterior no tienen los datos que el 609 exige en cada línea (entre paréntesis, los campos del formato que faltan: 1 nombre, 2 tipo de beneficiario, 3 identificación tributaria, 4 país, 6 detalle del servicio, 7 parte relacionada, 8 número de documento, 10 monto): {{bills}}. Complétalos en el proveedor o en la factura y vuelve a generar el formato.",
