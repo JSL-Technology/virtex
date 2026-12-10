@@ -317,6 +317,9 @@
     },
     "@nestjs-modules/mailer": {
       "glob": "^13.0.7"
+    },
+    "exceljs": {
+      "unzipper": "^0.12.5"
     }
   }
 }

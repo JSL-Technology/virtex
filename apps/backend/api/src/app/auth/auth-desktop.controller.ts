@@ -12,6 +12,7 @@ import { UserResponseDto } from './dto/user-response.dto';
 import { DesktopAuthStartDto, DesktopAuthApproveDto, DesktopAuthExchangeDto } from './dto/desktop-auth.dto';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
+import { InModule } from '../shared/product-scope/product-scope';
 
 /**
  * Browser-handoff sign-in for the desktop (Electron) shell. See `DesktopAuthService` for the model
@@ -22,6 +23,7 @@ import { AuthenticatedOnly } from '../security/decorators/authenticated-only.dec
  * single point where a user is bound to a handoff.
  */
 @ApiTags('Auth')
+@InModule('identidad')
 @AllowInactiveSubscription()
 @Controller('auth/desktop')
 @AuthenticatedOnly(
