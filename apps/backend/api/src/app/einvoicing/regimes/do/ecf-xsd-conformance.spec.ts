@@ -251,4 +251,61 @@ describe('e-CF ↔ DGII XSD conformance', () => {
       expect(() => builder.build(base({ comprador: undefined }))).toThrow(EcfBuildError);
     });
   });
+
+  describe('resumen de factura de consumo (RFCE)', () => {
+    const consumo = (overrides: Partial<EcfBuildContext> = {}) =>
+      base({ tipoECF: '32', eNCF: 'E320000000001', comprador: undefined, fechaVencimientoSecuencia: undefined, ...overrides });
+
+    const summaries: Array<[string, EcfBuildContext]> = [
+      ['rfce consumidor anónimo', consumo()],
+      ['rfce con comprador', consumo({ comprador: base().comprador })],
+      [
+        'rfce tasas mixtas e ISC',
+        consumo({
+          formasPago: [{ forma: '01', monto: 1666 }],
+          items: [
+            { nombre: 'Bien 18 %', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1000, itbisTasa: 0.18,
+              impuestosAdicionales: [{ tipo: '006', tasa: 632.58, monto: 50 }] },
+            { nombre: 'Bien 16 %', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 300, itbisTasa: 0.16 },
+            { nombre: 'Exento', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 100, itbisTasa: 0, exento: true },
+          ],
+        }),
+      ],
+    ];
+
+    it.each(summaries)('%s validates against RFCE 32 v.1.0.xsd', async (label, ctx) => {
+      const xml = builder.buildRfce(ctx, 'AbC1+/');
+      expect(await schema.validateUnsigned(xml, 'RFCE 32 v.1.0.xsd', 'RFCE')).toEqual([]);
+      if (dumpDir) {
+        mkdirSync(dumpDir, { recursive: true });
+        writeFileSync(
+          join(dumpDir, `${label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.xml`),
+          xml.replace('</RFCE>', '<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></RFCE>'),
+        );
+      }
+    });
+
+    it('quotes the same totals as the full e-CF', () => {
+      const ctx = summaries[2][1];
+      const full = builder.build(ctx);
+      const summary = builder.buildRfce(ctx, 'AbC1+/');
+      const tag = (xml: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1];
+      for (const name of ['MontoGravadoTotal', 'MontoGravadoI1', 'MontoGravadoI2', 'MontoExento', 'TotalITBIS', 'TotalITBIS1',
+        'TotalITBIS2', 'MontoImpuestoAdicional', 'MontoTotal']) {
+        expect([name, tag(summary, name)]).toEqual([name, tag(full, name)]);
+      }
+      expect(tag(summary, 'CodigoSeguridadeCF')).toBe('AbC1+/');
+      expect(summary).not.toContain('DetallesItems');
+    });
+
+    it('is only for an E32 under RD$250,000', () => {
+      expect(() => builder.buildRfce(base(), 'AbC1+/')).toThrow(EcfBuildError);
+      const big = consumo({ items: [{ nombre: 'Equipo', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 250_000, itbisTasa: 0 }],
+        formasPago: [{ forma: '01', monto: 250_000 }] });
+      expect(() => builder.buildRfce(big, 'AbC1+/')).toThrow(EcfBuildError);
+      expect(EcfXmlBuilderService.isConsumoSummary('32', 249_999.99)).toBe(true);
+      expect(EcfXmlBuilderService.isConsumoSummary('32', 250_000)).toBe(false);
+      expect(EcfXmlBuilderService.isConsumoSummary('31', 100)).toBe(false);
+    });
+  });
 });

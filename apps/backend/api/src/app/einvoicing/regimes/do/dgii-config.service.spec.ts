@@ -64,7 +64,7 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
       const svc = service({ NODE_ENV: 'production', ...urls }, saved);
       const endpoints = await svc.endpointsFor('prod');
 
-      expect(endpoints.reception).toBe('https://ecf.dgii.gov.do/ecf/recepcion/api/FacturasElectronicas');
+      expect(endpoints.reception).toBe('https://ecf.dgii.gov.do/ecf/recepcion/api/facturaselectronicas');
       expect(endpoints.seed.startsWith('https://ecf.dgii.gov.do/ecf/')).toBe(true);
     });
 
@@ -76,7 +76,7 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
       const pinned = await allowed.endpointsFor('prod');
       expect(pinned.reception).toBe(urls.EINVOICE_DO_RECEPTION_URL);
       // `baseUrl` pins the rest at once, which is what differs between the DGII's own environments.
-      expect(pinned.seed).toBe('https://ecf.example.test/pinned/autenticacion/api/Autenticacion/Semilla');
+      expect(pinned.seed).toBe('https://ecf.example.test/pinned/autenticacion/api/autenticacion/semilla');
 
       const development = service({ NODE_ENV: 'development', ...urls }, saved);
       expect((await development.endpointsFor('prod')).reception).toBe(urls.EINVOICE_DO_RECEPTION_URL);
@@ -110,5 +110,24 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
     expect(prod.reception).not.toBe(cert.reception);
     expect(prod.reception.startsWith('https://ecf.dgii.gov.do/ecf/')).toBe(true);
     expect(cert.reception.startsWith('https://ecf.dgii.gov.do/certecf/')).toBe(true);
+  });
+
+  it('puts the consumo services on their own host, at the paths of the DGII service description', async () => {
+    const svc = service({ NODE_ENV: 'production' }, saved);
+    const prod = await svc.endpointsFor('prod');
+    expect(prod).toMatchObject({
+      seed: 'https://ecf.dgii.gov.do/ecf/autenticacion/api/autenticacion/semilla',
+      validateSeed: 'https://ecf.dgii.gov.do/ecf/autenticacion/api/autenticacion/validarsemilla',
+      reception: 'https://ecf.dgii.gov.do/ecf/recepcion/api/facturaselectronicas',
+      receptionConsumo: 'https://fc.dgii.gov.do/ecf/recepcionfc/api/recepcion/ecf',
+      consumoSummaryStatus: 'https://fc.dgii.gov.do/ecf/consultarfce/api/Consultas/Consulta',
+      status: 'https://ecf.dgii.gov.do/ecf/consultaresultado/api/consultas/estado',
+      trackIds: 'https://ecf.dgii.gov.do/ecf/consultatrackids/api/trackids/consulta',
+      commercialApproval: 'https://ecf.dgii.gov.do/ecf/aprobacioncomercial/api/aprobacioncomercial',
+      voidRange: 'https://ecf.dgii.gov.do/ecf/anulacionrangos/api/operaciones/anularrango',
+      timbre: 'https://ecf.dgii.gov.do/ecf/consultatimbre',
+      timbreConsumo: 'https://fc.dgii.gov.do/ecf/consultatimbrefc',
+    });
+    expect((await svc.endpointsFor('cert')).receptionConsumo).toBe('https://fc.dgii.gov.do/certecf/recepcionfc/api/recepcion/ecf');
   });
 });

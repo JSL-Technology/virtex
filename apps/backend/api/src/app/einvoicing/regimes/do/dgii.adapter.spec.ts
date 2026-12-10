@@ -93,6 +93,7 @@ describe('the DGII regime, as an adapter', () => {
     token?: jest.Mock;
     validate?: jest.Mock;
     schema?: jest.Mock;
+    montoTotal?: jest.Mock;
     certificate?: Partial<SigningCertificate> | null;
     attempt?: number;
   } = {}) {
@@ -104,7 +105,10 @@ describe('the DGII regime, as an adapter', () => {
       assertValidUnsigned: options.schema ?? jest.fn(async () => calls.push('schema')),
     };
     const builder = {
-      montoTotal: jest.fn(() => 1180),
+      montoTotal: options.montoTotal ?? jest.fn(() => 1180),
+      buildRfce: jest.fn((_ctx: unknown, code: string) =>
+        `<RFCE><Encabezado><Totales><MontoTotal>1180.00</MontoTotal></Totales><CodigoSeguridadeCF>${code}</CodigoSeguridadeCF></Encabezado></RFCE>`,
+      ),
       build: jest.fn(() => {
         calls.push('build');
         return UNSIGNED_XML;
@@ -114,7 +118,7 @@ describe('the DGII regime, as an adapter', () => {
       // Echoes what it was given, as a signature does: the sealed document is the built one.
       sign: jest.fn((xml: string) => {
         calls.push('sign');
-        return xml.replace('</ECF>', '<Signature/></ECF>');
+        return xml.replace(/<\/(ECF|RFCE)>$/, '<Signature/></$1>');
       }),
       securityCode: jest.fn(() => 'A1B2C3'),
     };
@@ -122,6 +126,8 @@ describe('the DGII regime, as an adapter', () => {
       sendEcf: options.send ?? jest.fn(async () => ({ trackId: 'trk-1', estado: 'Aceptado', mensajes: [], raw: {} })),
       queryTrackIds: options.trackIds ?? jest.fn(async () => []),
       queryStatus: options.status ?? jest.fn(async () => ({ estado: 'EnProceso', mensajes: [], raw: {} })),
+      sendConsumoSummary: jest.fn(async () => ({ estado: 'Aceptado', mensajes: [], raw: { codigo: 1 } })),
+      queryConsumoSummary: jest.fn(async () => ({ estado: 'Aceptado Condicional', mensajes: ['obs'], raw: {} })),
     };
     const adapter = new DgiiRegimeAdapter(
       { load: jest.fn(() => ({ privateKeyPem: '', certificatePem: '' })) } as never,
@@ -130,7 +136,7 @@ describe('the DGII regime, as an adapter', () => {
       validator as never,
       { getToken: options.token ?? jest.fn(async () => 'token') } as never,
       transport as never,
-      { endpointsFor: jest.fn(async () => ({ timbre: 'https://ecf.dgii.gov.do/certecf/consultatimbre', timbreConsumo: 'https://ecf.dgii.gov.do/certecf/consultatimbrefc' })) } as never,
+      { endpointsFor: jest.fn(async () => ({ timbre: 'https://ecf.dgii.gov.do/certecf/consultatimbre', timbreConsumo: 'https://fc.dgii.gov.do/certecf/consultatimbrefc' })) } as never,
       // What the DGII receives ABOUT documents; none of these cases declares one.
       {} as never,
       schema as never,
@@ -295,20 +301,76 @@ describe('the DGII regime, as an adapter', () => {
     });
   });
 
-  it('routes a consumer comprobante to the consumer timbre, as the DGII separates them', async () => {
-    const { adapter, context } = build();
-    const consumer = { ...context, invoice: invoice({ fiscalNumber: 'E320000000001', fiscalDocumentType: 'E32' }) };
+  describe('factura de consumo (E32)', () => {
+    const E32_SIGNED = (total: string) =>
+      SIGNED_XML.replace('<TipoeCF>31</TipoeCF>', '<TipoeCF>32</TipoeCF>')
+        .replace('E310000000007', 'E320000000001')
+        .replace('<MontoTotal>1180.00</MontoTotal>', `<MontoTotal>${total}</MontoTotal>`);
+    const consumer = (context: FiscalRegimeContext) => ({
+      ...context,
+      invoice: invoice({ fiscalNumber: 'E320000000001', fiscalDocumentType: 'E32' }),
+    });
 
-    const sealed = await adapter.seal(
-      {
-        payload: UNSIGNED_XML.replace('<TipoeCF>31</TipoeCF>', '<TipoeCF>32</TipoeCF>'),
-        contentType: 'application/xml',
-        documentKey: null,
-      },
-      { privateKeyPem: '', certificatePem: '' },
-      consumer,
-    );
+    it('below RD$250,000: the QR is ConsultaTimbreFC on the consumo host, with its four parameters', async () => {
+      const { adapter, context } = build();
+      const sealed = await adapter.seal(
+        { payload: E32_SIGNED('1180.00').replace('<Signature/>', ''), contentType: 'application/xml', documentKey: null },
+        { privateKeyPem: '', certificatePem: '' },
+        consumer(context),
+      );
+      expect(sealed.verificationUrl).toBe(
+        'https://fc.dgii.gov.do/certecf/consultatimbrefc?RncEmisor=131246753&ENCF=E320000000001&MontoTotal=1180.00&CodigoSeguridad=A1B2C3',
+      );
+    });
 
-    expect(sealed.verificationUrl).toContain('consultatimbrefc?');
+    it('at RD$250,000 or more: the ordinary QR, and the full e-CF to reception', async () => {
+      const { adapter, context, transport } = build();
+      const sealed = await adapter.seal(
+        { payload: E32_SIGNED('250000.00').replace('<Signature/>', ''), contentType: 'application/xml', documentKey: null },
+        { privateKeyPem: '', certificatePem: '' },
+        consumer(context),
+      );
+      expect(sealed.verificationUrl).toContain('https://ecf.dgii.gov.do/certecf/consultatimbre?');
+      expect(sealed.verificationUrl).toContain('FechaFirma=');
+
+      await adapter.transmit({ payload: E32_SIGNED('250000.00'), contentType: 'application/xml', documentKey: 'A1B2C3' }, consumer(context));
+      expect(transport.sendEcf).toHaveBeenCalledWith('org-1', 'token', expect.any(String), '131246753', 'E320000000001');
+      expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
+    });
+
+    it('below RD$250,000: the signed summary goes to the consumo service, and its answer is the verdict', async () => {
+      const { adapter, context, transport, builder, schema, signer } = build();
+      const result = await adapter.transmit(
+        { payload: E32_SIGNED('1180.00'), contentType: 'application/xml', documentKey: 'A1B2C3' },
+        consumer(context),
+      );
+
+      expect(builder.buildRfce).toHaveBeenCalledWith(expect.anything(), 'A1B2C3');
+      expect(schema.assertValidUnsigned).toHaveBeenCalledWith(expect.stringContaining('<RFCE>'), 'RFCE 32 v.1.0.xsd', 'RFCE');
+      expect(signer.sign).toHaveBeenCalledWith(expect.stringContaining('<RFCE>'), expect.anything(), 'RFCE');
+      expect(transport.sendConsumoSummary).toHaveBeenCalledWith(
+        'org-1', 'token', expect.stringContaining('<Signature/></RFCE>'), '131246753', 'E320000000001',
+      );
+      expect(transport.sendEcf).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ status: 'ACCEPTED', trackingId: null });
+    });
+
+    it('refuses to send a summary whose total disagrees with the signed e-CF', async () => {
+      const { adapter, context, transport } = build();
+      await expect(
+        adapter.transmit({ payload: E32_SIGNED('1179.99'), contentType: 'application/xml', documentKey: 'A1B2C3' }, consumer(context)),
+      ).rejects.toMatchObject({ issues: [expect.objectContaining({ messageKey: 'einvoicing.do.summary_disagrees_with_document' })] });
+      expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
+    });
+
+    it('asks consultarfce, by the código de seguridad, for the verdict on a summary', async () => {
+      const { adapter, context, transport } = build();
+      await expect(adapter.checkStatus('A1B2C3', consumer(context))).resolves.toMatchObject({
+        status: 'ACCEPTED_WITH_OBSERVATIONS',
+        messages: ['obs'],
+      });
+      expect(transport.queryConsumoSummary).toHaveBeenCalledWith('org-1', 'token', '131246753', 'E320000000001', 'A1B2C3');
+      expect(transport.queryStatus).not.toHaveBeenCalled();
+    });
   });
 });

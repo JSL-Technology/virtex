@@ -15,9 +15,12 @@ import { join } from 'node:path';
  *
  * - `e-CF 31 v.1.0.xsd` names a type `" IndicadorServicioTodoIncluidoType"`, with a leading space;
  * - `ACECF v.1.0.xsd` uses a non-capturing group `(?:20|20)`, which XSD regular expressions do
- *   not have.
+ *   not have;
+ * - `RFCE 32 v.1.0.xsd` uses the same construct four times: `((?:19|20)\d{2})` in its date and
+ *   `(?:.[0-9]{2})?` in three amount types. The group is made a plain one; what it matches is
+ *   unchanged (the unescaped `.` included, as published).
  *
- * Both are corrected here, in memory and only there, so the file on disk stays byte-identical to
+ * All are corrected here, in memory and only there, so the file on disk stays byte-identical to
  * the DGII's. Each correction asserts that the defect it fixes is present or already fixed, so a
  * new release of the schema cannot be silently rewritten by an old patch.
  */
@@ -55,6 +58,10 @@ const PATCHES: Partial<Record<DgiiSchemaName, ReadonlyArray<readonly [defect: st
     ['name=" IndicadorServicioTodoIncluidoType"', 'name="IndicadorServicioTodoIncluidoType"'],
   ],
   'ACECF v.1.0.xsd': [['((?:20|20)\\d{2})', '(20\\d{2})']],
+  'RFCE 32 v.1.0.xsd': [
+    ['((?:19|20)\\d{2})', '((19|20)\\d{2})'],
+    ['(?:.[0-9]{2})?', '(.[0-9]{2})?'],
+  ],
 };
 
 const cache = new Map<DgiiSchemaName, string>();

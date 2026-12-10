@@ -206,6 +206,17 @@ async function main(): Promise<void> {
     const code = signer.securityCode(signed);
     check('el código de seguridad son seis caracteres', code.length === 6, code);
 
+    // ── Factura de consumo below RD$250,000: the full E32 is kept, its summary is sent ──────
+    const consumo = { ...baseContext(), tipoECF: '32', eNCF: 'E320000000001', comprador: undefined, fechaVencimientoSecuencia: undefined };
+    const signedConsumo = signer.sign(builder.build(consumo), loaded, 'ECF');
+    const rfce = builder.buildRfce(consumo, signer.securityCode(signedConsumo));
+    const signedRfce = signer.sign(rfce, loaded, 'RFCE');
+    const rfceViolations = await schema.validate(signedRfce, 'RFCE 32 v.1.0.xsd');
+    check('el RFCE de una E32 firmada valida, firmado, contra RFCE 32 v.1.0.xsd', rfceViolations.length === 0,
+      rfceViolations.map((v) => v.message).join(' | '));
+    check('el RFCE lleva el código de seguridad de la E32 completa',
+      rfce.includes(`<CodigoSeguridadeCF>${signer.securityCode(signedConsumo)}</CodigoSeguridadeCF>`));
+
     // ── The rest of the cycle: the two messages that are not comprobantes ─────
     //
     // Both had transport code and endpoints and nothing else — no builder, no signature, no route —
@@ -278,7 +289,7 @@ async function main(): Promise<void> {
     failures.length
       ? `\nFAILURES:\n${failures.map((f) => `  - ${f}`).join('\n')}`
       : '\nEL e-CF 31 SE CONSTRUYE, VALIDA CONTRA EL XSD OFICIAL DE LA DGII Y SE FIRMA. ' +
-          'ACECF y ANECF también validan firmados. (Los diez tipos: ecf-xsd-conformance.spec.ts. Sin cubrir aquí: RFCE, transmisión.)',
+          'ACECF y ANECF también validan firmados. (Los diez tipos: ecf-xsd-conformance.spec.ts. RFCE incluido. Sin cubrir aquí: la transmisión real.)',
   );
   process.exit(failures.length ? 1 : 0);
 }

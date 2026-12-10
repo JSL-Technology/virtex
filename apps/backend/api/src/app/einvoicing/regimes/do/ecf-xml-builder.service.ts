@@ -211,6 +211,13 @@ const ITBIS_PERCENT: Record<1 | 2 | 3, number> = { 1: 18, 2: 16, 3: 0 };
 const PROPINA_LEGAL = '001';
 
 /**
+ * An E32 below this total, in pesos, is declared to the DGII as a summary (RFCE) through the
+ * consumo reception service; at or above it, in full through ordinary reception
+ * (*Descripción Técnica Servicios DGII*, «Recepción de resumen factura de consumo electrónica»).
+ */
+export const RFCE_THRESHOLD_DOP = 250_000;
+
+/**
  * The indicator a document type imposes on every line, where it imposes one (*Formato e-CF* notes
  * 50 and 51): gastos menores, regímenes especiales and pagos al exterior are exempt by definition,
  * and an export is zero-rated.
@@ -278,6 +285,52 @@ export class EcfXmlBuilderService {
 
     const ordered = this.layOut(ecf, 'ECF', layout, tipo);
     return xmlbuilder.create({ ECF: ordered }, { encoding: 'UTF-8' }).end({ pretty: false });
+  }
+
+  /**
+   * Resumen de Factura de Consumo Electrónica (RFCE), for an E32 below {@link RFCE_THRESHOLD_DOP}.
+   *
+   * The summary is a projection of the same E32 `build` produces: the same values, computed by the
+   * same code, keeping only what `RFCE 32 v.1.0.xsd` has a place for, in its order. The
+   * `CodigoSeguridadeCF` ties it to the full e-CF: the security code of that e-CF once signed,
+   * which the taxpayer keeps and must be able to produce (*Descripción Técnica Servicios DGII*).
+   */
+  buildRfce(ctx: EcfBuildContext, codigoSeguridad: string): string {
+    const tipo = this.tipoOf(ctx);
+    if (tipo !== '32') {
+      throw new EcfBuildError('TipoeCF', 'einvoicing.do.summary_only_for_consumo_invoice', { type: tipo });
+    }
+    if (!/^.{6}$/.test(codigoSeguridad)) {
+      throw new EcfBuildError('CodigoSeguridadeCF', 'einvoicing.do.required_element_missing', { type: tipo, path: 'RFCE/Encabezado' });
+    }
+    const ecfLayout = schemaLayout(ecfSchemaName(tipo));
+    const layout = schemaLayout('RFCE 32 v.1.0.xsd');
+    const lines = this.priceLines(ctx, tipo);
+    const totals = this.totals(ctx, lines);
+    if (totals.montoTotal >= RFCE_THRESHOLD_DOP) {
+      throw new EcfBuildError('MontoTotal', 'einvoicing.do.consumo_invoice_too_large_for_summary', {
+        total: totals.montoTotal,
+        threshold: RFCE_THRESHOLD_DOP,
+      });
+    }
+
+    const at = (path: string, node: Record<string, unknown>) => this.prune(node, `RFCE/Encabezado/${path}`, layout);
+    const encabezado: Record<string, unknown> = {
+      Version: EcfXmlBuilderService.VERSION,
+      IdDoc: at('IdDoc', this.buildIdDoc(ctx, tipo, ecfLayout, totals)),
+      Emisor: at('Emisor', this.buildEmisor(ctx)),
+      // Required by the summary's schema even when the buyer is anonymous; all its children are not.
+      Comprador: at('Comprador', this.buildComprador(ctx, ecfLayout) ?? {}),
+      Totales: at('Totales', this.buildTotales(ctx, ecfLayout, totals)),
+      CodigoSeguridadeCF: codigoSeguridad,
+    };
+    const ordered = this.layOut({ Encabezado: encabezado }, 'RFCE', layout, tipo);
+    return xmlbuilder.create({ RFCE: ordered }, { encoding: 'UTF-8' }).end({ pretty: false });
+  }
+
+  /** True when an E32 of this total is declared through the summary service rather than reception. */
+  static isConsumoSummary(tipoECF: string, montoTotalDop: number): boolean {
+    return tipoECF === '32' && montoTotalDop < RFCE_THRESHOLD_DOP;
   }
 
   /**
@@ -760,6 +813,19 @@ export class EcfXmlBuilderService {
   }
 
   // ── Layout ─────────────────────────────────────────────────────────────────
+
+  /** Keep only the children the schema has at `path`, recursively: a projection, never a refusal. */
+  private prune(node: Record<string, unknown>, path: string, layout: SchemaLayout): Record<string, unknown> {
+    const kept: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(node)) {
+      if (!this.allows(layout, path, key)) continue;
+      const childPath = `${path}/${key}`;
+      const project = (entry: unknown) =>
+        entry !== null && typeof entry === 'object' ? this.prune(entry as Record<string, unknown>, childPath, layout) : entry;
+      kept[key] = Array.isArray(value) ? value.map(project) : project(value);
+    }
+    return kept;
+  }
 
   private allows(layout: SchemaLayout, path: string, name: string): boolean {
     return (layout.get(path) ?? []).some((child) => child.name === name);
