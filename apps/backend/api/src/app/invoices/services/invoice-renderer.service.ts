@@ -215,7 +215,11 @@ export class InvoiceRendererService implements OnModuleDestroy {
   /** The same document as HTML — used by the PDF path and served directly for on-screen printing. */
   async renderHtml(context: InvoiceRenderContext): Promise<string> {
     const template = this.compiledTemplate();
-    const { invoice, organization, submission } = context;
+    const { invoice, organization } = context;
+    // The e-CF that replaced a pre-printed document went to the authority only (Decreto 587-24,
+    // art. 41): the buyer's document is still the paper one, and its print shows none of the
+    // replacement's verification, number or signature.
+    const submission = context.submission?.replacesFiscalNumber ? null : context.submission;
     const house = normaliseRegionalFormat(context.regionalFormat);
 
     const [qrDataUri, logoDataUri] = await Promise.all([

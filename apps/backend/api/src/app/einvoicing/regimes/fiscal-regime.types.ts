@@ -119,6 +119,14 @@ export interface FiscalRegimeContext {
    * in cash and partly by card. Absent, the invoice's single payment method settles its total.
    */
   settlement?: ReadonlyArray<{ method: PaymentMethod; amount: number }>;
+  /**
+   * The pre-printed document this electronic one replaces, issued while a declared contingency
+   * kept the company from issuing electronically (DO: Decreto 587-24, art. 41). The invoice in the
+   * context then carries the REPLACING document's number and type; this names the one it replaces,
+   * the date it was issued on, and the market's reference code for a replacement. A replacement is
+   * sent to the authority only, never to the buyer.
+   */
+  replaces?: { fiscalNumber: string; issuedOn: string; referenceCode: string };
 }
 
 /**

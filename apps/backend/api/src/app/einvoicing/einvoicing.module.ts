@@ -43,6 +43,9 @@ import { FiscalSubmission } from './entities/fiscal-submission.entity';
 import { TransmissionConfigService } from './services/transmission-config.service';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconciler';
+import { FiscalContingency } from './entities/fiscal-contingency.entity';
+import { FiscalContingencyService } from './services/fiscal-contingency.service';
+import { FiscalContingencyController } from './fiscal-contingency.controller';
 
 /**
  * Electronic invoicing, for every market whose authority has a regime: the certificate vault, the
@@ -72,11 +75,12 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
       FiscalRegimeSettings,
       FiscalSubmission,
       ReceivedFiscalDocument,
+      FiscalContingency,
     ]),
   ],
   // FiscalRegimeSettingsController lives in EinvoicingAdminModule: it needs AuthModule (step-up),
   // and AuthModule reaches this module, so importing it here would close a cycle.
-  controllers: [EinvoicingController, DgiiReceptorController, ReceivedFiscalDocumentsController],
+  controllers: [EinvoicingController, DgiiReceptorController, ReceivedFiscalDocumentsController, FiscalContingencyController],
   providers: [
     CertificateVaultService,
     EcfSignerService,
@@ -115,6 +119,7 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
     TransmissionConfigService,
     FiscalSubmissionService,
     FiscalSubmissionReconciler,
+    FiscalContingencyService,
   ],
   exports: [
     SigningReadinessService,
@@ -129,6 +134,7 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
     TransmissionConfigService,
     FiscalSubmissionService,
     FiscalRegimeSettingsService,
+    FiscalContingencyService,
   ],
 })
 export class EinvoicingModule {}

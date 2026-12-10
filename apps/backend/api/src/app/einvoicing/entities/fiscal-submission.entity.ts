@@ -1,5 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { Invoice } from '../../invoices/entities/invoice.entity';
+import { FiscalContingency } from './fiscal-contingency.entity';
 
 /**
  * Where one electronic document stands with its authority, in every market that has one — the
@@ -41,6 +42,15 @@ export enum FiscalSubmissionStatus {
 @Index('IDX_fiscal_submissions_due', ['organizationId', 'status', 'nextAttemptAt'])
 @Index('IDX_fiscal_submissions_contingency', ['organizationId', 'contingencySince'], { where: '"contingency_since" IS NOT NULL' })
 @Check('CHK_fiscal_submissions_attempts', `"attempts" >= 0`)
+@Check(
+  'CHK_fiscal_submissions_replacement',
+  `("replaces_fiscal_number" IS NULL AND "replaces_issued_on" IS NULL AND "contingency_id" IS NULL) OR ("replaces_fiscal_number" IS NOT NULL AND "replaces_issued_on" IS NOT NULL AND "contingency_id" IS NOT NULL)`,
+)
+@Index('UQ_fiscal_submissions_replaces', ['organizationId', 'replacesFiscalNumber'], {
+  unique: true,
+  where: '"replaces_fiscal_number" IS NOT NULL',
+})
+@Index('IDX_fiscal_submissions_contingency_id', ['contingencyId'], { where: '"contingency_id" IS NOT NULL' })
 export class FiscalSubmission {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -144,6 +154,30 @@ export class FiscalSubmission {
    */
   @Column({ name: 'contingency_since', type: 'timestamptz', nullable: true })
   contingencySince?: Date | null;
+
+  /**
+   * The pre-printed document this electronic one replaces, issued during a declared contingency
+   * (Decreto 587-24, art. 41). Set, the submission's own `fiscalNumber` and `documentType` are the
+   * replacing e-CF's, not the invoice's: the invoice keeps the paper number its buyer holds, and the
+   * replacement goes to the authority only.
+   */
+  @Column({ name: 'replaces_fiscal_number', type: 'varchar', length: 64, nullable: true })
+  replacesFiscalNumber?: string | null;
+
+  /** The date the replaced document was issued on (`FechaNCFModificado`). */
+  @Column({ name: 'replaces_issued_on', type: 'date', nullable: true })
+  replacesIssuedOn?: string | null;
+
+  @Column({ name: 'contingency_id', type: 'uuid', nullable: true })
+  contingencyId?: string | null;
+
+  @ManyToOne(() => FiscalContingency, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'contingency_id', foreignKeyConstraintName: 'FK_fiscal_submissions_contingency' })
+  contingency?: FiscalContingency;
+
+  /** The expiry of the range the submission's own number was drawn from, where it is not the invoice's. */
+  @Column({ name: 'sequence_expires_on', type: 'date', nullable: true })
+  sequenceExpiresOn?: string | null;
 
   @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
   sentAt?: Date | null;

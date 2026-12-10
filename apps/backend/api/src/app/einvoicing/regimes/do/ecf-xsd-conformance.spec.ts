@@ -93,6 +93,22 @@ describe('e-CF ↔ DGII XSD conformance', () => {
     ],
     ['32 consumidor anónimo', base({ tipoECF: '32', eNCF: 'E320000000001', comprador: undefined, fechaVencimientoSecuencia: undefined })],
     ['32 con comprador', base({ tipoECF: '32', eNCF: 'E320000000002' })],
+    // Decreto 587-24 art. 41: the e-CF that replaces a serie B issued under a declared contingency
+    // cites it with CodigoModificacion 4 (Informe Técnico e-CF, §19.2.3).
+    [
+      '31 reemplazo de un B01 emitido en contingencia',
+      base({ modifica: { eNCFModificado: 'B0100000123', fechaEmisionModificado: '01-10-2026', codigoModificacion: '4' } }),
+    ],
+    [
+      '32 reemplazo de un B02 emitido en contingencia',
+      base({
+        tipoECF: '32',
+        eNCF: 'E320000000003',
+        comprador: undefined,
+        fechaVencimientoSecuencia: undefined,
+        modifica: { eNCFModificado: 'B0200000077', fechaEmisionModificado: '01-10-2026', codigoModificacion: '4' },
+      }),
+    ],
     ['33 nota de débito', base({ tipoECF: '33', eNCF: 'E330000000001', modifica })],
     [
       '34 nota de crédito',

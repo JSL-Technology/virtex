@@ -78,9 +78,14 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     const receipt = documents.numbering.tillReceiptType;
     const electronicReceipt = documents.numbering.electronicTillReceiptType;
     if (receipt || electronicReceipt) {
-      this.assignTillReceiptNumber = async (context) =>
-        (electronicReceipt ? await this.drawTillReceipt(electronicReceipt, context) : null) ??
-        (receipt ? await this.drawTillReceipt(receipt, context) : null);
+      this.assignTillReceiptNumber = async (context) => {
+        const order = context.preferTraditional ? [receipt, electronicReceipt] : [electronicReceipt, receipt];
+        for (const type of order) {
+          const drawn = type ? await this.drawTillReceipt(type, context) : null;
+          if (drawn) return drawn;
+        }
+        return null;
+      };
     }
   }
 

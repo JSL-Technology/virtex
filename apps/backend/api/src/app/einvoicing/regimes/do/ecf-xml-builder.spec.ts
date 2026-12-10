@@ -251,6 +251,35 @@ describe('e-CF XML builder', () => {
       expect(issues.map((i) => i.field)).toContain('TablaFormasPago');
     });
 
+    describe('the e-CF that replaces a serie B issued in contingency (Decreto 587-24, art. 41)', () => {
+      const replacing = (eNCFModificado: string, codigoModificacion = '4', fechaEmisionModificado = '01-10-2026') =>
+        context({ modifica: { eNCFModificado, fechaEmisionModificado, codigoModificacion } });
+
+      it('passes an E31 citing the B01 it replaces with code 4', () => {
+        expect(validator.validate(replacing('B0100000123'), 1180, DO_ITBIS_2026)).toEqual([]);
+      });
+
+      it('refuses one that cites a paper type other than its equivalent, or an e-CF', () => {
+        for (const cited of ['B0200000123', 'E310000000009']) {
+          expect(validator.validate(replacing(cited), 1180, DO_ITBIS_2026).map((i) => i.messageKey)).toContain(
+            'einvoicing.do.replacement_must_cite_equivalent_paper_ncf',
+          );
+        }
+      });
+
+      it('refuses one without the date the paper NCF was issued on', () => {
+        expect(validator.validate(replacing('B0100000123', '4', '2026-10-01'), 1180, DO_ITBIS_2026).map((i) => i.field)).toContain(
+          'FechaNCFModificado',
+        );
+      });
+
+      it('refuses any other reference on a document that is not a note', () => {
+        expect(validator.validate(replacing('B0100000123', '3'), 1180, DO_ITBIS_2026).map((i) => i.messageKey)).toContain(
+          'einvoicing.do.reference_on_invoice_must_be_replacement',
+        );
+      });
+    });
+
     it('rejects a type that does not match the e-NCF it was drawn from', () => {
       const issues = validator.validate(context({ tipoECF: '32' }), 1180, DO_ITBIS_2026);
       expect(issues.map((i) => i.field)).toContain('eNCF');

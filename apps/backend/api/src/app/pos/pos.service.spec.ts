@@ -53,7 +53,7 @@ describe('PosService', () => {
   type TillOrganization = { id: string; country: string | null; taxId: string | null; taxpayerKind?: string; legalName?: string };
 
   const makeService = (
-    overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization; submissions?: any; signing?: any } = {},
+    overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization; submissions?: any; signing?: any; contingencies?: any } = {},
   ) => {
     const shift = overrides.activeShift ?? null;
     const shiftsRepo: any = {
@@ -85,7 +85,12 @@ describe('PosService', () => {
     // The e-CF outbox: by default a market whose regime does not handle the till's document.
     const submissions = overrides.submissions ?? { handles: jest.fn(() => false) };
     const signing = overrides.signing ?? { assertReadyToSign: jest.fn() };
-    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, submissions, signing);
+    // No declared contingency, and none needed: the till hands its usual receipt.
+    const contingencies = overrides.contingencies ?? {
+      paperIssuing: jest.fn(async () => ({ declarationRequired: false, covered: true })),
+      assertPaperAllowed: jest.fn(async () => undefined),
+    };
+    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, submissions, signing, contingencies as never);
     return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting, submissions, signing };
   };
 
@@ -179,6 +184,48 @@ describe('PosService', () => {
       expect(numbering.forCountry).toHaveBeenCalledWith('DO');
       expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }));
       expect(sale).toMatchObject({ fiscalNumber: 'B0200000001', fiscalDocumentType: 'B02', fiscalSequence: 1, fiscalSeries: '' });
+    });
+
+    describe('under a declared contingency (Decreto 587-24, art. 40.2)', () => {
+      const paperReceipt = () =>
+        jest.fn().mockResolvedValue({ fiscalNumber: 'B0200000007', documentType: 'B02', expiresAt: '2027-12-31', sequence: 7, series: '' });
+      const organization = { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda' };
+
+      it('asks for the pre-printed receipt first while a declared contingency covers the till', async () => {
+        const assignTillReceiptNumber = paperReceipt();
+        const contingencies = {
+          paperIssuing: jest.fn(async () => ({ declarationRequired: true, covered: true })),
+          assertPaperAllowed: jest.fn(async () => undefined),
+        };
+        const { service } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) },
+          organization,
+          contingencies,
+        });
+        const sale = await sell(service);
+        expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ preferTraditional: true }));
+        expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null);
+        expect(sale).toMatchObject({ fiscalNumber: 'B0200000007', fiscalDocumentType: 'B02' });
+      });
+
+      it('refuses a pre-printed receipt of an electronic issuer that declared none, and posts nothing', async () => {
+        const refusal = new BadRequestException('einvoicing.paper_document_requires_contingency');
+        const contingencies = {
+          paperIssuing: jest.fn(async () => ({ declarationRequired: true, covered: false })),
+          assertPaperAllowed: jest.fn(async () => {
+            throw refusal;
+          }),
+        };
+        const { service, posting } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber: paperReceipt() })) },
+          organization,
+          contingencies,
+        });
+        await expect(sell(service)).rejects.toBe(refusal);
+        expect(posting.post).not.toHaveBeenCalled();
+      });
     });
 
     /** Audit 2026-12-10, C-06: a Dominican company with an e-NCF range hands out an E32. */
@@ -531,7 +578,7 @@ describe('PosService — reports and voids', () => {
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
     const submissions: any = { handles: jest.fn(() => true) };
-    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never);
+    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never);
     return { service, inventory, manager, posting };
   };
 

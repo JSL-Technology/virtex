@@ -198,7 +198,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     }
 
     const rncEmisor = (organization.taxId ?? '').replace(/\D/g, '');
-    if (EcfXmlBuilderService.isConsumoSummary(this.typeOf(context.invoice), Number(tagOf(document.payload, 'MontoTotal')))) {
+    // A consumo under RD$250,000 is declared through its summary, which has no room for a reference;
+    // the e-CF that replaces a paper B02 must cite it, so it goes to reception whole.
+    if (
+      !context.replaces &&
+      EcfXmlBuilderService.isConsumoSummary(this.typeOf(context.invoice), Number(tagOf(document.payload, 'MontoTotal')))
+    ) {
       return this.transmitConsumoSummary(document, context, organization, certificate, token, rncEmisor, eNcf);
     }
 
@@ -304,7 +309,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
   /** Whether this invoice is declared through the consumo summary service, by the builder's own total. */
   private async isConsumoSummary(context: FiscalRegimeContext): Promise<boolean> {
-    if (this.typeOf(context.invoice) !== '32') return false;
+    if (context.replaces || this.typeOf(context.invoice) !== '32') return false;
     const ctx = await this.buildContext(context, await this.organizationOf(context));
     return EcfXmlBuilderService.isConsumoSummary('32', this.builder.montoTotal(ctx));
   }
@@ -508,8 +513,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       };
     }
 
-    // Nota de crédito/débito electrónica: reference the modified comprobante.
-    if (invoice.type !== InvoiceType.INVOICE && invoice.originalInvoiceId) {
+    // A replacement cites the paper NCF it replaces, and nothing else: InformacionReferencia holds
+    // one reference, and for a replacement it is that one, with CodigoModificacion 4 (Informe
+    // Técnico e-CF, §19.2.3; Formato e-CF, InformacionReferencia). A note being replaced cites the
+    // paper note, which already cites what it modified.
+    if (context.replaces) {
+      ctx.modifica = {
+        eNCFModificado: context.replaces.fiscalNumber,
+        fechaEmisionModificado: toDgiiDate(context.replaces.issuedOn),
+        codigoModificacion: context.replaces.referenceCode,
+      };
+    } else if (invoice.type !== InvoiceType.INVOICE && invoice.originalInvoiceId) {
+      // Nota de crédito/débito electrónica: reference the modified comprobante.
       ctx.modifica = await this.reference(manager, invoice, org.country);
     }
 

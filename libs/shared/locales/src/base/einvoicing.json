@@ -189,6 +189,76 @@
     "en": "The organization has no NIT; an electronic invoice cannot be issued without one.",
     "pt": "A organização não tem NIT; a nota eletrônica não pode ser emitida sem ele."
   },
+  "einvoicing.contingency_already_ended": {
+    "es": "La salida de esta contingencia ya fue declarada.",
+    "en": "The end of this contingency has already been declared.",
+    "pt": "O término desta contingência já foi declarado."
+  },
+  "einvoicing.contingency_already_open": {
+    "es": "Ya hay una contingencia abierta. Declara su salida antes de declarar otra.",
+    "en": "A contingency is already open. Declare its end before declaring another one.",
+    "pt": "Já existe uma contingência aberta. Declare o seu término antes de declarar outra."
+  },
+  "einvoicing.contingency_branch_not_found": {
+    "es": "Alguna de las sucursales indicadas no pertenece a la empresa.",
+    "en": "One of the branches named does not belong to the company.",
+    "pt": "Alguma das filiais indicadas não pertence à empresa."
+  },
+  "einvoicing.contingency_end_before_start": {
+    "es": "La salida de la contingencia no puede ser anterior a su entrada.",
+    "en": "The contingency cannot end before it started.",
+    "pt": "O término da contingência não pode ser anterior ao seu início."
+  },
+  "einvoicing.contingency_end_in_future": {
+    "es": "La salida de la contingencia no puede ser posterior a este momento.",
+    "en": "The contingency cannot end later than now.",
+    "pt": "O término da contingência não pode ser posterior a este momento."
+  },
+  "einvoicing.contingency_not_found": {
+    "es": "No se encontró la contingencia.",
+    "en": "The contingency was not found.",
+    "pt": "A contingência não foi encontrada."
+  },
+  "einvoicing.contingency_not_in_market": {
+    "es": "El mercado de la empresa ({{country}}) no tiene un régimen de contingencia modelado.",
+    "en": "The company's market ({{country}}) has no contingency regime modelled.",
+    "pt": "O mercado da empresa ({{country}}) não tem um regime de contingência modelado."
+  },
+  "einvoicing.contingency_overlaps_previous": {
+    "es": "La contingencia empezaría antes de que terminara la anterior.",
+    "en": "The contingency would start before the previous one ended.",
+    "pt": "A contingência começaria antes do término da anterior."
+  },
+  "einvoicing.contingency_partial_needs_branches": {
+    "es": "Una contingencia parcial debe indicar las sucursales que no pueden facturar electrónicamente.",
+    "en": "A partial contingency must name the branches that cannot invoice electronically.",
+    "pt": "Uma contingência parcial deve indicar as filiais que não podem faturar eletronicamente."
+  },
+  "einvoicing.contingency_reason_required": {
+    "es": "Indica el motivo de la contingencia, tal como lo declaraste a la autoridad fiscal.",
+    "en": "State the reason for the contingency, as you declared it to the tax authority.",
+    "pt": "Informe o motivo da contingência, tal como foi declarado à autoridade fiscal."
+  },
+  "einvoicing.contingency_start_beyond_term": {
+    "es": "Una contingencia de este tipo dura como máximo {{days}} días calendario: su inicio no puede ser anterior.",
+    "en": "A contingency of this kind lasts at most {{days}} calendar days: it cannot have started earlier than that.",
+    "pt": "Uma contingência deste tipo dura no máximo {{days}} dias corridos: seu início não pode ser anterior."
+  },
+  "einvoicing.contingency_start_in_future": {
+    "es": "El inicio de la contingencia no puede ser posterior a este momento.",
+    "en": "The contingency cannot start later than now.",
+    "pt": "O início da contingência não pode ser posterior a este momento."
+  },
+  "einvoicing.contingency_term_exceeded": {
+    "es": "La contingencia superó los {{days}} días calendario que permite la norma: ya no ampara la emisión de un {{type}}. Restablece la emisión de {{electronic}} y declara su salida.",
+    "en": "The contingency has exceeded the {{days}} calendar days the rules allow: it no longer covers issuing a {{type}}. Restore issuing {{electronic}} and declare its end.",
+    "pt": "A contingência ultrapassou os {{days}} dias corridos que a norma permite: já não ampara a emissão de um {{type}}. Restabeleça a emissão de {{electronic}} e declare o seu término."
+  },
+  "einvoicing.contingency_total_names_no_branches": {
+    "es": "Una contingencia total abarca toda la empresa: no indiques sucursales.",
+    "en": "A total contingency covers the whole company: do not name branches.",
+    "pt": "Uma contingência total abrange toda a empresa: não indique filiais."
+  },
   "einvoicing.do.additional_tax_code_unknown": {
     "es": "la línea {{line}} declara el impuesto adicional «{{value}}», que no está en la Tabla I de la DGII (001–039)",
     "en": "line {{line}} declares additional tax \"{{value}}\", which is not in DGII Table I (001–039)",
@@ -454,6 +524,21 @@
     "en": "there is no active electronic receptor with that RNC",
     "pt": "não há um receptor eletrônico ativo com esse RNC"
   },
+  "einvoicing.do.reference_on_invoice_must_be_replacement": {
+    "es": "solo una nota de crédito o débito modifica otro comprobante; en cualquier otro e-CF la referencia solo puede ser el reemplazo de un NCF emitido en contingencia (código 4)",
+    "en": "only a credit or debit note modifies another document; on any other e-CF the reference can only be the replacement of an NCF issued in contingency (code 4)",
+    "pt": "só uma nota de crédito ou débito modifica outro comprovante; em qualquer outro e-CF a referência só pode ser a substituição de um NCF emitido em contingência (código 4)"
+  },
+  "einvoicing.do.replacement_must_cite_equivalent_paper_ncf": {
+    "es": "el {{type}} de reemplazo debe citar un NCF {{expected}}; cita «{{value}}»",
+    "en": "the replacing {{type}} must cite a {{expected}} NCF; it cites «{{value}}»",
+    "pt": "o {{type}} de substituição deve citar um NCF {{expected}}; cita «{{value}}»"
+  },
+  "einvoicing.do.replacement_needs_replaced_issue_date": {
+    "es": "el e-CF de reemplazo debe indicar la fecha de emisión del NCF que reemplaza (dd-MM-aaaa)",
+    "en": "the replacing e-CF must state the issue date of the NCF it replaces (dd-MM-yyyy)",
+    "pt": "o e-CF de substituição deve indicar a data de emissão do NCF que substitui (dd-MM-aaaa)"
+  },
   "einvoicing.do.required_element_missing": {
     "es": "falta un dato obligatorio del e-CF tipo {{type}} en {{path}}",
     "en": "a mandatory field of e-CF type {{type}} is missing under {{path}}",
@@ -634,6 +719,11 @@
     "en": "The organization has no country set, and without one there is no fiscal regime to configure.",
     "pt": "A organização não tem país declarado e, sem ele, não há regime fiscal a configurar."
   },
+  "einvoicing.paper_document_requires_contingency": {
+    "es": "La empresa emite comprobantes electrónicos: un {{type}} solo puede emitirse durante una contingencia declarada a la autoridad fiscal ({{authority}}) que cubra esta sucursal. Emite un {{electronic}} o registra la contingencia.",
+    "en": "The company issues electronic documents: a {{type}} may only be issued during a contingency declared to the tax authority ({{authority}}) that covers this branch. Issue a {{electronic}} or record the contingency.",
+    "pt": "A empresa emite documentos eletrônicos: um {{type}} só pode ser emitido durante uma contingência declarada à autoridade fiscal ({{authority}}) que abranja esta filial. Emita um {{electronic}} ou registre a contingência."
+  },
   "einvoicing.pe.document_series_missing_f001_example": {
     "es": "Falta la serie del comprobante (por ejemplo F001).",
     "en": "The document series is missing (F001, for example).",
@@ -718,6 +808,36 @@
     "es": "No se encontró el cliente receptor del documento.",
     "en": "The receiving customer was not found.",
     "pt": "O cliente destinatário não foi encontrado."
+  },
+  "einvoicing.replacement_already_issued": {
+    "es": "{{number}} ya tiene su e-CF de reemplazo ({{replacement}}).",
+    "en": "{{number}} already has its replacement e-CF ({{replacement}}).",
+    "pt": "{{number}} já tem o seu e-CF de substituição ({{replacement}})."
+  },
+  "einvoicing.replacement_contingency_still_open": {
+    "es": "La contingencia sigue abierta: los comprobantes se reemplazan después de declarar su salida.",
+    "en": "The contingency is still open: documents are replaced after its end is declared.",
+    "pt": "A contingência continua aberta: os comprovantes são substituídos após declarar o seu término."
+  },
+  "einvoicing.replacement_document_not_found": {
+    "es": "No se encontró el documento emitido que se quiere reemplazar.",
+    "en": "The issued document to replace was not found.",
+    "pt": "O documento emitido a substituir não foi encontrado."
+  },
+  "einvoicing.replacement_document_not_paper": {
+    "es": "{{number}} no es un comprobante no electrónico que se reemplace con un e-CF.",
+    "en": "{{number}} is not a non-electronic document that an e-CF replaces.",
+    "pt": "{{number}} não é um comprovante não eletrônico que se substitua por um e-CF."
+  },
+  "einvoicing.replacement_names_one_document": {
+    "es": "Indica un solo documento a reemplazar: una factura o una venta de caja.",
+    "en": "Name one document to replace: an invoice or a till sale.",
+    "pt": "Indique um único documento a substituir: uma fatura ou uma venda de caixa."
+  },
+  "einvoicing.replacement_outside_contingency": {
+    "es": "{{number}} no se emitió durante una contingencia declarada: no se reemplaza con un e-CF.",
+    "en": "{{number}} was not issued during a declared contingency: it is not replaced with an e-CF.",
+    "pt": "{{number}} não foi emitido durante uma contingência declarada: não é substituído por um e-CF."
   },
   "einvoicing.series_series_does_not_match_document": {
     "es": "La serie «{{series}}» no es una que {{authority}} admita para el tipo de comprobante {{type}}. Revísala contra el acto que autorizó el rango: la autoridad rechaza todo documento numerado con una serie que no corresponde a su tipo.",

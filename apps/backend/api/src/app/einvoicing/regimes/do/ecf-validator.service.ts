@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EcfBuildContext } from './ecf-xml-builder.service';
 import { roundAmount } from '../../../common/money';
 import { DGII_TERRITORIAL_CODE_SET } from './dgii-catalogues';
+import { knownMarket } from '../../../markets';
 
 export interface EcfValidationIssue {
   /** The element or rule the document fails. Always the DGII's own element name, never translated. */
@@ -49,6 +50,19 @@ export class EcfValidationError extends Error {
  * it demanded two-digit provinces the schema forbids, and an expiry date the 32 and 34 must not
  * carry).
  */
+/**
+ * The pre-printed type an e-CF of each type replaces, by its two-digit e-CF type: the Dominican
+ * market's own table read backwards (`MarketContingencyPolicy.electronicEquivalent`). «El tipo de
+ * e-CF emitido deberá corresponder al tipo equivalente del comprobante no electrónico que se
+ * reemplaza» (Informe Técnico e-CF, §19.2.3).
+ */
+const PAPER_EQUIVALENT_OF: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(knownMarket('DO')?.documents.contingency?.electronicEquivalent ?? {}).map(([paper, electronic]) => [
+    electronic.slice(1),
+    paper,
+  ]),
+);
+
 @Injectable()
 export class EcfValidatorService {
   /** Document types that must carry the buyer's RNC and legal name (*Formato e-CF*, fields 38 and 40). */
@@ -302,6 +316,29 @@ export class EcfValidatorService {
           field: 'CodigoModificacion',
           messageKey: 'einvoicing.do.modification_code_must_between',
         });
+      }
+    }
+
+    // ── Replacement of a paper NCF issued in contingency (Decreto 587-24, art. 41) ──
+    // CodigoModificacion 4 says this e-CF replaces a pre-printed NCF: it must cite one, of the type
+    // equivalent to its own (B01 by E31, B04 by E34…), with the date it was issued on. On any other
+    // document but a note, a reference can only be that.
+    const replacing = ctx.modifica?.codigoModificacion === '4';
+    if (ctx.modifica && !['33', '34'].includes(ctx.tipoECF) && !replacing) {
+      issues.push({ field: 'CodigoModificacion', messageKey: 'einvoicing.do.reference_on_invoice_must_be_replacement' });
+    }
+    if (replacing) {
+      const replaced = ctx.modifica?.eNCFModificado ?? '';
+      const equivalent = PAPER_EQUIVALENT_OF[ctx.tipoECF];
+      if (!/^B\d{10}$/.test(replaced) || !equivalent || replaced.slice(0, 3) !== equivalent) {
+        issues.push({
+          field: 'NCFModificado',
+          messageKey: 'einvoicing.do.replacement_must_cite_equivalent_paper_ncf',
+          params: { value: replaced, type: `E${ctx.tipoECF}`, expected: equivalent ?? '—' },
+        });
+      }
+      if (!/^\d{2}-\d{2}-\d{4}$/.test(ctx.modifica?.fechaEmisionModificado ?? '')) {
+        issues.push({ field: 'FechaNCFModificado', messageKey: 'einvoicing.do.replacement_needs_replaced_issue_date' });
       }
     }
 

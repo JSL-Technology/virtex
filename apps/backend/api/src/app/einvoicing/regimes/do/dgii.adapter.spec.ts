@@ -338,6 +338,16 @@ describe('the DGII regime, as an adapter', () => {
       expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
     });
 
+    it('the E32 that replaces a B02 goes whole to reception, whatever its total: a summary cannot cite the B02', async () => {
+      const { adapter, context, transport } = build();
+      await adapter.transmit(
+        { payload: E32_SIGNED('1180.00'), contentType: 'application/xml', documentKey: 'A1B2C3' },
+        { ...consumer(context), replaces: { fiscalNumber: 'B0200000077', issuedOn: '2026-10-01', referenceCode: '4' } },
+      );
+      expect(transport.sendEcf).toHaveBeenCalledWith('org-1', 'token', expect.any(String), '131246753', 'E320000000001');
+      expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
+    });
+
     it('below RD$250,000: the signed summary goes to the consumo service, and its answer is the verdict', async () => {
       const { adapter, context, transport, builder, schema, signer } = build();
       const result = await adapter.transmit(

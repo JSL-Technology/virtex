@@ -10,6 +10,7 @@ import { TransmissionConfigService } from './transmission-config.service';
 import { PosSale } from '../../pos/entities/pos-sale.entity';
 import { posSaleAsInvoice, settlementOf } from '../../pos/pos-sale-fiscal-document';
 import { organizationTimeZone } from '../../shared/fiscal-clock';
+import { knownMarket } from '../../markets';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -274,6 +275,10 @@ export class FiscalSubmissionService {
   }
 
   private async contextFor(submission: FiscalSubmission): Promise<FiscalRegimeContext> {
+    return asReplacement(await this.documentContextFor(submission), submission);
+  }
+
+  private async documentContextFor(submission: FiscalSubmission): Promise<FiscalRegimeContext> {
     const manager = this.dataSource.manager;
     // `claim` has already counted this run, so `attempts` IS the number of this attempt.
     const base = { organizationId: submission.organizationId, manager, attempt: submission.attempts };
@@ -435,6 +440,27 @@ export class FiscalSubmissionService {
   private async patch(id: string, organizationId: string, changes: Partial<FiscalSubmission>): Promise<void> {
     await this.dataSource.getRepository(FiscalSubmission).update({ id, organizationId }, changes as never);
   }
+}
+
+/**
+ * The context of a submission that replaces a pre-printed document (Decreto 587-24, art. 41): the
+ * document is described with the REPLACING e-CF's number, type and range expiry, which the
+ * submission holds, and names what it replaces. The invoice itself keeps the paper number its buyer
+ * holds; only this transmission carries the electronic one.
+ */
+export function asReplacement(context: FiscalRegimeContext, submission: FiscalSubmission): FiscalRegimeContext {
+  if (!submission.replacesFiscalNumber || !submission.replacesIssuedOn) return context;
+  const referenceCode = knownMarket(submission.countryCode)?.documents.contingency?.replacementReferenceCode;
+  if (!referenceCode) return context;
+  return {
+    ...context,
+    invoice: Object.assign(Object.create(Object.getPrototypeOf(context.invoice)), context.invoice, {
+      fiscalNumber: submission.fiscalNumber ?? null,
+      fiscalDocumentType: submission.documentType ?? null,
+      fiscalNumberExpiresAt: submission.sequenceExpiresOn ?? null,
+    }),
+    replaces: { fiscalNumber: submission.replacesFiscalNumber, issuedOn: String(submission.replacesIssuedOn), referenceCode },
+  };
 }
 
 /**

@@ -36,6 +36,7 @@ import {
   NotFoundError,
 } from '../i18n/localized.exception';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
+import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
@@ -133,6 +134,8 @@ export class PosService {
     /** The e-CF outbox: an electronic till receipt is owed to the authority (audit 2026-12-10, C-06). */
     private readonly fiscalSubmissions: FiscalSubmissionService,
     private readonly signing: SigningReadinessService,
+    /** A pre-printed receipt of an electronic issuer only under a declared contingency (Decreto 587-24, art. 40.2). */
+    private readonly contingencies: FiscalContingencyService,
   ) {}
 
   getActiveShift(organizationId: string, terminalId: string): Promise<PosShift | null> {
@@ -354,7 +357,10 @@ export class PosService {
       // The authority's receipt for a consumer sale, in a market whose consumers receive one from
       // the till, drawn from the company's authorised range; without one in force the ticket is not
       // a fiscal document, and says so.
-      const fiscal = await this.drawTillReceipt(manager, organizationId);
+      const fiscal = await this.drawTillReceipt(manager, organizationId, sale.branchId ?? null);
+      // The pre-printed receipt of an electronic issuer, only under a contingency it declared; inside
+      // this transaction, so a refused number is given back.
+      if (fiscal) await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null);
       sale.fiscalNumber = fiscal?.fiscalNumber ?? null;
       sale.fiscalDocumentType = fiscal?.documentType ?? null;
       sale.fiscalSequence = fiscal?.sequence ?? null;
@@ -438,11 +444,23 @@ export class PosService {
    * tillReceiptType`), drawn from the company's range for it; null in a market without one, when no
    * range is in force, or when the company has no tax identifier for the receipt to name (QA R3-A11).
    */
-  private async drawTillReceipt(manager: EntityManager, organizationId: string): Promise<FiscalNumberAssignment | null> {
+  private async drawTillReceipt(
+    manager: EntityManager,
+    organizationId: string,
+    branchId: string | null,
+  ): Promise<FiscalNumberAssignment | null> {
     const organization = await organizationFiscalIdentity(manager, organizationId);
     const adapter = this.numbering.forCountry(organization?.country ?? null);
     if (!adapter.assignTillReceiptNumber || !organization?.taxId?.trim()) return null;
-    return adapter.assignTillReceiptNumber({ organizationId, today: await organizationToday(manager, organizationId), manager });
+    // Under a declared contingency the till cannot issue the electronic receipt: that is what was
+    // declared. It hands the pre-printed one instead.
+    const paper = await this.contingencies.paperIssuing(organizationId, branchId);
+    return adapter.assignTillReceiptNumber({
+      organizationId,
+      today: await organizationToday(manager, organizationId),
+      manager,
+      preferTraditional: paper.declarationRequired && paper.covered,
+    });
   }
 
   /** The till's catalogue, priced and taxed as the server will charge it. */

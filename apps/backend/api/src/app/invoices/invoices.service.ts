@@ -41,6 +41,7 @@ import { SigningReadinessService } from '../einvoicing/services/signing-readines
 import { InvoicePostingService } from './services/invoice-posting.service';
 import { PriceResolver, type ResolvedPrice } from '../price-lists/price-resolver.service';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
+import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { ComputedDocument, computeDocument, TaxableLineInput } from './sales-tax.engine';
 import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
 import { roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
@@ -274,6 +275,8 @@ export class InvoicesService {
     private readonly prices: PriceResolver,
     /** The electronic regimes of every market but DO: outbox, transmission and verdict (FAC-EINV-01). */
     private readonly fiscalSubmissions: FiscalSubmissionService,
+    /** Pre-printed documents of an electronic issuer only under a declared contingency (Decreto 587-24, art. 40.2). */
+    private readonly contingencies: FiscalContingencyService,
   ) {}
 
   /** Invoices whose regime submission was registered in this process, to transmit after commit. */
@@ -535,6 +538,7 @@ export class InvoicesService {
         countryCode,
         await this.fiscalToday(organizationId, manager),
         manager,
+        invoice.branchId ?? null,
       );
       if (requestedType && issuable.options.length && !issuable.options.some((o) => o.code === requestedType.toUpperCase())) {
         throw new BadRequestError('invoices.document_type_not_allowed_by_emission_mode', {
@@ -578,6 +582,10 @@ export class InvoicesService {
     } else {
       assignment = await adapter.assignSalesNumber({ invoice, organizationId, manager, requestedType, emissionKind });
     }
+
+    // A pre-printed number of an electronic issuer, outside a declared contingency or past its
+    // term, is refused here — inside the issuing transaction, so the number drawn is given back.
+    await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, invoice.branchId ?? null);
 
     invoice.fiscalNumber = assignment.fiscalNumber;
     invoice.fiscalDocumentType = assignment.documentType;
@@ -2118,6 +2126,7 @@ export class InvoicesService {
     countryCode: string | null,
     today: string,
     manager: EntityManager = this.dataSource.manager,
+    branchId: string | null = null,
   ): Promise<IssuableTypes> {
     // Read outside the caller's transaction: a setting, not part of what the document writes.
     const settings = await this.orgSettings.getForOrg(organizationId);
@@ -2134,8 +2143,20 @@ export class InvoicesService {
     // The mode only narrows a market that has both kinds; in one that has only electronic types
     // (or only traditional ones) there is nothing to choose, and the mode cannot empty the list.
     const bothKinds = all.some((option) => option.electronic) && all.some((option) => !option.electronic);
+    // A pre-printed type of a company that issues electronically: only while a contingency it
+    // declared covers the branch, and within its term (Decreto 587-24, arts. 40.2 and 42). Under
+    // one, a company that chose to issue electronically only is offered the pre-printed types too:
+    // they are what the law has it issue until the contingency ends.
+    const paper = all.some((option) => !option.electronic)
+      ? await this.contingencies.paperIssuing(organizationId, branchId)
+      : { declarationRequired: false, covered: true };
+    const underContingency = paper.declarationRequired && paper.covered;
     const offered = all.filter(
-      (option) => !bothKinds || mode === 'BOTH' || (mode === 'ELECTRONIC') === option.electronic,
+      (option) =>
+        !bothKinds ||
+        mode === 'BOTH' ||
+        (mode === 'ELECTRONIC') === option.electronic ||
+        (underContingency && !option.electronic),
     );
     if (!offered.length) {
       return { mode, options: [], certificateReady: true, automaticKind: null, bothKinds, certificateRequired };
@@ -2165,17 +2186,20 @@ export class InvoicesService {
       const available = live.has(option.code);
       const signable = !needsCertificate(option) || certificateReady;
       const transmittable = !needsTransmission(option) || transmissionReady;
+      const declared = option.electronic || !paper.declarationRequired || paper.covered;
       return {
         ...option,
         available,
-        issuable: available && signable && transmittable,
+        issuable: available && signable && transmittable && declared,
         blockedBy: !available
           ? 'invoices.type_blocked.no_range'
           : !signable
             ? 'invoices.type_blocked.no_certificate'
             : !transmittable
               ? 'invoices.type_blocked.no_transmission'
-              : null,
+              : !declared
+                ? 'invoices.type_blocked.no_contingency'
+                : null,
       };
     });
 
@@ -2184,8 +2208,16 @@ export class InvoicesService {
     // is where the law is going; traditional when that is all the company can issue today.
     let automaticKind: EmissionKind | null = null;
     if (bothKinds) {
+      // Under a declared contingency the company cannot issue electronically — that is what it
+      // declared — so the pre-printed kind comes first until it ends, whatever its mode.
       const candidates: EmissionKind[] =
-        mode === 'ELECTRONIC' ? ['ELECTRONIC'] : mode === 'TRADITIONAL' ? ['TRADITIONAL'] : ['ELECTRONIC', 'TRADITIONAL'];
+        underContingency
+          ? ['TRADITIONAL', 'ELECTRONIC']
+          : mode === 'ELECTRONIC'
+            ? ['ELECTRONIC']
+            : mode === 'TRADITIONAL'
+              ? ['TRADITIONAL']
+              : ['ELECTRONIC', 'TRADITIONAL'];
       const automatic = (kind: EmissionKind, option: IssuableTypeOption) =>
         option.electronic === (kind === 'ELECTRONIC') &&
         (adapter.automaticTypes?.(kind) ?? [option.code]).includes(option.code);
