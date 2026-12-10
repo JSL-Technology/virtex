@@ -339,28 +339,73 @@ describe('DGII periodic returns', () => {
     });
   });
 
+  /**
+   * Written from the DGII's «Herramienta de Envío Formato 609» v2018.5.0 (its «Generar Archivo»
+   * macro and «Listas» sheet), not from the generator: header `609|RNC|AAAAMM|n`, then thirteen fields.
+   */
   describe('609 — pagos al exterior', () => {
-    it('reports a non-resident supplier with the tax withheld', async () => {
-      const foreign = purchase({
+    const foreign = (overrides: Partial<ReturnPurchaseRecord> = {}) =>
+      purchase({
         reference: 'bill-2',
-        supplierName: 'Global Services LLC',
+        supplierName: 'Global Services, LLC',
         supplierTaxId: '12-3456789',
         supplierCountry: 'US',
-        fiscalNumber: null,
+        fiscalNumber: 'INV-2026/0815',
         date: '2026-08-20',
-        fiscalAttributes: {},
+        paidOn: '2026-08-25',
+        fiscalAttributes: { foreignServiceDetail: '21', foreignRelatedParty: '0' },
         paymentFiscalCode: null,
         servicesAmount: 5000,
         goodsAmount: 0,
         taxAmount: 0,
         incomeTaxWithheld: 1350,
         total: 5000,
+        ...overrides,
       });
 
-      const body = await fileOf(foreign609, dataset({ foreign: [foreign] }));
+    it('writes the thirteen fields of the DGII tool', async () => {
+      const body = await fileOf(foreign609, dataset({ foreign: [foreign()] }));
       const [header, row] = body.split('\n');
       expect(header).toBe('609|131190317|202608|1');
-      expect(row).toBe('Global Services LLC|02|20260820|5000.00|1350.00');
+      // name | 2 company (fees to companies) | NIT | 840 USA | 2 | 21 | not related | number | date | billed | paid | base | ISR
+      expect(row).toBe('Global Services LLC|2|123456789|840|2|21|0|INV20260815|20260820|5000.00|20260825|5000.00|1350.00');
+    });
+
+    it('leaves the retention date empty and the base at zero when nothing was withheld', async () => {
+      const body = await fileOf(foreign609, dataset({ foreign: [foreign({ incomeTaxWithheld: 0 })] }));
+      const boxes = body.split('\n')[1].split('|');
+      expect(boxes).toHaveLength(13);
+      expect(boxes.slice(10)).toEqual(['', '0.00', '0.00']);
+    });
+
+    it('dates the retention in the reported month when the payment falls in another', async () => {
+      const body = await fileOf(foreign609, dataset({ foreign: [foreign({ paidOn: '2026-09-02' })] }));
+      expect(body.split('\n')[1].split('|')[10]).toBe('20260820');
+    });
+
+    it('takes the kind of payee from the bill when the service does not fix it', async () => {
+      const row = (await fileOf(
+        foreign609,
+        dataset({ foreign: [foreign({ fiscalAttributes: { foreignServiceDetail: '52', foreignRelatedParty: '1', foreignPayeeKind: '1' } })] }),
+      )).split('\n')[1].split('|');
+      expect(row.slice(1, 7)).toEqual(['1', '123456789', '840', '5', '52', '1']);
+    });
+
+    it('refuses the file and names the payments with missing fields, instead of guessing them', async () => {
+      const result = await foreign609.build(
+        dataset({
+          foreign: [
+            foreign({ reference: 'bill-3', fiscalNumber: null, supplierCountry: null, fiscalAttributes: { foreignServiceDetail: '52' } }),
+          ],
+        }),
+        {},
+      );
+      expect(result).toEqual({
+        refusal: {
+          messageKey: 'compliance.report_609_payment_incomplete',
+          params: { count: 1, bills: 'bill-3 (Global Services, LLC: 2, 4, 7, 8)' },
+        },
+      });
     });
   });
 

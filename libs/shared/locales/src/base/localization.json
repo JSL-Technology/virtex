@@ -4,6 +4,36 @@
     "en": "The country \"{{countryCode}}\" is not available for registration yet.",
     "pt": "O país \"{{countryCode}}\" ainda não está disponível para cadastro."
   },
+  "localization.country_pack.purchase_attribute.foreign_payee_kind": {
+    "es": "Tipo de beneficiario del exterior (609)",
+    "en": "Kind of payee abroad (609)",
+    "pt": "Tipo de beneficiário do exterior (609)"
+  },
+  "localization.country_pack.purchase_attribute.foreign_payee_kind_help": {
+    "es": "Persona física (se identifica con pasaporte) o jurídica (con su número de identificación tributaria).",
+    "en": "A natural person (identified by passport) or a company (by its tax identification number).",
+    "pt": "Pessoa física (identificada pelo passaporte) ou jurídica (pelo número de identificação tributária)."
+  },
+  "localization.country_pack.purchase_attribute.foreign_related_party": {
+    "es": "Parte relacionada (609)",
+    "en": "Related party (609)",
+    "pt": "Parte relacionada (609)"
+  },
+  "localization.country_pack.purchase_attribute.foreign_related_party_help": {
+    "es": "Si el beneficiario es parte relacionada según el artículo 281 del Código Tributario.",
+    "en": "Whether the payee is a related party under article 281 of the Código Tributario.",
+    "pt": "Se o beneficiário é parte relacionada segundo o artigo 281 do Código Tributário."
+  },
+  "localization.country_pack.purchase_attribute.foreign_service_detail": {
+    "es": "Detalle del servicio adquirido (609)",
+    "en": "Service purchased (609)",
+    "pt": "Detalhe do serviço adquirido (609)"
+  },
+  "localization.country_pack.purchase_attribute.foreign_service_detail_help": {
+    "es": "Solo para proveedores del exterior. Clasifica el pago en el formato 609 de la DGII.",
+    "en": "Suppliers abroad only. Classifies the payment in the DGII's 609.",
+    "pt": "Somente para fornecedores do exterior. Classifica o pagamento no formato 609 da DGII."
+  },
   "localization.country_pack.purchase_attribute.isr_retention_type": {
     "es": "Tipo de retención en ISR",
     "en": "Kind of income-tax withholding",

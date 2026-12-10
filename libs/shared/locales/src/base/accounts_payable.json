@@ -852,6 +852,151 @@
     "en": "Void",
     "pt": "Cancelar"
   },
+  "accounts_payable.foreign_payee_kind.company": {
+    "es": "Persona jurídica",
+    "en": "Company",
+    "pt": "Pessoa jurídica"
+  },
+  "accounts_payable.foreign_payee_kind.individual": {
+    "es": "Persona física",
+    "en": "Natural person",
+    "pt": "Pessoa física"
+  },
+  "accounts_payable.foreign_related_party.no": {
+    "es": "No",
+    "en": "No",
+    "pt": "Não"
+  },
+  "accounts_payable.foreign_related_party.yes": {
+    "es": "Sí",
+    "en": "Yes",
+    "pt": "Sim"
+  },
+  "accounts_payable.foreign_service_detail.advertising": {
+    "es": "Publicidad",
+    "en": "Advertising",
+    "pt": "Publicidade"
+  },
+  "accounts_payable.foreign_service_detail.fees_companies": {
+    "es": "Honorarios por servicios profesionales (personas morales)",
+    "en": "Professional fees (companies)",
+    "pt": "Honorários por serviços profissionais (pessoas jurídicas)"
+  },
+  "accounts_payable.foreign_service_detail.fees_individuals": {
+    "es": "Honorarios por servicios profesionales (personas físicas)",
+    "en": "Professional fees (individuals)",
+    "pt": "Honorários por serviços profissionais (pessoas físicas)"
+  },
+  "accounts_payable.foreign_service_detail.insurance": {
+    "es": "Gastos de seguros",
+    "en": "Insurance",
+    "pt": "Seguros"
+  },
+  "accounts_payable.foreign_service_detail.know_how": {
+    "es": "Transferencia de know-how",
+    "en": "Transfer of know-how",
+    "pt": "Transferência de know-how"
+  },
+  "accounts_payable.foreign_service_detail.loans_banks": {
+    "es": "Préstamos con bancos",
+    "en": "Loans from banks",
+    "pt": "Empréstimos com bancos"
+  },
+  "accounts_payable.foreign_service_detail.loans_finance_companies": {
+    "es": "Préstamos con financieras",
+    "en": "Loans from finance companies",
+    "pt": "Empréstimos com financeiras"
+  },
+  "accounts_payable.foreign_service_detail.loans_individuals": {
+    "es": "Préstamos con personas físicas",
+    "en": "Loans from individuals",
+    "pt": "Empréstimos com pessoas físicas"
+  },
+  "accounts_payable.foreign_service_detail.loans_international": {
+    "es": "Préstamos con organismos internacionales",
+    "en": "Loans from international organisations",
+    "pt": "Empréstimos com organismos internacionais"
+  },
+  "accounts_payable.foreign_service_detail.maintenance": {
+    "es": "Mantenimiento de activos fijos",
+    "en": "Maintenance of fixed assets",
+    "pt": "Manutenção de ativos fixos"
+  },
+  "accounts_payable.foreign_service_detail.other_financial": {
+    "es": "Otros gastos financieros",
+    "en": "Other financial expenses",
+    "pt": "Outras despesas financeiras"
+  },
+  "accounts_payable.foreign_service_detail.other_personnel": {
+    "es": "Otros gastos de personal",
+    "en": "Other personnel expenses",
+    "pt": "Outras despesas de pessoal"
+  },
+  "accounts_payable.foreign_service_detail.other_rentals": {
+    "es": "Otros arrendamientos",
+    "en": "Other rentals",
+    "pt": "Outros aluguéis"
+  },
+  "accounts_payable.foreign_service_detail.other_representation": {
+    "es": "Otros gastos de representación",
+    "en": "Other representation expenses",
+    "pt": "Outras despesas de representação"
+  },
+  "accounts_payable.foreign_service_detail.other_royalties": {
+    "es": "Otras regalías",
+    "en": "Other royalties",
+    "pt": "Outros royalties"
+  },
+  "accounts_payable.foreign_service_detail.other_services_companies": {
+    "es": "Seguridad, mensajería, transporte y otros servicios (personas morales)",
+    "en": "Security, courier, transport and other services (companies)",
+    "pt": "Segurança, mensageria, transporte e outros serviços (pessoas jurídicas)"
+  },
+  "accounts_payable.foreign_service_detail.other_services_individuals": {
+    "es": "Seguridad, mensajería, transporte y otros servicios (personas físicas)",
+    "en": "Security, courier, transport and other services (individuals)",
+    "pt": "Segurança, mensageria, transporte e outros serviços (pessoas físicas)"
+  },
+  "accounts_payable.foreign_service_detail.patents": {
+    "es": "Cesión o uso de patentes",
+    "en": "Assignment or use of patents",
+    "pt": "Cessão ou uso de patentes"
+  },
+  "accounts_payable.foreign_service_detail.promotions": {
+    "es": "Promociones",
+    "en": "Promotions",
+    "pt": "Promoções"
+  },
+  "accounts_payable.foreign_service_detail.public_relations": {
+    "es": "Relaciones públicas",
+    "en": "Public relations",
+    "pt": "Relações públicas"
+  },
+  "accounts_payable.foreign_service_detail.real_estate_rent_companies": {
+    "es": "Arrendamiento de inmuebles (a personas morales)",
+    "en": "Real-estate rent (to companies)",
+    "pt": "Aluguel de imóveis (a pessoas jurídicas)"
+  },
+  "accounts_payable.foreign_service_detail.real_estate_rent_individuals": {
+    "es": "Arrendamiento de inmuebles (a personas físicas)",
+    "en": "Real-estate rent (to individuals)",
+    "pt": "Aluguel de imóveis (a pessoas físicas)"
+  },
+  "accounts_payable.foreign_service_detail.repairs": {
+    "es": "Reparación de activos fijos",
+    "en": "Repair of fixed assets",
+    "pt": "Reparação de ativos fixos"
+  },
+  "accounts_payable.foreign_service_detail.salaries": {
+    "es": "Sueldos y salarios",
+    "en": "Salaries and wages",
+    "pt": "Salários e ordenados"
+  },
+  "accounts_payable.foreign_service_detail.trademarks": {
+    "es": "Cesión o uso de marcas",
+    "en": "Assignment or use of trademarks",
+    "pt": "Cessão ou uso de marcas"
+  },
   "accounts_payable.form.add_line": {
     "es": "Agregar línea",
     "en": "Add line",

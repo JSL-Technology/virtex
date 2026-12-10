@@ -64,6 +64,11 @@
     "en": "The 606 was not generated: {{count}} vendor bill(s) with an NCF have no valid supplier RNC or cédula ({{bills}}). Correct the RNC on the supplier record and generate it again.",
     "pt": "O 606 não foi gerado: {{count}} fatura(s) de fornecedor com NCF não têm RNC ou cédula válido do fornecedor ({{bills}}). Corrija o RNC no cadastro do fornecedor e gere novamente."
   },
+  "compliance.report_609_payment_incomplete": {
+    "es": "{{count}} pago(s) al exterior no tienen los datos que el 609 exige en cada línea (entre paréntesis, los campos del formato que faltan: 1 nombre, 2 tipo de beneficiario, 3 identificación tributaria, 4 país, 6 detalle del servicio, 7 parte relacionada, 8 número de documento, 10 monto): {{bills}}. Complétalos en el proveedor o en la factura y vuelve a generar el formato.",
+    "en": "{{count}} payment(s) abroad lack data the 609 requires on every line (in brackets, the missing fields of the format: 1 name, 2 kind of payee, 3 tax identification, 4 country, 6 service detail, 7 related party, 8 document number, 10 amount): {{bills}}. Complete them on the supplier or the bill and generate the file again.",
+    "pt": "{{count}} pagamento(s) ao exterior não têm os dados que o 609 exige em cada linha (entre parênteses, os campos do formato que faltam: 1 nome, 2 tipo de beneficiário, 3 identificação tributária, 4 país, 6 detalhe do serviço, 7 parte relacionada, 8 número do documento, 10 valor): {{bills}}. Complete-os no fornecedor ou na fatura e gere o arquivo novamente."
+  },
   "compliance.return_needs_permission": {
     "es": "La declaración «{{code}}» lleva datos que tu usuario no tiene permiso de ver ({{permission}}).",
     "en": "The «{{code}}» return carries data your user is not allowed to see ({{permission}}).",

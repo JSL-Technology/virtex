@@ -209,6 +209,12 @@ describe('bill capture, market by market', () => {
     // The authority asks nothing else about a purchase here: an object with no fields to fill.
     expect(usSchema.properties['fiscalAttributes'].properties).toEqual({});
     const doSchema = captureSchema(DO) as { properties: Record<string, { properties?: Record<string, unknown> }> };
-    expect(Object.keys(doSchema.properties['fiscalAttributes'].properties ?? {})).toEqual(['purchaseCategory', 'isrRetentionType']);
+    expect(Object.keys(doSchema.properties['fiscalAttributes'].properties ?? {})).toEqual([
+      'purchaseCategory',
+      'isrRetentionType',
+      'foreignServiceDetail',
+      'foreignPayeeKind',
+      'foreignRelatedParty',
+    ]);
   });
 });
