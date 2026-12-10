@@ -61,7 +61,7 @@ Virtex es un ERP SaaS con **ingeniería de plataforma seria** (multi-inquilino c
 | 10 | ¿Puede operar como emisor electrónico? | **No, hoy.** No superaría la etapa de set de pruebas de la certificación de la DGII. | §8 |
 | 11 | ¿Puede operar como proveedor de servicios de FE? | **No.** Ni técnica ni legalmente: falta la autorización de la DGII (Norma General 10-21, Decreto 587-24) y faltan capacidades técnicas y operativas básicas. | §9 |
 | 12 | ¿Está listo para venderse en RD? | **No.** | §14, §20 |
-| 13 | ¿Qué impide su comercialización? | (1) e-CF inválido frente a los XSD; (2) sin RFCE ni receptor/acuse; (3) POS sin e-CF; (4) normativa 2026 no incorporada; (5) nómina con salario mínimo cotizable ficticio; (6) sin certificación DGII; (7) CI en rojo y sin respaldos/observabilidad de producción. | §18 |
+| 13 | ¿Qué impide su comercialización? | (1) e-CF inválido frente a los XSD; (2) sin RFCE ni receptor/acuse; (3) POS sin e-CF; (4) normativa 2026 no incorporada; (5) ~~nómina con salario mínimo cotizable ficticio~~ (falso positivo, ver errata C-08); (6) sin certificación DGII; (7) CI en rojo y sin respaldos/observabilidad de producción. | §18 |
 | 14 | ¿Qué debe corregirse primero? | Validación XSD obligatoria en el pipeline de emisión y corrección del constructor e-CF; RFCE y enrutamiento por umbral; servicios de receptor y ARECF; e-CF en POS; Ley 30-26 y NG 02-2026; CI verde. | §19 Fase 1 |
 | 15 | ¿Calificación global? | **4,5 / 10** (ponderada; media simple 4,8) — **MVP EN DESARROLLO**. | §17, §20 |
 
@@ -76,7 +76,7 @@ Virtex es un ERP SaaS con **ingeniería de plataforma seria** (multi-inquilino c
 | **C-05** | **La Anulación de e-NCF (ANECF) tiene una estructura distinta a la del XSD oficial** (`Anulacion` en raíz; el XSD exige `Encabezado` + `DetalleAnulacion`). Toda anulación de rangos sería rechazada. | `dgii-event-xml.builder.ts:96-120`; `evidencias/xsd/resultado-validacion.txt` |
 | **C-06** | **El punto de venta solo emite NCF tipo B02 (no electrónico)**. Desde el 1-nov-2026 (grandes locales y medianos, Aviso 14-26), el 31-dic-2025 (grandes nacionales, Aviso 25-25) y el 15-nov-2026 (resto, Avisos 14-25 y 06-26) la emisión de e-CF es obligatoria; la serie B queda solo para contingencia declarada. | `markets/do/documents.ts:86` (`tillReceiptType: 'B02'`), `pos/pos.service.ts:402-411` |
 | **C-07** | **Normativa de 2026 no incorporada al motor fiscal**: (a) Ley 30-26 (promulgada 18-jun-2026): retención de ISR a personas físicas por servicios pasa al 15 % desde 1-jul-2026 (el producto aplica 10 % sin fecha de fin); reducción de retención a pagos al exterior por software; escala de ISR de asalariados 2027 (exento RD$480.000). (b) NG 02-2026 (16-sep-2026): las retenciones de ITBIS de la NG 02-05 **no se aplican** a personas jurídicas emisoras electrónicas que facturan con e-CF; el producto no modela esta excepción. | `markets/do/taxes.ts:17-61`; NG 02-2026 (en el repo, `09-normativa-complementaria/`); DGII base legal Ley 30-26 |
-| **C-08** | **Nómina dominicana con un parámetro ficticio**: el salario mínimo cotizable sembrado es **RD$10.000** ("PLACEHOLDER"); el vigente para topes desde 1-feb-2026 es **RD$23.223** (Resolución TSS 01-2025). Los topes de AFP (20×) y SFS (10×) quedan mal calculados para todo salario superior a RD$100.000. | `database/migrations/1789003000000-PayrollModule.ts:526-533` |
+| **C-08** | **[ERRATA — falso positivo]** La migración `1789390000000-DominicanMinimumContributoryWage2026.ts` ya inserta RD$23.223 vigente desde 1-feb-2026 (y los valores de 2024 y 2025); el valor RD$10.000 de la semilla original quedó superado. El hallazgo se mantiene tachado como registro. ~~**Nómina dominicana con un parámetro ficticio**: el salario mínimo cotizable sembrado es **RD$10.000** ("PLACEHOLDER"); el vigente para topes desde 1-feb-2026 es **RD$23.223** (Resolución TSS 01-2025). Los topes de AFP (20×) y SFS (10×) quedan mal calculados para todo salario superior a RD$100.000.~~ | `database/migrations/1789003000000-PayrollModule.ts:526-533`, superado por `1789390000000-DominicanMinimumContributoryWage2026.ts` |
 | **C-09** | **Sin certificación DGII** como emisor electrónico ni como PSFE; no hay evidencia de un solo e-CF aceptado en TesteCF/CerteCF. | Repositorio completo; `docs/ESTADO_MVP_REPUBLICA_DOMINICANA.md` §G3 |
 | **C-10** | **Contradicción documentación ↔ código**: el verificador `npm run verify:ecf` imprime «EL e-CF SE CONSTRUYE, VALIDA Y FIRMA CONFORME AL FORMATO DE LA DGII» sin validar nunca contra el XSD oficial; el comentario de `xml-signature.service.ts` afirma que el perfil DGII está «already in production». Las afirmaciones internas de cumplimiento no son fiables como base comercial. | `tools/verify/ecf-conformance.ts`; ejecución 2026-12-10 |
 
@@ -237,7 +237,7 @@ CRM/clientes (`customers`, `relationship-map`, `customer-service`), proveedores 
 | **Contabilidad** | Ver §11 | — | PARCIAL-ALTO | Alta | — | — |
 | **Activos fijos (`fixed-assets`)** | Registro, depreciación, categorías fiscales art. 287 (5 %, 25 %, 15 % saldo decreciente), `verify:fixed-assets` en CI | Categoría acelerada Ley 30-26 | PARCIAL | Alta | — | — |
 | **Inventario / almacenes** | Existencias, movimientos, valoración, WMS en cliente | — | PARCIAL (interno: 52/100) | Alta | — | — |
-| **Nómina (`payroll`) / RR.HH. (`hcm`)** | Motor DO con AFP/SFS/SRL/INFOTEP versionados, escala ISR 2026 correcta, prorrateo, regalía, novedades y autodeterminación TSS | **Salario mínimo cotizable real**; layout SUIR oficial; IR-3/IR-13; escala 2027 (Ley 30-26) | **ERR** | Media | C-08 | Fase 2 |
+| **Nómina (`payroll`) / RR.HH. (`hcm`)** | Motor DO con AFP/SFS/SRL/INFOTEP versionados, escala ISR 2026 correcta, prorrateo, regalía, novedades y autodeterminación TSS | Layout SUIR oficial; IR-3/IR-13; escala 2027 (Ley 30-26). (El salario mínimo cotizable era correcto: errata C-08) | **PARCIAL** | Media | — | Fase 2 |
 | **Impuestos / cumplimiento (`taxes`, `localization`, `compliance`)** | Ver §10 | IT-1, IR-17, IR-3, IR-2, 623 | PARCIAL | Media | C-07 | Fase 2 |
 | **Reportes / BI / dashboards** | Estados financieros, KPIs (EBITDA corregido IA-B01), comparativos | — | PARCIAL | Media | Interno: 40/100 | — |
 | **Usuarios / permisos (`users`, `roles`, `auth`)** | RBAC por inquilino con denegación por defecto (808 handlers según auditoría interna), MFA TOTP, WebAuthn/passkeys, SSO/OIDC, step-up, suplantación auditada | — | **IMP-V** (`verify:auth-contract` OK) | Alta | 1 prueba de gobierno de rutas falla (§12.6) | — |
@@ -452,7 +452,7 @@ Observaciones:
 ### 12.1 Arquitectura
 
 - **Monolito modular** NestJS (decisión registrada en `docs/arquitectura/adr/0003-monolito-modular.md`) con un **paquete por mercado** (`markets/<país>/{taxes,documents,identity,returns,payroll,accounting,einvoicing}.ts`) bajo contratos comunes (`markets/contracts/*`). Es un diseño adecuado para un ERP multi-país: el país es datos y adaptadores, no ramas `if` dispersas.
-- **Reglas fiscales con vigencia** (`statutory_tax_rates`, `effectiveFrom/effectiveTo`, `legal_basis`), introducidas tras SP-03. Correcto en diseño; **la desactualización detectada (C-07, C-08) no es de arquitectura sino de mantenimiento de contenido normativo**, que es justo lo que este diseño debería facilitar.
+- **Reglas fiscales con vigencia** (`statutory_tax_rates`, `effectiveFrom/effectiveTo`, `legal_basis`), introducidas tras SP-03. Correcto en diseño; **la desactualización detectada (C-07; C-08 resultó falso positivo) no es de arquitectura sino de mantenimiento de contenido normativo**, que es justo lo que este diseño debería facilitar.
 - **Outbox** para efectos externos (envíos fiscales, correo) e **interruptor de efectos externos** (`config/external-effects`).
 - Debilidades: la auditoría interna midió **1.237 violaciones de fronteras de módulo, 14 ciclos y 108 transacciones que cruzan módulos**, y dos motores de flujo con aprobaciones solapadas (`workflows` y `workflow-engine`). La caché de tokens DGII es en memoria de proceso (no compartida entre réplicas).
 - Un único constructor e-CF para 10 tipos con esquemas distintos es un **error de diseño del dominio**, no solo de implementación.
@@ -652,7 +652,7 @@ Clasificación de vulnerabilidades identificadas (sin pentest):
 | E-20 | Formatos | 606 | IMP-SP | `purchases-606.ts`; `returns.spec.ts` | Instructivo Formato 606 | Sin OFV | Medio |
 | E-21 | Formatos | 607 | IMP-SP | `sales-607.ts` (23 campos) | Instructivo Formato 607 | Sin OFV | Medio |
 | E-22 | Formatos | IT-1/IR-17/IR-3 | NO | `markets/do/returns.ts:15` (`notImplemented`) | Ley 11-92 | — | Alto |
-| E-23 | Nómina | Salario mínimo cotizable | ERR | `1789003000000-PayrollModule.ts:526-533` | Res. TSS 01-2025 | 10.000 vs 23.223 | Alto |
+| E-23 | Nómina | Salario mínimo cotizable | **OK (errata: falso positivo)** | `1789003000000-PayrollModule.ts:526-533` | Res. TSS 01-2025 | 23.223 desde 1-feb-2026 en migración 1789390000000 | — |
 | E-24 | Nómina | SUIR | ERR | `social-security.ts:15-19` | Layout TSS | No validado | Alto |
 | E-25 | Contabilidad | Ciclo emitir→contabilizar→cobrar | IMP-V | `npm run verify:invoicing` ✓ | — | — | — |
 | E-26 | Contabilidad | Cierre y revaluación | IMP-V | `npm run verify:ledger` ✓ | — | — | — |
@@ -711,7 +711,7 @@ Escala: Probabilidad (P) e Impacto (I) Alta/Media/Baja. Prioridad P1 (inmediata)
 | R-08 | ALTO | ANECF inválido | C-05 | Rangos no anulables; inconsistencias con 608 | M | A | P1 | Reescribir según XSD |
 | R-09 | ALTO | Ley 30-26 no incorporada | C-07 | Retención ISR 10 % en vez de 15 % desde 1-jul-2026; 609 incorrecto; nómina 2027 errónea a partir del 1-ene-2027 | A | A | P1 | Nuevas filas de vigencia en reglas fiscales y nómina |
 | R-10 | ALTO | NG 02-2026 no incorporada | C-07 | Retenciones indebidas a proveedores e-CF; reclamos; 606 incorrecto | A | M | P1 | Atributo "emisor electrónico" del proveedor + regla con vigencia 16-sep-2026 |
-| R-11 | ALTO | Salario mínimo cotizable ficticio | C-08 | Cotizaciones TSS mal calculadas; recargos | A | A | P1 | Parámetro vigente RD$23.223 desde 1-feb-2026 con fuente |
+| R-11 | ~~ALTO~~ RETIRADO (errata C-08) | Salario mínimo cotizable ficticio | C-08 | Cotizaciones TSS mal calculadas; recargos | A | A | P1 | Parámetro vigente RD$23.223 desde 1-feb-2026 con fuente |
 | R-12 | ALTO | SUIR no validado | E-24 | Archivo TSS rechazado | A | M | P2 | Implementar layout oficial TSS |
 | R-13 | ALTO | Sin IT-1, IR-17, IR-3, IR-2, 623 | E-22 | Producto contable sin declaraciones; trabajo manual | A | M | P2 | Generadores de borrador con conciliación contra libros |
 | R-14 | ALTO | Contingencia incompleta | E-15 | Envíos fuera de plazo; RI sin leyenda | M | A | P2 | Control 72 h, leyenda, modo serie B declarada |
@@ -753,7 +753,7 @@ Escala: Probabilidad (P) e Impacto (I) Alta/Media/Baja. Prioridad P1 (inmediata)
 |---|---|---|---|---|---|---|---|
 | 2.1 | P1 | Ley 30-26: retención ISR 15 % PF desde 1-jul-2026; servicios técnicos; 609 software 15 %; escala ISR 2027; ISR 30 % transitorio; anticipos micro 2027; categoría de depreciación acelerada | R-09 | Confirmación del texto de Gaceta por contador | M | Reglas con `effectiveFrom` y `legal_basis`; pruebas por fecha | Pruebas que cruzan 30-jun/1-jul-2026 y 31-dic-2026/1-ene-2027 |
 | 2.2 | P1 | NG 02-2026: atributo "emisor electrónico autorizado" del proveedor (consulta DGII) + excepción de retención para operaciones con e-CF desde 16-sep-2026; retención 30 % NG 02-05 para casos no exceptuados | R-10 | 1.6 | M | CxP no retiene ITBIS a PJ emisora con e-CF | Pruebas + 606 resultante |
-| 2.3 | P1 | Parámetros TSS vigentes (RD$23.223 desde 1-feb-2026) con fuente; revisar SRL por categoría de riesgo | R-11 | — | S | Topes SFS 232.230 / AFP 464.460 | Prueba de nómina con salario 300.000 |
+| 2.3 | ~~P1~~ Ya cumplido (errata C-08) | Parámetros TSS vigentes (RD$23.223 desde 1-feb-2026) con fuente; revisar SRL por categoría de riesgo | R-11 | — | S | Topes SFS 232.230 / AFP 464.460 | Prueba de nómina con salario 300.000 |
 | 2.4 | P2 | Layout SUIR oficial y novedades TSS | R-12 | 2.3 | M | Archivo aceptado por SUIR en piloto | Acuse TSS |
 | 2.5 | P2 | Borradores IT-1, IR-17, IR-3, 623 conciliados con libros | R-13 | 2.1, 2.2 | L | Cuadre con mayor; revisión de contador | Declaración de prueba revisada |
 | 2.6 | P2 | Contingencia completa (72 h, leyenda, serie B declarada ≤15 días, registro) | R-14 | 1.8 | M | Simulación de caída de DGII | Prueba end-to-end |
@@ -888,3 +888,14 @@ Fecha de consulta de las fuentes en línea: **10-dic-2026**. Documentos locales:
 | CI | Estado real de GitHub Actions |
 | Documentación oficial DGII del repo | Técnica, instructivos, certificación, marco legal, NG 02-26, formatos 606-609 |
 | **Pendiente / no cubierto** | Frontend en profundidad (UX, accesibilidad), `apps/desktop`, `apps/ai-engine`, módulos de manufactura/proyectos/legal/contratos/consolidación (se apoyó en la auditoría interna), prueba de penetración, prueba de carga, validación de TXT en herramientas DGII/TSS, transmisión real a TesteCF, texto oficial íntegro de Ley 32-23, Decreto 587-24 y Ley 30-26 (escaneados/OCR defectuoso) |
+
+---
+
+## Errata (2026-12-10, seguimiento)
+
+- **C-08 es un falso positivo de esta auditoría.** Se citó solo la semilla de `1789003000000-PayrollModule.ts`
+  (RD$10.000, «PLACEHOLDER»), sin advertir que `1789390000000-DominicanMinimumContributoryWage2026.ts` inserta el
+  salario mínimo cotizable vigente (RD$23.223 desde 1-feb-2026) y que la base contiene además los valores de
+  2024-02-01 (19.351,50) y 2025-04-01 (21.674,80). Los topes de AFP y SFS se calculan con el valor vigente.
+  E-23, R-11 y la acción 2.3 quedan retirados. La nota global no se recalcula aquí; el avance se registra en
+  `seguimiento/`.

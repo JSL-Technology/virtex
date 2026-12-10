@@ -77,7 +77,7 @@ el constructor ahora rechaza entradas sin sentido fiscal (por ejemplo, ITBIS en 
   - la propina legal como código 001 repartido entre las líneas;
   - el `Comprador` vacío en el E32 anónimo, que el XSD exige como elemento;
   - la reexpresión del precio cuando la cantidad tiene más de 2 decimales.
-- **Pendientes de la Fase 1 que no son el constructor:**
+- **Pendientes de la Fase 1 que no son el constructor** (estado actualizado en [`../README.md`](../README.md)):
   - **C-03:** RFCE, host `fc.dgii.gov.do` y umbral de RD$250 000;
   - **C-04:** servicios de receptor y ARECF;
   - **C-05:** estructura de ANECF; su constructor sigue fuera del XSD;
