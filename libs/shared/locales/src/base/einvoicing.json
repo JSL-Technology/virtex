@@ -219,6 +219,16 @@
     "en": "The e-CF document could not be signed: {{p1}}",
     "pt": "Não foi possível assinar o documento e-CF: {{p1}}"
   },
+  "einvoicing.do.commercial_approval_not_for_this_issuer": {
+    "es": "la aprobación comercial se refiere a un comprobante de otro emisor",
+    "en": "the commercial approval refers to a document of another issuer",
+    "pt": "a aprovação comercial refere-se a um documento de outro emissor"
+  },
+  "einvoicing.do.commercial_approval_unknown_document": {
+    "es": "esta empresa no emitió el comprobante {{eNcf}}",
+    "en": "this company did not issue document {{eNcf}}",
+    "pt": "esta empresa não emitiu o documento {{eNcf}}"
+  },
   "einvoicing.do.commercial_rejection_must_state_reason_dgii": {
     "es": "Un rechazo comercial debe indicar el motivo: la DGII lo exige y el emisor lo necesita para corregir.",
     "en": "A commercial rejection must state its reason: the DGII requires it, and the issuer needs it to correct the document.",
@@ -424,6 +434,26 @@
     "en": "the range's authorization has no expiry date on record; add it under Settings › Fiscal documents",
     "pt": "a autorização da faixa não tem data de vencimento registrada; adicione-a em Configurações › Comprovantes fiscais"
   },
+  "einvoicing.do.received_document_fails_schema": {
+    "es": "el documento recibido no cumple el esquema oficial {{schema}} de la DGII",
+    "en": "the received document does not conform to the official DGII {{schema}} schema",
+    "pt": "o documento recebido não está conforme o esquema oficial {{schema}} da DGII"
+  },
+  "einvoicing.do.received_document_signature_invalid": {
+    "es": "la firma digital del documento recibido no es válida",
+    "en": "the digital signature of the received document is not valid",
+    "pt": "a assinatura digital do documento recebido não é válida"
+  },
+  "einvoicing.do.received_document_unreadable": {
+    "es": "el documento recibido no es un XML legible con RNCEmisor y e-NCF",
+    "en": "the received document is not a readable XML with RNCEmisor and e-NCF",
+    "pt": "o documento recebido não é um XML legível com RNCEmisor e e-NCF"
+  },
+  "einvoicing.do.receptor_not_found": {
+    "es": "no hay un receptor electrónico activo con ese RNC",
+    "en": "there is no active electronic receptor with that RNC",
+    "pt": "não há um receptor eletrônico ativo com esse RNC"
+  },
   "einvoicing.do.required_element_missing": {
     "es": "falta un dato obligatorio del e-CF tipo {{type}} en {{path}}",
     "en": "a mandatory field of e-CF type {{type}} is missing under {{path}}",
@@ -448,6 +478,11 @@
     "es": "{{type}} no es un tipo electrónico; la anulación de rangos aplica solo a e-NCF.",
     "en": "{{type}} is not an electronic type; voiding ranges applies only to e-NCF.",
     "pt": "{{type}} não é um tipo eletrônico; o cancelamento de faixas aplica-se apenas a e-NCF."
+  },
+  "einvoicing.do.unknown_received_document_kind": {
+    "es": "tipo de documento recibido desconocido: {{kind}}; use ECF o ACECF",
+    "en": "unknown received document kind: {{kind}}; use ECF or ACECF",
+    "pt": "tipo de documento recebido desconhecido: {{kind}}; use ECF ou ACECF"
   },
   "einvoicing.do.value_not_ncf_format": {
     "es": "\"{{value}}\" no tiene el formato de un NCF",

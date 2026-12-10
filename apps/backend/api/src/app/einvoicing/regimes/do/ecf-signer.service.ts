@@ -54,6 +54,32 @@ export class EcfSignerService {
   }
 
   /**
+   * Whether a document signed by someone else carries a valid enveloped signature over all of it.
+   *
+   * What a receptor must check before acknowledging an e-CF (ARECF motive 2, «error de firma
+   * digital»). The key is the certificate the signature itself carries; whether that certificate
+   * belongs to the issuer is the DGII's to say, and it does when the document reaches it. Exactly
+   * one reference, to the whole document (`URI=""`), is required: a signature over a fragment
+   * would let the rest of the document say anything.
+   */
+  verify(signedXml: string): boolean {
+    const signature = /<(?:[\w-]+:)?Signature\b[\s\S]*<\/(?:[\w-]+:)?Signature>/.exec(signedXml)?.[0];
+    const certificate = /<(?:[\w-]+:)?X509Certificate>([\s\S]*?)<\/(?:[\w-]+:)?X509Certificate>/.exec(signedXml)?.[1];
+    if (!signature || !certificate) return false;
+    const body = certificate.replace(/\s+/g, '');
+    const pem = `-----BEGIN CERTIFICATE-----\n${(body.match(/.{1,64}/g) ?? []).join('\n')}\n-----END CERTIFICATE-----\n`;
+    try {
+      const verifier = new SignedXml({ publicCert: pem });
+      verifier.loadSignature(signature);
+      if (!verifier.checkSignature(signedXml)) return false;
+      const references = verifier.getReferences();
+      return references.length === 1 && (references[0].uri ?? '') === '';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Código de seguridad: the DGII defines it as the first 6 characters of the document's
    * SignatureValue. It is embedded in the QR of the representación impresa.
    */

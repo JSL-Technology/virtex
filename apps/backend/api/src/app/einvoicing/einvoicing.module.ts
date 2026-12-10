@@ -19,6 +19,9 @@ import { SigningReadinessService } from './services/signing-readiness.service';
 import { SigningCertificateService } from './services/signing-certificate.service';
 import { DgiiEventXmlBuilder } from './regimes/do/dgii-event-xml.builder';
 import { DgiiDocumentEventsService } from './regimes/do/dgii-document-events.service';
+import { DgiiReceptorService } from './regimes/do/dgii-receptor.service';
+import { DgiiReceptorController, ReceivedFiscalDocumentsController } from './dgii-receptor.controller';
+import { ReceivedFiscalDocument } from './entities/received-fiscal-document.entity';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
 import { SharedModule } from '../shared/shared.module';
 import { EinvoicingController } from './einvoicing.controller';
@@ -68,11 +71,12 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
       FiscalDocumentRange,
       FiscalRegimeSettings,
       FiscalSubmission,
+      ReceivedFiscalDocument,
     ]),
   ],
   // FiscalRegimeSettingsController lives in EinvoicingAdminModule: it needs AuthModule (step-up),
   // and AuthModule reaches this module, so importing it here would close a cycle.
-  controllers: [EinvoicingController],
+  controllers: [EinvoicingController, DgiiReceptorController, ReceivedFiscalDocumentsController],
   providers: [
     CertificateVaultService,
     EcfSignerService,
@@ -86,6 +90,7 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
     SigningCertificateService,
     DgiiEventXmlBuilder,
     DgiiDocumentEventsService,
+    DgiiReceptorService,
     FiscalDocumentEventsService,
     // The regime backbone. `XmlSignatureService` and `RegimeTransportService` were written,
     // tested and left unregistered, which is why every market but the Dominican Republic still

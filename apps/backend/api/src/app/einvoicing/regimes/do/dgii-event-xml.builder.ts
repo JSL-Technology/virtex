@@ -31,6 +31,21 @@ export interface VoidedSequenceRange {
   hasta: string;
 }
 
+/** Acuse de recibo: the receptor's answer to an e-CF a supplier sent it. */
+export interface ReceiptAcknowledgementContext {
+  /** RNC of the supplier that issued the e-CF. */
+  rncEmisor: string;
+  /** RNC of the receptor answering: the tenant. */
+  rncComprador: string;
+  eNCF: string;
+  /** 0 e-CF recibido, 1 e-CF no recibido. */
+  estado: 0 | 1;
+  /** With estado 1: 1 especificación, 2 firma digital, 3 envío duplicado, 4 RNC comprador no corresponde. */
+  codigoMotivoNoRecibido?: 1 | 2 | 3 | 4;
+  /** DD-MM-YYYY HH:mm:ss. */
+  fechaHoraAcuseRecibo: string;
+}
+
 export interface SequenceVoidContext {
   /** RNC of the taxpayer voiding the numbers. */
   rnc: string;
@@ -40,7 +55,8 @@ export interface SequenceVoidContext {
 }
 
 /**
- * Builds the two DGII messages that are part of the e-CF cycle but are not comprobantes.
+ * Builds the DGII messages that are part of the e-CF cycle but are not comprobantes: the
+ * commercial approval (ACECF), the annulment of numbers (ANECF) and the acuse de recibo (ARECF).
  *
  * ## Why these are separate from {@link EcfXmlBuilderService}
  *
@@ -130,6 +146,23 @@ export class DgiiEventXmlBuilder {
       anulacion.ele('CantidadeNCFAnulados', String(this.countVoided(ranges)));
     }
 
+    return root.end({ pretty: false });
+  }
+
+  /** Acuse de recibo (ARECF), laid out as `ARECF v1.0.xsd` defines it. */
+  buildReceiptAcknowledgement(ctx: ReceiptAcknowledgementContext): string {
+    if ((ctx.estado === 1) !== Boolean(ctx.codigoMotivoNoRecibido)) {
+      throw new Error('An ARECF states a motive exactly when the e-CF was not received.');
+    }
+    const root = xmlbuilder.create('ARECF', { encoding: 'UTF-8' });
+    const detalle = root.ele('DetalleAcusedeRecibo');
+    detalle.ele('Version', '1.0');
+    detalle.ele('RNCEmisor', ctx.rncEmisor);
+    detalle.ele('RNCComprador', ctx.rncComprador);
+    detalle.ele('eNCF', ctx.eNCF);
+    detalle.ele('Estado', String(ctx.estado));
+    if (ctx.codigoMotivoNoRecibido) detalle.ele('CodigoMotivoNoRecibido', String(ctx.codigoMotivoNoRecibido));
+    detalle.ele('FechaHoraAcuseRecibo', ctx.fechaHoraAcuseRecibo);
     return root.end({ pretty: false });
   }
 

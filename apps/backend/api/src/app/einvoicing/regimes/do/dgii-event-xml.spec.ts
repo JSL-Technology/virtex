@@ -153,4 +153,27 @@ describe('DgiiEventXmlBuilder', () => {
       expect(() => builder.buildSequenceVoid({ ...ctx, ranges: [] })).toThrow();
     });
   });
+
+  describe('acuse de recibo (ARECF)', () => {
+    const base = { rncEmisor: '131190317', rncComprador: '101010632', eNCF: 'E310000000042', fechaHoraAcuseRecibo: '09-11-2026 10:15:00' };
+
+    it('validates against ARECF v1.0.xsd, received and not received', async () => {
+      for (const ctx of [
+        { ...base, estado: 0 as const },
+        { ...base, estado: 1 as const, codigoMotivoNoRecibido: 3 as const },
+      ]) {
+        const xml = builder.buildReceiptAcknowledgement(ctx);
+        expect(await schema.validateUnsigned(xml, 'ARECF v1.0.xsd', 'ARECF')).toEqual([]);
+      }
+    });
+
+    it('states a motive exactly when the e-CF was not received', () => {
+      expect(builder.buildReceiptAcknowledgement({ ...base, estado: 0 })).not.toContain('CodigoMotivoNoRecibido');
+      expect(builder.buildReceiptAcknowledgement({ ...base, estado: 1, codigoMotivoNoRecibido: 2 })).toContain(
+        '<Estado>1</Estado><CodigoMotivoNoRecibido>2</CodigoMotivoNoRecibido>',
+      );
+      expect(() => builder.buildReceiptAcknowledgement({ ...base, estado: 1 })).toThrow();
+      expect(() => builder.buildReceiptAcknowledgement({ ...base, estado: 0, codigoMotivoNoRecibido: 1 })).toThrow();
+    });
+  });
 });
