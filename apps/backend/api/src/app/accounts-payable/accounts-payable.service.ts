@@ -12,7 +12,11 @@ import { PayVendorBillsDto } from './dto/pay-vendor-bills.dto';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
-import { WithholdingResolverService } from '../invoices/services/withholding-resolver.service';
+import {
+  ResolvedWithholding,
+  WithholdingRequest,
+  WithholdingResolverService,
+} from '../invoices/services/withholding-resolver.service';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
@@ -257,7 +261,7 @@ export class AccountsPayableService {
       // on services and not on goods, so treating a mixed bill as goods under-withholds.
       const scope: 'SERVICES' | 'GOODS' = servicesAmount > 0 ? 'SERVICES' : 'GOODS';
 
-      const resolved = await this.withholding.resolveForPurchase(
+      const resolved = await this.resolvePurchaseWithholding(
         manager,
         organizationId,
         supplier,
@@ -279,16 +283,22 @@ export class AccountsPayableService {
                 : 0,
           withholdingOverrideReason: dto.withholdingOverrideReason,
           documentDate: toIsoDate(dto.date),
+          // The kind of service, where the market withholds on some kinds only (NG 02-05), and
+          // whether the supplier invoiced electronically: only an issuer the DGII authorised can
+          // issue an e-CF, which lifts the 02-05 withholding between companies (NG 02-2026).
+          serviceCategory: fiscalAttributes['withholdingServiceCategory'] ?? null,
+          electronicDocument: await this.isElectronicDocument(manager, organizationId, supplierFiscalNumber),
         },
       );
 
       // VAT withholding is a share of the tax on the document; income-tax withholding is a share
       // of the taxable base, which for a purchase is what was actually bought.
-      const taxWithheld = roundAmount(taxAmount * resolved.taxWithholdingRate);
-      const incomeTaxWithheld = roundAmount(
-        (scope === 'SERVICES' ? servicesAmount : goodsAmount || subtotal) *
-          resolved.incomeTaxWithholdingRate,
-      );
+      const { taxWithheld, incomeTaxWithheld } = withheldAmounts(resolved, scope, {
+        tax: taxAmount,
+        services: servicesAmount,
+        goods: goodsAmount,
+        subtotal,
+      });
       const expectedTotal = roundAmount(
         subtotal + taxAmount + exciseAmount + otherTaxes + serviceCharge,
       );
@@ -556,6 +566,71 @@ export class AccountsPayableService {
    * tenant. Each market's rule is its own (`MarketPurchases.receivedDocument`), including the
    * honest answer «this number has no published shape the product checks».
    */
+  /**
+   * A draft whose supplier, document, date or kind of service changed is withheld anew: each one
+   * decides which regime applies (the payee's classification, the e-CF waiver of NG 02-2026, the
+   * date in force, the kind of service of NG 02-05), and keeping the figures resolved for the
+   * previous ones would post a withholding no rule produced. A bill whose withholding was stated as
+   * an exception keeps it: that was a decision, recorded with its reason, not a resolution.
+   */
+  private async reresolveWithholding(
+    bill: VendorBill,
+    organizationId: string,
+    before: { vendorId: string; document: string | null; category: string | null; date: string },
+  ): Promise<void> {
+    const changed =
+      before.vendorId !== bill.vendorId ||
+      before.document !== (bill.supplierFiscalNumber ?? null) ||
+      before.category !== (bill.fiscalAttributes?.['withholdingServiceCategory'] ?? null) ||
+      before.date !== toIsoDate(bill.date);
+    if (!changed || bill.withholdingOverrideReason) return;
+
+    const manager = this.dataSource.manager;
+    const supplier = await manager.findOne(Supplier, {
+      where: { id: bill.vendorId, organizationId },
+      select: ['id', 'taxpayerType', 'country'],
+    });
+    if (!supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: bill.vendorId });
+    const services = Number(bill.servicesAmount ?? 0);
+    const goods = Number(bill.goodsAmount ?? 0);
+    const scope: 'SERVICES' | 'GOODS' = services > 0 ? 'SERVICES' : 'GOODS';
+    const resolved = await this.resolvePurchaseWithholding(manager, organizationId, supplier, scope, {
+      documentDate: toIsoDate(bill.date),
+      serviceCategory: bill.fiscalAttributes?.['withholdingServiceCategory'] ?? null,
+      electronicDocument: await this.isElectronicDocument(manager, organizationId, bill.supplierFiscalNumber ?? null),
+    });
+    const amounts = withheldAmounts(resolved, scope, {
+      tax: Number(bill.taxAmount ?? 0),
+      services,
+      goods,
+      subtotal: services + goods,
+    });
+    bill.taxWithheld = amounts.taxWithheld;
+    bill.incomeTaxWithheld = amounts.incomeTaxWithheld;
+    bill.withholdingRegimeCodes = resolved.regimeCodes;
+  }
+
+  /**
+   * The one place a purchase's withholding is resolved, when the bill is recorded and when a draft
+   * changes what decided it: both must read the same regimes the same way.
+   */
+  private resolvePurchaseWithholding(
+    manager: EntityManager,
+    organizationId: string,
+    supplier: Pick<Supplier, 'id' | 'taxpayerType' | 'country'>,
+    scope: 'SERVICES' | 'GOODS',
+    request: WithholdingRequest,
+  ): Promise<ResolvedWithholding> {
+    return this.withholding.resolveForPurchase(manager, organizationId, supplier, scope, request);
+  }
+
+  /** The supplier's document is an electronic one, by its market's own rule (`ReceivedDocumentCheck`). */
+  private async isElectronicDocument(manager: EntityManager, organizationId: string, number: string | null): Promise<boolean> {
+    if (!number) return false;
+    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
+    return checkReceivedDocument((organization?.country ?? '').toUpperCase() || null, number).electronic;
+  }
+
   private async assertFiscalIdentity(
     manager: EntityManager,
     organizationId: string,
@@ -678,6 +753,13 @@ export class AccountsPayableService {
     }
     // The branch is not merged as sent: a new one must be a branch the editor may use.
     const { branchId, allowPossibleDuplicate: _allow, fiscalAttributes: statedAttributes, ...changes } = dto;
+    // Taken before the merge, which writes into `bill` itself: afterwards both would read the same.
+    const withholdingInputsBefore = {
+      vendorId: bill.vendorId,
+      document: bill.supplierFiscalNumber ?? null,
+      category: bill.fiscalAttributes?.['withholdingServiceCategory'] ?? null,
+      date: toIsoDate(bill.date),
+    };
     const merged = this.vendorBillRepository.merge(bill, changes);
     if (changes.supplierInvoiceNumber !== undefined || changes.vendorId !== undefined) {
       merged.supplierInvoiceNumber = merged.supplierInvoiceNumber?.trim() || null;
@@ -706,6 +788,7 @@ export class AccountsPayableService {
         required: false,
       });
     }
+    await this.reresolveWithholding(merged, organizationId, withholdingInputsBefore);
     merged.branchId = await reassignDocumentBranch(
       this.dataSource.manager,
       organizationId,
@@ -2118,3 +2201,20 @@ function assertOrderBillable(order: { number?: string | null; status?: string | 
   }
 }
 
+/**
+ * What a purchase withholds, from the resolved rates. VAT withholding is a share of the tax on the
+ * document; income-tax withholding is a share of the taxable base, which for a purchase is what
+ * was actually bought — the services when there are any, otherwise the goods.
+ */
+function withheldAmounts(
+  resolved: Pick<ResolvedWithholding, 'taxWithholdingRate' | 'incomeTaxWithholdingRate'>,
+  scope: 'SERVICES' | 'GOODS',
+  base: { tax: number; services: number; goods: number; subtotal: number },
+): { taxWithheld: number; incomeTaxWithheld: number } {
+  return {
+    taxWithheld: roundAmount(base.tax * resolved.taxWithholdingRate),
+    incomeTaxWithheld: roundAmount(
+      (scope === 'SERVICES' ? base.services : base.goods || base.subtotal) * resolved.incomeTaxWithholdingRate,
+    ),
+  };
+}

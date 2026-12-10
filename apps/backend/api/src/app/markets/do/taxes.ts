@@ -17,16 +17,104 @@ import { implemented } from '../kit/coverage';
  *   The figures were taken from DGII answers and secondary sources (the official PDF's text layer
  *   is unreadable): confirm against the Gaceta Oficial.
  * - Norma General 02-2026 (16-09-2026): a company acting as withholding agent does not withhold
- *   the ITBIS of Norma General 02-05 when it pays a company that is an authorised electronic
- *   issuer for an operation covered by an e-CF. That retention between companies (30 % on certain
- *   services) is not in this table — it was never applied automatically — so the exception changes
- *   nothing the product does. A tenant that must still withhold it from a supplier who is NOT an
- *   electronic issuer records it as a stated exception on the bill.
+ *   the ITBIS of Norma General 02-05 «y sus modificaciones» (07-09, 13-07) when it pays a company
+ *   that is an authorised electronic issuer for an operation invoiced with an e-CF. Every 02-05
+ *   regime below carries that waiver; the ones of other instruments (Decreto 293-11 for natural
+ *   persons, the State's) do not, as its párrafo says.
+ *
+ * ## Withholding of ITBIS between companies (Norma General 02-05 and its amendments)
+ *
+ * Limited to the kinds of service the norm names, which the bill states (`serviceCategories`, the
+ * purchase attribute `withholdingServiceCategory`): a service of another kind is not withheld.
+ *
+ * - 30 % of the ITBIS on liberal professional services (arts. 1–2: engineering, architecture,
+ *   accounting, audit, law, computing, administration, design, advisory and consulting) and on the
+ *   rental of movable goods (arts. 3–4: equipment other than telephones, machinery, motor
+ *   vehicles, goods for events), art. 5.
+ * - 100 % on security and surveillance services: Norma General 07-09, which amended arts. 1 and 5.
+ * - 100 % on the commissions airlines, hotels and insurers pay to travel agencies and insurance
+ *   intermediaries: art. 6 as amended by Norma General 13-07.
+ *
+ * Neither 07-09 nor 13-07 is in the repository; their content was taken from the DGII's own
+ * answers and the press of the time (audit 2026-12-10). Verificar con contabilidad/legal.
  */
+/** Norma General 02-2026: the 02-05 withholdings are lifted for e-CF issued by a company. */
+const NG_02_2026 = {
+  effectiveFrom: '2026-09-16',
+  legalBasis: 'Norma General 02-2026 (DGII), artículo único',
+} as const;
+
+/** The kinds of service Norma General 02-05 and its amendments withhold on. */
+const NG_02_05_SERVICES = [
+  { code: 'PROFESSIONAL', label: 'Servicios profesionales liberales (NG 02-05, art. 2)', labelKey: 'localization.withholding_service.professional' },
+  { code: 'MOVABLE_RENTAL', label: 'Alquiler de bienes muebles (NG 02-05, art. 4)', labelKey: 'localization.withholding_service.movable_rental' },
+  { code: 'SECURITY', label: 'Servicios de seguridad y vigilancia (NG 07-09)', labelKey: 'localization.withholding_service.security' },
+  { code: 'COMMISSIONS', label: 'Comisiones de líneas aéreas, hoteles y aseguradoras (NG 13-07)', labelKey: 'localization.withholding_service.commissions' },
+] as const;
+
+const BETWEEN_COMPANIES = ['COMPANY', 'WITHHOLDING_AGENT'] as const;
+
 const WITHHOLDING: MarketWithholding = {
   applies: true,
   configurationRequired: false,
+  serviceCategories: NG_02_05_SERVICES,
   regimes: [
+    {
+      code: 'DO-ITBIS-30-PROF',
+      kind: 'VAT',
+      rate: 0.3,
+      payers: BETWEEN_COMPANIES,
+      payees: BETWEEN_COMPANIES,
+      scope: 'SERVICES',
+      serviceCategory: 'PROFESSIONAL',
+      label: 'ITBIS retenido 30 % — servicios profesionales entre sociedades',
+      legalBasis: 'Norma General 02-05 (DGII), arts. 1, 2 y 5, modificada por la NG 07-09',
+      effectiveFrom: '2005-01-17',
+      effectiveTo: null,
+      waivedForElectronicCompanyPayee: NG_02_2026,
+    },
+    {
+      code: 'DO-ITBIS-30-ALQ',
+      kind: 'VAT',
+      rate: 0.3,
+      payers: BETWEEN_COMPANIES,
+      payees: BETWEEN_COMPANIES,
+      scope: 'SERVICES',
+      serviceCategory: 'MOVABLE_RENTAL',
+      label: 'ITBIS retenido 30 % — alquiler de bienes muebles entre sociedades',
+      legalBasis: 'Norma General 02-05 (DGII), arts. 3, 4 y 5',
+      effectiveFrom: '2005-01-17',
+      effectiveTo: null,
+      waivedForElectronicCompanyPayee: NG_02_2026,
+    },
+    {
+      code: 'DO-ITBIS-100-SEG',
+      kind: 'VAT',
+      rate: 1,
+      payers: BETWEEN_COMPANIES,
+      payees: BETWEEN_COMPANIES,
+      scope: 'SERVICES',
+      serviceCategory: 'SECURITY',
+      label: 'ITBIS retenido 100 % — servicios de seguridad y vigilancia',
+      legalBasis: 'Norma General 07-09 (DGII), que modifica los arts. 1 y 5 de la NG 02-05',
+      effectiveFrom: '2009-09-01',
+      effectiveTo: null,
+      waivedForElectronicCompanyPayee: NG_02_2026,
+    },
+    {
+      code: 'DO-ITBIS-100-COM',
+      kind: 'VAT',
+      rate: 1,
+      payers: BETWEEN_COMPANIES,
+      payees: BETWEEN_COMPANIES,
+      scope: 'SERVICES',
+      serviceCategory: 'COMMISSIONS',
+      label: 'ITBIS retenido 100 % — comisiones a agencias de viaje y corredores de seguros',
+      legalBasis: 'Norma General 02-05 (DGII), art. 6, modificado por la NG 13-07',
+      effectiveFrom: '2007-09-01',
+      effectiveTo: null,
+      waivedForElectronicCompanyPayee: NG_02_2026,
+    },
     {
       code: 'DO-ITBIS-100-PF',
       kind: 'VAT',
@@ -109,6 +197,6 @@ export const taxes: MarketTaxes = {
   serviceChargeRate: 0.1,
   coverage: {
     taxDetermination: implemented('ITBIS 18 % / 16 % / exento'),
-    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR 15 % desde 01-07-2026, Ley 30-26); retención de ITBIS entre sociedades (NG 02-05 / NG 02-2026) no automatizada'),
+    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR 15 % desde 01-07-2026, Ley 30-26); ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras'),
   },
 };

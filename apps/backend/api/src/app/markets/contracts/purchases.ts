@@ -29,6 +29,11 @@ export interface ReceivedDocumentCheck {
    * number no authority publishes.
    */
   requiresSupplierTaxId: boolean;
+  /**
+   * The number is an electronic fiscal document's (a Dominican e-NCF), which only an issuer the
+   * authority authorised can issue. Some withholdings are lifted for those (NG 02-2026).
+   */
+  electronic: boolean;
 }
 
 /**

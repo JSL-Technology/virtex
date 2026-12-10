@@ -31,7 +31,16 @@ export interface WithholdingTable {
  */
 export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
   table: { regimes: readonly R[]; configurationRequired: boolean } | undefined,
-  context: { payer: WithholdingPartyType; payee: WithholdingPartyType; scope: Exclude<WithholdingScope, 'ANY'>; on: string },
+  context: {
+    payer: WithholdingPartyType;
+    payee: WithholdingPartyType;
+    scope: Exclude<WithholdingScope, 'ANY'>;
+    on: string;
+    /** The kind of service the document states (`MarketWithholding.serviceCategories`), if any. */
+    serviceCategory?: string | null;
+    /** The document is an electronic fiscal document (a Dominican e-CF). */
+    electronic?: boolean;
+  },
 ): R[] {
   if (!table || table.configurationRequired) return [];
 
@@ -40,17 +49,31 @@ export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
       inForceOn(regime, context.on) &&
       regime.payers.includes(context.payer) &&
       (regime.payees === undefined || regime.payees.includes(context.payee)) &&
-      (regime.scope === 'ANY' || regime.scope === context.scope),
+      (regime.scope === 'ANY' || regime.scope === context.scope) &&
+      (regime.serviceCategory === undefined || regime.serviceCategory === (context.serviceCategory ?? null)) &&
+      !waived(regime, context),
   );
 
   const bestOf = (kind: WithholdingKind): R | undefined => {
     const ofKind = matches.filter((regime) => regime.kind === kind);
     if (ofKind.length <= 1) return ofKind[0];
-    // The rule that names the payee is the specific one; the one that does not is the fallback.
-    return ofKind.sort((a, b) => Number(Boolean(b.payees)) - Number(Boolean(a.payees)))[0];
+    // The rule that names the kind of service is the specific one, then the one that names the
+    // payee; the one that names neither is the fallback.
+    const specificity = (regime: R) => Number(regime.serviceCategory !== undefined) * 2 + Number(Boolean(regime.payees));
+    return ofKind.sort((a, b) => specificity(b) - specificity(a))[0];
   };
 
   return [bestOf('VAT'), bestOf('INCOME')].filter((regime): regime is R => regime !== undefined);
+}
+
+/** The regime is lifted: a company payee that invoiced electronically, from the waiver's date. */
+function waived(
+  regime: MarketWithholdingRegime,
+  context: { payee: WithholdingPartyType; on: string; electronic?: boolean },
+): boolean {
+  const waiver = regime.waivedForElectronicCompanyPayee;
+  if (!waiver || !context.electronic || context.on < waiver.effectiveFrom) return false;
+  return context.payee === 'COMPANY' || context.payee === 'WITHHOLDING_AGENT';
 }
 
 /** True when the period contains the date. Open bounds are null. */

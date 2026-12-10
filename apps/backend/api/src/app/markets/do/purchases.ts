@@ -90,6 +90,7 @@ function checkComprobante(raw: string): ReceivedDocumentCheck {
         type: checked.ncf.type,
         warnings: checked.ncf.warnings,
         requiresSupplierTaxId: checked.ncf.requiresSupplierTaxId,
+        electronic: checked.ncf.electronic,
       })
     : receivedDocumentResult('NCF', { status: 'invalid', normalized: checked.normalized ?? normalizeNcf(text), error: checked.error });
 }
@@ -153,6 +154,25 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
       { code: '07', label: 'Retención por proveedores del Estado', labelKey: 'accounts_payable.isr_retention_type.state_suppliers' },
       { code: '08', label: 'Juegos telefónicos', labelKey: 'accounts_payable.isr_retention_type.phone_games' },
       { code: '09', label: 'Retenciones subsector de ganadería de carne bovina', labelKey: 'accounts_payable.isr_retention_type.beef_cattle' },
+    ],
+  },
+  // Which kind of service of Norma General 02-05 the purchase is, where it is one: the ITBIS
+  // withheld between companies depends on it (30 % professional services and rental of movable
+  // goods, 100 % security and commissions), and nothing else says it. Read by the withholding
+  // resolver under this generic key; the codes are `taxes.withholding.serviceCategories`.
+  {
+    key: 'withholdingServiceCategory',
+    label: 'Servicio sujeto a retención de ITBIS (NG 02-05)',
+    labelKey: 'localization.country_pack.purchase_attribute.withholding_service_category',
+    required: false,
+    type: 'select',
+    help: 'Solo si es uno de estos servicios y el proveedor es una sociedad. No se retiene si factura con e-CF (NG 02-2026).',
+    helpKey: 'localization.country_pack.purchase_attribute.withholding_service_category_help',
+    options: [
+      { code: 'PROFESSIONAL', label: 'Servicios profesionales liberales (30 %)', labelKey: 'localization.withholding_service.professional' },
+      { code: 'MOVABLE_RENTAL', label: 'Alquiler de bienes muebles (30 %)', labelKey: 'localization.withholding_service.movable_rental' },
+      { code: 'SECURITY', label: 'Seguridad y vigilancia (100 %)', labelKey: 'localization.withholding_service.security' },
+      { code: 'COMMISSIONS', label: 'Comisiones de líneas aéreas, hoteles y aseguradoras (100 %)', labelKey: 'localization.withholding_service.commissions' },
     ],
   },
   // The 609 (pagos al exterior) states, on every line, what was paid for, to whom and whether they

@@ -96,6 +96,27 @@ export interface MarketWithholdingRegime {
   /** The period the regime applies in. Open bounds are null. */
   effectiveFrom: string | null;
   effectiveTo: string | null;
+  /**
+   * The kind of service the regime is limited to, by a code of the market's own
+   * `MarketWithholding.serviceCategories`. Applies only to a document that states it: the
+   * Dominican Norma General 02-05 withholds 30 % of the ITBIS on professional services and on the
+   * rental of movable goods between companies, not on every service, and no product line says
+   * which one a service is — the person recording the purchase does. Absent means any service.
+   */
+  serviceCategory?: string;
+  /**
+   * Not applied, from `effectiveFrom`, when the payee is a company that invoiced the operation with
+   * an electronic fiscal document — which only an issuer the authority authorised can issue. The
+   * Dominican Norma General 02-2026 lifts the withholding of Norma General 02-05 in that case.
+   */
+  waivedForElectronicCompanyPayee?: { effectiveFrom: string; legalBasis: string };
+}
+
+/** A kind of service a market's withholding distinguishes, offered for a document to state. */
+export interface WithholdingServiceCategory {
+  code: string;
+  label: string;
+  labelKey: string;
 }
 
 export interface MarketWithholding {
@@ -113,6 +134,8 @@ export interface MarketWithholding {
   configurationRequired: boolean;
   /** Shown when `configurationRequired`, naming precisely what has to be set up. */
   configurationNote?: string;
+  /** The kinds of service its regimes are limited to (`MarketWithholdingRegime.serviceCategory`). */
+  serviceCategories?: readonly WithholdingServiceCategory[];
 }
 
 export interface MarketTaxes {

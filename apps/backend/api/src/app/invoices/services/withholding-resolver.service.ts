@@ -43,6 +43,13 @@ export interface WithholdingRequest {
    * CMP-05). Required: withholding on a backdated document is the one in force on its date.
    */
   documentDate: string;
+  /**
+   * The kind of service the document states, by a code of the market's `serviceCategories`, for
+   * the regimes limited to one (Dominican Norma General 02-05). None: those regimes do not apply.
+   */
+  serviceCategory?: string | null;
+  /** The document is an electronic fiscal document, which some waivers turn on (NG 02-2026). */
+  electronicDocument?: boolean;
 }
 
 /**
@@ -133,14 +140,7 @@ export class WithholdingResolverService {
     const none = this.outsideWithholdingMarket(countryCode, request);
     if (none) return none;
 
-    const regimes = await this.purchaseRegimesFor(
-      manager,
-      organizationId,
-      countryCode,
-      supplier,
-      scope,
-      request.documentDate,
-    );
+    const regimes = await this.purchaseRegimesFor(manager, organizationId, countryCode, supplier, scope, request);
     return this.reconcile(regimes, request, organizationId, `proveedor ${supplier.id}`);
   }
 
@@ -162,7 +162,7 @@ export class WithholdingResolverService {
     countryCode: string | null,
     supplier: { taxpayerType?: TaxpayerType | null; country?: string | null },
     scope: 'SERVICES' | 'GOODS',
-    on: string,
+    request: WithholdingRequest,
   ): Promise<MarketWithholdingRegime[]> {
     const payee = supplier.taxpayerType ?? null;
     if (!payee || payee === TaxpayerType.FOREIGN) return [];
@@ -185,7 +185,14 @@ export class WithholdingResolverService {
         }
       : knownMarket(countryCode)?.taxes.withholding;
 
-    return applicableWithholdingRegimes(scheme, { payer, payee, scope, on });
+    return applicableWithholdingRegimes(scheme, {
+      payer,
+      payee,
+      scope,
+      on: request.documentDate,
+      serviceCategory: request.serviceCategory ?? null,
+      electronic: request.electronicDocument ?? false,
+    });
   }
 
   /**
@@ -350,7 +357,9 @@ export class WithholdingResolverService {
   }
 
   private slotOf(regime: MarketWithholdingRegime): string {
-    return `${regime.kind}|${[...regime.payers].sort().join(',')}|${regime.scope}`;
+    // The kind of service is part of the slot: a tenant's own 30 % on professional services does
+    // not replace the built-in 100 % on security, nor a general rule of theirs a specific one.
+    return `${regime.kind}|${[...regime.payers].sort().join(',')}|${regime.scope}|${regime.serviceCategory ?? '*'}`;
   }
 
   private ratesOf(regimes: MarketWithholdingRegime[]): ResolvedWithholding {

@@ -212,6 +212,7 @@ describe('bill capture, market by market', () => {
     expect(Object.keys(doSchema.properties['fiscalAttributes'].properties ?? {})).toEqual([
       'purchaseCategory',
       'isrRetentionType',
+      'withholdingServiceCategory',
       'foreignServiceDetail',
       'foreignPayeeKind',
       'foreignRelatedParty',

@@ -54,6 +54,16 @@
     "en": "Classifies the purchase for the purchases return. Without it the return cannot be produced.",
     "pt": "Classifica a compra para a declaração de compras. Sem este dado a declaração não pode ser gerada."
   },
+  "localization.country_pack.purchase_attribute.withholding_service_category": {
+    "es": "Servicio sujeto a retención de ITBIS (NG 02-05)",
+    "en": "Service subject to ITBIS withholding (NG 02-05)",
+    "pt": "Serviço sujeito a retenção de ITBIS (NG 02-05)"
+  },
+  "localization.country_pack.purchase_attribute.withholding_service_category_help": {
+    "es": "Solo si es uno de estos servicios y el proveedor es una sociedad: se retiene el 30 % o el 100 % del ITBIS. No se retiene si factura con e-CF (NG 02-2026).",
+    "en": "Only if it is one of these services and the supplier is a company: 30 % or 100 % of the ITBIS is withheld. Nothing is withheld if it invoices with an e-CF (NG 02-2026).",
+    "pt": "Somente se for um destes serviços e o fornecedor for uma sociedade: retém-se 30 % ou 100 % do ITBIS. Não se retém se faturar com e-CF (NG 02-2026)."
+  },
   "localization.country_pack.reports.general_ledger": {
     "es": "Libro mayor",
     "en": "General ledger",
@@ -208,6 +218,26 @@
     "es": "La vigencia del régimen termina antes de empezar. Revisa las fechas.",
     "en": "The regime’s period ends before it starts. Check the dates.",
     "pt": "A vigência do regime termina antes de começar. Reveja as datas."
+  },
+  "localization.withholding_service.commissions": {
+    "es": "Comisiones de líneas aéreas, hoteles y aseguradoras (NG 13-07)",
+    "en": "Commissions paid by airlines, hotels and insurers (NG 13-07)",
+    "pt": "Comissões de companhias aéreas, hotéis e seguradoras (NG 13-07)"
+  },
+  "localization.withholding_service.movable_rental": {
+    "es": "Alquiler de bienes muebles (NG 02-05, art. 4)",
+    "en": "Rental of movable goods (NG 02-05, art. 4)",
+    "pt": "Aluguel de bens móveis (NG 02-05, art. 4)"
+  },
+  "localization.withholding_service.professional": {
+    "es": "Servicios profesionales liberales (NG 02-05, art. 2)",
+    "en": "Liberal professional services (NG 02-05, art. 2)",
+    "pt": "Serviços profissionais liberais (NG 02-05, art. 2)"
+  },
+  "localization.withholding_service.security": {
+    "es": "Servicios de seguridad y vigilancia (NG 07-09)",
+    "en": "Security and surveillance services (NG 07-09)",
+    "pt": "Serviços de segurança e vigilância (NG 07-09)"
   },
   "localization.you_not_registered_collect_state_code": {
     "es": "No estás registrado para recaudar en {{stateCode}} ({{countryCode}}), así que no se cobra impuesto en esta venta.",

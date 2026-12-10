@@ -751,6 +751,71 @@ describeWithDb('accounts payable', () => {
     });
   });
 
+  describe('ITBIS between companies (NG 02-05) and the e-CF waiver (NG 02-2026)', () => {
+    let firmId: string;
+    beforeEach(async () => {
+      const firm = await dataSource.getRepository(Supplier).save(
+        dataSource.getRepository(Supplier).create({
+          organizationId,
+          name: 'Consultores Asociados SRL',
+          country: 'DO',
+          taxId: '130862346',
+          taxpayerType: TaxpayerType.COMPANY,
+        }),
+      );
+      firmId = firm.id;
+    });
+
+    const consulting = (document: string, extra: Partial<CreateVendorBillDto> = {}) =>
+      payables.create(
+        {
+          vendorId: firmId,
+          date: '2026-10-05',
+          dueDate: '2026-11-04',
+          supplierFiscalNumber: document,
+          lines: [{ product: 'Auditoría', quantity: 1, unitPrice: 10_000, expenseAccountId: account['expense'] }],
+          taxAmount: 1_800,
+          servicesAmount: 10_000,
+          fiscalAttributes: { purchaseCategory: '02', withholdingServiceCategory: 'PROFESSIONAL' },
+          ...extra,
+        } as CreateVendorBillDto,
+        organizationId,
+      );
+
+    it('withholds 30 % of the ITBIS on professional services invoiced on a paper NCF', async () => {
+      const bill = await consulting('B0100000901');
+      expect(bill.withholdingRegimeCodes).toEqual(['DO-ITBIS-30-PROF']);
+      expect(bill.taxWithheld).toBe(540);
+      expect(bill.incomeTaxWithheld).toBe(0);
+    });
+
+    it('withholds nothing when the same service is invoiced with an e-CF (NG 02-2026)', async () => {
+      const bill = await consulting('E310000000901');
+      expect(bill.withholdingRegimeCodes).toEqual([]);
+      expect(bill.taxWithheld).toBe(0);
+    });
+
+    it('withholds nothing on a service the norm does not name', async () => {
+      const bill = await consulting('B0100000902', { fiscalAttributes: { purchaseCategory: '02' } });
+      expect(bill.taxWithheld).toBe(0);
+    });
+
+    it('withholds anew when a draft\'s document or kind of service changes', async () => {
+      const draft = await consulting('B0100000903');
+      expect(draft.taxWithheld).toBe(540);
+      const electronic = await payables.update(draft.id, { supplierFiscalNumber: 'E310000000903' } as never, organizationId);
+      expect(electronic.taxWithheld).toBe(0);
+      expect(electronic.withholdingRegimeCodes).toEqual([]);
+      const security = await payables.update(
+        draft.id,
+        { supplierFiscalNumber: 'B0100000904', fiscalAttributes: { purchaseCategory: '02', withholdingServiceCategory: 'SECURITY' } } as never,
+        organizationId,
+      );
+      expect(security.taxWithheld).toBe(1_800);
+      expect(security.withholdingRegimeCodes).toEqual(['DO-ITBIS-100-SEG']);
+    });
+  });
+
   describe('paying', () => {
     it('settles part of a bill and leaves the rest open', async () => {
       const bill = await payables.create(
