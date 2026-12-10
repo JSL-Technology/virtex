@@ -40,6 +40,14 @@ module.exports = {
           glob: '**/*.hbs',
           output: 'templates/documents',
         },
+        // The DGII's official e-CF schemas, which every Dominican comprobante is validated against
+        // before it is signed (einvoicing/regimes/do/dgii-xsd.ts). Read from the copy the repository
+        // keeps of the DGII's publication, so there is one file and it is the authority's.
+        {
+          input: join(__dirname, '../../../docs/fiscal/do-republica-dominicana/05-xsd'),
+          glob: '*.xsd',
+          output: 'dgii-xsd',
+        },
         // The in-app help the assistant searches, indexed at start-up (ai/help/help.service.ts).
         {
           input: './src/app/ai/help/articles',

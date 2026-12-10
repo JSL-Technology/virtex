@@ -92,12 +92,16 @@ describe('the DGII regime, as an adapter', () => {
     status?: jest.Mock;
     token?: jest.Mock;
     validate?: jest.Mock;
+    schema?: jest.Mock;
     certificate?: Partial<SigningCertificate> | null;
     attempt?: number;
   } = {}) {
     const calls: string[] = [];
     const validator = {
       assertValid: options.validate ?? jest.fn(() => calls.push('validate')),
+    };
+    const schema = {
+      assertValidUnsigned: options.schema ?? jest.fn(async () => calls.push('schema')),
     };
     const builder = {
       montoTotal: jest.fn(() => 1180),
@@ -129,6 +133,7 @@ describe('the DGII regime, as an adapter', () => {
       { endpointsFor: jest.fn(async () => ({ timbre: 'https://ecf.dgii.gov.do/certecf/consultatimbre', timbreConsumo: 'https://ecf.dgii.gov.do/certecf/consultatimbrefc' })) } as never,
       // What the DGII receives ABOUT documents; none of these cases declares one.
       {} as never,
+      schema as never,
     );
     const context: FiscalRegimeContext = {
       invoice: invoice(),
@@ -136,7 +141,7 @@ describe('the DGII regime, as an adapter', () => {
       manager: manager(options.certificate),
       attempt: options.attempt ?? 1,
     };
-    return { adapter, context, calls, builder, signer, transport, validator };
+    return { adapter, context, calls, builder, signer, transport, validator, schema };
   }
 
   it('is the DGII regime of the Dominican market', () => {
@@ -155,6 +160,25 @@ describe('the DGII regime, as an adapter', () => {
 
     await expect(adapter.build(context)).rejects.toBe(refusal);
     expect(signer.sign).not.toHaveBeenCalled();
+  });
+
+  it('checks the built document against the DGII XSD, and never signs one the schema refuses', async () => {
+    const refusal = new Error('fails the DGII schema');
+    const { adapter, context, signer, calls } = build({
+      schema: jest.fn(async () => {
+        throw refusal;
+      }),
+    });
+
+    await expect(adapter.build(context)).rejects.toBe(refusal);
+    expect(calls).toEqual(['validate', 'build']);
+    expect(signer.sign).not.toHaveBeenCalled();
+  });
+
+  it('validates the rules, builds, then checks the schema — in that order', async () => {
+    const { adapter, context, calls } = build();
+    await adapter.build(context);
+    expect(calls).toEqual(['validate', 'build', 'schema']);
   });
 
   it('seals the document and derives the security code and the QR from what was signed', async () => {

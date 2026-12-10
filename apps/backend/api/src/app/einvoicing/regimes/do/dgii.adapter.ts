@@ -13,13 +13,16 @@ import { DgiiConfigService } from './dgii-config.service';
 import { DgiiDocumentEventsService } from './dgii-document-events.service';
 import { DgiiTransportService } from './dgii-transport.service';
 import { EcfSignerService } from './ecf-signer.service';
-import { EcfValidatorService } from './ecf-validator.service';
+import { EcfValidationError, EcfValidatorService } from './ecf-validator.service';
 import {
   EcfBuildContext,
+  EcfBuildError,
   EcfFormaPago,
   EcfItemInput,
   EcfXmlBuilderService,
 } from './ecf-xml-builder.service';
+import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
+import { ecfSchemaName, isEcfType } from './dgii-xsd';
 import {
   incomeTypeCode,
   municipalityCode,
@@ -88,23 +91,43 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
      * Dominican service of its own.
      */
     readonly documentEvents: DgiiDocumentEventsService,
+    private readonly schema: DgiiSchemaValidatorService,
   ) {}
 
   /**
-   * The comprobante in the DGII's schema, checked against its rules before a signature is spent on
-   * a document reception would refuse.
+   * The comprobante in the DGII's schema, checked against its rules AND against the XSD itself
+   * before a signature is spent on a document reception would refuse.
    */
   async build(context: FiscalRegimeContext): Promise<SealedFiscalDocument> {
     const organization = await this.organizationOf(context);
     const ctx = await this.buildContext(context, organization);
-    const montoTotal = this.builder.montoTotal(ctx);
-    // The ITBIS rates are the ones in force on the document's own date (SP-03).
-    const [day, month, year] = ctx.fechaEmision.split('-');
-    const rates = (await statutoryTaxRatesOn(context.manager, 'DO', `${year}-${month}-${day}`)) ?? [];
-    this.validator.assertValid(ctx, montoTotal, rates);
+    if (!isEcfType(ctx.tipoECF)) {
+      throw new EcfValidationError([
+        { field: 'TipoeCF', messageKey: 'einvoicing.do.document_type_has_no_dgii_schema', params: { type: ctx.tipoECF } },
+      ]);
+    }
+
+    let payload: string;
+    try {
+      const montoTotal = this.builder.montoTotal(ctx);
+      // The ITBIS rates are the ones in force on the document's own date (SP-03).
+      const [day, month, year] = ctx.fechaEmision.split('-');
+      const rates = (await statutoryTaxRatesOn(context.manager, 'DO', `${year}-${month}-${day}`)) ?? [];
+      this.validator.assertValid(ctx, montoTotal, rates);
+      payload = this.builder.build(ctx);
+    } catch (error) {
+      // A document the builder cannot express is refused the same way as a rule failure: as a named
+      // issue the tenant can read and correct.
+      if (error instanceof EcfBuildError) {
+        throw new EcfValidationError([{ field: error.field, messageKey: error.messageKey, params: error.params }]);
+      }
+      throw error;
+    }
+    // The schema is the authority on what reception accepts (audit 2026-12-10, C-01).
+    await this.schema.assertValidUnsigned(payload, ecfSchemaName(ctx.tipoECF), 'ECF');
 
     return {
-      payload: this.builder.build(ctx),
+      payload,
       contentType: 'application/xml',
       // Derived from the signature, so it is only knowable once the document is sealed.
       documentKey: null,
@@ -323,7 +346,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     const items: EcfItemInput[] = (invoice.lineItems ?? [])
       .slice()
       .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((line) => ({
+      .map((line, index) => ({
         nombre: line.description,
         // The catalogue now classifies goods against services; every line used to be a good.
         indicadorBienoServicio: line.isService ? '2' : '1',
@@ -340,7 +363,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         descuentoMonto: (Number(line.discountAmount) || 0) + (Number(line.documentDiscountAmount) || 0),
         itbisTasa: Number(line.taxRate) || 0,
         exento: line.taxTreatment === TaxTreatment.EXEMPT,
-        montoImpuestoSelectivo: Number(line.exciseAmount) || 0,
+        impuestosAdicionales: exciseOf(line.exciseAmount, index + 1),
       }));
 
     const tipoECF = this.typeOf(invoice);
@@ -380,9 +403,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         direccion: invoice.customerAddress || undefined,
       },
       items,
-      // Zero on purpose: the document discount is already inside each item's `descuentoMonto`
-      // above, and declaring it here as well would subtract it from the total a second time.
-      descuentoGlobal: 0,
+      // No `descuentosGlobales`: the document discount is already inside each item's
+      // `descuentoMonto` above, and declaring it again would subtract it from the base twice.
       montoPropinaLegal: Number(invoice.serviceCharge) || 0,
       itbisRetenido: Number(invoice.taxWithheld) || 0,
       isrRetenido: Number(invoice.incomeTaxWithheld) || 0,
@@ -390,15 +412,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
     // A comprobante issued in a currency other than the peso must declare it, or its amounts read
     // as pesos. `exchangeRate` is base-per-transaction-unit; when the base IS the peso that is
-    // exactly the DGII's TipoCambio.
+    // exactly the DGII's TipoCambio. The lines stay in the invoice's currency and the builder states
+    // the totals in pesos, with the foreign amounts beside them.
     if (invoice.currencyCode !== 'DOP' && baseCurrency === 'DOP') {
       ctx.otraMoneda = {
         tipoMoneda: invoice.currencyCode,
         tipoCambio: Number(invoice.exchangeRate) || 1,
-        montoGravadoTotal: Number(invoice.taxedTotal) || 0,
-        montoExento: Number(invoice.exemptTotal) || 0,
-        totalItbis: Number(invoice.tax) || 0,
-        montoTotal: Number(invoice.total) || 0,
       };
     }
 
@@ -438,6 +457,19 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       codigoModificacion,
     };
   }
+}
+
+/**
+ * ISC on a line, as the schema needs it: by its Table I code. The product records the excise
+ * amount but not which of the 39 codes it is, and an ISC without its code has no valid place in
+ * any e-CF (the old builder wrote it into an item element no schema has, so every such document was
+ * rejected). It is refused here with a reason instead of being transmitted wrong.
+ */
+function exciseOf(amount: unknown, line: number): EcfItemInput['impuestosAdicionales'] {
+  if (!(Number(amount) > 0)) return undefined;
+  throw new EcfValidationError([
+    { field: 'TablaImpuestoAdicional', messageKey: 'einvoicing.do.excise_line_has_no_dgii_tax_code', params: { line } },
+  ]);
 }
 
 /** How the document was settled, as the DGII's `TablaFormasPago` expects it. */

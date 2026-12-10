@@ -13,6 +13,11 @@
  * This drives the real builder, validator and signer with real certificate material and checks the
  * output. It needs no network: everything up to transmission is local, and transmission is the one
  * part a CI run cannot exercise.
+ *
+ * Until 2026-12 it printed «CONFORME AL FORMATO DE LA DGII» without ever reading the DGII's schema,
+ * and not one document type validated against it (audit 2026-12-10, C-10). It now validates the
+ * built AND the signed comprobante against the official XSD with libxml2; the ten types, one by
+ * one, are `ecf-xsd-conformance.spec.ts`'s subject.
  */
 import 'reflect-metadata';
 import { DOMParser } from '@xmldom/xmldom';
@@ -33,6 +38,7 @@ import {
 } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-catalogues';
 import { PaymentMethod } from '../../apps/backend/api/src/app/invoices/entities/invoice.entity';
 import { DgiiEventXmlBuilder } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-event-xml.builder';
+import { DgiiSchemaValidatorService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-schema-validator.service';
 import { dayFirstTimestamp, fiscalDate, organizationTimeZone } from '../../apps/backend/api/src/app/shared/fiscal-clock';
 import { makeTestCertificate } from './support/test-certificate';
 
@@ -85,12 +91,13 @@ function baseContext(): EcfBuildContext {
   };
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const builder = new EcfXmlBuilderService();
   const validator = new EcfValidatorService();
   // ITBIS rates in force (Ley 253-12), as statutory_tax_rates returns them for a 2026 date.
   const DO_ITBIS = [0.18, 0.16, 0];
   const signer = new EcfSignerService();
+  const schema = new DgiiSchemaValidatorService();
 
   const ctx = baseContext();
   const montoTotal = builder.montoTotal(ctx);
@@ -104,14 +111,16 @@ function main(): void {
     return node ? (node.textContent ?? '').trim() : null;
   };
 
-  check('el comprobante declara el espacio de nombres del esquema', xml.includes('xmlns:xsi'));
+  const violations = await schema.validateUnsigned(xml, 'e-CF 31 v.1.0.xsd', 'ECF');
+  check('el comprobante valida contra el XSD oficial de la DGII (e-CF 31 v1.0)', violations.length === 0,
+    violations.map((v) => v.message).join(' | '));
   check('IdDoc lleva la fecha de vencimiento de la secuencia',
     text('FechaVencimientoSecuencia') === '31-12-2027', text('FechaVencimientoSecuencia') ?? 'ausente');
-  check('IdDoc lleva el indicador de envío diferido', text('IndicadorEnvioDiferido') !== null);
-  check('una venta al contado declara su forma de pago', text('FormaPago') === '01', text('FormaPago') ?? 'ausente');
-  check('el municipio es un código de cuatro dígitos', /^\d{4}$/.test(text('Municipio') ?? ''),
+  check('no declara envío diferido sin autorización de la DGII', text('IndicadorEnvioDiferido') === null);
+  check('una venta al contado declara su forma de pago', text('FormaPago') === '1', text('FormaPago') ?? 'ausente');
+  check('el municipio es el código de seis dígitos del catálogo', text('Municipio') === '320100',
     text('Municipio') ?? 'ausente');
-  check('la provincia es un código de dos dígitos', /^\d{2}$/.test(text('Provincia') ?? ''),
+  check('la provincia es el código de seis dígitos del catálogo', text('Provincia') === '320000',
     text('Provincia') ?? 'ausente');
   check('el emisor declara su nombre comercial', text('NombreComercial') === 'Sonda');
   check('el comprador queda identificado', text('RNCComprador') === '101234563');
@@ -131,7 +140,7 @@ function main(): void {
   const services = doc.getElementsByTagName('IndicadorBienoServicio');
   const kinds = Array.from({ length: services.length }).map((_, i) => services[i].textContent);
   check('cada línea declara si es bien o servicio', kinds.includes('1') && kinds.includes('2'), kinds.join(','));
-  check('la línea de servicio lleva su unidad de medida', xml.includes('<UnidadMedida>47</UnidadMedida>'));
+  check('la línea de servicio lleva su unidad de medida (19 = Hora)', xml.includes('<UnidadMedida>19</UnidadMedida>'));
 
   // ── The total is one number ─────────────────────────────────────────────────
   check('el total del XML coincide con el que se firma en el QR',
@@ -166,9 +175,11 @@ function main(): void {
 
   // ── Foreign currency ────────────────────────────────────────────────────────
   const foreign = baseContext();
-  foreign.otraMoneda = { tipoMoneda: 'USD', tipoCambio: 58.5, montoTotal: 60.51 };
-  check('una factura en divisa declara su moneda y su tasa',
-    builder.build(foreign).includes('<TipoMoneda>USD</TipoMoneda>'));
+  foreign.otraMoneda = { tipoMoneda: 'USD', tipoCambio: 58.5 };
+  const foreignXml = builder.build(foreign);
+  check('una factura en divisa declara su moneda y su tasa', foreignXml.includes('<TipoMoneda>USD</TipoMoneda>'));
+  check('una factura en divisa valida contra el XSD',
+    (await schema.validateUnsigned(foreignXml, 'e-CF 31 v.1.0.xsd', 'ECF')).length === 0);
 
   // ── Signature ───────────────────────────────────────────────────────────────
   {
@@ -188,6 +199,9 @@ function main(): void {
     const verifier = new SignedXml({ publicCert: certPem });
     verifier.loadSignature(signatureNode as never);
     check('la firma verifica criptográficamente', verifier.checkSignature(signed));
+    const signedViolations = await schema.validate(signed, 'e-CF 31 v.1.0.xsd');
+    check('el comprobante FIRMADO valida contra el XSD oficial', signedViolations.length === 0,
+      signedViolations.map((v) => v.message).join(' | '));
 
     const code = signer.securityCode(signed);
     check('el código de seguridad son seis caracteres', code.length === 6, code);
@@ -253,9 +267,13 @@ function main(): void {
   console.log(
     failures.length
       ? `\nFAILURES:\n${failures.map((f) => `  - ${f}`).join('\n')}`
-      : '\nEL e-CF SE CONSTRUYE, VALIDA Y FIRMA CONFORME AL FORMATO DE LA DGII',
+      : '\nEL e-CF 31 SE CONSTRUYE, VALIDA CONTRA EL XSD OFICIAL DE LA DGII Y SE FIRMA. ' +
+          '(Los diez tipos: ecf-xsd-conformance.spec.ts. Sin cubrir aquí: ANECF, RFCE, transmisión.)',
   );
   process.exit(failures.length ? 1 : 0);
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

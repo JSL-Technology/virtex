@@ -6,4 +6,6 @@
   - `resultado-validacion.txt` — salida obtenida el 2026-12-10 (13 e-CF y ANECF fallan; ACECF valida).
   - `xml/` — los documentos generados.
 
+- **[seguimiento/fase-1/](seguimiento/fase-1/)** — corrección del constructor e-CF (C-01, C-02, C-10): los diez tipos validan contra el XSD oficial; qué cambió y qué queda pendiente.
+
 Commit auditado: `11a739e8`. Fecha de corte normativa: 9-dic-2026.

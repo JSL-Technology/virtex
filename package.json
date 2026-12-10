@@ -269,6 +269,7 @@
     "web-push": "^3.6.7",
     "xml-crypto": "^6.1.2",
     "xmlbuilder": "^15.1.1",
+    "xmllint-wasm": "^5.3.0",
     "zone.js": "~0.15.0"
   },
   "engines": {

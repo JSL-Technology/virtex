@@ -11,6 +11,7 @@ import { CertificateVaultService } from './services/certificate-vault.service';
 import { EcfSignerService } from './regimes/do/ecf-signer.service';
 import { EcfXmlBuilderService } from './regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from './regimes/do/ecf-validator.service';
+import { DgiiSchemaValidatorService } from './regimes/do/dgii-schema-validator.service';
 import { DgiiConfigService } from './regimes/do/dgii-config.service';
 import { DgiiAuthService } from './regimes/do/dgii-auth.service';
 import { DgiiTransportService } from './regimes/do/dgii-transport.service';
@@ -77,6 +78,7 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
     EcfSignerService,
     EcfXmlBuilderService,
     EcfValidatorService,
+    DgiiSchemaValidatorService,
     DgiiConfigService,
     DgiiAuthService,
     DgiiTransportService,

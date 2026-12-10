@@ -189,6 +189,11 @@
     "en": "The organization has no NIT; an electronic invoice cannot be issued without one.",
     "pt": "A organização não tem NIT; a nota eletrônica não pode ser emitida sem ele."
   },
+  "einvoicing.do.additional_tax_code_unknown": {
+    "es": "la línea {{line}} declara el impuesto adicional «{{value}}», que no está en la Tabla I de la DGII (001–039)",
+    "en": "line {{line}} declares additional tax \"{{value}}\", which is not in DGII Table I (001–039)",
+    "pt": "a linha {{line}} declara o imposto adicional \"{{value}}\", que não está na Tabela I da DGII (001–039)"
+  },
   "einvoicing.do.buyer_legal_name_required_for_type": {
     "es": "un comprobante tipo {{type}} requiere la razón social del comprador",
     "en": "a type {{type}} document requires the buyer's legal name",
@@ -239,6 +244,11 @@
     "en": "the date must be in DD-MM-YYYY format",
     "pt": "a data deve estar no formato DD-MM-AAAA"
   },
+  "einvoicing.do.document_fails_dgii_schema": {
+    "es": "el comprobante no cumple el esquema oficial de la DGII ({{schema}}): {{detail}}",
+    "en": "the document does not conform to the official DGII schema ({{schema}}): {{detail}}",
+    "pt": "o documento não está conforme o esquema oficial da DGII ({{schema}}): {{detail}}"
+  },
   "einvoicing.do.document_must_have_least_one_line": {
     "es": "el comprobante debe tener al menos una línea",
     "en": "the document must have at least one line",
@@ -254,10 +264,40 @@
     "en": "the document total must be greater than zero",
     "pt": "o total do documento deve ser maior que zero"
   },
+  "einvoicing.do.document_type_cannot_carry_additional_tax": {
+    "es": "la línea {{line}} lleva impuestos adicionales (ISC, propina legal…) que el e-CF tipo {{type}} no admite, o más de dos",
+    "en": "line {{line}} carries additional taxes (ISC, legal tip…) that an e-CF of type {{type}} cannot carry, or more than two",
+    "pt": "a linha {{line}} tem impostos adicionais (ISC, gorjeta legal…) que o e-CF tipo {{type}} não admite, ou mais de dois"
+  },
+  "einvoicing.do.document_type_cannot_carry_discount": {
+    "es": "la línea {{line}} lleva descuento, y el e-CF tipo {{type}} no admite descuentos",
+    "en": "line {{line}} carries a discount, and an e-CF of type {{type}} cannot carry discounts",
+    "pt": "a linha {{line}} tem desconto, e o e-CF tipo {{type}} não admite descontos"
+  },
+  "einvoicing.do.document_type_cannot_carry_itbis": {
+    "es": "la línea {{line}} lleva ITBIS, y el e-CF tipo {{type}} es exento o de tasa cero por definición",
+    "en": "line {{line}} carries ITBIS, and an e-CF of type {{type}} is exempt or zero-rated by definition",
+    "pt": "a linha {{line}} tem ITBIS, e o e-CF tipo {{type}} é isento ou de alíquota zero por definição"
+  },
+  "einvoicing.do.document_type_cannot_carry_retention": {
+    "es": "el e-CF tipo {{type}} no admite retenciones",
+    "en": "an e-CF of type {{type}} cannot carry withholdings",
+    "pt": "o e-CF tipo {{type}} não admite retenções"
+  },
+  "einvoicing.do.document_type_has_no_dgii_schema": {
+    "es": "el tipo {{type}} no es un tipo de e-CF de la DGII",
+    "en": "type {{type}} is not a DGII e-CF type",
+    "pt": "o tipo {{type}} não é um tipo de e-CF da DGII"
+  },
   "einvoicing.do.document_type_must_two_digits": {
     "es": "el tipo de comprobante debe ser de dos dígitos",
     "en": "the document type must be two digits",
     "pt": "o tipo de documento deve ter dois dígitos"
+  },
+  "einvoicing.do.element_not_in_document_type_schema": {
+    "es": "el esquema del e-CF tipo {{type}} no tiene este elemento en {{path}}",
+    "en": "the schema of e-CF type {{type}} has no such element under {{path}}",
+    "pt": "o esquema do e-CF tipo {{type}} não tem este elemento em {{path}}"
   },
   "einvoicing.do.encf_type_mismatch": {
     "es": "el tipo declarado ({{declared}}) no coincide con el del e-NCF ({{encoded}})",
@@ -268,6 +308,11 @@
     "es": "la tasa de cambio debe ser mayor que cero",
     "en": "the exchange rate must be greater than zero",
     "pt": "a taxa de câmbio deve ser maior que zero"
+  },
+  "einvoicing.do.excise_line_has_no_dgii_tax_code": {
+    "es": "la línea {{line}} lleva ISC, y la DGII exige declararlo con su código de la Tabla I (006–039), que el producto aún no registra; emítelo con otro medio autorizado",
+    "en": "line {{line}} carries ISC, which the DGII requires to be declared with its Table I code (006–039), and the product does not record it yet; issue it through another authorized means",
+    "pt": "a linha {{line}} tem ISC, que a DGII exige declarar com o seu código da Tabela I (006–039), ainda não registrado pelo produto; emita-o por outro meio autorizado"
   },
   "einvoicing.do.export_document_requires_foreign_buyer_identified": {
     "es": "un comprobante de exportación requiere identificar al comprador extranjero",
@@ -329,10 +374,10 @@
     "en": "the modification code must be between 1 and 5",
     "pt": "o código de modificação deve estar entre 1 e 5"
   },
-  "einvoicing.do.municipality_must_declared_with_dgii_four": {
-    "es": "el municipio debe declararse con el código de cuatro dígitos de la DGII",
-    "en": "the municipality must be declared with the DGII's four-digit code",
-    "pt": "o município deve ser declarado com o código de quatro dígitos da DGII"
+  "einvoicing.do.municipality_code_not_in_dgii_catalogue": {
+    "es": "«{{value}}» no es un código de municipio del catálogo de la DGII (seis dígitos, p. ej. 320100); revisa la ciudad en Ajustes › Empresa",
+    "en": "\"{{value}}\" is not a municipality code in the DGII catalogue (six digits, e.g. 320100); check the city under Settings › Company",
+    "pt": "\"{{value}}\" não é um código de município do catálogo da DGII (seis dígitos, p. ex. 320100); verifique a cidade em Configurações › Empresa"
   },
   "einvoicing.do.must_dd_mm_yyyy_hh_mm": {
     "es": "debe tener el formato DD-MM-AAAA HH:MM:SS",
@@ -364,15 +409,20 @@
     "en": "the payment methods add up to {{declared}} while the document total is {{total}}",
     "pt": "as formas de pagamento somam {{declared}} e o total do documento é {{total}}"
   },
-  "einvoicing.do.province_must_declared_with_dgii_two": {
-    "es": "la provincia debe declararse con el código de dos dígitos de la DGII",
-    "en": "the province must be declared with the DGII's two-digit code",
-    "pt": "a província deve ser declarada com o código de dois dígitos da DGII"
+  "einvoicing.do.province_code_not_in_dgii_catalogue": {
+    "es": "«{{value}}» no es un código de provincia del catálogo de la DGII (seis dígitos, p. ej. 320000); revisa la provincia en Ajustes › Empresa",
+    "en": "\"{{value}}\" is not a province code in the DGII catalogue (six digits, e.g. 320000); check the province under Settings › Company",
+    "pt": "\"{{value}}\" não é um código de província do catálogo da DGII (seis dígitos, p. ex. 320000); verifique a província em Configurações › Empresa"
   },
   "einvoicing.do.range_authorization_has_no_expiry_date": {
     "es": "la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales",
     "en": "the range's authorization has no expiry date on record; add it under Settings › Fiscal documents",
     "pt": "a autorização da faixa não tem data de vencimento registrada; adicione-a em Configurações › Comprovantes fiscais"
+  },
+  "einvoicing.do.required_element_missing": {
+    "es": "falta un dato obligatorio del e-CF tipo {{type}} en {{path}}",
+    "en": "a mandatory field of e-CF type {{type}} is missing under {{path}}",
+    "pt": "falta um dado obrigatório do e-CF tipo {{type}} em {{path}}"
   },
   "einvoicing.do.signed_document_contains_no_signature_value": {
     "es": "El documento firmado no contiene un SignatureValue.",
