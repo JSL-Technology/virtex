@@ -278,6 +278,39 @@ export interface MarketCancellationPolicy {
   traditional: CancellationRoute;
 }
 
+/**
+ * What the market's authority prescribes when its electronic documents cannot be issued or sent as
+ * usual. Modelled on the Dominican regime (Decreto 587-24, arts. 40–43, and the DGII's «Instructivo
+ * de Contingencia de Facturación Electrónica»), and stated as data so another market's terms are a
+ * different value, not different code.
+ */
+export interface MarketContingencyPolicy {
+  /** The rule the terms come from, as a reader would cite it. */
+  legalBasis: string;
+  /**
+   * Issued offline, transmitted later: the legend the printed representation must carry while the
+   * document has not reached the authority, as a message key.
+   */
+  offlineLegendKey: string;
+  /** Hours the issuer has to transmit what it issued offline, once the connection is back. */
+  offlineTransmissionHours: number;
+  /**
+   * Declared contingency (technical inability to issue electronically). An issuer that issues
+   * electronic documents may issue the traditional ones only while a contingency it declared to the
+   * authority covers the issuing point, and never longer than this many calendar days.
+   */
+  declaredMaxDays: number;
+  /** Calendar days after the contingency ends to send the electronic documents that replace them. */
+  replacementDays: number;
+  /** The reference code the replacing electronic document carries (`CodigoModificacion`). */
+  replacementReferenceCode: string;
+  /**
+   * The electronic type that replaces each traditional one. The replacing document must be of the
+   * type equivalent to the one it replaces.
+   */
+  electronicEquivalent: Readonly<Record<string, string>>;
+}
+
 export interface MarketDocuments {
   /**
    * The authority numbers sales documents, so the invoice shows the fiscal-document section.
@@ -313,4 +346,6 @@ export interface MarketDocuments {
   /** The customer a sale names when it names nobody: «Consumidor final», «Público en general». */
   defaultCustomer: { nameKey: string };
   numbering: MarketNumbering;
+  /** What the authority prescribes when its electronic documents cannot be issued or sent; null where none is modelled. */
+  contingency?: MarketContingencyPolicy | null;
 }

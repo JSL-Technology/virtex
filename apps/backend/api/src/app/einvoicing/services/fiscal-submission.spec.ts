@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { FiscalSubmissionService, backoffMinutes } from './fiscal-submission.service';
+import { FiscalSubmissionService, backoffMinutes, contingencyRetryMinutes, foundAuthorityUnreachable } from './fiscal-submission.service';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource } from '../../common/database/testing/integration-db';
@@ -14,6 +14,24 @@ describe('backoffMinutes', () => {
   it('doubles from two minutes and stops at six hours', () => {
     expect([1, 2, 3, 4].map(backoffMinutes)).toEqual([2, 4, 8, 16]);
     expect(backoffMinutes(40)).toBe(360);
+  });
+});
+
+describe('contingency (Decreto 587-24, arts. 40.1 and 43)', () => {
+  it('waits longer each time the authority is unreachable, and never more than an hour', () => {
+    expect([1, 2, 3, 4, 5].map(contingencyRetryMinutes)).toEqual([10, 20, 40, 60, 60]);
+    expect(contingencyRetryMinutes(200)).toBe(60);
+  });
+
+  it('an unreachable authority stops the pass; an error on our side does not', () => {
+    const since = new Date();
+    expect(foundAuthorityUnreachable({ status: FiscalSubmissionStatus.CONTINGENCY, contingencySince: since, lastError: null })).toBe(true);
+    // Surfaced after a day, still the authority's outage.
+    expect(foundAuthorityUnreachable({ status: FiscalSubmissionStatus.ERROR, contingencySince: since, lastError: null })).toBe(true);
+    expect(foundAuthorityUnreachable({ status: FiscalSubmissionStatus.ERROR, contingencySince: since, lastError: 'build' })).toBe(false);
+    expect(foundAuthorityUnreachable({ status: FiscalSubmissionStatus.ACCEPTED, contingencySince: since, lastError: null })).toBe(false);
+    expect(foundAuthorityUnreachable({ status: FiscalSubmissionStatus.ERROR, contingencySince: null, lastError: null })).toBe(false);
+    expect(foundAuthorityUnreachable(null)).toBe(false);
   });
 });
 
@@ -66,7 +84,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     return id;
   };
   const row = async (invoiceId: string) =>
-    (await ds.query(`SELECT status, attempts, tracking_id, payload, messages, next_attempt_at FROM fiscal_submissions WHERE invoice_id = $1`, [invoiceId]))[0];
+    (await ds.query(`SELECT status, attempts, tracking_id, payload, messages, next_attempt_at, contingency_since FROM fiscal_submissions WHERE invoice_id = $1`, [invoiceId]))[0];
 
   beforeAll(async () => {
     ds = await openTestDataSource();
@@ -183,5 +201,46 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     expect(stored.status).toBe('ERROR');
     expect(new Date(stored.next_attempt_at).getTime()).toBeGreaterThan(Date.now());
     expect((await service.findDue(organizationId)).some((due) => due.invoiceId === id)).toBe(false);
+  });
+
+  it('an unreachable authority keeps the document owed, records since when, and retries it later', async () => {
+    const id = await invoice();
+    next = async () => ({ status: 'CONTINGENCY', messages: ['DGII no disponible'] });
+    const first = await service.process(id, organizationId);
+    const stored = await row(id);
+    expect(stored.status).toBe('CONTINGENCY');
+    expect(stored.contingency_since).not.toBeNull();
+    expect(foundAuthorityUnreachable(first)).toBe(true);
+    const wait = new Date(stored.next_attempt_at).getTime() - Date.now();
+    expect(wait).toBeGreaterThan(9 * 60_000);
+    expect(wait).toBeLessThanOrEqual(10 * 60_000 + 1_000);
+
+    // A second outage keeps the first moment: that is when the document was issued offline.
+    const since = new Date(stored.contingency_since).toISOString();
+    await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
+    await service.process(id, organizationId);
+    expect(new Date((await row(id)).contingency_since).toISOString()).toBe(since);
+
+    // Back up: accepted, and the fact it was issued in contingency is kept.
+    await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
+    next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-C', messages: [] });
+    await service.process(id, organizationId);
+    expect(await row(id)).toMatchObject({ status: 'ACCEPTED' });
+    expect(new Date((await row(id)).contingency_since).toISOString()).toBe(since);
+  });
+
+  it('an outage that has lasted a day is surfaced as an error, and still retried', async () => {
+    const id = await invoice();
+    next = async () => ({ status: 'CONTINGENCY', messages: ['DGII no disponible'] });
+    await service.process(id, organizationId);
+    await ds.query(
+      `UPDATE fiscal_submissions SET next_attempt_at = NULL, contingency_since = now() - interval '25 hours' WHERE invoice_id = $1`,
+      [id],
+    );
+    const after = await service.process(id, organizationId);
+    const stored = await row(id);
+    expect(stored.status).toBe('ERROR');
+    expect(stored.next_attempt_at).not.toBeNull();
+    expect(foundAuthorityUnreachable(after)).toBe(true);
   });
 });

@@ -5114,6 +5114,7 @@
   "invoice.pdf.amount": "Valor",
   "invoice.pdf.authority_verification": "Verificação {{authority}}",
   "invoice.pdf.buyer": "Comprador",
+  "invoice.pdf.contingency_legend_do": "e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado para su validez fiscal, a partir de las setenta y dos (72) horas.",
   "invoice.pdf.currency_currency_code": "Moeda: {{currencyCode}}",
   "invoice.pdf.description": "Descrição",
   "invoice.pdf.disc": "Desc.",

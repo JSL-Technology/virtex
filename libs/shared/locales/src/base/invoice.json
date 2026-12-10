@@ -14,6 +14,9 @@
     "en": "Buyer",
     "pt": "Comprador"
   },
+  "invoice.pdf.contingency_legend_do": {
+    "literal": "e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado para su validez fiscal, a partir de las setenta y dos (72) horas."
+  },
   "invoice.pdf.currency_currency_code": {
     "es": "Moneda: {{currencyCode}}",
     "en": "Currency: {{currencyCode}}",

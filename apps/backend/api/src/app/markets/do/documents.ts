@@ -130,4 +130,31 @@ export const documents: MarketDocuments = {
   debitNotes: true,
   defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
   numbering: NUMBERING,
+  contingency: {
+    legalBasis: 'Ley 32-23, art. 21; Decreto 587-24, arts. 40–43; Norma General 01-2020, art. 10',
+    // Art. 40.1, párrafo: «e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado
+    // para su validez fiscal, a partir de las setenta y dos (72) horas.»
+    offlineLegendKey: 'invoice.pdf.contingency_legend_do',
+    offlineTransmissionHours: 72,
+    // Art. 40.2, párrafo: a contingency in which no e-CF can be issued lasts fifteen calendar days at
+    // most. Art. 41: the e-CF that replace what was issued on paper are sent within thirty calendar
+    // days of its end, to the DGII only, each referencing the paper NCF with CodigoModificacion 4.
+    declaredMaxDays: 15,
+    replacementDays: 30,
+    replacementReferenceCode: '4',
+    // «El tipo de e-CF emitido deberá corresponder al tipo equivalente del comprobante no electrónico
+    // que se reemplaza» (Informe Técnico e-CF, §19.2.3).
+    electronicEquivalent: {
+      B01: 'E31',
+      B02: 'E32',
+      B03: 'E33',
+      B04: 'E34',
+      B11: 'E41',
+      B13: 'E43',
+      B14: 'E44',
+      B15: 'E45',
+      B16: 'E46',
+      B17: 'E47',
+    },
+  },
 };

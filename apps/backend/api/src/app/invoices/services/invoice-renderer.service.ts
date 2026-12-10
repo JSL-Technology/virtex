@@ -6,7 +6,7 @@ import * as puppeteer from 'puppeteer';
 import * as QRCode from 'qrcode';
 import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { FiscalSubmission } from '../../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmission, FiscalSubmissionStatus } from '../../einvoicing/entities/fiscal-submission.entity';
 import { minorUnitsFor } from '../../currencies/currency-catalogue';
 import { InternalServerError } from '../../i18n/localized.exception';
 import {
@@ -105,6 +105,14 @@ export function resolveDocumentTemplate(file: string): string {
  * One browser is launched lazily and reused; pages are opened and closed per document and always
  * released. The QR is rendered to a data URI at build time so the page needs no network access.
  */
+/** What the authority has received and answered: its own verification replaces the legend. */
+const RECEIVED_BY_AUTHORITY = new Set<FiscalSubmissionStatus>([
+  FiscalSubmissionStatus.ACCEPTED,
+  FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
+  FiscalSubmissionStatus.REJECTED,
+  FiscalSubmissionStatus.SENT,
+]);
+
 @Injectable()
 export class InvoiceRendererService implements OnModuleDestroy {
   private readonly logger = new Logger(InvoiceRendererService.name);
@@ -328,11 +336,26 @@ export class InvoiceRendererService implements OnModuleDestroy {
         electronic: issued && electronic,
         traditional: issued && Boolean(invoice.fiscalNumber) && documentKind !== null && !electronic,
         authority,
+        // Issued while the authority could not be reached and not received by it yet: the market's
+        // own legend says so on the document handed to the buyer (DO: Decreto 587-24, art. 40.1).
+        contingencyLegend: this.contingencyLegend(issuerCountry, issued && electronic, submission, language),
       },
     });
   }
 
   // ── Internals ──────────────────────────────────────────────────────────────
+
+  private contingencyLegend(
+    country: string,
+    electronic: boolean,
+    submission: Pick<FiscalSubmission, 'status' | 'contingencySince'> | null | undefined,
+    language: Parameters<I18nService['translate']>[1],
+  ): string | null {
+    const legendKey = knownMarket(country)?.documents.contingency?.offlineLegendKey;
+    if (!legendKey || !electronic || !submission?.contingencySince) return null;
+    if (RECEIVED_BY_AUTHORITY.has(submission.status)) return null;
+    return this.i18n.translate(legendKey, language);
+  }
 
   private compiledTemplate(): HandlebarsTemplateDelegate {
     if (this.template) return this.template;

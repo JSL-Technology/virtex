@@ -1,3 +1,4 @@
+import { FiscalSubmission, FiscalSubmissionStatus } from '../../einvoicing/entities/fiscal-submission.entity';
 // The HTML path never launches Chromium, and puppeteer ships as ESM that Jest cannot require.
 jest.mock('puppeteer', () => ({ launch: jest.fn() }));
 
@@ -120,6 +121,46 @@ describe('InvoiceRendererService', () => {
     expect(html).toContain('comprobante fiscal electrónico');
     expect(html).toContain('Verificación DGII');
     expect(html).toContain('autoridad fiscal (DGII)');
+  });
+
+  describe('an e-CF issued while the DGII could not be reached (Decreto 587-24, art. 40.1)', () => {
+    const LEGEND =
+      'e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado para su validez fiscal, a partir de las setenta y dos (72) horas.';
+    const render = (submission: Partial<FiscalSubmission> | null, language: 'es' | 'en' = 'es') =>
+      new InvoiceRendererService(new I18nService(), noStorage).renderHtml({
+        invoice,
+        organization,
+        submission: submission as FiscalSubmission,
+        language,
+        locale: 'es-DO',
+      });
+
+    it('carries the legend while the DGII has not received it, in the words of the decree', async () => {
+      const since = new Date('2026-12-09T14:00:00Z');
+      expect(await render({ status: FiscalSubmissionStatus.CONTINGENCY, contingencySince: since })).toContain(LEGEND);
+      // Surfaced as an error after a day, still not received.
+      expect(await render({ status: FiscalSubmissionStatus.ERROR, contingencySince: since })).toContain(LEGEND);
+      // A legal text: verbatim, whatever the reader's language.
+      expect(await render({ status: FiscalSubmissionStatus.CONTINGENCY, contingencySince: since }, 'en')).toContain(LEGEND);
+    });
+
+    it('drops it once the DGII has the document, and never prints it on one that was not in contingency', async () => {
+      const since = new Date('2026-12-09T14:00:00Z');
+      expect(await render({ status: FiscalSubmissionStatus.ACCEPTED, contingencySince: since })).not.toContain(LEGEND);
+      expect(await render({ status: FiscalSubmissionStatus.PENDING, contingencySince: null })).not.toContain(LEGEND);
+      expect(await render(null)).not.toContain(LEGEND);
+    });
+
+    it('never prints it on a serie B, which is not transmitted', async () => {
+      const html = await new InvoiceRendererService(new I18nService(), noStorage).renderHtml({
+        invoice: { ...invoice, fiscalNumber: 'B0100000001', fiscalDocumentType: 'B01' } as Invoice,
+        organization,
+        submission: { status: FiscalSubmissionStatus.CONTINGENCY, contingencySince: new Date() } as FiscalSubmission,
+        language: 'es',
+        locale: 'es-DO',
+      });
+      expect(html).not.toContain(LEGEND);
+    });
   });
 
   // The same rule in another market: electronic from Colombia's catalogue, verified by the DIAN.

@@ -14,8 +14,9 @@ import { Invoice } from '../../invoices/entities/invoice.entity';
  *    unknown): the reconciler asks again. Never resent blindly — that is how one sale ends with two
  *    fiscal documents.
  *  - `CONTINGENCY`: issued while the authority could not be reached. The sale happened and the
- *    number is spent, so the document is owed and retried; a fault that outlives a day of retries
- *    becomes an `ERROR` the tenant sees instead of being retried forever in silence.
+ *    number is spent, so the document is owed and retried with a growing interval; an outage that
+ *    outlives a day becomes an `ERROR` the tenant sees (and is still retried), well inside the
+ *    72 hours Decreto 587-24 art. 40 gives to transmit it. `contingencySince` keeps the fact.
  *  - `ACCEPTED` / `ACCEPTED_WITH_OBSERVATIONS` / `REJECTED`: the authority's verdict, with its
  *    messages verbatim. The middle one is its own verdict where the authority has one («Aceptado
  *    Condicional»): the document stands and the observations are the taxpayer's to read.
@@ -38,6 +39,7 @@ export enum FiscalSubmissionStatus {
 @Index('UQ_fiscal_submissions_pos_sale', ['posSaleId'], { unique: true })
 @Check('CHK_fiscal_submissions_one_document', `num_nonnulls("invoice_id", "pos_sale_id") = 1`)
 @Index('IDX_fiscal_submissions_due', ['organizationId', 'status', 'nextAttemptAt'])
+@Index('IDX_fiscal_submissions_contingency', ['organizationId', 'contingencySince'], { where: '"contingency_since" IS NOT NULL' })
 @Check('CHK_fiscal_submissions_attempts', `"attempts" >= 0`)
 export class FiscalSubmission {
   @PrimaryGeneratedColumn('uuid')
@@ -133,6 +135,15 @@ export class FiscalSubmission {
 
   @Column({ name: 'last_error', type: 'text', nullable: true })
   lastError?: string | null;
+
+  /**
+   * When the document first could not be transmitted because the authority (or the issuer's own
+   * connection) was unreachable — Decreto 587-24, arts. 40.1 and 43. Kept after it is transmitted:
+   * it is what makes its printed representation carry the contingency legend, and what the
+   * 72-hour transmission term is measured against.
+   */
+  @Column({ name: 'contingency_since', type: 'timestamptz', nullable: true })
+  contingencySince?: Date | null;
 
   @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
   sentAt?: Date | null;

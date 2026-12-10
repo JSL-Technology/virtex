@@ -20,12 +20,23 @@ const POLL_MINUTES = 10;
 /** Backoff for failures on our side: 2, 4, 8 … minutes, capped at six hours. */
 const MAX_BACKOFF_MINUTES = 6 * 60;
 /**
- * Attempts a contingency is retried for before it is surfaced as an error.
+ * How long a contingency is retried quietly before it is surfaced as an error (still retried).
  *
- * At one pass every ten minutes that is a day. A fault that outlives a day of retries is not an
- * outage, and retrying it forever in silence is how a document nobody transmitted stays invisible.
+ * Decreto 587-24 art. 40.1 gives the issuer 72 hours to transmit what it issued offline; an outage
+ * that has lasted a day is told to the tenant with two days still left to act on it. Measured from
+ * `contingencySince`, not by counting attempts, because the interval between attempts grows.
  */
-const MAX_CONTINGENCY_ATTEMPTS = 144;
+const CONTINGENCY_SURFACED_AFTER_MS = 24 * 60 * 60 * 1000;
+/**
+ * The interval between attempts while the authority is unreachable: 10, 20, 40 minutes, then hourly.
+ *
+ * The DGII asks for progressive backoff and no bursts against a service that is down («Estándares de
+ * Comportamiento Esperado en la Integración», §4 and §5.2); hourly still transmits well within the
+ * 72 hours once it is back.
+ */
+export function contingencyRetryMinutes(attempts: number): number {
+  return Math.min(60, POLL_MINUTES * 2 ** Math.max(0, Math.min(attempts - 1, 6)));
+}
 
 const RETRIABLE = [
   FiscalSubmissionStatus.PENDING,
@@ -193,9 +204,12 @@ export class FiscalSubmissionService {
   }
 
   /** What is due now in a tenant: to transmit, and to ask about. */
-  async findDue(organizationId: string, limit = 50): Promise<Array<Pick<FiscalSubmission, 'id' | 'invoiceId' | 'posSaleId' | 'status'>>> {
+  async findDue(
+    organizationId: string,
+    limit = 50,
+  ): Promise<Array<Pick<FiscalSubmission, 'id' | 'invoiceId' | 'posSaleId' | 'status' | 'countryCode'>>> {
     return this.dataSource.query(
-      `SELECT id, invoice_id AS "invoiceId", pos_sale_id AS "posSaleId", status FROM fiscal_submissions
+      `SELECT id, invoice_id AS "invoiceId", pos_sale_id AS "posSaleId", status, country_code AS "countryCode" FROM fiscal_submissions
         WHERE organization_id = $1
           AND status IN ('PENDING', 'ERROR', 'NOT_CONFIGURED', 'CONTINGENCY', 'SENT')
           AND (next_attempt_at IS NULL OR next_attempt_at <= now())
@@ -349,17 +363,20 @@ export class FiscalSubmissionService {
           respondedAt: new Date(),
           nextAttemptAt: null,
         });
-      case 'CONTINGENCY':
-        // The document is issued and owed: retried, and surfaced as an error only once the fault
-        // has outlived a day of retries.
+      case 'CONTINGENCY': {
+        // The document is issued and owed (Decreto 587-24, arts. 40.1 and 43): kept, retried with a
+        // growing interval, and surfaced as an error once the outage has outlived a day.
+        const since = submission.contingencySince ?? new Date();
         return this.finish(submission, {
           ...base,
+          contingencySince: since,
           status:
-            submission.attempts >= MAX_CONTINGENCY_ATTEMPTS
+            Date.now() - since.getTime() >= CONTINGENCY_SURFACED_AFTER_MS
               ? FiscalSubmissionStatus.ERROR
               : FiscalSubmissionStatus.CONTINGENCY,
-          nextAttemptAt: minutesFromNow(POLL_MINUTES),
+          nextAttemptAt: minutesFromNow(contingencyRetryMinutes(submission.attempts)),
         });
+      }
       case 'REJECTED':
         return this.finish(submission, { ...base, status: FiscalSubmissionStatus.REJECTED, sentAt: submission.sentAt ?? new Date(), respondedAt: new Date(), nextAttemptAt: null });
       case 'NOT_CONFIGURED':
@@ -418,6 +435,18 @@ export class FiscalSubmissionService {
   private async patch(id: string, organizationId: string, changes: Partial<FiscalSubmission>): Promise<void> {
     await this.dataSource.getRepository(FiscalSubmission).update({ id, organizationId }, changes as never);
   }
+}
+
+/**
+ * Whether an attempt ended because the authority could not be reached — the outcome after which
+ * nothing more is sent to it in the same pass. An error on our side (`lastError`) is not one.
+ */
+export function foundAuthorityUnreachable(after: Pick<FiscalSubmission, 'status' | 'contingencySince' | 'lastError'> | null): boolean {
+  if (!after?.contingencySince) return false;
+  return (
+    after.status === FiscalSubmissionStatus.CONTINGENCY ||
+    (after.status === FiscalSubmissionStatus.ERROR && !after.lastError)
+  );
 }
 
 /**
