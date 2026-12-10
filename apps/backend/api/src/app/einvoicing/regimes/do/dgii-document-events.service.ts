@@ -15,6 +15,7 @@ import { FiscalRangeService } from '../../services/fiscal-range.service';
 import { CertificateVaultService } from '../../services/certificate-vault.service';
 import { EcfSignerService } from './ecf-signer.service';
 import { DgiiEventXmlBuilder, VoidedSequenceRange } from './dgii-event-xml.builder';
+import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiTransportService } from './dgii-transport.service';
 import { dgiiStatus, isTerminalStatus } from './dgii-estado';
@@ -61,6 +62,8 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
     /** The tenant's authorised ranges, the DGII's among every market's. */
     private readonly ranges: FiscalRangeService,
     private readonly dataSource: DataSource,
+    /** Checks each message against its official XSD before it is signed. */
+    private readonly schema: DgiiSchemaValidatorService,
   ) {}
 
   // ── Aprobación comercial ───────────────────────────────────────────────────
@@ -139,6 +142,7 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
         fechaHoraAprobacion: dayFirstTimestamp(organizationTimeZone(org)),
       });
 
+      await this.schema.assertValidUnsigned(xml, 'ACECF v.1.0.xsd', 'ACECF');
       const signedXml = this.signer.sign(xml, loaded, 'ACECF');
       message.payload = signedXml;
       message.status = FiscalSubmissionStatus.PENDING;
@@ -238,6 +242,7 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
           ranges: [stretch],
         });
 
+        await this.schema.assertValidUnsigned(xml, 'ANECF v.1.0.xsd', 'ANECF');
         const signedXml = this.signer.sign(xml, loaded, 'ANECF');
         message.payload = signedXml;
         message.status = FiscalSubmissionStatus.PENDING;

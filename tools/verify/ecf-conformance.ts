@@ -234,22 +234,32 @@ async function main(): Promise<void> {
     const approvalVerifier = new SignedXml({ publicCert: certPem });
     approvalVerifier.loadSignature(approvalDoc.getElementsByTagName('Signature')[0] as never);
     check('la aprobación comercial se firma y verifica', approvalVerifier.checkSignature(signedApproval));
+    const approvalViolations = await schema.validate(signedApproval, 'ACECF v.1.0.xsd');
+    check('la aprobación comercial firmada valida contra ACECF v.1.0.xsd', approvalViolations.length === 0,
+      approvalViolations.map((v) => v.message).join(' | '));
 
     const annulment = lifecycle.buildSequenceVoid({
       rnc: '130862346',
       fechaHoraAnulacion: dayFirstTimestamp('America/Santo_Domingo'),
-      ranges: [{ tipoECF: '31', desde: 'E310000000042', hasta: 'E310000000050' }],
+      ranges: [
+        { tipoECF: '31', desde: 'E310000000042', hasta: 'E310000000050' },
+        { tipoECF: '32', desde: 'E320000000001', hasta: 'E320000000001' },
+      ],
     });
     // 42 through 50 inclusive is nine numbers. An off-by-one here is a number the DGII still
     // expects to receive.
     check('la anulación cuenta los e-NCF de extremo a extremo',
-      annulment.includes('<CantidadeNCFAnulados>9</CantidadeNCFAnulados>'));
+      annulment.includes('<CantidadeNCFAnulados>9</CantidadeNCFAnulados></Anulacion>') &&
+      annulment.includes('<RncEmisor>130862346</RncEmisor><CantidadeNCFAnulados>10</CantidadeNCFAnulados>'));
 
     const signedAnnulment = signer.sign(annulment, loaded, 'ANECF');
     const annulmentDoc = new DOMParser().parseFromString(signedAnnulment, 'text/xml');
     const annulmentVerifier = new SignedXml({ publicCert: certPem });
     annulmentVerifier.loadSignature(annulmentDoc.getElementsByTagName('Signature')[0] as never);
     check('la anulación de rango se firma y verifica', annulmentVerifier.checkSignature(signedAnnulment));
+    const annulmentViolations = await schema.validate(signedAnnulment, 'ANECF v.1.0.xsd');
+    check('la anulación firmada valida contra ANECF v.1.0.xsd', annulmentViolations.length === 0,
+      annulmentViolations.map((v) => v.message).join(' | '));
 
     // ── Fiscal clock ─────────────────────────────────────────────────────────
     //
@@ -268,7 +278,7 @@ async function main(): Promise<void> {
     failures.length
       ? `\nFAILURES:\n${failures.map((f) => `  - ${f}`).join('\n')}`
       : '\nEL e-CF 31 SE CONSTRUYE, VALIDA CONTRA EL XSD OFICIAL DE LA DGII Y SE FIRMA. ' +
-          '(Los diez tipos: ecf-xsd-conformance.spec.ts. Sin cubrir aquí: ANECF, RFCE, transmisión.)',
+          'ACECF y ANECF también validan firmados. (Los diez tipos: ecf-xsd-conformance.spec.ts. Sin cubrir aquí: RFCE, transmisión.)',
   );
   process.exit(failures.length ? 1 : 0);
 }

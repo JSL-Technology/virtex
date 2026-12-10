@@ -1,4 +1,5 @@
 import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
+import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 
 /**
  * The two DGII messages that had transport code, endpoints and no builder at all: a tenant could
@@ -6,6 +7,7 @@ import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
  */
 describe('DgiiEventXmlBuilder', () => {
   const builder = new DgiiEventXmlBuilder();
+  const schema = new DgiiSchemaValidatorService();
 
   describe('aprobación comercial (ACECF)', () => {
     const base = {
@@ -58,6 +60,24 @@ describe('DgiiEventXmlBuilder', () => {
     });
   });
 
+  describe('aprobación comercial against ACECF v.1.0.xsd', () => {
+    const base = {
+      rncEmisor: '130862346',
+      rncComprador: '101010101',
+      eNCF: 'E310000000042',
+      fechaEmision: '15-08-2026',
+      montoTotal: 1180,
+      fechaHoraAprobacion: '31-08-2026 20:30:00',
+    };
+
+    it('validates an approval and a rejection with its reason', async () => {
+      for (const extra of [{ estado: '1' }, { estado: '2', detalleMotivoRechazo: 'Montos no coinciden' }]) {
+        const xml = builder.buildCommercialApproval({ ...base, ...extra });
+        expect(await schema.validateUnsigned(xml, 'ACECF v.1.0.xsd', 'ACECF')).toEqual([]);
+      }
+    });
+  });
+
   describe('anulación de e-NCF (ANECF)', () => {
     const ctx = {
       rnc: '130862346',
@@ -97,9 +117,40 @@ describe('DgiiEventXmlBuilder', () => {
           { tipoECF: '32', desde: 'E320000000001', hasta: 'E320000000010' },
         ],
       });
-      expect(xml).toContain('<CantidadeNCFAnulados>19</CantidadeNCFAnulados>');
-      expect(xml).toContain('Linea="1"');
-      expect(xml).toContain('Linea="2"');
+      expect(xml).toContain('<Encabezado><Version>1.0</Version><RncEmisor>130862346</RncEmisor><CantidadeNCFAnulados>19</CantidadeNCFAnulados>');
+      expect(xml).toContain('<NoLinea>1</NoLinea><TipoeCF>31</TipoeCF>');
+      expect(xml).toContain('<NoLinea>2</NoLinea><TipoeCF>32</TipoeCF>');
+    });
+
+    it('groups stretches of the same type under one Anulacion', () => {
+      const xml = builder.buildSequenceVoid({
+        ...ctx,
+        ranges: [
+          { tipoECF: '31', desde: 'E310000000042', hasta: 'E310000000050' },
+          { tipoECF: '31', desde: 'E310000000060', hasta: 'E310000000060' },
+        ],
+      });
+      expect(xml.match(/<Anulacion>/g)).toHaveLength(1);
+      expect(xml.match(/<Secuencias>/g)).toHaveLength(2);
+      expect(xml).toContain('</TablaRangoSecuenciasAnuladaseNCF><CantidadeNCFAnulados>10</CantidadeNCFAnulados></Anulacion>');
+    });
+
+    it('validates against ANECF v.1.0.xsd, one type and several', async () => {
+      for (const ranges of [
+        ctx.ranges,
+        [
+          { tipoECF: '31', desde: 'E310000000042', hasta: 'E310000000050' },
+          { tipoECF: '32', desde: 'E320000000001', hasta: 'E320000000010' },
+          { tipoECF: '32', desde: 'E320000000020', hasta: 'E320000000020' },
+        ],
+      ]) {
+        const xml = builder.buildSequenceVoid({ ...ctx, ranges });
+        expect(await schema.validateUnsigned(xml, 'ANECF v.1.0.xsd', 'ANECF')).toEqual([]);
+      }
+    });
+
+    it('refuses an annulment with nothing in it', () => {
+      expect(() => builder.buildSequenceVoid({ ...ctx, ranges: [] })).toThrow();
     });
   });
 });
