@@ -35,7 +35,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../i18n/localized.exception';
-import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
+import { FiscalSubmissionService, PrintedFiscalStamp } from '../einvoicing/services/fiscal-submission.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
@@ -58,7 +58,15 @@ export interface PosCatalogueItem extends SellableCatalogueItem {
 
 export interface PosContext {
   /** Printed on the ticket's header. */
-  organization: { legalName: string | null; taxId: string | null; country: string | null };
+  organization: {
+    legalName: string | null;
+    /** The name the public knows it by, above its legal name (*Informe Técnico e-CF* §18.2.1). */
+    commercialName: string | null;
+    taxId: string | null;
+    /** The issuer's address, which the Dominican representación impresa prints. */
+    address: string | null;
+    country: string | null;
+  };
   /** ISO 4217 — every amount the till shows is in it. */
   currency: string;
   /** The rate a taxed product with no rate of its own is charged at, as a fraction. */
@@ -94,6 +102,9 @@ export interface PosShiftReport {
 
 /** The largest difference, in the currency's units, still treated as the same amount. */
 const AMOUNT_TOLERANCE = 0.005;
+
+/** How long a sale waits for its electronic receipt to be sealed before the ticket is returned. */
+const SEAL_WAIT_MS = 5_000;
 
 /**
  * The point of sale, with the server as the authority on every amount.
@@ -423,11 +434,30 @@ export class PosService {
     });
     if (owed) {
       const saleId = owed;
-      runAsTenantJob(this.dataSource, organizationId, () => this.fiscalSubmissions.processPosSale(saleId, organizationId)).catch(
-        (error) => this.logger.error(`Fiscal transmission for POS sale ${saleId} failed: ${(error as Error).message}`),
-      );
+      // The ticket prints the e-CF's security code, signing time and QR (*Informe Técnico e-CF*
+      // §18.2.3), which exist once it is SEALED, a local step of milliseconds; the exchange with the
+      // DGII that follows is not waited for. The wait is bounded: a till never stalls on its signer,
+      // and a ticket printed without the stamp is reprinted with it.
+      let sealed: () => void = () => undefined;
+      const sealedNow = new Promise<void>((resolve) => (sealed = resolve));
+      runAsTenantJob(this.dataSource, organizationId, () => this.fiscalSubmissions.processPosSale(saleId, organizationId, sealed))
+        .catch((error) => this.logger.error(`Fiscal transmission for POS sale ${saleId} failed: ${(error as Error).message}`))
+        .finally(sealed);
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([sealedNow, new Promise<void>((resolve) => (timer = setTimeout(resolve, SEAL_WAIT_MS)))]);
+      clearTimeout(timer);
     }
     return saved;
+  }
+
+  /**
+   * A sale as its ticket prints it: with what the authority's verification needs, when the sale
+   * carries an electronic document (the código de seguridad, the signing time, the QR and, while
+   * the DGII has not received it, the contingency legend). `fiscalStamp` is null otherwise.
+   */
+  async withFiscalStamp(organizationId: string, sale: PosSale): Promise<PosSale & { fiscalStamp: PrintedFiscalStamp | null }> {
+    const fiscalStamp = sale.fiscalNumber ? await this.fiscalSubmissions.printedStamp(organizationId, sale.id) : null;
+    return Object.assign(sale, { fiscalStamp });
   }
 
   /** The market's code when this receipt type is an electronic document of its catalogue; else null. */
@@ -489,16 +519,21 @@ export class PosService {
   /** Currency, standard rate and the company's fiscal identity, for the till and its tickets. */
   async context(organizationId: string): Promise<PosContext> {
     const manager = this.dataSource.manager;
-    const [identity, currency, standardTaxRate] = await Promise.all([
+    const [identity, currency, standardTaxRate, printed] = await Promise.all([
       organizationFiscalIdentity(manager, organizationId),
       organizationBaseCurrency(manager, organizationId),
       standardSalesTaxRate(manager, organizationId),
+      manager.query(`SELECT commercial_name AS "commercialName", address FROM organizations WHERE id = $1`, [organizationId]) as Promise<
+        Array<{ commercialName: string | null; address: string | null }>
+      >,
     ]);
     const country = identity?.country ?? null;
     return {
       organization: {
         legalName: identity?.legalName ?? null,
+        commercialName: printed[0]?.commercialName ?? null,
         taxId: identity?.taxId ?? null,
+        address: printed[0]?.address ?? null,
         country,
       },
       currency,

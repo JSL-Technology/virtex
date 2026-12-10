@@ -47,16 +47,75 @@ const STYLE = `
   td { padding: 1px 0; vertical-align: top; }
   .big td { font-size: 14px; font-weight: 700; padding-top: 3px; }
   .void { border: 2px solid #000; text-align: center; font-weight: 700; padding: 4px; margin: 6px 0; letter-spacing: 2px; }
+  .doc { text-align: center; font-weight: 700; margin-top: 4px; }
+  /* The DGII's QR: at least 22 x 22 mm with 3 mm clear around it; on a roll, centred at the foot. */
+  .qr { display: block; width: 26mm; height: 26mm; padding: 3mm; margin: 4px auto 0; image-rendering: pixelated; }
+  .legend { border: 1px solid #000; padding: 4px; margin: 6px 0; text-align: center; font-weight: 700; }
 `;
 
 function headerHtml(header: ReceiptHeader, f: PrintFormat): string {
   const org = header.context?.organization;
+  const dominican = org?.country === 'DO';
+  const commercial = org?.commercialName && org.commercialName !== org.legalName ? org.commercialName : null;
   return [
-    `<h1>${escapeHtml(org?.legalName || f.t('apps.pos'))}</h1>`,
-    org?.taxId
-      ? `<p class="c">${escapeHtml(f.t('pos.ticket.tax_id', { taxId: org.taxId }))}</p>`
-      : '',
+    // The name the public knows the business by heads the ticket, its legal name below it (the
+    // DGII's representación impresa, *Informe Técnico e-CF* §18.2.1).
+    `<h1>${escapeHtml(commercial || org?.legalName || f.t('apps.pos'))}</h1>`,
+    commercial && org?.legalName ? `<p class="c">${escapeHtml(org.legalName)}</p>` : '',
     header.branch ? `<p class="c">${escapeHtml(header.branch)}</p>` : '',
+    org?.taxId
+      ? `<p class="c">${escapeHtml(f.t(dominican ? 'pos.ticket.rnc' : 'pos.ticket.tax_id', { taxId: org.taxId }))}</p>`
+      : '',
+    org?.address ? `<p class="c">${escapeHtml(org.address)}</p>` : '',
+  ].join('');
+}
+
+/** The Dominican document types a till can hand out, by the name the DGII prints them under. */
+const DO_DOCUMENT_TITLES = new Set(['B01', 'B02', 'E31', 'E32']);
+
+/**
+ * The comprobante block: what the document is and its number. A Dominican one is titled by its
+ * type («Factura de Consumo Electrónica») and numbered as «e-NCF» or «NCF»; elsewhere, the number.
+ */
+function fiscalDocumentHtml(sale: PosSale, header: ReceiptHeader, f: PrintFormat): string {
+  if (!sale.fiscalNumber) {
+    // The comprobante fiscal is what makes the ticket a tax document (QA R3-C02); without one the
+    // ticket says so instead of passing for a receipt the customer can claim.
+    return header.context?.organization?.country === 'DO'
+      ? `<p class="muted">${escapeHtml(f.t('pos.ticket.not_fiscal'))}</p>`
+      : '';
+  }
+  const type = sale.fiscalDocumentType ?? sale.fiscalStamp?.documentType ?? null;
+  if (header.context?.organization?.country !== 'DO' || !type || !DO_DOCUMENT_TITLES.has(type)) {
+    return `<p><strong>${escapeHtml(f.t('pos.ticket.fiscal_number', { number: sale.fiscalNumber }))}</strong></p>`;
+  }
+  const electronic = type.startsWith('E');
+  return (
+    `<p class="doc">${escapeHtml(f.t('pos.ticket.document_type.' + type.toLowerCase()))}</p>` +
+    `<p class="c"><strong>${escapeHtml(f.t(electronic ? 'pos.ticket.encf' : 'pos.ticket.ncf', { number: sale.fiscalNumber }))}</strong></p>`
+  );
+}
+
+/**
+ * The electronic document's verification, at the foot (*Informe Técnico e-CF* §18.2.3): the QR,
+ * the security code beneath it, the signing time as signed; and, while the DGII has not received
+ * it, the contingency legend. A document not sealed yet says to reprint the ticket for them.
+ */
+function fiscalStampHtml(sale: PosSale, f: PrintFormat): string {
+  const stamp = sale.fiscalStamp;
+  if (!sale.fiscalNumber || !stamp) return '';
+  if (!stamp.securityCode) {
+    return `<hr><p class="c muted">${escapeHtml(f.t('pos.ticket.stamp_pending'))}</p>`;
+  }
+  return [
+    `<hr>`,
+    // Only a data URI the server drew is embedded: nothing on the ticket is fetched when printed.
+    stamp.qrDataUri?.startsWith('data:image/png;base64,')
+      ? `<img class="qr" alt="QR" src="${escapeHtml(stamp.qrDataUri)}">`
+      : '',
+    `<p class="c">${escapeHtml(f.t('pos.ticket.security_code', { code: stamp.securityCode }))}</p>`,
+    stamp.signedAt ? `<p class="c">${escapeHtml(f.t('pos.ticket.signed_at', { signedAt: stamp.signedAt }))}</p>` : '',
+    stamp.contingencyLegend ? `<div class="legend">${escapeHtml(stamp.contingencyLegend)}</div>` : '',
   ].join('');
 }
 
@@ -87,13 +146,7 @@ export function receiptHtml(
   const body = [
     headerHtml(header, f),
     `<hr>`,
-    // The comprobante fiscal is what makes the ticket a tax document (QA R3-C02); without one the
-    // ticket says so instead of passing for a receipt the customer can claim.
-    sale.fiscalNumber
-      ? `<p><strong>${escapeHtml(f.t('pos.ticket.fiscal_number', { number: sale.fiscalNumber }))}</strong></p>`
-      : header.context?.organization?.country === 'DO'
-        ? `<p class="muted">${escapeHtml(f.t('pos.ticket.not_fiscal'))}</p>`
-        : '',
+    fiscalDocumentHtml(sale, header, f),
     `<p>${escapeHtml(f.t('pos.ticket.number', { number: sale.id.slice(0, 8).toUpperCase() }))}</p>`,
     `<p>${escapeHtml(f.dateTime(sale.createdAt))}</p>`,
     `<p>${escapeHtml(f.t('pos.ticket.terminal_cashier', { terminal: terminalDisplayName(header.terminalId, (key) => f.t(key)), cashier: header.cashier }))}</p>`,
@@ -110,7 +163,9 @@ export function receiptHtml(
     Number(sale.changeDue) > 0
       ? `<tr><td>${escapeHtml(f.t('pos.pay.change'))}</td><td class="r">${escapeHtml(f.money(sale.changeDue))}</td></tr>`
       : '',
-    `</table><hr>`,
+    `</table>`,
+    fiscalStampHtml(sale, f),
+    `<hr>`,
     `<p class="c">${escapeHtml(f.t('pos.ticket.thanks'))}</p>`,
   ].join('');
   return document(f.t('pos.ticket.title'), f.lang, body);

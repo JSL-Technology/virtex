@@ -1077,6 +1077,12 @@
       "VOID",
       "CANCELLED"
     ],
+    "pos.ticket.document_type": [
+      "B01",
+      "B02",
+      "E31",
+      "E32"
+    ],
     "purchasing.agreements.status": [
       "DRAFT",
       "ACTIVE",

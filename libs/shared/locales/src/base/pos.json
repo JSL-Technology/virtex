@@ -907,10 +907,42 @@
     "es": "Ya hay un turno abierto en esta terminal.",
     "pt": "Já existe um turno aberto neste terminal."
   },
+  "pos.ticket.document_type.b01": {
+    "literal": "Factura de Crédito Fiscal"
+  },
+  "pos.ticket.document_type.b02": {
+    "literal": "Factura de Consumo"
+  },
+  "pos.ticket.document_type.e31": {
+    "literal": "Factura de Crédito Fiscal Electrónica"
+  },
+  "pos.ticket.document_type.e32": {
+    "literal": "Factura de Consumo Electrónica"
+  },
+  "pos.ticket.encf": {
+    "literal": "e-NCF: {{number}}"
+  },
   "pos.ticket.fiscal_number": {
     "en": "Fiscal no.: {{number}}",
     "es": "N.º fiscal: {{number}}",
     "pt": "N.º fiscal: {{number}}"
+  },
+  "pos.ticket.ncf": {
+    "literal": "NCF: {{number}}"
+  },
+  "pos.ticket.rnc": {
+    "literal": "RNC: {{taxId}}"
+  },
+  "pos.ticket.security_code": {
+    "literal": "Código de Seguridad: {{code}}"
+  },
+  "pos.ticket.signed_at": {
+    "literal": "Fecha de Firma Digital: {{signedAt}}"
+  },
+  "pos.ticket.stamp_pending": {
+    "en": "The electronic receipt is still being signed: reprint this ticket for its QR code and security code.",
+    "es": "El comprobante electrónico aún se está firmando: reimprima este ticket para obtener su código QR y su código de seguridad.",
+    "pt": "O comprovante eletrônico ainda está sendo assinado: reimprima este ticket para obter o código QR e o código de segurança."
   },
   "pos.ticket.not_fiscal": {
     "en": "Not a fiscal receipt: the company has no authorised range in force.",

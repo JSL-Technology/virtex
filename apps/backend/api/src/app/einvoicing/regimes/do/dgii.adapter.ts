@@ -173,6 +173,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       payload,
       documentKey: securityCode,
       verificationUrl: await this.timbreUrl(context.organizationId, payload, securityCode),
+      signedAt: tagOf(payload, 'FechaHoraFirma'),
     };
   }
 

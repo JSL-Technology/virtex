@@ -42,6 +42,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
   let customerId: string;
   let next: () => Promise<FiscalTransmissionResult>;
   let calls: string[];
+  let signedAt: string | null = null;
   let service: FiscalSubmissionService;
 
   const adapter: FiscalRegimeAdapter = {
@@ -57,7 +58,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     },
     seal: (document) => {
       calls.push('seal');
-      return { ...document, payload: '<cfdi Sello="x"/>' };
+      return { ...document, payload: '<cfdi Sello="x"/>', ...(signedAt ? { signedAt } : {}) };
     },
     transmit: async () => {
       calls.push('transmit');
@@ -103,6 +104,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
 
   beforeEach(() => {
     calls = [];
+    signedAt = null;
   });
 
   afterAll(async () => {
@@ -227,6 +229,19 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     await service.process(id, organizationId);
     expect(await row(id)).toMatchObject({ status: 'ACCEPTED' });
     expect(new Date((await row(id)).contingency_since).toISOString()).toBe(since);
+  });
+
+  it('keeps the signing time the sealed document states, stored with it before it is sent', async () => {
+    const id = await invoice();
+    signedAt = '08-11-2026 10:15:42';
+    let storedWhenSent: { signature_time: string | null; payload: string | null } | undefined;
+    next = async () => {
+      [storedWhenSent] = await ds.query(`SELECT signature_time, payload FROM fiscal_submissions WHERE invoice_id = $1`, [id]);
+      return { status: 'ACCEPTED', trackingId: 'UUID-S', messages: [] };
+    };
+    await service.process(id, organizationId);
+    // What is printed as «Fecha de Firma Digital» and put in the QR exists before the exchange.
+    expect(storedWhenSent).toEqual({ signature_time: '08-11-2026 10:15:42', payload: '<cfdi Sello="x"/>' });
   });
 
   it('an outage that has lasted a day is surfaced as an error, and still retried', async () => {

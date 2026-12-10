@@ -33,7 +33,9 @@ export interface CatalogueItem {
 export interface PosContext {
   organization: {
     legalName: string | null;
+    commercialName?: string | null;
     taxId: string | null;
+    address?: string | null;
     country: string | null;
   };
   currency: string;
@@ -130,7 +132,27 @@ export interface PosSale {
   voidReason?: string | null;
   /** The comprobante fiscal (B02 in the Dominican Republic), when the company has a range in force. */
   fiscalNumber?: string | null;
+  /** Its type, as the market's catalogue names it: `E32`, `B02`. */
+  fiscalDocumentType?: string | null;
+  /** What the ticket prints of an electronic document; null when the sale carries none. */
+  fiscalStamp?: FiscalStamp | null;
   createdAt: string;
+}
+
+/**
+ * The verification an electronic receipt carries on paper (Dominican *Informe Técnico e-CF*
+ * §18.2.3). Its fields are null until the document is sealed.
+ */
+export interface FiscalStamp {
+  documentType: string | null;
+  status: string;
+  securityCode: string | null;
+  /** As the signed document states it: printed verbatim. */
+  signedAt: string | null;
+  verificationUrl: string | null;
+  qrDataUri: string | null;
+  /** The market's legend while the authority has not received the document (DO: Decreto 587-24, art. 40.1). */
+  contingencyLegend: string | null;
 }
 
 /** The X report of an open shift, the Z report of a closed one. */
@@ -220,6 +242,11 @@ export class PosApiService {
     return this.http.post<PosSale>(`${this.api}/sales`, payload, {
       headers: { 'Idempotency-Key': idempotencyKey },
     });
+  }
+
+  /** One sale as its ticket prints it, with its electronic document's verification as it stands now. */
+  sale(saleId: string): Observable<PosSale> {
+    return this.http.get<PosSale>(`${this.api}/sales/${encodeURIComponent(saleId)}`);
   }
 
   /** The shift's sales, newest first. */

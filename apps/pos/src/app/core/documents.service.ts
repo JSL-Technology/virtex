@@ -2,7 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { FormatService } from '@virtex/shared/ui-i18n';
 import { AuthService } from './auth.service';
-import { PosSale, ShiftReport } from './pos-api.service';
+import { firstValueFrom, timeout } from 'rxjs';
+import { PosApiService, PosSale, ShiftReport } from './pos-api.service';
 import { PrinterService } from './printer.service';
 import {
   PrintFormat,
@@ -20,11 +21,31 @@ export class DocumentsService {
   private readonly format = inject(FormatService);
   private readonly auth = inject(AuthService);
   private readonly till = inject(TillStore);
+  private readonly api = inject(PosApiService);
 
-  printReceipt(sale: PosSale): Promise<void> {
+  async printReceipt(sale: PosSale): Promise<void> {
+    const printed = await this.withCurrentStamp(sale);
     return this.printer.print(
-      receiptHtml(sale, this.header(), this.printFormat()),
+      receiptHtml(printed, this.header(), this.printFormat()),
     );
+  }
+
+  /**
+   * The sale with its electronic document's verification as it stands now, when the copy at hand
+   * may lack it: a sale from the journal (listed without it), or one printed before its e-CF was
+   * sealed. A sale known to carry no electronic document is printed as it is, and so is one whose
+   * reread fails: a ticket is never withheld for want of its stamp.
+   */
+  private async withCurrentStamp(sale: PosSale): Promise<PosSale> {
+    const missing =
+      !!sale.fiscalNumber &&
+      (sale.fiscalStamp === undefined || (sale.fiscalStamp !== null && !sale.fiscalStamp.securityCode));
+    if (!missing) return sale;
+    try {
+      return await firstValueFrom(this.api.sale(sale.id).pipe(timeout(8_000)));
+    } catch {
+      return sale;
+    }
   }
 
   printReport(report: ShiftReport): Promise<void> {

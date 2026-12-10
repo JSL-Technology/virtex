@@ -6,7 +6,7 @@ import * as puppeteer from 'puppeteer';
 import * as QRCode from 'qrcode';
 import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../../einvoicing/entities/fiscal-submission.entity';
 import { minorUnitsFor } from '../../currencies/currency-catalogue';
 import { InternalServerError } from '../../i18n/localized.exception';
 import {
@@ -105,14 +105,6 @@ export function resolveDocumentTemplate(file: string): string {
  * One browser is launched lazily and reused; pages are opened and closed per document and always
  * released. The QR is rendered to a data URI at build time so the page needs no network access.
  */
-/** What the authority has received and answered: its own verification replaces the legend. */
-const RECEIVED_BY_AUTHORITY = new Set<FiscalSubmissionStatus>([
-  FiscalSubmissionStatus.ACCEPTED,
-  FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
-  FiscalSubmissionStatus.REJECTED,
-  FiscalSubmissionStatus.SENT,
-]);
-
 @Injectable()
 export class InvoiceRendererService implements OnModuleDestroy {
   private readonly logger = new Logger(InvoiceRendererService.name);
@@ -325,7 +317,10 @@ export class InvoiceRendererService implements OnModuleDestroy {
         documentType: invoice.fiscalDocumentType,
         validUntil: invoice.fiscalNumberExpiresAt ? formatDate(invoice.fiscalNumberExpiresAt, locale, house) : null,
         securityCode: submission?.documentKey ?? null,
-        signedAt: submission?.sentAt ? formatDateTime(submission.sentAt, locale, house) : null,
+        // The signing time the signed document states, verbatim: it is also the QR's `FechaFirma`, and
+        // the DGII requires the printed one to be it (*Informe Técnico e-CF* §18.2.3). The time it
+        // was sent only where a regime records no signing time of its own.
+        signedAt: submission?.signatureTime ?? (submission?.sentAt ? formatDateTime(submission.sentAt, locale, house) : null),
         status: submission?.status ?? null,
         qrDataUri,
         qrUrl: submission?.verificationUrl ?? null,
@@ -357,7 +352,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
   ): string | null {
     const legendKey = knownMarket(country)?.documents.contingency?.offlineLegendKey;
     if (!legendKey || !electronic || !submission?.contingencySince) return null;
-    if (RECEIVED_BY_AUTHORITY.has(submission.status)) return null;
+    if (receivedByAuthority(submission.status)) return null;
     return this.i18n.translate(legendKey, language);
   }
 

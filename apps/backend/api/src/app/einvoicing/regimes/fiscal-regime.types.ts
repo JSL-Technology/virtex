@@ -51,6 +51,11 @@ export interface SealedFiscalDocument {
    */
   verificationUrl?: string | null;
   /**
+   * When the document was signed, as the sealed document states it and as it must be printed: the
+   * Dominican `FechaHoraFirma`. Filled in `seal`; absent in a regime that prints no signing time.
+   */
+  signedAt?: string | null;
+  /**
    * The number the AUTHORITY settles when the document is transmitted, where its regime assigns it
    * then rather than from a range the taxpayer draws (`AUTHORITY_ON_TRANSMISSION`).
    *

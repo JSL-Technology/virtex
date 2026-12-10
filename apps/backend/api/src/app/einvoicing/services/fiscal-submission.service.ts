@@ -1,11 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../entities/fiscal-submission.entity';
 import { Invoice } from '../../invoices/entities/invoice.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import { AuthorityAssignedNumber, FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
 import { NotFoundError, ConflictError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
+import { currentLanguage } from '../../i18n/request-locale';
+import * as QRCode from 'qrcode';
 import { TransmissionConfigService } from './transmission-config.service';
 import { PosSale } from '../../pos/entities/pos-sale.entity';
 import { posSaleAsInvoice, settlementOf } from '../../pos/pos-sale-fiscal-document';
@@ -150,10 +152,10 @@ export class FiscalSubmissionService {
   }
 
   /** The same, for a till sale's document. */
-  async processPosSale(saleId: string, organizationId: string): Promise<FiscalSubmission | null> {
+  async processPosSale(saleId: string, organizationId: string, onSealed?: () => void): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `pos_sale_id = $2`, saleId, RETRIABLE);
     if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleId: saleId, organizationId } });
-    return this.run(claimed);
+    return this.run(claimed, onSealed);
   }
 
   /** The same, by the submission's own id, whichever document it carries. */
@@ -163,7 +165,14 @@ export class FiscalSubmissionService {
     return this.run(claimed);
   }
 
-  private async run(claimed: FiscalSubmission): Promise<FiscalSubmission | null> {
+  /**
+   * Build, seal, store and transmit one claimed submission.
+   *
+   * `onSealed` is told as soon as the sealed document is stored, before the exchange with the
+   * authority: what is printed for the buyer (the security code, the signing time, the QR) exists
+   * from that moment, whatever the authority then answers, or however long it takes to.
+   */
+  private async run(claimed: FiscalSubmission, onSealed?: () => void): Promise<FiscalSubmission | null> {
     const organizationId = claimed.organizationId;
     const adapter = this.registry.forCountry(claimed.countryCode);
     if (!adapter) return this.finish(claimed, { status: FiscalSubmissionStatus.ERROR, lastError: `No regime for ${claimed.countryCode}` });
@@ -179,11 +188,52 @@ export class FiscalSubmissionService {
         payload: sealed.payload,
         documentKey: sealed.documentKey,
         verificationUrl: sealed.verificationUrl ?? null,
+        signatureTime: sealed.signedAt ?? null,
       });
+      onSealed?.();
       const result = await adapter.transmit(sealed, context);
       return this.record(claimed, result, sealed.documentKey, sealed.assignedNumber ?? null);
     } catch (error) {
       return this.failure(claimed, error, adapter);
+    }
+  }
+
+  /**
+   * What a till receipt prints of its electronic document (*Informe Técnico e-CF* §18.2.3): the
+   * security code, the signing time as signed, the QR that verifies it against the authority, and
+   * the market's contingency legend while the authority has not received it (Decreto 587-24, art.
+   * 40.1). Null when the sale owes no electronic document; the fields are null until it is sealed.
+   */
+  async printedStamp(organizationId: string, posSaleId: string): Promise<PrintedFiscalStamp | null> {
+    const submission = await this.dataSource
+      .getRepository(FiscalSubmission)
+      .findOne({ where: { posSaleId, organizationId } });
+    if (!submission) return null;
+    const legendKey = knownMarket(submission.countryCode)?.documents.contingency?.offlineLegendKey ?? null;
+    const qrDataUri = submission.verificationUrl ? await this.qrDataUri(submission.verificationUrl) : null;
+    return {
+      documentType: submission.documentType ?? null,
+      status: submission.status,
+      securityCode: submission.documentKey ?? null,
+      signedAt: submission.signatureTime ?? null,
+      verificationUrl: submission.verificationUrl ?? null,
+      qrDataUri,
+      contingencyLegend:
+        legendKey && submission.contingencySince && !receivedByAuthority(submission.status)
+          ? this.i18n.translate(legendKey, currentLanguage())
+          : null,
+    };
+  }
+
+  /** The QR as an image the ticket embeds, so printing needs no network. */
+  private async qrDataUri(url: string): Promise<string | null> {
+    try {
+      // Error correction Q: a thermal print is often smudged or folded where the buyer scans it.
+      return await QRCode.toDataURL(url, { margin: 0, width: 264, errorCorrectionLevel: 'Q' });
+    } catch (error) {
+      // A missing QR must not stop the ticket from printing; the security code is still on it.
+      this.logger.warn(`QR not drawn for a till receipt: ${(error as Error).message}`);
+      return null;
     }
   }
 
@@ -502,4 +552,17 @@ function minutesFromNow(minutes: number): Date {
 /** 2^attempts minutes, capped: a transient fault clears quickly, a persistent one stops hammering. */
 export function backoffMinutes(attempts: number): number {
   return Math.min(MAX_BACKOFF_MINUTES, 2 ** Math.max(1, Math.min(attempts, 10)));
+}
+
+/** What a printed receipt carries of its electronic document; see `FiscalSubmissionService.printedStamp`. */
+export interface PrintedFiscalStamp {
+  documentType: string | null;
+  status: FiscalSubmissionStatus;
+  /** The Dominican código de seguridad: the first six characters of the signature's digest. */
+  securityCode: string | null;
+  /** The signing time as the signed document states it (`dd-MM-aaaa HH:mm:ss` in the DGII's case). */
+  signedAt: string | null;
+  verificationUrl: string | null;
+  qrDataUri: string | null;
+  contingencyLegend: string | null;
 }

@@ -87,8 +87,9 @@ export class PosController {
   @Post('sales')
   @Idempotent()
   @HasPermission(PERMISSIONS.POS_OPERATE)
-  processSale(@Body() dto: ProcessSaleDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.pos.processSale(user.organizationId, user, dto);
+  async processSale(@Body() dto: ProcessSaleDto, @CurrentUser() user: AuthenticatedUser) {
+    const sale = await this.pos.processSale(user.organizationId, user, dto);
+    return this.pos.withFiscalStamp(user.organizationId, sale);
   }
 
   @Get('sales')
@@ -104,8 +105,10 @@ export class PosController {
   @Get('sales/:id')
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosSale)
-  getSale(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.pos.getSale(user.organizationId, id);
+  async getSale(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    // A reprint carries the e-CF's verification as it stands now: sealed, and the contingency
+    // legend gone once the DGII has the document.
+    return this.pos.withFiscalStamp(user.organizationId, await this.pos.getSale(user.organizationId, id));
   }
 
   /**

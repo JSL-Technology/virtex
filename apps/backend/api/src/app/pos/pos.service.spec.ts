@@ -78,7 +78,12 @@ describe('PosService', () => {
       // The tenant's standard rate, for a product marked taxed with no rate of its own (QA C-08).
       query: jest.fn(async () => [{ rate: 18 }]),
     };
-    const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
+    const dataSource: any = {
+      transaction: jest.fn(async (cb) => cb(manager)),
+      // The tenant-scoped connection the e-CF is sent on, after the sale commits.
+      createQueryRunner: jest.fn(() => ({ connect: jest.fn(), query: jest.fn(), release: jest.fn() })),
+      createEntityManager: jest.fn(() => manager),
+    };
     const posting: any = { post: jest.fn().mockResolvedValue(undefined), reverse: jest.fn().mockResolvedValue(undefined) };
     // The market's numbering. By default a market whose till hands out no authority receipt.
     const numbering: TillNumbering = overrides.numbering ?? { forCountry: jest.fn(() => ({})) };
@@ -249,6 +254,51 @@ describe('PosService', () => {
         },
         signing,
       });
+
+    describe('the ticket waits for the e-CF to be sealed, and for nothing after it (Informe Técnico e-CF §18.2.3)', () => {
+      it('returns once the e-CF is sealed, while the exchange with the DGII is still under way', async () => {
+        const processPosSale = jest.fn((_sale: string, _org: string, onSealed?: () => void) => {
+          onSealed?.();
+          return new Promise(() => undefined); // the DGII never answers
+        });
+        const { service } = electronic({ processPosSale });
+        await expect(sell(service)).resolves.toMatchObject({ fiscalNumber: 'E320000000001' });
+        expect(processPosSale).toHaveBeenCalledWith(expect.any(String), 'org-1', expect.any(Function));
+      });
+
+      it('a signer that never finishes holds the till for five seconds at most', async () => {
+        jest.useFakeTimers();
+        try {
+          const { service } = electronic({ processPosSale: jest.fn(() => new Promise(() => undefined)) });
+          let done = false;
+          const sold = sell(service).then((sale) => ((done = true), sale));
+          await jest.advanceTimersByTimeAsync(4_900);
+          expect(done).toBe(false);
+          await jest.advanceTimersByTimeAsync(200);
+          await expect(sold).resolves.toMatchObject({ fiscalNumber: 'E320000000001' });
+        } finally {
+          jest.useRealTimers();
+        }
+      });
+
+      it('a transmission that fails does not hold the till either', async () => {
+        const { service } = electronic({ processPosSale: jest.fn(async () => Promise.reject(new Error('boom'))) });
+        await expect(sell(service)).resolves.toMatchObject({ fiscalNumber: 'E320000000001' });
+      });
+
+      it('the ticket carries the stamp of a sale with a comprobante, and asks for none without one', async () => {
+        const stamp = { documentType: 'E32', securityCode: 'Ab3dE9' };
+        const printedStamp = jest.fn(async () => stamp);
+        const { service } = electronic({ printedStamp });
+        await expect(service.withFiscalStamp('org-1', { id: 'sale-1', fiscalNumber: 'E320000000001' } as never)).resolves.toMatchObject({
+          fiscalStamp: stamp,
+        });
+        expect(printedStamp).toHaveBeenCalledWith('org-1', 'sale-1');
+        printedStamp.mockClear();
+        await expect(service.withFiscalStamp('org-1', { id: 'sale-2', fiscalNumber: null } as never)).resolves.toMatchObject({ fiscalStamp: null });
+        expect(printedStamp).not.toHaveBeenCalled();
+      });
+    });
 
     it('owes an electronic receipt to the DGII: the submission commits with the sale', async () => {
       const { service, submissions, signing } = electronic();

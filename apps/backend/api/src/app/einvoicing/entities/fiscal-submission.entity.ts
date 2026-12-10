@@ -35,6 +35,19 @@ export enum FiscalSubmissionStatus {
   ERROR = 'ERROR',
 }
 
+/**
+ * Whether the authority has the document: it answered on it, or holds it and has yet to. What a
+ * document issued in contingency stops saying about itself once true (Decreto 587-24, art. 40.1).
+ */
+export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
+  return (
+    status === FiscalSubmissionStatus.ACCEPTED ||
+    status === FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS ||
+    status === FiscalSubmissionStatus.REJECTED ||
+    status === FiscalSubmissionStatus.SENT
+  );
+}
+
 @Entity({ name: 'fiscal_submissions' })
 @Index('UQ_fiscal_submissions_invoice', ['invoiceId'], { unique: true })
 @Index('UQ_fiscal_submissions_pos_sale', ['posSaleId'], { unique: true })
@@ -121,6 +134,14 @@ export class FiscalSubmission {
    */
   @Column({ name: 'verification_url', type: 'text', nullable: true })
   verificationUrl?: string | null;
+
+  /**
+   * When the document was signed, as the signed document itself states it, for printing: the
+   * Dominican «Fecha de Firma Digital» (`FechaHoraFirma`, `dd-MM-aaaa HH:mm:ss`), which is also the
+   * QR's `FechaFirma`. Null until sealed, and in a regime that prints no such time.
+   */
+  @Column({ name: 'signature_time', type: 'varchar', length: 32, nullable: true })
+  signatureTime?: string | null;
 
   /** The stamp the authority returned, where it returns one to keep (the stamped CFDI, the CAE). */
   @Column({ type: 'text', nullable: true })

@@ -134,4 +134,84 @@ describe('receipt', () => {
     expect(x).toContain('pos.report.x_title');
     expect(x).not.toContain('pos.report.variance');
   });
+
+  describe('the Dominican representación impresa (Informe Técnico e-CF §18.2)', () => {
+    const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+    const stamped = (over: Partial<NonNullable<PosSale['fiscalStamp']>> = {}): Partial<PosSale> => ({
+      fiscalNumber: 'E320000000123',
+      fiscalDocumentType: 'E32',
+      fiscalStamp: {
+        documentType: 'E32',
+        status: 'ACCEPTED',
+        securityCode: 'Ab3dE9',
+        signedAt: '20-10-2026 10:00:07',
+        verificationUrl: 'https://fc.dgii.gov.do/eCF/ConsultaTimbreFC?RncEmisor=131123456',
+        qrDataUri: PNG,
+        contingencyLegend: null,
+        ...over,
+      },
+    });
+
+    it('titles an E32 as a Factura de Consumo Electrónica numbered by its e-NCF, with the RNC and address', () => {
+      const html = receiptHtml(sale(stamped()), {
+        ...header,
+        context: { ...header.context, organization: { ...header.context.organization, address: 'Calle Segunda 1, Gascue' } },
+      }, f);
+      expect(html).toContain('pos.ticket.document_type.e32');
+      expect(html).toContain('pos.ticket.encf:{&quot;number&quot;:&quot;E320000000123&quot;}');
+      expect(html).toContain('pos.ticket.rnc:');
+      expect(html).toContain('Calle Segunda 1, Gascue');
+      expect(html).not.toContain('pos.ticket.fiscal_number');
+    });
+
+    it('prints the QR, the security code beneath it and the signing time as signed', () => {
+      const html = receiptHtml(sale(stamped()), header, f);
+      expect(html).toContain(`<img class="qr" alt="QR" src="${PNG}">`);
+      expect(html.indexOf('class="qr"')).toBeLessThan(html.indexOf('pos.ticket.security_code'));
+      expect(html).toContain('pos.ticket.security_code:{&quot;code&quot;:&quot;Ab3dE9&quot;}');
+      expect(html).toContain('pos.ticket.signed_at:{&quot;signedAt&quot;:&quot;20-10-2026 10:00:07&quot;}');
+      expect(html).not.toContain('class="legend"');
+    });
+
+    it('carries the contingency legend while the DGII has not received the document', () => {
+      const legend = 'e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado para su validez fiscal, a partir de las setenta y dos (72) horas.';
+      const html = receiptHtml(sale(stamped({ status: 'CONTINGENCY', contingencyLegend: legend })), header, f);
+      expect(html).toContain(`<div class="legend">${legend}</div>`);
+    });
+
+    it('says to reprint when the e-CF is not sealed yet, and prints no empty verification', () => {
+      const html = receiptHtml(sale(stamped({ securityCode: null, signedAt: null, qrDataUri: null })), header, f);
+      expect(html).toContain('pos.ticket.stamp_pending');
+      expect(html).not.toContain('class="qr"');
+      expect(html).not.toContain('pos.ticket.security_code');
+    });
+
+    it('embeds only an image the server drew, never a URL', () => {
+      const html = receiptHtml(sale(stamped({ qrDataUri: 'https://evil.example/x.png' })), header, f);
+      expect(html).not.toContain('<img');
+      expect(html).toContain('pos.ticket.security_code');
+    });
+
+    it('numbers a pre-printed B02 by its NCF and prints no electronic verification', () => {
+      const html = receiptHtml(sale({ fiscalNumber: 'B0200000045', fiscalDocumentType: 'B02', fiscalStamp: null }), header, f);
+      expect(html).toContain('pos.ticket.document_type.b02');
+      expect(html).toContain('pos.ticket.ncf:{&quot;number&quot;:&quot;B0200000045&quot;}');
+      expect(html).not.toContain('pos.ticket.security_code');
+    });
+
+    it('a ticket with no comprobante says it is not one', () => {
+      expect(receiptHtml(sale(), header, f)).toContain('pos.ticket.not_fiscal');
+    });
+
+    it('elsewhere, the number as before and the generic tax id', () => {
+      const html = receiptHtml(
+        sale({ fiscalNumber: '001-002-000000123', fiscalDocumentType: '01' }),
+        { ...header, context: { ...header.context, organization: { ...header.context.organization, country: 'EC' } } },
+        f,
+      );
+      expect(html).toContain('pos.ticket.fiscal_number');
+      expect(html).toContain('pos.ticket.tax_id');
+      expect(html).not.toContain('pos.ticket.document_type');
+    });
+  });
 });
