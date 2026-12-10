@@ -7,6 +7,9 @@ import { AuthorityAssignedNumber, FiscalRegimeAdapter, FiscalRegimeContext, Fisc
 import { NotFoundError, ConflictError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
 import { TransmissionConfigService } from './transmission-config.service';
+import { PosSale } from '../../pos/entities/pos-sale.entity';
+import { posSaleAsInvoice, settlementOf } from '../../pos/pos-sale-fiscal-document';
+import { organizationTimeZone } from '../../shared/fiscal-clock';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -110,13 +113,46 @@ export class FiscalSubmissionService {
   }
 
   /**
+   * Record, inside the till's transaction, that this sale's e-CF is owed to the authority (audit
+   * 2026-12-10, C-06). The sale is the document: nothing is copied into an invoice.
+   */
+  async registerPendingPosSale(sale: PosSale, countryCode: string, manager: EntityManager): Promise<void> {
+    const adapter = this.registry.forCountry(countryCode);
+    if (!adapter) return;
+    await manager.query(
+      `INSERT INTO fiscal_submissions (organization_id, pos_sale_id, country_code, regime, fiscal_number, document_type, status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')
+       ON CONFLICT (pos_sale_id) DO NOTHING`,
+      [sale.organizationId, sale.id, adapter.countryCode, adapter.regime, sale.fiscalNumber ?? null, sale.fiscalDocumentType ?? null],
+    );
+  }
+
+  /**
    * Build, seal and transmit one invoice's document, if it is due. Safe to call from several
    * places at once: only the caller that wins the claim does anything.
    */
   async process(invoiceId: string, organizationId: string): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `invoice_id = $2`, invoiceId, RETRIABLE);
     if (!claimed) return this.findByInvoice(invoiceId, organizationId);
+    return this.run(claimed);
+  }
 
+  /** The same, for a till sale's document. */
+  async processPosSale(saleId: string, organizationId: string): Promise<FiscalSubmission | null> {
+    const claimed = await this.claim(organizationId, `pos_sale_id = $2`, saleId, RETRIABLE);
+    if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleId: saleId, organizationId } });
+    return this.run(claimed);
+  }
+
+  /** The same, by the submission's own id, whichever document it carries. */
+  async processSubmission(submissionId: string, organizationId: string): Promise<FiscalSubmission | null> {
+    const claimed = await this.claim(organizationId, `id = $2`, submissionId, RETRIABLE);
+    if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
+    return this.run(claimed);
+  }
+
+  private async run(claimed: FiscalSubmission): Promise<FiscalSubmission | null> {
+    const organizationId = claimed.organizationId;
     const adapter = this.registry.forCountry(claimed.countryCode);
     if (!adapter) return this.finish(claimed, { status: FiscalSubmissionStatus.ERROR, lastError: `No regime for ${claimed.countryCode}` });
 
@@ -157,9 +193,9 @@ export class FiscalSubmissionService {
   }
 
   /** What is due now in a tenant: to transmit, and to ask about. */
-  async findDue(organizationId: string, limit = 50): Promise<Array<Pick<FiscalSubmission, 'id' | 'invoiceId' | 'status'>>> {
+  async findDue(organizationId: string, limit = 50): Promise<Array<Pick<FiscalSubmission, 'id' | 'invoiceId' | 'posSaleId' | 'status'>>> {
     return this.dataSource.query(
-      `SELECT id, invoice_id AS "invoiceId", status FROM fiscal_submissions
+      `SELECT id, invoice_id AS "invoiceId", pos_sale_id AS "posSaleId", status FROM fiscal_submissions
         WHERE organization_id = $1
           AND status IN ('PENDING', 'ERROR', 'NOT_CONFIGURED', 'CONTINGENCY', 'SENT')
           AND (next_attempt_at IS NULL OR next_attempt_at <= now())
@@ -183,7 +219,7 @@ export class FiscalSubmissionService {
     await this.patch(submission.id, organizationId, { nextAttemptAt: null });
     return (submission.status === FiscalSubmissionStatus.SENT
       ? await this.poll(submission.id, organizationId)
-      : await this.process(submission.invoiceId, organizationId)) ?? submission;
+      : await this.processSubmission(submission.id, organizationId)) ?? submission;
   }
 
   /** Settings were saved: what waited for them is due now, not in an hour. */
@@ -225,14 +261,25 @@ export class FiscalSubmissionService {
 
   private async contextFor(submission: FiscalSubmission): Promise<FiscalRegimeContext> {
     const manager = this.dataSource.manager;
+    // `claim` has already counted this run, so `attempts` IS the number of this attempt.
+    const base = { organizationId: submission.organizationId, manager, attempt: submission.attempts };
+    if (submission.posSaleId) {
+      const sale = await manager.findOne(PosSale, { where: { id: submission.posSaleId, organizationId: submission.organizationId } });
+      if (!sale) throw new NotFoundError('einvoicing.invoice_not_found');
+      const rows: Array<{ country: string | null; timezone: string | null }> = await manager.query(
+        `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
+        [submission.organizationId],
+      );
+      return { ...base, invoice: posSaleAsInvoice(sale, organizationTimeZone(rows[0])), settlement: settlementOf(sale) };
+    }
     const invoice = await manager.findOne(Invoice, {
-      where: { id: submission.invoiceId, organizationId: submission.organizationId },
+      where: { id: submission.invoiceId as string, organizationId: submission.organizationId },
       relations: ['lineItems'],
     });
     if (!invoice) throw new NotFoundError('einvoicing.invoice_not_found');
-    // `claim` has already counted this run, so `attempts` IS the number of this attempt.
-    return { invoice, organizationId: submission.organizationId, manager, attempt: submission.attempts };
+    return { ...base, invoice };
   }
+
 
   private async record(
     submission: FiscalSubmission,
@@ -256,6 +303,8 @@ export class FiscalSubmissionService {
    * the document already authorised leaves the number the authority first granted.
    */
   private async settleNumber(submission: FiscalSubmission, assigned: AuthorityAssignedNumber): Promise<void> {
+    // A till sale draws its number from the company's range before it is sent: there is none to settle.
+    if (!submission.invoiceId) return;
     await this.dataSource
       .createQueryBuilder()
       .update(Invoice)

@@ -1,3 +1,4 @@
+import { EinvoicingModule } from '../einvoicing/einvoicing.module';
 import { PriceListsModule } from '../price-lists/price-lists.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -19,7 +20,7 @@ import { PosIssuedFiscalNumbers } from './issued-fiscal-numbers.source';
 @Module({
   // The numbering engine: a till sale draws the receipt its market hands consumers (QA R3-C02). It
   // posts through the global ledger-posting contract, so accounting is not imported here.
-  imports: [TypeOrmModule.forFeature([PosShift, PosSale]), InventoryModule, AuthModule, FiscalNumberingModule, PriceListsModule],
+  imports: [TypeOrmModule.forFeature([PosShift, PosSale]), InventoryModule, AuthModule, FiscalNumberingModule, PriceListsModule, EinvoicingModule],
   controllers: [PosController],
   // The sales history's export (QA A-13).
   // The receipts already drawn, for the ranges registered after them.

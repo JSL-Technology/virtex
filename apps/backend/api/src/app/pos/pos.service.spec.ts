@@ -53,7 +53,7 @@ describe('PosService', () => {
   type TillOrganization = { id: string; country: string | null; taxId: string | null; taxpayerKind?: string; legalName?: string };
 
   const makeService = (
-    overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization } = {},
+    overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization; submissions?: any; signing?: any } = {},
   ) => {
     const shift = overrides.activeShift ?? null;
     const shiftsRepo: any = {
@@ -82,8 +82,11 @@ describe('PosService', () => {
     const posting: any = { post: jest.fn().mockResolvedValue(undefined), reverse: jest.fn().mockResolvedValue(undefined) };
     // The market's numbering. By default a market whose till hands out no authority receipt.
     const numbering: TillNumbering = overrides.numbering ?? { forCountry: jest.fn(() => ({})) };
-    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures);
-    return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting };
+    // The e-CF outbox: by default a market whose regime does not handle the till's document.
+    const submissions = overrides.submissions ?? { handles: jest.fn(() => false) };
+    const signing = overrides.signing ?? { assertReadyToSign: jest.fn() };
+    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, submissions, signing);
+    return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting, submissions, signing };
   };
 
   const openShift = (over: Record<string, unknown> = {}) => ({
@@ -176,6 +179,42 @@ describe('PosService', () => {
       expect(numbering.forCountry).toHaveBeenCalledWith('DO');
       expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }));
       expect(sale).toMatchObject({ fiscalNumber: 'B0200000001', fiscalDocumentType: 'B02', fiscalSequence: 1, fiscalSeries: '' });
+    });
+
+    /** Audit 2026-12-10, C-06: a Dominican company with an e-NCF range hands out an E32. */
+    const electronic = (submissions: any = {}, signing: any = { assertReadyToSign: jest.fn() }) =>
+      makeService({
+        activeShift: openShift(),
+        numbering: {
+          forCountry: () => ({
+            assignTillReceiptNumber: jest.fn().mockResolvedValue({
+              fiscalNumber: 'E320000000001', documentType: 'E32', expiresAt: '2027-12-31', sequence: 1, series: '',
+            }),
+          }),
+        },
+        organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda' },
+        submissions: {
+          handles: jest.fn(() => true),
+          canTransmit: jest.fn(async () => true),
+          registerPendingPosSale: jest.fn(async () => undefined),
+          processPosSale: jest.fn(async () => null),
+          ...submissions,
+        },
+        signing,
+      });
+
+    it('owes an electronic receipt to the DGII: the submission commits with the sale', async () => {
+      const { service, submissions, signing } = electronic();
+      const sale = await sell(service);
+      expect(sale).toMatchObject({ fiscalNumber: 'E320000000001', fiscalDocumentType: 'E32' });
+      expect(signing.assertReadyToSign).toHaveBeenCalledWith('org-1', expect.anything());
+      expect(submissions.registerPendingPosSale).toHaveBeenCalledWith(expect.objectContaining({ fiscalNumber: 'E320000000001' }), 'DO', expect.anything());
+    });
+
+    it('refuses the sale rather than spend an e-NCF nobody can transmit', async () => {
+      const { service, submissions } = electronic({ canTransmit: jest.fn(async () => false) });
+      await expect(sell(service)).rejects.toMatchObject({ messageKey: 'invoices.transmission_not_configured' });
+      expect(submissions.registerPendingPosSale).not.toHaveBeenCalled();
     });
 
     it('issues none where the market has none, or when the company has no identifier to name', async () => {
@@ -491,7 +530,8 @@ describe('PosService — reports and voids', () => {
     const inventory: any = { increaseStock: jest.fn().mockResolvedValue(undefined) };
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
-    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures);
+    const submissions: any = { handles: jest.fn(() => true) };
+    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never);
     return { service, inventory, manager, posting };
   };
 

@@ -7322,6 +7322,7 @@
   "pos.current_order": "Pedido actual",
   "pos.customer": "Cliente",
   "pos.decrease_qty": "Restar una unidad de {{name}}",
+  "pos.electronic_sale_needs_credit_note": "La venta tiene el comprobante electrónico {{fiscalNumber}}, que ya se debe a la DGII y no se puede anular desde la caja. Se revierte con una nota de crédito electrónica (E34) que lo referencie.",
   "pos.email": "Correo",
   "pos.empty_order": "Agrega productos para empezar.",
   "pos.foreign_shift_supervisor": "Este turno lo abrió otro cajero. Como supervisor puedes vender en él y cerrarlo.",

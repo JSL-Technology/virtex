@@ -280,8 +280,9 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
 
       const tillReceipt = market('DO').assignTillReceiptNumber;
       if (!tillReceipt) throw new Error('the Dominican market hands consumers a receipt from the till');
+      // With an e-NCF range in force the till hands out the electronic consumo (audit 2026-12-10, C-06).
       const receipt = await dataSource.transaction((manager) => tillReceipt({ organizationId, today: TODAY, manager }));
-      expect(receipt).toMatchObject({ fiscalNumber: 'B0200000001', documentType: 'B02', sequence: 1 });
+      expect(receipt).toMatchObject({ fiscalNumber: 'E320000000002', documentType: 'E32', sequence: 2 });
     });
 
     it('refuses an NCF range without the expiry the DGII states, or with a series it does not have', async () => {

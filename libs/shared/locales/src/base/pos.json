@@ -1044,5 +1044,10 @@
     "es": "Ver estos atajos",
     "en": "See these shortcuts",
     "pt": "Ver estes atalhos"
+  },
+  "pos.electronic_sale_needs_credit_note": {
+    "es": "La venta tiene el comprobante electrónico {{fiscalNumber}}, que ya se debe a la DGII y no se puede anular desde la caja. Se revierte con una nota de crédito electrónica (E34) que lo referencie.",
+    "en": "The sale carries the electronic comprobante {{fiscalNumber}}, which is already owed to the DGII and cannot be voided from the till. It is reversed with an electronic credit note (E34) that references it.",
+    "pt": "A venda tem o comprovante eletrônico {{fiscalNumber}}, que já é devido à DGII e não pode ser anulado no caixa. É revertido com uma nota de crédito eletrônica (E34) que o referencie."
   }
 }

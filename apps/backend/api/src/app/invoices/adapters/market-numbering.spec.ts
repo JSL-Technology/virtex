@@ -317,11 +317,18 @@ describe('MarketFiscalAdapter — the one engine', () => {
   });
 
   it('hands out a till receipt only where the market has one and a range is in force for it', async () => {
-    liveDocumentTypes.mockResolvedValueOnce(new Set(['B02']));
+    // No e-NCF range in force (E32 asked first), a B02 one is: the pre-printed receipt.
+    liveDocumentTypes.mockResolvedValueOnce(new Set()).mockResolvedValueOnce(new Set(['B02']));
     const receipt = await declared(adapter('DO').assignTillReceiptNumber, 'till receipt')({ organizationId: 'org', today: '2026-11-09', manager: managerWith() });
     expect(receipt).toMatchObject({ fiscalNumber: 'B0200000007', documentType: 'B02', sequence: 7 });
 
-    liveDocumentTypes.mockResolvedValueOnce(new Set());
+    // An e-NCF range in force: the electronic consumo, E32 (audit 2026-12-10, C-06).
+    liveDocumentTypes.mockResolvedValueOnce(new Set(['E32']));
+    drawNext.mockResolvedValueOnce({ number: 8, series: '', documentType: 'E32', validUntil: '2027-12-31' });
+    expect(await declared(adapter('DO').assignTillReceiptNumber, 'till receipt')({ organizationId: 'org', today: '2026-11-09', manager: managerWith() }))
+      .toMatchObject({ fiscalNumber: 'E320000000008', documentType: 'E32' });
+
+    liveDocumentTypes.mockResolvedValueOnce(new Set()).mockResolvedValueOnce(new Set());
     expect(await declared(adapter('DO').assignTillReceiptNumber, 'till receipt')({ organizationId: 'org', today: '2026-11-09', manager: managerWith() })).toBeNull();
     expect(adapter('CO').assignTillReceiptNumber).toBeUndefined();
   });

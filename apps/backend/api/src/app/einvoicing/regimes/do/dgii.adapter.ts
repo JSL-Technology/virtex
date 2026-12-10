@@ -459,7 +459,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       fechaVencimientoSecuencia: invoice.fiscalNumberExpiresAt ? toDgiiDate(invoice.fiscalNumberExpiresAt) : undefined,
       tipoIngresos: incomeTypeCode(org.fiscalProfile?.['tipoIngreso']),
       tipoPago: isCredit ? '2' : '1',
-      formasPago: isCredit ? undefined : formasPago(invoice),
+      // A till sale paid partly in cash and partly by card declares each form with its own amount.
+      formasPago: isCredit
+        ? undefined
+        : context.settlement?.length
+          ? context.settlement.map((part) => ({ forma: paymentFormCode(part.method), monto: part.amount }))
+          : formasPago(invoice),
       fechaLimitePago: isCredit ? toDgiiDate(invoice.dueDate) : undefined,
       fechaEmision: toDgiiDate(invoice.issueDate),
       // `FechaHoraFirma` in the ISSUER's time zone rather than the server's: Santo Domingo is four

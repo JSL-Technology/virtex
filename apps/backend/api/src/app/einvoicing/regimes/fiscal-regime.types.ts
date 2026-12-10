@@ -1,5 +1,5 @@
 import { EntityManager } from 'typeorm';
-import { Invoice } from '../../invoices/entities/invoice.entity';
+import { Invoice, PaymentMethod } from '../../invoices/entities/invoice.entity';
 import { LoadedCertificate } from '../services/certificate-vault.service';
 import type { FiscalDocumentEventsPort } from './fiscal-document-events.port';
 
@@ -114,6 +114,11 @@ export interface FiscalRegimeContext {
    * what the authority already accepted, which is how one sale ends with two fiscal documents.
    */
   attempt: number;
+  /**
+   * How the document was settled, by method, where it was more than one: a till sale paid partly
+   * in cash and partly by card. Absent, the invoice's single payment method settles its total.
+   */
+  settlement?: ReadonlyArray<{ method: PaymentMethod; amount: number }>;
 }
 
 /**

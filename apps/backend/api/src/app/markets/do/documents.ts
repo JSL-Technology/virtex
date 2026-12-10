@@ -82,8 +82,10 @@ const NUMBERING: MarketNumbering = {
   // An NCF range carries no series: the type is the number's own prefix.
   acceptsSeries: (_type, series) => series === '',
   format: formatByMask(DOCUMENT_TYPES),
-  // The till hands the consumer a consumo receipt from the company's pre-printed range.
+  // The till hands the consumer an electronic consumo (E32) where the company has an e-NCF range in
+  // force, and a pre-printed B02 only where it has none.
   tillReceiptType: 'B02',
+  electronicTillReceiptType: 'E32',
 };
 
 /**

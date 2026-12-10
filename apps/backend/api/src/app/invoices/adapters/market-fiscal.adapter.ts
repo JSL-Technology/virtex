@@ -76,7 +76,12 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     const automatic = documents.numbering.automaticTypes;
     if (automatic) this.automaticTypes = (kind) => automatic[kind] ?? [];
     const receipt = documents.numbering.tillReceiptType;
-    if (receipt) this.assignTillReceiptNumber = (context) => this.drawTillReceipt(receipt, context);
+    const electronicReceipt = documents.numbering.electronicTillReceiptType;
+    if (receipt || electronicReceipt) {
+      this.assignTillReceiptNumber = async (context) =>
+        (electronicReceipt ? await this.drawTillReceipt(electronicReceipt, context) : null) ??
+        (receipt ? await this.drawTillReceipt(receipt, context) : null);
+    }
   }
 
   get countryCode(): string {

@@ -39,7 +39,7 @@ export class FiscalSubmissionReconciler {
           for (const due of await this.submissions.findDue(organizationId, 50)) {
             try {
               if (due.status === FiscalSubmissionStatus.SENT) await this.submissions.poll(due.id, organizationId);
-              else await this.submissions.process(due.invoiceId, organizationId);
+              else await this.submissions.processSubmission(due.id, organizationId);
             } catch (error) {
               this.logger.warn(`Fiscal submission ${due.id} could not be reconciled: ${(error as Error).message}`);
             }

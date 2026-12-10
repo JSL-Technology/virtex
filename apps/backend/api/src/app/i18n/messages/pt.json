@@ -7297,6 +7297,7 @@
   "pos.current_order": "Pedido atual",
   "pos.customer": "Cliente",
   "pos.decrease_qty": "Diminuir uma unidade de {{name}}",
+  "pos.electronic_sale_needs_credit_note": "A venda tem o comprovante eletrônico {{fiscalNumber}}, que já é devido à DGII e não pode ser anulado no caixa. É revertido com uma nota de crédito eletrônica (E34) que o referencie.",
   "pos.email": "E-mail",
   "pos.empty_order": "Adiciona produtos para começar.",
   "pos.foreign_shift_supervisor": "Outro operador abriu este turno. Como supervisor, você pode vender nele e fechá-lo.",

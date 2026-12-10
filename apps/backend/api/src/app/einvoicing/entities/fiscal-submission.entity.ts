@@ -35,6 +35,8 @@ export enum FiscalSubmissionStatus {
 
 @Entity({ name: 'fiscal_submissions' })
 @Index('UQ_fiscal_submissions_invoice', ['invoiceId'], { unique: true })
+@Index('UQ_fiscal_submissions_pos_sale', ['posSaleId'], { unique: true })
+@Check('CHK_fiscal_submissions_one_document', `num_nonnulls("invoice_id", "pos_sale_id") = 1`)
 @Index('IDX_fiscal_submissions_due', ['organizationId', 'status', 'nextAttemptAt'])
 @Check('CHK_fiscal_submissions_attempts', `"attempts" >= 0`)
 export class FiscalSubmission {
@@ -49,13 +51,26 @@ export class FiscalSubmission {
   @JoinColumn({ name: 'organization_id', foreignKeyConstraintName: 'FK_fiscal_submissions_organization' })
   organization?: unknown;
 
-  @Column({ name: 'invoice_id', type: 'uuid' })
-  invoiceId: string;
+  /** The invoice this submission transmits; null when it is a till sale's (`posSaleId`). */
+  @Column({ name: 'invoice_id', type: 'uuid', nullable: true })
+  invoiceId: string | null;
 
   /** RESTRICT: a fiscal document's transmission record outlives nothing it describes. */
   @ManyToOne(() => Invoice, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'invoice_id', foreignKeyConstraintName: 'FK_fiscal_submissions_invoice' })
   invoice?: Invoice;
+
+  /**
+   * The till sale this submission transmits (audit 2026-12-10, C-06); null for an invoice's. A sale
+   * is not copied into an invoice: that would post it and report it in the 607 twice.
+   */
+  @Column({ name: 'pos_sale_id', type: 'uuid', nullable: true })
+  posSaleId: string | null;
+
+  // By name: the entity is the POS's.
+  @ManyToOne('PosSale', { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'pos_sale_id', foreignKeyConstraintName: 'FK_fiscal_submissions_pos_sale' })
+  posSale?: unknown;
 
   @Column({ name: 'country_code', type: 'varchar', length: 2 })
   countryCode: string;

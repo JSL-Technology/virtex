@@ -239,6 +239,7 @@
   "pos.current_order": "Current order",
   "pos.customer": "Customer",
   "pos.decrease_qty": "Remove one {{name}}",
+  "pos.electronic_sale_needs_credit_note": "The sale carries the electronic comprobante {{fiscalNumber}}, which is already owed to the DGII and cannot be voided from the till. It is reversed with an electronic credit note (E34) that references it.",
   "pos.email": "Email",
   "pos.empty_order": "Add products to begin.",
   "pos.foreign_shift_supervisor": "Another cashier opened this shift. As a supervisor you can sell on it and close it.",

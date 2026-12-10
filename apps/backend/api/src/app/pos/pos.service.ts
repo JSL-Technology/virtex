@@ -35,14 +35,13 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../i18n/localized.exception';
+import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
+import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
+import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+// Payment methods that put money in the drawer, and the tender methods a report breaks takings down by.
+import { CASH_METHODS, TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
 
-/** Payment methods that put money in the drawer. A sale that names none is a cash sale. */
-const CASH_METHODS = new Set(['cash', 'efectivo', 'dinheiro']);
-
-/** The tender methods a report breaks takings down by. */
-const TENDER_METHODS = ['cash', 'card', 'transfer', 'other'] as const;
-type TenderMethod = (typeof TENDER_METHODS)[number];
 
 /** What a till needs to know about the company it sells for, before the first sale. */
 /**
@@ -131,6 +130,9 @@ export class PosService {
     private readonly prices: PriceResolver,
     /** What each product shows as its picture on the till. */
     private readonly pictures: ProductPicturesPort,
+    /** The e-CF outbox: an electronic till receipt is owed to the authority (audit 2026-12-10, C-06). */
+    private readonly fiscalSubmissions: FiscalSubmissionService,
+    private readonly signing: SigningReadinessService,
   ) {}
 
   getActiveShift(organizationId: string, terminalId: string): Promise<PosShift | null> {
@@ -238,7 +240,8 @@ export class PosService {
     cashier: AuthenticatedUser,
     dto: ProcessSaleDto,
   ): Promise<PosSale> {
-    return this.dataSource.transaction(async (manager) => {
+    let owed: string | null = null;
+    const saved = await this.dataSource.transaction(async (manager) => {
       const shift = await this.lockShift(manager, organizationId, {
         terminalId: dto.terminalId,
         status: PosShiftStatus.OPEN,
@@ -356,6 +359,15 @@ export class PosService {
       sale.fiscalDocumentType = fiscal?.documentType ?? null;
       sale.fiscalSequence = fiscal?.sequence ?? null;
       sale.fiscalSeries = fiscal?.series ?? null;
+      // An electronic receipt that cannot be signed and sent must not be handed out: its number
+      // would be spent on a document the authority never receives. The same rule as an invoice's.
+      const country = fiscal ? await this.electronicCountry(manager, organizationId, fiscal.documentType) : null;
+      if (country) {
+        await this.signing.assertReadyToSign(organizationId, manager);
+        if (!(await this.fiscalSubmissions.canTransmit(organizationId, country, manager))) {
+          throw new BadRequestError('invoices.transmission_not_configured', { country });
+        }
+      }
 
       // Posted in this transaction, so a sale exists in the books exactly when it exists on the
       // shelf and in the drawer.
@@ -379,6 +391,12 @@ export class PosService {
         cashier.id,
       );
       const saved = await manager.save(PosSale, sale);
+      // The obligation to transmit commits with the sale (outbox); it is sent after the commit, so
+      // a slow or unreachable DGII never undoes a sale already in the drawer.
+      if (country) {
+        await this.fiscalSubmissions.registerPendingPosSale(saved, country, manager);
+        owed = saved.id;
+      }
 
       shift.salesTotal = sumAmounts([Number(shift.salesTotal), total]);
       shift.salesCount += 1;
@@ -397,6 +415,22 @@ export class PosService {
       this.logger.log(`POS sale ${saved.id} on terminal ${dto.terminalId} (${total})`);
       return saved;
     });
+    if (owed) {
+      const saleId = owed;
+      runAsTenantJob(this.dataSource, organizationId, () => this.fiscalSubmissions.processPosSale(saleId, organizationId)).catch(
+        (error) => this.logger.error(`Fiscal transmission for POS sale ${saleId} failed: ${(error as Error).message}`),
+      );
+    }
+    return saved;
+  }
+
+  /** The market's code when this receipt type is an electronic document of its catalogue; else null. */
+  private async electronicCountry(manager: EntityManager, organizationId: string, documentType: string | null): Promise<string | null> {
+    const organization = await organizationFiscalIdentity(manager, organizationId);
+    const country = organization?.country ?? null;
+    if (!country || !documentType) return null;
+    const type = marketFor(country).documents.types.find((t) => t.code === documentType);
+    return type?.isElectronic && this.fiscalSubmissions.handles(country) ? country : null;
   }
 
   /**
@@ -484,7 +518,7 @@ export class PosService {
     let itemsSold = 0;
 
     for (const sale of standing) {
-      for (const [method, amount] of Object.entries(PosService.tenderBreakdown(sale))) {
+      for (const [method, amount] of Object.entries(tenderBreakdown(sale))) {
         byMethod[method as TenderMethod] = sumAmounts([byMethod[method as TenderMethod], amount]);
       }
       for (const line of sale.items ?? []) {
@@ -543,6 +577,12 @@ export class PosService {
         .getOne();
       if (!sale) throw new NotFoundError('pos.sale_not_found');
       if (sale.status !== PosSaleStatus.PAID) throw new BadRequestError('pos.sale_already_voided');
+      // An e-CF cannot be voided: once its number is drawn it is owed to the authority, and the DGII
+      // undoes a sale only with an electronic credit note (E34) that references it. Reversing the
+      // books here would leave an E32 the 607 reports and the ledger no longer has.
+      if (sale.fiscalNumber && (await this.electronicCountry(manager, organizationId, sale.fiscalDocumentType))) {
+        throw new BadRequestError('pos.electronic_sale_needs_credit_note', { fiscalNumber: sale.fiscalNumber });
+      }
 
       const shift = sale.shiftId ? await this.lockShift(manager, organizationId, { id: sale.shiftId }) : null;
       if (!shift || shift.status !== PosShiftStatus.OPEN) {
@@ -575,7 +615,7 @@ export class PosService {
       sale.voidReason = dto.reason.trim();
       const saved = await manager.save(PosSale, sale);
 
-      const cashKept = PosService.tenderBreakdown(sale).cash ?? 0;
+      const cashKept = tenderBreakdown(sale).cash ?? 0;
       shift.salesTotal = roundAmount(Number(shift.salesTotal) - Number(sale.total));
       shift.salesCount = Math.max(0, shift.salesCount - 1);
       shift.cashSalesTotal = roundAmount(Number(shift.cashSalesTotal) - cashKept);
@@ -596,31 +636,6 @@ export class PosService {
       );
       return saved;
     });
-  }
-
-  /**
-   * What a sale put in each channel, net of change. A sale from before tenders were recorded counts
-   * whole under the method it named (cash when it named none), as `processSale` counted it.
-   */
-  private static tenderBreakdown(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 'total' | 'changeDue'>): Partial<Record<TenderMethod, number>> {
-    const payments = sale.payments ?? [];
-    if (payments.length === 0) {
-      const method = sale.paymentMethod?.toLowerCase() ?? null;
-      const key: TenderMethod =
-        method === null || CASH_METHODS.has(method)
-          ? 'cash'
-          : (TENDER_METHODS as readonly string[]).includes(method)
-            ? (method as TenderMethod)
-            : 'other';
-      return { [key]: Number(sale.total) };
-    }
-    const out: Partial<Record<TenderMethod, number>> = {};
-    for (const payment of payments) {
-      out[payment.method] = sumAmounts([out[payment.method] ?? 0, Number(payment.amount)]);
-    }
-    // The change came out of the cash.
-    if (Number(sale.changeDue) > 0) out.cash = roundAmount((out.cash ?? 0) - Number(sale.changeDue));
-    return out;
   }
 
   async listSales(

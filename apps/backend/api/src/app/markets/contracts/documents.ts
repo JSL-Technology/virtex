@@ -170,6 +170,12 @@ export interface MarketNumbering {
    * from the till (the Dominican consumo, B02). Absent: a till sale carries its commercial number.
    */
   tillReceiptType?: string;
+  /**
+   * The electronic counterpart a till draws first, where the company has a range in force for it
+   * (the Dominican E32, audit 2026-12-10 C-06). It is then transmitted like any electronic document;
+   * `tillReceiptType` remains for a company with no electronic range (contingency, transition).
+   */
+  electronicTillReceiptType?: string;
 }
 
 /**
