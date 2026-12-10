@@ -3,12 +3,13 @@ import { TranslateService } from '@ngx-translate/core';
 import { FormatService } from '@virtex/shared/ui-i18n';
 import { AuthService } from './auth.service';
 import { firstValueFrom, timeout } from 'rxjs';
-import { PosApiService, PosSale, ShiftReport } from './pos-api.service';
+import { PosApiService, PosSale, PosSaleReturn, ShiftReport } from './pos-api.service';
 import { PrinterService } from './printer.service';
 import {
   PrintFormat,
   ReceiptHeader,
   receiptHtml,
+  returnReceiptHtml,
   shiftReportHtml,
 } from '../domain/receipt';
 import { TillStore } from '../state/till.store';
@@ -46,6 +47,23 @@ export class DocumentsService {
     } catch {
       return sale;
     }
+  }
+
+  /**
+   * A return's slip, with its credit note's verification as it stands now: one printed before the
+   * note was sealed is reread once; a failed reread prints what is at hand.
+   */
+  async printReturn(saleReturn: PosSaleReturn, sale: PosSale): Promise<void> {
+    let printed = saleReturn;
+    if (saleReturn.fiscalNumber && saleReturn.fiscalStamp !== null && !saleReturn.fiscalStamp?.securityCode) {
+      try {
+        const current = await firstValueFrom(this.api.saleReturns(sale.id).pipe(timeout(8_000)));
+        printed = current.find((candidate) => candidate.id === saleReturn.id) ?? saleReturn;
+      } catch {
+        printed = saleReturn;
+      }
+    }
+    return this.printer.print(returnReceiptHtml(printed, sale, this.header(), this.printFormat()));
   }
 
   printReport(report: ShiftReport): Promise<void> {

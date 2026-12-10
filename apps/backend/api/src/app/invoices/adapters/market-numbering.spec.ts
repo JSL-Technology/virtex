@@ -130,6 +130,11 @@ describe('the rules each market declares', () => {
     expect(typeOf('DO', { purpose: 'CREDIT_NOTE', original: { documentType: null, fiscalNumber: 'B0100000007' } })).toBe('B04');
     expect(typeOf('DO', { purpose: 'CREDIT_NOTE', original: { documentType: 'E31', fiscalNumber: 'E310000000007' } })).toBe('E34');
     expect(typeOf('DO', { purpose: 'DEBIT_NOTE', original: { documentType: 'B01', fiscalNumber: 'B0100000007' } })).toBe('B03');
+    // Except for an issuer that must issue electronically: its paper series is closed outside a
+    // declared contingency (Decreto 587-24 art. 42), and an e-CF may modify a paper NCF (Formato
+    // e-CF, nota 79). Without that, a B01 of before the transition could never be credited.
+    expect(typeOf('DO', { purpose: 'CREDIT_NOTE', emissionKind: 'ELECTRONIC', original: { documentType: 'B01', fiscalNumber: 'B0100000007' } })).toBe('E34');
+    expect(typeOf('DO', { purpose: 'DEBIT_NOTE', emissionKind: 'ELECTRONIC', original: { documentType: 'B01', fiscalNumber: 'B0100000007' } })).toBe('E33');
   });
 
   it('DO: the number is the type followed by the consecutive, by the catalogue mask', () => {

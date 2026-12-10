@@ -20,7 +20,7 @@ import { SigningCertificateService } from './services/signing-certificate.servic
 import { DgiiEventXmlBuilder } from './regimes/do/dgii-event-xml.builder';
 import { DgiiDocumentEventsService } from './regimes/do/dgii-document-events.service';
 import { DgiiReceptorService } from './regimes/do/dgii-receptor.service';
-import { DgiiReceptorController, ReceivedFiscalDocumentsController } from './dgii-receptor.controller';
+import { DgiiReceptorController, ReceivedFiscalDocumentsController } from './regimes/do/dgii-receptor.controller';
 import { ReceivedFiscalDocument } from './entities/received-fiscal-document.entity';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
 import { SharedModule } from '../shared/shared.module';

@@ -154,6 +154,13 @@ export interface MarketTaxes {
    * levies none.
    */
   serviceChargeRate: number;
+  /**
+   * The calendar days after a sale within which a credit note still gives the tax back. A note
+   * issued later refunds the price only: the tax the sale bore stays declared, and the note says so
+   * (the Dominican Republic: 30 days, Reglamento 293-11 arts. 8 and 28, Código Tributario art. 338).
+   * Absent: a credit note always refunds the tax it credits.
+   */
+  creditNoteTaxRefundWindowDays?: { days: number; legalBasis: string };
   coverage: {
     /** Whether the product determines the market's tax on a sale. */
     taxDetermination: CoverageLine;

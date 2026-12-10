@@ -293,7 +293,7 @@ describe('PosService', () => {
         await expect(service.withFiscalStamp('org-1', { id: 'sale-1', fiscalNumber: 'E320000000001' } as never)).resolves.toMatchObject({
           fiscalStamp: stamp,
         });
-        expect(printedStamp).toHaveBeenCalledWith('org-1', 'sale-1');
+        expect(printedStamp).toHaveBeenCalledWith('org-1', { posSaleId: 'sale-1' });
         printedStamp.mockClear();
         await expect(service.withFiscalStamp('org-1', { id: 'sale-2', fiscalNumber: null } as never)).resolves.toMatchObject({ fiscalStamp: null });
         expect(printedStamp).not.toHaveBeenCalled();

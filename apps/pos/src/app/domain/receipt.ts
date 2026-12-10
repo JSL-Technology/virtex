@@ -1,7 +1,9 @@
 import { terminalDisplayName } from '../core/terminal-config.service';
 import type {
+  FiscalStamp,
   PosContext,
   PosSale,
+  PosSaleReturn,
   ShiftReport,
   TenderMethod,
 } from '../core/pos-api.service';
@@ -71,7 +73,7 @@ function headerHtml(header: ReceiptHeader, f: PrintFormat): string {
 }
 
 /** The Dominican document types a till can hand out, by the name the DGII prints them under. */
-const DO_DOCUMENT_TITLES = new Set(['B01', 'B02', 'E31', 'E32']);
+const DO_DOCUMENT_TITLES = new Set(['B01', 'B02', 'B04', 'E31', 'E32', 'E34']);
 
 /**
  * The comprobante block: what the document is and its number. A Dominican one is titled by its
@@ -101,9 +103,12 @@ function fiscalDocumentHtml(sale: PosSale, header: ReceiptHeader, f: PrintFormat
  * the security code beneath it, the signing time as signed; and, while the DGII has not received
  * it, the contingency legend. A document not sealed yet says to reprint the ticket for them.
  */
-function fiscalStampHtml(sale: PosSale, f: PrintFormat): string {
-  const stamp = sale.fiscalStamp;
-  if (!sale.fiscalNumber || !stamp) return '';
+function fiscalStampHtml(
+  issued: { fiscalNumber?: string | null; fiscalStamp?: FiscalStamp | null },
+  f: PrintFormat,
+): string {
+  const stamp = issued.fiscalStamp;
+  if (!issued.fiscalNumber || !stamp) return '';
   if (!stamp.securityCode) {
     return `<hr><p class="c muted">${escapeHtml(f.t('pos.ticket.stamp_pending'))}</p>`;
   }
@@ -171,6 +176,61 @@ export function receiptHtml(
   return document(f.t('pos.ticket.title'), f.lang, body);
 }
 
+/**
+ * A return's slip: the credit note that refunds it (DO: «Nota de Crédito Electrónica», E34; B04 on
+ * paper), the comprobante it modifies, the lines and amounts given back, how, why, and a line for
+ * the customer to sign for the money. A late return says that only the price went back.
+ */
+export function returnReceiptHtml(
+  saleReturn: PosSaleReturn,
+  sale: PosSale,
+  header: ReceiptHeader,
+  f: PrintFormat,
+): string {
+  const dominican = header.context?.organization?.country === 'DO';
+  const type = saleReturn.fiscalDocumentType ?? saleReturn.fiscalStamp?.documentType ?? null;
+  const rows = (saleReturn.items ?? [])
+    .map(
+      (line) =>
+        `<tr><td>${escapeHtml(line.productName)}<br><span class="muted">${escapeHtml(line.quantity)} × ${escapeHtml(f.money(line.price))}</span></td>` +
+        `<td class="r">${escapeHtml(f.money(line.lineSubtotal))}</td></tr>`,
+    )
+    .join('');
+  let documentBlock = `<p class="doc">${escapeHtml(f.t('pos.return.slip_title'))}</p>`;
+  if (saleReturn.fiscalNumber) {
+    documentBlock =
+      dominican && type && DO_DOCUMENT_TITLES.has(type)
+        ? `<p class="doc">${escapeHtml(f.t('pos.ticket.document_type.' + type.toLowerCase()))}</p>` +
+          `<p class="c"><strong>${escapeHtml(f.t(type.startsWith('E') ? 'pos.ticket.encf' : 'pos.ticket.ncf', { number: saleReturn.fiscalNumber }))}</strong></p>`
+        : documentBlock +
+          `<p><strong>${escapeHtml(f.t('pos.ticket.fiscal_number', { number: saleReturn.fiscalNumber }))}</strong></p>`;
+  }
+  const body = [
+    headerHtml(header, f),
+    `<hr>`,
+    documentBlock,
+    sale.fiscalNumber
+      ? `<p>${escapeHtml(f.t('pos.return.modifies', { number: sale.fiscalNumber }))}</p>`
+      : `<p>${escapeHtml(f.t('pos.return.of_ticket', { number: sale.id.slice(0, 8).toUpperCase() }))}</p>`,
+    `<p>${escapeHtml(f.t('pos.return.sale_date', { when: f.dateTime(sale.createdAt) }))}</p>`,
+    `<p>${escapeHtml(f.dateTime(saleReturn.createdAt))}</p>`,
+    `<p>${escapeHtml(f.t('pos.ticket.terminal_cashier', { terminal: terminalDisplayName(header.terminalId, (key) => f.t(key)), cashier: header.cashier }))}</p>`,
+    `<p>${escapeHtml(f.t('pos.customer'))}: ${escapeHtml(sale.customerName || f.t('pos.walk_in_customer'))}</p>`,
+    `<p>${escapeHtml(f.t('pos.return.reason_label'))}: ${escapeHtml(saleReturn.reason)}</p>`,
+    `<hr><table>${rows}</table><hr>`,
+    `<table>`,
+    `<tr><td>${escapeHtml(f.t('pos.subtotal'))}</td><td class="r">${escapeHtml(f.money(saleReturn.subtotal))}</td></tr>`,
+    `<tr><td>${escapeHtml(f.t('pos.taxes'))}</td><td class="r">${escapeHtml(f.money(saleReturn.tax))}</td></tr>`,
+    `<tr class="big"><td>${escapeHtml(f.t('pos.return.refunded'))}</td><td class="r">${escapeHtml(f.money(saleReturn.total))}</td></tr>`,
+    `<tr><td>${escapeHtml(f.t('pos.return.refund_method'))}</td><td class="r">${escapeHtml(f.t('pos.pay.method.' + saleReturn.refundMethod))}</td></tr>`,
+    `</table>`,
+    saleReturn.late ? `<p class="muted">${escapeHtml(f.t('pos.return.late_note'))}</p>` : '',
+    fiscalStampHtml(saleReturn, f),
+    `<hr><p class="c">${escapeHtml(f.t('pos.return.customer_signature'))}</p><p>&nbsp;</p><p class="c">______________________</p>`,
+  ].join('');
+  return document(f.t('pos.return.slip_title'), f.lang, body);
+}
+
 const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
 
 /** The X report (open shift) or Z report (closed shift), for the drawer's paper trail. */
@@ -211,7 +271,13 @@ export function shiftReportHtml(
       f.t('pos.report.voided', { count: report.voidedCount }),
       f.money(report.voidedTotal),
     ),
+    report.refundsCount
+      ? row(f.t('pos.report.refunds', { count: report.refundsCount }), f.money(report.refundsTotal ?? 0))
+      : '',
     row(f.t('pos.report.opening_float'), f.money(shift.openingBalance)),
+    report.cashRefunds
+      ? row(f.t('pos.report.cash_refunds'), f.money(-Number(report.cashRefunds)))
+      : '',
     row(
       f.t('pos.report.expected_cash'),
       f.money(

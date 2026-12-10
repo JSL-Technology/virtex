@@ -96,7 +96,7 @@ export class DgiiReceptorService {
       if (!isEcfType(tipo) || (await this.schema.validate(xml, ecfSchemaName(tipo))).length > 0) motive = NotReceivedMotive.SPECIFICATION;
       else if (!this.signer.verify(xml)) motive = NotReceivedMotive.SIGNATURE;
       else if (buyer !== receptor.rnc) motive = NotReceivedMotive.BUYER_MISMATCH;
-      else if (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.ECF, issuer, eNcf)) {
+      else if (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.FISCAL_DOCUMENT, issuer, eNcf)) {
         motive = NotReceivedMotive.DUPLICATE;
       }
 
@@ -105,7 +105,7 @@ export class DgiiReceptorService {
           this.received.create({
             organizationId: receptor.organizationId,
             countryCode: COUNTRY,
-            kind: ReceivedFiscalDocumentKind.ECF,
+            kind: ReceivedFiscalDocumentKind.FISCAL_DOCUMENT,
             issuerTaxId: issuer,
             buyerTaxId: RNC.test(buyer) ? buyer : null,
             documentNumber: eNcf,
@@ -156,13 +156,13 @@ export class DgiiReceptorService {
       });
       if (!issued) throw new BadRequestError('einvoicing.do.commercial_approval_unknown_document', { eNcf });
       // A verdict is given once; the same message sent again is not an error.
-      if (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.ACECF, issuer, eNcf)) return;
+      if (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL, issuer, eNcf)) return;
       try {
         await this.received.save(
           this.received.create({
             organizationId: receptor.organizationId,
             countryCode: COUNTRY,
-            kind: ReceivedFiscalDocumentKind.ACECF,
+            kind: ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL,
             issuerTaxId: issuer,
             buyerTaxId: RNC.test(buyer) ? buyer : null,
             documentNumber: eNcf,

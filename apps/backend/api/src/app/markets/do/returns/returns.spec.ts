@@ -266,11 +266,14 @@ describe('DGII periodic returns', () => {
       });
     });
 
-    it('writes the income type as one digit and refuses a company that never stated it', async () => {
+    it('writes the income type as one digit; unstated or unknown, the 01 every e-CF declared', async () => {
       const row = (await fileOf(sales607, dataset({ sales: [sale()], fiscalProfile: { tipoIngreso: '04' } }))).split('\r\n')[1];
       expect(row.split('|')[4]).toBe('4');
-      const result = await sales607.build(dataset({ sales: [sale()], fiscalProfile: {} }), {});
-      expect(result.refusal).toMatchObject({ messageKey: 'compliance.report_607_income_type_missing' });
+      for (const fiscalProfile of [{}, { tipoIngreso: '99' }] as Array<Record<string, string>>) {
+        const unstated = (await fileOf(sales607, dataset({ sales: [sale()], fiscalProfile }))).split('\r\n')[1];
+        // The e-CF builder's own default (`incomeTypeCode`): the two never disagree.
+        expect(unstated.split('|')[4]).toBe('1');
+      }
     });
 
     it('leaves an annulled comprobante to the 608', async () => {

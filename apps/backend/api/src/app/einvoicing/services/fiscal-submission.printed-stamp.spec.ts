@@ -29,12 +29,12 @@ describe('FiscalSubmissionService.printedStamp', () => {
 
   it('a sale with no electronic document has no stamp', async () => {
     const { service, findOne } = serviceWith(null);
-    expect(await service.printedStamp('org-1', 'sale-1')).toBeNull();
+    expect(await service.printedStamp('org-1', { posSaleId: 'sale-1' })).toBeNull();
     expect(findOne).toHaveBeenCalledWith({ where: { posSaleId: 'sale-1', organizationId: 'org-1' } });
   });
 
   it('a sealed e-CF: its security code, its signing time verbatim, and its QR as a PNG drawn here', async () => {
-    const stamp = await serviceWith(sealed).service.printedStamp('org-1', 'sale-1');
+    const stamp = await serviceWith(sealed).service.printedStamp('org-1', { posSaleId: 'sale-1' });
     expect(stamp).toMatchObject({
       documentType: 'E32',
       securityCode: 'Ab3dE9',
@@ -45,15 +45,21 @@ describe('FiscalSubmissionService.printedStamp', () => {
     expect(stamp?.qrDataUri).toMatch(/^data:image\/png;base64,/);
   });
 
+  it('a till return is looked up by its own id, not by the sale it credits', async () => {
+    const { service, findOne } = serviceWith(null);
+    expect(await service.printedStamp('org-1', { posSaleReturnId: 'ret-1' })).toBeNull();
+    expect(findOne).toHaveBeenCalledWith({ where: { posSaleReturnId: 'ret-1', organizationId: 'org-1' } });
+  });
+
   it('issued in contingency and not received yet: the legend; once the DGII has it: none', async () => {
     const offline = { ...sealed, status: FiscalSubmissionStatus.CONTINGENCY, contingencySince: new Date() };
-    expect((await serviceWith(offline).service.printedStamp('org-1', 's'))?.contingencyLegend).toBe('e-CF emitido en modalidad de Contingencia…');
+    expect((await serviceWith(offline).service.printedStamp('org-1', { posSaleId: 's' }))?.contingencyLegend).toBe('e-CF emitido en modalidad de Contingencia…');
     const received = { ...offline, status: FiscalSubmissionStatus.ACCEPTED };
-    expect((await serviceWith(received).service.printedStamp('org-1', 's'))?.contingencyLegend).toBeNull();
+    expect((await serviceWith(received).service.printedStamp('org-1', { posSaleId: 's' }))?.contingencyLegend).toBeNull();
   });
 
   it('not sealed yet: every printed field is null, so the ticket says to reprint', async () => {
-    const stamp = await serviceWith({ countryCode: 'DO', status: FiscalSubmissionStatus.PENDING }).service.printedStamp('org-1', 's');
+    const stamp = await serviceWith({ countryCode: 'DO', status: FiscalSubmissionStatus.PENDING }).service.printedStamp('org-1', { posSaleId: 's' });
     expect(stamp).toMatchObject({ securityCode: null, signedAt: null, verificationUrl: null, qrDataUri: null, contingencyLegend: null });
   });
 });

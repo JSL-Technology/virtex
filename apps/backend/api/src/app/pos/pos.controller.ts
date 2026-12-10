@@ -20,6 +20,8 @@ import { OpenShiftDto } from './dto/open-shift.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
 import { ProcessSaleDto } from './dto/process-sale.dto';
 import { VoidSaleDto } from './dto/void-sale.dto';
+import { ReturnSaleDto } from './dto/return-sale.dto';
+import { PosReturnsService } from './pos-returns.service';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { InModule } from '../shared/product-scope/product-scope';
 
@@ -30,7 +32,10 @@ import { InModule } from '../shared/product-scope/product-scope';
 @InModule('ventas')
 @Controller('pos')
 export class PosController {
-  constructor(private readonly pos: PosService) {}
+  constructor(
+    private readonly pos: PosService,
+    private readonly returns: PosReturnsService,
+  ) {}
 
   /**
    * The till's catalogue: active products, priced and taxed exactly as a sale will be. Behind
@@ -98,8 +103,11 @@ export class PosController {
     @Query('shiftId') shiftId: string,
     @CurrentUser() user: AuthenticatedUser,
     @Query('branchId', new ParseUUIDPipe({ optional: true })) branchId?: string,
+    @Query('fiscalNumber') fiscalNumber?: string,
   ) {
-    return this.pos.listSales(user.organizationId, shiftId || undefined, { branchId, actorUserId: user.id });
+    // A return is rung on a later shift than its sale: the till finds the ticket by the
+    // comprobante printed on it (audit 2026-12-10, #18).
+    return this.pos.listSales(user.organizationId, shiftId || undefined, { branchId, actorUserId: user.id, fiscalNumber });
   }
 
   @Get('sales/:id')
@@ -125,5 +133,30 @@ export class PosController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.pos.voidSale(user.organizationId, id, dto, user);
+  }
+
+  /**
+   * Return a sale, whole or in part: the goods back, the money back from this till's open drawer
+   * (or to the card or account), and, when the sale carried a comprobante, the credit note that
+   * cites it (DO: E34). A supervisor's act, with a reason; any shift's sale, open or closed.
+   */
+  @Post('sales/:id/returns')
+  @Idempotent()
+  @HasPermission(PERMISSIONS.POS_MANAGE_SHIFTS)
+  @BranchScoped(PosSale)
+  returnSale(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReturnSaleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.returns.returnSale(user.organizationId, id, dto, user);
+  }
+
+  /** A sale's returns, each with its credit note's verification, for a reprint. */
+  @Get('sales/:id/returns')
+  @HasPermission(PERMISSIONS.POS_VIEW)
+  @BranchScoped(PosSale)
+  listReturns(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.returns.listReturns(user.organizationId, id);
   }
 }

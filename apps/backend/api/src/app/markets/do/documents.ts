@@ -50,8 +50,15 @@ function buyerIsTaxpayer(document: DocumentToNumber): boolean {
   return (digits.length === 9 || digits.length === 11) && isValidDominicanTaxId(digits);
 }
 
-/** A note is drawn from the series of the document it modifies: pre-printed (`B`) or electronic (`E`). */
-function originalIsTraditional(document: DocumentToNumber): boolean {
+/**
+ * A note is drawn from the series of the document it modifies, pre-printed (`B`) or electronic
+ * (`E`), except that an issuer that must issue electronically (outside a declared contingency, see
+ * `FiscalContingencyService.paperIssuing`) modifies a pre-printed NCF with an e-CF: the DGII's
+ * format allows the modified number to be either (*Formato e-CF* v1.0, nota 79), and Decreto 587-24
+ * art. 42 leaves it no serie B to draw from. The caller says so with the ELECTRONIC kind.
+ */
+function noteIsTraditional(document: DocumentToNumber): boolean {
+  if (document.emissionKind === 'ELECTRONIC') return false;
   return (document.original?.fiscalNumber ?? '').toUpperCase().startsWith('B');
 }
 
@@ -69,9 +76,9 @@ const NUMBERING: MarketNumbering = {
   typeOf(document) {
     switch (document.purpose) {
       case 'CREDIT_NOTE':
-        return originalIsTraditional(document) ? 'B04' : 'E34';
+        return noteIsTraditional(document) ? 'B04' : 'E34';
       case 'DEBIT_NOTE':
-        return originalIsTraditional(document) ? 'B03' : 'E33';
+        return noteIsTraditional(document) ? 'B03' : 'E33';
       default: {
         const taxpayer = buyerIsTaxpayer(document);
         if (document.emissionKind === 'TRADITIONAL') return taxpayer ? 'B01' : 'B02';

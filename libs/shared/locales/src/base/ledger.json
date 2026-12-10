@@ -564,6 +564,11 @@
     "en": "Cash taken at the till",
     "pt": "Dinheiro recebido no caixa"
   },
+  "ledger.pos.cash_out": {
+    "es": "Efectivo devuelto en caja",
+    "en": "Cash refunded at the till",
+    "pt": "Dinheiro devolvido no caixa"
+  },
   "ledger.pos.cost_of": {
     "es": "Costo de la venta de punto de venta {{ticket}}",
     "en": "Cost of point-of-sale sale {{ticket}}",
@@ -574,10 +579,30 @@
     "en": "Card or transfer collected",
     "pt": "Recebimento por cartão ou transferência"
   },
+  "ledger.pos.non_cash_out": {
+    "es": "Reembolso con tarjeta o transferencia",
+    "en": "Card or transfer refund",
+    "pt": "Reembolso por cartão ou transferência"
+  },
+  "ledger.pos.return": {
+    "es": "Devolución de venta de punto de venta {{ticket}}{{fiscal}}{{note}} — caja {{terminal}}",
+    "en": "Return of point-of-sale sale {{ticket}}{{fiscal}}{{note}} — till {{terminal}}",
+    "pt": "Devolução da venda de ponto de venda {{ticket}}{{fiscal}}{{note}} — caixa {{terminal}}"
+  },
+  "ledger.pos.return_cost_of": {
+    "es": "Costo devuelto al inventario por la devolución {{ticket}}",
+    "en": "Cost returned to stock by return {{ticket}}",
+    "pt": "Custo devolvido ao estoque pela devolução {{ticket}}"
+  },
   "ledger.pos.sale": {
     "es": "Venta de punto de venta {{ticket}}{{fiscal}} — caja {{terminal}}",
     "en": "Point-of-sale sale {{ticket}}{{fiscal}} — till {{terminal}}",
     "pt": "Venda de ponto de venda {{ticket}}{{fiscal}} — caixa {{terminal}}"
+  },
+  "ledger.pos.stock_returned": {
+    "es": "Mercancía devuelta al inventario",
+    "en": "Goods returned to stock",
+    "pt": "Mercadoria devolvida ao estoque"
   },
   "ledger.provisioning.cash_account": {
     "es": "Caja general",

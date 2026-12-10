@@ -5,7 +5,8 @@ import { EcfXmlBuilderService } from '../einvoicing/regimes/do/ecf-xml-builder.s
 import { EcfValidatorService } from '../einvoicing/regimes/do/ecf-validator.service';
 import { DgiiSchemaValidatorService } from '../einvoicing/regimes/do/dgii-schema-validator.service';
 import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
-import { posSaleAsInvoice, settlementOf } from './pos-sale-fiscal-document';
+import { posReturnAsInvoice, posSaleAsInvoice, settlementOf } from './pos-sale-fiscal-document';
+import type { PosSaleReturn } from './entities/pos-sale-return.entity';
 
 /**
  * A till sale's e-CF (audit 2026-12-10, C-06), built by the real Dominican builder, rule validator
@@ -108,5 +109,126 @@ describe('a till sale as its e-CF', () => {
     expect(xml).toMatch(/<FormaPago>1<\/FormaPago>\s*<MontoPago>498\.00<\/MontoPago>/);
     expect(xml).toMatch(/<FormaPago>3<\/FormaPago>\s*<MontoPago>300\.00<\/MontoPago>/);
     expect(xml).toContain('<MontoTotal>798.00</MontoTotal>');
+  });
+
+  describe('a till return as its credit note (E34)', () => {
+    const organization = {
+      id: 'org-1',
+      legalName: 'Colmado La Esquina SRL',
+      taxId: '131190317',
+      address: 'Calle Duarte 12',
+      timezone: 'America/Santo_Domingo',
+      country: 'DO',
+      fiscalProfile: { tipoIngreso: '01' },
+    };
+    const manager = {
+      findOne: jest.fn(async (entity: unknown) => {
+        const name = typeof entity === 'function' ? entity.name : String(entity);
+        if (name === 'Organization') return organization;
+        if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
+        return null;
+      }),
+      query: jest.fn(async () => [
+        { rate: '18.00', in_force: true },
+        { rate: '16.00', in_force: true },
+        { rate: '0.00', in_force: true },
+      ]),
+    } as unknown as EntityManager;
+    const adapter = () =>
+      new DgiiRegimeAdapter(
+        {} as never,
+        {} as never,
+        new EcfXmlBuilderService(),
+        new EcfValidatorService(),
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        new DgiiSchemaValidatorService(),
+      );
+    const saleReturn = (overrides: Partial<PosSaleReturn> = {}): PosSaleReturn =>
+      ({
+        id: '0b7e9a51-6f2d-4e8a-a1c3-5d9f2b4e7a10',
+        organizationId: 'org-1',
+        posSaleId: sale().id,
+        branchId: null,
+        terminalId: 'T1',
+        items: [
+          { lineIndex: 0, productId: 'p1', productName: 'Café molido 1 lb', price: 250, quantity: 1, taxRate: 0.18, lineSubtotal: 250, lineTax: 45 },
+        ],
+        subtotal: 250,
+        tax: 45,
+        total: 295,
+        refundMethod: 'cash',
+        fullReturn: false,
+        late: false,
+        reason: 'Producto defectuoso',
+        fiscalNumber: 'E340000000003',
+        fiscalDocumentType: 'E34',
+        fiscalSequence: 3,
+        fiscalSeries: '',
+        createdAt: new Date('2026-12-15T15:00:00Z'),
+        ...overrides,
+      }) as unknown as PosSaleReturn;
+    const modifies = { fiscalNumber: 'E320000000015', issuedOn: '2026-12-10', referenceCode: '3', reason: 'Producto defectuoso' };
+
+    it('cites the E32 it credits, refunds its ITBIS within thirty days, and the XSD accepts it', async () => {
+      const built = await adapter().build({
+        invoice: posReturnAsInvoice(saleReturn(), sale(), 'America/Santo_Domingo'),
+        modifies,
+        organizationId: 'org-1',
+        manager,
+        attempt: 1,
+      });
+      const xml = built.payload;
+      expect(xml).toContain('<TipoeCF>34</TipoeCF>');
+      expect(xml).toContain('<eNCF>E340000000003</eNCF>');
+      expect(xml).toContain('<IndicadorNotaCredito>0</IndicadorNotaCredito>');
+      expect(xml).toContain('<NCFModificado>E320000000015</NCFModificado>');
+      expect(xml).toContain('<FechaNCFModificado>10-12-2026</FechaNCFModificado>');
+      expect(xml).toContain('<CodigoModificacion>3</CodigoModificacion>');
+      expect(xml).toContain('<RazonModificacion>Producto defectuoso</RazonModificacion>');
+      expect(xml).toContain('<TotalITBIS>45.00</TotalITBIS>');
+      expect(xml).toContain('<MontoTotal>295.00</MontoTotal>');
+      // The consumer stays anonymous: a note of a consumo needs no buyer's RNC.
+      expect(xml).not.toContain('<RNCComprador>');
+    });
+
+    it('a late return refunds the price only: no ITBIS, and IndicadorNotaCredito 1', async () => {
+      const built = await adapter().build({
+        invoice: posReturnAsInvoice(
+          saleReturn({
+            late: true,
+            tax: 0,
+            total: 250,
+            items: [
+              { lineIndex: 0, productId: 'p1', productName: 'Café molido 1 lb', price: 250, quantity: 1, taxRate: 0.18, lineSubtotal: 250, lineTax: 0 },
+            ],
+            createdAt: new Date('2027-01-20T15:00:00Z'),
+          }),
+          sale(),
+          'America/Santo_Domingo',
+        ),
+        modifies,
+        organizationId: 'org-1',
+        manager,
+        attempt: 1,
+      });
+      const xml = built.payload;
+      expect(xml).toContain('<IndicadorNotaCredito>1</IndicadorNotaCredito>');
+      expect(xml).not.toContain('<TotalITBIS>');
+      expect(xml).toContain('<MontoTotal>250.00</MontoTotal>');
+    });
+
+    it('a whole return annuls the E32 (CodigoModificacion 1)', async () => {
+      const built = await adapter().build({
+        invoice: posReturnAsInvoice(saleReturn({ fullReturn: true }), sale(), 'America/Santo_Domingo'),
+        modifies: { ...modifies, referenceCode: '1' },
+        organizationId: 'org-1',
+        manager,
+        attempt: 1,
+      });
+      expect(built.payload).toContain('<CodigoModificacion>1</CodigoModificacion>');
+    });
   });
 });

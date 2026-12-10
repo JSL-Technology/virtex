@@ -3,6 +3,7 @@ import { Invoice, InvoiceStatus, InvoiceType, PaymentMethod } from '../invoices/
 import { InvoiceLineItem, TaxTreatment } from '../invoices/entities/invoice-line-item.entity';
 import { fiscalDate } from '../shared/fiscal-clock';
 import type { PosSale } from './entities/pos-sale.entity';
+import type { PosSaleReturn } from './entities/pos-sale-return.entity';
 
 /** The methods a till records a tender under. */
 export const TENDER_METHODS = ['cash', 'card', 'transfer', 'other'] as const;
@@ -92,7 +93,7 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
     issuedAt: sale.createdAt,
     paymentMethod: settlement[0]?.method ?? PaymentMethod.CASH,
     subtotal: Number(sale.subtotal),
-    taxAmount: Number(sale.tax),
+    tax: Number(sale.tax),
     total: Number(sale.total),
     serviceCharge: 0,
     taxWithheld: 0,
@@ -114,6 +115,72 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
       documentDiscountAmount: 0,
       taxRate: Number(item.taxRate) || 0,
       taxTreatment: Number(item.taxRate) > 0 ? TaxTreatment.TAXED : TaxTreatment.EXEMPT,
+      exciseAmount: 0,
+    });
+    return line;
+  });
+  return invoice;
+}
+
+/**
+ * A till return as the fiscal-document pipeline reads a credit note: an `Invoice` of type
+ * CREDIT_NOTE that is never saved, for the same reason as `posSaleAsInvoice`. Its number is the
+ * return's own (DO: an E34); what it modifies travels beside it in the regime's context
+ * (`modifies`), since the sale is not an invoice of this product.
+ *
+ * - The buyer is the sale's: the anonymous consumer, or the name keyed in.
+ * - Dated the day of the return, in the tenant's zone.
+ * - A late return (more than thirty days after the sale) refunds the price without the ITBIS
+ *   (Reglamento 293-11, arts. 8 and 28; *Informe Técnico e-CF* §10): its lines carry no tax, and
+ *   the e-CF's `IndicadorNotaCredito` says the note does not reduce the ITBIS.
+ *   *Verificar en certificación* that the DGII accepts those lines with `IndicadorFacturacion` 4.
+ */
+export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, timeZone: string): Invoice {
+  const issueDate = fiscalDate(timeZone, saleReturn.createdAt);
+  const invoice = new Invoice();
+  Object.assign(invoice, {
+    id: saleReturn.id,
+    organizationId: saleReturn.organizationId,
+    branchId: saleReturn.branchId,
+    type: InvoiceType.CREDIT_NOTE,
+    status: InvoiceStatus.CREDIT_NOTE,
+    invoiceNumber: saleReturn.id.replace(/-/g, '').slice(0, 20).toUpperCase(),
+    fiscalNumber: saleReturn.fiscalNumber,
+    fiscalDocumentType: saleReturn.fiscalDocumentType,
+    fiscalSequence: saleReturn.fiscalSequence,
+    fiscalSeries: saleReturn.fiscalSeries,
+    customerName: sale.customerName ?? '',
+    customerTaxId: null,
+    customerAddress: null,
+    issueDate,
+    dueDate: issueDate,
+    issuedAt: saleReturn.createdAt,
+    paymentMethod: PAYMENT_METHOD_OF[saleReturn.refundMethod] ?? PaymentMethod.CASH,
+    subtotal: Number(saleReturn.subtotal),
+    tax: Number(saleReturn.tax),
+    total: Number(saleReturn.total),
+    serviceCharge: 0,
+    taxWithheld: 0,
+    incomeTaxWithheld: 0,
+    currencyCode: 'DOP',
+    exchangeRate: 1,
+    originalInvoiceId: null,
+    adjustmentReason: saleReturn.fullReturn && !saleReturn.late ? 'ANNULMENT' : 'GOODS_RETURN',
+  });
+  invoice.lineItems = (saleReturn.items ?? []).map((item, index) => {
+    const taxed = !saleReturn.late && Number(item.taxRate) > 0;
+    const line = new InvoiceLineItem();
+    Object.assign(line, {
+      sortOrder: index,
+      productId: item.productId,
+      description: item.productName,
+      isService: item.isService === true,
+      quantity: Number(item.quantity),
+      price: Number(item.price),
+      discountAmount: 0,
+      documentDiscountAmount: 0,
+      taxRate: taxed ? Number(item.taxRate) : 0,
+      taxTreatment: taxed ? TaxTreatment.TAXED : TaxTreatment.EXEMPT,
       exciseAmount: 0,
     });
     return line;

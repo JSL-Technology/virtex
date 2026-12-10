@@ -67,10 +67,10 @@ export const sales607: MarketReturnFiling = {
   extension: 'txt',
   tracked: true,
   async build(dataset: ReturnDataset) {
-    const incomeType = incomeTypeDigit(dataset.filer.fiscalProfile['tipoIngreso']);
-    if (!incomeType) {
-      return refuse('compliance.report_607_income_type_missing', {});
-    }
+    // The 607 states the income type each e-CF already declared to the DGII (`TipoIngresos`): the
+    // company's, or «01 Ingresos por operaciones» when it stated none or an unknown one, exactly as
+    // the e-CF builder fills it. A different value here would contradict the documents themselves.
+    const incomeType = incomeTypeDigit(dataset.filer.fiscalProfile['tipoIngreso']) ?? DEFAULT_INCOME_TYPE_DIGIT;
     const sales = (await dataset.sales()).filter((sale) => !sale.annulled);
     const types = new Map(sales.map((sale) => [sale.fiscalNumber, typeOf(sale.fiscalNumber, sale.documentType)]));
     const lines = sales.filter((sale) => !isSummarised(sale, types));
@@ -131,6 +131,9 @@ export const consumerInvoices607: MarketReturnFiling = {
   },
   fileName: (period) => `DGII_607_FC_${dgiiPeriod(period)}.txt`,
 };
+
+/** «01 Ingresos por operaciones (no financieros)»: what an ordinary sale is, and the e-CF's default. */
+const DEFAULT_INCOME_TYPE_DIGIT = '1';
 
 /** `01`…`06` from the company's fiscal profile, as the one digit the 607 carries; null otherwise. */
 export function incomeTypeDigit(code: string | undefined): string | null {

@@ -9,19 +9,26 @@ Rama: `claude/software-audit-dominican-republic-usb7d0`. Estado de cada hallazgo
 | C-05 ANECF | **Resuelto** | `b65b9df0` | Estructura `ANECF` del XSD (encabezado con total, detalle por tipo con rangos). ACECF y ANECF se validan contra el XSD antes de firmar; `verify:ecf` los firma y valida. |
 | C-03 RFCE | **Resuelto** | `3823547f` | E32 por debajo de RD$250 000: resumen RFCE al host `fc.dgii.gov.do` (`recepcionfc`), consulta `consultarfce`, QR `ConsultaTimbreFC` de 4 parámetros. Rutas oficiales de la *Descripción Técnica* para los tres ambientes. El E32 completo se conserva para el envío posterior que exige la norma. |
 | C-04 Receptor | **Resuelto** (autenticación opcional no implementada) | `1e7a83d9` | `POST …/fe/recepcion/api/ecf` devuelve ARECF firmado (motivos 1–4: esquema, firma, duplicado, RNC comprador); `POST …/fe/aprobacioncomercial/api/ecf` recibe ACECF. Tabla `received_fiscal_documents` con RLS. Consulta `GET einvoicing/received`. |
-| C-07 Ley 30-26 / NG 02-2026 | **Resuelto** (citas a confirmar con Gaceta Oficial) | `e1e01cec` | Retención de ISR a personas físicas por servicios: 10 % hasta 30-jun-2026, 15 % desde 1-jul-2026. NG 02-2026: sin cambio de comportamiento, porque la retención de ITBIS entre empresas de la NG 02-05 nunca se aplicó automáticamente. |
+| C-07 Ley 30-26 / NG 02-2026 | **Resuelto** (citas a confirmar con Gaceta Oficial) | `e1e01cec`, `847f8402` | Retención de ISR a personas físicas por servicios: 10 % hasta 30-jun-2026, 15 % desde 1-jul-2026. Retención de ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07: 30 % / 100 %), con la excepción de la NG 02-2026 cuando el proveedor factura con e-CF. |
 | C-08 Salario mínimo cotizable | **Falso positivo de la auditoría** | — | La migración `1789390000000` ya tenía RD$23 223 desde 1-feb-2026. Errata en `INFORME.md`. |
-| C-06 e-CF en el POS | **Resuelto** (sin nota de crédito ni contingencia desde la caja) | `eef589b4` | La caja emite E32 cuando hay rango e-NCF vigente (B02 solo sin él), comprueba certificado y transmisión antes de gastar el número, y deja el envío en el outbox con la venta. El e-CF se construye desde la propia venta con el mismo adaptador DGII (sin duplicar asientos ni el 607), con cada forma de pago. Una venta con e-CF ya no se anula desde la caja: requiere E34. |
+| C-06 e-CF en el POS | **Resuelto** (sin modo fuera de línea ni E31 desde la caja) | `eef589b4`, `88155ecb`, commit de este seguimiento | La caja emite E32 cuando hay rango e-NCF vigente (B02 solo sin él), comprueba certificado y transmisión antes de gastar el número, y deja el envío en el outbox con la venta. El ticket imprime título por tipo, e-NCF, QR (≥ 22 mm), código de seguridad y la «Fecha de Firma Digital» tal como se firmó (*Informe Técnico* §18.2.3). **Devoluciones**: total o parcial, de cualquier turno (búsqueda por e-NCF/NCF), con nota de crédito E34 (o B04 en papel) que cita el comprobante, reembolso desde la gaveta del turno abierto, reingreso al inventario al costo del kárdex, asientos propios, 607 y comprobante impreso con firma del cliente. |
 | Ley 30-26: escala ISR asalariados 2027 | **Resuelto** (cifras a confirmar con Gaceta / Aviso 10-26) | `44ca2c8a` | Exento RD$480 000; 15/20/25 %; nuevo 27 % sobre RD$4 800 000; desde 1-ene-2027. Prueba que cruza el cambio de año con los datos sembrados. |
 | Formato 609 | **Resuelto** | `5ac5a778` | Reescrito con los 13 campos de la herramienta oficial de la DGII (antes 5, ilegibles por la herramienta). Tres datos nuevos en la factura de proveedor del exterior; códigos de país de la propia herramienta; rechazo con los campos que faltan. |
+| Formatos 606 / 607 / 608 | **Resuelto** | `7e718a46` | Cotejados con las macros de las herramientas oficiales de la DGII. El tipo de ingreso de la 607 es el mismo que declaró cada e-CF (`TipoIngresos`, 01 si la empresa no indicó otro), para que el reporte nunca contradiga los documentos. |
+| Contingencia e-CF | **Resuelto** | `90749014`, `daf4f418` | Por conectividad o indisponibilidad de la DGII (Decreto 587-24, arts. 40.1 y 43) y declarada (arts. 40.2–42): la serie B solo se emite bajo contingencia declarada, con plazo, y cada B queda pendiente de su e-CF de reemplazo. |
+| Nota de crédito > 30 días | **Resuelto** (aceptación del E34 tardío a verificar en certificación) | commit de este seguimiento | Fuera de la ventana de 30 días la nota devuelve solo el precio, sin ITBIS (Reglamento 293-11, arts. 8 y 28; Código Tributario, art. 338; DGII, Consultas 22-2022, 18-2024 y 5-2025), con `IndicadorNotaCredito` = 1. Regla de mercado (`creditNoteTaxRefundWindowDays`), aplicada a facturas y a devoluciones de caja; los demás países devuelven siempre el impuesto. Una nota total tardía no anula la factura: el ITBIS sigue en su saldo. |
+| Nota de un B01 por un emisor electrónico | **Resuelto** | commit de este seguimiento | Fuera de contingencia, la nota de crédito o débito de un comprobante de papel sale como E34/E33 (Formato e-CF, nota 79), en vez de quedar bloqueada por exigir un B04/B03 que ya no puede emitir. |
+| Aislamiento entre inquilinos | **Corregido** | commit de este seguimiento | Seis claves foráneas añadidas en esta rama (envíos fiscales de la caja y de la contingencia, devoluciones) carecían de la guarda «mismo inquilino»; la migración `SameTenantGuardsTillAndContingency` la instala. |
+| Neutralidad por país | **Corregido** | commit de este seguimiento | El controlador del receptor pasa al paquete del régimen DGII; los tipos de documento recibido usan nombres neutros (`FISCAL_DOCUMENT`, `COMMERCIAL_APPROVAL`) con migración; claves de traducción con vocabulario dominicano movidas a su ámbito. `verify:country-neutrality` vuelve a 0. |
 | C-09 Certificación DGII | **No se resuelve con código** | — | Ver abajo. |
 
 ## C-06: lo que falta
 
-- Nota de crédito electrónica (E34) desde la caja, para revertir una venta con e-CF.
-- Modo sin conexión de la caja (numeración reservada por terminal y envío diferido; contingencia de 72 h).
-- Mostrar en el ticket el código de seguridad y el QR (hoy quedan en el envío fiscal, no en la reimpresión).
+- Modo sin conexión de la caja (numeración reservada por terminal y envío diferido).
 - Comprador con RNC en caja (E31): la caja no captura RNC, así que siempre emite consumo.
+- Verificar en certificación que la DGII acepta las líneas de un E34 tardío como exentas
+  (`IndicadorFacturacion` 4) junto con `IndicadorNotaCredito` 1: la norma dice qué se devuelve, no
+  cómo se codifica la línea.
 
 ## C-09: certificación
 
@@ -35,4 +42,9 @@ humana; el código deja el producto listo para empezarlo, pero ninguna prueba lo
 - Convertir un e-CF recibido aceptado en factura de proveedor (cuentas por pagar).
 - Confirmar en Gaceta Oficial las citas de la Ley 30-26 (art. 17, escala 2027) y del Decreto 293-11 (régimen ITBIS 100 %).
 - Ley 30-26, resto: la retención del 15 % a pagos al exterior por software, publicidad en línea y almacenamiento (art. 305-2) se introduce a mano en la factura; ISR 30 % transitorio, anticipos y depreciación acelerada no modelados.
-- Confirmar que CI queda en verde en la próxima ejecución sobre `main` o un PR.
+- Confirmar que CI queda en verde en la próxima ejecución sobre `main` o un PR. Localmente, con el
+  entorno del propio `ci.yml` sobre una base nueva, pasan todos los `verify:*` salvo dos que dependen
+  del contenedor: `verify:security` (necesita `npm ci --prefix apps/desktop`) y la suite del sandbox
+  de extensiones (`isolated-vm` no carga aquí). Ninguno de los dos toca código de esta rama.
+- IT-1, IR-17 e IR-3: no generados.
+- Retención del 15 % / 27 % a pagos al exterior: se introduce a mano.

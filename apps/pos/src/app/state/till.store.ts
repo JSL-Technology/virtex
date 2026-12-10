@@ -19,8 +19,10 @@ import {
   PosApiService,
   PosContext,
   PosSale,
+  PosSaleReturn,
   PosShift,
   ShiftReport,
+  TenderMethod,
 } from '../core/pos-api.service';
 import { TerminalConfigService } from '../core/terminal-config.service';
 import { ToastService } from '../core/toast.service';
@@ -474,6 +476,57 @@ export class TillStore {
         return throwError(() => err);
       }),
     );
+  }
+
+  /** A sale of any shift, by the comprobante on its ticket; null when none carries it. */
+  findSaleByFiscalNumber(fiscalNumber: string): Observable<PosSale | null> {
+    return this.api.findSaleByFiscalNumber(fiscalNumber).pipe(map((sales) => sales[0] ?? null));
+  }
+
+  saleReturns(saleId: string): Observable<PosSaleReturn[]> {
+    return this.api.saleReturns(saleId);
+  }
+
+  /**
+   * Return goods of a sale. One idempotency key per return the supervisor confirms: a retry after
+   * a lost response gets the return already recorded, not a second refund. The drawer's expected
+   * cash drops by what was refunded in cash.
+   */
+  returnSale(
+    sale: PosSale,
+    lines: Array<{ lineIndex: number; quantity: number }>,
+    refundMethod: TenderMethod,
+    reason: string,
+    idempotencyKey: string,
+  ): Observable<PosSaleReturn> {
+    return this.api
+      .returnSale(sale.id, { terminalId: this.terminalId(), lines, refundMethod, reason }, idempotencyKey)
+      .pipe(
+        tap((saleReturn) => {
+          const total = Number(saleReturn.total);
+          this.shift.update((shift) =>
+            shift
+              ? {
+                  ...shift,
+                  refundsCount: (shift.refundsCount ?? 0) + 1,
+                  refundsTotal: Math.round((Number(shift.refundsTotal ?? 0) + total) * 100) / 100,
+                  cashRefundsTotal:
+                    saleReturn.refundMethod === 'cash'
+                      ? Math.round((Number(shift.cashRefundsTotal ?? 0) + total) * 100) / 100
+                      : shift.cashRefundsTotal,
+                }
+              : shift,
+          );
+          this.toast.success('pos.return.done');
+          this.loadCatalogue();
+        }),
+        catchError((err) => {
+          const key = this.errorKey(err, 'pos.return.error');
+          if (key === 'pos.return_needs_open_shift') this.loadShift();
+          this.toast.error(key);
+          return throwError(() => err);
+        }),
+      );
   }
 
   /** Load both the report and the sales of the open shift (the X report screen). */

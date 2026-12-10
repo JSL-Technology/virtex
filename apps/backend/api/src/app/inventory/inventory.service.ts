@@ -325,15 +325,19 @@ export class InventoryService implements GoodsReceiptPort {
     return { unitCost: Number(product.cost) };
   }
 
-  /** Goods coming back — a credit note that restocks — into the document's warehouse. */
+  /**
+   * Goods coming back — a credit note that restocks — into the document's warehouse. Returns the
+   * unit cost they came back at, so a caller posting the cost reversal (a till return) values it as
+   * the kardex line does.
+   */
   async increaseStock(
     productId: string,
     quantity: number,
     manager: EntityManager,
     organizationId: string,
     movement: StockMovementContext,
-  ): Promise<void> {
-    await this.ledger.move(manager, organizationId, {
+  ): Promise<{ unitCost: number }> {
+    const { product } = await this.ledger.move(manager, organizationId, {
       productId,
       warehouseId: await this.ledger.resolveWarehouse(manager, organizationId, movement.place),
       quantity: Math.abs(quantity),
@@ -342,6 +346,7 @@ export class InventoryService implements GoodsReceiptPort {
       sourceType: movement.sourceType,
       sourceId: movement.sourceId,
     });
+    return { unitCost: Number(product.cost) };
   }
 
   /**

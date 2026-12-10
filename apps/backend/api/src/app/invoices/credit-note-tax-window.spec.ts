@@ -1,0 +1,115 @@
+import { Invoice, InvoiceStatus, InvoiceType } from './entities/invoice.entity';
+import { InvoiceLineItem, TaxTreatment } from './entities/invoice-line-item.entity';
+import { InvoicesService } from './invoices.service';
+
+/**
+ * A Dominican credit note issued more than thirty days after the invoice gives back the price
+ * only: the ITBIS the invoice bore stays declared (Reglamento 293-11 arts. 8 and 28; Código
+ * Tributario art. 338; DGII Consultas 18-2024 and 5-2025). Within thirty days, and in a market
+ * that does not close the window, the note carries the tax. Audit 2026-12-10.
+ *
+ * The service is built with only what `createCreditNote` reads; the arithmetic is the real one.
+ */
+describe('credit note: the tax-refund window of the market', () => {
+  const invoiceOn = (issueDate: string, country: string, rate = 0.18) => {
+    const line = Object.assign(new InvoiceLineItem(), {
+      id: 'line-1',
+      productId: 'p-1',
+      description: 'Silla',
+      quantity: 2,
+      creditedQuantity: 0,
+      price: 1000,
+      discountRate: 0,
+      taxTreatment: TaxTreatment.TAXED,
+      taxRate: rate,
+      taxableBase: 2000,
+      lineSubtotal: 2000,
+      exciseAmount: 0,
+      isService: false,
+      unitCost: 600,
+      unitOfMeasure: 'UND',
+    });
+    const original = Object.assign(new Invoice(), {
+      id: 'inv-1',
+      organizationId: 'org-1',
+      type: InvoiceType.INVOICE,
+      status: InvoiceStatus.PENDING,
+      invoiceNumber: 'FAC-1',
+      issueDate,
+      currencyCode: 'DOP',
+      exchangeRate: 1,
+      lineItems: [line],
+      subtotal: 2000,
+      discountTotal: 0,
+      serviceCharge: 0,
+      tax: 2000 * rate,
+      taxWithheld: 0,
+      incomeTaxWithheld: 0,
+      total: 2000 * (1 + rate),
+      creditedTotal: 0,
+      balance: 2000 * (1 + rate),
+      branchId: null,
+      customerId: 'c-1',
+      customerName: 'Cliente',
+    });
+    return { original, country };
+  };
+
+  const serviceFor = ({ original, country }: ReturnType<typeof invoiceOn>, today: string) => {
+    const saved: unknown[] = [];
+    const manager = {
+      getRepository: (entity: { name?: string }) =>
+        entity === Invoice
+          ? {
+              createQueryBuilder: () => {
+                const query = { where: () => query, andWhere: () => query, setLock: () => query, getOne: async () => original };
+                return query;
+              },
+              findOne: async () => original,
+            }
+          : { findOne: async () => ({ id: 'org-1', country }) },
+      create: (_entity: unknown, values: object) => ({ ...values }),
+      save: async (value: unknown) => {
+        saved.push(value);
+        return value;
+      },
+    };
+    const service = Object.create(InvoicesService.prototype) as InvoicesService;
+    Object.assign(service, {
+      dataSource: { transaction: async (work: (m: unknown) => unknown) => work(manager) },
+      orgSettings: { getForOrg: async () => ({ baseCurrency: 'DOP' }) },
+      taxRatesOn: async () => ({}),
+      documentSequencesService: { getNextNumber: async () => 'NC-1' },
+      fiscalToday: async () => today,
+      issueWithin: async (note: Invoice) => ({ ...note, id: 'note-1', fiscalNumber: 'E340000000001' }),
+      inventoryService: { increaseStock: jest.fn(async () => ({ unitCost: 600 })) },
+      eventEmitter: { emit: jest.fn() },
+      triggerFiscalTransmission: jest.fn(),
+    });
+    return { service, original };
+  };
+
+  it('within thirty days the note credits the ITBIS, and a full credit annuls the invoice', async () => {
+    const { service, original } = serviceFor(invoiceOn('2026-11-10', 'DO'), '2026-12-10');
+    const note = await service.createCreditNote({ invoiceId: 'inv-1' }, 'org-1');
+    expect(note).toMatchObject({ subtotal: 2000, tax: 360, total: 2360, adjustmentReason: 'ANNULMENT' });
+    expect(original.status).toBe(InvoiceStatus.VOID);
+  });
+
+  it('past thirty days only the price goes back: no ITBIS on the note, and the invoice is not annulled', async () => {
+    const { service, original } = serviceFor(invoiceOn('2026-11-09', 'DO'), '2026-12-10');
+    const note = await service.createCreditNote({ invoiceId: 'inv-1' }, 'org-1');
+    expect(note).toMatchObject({ subtotal: 2000, tax: 0, total: 2000, adjustmentReason: 'GOODS_RETURN' });
+    expect(note.lineItems?.[0]).toMatchObject({ taxAmount: 0, taxTreatment: TaxTreatment.EXEMPT });
+    expect(original.status).not.toBe(InvoiceStatus.VOID);
+    // The ITBIS the customer was charged is still owed on the invoice: the note did not credit it.
+    expect(original.balance).toBe(360);
+    expect(original.creditedTotal).toBe(2000);
+  });
+
+  it('a market that does not close the window credits the tax however late', async () => {
+    const { service } = serviceFor(invoiceOn('2024-01-10', 'MX', 0.16), '2026-12-10');
+    const note = await service.createCreditNote({ invoiceId: 'inv-1' }, 'org-1');
+    expect(note).toMatchObject({ subtotal: 2000, tax: 320, total: 2320 });
+  });
+});

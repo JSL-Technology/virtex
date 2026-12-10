@@ -6,7 +6,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { LucideAngularModule, Printer, Ban, Search } from 'lucide-angular';
+import { LucideAngularModule, Printer, Ban, Search, Undo2 } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import { DocumentsService } from '../../../core/documents.service';
@@ -14,9 +14,15 @@ import { PosSale } from '../../../core/pos-api.service';
 import { ToastService } from '../../../core/toast.service';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
+import { ReturnDialogComponent } from './return-dialog.component';
+
+/** A comprobante as printed on a ticket: B02…, E32…, or another market's prefixed number. */
+const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
 
 /**
- * The shift's sales: find a ticket, reprint it, and — as a supervisor — void it with a reason.
+ * The shift's sales: find a ticket, reprint it, and — as a supervisor — void it with a reason, or
+ * take goods back with a credit note. A sale of an earlier shift is found by the comprobante
+ * printed on its ticket; it can be returned and reprinted, not voided.
  *
  * A void is the supervisor's act because it puts money back out of the takings; the server enforces
  * `pos:manage_shifts`, and refuses on a shift that has already been cashed up.
@@ -28,6 +34,7 @@ import { DialogComponent } from './dialog.component';
     LucideAngularModule,
     TranslateModule,
     DialogComponent,
+    ReturnDialogComponent,
     ...FORMAT_PIPES,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +54,11 @@ import { DialogComponent } from './dialog.component';
           (input)="query.set($any($event.target).value)"
         />
       </label>
+      @if (lookupAvailable()) {
+        <button type="button" class="btn btn-sm lookup" (click)="lookUp()" [disabled]="lookingUp()">
+          {{ 'pos.journal.find_other_shift' | translate: { number: lookupNumber() } }}
+        </button>
+      }
 
       @if (loading()) {
         <p class="muted">{{ 'pos.journal.loading' | translate }}</p>
@@ -71,7 +83,12 @@ import { DialogComponent } from './dialog.component';
               @for (sale of visible(); track sale.id) {
                 <tr [class.voided]="sale.status === 'CANCELLED'">
                   <td class="num">{{ sale.createdAt | vxDate: 'time' }}</td>
-                  <td class="mono">{{ sale.id.slice(0, 8).toUpperCase() }}</td>
+                  <td class="mono">
+                    {{ sale.fiscalNumber || sale.id.slice(0, 8).toUpperCase() }}
+                    @if (!onThisShift(sale)) {
+                      <span class="tag">{{ 'pos.journal.other_shift' | translate }}</span>
+                    }
+                  </td>
                   <td>
                     {{
                       sale.customerName || ('pos.walk_in_customer' | translate)
@@ -107,6 +124,21 @@ import { DialogComponent } from './dialog.component';
                       />
                     </button>
                     @if (auth.canSupervise() && sale.status === 'PAID') {
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        (click)="returning.set(sale)"
+                        [attr.aria-label]="'pos.return.action' | translate"
+                        [title]="'pos.return.action' | translate"
+                      >
+                        <lucide-icon
+                          [img]="ReturnIcon"
+                          size="16"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    }
+                    @if (auth.canSupervise() && sale.status === 'PAID' && onThisShift(sale)) {
                       <button
                         type="button"
                         class="icon-btn danger"
@@ -179,6 +211,9 @@ import { DialogComponent } from './dialog.component';
         </div>
       }
     </pos-dialog>
+    @if (returning(); as sale) {
+      <pos-return-dialog [sale]="sale" (closed)="returning.set(null)" />
+    }
   `,
   styles: [
     `
@@ -265,6 +300,18 @@ import { DialogComponent } from './dialog.component';
       .danger:hover {
         color: var(--pos-danger) !important;
       }
+      .lookup {
+        margin-top: 8px;
+      }
+      .tag {
+        margin-left: 6px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: var(--pos-surface-2);
+        color: var(--pos-muted);
+        font-size: 0.7rem;
+        font-family: inherit;
+      }
       .void-row td {
         background: var(--pos-bg);
       }
@@ -291,6 +338,7 @@ export class JournalDialogComponent {
   protected readonly PrintIcon = Printer;
   protected readonly VoidIcon = Ban;
   protected readonly SearchIcon = Search;
+  protected readonly ReturnIcon = Undo2;
 
   protected readonly loading = signal(true);
   protected readonly sales = signal<PosSale[]>([]);
@@ -298,6 +346,8 @@ export class JournalDialogComponent {
   protected readonly voiding = signal<PosSale | null>(null);
   protected readonly reason = signal('');
   protected readonly busy = signal(false);
+  protected readonly returning = signal<PosSale | null>(null);
+  protected readonly lookingUp = signal(false);
 
   protected readonly visible = computed(() => {
     const q = this.query().trim().toLocaleLowerCase();
@@ -305,6 +355,7 @@ export class JournalDialogComponent {
     return this.sales().filter(
       (sale) =>
         sale.id.toLocaleLowerCase().startsWith(q) ||
+        (sale.fiscalNumber ?? '').toLocaleLowerCase().startsWith(q) ||
         (sale.customerName ?? '').toLocaleLowerCase().includes(q) ||
         sale.items.some((line) =>
           line.productName.toLocaleLowerCase().includes(q),
@@ -312,8 +363,42 @@ export class JournalDialogComponent {
     );
   });
 
+  /** The query read as a comprobante, when it looks like one. */
+  protected readonly lookupNumber = computed(() => {
+    const candidate = this.query().trim().toUpperCase();
+    return FISCAL_NUMBER.test(candidate) && candidate.length >= 11 ? candidate : null;
+  });
+  /** A comprobante typed that no sale of this shift carries: it may be an earlier shift's. */
+  protected readonly lookupAvailable = computed(
+    () => !!this.lookupNumber() && !this.sales().some((sale) => sale.fiscalNumber === this.lookupNumber()),
+  );
+
   constructor() {
     this.load();
+  }
+
+  protected onThisShift(sale: PosSale): boolean {
+    return !!sale.shiftId && sale.shiftId === this.till.shift()?.id;
+  }
+
+  protected lookUp(): void {
+    const fiscalNumber = this.lookupNumber();
+    if (!fiscalNumber || this.lookingUp()) return;
+    this.lookingUp.set(true);
+    this.till.findSaleByFiscalNumber(fiscalNumber).subscribe({
+      next: (sale) => {
+        this.lookingUp.set(false);
+        if (!sale) {
+          this.toast.error('pos.journal.not_found');
+          return;
+        }
+        this.sales.update((list) => [sale, ...list.filter((s) => s.id !== sale.id)]);
+      },
+      error: (err) => {
+        this.lookingUp.set(false);
+        this.toast.error(this.till.errorKey(err, 'pos.journal.error'));
+      },
+    });
   }
 
   protected print(sale: PosSale): void {

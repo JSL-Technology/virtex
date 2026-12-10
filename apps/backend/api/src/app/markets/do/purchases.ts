@@ -163,11 +163,11 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
   {
     key: 'withholdingServiceCategory',
     label: 'Servicio sujeto a retención de ITBIS (NG 02-05)',
-    labelKey: 'localization.country_pack.purchase_attribute.withholding_service_category',
+    labelKey: 'localization.country_pack.do.purchase_attribute.withholding_service_category',
     required: false,
     type: 'select',
     help: 'Solo si es uno de estos servicios y el proveedor es una sociedad. No se retiene si factura con e-CF (NG 02-2026).',
-    helpKey: 'localization.country_pack.purchase_attribute.withholding_service_category_help',
+    helpKey: 'localization.country_pack.do.purchase_attribute.withholding_service_category_help',
     options: [
       { code: 'PROFESSIONAL', label: 'Servicios profesionales liberales (30 %)', labelKey: 'localization.withholding_service.professional' },
       { code: 'MOVABLE_RENTAL', label: 'Alquiler de bienes muebles (30 %)', labelKey: 'localization.withholding_service.movable_rental' },
@@ -184,7 +184,7 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
     required: false,
     type: 'select',
     help: 'Solo para proveedores del exterior. Clasifica el pago en el formato 609 de la DGII.',
-    helpKey: 'localization.country_pack.purchase_attribute.foreign_service_detail_help',
+    helpKey: 'localization.country_pack.do.purchase_attribute.foreign_service_detail_help',
     options: [
       { code: '11', label: 'Sueldos y salarios', labelKey: 'accounts_payable.foreign_service_detail.salaries' },
       { code: '12', label: 'Otros gastos de personal', labelKey: 'accounts_payable.foreign_service_detail.other_personnel' },

@@ -55,7 +55,11 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     );
   });
 
-  afterAll(() => dropTestOrganization(ds, organizationId));
+  afterAll(async () => {
+    await ds.query(`DELETE FROM pos_sale_returns WHERE organization_id = $1`, [organizationId]);
+    await ds.query(`DELETE FROM pos_shifts WHERE organization_id = $1`, [organizationId]);
+    await dropTestOrganization(ds, organizationId);
+  });
 
   it('the 607 leaves the small paid ticket to the consumer summary and refuses the large one without a buyer', async () => {
     // A till ticket names no buyer, and a factura de consumo of RD$250,000 or more is a 607 line
@@ -81,5 +85,50 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     const report = (await returns.generate(organizationId, '608', { year: 2026, month: 10 }, { tipoAnulacion: '04' })).body;
     expect(report).toContain('B0200000102|20261015|04');
     expect(report).not.toContain('B0200000101');
+  });
+
+  describe('a till return’s credit note (audit 2026-12-10, #18)', () => {
+    let saleId: string;
+    let shiftId: string;
+    beforeAll(async () => {
+      [{ id: saleId }] = await ds.query(
+        `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
+                                payments, amount_tendered, change_due, fiscal_number, fiscal_document_type)
+         VALUES ($1, 'QA-T1', $2, 200, 36, 236, 'cash', 'PAID', '2026-11-02T15:00:00Z', $3, 236, 0, 'B0200000201', 'B02') RETURNING id`,
+        [organizationId, JSON.stringify([{ lineSubtotal: 200, isService: false }]), JSON.stringify([{ method: 'cash', amount: 236 }])],
+      );
+      [{ id: shiftId }] = await ds.query(
+        `INSERT INTO pos_shifts (organization_id, "terminalId", "userId", "openingBalance") VALUES ($1, 'QA-T1', gen_random_uuid(), 0) RETURNING id`,
+        [organizationId],
+      );
+      await ds.query(
+        `INSERT INTO pos_sale_returns (organization_id, pos_sale_id, shift_id, terminal_id, items, subtotal, tax, total, refund_method,
+                                       full_return, reason, fiscal_number, fiscal_document_type, fiscal_sequence, fiscal_series,
+                                       returned_by, created_at)
+         VALUES ($1, $2, $3, 'QA-T1', $4, 100, 18, 118, 'cash', false, 'Defectuoso', 'B0400000001', 'B04', 1, '', gen_random_uuid(),
+                 '2026-11-05T15:00:00Z')`,
+        [organizationId, saleId, shiftId, JSON.stringify([{ lineIndex: 0, quantity: 1, lineSubtotal: 100, lineTax: 18 }])],
+      );
+    });
+
+    it('is a 607 line that cites the receipt it credits, without a buyer, as a note of a small consumo may', async () => {
+      const report = (await returns.generate(organizationId, '607', { year: 2026, month: 11 })).body;
+      const line = report.split('\r\n').find((record) => record.includes('B0400000001'));
+      expect(line?.split('|').slice(0, 9)).toEqual(['', '', 'B0400000001', 'B0200000201', '1', '20261105', '', '100.00', '18.00']);
+      // The small receipt itself goes to the consumer summary, not to a line.
+      expect(report).not.toContain('|B0200000201|0');
+    });
+
+    it('the table keeps its arithmetic: no late return with ITBIS, no total that is not subtotal plus tax', async () => {
+      const insert = (subtotal: number, tax: number, total: number, late: boolean) =>
+        ds.query(
+          `INSERT INTO pos_sale_returns (organization_id, pos_sale_id, shift_id, terminal_id, items, subtotal, tax, total, refund_method,
+                                         full_return, late, reason, returned_by)
+           VALUES ($1, $2, $3, 'QA-T1', '[{"lineIndex":0}]', $4, $5, $6, 'cash', false, $7, 'Defectuoso', gen_random_uuid())`,
+          [organizationId, saleId, shiftId, subtotal, tax, total, late],
+        );
+      await expect(insert(100, 18, 118, true)).rejects.toThrow(/CHK_pos_sale_returns_late_has_no_tax/);
+      await expect(insert(100, 18, 120, false)).rejects.toThrow(/CHK_pos_sale_returns_amounts/);
+    });
   });
 });

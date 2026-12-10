@@ -1080,8 +1080,10 @@
     "pos.ticket.document_type": [
       "B01",
       "B02",
+      "B04",
       "E31",
-      "E32"
+      "E32",
+      "E34"
     ],
     "purchasing.agreements.status": [
       "DRAFT",

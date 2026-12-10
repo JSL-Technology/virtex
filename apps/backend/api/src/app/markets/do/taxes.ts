@@ -195,6 +195,12 @@ export const taxes: MarketTaxes = {
   },
   withholding: WITHHOLDING,
   serviceChargeRate: 0.1,
+  // DGII Consultas 22-2022, 18-2024 and 5-2025: past thirty days «la restitución al cliente
+  // conllevará únicamente el precio pagado sin incluir el ITBIS»; within them the note carries it.
+  creditNoteTaxRefundWindowDays: {
+    days: 30,
+    legalBasis: 'Reglamento 293-11, arts. 8 y 28; Código Tributario, art. 338, párrafo',
+  },
   coverage: {
     taxDetermination: implemented('ITBIS 18 % / 16 % / exento'),
     withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR 15 % desde 01-07-2026, Ley 30-26); ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras'),

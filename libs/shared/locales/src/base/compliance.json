@@ -69,11 +69,6 @@
     "en": "The 606 was not generated: {{count}} vendor bill(s) with an NCF have no valid supplier RNC or cédula ({{bills}}). Correct the RNC on the supplier record and generate it again.",
     "pt": "O 606 não foi gerado: {{count}} fatura(s) de fornecedor com NCF não têm RNC ou cédula válido do fornecedor ({{bills}}). Corrija o RNC no cadastro do fornecedor e gere novamente."
   },
-  "compliance.report_607_income_type_missing": {
-    "es": "El perfil fiscal de la empresa no indica su tipo de ingreso (01 a 06), y el 607 lo declara en cada línea. Indícalo en la configuración fiscal de la empresa y vuelve a generar el formato.",
-    "en": "The company's fiscal profile does not state its income type (01 to 06), which the 607 declares on every line. Set it in the company's fiscal settings and generate the file again.",
-    "pt": "O perfil fiscal da empresa não indica o seu tipo de rendimento (01 a 06), que o 607 declara em cada linha. Indique-o na configuração fiscal da empresa e gere o arquivo novamente."
-  },
   "compliance.report_607_record_incomplete": {
     "es": "{{count}} comprobante(s) no cumplen lo que la herramienta de la DGII valida en cada línea del 607 (entre paréntesis, los campos del formato afectados: 1 identificación del comprador, obligatoria salvo en notas sobre facturas de consumo menores de RD$250,000; 4 comprobante modificado de una nota; 8 monto facturado menor que el ITBIS; 17 forma de pago): {{documents}}. Corrígelos y vuelve a generar el formato.",
     "en": "{{count}} document(s) fail what the DGII's tool checks on every 607 line (in brackets, the fields of the format concerned: 1 the buyer's identification, required except on notes against consumer invoices under RD$250,000; 4 the document a note modifies; 8 billed amount below the ITBIS; 17 payment form): {{documents}}. Correct them and generate the file again.",

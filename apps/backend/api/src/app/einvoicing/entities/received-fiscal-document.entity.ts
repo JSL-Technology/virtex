@@ -1,10 +1,14 @@
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 
-/** What reached the company as an electronic receptor: a supplier's e-CF, or a customer's verdict on one of its own. */
+/**
+ * What reached the company as an electronic receptor: a supplier's fiscal document, or a
+ * customer's commercial verdict on one of its own. Each market's driver maps its own names onto
+ * these (DO: the e-CF and the ACECF).
+ */
 export enum ReceivedFiscalDocumentKind {
-  ECF = 'ECF',
-  ACECF = 'ACECF',
+  FISCAL_DOCUMENT = 'FISCAL_DOCUMENT',
+  COMMERCIAL_APPROVAL = 'COMMERCIAL_APPROVAL',
 }
 
 export enum ReceivedFiscalDocumentStatus {
@@ -20,7 +24,7 @@ export enum ReceivedFiscalDocumentStatus {
 
 /** Migration `ReceivedFiscalDocuments1789940000000` explains the table. */
 @Entity({ name: 'received_fiscal_documents' })
-@Check('CHK_received_fiscal_documents_kind', `"kind" IN ('ECF', 'ACECF')`)
+@Check('CHK_received_fiscal_documents_kind', `"kind" IN ('FISCAL_DOCUMENT', 'COMMERCIAL_APPROVAL')`)
 @Check('CHK_received_fiscal_documents_status', `"status" IN ('RECEIVED', 'NOT_RECEIVED', 'ACCEPTED', 'REJECTED')`)
 @Index('IDX_received_fiscal_documents_org_received', ['organizationId', 'receivedAt'])
 @Index('UQ_received_fiscal_documents_document', ['organizationId', 'kind', 'issuerTaxId', 'documentNumber'], {
@@ -40,7 +44,7 @@ export class ReceivedFiscalDocument {
   @Column({ name: 'country_code', type: 'varchar', length: 2 })
   countryCode: string;
 
-  @Column({ type: 'varchar', length: 8 })
+  @Column({ type: 'varchar', length: 24 })
   kind: ReceivedFiscalDocumentKind;
 
   /** RNC of whoever issued the e-CF: the supplier for an ECF, the company itself for an ACECF. */

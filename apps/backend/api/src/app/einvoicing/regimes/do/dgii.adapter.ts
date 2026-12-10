@@ -524,6 +524,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         fechaEmisionModificado: toDgiiDate(context.replaces.issuedOn),
         codigoModificacion: context.replaces.referenceCode,
       };
+    } else if (context.modifies) {
+      // A till return's credit note cites the till sale it credits (an E32, or a B02 of before).
+      ctx.modifica = {
+        eNCFModificado: context.modifies.fiscalNumber,
+        fechaEmisionModificado: toDgiiDate(context.modifies.issuedOn),
+        codigoModificacion: context.modifies.referenceCode,
+        razonModificacion: context.modifies.reason,
+      };
     } else if (invoice.type !== InvoiceType.INVOICE && invoice.originalInvoiceId) {
       // Nota de crédito/débito electrónica: reference the modified comprobante.
       ctx.modifica = await this.reference(manager, invoice, org.country);

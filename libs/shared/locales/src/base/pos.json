@@ -139,6 +139,11 @@
     "en": "Add products to begin.",
     "pt": "Adiciona produtos para começar."
   },
+  "pos.fiscal_number_invalid": {
+    "es": "Ese no es un número de comprobante válido.",
+    "en": "That is not a valid fiscal document number.",
+    "pt": "Esse não é um número de comprovante válido."
+  },
   "pos.foreign_shift_supervisor": {
     "es": "Este turno lo abrió otro cajero. Como supervisor puedes vender en él y cerrarlo.",
     "en": "Another cashier opened this shift. As a supervisor you can sell on it and close it.",
@@ -189,6 +194,11 @@
     "en": "We could not load the shift’s sales.",
     "pt": "Não foi possível carregar as vendas do turno."
   },
+  "pos.journal.find_other_shift": {
+    "es": "Buscar el comprobante {{number}} en otros turnos",
+    "en": "Find document {{number}} on other shifts",
+    "pt": "Procurar o comprovante {{number}} noutros turnos"
+  },
   "pos.journal.loading": {
     "es": "Cargando ventas…",
     "en": "Loading sales…",
@@ -198,6 +208,16 @@
     "es": "Pago",
     "en": "Payment",
     "pt": "Pagamento"
+  },
+  "pos.journal.not_found": {
+    "es": "Ninguna venta lleva ese comprobante.",
+    "en": "No sale carries that document.",
+    "pt": "Nenhuma venda tem esse comprovante."
+  },
+  "pos.journal.other_shift": {
+    "es": "otro turno",
+    "en": "other shift",
+    "pt": "outro turno"
   },
   "pos.journal.search": {
     "es": "Busca por ticket, cliente o producto",
@@ -509,6 +529,11 @@
     "en": "By payment method",
     "pt": "Por forma de pagamento"
   },
+  "pos.report.cash_refunds": {
+    "es": "Reembolsos en efectivo",
+    "en": "Cash refunds",
+    "pt": "Reembolsos em dinheiro"
+  },
   "pos.report.cash_sales": {
     "es": "Ventas en efectivo",
     "en": "Cash sales",
@@ -579,6 +604,11 @@
     "en": "Printed: {{when}}",
     "pt": "Impresso: {{when}}"
   },
+  "pos.report.refunds": {
+    "es": "Devoluciones ({{count}})",
+    "en": "Returns ({{count}})",
+    "pt": "Devoluções ({{count}})"
+  },
   "pos.report.sales_count": {
     "es": "Ventas",
     "en": "Sales",
@@ -618,6 +648,156 @@
     "es": "Reporte Z · cierre de turno",
     "en": "Z report · shift close",
     "pt": "Relatório Z · fecho de turno"
+  },
+  "pos.return.action": {
+    "es": "Devolución",
+    "en": "Return",
+    "pt": "Devolução"
+  },
+  "pos.return.all": {
+    "es": "Devolver todo lo pendiente",
+    "en": "Return everything left",
+    "pt": "Devolver tudo o que falta"
+  },
+  "pos.return.already_returned": {
+    "es": "Ya devuelto",
+    "en": "Already returned",
+    "pt": "Já devolvido"
+  },
+  "pos.return.confirm": {
+    "es": "Devolver {{amount}}",
+    "en": "Refund {{amount}}",
+    "pt": "Devolver {{amount}}"
+  },
+  "pos.return.customer_signature": {
+    "es": "Recibido por el cliente",
+    "en": "Received by the customer",
+    "pt": "Recebido pelo cliente"
+  },
+  "pos.return.done": {
+    "es": "Devolución registrada.",
+    "en": "Return recorded.",
+    "pt": "Devolução registada."
+  },
+  "pos.return.error": {
+    "es": "No se pudo registrar la devolución.",
+    "en": "The return could not be recorded.",
+    "pt": "Não foi possível registar a devolução."
+  },
+  "pos.return.late_note": {
+    "es": "Fuera del plazo legal para devolver el impuesto: se reembolsa solo el precio, sin impuestos.",
+    "en": "Past the legal period for refunding the tax: only the price is refunded, without taxes.",
+    "pt": "Fora do prazo legal para devolver o imposto: reembolsa-se só o preço, sem impostos."
+  },
+  "pos.return.loading": {
+    "es": "Cargando devoluciones anteriores…",
+    "en": "Loading earlier returns…",
+    "pt": "A carregar devoluções anteriores…"
+  },
+  "pos.return.modifies": {
+    "es": "Comprobante modificado: {{number}}",
+    "en": "Document modified: {{number}}",
+    "pt": "Comprovante modificado: {{number}}"
+  },
+  "pos.return.of_ticket": {
+    "es": "Devolución del ticket {{number}}",
+    "en": "Return of ticket {{number}}",
+    "pt": "Devolução do talão {{number}}"
+  },
+  "pos.return.previous": {
+    "es": "Devoluciones anteriores",
+    "en": "Earlier returns",
+    "pt": "Devoluções anteriores"
+  },
+  "pos.return.product": {
+    "es": "Producto",
+    "en": "Product",
+    "pt": "Produto"
+  },
+  "pos.return.quantity": {
+    "es": "Devolver",
+    "en": "Return",
+    "pt": "Devolver"
+  },
+  "pos.return.quantity_of": {
+    "es": "Cantidad a devolver de {{product}}",
+    "en": "Quantity of {{product}} to return",
+    "pt": "Quantidade de {{product}} a devolver"
+  },
+  "pos.return.reason_label": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "pos.return.refund_method": {
+    "es": "Reembolso por",
+    "en": "Refund by",
+    "pt": "Reembolso por"
+  },
+  "pos.return.refunded": {
+    "es": "Total reembolsado",
+    "en": "Total refunded",
+    "pt": "Total reembolsado"
+  },
+  "pos.return.reprint": {
+    "es": "Reimprimir nota de crédito",
+    "en": "Reprint credit note",
+    "pt": "Reimprimir nota de crédito"
+  },
+  "pos.return.sale_date": {
+    "es": "Fecha de la venta: {{when}}",
+    "en": "Sale date: {{when}}",
+    "pt": "Data da venda: {{when}}"
+  },
+  "pos.return.server_prices": {
+    "es": "Vista previa: el servidor calcula el reembolso a partir de la venta y emite la nota de crédito.",
+    "en": "Preview: the server prices the refund from the sale and issues the credit note.",
+    "pt": "Pré-visualização: o servidor calcula o reembolso a partir da venda e emite a nota de crédito."
+  },
+  "pos.return.slip_title": {
+    "es": "Nota de crédito",
+    "en": "Credit note",
+    "pt": "Nota de crédito"
+  },
+  "pos.return.sold": {
+    "es": "Vendido",
+    "en": "Sold",
+    "pt": "Vendido"
+  },
+  "pos.return.title": {
+    "es": "Devolución de mercancía",
+    "en": "Goods return",
+    "pt": "Devolução de mercadoria"
+  },
+  "pos.return_exceeds_sold": {
+    "es": "No se puede devolver más de lo vendido: de «{{product}}» quedan {{remaining}} por devolver.",
+    "en": "You cannot return more than was sold: {{remaining}} of “{{product}}” are left to return.",
+    "pt": "Não se pode devolver mais do que foi vendido: de «{{product}}» restam {{remaining}} por devolver."
+  },
+  "pos.return_has_nothing_to_refund": {
+    "es": "La devolución no reembolsa ningún importe.",
+    "en": "The return refunds nothing.",
+    "pt": "A devolução não reembolsa nenhum valor."
+  },
+  "pos.return_line_not_on_sale": {
+    "es": "La línea {{line}} no está en la venta.",
+    "en": "Line {{line}} is not on the sale.",
+    "pt": "A linha {{line}} não está na venda."
+  },
+  "pos.return_line_repeated": {
+    "es": "La línea {{line}} aparece dos veces en la devolución.",
+    "en": "Line {{line}} appears twice in the return.",
+    "pt": "A linha {{line}} aparece duas vezes na devolução."
+  },
+  "pos.return_needs_open_shift": {
+    "es": "Para registrar una devolución, esta caja necesita un turno abierto: el reembolso sale de su gaveta.",
+    "en": "To record a return this till needs an open shift: the refund comes out of its drawer.",
+    "pt": "Para registar uma devolução, este caixa precisa de um turno aberto: o reembolso sai da sua gaveta."
+  },
+  "pos.return_of_voided_sale": {
+    "es": "Esa venta está anulada; no hay nada que devolver.",
+    "en": "That sale is voided; there is nothing to return.",
+    "pt": "Essa venda está anulada; não há nada a devolver."
   },
   "pos.sale_already_voided": {
     "es": "Esa venta ya está anulada.",
@@ -913,11 +1093,17 @@
   "pos.ticket.document_type.b02": {
     "literal": "Factura de Consumo"
   },
+  "pos.ticket.document_type.b04": {
+    "literal": "Nota de Crédito"
+  },
   "pos.ticket.document_type.e31": {
     "literal": "Factura de Crédito Fiscal Electrónica"
   },
   "pos.ticket.document_type.e32": {
     "literal": "Factura de Consumo Electrónica"
+  },
+  "pos.ticket.document_type.e34": {
+    "literal": "Nota de Crédito Electrónica"
   },
   "pos.ticket.encf": {
     "literal": "e-NCF: {{number}}"
@@ -1078,8 +1264,8 @@
     "pt": "Ver estes atalhos"
   },
   "pos.electronic_sale_needs_credit_note": {
-    "es": "La venta tiene el comprobante electrónico {{fiscalNumber}}, que ya se debe a la DGII y no se puede anular desde la caja. Se revierte con una nota de crédito electrónica (E34) que lo referencie.",
-    "en": "The sale carries the electronic comprobante {{fiscalNumber}}, which is already owed to the DGII and cannot be voided from the till. It is reversed with an electronic credit note (E34) that references it.",
-    "pt": "A venda tem o comprovante eletrônico {{fiscalNumber}}, que já é devido à DGII e não pode ser anulado no caixa. É revertido com uma nota de crédito eletrônica (E34) que o referencie."
+    "es": "La venta tiene el comprobante electrónico {{fiscalNumber}}, que ya se debe a la autoridad fiscal y no se puede anular desde la caja. Regístrala como devolución: se emite la nota de crédito electrónica que lo referencia.",
+    "en": "The sale carries the electronic fiscal document {{fiscalNumber}}, which is already owed to the tax authority and cannot be voided from the till. Record it as a return: the electronic credit note that references it is issued.",
+    "pt": "A venda tem o comprovante eletrônico {{fiscalNumber}}, que já é devido à autoridade fiscal e não pode ser anulado no caixa. Registe-a como devolução: emite-se a nota de crédito eletrônica que o referencia."
   }
 }

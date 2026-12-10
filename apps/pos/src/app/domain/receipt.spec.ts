@@ -1,8 +1,9 @@
-import type { PosSale, ShiftReport } from '../core/pos-api.service';
+import type { PosSale, PosSaleReturn, ShiftReport } from '../core/pos-api.service';
 import {
   PrintFormat,
   escapeHtml,
   receiptHtml,
+  returnReceiptHtml,
   shiftReportHtml,
 } from './receipt';
 
@@ -213,5 +214,97 @@ describe('receipt', () => {
       expect(html).toContain('pos.ticket.tax_id');
       expect(html).not.toContain('pos.ticket.document_type');
     });
+  });
+
+  describe('a return’s slip: the credit note (audit 2026-12-10, #18)', () => {
+    const saleReturn = (over: Partial<PosSaleReturn> = {}): PosSaleReturn => ({
+      id: 'r1',
+      posSaleId: 'abcdef12-0000-4000-8000-000000000000',
+      shiftId: 's2',
+      terminalId: 'CAJA-1',
+      items: [
+        { lineIndex: 0, productId: 'p', productName: '<b>Café</b>', price: 100, quantity: 1, taxRate: 0.18, lineSubtotal: 100, lineTax: 18 },
+      ],
+      subtotal: 100,
+      tax: 18,
+      total: 118,
+      refundMethod: 'cash',
+      fullReturn: false,
+      late: false,
+      reason: 'Defectuoso <roto>',
+      fiscalNumber: 'E340000000001',
+      fiscalDocumentType: 'E34',
+      fiscalStamp: {
+        documentType: 'E34',
+        status: 'ACCEPTED',
+        securityCode: 'Zx9Qw1',
+        signedAt: '05-11-2026 10:00:07',
+        verificationUrl: 'https://ecf.dgii.gov.do/ecf/ConsultaTimbre?x',
+        qrDataUri: 'data:image/png;base64,AAAA',
+        contingencyLegend: null,
+      },
+      createdAt: '2026-11-05T14:00:00Z',
+      ...over,
+    });
+    const original = sale({ fiscalNumber: 'E320000000123', fiscalDocumentType: 'E32' });
+
+    it('titled «Nota de Crédito Electrónica», its e-NCF, the e-NCF it modifies, and its verification', () => {
+      const html = returnReceiptHtml(saleReturn(), original, header, f);
+      expect(html).toContain('pos.ticket.document_type.e34');
+      expect(html).toContain(escapeHtml('pos.ticket.encf:{"number":"E340000000001"}'));
+      expect(html).toContain(escapeHtml('pos.return.modifies:{"number":"E320000000123"}'));
+      expect(html).toContain('<img class="qr"');
+      expect(html).toContain('Zx9Qw1');
+      expect(html).toContain('05-11-2026 10:00:07');
+      expect(html).toContain('RD$118.00');
+      expect(html).toContain('pos.return.customer_signature');
+      expect(html).toContain('Defectuoso &lt;roto&gt;');
+      expect(html).not.toContain('<b>Café</b>');
+      expect(html).not.toContain('pos.return.late_note');
+    });
+
+    it('a late return says only the price went back; a paper B04 is an NCF without QR', () => {
+      const late = returnReceiptHtml(
+        saleReturn({ late: true, tax: 0, total: 100, fiscalNumber: 'B0400000001', fiscalDocumentType: 'B04', fiscalStamp: null }),
+        sale({ fiscalNumber: 'B0200000201', fiscalDocumentType: 'B02' }),
+        header,
+        f,
+      );
+      expect(late).toContain('pos.return.late_note');
+      expect(late).toContain('pos.ticket.document_type.b04');
+      expect(late).toContain(escapeHtml('pos.ticket.ncf:{"number":"B0400000001"}'));
+      expect(late).not.toContain('class="qr"');
+    });
+
+    it('a sale without a comprobante: a plain slip that names the ticket', () => {
+      const html = returnReceiptHtml(saleReturn({ fiscalNumber: null, fiscalDocumentType: null, fiscalStamp: null }), sale(), header, f);
+      expect(html).toContain('pos.return.slip_title');
+      expect(html).toContain(escapeHtml('pos.return.of_ticket:{"number":"ABCDEF12"}'));
+    });
+  });
+
+  it('the shift report lists the refunds and the cash they took from the drawer', () => {
+    const report: ShiftReport = {
+      shift: { id: 's1', terminalId: 'CAJA-1', userId: 'u1', status: 'OPEN', openingBalance: 500, salesTotal: 236, salesCount: 1, openedAt: '2026-10-20T12:00:00Z' },
+      salesCount: 1,
+      subtotal: 200,
+      tax: 36,
+      total: 236,
+      byMethod: { cash: 236, card: 0, transfer: 0, other: 0 },
+      itemsSold: 2,
+      averageTicket: 236,
+      voidedCount: 0,
+      voidedTotal: 0,
+      refundsCount: 1,
+      refundsTotal: 118,
+      cashRefunds: 118,
+      expectedCash: 618,
+      topProducts: [],
+    };
+    const html = shiftReportHtml(report, header, f);
+    expect(html).toContain(escapeHtml('pos.report.refunds:{"count":1}'));
+    expect(html).toContain('pos.report.cash_refunds');
+    expect(html).toContain('RD$-118.00');
+    expect(html).toContain('RD$618.00');
   });
 });

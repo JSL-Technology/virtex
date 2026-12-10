@@ -120,7 +120,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
 
     const [row] = await rows();
     expect(row).toMatchObject({
-      kind: ReceivedFiscalDocumentKind.ECF,
+      kind: ReceivedFiscalDocumentKind.FISCAL_DOCUMENT,
       status: ReceivedFiscalDocumentStatus.RECEIVED,
       issuerTaxId: SUPPLIER,
       documentNumber: tag(ecf, 'eNCF'),

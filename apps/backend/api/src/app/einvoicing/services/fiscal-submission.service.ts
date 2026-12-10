@@ -10,9 +10,10 @@ import { currentLanguage } from '../../i18n/request-locale';
 import * as QRCode from 'qrcode';
 import { TransmissionConfigService } from './transmission-config.service';
 import { PosSale } from '../../pos/entities/pos-sale.entity';
-import { posSaleAsInvoice, settlementOf } from '../../pos/pos-sale-fiscal-document';
-import { organizationTimeZone } from '../../shared/fiscal-clock';
-import { knownMarket } from '../../markets';
+import { posReturnAsInvoice, posSaleAsInvoice, settlementOf } from '../../pos/pos-sale-fiscal-document';
+import { PosSaleReturn } from '../../pos/entities/pos-sale-return.entity';
+import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
+import { adjustmentCodeFor, knownMarket } from '../../markets';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -142,6 +143,37 @@ export class FiscalSubmissionService {
   }
 
   /**
+   * Record that a till return's credit note is owed to the authority, in the return's own
+   * transaction: the return and the obligation to transmit its note commit or roll back together.
+   */
+  async registerPendingPosReturn(saleReturn: PosSaleReturn, countryCode: string, manager: EntityManager): Promise<void> {
+    const adapter = this.registry.forCountry(countryCode);
+    if (!adapter) return;
+    await manager.query(
+      `INSERT INTO fiscal_submissions (organization_id, pos_sale_return_id, country_code, regime, fiscal_number, document_type, status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')
+       ON CONFLICT (pos_sale_return_id) DO NOTHING`,
+      [
+        saleReturn.organizationId,
+        saleReturn.id,
+        adapter.countryCode,
+        adapter.regime,
+        saleReturn.fiscalNumber ?? null,
+        saleReturn.fiscalDocumentType ?? null,
+      ],
+    );
+  }
+
+  /** The same as `processPosSale`, for a till return's credit note. */
+  async processPosReturn(returnId: string, organizationId: string, onSealed?: () => void): Promise<FiscalSubmission | null> {
+    const claimed = await this.claim(organizationId, `pos_sale_return_id = $2`, returnId, RETRIABLE);
+    if (!claimed) {
+      return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleReturnId: returnId, organizationId } });
+    }
+    return this.run(claimed, onSealed);
+  }
+
+  /**
    * Build, seal and transmit one invoice's document, if it is due. Safe to call from several
    * places at once: only the caller that wins the claim does anything.
    */
@@ -204,10 +236,18 @@ export class FiscalSubmissionService {
    * the market's contingency legend while the authority has not received it (Decreto 587-24, art.
    * 40.1). Null when the sale owes no electronic document; the fields are null until it is sealed.
    */
-  async printedStamp(organizationId: string, posSaleId: string): Promise<PrintedFiscalStamp | null> {
+  async printedStamp(
+    organizationId: string,
+    document: { posSaleId: string } | { posSaleReturnId: string },
+  ): Promise<PrintedFiscalStamp | null> {
     const submission = await this.dataSource
       .getRepository(FiscalSubmission)
-      .findOne({ where: { posSaleId, organizationId } });
+      .findOne({
+        where:
+          'posSaleId' in document
+            ? { posSaleId: document.posSaleId, organizationId }
+            : { posSaleReturnId: document.posSaleReturnId, organizationId },
+      });
     if (!submission) return null;
     const legendKey = knownMarket(submission.countryCode)?.documents.contingency?.offlineLegendKey ?? null;
     const qrDataUri = submission.verificationUrl ? await this.qrDataUri(submission.verificationUrl) : null;
@@ -332,14 +372,40 @@ export class FiscalSubmissionService {
     const manager = this.dataSource.manager;
     // `claim` has already counted this run, so `attempts` IS the number of this attempt.
     const base = { organizationId: submission.organizationId, manager, attempt: submission.attempts };
-    if (submission.posSaleId) {
-      const sale = await manager.findOne(PosSale, { where: { id: submission.posSaleId, organizationId: submission.organizationId } });
-      if (!sale) throw new NotFoundError('einvoicing.invoice_not_found');
+    if (submission.posSaleId || submission.posSaleReturnId) {
       const rows: Array<{ country: string | null; timezone: string | null }> = await manager.query(
         `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
         [submission.organizationId],
       );
-      return { ...base, invoice: posSaleAsInvoice(sale, organizationTimeZone(rows[0])), settlement: settlementOf(sale) };
+      const timeZone = organizationTimeZone(rows[0]);
+      if (submission.posSaleReturnId) {
+        const saleReturn = await manager.findOne(PosSaleReturn, {
+          where: { id: submission.posSaleReturnId, organizationId: submission.organizationId },
+        });
+        const sale = saleReturn
+          ? await manager.findOne(PosSale, { where: { id: saleReturn.posSaleId, organizationId: submission.organizationId } })
+          : null;
+        if (!saleReturn || !sale?.fiscalNumber) throw new NotFoundError('einvoicing.invoice_not_found');
+        const referenceCode = adjustmentCodeFor(
+          submission.countryCode,
+          saleReturn.fullReturn && !saleReturn.late ? 'ANNULMENT' : 'GOODS_RETURN',
+          'CREDIT_NOTE',
+        );
+        if (!referenceCode) throw new NotFoundError('einvoicing.invoice_not_found');
+        return {
+          ...base,
+          invoice: posReturnAsInvoice(saleReturn, sale, timeZone),
+          modifies: {
+            fiscalNumber: sale.fiscalNumber,
+            issuedOn: fiscalDate(timeZone, sale.createdAt),
+            referenceCode,
+            reason: saleReturn.reason,
+          },
+        };
+      }
+      const sale = await manager.findOne(PosSale, { where: { id: submission.posSaleId as string, organizationId: submission.organizationId } });
+      if (!sale) throw new NotFoundError('einvoicing.invoice_not_found');
+      return { ...base, invoice: posSaleAsInvoice(sale, timeZone), settlement: settlementOf(sale) };
     }
     const invoice = await manager.findOne(Invoice, {
       where: { id: submission.invoiceId as string, organizationId: submission.organizationId },

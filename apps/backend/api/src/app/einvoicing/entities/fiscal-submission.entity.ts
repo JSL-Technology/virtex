@@ -51,7 +51,8 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
 @Entity({ name: 'fiscal_submissions' })
 @Index('UQ_fiscal_submissions_invoice', ['invoiceId'], { unique: true })
 @Index('UQ_fiscal_submissions_pos_sale', ['posSaleId'], { unique: true })
-@Check('CHK_fiscal_submissions_one_document', `num_nonnulls("invoice_id", "pos_sale_id") = 1`)
+@Index('UQ_fiscal_submissions_pos_sale_return', ['posSaleReturnId'], { unique: true })
+@Check('CHK_fiscal_submissions_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id") = 1`)
 @Index('IDX_fiscal_submissions_due', ['organizationId', 'status', 'nextAttemptAt'])
 @Index('IDX_fiscal_submissions_contingency', ['organizationId', 'contingencySince'], { where: '"contingency_since" IS NOT NULL' })
 @Check('CHK_fiscal_submissions_attempts', `"attempts" >= 0`)
@@ -96,6 +97,14 @@ export class FiscalSubmission {
   @ManyToOne('PosSale', { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'pos_sale_id', foreignKeyConstraintName: 'FK_fiscal_submissions_pos_sale' })
   posSale?: unknown;
+
+  /** The return of a till sale this submission transmits: its credit note (E34). */
+  @Column({ name: 'pos_sale_return_id', type: 'uuid', nullable: true })
+  posSaleReturnId?: string | null;
+
+  @ManyToOne('PosSaleReturn', { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'pos_sale_return_id', foreignKeyConstraintName: 'FK_fiscal_submissions_pos_sale_return' })
+  posSaleReturn?: unknown;
 
   @Column({ name: 'country_code', type: 'varchar', length: 2 })
   countryCode: string;

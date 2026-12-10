@@ -143,7 +143,7 @@ export class ReturnDatasetFactory {
       };
     });
 
-    return [...records, ...(await this.tillSales(scope, period))];
+    return [...records, ...(await this.tillSales(scope, period)), ...(await this.tillReturns(scope, period))];
   }
 
   /**
@@ -214,6 +214,62 @@ export class ReturnDatasetFactory {
         annulled: row.status !== 'PAID',
         annulmentCode: null,
         annulmentReason: row.void_reason,
+        origin: 'TILL',
+      };
+    });
+  }
+
+  /**
+   * The month's credit notes of till returns (DO: E34, or B04 of an issuer without e-CF), each
+   * citing the till receipt it credits, dated in the company's fiscal time zone. Their amounts are
+   * positive, as a note's are; a late return's carries no ITBIS (Reglamento 293-11, art. 8).
+   */
+  private async tillReturns(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnSalesRecord[]> {
+    const timeZone = organizationTimeZone(scope.organization);
+    const rows: Array<{
+      fiscal_number: string;
+      fiscal_document_type: string | null;
+      return_date: string;
+      subtotal: string;
+      tax: string;
+      total: string;
+      refund_method: string;
+      reason: string;
+      modified_fiscal_number: string | null;
+    }> = await this.dataSource.query(
+      `SELECT r.fiscal_number, r.fiscal_document_type,
+              to_char(r.created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS return_date,
+              r.subtotal, r.tax, r.total, r.refund_method, r.reason,
+              s.fiscal_number AS modified_fiscal_number
+         FROM pos_sale_returns r
+         JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
+        WHERE r.organization_id = $1 AND r.fiscal_number IS NOT NULL
+          AND (r.created_at AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
+        ORDER BY r.created_at`,
+      [scope.organization.id, timeZone, period.from, period.to],
+    );
+    return rows.map((row): ReturnSalesRecord => {
+      const method = (['cash', 'card', 'transfer'] as const).find((m) => m === row.refund_method) ?? 'other';
+      return {
+        fiscalNumber: row.fiscal_number,
+        documentType: row.fiscal_document_type,
+        issueDate: row.return_date,
+        counterpartyTaxId: null,
+        counterpartyName: null,
+        modifiedFiscalNumber: row.modified_fiscal_number,
+        netAmount: round(Number(row.subtotal)),
+        taxAmount: round(Number(row.tax)),
+        exciseAmount: 0,
+        otherTaxes: 0,
+        serviceCharge: 0,
+        total: round(Number(row.total)),
+        taxWithheld: 0,
+        incomeTaxWithheld: 0,
+        withheldOn: null,
+        settlement: { ...NO_SETTLEMENT, [method]: round(Number(row.total)) },
+        annulled: false,
+        annulmentCode: null,
+        annulmentReason: null,
         origin: 'TILL',
       };
     });

@@ -21,6 +21,7 @@ import {
   fiscalAuthorityOf,
   fiscalDocumentTypesFor,
   fiscalIdentifierLabel,
+  creditNoteRefundsTax,
   knownMarket,
   marketFor,
   type CancellationRoute,
@@ -554,6 +555,14 @@ export class InvoicesService {
       throw new BadRequestError('invoices.issuer_tax_id_required');
     }
 
+    // A note follows the series of what it modifies, but an issuer that must issue electronically
+    // (no declared contingency) modifies even a pre-printed NCF with an e-CF: the paper series is
+    // closed to it, and an E34 may cite a B01 (*Formato e-CF*, nota 79).
+    if (invoice.type !== InvoiceType.INVOICE) {
+      const paper = await this.contingencies.paperIssuing(organizationId, invoice.branchId ?? null);
+      if (paper.declarationRequired && !paper.covered) emissionKind = 'ELECTRONIC';
+    }
+
     let assignment;
     if (invoice.type === InvoiceType.CREDIT_NOTE) {
       assignment = await adapter.assignCreditNoteNumber({
@@ -561,6 +570,7 @@ export class InvoicesService {
         organizationId,
         manager,
         requestedType,
+        emissionKind,
         originalInvoice: await this.requireOriginal(invoice, organizationId, manager),
       });
     } else if (invoice.type === InvoiceType.DEBIT_NOTE) {
@@ -577,6 +587,7 @@ export class InvoicesService {
         organizationId,
         manager,
         requestedType,
+        emissionKind,
         originalInvoice: await this.requireOriginal(invoice, organizationId, manager),
       });
     } else {
@@ -1465,6 +1476,15 @@ export class InvoicesService {
           .getRepository(Organization)
           .findOne({ where: { id: organizationId }, select: ['id', 'country'] })
       )?.country;
+      // The credit note's own date, in the TENANT's zone. Taken from the server clock in UTC, a
+      // note raised in Santo Domingo after 20:00 was dated tomorrow — and a note dated after the
+      // period close lands in a month the taxpayer has already reported.
+      const today = await this.fiscalToday(organizationId, manager);
+      // Past the market's window a credit note gives back the price only: the tax the invoice bore
+      // stays declared (DO: 30 days, Reglamento 293-11 arts. 8 and 28; Código Tributario art. 338;
+      // DGII Consultas 18-2024 and 5-2025). Its lines then carry no tax, and the e-CF's
+      // `IndicadorNotaCredito` (from the two dates) is 1. Audit 2026-12-10.
+      const refundsTax = creditNoteRefundsTax(creditCountry ?? null, toIsoDate(original.issueDate), today);
       const computed = computeDocument({
         countryCode: creditCountry,
         currencyCode: original.currencyCode,
@@ -1476,8 +1496,8 @@ export class InvoicesService {
           quantity: s.quantity,
           unitPrice: s.line.price,
           discountRate: s.line.discountRate,
-          taxTreatment: s.line.taxTreatment,
-          taxRate: s.line.taxRate,
+          taxTreatment: refundsTax ? s.line.taxTreatment : TaxTreatment.EXEMPT,
+          taxRate: refundsTax ? s.line.taxRate : 0,
           // The excise the original line bore, as a rate, so the note credits it too. Omitting it
           // credited the tax and the base and left the customer charged the excise for goods they
           // returned.
@@ -1515,10 +1535,6 @@ export class InvoicesService {
         manager,
       );
 
-      // The credit note's own date, in the TENANT's zone. Taken from the server clock in UTC, a
-      // note raised in Santo Domingo after 20:00 was dated tomorrow — and a note dated after the
-      // period close lands in a month the taxpayer has already reported.
-      const today = await this.fiscalToday(organizationId, manager);
       const noteLines = selections.map((s, index) => {
         const c = computed.lines[index];
         return manager.create(InvoiceLineItem, {
@@ -1562,7 +1578,8 @@ export class InvoicesService {
         // Why the note is issued, in the product's own terms. Derived from what is credited when
         // the caller states nothing: crediting the whole document annuls it; crediting part of it
         // says only that the amounts change, and the words the issuer wrote carry the rest.
-        adjustmentReason: dto.adjustmentReason ?? (isFullCredit ? 'ANNULMENT' : 'OTHER'),
+        // A late note (the tax stays declared) does not annul the invoice: it gives the goods' price back.
+        adjustmentReason: dto.adjustmentReason ?? (isFullCredit ? (refundsTax ? 'ANNULMENT' : 'GOODS_RETURN') : 'OTHER'),
         status: InvoiceStatus.DRAFT,
         type: InvoiceType.CREDIT_NOTE,
         // Issued where the invoice it corrects was issued.
@@ -1641,7 +1658,9 @@ export class InvoicesService {
         Math.max(0, original.balance - computed.netReceivable),
         original.currencyCode,
       );
-      if (isFullCredit) {
+      // A late note credits the price only: the invoice keeps the tax it bore and is not annulled,
+      // and whatever the customer still owes of it stays on the balance.
+      if (isFullCredit && refundsTax) {
         original.status = InvoiceStatus.VOID;
         original.voidedAt = new Date();
         original.voidReason = dto.reason ?? 'Anulada por nota de crédito total';

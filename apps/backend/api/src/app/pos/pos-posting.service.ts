@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { PosSale } from './entities/pos-sale.entity';
+import type { PosSaleReturn } from './entities/pos-sale-return.entity';
 import { LedgerPostingLine, LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
 import { organizationPostingAccounts } from '../organizations/contracts/posting-accounts.contract';
 import { BadRequestError } from '../i18n/localized.exception';
@@ -140,6 +141,114 @@ export class PosPostingService {
         { actorUserId, module: 'inventory', systemReason: 'pos-sale-cost', idempotencyKey: `pos-sale:${sale.id}:cost` },
       );
       sale.costJournalEntryId = entry.id;
+    }
+  }
+
+  /**
+   * Post a return's entries and stamp their ids on it. The caller saves the return.
+   *
+   * **Revenue** (`VENTAS` journal), the sale's entry the other way round for what came back
+   * ```
+   *   Dr  Sales revenue / Service revenue     the price refunded
+   *   Dr  Output tax                           the ITBIS refunded (none on a late return)
+   *       Cr  Cash                    refunded from the drawer
+   *       Cr  Bank                    refunded by card or transfer
+   * ```
+   * **Cost** (`GENERAL` journal), when stocked goods came back: `Dr Inventory / Cr Cost of goods sold`.
+   *
+   * A return more than thirty days after the sale refunds no ITBIS (Reglamento 293-11, art. 8), so
+   * the output tax the sale declared stays owed: nothing is debited to it.
+   */
+  async postReturn(
+    manager: EntityManager,
+    saleReturn: PosSaleReturn,
+    amounts: { cash: number; nonCash: number; goodsRevenue: number; servicesRevenue: number; tax: number; cost: number },
+    sale: Pick<PosSale, 'id' | 'fiscalNumber'>,
+    date: string,
+    actorUserId: string,
+  ): Promise<void> {
+    const settings = await organizationPostingAccounts(manager, saleReturn.organizationId);
+    const cashAccountId = settings?.cashId ?? null;
+    const bankAccountId = settings?.bankId ?? cashAccountId;
+    if (
+      !settings?.salesRevenueId ||
+      !settings.salesTaxId ||
+      (amounts.cash > 0 && !cashAccountId) ||
+      (amounts.nonCash > 0 && !bankAccountId)
+    ) {
+      throw new BadRequestError('pos.accounting_setup_incomplete');
+    }
+
+    const ticket = sale.id.substring(0, 8).toUpperCase();
+    const words = await this.ledger.describeAll(manager, saleReturn.organizationId, {
+      header: {
+        key: 'ledger.pos.return',
+        params: {
+          ticket,
+          note: saleReturn.fiscalNumber ? ` (${saleReturn.fiscalNumber})` : '',
+          fiscal: sale.fiscalNumber ? ` ${sale.fiscalNumber}` : '',
+          terminal: saleReturn.terminalId,
+        },
+      },
+      cash: { key: 'ledger.pos.cash_out' },
+      nonCash: { key: 'ledger.pos.non_cash_out' },
+      cost: { key: 'ledger.sales.cost_of_sales' },
+      stock: { key: 'ledger.pos.stock_returned' },
+      costHeader: { key: 'ledger.pos.return_cost_of', params: { ticket } },
+    });
+
+    const lines: LedgerPostingLine[] = [];
+    const add = (accountId: string | null | undefined, debit: number, credit: number, description: LedgerText | string) => {
+      if (!accountId || roundAmount(debit) + roundAmount(credit) === 0) return;
+      lines.push({ accountId, debit: roundAmount(debit), credit: roundAmount(credit), ...described(description) });
+    };
+    add(settings.salesRevenueId, amounts.goodsRevenue, 0, words.header);
+    add(settings.serviceRevenueId ?? settings.salesRevenueId, amounts.servicesRevenue, 0, words.header);
+    add(settings.salesTaxId, amounts.tax, 0, words.header);
+    add(cashAccountId, 0, amounts.cash, words.cash);
+    add(bankAccountId, 0, amounts.nonCash, words.nonCash);
+
+    const debit = sumAmounts(lines.map((l) => l.debit));
+    const credit = sumAmounts(lines.map((l) => l.credit));
+    if (Math.abs(debit - credit) > 0.004) {
+      throw new BadRequestError('pos.sale_entry_does_not_balance', { debit, credit });
+    }
+    if (lines.length) {
+      const entry = await this.ledger.post(
+        manager,
+        saleReturn.organizationId,
+        {
+          journalCode: 'VENTAS',
+          date,
+          ...described(words.header),
+          currencyCode: settings.baseCurrency ?? undefined,
+          exchangeRate: 1,
+          lines,
+        },
+        { actorUserId, module: 'accounts-receivable', systemReason: 'pos-sale-return', idempotencyKey: `pos-return:${saleReturn.id}:revenue` },
+      );
+      saleReturn.journalEntryId = entry.id;
+    }
+
+    const cost = roundAmount(amounts.cost);
+    if (cost > 0 && settings.costOfGoodsSoldId && settings.inventoryId) {
+      const entry = await this.ledger.post(
+        manager,
+        saleReturn.organizationId,
+        {
+          journalCode: 'GENERAL',
+          date,
+          ...described(words.costHeader),
+          currencyCode: settings.baseCurrency ?? undefined,
+          exchangeRate: 1,
+          lines: [
+            { accountId: settings.inventoryId, debit: cost, credit: 0, ...described(words.stock) },
+            { accountId: settings.costOfGoodsSoldId, debit: 0, credit: cost, ...described(words.cost) },
+          ],
+        },
+        { actorUserId, module: 'inventory', systemReason: 'pos-sale-return-cost', idempotencyKey: `pos-return:${saleReturn.id}:cost` },
+      );
+      saleReturn.costJournalEntryId = entry.id;
     }
   }
 

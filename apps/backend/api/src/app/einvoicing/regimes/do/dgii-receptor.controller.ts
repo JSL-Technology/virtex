@@ -1,19 +1,19 @@
 import { Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Res, UploadedFile, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import type { HttpResponse } from '../common/http/http.types';
-import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
-import type { InspectedFile } from '../common/uploads/upload-inspector';
-import { Public } from '../security/decorators/public.decorator';
-import { SkipCsrf } from '../security/decorators/skip-csrf.decorator';
-import { HasPermission } from '../security/decorators/permissions.decorator';
-import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { AuthenticatedUser } from '../security/principal';
-import { PERMISSIONS } from '../shared/permissions';
-import { InModule } from '../shared/product-scope/product-scope';
-import { BadRequestError } from '../i18n/localized.exception';
-import { DgiiReceptorService } from './regimes/do/dgii-receptor.service';
-import { ReceivedFiscalDocument, ReceivedFiscalDocumentKind } from './entities/received-fiscal-document.entity';
+import type { HttpResponse } from '../../../common/http/http.types';
+import { ReceivesFile } from '../../../common/uploads/receives-upload.decorator';
+import type { InspectedFile } from '../../../common/uploads/upload-inspector';
+import { Public } from '../../../security/decorators/public.decorator';
+import { SkipCsrf } from '../../../security/decorators/skip-csrf.decorator';
+import { HasPermission } from '../../../security/decorators/permissions.decorator';
+import { CurrentUser } from '../../../security/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../../../security/principal';
+import { PERMISSIONS } from '../../../shared/permissions';
+import { InModule } from '../../../shared/product-scope/product-scope';
+import { BadRequestError } from '../../../i18n/localized.exception';
+import { DgiiReceptorService } from './dgii-receptor.service';
+import { ReceivedFiscalDocument, ReceivedFiscalDocumentKind } from '../../entities/received-fiscal-document.entity';
 
 /**
  * The two services the DGII requires every electronic issuer to expose to its counterparties

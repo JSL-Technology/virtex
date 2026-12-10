@@ -41,6 +41,8 @@ export interface PosContext {
   currency: string;
   standardTaxRate: number;
   taxRequiresConfiguration: boolean;
+  /** Days after a sale within which a return still refunds the tax; null: always (absent: older server). */
+  creditNoteTaxRefundWindowDays?: number | null;
 }
 
 export interface MyBranches {
@@ -68,6 +70,10 @@ export interface PosShift {
   cashSalesTotal?: number;
   voidedTotal?: number;
   voidedCount?: number;
+  /** Returns refunded on this shift, and the part that left the drawer in cash. */
+  refundsTotal?: number;
+  refundsCount?: number;
+  cashRefundsTotal?: number;
   expectedBalance?: number | null;
   closingBalance?: number | null;
   closingVariance?: number | null;
@@ -155,6 +161,48 @@ export interface FiscalStamp {
   contingencyLegend: string | null;
 }
 
+/** A line coming back, as the server priced it from the sale. */
+export interface PosSaleReturnLine {
+  lineIndex: number;
+  productId: string;
+  productName: string;
+  price: number;
+  quantity: number;
+  taxRate: number;
+  lineSubtotal: number;
+  lineTax: number;
+}
+
+/**
+ * A return of a till sale and its credit note (DO: E34, or B04 on paper). `late`: rung more than
+ * 30 days after the sale, so only the price goes back, without ITBIS (Reglamento 293-11, art. 28).
+ */
+export interface PosSaleReturn {
+  id: string;
+  posSaleId: string;
+  shiftId: string;
+  terminalId: string;
+  items: PosSaleReturnLine[];
+  subtotal: number;
+  tax: number;
+  total: number;
+  refundMethod: TenderMethod;
+  fullReturn: boolean;
+  late: boolean;
+  reason: string;
+  fiscalNumber: string | null;
+  fiscalDocumentType: string | null;
+  fiscalStamp?: FiscalStamp | null;
+  createdAt: string;
+}
+
+export interface ReturnSalePayload {
+  terminalId: string;
+  lines: Array<{ lineIndex: number; quantity: number }>;
+  refundMethod: TenderMethod;
+  reason: string;
+}
+
 /** The X report of an open shift, the Z report of a closed one. */
 export interface ShiftReport {
   shift: PosShift;
@@ -167,6 +215,10 @@ export interface ShiftReport {
   averageTicket: number;
   voidedCount: number;
   voidedTotal: number;
+  /** Returns refunded on the shift (absent from an older server). */
+  refundsCount?: number;
+  refundsTotal?: number;
+  cashRefunds?: number;
   expectedCash: number;
   topProducts: Array<{
     productId: string;
@@ -254,6 +306,37 @@ export class PosApiService {
     return this.http.get<PosSale[]>(`${this.api}/sales`, {
       params: new HttpParams().set('shiftId', shiftId),
     });
+  }
+
+  /**
+   * A sale of any shift, found by the comprobante printed on its ticket (B02…, E32…): how a
+   * return of an earlier day's sale is found. Empty when no sale carries it.
+   */
+  findSaleByFiscalNumber(fiscalNumber: string): Observable<PosSale[]> {
+    return this.http.get<PosSale[]>(`${this.api}/sales`, {
+      params: new HttpParams().set('fiscalNumber', fiscalNumber),
+    });
+  }
+
+  /** A sale's returns so far, each with its credit note's verification, oldest first. */
+  saleReturns(saleId: string): Observable<PosSaleReturn[]> {
+    return this.http.get<PosSaleReturn[]>(`${this.api}/sales/${encodeURIComponent(saleId)}/returns`);
+  }
+
+  /**
+   * Supervisor only (`pos:manage_shifts`): goods back, money back from this till's open shift, and
+   * the credit note that cites the sale. The amounts are the server's; the till says what came back.
+   */
+  returnSale(
+    saleId: string,
+    payload: ReturnSalePayload,
+    idempotencyKey: string,
+  ): Observable<PosSaleReturn> {
+    return this.http.post<PosSaleReturn>(
+      `${this.api}/sales/${encodeURIComponent(saleId)}/returns`,
+      payload,
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
   }
 
   /** Supervisor only (`pos:manage_shifts`), on an open shift, with a reason. */
