@@ -1017,6 +1017,86 @@
     "en": "Reactivate",
     "pt": "Reativar"
   },
+  "settings.fiscal.receptor.approval_url": {
+    "es": "Aprobación comercial",
+    "en": "Commercial approval",
+    "pt": "Aprovação comercial"
+  },
+  "settings.fiscal.receptor.authentication_url": {
+    "es": "Autenticación (opcional)",
+    "en": "Authentication (optional)",
+    "pt": "Autenticação (opcional)"
+  },
+  "settings.fiscal.receptor.base_url": {
+    "es": "Dirección base (hasta /fe)",
+    "en": "Base address (up to /fe)",
+    "pt": "Endereço base (até /fe)"
+  },
+  "settings.fiscal.receptor.copied": {
+    "es": "Dirección copiada",
+    "en": "Address copied",
+    "pt": "Endereço copiado"
+  },
+  "settings.fiscal.receptor.copy": {
+    "es": "Copiar",
+    "en": "Copy",
+    "pt": "Copiar"
+  },
+  "settings.fiscal.receptor.copy_failed": {
+    "es": "No se pudo copiar la dirección",
+    "en": "The address could not be copied",
+    "pt": "Não foi possível copiar o endereço"
+  },
+  "settings.fiscal.receptor.description": {
+    "es": "Direcciones a las que sus proveedores envían sus comprobantes electrónicos y sus clientes la aprobación comercial. Regístrelas ante la administración tributaria.",
+    "en": "Addresses your suppliers send their electronic documents to and your customers their commercial approval. Register them with the tax administration.",
+    "pt": "Endereços para os quais seus fornecedores enviam os comprovantes eletrônicos e seus clientes a aprovação comercial. Registre-os perante a administração tributária."
+  },
+  "settings.fiscal.receptor.no_address": {
+    "es": "No hay dirección pública: falta la identificación fiscal de la empresa o la URL pública del servidor.",
+    "en": "No public address: the company's tax identifier or the server's public URL is missing.",
+    "pt": "Não há endereço público: falta a identificação fiscal da empresa ou a URL pública do servidor."
+  },
+  "settings.fiscal.receptor.not_ready": {
+    "es": "Requiere certificado vigente e identificación fiscal",
+    "en": "Needs a certificate in force and a tax identifier",
+    "pt": "Requer certificado vigente e identificação fiscal"
+  },
+  "settings.fiscal.receptor.ready": {
+    "es": "Activo",
+    "en": "Active",
+    "pt": "Ativo"
+  },
+  "settings.fiscal.receptor.reception_url": {
+    "es": "Recepción",
+    "en": "Reception",
+    "pt": "Recepção"
+  },
+  "settings.fiscal.receptor.require_authentication": {
+    "es": "Exigir autenticación a quienes envían documentos",
+    "en": "Require senders to authenticate",
+    "pt": "Exigir autenticação de quem envia documentos"
+  },
+  "settings.fiscal.receptor.require_authentication_hint": {
+    "es": "Actívela solo si declaró el servicio de autenticación ante la administración tributaria: sin token, los documentos enviados serán rechazados.",
+    "en": "Turn it on only if you declared the authentication service to the tax administration: without a token, documents sent to you will be refused.",
+    "pt": "Ative somente se declarou o serviço de autenticação perante a administração tributária: sem token, os documentos enviados serão recusados."
+  },
+  "settings.fiscal.receptor.save_failed": {
+    "es": "No se pudo guardar la configuración del receptor",
+    "en": "The receptor settings could not be saved",
+    "pt": "Não foi possível salvar a configuração do receptor"
+  },
+  "settings.fiscal.receptor.saved": {
+    "es": "Configuración del receptor guardada",
+    "en": "Receptor settings saved",
+    "pt": "Configuração do receptor salva"
+  },
+  "settings.fiscal.receptor.title": {
+    "es": "Servicios de receptor electrónico",
+    "en": "Electronic receptor services",
+    "pt": "Serviços de receptor eletrônico"
+  },
   "settings.fiscal.registering": {
     "es": "Registrando…",
     "en": "Registering…",

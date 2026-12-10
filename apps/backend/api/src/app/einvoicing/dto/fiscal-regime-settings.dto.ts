@@ -92,6 +92,15 @@ export class UpsertFiscalRegimeSettingsDto {
   @MaxLength(64, { message: 'validation.constraints.max_length|{"max":64}' })
   @IsOptional()
   originCity?: string;
+
+  /**
+   * The company's electronic receptor requires its counterparties to authenticate first (a token
+   * from its authentication service). Only where the market's receptor offers one, and only once
+   * declared to the authority.
+   */
+  @IsBoolean()
+  @IsOptional()
+  inboundAuthentication?: boolean;
 }
 
 /**

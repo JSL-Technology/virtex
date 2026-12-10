@@ -109,6 +109,21 @@ export interface FiscalRegimeSettings {
   activityCode?: string | null;
   originComuna?: string | null;
   originCity?: string | null;
+  /** The company's electronic receptor requires counterparties to authenticate first. */
+  inboundAuthentication?: boolean;
+}
+
+/**
+ * The services the company exposes to its counterparties as an electronic receptor, and the
+ * addresses it registers with its authority. `ready` is whether they answer today.
+ */
+export interface ReceptorServices {
+  ready: boolean;
+  inboundAuthentication: boolean;
+  baseUrl: string | null;
+  authenticationUrl: string | null;
+  receptionUrl: string | null;
+  commercialApprovalUrl: string | null;
 }
 
 /**
@@ -226,6 +241,11 @@ export class FiscalSettingsService {
 
   saveRegimeSettings(input: Partial<FiscalRegimeSettings>): Observable<FiscalRegimeSettings> {
     return this.http.put<FiscalRegimeSettings>(`${this.einvoicing}/settings`, input);
+  }
+
+  /** The company's electronic receptor, where its market has one; `null` elsewhere. */
+  receptorServices(): Observable<ReceptorServices | null> {
+    return this.http.get<ReceptorServices | null>(`${environment.apiUrl}/einvoicing/received/services`);
   }
 
   ranges(): Observable<FiscalRange[]> {

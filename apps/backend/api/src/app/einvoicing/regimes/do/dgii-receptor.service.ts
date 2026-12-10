@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Not, Repository } from 'typeorm';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
@@ -8,12 +9,14 @@ import {
   ReceivedFiscalDocumentStatus,
 } from '../../entities/received-fiscal-document.entity';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
+import { FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { withTenant } from '../../../shared/tenancy/tenant-job';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { BadRequestError, NotFoundError } from '../../../i18n/localized.exception';
 import { EcfSignerService } from './ecf-signer.service';
+import { DgiiReceptorAuthService } from './dgii-receptor-auth.service';
 import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { ecfSchemaName, isEcfType } from './dgii-xsd';
@@ -28,6 +31,17 @@ export const enum NotReceivedMotive {
   SIGNATURE = 2,
   DUPLICATE = 3,
   BUYER_MISMATCH = 4,
+}
+
+/** What the settings screen shows a Dominican company about its own receptor. */
+export interface ReceptorServices {
+  ready: boolean;
+  inboundAuthentication: boolean;
+  /** Up to `/fe`, exclusive: what the DGII's portal asks for. Null without an RNC or a public URL. */
+  baseUrl: string | null;
+  authenticationUrl: string | null;
+  receptionUrl: string | null;
+  commercialApprovalUrl: string | null;
 }
 
 interface Receptor {
@@ -58,8 +72,9 @@ interface Receptor {
  *
  * ## What it does not do
  *
- * - The optional authentication service (`/fe/autenticacion`) is not offered: the DGII makes it
- *   optional, and integrity rests on the signature checked above.
+ * - Authentication (`/fe/autenticacion`) is offered (`DgiiReceptorAuthService`) and enforced only
+ *   for a company that declared it (`inbound_authentication`): the DGII makes it optional, and a
+ *   requirement the counterparties were never told about would refuse every document they send.
  * - A received e-CF is kept as evidence and listed; turning it into a supplier bill is still the
  *   accounts-payable capture's job.
  */
@@ -74,21 +89,27 @@ export class DgiiReceptorService {
     private readonly certificates: Repository<SigningCertificate>,
     @InjectRepository(Invoice)
     private readonly invoices: Repository<Invoice>,
+    @InjectRepository(FiscalRegimeSettings)
+    private readonly settings: Repository<FiscalRegimeSettings>,
+    private readonly authentication: DgiiReceptorAuthService,
     private readonly vault: CertificateVaultService,
     private readonly signer: EcfSignerService,
     private readonly builder: DgiiEventXmlBuilder,
     private readonly schema: DgiiSchemaValidatorService,
     private readonly dataSource: DataSource,
+    private readonly config: ConfigService,
   ) {}
 
   /** «Recepción»: keep the e-CF and answer with the signed ARECF. */
-  async receiveEcf(rnc: string, xml: string): Promise<string> {
+  async receiveEcf(rnc: string, xml: string, authorization?: string): Promise<string> {
+    const receptor = await this.receptor(rnc);
+    await this.assertAuthenticated(receptor, authorization);
+
     const issuer = digitsOf(tagOf(xml, 'RNCEmisor'));
     const eNcf = tagOf(xml, 'eNCF') ?? '';
     // Without these an acuse de recibo cannot even say what it answers.
     if (!RNC.test(issuer) || !ENCF.test(eNcf)) throw new BadRequestError('einvoicing.do.received_document_unreadable');
 
-    const receptor = await this.receptor(rnc);
     return withTenant(this.dataSource, receptor.organizationId, async () => {
       const tipo = tagOf(xml, 'TipoeCF') ?? '';
       const buyer = digitsOf(tagOf(xml, 'RNCComprador'));
@@ -136,8 +157,9 @@ export class DgiiReceptorService {
    * «Aprobación comercial»: a customer's verdict on an e-CF this company issued. Answered with
    * success or refusal only, as the DGII's service description defines it.
    */
-  async receiveCommercialApproval(rnc: string, xml: string): Promise<void> {
+  async receiveCommercialApproval(rnc: string, xml: string, authorization?: string): Promise<void> {
     const receptor = await this.receptor(rnc);
+    await this.assertAuthenticated(receptor, authorization);
     const issuer = digitsOf(tagOf(xml, 'RNCEmisor'));
     const buyer = digitsOf(tagOf(xml, 'RNCComprador'));
     const eNcf = tagOf(xml, 'eNCF') ?? '';
@@ -180,6 +202,42 @@ export class DgiiReceptorService {
     });
   }
 
+  /**
+   * The addresses the company registers with its authority as an electronic receptor, and whether
+   * it declared authentication. `null` for a company outside this market. `ready` says whether the
+   * services answer today: they need the company's RNC and an active certificate to sign with.
+   */
+  async services(organizationId: string): Promise<ReceptorServices | null> {
+    const [organization]: Array<{ country: string | null; tax_id: string | null }> = await this.dataSource.query(
+      `SELECT country, tax_id FROM organizations WHERE id = $1`,
+      [organizationId],
+    );
+    if ((organization?.country ?? '').toUpperCase() !== COUNTRY) return null;
+    const rnc = digitsOf(organization?.tax_id ?? null);
+    let ready = false;
+    if (RNC.test(rnc)) {
+      ready = await this.receptor(rnc).then(
+        (found) => found.organizationId === organizationId,
+        () => false,
+      );
+    }
+    const settings = await this.settings.findOne({
+      where: { organizationId, countryCode: COUNTRY },
+      select: { id: true, inboundAuthentication: true },
+    });
+    const publicUrl = (this.config.get<string>('API_PUBLIC_URL') ?? '').replace(/\/+$/, '');
+    const prefix = (this.config.get<string>('API_PREFIX') ?? 'api/v1').replace(/^\/+|\/+$/g, '');
+    const base = RNC.test(rnc) && publicUrl ? `${publicUrl}/${prefix}/einvoicing/do/receptor/${rnc}` : null;
+    return {
+      ready,
+      inboundAuthentication: settings?.inboundAuthentication ?? false,
+      baseUrl: base,
+      authenticationUrl: base && `${base}/fe/autenticacion`,
+      receptionUrl: base && `${base}/fe/recepcion/api/ecf`,
+      commercialApprovalUrl: base && `${base}/fe/aprobacioncomercial/api/ecf`,
+    };
+  }
+
   /** What the company received, newest first. */
   list(organizationId: string, kind?: ReceivedFiscalDocumentKind): Promise<ReceivedFiscalDocument[]> {
     return this.received.find({
@@ -189,7 +247,34 @@ export class DgiiReceptorService {
     });
   }
 
+  /**
+   * `GET semilla`, for a company that can act as a receptor. Answered whether or not the company
+   * declared authentication: a counterparty that authenticates anyway loses nothing.
+   */
+  async authenticationSeed(rnc: string): Promise<string> {
+    await this.receptor(rnc);
+    return this.authentication.seed(rnc);
+  }
+
+  /** `POST validacioncertificado`. */
+  async authenticate(rnc: string, signedSeed: string) {
+    await this.receptor(rnc);
+    return this.authentication.exchange(rnc, signedSeed);
+  }
+
   // ── internals ────────────────────────────────────────────────────────────────
+
+  /** The bearer token, when the company declared authentication; nothing otherwise. */
+  private async assertAuthenticated(receptor: Receptor, authorization: string | undefined): Promise<void> {
+    const declared = await withTenant(this.dataSource, receptor.organizationId, () =>
+      this.settings.findOne({
+        where: { organizationId: receptor.organizationId, countryCode: COUNTRY },
+        select: { id: true, inboundAuthentication: true },
+      }),
+    );
+    if (declared?.inboundAuthentication) await this.authentication.assertAuthorized(receptor.rnc, authorization);
+  }
+
 
   /**
    * The company this RNC names, if it can act as a receptor: a Dominican company with an active,

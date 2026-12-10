@@ -20,6 +20,7 @@ import { SigningCertificateService } from './services/signing-certificate.servic
 import { DgiiEventXmlBuilder } from './regimes/do/dgii-event-xml.builder';
 import { DgiiDocumentEventsService } from './regimes/do/dgii-document-events.service';
 import { DgiiReceptorService } from './regimes/do/dgii-receptor.service';
+import { DgiiReceptorAuthService } from './regimes/do/dgii-receptor-auth.service';
 import { DgiiReceptorController, ReceivedFiscalDocumentsController } from './regimes/do/dgii-receptor.controller';
 import { ReceivedFiscalDocument } from './entities/received-fiscal-document.entity';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
@@ -95,6 +96,7 @@ import { FiscalContingencyController } from './fiscal-contingency.controller';
     DgiiEventXmlBuilder,
     DgiiDocumentEventsService,
     DgiiReceptorService,
+    DgiiReceptorAuthService,
     FiscalDocumentEventsService,
     // The regime backbone. `XmlSignatureService` and `RegimeTransportService` were written,
     // tested and left unregistered, which is why every market but the Dominican Republic still

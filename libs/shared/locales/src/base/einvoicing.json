@@ -519,10 +519,50 @@
     "en": "the received document is not a readable XML with RNCEmisor and e-NCF",
     "pt": "o documento recebido não é um XML legível com RNCEmisor e e-NCF"
   },
+  "einvoicing.do.receptor_auth_certificate_untrusted": {
+    "es": "el certificado que firma la semilla no está vigente o no lo emitió una entidad autorizada por la DGII",
+    "en": "the certificate signing the seed is not in force or was not issued by an authority the DGII accepts",
+    "pt": "o certificado que assina a semente não está vigente ou não foi emitido por uma entidade autorizada pela DGII"
+  },
+  "einvoicing.do.receptor_auth_seed_expired": {
+    "es": "la semilla expiró; solicite una nueva",
+    "en": "the seed has expired; request a new one",
+    "pt": "a semente expirou; solicite uma nova"
+  },
+  "einvoicing.do.receptor_auth_seed_unknown": {
+    "es": "la semilla no fue emitida por este receptor",
+    "en": "the seed was not issued by this receptor",
+    "pt": "a semente não foi emitida por este receptor"
+  },
+  "einvoicing.do.receptor_auth_seed_used": {
+    "es": "la semilla ya fue utilizada; solicite una nueva",
+    "en": "the seed has already been used; request a new one",
+    "pt": "a semente já foi utilizada; solicite uma nova"
+  },
+  "einvoicing.do.receptor_auth_signature_invalid": {
+    "es": "la firma digital de la semilla no es válida o no cubre todo el documento",
+    "en": "the seed's digital signature is invalid or does not cover the whole document",
+    "pt": "a assinatura digital da semente não é válida ou não cobre todo o documento"
+  },
   "einvoicing.do.receptor_not_found": {
     "es": "no hay un receptor electrónico activo con ese RNC",
     "en": "there is no active electronic receptor with that RNC",
     "pt": "não há um receptor eletrônico ativo com esse RNC"
+  },
+  "einvoicing.do.receptor_seed_unreadable": {
+    "es": "el archivo no es una semilla (SemillaModel) con un único valor",
+    "en": "the file is not a seed (SemillaModel) with a single value",
+    "pt": "o arquivo não é uma semente (SemillaModel) com um único valor"
+  },
+  "einvoicing.do.receptor_token_invalid": {
+    "es": "el token no es válido para este receptor o ya expiró",
+    "en": "the token is not valid for this receptor or has expired",
+    "pt": "o token não é válido para este receptor ou já expirou"
+  },
+  "einvoicing.do.receptor_token_required": {
+    "es": "este receptor exige autenticación: obtenga un token en /fe/autenticacion y envíelo como «Authorization: Bearer»",
+    "en": "this receptor requires authentication: obtain a token from /fe/autenticacion and send it as «Authorization: Bearer»",
+    "pt": "este receptor exige autenticação: obtenha um token em /fe/autenticacion e envie-o como «Authorization: Bearer»"
   },
   "einvoicing.do.reference_on_invoice_must_be_replacement": {
     "es": "solo una nota de crédito o débito modifica otro comprobante; en cualquier otro e-CF la referencia solo puede ser el reemplazo de un NCF emitido en contingencia (código 4)",

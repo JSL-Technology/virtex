@@ -15,6 +15,9 @@
   <!-- ── 3. Signing certificate (electronic only) ───────────────────────────────── -->
   <vx-signing-certificate-card [context]="invoicing()" [readonly]="!canEdit()" (changed)="refreshInvoicingState()" />
 
+  <!-- ── 3b. The company as an electronic receptor (only where its market has one) ── -->
+  <vx-receptor-services-card [readonly]="!canEdit()" />
+
   <!-- ── 4. What the product covers in this market ─────────────────────────────── -->
   @if (coverage(); as market) {
     <section class="card" aria-labelledby="coverage-title">

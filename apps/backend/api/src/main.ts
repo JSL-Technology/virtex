@@ -22,6 +22,7 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
+import { caseInsensitiveRoutePaths } from './app/shared/http/case-insensitive-paths';
 
 /**
  * Mirrors Fastify's own (internal, unexported) `TrustProxyFunction` shape structurally, since
@@ -124,6 +125,8 @@ async function bootstrap() {
       trustProxy: parseTrustProxy(process.env['TRUST_PROXY']),
       // One id per request across replicas, taken from the caller only when it is an id (OBS-01).
       requestIdHeader: false,
+      // The electronic receptor's standard paths are matched without regard to case (DGII).
+      rewriteUrl: (req: { url?: string }) => caseInsensitiveRoutePaths(req.url ?? '/'),
       genReqId: (req: { headers: Record<string, string | string[] | undefined> }) => requestIdFrom(req.headers),
     }),
     {

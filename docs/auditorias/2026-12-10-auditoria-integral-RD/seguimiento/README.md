@@ -8,7 +8,7 @@ Rama: `claude/software-audit-dominican-republic-usb7d0`. Estado de cada hallazgo
 | CI en rojo | **Corregido en código; resultado remoto sin confirmar** | `48301121` | Timestamp de migración duplicado (impedía `migration:run` y causaba todos los fallos «relation does not exist»), decorador `@InModule`, import mal escrito, tokens de diseño, justificaciones de rutas, advisories (`unzipper`, `tar`, `css-what`) y una supresión de CodeQL sin uso. Localmente: migraciones desde cero, `verify:rls`, `verify:boot`, `verify:upgrade-path` en verde. No se vio una ejecución de Actions sobre esta rama. |
 | C-05 ANECF | **Resuelto** | `b65b9df0` | Estructura `ANECF` del XSD (encabezado con total, detalle por tipo con rangos). ACECF y ANECF se validan contra el XSD antes de firmar; `verify:ecf` los firma y valida. |
 | C-03 RFCE | **Resuelto** | `3823547f` | E32 por debajo de RD$250 000: resumen RFCE al host `fc.dgii.gov.do` (`recepcionfc`), consulta `consultarfce`, QR `ConsultaTimbreFC` de 4 parámetros. Rutas oficiales de la *Descripción Técnica* para los tres ambientes. El E32 completo se conserva para el envío posterior que exige la norma. |
-| C-04 Receptor | **Resuelto** (autenticación opcional no implementada) | `1e7a83d9` | `POST …/fe/recepcion/api/ecf` devuelve ARECF firmado (motivos 1–4: esquema, firma, duplicado, RNC comprador); `POST …/fe/aprobacioncomercial/api/ecf` recibe ACECF. Tabla `received_fiscal_documents` con RLS. Consulta `GET einvoicing/received`. |
+| C-04 Receptor | **Resuelto**, autenticación opcional incluida | `1e7a83d9` | `POST …/fe/recepcion/api/ecf` devuelve ARECF firmado (motivos 1–4: esquema, firma, duplicado, RNC comprador); `POST …/fe/aprobacioncomercial/api/ecf` recibe ACECF. Tabla `received_fiscal_documents` con RLS. Consulta `GET einvoicing/received`. |
 | C-07 Ley 30-26 / NG 02-2026 | **Resuelto** (citas a confirmar con Gaceta Oficial) | `e1e01cec`, `847f8402` | Retención de ISR a personas físicas por servicios: 10 % hasta 30-jun-2026, 15 % desde 1-jul-2026. Retención de ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07: 30 % / 100 %), con la excepción de la NG 02-2026 cuando el proveedor factura con e-CF. |
 | C-08 Salario mínimo cotizable | **Falso positivo de la auditoría** | — | La migración `1789390000000` ya tenía RD$23 223 desde 1-feb-2026. Errata en `INFORME.md`. |
 | C-06 e-CF en el POS | **Resuelto** (sin modo fuera de línea ni E31 desde la caja) | `eef589b4`, `88155ecb`, `685560d9` | La caja emite E32 cuando hay rango e-NCF vigente (B02 solo sin él), comprueba certificado y transmisión antes de gastar el número, y deja el envío en el outbox con la venta. El ticket imprime título por tipo, e-NCF, QR (≥ 22 mm), código de seguridad y la «Fecha de Firma Digital» tal como se firmó (*Informe Técnico* §18.2.3). **Devoluciones**: total o parcial, de cualquier turno (búsqueda por e-NCF/NCF), con nota de crédito E34 (o B04 en papel) que cita el comprobante, reembolso desde la gaveta del turno abierto, reingreso al inventario al costo del kárdex, asientos propios, 607 y comprobante impreso con firma del cliente. |
@@ -30,6 +30,28 @@ Rama: `claude/software-audit-dominican-republic-usb7d0`. Estado de cada hallazgo
   (`IndicadorFacturacion` 4) junto con `IndicadorNotaCredito` 1: la norma dice qué se devuelve, no
   cómo se codifica la línea.
 
+## C-04: autenticación del receptor (servicio opcional)
+
+Implementada según la *Descripción Técnica Emisores Electrónicos* (en `docs/fiscal/do-republica-dominicana/01-tecnica/`):
+
+- `GET …/fe/autenticacion/api/semilla` devuelve un `SemillaModel` (`valor`, `fecha`). La semilla no se almacena: lleva
+  32 bytes aleatorios, su instante de emisión y un HMAC ligado al RNC del receptor; vive 5 minutos y se canjea una
+  sola vez (reserva atómica en Redis, válida entre réplicas).
+- `POST …/fe/autenticacion/api/validacioncertificado` (multipart `xml`) exige una firma XMLDSig válida sobre todo el
+  documento y un certificado vigente que encadene a las CA autorizadas configuradas para DO
+  (`SIGNING_TRUSTED_CA_BUNDLE_DO`, el mismo almacén con el que se valida el certificado propio). Responde
+  `{token, expira, expedido}` en JSON, o `RespuestaAutenticacion` en XML si `Accept` lo pide; fechas
+  `yyyy-MM-ddTHH:mm:ssZ`. El token es un JWT HS256 de 1 hora, con clave derivada por HKDF y audiencia el RNC del receptor.
+- Recepción y aprobación comercial exigen `Authorization: Bearer` solo si la empresa **declaró** la autenticación
+  (`fiscal_regime_settings.inbound_authentication`, desactivada por defecto). Un rechazo responde 401 con
+  `WWW-Authenticate` (RFC 6750).
+- Las rutas `/fe/…` se aceptan sin distinguir mayúsculas de minúsculas, como exige el estándar («No ser sensibles a
+  mayúsculas o minúsculas»).
+- Ajustes → Fiscal muestra las URLs que se registran en el portal de la DGII y el interruptor de la declaración.
+
+Pruebas: `dgii-receptor-auth.service.spec.ts`, `dgii-receptor.http.spec.ts` (Fastify real),
+`dgii-receptor.integration.spec.ts` (PostgreSQL, XSD y certificados de prueba) y `receptor-services-card.component.spec.ts`.
+
 ## C-09: certificación
 
 Requiere el RNC del contribuyente, su certificado digital real, el portal de certificación de la DGII y el set de
@@ -38,7 +60,6 @@ humana; el código deja el producto listo para empezarlo, pero ninguna prueba lo
 
 ## Otros pendientes detectados
 
-- Autenticación opcional del receptor (`/fe/autenticacion/api/semilla` y `validacioncertificado`).
 - Convertir un e-CF recibido aceptado en factura de proveedor (cuentas por pagar).
 - Confirmar en Gaceta Oficial las citas de la Ley 30-26 (art. 17, escala 2027) y del Decreto 293-11 (régimen ITBIS 100 %).
 - Ley 30-26, resto: la retención del 15 % a pagos al exterior por software, publicidad en línea y almacenamiento (art. 305-2) se introduce a mano en la factura; ISR 30 % transitorio, anticipos y depreciación acelerada no modelados.
