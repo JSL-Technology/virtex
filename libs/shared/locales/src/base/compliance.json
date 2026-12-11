@@ -4,6 +4,16 @@
     "en": "{{count}} account(s) have no SAT grouping code (for example {{example}}). The catalogue cannot be generated without it: assign it in the chart of accounts.",
     "pt": "{{count}} conta(s) não têm código agrupador do SAT (por exemplo {{example}}). O catálogo não pode ser gerado sem ele: atribua-o no plano de contas."
   },
+  "compliance.do.advance_amount_invalid": {
+    "es": "Escribe «{{option}}» como un monto en pesos, sin signo (por ejemplo 1,250,000.00).",
+    "en": "Write «{{option}}» as an amount in pesos, with no sign (for example 1,250,000.00).",
+    "pt": "Escreva «{{option}}» como um valor em pesos, sem sinal (por exemplo 1,250,000.00)."
+  },
+  "compliance.do.advance_size_required": {
+    "es": "Desde el período fiscal 2027 el anticipo depende del tamaño de la empresa: indica tu clasificación MIPYMES para el ejercicio {{year}}.",
+    "en": "From the 2027 fiscal period the advance depends on the company's size: state your MSME classification for the {{year}} fiscal year.",
+    "pt": "A partir do período fiscal 2027 a antecipação depende do porte da empresa: indique sua classificação MPME para o exercício {{year}}."
+  },
   "compliance.do.report_623_filer_invalid": {
     "es": "El 623 lleva el RNC o la cédula de tu empresa y «{{taxId}}» no es válido. Corrígelo en los datos de la empresa.",
     "en": "The 623 carries your company's RNC or cédula and «{{taxId}}» is not valid. Correct it in the company details.",

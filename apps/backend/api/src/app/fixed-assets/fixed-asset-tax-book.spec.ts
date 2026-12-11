@@ -227,7 +227,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
       });
       await expect(categories.create({ code: 'X', name: 'X', taxCategoryCode: 'DO-9' }, dominican.organizationId)).rejects.toMatchObject({
         messageKey: 'fixed_assets.tax_category_unknown',
-        params: { code: 'DO-9', authority: 'DGII', known: 'DO-1, DO-2, DO-3' },
+        params: { code: 'DO-9', authority: 'DGII', known: 'DO-1, DO-2, DO-3, DO-2-ACC, DO-3-ACC' },
       });
       await expect(
         categories.create({ code: 'Y', name: 'Y', depreciationMethod: DepreciationMethod.DECLINING_BALANCE }, dominican.organizationId),
@@ -242,6 +242,9 @@ describeWithDb('fixed-asset categories and the tax book', () => {
         ['DO-1', 'DECLINING_BALANCE', 0.05],
         ['DO-2', 'DECLINING_BALANCE', 0.25],
         ['DO-3', 'DECLINING_BALANCE', 0.15],
+        // Ley 30-26, art. 24: twice the rate, for the machinery the DGII lists.
+        ['DO-2-ACC', 'DECLINING_BALANCE', 0.5],
+        ['DO-3-ACC', 'DECLINING_BALANCE', 0.3],
       ]);
     });
 

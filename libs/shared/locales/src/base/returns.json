@@ -29,6 +29,11 @@
     "en": "623 · State withholdings",
     "pt": "623 · Retenções do Estado"
   },
+  "returns.do.anticipo_isr": {
+    "es": "Anticipo del ISR (borrador)",
+    "en": "Income tax advance (draft)",
+    "pt": "Antecipação do ISR (rascunho)"
+  },
   "returns.do.ir17": {
     "es": "IR-17 · Otras retenciones (borrador)",
     "en": "IR-17 · Other withholdings (draft)",
@@ -53,6 +58,81 @@
     "es": "Novedades TSS",
     "en": "Social-security events (TSS)",
     "pt": "Novidades TSS"
+  },
+  "returns.do.option.agropecuario": {
+    "es": "Sector agropecuario",
+    "en": "Agricultural sector",
+    "pt": "Setor agropecuário"
+  },
+  "returns.do.option.agropecuario.no": {
+    "es": "No",
+    "en": "No",
+    "pt": "Não"
+  },
+  "returns.do.option.agropecuario.si": {
+    "es": "Sí",
+    "en": "Yes",
+    "pt": "Sim"
+  },
+  "returns.do.option.cierre_fiscal": {
+    "es": "Mes de cierre fiscal",
+    "en": "Fiscal year-end month",
+    "pt": "Mês de encerramento fiscal"
+  },
+  "returns.do.option.cierre_fiscal.03": {
+    "es": "Marzo",
+    "en": "March",
+    "pt": "Março"
+  },
+  "returns.do.option.cierre_fiscal.06": {
+    "es": "Junio",
+    "en": "June",
+    "pt": "Junho"
+  },
+  "returns.do.option.cierre_fiscal.09": {
+    "es": "Septiembre",
+    "en": "September",
+    "pt": "Setembro"
+  },
+  "returns.do.option.cierre_fiscal.12": {
+    "es": "Diciembre",
+    "en": "December",
+    "pt": "Dezembro"
+  },
+  "returns.do.option.impuesto_liquidado_anterior": {
+    "es": "Impuesto liquidado en la declaración anterior (IR-2)",
+    "en": "Tax assessed in the previous return (IR-2)",
+    "pt": "Imposto apurado na declaração anterior (IR-2)"
+  },
+  "returns.do.option.ingresos_brutos_anterior": {
+    "es": "Ingresos brutos de la declaración anterior (IR-2)",
+    "en": "Gross income in the previous return (IR-2)",
+    "pt": "Receita bruta da declaração anterior (IR-2)"
+  },
+  "returns.do.option.tamano_empresa": {
+    "es": "Tamaño de la empresa (clasificación MIPYMES)",
+    "en": "Company size (MSME classification)",
+    "pt": "Porte da empresa (classificação MPME)"
+  },
+  "returns.do.option.tamano_empresa.grande": {
+    "es": "Gran empresa",
+    "en": "Large company",
+    "pt": "Grande empresa"
+  },
+  "returns.do.option.tamano_empresa.mediana": {
+    "es": "Mediana empresa",
+    "en": "Medium company",
+    "pt": "Média empresa"
+  },
+  "returns.do.option.tamano_empresa.micro": {
+    "es": "Microempresa",
+    "en": "Micro company",
+    "pt": "Microempresa"
+  },
+  "returns.do.option.tamano_empresa.pequena": {
+    "es": "Pequeña empresa",
+    "en": "Small company",
+    "pt": "Pequena empresa"
   },
   "returns.do.option.tipo_anulacion": {
     "es": "Tipo de anulación (para anulaciones sin código)",

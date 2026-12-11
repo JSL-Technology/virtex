@@ -154,6 +154,27 @@ de caja a tiempo y tardía).
 - El lector se prueba contra los e-CF que el propio constructor genera (válidos contra el XSD de la
   DGII); el listado y la sugerencia, contra el esquema migrado de PostgreSQL.
 
+## Ley 30-26: ISR de sociedades, anticipos y depreciación acelerada (resuelto)
+
+Leído del texto publicado de la ley (archivado en `09-normativa-complementaria/Ley30-26_texto-publicado.pdf`;
+copia no oficial, verificar contra la Gaceta Oficial):
+
+- **Tasa** (art. 15 → CT art. 297): 27 %; en los períodos 2026, 2027 y 2028, 30 % para quien presente
+  ingresos «a partir de» RD$1,000 millones. Función `corporateIncomeTaxRate`, con pruebas en los bordes.
+- **Anticipos** (art. 23 → CT art. 314, **en vigor desde el período fiscal 2027**): nuevo borrador
+  mensual «Anticipo del ISR». Pide los datos de la declaración anterior (ingresos brutos e impuesto
+  liquidado), el tamaño MIPYMES y el mes de cierre fiscal. Microempresas y sector agropecuario exentos;
+  pequeñas, 100 % del impuesto en los meses 6/9/12 (50/30/20 %); medianas y grandes, por tasa efectiva
+  (≤ 1,5 %: 1,5 % de los ingresos en doce cuotas; > 1,5 %: doceava parte del impuesto). Para 2026 aplica
+  el régimen anterior (regla de tasa efectiva para todos) y el borrador lo advierte. No calcula la base
+  de comisiones (párrafo I) ni la reducción a solicitud (párrafo VI).
+- **Depreciación acelerada** (art. 24 → CT art. 287 e) IX): categorías `DO-2-ACC` (50 %) y `DO-3-ACC`
+  (30 %), el doble de la tasa, para maquinaria industrial nueva de los capítulos 84 y 85, con vida útil
+  de 5 años o más y que no sean piezas. Se ofrecen pero no se crean solas en cada empresa: solo aplican a
+  los bienes que la DGII liste por norma general.
+- **IR-2**: no se genera. La renta neta gravable exige los ajustes fiscales que determina la empresa
+  y el formulario oficial no se pudo obtener; el producto da la tasa del ejercicio y los anticipos.
+
 ## C-09: certificación
 
 Requiere el RNC del contribuyente, su certificado digital real, el portal de certificación de la DGII y el set de
@@ -163,7 +184,6 @@ humana; el código deja el producto listo para empezarlo, pero ninguna prueba lo
 ## Otros pendientes detectados
 
 - Confirmar en Gaceta Oficial las citas de la Ley 30-26 (art. 17, escala 2027) y del Decreto 293-11 (régimen ITBIS 100 %).
-- Ley 30-26, resto: ISR 30 % transitorio de sociedades, anticipos y depreciación acelerada (ver secciones siguientes).
 - Confirmar que CI queda en verde en la próxima ejecución sobre `main` o un PR. Localmente, con el
   entorno del propio `ci.yml` sobre una base nueva, pasan todos los `verify:*` salvo dos que dependen
   del contenedor: `verify:security` (necesita `npm ci --prefix apps/desktop`) y la suite del sandbox

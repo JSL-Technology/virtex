@@ -164,6 +164,8 @@ describeWithDb('tenant bookkeeping provisioning', () => {
       ['DO-2', 'DECLINING_BALANCE', 0.25],
       ['DO-3', 'DECLINING_BALANCE', 0.15],
     ]);
+    // The accelerated categories of Ley 30-26 apply only to the machinery the DGII lists: offered, not seeded.
+    expect(seeded.map((row: { code: string }) => row.code)).not.toContain('DO-3-ACC');
     expect(seeded[1]).toMatchObject({
       taxCode: 'DO-2',
       name: expect.stringMatching(/^Categoría 2 — /),
