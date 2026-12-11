@@ -110,6 +110,19 @@ export interface MarketWithholdingRegime {
    * Dominican Norma General 02-2026 lifts the withholding of Norma General 02-05 in that case.
    */
   waivedForElectronicCompanyPayee?: { effectiveFrom: string; legalBasis: string };
+  /**
+   * A regime for a payment ABROAD, limited to what the payment is for, by a code of the market's
+   * `MarketWithholding.foreignConcepts`. A regime that names one applies only to a payee established
+   * outside the market, and only when the purchase states that concept; a regime that names none
+   * never applies to such a payee — a domestic table is not the rule for a payment abroad.
+   */
+  foreignConcept?: string;
+  /**
+   * Applies only to a payment whose base, in the market's currency, EXCEEDS this amount: the
+   * Dominican 30 % on payments abroad over RD$1,000 million (Ley 30-26, art. 20). More specific than
+   * the same regime without a threshold.
+   */
+  minimumBaseAmount?: number;
 }
 
 /** A kind of service a market's withholding distinguishes, offered for a document to state. */
@@ -136,6 +149,11 @@ export interface MarketWithholding {
   configurationNote?: string;
   /** The kinds of service its regimes are limited to (`MarketWithholdingRegime.serviceCategory`). */
   serviceCategories?: readonly WithholdingServiceCategory[];
+  /**
+   * What a payment abroad may be for, as the market's regimes for payments abroad distinguish it
+   * (`MarketWithholdingRegime.foreignConcept`). Absent: the product withholds nothing abroad.
+   */
+  foreignConcepts?: readonly WithholdingServiceCategory[];
 }
 
 export interface MarketTaxes {

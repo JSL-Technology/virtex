@@ -214,6 +214,7 @@ describe('bill capture, market by market', () => {
       'isrRetentionType',
       'withholdingServiceCategory',
       'foreignServiceDetail',
+      'foreignWithholdingConcept',
       'foreignPayeeKind',
       'foreignRelatedParty',
     ]);

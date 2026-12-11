@@ -56,6 +56,10 @@ export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
     serviceCategory?: string | null;
     /** The document is an electronic fiscal document (a Dominican e-CF). */
     electronic?: boolean;
+    /** What a payment abroad is for (`MarketWithholding.foreignConcepts`), if the payee is abroad. */
+    foreignConcept?: string | null;
+    /** The payment's base in the market's currency, for a regime with a threshold. */
+    baseAmount?: number;
   },
 ): R[] {
   if (!table || table.configurationRequired) return [];
@@ -67,6 +71,12 @@ export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
       (regime.payees === undefined || regime.payees.includes(context.payee)) &&
       (regime.scope === 'ANY' || regime.scope === context.scope) &&
       (regime.serviceCategory === undefined || regime.serviceCategory === (context.serviceCategory ?? null)) &&
+      // A payment abroad follows the regimes for payments abroad, and only those; a domestic payee
+      // never meets one of them.
+      (regime.foreignConcept === undefined
+        ? context.payee !== 'FOREIGN'
+        : context.payee === 'FOREIGN' && regime.foreignConcept === (context.foreignConcept ?? null)) &&
+      (regime.minimumBaseAmount === undefined || (context.baseAmount ?? 0) > regime.minimumBaseAmount) &&
       !waived(regime, context),
   );
 
@@ -75,7 +85,9 @@ export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
     if (ofKind.length <= 1) return ofKind[0];
     // The rule that names the kind of service is the specific one, then the one that names the
     // payee; the one that names neither is the fallback.
-    const specificity = (regime: R) => Number(regime.serviceCategory !== undefined) * 2 + Number(Boolean(regime.payees));
+    // A threshold the payment crossed is more specific still.
+    const specificity = (regime: R) =>
+      Number(regime.minimumBaseAmount !== undefined) * 4 + Number(regime.serviceCategory !== undefined) * 2 + Number(Boolean(regime.payees));
     return ofKind.sort((a, b) => specificity(b) - specificity(a))[0];
   };
 

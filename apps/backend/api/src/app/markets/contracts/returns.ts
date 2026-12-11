@@ -247,6 +247,12 @@ export interface ReturnPayslipRecord {
   contributoryBase: number;
   /** What each fund took, by the code this market's own engine gives the fund. */
   contributions: readonly { code: string; employeeAmount: number; employerAmount: number }[];
+  /** What the payslip paid before deductions; absent from a source that does not say. */
+  grossEarnings?: number;
+  /** The base its income tax was computed on. */
+  taxableBase?: number;
+  /** The income tax withheld on it. */
+  incomeTax?: number;
 }
 
 /** Something the social-security authority must be told about an employee in the period. */

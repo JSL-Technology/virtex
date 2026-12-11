@@ -29,6 +29,21 @@
     "en": "623 · State withholdings",
     "pt": "623 · Retenções do Estado"
   },
+  "returns.do.ir17": {
+    "es": "IR-17 · Otras retenciones (borrador)",
+    "en": "IR-17 · Other withholdings (draft)",
+    "pt": "IR-17 · Outras retenções (rascunho)"
+  },
+  "returns.do.ir3": {
+    "es": "IR-3 · Retenciones de asalariados (conciliación)",
+    "en": "IR-3 · Employee withholdings (reconciliation)",
+    "pt": "IR-3 · Retenções de assalariados (conciliação)"
+  },
+  "returns.do.ir3_income_tax_unknown": {
+    "es": "La nómina aprobada no informa el salario sujeto ni el ISR retenido de cada empleado: no hay con qué conciliar el IR-3.",
+    "en": "The approved payroll does not state each employee's taxable salary and income tax withheld: there is nothing to reconcile the IR-3 against.",
+    "pt": "A folha aprovada não informa o salário tributável nem o ISR retido de cada empregado: não há com o que conciliar o IR-3."
+  },
   "returns.do.it1": {
     "es": "IT-1 · Borrador de la declaración del ITBIS y Anexo A",
     "en": "IT-1 · ITBIS return and Annex A draft",

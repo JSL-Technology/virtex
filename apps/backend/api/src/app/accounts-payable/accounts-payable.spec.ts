@@ -816,6 +816,60 @@ describeWithDb('accounts payable', () => {
     });
   });
 
+  describe('income tax withheld on a payment abroad (Ley 30-26, arts. 20-22)', () => {
+    let abroadId: string;
+    beforeEach(async () => {
+      const supplier = await dataSource.getRepository(Supplier).save(
+        dataSource.getRepository(Supplier).create({
+          organizationId,
+          name: 'Cloud Services Inc.',
+          country: 'US',
+          taxId: 'US-98-7654321',
+          taxpayerType: TaxpayerType.FOREIGN,
+        }),
+      );
+      abroadId = supplier.id;
+    });
+
+    const subscription = (date: string, concept?: string) =>
+      payables.create(
+        {
+          vendorId: abroadId,
+          date,
+          dueDate: date,
+          lines: [{ product: 'Licencia anual', quantity: 1, unitPrice: 100_000, expenseAccountId: account['expense'] }],
+          taxAmount: 0,
+          servicesAmount: 100_000,
+          fiscalAttributes: { purchaseCategory: '02', ...(concept ? { foreignWithholdingConcept: concept } : {}) },
+        } as unknown as CreateVendorBillDto,
+        organizationId,
+      );
+
+    it('withholds 15 % on a software licence from 01-07-2026, by the concept the bill states', async () => {
+      const bill = await subscription('2026-10-05', 'DIGITAL');
+      expect(bill.withholdingRegimeCodes).toEqual(['DO-ISR-15-EXT-DIGITAL']);
+      expect(bill.incomeTaxWithheld).toBe(15_000);
+      expect(bill.taxWithheld).toBe(0);
+    });
+
+    it('withholds 27 % on the same licence before the law took effect', async () => {
+      const bill = await subscription('2026-06-15', 'DIGITAL');
+      expect(bill.incomeTaxWithheld).toBe(27_000);
+    });
+
+    it('withholds nothing until the bill says what the payment is for, and anew when it does', async () => {
+      const draft = await subscription('2026-10-06');
+      expect(draft.incomeTaxWithheld).toBe(0);
+      const stated = await payables.update(
+        draft.id,
+        { fiscalAttributes: { purchaseCategory: '02', foreignWithholdingConcept: 'GENERAL' } } as never,
+        organizationId,
+      );
+      expect(stated.incomeTaxWithheld).toBe(27_000);
+      expect(stated.withholdingRegimeCodes).toEqual(['DO-ISR-27-EXTERIOR']);
+    });
+  });
+
   describe('paying', () => {
     it('settles part of a bill and leaves the rest open', async () => {
       const bill = await payables.create(

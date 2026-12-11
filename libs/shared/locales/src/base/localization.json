@@ -9,6 +9,16 @@
     "en": "Suppliers abroad only. Classifies the payment in the DGII's 609.",
     "pt": "Somente para fornecedores do exterior. Classifica o pagamento no formato 609 da DGII."
   },
+  "localization.country_pack.do.purchase_attribute.foreign_withholding_concept": {
+    "es": "Concepto de la retención de ISR al exterior",
+    "en": "Concept of the income-tax withholding abroad",
+    "pt": "Conceito da retenção de ISR ao exterior"
+  },
+  "localization.country_pack.do.purchase_attribute.foreign_withholding_concept_help": {
+    "es": "Solo para proveedores del exterior. Determina la tasa: 27 % general, 15 % regalías y servicios digitales, 30 % sobre RD$1.000 millones.",
+    "en": "Suppliers abroad only. It sets the rate: 27 % in general, 15 % for royalties and digital services, 30 % above RD$1,000 million.",
+    "pt": "Só para fornecedores do exterior. Define a alíquota: 27 % geral, 15 % royalties e serviços digitais, 30 % acima de RD$1.000 milhões."
+  },
   "localization.country_pack.do.purchase_attribute.withholding_service_category": {
     "es": "Servicio sujeto a retención de ITBIS (NG 02-05)",
     "en": "Service subject to ITBIS withholding (NG 02-05)",
@@ -148,6 +158,41 @@
     "es": "Para determinar el impuesto en {{countryCode}} hace falta el estado o provincia de destino: en este mercado no existe una tasa nacional.",
     "en": "Determining tax in {{countryCode}} needs the destination state or province: this market has no national rate.",
     "pt": "Para determinar o imposto em {{countryCode}} é preciso o estado de destino: este mercado não tem alíquota nacional."
+  },
+  "localization.do.foreign_concept.digital": {
+    "es": "Licencias de software, publicidad en línea, uso o almacenamiento de datos (15 %)",
+    "en": "Software licences, online advertising, data use or storage (15 %)",
+    "pt": "Licenças de software, publicidade on-line, uso ou armazenamento de dados (15 %)"
+  },
+  "localization.do.foreign_concept.dividends": {
+    "es": "Dividendos (10 %)",
+    "en": "Dividends (10 %)",
+    "pt": "Dividendos (10 %)"
+  },
+  "localization.do.foreign_concept.freight": {
+    "es": "Fletes y transporte (27 % sobre el 10 %)",
+    "en": "Freight and transport (27 % on 10 %)",
+    "pt": "Fretes e transporte (27 % sobre 10 %)"
+  },
+  "localization.do.foreign_concept.general": {
+    "es": "Remesas y otros pagos sin tasa especial (27 %)",
+    "en": "Remittances and other payments without a special rate (27 %)",
+    "pt": "Remessas e outros pagamentos sem alíquota especial (27 %)"
+  },
+  "localization.do.foreign_concept.interest": {
+    "es": "Intereses (10 %)",
+    "en": "Interest (10 %)",
+    "pt": "Juros (10 %)"
+  },
+  "localization.do.foreign_concept.not_subject": {
+    "es": "No sujeto (renta no de fuente dominicana o convenio)",
+    "en": "Not subject (non-Dominican-source income or treaty)",
+    "pt": "Não sujeito (renda não de fonte dominicana ou convênio)"
+  },
+  "localization.do.foreign_concept.royalties": {
+    "es": "Regalías o derechos de propiedad intelectual (15 %)",
+    "en": "Royalties or intellectual-property rights (15 %)",
+    "pt": "Royalties ou direitos de propriedade intelectual (15 %)"
   },
   "localization.jurisdiction_does_not_exist": {
     "es": "La jurisdicción indicada no existe.",

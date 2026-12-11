@@ -6,6 +6,8 @@ import { foreign609 } from './foreign-609';
 import { novedades, suir } from './social-security';
 import { itbisIt1 } from './itbis-it1';
 import { stateWithholdings623 } from './state-withholdings-623';
+import { withholdingsIr17 } from './withholdings-ir17';
+import { payrollIr3 } from './payroll-ir3';
 
 /**
  * The DGII's «formatos de envío»: 606 (purchases), 607 (sales), 608 (annulled comprobantes) and
@@ -23,6 +25,10 @@ export const DO_FILINGS: readonly MarketReturnFiling[] = [
   foreign609,
   // The monthly ITBIS return and its Anexo A: a draft of the boxes, typed into the Oficina Virtual.
   itbisIt1,
+  // The income tax the company withheld in the month: from suppliers and payments abroad (a draft
+  // of the IR-17), and from its employees (a draft to reconcile the IR-3 the SUIR generates).
+  withholdingsIr17,
+  payrollIr3,
   // What the State withheld from the company as its supplier, once a fiscal year.
   stateWithholdings623,
   // What the Tesorería de la Seguridad Social is told about the month's payroll.
@@ -30,6 +36,6 @@ export const DO_FILINGS: readonly MarketReturnFiling[] = [
   suir,
 ];
 
-export { purchases606, sales607, consumerInvoices607, annulled608, foreign609, itbisIt1, stateWithholdings623, novedades, suir };
+export { purchases606, sales607, consumerInvoices607, annulled608, foreign609, itbisIt1, withholdingsIr17, payrollIr3, stateWithholdings623, novedades, suir };
 export { FORMAT_607_BOXES, CONSUMER_INVOICE_THRESHOLD, incomeTypeDigit } from './sales-607';
 export { annulmentCode } from './annulled-608';

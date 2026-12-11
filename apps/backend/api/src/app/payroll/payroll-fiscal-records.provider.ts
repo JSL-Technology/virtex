@@ -75,6 +75,9 @@ export class PayrollFiscalRecordsProvider implements PayrollFiscalRecordsSource,
         employeeAmount: Number(contribution.employeeAmount ?? 0),
         employerAmount: Number(contribution.employerAmount ?? 0),
       })),
+      grossEarnings: Number(slip.grossEarnings ?? 0),
+      taxableBase: Number(slip.taxableBase ?? 0),
+      incomeTax: Number(slip.incomeTax ?? 0),
     }));
   }
 

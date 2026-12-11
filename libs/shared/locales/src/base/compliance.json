@@ -14,6 +14,11 @@
     "en": "{{count}} State withholding(s) cannot be declared as they stand: {{documents}}. Format columns: 1 the entity's RNC (9 valid digits, not yours), 5 reference number (up to 19 characters), 6 reference type (transfer or cheque only), 7 bank.",
     "pt": "{{count}} retenção(ões) do Estado não podem ser declaradas como estão: {{documents}}. Colunas do formato: 1 RNC da entidade (9 dígitos válidos, diferente do seu), 5 número de referência (até 19 caracteres), 6 tipo de referência (só transferência ou cheque), 7 banco."
   },
+  "compliance.do.report_ir17_retention_type_missing": {
+    "es": "{{count}} factura(s) con retención de ISR no indican el tipo de retención (campo 17 del 606): {{documents}}. Indícalo en cada una para clasificarla en el IR-17.",
+    "en": "{{count}} bill(s) with an income tax withholding do not state the withholding type (field 17 of the 606): {{documents}}. Set it on each one to classify it in the IR-17.",
+    "pt": "{{count}} fatura(s) com retenção de ISR não indicam o tipo de retenção (campo 17 do 606): {{documents}}. Indique-o em cada uma para classificá-la no IR-17."
+  },
   "compliance.fiscal_report_kind_not_tracked": {
     "es": "El reporte «{{kind}}» no tiene seguimiento mensual de presentación. Disponibles: 606, 607, 608, 609, catalogo, balanza.",
     "en": "The «{{kind}}» report has no monthly filing tracking. Available: 606, 607, 608, 609, catalogo, balanza.",

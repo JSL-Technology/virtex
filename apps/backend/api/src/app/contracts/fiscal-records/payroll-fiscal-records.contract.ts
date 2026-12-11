@@ -41,6 +41,12 @@ export interface PayrollFiscalPayslip {
   /** The base the statutory contributions were computed on. */
   readonly contributoryBase: number;
   readonly contributions: readonly PayrollFiscalContribution[];
+  /** What the payslip paid before deductions. */
+  readonly grossEarnings: number;
+  /** The base the income tax was computed on: earnings net of the contributions that reduce it. */
+  readonly taxableBase: number;
+  /** The income tax withheld on the payslip. */
+  readonly incomeTax: number;
 }
 
 /** Something the authority must be told about an employee in the period. */

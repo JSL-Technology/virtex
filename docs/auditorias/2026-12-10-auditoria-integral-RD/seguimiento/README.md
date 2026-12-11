@@ -109,6 +109,33 @@ de caja a tiempo y tardía).
 - *Verificar con contabilidad*: el «Banco» que pide la herramienta se llena con el banco de la cuenta
   donde se depositó el cobro; el instructivo no dice de qué banco se trata.
 
+## Retención de ISR a pagos al exterior (resuelto)
+
+- La factura de proveedor del exterior lleva un **concepto de retención** (`foreignWithholdingConcept`):
+  general, regalías, software/publicidad en línea/datos, fletes, dividendos, intereses o «no sujeto».
+  Sin concepto no se retiene nada en automático (la retención al exterior depende del concepto y un
+  porcentaje genérico sería una suposición).
+- Regímenes por fecha (guía DGII «Retenciones ISR ITBIS», diciembre 2026, archivada en
+  `09-normativa-complementaria/`): 27 % general; **30 %** cuando el pago supera RD$1,000 millones entre
+  el 1-jul-2026 y el 31-dic-2028 (Ley 30-26, art. 20; IR-17 casilla 24); regalías y servicios digitales
+  27 % hasta el 30-jun-2026 y **15 %** desde el 1-jul-2026 (arts. 305-1 y 305-2); fletes 2.7 %
+  (27 % sobre el 10 %); dividendos e intereses 10 %.
+- El umbral se compara con la base **en moneda de la empresa** (tasa de cambio del día de la factura).
+  Al cambiar el concepto en un borrador, la retención se recalcula.
+
+## IR-17 e IR-3 (borradores)
+
+- **IR-17**: borrador mensual por concepto y tasa. Lee las retenciones de ISR a suplidores locales
+  pagadas en el período (misma regla que el 606 y el IT-1), clasificadas por el «tipo de retención en
+  ISR» del 606, y los pagos al exterior del 609 por su concepto. Señala cada retención cuya tasa no
+  coincide con la vigente en su fecha (Ley 30-26 desde el 1-jul-2026) y declara lo retenido. Rechaza
+  si una retención no tiene tipo. Solo numera las casillas confirmadas por la DGII (17, 18 y 24): el
+  formulario oficial no se pudo obtener (ver `_fuentes`). *Verificar con contador local* la casilla
+  de cada otro concepto. No calcula retribuciones complementarias ni recargos/intereses.
+- **IR-3**: la DGII lo genera desde la nómina cargada en el SUIR de la TSS; el producto entrega un
+  borrador de **conciliación** (totales y detalle por empleado: bruto, base gravada, ISR) desde la
+  nómina aprobada, con permiso `payroll:view`.
+
 ## C-09: certificación
 
 Requiere el RNC del contribuyente, su certificado digital real, el portal de certificación de la DGII y el set de
@@ -119,10 +146,9 @@ humana; el código deja el producto listo para empezarlo, pero ninguna prueba lo
 
 - Convertir un e-CF recibido aceptado en factura de proveedor (cuentas por pagar).
 - Confirmar en Gaceta Oficial las citas de la Ley 30-26 (art. 17, escala 2027) y del Decreto 293-11 (régimen ITBIS 100 %).
-- Ley 30-26, resto: la retención del 15 % a pagos al exterior por software, publicidad en línea y almacenamiento (art. 305-2) se introduce a mano en la factura; ISR 30 % transitorio, anticipos y depreciación acelerada no modelados.
+- Ley 30-26, resto: ISR 30 % transitorio de sociedades, anticipos y depreciación acelerada (ver secciones siguientes).
 - Confirmar que CI queda en verde en la próxima ejecución sobre `main` o un PR. Localmente, con el
   entorno del propio `ci.yml` sobre una base nueva, pasan todos los `verify:*` salvo dos que dependen
   del contenedor: `verify:security` (necesita `npm ci --prefix apps/desktop`) y la suite del sandbox
   de extensiones (`isolated-vm` no carga aquí). Ninguno de los dos toca código de esta rama.
-- IR-17 e IR-3: ver la sección correspondiente. Del IT-1 queda lo que se digita a mano (ver «IT-1: borrador» arriba).
-- Retención del 15 % / 27 % a pagos al exterior: se introduce a mano.
+- IR-17 e IR-3: borradores (ver arriba). Del IT-1 queda lo que se digita a mano (ver «IT-1: borrador» arriba).

@@ -288,6 +288,12 @@ export class AccountsPayableService {
           // issue an e-CF, which lifts the 02-05 withholding between companies (NG 02-2026).
           serviceCategory: fiscalAttributes['withholdingServiceCategory'] ?? null,
           electronicDocument: await this.isElectronicDocument(manager, organizationId, supplierFiscalNumber),
+          // A payment abroad is withheld by what it pays for, and the Dominican 30 % by its size in
+          // the market's currency (Ley 30-26, art. 20): the books' currency is the market's.
+          foreignConcept: fiscalAttributes['foreignWithholdingConcept'] ?? null,
+          baseAmountInMarketCurrency: (
+            await this.exchangeRates.convertAmount(subtotal, currencyCode, baseCurrency, dto.date, manager)
+          ).amount,
         },
       );
 
@@ -576,12 +582,13 @@ export class AccountsPayableService {
   private async reresolveWithholding(
     bill: VendorBill,
     organizationId: string,
-    before: { vendorId: string; document: string | null; category: string | null; date: string },
+    before: { vendorId: string; document: string | null; category: string | null; foreignConcept: string | null; date: string },
   ): Promise<void> {
     const changed =
       before.vendorId !== bill.vendorId ||
       before.document !== (bill.supplierFiscalNumber ?? null) ||
       before.category !== (bill.fiscalAttributes?.['withholdingServiceCategory'] ?? null) ||
+      before.foreignConcept !== (bill.fiscalAttributes?.['foreignWithholdingConcept'] ?? null) ||
       before.date !== toIsoDate(bill.date);
     if (!changed || bill.withholdingOverrideReason) return;
 
@@ -598,6 +605,8 @@ export class AccountsPayableService {
       documentDate: toIsoDate(bill.date),
       serviceCategory: bill.fiscalAttributes?.['withholdingServiceCategory'] ?? null,
       electronicDocument: await this.isElectronicDocument(manager, organizationId, bill.supplierFiscalNumber ?? null),
+      foreignConcept: bill.fiscalAttributes?.['foreignWithholdingConcept'] ?? null,
+      baseAmountInMarketCurrency: roundAmount((services + goods) * (Number(bill.exchangeRate) > 0 ? Number(bill.exchangeRate) : 1)),
     });
     const amounts = withheldAmounts(resolved, scope, {
       tax: Number(bill.taxAmount ?? 0),
@@ -758,6 +767,7 @@ export class AccountsPayableService {
       vendorId: bill.vendorId,
       document: bill.supplierFiscalNumber ?? null,
       category: bill.fiscalAttributes?.['withholdingServiceCategory'] ?? null,
+      foreignConcept: bill.fiscalAttributes?.['foreignWithholdingConcept'] ?? null,
       date: toIsoDate(bill.date),
     };
     const merged = this.vendorBillRepository.merge(bill, changes);

@@ -4,10 +4,10 @@ import { valueAddedTax } from '../kit/taxes';
 import { implemented } from '../kit/coverage';
 
 /**
- * The regimes below are the ones that arise on an ordinary sales invoice. Withholding on
- * dividends, on payments abroad, and the rates that apply to specific professions are not here:
- * they are not sales-invoice events, and inventing entries for them would put rates in front of a
- * user for transactions this document cannot represent.
+ * The regimes below are the ones that arise on an ordinary invoice or bill, and on a payment abroad
+ * (`FOREIGN_REGIMES`, by the concept the bill states). Withholding on dividends paid to residents
+ * and the rates of specific professions are not here: they are not invoice events, and inventing
+ * entries for them would put rates in front of a user for transactions a document cannot represent.
  *
  * ## 2026 changes (audit 2026-12-10, C-07)
  *
@@ -54,11 +54,150 @@ const NG_02_05_SERVICES = [
 
 const BETWEEN_COMPANIES = ['COMPANY', 'WITHHOLDING_AGENT'] as const;
 
+/**
+ * What a payment abroad is for, as the income-tax withholding on it distinguishes (Código
+ * Tributario arts. 305, 305-1, 305-2, 306 and 308). Stated on the bill (purchase attribute
+ * `foreignWithholdingConcept`); without it nothing is withheld abroad automatically.
+ */
+const FOREIGN_CONCEPTS = [
+  { code: 'GENERAL', label: 'Remesas y otros pagos al exterior sin tasa especial', labelKey: 'localization.do.foreign_concept.general' },
+  { code: 'ROYALTIES', label: 'Regalías o derechos de propiedad intelectual (art. 305-1)', labelKey: 'localization.do.foreign_concept.royalties' },
+  { code: 'DIGITAL', label: 'Licencias de software, publicidad en línea, uso o almacenamiento de datos (art. 305-2)', labelKey: 'localization.do.foreign_concept.digital' },
+  { code: 'FREIGHT', label: 'Fletes y transporte (27 % sobre el 10 % del valor)', labelKey: 'localization.do.foreign_concept.freight' },
+  { code: 'DIVIDENDS', label: 'Dividendos (art. 308)', labelKey: 'localization.do.foreign_concept.dividends' },
+  { code: 'INTEREST', label: 'Intereses (art. 306)', labelKey: 'localization.do.foreign_concept.interest' },
+  { code: 'NOT_SUBJECT', label: 'No sujeto (renta no de fuente dominicana o convenio)', labelKey: 'localization.do.foreign_concept.not_subject' },
+] as const;
+
+/** Who withholds on a payment abroad: anyone who pays it from a business (Código Tributario, art. 305). */
+const FOREIGN_PAYERS = ['COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT', 'INDIVIDUAL'] as const;
+
+/**
+ * Income tax withheld on payments abroad. Rates from the DGII's own answers and publication
+ * (`docs/fiscal/do-republica-dominicana/_fuentes`, W-16 to W-18; guía «Retenciones ISR ITBIS»,
+ * diciembre 2026, archived in `09-normativa-complementaria/`):
+ *
+ * - 27 % in general (art. 305; Ley 253-12).
+ * - 15 % on royalties (art. 305-1) and on software licences, online advertising and the use or
+ *   storage of data (art. 305-2), both introduced by Ley 30-26 (arts. 21 and 22) and applied by
+ *   the DGII from 01-07-2026; 27 % before.
+ * - 30 % on a payment abroad that exceeds RD$1,000 million, in 2026–2028: the transitional rate of
+ *   art. 297, párrafo II, to which art. 20 of Ley 30-26 ties the withholding (IR-17 casilla 24).
+ *   From the DGII's calendar, 01-07-2026. Only on the general concept: the DGII's answer is about
+ *   remittances, and the 15 % concepts carry rates of their own. *Verificar con contabilidad.*
+ * - 27 % on 10 % of the freight (2.7 % of the amount), where the carrier has no permanent
+ *   establishment in the country (DGII CA4790).
+ * - 10 % on dividends (art. 308) and on interest (art. 306); the 5 % of Ley 57-07 is a case the
+ *   bill states by override.
+ */
+const FOREIGN_REGIMES: MarketWithholding['regimes'] = [
+  {
+    code: 'DO-ISR-27-EXTERIOR',
+    kind: 'INCOME',
+    rate: 0.27,
+    payers: FOREIGN_PAYERS,
+    payees: ['FOREIGN'],
+    scope: 'ANY',
+    foreignConcept: 'GENERAL',
+    label: 'ISR retenido 27 % — pagos al exterior',
+    legalBasis: 'Código Tributario, art. 305; Ley 253-12',
+    effectiveFrom: '2013-01-01',
+    effectiveTo: null,
+  },
+  {
+    code: 'DO-ISR-30-EXTERIOR-MAYOR',
+    kind: 'INCOME',
+    rate: 0.3,
+    payers: FOREIGN_PAYERS,
+    payees: ['FOREIGN'],
+    scope: 'ANY',
+    foreignConcept: 'GENERAL',
+    minimumBaseAmount: 1_000_000_000,
+    label: 'ISR retenido 30 % — pagos al exterior mayores de RD$1.000 millones (2026-2028)',
+    legalBasis: 'Ley 30-26, arts. 15 y 20 (Código Tributario, art. 297, párrafo II)',
+    effectiveFrom: '2026-07-01',
+    effectiveTo: '2028-12-31',
+  },
+  ...(['ROYALTIES', 'DIGITAL'] as const).flatMap((concept) => [
+    {
+      code: `DO-ISR-27-EXT-${concept}`,
+      kind: 'INCOME' as const,
+      rate: 0.27,
+      payers: FOREIGN_PAYERS,
+      payees: ['FOREIGN' as const],
+      scope: 'ANY' as const,
+      foreignConcept: concept,
+      label: 'ISR retenido 27 % — pagos al exterior (antes de la Ley 30-26)',
+      legalBasis: 'Código Tributario, art. 305',
+      effectiveFrom: '2013-01-01',
+      effectiveTo: '2026-06-30',
+    },
+    {
+      code: `DO-ISR-15-EXT-${concept}`,
+      kind: 'INCOME' as const,
+      rate: 0.15,
+      payers: FOREIGN_PAYERS,
+      payees: ['FOREIGN' as const],
+      scope: 'ANY' as const,
+      foreignConcept: concept,
+      label:
+        concept === 'ROYALTIES'
+          ? 'ISR retenido 15 % — regalías pagadas al exterior'
+          : 'ISR retenido 15 % — software, publicidad en línea y datos pagados al exterior',
+      legalBasis: concept === 'ROYALTIES' ? 'Código Tributario, art. 305-1 (Ley 30-26, art. 21)' : 'Código Tributario, art. 305-2 (Ley 30-26, art. 22)',
+      effectiveFrom: '2026-07-01',
+      effectiveTo: null,
+    },
+  ]),
+  {
+    code: 'DO-ISR-27-EXT-FLETES',
+    kind: 'INCOME',
+    // 27 % of a presumed base of 10 % of the freight.
+    rate: 0.027,
+    payers: FOREIGN_PAYERS,
+    payees: ['FOREIGN'],
+    scope: 'ANY',
+    foreignConcept: 'FREIGHT',
+    label: 'ISR retenido 27 % sobre el 10 % — fletes pagados al exterior',
+    legalBasis: 'Código Tributario, art. 305; DGII, Comunidad de Ayuda CA4790',
+    effectiveFrom: '2013-01-01',
+    effectiveTo: null,
+  },
+  {
+    code: 'DO-ISR-10-EXT-DIVIDENDOS',
+    kind: 'INCOME',
+    rate: 0.1,
+    payers: FOREIGN_PAYERS,
+    payees: ['FOREIGN'],
+    scope: 'ANY',
+    foreignConcept: 'DIVIDENDS',
+    label: 'ISR retenido 10 % — dividendos pagados al exterior',
+    legalBasis: 'Código Tributario, art. 308; Ley 253-12',
+    effectiveFrom: '2013-01-01',
+    effectiveTo: null,
+  },
+  {
+    code: 'DO-ISR-10-EXT-INTERESES',
+    kind: 'INCOME',
+    rate: 0.1,
+    payers: FOREIGN_PAYERS,
+    payees: ['FOREIGN'],
+    scope: 'ANY',
+    foreignConcept: 'INTEREST',
+    label: 'ISR retenido 10 % — intereses pagados al exterior',
+    legalBasis: 'Código Tributario, art. 306; Ley 253-12',
+    effectiveFrom: '2013-01-01',
+    effectiveTo: null,
+  },
+];
+
 const WITHHOLDING: MarketWithholding = {
   applies: true,
   configurationRequired: false,
   serviceCategories: NG_02_05_SERVICES,
+  foreignConcepts: FOREIGN_CONCEPTS,
   regimes: [
+    ...FOREIGN_REGIMES,
     {
       code: 'DO-ITBIS-30-PROF',
       kind: 'VAT',
@@ -205,6 +344,6 @@ export const taxes: MarketTaxes = {
   },
   coverage: {
     taxDetermination: implemented('ITBIS 18 % / 16 % / exento'),
-    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR 15 % desde 01-07-2026, Ley 30-26); ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras'),
+    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR 15 % desde 01-07-2026, Ley 30-26); ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras; ISR a pagos al exterior por concepto: 27 %, 15 % regalías y servicios digitales desde 01-07-2026, 30 % sobre RD$1.000 millones (Ley 30-26), fletes, dividendos e intereses'),
   },
 };

@@ -213,6 +213,27 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
       { code: '84', label: 'Otras regalías', labelKey: 'accounts_payable.foreign_service_detail.other_royalties' },
     ],
   },
+  // What a payment abroad is for, as its income-tax withholding distinguishes it: the rate the bill
+  // is withheld at follows from it (`taxes.withholding.foreignConcepts`). Without it nothing is
+  // withheld abroad automatically.
+  {
+    key: 'foreignWithholdingConcept',
+    label: 'Concepto de la retención de ISR al exterior',
+    labelKey: 'localization.country_pack.do.purchase_attribute.foreign_withholding_concept',
+    required: false,
+    type: 'select',
+    help: 'Solo para proveedores del exterior. Determina la tasa: 27 % general, 15 % regalías y servicios digitales, 30 % sobre RD$1.000 millones.',
+    helpKey: 'localization.country_pack.do.purchase_attribute.foreign_withholding_concept_help',
+    options: [
+      { code: 'GENERAL', label: 'Remesas y otros pagos sin tasa especial (27 %)', labelKey: 'localization.do.foreign_concept.general' },
+      { code: 'ROYALTIES', label: 'Regalías o derechos (15 %)', labelKey: 'localization.do.foreign_concept.royalties' },
+      { code: 'DIGITAL', label: 'Software, publicidad en línea, datos (15 %)', labelKey: 'localization.do.foreign_concept.digital' },
+      { code: 'FREIGHT', label: 'Fletes (27 % sobre el 10 %)', labelKey: 'localization.do.foreign_concept.freight' },
+      { code: 'DIVIDENDS', label: 'Dividendos (10 %)', labelKey: 'localization.do.foreign_concept.dividends' },
+      { code: 'INTEREST', label: 'Intereses (10 %)', labelKey: 'localization.do.foreign_concept.interest' },
+      { code: 'NOT_SUBJECT', label: 'No sujeto', labelKey: 'localization.do.foreign_concept.not_subject' },
+    ],
+  },
   {
     key: 'foreignPayeeKind',
     label: 'Tipo de beneficiario del exterior (609)',
