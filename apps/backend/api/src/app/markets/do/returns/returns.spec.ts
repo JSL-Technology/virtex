@@ -670,6 +670,29 @@ describe('DGII periodic returns', () => {
       expect(body.split('\n')[4]).toContain('|1437.50|3914.00|');
     });
 
+    it('declares each worker once, however many runs paid them in the month', async () => {
+      // A fortnightly payroll: two approved runs, one record for the TSS.
+      const half = payslip({
+        contributoryBase: 25_000,
+        contributions: [
+          { code: 'AFP', employeeAmount: 718.75, employerAmount: 1957 },
+          { code: 'SFS', employeeAmount: 763.25, employerAmount: 1786.75 },
+          { code: 'SRL', employeeAmount: 0, employerAmount: 302.5 },
+          { code: 'INFOTEP', employeeAmount: 0, employerAmount: 250 },
+        ],
+      });
+      const body = await fileOf(suir, dataset({ payslips: [half, half, payslip({ employeeName: 'Luis Gómez', socialSecurityNumber: '40212345678' })] }));
+      const lines = body.split('\n');
+      expect(lines[2]).toBe('# Empleados: 2');
+      expect(lines[4]).toBe('12345678901|Ana Pérez|50000.00|1437.50|3914.00|1526.50|3573.50|605.00|500.00');
+      expect(lines[5]).toMatch(/^40212345678\|Luis Gómez\|50000\.00\|/);
+    });
+
+    it('refuses a worker the TSS could not identify, naming them', async () => {
+      const result = await suir.build(dataset({ payslips: [payslip(), payslip({ employeeName: 'Sin Documento', socialSecurityNumber: null })] }), {});
+      expect(result.refusal).toEqual({ messageKey: 'returns.do.tss_employee_id_missing', params: { count: 1, employees: 'Sin Documento' } });
+    });
+
     it('refuses to declare a period nothing was approved for', async () => {
       // Declaring a calculation nobody was paid is the one thing this filing must never do.
       const result = await suir.build(dataset(), {});

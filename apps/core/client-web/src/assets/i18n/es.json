@@ -8556,6 +8556,7 @@
   "returns.do.option.tamano_empresa.pequena": "Pequeña empresa",
   "returns.do.option.tipo_anulacion": "Tipo de anulación (para anulaciones sin código)",
   "returns.do.suir": "SUIR · Autodeterminación TSS",
+  "returns.do.tss_employee_id_missing": "{{count}} empleado(s) no tienen NSS ni cédula registrados: {{employees}}. La TSS rechaza el archivo completo; regístralo en la ficha de cada uno.",
   "returns.do.tss_requires_approved_run": "No hay una nómina aprobada del período: la autodeterminación declara lo que se pagó, no un cálculo en curso.",
   "returns.mx.balanza": "Balanza de comprobación",
   "returns.mx.catalogo": "Catálogo de cuentas",

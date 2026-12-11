@@ -8476,6 +8476,7 @@
   "returns.do.option.tamano_empresa.pequena": "Small company",
   "returns.do.option.tipo_anulacion": "Annulment type (for annulments without a code)",
   "returns.do.suir": "SUIR · Social-security self-assessment (TSS)",
+  "returns.do.tss_employee_id_missing": "{{count}} employee(s) have no social-security number or ID recorded: {{employees}}. The TSS rejects the whole file; record it on each one's profile.",
   "returns.do.tss_requires_approved_run": "No payroll run of the period has been approved: the self-assessment declares what was paid, not a calculation in progress.",
   "returns.mx.balanza": "Trial balance",
   "returns.mx.catalogo": "Chart of accounts",

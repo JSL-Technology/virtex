@@ -80,6 +80,16 @@ describe('DGII IR-3 — conciliación de retenciones de asalariados', () => {
     expect(lines).toContain('|Luis Gómez|30000.00|28209.00|0.00');
   });
 
+  it('lists a worker paid in two runs of the month once, with both runs summed', async () => {
+    const half = slip({ grossEarnings: 50000, taxableBase: 47015, incomeTax: 5500.12 });
+    const result = await payrollIr3.build(dataset([half, half]), {});
+    if (!('file' in result)) throw new Error('refused');
+    const lines = (result.file as string).split('\r\n');
+    expect(lines).toContain('—|Asalariados|1');
+    expect(lines).toContain('123456789|Ana Pérez|100000.00|94030.00|11000.24');
+    expect('records' in result && result.records).toBe(1);
+  });
+
   it('refuses without an approved payroll', async () => {
     expect(await payrollIr3.build(dataset([]), {})).toEqual({
       refusal: { messageKey: 'returns.do.tss_requires_approved_run' },

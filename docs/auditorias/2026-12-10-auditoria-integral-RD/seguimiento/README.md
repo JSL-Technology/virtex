@@ -175,6 +175,19 @@ copia no oficial, verificar contra la Gaceta Oficial):
 - **IR-2**: no se genera. La renta neta gravable exige los ajustes fiscales que determina la empresa
   y el formulario oficial no se pudo obtener; el producto da la tasa del ejercicio y los anticipos.
 
+## SUIR (autodeterminación TSS): corregido lo que no depende del formato
+
+- **Defecto corregido**: el archivo escribía una línea por volante, así que una nómina quincenal
+  declaraba dos veces a cada trabajador. Ahora va un registro por trabajador y período, con salario
+  cotizable y aportes sumados de todas las nóminas aprobadas del mes. El borrador del IR-3 aplica la
+  misma agrupación.
+- Un trabajador sin NSS ni cédula se rechaza nombrándolo, en vez de exportarse en blanco: la TSS
+  rechaza el archivo completo.
+- **Pendiente, sin cambios**: el orden y el ancho exactos de los campos del archivo AM (registros E/D/S).
+  La especificación oficial no se pudo obtener: el instructivo «Archivos de la TSS» enlazado responde 404,
+  la copia en studylib (v2.0, 2010) responde 429, y las demás fuentes son de terceros. Inventar
+  posiciones sería peor que el aviso actual. Se completa con el instructivo vigente del SUIR Plus.
+
 ## C-09: certificación
 
 Requiere el RNC del contribuyente, su certificado digital real, el portal de certificación de la DGII y el set de

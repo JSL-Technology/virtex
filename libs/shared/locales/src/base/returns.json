@@ -144,6 +144,11 @@
     "en": "SUIR · Social-security self-assessment (TSS)",
     "pt": "SUIR · Autodeterminação TSS"
   },
+  "returns.do.tss_employee_id_missing": {
+    "es": "{{count}} empleado(s) no tienen NSS ni cédula registrados: {{employees}}. La TSS rechaza el archivo completo; regístralo en la ficha de cada uno.",
+    "en": "{{count}} employee(s) have no social-security number or ID recorded: {{employees}}. The TSS rejects the whole file; record it on each one's profile.",
+    "pt": "{{count}} empregado(s) não têm NSS nem cédula registrados: {{employees}}. A TSS rejeita o arquivo inteiro; registre-o na ficha de cada um."
+  },
   "returns.do.tss_requires_approved_run": {
     "es": "No hay una nómina aprobada del período: la autodeterminación declara lo que se pagó, no un cálculo en curso.",
     "en": "No payroll run of the period has been approved: the self-assessment declares what was paid, not a calculation in progress.",

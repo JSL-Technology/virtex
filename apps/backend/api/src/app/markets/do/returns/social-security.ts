@@ -1,5 +1,10 @@
-import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPayslipRecord } from '../../contracts';
-import { dgiiPeriod, money } from './formats';
+import type {
+  MarketReturnFiling,
+  MarketReturnResult,
+  ReturnDataset,
+  ReturnPayslipRecord,
+} from '../../contracts';
+import { dgiiPeriod, money, round2 } from './formats';
 
 /**
  * What the Tesorería de la Seguridad Social is told each month.
@@ -61,11 +66,12 @@ export const novedades: MarketReturnFiling = {
 };
 
 /** `ALTA` an entry, `BAJA` a departure, `CAMBIO_SALARIO` a new salary: the TSS's own words. */
-const KIND: Readonly<Record<'HIRE' | 'TERMINATION' | 'SALARY_CHANGE', string>> = {
-  HIRE: 'ALTA',
-  TERMINATION: 'BAJA',
-  SALARY_CHANGE: 'CAMBIO_SALARIO',
-};
+const KIND: Readonly<Record<'HIRE' | 'TERMINATION' | 'SALARY_CHANGE', string>> =
+  {
+    HIRE: 'ALTA',
+    TERMINATION: 'BAJA',
+    SALARY_CHANGE: 'CAMBIO_SALARIO',
+  };
 
 export const suir: MarketReturnFiling = {
   code: 'suir',
@@ -80,10 +86,29 @@ export const suir: MarketReturnFiling = {
     if (!payslips.length) {
       // Nothing was approved for the period: there is no figure to declare, and declaring a
       // calculation nobody paid is the one thing this filing must never do.
-      return { refusal: { messageKey: 'returns.do.tss_requires_approved_run' } };
+      return {
+        refusal: { messageKey: 'returns.do.tss_requires_approved_run' },
+      };
     }
 
-    const rows = payslips.map(suirLine);
+    // The TSS identifies every worker by their document: a record without one rejects the file.
+    const unidentified = payslips.filter(
+      (slip) => !(slip.socialSecurityNumber ?? '').trim(),
+    );
+    if (unidentified.length > 0) {
+      const names = [...new Set(unidentified.map((slip) => slip.employeeName))];
+      return {
+        refusal: {
+          messageKey: 'returns.do.tss_employee_id_missing',
+          params: {
+            count: names.length,
+            employees: names.slice(0, 10).join('; '),
+          },
+        },
+      };
+    }
+    // One record per worker and period: a fortnightly payroll pays twice, the TSS is told once.
+    const rows = byEmployee(payslips).map(suirLine);
     const header = [
       '# SUIR — Autodeterminación TSS',
       `# Periodo: ${dgiiPeriod(dataset.period)}`,
@@ -110,7 +135,55 @@ function suirLine(payslip: ReturnPayslipRecord): string {
   ].join('|');
 }
 
+/**
+ * The period's payslips, one per worker: base, contributions and income-tax figures summed over
+ * every approved run of the period (a fortnightly payroll has two). Keyed by the social-security
+ * identifier, or by name where none is recorded; first appearance order.
+ */
+export function byEmployee(
+  payslips: readonly ReturnPayslipRecord[],
+): ReturnPayslipRecord[] {
+  const merged = new Map<string, ReturnPayslipRecord>();
+  const add = (a: number | undefined, b: number | undefined) =>
+    a === undefined || b === undefined ? undefined : round2(a + b);
+  for (const slip of payslips) {
+    const key =
+      (slip.socialSecurityNumber ?? '').trim() || `name:${slip.employeeName}`;
+    const seen = merged.get(key);
+    if (!seen) {
+      merged.set(key, {
+        ...slip,
+        contributions: slip.contributions.map((c) => ({ ...c })),
+      });
+      continue;
+    }
+    const contributions = seen.contributions.map((c) => ({ ...c }));
+    for (const c of slip.contributions) {
+      const same = contributions.find((x) => x.code === c.code);
+      if (same) {
+        same.employeeAmount = round2(same.employeeAmount + c.employeeAmount);
+        same.employerAmount = round2(same.employerAmount + c.employerAmount);
+      } else contributions.push({ ...c });
+    }
+    merged.set(key, {
+      ...seen,
+      contributoryBase: round2(seen.contributoryBase + slip.contributoryBase),
+      contributions,
+      grossEarnings: add(seen.grossEarnings, slip.grossEarnings),
+      taxableBase: add(seen.taxableBase, slip.taxableBase),
+      incomeTax: add(seen.incomeTax, slip.incomeTax),
+    });
+  }
+  return [...merged.values()];
+}
+
 /** One fund's share on a payslip, summed in case an adjustment carries the code twice. */
-function share(payslip: ReturnPayslipRecord, code: string, side: 'employeeAmount' | 'employerAmount'): number {
-  return payslip.contributions.filter((contribution) => contribution.code === code).reduce((sum, c) => sum + c[side], 0);
+function share(
+  payslip: ReturnPayslipRecord,
+  code: string,
+  side: 'employeeAmount' | 'employerAmount',
+): number {
+  return payslip.contributions
+    .filter((contribution) => contribution.code === code)
+    .reduce((sum, c) => sum + c[side], 0);
 }

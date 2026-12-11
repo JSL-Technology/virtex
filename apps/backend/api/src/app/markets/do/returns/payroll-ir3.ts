@@ -4,6 +4,7 @@ import type {
   ReturnDataset,
 } from '../../contracts';
 import { dgiiPeriod, digitsOnly, LINE_BREAK, money, round2 } from './formats';
+import { byEmployee } from './social-security';
 
 /**
  * IR-3 — Declaración jurada mensual de retenciones de asalariados: a DRAFT to reconcile against.
@@ -47,15 +48,19 @@ export const payrollIr3: MarketReturnFiling = {
       return { refusal: { messageKey: 'returns.do.ir3_income_tax_unknown' } };
     }
 
-    const total = (pick: (slip: (typeof payslips)[number]) => number) =>
-      round2(payslips.reduce((sum, slip) => sum + pick(slip), 0));
+    // One row per worker: a fortnightly payroll pays twice in the month.
+    const employeesPaid = byEmployee(payslips);
+    const total = (pick: (slip: (typeof employeesPaid)[number]) => number) =>
+      round2(employeesPaid.reduce((sum, slip) => sum + pick(slip), 0));
     const gross = total((slip) => slip.grossEarnings ?? 0);
     const taxable = total((slip) => slip.taxableBase ?? 0);
     const withheld = total((slip) => slip.incomeTax ?? 0);
     const employees = new Set(
-      payslips.map((slip) => slip.socialSecurityNumber ?? slip.employeeName),
+      employeesPaid.map(
+        (slip) => slip.socialSecurityNumber ?? slip.employeeName,
+      ),
     ).size;
-    const withTax = payslips.filter(
+    const withTax = employeesPaid.filter(
       (slip) => round2(slip.incomeTax ?? 0) > 0,
     ).length;
 
@@ -72,7 +77,7 @@ export const payrollIr3: MarketReturnFiling = {
       '',
       'II. Por asalariado',
       'NSS|Nombre|Bruto|Base gravada|ISR retenido',
-      ...payslips.map((slip) =>
+      ...employeesPaid.map((slip) =>
         [
           slip.socialSecurityNumber ?? '',
           slip.employeeName,
@@ -87,7 +92,7 @@ export const payrollIr3: MarketReturnFiling = {
       '- Recargos e intereses: no se calculan (Ley 30-26: 3 % por mes o fracción con tope de 100 %, más 1.10 % mensual).',
       '- Un asalariado con más de un empleo elige un único agente de retención (formulario IR-10): si no es esta empresa, su ISR lo retiene el otro empleador.',
     ];
-    return { file: lines.join(LINE_BREAK), records: payslips.length };
+    return { file: lines.join(LINE_BREAK), records: employeesPaid.length };
   },
   fileName: (period) => `IR-3_borrador_${dgiiPeriod(period)}.txt`,
 };
