@@ -2,6 +2,7 @@
 import type { FiscalFieldSpec, MarketPurchases, MarketReceivedDocument, ReceivedDocumentCheck } from '../contracts';
 import { receivedDocumentResult } from '../kit/purchases';
 import { DOCUMENT_TYPES } from './documents';
+import { readReceivedEcf } from './purchases/received-ecf';
 
 /**
  * A comprobante fiscal (NCF or e-CF) as received on a purchase, checked against the DGII's rules.
@@ -101,6 +102,7 @@ const RECEIVED_DOCUMENT: MarketReceivedDocument = {
   description: 'the NCF / e-NCF: B + 2 digits + 8 digits (11 characters) or E + 2 digits + 10 digits (13 characters), often labelled "NCF", "e-NCF" or "Comprobante"',
   example: 'B0100000001',
   check: checkComprobante,
+  read: readReceivedEcf,
 };
 
 /**

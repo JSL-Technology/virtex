@@ -210,6 +210,9 @@ export interface BillCaptureSuggestion {
     fiscalAttributes: Record<string, string>;
     taxAmount: number | null;
     serviceCharge: number | null;
+    /** Stated by a structured electronic document; null from a photo or a PDF. */
+    exciseAmount?: number | null;
+    otherTaxes?: number | null;
     subtotal: number | null;
     total: number | null;
   };
@@ -352,6 +355,20 @@ export interface VendorDebitNote {
   vendorBill?: VendorBill;
 }
 
+/** A supplier's electronic document the company's receptor accepted, with the bill entered from it. */
+export interface ReceivedPurchaseDocument {
+  id: string;
+  countryCode: string;
+  issuerTaxId: string;
+  documentNumber: string;
+  documentType: string | null;
+  issueDate: string | null;
+  total: string | null;
+  receivedAt: string;
+  supplier: { id: string; name: string } | null;
+  billId: string | null;
+}
+
 export interface VendorDebitNoteRow {
   id: string;
   number: string;
@@ -442,6 +459,16 @@ export class AccountsPayableService {
   /** Read a supplier's invoice (photo or PDF) into a suggested bill. The file is kept for the bill. */
   captureBill(file: File): Observable<BillCaptureSuggestion> {
     return this.http.post<BillCaptureSuggestion>(`${this.apiUrl}/capture`, fileForm(file));
+  }
+
+  /** The suppliers' electronic documents the receptor accepted, newest first. */
+  receivedDocuments(): Observable<ReceivedPurchaseDocument[]> {
+    return this.http.get<ReceivedPurchaseDocument[]>(`${this.apiUrl}/received-documents`);
+  }
+
+  /** A received electronic document read into a suggested bill; its XML is kept for the bill. */
+  suggestFromReceived(id: string): Observable<BillCaptureSuggestion> {
+    return this.http.post<BillCaptureSuggestion>(`${this.apiUrl}/received-documents/${id}/suggestion`, {});
   }
 
   /** Keep a supplier's document for the bill being entered, without reading it. */

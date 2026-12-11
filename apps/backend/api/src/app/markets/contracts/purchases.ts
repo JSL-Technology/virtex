@@ -60,6 +60,38 @@ export interface MarketReceivedDocument {
   example?: string;
   /** The market's own rule. Total: any input, including nonsense, gets an answer. */
   check(raw: string): ReceivedDocumentCheck;
+  /**
+   * The market's electronic document, as the company's electronic receptor received it, read field
+   * by field — no model, no guess: what the signed document states, or null where it is not one
+   * this market reads (malformed, or of a kind that is not a supplier's sale to the company).
+   * Absent where the product receives no electronic documents in the market.
+   */
+  read?(payload: string): ReceivedDocumentReading | null;
+}
+
+/** A received electronic document, read: the figures a purchase is entered from. */
+export interface ReceivedDocumentReading {
+  documentKind: 'invoice' | 'credit_note' | 'debit_note';
+  supplierName: string | null;
+  supplierTaxId: string | null;
+  supplierFiscalNumber: string | null;
+  modifiedSupplierFiscalNumber: string | null;
+  issueDate: string | null;
+  dueDate: string | null;
+  /** The currency the figures below are in. */
+  currencyCode: string | null;
+  /** The authority's payment-form code, from the market's own list; null where the document does not settle it. */
+  paymentMethodCode: string | null;
+  lines: Array<{ description: string; code: string | null; quantity: number | null; unitPrice: number | null; amount: number | null }>;
+  /** Before the principal tax, the service charge and any other tax. */
+  subtotal: number | null;
+  taxAmount: number | null;
+  serviceCharge: number | null;
+  /** Excise borne on the purchase. */
+  exciseAmount: number | null;
+  /** Taxes other than the principal one, the excise and the service charge. */
+  otherTaxes: number | null;
+  total: number | null;
 }
 
 export interface MarketPurchases {

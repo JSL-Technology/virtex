@@ -52,6 +52,9 @@ export interface ExtractedBill {
   taxAmount: number | null;
   /** A legal service charge, where the market has one (the Dominican "10 % de ley"). */
   serviceCharge: number | null;
+  /** Excise and other taxes, where a structured document states them; a photo's reading leaves them out. */
+  exciseAmount?: number | null;
+  otherTaxes?: number | null;
   total: number | null;
   confidence: { supplier: number; document: number; dates: number; amounts: number; lines: number };
 }
@@ -97,6 +100,8 @@ export interface BillCaptureSuggestion {
     fiscalAttributes: Record<string, string>;
     taxAmount: number | null;
     serviceCharge: number | null;
+    exciseAmount: number | null;
+    otherTaxes: number | null;
     subtotal: number | null;
     total: number | null;
   };
@@ -375,6 +380,8 @@ export class BillCaptureService {
         ),
         taxAmount: read.taxAmount,
         serviceCharge: read.serviceCharge,
+        exciseAmount: read.exciseAmount ?? null,
+        otherTaxes: read.otherTaxes ?? null,
         subtotal: read.subtotal,
         total: read.total,
       },
@@ -589,7 +596,9 @@ export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfi
 }
 
 /** Where the printed figures do not add up — shown to the person, never silently corrected. */
-export function arithmeticIssues(read: Pick<ExtractedBill, 'subtotal' | 'taxAmount' | 'serviceCharge' | 'total'>, lines: Array<{ total: number }>): ArithmeticIssue[] {
+export function arithmeticIssues(
+  read: Pick<ExtractedBill, 'subtotal' | 'taxAmount' | 'serviceCharge' | 'exciseAmount' | 'otherTaxes' | 'total'>,
+  lines: Array<{ total: number }>): ArithmeticIssue[] {
   const issues: ArithmeticIssue[] = [];
   const cents = (value: number) => Math.round(value * 100);
   // A cent per line of tolerance: documents round each line, and the sum of rounded lines drifts.
@@ -600,7 +609,7 @@ export function arithmeticIssues(read: Pick<ExtractedBill, 'subtotal' | 'taxAmou
   }
   const base = read.subtotal ?? (lines.length ? linesTotal : null);
   if (base !== null && read.total !== null) {
-    const computed = round2(base + (read.taxAmount ?? 0) + (read.serviceCharge ?? 0));
+    const computed = round2(base + (read.taxAmount ?? 0) + (read.serviceCharge ?? 0) + (read.exciseAmount ?? 0) + (read.otherTaxes ?? 0));
     if (Math.abs(cents(computed) - cents(read.total)) > tolerance) {
       issues.push({ kind: 'subtotal_tax_vs_total', computed, total: read.total });
     }

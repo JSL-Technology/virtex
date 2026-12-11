@@ -1881,6 +1881,96 @@
     "en": "The Purchases journal (COMPRAS) was not found.",
     "pt": "O diário de Compras (COMPRAS) não foi encontrado."
   },
+  "accounts_payable.received.bill": {
+    "es": "Factura",
+    "en": "Bill",
+    "pt": "Fatura"
+  },
+  "accounts_payable.received.document": {
+    "es": "Documento",
+    "en": "Document",
+    "pt": "Documento"
+  },
+  "accounts_payable.received.empty_help": {
+    "es": "Cuando un proveedor te envíe un documento electrónico y tu receptor lo acepte, aparecerá aquí.",
+    "en": "When a supplier sends you an electronic document and your receptor accepts it, it appears here.",
+    "pt": "Quando um fornecedor enviar um documento eletrônico e seu receptor o aceitar, ele aparecerá aqui."
+  },
+  "accounts_payable.received.empty_title": {
+    "es": "No hay documentos por registrar",
+    "en": "No documents to enter",
+    "pt": "Não há documentos a registrar"
+  },
+  "accounts_payable.received.enter_bill": {
+    "es": "Registrar factura",
+    "en": "Enter bill",
+    "pt": "Registrar fatura"
+  },
+  "accounts_payable.received.issue_date": {
+    "es": "Emitido",
+    "en": "Issued",
+    "pt": "Emitido"
+  },
+  "accounts_payable.received.load_failed": {
+    "es": "No se pudieron cargar los documentos recibidos.",
+    "en": "The received documents could not be loaded.",
+    "pt": "Não foi possível carregar os documentos recebidos."
+  },
+  "accounts_payable.received.only_pending": {
+    "es": "Solo los pendientes de registrar",
+    "en": "Only those still to enter",
+    "pt": "Só os pendentes de registro"
+  },
+  "accounts_payable.received.pending": {
+    "es": "Por registrar",
+    "en": "To enter",
+    "pt": "A registrar"
+  },
+  "accounts_payable.received.received_at": {
+    "es": "Recibido",
+    "en": "Received",
+    "pt": "Recebido"
+  },
+  "accounts_payable.received.subtitle": {
+    "es": "Lo que tus proveedores te enviaron y tu receptor aceptó. Registra cada compra desde el documento firmado, sin digitarla.",
+    "en": "What your suppliers sent you and your receptor accepted. Enter each purchase from the signed document, without typing it.",
+    "pt": "O que seus fornecedores enviaram e seu receptor aceitou. Registre cada compra a partir do documento assinado, sem digitá-la."
+  },
+  "accounts_payable.received.supplier": {
+    "es": "Proveedor",
+    "en": "Supplier",
+    "pt": "Fornecedor"
+  },
+  "accounts_payable.received.title": {
+    "es": "Documentos electrónicos recibidos",
+    "en": "Received electronic documents",
+    "pt": "Documentos eletrônicos recebidos"
+  },
+  "accounts_payable.received.total": {
+    "es": "Total",
+    "en": "Total",
+    "pt": "Total"
+  },
+  "accounts_payable.received.view_bill": {
+    "es": "Ver factura",
+    "en": "View bill",
+    "pt": "Ver fatura"
+  },
+  "accounts_payable.received_document_not_a_purchase": {
+    "es": "Solo un comprobante de un proveedor que tu receptor aceptó se registra como compra; una aprobación comercial o un comprobante no recibido, no.",
+    "en": "Only a supplier's document your receptor accepted is entered as a purchase; a commercial approval or a document not received is not.",
+    "pt": "Só um documento de um fornecedor que o seu receptor aceitou é registrado como compra; uma aprovação comercial ou um documento não recebido, não."
+  },
+  "accounts_payable.received_document_not_found": {
+    "es": "No se encontró el comprobante electrónico recibido.",
+    "en": "The received electronic document was not found.",
+    "pt": "O documento eletrônico recebido não foi encontrado."
+  },
+  "accounts_payable.received_document_unreadable": {
+    "es": "El comprobante {{document}} no es de los que se anotan como compra, o no se pudo leer: regístralo a mano.",
+    "en": "Document {{document}} is not of a kind entered as a purchase, or could not be read: enter it by hand.",
+    "pt": "O documento {{document}} não é de um tipo registrado como compra, ou não pôde ser lido: registre-o manualmente."
+  },
   "accounts_payable.settlement_settled_exceeds_balance_balance_bill": {
     "es": "El pago de {{settled}} excede el saldo de {{balance}} de la factura {{id}}.",
     "en": "A settlement of {{settled}} exceeds the {{balance}} balance of bill {{id}}.",

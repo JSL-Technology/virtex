@@ -136,6 +136,24 @@ de caja a tiempo y tardía).
   borrador de **conciliación** (totales y detalle por empleado: bruto, base gravada, ISR) desde la
   nómina aprobada, con permiso `payroll:view`.
 
+## e-CF recibido → factura de proveedor (resuelto)
+
+- Pantalla **Compras > Documentos electrónicos recibidos**: los e-CF de proveedores que el receptor
+  aceptó (ARECF Estado 0), con su suplidor y la factura ya registrada desde cada uno; por defecto,
+  solo los pendientes.
+- «Registrar factura» abre el formulario de factura de proveedor lleno **desde el documento firmado**,
+  leído campo por campo (sin IA): suplidor, e-NCF, NCF modificado (notas 33/34), fechas, forma de pago
+  del 606 (desde `TipoPago`/`FormaPago`; dos formas = mixto 07), líneas, ITBIS, propina legal (código
+  001 del Cuadro I), ISC (códigos 006–039) y otros impuestos. Un precio con ITBIS incluido
+  (`IndicadorMontoGravado` 1) se lleva a su base. El XML queda como evidencia de la factura.
+- Pasa por la misma revisión que un documento capturado: RNC del suplidor, forma del e-NCF,
+  aritmética, duplicados (mismo suplidor y número) y asignación de cuentas por historial.
+- No se registran como compra: aprobaciones comerciales, e-CF no recibidos, ni los tipos que emite el
+  propio comprador (41, 43, 47). La clasificación del 606 (tipo de bienes y servicios, retención) la
+  elige la empresa: el documento del proveedor no la dice.
+- El lector se prueba contra los e-CF que el propio constructor genera (válidos contra el XSD de la
+  DGII); el listado y la sugerencia, contra el esquema migrado de PostgreSQL.
+
 ## C-09: certificación
 
 Requiere el RNC del contribuyente, su certificado digital real, el portal de certificación de la DGII y el set de
@@ -144,7 +162,6 @@ humana; el código deja el producto listo para empezarlo, pero ninguna prueba lo
 
 ## Otros pendientes detectados
 
-- Convertir un e-CF recibido aceptado en factura de proveedor (cuentas por pagar).
 - Confirmar en Gaceta Oficial las citas de la Ley 30-26 (art. 17, escala 2027) y del Decreto 293-11 (régimen ITBIS 100 %).
 - Ley 30-26, resto: ISR 30 % transitorio de sociedades, anticipos y depreciación acelerada (ver secciones siguientes).
 - Confirmar que CI queda en verde en la próxima ejecución sobre `main` o un PR. Localmente, con el

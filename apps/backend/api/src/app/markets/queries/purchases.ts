@@ -1,4 +1,4 @@
-import type { FiscalFieldSpec, ReceivedDocumentCheck } from '../contracts';
+import type { FiscalFieldSpec, ReceivedDocumentCheck, ReceivedDocumentReading } from '../contracts';
 import {
   canonicalize,
   fiscalIdentifierFor,
@@ -30,6 +30,14 @@ export function exampleDocumentNumber(countryCode: string | null | undefined): s
 /** The number on a supplier's document, checked by its market's own rule. */
 export function checkReceivedDocument(countryCode: string | null | undefined, raw: string | null | undefined): ReceivedDocumentCheck {
   return marketFor(countryCode).purchases.receivedDocument.check(raw ?? '');
+}
+
+/**
+ * A received electronic document of the market, read field by field; null where the market reads
+ * none, or the payload is not one it reads.
+ */
+export function readReceivedDocument(countryCode: string | null | undefined, payload: string): ReceivedDocumentReading | null {
+  return marketFor(countryCode).purchases.receivedDocument.read?.(payload) ?? null;
 }
 
 /**

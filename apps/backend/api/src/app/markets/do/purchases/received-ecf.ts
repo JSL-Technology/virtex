@@ -1,0 +1,216 @@
+import type { ReceivedDocumentReading } from '../../contracts';
+
+/**
+ * A supplier's e-CF, as the company's electronic receptor received it, read field by field
+ * («Formato Comprobante Fiscal Electrónico (e-CF) v1.0», `04-formatos-xml/`; the XSD of each type in
+ * `05-xsd/`). The receptor only keeps a document that passed its type's XSD and the signature check,
+ * so the structure read here is the schema's; anything else reads as null rather than as a guess.
+ *
+ * The figures are the `Totales` section's, always in Dominican pesos (the `OtraMoneda` section only
+ * repeats them in another currency, under names of its own). An item's `IndicadorFacturacion` says
+ * its ITBIS rate (1 = ITBIS1, 2 = ITBIS2, 3 = ITBIS3, 4 = exento) or that it is not billed (0); with
+ * `IndicadorMontoGravado` 1, a taxed item's amount includes its ITBIS, and is brought back to its base.
+ */
+export function readReceivedEcf(
+  payload: string,
+): ReceivedDocumentReading | null {
+  const xml = payload.replace(/^﻿/, '');
+  const header = section(xml, 'Encabezado');
+  if (!header) return null;
+  const idDoc = section(header, 'IdDoc') ?? '';
+  const issuer = section(header, 'Emisor') ?? '';
+  const totals = section(header, 'Totales');
+  const type = text(idDoc, 'TipoeCF');
+  const kind = type ? KIND[type] : undefined;
+  const number = text(idDoc, 'eNCF');
+  if (!kind || !number || !totals) return null;
+
+  const rates: Record<string, number> = {
+    '1': percent(text(totals, 'ITBIS1')) ?? 0.18,
+    '2': percent(text(totals, 'ITBIS2')) ?? 0.16,
+    '3': percent(text(totals, 'ITBIS3')) ?? 0,
+  };
+  const inclusive = text(idDoc, 'IndicadorMontoGravado') === '1';
+  const lines = sections(section(xml, 'DetallesItems') ?? '', 'Item')
+    .filter((item) => text(item, 'IndicadorFacturacion') !== '0')
+    .map((item) => {
+      const rate = inclusive
+        ? (rates[text(item, 'IndicadorFacturacion') ?? ''] ?? 0)
+        : 0;
+      const net = (value: number | null) =>
+        value === null ? null : round2(value / (1 + rate));
+      return {
+        description: text(item, 'NombreItem') ?? '',
+        code: text(section(item, 'TablaCodigosItem') ?? '', 'CodigoItem'),
+        quantity: amount(text(item, 'CantidadItem')),
+        unitPrice: net(amount(text(item, 'PrecioUnitarioItem'))),
+        amount: net(amount(text(item, 'MontoItem'))),
+      };
+    });
+
+  const additional = sections(
+    section(totals, 'ImpuestosAdicionales') ?? '',
+    'ImpuestoAdicional',
+  ).map((tax) => ({
+    code: text(tax, 'TipoImpuesto'),
+    amount:
+      amount(text(tax, 'MontoImpuestoSelectivoConsumoEspecifico')) ??
+      amount(text(tax, 'MontoImpuestoSelectivoConsumoAdvalorem')) ??
+      amount(text(tax, 'OtrosImpuestosAdicionales')) ??
+      0,
+  }));
+  // Table I's code 001 is the propina legal: the 10 % service charge, not a tax of the State.
+  const tip = round2(
+    additional
+      .filter((tax) => tax.code === PROPINA_LEGAL)
+      .reduce((sum, tax) => sum + tax.amount, 0),
+  );
+  // Codes 006–039 are the selectivo al consumo (specific and ad valorem); the rest are other taxes.
+  const isExcise = (code: string | null) =>
+    Number(code) >= 6 && Number(code) <= 39;
+  const excise = round2(
+    additional
+      .filter((tax) => isExcise(tax.code))
+      .reduce((sum, tax) => sum + tax.amount, 0),
+  );
+  const otherTaxes = round2(
+    additional
+      .filter((tax) => tax.code !== PROPINA_LEGAL && !isExcise(tax.code))
+      .reduce((sum, tax) => sum + tax.amount, 0),
+  );
+  const taxed = amount(text(totals, 'MontoGravadoTotal'));
+  const exempt = amount(text(totals, 'MontoExento'));
+
+  return {
+    documentKind: kind,
+    supplierName: text(issuer, 'RazonSocialEmisor'),
+    supplierTaxId: text(issuer, 'RNCEmisor'),
+    supplierFiscalNumber: number,
+    modifiedSupplierFiscalNumber: text(
+      section(xml, 'InformacionReferencia') ?? '',
+      'NCFModificado',
+    ),
+    issueDate: isoDate(text(issuer, 'FechaEmision')),
+    dueDate: isoDate(text(idDoc, 'FechaLimitePago')),
+    currencyCode: 'DOP',
+    paymentMethodCode: paymentForm(idDoc),
+    lines,
+    subtotal:
+      taxed === null && exempt === null
+        ? null
+        : round2((taxed ?? 0) + (exempt ?? 0)),
+    taxAmount:
+      amount(text(totals, 'TotalITBIS')) ?? (taxed === null ? null : 0),
+    serviceCharge: tip > 0 ? tip : null,
+    exciseAmount: excise > 0 ? excise : null,
+    otherTaxes: otherTaxes > 0 ? otherTaxes : null,
+    total: amount(text(totals, 'MontoTotal')),
+  };
+}
+
+const PROPINA_LEGAL = '001';
+
+/**
+ * The types a supplier issues to the company as a sale: 31 crédito fiscal, 32 consumo, 44 régimen
+ * especial, 45 gubernamental, 46 exportación; 33 and 34 modify one. The 41, 43 and 47 are issued by
+ * the buyer itself (compras, gastos menores, pagos al exterior): received from someone else, they are
+ * not this company's purchase.
+ */
+const KIND: Readonly<Record<string, ReceivedDocumentReading['documentKind']>> =
+  {
+    '31': 'invoice',
+    '32': 'invoice',
+    '44': 'invoice',
+    '45': 'invoice',
+    '46': 'invoice',
+    '33': 'debit_note',
+    '34': 'credit_note',
+  };
+
+/**
+ * The 606's «forma de pago», from the e-CF's: `TipoPago` 2 is a sale on credit (04); otherwise the
+ * `FormaPago` of `TablaFormasPago` — 1 efectivo (01), 2 cheque/transferencia/depósito (02), 3 tarjeta
+ * (03), 4 venta a crédito (04), 6 permuta (05), 7 nota de crédito (06) — and two different ones are
+ * mixed (07). Bonos (5) and «otras formas» (8) have no 606 code: the person chooses.
+ */
+function paymentForm(idDoc: string): string | null {
+  if (text(idDoc, 'TipoPago') === '2') return '04';
+  const forms = new Set(
+    sections(section(idDoc, 'TablaFormasPago') ?? '', 'FormaDePago')
+      .map((form) => text(form, 'FormaPago'))
+      .filter((code): code is string => Boolean(code)),
+  );
+  if (forms.size > 1) return '07';
+  const [only] = [...forms];
+  return only ? (FORMA_PAGO[only] ?? null) : null;
+}
+
+const FORMA_PAGO: Readonly<Record<string, string>> = {
+  '1': '01',
+  '2': '02',
+  '3': '03',
+  '4': '04',
+  '6': '05',
+  '7': '06',
+};
+
+/** The content of the first `<name>` element (attributes allowed, no namespace prefix), or null. */
+function section(xml: string, name: string): string | null {
+  return (
+    new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(xml)?.[1] ??
+    null
+  );
+}
+
+function sections(xml: string, name: string): string[] {
+  return [
+    ...xml.matchAll(
+      new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'g'),
+    ),
+  ].map((match) => match[1]);
+}
+
+/** A leaf element's text, entities decoded; null when absent or empty. */
+function text(xml: string, name: string): string | null {
+  const raw = section(xml, name);
+  if (raw === null || raw.includes('<')) return null;
+  const value = raw
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, code: string) =>
+      String.fromCodePoint(Number(code)),
+    )
+    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) =>
+      String.fromCodePoint(parseInt(code, 16)),
+    )
+    .replace(/&amp;/g, '&')
+    .trim();
+  return value || null;
+}
+
+/** A schema decimal, non-negative and below a trillion; null for anything else. */
+function amount(value: string | null): number | null {
+  if (!value || !/^\d{1,16}(\.\d{1,6})?$/.test(value)) return null;
+  const parsed = Number(value);
+  return parsed < 1e12 ? parsed : null;
+}
+
+/** `ITBIS1` states the rate as a whole percentage (`18`). */
+function percent(value: string | null): number | null {
+  const parsed = amount(value);
+  return parsed === null ? null : parsed / 100;
+}
+
+/** `DD-MM-YYYY` → `YYYY-MM-DD`, or null. */
+function isoDate(value: string | null): string | null {
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(value ?? '');
+  if (!match) return null;
+  const iso = `${match[3]}-${match[2]}-${match[1]}`;
+  return Number.isNaN(Date.parse(iso)) ? null : iso;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
