@@ -339,6 +339,56 @@ describe('MarketFiscalAdapter — the one engine', () => {
   });
 });
 
+describe('MarketFiscalAdapter — a taxpayer buyer at the till (audit 2026-12-10)', () => {
+  const liveDocumentTypes = jest.fn();
+  const drawNext = jest.fn(async (_manager: unknown, criteria: { documentType: string }) => ({
+    number: 9, series: '', documentType: criteria.documentType, validUntil: '2027-12-31',
+  }));
+  const ranges = { liveDocumentTypes, drawNext } as unknown as FiscalRangeService;
+  const till = (code: string) => {
+    const assign = new MarketFiscalAdapter(marketFor(code), ranges).assignTillReceiptNumber;
+    if (!assign) throw new Error(`no till receipt in ${code}`);
+    return assign;
+  };
+  const context = (buyerTaxId: string | null, preferTraditional = false) =>
+    ({ organizationId: 'org', today: '2026-12-11', manager: {} as EntityManager, buyerTaxId, preferTraditional });
+
+  beforeEach(() => {
+    liveDocumentTypes.mockReset();
+    drawNext.mockClear();
+  });
+
+  it('draws the electronic crédito fiscal for a buyer with a valid RNC or cédula', async () => {
+    liveDocumentTypes.mockResolvedValueOnce(new Set(['E31']));
+    expect(await till('DO')(context('101-67291-9'))).toMatchObject({ fiscalNumber: 'E310000000009', documentType: 'E31' });
+    liveDocumentTypes.mockResolvedValueOnce(new Set(['E31']));
+    expect(await till('DO')(context('00114272362'))).toMatchObject({ documentType: 'E31' });
+  });
+
+  it('draws the pre-printed B01 under a declared contingency, or where there is no e-NCF range', async () => {
+    liveDocumentTypes.mockResolvedValueOnce(new Set(['B01']));
+    expect(await till('DO')(context('101672919', true))).toMatchObject({ documentType: 'B01', fiscalNumber: 'B0100000009' });
+    liveDocumentTypes.mockResolvedValueOnce(new Set()).mockResolvedValueOnce(new Set(['B01']));
+    expect(await till('DO')(context('101672919'))).toMatchObject({ documentType: 'B01' });
+  });
+
+  it('refuses an identifier that fails the check digit, instead of issuing a consumo', async () => {
+    await expect(till('DO')(context('101672918'))).rejects.toMatchObject({ messageKey: 'invoices.document_type_requires_buyer_tax_id' });
+    expect(drawNext).not.toHaveBeenCalled();
+  });
+
+  it('refuses when no taxpayer range is in force, rather than hand the buyer a consumo', async () => {
+    liveDocumentTypes.mockResolvedValue(new Set(['E32', 'B02']));
+    await expect(till('DO')(context('101672919'))).rejects.toMatchObject({ messageKey: 'pos.taxpayer_receipt_unavailable' });
+    expect(drawNext).not.toHaveBeenCalled();
+  });
+
+  it('still hands the consumer their consumo when no identifier is given', async () => {
+    liveDocumentTypes.mockResolvedValueOnce(new Set(['E32']));
+    expect(await till('DO')(context(null))).toMatchObject({ documentType: 'E32' });
+  });
+});
+
 describe('FiscalAdapterFactory', () => {
   const factory = new FiscalAdapterFactory({} as FiscalRangeService, {} as never);
 

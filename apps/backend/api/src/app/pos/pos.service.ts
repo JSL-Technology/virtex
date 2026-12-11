@@ -78,6 +78,11 @@ export interface PosContext {
    * always refunds it. The till previews a return with it; the server decides.
    */
   creditNoteTaxRefundWindowDays: number | null;
+  /**
+   * Whether the till may take the buyer's tax identifier and issue the market's taxpayer document
+   * (`MarketNumbering.taxpayerTillReceiptType`). The till offers the field only where it is.
+   */
+  buyerTaxIdAccepted: boolean;
 }
 
 /**
@@ -351,6 +356,10 @@ export class PosService {
         throw new ConflictError('pos.totals_changed', { subtotal, tax, total });
       }
 
+      // The buyer's tax identifier, without the separators it may have been keyed with. The document
+      // that credits them the tax names them too.
+      const buyerTaxId = dto.customerTaxId?.replace(/[\s-]/g, '').toUpperCase() || null;
+      if (buyerTaxId && !dto.customerName?.trim()) throw new BadRequestError('pos.buyer_name_required');
       const tender = PosService.settleTenders(dto, total);
       const paymentMethod = tender.method ?? (dto.paymentMethod?.trim().toLowerCase() || null);
       const sale = manager.create(PosSale, {
@@ -367,6 +376,7 @@ export class PosService {
         total,
         paymentMethod,
         customerName: dto.customerName?.trim() || null,
+        customerTaxId: buyerTaxId,
         payments: tender.payments,
         amountTendered: tender.amountTendered,
         changeDue: tender.changeDue,
@@ -377,7 +387,9 @@ export class PosService {
       // The authority's receipt for a consumer sale, in a market whose consumers receive one from
       // the till, drawn from the company's authorised range; without one in force the ticket is not
       // a fiscal document, and says so.
-      const fiscal = await this.drawTillReceipt(manager, organizationId, sale.branchId ?? null);
+      const fiscal = await this.drawTillReceipt(manager, organizationId, sale.branchId ?? null, buyerTaxId);
+      // A buyer who asked for their tax credit is never handed a plain ticket instead.
+      if (buyerTaxId && !fiscal) throw new BadRequestError('pos.taxpayer_receipt_unavailable', { types: '—' });
       // The pre-printed receipt of an electronic issuer, only under a contingency it declared; inside
       // this transaction, so a refused number is given back.
       if (fiscal) await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null);
@@ -482,6 +494,7 @@ export class PosService {
     manager: EntityManager,
     organizationId: string,
     branchId: string | null,
+    buyerTaxId: string | null,
   ): Promise<FiscalNumberAssignment | null> {
     const organization = await organizationFiscalIdentity(manager, organizationId);
     const adapter = this.numbering.forCountry(organization?.country ?? null);
@@ -494,6 +507,7 @@ export class PosService {
       today: await organizationToday(manager, organizationId),
       manager,
       preferTraditional: paper.declarationRequired && paper.covered,
+      buyerTaxId,
     });
   }
 
@@ -544,6 +558,10 @@ export class PosService {
       standardTaxRate,
       taxRequiresConfiguration: marketFor(country).taxes.scheme.configurationRequired,
       creditNoteTaxRefundWindowDays: marketFor(country).taxes.creditNoteTaxRefundWindowDays?.days ?? null,
+      buyerTaxIdAccepted: Boolean(
+        marketFor(country).documents.numbering.taxpayerTillReceiptType ||
+          marketFor(country).documents.numbering.electronicTaxpayerTillReceiptType,
+      ),
     };
   }
 

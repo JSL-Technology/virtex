@@ -191,6 +191,58 @@ describe('PosService', () => {
       expect(sale).toMatchObject({ fiscalNumber: 'B0200000001', fiscalDocumentType: 'B02', fiscalSequence: 1, fiscalSeries: '' });
     });
 
+    describe('to a buyer who names a tax identifier (crédito fiscal at the till)', () => {
+      const organization = { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda' };
+      const sellTo = (service: PosService, buyer: { customerName?: string; customerTaxId?: string }) =>
+        service.processSale('org-1', cashier, {
+          terminalId: 'main',
+          items: [{ productId: WIDGET, price: 10, quantity: 1 }],
+          subtotal: 10,
+          tax: 1.8,
+          total: 11.8,
+          ...buyer,
+        });
+
+      it('hands the normalised identifier to the market and keeps it on the sale', async () => {
+        const assignTillReceiptNumber = jest.fn().mockResolvedValue({
+          fiscalNumber: 'E310000000001', documentType: 'E31', expiresAt: '2027-12-31', sequence: 1, series: '',
+        });
+        const { service } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) },
+          organization,
+        });
+
+        const sale = await sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '1-01-23456-3' });
+
+        expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ buyerTaxId: '101234563' }));
+        expect(sale).toMatchObject({ customerTaxId: '101234563', fiscalDocumentType: 'E31' });
+      });
+
+      it('refuses an identifier with no name — a crédito fiscal names who it is for', async () => {
+        const assignTillReceiptNumber = jest.fn();
+        const { service } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) },
+          organization,
+        });
+
+        await expect(sellTo(service, { customerTaxId: '101234563' })).rejects.toMatchObject({ message: 'pos.buyer_name_required' });
+        expect(assignTillReceiptNumber).not.toHaveBeenCalled();
+      });
+
+      it('refuses the sale rather than hand the buyer a consumer receipt when no taxpayer receipt is drawn', async () => {
+        const { service } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber: jest.fn().mockResolvedValue(null) })) },
+          organization,
+        });
+
+        await expect(sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '101234563' }))
+          .rejects.toMatchObject({ message: 'pos.taxpayer_receipt_unavailable' });
+      });
+    });
+
     describe('under a declared contingency (Decreto 587-24, art. 40.2)', () => {
       const paperReceipt = () =>
         jest.fn().mockResolvedValue({ fiscalNumber: 'B0200000007', documentType: 'B02', expiresAt: '2027-12-31', sequence: 7, series: '' });

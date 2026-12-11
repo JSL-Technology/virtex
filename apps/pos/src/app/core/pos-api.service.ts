@@ -43,6 +43,8 @@ export interface PosContext {
   taxRequiresConfiguration: boolean;
   /** Days after a sale within which a return still refunds the tax; null: always (absent: older server). */
   creditNoteTaxRefundWindowDays?: number | null;
+  /** The till may take the buyer's tax ID and issue the taxpayer document (absent: older server). */
+  buyerTaxIdAccepted?: boolean;
 }
 
 export interface MyBranches {
@@ -104,6 +106,8 @@ export interface ProcessSalePayload {
   tax: number;
   total: number;
   customerName?: string;
+  /** The buyer's tax ID, for the document that credits them the tax. Requires `customerName`. */
+  customerTaxId?: string;
   payments: PosPayment[];
 }
 
@@ -130,6 +134,8 @@ export interface PosSale {
   total: number;
   paymentMethod: string | null;
   customerName: string | null;
+  /** The buyer's tax ID, on a taxpayer document; null on a consumer sale (absent: older server). */
+  customerTaxId?: string | null;
   payments: PosPayment[];
   amountTendered: number | null;
   changeDue: number;

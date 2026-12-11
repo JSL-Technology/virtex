@@ -93,6 +93,9 @@ const NUMBERING: MarketNumbering = {
   // force, and a pre-printed B02 only where it has none.
   tillReceiptType: 'B02',
   electronicTillReceiptType: 'E32',
+  // A buyer who gives their RNC or cédula at the till receives a crédito fiscal, as at the counter.
+  taxpayerTillReceiptType: 'B01',
+  electronicTaxpayerTillReceiptType: 'E31',
 };
 
 /**

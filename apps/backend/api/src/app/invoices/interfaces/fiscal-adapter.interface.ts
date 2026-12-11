@@ -131,6 +131,13 @@ export interface FiscalAdapter {
      * issue the electronic one (DO: Decreto 587-24, art. 40.2).
      */
     preferTraditional?: boolean;
+    /**
+     * The buyer's tax identifier, when they gave one: the market's taxpayer receipt is drawn instead
+     * of the consumer's (`MarketNumbering.taxpayerTillReceiptType`). Refused when the market has
+     * none, when the identifier is not one its rule recognises, and when no range is in force for
+     * it: a buyer who asked for their tax credit is never silently handed a consumer receipt.
+     */
+    buyerTaxId?: string | null;
   }): Promise<FiscalNumberAssignment | null>;
 }
 

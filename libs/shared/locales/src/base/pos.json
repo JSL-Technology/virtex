@@ -39,6 +39,16 @@
     "en": "Branch",
     "pt": "Filial"
   },
+  "pos.buyer_name_required": {
+    "es": "Indica el nombre o la razón social del comprador: el comprobante con crédito fiscal lo lleva junto a su identificación.",
+    "en": "Enter the buyer's name or company name: the tax-credit document states it beside their identification.",
+    "pt": "Informe o nome ou a razão social do comprador: o comprovante com crédito fiscal o traz junto à identificação."
+  },
+  "pos.buyer_tax_id_not_supported": {
+    "es": "En este país la caja no emite el comprobante con crédito fiscal del comprador ({{authority}}). Emite una factura desde Ventas.",
+    "en": "In this country the till does not issue the buyer's tax-credit document ({{authority}}). Issue an invoice from Sales.",
+    "pt": "Neste país o caixa não emite o comprovante com crédito fiscal do comprador ({{authority}}). Emita uma fatura em Vendas."
+  },
   "pos.cancel": {
     "es": "Cancelar",
     "en": "Cancel",
@@ -123,6 +133,16 @@
     "es": "Cliente",
     "en": "Customer",
     "pt": "Cliente"
+  },
+  "pos.customer_tax_id": {
+    "es": "Identificación fiscal del comprador (crédito fiscal)",
+    "en": "Buyer's tax ID (tax-credit document)",
+    "pt": "Identificação fiscal do comprador (crédito fiscal)"
+  },
+  "pos.customer_tax_id_hint": {
+    "es": "Déjalo vacío para una venta de consumo.",
+    "en": "Leave it empty for a consumer sale.",
+    "pt": "Deixe vazio para uma venda de consumo."
   },
   "pos.decrease_qty": {
     "es": "Restar una unidad de {{name}}",
@@ -1072,6 +1092,11 @@
     "en": "Taxes",
     "pt": "Impostos"
   },
+  "pos.taxpayer_receipt_unavailable": {
+    "es": "No hay una secuencia vigente para el comprobante con crédito fiscal ({{types}}). Regístrala en Configuración → Fiscal o cobra la venta como consumo, sin identificación del comprador.",
+    "en": "There is no range in force for the tax-credit document ({{types}}). Register one in Settings → Fiscal, or ring the sale as a consumer sale without the buyer's identification.",
+    "pt": "Não há sequência vigente para o comprovante com crédito fiscal ({{types}}). Registre-a em Configurações → Fiscal ou cobre a venda como consumo, sem a identificação do comprador."
+  },
   "pos.terminal_default_name": {
     "en": "main",
     "es": "principal",
@@ -1086,6 +1111,14 @@
     "en": "There is already an open shift on this terminal.",
     "es": "Ya hay un turno abierto en esta terminal.",
     "pt": "Já existe um turno aberto neste terminal."
+  },
+  "pos.ticket.buyer_rnc": {
+    "literal": "RNC Comprador: {{taxId}}"
+  },
+  "pos.ticket.buyer_tax_id": {
+    "es": "Id. fiscal del comprador: {{taxId}}",
+    "en": "Buyer tax ID: {{taxId}}",
+    "pt": "Documento fiscal do comprador: {{taxId}}"
   },
   "pos.ticket.document_type.b01": {
     "literal": "Factura de Crédito Fiscal"

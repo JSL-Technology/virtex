@@ -72,6 +72,16 @@ function headerHtml(header: ReceiptHeader, f: PrintFormat): string {
   ].join('');
 }
 
+/**
+ * The buyer's tax ID, on a taxpayer document: the Dominican crédito fiscal prints «RNC Comprador»
+ * (*Informe Técnico e-CF* §18), and a note on it names the same buyer.
+ */
+function buyerTaxIdHtml(sale: PosSale, header: ReceiptHeader, f: PrintFormat): string {
+  if (!sale.customerTaxId) return '';
+  const dominican = header.context?.organization?.country === 'DO';
+  return `<p>${escapeHtml(f.t(dominican ? 'pos.ticket.buyer_rnc' : 'pos.ticket.buyer_tax_id', { taxId: sale.customerTaxId }))}</p>`;
+}
+
 /** The Dominican document types a till can hand out, by the name the DGII prints them under. */
 const DO_DOCUMENT_TITLES = new Set(['B01', 'B02', 'B04', 'E31', 'E32', 'E34']);
 
@@ -156,6 +166,7 @@ export function receiptHtml(
     `<p>${escapeHtml(f.dateTime(sale.createdAt))}</p>`,
     `<p>${escapeHtml(f.t('pos.ticket.terminal_cashier', { terminal: terminalDisplayName(header.terminalId, (key) => f.t(key)), cashier: header.cashier }))}</p>`,
     `<p>${escapeHtml(f.t('pos.customer'))}: ${escapeHtml(sale.customerName || f.t('pos.walk_in_customer'))}</p>`,
+    buyerTaxIdHtml(sale, header, f),
     sale.status === 'CANCELLED'
       ? `<div class="void">${escapeHtml(f.t('pos.ticket.voided'))}</div>${sale.voidReason ? `<p>${escapeHtml(sale.voidReason)}</p>` : ''}`
       : '',
@@ -216,6 +227,7 @@ export function returnReceiptHtml(
     `<p>${escapeHtml(f.dateTime(saleReturn.createdAt))}</p>`,
     `<p>${escapeHtml(f.t('pos.ticket.terminal_cashier', { terminal: terminalDisplayName(header.terminalId, (key) => f.t(key)), cashier: header.cashier }))}</p>`,
     `<p>${escapeHtml(f.t('pos.customer'))}: ${escapeHtml(sale.customerName || f.t('pos.walk_in_customer'))}</p>`,
+    buyerTaxIdHtml(sale, header, f),
     `<p>${escapeHtml(f.t('pos.return.reason_label'))}: ${escapeHtml(saleReturn.reason)}</p>`,
     `<hr><table>${rows}</table><hr>`,
     `<table>`,

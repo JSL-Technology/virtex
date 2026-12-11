@@ -77,8 +77,31 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     if (automatic) this.automaticTypes = (kind) => automatic[kind] ?? [];
     const receipt = documents.numbering.tillReceiptType;
     const electronicReceipt = documents.numbering.electronicTillReceiptType;
+    const taxpayerReceipt = documents.numbering.taxpayerTillReceiptType;
+    const electronicTaxpayerReceipt = documents.numbering.electronicTaxpayerTillReceiptType;
     if (receipt || electronicReceipt) {
       this.assignTillReceiptNumber = async (context) => {
+        const buyerTaxId = (context.buyerTaxId ?? '').replace(/[\s-]/g, '');
+        if (buyerTaxId) {
+          if (!taxpayerReceipt && !electronicTaxpayerReceipt) {
+            throw new BadRequestError('pos.buyer_tax_id_not_supported', { authority: fiscalAuthorityOf(this.market.code) });
+          }
+          if (!validateTaxId(this.market.code, buyerTaxId)) {
+            throw new BadRequestError('invoices.document_type_requires_buyer_tax_id', {
+              type: electronicTaxpayerReceipt ?? taxpayerReceipt ?? '',
+            });
+          }
+          const taxpayerOrder = context.preferTraditional
+            ? [taxpayerReceipt, electronicTaxpayerReceipt]
+            : [electronicTaxpayerReceipt, taxpayerReceipt];
+          for (const type of taxpayerOrder) {
+            const drawn = type ? await this.drawTillReceipt(type, context) : null;
+            if (drawn) return drawn;
+          }
+          throw new BadRequestError('pos.taxpayer_receipt_unavailable', {
+            types: taxpayerOrder.filter(Boolean).join(', '),
+          });
+        }
         const order = context.preferTraditional ? [receipt, electronicReceipt] : [electronicReceipt, receipt];
         for (const type of order) {
           const drawn = type ? await this.drawTillReceipt(type, context) : null;

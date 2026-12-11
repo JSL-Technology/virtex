@@ -137,6 +137,50 @@ describe('TillStore', () => {
     expect(toast['error']).toHaveBeenCalledWith('pos.prices_changed');
   });
 
+  describe('the buyer’s tax ID (crédito fiscal at the till)', () => {
+    const context = (buyerTaxIdAccepted: boolean) =>
+      till.context.set({
+        organization: { legalName: 'Tienda', taxId: '130456781', country: 'DO' },
+        currency: 'DOP',
+        standardTaxRate: 0.18,
+        taxRequiresConfiguration: false,
+        buyerTaxIdAccepted,
+      });
+
+    it('is sent with the sale where the market takes one, and cleared once the sale is made', () => {
+      context(true);
+      till.add(coffee);
+      till.customer.set('Comprador SRL');
+      till.customerTaxId.set(' 101-23456-3 ');
+      till.charge(startTender(118)).subscribe();
+      const sale = http.expectOne(`${POS}/sales`);
+      expect(sale.request.body).toMatchObject({ customerName: 'Comprador SRL', customerTaxId: '101-23456-3' });
+      sale.flush({ id: 'sale-1', total: 118, items: [], payments: [], changeDue: 0, status: 'PAID', createdAt: '' });
+      http.expectOne(`${POS}/catalog`).flush([coffee]);
+      expect(till.customerTaxId()).toBe('');
+    });
+
+    it('is never sent where the market takes none', () => {
+      context(false);
+      till.add(coffee);
+      till.customerTaxId.set('101234563');
+      till.charge(startTender(118)).subscribe({ error: () => void 0 });
+      const sale = http.expectOne(`${POS}/sales`);
+      expect(sale.request.body.customerTaxId).toBeUndefined();
+      sale.error(new ProgressEvent('error'), { status: 0 });
+    });
+
+    it('travels with a parked ticket', () => {
+      till.add(coffee);
+      till.customer.set('Comprador SRL');
+      till.customerTaxId.set('101234563');
+      expect(till.park()).toBe(true);
+      expect(till.customerTaxId()).toBe('');
+      till.recall(till.parked()[0].id);
+      expect(till.customerTaxId()).toBe('101234563');
+    });
+  });
+
   it('parks a ticket and recalls it, parking the open one in its place', () => {
     till.add(coffee);
     till.customer.set('Ana');

@@ -169,6 +169,8 @@ export class ReturnDatasetFactory {
       fiscal_number: string;
       fiscal_document_type: string | null;
       sale_date: string;
+      customer_tax_id: string | null;
+      customer_name: string | null;
       items: TillItem[];
       tax: string;
       total: string;
@@ -184,6 +186,7 @@ export class ReturnDatasetFactory {
       // against the real schema so a rename cannot slip past again.
       `SELECT fiscal_number, fiscal_document_type,
               to_char("createdAt" AT TIME ZONE $2, 'YYYY-MM-DD') AS sale_date, items, tax, total,
+              customer_tax_id, "customerName" AS customer_name,
               change_due, payments, "paymentMethod" AS payment_method, status, void_reason
          FROM pos_sales
         WHERE organization_id = $1 AND fiscal_number IS NOT NULL
@@ -210,8 +213,9 @@ export class ReturnDatasetFactory {
         fiscalNumber: row.fiscal_number,
         documentType: row.fiscal_document_type,
         issueDate: row.sale_date,
-        counterpartyTaxId: null,
-        counterpartyName: null,
+        // A buyer who gave their tax identifier at the till is named, as on the document.
+        counterpartyTaxId: row.customer_tax_id,
+        counterpartyName: row.customer_tax_id ? row.customer_name : null,
         modifiedFiscalNumber: null,
         netAmount: round(net),
         taxAmount: round(Number(row.tax)),
@@ -250,13 +254,15 @@ export class ReturnDatasetFactory {
       refund_method: string;
       reason: string;
       modified_fiscal_number: string | null;
+      customer_tax_id: string | null;
+      customer_name: string | null;
       items: TillItem[];
       late: boolean;
     }> = await this.dataSource.query(
       `SELECT r.fiscal_number, r.fiscal_document_type,
               to_char(r.created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS return_date,
               r.subtotal, r.tax, r.total, r.refund_method, r.reason, r.items, r.late,
-              s.fiscal_number AS modified_fiscal_number
+              s.fiscal_number AS modified_fiscal_number, s.customer_tax_id, s."customerName" AS customer_name
          FROM pos_sale_returns r
          JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
         WHERE r.organization_id = $1 AND r.fiscal_number IS NOT NULL
@@ -270,8 +276,8 @@ export class ReturnDatasetFactory {
         fiscalNumber: row.fiscal_number,
         documentType: row.fiscal_document_type,
         issueDate: row.return_date,
-        counterpartyTaxId: null,
-        counterpartyName: null,
+        counterpartyTaxId: row.customer_tax_id,
+        counterpartyName: row.customer_tax_id ? row.customer_name : null,
         modifiedFiscalNumber: row.modified_fiscal_number,
         netAmount: round(Number(row.subtotal)),
         taxAmount: round(Number(row.tax)),

@@ -62,8 +62,8 @@ export function settlementOf(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 
  * built from the sale itself, through the same adapter as an invoice's, by presenting the sale in
  * the shape the adapter reads. Nothing here is persisted.
  *
- * - The buyer is the anonymous consumer, or the name the cashier keyed in: a till does not take a
- *   buyer's RNC, so its document is always a consumo (E32), never a crédito fiscal.
+ * - The buyer is the anonymous consumer, or the name the cashier keyed in; or, when the buyer gave
+ *   their tax identifier, that buyer, whose document is then the market's taxpayer one.
  * - The date is the sale's own, in the tenant's zone: a sale transmitted after midnight keeps the
  *   day it was made.
  * - Prices are net of ITBIS, as on the ticket; a line at 0 % is exempt, the Dominican catalogue's
@@ -86,7 +86,7 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
     fiscalSequence: sale.fiscalSequence,
     fiscalSeries: sale.fiscalSeries,
     customerName: sale.customerName ?? '',
-    customerTaxId: null,
+    customerTaxId: sale.customerTaxId ?? null,
     customerAddress: null,
     issueDate,
     dueDate: issueDate,
@@ -128,7 +128,8 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
  * return's own (DO: an E34); what it modifies travels beside it in the regime's context
  * (`modifies`), since the sale is not an invoice of this product.
  *
- * - The buyer is the sale's: the anonymous consumer, or the name keyed in.
+ * - The buyer is the sale's: the anonymous consumer, the name keyed in, or the taxpayer who gave
+ *   their tax identifier (the note on a taxpayer document names them as it did).
  * - Dated the day of the return, in the tenant's zone.
  * - A late return (more than thirty days after the sale) refunds the price without the ITBIS
  *   (Reglamento 293-11, arts. 8 and 28; *Informe Técnico e-CF* §10): its lines carry no tax, and
@@ -150,7 +151,7 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
     fiscalSequence: saleReturn.fiscalSequence,
     fiscalSeries: saleReturn.fiscalSeries,
     customerName: sale.customerName ?? '',
-    customerTaxId: null,
+    customerTaxId: sale.customerTaxId ?? null,
     customerAddress: null,
     issueDate,
     dueDate: issueDate,

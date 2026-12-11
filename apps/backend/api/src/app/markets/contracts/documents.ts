@@ -176,6 +176,14 @@ export interface MarketNumbering {
    * `tillReceiptType` remains for a company with no electronic range (contingency, transition).
    */
   electronicTillReceiptType?: string;
+  /**
+   * The type a till draws when the buyer gives their tax identifier and wants the document that
+   * credits them the tax (the Dominican crédito fiscal, B01), and its electronic counterpart, drawn
+   * first (E31). Absent: a till issues only the consumer's receipt, and refuses a buyer's identifier
+   * rather than ignore it.
+   */
+  taxpayerTillReceiptType?: string;
+  electronicTaxpayerTillReceiptType?: string;
 }
 
 /**

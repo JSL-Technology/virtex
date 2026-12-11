@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -87,6 +88,16 @@ export class ProcessSaleDto {
   @IsString()
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   customerName?: string;
+
+  /**
+   * The buyer's tax identifier, when they ask for the document that credits them the tax
+   * (`MarketNumbering.taxpayerTillReceiptType`). Checked against the market's rule by the numbering;
+   * requires `customerName`, which that document states beside it.
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9A-Za-z\s-]{1,20}$/, { message: 'validation.constraints.matches' })
+  customerTaxId?: string;
 
   /**
    * How the customer paid (QA C-04). Several entries make a mixed payment. Optional so an older

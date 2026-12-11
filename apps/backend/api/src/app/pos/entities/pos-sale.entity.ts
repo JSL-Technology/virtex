@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -52,6 +53,7 @@ export interface PosPayment {
  */
 @Index('IDX_pos_sales_org_branch', ['organizationId', 'branchId'])
 @Entity({ name: 'pos_sales' })
+@Check('CHK_pos_sales_buyer_named', `"customer_tax_id" IS NULL OR "customerName" IS NOT NULL`)
 @Index('IDX_pos_sales_org_created', ['organizationId', 'createdAt'])
 @Index('IDX_pos_sales_org_shift', ['organizationId', 'shiftId'])
 // A comprobante is issued once per company, whichever document carries it (PosSaleAccounting).
@@ -113,6 +115,13 @@ export class PosSale {
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   customerName: string | null;
+
+  /**
+   * The buyer's tax identifier, when they gave one for their tax credit: the sale is then the
+   * market's taxpayer document (DO: crédito fiscal, E31 / B01) instead of the consumer's receipt.
+   */
+  @Column({ name: 'customer_tax_id', type: 'varchar', length: 20, nullable: true })
+  customerTaxId: string | null;
 
   /** Each tender of the sale — one for a plain payment, several for a mixed one (QA C-04). */
   @Column({ type: 'jsonb', default: () => "'[]'" })

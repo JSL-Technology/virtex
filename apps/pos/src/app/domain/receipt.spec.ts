@@ -216,6 +216,29 @@ describe('receipt', () => {
     });
   });
 
+  describe('a buyer who asked for crédito fiscal', () => {
+    it('prints the buyer’s RNC under their name on a Dominican E31', () => {
+      const html = receiptHtml(
+        sale({ customerName: 'Comprador SRL', customerTaxId: '101234563', fiscalNumber: 'E310000000001', fiscalDocumentType: 'E31' }),
+        header,
+        f,
+      );
+      expect(html).toContain('pos.ticket.document_type.e31');
+      expect(html).toContain(escapeHtml('pos.ticket.buyer_rnc:{"taxId":"101234563"}'));
+      expect(html.indexOf('Comprador SRL')).toBeLessThan(html.indexOf('pos.ticket.buyer_rnc'));
+    });
+
+    it('names it neutrally elsewhere, and prints nothing for a consumer', () => {
+      const elsewhere = { ...header, context: { ...header.context, organization: { ...header.context.organization, country: 'CO' } } };
+      expect(receiptHtml(sale({ customerTaxId: '900123456' }), elsewhere, f)).toContain(
+        escapeHtml('pos.ticket.buyer_tax_id:{"taxId":"900123456"}'),
+      );
+      const consumer = receiptHtml(sale(), header, f);
+      expect(consumer).not.toContain('pos.ticket.buyer_rnc');
+      expect(consumer).not.toContain('pos.ticket.buyer_tax_id');
+    });
+  });
+
   describe('a return’s slip: the credit note (audit 2026-12-10, #18)', () => {
     const saleReturn = (over: Partial<PosSaleReturn> = {}): PosSaleReturn => ({
       id: 'r1',

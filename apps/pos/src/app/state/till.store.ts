@@ -43,6 +43,8 @@ export interface ParkedTicket {
   id: string;
   lines: CartLine[];
   customer: string;
+  /** The buyer's tax ID, kept with the ticket (absent on a ticket parked by an older till). */
+  customerTaxId?: string;
   parkedAt: string;
 }
 
@@ -121,6 +123,9 @@ export class TillStore {
   readonly lines = signal<CartLine[]>([]);
   /** Empty means the walk-in customer. */
   readonly customer = signal('');
+  /** The buyer's tax ID; empty for a consumer sale. Offered where the market takes it at the till. */
+  readonly customerTaxId = signal('');
+  readonly buyerTaxIdAccepted = computed(() => this.context()?.buyerTaxIdAccepted === true);
   /** The line the keyboard acts on (+, −, Delete). */
   readonly selectedId = signal<string | null>(null);
   readonly totals = computed(() =>
@@ -319,6 +324,7 @@ export class TillStore {
   clearTicket(): void {
     this.lines.set([]);
     this.customer.set('');
+    this.customerTaxId.set('');
     this.selectedId.set(null);
     this.cartChanged();
   }
@@ -335,6 +341,7 @@ export class TillStore {
       id: newIdempotencyKey(),
       lines: this.lines(),
       customer: this.customer(),
+      customerTaxId: this.customerTaxId(),
       parkedAt: new Date().toISOString(),
     };
     this.parked.update((list) => [...list, ticket]);
@@ -353,6 +360,7 @@ export class TillStore {
           id: newIdempotencyKey(),
           lines: this.lines(),
           customer: this.customer(),
+          customerTaxId: this.customerTaxId(),
           parkedAt: new Date().toISOString(),
         }
       : null;
@@ -364,6 +372,7 @@ export class TillStore {
     // Re-priced against today's catalogue: a parked ticket may be hours old.
     this.lines.set(repriceCart(ticket.lines, this.catalogue()));
     this.customer.set(ticket.customer);
+    this.customerTaxId.set(ticket.customerTaxId ?? '');
     this.selectedId.set(ticket.lines.at(-1)?.productId ?? null);
     this.cartChanged();
   }
@@ -385,6 +394,7 @@ export class TillStore {
     const totals = this.totals();
     this.charging.set(true);
     const customer = this.customer().trim();
+    const customerTaxId = this.buyerTaxIdAccepted() ? this.customerTaxId().trim() : '';
     return this.api
       .processSale(
         {
@@ -399,6 +409,7 @@ export class TillStore {
           tax: totals.tax,
           total: totals.total,
           ...(customer ? { customerName: customer } : {}),
+          ...(customerTaxId ? { customerTaxId } : {}),
           payments: tenders(draft, totals.total),
         },
         this.saleKey,
@@ -420,6 +431,7 @@ export class TillStore {
           );
           this.lines.set([]);
           this.customer.set('');
+          this.customerTaxId.set('');
           this.selectedId.set(null);
           this.saleKey = newIdempotencyKey();
           this.toast.success('pos.sale_completed');

@@ -88,6 +88,35 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     expect(report).not.toContain('B0200000101');
   });
 
+  describe('a sale to a buyer who gave an RNC at the till (crédito fiscal)', () => {
+    beforeAll(async () => {
+      await ds.query(
+        `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
+                                payments, amount_tendered, change_due, fiscal_number, fiscal_document_type, "customerName", customer_tax_id)
+         VALUES ($1, 'QA-T1', $2, 100, 18, 118, 'cash', 'PAID', '2026-09-10T15:00:00Z', $3, 118, 0, 'B0100000001', 'B01',
+                 'Comprador SRL', '101234563')`,
+        [organizationId, JSON.stringify([{ lineSubtotal: 100, isService: false }]), JSON.stringify([{ method: 'cash', amount: 118 }])],
+      );
+    });
+
+    it('is a 607 line of its own that names the buyer, whatever its amount', async () => {
+      const report = (await returns.generate(organizationId, '607', { year: 2026, month: 9 })).body;
+      const line = report.split('\r\n').find((record) => record.includes('B0100000001'));
+      expect(line?.split('|').slice(0, 9)).toEqual(['101234563', '1', 'B0100000001', '', '1', '20260910', '', '100.00', '18.00']);
+    });
+
+    it('the table refuses a tax ID with no buyer named', async () => {
+      await expect(
+        ds.query(
+          `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, payments,
+                                  amount_tendered, change_due, customer_tax_id)
+           VALUES ($1, 'QA-T1', '[]', 0, 0, 0, 'cash', 'PAID', '[]', 0, 0, '101234563')`,
+          [organizationId],
+        ),
+      ).rejects.toThrow(/CHK_pos_sales_buyer_named/);
+    });
+  });
+
   describe('a till return’s credit note (audit 2026-12-10, #18)', () => {
     let saleId: string;
     let shiftId: string;
