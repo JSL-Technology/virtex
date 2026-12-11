@@ -50,6 +50,7 @@ describe('SAT electronic accounting', () => {
     journals: async () => parts.journals ?? [],
     payslips: async () => [],
     employeeEvents: async () => [],
+    withholdingsSuffered: async () => [],
   });
 
   const xmlOf = async (filing: MarketReturnFiling, data: ReturnDataset, options = {}): Promise<string> => {

@@ -89,6 +89,26 @@ Pruebas: `itbis-it1.spec.ts` (16 casos calculados a mano desde el instructivo), 
 `dgii-reports.integration.spec.ts` (nota tardía de factura a 66 días) y `compliance-till-sales.spec.ts` (devolución
 de caja a tiempo y tardía).
 
+## 623: retenciones del Estado (resuelto)
+
+- Generador posicional idéntico al de la herramienta oficial de la DGII
+  (`FormatoenvioRetencionesEstado623.xls` v1.5.1, macro `ExportToTextFile`): cabecera de 50 caracteres
+  y líneas de 120, todas terminadas en CRLF. Lo presenta el **proveedor** al que el Estado retuvo el 5 %
+  del ISR; la DGII lo lleva al IR-2, casilla 14 ([Comunidad de Ayuda DGII](https://ayuda.dgii.gov.do/conversations/discusiones/retenciones-del-estado/66c0a324dac62338bfc1a7d6)).
+- Lee los cobros a clientes registrados como «Gobierno» con ISR retenido, fechados por el cobro (un
+  cobro anulado no retuvo nada). Período = mes de la retención, porque la validación de la herramienta
+  exige que caiga en el año fiscal declarado.
+- Nuevo tipo de declaración **anual** (`periodicity: 'ANNUAL'`, `closingMonths`): se pide por el mes de
+  cierre (marzo, junio, septiembre o diciembre) y cubre los doce meses que terminan ahí; la nómina
+  también responde por un año (`months`).
+- Rechaza lo que la herramienta rechazaría (RNC de la entidad, referencia, tipo distinto de
+  transferencia/cheque, banco), citando sus números de columna.
+- **Defecto corregido**: la pantalla de declaraciones solo ofrecía las del calendario y las «a
+  solicitud»; el IT-1 y las novedades TSS se generaban en el servidor pero no se podían descargar
+  desde la interfaz. Ahora toda declaración no rastreada tiene su panel.
+- *Verificar con contabilidad*: el «Banco» que pide la herramienta se llena con el banco de la cuenta
+  donde se depositó el cobro; el instructivo no dice de qué banco se trata.
+
 ## C-09: certificación
 
 Requiere el RNC del contribuyente, su certificado digital real, el portal de certificación de la DGII y el set de
@@ -104,5 +124,5 @@ humana; el código deja el producto listo para empezarlo, pero ninguna prueba lo
   entorno del propio `ci.yml` sobre una base nueva, pasan todos los `verify:*` salvo dos que dependen
   del contenedor: `verify:security` (necesita `npm ci --prefix apps/desktop`) y la suite del sandbox
   de extensiones (`isolated-vm` no carga aquí). Ninguno de los dos toca código de esta rama.
-- IR-17 e IR-3: no generados. Del IT-1 queda lo que se digita a mano (ver «IT-1: borrador» arriba).
+- IR-17 e IR-3: ver la sección correspondiente. Del IT-1 queda lo que se digita a mano (ver «IT-1: borrador» arriba).
 - Retención del 15 % / 27 % a pagos al exterior: se introduce a mano.

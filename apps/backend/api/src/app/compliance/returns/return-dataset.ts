@@ -10,6 +10,8 @@ import type {
   ReturnSalesLine,
   ReturnSalesRecord,
   ReturnSettlement,
+  ReturnWithholdingSuffered,
+  WithholdingPartyType,
 } from '../../markets/contracts';
 import { creditNoteRefundsTax, marketFor } from '../../markets';
 import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, PaymentMethod } from '../../invoices/entities/invoice.entity';
@@ -36,6 +38,11 @@ export interface ReturnDatasetScope {
   month: number;
   /** Which ledger the bookkeeping filings read; the company's default one when not stated. */
   ledgerId?: string;
+  /**
+   * How many months the period spans, ending in `month`: 12 for an annual filing, which names the
+   * month its fiscal year closed. One when not stated.
+   */
+  months?: number;
 }
 
 /**
@@ -60,7 +67,7 @@ export class ReturnDatasetFactory {
 
   of(scope: ReturnDatasetScope): ReturnDataset {
     const { organization } = scope;
-    const period = monthPeriod(scope.year, scope.month);
+    const period = spanPeriod(scope.year, scope.month, scope.months ?? 1);
     const filer: ReturnFiler = {
       taxId: organization.taxId ?? '',
       legalName: organization.legalName ?? '',
@@ -83,6 +90,7 @@ export class ReturnDatasetFactory {
       journals: once(() => this.journals(scope, period)),
       payslips: once(() => this.payslips(scope, period)),
       employeeEvents: once(() => this.employeeEvents(scope, period)),
+      withholdingsSuffered: once(() => this.withholdingsSuffered(scope, period)),
     };
   }
 
@@ -369,6 +377,62 @@ export class ReturnDatasetFactory {
     );
   }
 
+  /**
+   * What customers withheld from the company on receipts dated in the period: one row per receipt
+   * and document it paid, dated by the receipt. A voided receipt withheld nothing.
+   */
+  private async withholdingsSuffered(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnWithholdingSuffered[]> {
+    const rows: Array<{
+      payer_tax_id: string | null;
+      payer_name: string | null;
+      payer_type: string | null;
+      fiscal_number: string | null;
+      issue_date: string;
+      withheld_on: string;
+      income_tax: string;
+      tax: string;
+      method: string;
+      reference: string | null;
+      bank_name: string | null;
+    }> = await this.dataSource.manager.query(
+      `SELECT c."taxId" AS payer_tax_id,
+              c."companyName" AS payer_name,
+              c.taxpayer_type AS payer_type,
+              i.fiscal_number,
+              to_char(i."issueDate", 'YYYY-MM-DD') AS issue_date,
+              to_char(p.payment_date, 'YYYY-MM-DD') AS withheld_on,
+              l.income_tax_withheld::text AS income_tax,
+              l.tax_withheld::text AS tax,
+              p.payment_method::text AS method,
+              p.reference,
+              b.bank_name
+         FROM customer_payment_lines l
+         JOIN customer_payments p ON p.id = l.payment_id
+         JOIN invoices i ON i.id = l.invoice_id
+         JOIN customers c ON c.id = p.customer_id
+         LEFT JOIN bank_accounts b ON b.id = p.bank_account_id
+        WHERE p.organization_id = $1 AND i.organization_id = $1
+          AND p.status <> 'VOID'
+          AND p.payment_date BETWEEN $2 AND $3
+          AND (l.tax_withheld <> 0 OR l.income_tax_withheld <> 0)
+        ORDER BY p.payment_date, p.created_at, i.fiscal_number`,
+      [scope.organization.id, period.from, period.to],
+    );
+    return rows.map((row) => ({
+      payerTaxId: row.payer_tax_id,
+      payerName: row.payer_name,
+      payerType: (row.payer_type as WithholdingPartyType | null) ?? null,
+      fiscalNumber: row.fiscal_number,
+      issueDate: row.issue_date,
+      withheldOn: row.withheld_on,
+      incomeTaxWithheld: Number(row.income_tax),
+      taxWithheld: Number(row.tax),
+      method: RECEIPT_METHOD[row.method] ?? 'OTHER',
+      reference: row.reference,
+      bankName: row.bank_name,
+    }));
+  }
+
   // ── What the company received ─────────────────────────────────────────────
 
   private async purchases(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnPurchaseRecord[]> {
@@ -472,6 +536,7 @@ export class ReturnDatasetFactory {
       to: period.to,
       year: period.year,
       month: period.month,
+      months: period.months ?? 1,
     };
   }
 
@@ -599,10 +664,28 @@ function natureOf(account: Account): 'DEBIT' | 'CREDIT' {
  * the period silently shifted.
  */
 export function monthPeriod(year: number, month: number): ReturnPeriod {
-  const from = new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 10);
-  const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-  return { year, month, from, to };
+  return spanPeriod(year, month, 1);
 }
+
+/**
+ * The `months` months that end in `year`/`month`: one for a monthly filing, twelve for an annual one
+ * (a fiscal year closing in March runs from April of the year before). UTC, as {@link monthPeriod}.
+ */
+export function spanPeriod(year: number, month: number, months: number): ReturnPeriod {
+  const from = new Date(Date.UTC(year, month - months, 1)).toISOString().slice(0, 10);
+  const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return months === 1 ? { year, month, from, to } : { year, month, from, to, months };
+}
+
+/** How a receipt was paid, in the words a return reads. */
+const RECEIPT_METHOD: Readonly<Record<string, ReturnWithholdingSuffered['method']>> = {
+  BANK_TRANSFER: 'TRANSFER',
+  CHECK: 'CHECK',
+  CASH: 'CASH',
+  CREDIT_CARD: 'CARD',
+  DEBIT_CARD: 'CARD',
+};
+
 
 /** An invoice line, as a return reads it. */
 function invoiceLine(line: InvoiceLineItem): ReturnSalesLine {

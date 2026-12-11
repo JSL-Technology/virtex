@@ -189,6 +189,63 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     });
   });
 
+  describe('623: what the State withheld, read from the receipts of the fiscal year', () => {
+    const STATE_RNC = '401007551';
+    beforeAll(async () => {
+      const org = organizationId;
+      const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
+      const ministry = await one(
+        `INSERT INTO customers (organization_id, "companyName", "taxId", country, taxpayer_type)
+         VALUES ($1, 'QA Ministerio', $2, 'DO', 'GOVERNMENT') RETURNING id`,
+        [org, STATE_RNC],
+      );
+      const invoice = await one(
+        `INSERT INTO invoices (organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
+                               total_in_base_currency, version, customer_id, status, type, customer_tax_id)
+         VALUES ($1, 'FAC-G1', 'B1500000001', 'QA Ministerio', '2026-11-20', '2026-11-20', 10000, 1800, 11800, 11800, 1, $2,
+                 'Paid'::invoices_status_enum, 'INVOICE'::invoices_type_enum, $3) RETURNING id`,
+        [org, ministry, STATE_RNC],
+      );
+      const [{ gl }] = await ds.query(`SELECT gl_account_id AS gl FROM bank_accounts WHERE organization_id = $1 LIMIT 1`, [org]);
+      const bank = await one(
+        `INSERT INTO bank_accounts (organization_id, name, bank_name, currency_code, gl_account_id)
+         VALUES ($1, 'QA Reservas', 'Banco de Reservas', 'DOP', $2) RETURNING id`,
+        [org, gl],
+      );
+      const receipt = (date: string, status: string) =>
+        one(
+          `INSERT INTO customer_payments (organization_id, customer_id, payment_date, bank_account_id, total_amount, payment_method, reference, status)
+           VALUES ($1, $2, $3, $4, 10760, 'BANK_TRANSFER', 'TRF-778899', $5::customer_payments_status_enum) RETURNING id`,
+          [org, ministry, date, bank, status],
+        );
+      for (const [date, status] of [['2026-12-02', 'POSTED'], ['2026-12-03', 'VOID']] as const) {
+        const id = await receipt(date, status);
+        await ds.query(
+          `INSERT INTO customer_payment_lines (payment_id, invoice_id, amount, tax_withheld, income_tax_withheld) VALUES ($1, $2, 10760, 540, 500)`,
+          [id, invoice],
+        );
+      }
+    });
+
+    it('declares the State’s income-tax withholding of the year, dated by its receipt — not a company’s, not a voided one', async () => {
+      const generated = await returns.generate(organizationId, '623', { year: 2026, month: 12 });
+      expect(generated.fileName).toBe('DGII_623_202612.txt');
+      expect(generated.records).toBe(1);
+      const [header, line, end] = generated.body.split('\r\n');
+      expect(header).toBe('623' + '130000001  ' + '2026' + '3112' + '000000000001' + '0000000000500.00');
+      expect(line).toBe(
+        STATE_RNC + '202612' + '20261202' + '0000000000000500.00' + '0000000000TRF778899' + '      Transferencia' + ' '.repeat(23) + 'BANCO DE RESERVAS',
+      );
+      expect(end).toBe('');
+    });
+
+    it('is asked for by the month the fiscal year closes', async () => {
+      await expect(returns.generate(organizationId, '623', { year: 2026, month: 11 })).rejects.toMatchObject({
+        messageKey: 'compliance.return_closing_month_invalid',
+      });
+    });
+  });
+
   it('does not file a DGII format for a company of another market, and says so', async () => {
     const ecuador = await createTestOrganization(ds, 'dgii-ec');
     try {

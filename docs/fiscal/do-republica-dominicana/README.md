@@ -24,7 +24,7 @@
 | `06-proveedores/` | Trámite de autorización y Guía Básica del proveedor de servicios de FE | 2 |
 | `07-marco-legal/` | Marco legal específico e-CF (leyes, decretos, normas, avisos) | 24 |
 | `08-formularios/` | Formularios administrativos (ZIP + Excel extraído) | 8 |
-| `09-normativa-complementaria/` | Normativa fiscal complementaria: Código Tributario, Reglamentos 293-11 (ITBIS) y 50-13 (Ley 253-12), Normas Generales de retención de ITBIS (02-05, 02-26, 08-04, 07-09, 01-11), construcción (07-07) y facturas de consumo en el 607 (10-18) | 10 |
+| `09-normativa-complementaria/` | Normativa fiscal complementaria: Código Tributario, Reglamentos 293-11 (ITBIS) y 50-13 (Ley 253-12), Normas Generales de retención de ITBIS (02-05, 02-26, 08-04, 07-09, 01-11), construcción (07-07), facturas de consumo en el 607 (10-18) y la guía de la DGII «Retenciones ISR ITBIS» (diciembre 2026) | 11 |
 | `10-formatos-envio/` | Formatos de Envío de Datos (606/607/608/609/623, ITBIS, retenciones + sectoriales) en `core/` y `sectoriales/`; cada ZIP extraído en `*_extraido/` | 34 |
 | `11-referencia/` | Guía de contexto: cómo funciona la fiscalidad y facturación en RD | 1 |
 | `12-declaraciones/` | Declaración jurada del ITBIS (IT-1 y Anexo A: instructivos 2018 y 2019, resumen de cambios 2019) y consultas DGII sobre notas de crédito y el plazo de 30 días (18-2024, 5-2025, 22-2022) | 6 |

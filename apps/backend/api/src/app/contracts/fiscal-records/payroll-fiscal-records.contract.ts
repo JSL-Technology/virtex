@@ -19,6 +19,11 @@ export interface PayrollFiscalQuery {
   /** Four digits, and 1–12: a payroll period is a month, declared as such. */
   readonly year: number;
   readonly month: number;
+  /**
+   * How many payroll months the query spans, ending in `year`/`month`: twelve for an annual filing.
+   * One when absent.
+   */
+  readonly months?: number;
 }
 
 /** One fund's share of one payslip, by the code the market's own catalogue gives the fund. */

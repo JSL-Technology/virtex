@@ -27,6 +27,7 @@ describe('ReturnsService — one door for every market', () => {
       journals: async () => [],
       payslips: async () => [],
       employeeEvents: async () => [],
+      withholdingsSuffered: async () => [],
     })),
   } as never;
 
@@ -40,6 +41,7 @@ describe('ReturnsService — one door for every market', () => {
       '608',
       '609',
       'IT-1',
+      '623',
       'novedades',
       'suir',
     ]);
@@ -75,6 +77,21 @@ describe('ReturnsService — one door for every market', () => {
     const filings = await service('DO').available('org-1');
     expect(filings.find((filing) => filing.code === 'suir')?.permission).toBe('payroll:view');
     expect(filings.find((filing) => filing.code === '607')?.permission).toBeNull();
+  });
+
+  it('asks an annual filing for its fiscal year by the closing month, and refuses a month no year closes in', async () => {
+    await expect(service('DO').generate('org-1', '623', { year: 2026, month: 7 })).rejects.toMatchObject({
+      messageKey: 'compliance.return_closing_month_invalid',
+      params: { code: '623', months: '3, 6, 9, 12' },
+    });
+    (datasets as unknown as { of: jest.Mock }).of.mockClear();
+    // The fake dataset has nothing withheld: the 623 refuses, after the year was asked for.
+    await expect(service('DO').generate('org-1', '623', { year: 2026, month: 3 })).rejects.toMatchObject({
+      messageKey: 'compliance.do.report_623_filer_invalid',
+    });
+    expect((datasets as unknown as { of: jest.Mock }).of).toHaveBeenCalledWith(expect.objectContaining({ year: 2026, month: 3, months: 12 }));
+    const view = (await service('DO').available('org-1')).find((filing) => filing.code === '623');
+    expect(view).toMatchObject({ periodicity: 'ANNUAL', closingMonths: [3, 6, 9, 12], tracked: false });
   });
 
   it('answers 404 for a filing this market does not have', async () => {

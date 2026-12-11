@@ -19,6 +19,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     journals: async () => [],
     payslips: async () => [],
     employeeEvents: async () => [],
+    withholdingsSuffered: async () => [],
   });
 
   const line = (overrides: Partial<ReturnSalesLine> = {}): ReturnSalesLine => ({

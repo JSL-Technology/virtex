@@ -1,4 +1,5 @@
 import type { CapabilityCoverage } from './coverage';
+import type { WithholdingPartyType } from './taxes';
 
 /**
  * The periodic returns a market's authority requires, and how the product helps file them.
@@ -37,6 +38,11 @@ export interface ReturnPeriod {
   from: string;
   /** Last day of the period, `YYYY-MM-DD`. */
   to: string;
+  /**
+   * How many months the period spans, ending in `month`: 12 for an annual filing, whose `year` and
+   * `month` then name the month the fiscal year closed. Absent: one month.
+   */
+  months?: number;
 }
 
 /** Who is filing, as every return states it. */
@@ -134,6 +140,31 @@ export interface ReturnSalesLine {
   tax: number;
   /** A service, as opposed to a good. */
   service: boolean;
+}
+
+/**
+ * What a customer withheld from the company when it paid: one receipt applied to one document, dated
+ * by the receipt, because the withholding happens when the customer pays.
+ */
+export interface ReturnWithholdingSuffered {
+  /** Who withheld: the customer, as its record names it. */
+  payerTaxId: string | null;
+  payerName: string | null;
+  /** What kind of taxpayer the customer is recorded as: the State withholds on rules of its own. */
+  payerType: WithholdingPartyType | null;
+  /** The document paid, and when it was issued (`YYYY-MM-DD`). */
+  fiscalNumber: string | null;
+  issueDate: string;
+  /** The receipt's date (`YYYY-MM-DD`): the date of the withholding. */
+  withheldOn: string;
+  incomeTaxWithheld: number;
+  taxWithheld: number;
+  /** How the customer paid. */
+  method: 'TRANSFER' | 'CHECK' | 'CASH' | 'CARD' | 'OTHER';
+  /** The transfer or cheque number, as recorded on the receipt. */
+  reference: string | null;
+  /** The bank the receipt was deposited at. */
+  bankName: string | null;
 }
 
 /** One document the company RECEIVED in the period, as its purchases return reports it. */
@@ -257,6 +288,8 @@ export interface ReturnDataset {
   payslips(): Promise<readonly ReturnPayslipRecord[]>;
   /** Hires, terminations and salary changes of the period, in date order. */
   employeeEvents(): Promise<readonly ReturnEmployeeEventRecord[]>;
+  /** What customers withheld from the company on receipts dated in the period, in date order. */
+  withholdingsSuffered(): Promise<readonly ReturnWithholdingSuffered[]>;
 }
 
 /** Something an authority asks for beyond the period. */
@@ -299,9 +332,15 @@ export interface MarketReturnFiling {
   /**
    * `MONTHLY` for a filing with a deadline every month; `ON_REQUEST` for one the authority asks
    * for when it audits, refunds or offsets — tracking that as monthly would show eleven months
-   * «not filed» that were never due.
+   * «not filed» that were never due; `ANNUAL` for one that covers a fiscal year.
    */
-  periodicity: 'MONTHLY' | 'ON_REQUEST';
+  periodicity: 'MONTHLY' | 'ANNUAL' | 'ON_REQUEST';
+  /**
+   * `ANNUAL` only: the months a fiscal year may close in, as the authority lets a company choose
+   * (the DGII: March, June, September or December). The filing is asked for by its closing month,
+   * and covers the twelve months that end there.
+   */
+  closingMonths?: readonly number[];
   /** What the file is, for the download: `text/plain`, `application/xml`. */
   mediaType: string;
   /** Its extension, without the dot. */

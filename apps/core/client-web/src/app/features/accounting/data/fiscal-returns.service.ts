@@ -41,7 +41,9 @@ export interface ReturnFilingOption {
 export interface ReturnFiling {
   code: string;
   labelKey: string;
-  periodicity: 'MONTHLY' | 'ON_REQUEST';
+  periodicity: 'MONTHLY' | 'ANNUAL' | 'ON_REQUEST';
+  /** An annual filing: the months its fiscal year may close in (absent: older server). */
+  closingMonths?: readonly number[];
   mediaType: string;
   extension: string;
   /** Whether the filing calendar tracks it month by month. */

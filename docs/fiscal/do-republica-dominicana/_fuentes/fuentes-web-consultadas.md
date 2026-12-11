@@ -20,6 +20,10 @@ secundarias y se usan solo para contrastar.
 | W-04 | [DGII: listados de contribuyentes obligados a implementar facturación electrónica](https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/Listados-contribuyentes-obligados-implementar-facturacion-electronica.aspx) | sin fecha (pie «@ 2025») | 200 | Plazos de la Ley 32-23 (art. 37) desde su entrada en vigor: grandes nacionales 12 meses, grandes locales y medianos 24, pequeños, micro y no clasificados 36. Calendario de grandes nacionales (Aviso 08-23) e instituciones del Estado (Aviso 16-23). |
 | W-05 | [DGII: Impuesto sobre la Renta](https://dgii.gov.do/cicloContribuyente/obligacionesTributarias/principalesImpuestos/Paginas/impuestoSobreRenta.aspx) | sin fecha (pie «@ 2025») | 200 | Sociedades 27 %, 30 % en 2026-2028 para ingresos ≥ RD$1.000 millones; escala 2026 de personas físicas; IR-17 hasta el día 10. **Recargo por mora: 3 % el primer mes o fracción, con tope del 100 %, más 1,10 % mensual de interés indemnizatorio (Ley 30-26, arts. 5-7).** |
 | W-06 | [DGII noticias: emisión exclusiva de e-CF para grandes locales y medianos desde noviembre](https://dgii.gov.do/noticias/Paginas/DGII-informa-emision-exclusiva-de-facturas-electronicas-para-Grandes-Locales-y-Medianos-contribuyentes-desde-noviembre.aspx) | — | **401** (no se obtuvo) | Ver W-09 y el Aviso 14-26 archivado en `07-marco-legal/Aviso14-26.pdf`. |
+| W-16 | [DGII: «Retenciones ISR ITBIS» (publicación informativa)](https://dgii.gov.do/publicacionesOficiales/bibliotecaVirtual/contribuyentes/retencionesRetribucionesComplementarias/Documents/Retenciones-ISR-ITBIS.pdf) | «Diciembre 2026» (PDF creado 03/12/2026) | 200 — **archivado** en `09-normativa-complementaria/DGII-Retenciones-ISR-ITBIS-2026-12.pdf` (+ `.txt`) | Tasas de retención de ISR vigentes: 15 % alquileres y honorarios de personas físicas; 3 % servicios técnicos; 25 % premios; 2 % transferencia de títulos; 10 % dividendos; 5 % pagos del Estado; 27 % remesas al exterior (Ley 253-12) y **30 % (Ley 30-26)**; 15 % y 3 % otras rentas; 3 % otras retenciones (NG 07-2007). IR-17 hasta el día 10; IR-3 hasta el día 10; retenciones de ITBIS en el IT-1. «Publicación informativa sin validez legal». |
+| W-17 | [Comunidad de Ayuda DGII: casilla 24 del IR-17 actualizado con la Ley 30-26](https://ayuda.dgii.gov.do/conversations/discusiones/casilla-24-formulario-ir17-actualizado-ley-3026/6a6756b43f4b4beb1c666486) | pregunta 27/07/2026; respuesta oficial | 200 | Casilla 24 «Remesas al Exterior (Mayores a RD$1,000 millones - Ley 30-26)», 30 %: base legal art. 20 de la Ley 30-26 (tasa del art. 297, párrafo II, 2026-2028). Aplica cuando **el pago** objeto de la retención excede RD$1.000 millones. |
+| W-18 | [Comunidad de Ayuda DGII CA4790: retención a pagos al exterior](https://ayuda.dgii.gov.do/conversations/retenciones-y-retribuciones-complementarias/ca4790-cundo-se-debe-aplicar-retencin-del-isr-a-los-pagos-girados-al-exterior-y-en-qu-porcentaje/628558cba19c15072c3c5c7d) | 18/05/2022, actualizada con la Ley 30-26 | 200 | 27 % general; 15 % publicidad en línea, almacenamiento de datos, licencias de software y regalías desde el 01/07/2026 (arts. 305-1 y 305-2, introducidos por los arts. 21 y 22 de la Ley 30-26); fletes 27 % sobre el 10 %; dividendos 10 %; intereses 10 % (5 % Ley 57-07); 30 % a pagos al exterior de más de RD$1.000 millones. Pagos únicos y definitivos. |
+| W-19 | [Comunidad de Ayuda DGII: retenciones del Estado (formato 623)](https://ayuda.dgii.gov.do/conversations/discusiones/retenciones-del-estado/66c0a324dac62338bfc1a7d6) | 2024 | 200 (vía resultado de búsqueda) | El 623 lo envía el proveedor al que el Estado retuvo el 5 % del ISR; las retenciones se cargan en el IR-2, casilla 14 «Retenciones entidades del Estado (viene del formato de envío 623)». |
 
 ## Gobierno (otras instituciones)
 
@@ -39,16 +43,25 @@ secundarias y se usan solo para contrastar.
 | W-13 | [Revista Mercado: nueva escala del ISR desde 2027](https://revistamercado.do/money-invest/daily-news/nueva-escala-del-isr-desde-cuanto-pagaras-impuesto-sobre-la-renta-en-rd-a-partir-de-2027/) | 30/09/2026, Andrea Mercedes | Escala 2027 (art. 10 de la Ley 30-26): exento hasta RD$480.000; 15 % hasta 685.000; RD$30.750 + 20 % hasta 910.000; RD$75.750 + 25 % hasta 4.800.000; RD$1.048.250 + 27 % en adelante. |
 | W-14 | [DiGitax: declaración IT-1 y Anexo A](https://www.digitax.do/declaracion-it-1-itbis-dgii-guia-completa) | «Actualizado: diciembre 2026» | Guía comercial, no oficial. Describe recargos de 10 % + 4 % ya sustituidos por la Ley 30-26: **no se usa como fuente** del IT-1. |
 | W-15 | [Siempre al Día: cómo presentar el IT-1 en la Oficina Virtual](https://siemprealdia.co/republica-dominicana/impuestos/como-presentar-el-it-1-en-la-oficina-virtual-de-la-dgii/) | 10/12/2026, Dana Becerra | 606 y 607 antes, luego Anexo A e IT-1, hasta el día 20 del mes siguiente (noviembre 2026 vence el lunes 21/12/2026); recargo 3 % mensual con tope del 100 % más 1,10 % de interés. |
+| W-20 | [Siempre al Día: retenciones del ISR en RD 2026](https://siemprealdia.co/republica-dominicana/impuestos/retenciones-del-isr/) | act. 04/11/2026 | Tabla 2026 por concepto, tasa, carácter (único y definitivo o a cuenta) y artículo: 15 % art. 309 a) y b); 3 % servicios técnicos (15 % × 20 %); 10 % dividendos (art. 308) e intereses (art. 306); 25 % premios; 5 % Estado (art. 309 e); 15 % otras rentas (art. 309 f); 15 % regalías y software al exterior (arts. 305-1/305-2); 27 % remesas (art. 305). |
+| W-21 | [Siempre al Día: cómo llenar el IR-17](https://siemprealdia.co/republica-dominicana/impuestos/como-llenar-el-formulario-ir-17/) | act. 10/08/2026 | Ruta en la Oficina Virtual (Declaración Interactiva, «R-17»), anexo R9C antes del formulario, vencimiento el día 10. **No publica la numeración de casillas**, salvo la 24. |
 
 ## Documentos que no se pudieron archivar
 
 - **Ley 30-26** ([DGII, legislación](https://dgii.gov.do/legislacion/leyesTributarias/Documents/Codigo%20Tributario%20y%20Leyes%20que%20lo%20modifican%20y%20complementan/30-26.pdf); [DGII, transparencia](https://dgii.gov.do/transparencia/baseLegal/Documents/Leyes/30-26.pdf)):
   el archivo supera el límite de 10 MB de la herramienta de descarga. Debe archivarse a mano en
-  `09-normativa-complementaria/`.
+  `09-normativa-complementaria/`. Reintento del 11/12/2026: la DGII responde 403 a la descarga
+  directa.
 - **Instructivo de llenado del IT-1 2020** ([DGII](https://dgii.gov.do/publicacionesOficiales/bibliotecaVirtual/contribuyentes/itbis/Documents/Instructivo%20LLENADO%20IT-1%202020.pdf)):
   supera el mismo límite. Se archivaron el de 2019 (vigente desde enero 2019; la numeración que
   implementa el producto) y el de 2018.
 - **Resolución TSS 01-2025** (`https://www.tss.gob.do/assets/reso01-2025.pdf`): responde 404.
+
+- **Formularios IR-17, IR-3 e IR-2** (`dgii.gov.do/herramientas/formularios/Documents/Formularios%20de%20Declaraciones%20Juradas/IR-17.pdf`
+  y equivalentes): 404 el 11/12/2026; la página de formularios carga sus enlaces por script. Las guías
+  de terceros (docplayer, 1library) no responden. **No se dispone de la numeración oficial completa de
+  casillas del IR-17 vigente**: el borrador del producto agrupa por concepto y solo numera las casillas
+  confirmadas (17, 18, 24).
 
 ## Discrepancia normativa detectada
 

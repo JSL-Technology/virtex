@@ -53,6 +53,7 @@ describe('DGII periodic returns', () => {
     journals: async () => [],
     payslips: async () => parts.payslips ?? [],
     employeeEvents: async () => parts.events ?? [],
+    withholdingsSuffered: async () => [],
   });
 
   const sale = (overrides: Partial<ReturnSalesRecord> = {}): ReturnSalesRecord => ({

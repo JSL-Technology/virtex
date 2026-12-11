@@ -7,9 +7,9 @@
  * * An amount of zero is written as `0.00`; an inapplicable text field is left empty.
  * * The first line is the header the DGII expects for the format.
  * * Lines end in CRLF and the last one has no line break: the DGII's own tools (606, 607, 608,
- *   609, 623) write the file with VBA `Print #`, which ends a line in CRLF, and print the last
- *   record with `Print #1, strDetalle;`, which ends it without one. The file is the same bytes the
- *   DGII's tool would produce.
+ *   609) write the file with VBA `Print #`, which ends a line in CRLF, and print the last record
+ *   with `Print #1, strDetalle;`, which ends it without one. The file is the same bytes the DGII's
+ *   tool would produce. The 623 is positional and ends every line, see `state-withholdings-623.ts`.
  */
 import type { ReturnPeriod } from '../../contracts';
 

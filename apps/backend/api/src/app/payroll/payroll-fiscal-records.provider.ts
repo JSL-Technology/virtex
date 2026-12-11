@@ -50,12 +50,13 @@ export class PayrollFiscalRecordsProvider implements PayrollFiscalRecordsSource,
    */
   async payslips(query: PayrollFiscalQuery): Promise<PayrollFiscalPayslip[]> {
     const runs = await this.runs.find({
-      where: {
+      // One condition per payroll month of the span: a run belongs to the month it pays.
+      where: payrollMonths(query).map(({ year, month }) => ({
         organizationId: query.organizationId,
-        periodYear: query.year,
-        periodMonth: query.month,
+        periodYear: year,
+        periodMonth: month,
         status: In(DECLARABLE),
-      },
+      })),
       select: ['id'],
     });
     if (!runs.length) return [];
@@ -127,4 +128,13 @@ function event(kind: 'HIRE' | 'TERMINATION', employee: Employee, effectiveDate: 
 
 function fullName(employee: Pick<Employee, 'firstName' | 'lastName'>): string {
   return `${employee.firstName} ${employee.lastName}`.trim();
+}
+
+/** The payroll months a query spans, ending in its own: one, or twelve for an annual filing. */
+export function payrollMonths(query: PayrollFiscalQuery): Array<{ year: number; month: number }> {
+  const span = Math.max(1, Math.min(query.months ?? 1, 24));
+  return Array.from({ length: span }, (_, back) => {
+    const index = query.year * 12 + (query.month - 1) - (span - 1 - back);
+    return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+  });
 }
