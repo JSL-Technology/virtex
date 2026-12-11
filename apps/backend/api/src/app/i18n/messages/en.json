@@ -3656,6 +3656,7 @@
   "einvoicing.transmission.credential_scheme_required": "Say whether the credential is a token or a user and password.",
   "einvoicing.transmission.endpoint_not_allowed": "That address is not allowed ({{reason}}): it must be HTTPS, on port 443 or 8443, with no user in the URL, on a public address.",
   "einvoicing.transport.authority_not_contacted": "The tax authority was not contacted: communication with authorities is switched off in this environment. The document is left pending transmission.",
+  "einvoicing.transport.authority_token_rejected": "The tax authority refused the authentication session. It is renewed and the document is retried automatically.",
   "einvoicing.transport.authority_unreachable": "The tax authority could not be reached. The document is left pending and is retried automatically.",
   "einvoicing.unknown_message_type_kind_use_commercial": "Unknown message type: {{kind}}. Use COMMERCIAL_APPROVAL or SEQUENCE_VOID.",
   "einvoicing.you_supplied_secret_material_range_but": "You supplied secret material for the range but not which kind it is (CAF or technical key).",

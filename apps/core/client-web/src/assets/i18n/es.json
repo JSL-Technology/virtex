@@ -3706,6 +3706,7 @@
   "einvoicing.transmission.credential_scheme_required": "Indica si la credencial es un token o usuario y contraseña.",
   "einvoicing.transmission.endpoint_not_allowed": "La dirección no está permitida ({{reason}}): debe ser HTTPS, en el puerto 443 u 8443, sin usuario en la URL y en una dirección pública.",
   "einvoicing.transport.authority_not_contacted": "No se intentó contactar a la autoridad fiscal: la comunicación con autoridades está desactivada en este entorno. El documento queda pendiente de transmisión.",
+  "einvoicing.transport.authority_token_rejected": "La autoridad fiscal rechazó la sesión de autenticación. Se renueva y el documento se reintenta automáticamente.",
   "einvoicing.transport.authority_unreachable": "No se pudo contactar a la autoridad fiscal. El documento queda pendiente y se reintenta automáticamente.",
   "einvoicing.unknown_message_type_kind_use_commercial": "Tipo de mensaje desconocido: {{kind}}. Usa COMMERCIAL_APPROVAL o SEQUENCE_VOID.",
   "einvoicing.you_supplied_secret_material_range_but": "Indicaste material secreto para el rango pero no de qué tipo es (CAF o clave técnica).",

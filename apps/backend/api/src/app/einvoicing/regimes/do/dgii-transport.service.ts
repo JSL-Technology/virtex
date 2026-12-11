@@ -3,6 +3,7 @@ import { ServiceUnavailableError } from '../../../i18n/localized.exception';
 import axios, { AxiosError } from 'axios';
 import FormData from 'form-data';
 import { DgiiConfigService } from './dgii-config.service';
+import { DgiiAuthService } from './dgii-auth.service';
 import { ExternalEffectDisabledError } from '../../../config/external-effects';
 
 export interface DgiiReceptionResult {
@@ -52,7 +53,11 @@ export interface DgiiTrackIdEntry {
 export class DgiiTransportService {
   private readonly logger = new Logger(DgiiTransportService.name);
 
-  constructor(private readonly config: DgiiConfigService) {}
+  constructor(
+    private readonly config: DgiiConfigService,
+    /** Told when the DGII refuses a token, so the next attempt shakes hands again. */
+    private readonly auth: DgiiAuthService,
+  ) {}
 
   /** Submit a signed e-CF to «Recepción de e-CF» and return the DGII trackId. */
   async sendEcf(
@@ -66,9 +71,9 @@ export class DgiiTransportService {
     try {
       endpoint = (await this.config.transmissionEndpointsFor(organizationId)).reception;
     } catch (err) {
-      throw this.transportError('transmitir el e-CF', err);
+      throw this.transportError(organizationId, 'transmitir el e-CF', err);
     }
-    return this.post(endpoint, token, signedXml, `${rncEmisor}${eNcf}.xml`, 'transmitir el e-CF', (data) => ({
+    return this.post(organizationId, endpoint, token, signedXml, `${rncEmisor}${eNcf}.xml`, 'transmitir el e-CF', (data) => ({
       trackId: data?.trackId ?? data?.TrackId ?? data?.trackID,
       estado: data?.estado ?? data?.Estado,
     }));
@@ -91,9 +96,9 @@ export class DgiiTransportService {
     try {
       endpoint = (await this.config.transmissionEndpointsFor(organizationId)).receptionConsumo;
     } catch (err) {
-      throw this.transportError('transmitir el resumen de factura de consumo', err);
+      throw this.transportError(organizationId, 'transmitir el resumen de factura de consumo', err);
     }
-    return this.post(endpoint, token, signedRfce, `${rncEmisor}${eNcf}.xml`, 'transmitir el resumen de factura de consumo', (data) => ({
+    return this.post(organizationId, endpoint, token, signedRfce, `${rncEmisor}${eNcf}.xml`, 'transmitir el resumen de factura de consumo', (data) => ({
       estado: data?.estado ?? data?.Estado,
     }));
   }
@@ -118,16 +123,18 @@ export class DgiiTransportService {
         raw: data,
       };
     } catch (err) {
-      throw this.transportError('consultar el resumen de factura de consumo', err);
+      throw this.transportError(organizationId, 'consultar el resumen de factura de consumo', err);
     }
   }
 
   /**
    * One multipart POST of a signed document. A 4xx from the DGII is a verdict about the document,
    * not an outage: it comes back as `Rechazado` so the orchestrator records a rejection instead of
-   * retrying a document that will never pass.
+   * retrying a document that will never pass. Except 401, which refuses the token (see
+   * `transportError`), and 408 / 429, which are the DGII's own load.
    */
   private async post(
+    organizationId: string,
     endpoint: string,
     token: string,
     signedXml: string,
@@ -147,14 +154,16 @@ export class DgiiTransportService {
     } catch (err) {
       const ax = err as AxiosError;
       const status = ax?.response?.status;
-      if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+      // 401 is about the token, not the document: it expired early or was revoked. Recording it as
+      // a rejection marked a valid comprobante as refused for good.
+      if (status && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429) {
         return {
           estado: 'Rechazado',
           mensajes: this.extractMessages(ax.response?.data) ?? [],
           raw: ax.response?.data ?? { status },
         };
       }
-      throw this.transportError(action, err);
+      throw this.transportError(organizationId, action, err);
     }
   }
 
@@ -172,7 +181,7 @@ export class DgiiTransportService {
         raw: data,
       };
     } catch (err) {
-      throw this.transportError('consultar el estado del e-CF', err);
+      throw this.transportError(organizationId, 'consultar el estado del e-CF', err);
     }
   }
 
@@ -200,7 +209,7 @@ export class DgiiTransportService {
         }))
         .filter((row) => row.trackId);
     } catch (err) {
-      throw this.transportError('consultar los trackIds del e-NCF', err);
+      throw this.transportError(organizationId, 'consultar los trackIds del e-NCF', err);
     }
   }
 
@@ -229,7 +238,7 @@ export class DgiiTransportService {
         raw: data,
       };
     } catch (err) {
-      throw this.transportError('enviar la aprobación comercial', err);
+      throw this.transportError(organizationId, 'enviar la aprobación comercial', err);
     }
   }
 
@@ -258,7 +267,7 @@ export class DgiiTransportService {
         raw: data,
       };
     } catch (err) {
-      throw this.transportError('anular el rango de e-NCF', err);
+      throw this.transportError(organizationId, 'anular el rango de e-NCF', err);
     }
   }
 
@@ -278,7 +287,7 @@ export class DgiiTransportService {
       .filter((m): m is string => Boolean(m));
   }
 
-  private transportError(action: string, err: unknown): ServiceUnavailableError {
+  private transportError(organizationId: string, action: string, err: unknown): ServiceUnavailableError {
     // Refused by the external-effects switch: nothing left this process. It surfaces as "not
     // transmitted, retry later" — the same state as an outage — never as a DGII verdict.
     if (err instanceof ExternalEffectDisabledError) {
@@ -286,6 +295,13 @@ export class DgiiTransportService {
       return new ServiceUnavailableError('einvoicing.transport.authority_not_contacted');
     }
     const ax = err as AxiosError;
+    if (ax?.response?.status === 401) {
+      // The DGII refused the bearer token. Dropped here and everywhere it is shared, so the retry
+      // the outbox schedules shakes hands again instead of presenting it until it expires.
+      this.logger.warn({ event: 'dgii_token_rejected', organizationId }, `La DGII rechazó el token al ${action}; se renovará en el próximo intento.`);
+      void this.auth.invalidate(organizationId).catch(() => undefined);
+      return new ServiceUnavailableError('einvoicing.transport.authority_token_rejected');
+    }
     const detail = ax?.response
       ? `HTTP ${ax.response.status}`
       : ax?.code || (err as Error)?.message || 'error';

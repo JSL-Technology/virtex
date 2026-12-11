@@ -924,6 +924,11 @@
     "en": "The tax authority was not contacted: communication with authorities is switched off in this environment. The document is left pending transmission.",
     "pt": "A autoridade fiscal não foi contactada: a comunicação com autoridades está desativada neste ambiente. O documento fica pendente de transmissão."
   },
+  "einvoicing.transport.authority_token_rejected": {
+    "es": "La autoridad fiscal rechazó la sesión de autenticación. Se renueva y el documento se reintenta automáticamente.",
+    "en": "The tax authority refused the authentication session. It is renewed and the document is retried automatically.",
+    "pt": "A autoridade fiscal recusou a sessão de autenticação. Ela é renovada e o documento é reenviado automaticamente."
+  },
   "einvoicing.transport.authority_unreachable": {
     "es": "No se pudo contactar a la autoridad fiscal. El documento queda pendiente y se reintenta automáticamente.",
     "en": "The tax authority could not be reached. The document is left pending and is retried automatically.",
