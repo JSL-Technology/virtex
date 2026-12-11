@@ -195,8 +195,10 @@ export const taxes: MarketTaxes = {
   },
   withholding: WITHHOLDING,
   serviceChargeRate: 0.1,
-  // DGII Consultas 22-2022, 18-2024 and 5-2025: past thirty days «la restitución al cliente
-  // conllevará únicamente el precio pagado sin incluir el ITBIS»; within them the note carries it.
+  // DGII Consulta 18-2024 (G. L. 3961, 03-05-2024): past thirty days from the sale «la restitución
+  // al cliente conllevará únicamente el precio pagado sin incluir el ITBIS»; Consulta 5-2025
+  // (G. L. 4894, 12-11-2025): within them the note annuls the ITBIS of what it annuls and carries it.
+  // Both in docs/fiscal/do-republica-dominicana/12-declaraciones/.
   creditNoteTaxRefundWindowDays: {
     days: 30,
     legalBasis: 'Reglamento 293-11, arts. 8 y 28; Código Tributario, art. 338, párrafo',

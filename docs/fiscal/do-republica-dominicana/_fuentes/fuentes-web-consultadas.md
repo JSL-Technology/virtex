@@ -1,0 +1,58 @@
+# Fuentes web consultadas (no descargables como documento)
+
+Registro de las páginas web citadas por la auditoría de 2026-12-10 y su seguimiento que no son un
+documento descargable (PDF, ZIP, XSD). Los documentos que sí lo son están archivados en sus carpetas
+y registrados en `INDICE-CONTROL-DOCUMENTAL.csv`.
+
+**Qué hay aquí y qué no.** Lo siguiente es un **resumen fiel** de cada página, con su fecha y su
+autor tal como aparecían al consultarla el **11/12/2026**. **No** es copia literal: la herramienta de
+consulta no reproduce el texto íntegro de páginas de terceros. Para citar, se vuelve a la URL. Las
+páginas de la DGII son fuente oficial; las de prensa, firmas y proveedores de software son
+secundarias y se usan solo para contrastar.
+
+## Oficiales (DGII)
+
+| # | Página | Fecha | Estado al consultar | Contenido |
+|---|---|---|---|---|
+| W-01 | [Comunidad de Ayuda DGII: vigencia de la retención del 2 % a servicios técnicos tras la Ley 30-26](https://ayuda.dgii.gov.do/conversations/discusiones/consulta-sobre-la-vigencia-de-la-retencin-del-2-para-servicios-tcnicos-luego-de-la-ley-nm-3026/6a553e4824898d6239375893) | 13/07/2026 | 200 | Respuesta oficial: desde el 01/07/2026 la retención a servicios técnicos de personas físicas pasa a 15 % de ISR sobre una renta neta presunta del 20 % (art. 309 CT modificado por el art. 17 de la Ley 30-26), es decir, del 2 % al 3 % del bruto. |
+| W-02 | [Comunidad de Ayuda DGII: retenciones de otras rentas IR-17 con la Ley 30-26](https://ayuda.dgii.gov.do/conversations/discusiones/retenciones-de-otras-rentas-ir17-con-la-ley-3026/6a70bb7e5abd10d18b526d5a) | 03/08/2026 | 200 | Respuesta oficial: las líneas 17 y 18 del IR-17 pasan del 2 % al 3 % porque la tasa del art. 309 sube del 10 % al 15 % sobre la misma base presunta del 20 % (art. 70, Reglamento 139-98; Norma 07-2007 para la línea 18). |
+| W-03 | [Comunidad de Ayuda DGII CA3467: mejoras al formulario IT-1 (2018)](https://ayuda.dgii.gov.do/conversations/itbis/ca3467-cules-mejoras-fueron-implementadas-al-formulario-de-la-declaracin-jurada-yo-pago-del-impuesto-sobre-las-transferencias-de-bienes-industrializados-y-servicios-itbis/5f3c17a98cd858ce87a4957d) | 16/02/2018 | 200 | Historia del Anexo A (creado en 2018) y orden de envío: Anexo A, Anexo IT-H (hoteles, si aplica), IT-1. |
+| W-04 | [DGII: listados de contribuyentes obligados a implementar facturación electrónica](https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/Listados-contribuyentes-obligados-implementar-facturacion-electronica.aspx) | sin fecha (pie «@ 2025») | 200 | Plazos de la Ley 32-23 (art. 37) desde su entrada en vigor: grandes nacionales 12 meses, grandes locales y medianos 24, pequeños, micro y no clasificados 36. Calendario de grandes nacionales (Aviso 08-23) e instituciones del Estado (Aviso 16-23). |
+| W-05 | [DGII: Impuesto sobre la Renta](https://dgii.gov.do/cicloContribuyente/obligacionesTributarias/principalesImpuestos/Paginas/impuestoSobreRenta.aspx) | sin fecha (pie «@ 2025») | 200 | Sociedades 27 %, 30 % en 2026-2028 para ingresos ≥ RD$1.000 millones; escala 2026 de personas físicas; IR-17 hasta el día 10. **Recargo por mora: 3 % el primer mes o fracción, con tope del 100 %, más 1,10 % mensual de interés indemnizatorio (Ley 30-26, arts. 5-7).** |
+| W-06 | [DGII noticias: emisión exclusiva de e-CF para grandes locales y medianos desde noviembre](https://dgii.gov.do/noticias/Paginas/DGII-informa-emision-exclusiva-de-facturas-electronicas-para-Grandes-Locales-y-Medianos-contribuyentes-desde-noviembre.aspx) | — | **401** (no se obtuvo) | Ver W-09 y el Aviso 14-26 archivado en `07-marco-legal/Aviso14-26.pdf`. |
+
+## Gobierno (otras instituciones)
+
+| # | Página | Estado | Nota |
+|---|---|---|---|
+| W-07 | [Presidencia: DGII informa emisión exclusiva de facturas electrónicas](https://presidencia.gob.do/noticias/dgii-informa-emision-exclusiva-de-facturas-electronicas-para-grandes-locales-y-medianos) | **403** (no se obtuvo) | Mismo aviso que W-06. |
+| W-08 | [Presidencia: TSS informa nuevos topes de cotización del SDSS](https://presidencia.gob.do/noticias/tss-informa-nuevos-topes-de-cotizacion-del-regimen-contributivo-del-sdss) | **403** (no se obtuvo) | La resolución de la TSS que citaba la auditoría (`tss.gob.do/assets/reso01-2025.pdf`) responde **404**: no se pudo archivar. |
+
+## Secundarias (firmas, prensa, proveedores)
+
+| # | Página | Fecha y autor | Contenido |
+|---|---|---|---|
+| W-09 | [KPMG Dominicana, Flash Fiscal: emisión exclusiva de e-CF para grandes locales y medianos](https://kpmg.com/do/es/tendencias/flashes-fiscales/dgii-informa-sobre-la-emision-exclusiva-de-comprobantes-fiscales-electronicos-para-grandes-contribuyentes-locales-y-medianos.html) | 26/08/2026, KPMG | Desde el 01/11/2026 los grandes locales y medianos emiten solo e-CF «E»; las secuencias «B» valen hasta el 31/10/2026; remite al Aviso 14-26. |
+| W-10 | [Alegra: Ley 30-26 en República Dominicana](https://blog.alegra.com/republica-dominicana/ley-30-26-en-republica-dominicana/) | act. 18/08/2026, Lizette Hernández | Promulgación 18/06/2026 (62 artículos). Recargo del 10 % al 3 % mensual con tope del 100 %; ISR 30 % transitorio (art. 15); retención del 15 % a pagos al exterior por licencias de software, publicidad en línea y almacenamiento (art. 22) y regalías (art. 21); amnistía hasta el 31/12/2026 (art. 8); escala ISR 2027 (art. 10). |
+| W-11 | [Siempre al Día: reforma al Código Tributario, Ley 30-26](https://siemprealdia.co/republica-dominicana/impuestos/reforma-al-codigo-tributario-ley-30-26/) | 19/06/2026, act. 25/06/2026, Dana Becerra | Recargo 3 % mensual con tope del 100 % (art. 252); interés indemnizatorio a la tasa activa promedio más 30 pb (art. 27); descuentos de recargos; acuerdos de pago (art. 17-1); retenciones del art. 17 (15 % alquileres y honorarios de personas físicas; 5 % pagos del Estado); tabla de vigencias 2026-2029. |
+| W-12 | [Siempre al Día: reglamentación de la ley de facturación electrónica](https://siemprealdia.co/republica-dominicana/impuestos/reglamentacion-de-la-ley-de-facturacion-electronica/) | 05/11/2025, Sharon Grueso | Decreto 587-24 (archivado en `07-marco-legal/`): subgrupos por aviso (art. 4), 120 días para nuevos inscritos (art. 7), facturador gratuito (art. 34), envío diferido (art. 39) frente a contingencia (arts. 40-43). |
+| W-13 | [Revista Mercado: nueva escala del ISR desde 2027](https://revistamercado.do/money-invest/daily-news/nueva-escala-del-isr-desde-cuanto-pagaras-impuesto-sobre-la-renta-en-rd-a-partir-de-2027/) | 30/09/2026, Andrea Mercedes | Escala 2027 (art. 10 de la Ley 30-26): exento hasta RD$480.000; 15 % hasta 685.000; RD$30.750 + 20 % hasta 910.000; RD$75.750 + 25 % hasta 4.800.000; RD$1.048.250 + 27 % en adelante. |
+| W-14 | [DiGitax: declaración IT-1 y Anexo A](https://www.digitax.do/declaracion-it-1-itbis-dgii-guia-completa) | «Actualizado: diciembre 2026» | Guía comercial, no oficial. Describe recargos de 10 % + 4 % ya sustituidos por la Ley 30-26: **no se usa como fuente** del IT-1. |
+| W-15 | [Siempre al Día: cómo presentar el IT-1 en la Oficina Virtual](https://siemprealdia.co/republica-dominicana/impuestos/como-presentar-el-it-1-en-la-oficina-virtual-de-la-dgii/) | 10/12/2026, Dana Becerra | 606 y 607 antes, luego Anexo A e IT-1, hasta el día 20 del mes siguiente (noviembre 2026 vence el lunes 21/12/2026); recargo 3 % mensual con tope del 100 % más 1,10 % de interés. |
+
+## Documentos que no se pudieron archivar
+
+- **Ley 30-26** ([DGII, legislación](https://dgii.gov.do/legislacion/leyesTributarias/Documents/Codigo%20Tributario%20y%20Leyes%20que%20lo%20modifican%20y%20complementan/30-26.pdf); [DGII, transparencia](https://dgii.gov.do/transparencia/baseLegal/Documents/Leyes/30-26.pdf)):
+  el archivo supera el límite de 10 MB de la herramienta de descarga. Debe archivarse a mano en
+  `09-normativa-complementaria/`.
+- **Instructivo de llenado del IT-1 2020** ([DGII](https://dgii.gov.do/publicacionesOficiales/bibliotecaVirtual/contribuyentes/itbis/Documents/Instructivo%20LLENADO%20IT-1%202020.pdf)):
+  supera el mismo límite. Se archivaron el de 2019 (vigente desde enero 2019; la numeración que
+  implementa el producto) y el de 2018.
+- **Resolución TSS 01-2025** (`https://www.tss.gob.do/assets/reso01-2025.pdf`): responde 404.
+
+## Discrepancia normativa detectada
+
+El instructivo IT-1 2019 (casillas 35 y 64) describe un recargo del 10 % el primer mes más 4 % por
+mes adicional (art. 252 CT en su redacción anterior). La Ley 30-26 lo sustituyó por un 3 % por mes o
+fracción con tope del 100 % (W-05, W-10, W-11, W-15). El borrador de IT-1 del producto **no calcula
+recargos ni intereses**: los deja a la calculadora de la DGII y lo advierte.

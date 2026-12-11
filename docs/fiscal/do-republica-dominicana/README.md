@@ -5,6 +5,7 @@
 - **Fecha de descarga:** 09/12/2026
 - **Fuente principal:** [Repositorio de documentación e-CF](https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx)
 - **Total de documentos oficiales descargados:** 103 archivos (69 de e-CF/marco legal + 34 formatos de envío) + contenidos extraídos de los ZIP + 1 guía de contexto
+- **Ampliación 11/12/2026:** 14 documentos más (IT-1, consultas DGII, reglamentos y normas de retención de ITBIS, Guía Básica del proveedor), cada uno con su extracción de texto `.txt` junto al PDF (por OCR en los Reglamentos 293-11 y 50-13, que son escaneos; el `.txt` lo indica en su cabecera). Los `.txt` son ayuda de búsqueda: el PDF es el documento.
 - **Verificación de integridad:** todos los PDF inician con firma `%PDF`, todos los XSD son XML válido (`xs:schema`), todos los formularios son ZIP válidos. Hashes en `SHA256SUMS.txt`.
 
 > Este expediente recoge la documentación **específica de e-CF** del repositorio oficial, los instrumentos de su **marco legal**, los **formularios administrativos** aplicables y la **normativa fiscal complementaria** que afecta a un sistema de facturación. No pretende ser "todo el portal DGII": existen además normas sectoriales, resoluciones y consultas técnicas que pueden afectar operaciones particulares.
@@ -20,13 +21,14 @@
 | `03-certificacion-emisores/` | Procesos de certificación de emisores | 2 |
 | `04-formatos-xml/` | Formatos XML (documentación de estructuras) | 5 |
 | `05-xsd/` | Esquemas XSD oficiales | 15 |
-| `06-proveedores/` | Trámite de autorización como proveedor | 1 |
+| `06-proveedores/` | Trámite de autorización y Guía Básica del proveedor de servicios de FE | 2 |
 | `07-marco-legal/` | Marco legal específico e-CF (leyes, decretos, normas, avisos) | 24 |
 | `08-formularios/` | Formularios administrativos (ZIP + Excel extraído) | 8 |
-| `09-normativa-complementaria/` | Normativa fiscal complementaria (Código Tributario, retenciones ITBIS) | 3 |
+| `09-normativa-complementaria/` | Normativa fiscal complementaria: Código Tributario, Reglamentos 293-11 (ITBIS) y 50-13 (Ley 253-12), Normas Generales de retención de ITBIS (02-05, 02-26, 08-04, 07-09, 01-11), construcción (07-07) y facturas de consumo en el 607 (10-18) | 10 |
 | `10-formatos-envio/` | Formatos de Envío de Datos (606/607/608/609/623, ITBIS, retenciones + sectoriales) en `core/` y `sectoriales/`; cada ZIP extraído en `*_extraido/` | 34 |
 | `11-referencia/` | Guía de contexto: cómo funciona la fiscalidad y facturación en RD | 1 |
-| `_fuentes/` | HTML originales de las páginas índice (trazabilidad) | — |
+| `12-declaraciones/` | Declaración jurada del ITBIS (IT-1 y Anexo A: instructivos 2018 y 2019, resumen de cambios 2019) y consultas DGII sobre notas de crédito y el plazo de 30 días (18-2024, 5-2025, 22-2022) | 6 |
+| `_fuentes/` | HTML originales de las páginas índice y registro de páginas web consultadas (`fuentes-web-consultadas.md`) | — |
 
 > **Punto de partida:** `11-referencia/00-como-funciona-la-fiscalidad-y-facturacion-en-RD.md` explica el ecosistema completo (NCF↔e-CF, ciclo e-CF, formatos 606/607/608/609, retenciones, obligatoriedad) y mapea cada tema a su carpeta.
 
@@ -111,11 +113,12 @@ FI-GDF-017 (proveedor, vers. B) · FI-GDF-016 (emisor, vers. F, 16/10/2026) · F
 
 | Ítem | Motivo | Dónde obtenerlo |
 |---|---|---|
-| Guía Básica para ser Proveedor de Servicios de FE | No existe como PDF independiente en el repositorio e-CF; su contenido está en el documento de Trámite (TRA) ya descargado | `06-proveedores/TRA-...pdf` y páginas web de proveedores |
 | "Documentaciones soporte para autorización de proveedores" | Ídem — es el expediente que arma el solicitante, no un documento descargable | TRA + Norma General 10-21 |
 | **Ley 172-13** (Protección de Datos Personales) | No está alojada en el portal DGII (no es ley tributaria; pertenece a otra entidad) | Consultar fuente oficial externa (Congreso/INDOTEL) |
 | Listado de proveedores autorizados | Es una página web dinámica, no un documento | [Proveedores autorizados](https://dgii.gov.do) |
 | Portales/recursos web (Oficina Virtual, FAQ, Novedades, etc.) | Son páginas, no archivos | Ver "Enlaces permanentes" |
+| **Ley 30-26** e Instructivo de llenado IT-1 **2020** | Superan el límite de tamaño de la herramienta de descarga usada el 11/12/2026; deben archivarse a mano | URLs en `_fuentes/fuentes-web-consultadas.md` |
+| Resolución TSS 01-2025 (topes de cotización) | La URL citada responde 404 | `_fuentes/fuentes-web-consultadas.md` |
 
 ---
 
