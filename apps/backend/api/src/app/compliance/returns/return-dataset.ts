@@ -7,11 +7,13 @@ import type {
   ReturnJournalRecord,
   ReturnPeriod,
   ReturnPurchaseRecord,
+  ReturnSalesLine,
   ReturnSalesRecord,
   ReturnSettlement,
 } from '../../markets/contracts';
-import { marketFor } from '../../markets';
+import { creditNoteRefundsTax, marketFor } from '../../markets';
 import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, PaymentMethod } from '../../invoices/entities/invoice.entity';
+import { InvoiceLineItem, TaxTreatment } from '../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
 import { AccountNature } from '../../chart-of-accounts/enums/account-enums';
@@ -115,15 +117,18 @@ export class ReturnDatasetFactory {
       this.collectedWithholdings(manager, organizationId, period),
     ]);
 
+    const country = scope.organization.country ?? null;
     const records = documents.map((document): ReturnSalesRecord => {
       const withheld = withholdings.get(document.id);
+      const original = document.originalInvoiceId ? modified.get(document.originalInvoiceId) : undefined;
+      const issueDate = isoDate(document.issueDate);
       return {
         fiscalNumber: document.fiscalNumber ?? '',
         documentType: document.fiscalDocumentType ?? null,
-        issueDate: isoDate(document.issueDate),
+        issueDate,
         counterpartyTaxId: document.customerTaxId ?? document.customer?.taxId ?? null,
         counterpartyName: document.customerName ?? document.customer?.companyName ?? null,
-        modifiedFiscalNumber: document.originalInvoiceId ? modified.get(document.originalInvoiceId) ?? null : null,
+        modifiedFiscalNumber: original?.fiscalNumber ?? null,
         netAmount: round(Number(document.subtotal ?? 0) - Number(document.discountTotal ?? 0)),
         taxAmount: round(document.tax),
         // The document-level figure the tax engine stored, never a sum over lines: the relation is
@@ -140,6 +145,13 @@ export class ReturnDatasetFactory {
         annulmentCode: document.cancellationReasonCode ?? null,
         annulmentReason: document.voidReason ?? null,
         origin: 'DOCUMENT',
+        // `lineItems` is an eager relation: `find` loaded it with the document. A document stored
+        // without lines has none to give, which is not the same as having lines that sum to zero.
+        lines: document.lineItems?.length ? document.lineItems.map(invoiceLine) : undefined,
+        // Judged with the same rule, on the same two dates, as when the note was issued
+        // (`InvoicesService`): past the window its lines were issued without tax.
+        lateCreditNote:
+          document.type === InvoiceType.CREDIT_NOTE && !!original && !creditNoteRefundsTax(country, original.issueDate, issueDate),
       };
     });
 
@@ -157,7 +169,7 @@ export class ReturnDatasetFactory {
       fiscal_number: string;
       fiscal_document_type: string | null;
       sale_date: string;
-      items: Array<{ lineSubtotal: number; isService?: boolean }>;
+      items: TillItem[];
       tax: string;
       total: string;
       change_due: string;
@@ -215,6 +227,8 @@ export class ReturnDatasetFactory {
         annulmentCode: null,
         annulmentReason: row.void_reason,
         origin: 'TILL',
+        lines: tillLines(items),
+        lateCreditNote: false,
       };
     });
   }
@@ -236,10 +250,12 @@ export class ReturnDatasetFactory {
       refund_method: string;
       reason: string;
       modified_fiscal_number: string | null;
+      items: TillItem[];
+      late: boolean;
     }> = await this.dataSource.query(
       `SELECT r.fiscal_number, r.fiscal_document_type,
               to_char(r.created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS return_date,
-              r.subtotal, r.tax, r.total, r.refund_method, r.reason,
+              r.subtotal, r.tax, r.total, r.refund_method, r.reason, r.items, r.late,
               s.fiscal_number AS modified_fiscal_number
          FROM pos_sale_returns r
          JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
@@ -271,6 +287,12 @@ export class ReturnDatasetFactory {
         annulmentCode: null,
         annulmentReason: null,
         origin: 'TILL',
+        // The till decided it when the return was made, and stored it. A late return's lines bear no
+        // tax, as an invoice's late credit note is issued exempt.
+        lines: row.late
+          ? (row.items ?? []).map((item) => tillLine({ ...item, taxRate: 0, lineTax: 0 }))
+          : tillLines(row.items ?? []),
+        lateCreditNote: row.late === true,
       };
     });
   }
@@ -285,7 +307,7 @@ export class ReturnDatasetFactory {
     manager: EntityManager,
     organizationId: string,
     documents: readonly Invoice[],
-  ): Promise<Map<string, string>> {
+  ): Promise<Map<string, { fiscalNumber: string | null; issueDate: string }>> {
     const ids = [
       ...new Set(
         documents
@@ -293,16 +315,16 @@ export class ReturnDatasetFactory {
           .map((document) => document.originalInvoiceId as string),
       ),
     ];
-    const map = new Map<string, string>();
+    const map = new Map<string, { fiscalNumber: string | null; issueDate: string }>();
     if (!ids.length) return map;
 
     const originals = await manager
       .createQueryBuilder(Invoice, 'invoice')
-      .select(['invoice.id', 'invoice.fiscalNumber'])
+      .select(['invoice.id', 'invoice.fiscalNumber', 'invoice.issueDate'])
       .where('invoice.organization_id = :organizationId AND invoice.id IN (:...ids)', { organizationId, ids })
       .getMany();
     for (const original of originals) {
-      if (original.fiscalNumber) map.set(original.id, original.fiscalNumber);
+      map.set(original.id, { fiscalNumber: original.fiscalNumber ?? null, issueDate: isoDate(original.issueDate) });
     }
     return map;
   }
@@ -574,6 +596,44 @@ export function monthPeriod(year: number, month: number): ReturnPeriod {
   const from = new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 10);
   const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   return { year, month, from, to };
+}
+
+/** An invoice line, as a return reads it. */
+function invoiceLine(line: InvoiceLineItem): ReturnSalesLine {
+  const treatment = line.taxTreatment ?? TaxTreatment.TAXED;
+  return {
+    treatment,
+    rate: treatment === TaxTreatment.TAXED ? Number(line.taxRate ?? 0) : 0,
+    base: round(line.taxableBase),
+    tax: round(line.taxAmount),
+    service: line.isService === true,
+  };
+}
+
+/**
+ * A ticket's lines, or none when one of them does not say its rate: a ticket rung up before the
+ * till recorded it. Reading a missing rate as zero would declare a taxed sale exempt.
+ */
+function tillLines(items: readonly TillItem[]): ReturnSalesLine[] | undefined {
+  if (items.some((item) => item.taxRate === undefined || item.taxRate === null || !Number.isFinite(Number(item.taxRate)))) return undefined;
+  return items.map(tillLine);
+}
+
+type TillItem = { lineSubtotal: number; lineTax?: number; taxRate?: number | null; isService?: boolean };
+
+/**
+ * A till line: taxed at the rate it carries, or exempt where that rate is zero. A till records no
+ * treatment of its own, and sells nothing zero-rated: an export is invoiced, not rung up.
+ */
+function tillLine(item: TillItem): ReturnSalesLine {
+  const rate = Number(item.taxRate ?? 0);
+  return {
+    treatment: rate > 0 ? 'TAXED' : 'EXEMPT',
+    rate,
+    base: round(item.lineSubtotal),
+    tax: round(item.lineTax),
+    service: item.isService === true,
+  };
 }
 
 function isoDate(value: string | Date): string {

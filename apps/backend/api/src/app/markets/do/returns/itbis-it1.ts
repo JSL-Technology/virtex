@@ -1,0 +1,638 @@
+import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPurchaseRecord, ReturnSalesRecord } from '../../contracts';
+import { checkReceivedNcf } from '../purchases';
+import { dgiiPeriod, digitsOnly, LINE_BREAK, money, round2 } from './formats';
+import { paidWithin } from './purchases-606';
+import { incomeTypeDigit, typeOf } from './sales-607';
+
+/**
+ * IT-1 — Declaración jurada y/o pago del ITBIS, with its Anexo A: a DRAFT of the figures.
+ *
+ * Not a file the DGII receives. The IT-1 and its Anexo A are typed into the Oficina Virtual, after
+ * the 606 and the 607 of the period are accepted, by day 20 of the following month (the next
+ * business day when it is not one). An issuer of e-CF types the Anexo A's boxes 1 to 8 by hand —
+ * the OFV fills them from the 607 only for the paper NCF — so this draft gives every box the
+ * product can derive from its own records, box by box, and names the ones it cannot.
+ *
+ * Box numbers and formulas are the DGII's «Instructivo de llenado del IT-1 y Anexo A» (version
+ * 2019, the form's current numbering), archived with its text in
+ * `docs/fiscal/do-republica-dominicana/12-declaraciones/`. *Verificar con contador local.*
+ *
+ * What it reads, and how:
+ *
+ * * Sales: every comprobante of the 607 and of the «Resumen de Facturas de Consumo», whatever its
+ *   amount — the Anexo counts them all by type. Annulled ones are the 608's and are not here.
+ * * A credit note past thirty days from the sale gives back the price without the ITBIS
+ *   (Código Tributario art. 338; Reglamento 293-11 art. 8; DGII Consultas 18-2024 and 5-2025): the
+ *   sale stays taxed. It is counted as a note (box 4), added back as another operation (box 9, as
+ *   the instructivo says) and stated in box 43; it reduces no rate.
+ * * The split of the IT-1's section II is read from each line's stored treatment and rate, never
+ *   inferred from a total: exports (B16 / E46) by goods and services, sales to special regimes
+ *   (B14 / E44) as exempt by destination, exempt or zero-rated local lines under art. 343, and taxed
+ *   lines by rate. A note follows the comprobante it modifies.
+ * * Purchases: the 606's own figures. «ITBIS llevado al costo» is not deductible (box 47); «ITBIS
+ *   sujeto a proporcionalidad» is box 53; the rest of the ITBIS facturado is deductible. A
+ *   supplier's credit note subtracts. The columns are the 606's: goods are «compras locales» and
+ *   services «servicios», pro rata of each comprobante's amounts.
+ * * Withholdings: those the company made, from the 606 lines that carry them in this period (the
+ *   606's own rule), classified by who was withheld from; those made to the company, from the
+ *   receipts of the period's sales.
+ *
+ * What it does not compute: surcharges and interest. The instructivo's 10 % plus 4 % a month was
+ * replaced by Ley 30-26 (3 % per month or fraction, capped at 100 %, plus 1.10 % a month of
+ * interest); the OFV and the DGII's calculator compute them on the day it is filed.
+ */
+
+/** Anexo A, section II: the box for each comprobante type the company issues. */
+const ANNEX_TYPE_BOXES: Readonly<Record<string, number>> = {
+  B01: 1, E31: 1,
+  B02: 2, E32: 2,
+  B03: 3, E33: 3,
+  B04: 4, E34: 4,
+  B12: 5,
+  B14: 6, E44: 6,
+  B15: 7, E45: 7,
+  B16: 8, E46: 8,
+};
+const CREDIT_NOTES = new Set(['B04', 'E34']);
+const NOTES = new Set(['B03', 'E33', 'B04', 'E34']);
+const EXPORTS = new Set(['B16', 'E46']);
+const SPECIAL_REGIMES = new Set(['B14', 'E44']);
+const GOVERNMENT = new Set(['B15', 'E45']);
+/** Comprobantes de compras: issued by the buyer to an informal supplier (Norma General 05-19). */
+const PURCHASE_RECORDS = new Set(['B11', 'E41']);
+
+/** IT-1 section II.B: the box for each rate, and the box of the ITBIS it yields (section III). */
+const RATES: readonly { rate: number; base: number; tax: number }[] = [
+  { rate: 0.18, base: 11, tax: 16 },
+  { rate: 0.16, base: 12, tax: 17 },
+  { rate: 0.09, base: 13, tax: 18 },
+  { rate: 0.08, base: 14, tax: 19 },
+];
+
+/** IT-1 section A: what a withholding of ITBIS is, by Norma General. */
+const THIRTY_PERCENT_SERVICES = new Set(['PROFESSIONAL', 'MOVABLE_RENTAL']);
+const FULL_WITHHOLDING_SERVICES = new Set(['SECURITY', 'COMMISSIONS']);
+
+const STANDARD_RATE = 0.18;
+const REDUCED_RATE = 0.16;
+
+export const itbisIt1: MarketReturnFiling = {
+  code: 'IT-1',
+  labelKey: 'returns.do.it1',
+  periodicity: 'MONTHLY',
+  mediaType: 'text/plain; charset=utf-8',
+  extension: 'txt',
+  // Typed into the OFV, not uploaded, and due on day 20 where the market's calendar tracks day 15:
+  // the calendar follows the 606 and 607 it is built from.
+  tracked: false,
+  async build(dataset: ReturnDataset): Promise<MarketReturnResult> {
+    const [allSales, purchases] = await Promise.all([dataset.sales(), dataset.purchases()]);
+    const sales = allSales.filter((sale) => !sale.annulled);
+
+    const unknownType = sales.filter((sale) => !ANNEX_TYPE_BOXES[typeOf(sale.fiscalNumber, sale.documentType)]);
+    if (unknownType.length > 0) {
+      return refuse('compliance.report_it1_document_type_unknown', {
+        count: unknownType.length,
+        documents: unknownType.slice(0, 10).map((sale) => sale.fiscalNumber).join(', '),
+      });
+    }
+    const withoutLines = sales.filter((sale) => !sale.lines);
+    if (withoutLines.length > 0) {
+      return refuse('compliance.report_it1_lines_missing', {
+        count: withoutLines.length,
+        documents: withoutLines.slice(0, 10).map((sale) => sale.fiscalNumber).join(', '),
+      });
+    }
+    const unknownRate = sales.filter(
+      (sale) => !sale.lateCreditNote && (sale.lines ?? []).some((line) => line.treatment === 'TAXED' && !rateBox(line.rate)),
+    );
+    if (unknownRate.length > 0) {
+      return refuse('compliance.report_it1_rate_unknown', {
+        count: unknownRate.length,
+        documents: unknownRate.slice(0, 10).map((sale) => sale.fiscalNumber).join(', '),
+      });
+    }
+
+    const warnings: string[] = [];
+    const annex = annexSales(sales, dataset, warnings);
+    const operations = it1Operations(sales, annex.box11, warnings);
+    const paid = itbisPaid(purchases, operations, warnings);
+    const withheld = itbisWithheld(purchases, dataset, warnings);
+
+    // III. Liquidación.
+    const tax = (box: number) => round2(operations.byRate[box] ?? 0);
+    const it1: Record<number, number> = {};
+    for (const { rate, base, tax: taxBox } of RATES) it1[taxBox] = round2(tax(base) * rate);
+    it1[20] = 0; // 18 % of box 15, which is typed by hand.
+    it1[21] = round2(it1[16] + it1[17] + it1[18] + it1[19] + it1[20]);
+    // The form computes the ITBIS from the bases; the documents charged it line by line, and on the
+    // excise too where there was one. Told, so a difference is not discovered at the OFV.
+    const charged = round2(
+      sales.reduce((total, sale) => total + (CREDIT_NOTES.has(typeOf(sale.fiscalNumber, sale.documentType)) ? -1 : 1) * sale.taxAmount, 0),
+    );
+    if (Math.abs(charged - it1[21]) >= 1) {
+      warnings.push(
+        `- El ITBIS facturado en los comprobantes del período suma ${money(charged)} y la casilla 21 (tasa × base) da ${money(it1[21])}. La diferencia viene del redondeo por línea o del ITBIS sobre el Impuesto Selectivo al Consumo; revísala antes de declarar.`,
+      );
+    }
+    it1[22] = paid.box56.local;
+    it1[23] = paid.box56.services;
+    it1[24] = paid.box56.imports;
+    it1[25] = round2(it1[22] + it1[23] + it1[24]);
+    it1[26] = Math.max(0, round2(it1[21] - it1[25]));
+    it1[27] = Math.max(0, round2(it1[25] - it1[21]));
+    it1[28] = 0;
+    it1[29] = 0;
+    it1[30] = annex.box33;
+    it1[31] = 0;
+    it1[32] = 0;
+    const credits = round2(it1[28] + it1[29] + it1[30] + it1[31] + it1[32]);
+    it1[33] = Math.max(0, round2(it1[26] - credits));
+    it1[34] = it1[26] > 0 ? Math.max(0, round2(credits - it1[26])) : round2(it1[27] + credits);
+    it1[35] = 0;
+    it1[36] = 0;
+    it1[37] = 0;
+    it1[38] = round2(it1[33] + it1[35] + it1[36] + it1[37]);
+    // C. and total general: the withholdings' own liquidation, then both together.
+    const box67 = withheld.box62;
+    const box68 = round2(it1[38] + box67);
+
+    const lines: string[] = [
+      `BORRADOR IT-1 y Anexo A — RNC ${digitsOnly(dataset.filer.taxId)} — período ${dgiiPeriod(dataset.period)}`,
+      'No es un archivo de la DGII: las cifras se digitan en la Oficina Virtual (Declaraciones Juradas > IT1 – Declaración del ITBIS/ANEXOS), después del 606 y el 607 del período, a más tardar el día 20 del mes siguiente.',
+      'Casilla|Concepto|Valor',
+      '',
+      'ANEXO A — II. Operaciones reportadas en el 607 por tipo de NCF (cantidad|monto sin impuestos)',
+      ...ANNEX_BOX_LABELS.map(([box, label]) => `${box}|${label}|${annex.count[box] ?? 0}|${money(annex.amount[box] ?? 0)}`),
+      `11|Total operaciones (1+2+3-4+5+6+7+8+9-10)||${money(annex.box11)}`,
+      '',
+      'ANEXO A — III. Por tipo de venta (monto total incluyendo impuestos)',
+      ...SETTLEMENT_BOXES.map(([box, label, key]) => `${box}|${label}|${money(annex.settlement[key])}`),
+      `19|Total operaciones por tipo de venta|${money(annex.box19)}`,
+      '',
+      'ANEXO A — IV. Por tipo de ingreso (sin impuestos)',
+      ...INCOME_BOXES.map(([box, label]) => `${box}|${label}|${money(annex.income[box] ?? 0)}`),
+      `26|Total por tipo de ingreso|${money(annex.box26)}`,
+      '',
+      'ANEXO A — V. Pagos computables por retenciones / percepción',
+      `27|Retenciones por ventas con tarjeta (Norma 08-04)|${money(0)}`,
+      `28|Retenciones por pasajes aéreos (Norma 02-05, BSP-IATA)|${money(0)}`,
+      `29|Otras retenciones (Norma 02-05)|${money(annex.box29)}`,
+      `30|Retenciones por paquetes de alojamiento|${money(0)}`,
+      `31|Retenciones de entidades del Estado|${money(annex.box31)}`,
+      `32|ITBIS percibido (no habilitada)|${money(0)}`,
+      `33|Total pagos computables (27 a 32)|${money(annex.box33)}`,
+      '',
+      'ANEXO A — VI y VII. Constructoras y comisionistas (casillas 34 a 42): se completan a mano; el producto no distingue esas operaciones.',
+      '',
+      'ANEXO A — VIII. Datos informativos',
+      `43|Notas de crédito emitidas con más de 30 días desde la facturación (art. 338 CT)|${money(annex.box43)}`,
+      `44|Compras a contribuyentes de regímenes especiales (del 606)|${money(paid.box44)}`,
+      '',
+      'ANEXO A — IX. ITBIS pagado (compras locales|servicios|importaciones|total)',
+      ...PAID_BOXES.map(([box, label]) => `${box}|${label}|${columns(paid.rows[box])}`),
+      `54|Coeficiente de proporcionalidad ((casillas 2+5+10 del IT-1) / casilla 1 del IT-1 × 100)|${paid.coefficient === null ? '' : paid.coefficient.toFixed(2)}`,
+      `55|ITBIS admitido por proporcionalidad (53 × 54)|${columns(paid.rows[55])}`,
+      `56|Total ITBIS deducible (52+55)|${columns(paid.rows[56])}`,
+      `—|Informativo: ITBIS por adelantar del 606 (no puede ser menor que la casilla 56 en compras locales y servicios)|${money(paid.advance606)}`,
+      '',
+      'IT-1 — II. Ingresos por operaciones',
+      `1|Total de operaciones del período (casilla 11 del Anexo A)|${money(operations.box1)}`,
+      `2|Exportaciones de bienes (art. 342 CT)|${money(operations.exempt[2])}`,
+      `3|Exportaciones de servicios (art. 344 CT; art. 14 j, Reglamento 293-11)|${money(operations.exempt[3])}`,
+      `4|Ventas locales exentas (art. 343 CT)|${money(operations.exempt[4])}`,
+      `5|Ventas exentas por destino (regímenes especiales)|${money(operations.exempt[5])}`,
+      `6|No sujetas por servicios de construcción (casilla 38 del Anexo A)|${money(0)}`,
+      `7|No sujetas por comisiones (casilla 42 del Anexo A)|${money(0)}`,
+      `8|Ventas locales de bienes exentos (art. 343 párrafos III y IV CT)|${money(0)}`,
+      `9|Total operaciones no gravadas (2 a 8)|${money(operations.box9)}`,
+      `10|Total operaciones gravadas (1-9)|${money(operations.box10)}`,
+      `11|Gravadas al 18 %|${money(tax(11))}`,
+      `12|Gravadas al 16 %|${money(tax(12))}`,
+      `13|Gravadas al 9 % (Ley 690-16)|${money(tax(13))}`,
+      `14|Gravadas al 8 % (Ley 690-16)|${money(tax(14))}`,
+      `15|Ventas de activos depreciables categorías 2 y 3|${money(0)}`,
+      '',
+      'IT-1 — III. Liquidación',
+      ...LIQUIDATION_LABELS.map(([box, label]) => `${box}|${label}|${money(it1[box])}`),
+      '',
+      'IT-1 — IV. Penalidades: el borrador no las calcula. Desde la Ley 30-26 el recargo es de 3 % por mes o fracción, con tope de 100 %, más 1.10 % mensual de interés indemnizatorio; el instructivo de 2019 aún dice 10 % y 4 %. Usa la calculadora de la DGII o la Oficina Virtual.',
+      `38|Total a pagar (33+35+36+37)|${money(it1[38])}`,
+      '',
+      'IT-1 — A. ITBIS retenido (montos pagados|ITBIS)',
+      ...WITHHELD_LABELS.map(([box, label]) => `${box}|${label}|${money(withheld.boxes[box] ?? 0)}`),
+      `—|Informativo: ITBIS retenido en el 606 del período (la casilla 60 no puede ser menor)|${money(withheld.reported606)}`,
+      '',
+      'IT-1 — C. Monto a pagar por retenciones',
+      `67|Total a pagar (62+64+65+66)|${money(box67)}`,
+      `68|TOTAL GENERAL (38+67)|${money(box68)}`,
+      '',
+      'AVISOS',
+      ...STANDING_NOTES,
+      ...warnings,
+    ];
+    return { file: lines.join(LINE_BREAK), records: sales.length + purchases.length };
+  },
+  fileName: (period) => `IT-1_borrador_${dgiiPeriod(period)}.txt`,
+};
+
+const ANNEX_BOX_LABELS: readonly (readonly [number, string])[] = [
+  [1, 'Comprobantes válidos para crédito fiscal (01)'],
+  [2, 'Comprobantes de consumo (02)'],
+  [3, 'Notas de débito (03)'],
+  [4, 'Notas de crédito (04)'],
+  [5, 'Registro único de ingresos (12)'],
+  [6, 'Regímenes especiales (14)'],
+  [7, 'Gubernamentales (15)'],
+  [8, 'Exportaciones (16)'],
+  [9, 'Otras operaciones (positivas): notas de crédito de más de 30 días'],
+  [10, 'Otras operaciones (negativas)'],
+];
+
+type SettlementKey = 'cash' | 'transfer' | 'card' | 'credit' | 'giftCard' | 'swap' | 'other';
+const SETTLEMENT_BOXES: readonly (readonly [number, string, SettlementKey])[] = [
+  [12, 'Efectivo', 'cash'],
+  [13, 'Cheque / transferencia', 'transfer'],
+  [14, 'Tarjeta débito / crédito', 'card'],
+  [15, 'A crédito', 'credit'],
+  [16, 'Bonos o certificados de regalo', 'giftCard'],
+  [17, 'Permutas', 'swap'],
+  [18, 'Otras formas de venta', 'other'],
+];
+
+const INCOME_BOXES: readonly (readonly [number, string])[] = [
+  [20, 'Ingresos por operaciones (no financieros)'],
+  [21, 'Ingresos financieros'],
+  [22, 'Ingresos extraordinarios'],
+  [23, 'Ingresos por arrendamientos'],
+  [24, 'Ingresos por venta de activos depreciables'],
+  [25, 'Otros ingresos'],
+];
+
+const PAID_BOXES: readonly (readonly [number, string])[] = [
+  [45, 'No deducible: en operaciones de productores de bienes o servicios exentos'],
+  [46, 'No deducible: a incluir en activos (categoría I)'],
+  [47, 'No deducible: otros (ITBIS llevado al costo en el 606)'],
+  [48, 'Total ITBIS no deducible (45+46+47)'],
+  [49, 'Deducible: en la producción y/o venta de bienes exportados'],
+  [50, 'Deducible: en la producción y/o venta de bienes gravados'],
+  [51, 'Deducible: en la prestación de servicios gravados'],
+  [52, 'Total ITBIS deducible no sujeto a proporcionalidad (49+50+51)'],
+  [53, 'ITBIS sujeto a proporcionalidad (art. 349 CT; art. 17, Reglamento 50-13)'],
+];
+
+const LIQUIDATION_LABELS: readonly (readonly [number, string])[] = [
+  [16, 'ITBIS cobrado (18 % de la casilla 11)'],
+  [17, 'ITBIS cobrado (16 % de la casilla 12)'],
+  [18, 'ITBIS cobrado (9 % de la casilla 13)'],
+  [19, 'ITBIS cobrado (8 % de la casilla 14)'],
+  [20, 'ITBIS cobrado por activos depreciables (18 % de la casilla 15)'],
+  [21, 'Total ITBIS cobrado'],
+  [22, 'ITBIS pagado en compras locales (casilla 56 del Anexo A)'],
+  [23, 'ITBIS pagado por servicios deducibles (casilla 56 del Anexo A)'],
+  [24, 'ITBIS pagado en importaciones (casilla 56 del Anexo A)'],
+  [25, 'Total ITBIS deducible'],
+  [26, 'Impuesto a pagar'],
+  [27, 'Saldo a favor'],
+  [28, 'Saldos compensables autorizados y/o reembolsos'],
+  [29, 'Saldo a favor anterior'],
+  [30, 'Total pagos computables por retenciones (casilla 33 del Anexo A)'],
+  [31, 'Otros pagos computables a cuenta'],
+  [32, 'Compensaciones y/o reembolsos autorizados'],
+  [33, 'Diferencia a pagar'],
+  [34, 'Nuevo saldo a favor'],
+];
+
+const WITHHELD_LABELS: readonly (readonly [number, string])[] = [
+  [39, 'Servicios sujetos a retención, personas físicas'],
+  [40, 'Servicios sujetos a retención, entidades no lucrativas (Norma 01-11)'],
+  [41, 'Total personas físicas y entidades no lucrativas (39+40)'],
+  [42, 'Servicios sujetos a retención, sociedades (Norma 07-09)'],
+  [43, 'Servicios sujetos a retención del 30 %, sociedades (Normas 02-05 y 07-07)'],
+  [44, 'Bienes o servicios de contribuyentes del PST al 18 %'],
+  [45, 'Bienes o servicios de contribuyentes del PST al 16 %'],
+  [46, 'Total PST (44+45)'],
+  [47, 'Bienes con comprobante de compras al 18 % (Norma 05-19)'],
+  [48, 'Bienes con comprobante de compras al 16 % (Norma 05-19)'],
+  [49, 'Total comprobantes de compras (47+48)'],
+  [50, 'ITBIS: personas físicas y entidades no lucrativas (18 % de 41)'],
+  [51, 'ITBIS: sociedades (18 % de 42)'],
+  [52, 'ITBIS: sociedades al 30 % (18 % de 43 × 0.30)'],
+  [53, 'ITBIS: PST (18 % de 44)'],
+  [54, 'ITBIS: PST (16 % de 45)'],
+  [55, 'Total ITBIS PST (53+54)'],
+  [56, 'ITBIS: comprobantes de compras (18 % de 47)'],
+  [57, 'ITBIS: comprobantes de compras (16 % de 48)'],
+  [58, 'Total comprobantes de compras (56+57)'],
+  [59, 'ITBIS percibido (no habilitada)'],
+  [60, 'Impuesto a pagar (50+51+52+55+58+59)'],
+  [61, 'Pagos computables a cuenta'],
+  [62, 'Diferencia a pagar'],
+  [63, 'Nuevo saldo a favor'],
+];
+
+/** What every draft says, whatever the period: the boxes only the taxpayer can fill. */
+const STANDING_NOTES: readonly string[] = [
+  '- Se digitan a mano, porque el producto no registra esos datos. Anexo A: casillas 10, 27 (consulta «Norma 08-04» en la Oficina Virtual), 28, 30, 34 a 42, 45 y 46, y la columna «Importaciones» (ITBIS pagado en la DGA). IT-1: casillas 8, 15, 28, 29 (el «nuevo saldo a favor» de la declaración anterior), 31, 32 y 61; en la sección A, la 40 (entidades sin fines de lucro) y la 44 y 45 (contribuyentes del PST).',
+  '- La casilla 54 es la fórmula del instructivo de 2019, que la Oficina Virtual valida. El art. 17 del Reglamento 50-13 excluye además del cálculo las ventas de activos de capital y las operaciones inmobiliarias y financieras no habituales: si las hubo, corrige las casillas del IT-1 antes de copiarla.',
+];
+
+/** Anexo A, sections II to V, and box 43: from the period's comprobantes. */
+function annexSales(sales: readonly ReturnSalesRecord[], dataset: ReturnDataset, warnings: string[]) {
+  const count: Record<number, number> = {};
+  const amount: Record<number, number> = {};
+  const settlement: Record<SettlementKey, number> = { cash: 0, transfer: 0, card: 0, credit: 0, giftCard: 0, swap: 0, other: 0 };
+  let box29 = 0;
+  let box31 = 0;
+  let withheldLater = 0;
+
+  for (const sale of sales) {
+    const type = typeOf(sale.fiscalNumber, sale.documentType);
+    const box = ANNEX_TYPE_BOXES[type];
+    count[box] = (count[box] ?? 0) + 1;
+    amount[box] = (amount[box] ?? 0) + sale.netAmount;
+    if (sale.lateCreditNote) {
+      count[9] = (count[9] ?? 0) + 1;
+      amount[9] = (amount[9] ?? 0) + sale.netAmount;
+    }
+    // What the customers paid with: a credit note pays nothing, and the 607 states none for it.
+    if (!CREDIT_NOTES.has(type)) {
+      for (const key of Object.keys(settlement) as SettlementKey[]) settlement[key] += sale.settlement[key];
+    }
+    if (sale.taxWithheld > 0) {
+      if (sale.withheldOn && sale.withheldOn <= dataset.period.to) {
+        if (GOVERNMENT.has(type)) box31 += sale.taxWithheld;
+        else box29 += sale.taxWithheld;
+      } else {
+        withheldLater += sale.taxWithheld;
+      }
+    }
+  }
+
+  const box11 = round2(
+    (amount[1] ?? 0) + (amount[2] ?? 0) + (amount[3] ?? 0) - (amount[4] ?? 0) + (amount[5] ?? 0) + (amount[6] ?? 0) +
+      (amount[7] ?? 0) + (amount[8] ?? 0) + (amount[9] ?? 0) - (amount[10] ?? 0),
+  );
+  for (const key of Object.keys(amount)) amount[Number(key)] = round2(amount[Number(key)]);
+  for (const key of Object.keys(settlement) as SettlementKey[]) settlement[key] = round2(settlement[key]);
+  const box19 = round2(Object.values(settlement).reduce((total, value) => total + value, 0));
+
+  // IV: every comprobante of the company declares the one income type its e-CF declared (the 607's
+  // rule), so the whole total is in that box.
+  const digit = Number(incomeTypeDigit(dataset.filer.fiscalProfile['tipoIngreso']) ?? '1');
+  const income: Record<number, number> = { [19 + digit]: box11 };
+
+  if (withheldLater > 0) {
+    warnings.push(
+      `- ITBIS retenido por clientes sobre comprobantes de este período pero cobrado después de él (${money(withheldLater)}): se computa en el período en que se retuvo, no en este.`,
+    );
+  }
+  warnings.push(
+    '- Las casillas 29 y 31 cuentan solo las retenciones sobre comprobantes emitidos en este período. Una retención cobrada este mes sobre un comprobante de un mes anterior se suma a mano.',
+  );
+  if (settlement.card > 0) {
+    warnings.push('- Hubo ventas con tarjeta: el ITBIS que retuvieron las adquirentes (Norma 08-04) va en la casilla 27; consúltalo en la Oficina Virtual.');
+  }
+
+  const box33 = round2(box29 + box31);
+  return {
+    count,
+    amount,
+    box11,
+    settlement,
+    box19,
+    income,
+    box26: box11,
+    box29: round2(box29),
+    box31: round2(box31),
+    box33,
+    box43: round2(amount[9] ?? 0),
+  };
+}
+
+/** IT-1 section II: the period's operations by what the law makes of them, from the lines. */
+function it1Operations(sales: readonly ReturnSalesRecord[], box1: number, warnings: string[]) {
+  const exempt: Record<number, number> = { 2: 0, 3: 0, 4: 0, 5: 0 };
+  const byRate: Record<number, number> = {};
+  const taxedGoodsAndServices = { goods: 0, services: 0 };
+  const mismatched: string[] = [];
+
+  for (const sale of sales) {
+    const type = typeOf(sale.fiscalNumber, sale.documentType);
+    // A late credit note leaves the sale taxed: it is box 9 of the Anexo, and no rate's.
+    if (sale.lateCreditNote) continue;
+    const sign = CREDIT_NOTES.has(type) ? -1 : 1;
+    // A note is what the comprobante it modifies was: a note on an export reduces exports.
+    const kind = NOTES.has(type) && sale.modifiedFiscalNumber ? typeOf(sale.modifiedFiscalNumber, null) : type;
+    const lines = sale.lines ?? [];
+    for (const line of lines) {
+      const amount = sign * line.base;
+      if (EXPORTS.has(kind)) exempt[line.service ? 3 : 2] += amount;
+      else if (SPECIAL_REGIMES.has(kind)) exempt[5] += amount;
+      else if (line.treatment === 'TAXED') {
+        const box = rateBox(line.rate) as number;
+        byRate[box] = (byRate[box] ?? 0) + amount;
+        taxedGoodsAndServices[line.service ? 'services' : 'goods'] += amount;
+      } else exempt[4] += amount;
+    }
+    const lineTotal = lines.reduce((total, line) => total + line.base, 0);
+    if (Math.abs(round2(lineTotal) - round2(sale.netAmount)) > 0.01) mismatched.push(sale.fiscalNumber);
+  }
+
+  for (const key of Object.keys(exempt)) exempt[Number(key)] = round2(exempt[Number(key)]);
+  for (const key of Object.keys(byRate)) byRate[Number(key)] = round2(byRate[Number(key)]);
+  const box9 = round2(exempt[2] + exempt[3] + exempt[4] + exempt[5]);
+  const box10 = round2(box1 - box9);
+  const taxed = round2(Object.values(byRate).reduce((total, value) => total + value, 0));
+
+  if (mismatched.length > 0) {
+    warnings.push(
+      `- ${mismatched.length} comprobante(s) cuyas líneas no suman su monto facturado: ${mismatched.slice(0, 10).join(', ')}. Revisa la clasificación de la sección II.`,
+    );
+  }
+  if (Math.abs(taxed - box10) > 0.01) {
+    warnings.push(
+      `- Las casillas 11 a 15 suman ${money(taxed)} y la casilla 10 es ${money(box10)}: la Oficina Virtual exige que coincidan. Revisa los comprobantes señalados arriba.`,
+    );
+  }
+  if (exempt[4] > 0) {
+    warnings.push('- Si alguna venta exenta corresponde a los párrafos III y IV del art. 343 CT, muévela de la casilla 4 a la 8.');
+  }
+  if (exempt[5] > 0) {
+    warnings.push('- La casilla 5 recoge todo lo facturado con comprobante de regímenes especiales; un bien exento por naturaleza (art. 343) vendido con ese comprobante va en la casilla 4.');
+  }
+  // How the taxed sales divide between goods and services, as shares that sum to 1 (all goods when
+  // there were none): what rows 50 and 51 of the Anexo follow.
+  const taxedTotal = taxedGoodsAndServices.goods + taxedGoodsAndServices.services;
+  const taxedMix =
+    taxedTotal > 0
+      ? { goods: taxedGoodsAndServices.goods / taxedTotal, services: taxedGoodsAndServices.services / taxedTotal }
+      : { goods: 1, services: 0 };
+  return { box1, exempt, box9, box10, byRate, taxedMix };
+}
+
+type Columns = { local: number; services: number; imports: number };
+const NO_COLUMNS: Columns = { local: 0, services: 0, imports: 0 };
+
+/** Anexo A, sections VIII (box 44) and IX: the ITBIS the company paid, from the 606's figures. */
+function itbisPaid(
+  purchases: readonly ReturnPurchaseRecord[],
+  operations: ReturnType<typeof it1Operations>,
+  warnings: string[],
+) {
+  const rows: Record<number, Columns> = {};
+  const add = (box: number, goods: number, services: number) => {
+    const row = (rows[box] ??= { ...NO_COLUMNS });
+    row.local += goods;
+    row.services += services;
+  };
+  let box44 = 0;
+  let advance606 = 0;
+  let deductible = { goods: 0, services: 0 };
+
+  for (const document of purchases) {
+    const sign = document.kind === 'credit_note' ? -1 : 1;
+    const base = document.goodsAmount + document.servicesAmount;
+    // Each comprobante's ITBIS is split between the columns as its amounts are.
+    const goodsShare = base > 0 ? document.goodsAmount / base : 1;
+    const split = (value: number) => [sign * value * goodsShare, sign * value * (1 - goodsShare)] as const;
+
+    const checked = document.fiscalNumber ? checkReceivedNcf(document.fiscalNumber) : null;
+    const type = checked?.ok ? checked.ncf.type : null;
+    if (type && SPECIAL_REGIMES.has(type)) box44 += sign * base;
+
+    advance606 += sign * Math.max(0, document.taxAmount - document.taxToCost);
+    add(47, ...split(document.taxToCost));
+    add(53, ...split(document.taxProportional));
+    const [goods, services] = split(Math.max(0, document.taxAmount - document.taxToCost - document.taxProportional));
+    deductible = { goods: deductible.goods + goods, services: deductible.services + services };
+  }
+
+  // Rows 50 and 51 say what the ITBIS was used FOR — the company's taxed goods or taxed services —
+  // which no purchase records. They follow the period's own taxed sales; a company that sold both
+  // has them split in that proportion, which it should check.
+  const sold = operations.taxedMix;
+  add(50, deductible.goods * sold.goods, deductible.services * sold.goods);
+  add(51, deductible.goods * sold.services, deductible.services * sold.services);
+  if (sold.goods > 0 && sold.services > 0) {
+    warnings.push('- El ITBIS deducible se repartió entre las casillas 50 (bienes gravados) y 51 (servicios gravados) en la proporción de las ventas gravadas del período: ajústalo si conoces el destino real de cada compra.');
+  }
+  if (operations.exempt[2] + operations.exempt[3] > 0) {
+    warnings.push('- Hubo exportaciones: el ITBIS pagado en compras destinadas a producir o vender bienes exportados va en la casilla 49; muévelo desde la 50.');
+  }
+  if ((rows[47]?.local ?? 0) + (rows[47]?.services ?? 0) > 0) {
+    warnings.push('- Todo el ITBIS llevado al costo está en la casilla 47; si corresponde a operaciones exentas (45) o a activos de categoría I (46), muévelo.');
+  }
+
+  for (const box of [45, 46, 49]) rows[box] ??= { ...NO_COLUMNS };
+  rows[48] = sumColumns(rows[45], rows[46], rows[47] ?? NO_COLUMNS);
+  rows[52] = sumColumns(rows[49], rows[50], rows[51]);
+  rows[53] ??= { ...NO_COLUMNS };
+
+  // 54: the instructivo's formula, on the IT-1's own boxes. Declared whenever the company had
+  // taxed and untaxed operations, even with nothing subject to proportionality.
+  const proportional = rows[53].local + rows[53].services + rows[53].imports;
+  const mixed = operations.box10 > 0 && operations.box9 > 0;
+  const coefficient =
+    (proportional > 0 || mixed) && operations.box1 > 0
+      ? round2(((operations.exempt[2] + operations.exempt[5] + operations.box10) / operations.box1) * 100)
+      : null;
+  const factor = coefficient === null ? 0 : coefficient / 100;
+  rows[55] = { local: rows[53].local * factor, services: rows[53].services * factor, imports: rows[53].imports * factor };
+  rows[56] = sumColumns(rows[52], rows[55]);
+  if (proportional > 0 && coefficient === null) {
+    warnings.push('- Hay ITBIS sujeto a proporcionalidad pero ninguna operación en el período: la casilla 54 no se puede calcular.');
+  }
+
+  for (const box of Object.keys(rows)) rows[Number(box)] = roundColumns(rows[Number(box)]);
+  return { rows, box56: rows[56], coefficient, box44: round2(box44), advance606: round2(advance606) };
+}
+
+/** IT-1 section A: what the company withheld from its suppliers, as the 606 reports it. */
+function itbisWithheld(purchases: readonly ReturnPurchaseRecord[], dataset: ReturnDataset, warnings: string[]) {
+  const boxes: Record<number, number> = {};
+  const add = (box: number, value: number) => (boxes[box] = (boxes[box] ?? 0) + value);
+  let reported606 = 0;
+  const unclassified: string[] = [];
+
+  for (const document of purchases) {
+    if (document.kind !== 'bill' || !paidWithin(document, dataset.period) || document.taxWithheld <= 0) continue;
+    reported606 += document.taxWithheld;
+    const checked = document.fiscalNumber ? checkReceivedNcf(document.fiscalNumber) : null;
+    const type = checked?.ok ? checked.ncf.type : null;
+    const taxId = digitsOnly(document.supplierTaxId);
+    const category = document.fiscalAttributes['withholdingServiceCategory'] ?? '';
+
+    if (type && PURCHASE_RECORDS.has(type)) {
+      // A comprobante de compras: goods at the rate they bore (Norma 05-19), services as a person's.
+      const reduced = document.goodsAmount > 0 && Math.abs(document.taxAmount / (document.goodsAmount + document.servicesAmount) - REDUCED_RATE) < 0.005;
+      add(reduced ? 48 : 47, document.goodsAmount);
+      add(39, document.servicesAmount);
+    } else if (taxId.length === 11) {
+      add(39, document.servicesAmount + document.goodsAmount);
+    } else if (THIRTY_PERCENT_SERVICES.has(category)) {
+      add(43, document.servicesAmount + document.goodsAmount);
+    } else if (FULL_WITHHOLDING_SERVICES.has(category)) {
+      add(42, document.servicesAmount + document.goodsAmount);
+    } else {
+      unclassified.push(document.fiscalNumber ?? document.reference);
+    }
+  }
+
+  for (const key of Object.keys(boxes)) boxes[Number(key)] = round2(boxes[Number(key)]);
+  const box = (n: number) => boxes[n] ?? 0;
+  boxes[41] = round2(box(39) + box(40));
+  boxes[46] = round2(box(44) + box(45));
+  boxes[49] = round2(box(47) + box(48));
+  boxes[50] = round2(box(41) * STANDARD_RATE);
+  boxes[51] = round2(box(42) * STANDARD_RATE);
+  boxes[52] = round2(box(43) * STANDARD_RATE * 0.3);
+  boxes[53] = round2(box(44) * STANDARD_RATE);
+  boxes[54] = round2(box(45) * REDUCED_RATE);
+  boxes[55] = round2(box(53) + box(54));
+  boxes[56] = round2(box(47) * STANDARD_RATE);
+  boxes[57] = round2(box(48) * REDUCED_RATE);
+  boxes[58] = round2(box(56) + box(57));
+  boxes[59] = 0;
+  boxes[60] = round2(box(50) + box(51) + box(52) + box(55) + box(58) + box(59));
+  boxes[61] = 0;
+  boxes[62] = Math.max(0, round2(box(60) - box(61)));
+  boxes[63] = Math.max(0, round2(box(61) - box(60)));
+  reported606 = round2(reported606);
+
+  if (unclassified.length > 0) {
+    warnings.push(
+      `- ${unclassified.length} compra(s) con ITBIS retenido a una sociedad sin indicar el servicio (Norma 02-05 / 07-09): ${unclassified.slice(0, 10).join(', ')}. Clasifícalas en la compra o súmalas a mano en la casilla 42 o 43.`,
+    );
+  }
+  if (Math.abs(box(60) - reported606) > 0.01) {
+    warnings.push(
+      `- La casilla 60 (${money(box(60))}) no coincide con el ITBIS retenido del 606 (${money(reported606)}). La Oficina Virtual no deja remitir la declaración si la casilla 60 es menor: revisa las retenciones de las compras del período.`,
+    );
+  }
+  if (box(39) > 0) {
+    warnings.push('- Casilla 39: la Oficina Virtual comprueba que el IR-17 del período esté presentado.');
+  }
+  return { boxes, reported606, box62: box(62) };
+}
+
+function rateBox(rate: number): number | null {
+  return RATES.find((entry) => Math.abs(entry.rate - Number(rate)) < 1e-6)?.base ?? null;
+}
+
+function sumColumns(...rows: readonly Columns[]): Columns {
+  return rows.reduce((total, row) => ({ local: total.local + row.local, services: total.services + row.services, imports: total.imports + row.imports }), { ...NO_COLUMNS });
+}
+
+function roundColumns(row: Columns): Columns {
+  return { local: round2(row.local), services: round2(row.services), imports: round2(row.imports) };
+}
+
+function columns(row: Columns | undefined): string {
+  const value = row ?? NO_COLUMNS;
+  return [money(value.local), money(value.services), money(value.imports), money(value.local + value.services + value.imports)].join('|');
+}
+
+function refuse(messageKey: string, params: Record<string, string | number>): MarketReturnResult {
+  return { refusal: { messageKey, params } };
+}

@@ -108,9 +108,7 @@ function line606(document: ReturnPurchaseRecord, filerTaxId: string, period: Ret
   const checked = document.fiscalNumber ? checkReceivedNcf(document.fiscalNumber) : null;
   const ncfType = checked?.ok ? checked.ncf.type : null;
   const taxId = ncfType && FILER_NAMED.has(ncfType) ? filerTaxId : digitsOnly(document.supplierTaxId);
-  // Paid after the period: the payment, and the withholding made with it, belong to the month it
-  // happened; this month's line says only that the bill was received.
-  const paidInTime = document.paidOn !== null && document.paidOn.slice(0, 7) <= periodMonth(period);
+  const paidInTime = paidWithin(document, period);
   return {
     document,
     ncfType,
@@ -119,6 +117,15 @@ function line606(document: ReturnPurchaseRecord, filerTaxId: string, period: Ret
     taxWithheld: paidInTime ? document.taxWithheld : 0,
     incomeTaxWithheld: paidInTime ? document.incomeTaxWithheld : 0,
   };
+}
+
+/**
+ * Whether the document's payment, and the withholding made with it, is this period's: paid after
+ * the period, both belong to the month it happened, and this month's line says only that the bill
+ * was received. The IT-1 reads the same rule, so its withholdings agree with the 606's.
+ */
+export function paidWithin(document: ReturnPurchaseRecord, period: ReturnPeriod): boolean {
+  return document.paidOn !== null && document.paidOn.slice(0, 7) <= periodMonth(period);
 }
 
 /** The 606 field numbers a line cannot be filed without, as the DGII's tool validates them. */

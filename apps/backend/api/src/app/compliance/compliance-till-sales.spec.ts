@@ -49,7 +49,8 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
       new ReturnDatasetFactory(
         ds,
         {} as never, // AccountBalancesService: a sales return reads no ledger
-        {} as never, // PurchaseFiscalRecordsRegistry: nor any purchase
+        // PurchaseFiscalRecordsRegistry: no purchase; the IT-1 is asked for them and finds none.
+        { source: () => ({ fiscalDocuments: async () => [] }) } as never,
         {} as never, // PayrollFiscalRecordsRegistry: nor any payslip
       ),
     );
@@ -117,6 +118,56 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
       expect(line?.split('|').slice(0, 9)).toEqual(['', '', 'B0400000001', 'B0200000201', '1', '20261105', '', '100.00', '18.00']);
       // The small receipt itself goes to the consumer summary, not to a line.
       expect(report).not.toContain('|B0200000201|0');
+    });
+
+    it('the IT-1 draft refuses a month whose tickets do not say their rate, rather than call them exempt', async () => {
+      await expect(returns.generate(organizationId, 'IT-1', { year: 2026, month: 11 })).rejects.toMatchObject({
+        messageKey: 'compliance.report_it1_lines_missing',
+      });
+    });
+
+    it('the IT-1 draft reads a timely return as less 18 % and a late one as box 9 (Reglamento 293-11, art. 8)', async () => {
+      const [{ id: december }] = await ds.query(
+        `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
+                                payments, amount_tendered, change_due, fiscal_number, fiscal_document_type)
+         VALUES ($1, 'QA-T1', $2, 300, 54, 354, 'cash', 'PAID', '2026-12-02T15:00:00Z', $3, 354, 0, 'B0200000301', 'B02') RETURNING id`,
+        [
+          organizationId,
+          JSON.stringify([{ lineSubtotal: 300, lineTax: 54, taxRate: 0.18, isService: false }]),
+          JSON.stringify([{ method: 'cash', amount: 354 }]),
+        ],
+      );
+      const refund = (ncf: string, subtotal: number, tax: number, late: boolean, sequence: number) =>
+        ds.query(
+          `INSERT INTO pos_sale_returns (organization_id, pos_sale_id, shift_id, terminal_id, items, subtotal, tax, total, refund_method,
+                                         full_return, late, reason, fiscal_number, fiscal_document_type, fiscal_sequence, fiscal_series,
+                                         returned_by, created_at)
+           VALUES ($1, $2, $3, 'QA-T1', $4, $5::numeric, $6::numeric, $5::numeric + $6::numeric, 'cash', false, $7, 'Defectuoso', $8, 'B04', $9, '',
+                   gen_random_uuid(), '2026-12-10T15:00:00Z')`,
+          [
+            organizationId,
+            late ? saleId : december,
+            shiftId,
+            JSON.stringify([{ lineIndex: 0, quantity: 1, taxRate: 0.18, lineSubtotal: subtotal, lineTax: tax }]),
+            subtotal,
+            tax,
+            late,
+            ncf,
+            sequence,
+          ],
+        );
+      await refund('B0400000302', 100, 18, false, 302);
+      // Against November's ticket, more than thirty days later: the price only.
+      await refund('B0400000303', 40, 0, true, 303);
+
+      const draft = (await returns.generate(organizationId, 'IT-1', { year: 2026, month: 12 })).body.split('\r\n');
+      expect(draft).toContain('2|Comprobantes de consumo (02)|1|300.00');
+      expect(draft).toContain('4|Notas de crédito (04)|2|140.00');
+      expect(draft).toContain('9|Otras operaciones (positivas): notas de crédito de más de 30 días|1|40.00');
+      // 300 − 140 + 40, all of it taxed at 18 %: the late note reduces no rate.
+      expect(draft).toContain('11|Total operaciones (1+2+3-4+5+6+7+8+9-10)||200.00');
+      expect(draft).toContain('11|Gravadas al 18 %|200.00');
+      expect(draft).toContain('16|ITBIS cobrado (18 % de la casilla 11)|36.00');
     });
 
     it('the table keeps its arithmetic: no late return with ITBIS, no total that is not subtotal plus tax', async () => {

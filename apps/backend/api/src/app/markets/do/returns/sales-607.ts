@@ -142,7 +142,7 @@ export function incomeTypeDigit(code: string | undefined): string | null {
 }
 
 /** The comprobante type: the one recorded, or read from the number itself. */
-function typeOf(fiscalNumber: string, recorded: string | null): string {
+export function typeOf(fiscalNumber: string, recorded: string | null): string {
   if (recorded && /^[BE]\d{2}$/.test(recorded)) return recorded;
   return fiscalNumber.slice(0, 3).toUpperCase();
 }

@@ -1,0 +1,353 @@
+import type { MarketReturnResult, ReturnDataset, ReturnPurchaseRecord, ReturnSalesLine, ReturnSalesRecord } from '../../contracts';
+import { DO_FILINGS, itbisIt1 } from './index';
+
+/**
+ * The IT-1 draft, against figures worked out by hand from the DGII's «Instructivo de llenado del
+ * IT-1 y Anexo A» (2019): every expected value below is the instructivo's formula applied to the
+ * period described, written independently of the generator.
+ */
+describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
+  const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
+
+  const dataset = (sales: readonly ReturnSalesRecord[], purchases: readonly ReturnPurchaseRecord[] = []): ReturnDataset => ({
+    filer: { taxId: '131-19031-7', legalName: 'Mi Empresa SRL', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
+    period,
+    sales: async () => sales,
+    purchases: async () => purchases,
+    foreignPurchases: async () => [],
+    accounts: async () => [],
+    journals: async () => [],
+    payslips: async () => [],
+    employeeEvents: async () => [],
+  });
+
+  const line = (overrides: Partial<ReturnSalesLine> = {}): ReturnSalesLine => ({
+    treatment: 'TAXED',
+    rate: 0.18,
+    base: 1000,
+    tax: 180,
+    service: false,
+    ...overrides,
+  });
+
+  const NO_SETTLEMENT = { cash: 0, transfer: 0, card: 0, credit: 0, giftCard: 0, swap: 0, other: 0 };
+  const sale = (overrides: Partial<ReturnSalesRecord> = {}): ReturnSalesRecord => ({
+    fiscalNumber: 'E310000000001',
+    documentType: 'E31',
+    issueDate: '2026-08-15',
+    counterpartyTaxId: '101234563',
+    counterpartyName: 'Cliente SRL',
+    modifiedFiscalNumber: null,
+    netAmount: 1000,
+    taxAmount: 180,
+    exciseAmount: 0,
+    otherTaxes: 0,
+    serviceCharge: 0,
+    total: 1180,
+    taxWithheld: 0,
+    incomeTaxWithheld: 0,
+    withheldOn: null,
+    settlement: { ...NO_SETTLEMENT, cash: 1180 },
+    annulled: false,
+    annulmentCode: null,
+    annulmentReason: null,
+    origin: 'DOCUMENT',
+    lines: [line()],
+    lateCreditNote: false,
+    ...overrides,
+  });
+
+  const purchase = (overrides: Partial<ReturnPurchaseRecord> = {}): ReturnPurchaseRecord => ({
+    kind: 'bill',
+    reference: 'CXP-1',
+    supplierName: 'Suplidor SRL',
+    supplierTaxId: '130862346',
+    supplierCountry: 'DO',
+    fiscalNumber: 'E310000000101',
+    modifiedFiscalNumber: null,
+    date: '2026-08-10',
+    paidOn: '2026-08-10',
+    fiscalAttributes: { purchaseCategory: '09' },
+    paymentFiscalCode: '02',
+    servicesAmount: 0,
+    goodsAmount: 1000,
+    taxAmount: 180,
+    taxWithheld: 0,
+    taxProportional: 0,
+    taxToCost: 0,
+    incomeTaxWithheld: 0,
+    exciseAmount: 0,
+    otherTaxes: 0,
+    serviceCharge: 0,
+    total: 1180,
+    ...overrides,
+  });
+
+  /** A month with every kind of operation the generator classifies. */
+  const SALES: readonly ReturnSalesRecord[] = [
+    // A crédito fiscal at 18 %, paid cash.
+    sale(),
+    // A factura de consumo: a service at 16 % and an exempt good, paid by card.
+    sale({
+      fiscalNumber: 'E320000000001',
+      documentType: 'E32',
+      netAmount: 500,
+      taxAmount: 32,
+      total: 532,
+      settlement: { ...NO_SETTLEMENT, card: 532 },
+      lines: [line({ rate: 0.16, base: 200, tax: 32, service: true }), line({ treatment: 'EXEMPT', rate: 0, base: 300, tax: 0 })],
+    }),
+    // An export: goods and services, zero-rated.
+    sale({
+      fiscalNumber: 'E460000000001',
+      documentType: 'E46',
+      netAmount: 2000,
+      taxAmount: 0,
+      total: 2000,
+      settlement: { ...NO_SETTLEMENT, transfer: 2000 },
+      lines: [line({ treatment: 'ZERO_RATED', rate: 0, base: 1500, tax: 0 }), line({ treatment: 'ZERO_RATED', rate: 0, base: 500, tax: 0, service: true })],
+    }),
+    // A sale to a special regime, on credit.
+    sale({
+      fiscalNumber: 'E440000000001',
+      documentType: 'E44',
+      netAmount: 400,
+      taxAmount: 0,
+      total: 400,
+      settlement: { ...NO_SETTLEMENT, credit: 400 },
+      lines: [line({ treatment: 'EXEMPT', rate: 0, base: 400, tax: 0 })],
+    }),
+    // A credit note within thirty days of the first sale: it reduces the 18 %.
+    sale({
+      fiscalNumber: 'E340000000001',
+      documentType: 'E34',
+      modifiedFiscalNumber: 'E310000000001',
+      netAmount: 100,
+      taxAmount: 18,
+      total: 118,
+      settlement: { ...NO_SETTLEMENT },
+      lines: [line({ base: 100, tax: 18 })],
+    }),
+    // A credit note past thirty days: the price only, the sale stays taxed.
+    sale({
+      fiscalNumber: 'E340000000002',
+      documentType: 'E34',
+      modifiedFiscalNumber: 'E310000000009',
+      netAmount: 50,
+      taxAmount: 0,
+      total: 50,
+      settlement: { ...NO_SETTLEMENT },
+      lines: [line({ treatment: 'EXEMPT', rate: 0, base: 50, tax: 0 })],
+      lateCreditNote: true,
+    }),
+    // A sale to the State, which withheld the ITBIS when it paid.
+    sale({
+      fiscalNumber: 'E450000000001',
+      documentType: 'E45',
+      taxWithheld: 180,
+      withheldOn: '2026-08-20',
+      settlement: { ...NO_SETTLEMENT, transfer: 1180 },
+    }),
+    // Annulled: the 608's, not a sale.
+    sale({ fiscalNumber: 'E310000000002', annulled: true }),
+  ];
+
+  const PURCHASES: readonly ReturnPurchaseRecord[] = [
+    // Goods, all deductible.
+    purchase(),
+    // A professional service from a company: 30 % withheld (NG 02-05); part of its ITBIS to cost and
+    // part subject to proportionality.
+    purchase({
+      reference: 'CXP-2',
+      fiscalNumber: 'E310000000102',
+      servicesAmount: 500,
+      goodsAmount: 0,
+      taxAmount: 90,
+      taxToCost: 10,
+      taxProportional: 20,
+      taxWithheld: 27,
+      paidOn: '2026-08-12',
+      fiscalAttributes: { purchaseCategory: '02', withholdingServiceCategory: 'PROFESSIONAL' },
+    }),
+    // Goods from an informal supplier, on a comprobante de compras: all the ITBIS withheld.
+    purchase({
+      reference: 'CXP-3',
+      fiscalNumber: 'E410000000001',
+      supplierTaxId: '00114272360',
+      goodsAmount: 100,
+      taxAmount: 18,
+      taxWithheld: 18,
+      paidOn: '2026-08-05',
+    }),
+    // The first supplier's credit note.
+    purchase({ kind: 'credit_note', reference: 'NC-1', fiscalNumber: 'E340000000101', modifiedFiscalNumber: 'E310000000101', goodsAmount: 100, taxAmount: 18, paidOn: null }),
+    // Services from a special-regime supplier, without ITBIS.
+    purchase({ reference: 'CXP-5', fiscalNumber: 'E440000000101', servicesAmount: 300, goodsAmount: 0, taxAmount: 0 }),
+  ];
+
+  /** The draft's boxes by section: `A11` is the Anexo's box 11, `I11` the IT-1's. */
+  const boxesOf = (file: string): Map<string, string[]> => {
+    const boxes = new Map<string, string[]>();
+    let section = '';
+    for (const row of file.split('\r\n')) {
+      if (row.startsWith('ANEXO A')) section = 'A';
+      else if (row.startsWith('IT-1')) section = 'I';
+      const match = /^(\d+)\|[^|]*\|(.*)$/.exec(row);
+      if (match && section) boxes.set(`${section}${match[1]}`, match[2].split('|'));
+    }
+    return boxes;
+  };
+
+  const build = async (sales: readonly ReturnSalesRecord[], purchases: readonly ReturnPurchaseRecord[] = []) => {
+    const result: MarketReturnResult = await itbisIt1.build(dataset(sales, purchases), {});
+    if (!result.file) throw new Error(`refused: ${result.refusal?.messageKey}`);
+    return { file: result.file, boxes: boxesOf(result.file) };
+  };
+
+  it('is one of the Dominican filings, untracked: it is typed into the OFV, not uploaded', () => {
+    expect(DO_FILINGS).toContain(itbisIt1);
+    expect(itbisIt1.tracked).toBe(false);
+    expect(itbisIt1.fileName(period)).toBe('IT-1_borrador_202608.txt');
+  });
+
+  it('counts the comprobantes by type, and adds back the late credit note (Anexo A, II)', async () => {
+    const { boxes } = await build(SALES);
+    expect(boxes.get('A1')).toEqual(['1', '1000.00']);
+    expect(boxes.get('A2')).toEqual(['1', '500.00']);
+    expect(boxes.get('A4')).toEqual(['2', '150.00']);
+    expect(boxes.get('A6')).toEqual(['1', '400.00']);
+    expect(boxes.get('A7')).toEqual(['1', '1000.00']);
+    expect(boxes.get('A8')).toEqual(['1', '2000.00']);
+    expect(boxes.get('A9')).toEqual(['1', '50.00']);
+    // 1000 + 500 − 150 + 400 + 1000 + 2000 + 50
+    expect(boxes.get('A11')).toEqual(['', '4800.00']);
+    expect(boxes.get('A43')).toEqual(['50.00']);
+  });
+
+  it('totals what was paid with, taxes included, leaving the credit notes out (Anexo A, III and IV)', async () => {
+    const { boxes } = await build(SALES);
+    expect(boxes.get('A12')).toEqual(['1180.00']);
+    expect(boxes.get('A13')).toEqual(['3180.00']);
+    expect(boxes.get('A14')).toEqual(['532.00']);
+    expect(boxes.get('A15')).toEqual(['400.00']);
+    expect(boxes.get('A19')).toEqual(['5292.00']);
+    expect(boxes.get('A20')).toEqual(['4800.00']);
+    expect(boxes.get('A26')).toEqual(['4800.00']);
+  });
+
+  it('credits the State’s withholding in box 31 (Anexo A, V)', async () => {
+    const { boxes } = await build(SALES);
+    expect(boxes.get('A29')).toEqual(['0.00']);
+    expect(boxes.get('A31')).toEqual(['180.00']);
+    expect(boxes.get('A33')).toEqual(['180.00']);
+  });
+
+  it('splits the operations from the lines: exports, exempt, by destination and by rate (IT-1, II)', async () => {
+    const { boxes } = await build(SALES);
+    expect(boxes.get('I1')).toEqual(['4800.00']);
+    expect(boxes.get('I2')).toEqual(['1500.00']);
+    expect(boxes.get('I3')).toEqual(['500.00']);
+    expect(boxes.get('I4')).toEqual(['300.00']);
+    expect(boxes.get('I5')).toEqual(['400.00']);
+    expect(boxes.get('I9')).toEqual(['2700.00']);
+    expect(boxes.get('I10')).toEqual(['2100.00']);
+    // 1000 − 100 (the timely note) + 1000 (the State's): the late note reduces no rate.
+    expect(boxes.get('I11')).toEqual(['1900.00']);
+    expect(boxes.get('I12')).toEqual(['200.00']);
+    expect(boxes.get('I16')).toEqual(['342.00']);
+    expect(boxes.get('I17')).toEqual(['32.00']);
+    expect(boxes.get('I21')).toEqual(['374.00']);
+  });
+
+  it('classifies the ITBIS paid and applies the proportionality coefficient (Anexo A, IX)', async () => {
+    const { boxes } = await build(SALES, PURCHASES);
+    expect(boxes.get('A44')).toEqual(['300.00']);
+    expect(boxes.get('A47')).toEqual(['0.00', '10.00', '0.00', '10.00']);
+    // Deductible: goods 180 + 18 − 18, services 90 − 10 − 20. Taxed sales are 1900 of goods and
+    // 200 of services, so rows 50 and 51 take 19/21 and 2/21 of each column.
+    expect(boxes.get('A50')).toEqual(['162.86', '54.29', '0.00', '217.15']);
+    expect(boxes.get('A51')).toEqual(['17.14', '5.71', '0.00', '22.85']);
+    expect(boxes.get('A52')).toEqual(['180.00', '60.00', '0.00', '240.00']);
+    expect(boxes.get('A53')).toEqual(['0.00', '20.00', '0.00', '20.00']);
+    // (1500 + 400 + 2100) / 4800 × 100
+    expect(boxes.get('A54')).toEqual(['83.33']);
+    expect(boxes.get('A55')).toEqual(['0.00', '16.67', '0.00', '16.67']);
+    expect(boxes.get('A56')).toEqual(['180.00', '76.67', '0.00', '256.67']);
+  });
+
+  it('liquidates the ITBIS and carries the balance in favour (IT-1, III to V)', async () => {
+    const { boxes } = await build(SALES, PURCHASES);
+    expect(boxes.get('I22')).toEqual(['180.00']);
+    expect(boxes.get('I23')).toEqual(['76.67']);
+    expect(boxes.get('I25')).toEqual(['256.67']);
+    expect(boxes.get('I26')).toEqual(['117.33']);
+    expect(boxes.get('I30')).toEqual(['180.00']);
+    expect(boxes.get('I33')).toEqual(['0.00']);
+    expect(boxes.get('I34')).toEqual(['62.67']);
+    expect(boxes.get('I38')).toEqual(['0.00']);
+  });
+
+  it('declares the withholdings it made as the 606 reports them (IT-1, A to C)', async () => {
+    const { boxes, file } = await build(SALES, PURCHASES);
+    expect(boxes.get('I43')).toEqual(['500.00']);
+    expect(boxes.get('I47')).toEqual(['100.00']);
+    expect(boxes.get('I52')).toEqual(['27.00']);
+    expect(boxes.get('I56')).toEqual(['18.00']);
+    expect(boxes.get('I60')).toEqual(['45.00']);
+    expect(boxes.get('I62')).toEqual(['45.00']);
+    expect(boxes.get('I67')).toEqual(['45.00']);
+    expect(boxes.get('I68')).toEqual(['45.00']);
+    expect(file).not.toContain('no coincide con el ITBIS retenido del 606');
+  });
+
+  it('warns when the withholdings cannot be classified, and box 60 then falls short of the 606', async () => {
+    const unclassified = purchase({ reference: 'CXP-9', fiscalNumber: 'E310000000109', servicesAmount: 1000, goodsAmount: 0, taxWithheld: 180 });
+    const { boxes, file } = await build([sale()], [unclassified]);
+    expect(boxes.get('I60')).toEqual(['0.00']);
+    expect(file).toContain('E310000000109');
+    expect(file).toContain('no coincide con el ITBIS retenido del 606 (180.00)');
+  });
+
+  it('leaves a withholding paid after the period to that period, as the 606 does', async () => {
+    const later = purchase({ paidOn: '2026-09-03', taxWithheld: 54, fiscalAttributes: { purchaseCategory: '02', withholdingServiceCategory: 'PROFESSIONAL' } });
+    const { boxes } = await build([sale()], [later]);
+    expect(boxes.get('I43')).toEqual(['0.00']);
+    expect(boxes.get('I60')).toEqual(['0.00']);
+  });
+
+  it('does not compute surcharges: Ley 30-26 replaced the instructivo’s, and the OFV computes them', async () => {
+    const { boxes, file } = await build(SALES);
+    expect(boxes.get('I35')).toBeUndefined();
+    expect(file).toContain('Ley 30-26');
+    expect(file).toContain('3 % por mes o fracción');
+  });
+
+  it('refuses a comprobante whose lines are not known, rather than split its total by guess', async () => {
+    const result = await itbisIt1.build(dataset([sale({ lines: undefined })]), {});
+    expect(result.refusal).toEqual({ messageKey: 'compliance.report_it1_lines_missing', params: { count: 1, documents: 'E310000000001' } });
+  });
+
+  it('refuses a taxed line at a rate the form does not have', async () => {
+    const result = await itbisIt1.build(dataset([sale({ lines: [line({ rate: 0.12 })] })]), {});
+    expect(result.refusal?.messageKey).toBe('compliance.report_it1_rate_unknown');
+  });
+
+  it('refuses a document of a type that is not a sale', async () => {
+    const result = await itbisIt1.build(dataset([sale({ fiscalNumber: 'E410000000001', documentType: 'E41' })]), {});
+    expect(result.refusal?.messageKey).toBe('compliance.report_it1_document_type_unknown');
+  });
+
+  it('warns when the ITBIS the documents charged differs from rate × base', async () => {
+    const withExcise = sale({ exciseAmount: 100, taxAmount: 198, lines: [line({ tax: 198 })] });
+    const { file } = await build([withExcise]);
+    expect(file).toContain('suma 198.00 y la casilla 21 (tasa × base) da 180.00');
+  });
+
+  it('gives no coefficient when every operation is taxed', async () => {
+    const { boxes } = await build([sale()], [purchase()]);
+    expect(boxes.get('A54')).toEqual(['']);
+    expect(boxes.get('A56')).toEqual(['180.00', '0.00', '0.00', '180.00']);
+    expect(boxes.get('I26')).toEqual(['0.00']);
+    expect(boxes.get('I27')).toEqual(['0.00']);
+  });
+});

@@ -74,7 +74,8 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       new ReturnDatasetFactory(
         ds,
         {} as never, // AccountBalancesService: a sales return reads no ledger
-        {} as never, // PurchaseFiscalRecordsRegistry: the 606/609 are not run here
+        // PurchaseFiscalRecordsRegistry: the 606/609 are not run here, and the IT-1 sees no purchases.
+        { source: () => ({ fiscalDocuments: async () => [] }) } as never,
         {} as never, // PayrollFiscalRecordsRegistry: nor any payslip
       ),
     );
@@ -136,6 +137,58 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
 
   // FAC-CMP-03: a market without these formats is told so, with a 400 that names its country — never
   // a Dominican file, never a 500.
+  describe('IT-1 draft: the lines and the thirty-day rule, as the invoices store them (audit 2026-12-10)', () => {
+    beforeAll(async () => {
+      const org = organizationId;
+      const document = async (number: string, ncf: string, type: string, issueDate: string, original: string | null, subtotal: number, tax: number) =>
+        (
+          await ds.query(
+            `INSERT INTO invoices (organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
+                                   total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_id)
+             VALUES ($1, $2, $3, 'QA Cliente Fiscal', $4, $4, $5::numeric, $6::numeric, $5::numeric + $6::numeric, $5::numeric + $6::numeric, 1,
+                     (CASE WHEN $7::text = 'CREDIT_NOTE' THEN 'Credit Note' ELSE 'Pending' END)::invoices_status_enum,
+                     $7::invoices_type_enum, $8, $9, (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1)) RETURNING id`,
+            [org, number, ncf, issueDate, subtotal, tax, type, original, CUSTOMER_RNC],
+          )
+        )[0].id as string;
+      const line = (invoiceId: string, base: number, rate: number, treatment: string) =>
+        ds.query(
+          `INSERT INTO invoice_line_item ("invoiceId", description, quantity, price, "taxRate", "taxAmount", line_subtotal, taxable_base, tax_treatment)
+           VALUES ($1, 'QA', 1, $2::numeric, $3::numeric, round($2::numeric * $3::numeric, 2), $2::numeric, $2::numeric, $4::invoice_line_item_tax_treatment_enum)`,
+          [invoiceId, base, rate, treatment],
+        );
+      // September's sale; its note sixty-six days later gives the price back without the ITBIS.
+      const september = await document('FAC-L1', 'B0100000021', 'INVOICE', '2026-09-15', null, 300, 54);
+      await line(september, 300, 0.18, 'TAXED');
+      const late = await document('NC-L1', 'B0400000021', 'CREDIT_NOTE', '2026-11-20', september, 100, 0);
+      await line(late, 100, 0, 'EXEMPT');
+      // November's sale and a note on it ten days later, which does give the ITBIS back.
+      const november = await document('FAC-L2', 'B0100000022', 'INVOICE', '2026-11-02', null, 1000, 180);
+      await line(november, 1000, 0.18, 'TAXED');
+      const timely = await document('NC-L2', 'B0400000022', 'CREDIT_NOTE', '2026-11-12', november, 200, 36);
+      await line(timely, 200, 0.18, 'TAXED');
+    });
+
+    it('counts the late note as a note, adds it back, and reduces the 18 % by the timely one only', async () => {
+      const draft = (await returns.generate(organizationId, 'IT-1', { year: 2026, month: 11 })).body.split('\r\n');
+      // Anexo A: 1000 − (100 + 200) + 100.
+      expect(draft).toContain('4|Notas de crédito (04)|2|300.00');
+      expect(draft).toContain('9|Otras operaciones (positivas): notas de crédito de más de 30 días|1|100.00');
+      expect(draft).toContain('11|Total operaciones (1+2+3-4+5+6+7+8+9-10)||800.00');
+      expect(draft).toContain('43|Notas de crédito emitidas con más de 30 días desde la facturación (art. 338 CT)|100.00');
+      // IT-1: everything taxed, 1000 − 200 at 18 %.
+      expect(draft).toContain('10|Total operaciones gravadas (1-9)|800.00');
+      expect(draft).toContain('11|Gravadas al 18 %|800.00');
+      expect(draft).toContain('16|ITBIS cobrado (18 % de la casilla 11)|144.00');
+    });
+
+    it('refuses October, whose invoices were stored without lines, rather than guess their split', async () => {
+      await expect(returns.generate(organizationId, 'IT-1', { year: 2026, month: 10 })).rejects.toMatchObject({
+        messageKey: 'compliance.report_it1_lines_missing',
+      });
+    });
+  });
+
   it('does not file a DGII format for a company of another market, and says so', async () => {
     const ecuador = await createTestOrganization(ds, 'dgii-ec');
     try {

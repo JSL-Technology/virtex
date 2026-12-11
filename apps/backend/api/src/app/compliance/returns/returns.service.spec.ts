@@ -39,6 +39,7 @@ describe('ReturnsService — one door for every market', () => {
       '607-FC',
       '608',
       '609',
+      'IT-1',
       'novedades',
       'suir',
     ]);

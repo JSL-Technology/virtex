@@ -11,7 +11,7 @@ export const returns: MarketReturns = {
   obligations: ['606', '607', '608', 'IT-1'],
   filings: DO_FILINGS,
   coverage: [
-    { capability: 'periodicReturns', ...implemented('Formatos 606, 607, 608 y 609') },
-    { capability: 'periodicReturns', ...notImplemented('IT-1, IR-17 e IR-3') },
+    { capability: 'periodicReturns', ...implemented('Formatos 606, 607, 608 y 609; borrador del IT-1 y su Anexo A, casilla por casilla, para digitar en la Oficina Virtual') },
+    { capability: 'periodicReturns', ...notImplemented('IR-17 e IR-3; en el IT-1, recargos e intereses (Ley 30-26) y las casillas de constructoras, comisionistas, importaciones y tarjetas (Norma 08-04)') },
   ],
 };

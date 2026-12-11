@@ -4,6 +4,7 @@ import { consumerInvoices607, sales607 } from './sales-607';
 import { annulled608 } from './annulled-608';
 import { foreign609 } from './foreign-609';
 import { novedades, suir } from './social-security';
+import { itbisIt1 } from './itbis-it1';
 
 /**
  * The DGII's «formatos de envío»: 606 (purchases), 607 (sales), 608 (annulled comprobantes) and
@@ -19,11 +20,13 @@ export const DO_FILINGS: readonly MarketReturnFiling[] = [
   consumerInvoices607,
   annulled608,
   foreign609,
+  // The monthly ITBIS return and its Anexo A: a draft of the boxes, typed into the Oficina Virtual.
+  itbisIt1,
   // What the Tesorería de la Seguridad Social is told about the month's payroll.
   novedades,
   suir,
 ];
 
-export { purchases606, sales607, consumerInvoices607, annulled608, foreign609, novedades, suir };
+export { purchases606, sales607, consumerInvoices607, annulled608, foreign609, itbisIt1, novedades, suir };
 export { FORMAT_607_BOXES, CONSUMER_INVOICE_THRESHOLD, incomeTypeDigit } from './sales-607';
 export { annulmentCode } from './annulled-608';

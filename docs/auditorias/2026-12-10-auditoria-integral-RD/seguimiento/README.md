@@ -52,6 +52,38 @@ Implementada según la *Descripción Técnica Emisores Electrónicos* (en `docs/
 Pruebas: `dgii-receptor-auth.service.spec.ts`, `dgii-receptor.http.spec.ts` (Fastify real),
 `dgii-receptor.integration.spec.ts` (PostgreSQL, XSD y certificados de prueba) y `receptor-services-card.component.spec.ts`.
 
+## IT-1: borrador de la declaración del ITBIS y su Anexo A
+
+El IT-1 no se sube como archivo: se digita en la Oficina Virtual después del 606 y el 607, a más tardar el día 20 del
+mes siguiente, y el emisor de e-CF completa a mano las casillas 1 a 8 del Anexo A. El producto genera ahora, como
+formato `IT-1` del mercado DO (`markets/do/returns/itbis-it1.ts`), un borrador casilla por casilla con la numeración
+y las fórmulas del instructivo de 2019 (archivado en `docs/fiscal/do-republica-dominicana/12-declaraciones/`):
+
+- **Anexo A, II a V y VIII**: comprobantes por tipo (cantidad y monto), por forma de pago, por tipo de ingreso;
+  retenciones sufridas (Estado en la 31, el resto en la 29); notas de crédito de más de 30 días (casillas 9 y 43,
+  art. 338 CT; Reglamento 293-11, art. 8; Consultas DGII 18-2024 y 5-2025); compras a regímenes especiales (44).
+- **IT-1, II**: el reparto sale de las líneas guardadas, nunca de los totales: exportaciones de bienes y de servicios,
+  exentas art. 343, exentas por destino, gravadas por tasa (18 %, 16 %, 9 %, 8 %). Una nota sigue al comprobante
+  que modifica; la nota tardía no reduce ninguna tasa.
+- **Anexo A, IX**: ITBIS llevado al costo (47), sujeto a proporcionalidad (53), deducible (50/51), coeficiente (54)
+  con la fórmula del instructivo, y casilla 56 por columnas.
+- **IT-1, III a V y A a C**: liquidación, saldo a favor, retenciones hechas (personas físicas, sociedades 100 % y 30 %,
+  comprobantes de compras) con la regla de pago del 606, y comprobación de la casilla 60 contra el ITBIS retenido
+  del 606.
+- **No calcula** recargos ni intereses: la Ley 30-26 sustituyó el 10 % + 4 % del instructivo por 3 % por mes o
+  fracción (tope 100 %) más 1,10 % mensual; lo dice el borrador y remite a la calculadora de la DGII.
+- **Rechaza** en lugar de adivinar: comprobantes sin líneas (facturas guardadas sin ellas, tickets antiguos sin tasa),
+  tasas que el formulario no tiene y tipos que no son venta. **Avisa** de todo lo que se digita a mano (tarjetas
+  Norma 08-04, constructoras, comisionistas, importaciones, saldo anterior, PST, ISFL) y de cada descuadre.
+
+Para ello el dataset de declaraciones (`ReturnSalesRecord`) lleva ahora las líneas de cada comprobante (facturas,
+tickets y devoluciones de caja) y la marca de nota de crédito tardía, calculada con la misma regla y las mismas fechas
+que al emitirla.
+
+Pruebas: `itbis-it1.spec.ts` (16 casos calculados a mano desde el instructivo), y contra PostgreSQL
+`dgii-reports.integration.spec.ts` (nota tardía de factura a 66 días) y `compliance-till-sales.spec.ts` (devolución
+de caja a tiempo y tardía).
+
 ## C-09: certificación
 
 Requiere el RNC del contribuyente, su certificado digital real, el portal de certificación de la DGII y el set de
@@ -67,5 +99,5 @@ humana; el código deja el producto listo para empezarlo, pero ninguna prueba lo
   entorno del propio `ci.yml` sobre una base nueva, pasan todos los `verify:*` salvo dos que dependen
   del contenedor: `verify:security` (necesita `npm ci --prefix apps/desktop`) y la suite del sandbox
   de extensiones (`isolated-vm` no carga aquí). Ninguno de los dos toca código de esta rama.
-- IT-1, IR-17 e IR-3: no generados.
+- IR-17 e IR-3: no generados. Del IT-1 queda lo que se digita a mano (ver «IT-1: borrador» arriba).
 - Retención del 15 % / 27 % a pagos al exterior: se introduce a mano.

@@ -109,6 +109,31 @@ export interface ReturnSalesRecord {
   annulmentReason: string | null;
   /** Where it was issued: a document screen or a till. */
   origin: 'DOCUMENT' | 'TILL';
+  /**
+   * Its lines as the tax engine stored them, for a return that splits the period's sales by rate,
+   * by treatment or between goods and services (the Dominican IT-1). Absent where the origin keeps
+   * no lines; a generator that needs them refuses rather than infer a split from the totals.
+   */
+  lines?: readonly ReturnSalesLine[];
+  /**
+   * A credit note issued after the market's window to give back the tax
+   * (`MarketTaxes.creditNoteTaxRefundWindowDays`): it refunds the price only, and the tax of the
+   * sale it credits stays declared. False on anything that is not such a note.
+   */
+  lateCreditNote?: boolean;
+}
+
+/** One line of an issued document, as the tax engine stored it. */
+export interface ReturnSalesLine {
+  /** `TAXED` at `rate`; `ZERO_RATED` with right to deduct (exports); `EXEMPT` without it. */
+  treatment: 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
+  /** The rate as a fraction (0.18), zero unless taxed. */
+  rate: number;
+  /** What the tax was charged on: the line's amount net of its share of any document discount. */
+  base: number;
+  tax: number;
+  /** A service, as opposed to a good. */
+  service: boolean;
 }
 
 /** One document the company RECEIVED in the period, as its purchases return reports it. */
