@@ -15,6 +15,8 @@ import { PosSalesDataTransferProvider } from './pos-data-transfer.provider';
 import { PosPostingService } from './pos-posting.service';
 import { FiscalNumberingModule } from '../invoices/adapters/fiscal-numbering.module';
 import { PosIssuedFiscalNumbers } from './issued-fiscal-numbers.source';
+import { PosOfflineNumber } from './entities/pos-offline-number.entity';
+import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 
 /**
  * Point of sale, consolidated from special-enigma's POS domain. Reuses InventoryModule for
@@ -23,11 +25,11 @@ import { PosIssuedFiscalNumbers } from './issued-fiscal-numbers.source';
 @Module({
   // The numbering engine: a till sale draws the receipt its market hands consumers (QA R3-C02). It
   // posts through the global ledger-posting contract, so accounting is not imported here.
-  imports: [TypeOrmModule.forFeature([PosShift, PosSale, PosSaleReturn]), InventoryModule, AuthModule, FiscalNumberingModule, PriceListsModule, EinvoicingModule],
+  imports: [TypeOrmModule.forFeature([PosShift, PosSale, PosSaleReturn, PosOfflineNumber]), InventoryModule, AuthModule, FiscalNumberingModule, PriceListsModule, EinvoicingModule],
   controllers: [PosController],
   // The sales history's export (QA A-13).
   // The receipts already drawn, for the ranges registered after them.
-  providers: [PosService, PosReturnsService, TillStockService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers],
+  providers: [PosService, PosReturnsService, TillStockService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers, PosOfflineNumbersService],
   exports: [PosService],
 })
 export class PosModule {}

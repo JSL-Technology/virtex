@@ -466,10 +466,7 @@ export class ReturnDatasetFactory {
       this.balances.trialBalance({ organizationId, ledgerId, from: period.from, to: period.to }, manager),
       // The same period without the year-end close, which would otherwise bring every revenue and
       // expense account to zero and leave an income-tax return with nothing to declare.
-      this.balances.movements(
-        { organizationId, ledgerId, from: period.from, to: period.to, excludeClosingEntries: true },
-        manager,
-      ),
+      this.balances.movements({ organizationId, ledgerId, from: period.from, to: period.to, excludeClosingEntries: true }),
     ]);
     const byAccount = new Map(rows.map((row) => [row.accountId, row]));
     const resultOf = new Map(results.map((row) => [row.accountId, roundAmount(row.debit - row.credit)]));

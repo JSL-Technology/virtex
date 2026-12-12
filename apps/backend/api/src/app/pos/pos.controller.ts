@@ -18,7 +18,8 @@ import { PERMISSIONS } from '../shared/permissions';
 import { PosService } from './pos.service';
 import { OpenShiftDto } from './dto/open-shift.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
-import { ProcessSaleDto } from './dto/process-sale.dto';
+import { ProcessSaleDto, ReserveOfflineNumbersDto } from './dto/process-sale.dto';
+import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import { VoidSaleDto } from './dto/void-sale.dto';
 import { ReturnSaleDto } from './dto/return-sale.dto';
 import { PosReturnsService } from './pos-returns.service';
@@ -35,6 +36,7 @@ export class PosController {
   constructor(
     private readonly pos: PosService,
     private readonly returns: PosReturnsService,
+    private readonly offlineNumbers: PosOfflineNumbersService,
   ) {}
 
   /**
@@ -83,6 +85,25 @@ export class PosController {
   @BranchScoped(PosShift)
   shiftReport(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.pos.shiftReport(user.organizationId, id);
+  }
+
+  /** The comprobantes this terminal keeps for the sales it may ring offline. */
+  @Get('offline-numbers')
+  @HasPermission(PERMISSIONS.POS_OPERATE)
+  offlineNumbersHeld(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.offlineNumbers.held(user.organizationId, terminalId ?? 'main');
+  }
+
+  /**
+   * Top the terminal's offline comprobantes up, drawn now from the company's pre-printed till range.
+   * Idempotent: a retried top-up draws nothing more than the first one did, since it fills up to a
+   * count rather than adding one.
+   */
+  @Post('offline-numbers')
+  @Idempotent()
+  @HasPermission(PERMISSIONS.POS_OPERATE)
+  reserveOfflineNumbers(@Body() dto: ReserveOfflineNumbersDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.offlineNumbers.reserve(user.organizationId, user.id, dto.terminalId, dto.count);
   }
 
   /**

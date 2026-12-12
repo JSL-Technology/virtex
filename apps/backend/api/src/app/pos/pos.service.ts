@@ -10,7 +10,7 @@ import { PosPostingService } from './pos-posting.service';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
 import type { FiscalNumberAssignment } from '../invoices/interfaces/fiscal-adapter.interface';
 import { PriceResolver, pickBreak } from '../price-lists/price-resolver.service';
-import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import {
   SellableCatalogueItem,
   findSellableProduct,
@@ -39,6 +39,9 @@ import { FiscalSubmissionService, PrintedFiscalStamp } from '../einvoicing/servi
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { transmitAndAwaitSeal } from './seal-wait';
+import { PosOfflineNumbersService } from './pos-offline-numbers.service';
+import type { PosOfflineNumber } from './entities/pos-offline-number.entity';
+import { fiscalDate } from '../shared/fiscal-clock';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 // Payment methods that put money in the drawer, and the tender methods a report breaks takings down by.
 import { CASH_METHODS, TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
@@ -117,6 +120,9 @@ export interface PosShiftReport {
 /** The largest difference, in the currency's units, still treated as the same amount. */
 const AMOUNT_TOLERANCE = 0.005;
 
+/** How far a till's clock may run from the server's for a sale it rang offline. */
+const OFFLINE_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
 /**
  * The point of sale, with the server as the authority on every amount.
  *
@@ -158,6 +164,8 @@ export class PosService {
     private readonly signing: SigningReadinessService,
     /** A pre-printed receipt of an electronic issuer only under a declared contingency (Decreto 587-24, art. 40.2). */
     private readonly contingencies: FiscalContingencyService,
+    /** The comprobantes each terminal keeps for the sales it rings offline. */
+    private readonly offlineNumbers: PosOfflineNumbersService,
   ) {}
 
   getActiveShift(organizationId: string, terminalId: string): Promise<PosShift | null> {
@@ -268,6 +276,14 @@ export class PosService {
     cashier: AuthenticatedUser,
     dto: ProcessSaleDto,
   ): Promise<PosSale> {
+    // A sale rung offline is handed over until the till hears back: a second delivery of the same
+    // comprobante is the sale already received, not another one.
+    if (dto.offline) {
+      const received = await this.sales.findOne({
+        where: { organizationId, terminalId: dto.terminalId, fiscalNumber: dto.offline.fiscalNumber },
+      });
+      if (received) return received;
+    }
     let owed: string | null = null;
     const saved = await this.dataSource.transaction(async (manager) => {
       const shift = await this.lockShift(manager, organizationId, {
@@ -278,6 +294,9 @@ export class PosService {
         throw new BadRequestError('pos.no_open_shift');
       }
       PosService.assertMayActOnShift(shift, cashier);
+      const offline = dto.offline
+        ? { fiscalNumber: dto.offline.fiscalNumber, ...(await PosService.offlineMoment(manager, organizationId, shift, dto.offline.issuedAt)) }
+        : null;
 
       // The sale's id is chosen before its stock moves, so the kardex can point at the sale.
       const saleId = randomUUID();
@@ -305,8 +324,10 @@ export class PosService {
         }
 
         const listed = listPrices[itemIndex];
-        const price = roundAmount(listed?.unitPrice ?? product.price);
-        if (Math.abs(price - item.price) > AMOUNT_TOLERANCE) {
+        // Offline, the customer already paid the price the till showed: that is the sale, whatever
+        // the catalogue says now. Online, the server's price, and a till that showed another is stale.
+        const price = offline ? roundAmount(item.price) : roundAmount(listed?.unitPrice ?? product.price);
+        if (!offline && Math.abs(price - item.price) > AMOUNT_TOLERANCE) {
           throw new ConflictError('pos.prices_changed', { productId: product.id });
         }
 
@@ -333,7 +354,7 @@ export class PosService {
           productId: product.id,
           productName: product.name,
           price,
-          priceListId: listed?.priceListId ?? null,
+          priceListId: offline ? null : (listed?.priceListId ?? null),
           quantity: item.quantity,
           taxRate,
           lineSubtotal,
@@ -387,12 +408,34 @@ export class PosService {
       // The authority's receipt for a consumer sale, in a market whose consumers receive one from
       // the till, drawn from the company's authorised range; without one in force the ticket is not
       // a fiscal document, and says so.
-      const fiscal = await this.drawTillReceipt(manager, organizationId, sale.branchId ?? null, buyerTaxId);
+      // Offline, the till printed a number the server reserved for it; a taxpayer's document needs
+      // the buyer's identifier checked and a range of its own, which the till offline cannot do.
+      if (offline && buyerTaxId) throw new BadRequestError('pos.offline_buyer_tax_id');
+      const reserved: PosOfflineNumber | null = offline
+        ? await this.offlineNumbers.claim(manager, organizationId, dto.terminalId, offline.fiscalNumber, offline.issuedOn)
+        : null;
+      const fiscal: FiscalNumberAssignment | null = reserved
+        ? {
+            fiscalNumber: reserved.fiscalNumber,
+            documentType: reserved.fiscalDocumentType,
+            sequence: reserved.fiscalSequence ?? null,
+            series: reserved.fiscalSeries ?? null,
+            expiresAt: reserved.expiresOn ?? null,
+          }
+        : await this.drawTillReceipt(manager, organizationId, sale.branchId ?? null, buyerTaxId);
       // A buyer who asked for their tax credit is never handed a plain ticket instead.
       if (buyerTaxId && !fiscal) throw new BadRequestError('pos.taxpayer_receipt_unavailable', { types: '—' });
-      // The pre-printed receipt of an electronic issuer, only under a contingency it declared; inside
-      // this transaction, so a refused number is given back.
-      if (fiscal) await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null);
+      // The pre-printed receipt of an electronic issuer, only under a contingency it declared —
+      // covering the moment it was printed, for one rung offline; inside this transaction, so a
+      // refused number is given back.
+      if (fiscal) {
+        if (offline) await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null, offline.issuedAt);
+        else await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null);
+      }
+      if (offline) {
+        sale.createdAt = offline.issuedAt;
+        sale.offlineSyncedAt = new Date();
+      }
       sale.fiscalNumber = fiscal?.fiscalNumber ?? null;
       sale.fiscalDocumentType = fiscal?.documentType ?? null;
       sale.fiscalSequence = fiscal?.sequence ?? null;
@@ -400,6 +443,9 @@ export class PosService {
       // An electronic receipt that cannot be signed and sent must not be handed out: its number
       // would be spent on a document the authority never receives. The same rule as an invoice's.
       const country = fiscal ? await this.electronicCountry(manager, organizationId, fiscal.documentType) : null;
+      // A reserved number is never electronic (`PosOfflineNumbersService.reserve`); if the catalogue
+      // changed under it, the sale is refused rather than declared as an e-CF nobody signed.
+      if (offline && country) throw new BadRequestError('pos.offline_number_not_reserved', { fiscalNumber: offline.fiscalNumber });
       if (country) {
         await this.signing.assertReadyToSign(organizationId, manager);
         if (!(await this.fiscalSubmissions.canTransmit(organizationId, country, manager))) {
@@ -425,10 +471,11 @@ export class PosService {
           tax,
           costOfSale,
         },
-        await organizationToday(manager, organizationId),
+        offline ? offline.issuedOn : await organizationToday(manager, organizationId),
         cashier.id,
       );
       const saved = await manager.save(PosSale, sale);
+      if (reserved) await this.offlineNumbers.markSpent(manager, reserved, saved.id);
       // The obligation to transmit commits with the sale (outbox); it is sent after the commit, so
       // a slow or unreachable DGII never undoes a sale already in the drawer.
       if (country) {
@@ -752,6 +799,24 @@ export class PosService {
     if (where.terminalId) query.andWhere('shift.terminalId = :terminalId', { terminalId: where.terminalId });
     if (where.status) query.andWhere('shift.status = :status', { status: where.status });
     return query.getOne();
+  }
+
+  /**
+   * When a sale handed over by an offline till was rung, checked against what the server knows: not
+   * ahead of its clock, and not before the shift it was rung on was opened (the till cannot open a
+   * shift offline). The date is the company's, as every posting's.
+   */
+  private static async offlineMoment(
+    manager: EntityManager,
+    organizationId: string,
+    shift: PosShift,
+    issuedAt: Date,
+  ): Promise<{ issuedAt: Date; issuedOn: string }> {
+    const at = new Date(issuedAt);
+    if (Number.isNaN(at.getTime()) || at.getTime() > Date.now() + OFFLINE_CLOCK_SKEW_MS || at.getTime() < new Date(shift.openedAt).getTime() - OFFLINE_CLOCK_SKEW_MS) {
+      throw new BadRequestError('pos.offline_moment_invalid');
+    }
+    return { issuedAt: at, issuedOn: fiscalDate(await organizationTimeZoneOf(manager, organizationId), at) };
   }
 
   /**

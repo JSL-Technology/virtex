@@ -1,3 +1,4 @@
+import type { OfflineHolding } from '../domain/offline-sale';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -109,6 +110,8 @@ export interface ProcessSalePayload {
   /** The buyer's tax ID, for the document that credits them the tax. Requires `customerName`. */
   customerTaxId?: string;
   payments: PosPayment[];
+  /** A sale rung offline: the reserved comprobante it printed and when (ISO 8601) it was rung. */
+  offline?: { fiscalNumber: string; issuedAt: string };
 }
 
 /** A line as the server priced and stored it. */
@@ -148,6 +151,8 @@ export interface PosSale {
   fiscalDocumentType?: string | null;
   /** What the ticket prints of an electronic document; null when the sale carries none. */
   fiscalStamp?: FiscalStamp | null;
+  /** Rung while the till could not reach the server, and not yet received by it (the till's own mark). */
+  offline?: boolean;
   createdAt: string;
 }
 
@@ -300,6 +305,22 @@ export class PosApiService {
     return this.http.post<PosSale>(`${this.api}/sales`, payload, {
       headers: { 'Idempotency-Key': idempotencyKey },
     });
+  }
+
+  /** The comprobantes the server holds for this terminal's offline sales. */
+  offlineNumbers(terminalId: string): Observable<OfflineHolding> {
+    return this.http.get<OfflineHolding>(`${this.api}/offline-numbers`, {
+      params: new HttpParams().set('terminalId', terminalId),
+    });
+  }
+
+  /** Top them up to `count`, drawn now from the company's pre-printed till range. */
+  reserveOfflineNumbers(terminalId: string, count: number, idempotencyKey: string): Observable<OfflineHolding> {
+    return this.http.post<OfflineHolding>(
+      `${this.api}/offline-numbers`,
+      { terminalId, count },
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
   }
 
   /** One sale as its ticket prints it, with its electronic document's verification as it stands now. */

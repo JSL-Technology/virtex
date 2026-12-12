@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsDate,
   IsIn,
   IsNumber,
   IsOptional,
@@ -53,6 +54,20 @@ export class PosPaymentDto {
   @IsString()
   @MaxLength(80, { message: 'validation.constraints.max_length|{"max":80}' })
   reference?: string;
+}
+
+/**
+ * A sale the till rang while it could not reach the server, as it hands it over once it can: the
+ * comprobante it printed (one the server reserved for this terminal) and when it was rung.
+ */
+export class OfflineSaleDto {
+  @IsString()
+  @Matches(/^[A-Z0-9]{1,19}$/, { message: 'validation.constraints.matches' })
+  fiscalNumber: string;
+
+  @Type(() => Date)
+  @IsDate()
+  issuedAt: Date;
 }
 
 export class ProcessSaleDto {
@@ -110,4 +125,26 @@ export class ProcessSaleDto {
   @ValidateNested({ each: true })
   @Type(() => PosPaymentDto)
   payments?: PosPaymentDto[];
+
+  /**
+   * Present only for a sale rung offline: it is charged at the prices the customer paid, carries the
+   * reserved comprobante the ticket printed, and is dated when it was rung.
+   */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OfflineSaleDto)
+  offline?: OfflineSaleDto;
+}
+
+/** Comprobantes a terminal keeps for the sales it may have to ring offline. */
+export class ReserveOfflineNumbersDto {
+  @IsString()
+  @MaxLength(120, { message: 'validation.constraints.max_length|{"max":120}' })
+  terminalId: string;
+
+  /** How many it should hold, those it holds already included. */
+  @IsNumber({ maxDecimalPlaces: 0 })
+  @Min(1, { message: 'validation.constraints.min|{"min":1}' })
+  @Max(200, { message: 'validation.constraints.max|{"max":200}' })
+  count: number;
 }

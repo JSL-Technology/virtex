@@ -299,6 +299,81 @@
     "en": "Offline",
     "pt": "Sem ligação"
   },
+  "pos.offline_buyer_tax_id": {
+    "en": "Offline the till issues consumer receipts only: a receipt with the buyer's tax ID needs a connection.",
+    "es": "Sin conexión la caja solo emite comprobantes de consumo: el comprobante con RNC o cédula necesita conexión.",
+    "pt": "Sem conexão o caixa emite apenas comprovantes de consumo: o comprovante com o documento fiscal do comprador precisa de conexão."
+  },
+  "pos.offline_moment_invalid": {
+    "en": "The offline sale's time is not possible: it is later than the server's time or earlier than the shift's opening. Check the till's clock.",
+    "es": "La hora de la venta sin conexión no es posible: es posterior a la hora del servidor o anterior a la apertura del turno. Revisa el reloj de la caja.",
+    "pt": "A hora da venda sem conexão não é possível: é posterior à hora do servidor ou anterior à abertura do turno. Verifique o relógio do caixa."
+  },
+  "pos.offline_number_expired": {
+    "en": "Receipt {{fiscalNumber}} expired on {{expiresOn}}, before the sale: review that sale with your accountant.",
+    "es": "El comprobante {{fiscalNumber}} venció el {{expiresOn}}, antes de la venta: revisa esa venta con tu contador.",
+    "pt": "O comprovante {{fiscalNumber}} venceu em {{expiresOn}}, antes da venda: revise essa venda com seu contador."
+  },
+  "pos.offline_number_not_reserved": {
+    "en": "Receipt {{fiscalNumber}} is not reserved for this till: the offline sale cannot be recorded with it.",
+    "es": "El comprobante {{fiscalNumber}} no está reservado para esta caja: la venta sin conexión no se puede registrar con él.",
+    "pt": "O comprovante {{fiscalNumber}} não está reservado para este caixa: a venda sem conexão não pode ser registrada com ele."
+  },
+  "pos.offline_number_used": {
+    "en": "Receipt {{fiscalNumber}} was already used by another sale.",
+    "es": "El comprobante {{fiscalNumber}} ya lo usó otra venta.",
+    "pt": "O comprovante {{fiscalNumber}} já foi usado por outra venda."
+  },
+  "pos.offline_numbers_unavailable": {
+    "en": "There are no pre-printed receipts in force to reserve for this till. Register a range of consumer receipts (series B) to sell offline.",
+    "es": "No hay comprobantes preimpresos vigentes para reservar a esta caja. Registra un rango de comprobantes de consumo (serie B) para poder vender sin conexión.",
+    "pt": "Não há comprovantes pré-impressos vigentes para reservar a este caixa. Registre uma faixa de comprovantes de consumo (série B) para vender sem conexão."
+  },
+  "pos.offline_sale.duplicate_of_online": {
+    "es": "Esta venta ya había llegado al servidor antes de perder la conexión y quedó registrada con otro comprobante. Un supervisor debe conciliar los dos tickets y reportar el comprobante sin conexión como anulado.",
+    "en": "This sale had already reached the server before the connection dropped and was recorded with another receipt. A supervisor must reconcile the two tickets and report the offline receipt as voided.",
+    "pt": "Esta venda já tinha chegado ao servidor antes da queda da conexão e foi registrada com outro comprovante. Um supervisor deve conciliar os dois tickets e informar o comprovante sem conexão como anulado."
+  },
+  "pos.offline_sale.no_numbers": {
+    "es": "Sin conexión y sin comprobantes reservados para esta caja: no se puede registrar la venta. Reconecta la caja para reservar comprobantes.",
+    "en": "Offline and with no receipts reserved for this till: the sale cannot be recorded. Reconnect the till to reserve receipts.",
+    "pt": "Sem conexão e sem comprovantes reservados para este caixa: a venda não pode ser registrada. Reconecte o caixa para reservar comprovantes."
+  },
+  "pos.offline_sale.numbers_left": {
+    "es": "{{count}} comprobantes reservados para vender sin conexión",
+    "en": "{{count}} receipts reserved for selling offline",
+    "pt": "{{count}} comprovantes reservados para vender sem conexão"
+  },
+  "pos.offline_sale.pending": {
+    "es": "{{count}} sin enviar",
+    "en": "{{count}} not sent",
+    "pt": "{{count}} não enviadas"
+  },
+  "pos.offline_sale.sold": {
+    "es": "Venta registrada sin conexión, con un comprobante reservado para esta caja. Se enviará al servidor al recuperar la conexión.",
+    "en": "Sale recorded offline, on a receipt reserved for this till. It will be sent to the server when the connection returns.",
+    "pt": "Venda registrada sem conexão, com um comprovante reservado para este caixa. Será enviada ao servidor quando a conexão voltar."
+  },
+  "pos.offline_sale.sold_contingency": {
+    "es": "Venta registrada sin conexión con un comprobante serie B. Como tu empresa emite e-CF, ese comprobante solo es válido si declaras la contingencia en la Oficina Virtual de la DGII (máximo 15 días); después se reemplaza por un e-CF.",
+    "en": "Sale recorded offline on a series B receipt. Because your company issues e-CF, that receipt is valid only if you declare the contingency in the DGII Oficina Virtual (15 days at most); it is then replaced by an e-CF.",
+    "pt": "Venda registrada sem conexão com um comprovante série B. Como sua empresa emite e-CF, esse comprovante só é válido se você declarar a contingência na Oficina Virtual da DGII (no máximo 15 dias); depois é substituído por um e-CF."
+  },
+  "pos.offline_sale.sync_refused": {
+    "es": "El servidor rechazó una venta registrada sin conexión.",
+    "en": "The server refused a sale recorded offline.",
+    "pt": "O servidor recusou uma venda registrada sem conexão."
+  },
+  "pos.offline_sale.sync_refused_count": {
+    "es": "{{count}} venta(s) sin conexión siguen pendientes porque el servidor las rechazó. Revisa el motivo en el listado de pendientes; se reintentan solas.",
+    "en": "{{count}} offline sale(s) are still pending because the server refused them. Check the reason in the pending list; they are retried automatically.",
+    "pt": "{{count}} venda(s) sem conexão continuam pendentes porque o servidor as recusou. Verifique o motivo na lista de pendentes; são reenviadas automaticamente."
+  },
+  "pos.offline_sale.synced": {
+    "es": "{{count}} venta(s) registradas sin conexión ya están en el servidor.",
+    "en": "{{count}} sale(s) recorded offline are now on the server.",
+    "pt": "{{count}} venda(s) registradas sem conexão já estão no servidor."
+  },
   "pos.online": {
     "es": "En línea",
     "en": "Online",

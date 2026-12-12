@@ -182,6 +182,14 @@ export class PosSale {
   @Column({ name: 'fiscal_series', type: 'varchar', length: 16, nullable: true })
   fiscalSeries: string | null;
 
+  /** When the till rang it: for a sale rung offline, the till's moment, not the server's. */
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
+
+  /**
+   * When the server received a sale the till rang while it could not reach it; null for every sale
+   * rung online. Migration `PosOfflineNumbers1790060000000`.
+   */
+  @Column({ name: 'offline_synced_at', type: 'timestamptz', nullable: true })
+  offlineSyncedAt?: Date | null;
 }

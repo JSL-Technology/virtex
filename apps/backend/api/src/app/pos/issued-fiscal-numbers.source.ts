@@ -7,8 +7,12 @@ import {
 import { IssuedFiscalNumbersRegistry } from '../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { PosSale } from './entities/pos-sale.entity';
 import { PosSaleReturn } from './entities/pos-sale-return.entity';
+import { PosOfflineNumber } from './entities/pos-offline-number.entity';
 
-/** The till receipts and return credit notes that carry a number drawn from a range, voided sales included. */
+/**
+ * The till receipts and return credit notes that carry a number drawn from a range, voided sales
+ * included, and the numbers terminals hold for their offline sales.
+ */
 @Injectable()
 export class PosIssuedFiscalNumbers implements IssuedFiscalNumbersSource, OnModuleInit {
   readonly sourceName = 'pos';
@@ -33,6 +37,17 @@ export class PosIssuedFiscalNumbers implements IssuedFiscalNumbersSource, OnModu
           .getCount(),
       ),
     );
-    return sales + returns;
+    // A number a terminal holds for offline use is spent from the range though no sale carries it
+    // yet; once a sale does, it is counted there and not here.
+    const held = await manager
+      .getRepository(PosOfflineNumber)
+      .createQueryBuilder('held')
+      .where('held.organizationId = :organizationId', { organizationId: stretch.organizationId })
+      .andWhere('held.posSaleId IS NULL')
+      .andWhere('held.fiscalDocumentType = :documentType', { documentType: stretch.documentType })
+      .andWhere('held.fiscalSeries = :series', { series: stretch.series })
+      .andWhere('held.fiscalSequence BETWEEN :from AND :to', { from: stretch.from, to: stretch.to })
+      .getCount();
+    return sales + returns + held;
   }
 }
