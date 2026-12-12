@@ -8,8 +8,8 @@
 #
 # The migrations run from source with ts-node, exactly as `npm run migration:run` does in CI and in
 # development (migration:reconcile first), so the image that migrates production is the one CI
-# proved against an empty database. The API image carries only the bundle and its production
-# dependencies, runs as an unprivileged user and renders PDFs with the distribution's Chromium.
+# proved against an empty database. The API image carries only the bundle and the production
+# dependencies of the root lockfile, runs as an unprivileged user and renders PDFs with the distribution's Chromium.
 ARG NODE_VERSION=22
 
 FROM node:${NODE_VERSION}-bookworm-slim AS deps
@@ -25,6 +25,18 @@ RUN npm ci --ignore-scripts --no-audit --no-fund \
 FROM deps AS build
 COPY . .
 RUN npx nx build api --configuration=production --skip-nx-cache
+
+# ── production dependencies: the ROOT lockfile, with its overrides ──────────────────────────────
+# Not the package.json webpack generates: it copies the root's overrides without their context
+# (`$axios`, nested peers) and npm refuses it (EOVERRIDE, ERESOLVE). Installed from the root lock,
+# the runtime carries exactly the versions CI tested.
+FROM node:${NODE_VERSION}-bookworm-slim AS prod-deps
+WORKDIR /repo
+ENV PUPPETEER_SKIP_DOWNLOAD=1 HUSKY=0
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
+ && npm rebuild argon2 sharp \
+ && npm cache clean --force
 
 # ── migrations: the source tree and its toolchain ────────────────────────────────────────────────
 FROM deps AS migrate
@@ -43,10 +55,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-dejavu-core ca-certificates tini \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
+COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=build /repo/dist/apps/backend/api/ ./
-RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund \
- && npm rebuild argon2 sharp \
- && npm cache clean --force
 USER node
 EXPOSE 3000
 # Liveness only: readiness (database, Redis) is the orchestrator's probe of /health/ready.

@@ -1967,7 +1967,7 @@
     "pt": "O documento eletrônico recebido não foi encontrado."
   },
   "accounts_payable.received_document_not_found_at_authority": {
-    "es": "La autoridad tributaria aún no registra este comprobante. Puede que el proveedor no lo haya transmitido; vuelva a intentarlo más tarde o pídale que lo envíe.",
+    "es": "La autoridad tributaria aún no registra este comprobante. Puede que el proveedor no lo haya transmitido; vuelve a intentarlo más tarde o pídele que lo envíe.",
     "en": "The tax authority does not yet hold this document. The supplier may not have transmitted it; try again later or ask them to send it.",
     "pt": "A autoridade tributária ainda não registra este comprovante. O fornecedor pode não tê-lo transmitido; tente mais tarde ou peça que o envie."
   },

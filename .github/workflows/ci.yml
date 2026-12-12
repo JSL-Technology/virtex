@@ -160,8 +160,15 @@ jobs:
 
       # A backup is only as good as its last restore (audit 2026-12-12, H-07): dump the migrated
       # schema, restore it into a scratch database and compare what a recovery needs.
+      # Run with the server's own client tools: the runner's are newer than PostgreSQL 16, and a
+      # dump restored by a newer pg_restore sets parameters (transaction_timeout) that 16 refuses.
       - name: Backup and restore test
-        run: tools/db/backup.sh "$RUNNER_TEMP/backups" && tools/db/restore-test.sh "$(ls "$RUNNER_TEMP"/backups/*.dump)"
+        run: |
+          docker run --rm --network host \
+            -e DB_HOST -e DB_PORT -e DB_USERNAME -e DB_PASSWORD -e DB_NAME \
+            -v "$GITHUB_WORKSPACE/tools/db:/tools:ro" -v "$RUNNER_TEMP/backups:/backups" \
+            pgvector/pgvector:pg16 \
+            bash -c '/tools/backup.sh /backups && /tools/restore-test.sh "$(ls /backups/*.dump)"'
 
       # The TypeScript project references are derived from the dependency graph, and `typecheck`
       # refuses to run against stale ones. Checking it explicitly turns "the workspace is out of

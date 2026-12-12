@@ -550,7 +550,7 @@
     "pt": "a assinatura digital da semente não é válida ou não cobre todo o documento"
   },
   "einvoicing.do.receptor_busy": {
-    "es": "El servicio de recepción está ocupado. Reintente en unos segundos.",
+    "es": "El servicio de recepción está ocupado. Inténtalo de nuevo en unos segundos.",
     "en": "The reception service is busy. Retry in a few seconds.",
     "pt": "O serviço de recepção está ocupado. Tente novamente em alguns segundos."
   },

@@ -345,7 +345,7 @@
     "pt": "Contingência não declarada"
   },
   "pos.offline_sale.contingency_not_declared": {
-    "es": "Sin conexión y sin contingencia declarada: no se puede imprimir un comprobante de contingencia. Declare la contingencia ante la autoridad tributaria y registre su referencia.",
+    "es": "Sin conexión y sin contingencia declarada: no se puede imprimir un comprobante de contingencia. Declara la contingencia ante la autoridad tributaria y registra su referencia.",
     "en": "Offline with no declared contingency: a contingency receipt cannot be printed. Declare the contingency with the tax authority and record its reference.",
     "pt": "Sem conexão e sem contingência declarada: não é possível imprimir um comprovante de contingência. Declare a contingência junto à autoridade tributária e registre sua referência."
   },
@@ -1305,7 +1305,7 @@
   },
   "pos.ticket.stamp_pending": {
     "en": "The electronic receipt is still being signed: reprint this ticket for its QR code and security code.",
-    "es": "El comprobante electrónico aún se está firmando: reimprima este ticket para obtener su código QR y su código de seguridad.",
+    "es": "El comprobante electrónico aún se está firmando: reimprime este ticket para obtener su código QR y su código de seguridad.",
     "pt": "O comprovante eletrônico ainda está sendo assinado: reimprima este ticket para obter o código QR e o código de segurança."
   },
   "pos.ticket.tax_id": {

@@ -175,6 +175,7 @@
     "@foblex/flow-elk-layout": "^19.3.0",
     "@handsontable/angular-wrapper": "^18.1.1",
     "@keyv/redis": "^4.6.0",
+    "@modelcontextprotocol/sdk": "^1.32.1",
     "@nestjs-modules/mailer": "^2.0.2",
     "@nestjs/axios": "^4.0.1",
     "@nestjs/bullmq": "^11.0.3",
@@ -309,7 +310,7 @@
     "@module-federation/dts-plugin": {
       "ws": "^8.23.1"
     },
-    "@modelcontextprotocol/sdk": "^1.31.0",
+    "@modelcontextprotocol/sdk": "$@modelcontextprotocol/sdk",
     "axios": "$axios",
     "nodemailer": "$nodemailer",
     "@nestjs/swagger": {

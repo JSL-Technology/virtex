@@ -18,6 +18,15 @@ if [ -f "$dump.sha256" ]; then
   ( cd "$(dirname "$dump")" && sha256sum -c "$(basename "$dump").sha256" )
 fi
 
+# A restore is only supported with the server's own major version of pg_restore: a newer one emits
+# settings the older server does not know (e.g. transaction_timeout, PostgreSQL 17+).
+client_major="$(pg_restore --version | sed -E 's/.* ([0-9]+)(\.[0-9]+)*.*/\1/')"
+server_major="$(psql -At -d "$DB_NAME" -c 'SHOW server_version_num' | cut -c1-2)"
+if [ "$client_major" != "$server_major" ]; then
+  echo "pg_restore ${client_major} no corresponde al servidor PostgreSQL ${server_major}: usa el cliente de la misma versión." >&2
+  exit 2
+fi
+
 scratch="${DB_NAME}_restore_test_$$"
 cleanup() { dropdb --if-exists "$scratch" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
