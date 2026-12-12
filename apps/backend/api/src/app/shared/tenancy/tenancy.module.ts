@@ -4,6 +4,7 @@ import { UploadInterceptor } from '../../common/uploads/upload.interceptor';
 import { UploadsModule } from '../../common/uploads/uploads.module';
 import { TenantConnectionInterceptor } from './tenant-connection.interceptor';
 import { patchDataAccessForTenancy } from './tenant-repository.patch';
+import { TenantUnitOfWork } from './tenant-unit-of-work';
 
 /**
  * Applied when this file is evaluated, which is before Nest instantiates anything.
@@ -41,6 +42,9 @@ patchDataAccessForTenancy();
   providers: [
     { provide: APP_INTERCEPTOR, useClass: UploadInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TenantConnectionInterceptor },
+    // The tenant's connection by name, for new code (ARQ-13): global, so any module injects it.
+    TenantUnitOfWork,
   ],
+  exports: [TenantUnitOfWork],
 })
 export class TenancyModule {}
