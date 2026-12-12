@@ -30,6 +30,7 @@ import { resolvePaging } from '../common/pagination';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { atInstant } from '../common/testing/clock';
+import { byLine, inLineOrder } from './testing/line-order';
 
 /**
  * How an asset's cost entered the ledger, and the register against the ledger (audit 2026-11-07,
@@ -174,10 +175,18 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
   const balance = (key: string, asOf = '2026-12-31') => balances.balanceOf(account[key], { organizationId, ledgerId, asOf });
 
   const linesOf = async (entryId: string) =>
-    dataSource.query<Array<{ account_id: string; debit: string; credit: string }>>(
-      `SELECT "account_id", "debit"::text, "credit"::text FROM "journal_entry_lines" WHERE "journal_entry_id" = $1 ORDER BY "debit" DESC, "credit" DESC`,
-      [entryId],
-    );
+    (
+      await dataSource.query<Array<{ account_id: string; debit: string; credit: string }>>(
+        `SELECT "account_id", "debit"::text, "credit"::text FROM "journal_entry_lines" WHERE "journal_entry_id" = $1`,
+        [entryId],
+      )
+    )
+      .map((line): [string, number, number] => [
+        line.account_id,
+        Number(line.debit),
+        Number(line.credit),
+      ])
+      .sort(byLine);
 
   /** The report and both of its lists on a day, whole. */
   const reconcile = async (asOf: string) => ({
@@ -214,11 +223,11 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
       reason: 'fixed-asset-acquisition',
       document: { type: 'fixed-asset-acquisition', id: migrated.id, route: `/accounting/fixed-assets/${migrated.id}` },
     });
-    expect((await linesOf(entry.id)).map((line) => [line.account_id, Number(line.debit), Number(line.credit)])).toEqual([
+    expect(await linesOf(entry.id)).toEqual(inLineOrder([
       [account['equipment'], 100_000, 0],
       [account['equity'], 0, 80_000],
       [account['accumulated'], 0, 20_000],
-    ]);
+    ]));
     expect(await balance('equipment')).toBe(100_000);
     expect(await balance('accumulated')).toBe(-20_000);
 
