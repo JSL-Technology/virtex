@@ -240,7 +240,7 @@ export const incomeTaxIr2: MarketReturnFiling = {
       }.`,
       '- Las pérdidas se compensan en los cinco años siguientes, a razón de 20 % por año y con los topes de renta del cuarto y quinto año (CT art. 287 literal k): el monto que indicas ya debe respetarlos.',
       '- La depreciación acelerada al doble de la maquinaria nueva de los capítulos 84 y 85 (CT art. 287 literal e numeral IX, Ley 30-26 art. 24) se declara como ajuste en el Anexo G, y solo para los bienes de la lista que publique la DGII por norma general.',
-      '- Recargos: desde la Ley 30-26 son 3 % por mes o fracción, con tope de 100 %, más 1.10 % mensual de interés indemnizatorio; el texto de la casilla 25 de la plantilla 2026 todavía dice 10 % y 4 %, que solo rige para deudas anteriores a junio de 2026. Usa la calculadora de la DGII o la Oficina Virtual.',
+      '- Recargos: desde la Ley 30-26 son 3 % por mes o fracción, con tope de 100 %, más el interés indemnizatorio mensual que la DGII fija cada año (1.10 % en 2026; CT art. 27); el texto de la casilla 25 de la plantilla 2026 todavía dice 10 % y 4 %, que solo rige para deudas anteriores a junio de 2026. Usa la calculadora de la DGII o la Oficina Virtual.',
       '- El saldo a favor por exceso de anticipos puede compensarse con el Impuesto a los Activos (CT art. 314 párrafo V, Ley 30-26).',
     ];
     return { file: lines.join(LINE_BREAK), records: 1 };

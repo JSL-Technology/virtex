@@ -2,6 +2,8 @@
 
 Rama: `claude/software-audit-dominican-republic-usb7d0`. Estado de cada hallazgo crítico tras los cambios de código.
 
+La verificación de vigencia de cada regla implementada, con su evidencia, está en [`../VIGENCIA.md`](../VIGENCIA.md).
+
 | Hallazgo | Estado | Commit | Qué se hizo / qué falta |
 |---|---|---|---|
 | C-01 / C-02 / C-10 | **Resuelto** (C-10 parcial) | `1700756f` | Constructor e-CF conforme al XSD de los 10 tipos, catálogos oficiales y `verify:ecf` honesto. Detalle en [`fase-1/`](fase-1/README.md). |
@@ -11,7 +13,7 @@ Rama: `claude/software-audit-dominican-republic-usb7d0`. Estado de cada hallazgo
 | C-04 Receptor | **Resuelto**, autenticación opcional incluida | `1e7a83d9` | `POST …/fe/recepcion/api/ecf` devuelve ARECF firmado (motivos 1–4: esquema, firma, duplicado, RNC comprador); `POST …/fe/aprobacioncomercial/api/ecf` recibe ACECF. Tabla `received_fiscal_documents` con RLS. Consulta `GET einvoicing/received`. |
 | C-07 Ley 30-26 / NG 02-2026 | **Resuelto** (citas a confirmar con Gaceta Oficial) | `e1e01cec`, `847f8402` | Retención de ISR a personas físicas por servicios: 10 % hasta 30-jun-2026, 15 % desde 1-jul-2026. Retención de ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07: 30 % / 100 %), con la excepción de la NG 02-2026 cuando el proveedor factura con e-CF. |
 | C-08 Salario mínimo cotizable | **Falso positivo de la auditoría** | — | La migración `1789390000000` ya tenía RD$23 223 desde 1-feb-2026. Errata en `INFORME.md`. |
-| C-06 e-CF en el POS | **Resuelto** (sin modo fuera de línea) | `eef589b4`, `88155ecb`, `685560d9` | La caja emite E32 cuando hay rango e-NCF vigente (B02 solo sin él), comprueba certificado y transmisión antes de gastar el número, y deja el envío en el outbox con la venta. El ticket imprime título por tipo, e-NCF, QR (≥ 22 mm), código de seguridad y la «Fecha de Firma Digital» tal como se firmó (*Informe Técnico* §18.2.3). **Devoluciones**: total o parcial, de cualquier turno (búsqueda por e-NCF/NCF), con nota de crédito E34 (o B04 en papel) que cita el comprobante, reembolso desde la gaveta del turno abierto, reingreso al inventario al costo del kárdex, asientos propios, 607 y comprobante impreso con firma del cliente. |
+| C-06 e-CF en el POS | **Resuelto**, modo sin conexión incluido | `eef589b4`, `88155ecb`, `685560d9`, `9b135cde` | La caja emite E32 cuando hay rango e-NCF vigente (B02 solo sin él), comprueba certificado y transmisión antes de gastar el número, y deja el envío en el outbox con la venta. El ticket imprime título por tipo, e-NCF, QR (≥ 22 mm), código de seguridad y la «Fecha de Firma Digital» tal como se firmó (*Informe Técnico* §18.2.3). **Devoluciones**: total o parcial, de cualquier turno (búsqueda por e-NCF/NCF), con nota de crédito E34 (o B04 en papel) que cita el comprobante, reembolso desde la gaveta del turno abierto, reingreso al inventario al costo del kárdex, asientos propios, 607 y comprobante impreso con firma del cliente. |
 | Ley 30-26: escala ISR asalariados 2027 | **Resuelto** (cifras a confirmar con Gaceta / Aviso 10-26) | `44ca2c8a` | Exento RD$480 000; 15/20/25 %; nuevo 27 % sobre RD$4 800 000; desde 1-ene-2027. Prueba que cruza el cambio de año con los datos sembrados. |
 | Formato 609 | **Resuelto** | `5ac5a778` | Reescrito con los 13 campos de la herramienta oficial de la DGII (antes 5, ilegibles por la herramienta). Tres datos nuevos en la factura de proveedor del exterior; códigos de país de la propia herramienta; rechazo con los campos que faltan. |
 | Formatos 606 / 607 / 608 | **Resuelto** | `7e718a46` | Cotejados con las macros de las herramientas oficiales de la DGII. El tipo de ingreso de la 607 es el mismo que declaró cada e-CF (`TipoIngresos`, 01 si la empresa no indicó otro), para que el reporte nunca contradiga los documentos. |
@@ -24,7 +26,13 @@ Rama: `claude/software-audit-dominican-republic-usb7d0`. Estado de cada hallazgo
 
 ## C-06: lo que falta
 
-- Modo sin conexión de la caja (numeración reservada por terminal y envío diferido).
+- ~~Modo sin conexión de la caja~~ **Resuelto** (`9b135cde`). Con el turno abierto, cada terminal
+  reserva 20 comprobantes serie B (tabla `pos_offline_numbers`, con RLS). Sin red, la caja vende con
+  ellos y guarda la venta en IndexedDB, y al volver la conexión la envía con la misma clave de
+  idempotencia. El servidor comprueba que el número estaba reservado por esa terminal, sin usar ni
+  vencer; que la hora está dentro del turno y no adelantada; y que la serie B está permitida en esa
+  fecha (contingencia, Decreto 587-24 arts. 40–43). La venta queda fechada en el momento real, y la
+  caja no acepta crédito fiscal (RNC del comprador) sin conexión.
 - ~~Comprador con RNC en caja (E31)~~ **Resuelto**: la caja captura nombre e identificación fiscal del
   comprador cuando el mercado ofrece comprobante de crédito fiscal (`buyerTaxIdAccepted`), valida el
   dígito verificador (RNC/cédula), emite E31 (o B01 en contingencia/sin rango electrónico) y rechaza la
@@ -129,7 +137,8 @@ de caja a tiempo y tardía).
 
 ## IR-17 e IR-3 (borradores)
 
-- **IR-17**: borrador mensual por concepto y tasa. Lee las retenciones de ISR a suplidores locales
+- **IR-17**: desde `0747f2cc`, el borrador sigue casilla por casilla la plantilla oficial versión 2026
+  (1–37, DEC-05); lo que sigue describe la primera versión. Borrador mensual por concepto y tasa. Lee las retenciones de ISR a suplidores locales
   pagadas en el período (misma regla que el 606 y el IT-1), clasificadas por el «tipo de retención en
   ISR» del 606, y los pagos al exterior del 609 por su concepto. Señala cada retención cuya tasa no
   coincide con la vigente en su fecha (Ley 30-26 desde el 1-jul-2026) y declara lo retenido. Rechaza
@@ -176,8 +185,10 @@ copia no oficial, verificar contra la Gaceta Oficial):
   (30 %), el doble de la tasa, para maquinaria industrial nueva de los capítulos 84 y 85, con vida útil
   de 5 años o más y que no sean piezas. Se ofrecen pero no se crean solas en cada empresa: solo aplican a
   los bienes que la DGII liste por norma general.
-- **IR-2**: no se genera. La renta neta gravable exige los ajustes fiscales que determina la empresa
-  y el formulario oficial no se pudo obtener; el producto da la tasa del ejercicio y los anticipos.
+- **IR-2**: borrador anual desde `e4939731`, según la plantilla 2026 (DEC-08). Calcula las casillas A, B y
+  1–33 y la hoja Activo desde los saldos del ejercicio sin asientos de cierre. Los ajustes fiscales,
+  las pérdidas compensables, los anticipos pagados y los créditos los digita la empresa. Se rechaza si
+  el catálogo no está clasificado o no hay movimientos.
 
 ## SUIR (autodeterminación TSS): corregido lo que no depende del formato
 
@@ -187,6 +198,9 @@ copia no oficial, verificar contra la Gaceta Oficial):
   misma agrupación.
 - Un trabajador sin NSS ni cédula se rechaza nombrándolo, en vez de exportarse en blanco: la TSS
   rechaza el archivo completo.
+- **Resuelto después** (`22774427`): con el instructivo y las plantillas oficiales que aportó el
+  usuario (SS-01, SS-02), los archivos AM y Novedades salen en el formato de la TSS. Lo que sigue es
+  el estado anterior.
 - **Pendiente, sin cambios**: el orden y el ancho exactos de los campos del archivo AM (registros E/D/S).
   La especificación oficial no se pudo obtener: el instructivo «Archivos de la TSS» enlazado responde 404,
   la copia en studylib (v2.0, 2010) responde 429, y las demás fuentes son de terceros. Inventar
@@ -205,4 +219,4 @@ humana; el código deja el producto listo para empezarlo, pero ninguna prueba lo
   entorno del propio `ci.yml` sobre una base nueva, pasan todos los `verify:*` salvo dos que dependen
   del contenedor: `verify:security` (necesita `npm ci --prefix apps/desktop`) y la suite del sandbox
   de extensiones (`isolated-vm` no carga aquí). Ninguno de los dos toca código de esta rama.
-- IR-17 e IR-3: borradores (ver arriba). Del IT-1 queda lo que se digita a mano (ver «IT-1: borrador» arriba).
+- IR-17, IR-3 e IR-2: borradores (ver arriba). Del IT-1 queda lo que se digita a mano (ver «IT-1: borrador» arriba).

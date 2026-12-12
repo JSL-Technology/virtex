@@ -42,7 +42,7 @@ import { incomeTypeDigit, typeOf } from './sales-607';
  *   receipts of the period's sales.
  *
  * What it does not compute: surcharges and interest. The 2020 instructivo (boxes 35-36 and 64-65)
- * states Ley 30-26's 3 % per month or fraction plus 1.10 % a month of interest, and keeps 10 %
+ * states Ley 30-26's 3 % per month or fraction plus the monthly interest the DGII sets each year (1.10 % in 2026, CT art. 27), and keeps 10 %
  * plus 4 % a month for debts before June 2026; the OFV and the DGII's calculator compute them on
  * the day it is filed.
  */
@@ -221,7 +221,7 @@ export const itbisIt1: MarketReturnFiling = {
       'IT-1 — III. Liquidación',
       ...LIQUIDATION_LABELS.map(([box, label]) => `${box}|${label}|${money(it1[box])}`),
       '',
-      'IT-1 — IV. Penalidades: el borrador no las calcula. Desde la Ley 30-26 el recargo es de 3 % por mes o fracción, con tope de 100 %, más 1.10 % mensual de interés indemnizatorio; el 10 % y 4 % solo rige para deudas anteriores a junio de 2026 (instructivo IT-1 2020). Usa la calculadora de la DGII o la Oficina Virtual.',
+      'IT-1 — IV. Penalidades: el borrador no las calcula. Desde la Ley 30-26 el recargo es de 3 % por mes o fracción, con tope de 100 %, más el interés indemnizatorio mensual que la DGII fija cada año (1.10 % en 2026; CT art. 27); el 10 % y 4 % solo rige para deudas anteriores a junio de 2026 (instructivo IT-1 2020). Usa la calculadora de la DGII o la Oficina Virtual.',
       `38|Total a pagar (33+35+36+37)|${money(it1[38])}`,
       '',
       'IT-1 — A. ITBIS retenido (montos pagados|ITBIS)',

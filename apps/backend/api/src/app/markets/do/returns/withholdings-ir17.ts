@@ -37,7 +37,7 @@ import { paidWithin } from './purchases-606';
  *
  * Not computed: treaties (26), retribuciones complementarias (28: the product records no fringe
  * benefit), the credits (30 to 32), surcharges and interest (35, 36: Ley 30-26, 3 % per month or
- * fraction capped at 100 %, plus 1.10 % a month; the OFV computes them on the day it is filed).
+ * fraction capped at 100 %, plus the monthly interest the DGII sets each year, 1.10 % in 2026 (CT art. 27); the OFV computes them on the day it is filed).
  * A period before July 2026 is drafted with the rates then in force but the 2026 numbering, which
  * is the only one archived; the boxes Ley 30-26 created (22 to 24) then stay empty.
  */
@@ -163,7 +163,7 @@ export const withholdingsIr17: MarketReturnFiling = {
       `34|Nuevo saldo a favor (si es negativa)|${money(box34)}`,
       'VII. Penalidades',
       '35|Recargos|no se calculan: 3 % por mes o fracción (Ley 30-26), los calcula la OFV',
-      '36|Interés indemnizatorio|no se calcula: 1.10 % mensual, lo calcula la OFV',
+      '36|Interés indemnizatorio|no se calcula: tasa mensual que fija la DGII cada año (1.10 % en 2026), lo calcula la OFV',
       'VIII. Monto a pagar',
       `37|Total a pagar (33+35+36), sin recargos ni intereses|${money(box37)}`,
       '',
@@ -200,7 +200,13 @@ interface Placement {
 
 /** The day Ley 30-26's withholding rates apply from, as the DGII applies them (W-01, W-02, W-18). */
 const LEY_30_26 = '2026-07-01';
-/** The transitional 30 % on payments abroad over RD$1,000 million (Ley 30-26, arts. 15 and 20). */
+/**
+ * The transitional 30 % on payments abroad over RD$1,000 million (Ley 30-26, arts. 15 and 20: CT art.
+ * 305 takes art. 297's rate, 30 % in 2026–2028 párrafo II). Read per PAYMENT, as the DGII answers it:
+ * «la retención del 30% aplicará en los casos en los que el pago que será objeto de la retención
+ * exceda los mil millones de pesos dominicanos. En los demás casos, no será necesario determinar si
+ * la empresa excede o no los mil millones en ingresos» (Centro de Ayuda DGII, casilla 24 del IR-17).
+ */
 const LARGE_REMITTANCE = { threshold: 1_000_000_000, from: LEY_30_26, to: '2028-12-31' };
 
 /**

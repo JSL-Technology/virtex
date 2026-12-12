@@ -89,7 +89,7 @@ export const payrollIr3: MarketReturnFiling = {
       '',
       'AVISOS',
       '- Si el total de ISR del IR-3 generado por el SUIR difiere de este, corrige la nómina en la TSS (rectificativa) y genera de nuevo la declaración; no se ajusta en el IR-3.',
-      '- Recargos e intereses: no se calculan (Ley 30-26: 3 % por mes o fracción con tope de 100 %, más 1.10 % mensual).',
+      '- Recargos e intereses: no se calculan (Ley 30-26: 3 % por mes o fracción con tope de 100 %, más el interés mensual que la DGII fija cada año: 1.10 % en 2026, CT art. 27).',
       '- Un asalariado con más de un empleo elige un único agente de retención (formulario IR-10): si no es esta empresa, su ISR lo retiene el otro empleador.',
     ];
     return { file: lines.join(LINE_BREAK), records: employeesPaid.length };

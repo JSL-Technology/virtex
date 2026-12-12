@@ -87,3 +87,25 @@ Dos documentos que no pudieron descargarse de forma automatizada los aportó el 
 - **Notas** (REF-01, REF-02): resumen de los topes de la Resolución TSS 01-2025 (coinciden con los del producto) y estado de la norma de depreciación acelerada (no publicada) y de la Resolución MICM 022-2026.
 - La segunda copia de la Ley 30-26 que se recibió es idéntica byte a byte a COMP-13 y no se archivó de nuevo.
 
+
+## Verificación de vigencia (12/12/2026)
+
+Consultadas para `docs/auditorias/2026-12-10-auditoria-integral-RD/VIGENCIA.md`. Las oficiales van primero.
+
+- DGII, Norma General 02-2026 (copia oficial): https://dgii.gov.do/legislacion/normasGenerales/Documents/NG%20sobre%20Impuesto%20sobre%20Transferencias%20de%20Bienes%20Industrializados%20y%20Servicios%20(ITBIS)/Norma02-26.pdf. El texto se extrajo a `09-normativa-complementaria/NormaGeneral02-26_retenciones-ITBIS-emisores.txt`.
+- DGII, infografía de la NG 02-26: https://www.dgii.gov.do/publicacionesOficiales/bibliotecaVirtual/Infografias/Infografia%20Norma%2002-26.pdf
+- DGII, Centro de Ayuda, casilla 24 del IR-17: https://ayuda.dgii.gov.do/conversations/discusiones/retencin-30-a-remesas-al-exterior-que-excedan-el-1000-millones-segn-la-casilla-24-del-ir17/6a67b703f8ac4db6a271cfcf
+- DGII, documentación sobre e-CF: https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx
+- DGII, formatos de envío de datos: https://www.dgii.gov.do/herramientas/formularios/formatoEnvioDatos/Paginas/default.aspx
+- TSS, nuevos topes de cotización: https://tss.gob.do/tss-informa-nuevos-topes-de-cotizacion-del-regimen-contributivo-del-sdss/
+- KPMG, NG 02-2026: https://kpmg.com/do/es/tendencias/flashes-fiscales/flash-fiscal-republica-dominicana-dgii-emite-norma-general-que-excluye-de-determinadas-retenciones-delitbis-a-emisores-electronicos.html
+- Siempre al Día, recargos e interés: https://siemprealdia.co/republica-dominicana/impuestos/recargos-por-mora-e-interes-indemnizatorio-dgii/
+- Siempre al Día, calendario Ley 30-26: https://siemprealdia.co/republica-dominicana/impuestos/calendario-de-implementacion-de-la-ley-30-26/
+- Siempre al Día, formato 609: https://siemprealdia.co/republica-dominicana/impuestos/formato-609-de-pagos-al-exterior/
+- Deloitte, Ley 30-26: https://www.deloitte.com/latam/es/services/tax/perspectives/do-3jul26-ley-tributaria-cambios-isr-itbis-fiscalidad.html
+- Orbitax, Aviso 10-26: https://orbitax.com/news/country/article/Dominican-Republic-Clarifies-I-62448
+- Orbitax, IR-17 2026: https://orbitax.com/news/country/article/Dominican-Republic-Tax-Authori-62704
+- AAFF Consulting, cierre fiscal 2026: https://aaffconsulting.com/guias/guia-cierre-fiscal-2026.pdf
+- Gestiono, fechas e-CF 2026: https://www.gestiono.app/blog/facturacion-electronica-e-cf-rd-2026
+- Acento, topes TSS: https://acento.com.do/economia/tss-anuncia-nuevos-montos-para-el-salario-minimo-nacional-y-topes-de-cotizacion-9478959.html
+- hacecuentas, aportes TSS: https://hacecuentas.com/do/trabajo/tss-aportes-y-coberturas
