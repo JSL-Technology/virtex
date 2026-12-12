@@ -6,12 +6,15 @@ import {
   PayrollFiscalPayslip,
   PayrollFiscalQuery,
   PayrollFiscalRecordsSource,
+  PayrollFiscalWorker,
 } from '../contracts/fiscal-records/payroll-fiscal-records.contract';
 import { PayrollFiscalRecordsRegistry } from '../contracts/fiscal-records/payroll-fiscal-records.registry';
 import { Employee } from '../hcm/entities/employee.entity';
 import { EmployeeCompensation } from '../hcm/entities/employee-compensation.entity';
-import { PayrollRun, PayrollRunStatus } from './entities/payroll-run.entity';
+import { PayrollRun, PayrollRunStatus, PayrollRunType } from './entities/payroll-run.entity';
 import { Payslip } from './entities/payslip.entity';
+import { PayslipLineKind } from './entities/payslip-line.entity';
+import { PayrollConcept } from './entities/payroll-concept.entity';
 
 /** Only what was approved is declared: a run still being calculated is not what anybody was paid. */
 const DECLARABLE = [PayrollRunStatus.APPROVED, PayrollRunStatus.PAID];
@@ -34,6 +37,7 @@ export class PayrollFiscalRecordsProvider implements PayrollFiscalRecordsSource,
     @InjectRepository(Employee) private readonly employees: Repository<Employee>,
     @InjectRepository(EmployeeCompensation)
     private readonly compensations: Repository<EmployeeCompensation>,
+    @InjectRepository(PayrollConcept) private readonly concepts: Repository<PayrollConcept>,
     private readonly registry: PayrollFiscalRecordsRegistry,
   ) {}
 
@@ -57,28 +61,63 @@ export class PayrollFiscalRecordsProvider implements PayrollFiscalRecordsSource,
         periodMonth: month,
         status: In(DECLARABLE),
       })),
-      select: ['id'],
+      select: ['id', 'runType'],
     });
     if (!runs.length) return [];
+    const bonusRuns = new Set(runs.filter((run) => run.runType === PayrollRunType.CHRISTMAS_BONUS).map((run) => run.id));
 
     const slips = await this.payslipRepository.find({
       where: { organizationId: query.organizationId, runId: In(runs.map((run) => run.id)) },
+      relations: ['lines'],
       order: { employeeName: 'ASC' },
     });
+    // Whether each earning is subject to income tax is the concept's, not the line's: the line keeps
+    // the code it was calculated under. A code with no concept row is the base salary or a strategy
+    // line, which is taxable unless the strategy made it a bonus run.
+    const exempt = new Set(
+      (await this.concepts.find({ where: { organizationId: query.organizationId }, select: ['code', 'taxable'] }))
+        .filter((concept) => concept.taxable === false)
+        .map((concept) => concept.code),
+    );
+    const workers = await this.workersOf(query.organizationId, slips.map((slip) => slip.employeeId));
 
-    return slips.map((slip) => ({
-      employeeName: slip.employeeName,
-      socialSecurityNumber: slip.employeeSocialSecurityNumber ?? null,
-      contributoryBase: Number(slip.contributoryBase ?? 0),
-      contributions: (slip.statutoryContributions ?? []).map((contribution) => ({
-        code: contribution.code,
-        employeeAmount: Number(contribution.employeeAmount ?? 0),
-        employerAmount: Number(contribution.employerAmount ?? 0),
-      })),
-      grossEarnings: Number(slip.grossEarnings ?? 0),
-      taxableBase: Number(slip.taxableBase ?? 0),
-      incomeTax: Number(slip.incomeTax ?? 0),
-    }));
+    return slips.map((slip) => {
+      const bonus = bonusRuns.has(slip.runId);
+      const earnings = (slip.lines ?? []).filter((line) => line.kind === PayslipLineKind.EARNING);
+      const taxableEarnings = bonus
+        ? 0
+        : round2(earnings.filter((line) => !exempt.has(line.conceptCode)).reduce((sum, line) => sum + Number(line.amount ?? 0), 0));
+      return {
+        ...workers.get(slip.employeeId),
+        employeeId: slip.employeeId,
+        employeeName: slip.employeeName,
+        socialSecurityNumber: slip.employeeSocialSecurityNumber ?? null,
+        contributoryBase: Number(slip.contributoryBase ?? 0),
+        contributions: (slip.statutoryContributions ?? []).map((contribution) => ({
+          code: contribution.code,
+          employeeAmount: Number(contribution.employeeAmount ?? 0),
+          employerAmount: Number(contribution.employerAmount ?? 0),
+          appliedBase: Number(contribution.appliedBase ?? 0),
+        })),
+        grossEarnings: Number(slip.grossEarnings ?? 0),
+        taxableBase: Number(slip.taxableBase ?? 0),
+        incomeTax: Number(slip.incomeTax ?? 0),
+        taxableEarnings,
+        yearEndBonus: bonus ? Number(slip.grossEarnings ?? 0) : 0,
+      };
+    });
+  }
+
+  /**
+   * Who each paid employee is, for a file that names them by document: the identity is decrypted
+   * here, for the filing, and travels no further. A soft-deleted employee was still paid in the
+   * period and is still declared.
+   */
+  private async workersOf(organizationId: string, employeeIds: readonly string[]): Promise<Map<string, PayrollFiscalWorker>> {
+    const ids = [...new Set(employeeIds.filter(Boolean))];
+    if (!ids.length) return new Map();
+    const employees = await this.employees.find({ where: { organizationId, id: In(ids) }, withDeleted: true });
+    return new Map(employees.map((employee) => [employee.id, workerOf(employee)]));
   }
 
   /**
@@ -105,6 +144,7 @@ export class PayrollFiscalRecordsProvider implements PayrollFiscalRecordsSource,
         // The very first compensation row of a new hire is the hire, not a change.
         .filter((row) => !row.employee || row.effectiveFrom !== row.employee.hireDate)
         .map((row) => ({
+          ...(row.employee ? workerOf(row.employee) : { employeeId: row.employeeId }),
           kind: 'SALARY_CHANGE' as const,
           employeeName: row.employee ? fullName(row.employee) : row.employeeId,
           socialSecurityNumber: row.employee?.socialSecurityNumber ?? null,
@@ -120,6 +160,7 @@ export class PayrollFiscalRecordsProvider implements PayrollFiscalRecordsSource,
 
 function event(kind: 'HIRE' | 'TERMINATION', employee: Employee, effectiveDate: string): PayrollFiscalEvent {
   return {
+    ...workerOf(employee),
     kind,
     employeeName: fullName(employee),
     socialSecurityNumber: employee.socialSecurityNumber ?? null,
@@ -127,6 +168,25 @@ function event(kind: 'HIRE' | 'TERMINATION', employee: Employee, effectiveDate: 
     salary: null,
     currencyCode: null,
   };
+}
+
+/** The worker as a filing names them: document, names apart, and when they joined and left. */
+function workerOf(employee: Employee): PayrollFiscalWorker {
+  const number = (employee.identityDocument ?? '').trim();
+  return {
+    employeeId: employee.id,
+    identity: number
+      ? { documentType: employee.identityDocumentTypeCode ?? null, documentCountry: employee.identityDocumentCountry ?? null, number }
+      : null,
+    givenNames: (employee.firstName ?? '').trim(),
+    familyNames: (employee.lastName ?? '').trim(),
+    hiredOn: employee.hireDate ?? null,
+    terminatedOn: employee.terminationDate ?? null,
+  };
+}
+
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
 function fullName(employee: Pick<Employee, 'firstName' | 'lastName'>): string {

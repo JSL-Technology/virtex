@@ -124,14 +124,15 @@ export class ReturnsService {
       ledgerId: period.ledgerId,
       months: annual ? 12 : 1,
     });
-    const result = await filing.build(dataset, this.checkedOptions(filing, options));
+    const checked = this.checkedOptions(filing, options);
+    const result = await filing.build(dataset, checked);
     if (result.refusal) {
       throw new UnprocessableEntityError(result.refusal.messageKey, result.refusal.params);
     }
 
     return {
       code: filing.code,
-      fileName: filing.fileName(dataset.period),
+      fileName: filing.fileName(dataset.period, { filer: dataset.filer, options: checked }),
       mediaType: filing.mediaType,
       body: result.file,
       records: result.records,

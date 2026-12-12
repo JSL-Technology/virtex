@@ -239,24 +239,46 @@ export interface ReturnJournalLine {
 }
 
 /** One employee's payslip of the period, as a social-security filing reports it. */
-export interface ReturnPayslipRecord {
+/** The worker's identity document: catalogue code (`CEDULA`, `PASSPORT`…), issuing country, number. */
+export interface ReturnWorkerIdentity {
+  readonly documentType: string | null;
+  readonly documentCountry: string | null;
+  readonly number: string;
+}
+
+/** Who the worker is, as an authority's file names them. Every field optional: not every source says. */
+export interface ReturnWorker {
+  readonly employeeId?: string;
+  readonly identity?: ReturnWorkerIdentity | null;
+  readonly givenNames?: string;
+  readonly familyNames?: string;
+  /** `YYYY-MM-DD`; null when not recorded or not ended. */
+  readonly hiredOn?: string | null;
+  readonly terminatedOn?: string | null;
+}
+
+export interface ReturnPayslipRecord extends ReturnWorker {
   employeeName: string;
   /** The identifier the country's social security assigned the worker, where it is recorded. */
   socialSecurityNumber: string | null;
   /** The base the statutory contributions were computed on. */
   contributoryBase: number;
   /** What each fund took, by the code this market's own engine gives the fund. */
-  contributions: readonly { code: string; employeeAmount: number; employerAmount: number }[];
+  contributions: readonly { code: string; employeeAmount: number; employerAmount: number; appliedBase?: number }[];
   /** What the payslip paid before deductions; absent from a source that does not say. */
   grossEarnings?: number;
   /** The base its income tax was computed on. */
   taxableBase?: number;
   /** The income tax withheld on it. */
   incomeTax?: number;
+  /** The earnings the income tax applies to, before the contributions that reduce its base. */
+  taxableEarnings?: number;
+  /** A year-end bonus it paid (the Dominican regalía pascual). */
+  yearEndBonus?: number;
 }
 
 /** Something the social-security authority must be told about an employee in the period. */
-export interface ReturnEmployeeEventRecord {
+export interface ReturnEmployeeEventRecord extends ReturnWorker {
   kind: 'HIRE' | 'TERMINATION' | 'SALARY_CHANGE';
   employeeName: string;
   socialSecurityNumber: string | null;
@@ -369,8 +391,17 @@ export interface MarketReturnFiling {
     dataset: ReturnDataset,
     options: Readonly<Record<string, string>>,
   ): Promise<MarketReturnResult> | MarketReturnResult;
-  /** What the file is called when it is downloaded. */
-  fileName(period: ReturnPeriod): string;
+  /**
+   * What the file is called when it is downloaded. Some authorities name the file after the filer
+   * and an option (the TSS: `AM_<RNC>_<MMAAAA>.txt`), so both are given; most need the period only.
+   */
+  fileName(period: ReturnPeriod, context?: ReturnFileNameContext): string;
+}
+
+/** What a file's name may depend on beyond the period. */
+export interface ReturnFileNameContext {
+  readonly filer: ReturnFiler;
+  readonly options: Readonly<Record<string, string>>;
 }
 
 export interface MarketReturns {

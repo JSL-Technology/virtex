@@ -629,68 +629,140 @@ describe('DGII periodic returns', () => {
    * lived in payroll and the module knew the names of four funds.
    */
   describe('TSS — seguridad social', () => {
+    // Ana's cédula passes its check digit; Luis has only an NSS.
     const payslip = (overrides: Partial<ReturnPayslipRecord> = {}): ReturnPayslipRecord => ({
+      employeeId: 'emp-ana',
       employeeName: 'Ana Pérez',
       socialSecurityNumber: '12345678901',
+      identity: { documentType: 'CEDULA', documentCountry: 'DO', number: '001-0000001-7' },
       contributoryBase: 50_000,
+      taxableEarnings: 50_000,
+      yearEndBonus: 0,
+      hiredOn: '2024-01-15',
+      terminatedOn: null,
       contributions: [
-        { code: 'AFP', employeeAmount: 1437.5, employerAmount: 3914 },
-        { code: 'SFS', employeeAmount: 1526.5, employerAmount: 3573.5 },
-        { code: 'SRL', employeeAmount: 0, employerAmount: 605 },
-        { code: 'INFOTEP', employeeAmount: 0, employerAmount: 500 },
+        { code: 'AFP', employeeAmount: 1437.5, employerAmount: 3550, appliedBase: 50_000 },
+        { code: 'SFS', employeeAmount: 1520, employerAmount: 3545, appliedBase: 50_000 },
+        { code: 'SRL', employeeAmount: 0, employerAmount: 550, appliedBase: 50_000 },
+        { code: 'INFOTEP', employeeAmount: 0, employerAmount: 500, appliedBase: 50_000 },
       ],
       ...overrides,
     });
+    const luis = (overrides: Partial<ReturnPayslipRecord> = {}) =>
+      payslip({ employeeId: 'emp-luis', employeeName: 'Luis Gómez', socialSecurityNumber: '40212345', identity: null, ...overrides });
 
-    it('declares what was paid, fund by fund, from the period’s approved payslips', async () => {
-      const body = await fileOf(suir, dataset({ payslips: [payslip()] }));
-      const [, period, count, columns, row] = body.split('\n');
+    const linesOf = (body: string) => {
+      expect(body.endsWith('\r\n')).toBe(true);
+      return body.slice(0, -2).split('\r\n');
+    };
+    /** A field of a positional record, by the instructivo's 1-based «desde» and «hasta». */
+    const field = (line: string, from: number, to: number) => line.slice(from - 1, to);
+    const money16 = (value: string) => value.padStart(16, '0');
 
-      expect(period).toBe('# Periodo: 202608');
-      expect(count).toBe('# Empleados: 1');
-      expect(columns).toContain('NSS|Nombre|SalarioCotizable');
-      // NSS, name, contributory base, then each fund's employee and employer share.
-      expect(row).toBe('12345678901|Ana Pérez|50000.00|1437.50|3914.00|1526.50|3573.50|605.00|500.00');
+    it('builds the autodeterminación in the TSS layout: header, one detail per worker, summary', async () => {
+      const lines = linesOf(await fileOf(suir, dataset({ payslips: [payslip(), luis()] })));
+      expect(lines).toHaveLength(4);
+      // E + AM + the RNC right-justified in 11 + MMAAAA.
+      expect(lines[0]).toBe('EAM  131190317082026');
+      // S + header, two details and summary.
+      expect(lines[3]).toBe('S000004');
+
+      const ana = lines[1];
+      expect(ana).toHaveLength(312);
+      expect(field(ana, 1, 1)).toBe('D');
+      expect(field(ana, 2, 4)).toBe('001');
+      expect(field(ana, 5, 5)).toBe('C');
+      expect(field(ana, 6, 30)).toBe('00100000017'.padEnd(25, ' '));
+      // Names, sex and birth date only for a worker without cédula or NSS.
+      expect(field(ana, 31, 169).trim()).toBe('');
+      expect(field(ana, 170, 185)).toBe(money16('50000.00'));
+      // Salario ISR and Salario INFOTEP equal to the Salario SS: reported as zero.
+      expect(field(ana, 202, 217)).toBe(money16('0.00'));
+      expect(field(ana, 234, 244)).toBe(' '.repeat(11));
+      expect(field(ana, 261, 276)).toBe('0000000000000.00');
+      expect(field(ana, 293, 308)).toBe(money16('0.00'));
+      expect(field(ana, 309, 312)).toBe('0001');
+
+      expect(field(lines[2], 5, 30)).toBe('N' + '40212345'.padEnd(25, ' '));
     });
 
-    it('sums a fund that appears twice, as an adjustment run leaves it', async () => {
-      const body = await fileOf(
-        suir,
-        dataset({
-          payslips: [
-            payslip({
-              contributions: [
-                { code: 'AFP', employeeAmount: 1000, employerAmount: 2000 },
-                { code: 'AFP', employeeAmount: 437.5, employerAmount: 1914 },
-              ],
-            }),
-          ],
-        }),
-      );
-      expect(body.split('\n')[4]).toContain('|1437.50|3914.00|');
+    it('states the salary subject to ISR and to INFOTEP when they differ from the SDSS salary', async () => {
+      const slip = payslip({
+        taxableEarnings: 62_500.5,
+        contributions: [{ code: 'INFOTEP', employeeAmount: 0, employerAmount: 600, appliedBase: 60_000 }],
+      });
+      const [, ana] = linesOf(await fileOf(suir, dataset({ payslips: [slip] })));
+      expect(field(ana, 202, 217)).toBe(money16('62500.50'));
+      expect(field(ana, 293, 308)).toBe(money16('60000.00'));
     });
 
     it('declares each worker once, however many runs paid them in the month', async () => {
-      // A fortnightly payroll: two approved runs, one record for the TSS.
       const half = payslip({
         contributoryBase: 25_000,
-        contributions: [
-          { code: 'AFP', employeeAmount: 718.75, employerAmount: 1957 },
-          { code: 'SFS', employeeAmount: 763.25, employerAmount: 1786.75 },
-          { code: 'SRL', employeeAmount: 0, employerAmount: 302.5 },
-          { code: 'INFOTEP', employeeAmount: 0, employerAmount: 250 },
-        ],
+        taxableEarnings: 25_000,
+        contributions: [{ code: 'INFOTEP', employeeAmount: 0, employerAmount: 250, appliedBase: 25_000 }],
       });
-      const body = await fileOf(suir, dataset({ payslips: [half, half, payslip({ employeeName: 'Luis Gómez', socialSecurityNumber: '40212345678' })] }));
-      const lines = body.split('\n');
-      expect(lines[2]).toBe('# Empleados: 2');
-      expect(lines[4]).toBe('12345678901|Ana Pérez|50000.00|1437.50|3914.00|1526.50|3573.50|605.00|500.00');
-      expect(lines[5]).toMatch(/^40212345678\|Luis Gómez\|50000\.00\|/);
+      const lines = linesOf(await fileOf(suir, dataset({ payslips: [half, half, luis()] })));
+      expect(lines).toHaveLength(4);
+      expect(field(lines[1], 170, 185)).toBe(money16('50000.00'));
+      expect(field(lines[1], 293, 308)).toBe(money16('0.00'));
+    });
+
+    it('declares the regalía pascual in its exempt segment, not as salary', async () => {
+      const bonus = payslip({
+        contributoryBase: 0,
+        taxableEarnings: 0,
+        yearEndBonus: 50_000,
+        contributions: [{ code: 'INFOTEP', employeeAmount: 250, employerAmount: 0, appliedBase: 50_000 }],
+      });
+      const [, ana] = linesOf(await fileOf(suir, dataset({ period: { year: 2026, month: 12 }, payslips: [payslip({ hiredOn: '2024-01-15' }), bonus] })));
+      expect(ana).toHaveLength(312 + 18);
+      expect(field(ana, 170, 185)).toBe(money16('50000.00'));
+      expect(field(ana, 261, 276)).toBe('0000000000000.00');
+      expect(ana.slice(312)).toBe('01' + money16('50000.00'));
+    });
+
+    it('marks who joined or left in the period', async () => {
+      const lines = linesOf(
+        await fileOf(suir, dataset({ payslips: [payslip({ hiredOn: '2026-08-10' }), luis({ terminatedOn: '2026-08-20' })] })),
+      );
+      expect(field(lines[1], 309, 312)).toBe('0009');
+      expect(field(lines[2], 309, 312)).toBe('0010');
+    });
+
+    it('builds a retroactive one and names the file as the TSS template does', async () => {
+      const result = await suir.build(dataset({ payslips: [payslip()] }), { proceso: 'AR', claveNomina: '2' });
+      expect(result.file?.startsWith('EAR  131190317082026\r\nD002C')).toBe(true);
+      const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
+      const filer = { taxId: '131-19031-7', legalName: 'X', country: 'DO', fiscalProfile: {} };
+      expect(suir.fileName(period, { filer, options: { proceso: 'AR' } })).toBe('AR_131190317_082026.txt');
+      expect(suir.fileName(period, { filer, options: {} })).toBe('AM_131190317_082026.txt');
+      expect(novedades.fileName(period, { filer, options: {} })).toBe('NV_131190317_082026.txt');
+    });
+
+    it('refuses a payroll key that is not three digits', async () => {
+      const result = await suir.build(dataset({ payslips: [payslip()] }), { claveNomina: 'A1' });
+      expect(result.refusal).toEqual({ messageKey: 'returns.do.tss_payroll_key_invalid' });
     });
 
     it('refuses a worker the TSS could not identify, naming them', async () => {
-      const result = await suir.build(dataset({ payslips: [payslip(), payslip({ employeeName: 'Sin Documento', socialSecurityNumber: null })] }), {});
+      const result = await suir.build(dataset({ payslips: [payslip(), luis({ employeeName: 'Sin Documento', employeeId: 'x', socialSecurityNumber: null })] }), {});
       expect(result.refusal).toEqual({ messageKey: 'returns.do.tss_employee_id_missing', params: { count: 1, employees: 'Sin Documento' } });
+    });
+
+    it('refuses a cédula that fails its check digit when there is no NSS to fall back on', async () => {
+      const wrong = payslip({ socialSecurityNumber: null, identity: { documentType: 'CEDULA', documentCountry: 'DO', number: '00100000010' } });
+      const result = await suir.build(dataset({ payslips: [wrong] }), {});
+      expect(result.refusal).toEqual({ messageKey: 'returns.do.tss_cedula_invalid', params: { count: 1, employees: 'Ana Pérez' } });
+      // With an NSS, the worker is declared by it.
+      const [, line] = linesOf(await fileOf(suir, dataset({ payslips: [payslip({ identity: wrong.identity })] })));
+      expect(field(line, 5, 5)).toBe('N');
+    });
+
+    it('refuses a worker with only a passport, whose sex and birth date the product does not hold', async () => {
+      const foreign = payslip({ socialSecurityNumber: null, identity: { documentType: 'PASSPORT', documentCountry: 'XX', number: 'AB123456' } });
+      const result = await suir.build(dataset({ payslips: [foreign] }), {});
+      expect(result.refusal?.messageKey).toBe('returns.do.tss_passport_data_missing');
     });
 
     it('refuses to declare a period nothing was approved for', async () => {
@@ -699,23 +771,49 @@ describe('DGII periodic returns', () => {
       expect(result.refusal).toMatchObject({ messageKey: 'returns.do.tss_requires_approved_run' });
     });
 
-    it('reports who joined, who left and whose salary changed, in the TSS’s own words', async () => {
-      const body = await fileOf(
-        novedades,
-        dataset({
-          events: [
-            { kind: 'HIRE', employeeName: 'Ana Pérez', socialSecurityNumber: '1', effectiveDate: '2026-08-03', salary: null, currencyCode: null },
-            { kind: 'SALARY_CHANGE', employeeName: 'Luis Gómez', socialSecurityNumber: '2', effectiveDate: '2026-08-15', salary: 60_000, currencyCode: 'DOP' },
-            { kind: 'TERMINATION', employeeName: 'Sara Díaz', socialSecurityNumber: null, effectiveDate: '2026-08-28', salary: null, currencyCode: null },
-          ],
-        }),
+    it('reports who joined, who left and whose salary changed, with the period’s figures', async () => {
+      const event = (kind: 'HIRE' | 'TERMINATION' | 'SALARY_CHANGE', employeeId: string, employeeName: string, socialSecurityNumber: string, effectiveDate: string) => ({
+        kind, employeeId, employeeName, socialSecurityNumber, effectiveDate, salary: kind === 'SALARY_CHANGE' ? 60_000 : null, currencyCode: null,
+        identity: null,
+      });
+      const lines = linesOf(
+        await fileOf(
+          novedades,
+          dataset({
+            payslips: [payslip({ hiredOn: '2026-08-03', contributoryBase: 47_000, taxableEarnings: 47_000 }), luis()],
+            events: [
+              { ...event('HIRE', 'emp-ana', 'Ana Pérez', '12345678901', '2026-08-03'), identity: payslip().identity },
+              event('SALARY_CHANGE', 'emp-luis', 'Luis Gómez', '40212345', '2026-08-15'),
+            ],
+          }),
+        ),
       );
-      const [, , count, , ...rows] = body.split('\n');
+      expect(lines[0]).toBe('ENV  131190317082026');
+      expect(lines[3]).toBe('S000004');
+      const [ana, luisLine] = [lines[1], lines[2]];
+      expect(ana).toHaveLength(330);
+      expect(field(ana, 2, 4)).toBe('001');
+      expect(field(ana, 5, 6)).toBe('IN');
+      expect(field(ana, 7, 14)).toBe('03082026');
+      expect(field(ana, 15, 22)).toBe(' '.repeat(8));
+      expect(field(ana, 23, 48)).toBe('C' + '00100000017'.padEnd(25, ' '));
+      expect(field(ana, 188, 203)).toBe(money16('47000.00'));
+      expect(field(ana, 279, 294)).toBe('0000000000000.00');
+      expect(field(ana, 327, 330)).toBe('0009');
+      expect(field(luisLine, 5, 6)).toBe('AD');
+      expect(field(luisLine, 23, 23)).toBe('N');
+      expect(field(luisLine, 327, 330)).toBe('0001');
+    });
 
-      expect(count).toBe('# Registros: 3');
-      expect(rows[0]).toBe('ALTA|1|Ana Pérez|20260803|');
-      expect(rows[1]).toBe('CAMBIO_SALARIO|2|Luis Gómez|20260815|60000.00');
-      expect(rows[2]).toBe('BAJA||Sara Díaz|20260828|');
+    it('refuses a novedad for a worker with no approved payslip in the period', async () => {
+      const result = await novedades.build(
+        dataset({
+          events: [{ kind: 'TERMINATION', employeeId: 'emp-sara', employeeName: 'Sara Díaz', socialSecurityNumber: '1', effectiveDate: '2026-08-28', salary: null, currencyCode: null }],
+        }),
+        {},
+      );
+      expect(result.refusal).toEqual({ messageKey: 'returns.do.tss_novedad_without_payslip', params: { count: 1, employees: 'Sara Díaz' } });
+      expect((await novedades.build(dataset(), {})).refusal).toEqual({ messageKey: 'returns.do.tss_no_novedades' });
     });
 
     it('needs the right to read payroll, which reading a sales return is not', () => {

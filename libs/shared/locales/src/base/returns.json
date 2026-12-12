@@ -139,20 +139,70 @@
     "en": "Annulment type (for annulments without a code)",
     "pt": "Tipo de anulação (para anulações sem código)"
   },
+  "returns.do.option.tss_clave_nomina": {
+    "es": "Clave de nómina en la TSS (001 si no registraste otra)",
+    "en": "TSS payroll key (001 unless you registered another)",
+    "pt": "Chave da folha na TSS (001 se não registrou outra)"
+  },
+  "returns.do.option.tss_proceso": {
+    "es": "Tipo de autodeterminación",
+    "en": "Self-assessment type",
+    "pt": "Tipo de autodeterminação"
+  },
+  "returns.do.option.tss_proceso.am": {
+    "es": "Mensual (AM)",
+    "en": "Monthly (AM)",
+    "pt": "Mensal (AM)"
+  },
+  "returns.do.option.tss_proceso.ar": {
+    "es": "Retroactiva (AR)",
+    "en": "Retroactive (AR)",
+    "pt": "Retroativa (AR)"
+  },
   "returns.do.suir": {
     "es": "SUIR · Autodeterminación TSS",
     "en": "SUIR · Social-security self-assessment (TSS)",
     "pt": "SUIR · Autodeterminação TSS"
   },
+  "returns.do.tss_cedula_invalid": {
+    "es": "{{count}} empleado(s) tienen una cédula que no pasa el dígito verificador y no tienen NSS: {{employees}}. Corrige la cédula en su ficha.",
+    "en": "{{count}} employee(s) have a cédula that fails its check digit and no social-security number: {{employees}}. Correct the cédula on their profile.",
+    "pt": "{{count}} empregado(s) têm uma cédula que não passa no dígito verificador e não têm NSS: {{employees}}. Corrija a cédula na ficha."
+  },
   "returns.do.tss_employee_id_missing": {
-    "es": "{{count}} empleado(s) no tienen NSS ni cédula registrados: {{employees}}. La TSS rechaza el archivo completo; regístralo en la ficha de cada uno.",
-    "en": "{{count}} employee(s) have no social-security number or ID recorded: {{employees}}. The TSS rejects the whole file; record it on each one's profile.",
-    "pt": "{{count}} empregado(s) não têm NSS nem cédula registrados: {{employees}}. A TSS rejeita o arquivo inteiro; registre-o na ficha de cada um."
+    "es": "{{count}} empleado(s) no tienen cédula ni NSS registrados: {{employees}}. La TSS rechaza el archivo completo; regístralo en la ficha de cada uno.",
+    "en": "{{count}} employee(s) have no cédula or social-security number recorded: {{employees}}. The TSS rejects the whole file; record it on each one's profile.",
+    "pt": "{{count}} empregado(s) não têm cédula nem NSS registrados: {{employees}}. A TSS rejeita o arquivo inteiro; registre-o na ficha de cada um."
+  },
+  "returns.do.tss_no_novedades": {
+    "es": "No hubo ingresos, salidas ni cambios de salario en el período: no hay novedades que declarar.",
+    "en": "There were no hires, departures or salary changes in the period: there are no novedades to declare.",
+    "pt": "Não houve admissões, desligamentos nem mudanças de salário no período: não há novidades a declarar."
+  },
+  "returns.do.tss_novedad_without_payslip": {
+    "es": "{{count}} empleado(s) con novedad no tienen nómina aprobada en el período: {{employees}}. La novedad lleva los salarios devengados en el período; aprueba la nómina primero.",
+    "en": "{{count}} employee(s) with a novedad have no approved payroll in the period: {{employees}}. The novedad carries the salaries earned in the period; approve the payroll first.",
+    "pt": "{{count}} empregado(s) com novidade não têm folha aprovada no período: {{employees}}. A novidade leva os salários do período; aprove a folha primeiro."
+  },
+  "returns.do.tss_passport_data_missing": {
+    "es": "{{count}} empleado(s) solo tienen pasaporte: {{employees}}. Para ellos la TSS exige nombres, sexo y fecha de nacimiento, que el producto no registra; regístrales el NSS que asigna la TSS o inclúyelos en la plantilla de la TSS.",
+    "en": "{{count}} employee(s) have only a passport: {{employees}}. For them the TSS requires names, sex and birth date, which the product does not record; record the NSS the TSS assigns, or add them in the TSS template.",
+    "pt": "{{count}} empregado(s) têm apenas passaporte: {{employees}}. Para eles a TSS exige nomes, sexo e data de nascimento, que o produto não registra; registre o NSS atribuído pela TSS ou inclua-os no modelo da TSS."
+  },
+  "returns.do.tss_payroll_key_invalid": {
+    "es": "La clave de nómina debe tener de 1 a 3 dígitos, como la registraste en la TSS.",
+    "en": "The payroll key must have 1 to 3 digits, as registered with the TSS.",
+    "pt": "A chave da folha deve ter de 1 a 3 dígitos, como registrada na TSS."
   },
   "returns.do.tss_requires_approved_run": {
     "es": "No hay una nómina aprobada del período: la autodeterminación declara lo que se pagó, no un cálculo en curso.",
     "en": "No payroll run of the period has been approved: the self-assessment declares what was paid, not a calculation in progress.",
     "pt": "Não há uma folha aprovada do período: a autodeterminação declara o que foi pago, não um cálculo em andamento."
+  },
+  "returns.do.tss_worker_without_amounts": {
+    "es": "{{count}} empleado(s) no tienen ningún monto en el período: {{employees}}. La TSS rechaza un trabajador con todos los montos en cero.",
+    "en": "{{count}} employee(s) have no amount in the period: {{employees}}. The TSS rejects a worker whose every amount is zero.",
+    "pt": "{{count}} empregado(s) não têm nenhum valor no período: {{employees}}. A TSS rejeita um trabalhador com todos os valores zerados."
   },
   "returns.mx.balanza": {
     "es": "Balanza de comprobación",

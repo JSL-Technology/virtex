@@ -1949,6 +1949,10 @@
       "09",
       "12"
     ],
+    "returns.do.option.tss_proceso": [
+      "am",
+      "ar"
+    ],
     "returns.do.option.tamano_empresa": [
       "micro",
       "pequena",
