@@ -2140,6 +2140,11 @@
     "en": "The depreciation for {{period}} could not be posted, so the period was not closed. Check the fixed-asset settings and try again.",
     "pt": "Não foi possível registrar a depreciação de {{period}}, então o período não foi encerrado. Verifique a configuração de ativos fixos e tente novamente."
   },
+  "accounting.period_close.depreciation_incomplete": {
+    "es": "No se cerró {{period}}: {{count}} activos debían depreciarse y no se pudieron cargar ({{assets}}). Asigna sus cuentas de depreciación (o la de resultados acumulados, si están revaluados) y vuelve a cerrar.",
+    "en": "{{period}} was not closed: {{count}} assets were due depreciation and could not be charged ({{assets}}). Assign their depreciation accounts (or retained earnings, for revalued assets) and close again.",
+    "pt": "{{period}} não foi encerrado: {{count}} ativos deviam ser depreciados e não puderam ser lançados ({{assets}}). Atribua as contas de depreciação (ou a de lucros acumulados, se reavaliados) e encerre novamente."
+  },
   "accounting.period_close.inflation_adjustment_failed": {
     "es": "No se pudo reexpresar por inflación {{period}}; el cierre no se realizó.",
     "en": "The restatement for inflation of {{period}} failed; the close did not happen.",

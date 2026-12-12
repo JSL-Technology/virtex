@@ -3,7 +3,7 @@ import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { DepreciationPort } from './depreciation.port';
+import { DepreciationPeriodOutcome, DepreciationPort } from './depreciation.port';
 import { REGISTER_REASON } from './register-reasons';
 import { FixedAsset, FixedAssetStatus } from './entities/fixed-asset.entity';
 import { FixedAssetCategory, SurplusTransfer } from './entities/fixed-asset-category.entity';
@@ -253,13 +253,19 @@ export class DepreciationService extends DepreciationPort {
     period: { startDate: IsoDate; endDate: IsoDate },
     manager?: EntityManager,
     closedByUserId: string | null = null,
-  ): Promise<void> {
-    await this.runMonthlyDepreciation(
+  ): Promise<DepreciationPeriodOutcome> {
+    const result = await this.runMonthlyDepreciation(
       organizationId,
       period.endDate,
       { trigger: DepreciationRunTrigger.PERIOD_CLOSE, ranByUserId: closedByUserId },
       manager,
     );
+    return {
+      runId: result.runId,
+      chargedAssets: result.assets.length,
+      total: result.total,
+      skipped: result.skipped,
+    };
   }
 
   /**

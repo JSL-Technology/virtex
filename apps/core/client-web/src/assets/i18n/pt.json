@@ -428,6 +428,7 @@
   "accounting.period_cannot_closed_while_name_still": "Não é possível encerrar este período porque {{name}} continua aberto. Os períodos encerram em ordem.",
   "accounting.period_cannot_reopened_because_following_period": "Este período não pode ser reaberto porque o período seguinte já está encerrado.",
   "accounting.period_close.depreciation_failed": "Não foi possível registrar a depreciação de {{period}}, então o período não foi encerrado. Verifique a configuração de ativos fixos e tente novamente.",
+  "accounting.period_close.depreciation_incomplete": "{{period}} não foi encerrado: {{count}} ativos deviam ser depreciados e não puderam ser lançados ({{assets}}). Atribua as contas de depreciação (ou a de lucros acumulados, se reavaliados) e encerre novamente.",
   "accounting.period_close.inflation_adjustment_failed": "Não foi possível reexpressar pela inflação {{period}}; o fechamento não foi feito.",
   "accounting.period_close.revaluation_failed": "Não foi possível reavaliar a moeda estrangeira de {{period}}, então o período não foi encerrado. Verifique as taxas de câmbio e tente novamente.",
   "accounting.period_closed": "O período contábil \"{{name}}\" foi encerrado.",

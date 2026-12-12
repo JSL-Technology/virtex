@@ -1,5 +1,6 @@
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
+import { AccountDefaults } from '../chart-of-accounts/entities/account-defaults.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { AssetPostingService } from '../fixed-assets/asset-posting.service';
@@ -165,7 +166,6 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       new AssetPostingService(entries),
       schedulerLock,
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
       new JournalLookupService(dataSource.getRepository(Journal)),
       new TaxBookService(dataSource, new I18nService()),
     );
@@ -181,7 +181,6 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       balances,
       rateResolver,
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
       new JournalLookupService(dataSource.getRepository(Journal)),
     );
 
@@ -294,12 +293,18 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     // Not money: a prepayment is used up in services, an advance settled by delivering goods.
     await make('prepaid', '1401', 'Gastos pagados por anticipado', AccountType.ASSET, AccountCategory.CURRENT_ASSET, AccountNature.DEBIT);
     await make('advances', '2301', 'Anticipos de clientes', AccountType.LIABILITY, AccountCategory.CURRENT_LIABILITY, AccountNature.CREDIT, AccountRole.CUSTOMER_ADVANCES);
-    await make('unrealized', '5902', 'Diferencia cambiaria no realizada', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT, AccountRole.UNREALIZED_FOREX_GAIN_LOSS);
+    // Untagged on purpose: a company «has» the unrealised-difference account when it is configured
+    // or carries that role (`determineAccounts`, ARQ-01). Tagged here, every company of this suite
+    // would have it and the tests of a company without one would prove nothing.
+    await make('unrealized', '5902', 'Diferencia cambiaria no realizada', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT);
 
     await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({
+      dataSource.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
+    );
+    // The accounts the close posts to, in chart-of-accounts' own table since ARQ-03.
+    await dataSource.getRepository(AccountDefaults).save(
+      dataSource.getRepository(AccountDefaults).create({
         organizationId,
-        baseCurrency: 'DOP',
         defaultRetainedEarningsAccountId: account['retained'],
         defaultForexGainLossAccountId: account['forex'],
         defaultDepreciationExpenseAccountId: account['depreciation'],
@@ -403,12 +408,45 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     expect(charge).toBe(2_000);
   });
 
+  /**
+   * An asset due a month that the run cannot charge is expense missing from the period being
+   * closed. The close used to record «depreciation performed» and close the month without it
+   * (AUDIT-004); it now refuses, names the asset, and leaves nothing behind.
+   */
+  it('refuses to close while an asset due depreciation cannot be charged, and leaves nothing posted', async () => {
+    const charged = await addAsset();
+    const orphan = await addAsset();
+    // The orphan has no expense account of its own, and the company none to fall back on.
+    await dataSource.getRepository(AccountDefaults).update({ organizationId }, { defaultDepreciationExpenseAccountId: null });
+    await dataSource.query(`UPDATE accounts SET system_role = NULL WHERE id = $1`, [account['depreciation']]);
+    await dataSource.getRepository(FixedAsset).update({ id: charged.id }, { depreciationExpenseAccountId: account['depreciation'] });
+
+    await expect(closing.closePeriod(januaryId, organizationId, ACTOR)).rejects.toMatchObject({
+      messageKey: 'accounting.period_close.depreciation_incomplete',
+      params: expect.objectContaining({ count: 1, assets: expect.stringContaining(orphan.number) }),
+    });
+
+    // Atomic: the month stays open, and the asset that COULD be charged was not left charged alone.
+    const period = await dataSource.getRepository(AccountingPeriod).findOneByOrFail({ id: januaryId });
+    expect(period.status).toBe(PeriodStatus.OPEN);
+    expect(await balances.balanceOf(account['depreciation'], { organizationId, ledgerId, asOf: '2026-01-31' })).toBe(0);
+    const [{ runs }] = await dataSource.query(
+      `SELECT count(*)::int AS runs FROM fixed_asset_depreciation_runs WHERE organization_id = $1`,
+      [organizationId],
+    );
+    expect(runs).toBe(0);
+
+    // Fixed, it closes and charges both.
+    await dataSource.getRepository(FixedAsset).update({ id: orphan.id }, { depreciationExpenseAccountId: account['depreciation'] });
+    await expect(closing.closePeriod(januaryId, organizationId, ACTOR)).resolves.toMatchObject({ status: PeriodStatus.CLOSED });
+    expect(await balances.balanceOf(account['depreciation'], { organizationId, ledgerId, asOf: '2026-01-31' })).toBe(4_000);
+  });
+
   it('does not charge the same month twice when the close runs after the scheduler', async () => {
     const depreciation = new DepreciationService(
       new AssetPostingService(entries),
       new SchedulerLockService(dataSource),
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
       new JournalLookupService(dataSource.getRepository(Journal)),
       new TaxBookService(dataSource, new I18nService()),
     );
@@ -720,7 +758,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
 
   it('revalues an open foreign-currency position at the closing rate, once (FINB-01)', async () => {
     // A foreign-currency balance on a monetary account, booked at 58 and restated at 60 on 31 January.
-    await dataSource.getRepository(OrganizationSettings).update({ organizationId }, { defaultCashId: account['cash'] });
+    await dataSource.getRepository(AccountDefaults).update({ organizationId }, { defaultCashId: account['cash'] });
     await entries.create(
       {
         date: '2026-01-10',
@@ -749,7 +787,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
   });
 
   it('stops instead of skipping when a currency to revalue has no closing rate (FINB-01)', async () => {
-    await dataSource.getRepository(OrganizationSettings).update({ organizationId }, { defaultCashId: account['cash'] });
+    await dataSource.getRepository(AccountDefaults).update({ organizationId }, { defaultCashId: account['cash'] });
     await entries.create(
       {
         date: '2026-02-10',
@@ -813,7 +851,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
 
     it('posts the unrealised difference apart from the realised one when the company has the account', async () => {
       await dataSource
-        .getRepository(OrganizationSettings)
+        .getRepository(AccountDefaults)
         .update({ organizationId }, { defaultUnrealizedForexGainLossAccountId: account['unrealized'] });
       await postDollars();
 
