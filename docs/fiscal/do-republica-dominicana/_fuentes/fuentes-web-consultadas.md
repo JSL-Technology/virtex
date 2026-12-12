@@ -77,3 +77,13 @@ Dos documentos que no pudieron descargarse de forma automatizada los aportó el 
 
 - **Ley núm. 30-26** (copia firmada del Congreso Nacional, promulgada el 18/06/2026): `09-normativa-complementaria/Ley30-26_oficial.pdf` (COMP-13). Sustituye como referencia a la copia no oficial de W-22, con la que coincide en los artículos 15 (CT 297), 23 (CT 314) y 24 (CT 287).
 - **Instructivo Llenado del Formulario IT-1 2020** (edición actualizada del 21/07/2026): `12-declaraciones/Instructivo-Llenado-IT-1-2020.pdf` (DEC-04). Misma numeración que el de 2019; cambia los nombres (RST en lugar de PST en las casillas 44-46 y 53-55; tipos e-CF en las casillas 1-8 del Anexo A) y recoge el recargo de la Ley 30-26 (3 % por mes y 1.10 % de interés; 10 % + 4 % para deudas anteriores a junio de 2026). Su sección A repite por errata los números «40» a «43»; sus fórmulas confirman la numeración 39-43. El borrador IT-1 del producto se actualizó a esta edición.
+
+### Segunda entrega (12/12/2026)
+
+- **IR-17 versión 2026** («IR-17-2026_Desde_Julio_2026_en_adelante.xlsx», DEC-05): numeración completa de casillas 1-37 con las tasas vigentes desde julio de 2026, incluidas las casillas 22 (regalías a no residentes, 15 %), 23 (licencias de software, publicidad en línea y almacenamiento de datos a no residentes, 15 %) y 24 (remesas al exterior de más de RD$1,000 millones, 30 %) introducidas por la Ley 30-26.
+- **IR-3**: instructivo de envío (22/07/2026, DEC-06) y ficha de trámite TRA-DEC-FORM-REC (v3.1, DEC-07). El IR-3 lo arma la Oficina Virtual con la nómina remitida a la TSS (se verifica con el IR-4); no se digitan casillas.
+- **IR-2 versión 2026** (DEC-08): formulario (casillas A, B, 1-33) y anexos A-1 a A-3, B-1 a B-4, D, D-1, D-2, E, G, H-1, H-2, J y Activo. Su casilla 25 conserva el texto del recargo anterior a la Ley 30-26 (10 % y 4 %).
+- **TSS** (SS-01, SS-02): instructivo de construcción de archivos de Autodeterminación y Novedades v2.0 (2010) y plantillas Excel oficiales de octubre de 2026, cuyas macros fijan el formato vigente (ver `13-seguridad-social/Instructivo-Construccion-Archivos-AM-Novedades-v2.0.txt`).
+- **Notas** (REF-01, REF-02): resumen de los topes de la Resolución TSS 01-2025 (coinciden con los del producto) y estado de la norma de depreciación acelerada (no publicada) y de la Resolución MICM 022-2026.
+- La segunda copia de la Ley 30-26 que se recibió es idéntica byte a byte a COMP-13 y no se archivó de nuevo.
+
