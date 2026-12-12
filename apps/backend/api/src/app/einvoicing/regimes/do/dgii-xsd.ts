@@ -1,10 +1,19 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { withoutComments } from './xml-scan';
 
 /**
  * The DGII's published XSDs, read from the copies the repository keeps under
  * `docs/fiscal/do-republica-dominicana/05-xsd` (bundled next to `main.js` as `dgii-xsd/`).
+ *
+ * ## Where the files are found
+ *
+ * Relative to this module and never to the working directory. A build reads the copy bundled next
+ * to `main.js`; the source tree (tests, ts-node) reads the repository's, found by walking up from
+ * this file. The working directory is wherever the process happened to be started: Nx runs the
+ * API suite from `apps/backend/api`, where a lookup under `process.cwd()` found nothing and eight
+ * suites failed on `main` (2026-12-12), while the same suite passed when started from the
+ * repository root. Reading from it would also let a process started elsewhere read another file.
  *
  * ## Why the official files, and why two of them are patched in memory
  *
@@ -72,11 +81,11 @@ export function loadDgiiSchema(name: DgiiSchemaName): string {
   const cached = cache.get(name);
   if (cached) return cached;
 
-  const file = schemaDirectories()
-    .map((dir) => join(dir, name))
-    .find((candidate) => existsSync(candidate));
+  const file = locateDgiiSchema(name);
   if (!file) {
-    throw new Error(`DGII schema "${name}" not found; looked in ${schemaDirectories().join(', ')}`);
+    throw new Error(
+      `DGII schema "${name}" not found; looked in ${schemaDirectories(__dirname).join(', ')}`,
+    );
   }
 
   let text = readFileSync(file, 'utf8');
@@ -90,12 +99,34 @@ export function loadDgiiSchema(name: DgiiSchemaName): string {
   return text;
 }
 
-function schemaDirectories(): string[] {
-  return [
-    join(__dirname, 'dgii-xsd'),
-    join(__dirname, '..', 'dgii-xsd'),
-    join(process.cwd(), 'docs', 'fiscal', 'do-republica-dominicana', '05-xsd'),
-  ];
+/** The repository's copy of the DGII's publication, relative to the repository root. */
+const REPOSITORY_SCHEMAS = ['docs', 'fiscal', 'do-republica-dominicana', '05-xsd'] as const;
+
+/**
+ * The file a schema is read from, or `undefined` if there is none. Uncached: it only says where.
+ *
+ * `moduleDirectory` is where the code runs from — this module's own directory, or `main.js`'s in a
+ * build — and nothing else is consulted (see «Where the files are found»).
+ */
+export function locateDgiiSchema(
+  name: DgiiSchemaName,
+  moduleDirectory: string = __dirname,
+): string | undefined {
+  return schemaDirectories(moduleDirectory)
+    .map((directory) => join(directory, name))
+    .find((candidate) => existsSync(candidate));
+}
+
+/**
+ * Where to look, in order: the bundled copy (`webpack.config.js` copies the schemas to `dgii-xsd/`
+ * next to `main.js`), then the repository's copy in this directory or the nearest one above it.
+ */
+function schemaDirectories(moduleDirectory: string): string[] {
+  const directories = [join(moduleDirectory, 'dgii-xsd'), join(moduleDirectory, '..', 'dgii-xsd')];
+  for (let directory = moduleDirectory; ; directory = dirname(directory)) {
+    directories.push(join(directory, ...REPOSITORY_SCHEMAS));
+    if (dirname(directory) === directory) return directories;
+  }
 }
 
 // ── Element order, read from the schema ─────────────────────────────────────────
