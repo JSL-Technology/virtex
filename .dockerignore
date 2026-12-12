@@ -1,0 +1,22 @@
+# Build context of the API and web images (repository root). Only what a build reads goes in.
+.git
+**/node_modules
+dist
+tmp
+coverage
+.nx
+.angular
+**/*.log
+.env
+.env.*
+!.env.example
+# The API bundle copies the DGII XSDs from docs/fiscal/do-republica-dominicana/05-xsd.
+docs/*
+!docs/fiscal
+docs/fiscal/*
+!docs/fiscal/do-republica-dominicana
+docs/fiscal/do-republica-dominicana/*
+!docs/fiscal/do-republica-dominicana/05-xsd
+apps/desktop
+apps/ai-engine
+**/_shots
