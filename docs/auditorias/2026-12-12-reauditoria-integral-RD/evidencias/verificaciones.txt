@@ -1,0 +1,47 @@
+# Verificaciones ejecutadas 2026-12-12 sobre commit 48d9edbd, PostgreSQL 16 + Redis 7 locales, entorno replicado de .github/workflows/ci.yml (DB_NAME=erp)
+# migration:run: 249 migraciones desde base vacía, sin error
+check:schema-drift rc=1 12s
+verify:rls rc=0 1s
+verify:tenancy rc=0 13s
+verify:fiscal-identity rc=0 14s
+verify:boot rc=0 13s
+verify:markets rc=0 23s
+verify:provisioning rc=0 16s
+verify:auth-contract rc=0 16s
+verify:ecf rc=0 3s
+verify:invoicing rc=0 20s
+verify:ledger rc=0 19s
+verify:purchasing rc=0 20s
+verify:collections rc=0 19s
+verify:fixed-assets rc=0 21s
+verify:country-neutrality rc=0 1s
+verify:dependency-advisories rc=0 2s
+verify:upgrade-path rc=0 8s
+verify:tenant-scope rc=0 1s
+verify:boundaries rc=0 1s
+
+## check:schema-drift (salida final)
+
+    ALTER TABLE "pos_offline_numbers" DROP CONSTRAINT "FK_pos_offline_numbers_branch"
+    ALTER TABLE "pos_offline_numbers" DROP CONSTRAINT "FK_pos_offline_numbers_sale"
+
+  Write a migration for these changes (npm run typeorm -- migration:generate apps/backend/api/src/app/database/migrations/<Name>) and commit it.
+
+
+## Jest (einvoicing, markets/do, pos, accounts-payable, compliance)
+suites 62/62 tests 749/749 fallidas 0
+
+## npm audit --omit=dev
+{"high":0,"critical":0,"moderate":49}
+
+## Coste por petición pública del receptor (node 22, este contenedor)
+scryptSync (N por defecto) ≈ 26.8 ms/llamada × 2 (PFX + contraseña) + node-forge pkcs12FromAsn1 RSA-2048 ≈ 31.5 ms ⇒ ≈ 85 ms síncronos por petición
+
+## Suite completa del backend (jest -c apps/backend/api/jest.config.cts)
+Primera pasada (-w 3): 304/429 suites; los 1136 fallos son todos «connect ECONNREFUSED 127.0.0.1:5432» (el PostgreSQL local se detuvo durante la ejecución).
+Segunda pasada de las 125 suites afectadas (-w 2, PostgreSQL reiniciado): 125/125 suites, 1175/1175 pruebas.
+Resultado combinado: 429/429 suites en verde en local.
+
+## CI de main (GitHub Actions run 48917130042, commit 48d9edbd)
+Pasos fallidos: «npx nx run-many -t lint test build typecheck» (tarea api:test) y «npm run check:schema-drift».
+El bloque de api:test muestra 4 suites PASS y termina sin resumen de Jest ni prueba fallida.
