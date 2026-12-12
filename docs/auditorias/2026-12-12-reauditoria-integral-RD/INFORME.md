@@ -37,6 +37,7 @@
 20. [Calificación global, clasificación y dictamen final](#20-calificación-global-clasificación-y-dictamen-final)
 21. [Fuentes](#21-fuentes)
 22. [Inventario de lo revisado y lo pendiente](#22-inventario-de-lo-revisado-y-lo-pendiente)
+23. [Remediación posterior (rama `claude/happy-cerf-tosa3h`)](#23-remediación-posterior-rama-claudehappy-cerf-tosa3h)
 
 ---
 
@@ -787,3 +788,78 @@ Las fuentes de la auditoría del 10-dic y de `VIGENCIA.md` siguen siendo válida
 - `evidencias/resultado-validacion.txt`: 23/23 *validates* (commit `48d9edbd`).
 - `evidencias/xml/`: los 23 documentos.
 - `evidencias/verificaciones.txt`: resultado de las 19 verificaciones con base real, salida de la deriva de esquema, resumen de Jest, `npm audit` y el microbenchmark de H-03.
+
+---
+
+## 23. Remediación posterior (rama `claude/happy-cerf-tosa3h`)
+
+> Las secciones 1 a 22 califican el commit auditado, `48d9edbd`, y **no se reescriben**. Esta sección registra qué se corrigió después, en qué commit y con qué prueba. La puntuación de la §20 solo puede cambiarla una nueva auditoría independiente sobre el commit resultante. Una autoevaluación del equipo que corrige no la sustituye.
+
+### 23.1 Estado por hallazgo
+
+| ID | Estado | Qué se hizo | Commit | Prueba |
+|---|---|---|---|---|
+| H-01 | **Corregido** | La entidad `PosOfflineNumber` declara ambas FK de la migración (`IssuedAtBranch`; `PosSale` con `RESTRICT`). En el CI, la suite de la API corre en su propio paso, con memoria y *workers* acotados, para que un proceso agotado no se pierda en la salida de Nx. | `85e1cd18`, `4b714538` | `check:schema-drift` en verde; 432 suites, 5589 pruebas |
+| H-02 | **Corregido** | El receptor verifica quién firma, mediante `signer-identity.ts`: el certificado debe encadenar a las CA de `SIGNING_TRUSTED_CA_BUNDLE_DO` en la `FechaHoraFirma`, y su titular debe ser el RNC emisor, o una persona física que lo represente cuando el certificado lo declara. Si no, un e-CF se rechaza con motivo 2 y un ACECF se rechaza como firmado por un tercero. | `49033d8d` | `dgii-receptor` (integración): impostor, representante, almacén de confianza, ACECF |
+| H-03 | **Corregido** | Hay tres capas de defensa. (1) El certificado se carga perezosamente, después de validar lo barato. (2) Una caché LRU del certificado descifrado (512 entradas; TTL `SIGNING_CERT_CACHE_TTL_SECONDS`) y una derivación scrypt memoizada. (3) Un límite global por minuto (`RECEPTOR_GLOBAL_LIMIT_PER_MINUTE`, 600), que responde 429, sumado a los límites por IP. | `49033d8d` | `certificate-vault.cache.spec.ts`; specs del receptor |
+| H-04 | **Corregido** | Antes de proponer una compra a partir de un e-CF recibido, se hace la consulta de estado e-CF a la DGII (`/consultaestado/api/consultas/estado`). La respuesta se guarda en `authority_status`, `authority_checked_at` y `authority_response`. Lo rechazado, lo inexistente y lo aceptado con otro monto se bloquea. Compras pregunta mediante el contrato `ReceivedDocumentVerifierRegistry`, sin depender de facturación electrónica. | `d5056e2b`, `4b714538` | `received-document-verification.integration.spec.ts`; `received-bills.integration.spec.ts` |
+| H-05 | **Corregido** | La caja no imprime un comprobante de la serie B sin una contingencia declarada. El servidor informa hasta cuándo la cubre (`contingencyCoveredUntil`). Si no hay contingencia, el cajero debe registrar la referencia declarada en la OFV antes de tomar el número, y la venta en cola conserva esa constancia. | `0d504dbb` | `till.store.spec.ts`; `pos-offline-numbers` (integración) |
+| H-06 | **Corregido; ver §23.2** | El 5 % de ISR del Estado se aplica a personas físicas y jurídicas inscritas, con dispensa al proveedor que emite e-CF desde el 16-may-2023. Para personas físicas no inscritas: 10 % hasta el 30-jun-2026 y 15 % desde el 1-jul-2026. El Estado deja de ser pagador en los regímenes del 10/15 % por servicios de persona física. Al emitir, se comprueba que la retención calculada corresponde al tipo de emisión (electrónica o no). | `0407d7c6` | `markets/withholding.spec.ts` |
+| H-06b | **Corregido (nuevo)** | Según la Guía Técnica de Retenciones del Estado, §4, el Estado retiene el **100 % del ITBIS** en servicios de persona física. `DO-ITBIS-100-PF` incluye `GOVERNMENT` como pagador; el 30 % queda para bienes. | `d5056e2b` | `markets/withholding.spec.ts` |
+| H-07 | **Corregido en código; operación pendiente** | Se fija la política de conservación por país (`fiscal_retention_policies`; DO: 10 años). Un *trigger* impide borrar, dentro del plazo, facturas numeradas, ventas POS, devoluciones, envíos y eventos fiscales, documentos recibidos, contingencias y compras con NCF. Se añaden `tools/db/backup.sh` y `tools/db/restore-test.sh`, ejecutados en el CI tras las migraciones. El procedimiento está en `docs/operacion/conservacion-fiscal.md`. | `a8dee2cf` | `fiscal-record-retention.integration.spec.ts`; restauración probada (251 migraciones, 9 guardas, 194 tablas con RLS) |
+| H-08 | **Corregido** | La cobertura declarada del mercado DO lista el IR-2 como borrador implementado. Las casillas del IR-17 quedan confirmadas por la guía. | `a8dee2cf` | `verify:markets` |
+| H-09 | **Mitigado; riesgo residual aceptado** | Con la carga perezosa del certificado (H-03), un RNC cliente y uno ajeno ya no difieren en el coste de descifrado. El código de respuesta sigue revelando si el RNC es cliente, porque la DGII necesita encontrar el receptor. Los límites global y por IP acotan una enumeración masiva. | `49033d8d` | — |
+| H-10 | **Corregido** | `reproducir.sh` recorre solo los e-CF numerados (`[0-9][0-9]*.xml`); se ejecutó y valida. | `a8dee2cf` | Ejecución local 2026-12-12 |
+
+### 23.2 Retención del 5 % del Estado a personas físicas
+
+Fuentes, archivadas con su SHA-256 en `docs/fiscal/do-republica-dominicana/`:
+
+- Ley 30-26, art. 17, lit. e, que modifica el art. 309 del Código Tributario.
+- Consultas DGII 14-2024 y 23-2025 (índice CON-04 y CON-05).
+- Guía Técnica de Retenciones del Estado 2026 (índice GUI-RET-01), aportada por el usuario.
+
+Conclusión:
+
+- **Inscritos (personas físicas y jurídicas):** 5 % de ISR sobre los pagos del Estado.
+- **Proveedor que emite e-CF:** no se le retiene desde el 16-may-2023.
+- **Persona física no inscrita:** se aplica la tasa de los pagos a personas físicas no inscritas (10 %, y 15 % desde julio de 2026), no el 5 %.
+- **ITBIS del Estado:** 100 % en servicios de persona física.
+
+Un hallazgo secundario es que la fórmula en prosa de la guía para la casilla 25 del IR-17 omite las casillas 21 y 23. El formulario oficial dice «1+…+24», y el código sigue el formulario.
+
+### 23.3 Operación añadida
+
+- **Imágenes Docker:**
+  - API: no root, Chromium incluido, `HEALTHCHECK`.
+  - Migraciones.
+  - Web: nginx sin privilegios, ERP y POS, cabeceras de seguridad.
+- **CI y publicación:** el CI construye las tres imágenes. `release.yml` las publica en GHCR con procedencia SLSA, SBOM y firma de cosign.
+- **Métricas:** `/api/v1/metrics` está protegido por `METRICS_TOKEN`. Hay métricas de la cola fiscal y de la antigüedad del envío más viejo frente al plazo de 72 h. Las alertas están en `deploy/monitoring/fiscal-alerts.yml`, y el procedimiento en `docs/operacion/despliegue-y-monitoreo.md`.
+
+### 23.4 Verificación al cierre (2026-12-12)
+
+| Comprobación | Resultado |
+|---|---|
+| Jest del backend completo | 432/432 suites, 5589/5589 pruebas |
+| POS (pruebas, lint, typecheck) | Verde |
+| `tsc` | Limpio |
+| `check:schema-drift` | Verde |
+| `verify:*` | Verde, salvo `verify:security`: 4 pruebas del instalador de escritorio que necesitan `apps/desktop/node_modules`, no instalado en el entorno de verificación. No hay relación con los cambios. |
+| `build-catalogues --check` | Verde |
+| `sha256sum -c` de la documentación fiscal DO | 229 OK |
+
+Las imágenes Docker no se construyeron localmente porque el entorno no tiene *daemon*. Se construyen en el job `images` del CI.
+
+### 23.5 Lo que el código no puede cerrar
+
+1. **Certificación DGII** como emisor electrónico: set de pruebas, simulación y declaración jurada en la OFV, y, si aplica, como proveedor de servicios.
+2. **Infraestructura real:**
+   - PostgreSQL gestionado con PITR y réplicas.
+   - Copias en almacenamiento WORM durante 10 años.
+   - KMS para las claves de los certificados.
+   - TLS y WAF delante de `/fe/*`.
+3. **Pentest y DAST** sobre un despliegue real, y pruebas de carga con objetivos acordados.
+4. **Revisión de un contador o asesor fiscal dominicano** de los regímenes de retención, en especial de los casos límite del Estado y de la vigencia de la Ley 30-26.
+5. **Nueva auditoría independiente** que recalifique la §20 sobre el commit resultante.
+
