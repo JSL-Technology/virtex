@@ -13,13 +13,16 @@ import { DgiiConfigService } from './dgii-config.service';
 import { DgiiDocumentEventsService } from './dgii-document-events.service';
 import { DgiiTransportService } from './dgii-transport.service';
 import { EcfSignerService } from './ecf-signer.service';
-import { EcfValidatorService } from './ecf-validator.service';
+import { EcfValidationError, EcfValidatorService } from './ecf-validator.service';
 import {
   EcfBuildContext,
+  EcfBuildError,
   EcfFormaPago,
   EcfItemInput,
   EcfXmlBuilderService,
 } from './ecf-xml-builder.service';
+import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
+import { ecfSchemaName, isEcfType } from './dgii-xsd';
 import {
   incomeTypeCode,
   municipalityCode,
@@ -88,23 +91,43 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
      * Dominican service of its own.
      */
     readonly documentEvents: DgiiDocumentEventsService,
+    private readonly schema: DgiiSchemaValidatorService,
   ) {}
 
   /**
-   * The comprobante in the DGII's schema, checked against its rules before a signature is spent on
-   * a document reception would refuse.
+   * The comprobante in the DGII's schema, checked against its rules AND against the XSD itself
+   * before a signature is spent on a document reception would refuse.
    */
   async build(context: FiscalRegimeContext): Promise<SealedFiscalDocument> {
     const organization = await this.organizationOf(context);
     const ctx = await this.buildContext(context, organization);
-    const montoTotal = this.builder.montoTotal(ctx);
-    // The ITBIS rates are the ones in force on the document's own date (SP-03).
-    const [day, month, year] = ctx.fechaEmision.split('-');
-    const rates = (await statutoryTaxRatesOn(context.manager, 'DO', `${year}-${month}-${day}`)) ?? [];
-    this.validator.assertValid(ctx, montoTotal, rates);
+    if (!isEcfType(ctx.tipoECF)) {
+      throw new EcfValidationError([
+        { field: 'TipoeCF', messageKey: 'einvoicing.do.document_type_has_no_dgii_schema', params: { type: ctx.tipoECF } },
+      ]);
+    }
+
+    let payload: string;
+    try {
+      const montoTotal = this.builder.montoTotal(ctx);
+      // The ITBIS rates are the ones in force on the document's own date (SP-03).
+      const [day, month, year] = ctx.fechaEmision.split('-');
+      const rates = (await statutoryTaxRatesOn(context.manager, 'DO', `${year}-${month}-${day}`)) ?? [];
+      this.validator.assertValid(ctx, montoTotal, rates);
+      payload = this.builder.build(ctx);
+    } catch (error) {
+      // A document the builder cannot express is refused the same way as a rule failure: as a named
+      // issue the tenant can read and correct.
+      if (error instanceof EcfBuildError) {
+        throw new EcfValidationError([{ field: error.field, messageKey: error.messageKey, params: error.params }]);
+      }
+      throw error;
+    }
+    // The schema is the authority on what reception accepts (audit 2026-12-10, C-01).
+    await this.schema.assertValidUnsigned(payload, ecfSchemaName(ctx.tipoECF), 'ECF');
 
     return {
-      payload: this.builder.build(ctx),
+      payload,
       contentType: 'application/xml',
       // Derived from the signature, so it is only knowable once the document is sealed.
       documentKey: null,
@@ -150,6 +173,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       payload,
       documentKey: securityCode,
       verificationUrl: await this.timbreUrl(context.organizationId, payload, securityCode),
+      signedAt: tagOf(payload, 'FechaHoraFirma'),
     };
   }
 
@@ -174,17 +198,21 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       return this.contingency(error, eNcf);
     }
 
-    const adopted = await this.adoptExistingTrackId(context, token, organization.taxId ?? '', eNcf);
+    const rncEmisor = (organization.taxId ?? '').replace(/\D/g, '');
+    // A consumo under RD$250,000 is declared through its summary, which has no room for a reference;
+    // the e-CF that replaces a paper B02 must cite it, so it goes to reception whole.
+    if (
+      !context.replaces &&
+      EcfXmlBuilderService.isConsumoSummary(this.typeOf(context.invoice), Number(tagOf(document.payload, 'MontoTotal')))
+    ) {
+      return this.transmitConsumoSummary(document, context, organization, certificate, token, rncEmisor, eNcf);
+    }
+
+    const adopted = await this.adoptExistingTrackId(context, token, rncEmisor, eNcf);
     if (adopted) return adopted;
 
     try {
-      const result = await this.transport.sendEcf(
-        context.organizationId,
-        token,
-        document.payload,
-        eNcf,
-        this.typeOf(context.invoice),
-      );
+      const result = await this.transport.sendEcf(context.organizationId, token, document.payload, rncEmisor, eNcf);
       return {
         status: dgiiVerdict(result.estado),
         trackingId: result.trackId ?? null,
@@ -196,10 +224,81 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     }
   }
 
+  /**
+   * An E32 below RD$250,000: its summary (RFCE) goes to the consumo service, which answers with the
+   * verdict at once (audit 2026-12-10, C-03). The full E32 stays as the sealed document — it is the
+   * one the taxpayer keeps and prints — and the summary carries its código de seguridad.
+   *
+   * The summary is built from the same context the E32 was, and refused if the two disagree on the
+   * total: what the DGII is told must be what the customer was given.
+   */
+  private async transmitConsumoSummary(
+    document: SealedFiscalDocument,
+    context: FiscalRegimeContext,
+    organization: Organization,
+    certificate: LoadedCertificate,
+    token: string,
+    rncEmisor: string,
+    eNcf: string,
+  ): Promise<FiscalTransmissionResult> {
+    const securityCode = document.documentKey ?? this.signer.securityCode(document.payload);
+    if (context.attempt > 1) {
+      const known = await this.consumoSummaryVerdict(context, token, rncEmisor, eNcf, securityCode).catch(() => null);
+      if (known && known.status !== 'PENDING') return known;
+    }
+
+    let rfce: string;
+    try {
+      rfce = this.builder.buildRfce(await this.buildContext(context, organization), securityCode);
+    } catch (error) {
+      if (error instanceof EcfBuildError) {
+        throw new EcfValidationError([{ field: error.field, messageKey: error.messageKey, params: error.params }]);
+      }
+      throw error;
+    }
+    if (tagOf(rfce, 'MontoTotal') !== tagOf(document.payload, 'MontoTotal')) {
+      throw new EcfValidationError([
+        { field: 'MontoTotal', messageKey: 'einvoicing.do.summary_disagrees_with_document', params: { eNcf } },
+      ]);
+    }
+    await this.schema.assertValidUnsigned(rfce, 'RFCE 32 v.1.0.xsd', 'RFCE');
+    const signed = this.signer.sign(rfce, certificate, 'RFCE');
+
+    try {
+      const result = await this.transport.sendConsumoSummary(context.organizationId, token, signed, rncEmisor, eNcf);
+      return { status: dgiiVerdict(result.estado), trackingId: null, messages: result.mensajes ?? [], raw: result.raw };
+    } catch (error) {
+      return this.contingency(error, eNcf);
+    }
+  }
+
+  private async consumoSummaryVerdict(
+    context: FiscalRegimeContext,
+    token: string,
+    rncEmisor: string,
+    eNcf: string,
+    securityCode: string,
+  ): Promise<FiscalTransmissionResult> {
+    const status = await this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode);
+    return { status: dgiiVerdict(status.estado), trackingId: null, messages: status.mensajes ?? [], raw: status.raw };
+  }
+
   /** Ask the DGII for the verdict of a comprobante it received. */
   async checkStatus(trackingId: string, context: FiscalRegimeContext): Promise<FiscalTransmissionResult> {
     const certificate = await this.loadCertificate(context);
     const token = await this.auth.getToken(context.organizationId, certificate);
+    // A summary has no trackId: the outbox hands over the código de seguridad, and the question goes
+    // to `consultarfce` instead of `consultaresultado`.
+    if (await this.isConsumoSummary(context)) {
+      const organization = await this.organizationOf(context);
+      return this.consumoSummaryVerdict(
+        context,
+        token,
+        (organization.taxId ?? '').replace(/\D/g, ''),
+        context.invoice.fiscalNumber as string,
+        trackingId,
+      );
+    }
     const status = await this.transport.queryStatus(context.organizationId, token, trackingId);
     return {
       status: dgiiVerdict(status.estado),
@@ -208,6 +307,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       raw: status.raw,
     };
   }
+
+  /** Whether this invoice is declared through the consumo summary service, by the builder's own total. */
+  private async isConsumoSummary(context: FiscalRegimeContext): Promise<boolean> {
+    if (context.replaces || this.typeOf(context.invoice) !== '32') return false;
+    const ctx = await this.buildContext(context, await this.organizationOf(context));
+    return EcfXmlBuilderService.isConsumoSummary('32', this.builder.montoTotal(ctx));
+  }
+
 
   /**
    * The DGII's channel is the taxpayer's certificate: the endpoints are published by the authority
@@ -294,15 +401,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    * timbre lookup expects the percent-encoded form in `FechaFirma`.
    */
   private async timbreUrl(organizationId: string, signedXml: string, securityCode: string): Promise<string> {
-    const field = (name: string): string | null => {
-      const match = new RegExp(`<${name}>([^<]*)</${name}>`).exec(signedXml);
-      return match ? match[1] : null;
-    };
-    const type = field('TipoeCF') ?? '';
+    const field = (name: string): string | null => tagOf(signedXml, name);
     const endpoints = await this.dgiiConfig.endpointsFor(organizationId);
-    const base = type === '32' ? endpoints.timbreConsumo : endpoints.timbre;
-
     const params: Array<[string, string]> = [['RncEmisor', field('RNCEmisor') ?? '']];
+
+    // An E32 below RD$250,000 is looked up on the consumo host, by four parameters only
+    // (*Informe Técnico e-CF* §18.2.3). Every other document, an E32 at or above it included,
+    // by the seven of ConsultaTimbre.
+    if (EcfXmlBuilderService.isConsumoSummary(field('TipoeCF') ?? '', Number(field('MontoTotal')))) {
+      params.push(['ENCF', field('eNCF') ?? ''], ['MontoTotal', field('MontoTotal') ?? ''], ['CodigoSeguridad', securityCode]);
+      return `${endpoints.timbreConsumo}?${this.query(params)}`;
+    }
+
     const buyer = field('RNCComprador');
     if (buyer) params.push(['RncComprador', buyer]);
     params.push(['ENCF', field('eNCF') ?? '']);
@@ -310,12 +420,13 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     params.push(['MontoTotal', field('MontoTotal') ?? '']);
     params.push(['FechaFirma', field('FechaHoraFirma') ?? '']);
     params.push(['CodigoSeguridad', securityCode]);
-
-    const query = params
-      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
-      .join('&');
-    return `${base}?${query}`;
+    return `${endpoints.timbre}?${this.query(params)}`;
   }
+
+  private query(params: Array<[string, string]>): string {
+    return params.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
+  }
+
 
   /** The invoice as the DGII's schema describes it. */
   private async buildContext(context: FiscalRegimeContext, org: Organization): Promise<EcfBuildContext> {
@@ -323,7 +434,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     const items: EcfItemInput[] = (invoice.lineItems ?? [])
       .slice()
       .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((line) => ({
+      .map((line, index) => ({
         nombre: line.description,
         // The catalogue now classifies goods against services; every line used to be a good.
         indicadorBienoServicio: line.isService ? '2' : '1',
@@ -340,7 +451,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         descuentoMonto: (Number(line.discountAmount) || 0) + (Number(line.documentDiscountAmount) || 0),
         itbisTasa: Number(line.taxRate) || 0,
         exento: line.taxTreatment === TaxTreatment.EXEMPT,
-        montoImpuestoSelectivo: Number(line.exciseAmount) || 0,
+        impuestosAdicionales: exciseOf(line.exciseAmount, index + 1),
       }));
 
     const tipoECF = this.typeOf(invoice);
@@ -354,7 +465,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       fechaVencimientoSecuencia: invoice.fiscalNumberExpiresAt ? toDgiiDate(invoice.fiscalNumberExpiresAt) : undefined,
       tipoIngresos: incomeTypeCode(org.fiscalProfile?.['tipoIngreso']),
       tipoPago: isCredit ? '2' : '1',
-      formasPago: isCredit ? undefined : formasPago(invoice),
+      // A till sale paid partly in cash and partly by card declares each form with its own amount.
+      formasPago: isCredit
+        ? undefined
+        : context.settlement?.length
+          ? context.settlement.map((part) => ({ forma: paymentFormCode(part.method), monto: part.amount }))
+          : formasPago(invoice),
       fechaLimitePago: isCredit ? toDgiiDate(invoice.dueDate) : undefined,
       fechaEmision: toDgiiDate(invoice.issueDate),
       // `FechaHoraFirma` in the ISSUER's time zone rather than the server's: Santo Domingo is four
@@ -380,9 +496,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         direccion: invoice.customerAddress || undefined,
       },
       items,
-      // Zero on purpose: the document discount is already inside each item's `descuentoMonto`
-      // above, and declaring it here as well would subtract it from the total a second time.
-      descuentoGlobal: 0,
+      // No `descuentosGlobales`: the document discount is already inside each item's
+      // `descuentoMonto` above, and declaring it again would subtract it from the base twice.
       montoPropinaLegal: Number(invoice.serviceCharge) || 0,
       itbisRetenido: Number(invoice.taxWithheld) || 0,
       isrRetenido: Number(invoice.incomeTaxWithheld) || 0,
@@ -390,20 +505,35 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
     // A comprobante issued in a currency other than the peso must declare it, or its amounts read
     // as pesos. `exchangeRate` is base-per-transaction-unit; when the base IS the peso that is
-    // exactly the DGII's TipoCambio.
+    // exactly the DGII's TipoCambio. The lines stay in the invoice's currency and the builder states
+    // the totals in pesos, with the foreign amounts beside them.
     if (invoice.currencyCode !== 'DOP' && baseCurrency === 'DOP') {
       ctx.otraMoneda = {
         tipoMoneda: invoice.currencyCode,
         tipoCambio: Number(invoice.exchangeRate) || 1,
-        montoGravadoTotal: Number(invoice.taxedTotal) || 0,
-        montoExento: Number(invoice.exemptTotal) || 0,
-        totalItbis: Number(invoice.tax) || 0,
-        montoTotal: Number(invoice.total) || 0,
       };
     }
 
-    // Nota de crédito/débito electrónica: reference the modified comprobante.
-    if (invoice.type !== InvoiceType.INVOICE && invoice.originalInvoiceId) {
+    // A replacement cites the paper NCF it replaces, and nothing else: InformacionReferencia holds
+    // one reference, and for a replacement it is that one, with CodigoModificacion 4 (Informe
+    // Técnico e-CF, §19.2.3; Formato e-CF, InformacionReferencia). A note being replaced cites the
+    // paper note, which already cites what it modified.
+    if (context.replaces) {
+      ctx.modifica = {
+        eNCFModificado: context.replaces.fiscalNumber,
+        fechaEmisionModificado: toDgiiDate(context.replaces.issuedOn),
+        codigoModificacion: context.replaces.referenceCode,
+      };
+    } else if (context.modifies) {
+      // A till return's credit note cites the till sale it credits (an E32, or a B02 of before).
+      ctx.modifica = {
+        eNCFModificado: context.modifies.fiscalNumber,
+        fechaEmisionModificado: toDgiiDate(context.modifies.issuedOn),
+        codigoModificacion: context.modifies.referenceCode,
+        razonModificacion: context.modifies.reason,
+      };
+    } else if (invoice.type !== InvoiceType.INVOICE && invoice.originalInvoiceId) {
+      // Nota de crédito/débito electrónica: reference the modified comprobante.
       ctx.modifica = await this.reference(manager, invoice, org.country);
     }
 
@@ -440,6 +570,19 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
   }
 }
 
+/**
+ * ISC on a line, as the schema needs it: by its Table I code. The product records the excise
+ * amount but not which of the 39 codes it is, and an ISC without its code has no valid place in
+ * any e-CF (the old builder wrote it into an item element no schema has, so every such document was
+ * rejected). It is refused here with a reason instead of being transmitted wrong.
+ */
+function exciseOf(amount: unknown, line: number): EcfItemInput['impuestosAdicionales'] {
+  if (!(Number(amount) > 0)) return undefined;
+  throw new EcfValidationError([
+    { field: 'TablaImpuestoAdicional', messageKey: 'einvoicing.do.excise_line_has_no_dgii_tax_code', params: { line } },
+  ]);
+}
+
 /** How the document was settled, as the DGII's `TablaFormasPago` expects it. */
 function formasPago(invoice: Invoice): EcfFormaPago[] {
   return [{ forma: paymentFormCode(invoice.paymentMethod), monto: Number(invoice.total) || 0 }];
@@ -456,4 +599,9 @@ function toDgiiDate(isoDate: string): string {
   const [y, m, d] = datePart.split('-');
   if (!y || !m || !d) return datePart;
   return `${d}-${m}-${y}`;
+}
+
+/** The text of the first `<name>` element of a document, or null. */
+function tagOf(xml: string, name: string): string | null {
+  return new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1] ?? null;
 }

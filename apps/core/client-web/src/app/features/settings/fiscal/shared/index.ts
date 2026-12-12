@@ -1,3 +1,4 @@
 export { EmissionModeCardComponent } from './emission-mode-card.component';
 export { SigningCertificateCardComponent } from './signing-certificate-card.component';
 export { FiscalRangesCardComponent, type FiscalRangeSecretKind } from './fiscal-ranges-card.component';
+export { ReceptorServicesCardComponent } from './receptor-services-card.component';

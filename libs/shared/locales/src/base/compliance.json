@@ -4,6 +4,31 @@
     "en": "{{count}} account(s) have no SAT grouping code (for example {{example}}). The catalogue cannot be generated without it: assign it in the chart of accounts.",
     "pt": "{{count}} conta(s) não têm código agrupador do SAT (por exemplo {{example}}). O catálogo não pode ser gerado sem ele: atribua-o no plano de contas."
   },
+  "compliance.do.advance_amount_invalid": {
+    "es": "Escribe «{{option}}» como un monto en pesos, sin signo (por ejemplo 1,250,000.00).",
+    "en": "Write «{{option}}» as an amount in pesos, with no sign (for example 1,250,000.00).",
+    "pt": "Escreva «{{option}}» como um valor em pesos, sem sinal (por exemplo 1,250,000.00)."
+  },
+  "compliance.do.advance_size_required": {
+    "es": "Desde el período fiscal 2027 el anticipo depende del tamaño de la empresa: indica tu clasificación MIPYMES para el ejercicio {{year}}.",
+    "en": "From the 2027 fiscal period the advance depends on the company's size: state your MSME classification for the {{year}} fiscal year.",
+    "pt": "A partir do período fiscal 2027 a antecipação depende do porte da empresa: indique sua classificação MPME para o exercício {{year}}."
+  },
+  "compliance.do.report_623_filer_invalid": {
+    "es": "El 623 lleva el RNC o la cédula de tu empresa y «{{taxId}}» no es válido. Corrígelo en los datos de la empresa.",
+    "en": "The 623 carries your company's RNC or cédula and «{{taxId}}» is not valid. Correct it in the company details.",
+    "pt": "O 623 leva o RNC ou a cédula da sua empresa e «{{taxId}}» não é válido. Corrija-o nos dados da empresa."
+  },
+  "compliance.do.report_623_record_incomplete": {
+    "es": "{{count}} retención(es) del Estado no se pueden declarar tal como están: {{documents}}. Columnas del formato: 1 RNC de la entidad (9 dígitos válidos, distinto del tuyo), 5 número de referencia (hasta 19 caracteres), 6 tipo de referencia (solo transferencia o cheque), 7 banco.",
+    "en": "{{count}} State withholding(s) cannot be declared as they stand: {{documents}}. Format columns: 1 the entity's RNC (9 valid digits, not yours), 5 reference number (up to 19 characters), 6 reference type (transfer or cheque only), 7 bank.",
+    "pt": "{{count}} retenção(ões) do Estado não podem ser declaradas como estão: {{documents}}. Colunas do formato: 1 RNC da entidade (9 dígitos válidos, diferente do seu), 5 número de referência (até 19 caracteres), 6 tipo de referência (só transferência ou cheque), 7 banco."
+  },
+  "compliance.do.report_ir17_retention_type_missing": {
+    "es": "{{count}} factura(s) con retención de ISR no indican el tipo de retención (campo 17 del 606): {{documents}}. Indícalo en cada una para clasificarla en el IR-17.",
+    "en": "{{count}} bill(s) with an income tax withholding do not state the withholding type (field 17 of the 606): {{documents}}. Set it on each one to classify it in the IR-17.",
+    "pt": "{{count}} fatura(s) com retenção de ISR não indicam o tipo de retenção (campo 17 do 606): {{documents}}. Indique-o em cada uma para classificá-la no IR-17."
+  },
   "compliance.fiscal_report_kind_not_tracked": {
     "es": "El reporte «{{kind}}» no tiene seguimiento mensual de presentación. Disponibles: 606, 607, 608, 609, catalogo, balanza.",
     "en": "The «{{kind}}» report has no monthly filing tracking. Available: 606, 607, 608, 609, catalogo, balanza.",
@@ -59,10 +84,55 @@
     "en": "{{count}} purchase(s) do not state what was bought, and the 606 declares it on every line: {{bills}}. Classify them on the bill and generate the file again.",
     "pt": "{{count}} compra(s) não dizem o que foi comprado, e o 606 declara isso em cada linha: {{bills}}. Classifique-as na fatura e gere o arquivo novamente."
   },
+  "compliance.report_606_record_incomplete": {
+    "es": "{{count}} compra(s) no cumplen lo que la herramienta de la DGII valida en cada línea del 606 (entre paréntesis, los campos del formato afectados: 1 cédula del proveedor informal en un comprobante de compras, 10 monto facturado mayor que cero, 17 tipo de retención en ISR, 23 forma de pago con código DGII): {{bills}}. Corrígelas en la factura y vuelve a generar el formato.",
+    "en": "{{count}} purchase(s) fail what the DGII's tool checks on every 606 line (in brackets, the fields of the format concerned: 1 the informal supplier's cédula on a purchase voucher, 10 billed amount above zero, 17 ISR withholding type, 23 payment form with a DGII code): {{bills}}. Correct them on the bill and generate the file again.",
+    "pt": "{{count}} compra(s) não cumprem o que a ferramenta da DGII valida em cada linha do 606 (entre parênteses, os campos do formato afetados: 1 cédula do fornecedor informal num comprovante de compras, 10 valor faturado maior que zero, 17 tipo de retenção do ISR, 23 forma de pagamento com código DGII): {{bills}}. Corrija-as na fatura e gere o arquivo novamente."
+  },
   "compliance.report_606_supplier_tax_id_missing": {
     "es": "El 606 no se generó: {{count}} factura(s) de proveedor con NCF no tienen un RNC o cédula válido del proveedor ({{bills}}). Corrige el RNC en la ficha del proveedor y vuelve a generarlo.",
     "en": "The 606 was not generated: {{count}} vendor bill(s) with an NCF have no valid supplier RNC or cédula ({{bills}}). Correct the RNC on the supplier record and generate it again.",
     "pt": "O 606 não foi gerado: {{count}} fatura(s) de fornecedor com NCF não têm RNC ou cédula válido do fornecedor ({{bills}}). Corrija o RNC no cadastro do fornecedor e gere novamente."
+  },
+  "compliance.report_607_record_incomplete": {
+    "es": "{{count}} comprobante(s) no cumplen lo que la herramienta de la DGII valida en cada línea del 607 (entre paréntesis, los campos del formato afectados: 1 identificación del comprador, obligatoria salvo en notas sobre facturas de consumo menores de RD$250,000; 4 comprobante modificado de una nota; 8 monto facturado menor que el ITBIS; 17 forma de pago): {{documents}}. Corrígelos y vuelve a generar el formato.",
+    "en": "{{count}} document(s) fail what the DGII's tool checks on every 607 line (in brackets, the fields of the format concerned: 1 the buyer's identification, required except on notes against consumer invoices under RD$250,000; 4 the document a note modifies; 8 billed amount below the ITBIS; 17 payment form): {{documents}}. Correct them and generate the file again.",
+    "pt": "{{count}} comprovante(s) não cumprem o que a ferramenta da DGII valida em cada linha do 607 (entre parênteses, os campos do formato afetados: 1 identificação do comprador, obrigatória exceto em notas sobre faturas de consumo menores de RD$250,000; 4 comprovante modificado de uma nota; 8 valor faturado menor que o ITBIS; 17 forma de pagamento): {{documents}}. Corrija-os e gere o arquivo novamente."
+  },
+  "compliance.report_608_annulment_type_missing": {
+    "es": "{{count}} comprobante(s) anulado(s) no tienen el tipo de anulación de la DGII (01 a 10) y su motivo no nombra uno: {{documents}}. Elige el tipo en la opción «Tipo de anulación» del 608 y vuelve a generarlo.",
+    "en": "{{count}} annulled document(s) have no DGII annulment type (01 to 10) and their reason names none: {{documents}}. Choose the type in the 608's «Annulment type» option and generate it again.",
+    "pt": "{{count}} comprovante(s) anulado(s) não têm o tipo de anulação da DGII (01 a 10) e o motivo não indica nenhum: {{documents}}. Escolha o tipo na opção «Tipo de anulação» do 608 e gere-o novamente."
+  },
+  "compliance.report_609_payment_incomplete": {
+    "es": "{{count}} pago(s) al exterior no tienen los datos que el 609 exige en cada línea (entre paréntesis, los campos del formato que faltan: 1 nombre, 2 tipo de beneficiario, 3 identificación tributaria, 4 país, 6 detalle del servicio, 7 parte relacionada, 8 número de documento, 10 monto): {{bills}}. Complétalos en el proveedor o en la factura y vuelve a generar el formato.",
+    "en": "{{count}} payment(s) abroad lack data the 609 requires on every line (in brackets, the missing fields of the format: 1 name, 2 kind of payee, 3 tax identification, 4 country, 6 service detail, 7 related party, 8 document number, 10 amount): {{bills}}. Complete them on the supplier or the bill and generate the file again.",
+    "pt": "{{count}} pagamento(s) ao exterior não têm os dados que o 609 exige em cada linha (entre parênteses, os campos do formato que faltam: 1 nome, 2 tipo de beneficiário, 3 identificação tributária, 4 país, 6 detalhe do serviço, 7 parte relacionada, 8 número do documento, 10 valor): {{bills}}. Complete-os no fornecedor ou na fatura e gere o arquivo novamente."
+  },
+  "compliance.report_623_nothing_withheld": {
+    "es": "Ninguna entidad del Estado te retuvo ISR en este año fiscal: no hay 623 que enviar. Si te retuvieron, revisa que el cliente esté registrado como «Gobierno» y que el cobro lleve la retención.",
+    "en": "No State entity withheld income tax from you in this fiscal year: there is no 623 to file. If one did, check that the customer is recorded as «Government» and that the receipt carries the withholding.",
+    "pt": "Nenhuma entidade do Estado reteve ISR de você neste ano fiscal: não há 623 a enviar. Se reteve, verifique se o cliente está registrado como «Governo» e se o recebimento leva a retenção."
+  },
+  "compliance.report_it1_document_type_unknown": {
+    "es": "{{count}} comprobante(s) del período son de un tipo que el Anexo A del IT-1 no declara como venta: {{documents}}. Revisa su tipo de comprobante antes de preparar el IT-1.",
+    "en": "{{count}} document(s) of the period are of a type the IT-1's Annex A does not declare as a sale: {{documents}}. Check their document type before preparing the IT-1.",
+    "pt": "{{count}} comprovante(s) do período são de um tipo que o Anexo A do IT-1 não declara como venda: {{documents}}. Verifique o tipo de comprovante antes de preparar o IT-1."
+  },
+  "compliance.report_it1_lines_missing": {
+    "es": "{{count}} comprobante(s) del período no conservan sus líneas, y el IT-1 reparte las ventas por tasa y por tratamiento a partir de ellas: {{documents}}. No se infiere ese reparto de los totales.",
+    "en": "{{count}} document(s) of the period do not keep their lines, and the IT-1 splits sales by rate and treatment from them: {{documents}}. That split is not inferred from the totals.",
+    "pt": "{{count}} comprovante(s) do período não conservam suas linhas, e o IT-1 reparte as vendas por alíquota e tratamento a partir delas: {{documents}}. Essa repartição não é inferida dos totais."
+  },
+  "compliance.report_it1_rate_unknown": {
+    "es": "{{count}} comprobante(s) tienen líneas gravadas a una tasa que el IT-1 no tiene (18 %, 16 %, 9 % u 8 %): {{documents}}. Corrige la tasa antes de preparar el IT-1.",
+    "en": "{{count}} document(s) have taxed lines at a rate the IT-1 does not have (18 %, 16 %, 9 % or 8 %): {{documents}}. Correct the rate before preparing the IT-1.",
+    "pt": "{{count}} comprovante(s) têm linhas tributadas a uma alíquota que o IT-1 não tem (18 %, 16 %, 9 % ou 8 %): {{documents}}. Corrija a alíquota antes de preparar o IT-1."
+  },
+  "compliance.return_closing_month_invalid": {
+    "es": "La declaración «{{code}}» es anual y se pide por el mes de cierre del año fiscal: {{months}}.",
+    "en": "The «{{code}}» return is annual and is requested by the month the fiscal year closes: {{months}}.",
+    "pt": "A declaração «{{code}}» é anual e é pedida pelo mês de encerramento do ano fiscal: {{months}}."
   },
   "compliance.return_needs_permission": {
     "es": "La declaración «{{code}}» lleva datos que tu usuario no tiene permiso de ver ({{permission}}).",

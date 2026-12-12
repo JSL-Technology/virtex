@@ -1,0 +1,130 @@
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException } from '@nestjs/common';
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
+import type { FastifyReply } from 'fastify';
+import { isLocalizedError, UnauthorizedError } from '../../../i18n/localized.exception';
+import { registerMultipart } from '../../../common/uploads/multipart-plugin';
+import { UploadInterceptor } from '../../../common/uploads/upload.interceptor';
+import { UploadsModule } from '../../../common/uploads/uploads.module';
+import { caseInsensitiveRoutePaths } from '../../../shared/http/case-insensitive-paths';
+import { DgiiReceptorController } from './dgii-receptor.controller';
+import { DgiiReceptorService } from './dgii-receptor.service';
+
+@Catch(HttpException)
+class KeyFilter implements ExceptionFilter {
+  catch(error: HttpException, host: ArgumentsHost): void {
+    host
+      .switchToHttp()
+      .getResponse<FastifyReply>()
+      .status(error.getStatus())
+      .send({ key: isLocalizedError(error) ? error.messageKey : error.message });
+  }
+}
+
+const SEED = '<?xml version="1.0" encoding="utf-8"?><SemillaModel><valor>abc</valor><fecha>2026-12-10T00:00:00.000Z</fecha></SemillaModel>';
+const TOKEN = { token: 'h.p.s', expedido: '2026-12-10T12:00:00Z', expira: '2026-12-10T13:00:00Z' };
+
+/**
+ * The receptor's routes over a real Fastify server, as `main.ts` builds it: paths matched without
+ * regard to case, the token answered in JSON or XML as the caller asks, and a refused token
+ * answered with the RFC 6750 challenge.
+ */
+describe('DGII receptor over HTTP', () => {
+  let app: NestFastifyApplication;
+  const receptor = {
+    authenticationSeed: jest.fn(async () => SEED),
+    authenticate: jest.fn(async () => TOKEN),
+    receiveEcf: jest.fn(async (_rnc: string, _xml: string, authorization?: string) => {
+      if (authorization === undefined) throw new UnauthorizedError('einvoicing.do.receptor_token_required');
+      if (authorization !== 'Bearer h.p.s') throw new UnauthorizedError('einvoicing.do.receptor_token_invalid');
+      return '<ARECF/>';
+    }),
+  };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [UploadsModule, ThrottlerModule.forRoot([{ ttl: 60_000, limit: 1_000 }])],
+      controllers: [DgiiReceptorController],
+      providers: [
+        { provide: DgiiReceptorService, useValue: receptor },
+        { provide: APP_INTERCEPTOR, useClass: UploadInterceptor },
+        { provide: APP_FILTER, useClass: KeyFilter },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication<NestFastifyApplication>(
+      new FastifyAdapter({ rewriteUrl: (req: { url?: string }) => caseInsensitiveRoutePaths(req.url ?? '/') }),
+    );
+    await registerMultipart(app);
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  const xmlForm = (xml: string) => {
+    const boundary = '----virtexReceptor';
+    const payload =
+      `--${boundary}\r\nContent-Disposition: form-data; name="xml"; filename="semilla.xml"\r\nContent-Type: text/xml\r\n\r\n` +
+      `${xml}\r\n--${boundary}--\r\n`;
+    return { payload, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` } };
+  };
+  const inject = (options: Record<string, unknown>) =>
+    app.getHttpAdapter().getInstance().inject(options as never);
+
+  it('serves the seed however the path is capitalised, uncached', async () => {
+    const response = await inject({ method: 'GET', url: '/einvoicing/do/receptor/101010632/FE/Autenticacion/API/Semilla' });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toContain('application/xml');
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toBe(SEED);
+  });
+
+  it('answers the token in JSON by default and in XML when asked', async () => {
+    const json = await inject({ method: 'POST', url: '/einvoicing/do/receptor/101010632/fe/autenticacion/api/validacioncertificado', ...xmlForm('<SemillaModel/>') });
+    expect(json.statusCode).toBe(200);
+    expect(JSON.parse(json.body)).toEqual(TOKEN);
+    expect(json.headers['cache-control']).toBe('no-store');
+
+    const form = xmlForm('<SemillaModel/>');
+    const xml = await inject({
+      method: 'POST',
+      url: '/einvoicing/do/receptor/101010632/fe/autenticacion/api/validacioncertificado',
+      payload: form.payload,
+      headers: { ...form.headers, accept: 'application/xml' },
+    });
+    expect(xml.statusCode).toBe(200);
+    expect(xml.body).toBe(
+      '<?xml version="1.0" encoding="utf-8"?><RespuestaAutenticacion><token>h.p.s</token>' +
+        '<expira>2026-12-10T13:00:00Z</expira><expedido>2026-12-10T12:00:00Z</expedido></RespuestaAutenticacion>',
+    );
+  });
+
+  it('challenges a request without a token, and names an invalid one', async () => {
+    const missing = await inject({ method: 'POST', url: '/einvoicing/do/receptor/101010632/fe/recepcion/api/ecf', ...xmlForm('<ECF/>') });
+    expect(missing.statusCode).toBe(401);
+    expect(missing.headers['www-authenticate']).toBe('Bearer realm="fe"');
+
+    const form = xmlForm('<ECF/>');
+    const invalid = await inject({
+      method: 'POST',
+      url: '/einvoicing/do/receptor/101010632/FE/Recepcion/api/ECF',
+      payload: form.payload,
+      headers: { ...form.headers, authorization: 'Bearer x.y.z' },
+    });
+    expect(invalid.statusCode).toBe(401);
+    expect(invalid.headers['www-authenticate']).toBe('Bearer realm="fe", error="invalid_token"');
+
+    const ok = await inject({
+      method: 'POST',
+      url: '/einvoicing/do/receptor/101010632/fe/recepcion/api/ecf',
+      payload: form.payload,
+      headers: { ...form.headers, authorization: 'Bearer h.p.s' },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body).toBe('<ARECF/>');
+  });
+});

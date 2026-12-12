@@ -100,7 +100,18 @@ export class PosShift {
   @Column({ name: 'voided_count', type: 'int', default: 0 })
   voidedCount: number;
 
-  /** What the drawer should hold at close: opening float plus cash takings. Set when it closes. */
+  /** Returns refunded on this shift (credit notes of till sales), whatever shift the sale was on. */
+  @Column({ name: 'refunds_total', type: 'numeric', precision: 14, scale: 2, transformer: numericTransformerNotNull, default: 0 })
+  refundsTotal: number;
+
+  @Column({ name: 'refunds_count', type: 'int', default: 0 })
+  refundsCount: number;
+
+  /** The part of `refundsTotal` paid out of this drawer in cash. */
+  @Column({ name: 'cash_refunds_total', type: 'numeric', precision: 14, scale: 2, transformer: numericTransformerNotNull, default: 0 })
+  cashRefundsTotal: number;
+
+  /** What the drawer should hold at close: opening float plus cash takings, less cash refunded. Set when it closes. */
   @Column({ type: 'numeric', precision: 14, scale: 2, transformer: numericTransformer, nullable: true })
   expectedBalance: number | null;
 

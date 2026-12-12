@@ -5,12 +5,12 @@ import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
 import { PosPayment, PosSale, PosSaleItem, PosSaleStatus } from './entities/pos-sale.entity';
-import { InventoryService } from '../inventory/inventory.service';
+import { TillStockService } from './till-stock.service';
 import { PosPostingService } from './pos-posting.service';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
 import type { FiscalNumberAssignment } from '../invoices/interfaces/fiscal-adapter.interface';
 import { PriceResolver, pickBreak } from '../price-lists/price-resolver.service';
-import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import {
   SellableCatalogueItem,
   findSellableProduct,
@@ -35,14 +35,17 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../i18n/localized.exception';
+import { FiscalSubmissionService, PrintedFiscalStamp } from '../einvoicing/services/fiscal-submission.service';
+import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
+import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
+import { transmitAndAwaitSeal } from './seal-wait';
+import { PosOfflineNumbersService } from './pos-offline-numbers.service';
+import type { PosOfflineNumber } from './entities/pos-offline-number.entity';
+import { fiscalDate } from '../shared/fiscal-clock';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+// Payment methods that put money in the drawer, and the tender methods a report breaks takings down by.
+import { CASH_METHODS, TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
 
-/** Payment methods that put money in the drawer. A sale that names none is a cash sale. */
-const CASH_METHODS = new Set(['cash', 'efectivo', 'dinheiro']);
-
-/** The tender methods a report breaks takings down by. */
-const TENDER_METHODS = ['cash', 'card', 'transfer', 'other'] as const;
-type TenderMethod = (typeof TENDER_METHODS)[number];
 
 /** What a till needs to know about the company it sells for, before the first sale. */
 /**
@@ -58,13 +61,31 @@ export interface PosCatalogueItem extends SellableCatalogueItem {
 
 export interface PosContext {
   /** Printed on the ticket's header. */
-  organization: { legalName: string | null; taxId: string | null; country: string | null };
+  organization: {
+    legalName: string | null;
+    /** The name the public knows it by, above its legal name (*Informe Técnico e-CF* §18.2.1). */
+    commercialName: string | null;
+    taxId: string | null;
+    /** The issuer's address, which the Dominican representación impresa prints. */
+    address: string | null;
+    country: string | null;
+  };
   /** ISO 4217 — every amount the till shows is in it. */
   currency: string;
   /** The rate a taxed product with no rate of its own is charged at, as a fraction. */
   standardTaxRate: number;
   /** True where the market has no national rate and the tenant must configure one (US, Brazil). */
   taxRequiresConfiguration: boolean;
+  /**
+   * The days after a sale within which a return still refunds the tax; null where the market
+   * always refunds it. The till previews a return with it; the server decides.
+   */
+  creditNoteTaxRefundWindowDays: number | null;
+  /**
+   * Whether the till may take the buyer's tax identifier and issue the market's taxpayer document
+   * (`MarketNumbering.taxpayerTillReceiptType`). The till offers the field only where it is.
+   */
+  buyerTaxIdAccepted: boolean;
 }
 
 /**
@@ -86,7 +107,11 @@ export interface PosShiftReport {
   averageTicket: number;
   voidedCount: number;
   voidedTotal: number;
-  /** Opening float plus cash kept. What the drawer should hold now (open) or held at close. */
+  /** Returns refunded on this shift (credit notes of till sales), and the part paid in cash. */
+  refundsCount: number;
+  refundsTotal: number;
+  cashRefunds: number;
+  /** Opening float plus cash kept, less cash refunded. What the drawer should hold now (open) or held at close. */
   expectedCash: number;
   /** The best sellers on the shift, by amount. */
   topProducts: Array<{ productId: string; productName: string; quantity: number; total: number }>;
@@ -94,6 +119,9 @@ export interface PosShiftReport {
 
 /** The largest difference, in the currency's units, still treated as the same amount. */
 const AMOUNT_TOLERANCE = 0.005;
+
+/** How far a till's clock may run from the server's for a sale it rang offline. */
+const OFFLINE_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 /**
  * The point of sale, with the server as the authority on every amount.
@@ -122,7 +150,7 @@ export class PosService {
   constructor(
     @InjectRepository(PosShift) private readonly shifts: Repository<PosShift>,
     @InjectRepository(PosSale) private readonly sales: Repository<PosSale>,
-    private readonly inventory: InventoryService,
+    private readonly inventory: TillStockService,
     private readonly dataSource: DataSource,
     private readonly postingService: PosPostingService,
     /** The market's numbering: the receipt a till hands consumers, where the market has one. */
@@ -131,6 +159,13 @@ export class PosService {
     private readonly prices: PriceResolver,
     /** What each product shows as its picture on the till. */
     private readonly pictures: ProductPicturesPort,
+    /** The e-CF outbox: an electronic till receipt is owed to the authority (audit 2026-12-10, C-06). */
+    private readonly fiscalSubmissions: FiscalSubmissionService,
+    private readonly signing: SigningReadinessService,
+    /** A pre-printed receipt of an electronic issuer only under a declared contingency (Decreto 587-24, art. 40.2). */
+    private readonly contingencies: FiscalContingencyService,
+    /** The comprobantes each terminal keeps for the sales it rings offline. */
+    private readonly offlineNumbers: PosOfflineNumbersService,
   ) {}
 
   getActiveShift(organizationId: string, terminalId: string): Promise<PosShift | null> {
@@ -189,7 +224,10 @@ export class PosService {
       PosService.assertMayActOnShift(shift, actor);
 
       const counted = roundAmount(dto.closingBalance);
-      const expected = sumAmounts([Number(shift.openingBalance), Number(shift.cashSalesTotal)]);
+      // Cash refunded for returns left the drawer (audit 2026-12-10, #18).
+      const expected = roundAmount(
+        sumAmounts([Number(shift.openingBalance), Number(shift.cashSalesTotal)]) - Number(shift.cashRefundsTotal ?? 0),
+      );
 
       const variance = roundAmount(counted - expected);
       const notes = dto.closingNotes?.trim() || null;
@@ -238,7 +276,16 @@ export class PosService {
     cashier: AuthenticatedUser,
     dto: ProcessSaleDto,
   ): Promise<PosSale> {
-    return this.dataSource.transaction(async (manager) => {
+    // A sale rung offline is handed over until the till hears back: a second delivery of the same
+    // comprobante is the sale already received, not another one.
+    if (dto.offline) {
+      const received = await this.sales.findOne({
+        where: { organizationId, terminalId: dto.terminalId, fiscalNumber: dto.offline.fiscalNumber },
+      });
+      if (received) return received;
+    }
+    let owed: string | null = null;
+    const saved = await this.dataSource.transaction(async (manager) => {
       const shift = await this.lockShift(manager, organizationId, {
         terminalId: dto.terminalId,
         status: PosShiftStatus.OPEN,
@@ -247,6 +294,9 @@ export class PosService {
         throw new BadRequestError('pos.no_open_shift');
       }
       PosService.assertMayActOnShift(shift, cashier);
+      const offline = dto.offline
+        ? { fiscalNumber: dto.offline.fiscalNumber, ...(await PosService.offlineMoment(manager, organizationId, shift, dto.offline.issuedAt)) }
+        : null;
 
       // The sale's id is chosen before its stock moves, so the kardex can point at the sale.
       const saleId = randomUUID();
@@ -274,8 +324,10 @@ export class PosService {
         }
 
         const listed = listPrices[itemIndex];
-        const price = roundAmount(listed?.unitPrice ?? product.price);
-        if (Math.abs(price - item.price) > AMOUNT_TOLERANCE) {
+        // Offline, the customer already paid the price the till showed: that is the sale, whatever
+        // the catalogue says now. Online, the server's price, and a till that showed another is stale.
+        const price = offline ? roundAmount(item.price) : roundAmount(listed?.unitPrice ?? product.price);
+        if (!offline && Math.abs(price - item.price) > AMOUNT_TOLERANCE) {
           throw new ConflictError('pos.prices_changed', { productId: product.id });
         }
 
@@ -302,7 +354,7 @@ export class PosService {
           productId: product.id,
           productName: product.name,
           price,
-          priceListId: listed?.priceListId ?? null,
+          priceListId: offline ? null : (listed?.priceListId ?? null),
           quantity: item.quantity,
           taxRate,
           lineSubtotal,
@@ -325,6 +377,10 @@ export class PosService {
         throw new ConflictError('pos.totals_changed', { subtotal, tax, total });
       }
 
+      // The buyer's tax identifier, without the separators it may have been keyed with. The document
+      // that credits them the tax names them too.
+      const buyerTaxId = dto.customerTaxId?.replace(/[\s-]/g, '').toUpperCase() || null;
+      if (buyerTaxId && !dto.customerName?.trim()) throw new BadRequestError('pos.buyer_name_required');
       const tender = PosService.settleTenders(dto, total);
       const paymentMethod = tender.method ?? (dto.paymentMethod?.trim().toLowerCase() || null);
       const sale = manager.create(PosSale, {
@@ -341,6 +397,7 @@ export class PosService {
         total,
         paymentMethod,
         customerName: dto.customerName?.trim() || null,
+        customerTaxId: buyerTaxId,
         payments: tender.payments,
         amountTendered: tender.amountTendered,
         changeDue: tender.changeDue,
@@ -351,11 +408,50 @@ export class PosService {
       // The authority's receipt for a consumer sale, in a market whose consumers receive one from
       // the till, drawn from the company's authorised range; without one in force the ticket is not
       // a fiscal document, and says so.
-      const fiscal = await this.drawTillReceipt(manager, organizationId);
+      // Offline, the till printed a number the server reserved for it; a taxpayer's document needs
+      // the buyer's identifier checked and a range of its own, which the till offline cannot do.
+      if (offline && buyerTaxId) throw new BadRequestError('pos.offline_buyer_tax_id');
+      const reserved: PosOfflineNumber | null = offline
+        ? await this.offlineNumbers.claim(manager, organizationId, dto.terminalId, offline.fiscalNumber, offline.issuedOn)
+        : null;
+      const fiscal: FiscalNumberAssignment | null = reserved
+        ? {
+            fiscalNumber: reserved.fiscalNumber,
+            documentType: reserved.fiscalDocumentType,
+            sequence: reserved.fiscalSequence ?? null,
+            series: reserved.fiscalSeries ?? null,
+            expiresAt: reserved.expiresOn ?? null,
+          }
+        : await this.drawTillReceipt(manager, organizationId, sale.branchId ?? null, buyerTaxId);
+      // A buyer who asked for their tax credit is never handed a plain ticket instead.
+      if (buyerTaxId && !fiscal) throw new BadRequestError('pos.taxpayer_receipt_unavailable', { types: '—' });
+      // The pre-printed receipt of an electronic issuer, only under a contingency it declared —
+      // covering the moment it was printed, for one rung offline; inside this transaction, so a
+      // refused number is given back.
+      if (fiscal) {
+        if (offline) await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null, offline.issuedAt);
+        else await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null);
+      }
+      if (offline) {
+        sale.createdAt = offline.issuedAt;
+        sale.offlineSyncedAt = new Date();
+      }
       sale.fiscalNumber = fiscal?.fiscalNumber ?? null;
       sale.fiscalDocumentType = fiscal?.documentType ?? null;
       sale.fiscalSequence = fiscal?.sequence ?? null;
       sale.fiscalSeries = fiscal?.series ?? null;
+      // An electronic receipt that cannot be signed and sent must not be handed out: its number
+      // would be spent on a document the authority never receives. The same rule as an invoice's.
+      const country = fiscal ? await this.electronicCountry(manager, organizationId, fiscal.documentType) : null;
+      // A reserved number is never electronic (`PosOfflineNumbersService.reserve`); if the catalogue
+      // changed under it, the sale is refused rather than declared as an e-CF nobody signed.
+      if (offline && country) throw new BadRequestError('pos.offline_number_not_reserved', { fiscalNumber: offline.fiscalNumber });
+      if (country) {
+        await this.signing.assertReadyToSign(organizationId, manager);
+        if (!(await this.fiscalSubmissions.canTransmit(organizationId, country, manager))) {
+          throw new BadRequestError('invoices.transmission_not_configured', { country });
+        }
+      }
 
       // Posted in this transaction, so a sale exists in the books exactly when it exists on the
       // shelf and in the drawer.
@@ -375,10 +471,17 @@ export class PosService {
           tax,
           costOfSale,
         },
-        await organizationToday(manager, organizationId),
+        offline ? offline.issuedOn : await organizationToday(manager, organizationId),
         cashier.id,
       );
       const saved = await manager.save(PosSale, sale);
+      if (reserved) await this.offlineNumbers.markSpent(manager, reserved, saved.id);
+      // The obligation to transmit commits with the sale (outbox); it is sent after the commit, so
+      // a slow or unreachable DGII never undoes a sale already in the drawer.
+      if (country) {
+        await this.fiscalSubmissions.registerPendingPosSale(saved, country, manager);
+        owed = saved.id;
+      }
 
       shift.salesTotal = sumAmounts([Number(shift.salesTotal), total]);
       shift.salesCount += 1;
@@ -397,6 +500,36 @@ export class PosService {
       this.logger.log(`POS sale ${saved.id} on terminal ${dto.terminalId} (${total})`);
       return saved;
     });
+    if (owed) {
+      const saleId = owed;
+      await transmitAndAwaitSeal(
+        this.dataSource,
+        organizationId,
+        (onSealed) => this.fiscalSubmissions.processPosSale(saleId, organizationId, onSealed),
+        this.logger,
+        `POS sale ${saleId}`,
+      );
+    }
+    return saved;
+  }
+
+  /**
+   * A sale as its ticket prints it: with what the authority's verification needs, when the sale
+   * carries an electronic document (the código de seguridad, the signing time, the QR and, while
+   * the DGII has not received it, the contingency legend). `fiscalStamp` is null otherwise.
+   */
+  async withFiscalStamp(organizationId: string, sale: PosSale): Promise<PosSale & { fiscalStamp: PrintedFiscalStamp | null }> {
+    const fiscalStamp = sale.fiscalNumber ? await this.fiscalSubmissions.printedStamp(organizationId, { posSaleId: sale.id }) : null;
+    return Object.assign(sale, { fiscalStamp });
+  }
+
+  /** The market's code when this receipt type is an electronic document of its catalogue; else null. */
+  private async electronicCountry(manager: EntityManager, organizationId: string, documentType: string | null): Promise<string | null> {
+    const organization = await organizationFiscalIdentity(manager, organizationId);
+    const country = organization?.country ?? null;
+    if (!country || !documentType) return null;
+    const type = marketFor(country).documents.types.find((t) => t.code === documentType);
+    return type?.isElectronic && this.fiscalSubmissions.handles(country) ? country : null;
   }
 
   /**
@@ -404,11 +537,25 @@ export class PosService {
    * tillReceiptType`), drawn from the company's range for it; null in a market without one, when no
    * range is in force, or when the company has no tax identifier for the receipt to name (QA R3-A11).
    */
-  private async drawTillReceipt(manager: EntityManager, organizationId: string): Promise<FiscalNumberAssignment | null> {
+  private async drawTillReceipt(
+    manager: EntityManager,
+    organizationId: string,
+    branchId: string | null,
+    buyerTaxId: string | null,
+  ): Promise<FiscalNumberAssignment | null> {
     const organization = await organizationFiscalIdentity(manager, organizationId);
     const adapter = this.numbering.forCountry(organization?.country ?? null);
     if (!adapter.assignTillReceiptNumber || !organization?.taxId?.trim()) return null;
-    return adapter.assignTillReceiptNumber({ organizationId, today: await organizationToday(manager, organizationId), manager });
+    // Under a declared contingency the till cannot issue the electronic receipt: that is what was
+    // declared. It hands the pre-printed one instead.
+    const paper = await this.contingencies.paperIssuing(organizationId, branchId);
+    return adapter.assignTillReceiptNumber({
+      organizationId,
+      today: await organizationToday(manager, organizationId),
+      manager,
+      preferTraditional: paper.declarationRequired && paper.covered,
+      buyerTaxId,
+    });
   }
 
   /** The till's catalogue, priced and taxed as the server will charge it. */
@@ -437,21 +584,31 @@ export class PosService {
   /** Currency, standard rate and the company's fiscal identity, for the till and its tickets. */
   async context(organizationId: string): Promise<PosContext> {
     const manager = this.dataSource.manager;
-    const [identity, currency, standardTaxRate] = await Promise.all([
+    const [identity, currency, standardTaxRate, printed] = await Promise.all([
       organizationFiscalIdentity(manager, organizationId),
       organizationBaseCurrency(manager, organizationId),
       standardSalesTaxRate(manager, organizationId),
+      manager.query(`SELECT commercial_name AS "commercialName", address FROM organizations WHERE id = $1`, [organizationId]) as Promise<
+        Array<{ commercialName: string | null; address: string | null }>
+      >,
     ]);
     const country = identity?.country ?? null;
     return {
       organization: {
         legalName: identity?.legalName ?? null,
+        commercialName: printed[0]?.commercialName ?? null,
         taxId: identity?.taxId ?? null,
+        address: printed[0]?.address ?? null,
         country,
       },
       currency,
       standardTaxRate,
       taxRequiresConfiguration: marketFor(country).taxes.scheme.configurationRequired,
+      creditNoteTaxRefundWindowDays: marketFor(country).taxes.creditNoteTaxRefundWindowDays?.days ?? null,
+      buyerTaxIdAccepted: Boolean(
+        marketFor(country).documents.numbering.taxpayerTillReceiptType ||
+          marketFor(country).documents.numbering.electronicTaxpayerTillReceiptType,
+      ),
     };
   }
 
@@ -484,7 +641,7 @@ export class PosService {
     let itemsSold = 0;
 
     for (const sale of standing) {
-      for (const [method, amount] of Object.entries(PosService.tenderBreakdown(sale))) {
+      for (const [method, amount] of Object.entries(tenderBreakdown(sale))) {
         byMethod[method as TenderMethod] = sumAmounts([byMethod[method as TenderMethod], amount]);
       }
       for (const line of sale.items ?? []) {
@@ -513,7 +670,10 @@ export class PosService {
       averageTicket: standing.length ? roundAmount(total / standing.length) : 0,
       voidedCount: voided.length,
       voidedTotal: sumAmounts(voided.map((sale) => Number(sale.total))),
-      expectedCash: sumAmounts([Number(shift.openingBalance), byMethod.cash]),
+      refundsCount: shift.refundsCount ?? 0,
+      refundsTotal: Number(shift.refundsTotal ?? 0),
+      cashRefunds: Number(shift.cashRefundsTotal ?? 0),
+      expectedCash: roundAmount(sumAmounts([Number(shift.openingBalance), byMethod.cash]) - Number(shift.cashRefundsTotal ?? 0)),
       topProducts: [...products.values()].sort((a, b) => b.total - a.total).slice(0, 10),
     };
   }
@@ -523,7 +683,7 @@ export class PosService {
    *
    * A supervisor's act (`pos:manage_shifts`, enforced by the route), with a reason, and only while
    * the shift is still open — a closed shift has been cashed up, and changing it afterwards would
-   * make its Z report a fiction. Correcting a closed shift's sale is a return, not a void.
+   * make its Z report a fiction. Correcting a closed shift's sale is a return (`PosReturnsService`), not a void.
    *
    * One transaction with the sale and the shift locked: the stock, the sale's status and the
    * shift's totals move together, and a sale cannot be voided twice by two supervisors at once.
@@ -543,6 +703,12 @@ export class PosService {
         .getOne();
       if (!sale) throw new NotFoundError('pos.sale_not_found');
       if (sale.status !== PosSaleStatus.PAID) throw new BadRequestError('pos.sale_already_voided');
+      // An e-CF cannot be voided: once its number is drawn it is owed to the authority, and the DGII
+      // undoes a sale only with an electronic credit note (E34) that references it. Reversing the
+      // books here would leave an E32 the 607 reports and the ledger no longer has.
+      if (sale.fiscalNumber && (await this.electronicCountry(manager, organizationId, sale.fiscalDocumentType))) {
+        throw new BadRequestError('pos.electronic_sale_needs_credit_note', { fiscalNumber: sale.fiscalNumber });
+      }
 
       const shift = sale.shiftId ? await this.lockShift(manager, organizationId, { id: sale.shiftId }) : null;
       if (!shift || shift.status !== PosShiftStatus.OPEN) {
@@ -575,7 +741,7 @@ export class PosService {
       sale.voidReason = dto.reason.trim();
       const saved = await manager.save(PosSale, sale);
 
-      const cashKept = PosService.tenderBreakdown(sale).cash ?? 0;
+      const cashKept = tenderBreakdown(sale).cash ?? 0;
       shift.salesTotal = roundAmount(Number(shift.salesTotal) - Number(sale.total));
       shift.salesCount = Math.max(0, shift.salesCount - 1);
       shift.cashSalesTotal = roundAmount(Number(shift.cashSalesTotal) - cashKept);
@@ -598,40 +764,20 @@ export class PosService {
     });
   }
 
-  /**
-   * What a sale put in each channel, net of change. A sale from before tenders were recorded counts
-   * whole under the method it named (cash when it named none), as `processSale` counted it.
-   */
-  private static tenderBreakdown(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 'total' | 'changeDue'>): Partial<Record<TenderMethod, number>> {
-    const payments = sale.payments ?? [];
-    if (payments.length === 0) {
-      const method = sale.paymentMethod?.toLowerCase() ?? null;
-      const key: TenderMethod =
-        method === null || CASH_METHODS.has(method)
-          ? 'cash'
-          : (TENDER_METHODS as readonly string[]).includes(method)
-            ? (method as TenderMethod)
-            : 'other';
-      return { [key]: Number(sale.total) };
-    }
-    const out: Partial<Record<TenderMethod, number>> = {};
-    for (const payment of payments) {
-      out[payment.method] = sumAmounts([out[payment.method] ?? 0, Number(payment.amount)]);
-    }
-    // The change came out of the cash.
-    if (Number(sale.changeDue) > 0) out.cash = roundAmount((out.cash ?? 0) - Number(sale.changeDue));
-    return out;
-  }
-
   async listSales(
     organizationId: string,
     shiftId?: string,
-    options: { branchId?: string; actorUserId?: string } = {},
+    options: { branchId?: string; actorUserId?: string; fiscalNumber?: string } = {},
   ): Promise<PosSale[]> {
     const query = this.sales
       .createQueryBuilder('sale')
       .where('sale.organizationId = :organizationId', { organizationId });
-    if (shiftId) query.andWhere('sale.shiftId = :shiftId', { shiftId });
+    if (options.fiscalNumber !== undefined) {
+      // Exact match on the printed comprobante (B02…, E32…): any shift, at most one sale.
+      const fiscalNumber = options.fiscalNumber.trim().toUpperCase();
+      if (!/^[A-Z][A-Z0-9]{1,18}$/.test(fiscalNumber)) throw new BadRequestError('pos.fiscal_number_invalid');
+      query.andWhere('sale.fiscalNumber = :fiscalNumber', { fiscalNumber });
+    } else if (shiftId) query.andWhere('sale.shiftId = :shiftId', { shiftId });
     if (options.actorUserId || options.branchId) {
       const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
       applyBranchScope(query, 'sale', scope, options.branchId);
@@ -653,6 +799,24 @@ export class PosService {
     if (where.terminalId) query.andWhere('shift.terminalId = :terminalId', { terminalId: where.terminalId });
     if (where.status) query.andWhere('shift.status = :status', { status: where.status });
     return query.getOne();
+  }
+
+  /**
+   * When a sale handed over by an offline till was rung, checked against what the server knows: not
+   * ahead of its clock, and not before the shift it was rung on was opened (the till cannot open a
+   * shift offline). The date is the company's, as every posting's.
+   */
+  private static async offlineMoment(
+    manager: EntityManager,
+    organizationId: string,
+    shift: PosShift,
+    issuedAt: Date,
+  ): Promise<{ issuedAt: Date; issuedOn: string }> {
+    const at = new Date(issuedAt);
+    if (Number.isNaN(at.getTime()) || at.getTime() > Date.now() + OFFLINE_CLOCK_SKEW_MS || at.getTime() < new Date(shift.openedAt).getTime() - OFFLINE_CLOCK_SKEW_MS) {
+      throw new BadRequestError('pos.offline_moment_invalid');
+    }
+    return { issuedAt: at, issuedOn: fiscalDate(await organizationTimeZoneOf(manager, organizationId), at) };
   }
 
   /**

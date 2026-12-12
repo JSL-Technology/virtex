@@ -24,4 +24,41 @@ describe('withholding regimes in force', () => {
     expect(applicableRegimes(ended, { ...context, on: '2026-06-30' })).toHaveLength(2);
     expect(applicableRegimes(ended, { ...context, on: '2026-07-01' })).toEqual([]);
   });
+
+  describe('ITBIS between companies: Norma General 02-05 and its amendments, and the NG 02-2026 waiver', () => {
+    const between = { payer: TaxpayerType.COMPANY, payee: TaxpayerType.COMPANY, scope: 'SERVICES' as const, on: '2026-08-01' };
+    const codes = (extra: Partial<Parameters<typeof applicableRegimes>[1]>) =>
+      applicableRegimes(scheme, { ...between, ...extra }).map((regime) => [regime.code, regime.rate]);
+
+    it('withholds by the kind of service the purchase states, and nothing on a service of another kind', () => {
+      expect(codes({ serviceCategory: 'PROFESSIONAL' })).toEqual([['DO-ITBIS-30-PROF', 0.3]]);
+      expect(codes({ serviceCategory: 'MOVABLE_RENTAL' })).toEqual([['DO-ITBIS-30-ALQ', 0.3]]);
+      expect(codes({ serviceCategory: 'SECURITY' })).toEqual([['DO-ITBIS-100-SEG', 1]]);
+      expect(codes({ serviceCategory: 'COMMISSIONS' })).toEqual([['DO-ITBIS-100-COM', 1]]);
+      // Cleaning, transport, anything the norm does not name: no withholding between companies.
+      expect(codes({ serviceCategory: null })).toEqual([]);
+      expect(codes({ scope: 'GOODS', serviceCategory: 'PROFESSIONAL' })).toEqual([]);
+    });
+
+    it('lifts it for an e-CF from 16-09-2026 (NG 02-2026), and not before, nor on a paper NCF', () => {
+      expect(codes({ serviceCategory: 'PROFESSIONAL', electronic: true, on: '2026-09-16' })).toEqual([]);
+      expect(codes({ serviceCategory: 'SECURITY', electronic: true, on: '2026-12-01' })).toEqual([]);
+      expect(codes({ serviceCategory: 'PROFESSIONAL', electronic: true, on: '2026-09-15' })).toEqual([['DO-ITBIS-30-PROF', 0.3]]);
+      expect(codes({ serviceCategory: 'PROFESSIONAL', electronic: false, on: '2026-12-01' })).toEqual([['DO-ITBIS-30-PROF', 0.3]]);
+    });
+
+    it('leaves the 100 % on a natural person (Decreto 293-11) untouched by the kind of service or the e-CF', () => {
+      const person = { payee: TaxpayerType.INDIVIDUAL, on: '2026-12-01' };
+      expect(codes({ ...person, serviceCategory: 'PROFESSIONAL', electronic: true })).toEqual([
+        ['DO-ITBIS-100-PF', 1],
+        ['DO-ISR-15-SERV-PF', 0.15],
+      ]);
+    });
+
+    it('offers the four kinds of service as the purchase attribute the resolver reads', () => {
+      expect((scheme?.serviceCategories ?? []).map((category) => category.code)).toEqual(['PROFESSIONAL', 'MOVABLE_RENTAL', 'SECURITY', 'COMMISSIONS']);
+      const attribute = knownMarket('DO')?.purchases.fiscalAttributes.find((field) => field.key === 'withholdingServiceCategory');
+      expect(attribute?.options?.map((option) => option.code)).toEqual(['PROFESSIONAL', 'MOVABLE_RENTAL', 'SECURITY', 'COMMISSIONS']);
+    });
+  });
 });

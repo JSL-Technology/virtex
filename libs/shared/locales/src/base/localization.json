@@ -4,6 +4,56 @@
     "en": "The country \"{{countryCode}}\" is not available for registration yet.",
     "pt": "O país \"{{countryCode}}\" ainda não está disponível para cadastro."
   },
+  "localization.country_pack.do.purchase_attribute.foreign_service_detail_help": {
+    "es": "Solo para proveedores del exterior. Clasifica el pago en el formato 609 de la DGII.",
+    "en": "Suppliers abroad only. Classifies the payment in the DGII's 609.",
+    "pt": "Somente para fornecedores do exterior. Classifica o pagamento no formato 609 da DGII."
+  },
+  "localization.country_pack.do.purchase_attribute.foreign_withholding_concept": {
+    "es": "Concepto de la retención de ISR al exterior",
+    "en": "Concept of the income-tax withholding abroad",
+    "pt": "Conceito da retenção de ISR ao exterior"
+  },
+  "localization.country_pack.do.purchase_attribute.foreign_withholding_concept_help": {
+    "es": "Solo para proveedores del exterior. Determina la tasa: 27 % general, 15 % regalías y servicios digitales, 30 % sobre RD$1.000 millones.",
+    "en": "Suppliers abroad only. It sets the rate: 27 % in general, 15 % for royalties and digital services, 30 % above RD$1,000 million.",
+    "pt": "Só para fornecedores do exterior. Define a alíquota: 27 % geral, 15 % royalties e serviços digitais, 30 % acima de RD$1.000 milhões."
+  },
+  "localization.country_pack.do.purchase_attribute.withholding_service_category": {
+    "es": "Servicio sujeto a retención de ITBIS (NG 02-05)",
+    "en": "Service subject to ITBIS withholding (NG 02-05)",
+    "pt": "Serviço sujeito a retenção de ITBIS (NG 02-05)"
+  },
+  "localization.country_pack.do.purchase_attribute.withholding_service_category_help": {
+    "es": "Solo si es uno de estos servicios y el proveedor es una sociedad: se retiene el 30 % o el 100 % del ITBIS. No se retiene si factura con e-CF (NG 02-2026).",
+    "en": "Only if it is one of these services and the supplier is a company: 30 % or 100 % of the ITBIS is withheld. Nothing is withheld if it invoices with an e-CF (NG 02-2026).",
+    "pt": "Somente se for um destes serviços e o fornecedor for uma sociedade: retém-se 30 % ou 100 % do ITBIS. Não se retém se faturar com e-CF (NG 02-2026)."
+  },
+  "localization.country_pack.purchase_attribute.foreign_payee_kind": {
+    "es": "Tipo de beneficiario del exterior (609)",
+    "en": "Kind of payee abroad (609)",
+    "pt": "Tipo de beneficiário do exterior (609)"
+  },
+  "localization.country_pack.purchase_attribute.foreign_payee_kind_help": {
+    "es": "Persona física (se identifica con pasaporte) o jurídica (con su número de identificación tributaria).",
+    "en": "A natural person (identified by passport) or a company (by its tax identification number).",
+    "pt": "Pessoa física (identificada pelo passaporte) ou jurídica (pelo número de identificação tributária)."
+  },
+  "localization.country_pack.purchase_attribute.foreign_related_party": {
+    "es": "Parte relacionada (609)",
+    "en": "Related party (609)",
+    "pt": "Parte relacionada (609)"
+  },
+  "localization.country_pack.purchase_attribute.foreign_related_party_help": {
+    "es": "Si el beneficiario es parte relacionada según el artículo 281 del Código Tributario.",
+    "en": "Whether the payee is a related party under article 281 of the Código Tributario.",
+    "pt": "Se o beneficiário é parte relacionada segundo o artigo 281 do Código Tributário."
+  },
+  "localization.country_pack.purchase_attribute.foreign_service_detail": {
+    "es": "Detalle del servicio adquirido (609)",
+    "en": "Service purchased (609)",
+    "pt": "Detalhe do serviço adquirido (609)"
+  },
   "localization.country_pack.purchase_attribute.isr_retention_type": {
     "es": "Tipo de retención en ISR",
     "en": "Kind of income-tax withholding",
@@ -109,6 +159,41 @@
     "en": "Determining tax in {{countryCode}} needs the destination state or province: this market has no national rate.",
     "pt": "Para determinar o imposto em {{countryCode}} é preciso o estado de destino: este mercado não tem alíquota nacional."
   },
+  "localization.do.foreign_concept.digital": {
+    "es": "Licencias de software, publicidad en línea, uso o almacenamiento de datos (15 %)",
+    "en": "Software licences, online advertising, data use or storage (15 %)",
+    "pt": "Licenças de software, publicidade on-line, uso ou armazenamento de dados (15 %)"
+  },
+  "localization.do.foreign_concept.dividends": {
+    "es": "Dividendos (10 %)",
+    "en": "Dividends (10 %)",
+    "pt": "Dividendos (10 %)"
+  },
+  "localization.do.foreign_concept.freight": {
+    "es": "Fletes y transporte (27 % sobre el 10 %)",
+    "en": "Freight and transport (27 % on 10 %)",
+    "pt": "Fretes e transporte (27 % sobre 10 %)"
+  },
+  "localization.do.foreign_concept.general": {
+    "es": "Remesas y otros pagos sin tasa especial (27 %)",
+    "en": "Remittances and other payments without a special rate (27 %)",
+    "pt": "Remessas e outros pagamentos sem alíquota especial (27 %)"
+  },
+  "localization.do.foreign_concept.interest": {
+    "es": "Intereses (10 %)",
+    "en": "Interest (10 %)",
+    "pt": "Juros (10 %)"
+  },
+  "localization.do.foreign_concept.not_subject": {
+    "es": "No sujeto (renta no de fuente dominicana o convenio)",
+    "en": "Not subject (non-Dominican-source income or treaty)",
+    "pt": "Não sujeito (renda não de fonte dominicana ou convênio)"
+  },
+  "localization.do.foreign_concept.royalties": {
+    "es": "Regalías o derechos de propiedad intelectual (15 %)",
+    "en": "Royalties or intellectual-property rights (15 %)",
+    "pt": "Royalties ou direitos de propriedade intelectual (15 %)"
+  },
   "localization.jurisdiction_does_not_exist": {
     "es": "La jurisdicción indicada no existe.",
     "en": "That jurisdiction does not exist.",
@@ -178,6 +263,26 @@
     "es": "La vigencia del régimen termina antes de empezar. Revisa las fechas.",
     "en": "The regime’s period ends before it starts. Check the dates.",
     "pt": "A vigência do regime termina antes de começar. Reveja as datas."
+  },
+  "localization.withholding_service.commissions": {
+    "es": "Comisiones de líneas aéreas, hoteles y aseguradoras (NG 13-07)",
+    "en": "Commissions paid by airlines, hotels and insurers (NG 13-07)",
+    "pt": "Comissões de companhias aéreas, hotéis e seguradoras (NG 13-07)"
+  },
+  "localization.withholding_service.movable_rental": {
+    "es": "Alquiler de bienes muebles (NG 02-05, art. 4)",
+    "en": "Rental of movable goods (NG 02-05, art. 4)",
+    "pt": "Aluguel de bens móveis (NG 02-05, art. 4)"
+  },
+  "localization.withholding_service.professional": {
+    "es": "Servicios profesionales liberales (NG 02-05, art. 2)",
+    "en": "Liberal professional services (NG 02-05, art. 2)",
+    "pt": "Serviços profissionais liberais (NG 02-05, art. 2)"
+  },
+  "localization.withholding_service.security": {
+    "es": "Servicios de seguridad y vigilancia (NG 07-09)",
+    "en": "Security and surveillance services (NG 07-09)",
+    "pt": "Serviços de segurança e vigilância (NG 07-09)"
   },
   "localization.you_not_registered_collect_state_code": {
     "es": "No estás registrado para recaudar en {{stateCode}} ({{countryCode}}), así que no se cobra impuesto en esta venta.",

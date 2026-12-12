@@ -189,6 +189,81 @@
     "en": "The organization has no NIT; an electronic invoice cannot be issued without one.",
     "pt": "A organização não tem NIT; a nota eletrônica não pode ser emitida sem ele."
   },
+  "einvoicing.contingency_already_ended": {
+    "es": "La salida de esta contingencia ya fue declarada.",
+    "en": "The end of this contingency has already been declared.",
+    "pt": "O término desta contingência já foi declarado."
+  },
+  "einvoicing.contingency_already_open": {
+    "es": "Ya hay una contingencia abierta. Declara su salida antes de declarar otra.",
+    "en": "A contingency is already open. Declare its end before declaring another one.",
+    "pt": "Já existe uma contingência aberta. Declare o seu término antes de declarar outra."
+  },
+  "einvoicing.contingency_branch_not_found": {
+    "es": "Alguna de las sucursales indicadas no pertenece a la empresa.",
+    "en": "One of the branches named does not belong to the company.",
+    "pt": "Alguma das filiais indicadas não pertence à empresa."
+  },
+  "einvoicing.contingency_end_before_start": {
+    "es": "La salida de la contingencia no puede ser anterior a su entrada.",
+    "en": "The contingency cannot end before it started.",
+    "pt": "O término da contingência não pode ser anterior ao seu início."
+  },
+  "einvoicing.contingency_end_in_future": {
+    "es": "La salida de la contingencia no puede ser posterior a este momento.",
+    "en": "The contingency cannot end later than now.",
+    "pt": "O término da contingência não pode ser posterior a este momento."
+  },
+  "einvoicing.contingency_not_found": {
+    "es": "No se encontró la contingencia.",
+    "en": "The contingency was not found.",
+    "pt": "A contingência não foi encontrada."
+  },
+  "einvoicing.contingency_not_in_market": {
+    "es": "El mercado de la empresa ({{country}}) no tiene un régimen de contingencia modelado.",
+    "en": "The company's market ({{country}}) has no contingency regime modelled.",
+    "pt": "O mercado da empresa ({{country}}) não tem um regime de contingência modelado."
+  },
+  "einvoicing.contingency_overlaps_previous": {
+    "es": "La contingencia empezaría antes de que terminara la anterior.",
+    "en": "The contingency would start before the previous one ended.",
+    "pt": "A contingência começaria antes do término da anterior."
+  },
+  "einvoicing.contingency_partial_needs_branches": {
+    "es": "Una contingencia parcial debe indicar las sucursales que no pueden facturar electrónicamente.",
+    "en": "A partial contingency must name the branches that cannot invoice electronically.",
+    "pt": "Uma contingência parcial deve indicar as filiais que não podem faturar eletronicamente."
+  },
+  "einvoicing.contingency_reason_required": {
+    "es": "Indica el motivo de la contingencia, tal como lo declaraste a la autoridad fiscal.",
+    "en": "State the reason for the contingency, as you declared it to the tax authority.",
+    "pt": "Informe o motivo da contingência, tal como foi declarado à autoridade fiscal."
+  },
+  "einvoicing.contingency_start_beyond_term": {
+    "es": "Una contingencia de este tipo dura como máximo {{days}} días calendario: su inicio no puede ser anterior.",
+    "en": "A contingency of this kind lasts at most {{days}} calendar days: it cannot have started earlier than that.",
+    "pt": "Uma contingência deste tipo dura no máximo {{days}} dias corridos: seu início não pode ser anterior."
+  },
+  "einvoicing.contingency_start_in_future": {
+    "es": "El inicio de la contingencia no puede ser posterior a este momento.",
+    "en": "The contingency cannot start later than now.",
+    "pt": "O início da contingência não pode ser posterior a este momento."
+  },
+  "einvoicing.contingency_term_exceeded": {
+    "es": "La contingencia superó los {{days}} días calendario que permite la norma: ya no ampara la emisión de un {{type}}. Restablece la emisión de {{electronic}} y declara su salida.",
+    "en": "The contingency has exceeded the {{days}} calendar days the rules allow: it no longer covers issuing a {{type}}. Restore issuing {{electronic}} and declare its end.",
+    "pt": "A contingência ultrapassou os {{days}} dias corridos que a norma permite: já não ampara a emissão de um {{type}}. Restabeleça a emissão de {{electronic}} e declare o seu término."
+  },
+  "einvoicing.contingency_total_names_no_branches": {
+    "es": "Una contingencia total abarca toda la empresa: no indiques sucursales.",
+    "en": "A total contingency covers the whole company: do not name branches.",
+    "pt": "Uma contingência total abrange toda a empresa: não indique filiais."
+  },
+  "einvoicing.do.additional_tax_code_unknown": {
+    "es": "la línea {{line}} declara el impuesto adicional «{{value}}», que no está en la Tabla I de la DGII (001–039)",
+    "en": "line {{line}} declares additional tax \"{{value}}\", which is not in DGII Table I (001–039)",
+    "pt": "a linha {{line}} declara o imposto adicional \"{{value}}\", que não está na Tabela I da DGII (001–039)"
+  },
   "einvoicing.do.buyer_legal_name_required_for_type": {
     "es": "un comprobante tipo {{type}} requiere la razón social del comprador",
     "en": "a type {{type}} document requires the buyer's legal name",
@@ -214,6 +289,16 @@
     "en": "The e-CF document could not be signed: {{p1}}",
     "pt": "Não foi possível assinar o documento e-CF: {{p1}}"
   },
+  "einvoicing.do.commercial_approval_not_for_this_issuer": {
+    "es": "la aprobación comercial se refiere a un comprobante de otro emisor",
+    "en": "the commercial approval refers to a document of another issuer",
+    "pt": "a aprovação comercial refere-se a um documento de outro emissor"
+  },
+  "einvoicing.do.commercial_approval_unknown_document": {
+    "es": "esta empresa no emitió el comprobante {{eNcf}}",
+    "en": "this company did not issue document {{eNcf}}",
+    "pt": "esta empresa não emitiu o documento {{eNcf}}"
+  },
   "einvoicing.do.commercial_rejection_must_state_reason_dgii": {
     "es": "Un rechazo comercial debe indicar el motivo: la DGII lo exige y el emisor lo necesita para corregir.",
     "en": "A commercial rejection must state its reason: the DGII requires it, and the issuer needs it to correct the document.",
@@ -223,6 +308,11 @@
     "es": "una factura de consumo por {{amount}} supera el umbral de {{threshold}} y requiere identificar al comprador",
     "en": "a consumer invoice for {{amount}} exceeds the {{threshold}} threshold and requires the buyer to be identified",
     "pt": "uma fatura de consumo de {{amount}} supera o limite de {{threshold}} e exige a identificação do comprador"
+  },
+  "einvoicing.do.consumo_invoice_too_large_for_summary": {
+    "es": "una factura de consumo de RD$ {{total}} se envía completa a la DGII: el resumen RFCE es solo para montos menores de RD$ {{threshold}}",
+    "en": "a consumer invoice of RD$ {{total}} is sent to the DGII in full: the RFCE summary is only for totals below RD$ {{threshold}}",
+    "pt": "uma fatura de consumo de RD$ {{total}} é enviada completa à DGII: o resumo RFCE é só para valores abaixo de RD$ {{threshold}}"
   },
   "einvoicing.do.credit_debit_note_must_reference_document": {
     "es": "una nota de crédito o débito debe referenciar el comprobante que modifica",
@@ -239,6 +329,11 @@
     "en": "the date must be in DD-MM-YYYY format",
     "pt": "a data deve estar no formato DD-MM-AAAA"
   },
+  "einvoicing.do.document_fails_dgii_schema": {
+    "es": "el comprobante no cumple el esquema oficial de la DGII ({{schema}}): {{detail}}",
+    "en": "the document does not conform to the official DGII schema ({{schema}}): {{detail}}",
+    "pt": "o documento não está conforme o esquema oficial da DGII ({{schema}}): {{detail}}"
+  },
   "einvoicing.do.document_must_have_least_one_line": {
     "es": "el comprobante debe tener al menos una línea",
     "en": "the document must have at least one line",
@@ -254,10 +349,40 @@
     "en": "the document total must be greater than zero",
     "pt": "o total do documento deve ser maior que zero"
   },
+  "einvoicing.do.document_type_cannot_carry_additional_tax": {
+    "es": "la línea {{line}} lleva impuestos adicionales (ISC, propina legal…) que el e-CF tipo {{type}} no admite, o más de dos",
+    "en": "line {{line}} carries additional taxes (ISC, legal tip…) that an e-CF of type {{type}} cannot carry, or more than two",
+    "pt": "a linha {{line}} tem impostos adicionais (ISC, gorjeta legal…) que o e-CF tipo {{type}} não admite, ou mais de dois"
+  },
+  "einvoicing.do.document_type_cannot_carry_discount": {
+    "es": "la línea {{line}} lleva descuento, y el e-CF tipo {{type}} no admite descuentos",
+    "en": "line {{line}} carries a discount, and an e-CF of type {{type}} cannot carry discounts",
+    "pt": "a linha {{line}} tem desconto, e o e-CF tipo {{type}} não admite descontos"
+  },
+  "einvoicing.do.document_type_cannot_carry_itbis": {
+    "es": "la línea {{line}} lleva ITBIS, y el e-CF tipo {{type}} es exento o de tasa cero por definición",
+    "en": "line {{line}} carries ITBIS, and an e-CF of type {{type}} is exempt or zero-rated by definition",
+    "pt": "a linha {{line}} tem ITBIS, e o e-CF tipo {{type}} é isento ou de alíquota zero por definição"
+  },
+  "einvoicing.do.document_type_cannot_carry_retention": {
+    "es": "el e-CF tipo {{type}} no admite retenciones",
+    "en": "an e-CF of type {{type}} cannot carry withholdings",
+    "pt": "o e-CF tipo {{type}} não admite retenções"
+  },
+  "einvoicing.do.document_type_has_no_dgii_schema": {
+    "es": "el tipo {{type}} no es un tipo de e-CF de la DGII",
+    "en": "type {{type}} is not a DGII e-CF type",
+    "pt": "o tipo {{type}} não é um tipo de e-CF da DGII"
+  },
   "einvoicing.do.document_type_must_two_digits": {
     "es": "el tipo de comprobante debe ser de dos dígitos",
     "en": "the document type must be two digits",
     "pt": "o tipo de documento deve ter dois dígitos"
+  },
+  "einvoicing.do.element_not_in_document_type_schema": {
+    "es": "el esquema del e-CF tipo {{type}} no tiene este elemento en {{path}}",
+    "en": "the schema of e-CF type {{type}} has no such element under {{path}}",
+    "pt": "o esquema do e-CF tipo {{type}} não tem este elemento em {{path}}"
   },
   "einvoicing.do.encf_type_mismatch": {
     "es": "el tipo declarado ({{declared}}) no coincide con el del e-NCF ({{encoded}})",
@@ -268,6 +393,11 @@
     "es": "la tasa de cambio debe ser mayor que cero",
     "en": "the exchange rate must be greater than zero",
     "pt": "a taxa de câmbio deve ser maior que zero"
+  },
+  "einvoicing.do.excise_line_has_no_dgii_tax_code": {
+    "es": "la línea {{line}} lleva ISC, y la DGII exige declararlo con su código de la Tabla I (006–039), que el producto aún no registra; emítelo con otro medio autorizado",
+    "en": "line {{line}} carries ISC, which the DGII requires to be declared with its Table I code (006–039), and the product does not record it yet; issue it through another authorized means",
+    "pt": "a linha {{line}} tem ISC, que a DGII exige declarar com o seu código da Tabela I (006–039), ainda não registrado pelo produto; emita-o por outro meio autorizado"
   },
   "einvoicing.do.export_document_requires_foreign_buyer_identified": {
     "es": "un comprobante de exportación requiere identificar al comprador extranjero",
@@ -329,10 +459,10 @@
     "en": "the modification code must be between 1 and 5",
     "pt": "o código de modificação deve estar entre 1 e 5"
   },
-  "einvoicing.do.municipality_must_declared_with_dgii_four": {
-    "es": "el municipio debe declararse con el código de cuatro dígitos de la DGII",
-    "en": "the municipality must be declared with the DGII's four-digit code",
-    "pt": "o município deve ser declarado com o código de quatro dígitos da DGII"
+  "einvoicing.do.municipality_code_not_in_dgii_catalogue": {
+    "es": "«{{value}}» no es un código de municipio del catálogo de la DGII (seis dígitos, p. ej. 320100); revisa la ciudad en Ajustes › Empresa",
+    "en": "\"{{value}}\" is not a municipality code in the DGII catalogue (six digits, e.g. 320100); check the city under Settings › Company",
+    "pt": "\"{{value}}\" não é um código de município do catálogo da DGII (seis dígitos, p. ex. 320100); verifique a cidade em Configurações › Empresa"
   },
   "einvoicing.do.must_dd_mm_yyyy_hh_mm": {
     "es": "debe tener el formato DD-MM-AAAA HH:MM:SS",
@@ -364,25 +494,120 @@
     "en": "the payment methods add up to {{declared}} while the document total is {{total}}",
     "pt": "as formas de pagamento somam {{declared}} e o total do documento é {{total}}"
   },
-  "einvoicing.do.province_must_declared_with_dgii_two": {
-    "es": "la provincia debe declararse con el código de dos dígitos de la DGII",
-    "en": "the province must be declared with the DGII's two-digit code",
-    "pt": "a província deve ser declarada com o código de dois dígitos da DGII"
+  "einvoicing.do.province_code_not_in_dgii_catalogue": {
+    "es": "«{{value}}» no es un código de provincia del catálogo de la DGII (seis dígitos, p. ej. 320000); revisa la provincia en Ajustes › Empresa",
+    "en": "\"{{value}}\" is not a province code in the DGII catalogue (six digits, e.g. 320000); check the province under Settings › Company",
+    "pt": "\"{{value}}\" não é um código de província do catálogo da DGII (seis dígitos, p. ex. 320000); verifique a província em Configurações › Empresa"
   },
   "einvoicing.do.range_authorization_has_no_expiry_date": {
     "es": "la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales",
     "en": "the range's authorization has no expiry date on record; add it under Settings › Fiscal documents",
     "pt": "a autorização da faixa não tem data de vencimento registrada; adicione-a em Configurações › Comprovantes fiscais"
   },
+  "einvoicing.do.received_document_fails_schema": {
+    "es": "el documento recibido no cumple el esquema oficial {{schema}} de la DGII",
+    "en": "the received document does not conform to the official DGII {{schema}} schema",
+    "pt": "o documento recebido não está conforme o esquema oficial {{schema}} da DGII"
+  },
+  "einvoicing.do.received_document_signature_invalid": {
+    "es": "la firma digital del documento recibido no es válida",
+    "en": "the digital signature of the received document is not valid",
+    "pt": "a assinatura digital do documento recebido não é válida"
+  },
+  "einvoicing.do.received_document_unreadable": {
+    "es": "el documento recibido no es un XML legible con RNCEmisor y e-NCF",
+    "en": "the received document is not a readable XML with RNCEmisor and e-NCF",
+    "pt": "o documento recebido não é um XML legível com RNCEmisor e e-NCF"
+  },
+  "einvoicing.do.receptor_auth_certificate_untrusted": {
+    "es": "el certificado que firma la semilla no está vigente o no lo emitió una entidad autorizada por la DGII",
+    "en": "the certificate signing the seed is not in force or was not issued by an authority the DGII accepts",
+    "pt": "o certificado que assina a semente não está vigente ou não foi emitido por uma entidade autorizada pela DGII"
+  },
+  "einvoicing.do.receptor_auth_seed_expired": {
+    "es": "la semilla expiró; solicite una nueva",
+    "en": "the seed has expired; request a new one",
+    "pt": "a semente expirou; solicite uma nova"
+  },
+  "einvoicing.do.receptor_auth_seed_unknown": {
+    "es": "la semilla no fue emitida por este receptor",
+    "en": "the seed was not issued by this receptor",
+    "pt": "a semente não foi emitida por este receptor"
+  },
+  "einvoicing.do.receptor_auth_seed_used": {
+    "es": "la semilla ya fue utilizada; solicite una nueva",
+    "en": "the seed has already been used; request a new one",
+    "pt": "a semente já foi utilizada; solicite uma nova"
+  },
+  "einvoicing.do.receptor_auth_signature_invalid": {
+    "es": "la firma digital de la semilla no es válida o no cubre todo el documento",
+    "en": "the seed's digital signature is invalid or does not cover the whole document",
+    "pt": "a assinatura digital da semente não é válida ou não cobre todo o documento"
+  },
+  "einvoicing.do.receptor_not_found": {
+    "es": "no hay un receptor electrónico activo con ese RNC",
+    "en": "there is no active electronic receptor with that RNC",
+    "pt": "não há um receptor eletrônico ativo com esse RNC"
+  },
+  "einvoicing.do.receptor_seed_unreadable": {
+    "es": "el archivo no es una semilla (SemillaModel) con un único valor",
+    "en": "the file is not a seed (SemillaModel) with a single value",
+    "pt": "o arquivo não é uma semente (SemillaModel) com um único valor"
+  },
+  "einvoicing.do.receptor_token_invalid": {
+    "es": "el token no es válido para este receptor o ya expiró",
+    "en": "the token is not valid for this receptor or has expired",
+    "pt": "o token não é válido para este receptor ou já expirou"
+  },
+  "einvoicing.do.receptor_token_required": {
+    "es": "este receptor exige autenticación: obtenga un token en /fe/autenticacion y envíelo como «Authorization: Bearer»",
+    "en": "this receptor requires authentication: obtain a token from /fe/autenticacion and send it as «Authorization: Bearer»",
+    "pt": "este receptor exige autenticação: obtenha um token em /fe/autenticacion e envie-o como «Authorization: Bearer»"
+  },
+  "einvoicing.do.reference_on_invoice_must_be_replacement": {
+    "es": "solo una nota de crédito o débito modifica otro comprobante; en cualquier otro e-CF la referencia solo puede ser el reemplazo de un NCF emitido en contingencia (código 4)",
+    "en": "only a credit or debit note modifies another document; on any other e-CF the reference can only be the replacement of an NCF issued in contingency (code 4)",
+    "pt": "só uma nota de crédito ou débito modifica outro comprovante; em qualquer outro e-CF a referência só pode ser a substituição de um NCF emitido em contingência (código 4)"
+  },
+  "einvoicing.do.replacement_must_cite_equivalent_paper_ncf": {
+    "es": "el {{type}} de reemplazo debe citar un NCF {{expected}}; cita «{{value}}»",
+    "en": "the replacing {{type}} must cite a {{expected}} NCF; it cites «{{value}}»",
+    "pt": "o {{type}} de substituição deve citar um NCF {{expected}}; cita «{{value}}»"
+  },
+  "einvoicing.do.replacement_needs_replaced_issue_date": {
+    "es": "el e-CF de reemplazo debe indicar la fecha de emisión del NCF que reemplaza (dd-MM-aaaa)",
+    "en": "the replacing e-CF must state the issue date of the NCF it replaces (dd-MM-yyyy)",
+    "pt": "o e-CF de substituição deve indicar a data de emissão do NCF que substitui (dd-MM-aaaa)"
+  },
+  "einvoicing.do.required_element_missing": {
+    "es": "falta un dato obligatorio del e-CF tipo {{type}} en {{path}}",
+    "en": "a mandatory field of e-CF type {{type}} is missing under {{path}}",
+    "pt": "falta um dado obrigatório do e-CF tipo {{type}} em {{path}}"
+  },
   "einvoicing.do.signed_document_contains_no_signature_value": {
     "es": "El documento firmado no contiene un SignatureValue.",
     "en": "The signed document contains no SignatureValue.",
     "pt": "O documento assinado não contém um SignatureValue."
   },
+  "einvoicing.do.summary_disagrees_with_document": {
+    "es": "el resumen de la factura de consumo {{eNcf}} no coincide con el comprobante firmado; no se envió",
+    "en": "the summary of consumer invoice {{eNcf}} does not match the signed document; it was not sent",
+    "pt": "o resumo da fatura de consumo {{eNcf}} não coincide com o documento assinado; não foi enviado"
+  },
+  "einvoicing.do.summary_only_for_consumo_invoice": {
+    "es": "solo una factura de consumo (E32) se declara con un resumen RFCE; este comprobante es tipo {{type}}",
+    "en": "only a consumer invoice (E32) is declared with an RFCE summary; this document is type {{type}}",
+    "pt": "apenas uma fatura de consumo (E32) é declarada com um resumo RFCE; este documento é do tipo {{type}}"
+  },
   "einvoicing.do.type_not_electronic_type_voiding_ranges": {
     "es": "{{type}} no es un tipo electrónico; la anulación de rangos aplica solo a e-NCF.",
     "en": "{{type}} is not an electronic type; voiding ranges applies only to e-NCF.",
     "pt": "{{type}} não é um tipo eletrônico; o cancelamento de faixas aplica-se apenas a e-NCF."
+  },
+  "einvoicing.do.unknown_received_document_kind": {
+    "es": "tipo de documento recibido desconocido: {{kind}}; use ECF o ACECF",
+    "en": "unknown received document kind: {{kind}}; use ECF or ACECF",
+    "pt": "tipo de documento recebido desconhecido: {{kind}}; use ECF ou ACECF"
   },
   "einvoicing.do.value_not_ncf_format": {
     "es": "\"{{value}}\" no tiene el formato de un NCF",
@@ -534,6 +759,11 @@
     "en": "The organization has no country set, and without one there is no fiscal regime to configure.",
     "pt": "A organização não tem país declarado e, sem ele, não há regime fiscal a configurar."
   },
+  "einvoicing.paper_document_requires_contingency": {
+    "es": "La empresa emite comprobantes electrónicos: un {{type}} solo puede emitirse durante una contingencia declarada a la autoridad fiscal ({{authority}}) que cubra esta sucursal. Emite un {{electronic}} o registra la contingencia.",
+    "en": "The company issues electronic documents: a {{type}} may only be issued during a contingency declared to the tax authority ({{authority}}) that covers this branch. Issue a {{electronic}} or record the contingency.",
+    "pt": "A empresa emite documentos eletrônicos: um {{type}} só pode ser emitido durante uma contingência declarada à autoridade fiscal ({{authority}}) que abranja esta filial. Emita um {{electronic}} ou registre a contingência."
+  },
   "einvoicing.pe.document_series_missing_f001_example": {
     "es": "Falta la serie del comprobante (por ejemplo F001).",
     "en": "The document series is missing (F001, for example).",
@@ -619,6 +849,36 @@
     "en": "The receiving customer was not found.",
     "pt": "O cliente destinatário não foi encontrado."
   },
+  "einvoicing.replacement_already_issued": {
+    "es": "{{number}} ya tiene su e-CF de reemplazo ({{replacement}}).",
+    "en": "{{number}} already has its replacement e-CF ({{replacement}}).",
+    "pt": "{{number}} já tem o seu e-CF de substituição ({{replacement}})."
+  },
+  "einvoicing.replacement_contingency_still_open": {
+    "es": "La contingencia sigue abierta: los comprobantes se reemplazan después de declarar su salida.",
+    "en": "The contingency is still open: documents are replaced after its end is declared.",
+    "pt": "A contingência continua aberta: os comprovantes são substituídos após declarar o seu término."
+  },
+  "einvoicing.replacement_document_not_found": {
+    "es": "No se encontró el documento emitido que se quiere reemplazar.",
+    "en": "The issued document to replace was not found.",
+    "pt": "O documento emitido a substituir não foi encontrado."
+  },
+  "einvoicing.replacement_document_not_paper": {
+    "es": "{{number}} no es un comprobante no electrónico que se reemplace con un e-CF.",
+    "en": "{{number}} is not a non-electronic document that an e-CF replaces.",
+    "pt": "{{number}} não é um comprovante não eletrônico que se substitua por um e-CF."
+  },
+  "einvoicing.replacement_names_one_document": {
+    "es": "Indica un solo documento a reemplazar: una factura o una venta de caja.",
+    "en": "Name one document to replace: an invoice or a till sale.",
+    "pt": "Indique um único documento a substituir: uma fatura ou uma venda de caixa."
+  },
+  "einvoicing.replacement_outside_contingency": {
+    "es": "{{number}} no se emitió durante una contingencia declarada: no se reemplaza con un e-CF.",
+    "en": "{{number}} was not issued during a declared contingency: it is not replaced with an e-CF.",
+    "pt": "{{number}} não foi emitido durante uma contingência declarada: não é substituído por um e-CF."
+  },
   "einvoicing.series_series_does_not_match_document": {
     "es": "La serie «{{series}}» no es una que {{authority}} admita para el tipo de comprobante {{type}}. Revísala contra el acto que autorizó el rango: la autoridad rechaza todo documento numerado con una serie que no corresponde a su tipo.",
     "en": "Series «{{series}}» is not one {{authority}} accepts for document type {{type}}. Check it against the act that authorised the range: the authority rejects every document numbered under a series that does not match its type.",
@@ -663,6 +923,11 @@
     "es": "No se intentó contactar a la autoridad fiscal: la comunicación con autoridades está desactivada en este entorno. El documento queda pendiente de transmisión.",
     "en": "The tax authority was not contacted: communication with authorities is switched off in this environment. The document is left pending transmission.",
     "pt": "A autoridade fiscal não foi contactada: a comunicação com autoridades está desativada neste ambiente. O documento fica pendente de transmissão."
+  },
+  "einvoicing.transport.authority_token_rejected": {
+    "es": "La autoridad fiscal rechazó la sesión de autenticación. Se renueva y el documento se reintenta automáticamente.",
+    "en": "The tax authority refused the authentication session. It is renewed and the document is retried automatically.",
+    "pt": "A autoridade fiscal recusou a sessão de autenticação. Ela é renovada e o documento é reenviado automaticamente."
   },
   "einvoicing.transport.authority_unreachable": {
     "es": "No se pudo contactar a la autoridad fiscal. El documento queda pendiente y se reintenta automáticamente.",

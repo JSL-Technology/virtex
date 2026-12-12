@@ -206,12 +206,12 @@
         <header class="fr-detail__header">
           <h2>{{ filing.labelKey | translate }}</h2>
         </header>
-        <p class="fr-hint">{{ 'fiscal_returns.on_request_help' | translate }}</p>
+        <p class="fr-hint">{{ panelHelp(filing) | translate }}</p>
         <div class="fr-options">
           <label class="doc-filter">
-            <span>{{ 'fiscal_returns.period' | translate }}</span>
+            <span>{{ (filing.periodicity === 'ANNUAL' ? 'fiscal_returns.closing_month' : 'fiscal_returns.period') | translate }}</span>
             <select [ngModel]="requestMonth(filing.code)" (ngModelChange)="setRequestMonth(filing.code, $event)">
-              @for (month of months(); track month) {
+              @for (month of requestMonthsOf(filing); track month) {
                 <option [ngValue]="month">{{ monthDate(month) | vxDate: 'monthYear' : true }}</option>
               }
             </select>

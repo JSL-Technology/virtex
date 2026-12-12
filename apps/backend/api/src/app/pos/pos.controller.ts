@@ -18,8 +18,11 @@ import { PERMISSIONS } from '../shared/permissions';
 import { PosService } from './pos.service';
 import { OpenShiftDto } from './dto/open-shift.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
-import { ProcessSaleDto } from './dto/process-sale.dto';
+import { ProcessSaleDto, ReserveOfflineNumbersDto } from './dto/process-sale.dto';
+import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import { VoidSaleDto } from './dto/void-sale.dto';
+import { ReturnSaleDto } from './dto/return-sale.dto';
+import { PosReturnsService } from './pos-returns.service';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { InModule } from '../shared/product-scope/product-scope';
 
@@ -30,7 +33,11 @@ import { InModule } from '../shared/product-scope/product-scope';
 @InModule('ventas')
 @Controller('pos')
 export class PosController {
-  constructor(private readonly pos: PosService) {}
+  constructor(
+    private readonly pos: PosService,
+    private readonly returns: PosReturnsService,
+    private readonly offlineNumbers: PosOfflineNumbersService,
+  ) {}
 
   /**
    * The till's catalogue: active products, priced and taxed exactly as a sale will be. Behind
@@ -80,6 +87,25 @@ export class PosController {
     return this.pos.shiftReport(user.organizationId, id);
   }
 
+  /** The comprobantes this terminal keeps for the sales it may ring offline. */
+  @Get('offline-numbers')
+  @HasPermission(PERMISSIONS.POS_OPERATE)
+  offlineNumbersHeld(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.offlineNumbers.held(user.organizationId, terminalId ?? 'main');
+  }
+
+  /**
+   * Top the terminal's offline comprobantes up, drawn now from the company's pre-printed till range.
+   * Idempotent: a retried top-up draws nothing more than the first one did, since it fills up to a
+   * count rather than adding one.
+   */
+  @Post('offline-numbers')
+  @Idempotent()
+  @HasPermission(PERMISSIONS.POS_OPERATE)
+  reserveOfflineNumbers(@Body() dto: ReserveOfflineNumbersDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.offlineNumbers.reserve(user.organizationId, user.id, dto.terminalId, dto.count);
+  }
+
   /**
    * Idempotent: a till on a flaky connection retries, and a sale that commits and then loses its
    * response must not be rung — and its stock moved — a second time.
@@ -87,8 +113,9 @@ export class PosController {
   @Post('sales')
   @Idempotent()
   @HasPermission(PERMISSIONS.POS_OPERATE)
-  processSale(@Body() dto: ProcessSaleDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.pos.processSale(user.organizationId, user, dto);
+  async processSale(@Body() dto: ProcessSaleDto, @CurrentUser() user: AuthenticatedUser) {
+    const sale = await this.pos.processSale(user.organizationId, user, dto);
+    return this.pos.withFiscalStamp(user.organizationId, sale);
   }
 
   @Get('sales')
@@ -97,15 +124,20 @@ export class PosController {
     @Query('shiftId') shiftId: string,
     @CurrentUser() user: AuthenticatedUser,
     @Query('branchId', new ParseUUIDPipe({ optional: true })) branchId?: string,
+    @Query('fiscalNumber') fiscalNumber?: string,
   ) {
-    return this.pos.listSales(user.organizationId, shiftId || undefined, { branchId, actorUserId: user.id });
+    // A return is rung on a later shift than its sale: the till finds the ticket by the
+    // comprobante printed on it (audit 2026-12-10, #18).
+    return this.pos.listSales(user.organizationId, shiftId || undefined, { branchId, actorUserId: user.id, fiscalNumber });
   }
 
   @Get('sales/:id')
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosSale)
-  getSale(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.pos.getSale(user.organizationId, id);
+  async getSale(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    // A reprint carries the e-CF's verification as it stands now: sealed, and the contingency
+    // legend gone once the DGII has the document.
+    return this.pos.withFiscalStamp(user.organizationId, await this.pos.getSale(user.organizationId, id));
   }
 
   /**
@@ -122,5 +154,30 @@ export class PosController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.pos.voidSale(user.organizationId, id, dto, user);
+  }
+
+  /**
+   * Return a sale, whole or in part: the goods back, the money back from this till's open drawer
+   * (or to the card or account), and, when the sale carried a comprobante, the credit note that
+   * cites it (DO: E34). A supervisor's act, with a reason; any shift's sale, open or closed.
+   */
+  @Post('sales/:id/returns')
+  @Idempotent()
+  @HasPermission(PERMISSIONS.POS_MANAGE_SHIFTS)
+  @BranchScoped(PosSale)
+  returnSale(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReturnSaleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.returns.returnSale(user.organizationId, id, dto, user);
+  }
+
+  /** A sale's returns, each with its credit note's verification, for a reprint. */
+  @Get('sales/:id/returns')
+  @HasPermission(PERMISSIONS.POS_VIEW)
+  @BranchScoped(PosSale)
+  listReturns(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.returns.listReturns(user.organizationId, id);
   }
 }

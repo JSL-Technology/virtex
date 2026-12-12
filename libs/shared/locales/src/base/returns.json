@@ -9,6 +9,11 @@
     "en": "607 · Sales",
     "pt": "607 · Vendas"
   },
+  "returns.do.607_fc": {
+    "es": "607 · Resumen de facturas de consumo",
+    "en": "607 · Consumer invoices summary",
+    "pt": "607 · Resumo de faturas de consumo"
+  },
   "returns.do.608": {
     "es": "608 · Anulados",
     "en": "608 · Voided",
@@ -19,20 +24,255 @@
     "en": "609 · Payments abroad",
     "pt": "609 · Pagamentos ao exterior"
   },
+  "returns.do.623": {
+    "es": "623 · Retenciones del Estado",
+    "en": "623 · State withholdings",
+    "pt": "623 · Retenções do Estado"
+  },
+  "returns.do.anticipo_isr": {
+    "es": "Anticipo del ISR (borrador)",
+    "en": "Income tax advance (draft)",
+    "pt": "Antecipação do ISR (rascunho)"
+  },
+  "returns.do.ir17": {
+    "es": "IR-17 · Otras retenciones (borrador)",
+    "en": "IR-17 · Other withholdings (draft)",
+    "pt": "IR-17 · Outras retenções (rascunho)"
+  },
+  "returns.do.ir2": {
+    "es": "IR-2 · Declaración anual de sociedades (borrador)",
+    "en": "IR-2 · Annual corporate income-tax return (draft)",
+    "pt": "IR-2 · Declaração anual de sociedades (rascunho)"
+  },
+  "returns.do.ir2_chart_unclassified": {
+    "es": "Tu catálogo de cuentas no indica el tipo de cada cuenta (activo, pasivo, patrimonio, ingreso o gasto): sin eso no se puede preparar el IR-2.",
+    "en": "Your chart of accounts does not give each account's type (asset, liability, equity, revenue or expense): the IR-2 cannot be prepared without it.",
+    "pt": "Seu plano de contas não indica o tipo de cada conta (ativo, passivo, patrimônio, receita ou despesa): sem isso não é possível preparar o IR-2."
+  },
+  "returns.do.ir2_filer_invalid": {
+    "es": "El RNC de la empresa ({{taxId}}) no es válido: corrígelo en los datos fiscales antes de preparar el IR-2.",
+    "en": "The company's RNC ({{taxId}}) is not valid: correct it in the tax details before preparing the IR-2.",
+    "pt": "O RNC da empresa ({{taxId}}) não é válido: corrija-o nos dados fiscais antes de preparar o IR-2."
+  },
+  "returns.do.ir2_no_books": {
+    "es": "No hay asientos contabilizados en el ejercicio: registra la contabilidad del año antes de preparar el IR-2.",
+    "en": "There are no posted entries in the fiscal year: record the year's accounting before preparing the IR-2.",
+    "pt": "Não há lançamentos contabilizados no exercício: registre a contabilidade do ano antes de preparar o IR-2."
+  },
+  "returns.do.ir3": {
+    "es": "IR-3 · Retenciones de asalariados (conciliación)",
+    "en": "IR-3 · Employee withholdings (reconciliation)",
+    "pt": "IR-3 · Retenções de assalariados (conciliação)"
+  },
+  "returns.do.ir3_income_tax_unknown": {
+    "es": "La nómina aprobada no informa el salario sujeto ni el ISR retenido de cada empleado: no hay con qué conciliar el IR-3.",
+    "en": "The approved payroll does not state each employee's taxable salary and income tax withheld: there is nothing to reconcile the IR-3 against.",
+    "pt": "A folha aprovada não informa o salário tributável nem o ISR retido de cada empregado: não há com o que conciliar o IR-3."
+  },
+  "returns.do.it1": {
+    "es": "IT-1 · Borrador de la declaración del ITBIS y Anexo A",
+    "en": "IT-1 · ITBIS return and Annex A draft",
+    "pt": "IT-1 · Rascunho da declaração do ITBIS e Anexo A"
+  },
   "returns.do.novedades": {
     "es": "Novedades TSS",
     "en": "Social-security events (TSS)",
     "pt": "Novidades TSS"
+  },
+  "returns.do.option.agropecuario": {
+    "es": "Sector agropecuario",
+    "en": "Agricultural sector",
+    "pt": "Setor agropecuário"
+  },
+  "returns.do.option.agropecuario.no": {
+    "es": "No",
+    "en": "No",
+    "pt": "Não"
+  },
+  "returns.do.option.agropecuario.si": {
+    "es": "Sí",
+    "en": "Yes",
+    "pt": "Sim"
+  },
+  "returns.do.option.cierre_fiscal": {
+    "es": "Mes de cierre fiscal",
+    "en": "Fiscal year-end month",
+    "pt": "Mês de encerramento fiscal"
+  },
+  "returns.do.option.cierre_fiscal.03": {
+    "es": "Marzo",
+    "en": "March",
+    "pt": "Março"
+  },
+  "returns.do.option.cierre_fiscal.06": {
+    "es": "Junio",
+    "en": "June",
+    "pt": "Junho"
+  },
+  "returns.do.option.cierre_fiscal.09": {
+    "es": "Septiembre",
+    "en": "September",
+    "pt": "Setembro"
+  },
+  "returns.do.option.cierre_fiscal.12": {
+    "es": "Diciembre",
+    "en": "December",
+    "pt": "Dezembro"
+  },
+  "returns.do.option.impuesto_liquidado_anterior": {
+    "es": "Impuesto liquidado en la declaración anterior (IR-2)",
+    "en": "Tax assessed in the previous return (IR-2)",
+    "pt": "Imposto apurado na declaração anterior (IR-2)"
+  },
+  "returns.do.option.ingresos_brutos_anterior": {
+    "es": "Ingresos brutos de la declaración anterior (IR-2)",
+    "en": "Gross income in the previous return (IR-2)",
+    "pt": "Receita bruta da declaração anterior (IR-2)"
+  },
+  "returns.do.option.ir2_advances_paid": {
+    "es": "Anticipos pagados en el ejercicio (casilla 13.0)",
+    "en": "Advance payments made in the year (box 13.0)",
+    "pt": "Antecipações pagas no exercício (casa 13.0)"
+  },
+  "returns.do.option.ir2_dividends_earned": {
+    "es": "Dividendos ganados en otras compañías (casilla 4.0)",
+    "en": "Dividends earned from other companies (box 4.0)",
+    "pt": "Dividendos recebidos de outras empresas (casa 4.0)"
+  },
+  "returns.do.option.ir2_exempt_assets": {
+    "es": "Activos exentos del impuesto a los activos (casilla 7.0)",
+    "en": "Assets exempt from the asset tax (box 7.0)",
+    "pt": "Ativos isentos do imposto sobre ativos (casa 7.0)"
+  },
+  "returns.do.option.ir2_incentive_exemption": {
+    "es": "Exención por ley de incentivos (casilla 3.0)",
+    "en": "Incentive-law exemption (box 3.0)",
+    "pt": "Isenção por lei de incentivos (casa 3.0)"
+  },
+  "returns.do.option.ir2_law_392_07": {
+    "es": "Deducción por inversión, Ley 392-07 (casilla 10.0)",
+    "en": "Investment deduction, Law 392-07 (box 10.0)",
+    "pt": "Dedução por investimento, Lei 392-07 (casa 10.0)"
+  },
+  "returns.do.option.ir2_losses_carried": {
+    "es": "Pérdidas de años anteriores que compensas (casilla 8.0)",
+    "en": "Prior-year losses offset (box 8.0)",
+    "pt": "Prejuízos de anos anteriores compensados (casa 8.0)"
+  },
+  "returns.do.option.ir2_negative_adjustments": {
+    "es": "Ajustes negativos (Anexo G, casilla 5.0)",
+    "en": "Negative adjustments (Annex G, box 5.0)",
+    "pt": "Ajustes negativos (Anexo G, casa 5.0)"
+  },
+  "returns.do.option.ir2_other_credits": {
+    "es": "Otros créditos y compensaciones (casillas 15.0 a 21.0)",
+    "en": "Other credits and offsets (boxes 15.0 to 21.0)",
+    "pt": "Outros créditos e compensações (casas 15.0 a 21.0)"
+  },
+  "returns.do.option.ir2_positive_adjustments": {
+    "es": "Ajustes positivos (Anexo G, casilla 2.0)",
+    "en": "Positive adjustments (Annex G, box 2.0)",
+    "pt": "Ajustes positivos (Anexo G, casa 2.0)"
+  },
+  "returns.do.option.ir2_prior_credit": {
+    "es": "Saldo a favor del ejercicio anterior (casilla 22.0)",
+    "en": "Credit balance from the prior year (box 22.0)",
+    "pt": "Saldo credor do exercício anterior (casa 22.0)"
+  },
+  "returns.do.option.tamano_empresa": {
+    "es": "Tamaño de la empresa (clasificación MIPYMES)",
+    "en": "Company size (MSME classification)",
+    "pt": "Porte da empresa (classificação MPME)"
+  },
+  "returns.do.option.tamano_empresa.grande": {
+    "es": "Gran empresa",
+    "en": "Large company",
+    "pt": "Grande empresa"
+  },
+  "returns.do.option.tamano_empresa.mediana": {
+    "es": "Mediana empresa",
+    "en": "Medium company",
+    "pt": "Média empresa"
+  },
+  "returns.do.option.tamano_empresa.micro": {
+    "es": "Microempresa",
+    "en": "Micro company",
+    "pt": "Microempresa"
+  },
+  "returns.do.option.tamano_empresa.pequena": {
+    "es": "Pequeña empresa",
+    "en": "Small company",
+    "pt": "Pequena empresa"
+  },
+  "returns.do.option.tipo_anulacion": {
+    "es": "Tipo de anulación (para anulaciones sin código)",
+    "en": "Annulment type (for annulments without a code)",
+    "pt": "Tipo de anulação (para anulações sem código)"
+  },
+  "returns.do.option.tss_clave_nomina": {
+    "es": "Clave de nómina en la TSS (001 si no registraste otra)",
+    "en": "TSS payroll key (001 unless you registered another)",
+    "pt": "Chave da folha na TSS (001 se não registrou outra)"
+  },
+  "returns.do.option.tss_proceso": {
+    "es": "Tipo de autodeterminación",
+    "en": "Self-assessment type",
+    "pt": "Tipo de autodeterminação"
+  },
+  "returns.do.option.tss_proceso.am": {
+    "es": "Mensual (AM)",
+    "en": "Monthly (AM)",
+    "pt": "Mensal (AM)"
+  },
+  "returns.do.option.tss_proceso.ar": {
+    "es": "Retroactiva (AR)",
+    "en": "Retroactive (AR)",
+    "pt": "Retroativa (AR)"
   },
   "returns.do.suir": {
     "es": "SUIR · Autodeterminación TSS",
     "en": "SUIR · Social-security self-assessment (TSS)",
     "pt": "SUIR · Autodeterminação TSS"
   },
+  "returns.do.tss_cedula_invalid": {
+    "es": "{{count}} empleado(s) tienen una cédula que no pasa el dígito verificador y no tienen NSS: {{employees}}. Corrige la cédula en su ficha.",
+    "en": "{{count}} employee(s) have a cédula that fails its check digit and no social-security number: {{employees}}. Correct the cédula on their profile.",
+    "pt": "{{count}} empregado(s) têm uma cédula que não passa no dígito verificador e não têm NSS: {{employees}}. Corrija a cédula na ficha."
+  },
+  "returns.do.tss_employee_id_missing": {
+    "es": "{{count}} empleado(s) no tienen cédula ni NSS registrados: {{employees}}. La TSS rechaza el archivo completo; regístralo en la ficha de cada uno.",
+    "en": "{{count}} employee(s) have no cédula or social-security number recorded: {{employees}}. The TSS rejects the whole file; record it on each one's profile.",
+    "pt": "{{count}} empregado(s) não têm cédula nem NSS registrados: {{employees}}. A TSS rejeita o arquivo inteiro; registre-o na ficha de cada um."
+  },
+  "returns.do.tss_no_novedades": {
+    "es": "No hubo ingresos, salidas ni cambios de salario en el período: no hay novedades que declarar.",
+    "en": "There were no hires, departures or salary changes in the period: there are no novedades to declare.",
+    "pt": "Não houve admissões, desligamentos nem mudanças de salário no período: não há novidades a declarar."
+  },
+  "returns.do.tss_novedad_without_payslip": {
+    "es": "{{count}} empleado(s) con novedad no tienen nómina aprobada en el período: {{employees}}. La novedad lleva los salarios devengados en el período; aprueba la nómina primero.",
+    "en": "{{count}} employee(s) with a novedad have no approved payroll in the period: {{employees}}. The novedad carries the salaries earned in the period; approve the payroll first.",
+    "pt": "{{count}} empregado(s) com novidade não têm folha aprovada no período: {{employees}}. A novidade leva os salários do período; aprove a folha primeiro."
+  },
+  "returns.do.tss_passport_data_missing": {
+    "es": "{{count}} empleado(s) solo tienen pasaporte: {{employees}}. Para ellos la TSS exige nombres, sexo y fecha de nacimiento, que el producto no registra; regístrales el NSS que asigna la TSS o inclúyelos en la plantilla de la TSS.",
+    "en": "{{count}} employee(s) have only a passport: {{employees}}. For them the TSS requires names, sex and birth date, which the product does not record; record the NSS the TSS assigns, or add them in the TSS template.",
+    "pt": "{{count}} empregado(s) têm apenas passaporte: {{employees}}. Para eles a TSS exige nomes, sexo e data de nascimento, que o produto não registra; registre o NSS atribuído pela TSS ou inclua-os no modelo da TSS."
+  },
+  "returns.do.tss_payroll_key_invalid": {
+    "es": "La clave de nómina debe tener de 1 a 3 dígitos, como la registraste en la TSS.",
+    "en": "The payroll key must have 1 to 3 digits, as registered with the TSS.",
+    "pt": "A chave da folha deve ter de 1 a 3 dígitos, como registrada na TSS."
+  },
   "returns.do.tss_requires_approved_run": {
     "es": "No hay una nómina aprobada del período: la autodeterminación declara lo que se pagó, no un cálculo en curso.",
     "en": "No payroll run of the period has been approved: the self-assessment declares what was paid, not a calculation in progress.",
     "pt": "Não há uma folha aprovada do período: a autodeterminação declara o que foi pago, não um cálculo em andamento."
+  },
+  "returns.do.tss_worker_without_amounts": {
+    "es": "{{count}} empleado(s) no tienen ningún monto en el período: {{employees}}. La TSS rechaza un trabajador con todos los montos en cero.",
+    "en": "{{count}} employee(s) have no amount in the period: {{employees}}. The TSS rejects a worker whose every amount is zero.",
+    "pt": "{{count}} empregado(s) não têm nenhum valor no período: {{employees}}. A TSS rejeita um trabalhador com todos os valores zerados."
   },
   "returns.mx.balanza": {
     "es": "Balanza de comprobación",

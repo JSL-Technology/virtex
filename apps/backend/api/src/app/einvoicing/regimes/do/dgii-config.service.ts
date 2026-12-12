@@ -92,7 +92,7 @@ export class DgiiConfigService {
   }
 
   /** The endpoints this deployment pinned, where it is allowed to pin any. */
-  private processOverrides(): Partial<DgiiEndpoints> & { baseUrl?: string } {
+  private processOverrides(): Partial<DgiiEndpoints> & { baseUrl?: string; consumoBaseUrl?: string } {
     const pinned = Object.entries(PINNED_ENDPOINTS)
       .map(([variable, field]) => [variable, field, this.processValue(variable)] as const)
       .filter(([, , value]) => value);
@@ -140,6 +140,7 @@ export class DgiiConfigService {
  */
 const PINNED_ENDPOINTS: Readonly<Record<string, string>> = {
   EINVOICE_DO_BASE_URL: 'baseUrl',
+  EINVOICE_DO_CONSUMO_BASE_URL: 'consumoBaseUrl',
   EINVOICE_DO_SEED_URL: 'seed',
   EINVOICE_DO_VALIDATE_SEED_URL: 'validateSeed',
   EINVOICE_DO_RECEPTION_URL: 'reception',

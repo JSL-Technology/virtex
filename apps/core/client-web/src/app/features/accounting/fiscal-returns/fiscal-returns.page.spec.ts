@@ -48,9 +48,12 @@ describe('FiscalReturnsPage', () => {
     ...overrides,
   });
 
-  const DGII: readonly ReturnFiling[] = ['606', '607', '608', '609'].map((code) =>
-    declared({ code, labelKey: `returns.do.${code}` }),
-  );
+  const DGII: readonly ReturnFiling[] = [
+    ...['606', '607', '608', '609'].map((code) => declared({ code, labelKey: `returns.do.${code}` })),
+    // Filed only when there is something to declare: no calendar column, but a panel.
+    declared({ code: 'IT-1', labelKey: 'returns.do.it1', tracked: false }),
+    declared({ code: '623', labelKey: 'returns.do.623', periodicity: 'ANNUAL', closingMonths: [3, 6, 9, 12], tracked: false }),
+  ];
 
   const SAT: readonly ReturnFiling[] = [
     declared({ code: 'catalogo', labelKey: 'returns.mx.catalogo', mediaType: 'application/xml', extension: 'xml' }),
@@ -151,6 +154,22 @@ describe('FiscalReturnsPage', () => {
     const { page } = create('MX');
     expect(page.kinds().map((filing) => filing.code)).toEqual(['catalogo', 'balanza']);
     expect(page.onRequest().map((filing) => filing.code)).toEqual(['polizas']);
+  });
+
+  it('offers every filing the calendar does not track in a panel: a monthly draft and an annual one by its closing month', () => {
+    const { page, fixture } = create('DO');
+    expect(page.onRequest().map((filing) => filing.code)).toEqual(['IT-1', '623']);
+    const annual = page.onRequest()[1];
+    expect(page.requestMonthsOf(annual)).toEqual([3, 6, 9, 12]);
+    expect(page.requestMonth('623')).toBe(12);
+    expect(page.panelHelp(annual)).toBe('fiscal_returns.annual_help');
+    expect(page.panelHelp(page.onRequest()[0])).toBe('fiscal_returns.untracked_help');
+
+    page.setRequestMonth('623', 3);
+    page.downloadOnRequest('623');
+    expect(service.download).toHaveBeenCalledWith('623', new Date().getFullYear(), 3, {});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('fiscal_returns.closing_month');
   });
 
   it('says so, rather than showing an empty calendar, in a market that files nothing from here', () => {

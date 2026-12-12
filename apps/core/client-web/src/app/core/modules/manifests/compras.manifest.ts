@@ -66,6 +66,17 @@ export const COMPRAS_MODULE: ModuleManifest = {
       entityKeyFn: (p) => `compras:payment:${p['id']}`,
       load: () => import('../../../features/accounts-payable/payments/payment-detail.page').then((m) => m.VendorPaymentDetailPage),
     },
+    // Suppliers' electronic documents the receptor accepted, as purchases to enter from the document.
+    {
+      path: 'accounts-payable/received',
+      kind: WindowKind.LIST,
+      permission: 'accounts_payable:view',
+      titleKey: 'page_titles.received_purchase_documents',
+      icon: 'Inbox',
+      entityKeyFn: () => 'compras:received',
+      menu: { group: 'documents', labelKey: 'page_titles.received_purchase_documents' },
+      load: () => import('../../../features/accounts-payable/received/received.page').then((m) => m.ReceivedPurchaseDocumentsPage),
+    },
     // Debit notes to suppliers (audit H-19): the server had them, no screen did.
     {
       path: 'accounts-payable/debit-notes',

@@ -17,6 +17,8 @@ export interface ReturnFilingView {
   code: string;
   labelKey: string;
   periodicity: MarketReturnFiling['periodicity'];
+  /** An annual filing: the months its fiscal year may close in. Empty for any other. */
+  closingMonths: readonly number[];
   mediaType: string;
   extension: string;
   tracked: boolean;
@@ -59,6 +61,7 @@ export class ReturnsService {
       code: filing.code,
       labelKey: filing.labelKey,
       periodicity: filing.periodicity,
+      closingMonths: filing.periodicity === 'ANNUAL' ? (filing.closingMonths ?? [12]) : [],
       mediaType: filing.mediaType,
       extension: filing.extension,
       tracked: filing.tracked,
@@ -104,15 +107,32 @@ export class ReturnsService {
       });
     }
 
-    const dataset = this.datasets.of({ organization, year: period.year, month: period.month, ledgerId: period.ledgerId });
-    const result = await filing.build(dataset, this.checkedOptions(filing, options));
+    // An annual filing is asked for by the month its fiscal year closed, and covers the twelve
+    // months ending there. A month no fiscal year may close in is refused, not read as a year
+    // that ends somewhere the authority does not accept.
+    const annual = filing.periodicity === 'ANNUAL';
+    if (annual && !(filing.closingMonths ?? [12]).includes(period.month)) {
+      throw new BadRequestError('compliance.return_closing_month_invalid', {
+        code: filing.code,
+        months: (filing.closingMonths ?? [12]).join(', '),
+      });
+    }
+    const dataset = this.datasets.of({
+      organization,
+      year: period.year,
+      month: period.month,
+      ledgerId: period.ledgerId,
+      months: annual ? 12 : 1,
+    });
+    const checked = this.checkedOptions(filing, options);
+    const result = await filing.build(dataset, checked);
     if (result.refusal) {
       throw new UnprocessableEntityError(result.refusal.messageKey, result.refusal.params);
     }
 
     return {
       code: filing.code,
-      fileName: filing.fileName(dataset.period),
+      fileName: filing.fileName(dataset.period, { filer: dataset.filer, options: checked }),
       mediaType: filing.mediaType,
       body: result.file,
       records: result.records,

@@ -1,0 +1,120 @@
+# Transcripción del «Instructivo para la Construcción de Archivos de Autodeterminación y Novedades»
+# TSS / DGII / INFOTEP — Versión 2.0 de fecha 7 de mayo de 2010 (9 páginas; el PDF es una impresión web
+# sin capa de texto, aportada por el usuario el 12/12/2026). Transcrita a mano el 12/12/2026 a partir de
+# las imágenes de sus páginas. Ayuda de búsqueda: el PDF es el documento.
+#
+# VIGENCIA: el layout de posiciones 1-312 (AM) y 1-330 (Novedades) sigue siendo el que generan las
+# plantillas oficiales de la TSS de octubre de 2026 (Autodeterminación v5.5 y Novedades v5.3, en
+# Plantillas-Excel-TSS_extraido/, con el código de sus macros en *.macros.txt). Las plantillas cambian
+# tres cosas respecto de este instructivo; ver «Diferencias con las plantillas 2026» al final.
+
+## Generalidades
+
+- Los archivos se envían por los representantes autorizados del empleador, por «Gestión de Archivos»
+  del SUIR (página web de la TSS).
+- Tres tipos de registro: E = Encabezado (uno), D = Detalle (tantos como trabajadores), S = Sumario (uno).
+- Salarios: los valores son exactamente los del período que se reporta; ingreso o salida a mitad de
+  mes → la proporción devengada en el período.
+- Una vez reportadas Novedades o Autodeterminación se recalculan la Notificación de Pago del SDSS y la
+  Liquidación del ISR. El pago a la TSS y a la DGII se hace por separado (Ley 87-01 y Código Tributario).
+
+## Archivo de Novedades
+
+Proceso: Reporte de Archivo de Novedades. Pueden enviarse tantos como se requiera.
+Período de transmisión: desde el día calendario siguiente al tercer día hábil del mes hasta el tercer
+día hábil del mes siguiente. Horario abierto; respuesta a más tardar 30 minutos después del envío.
+
+### Encabezado
+| Concepto | Tipo | Req. | Long. | Desde | Hasta | Observación |
+|---|---|---|---|---|---|---|
+| Tipo de Registro | AN | SI | 1 | 1 | 1 | E |
+| Proceso | AN | SI | 2 | 2 | 3 | NV |
+| RNC o Cédula del empleador | N | SI | 11 | 4 | 14 | Justificado a la derecha, relleno de espacios si tiene menos de 11 |
+| Período de la novedad | N | SI | 6 | 15 | 20 | MMAAAA |
+
+### Detalle
+| Concepto | Tipo | Req. | Long. | Desde | Hasta | Observación |
+|---|---|---|---|---|---|---|
+| Tipo de Registro | AN | SI | 1 | 1 | 1 | D |
+| Clave de Nómina | N | SI | 3 | 2 | 4 | 999 |
+| Tipo de novedad | AN | SI | 2 | 5 | 6 | IN ingreso, SA salida, VC vacaciones, LV licencia voluntaria, LM licencia por maternidad, LD licencia por discapacidad, AD actualización de datos (p. ej. cambio de salario). Las novedades informativas no dan entrada ni salida |
+| Fecha de Inicio | N | SI | 8 | 7 | 14 | AD: entrada en vigencia; IN: ingreso; SA: salida; VC/LV/LM/LD: inicio. DDMMAAAA |
+| Fecha de Fin | N | NO | 8 | 15 | 22 | VC/LV/LM/LD: fin. DDMMAAAA |
+| Tipo de Documento | AN | SI | 1 | 23 | 23 | C cédula, N NSS, P pasaporte |
+| Número de documento | AN | SI | 25 | 24 | 48 | Justificado a la izquierda, sin guiones ni caracteres especiales |
+| Nombres | AN | NO | 50 | 49 | 98 | Obligatorio para extranjeros sin cédula |
+| Primer Apellido | AN | NO | 40 | 99 | 138 | Ídem |
+| Segundo Apellido | AN | NO | 40 | 139 | 178 | Ídem |
+| Sexo | AN | NO | 1 | 179 | 179 | M / F (solo se valida para extranjeros sin cédula) |
+| Fecha de Nacimiento | N | NO | 8 | 180 | 187 | DDMMAAAA (obligatorio para extranjeros sin cédula) |
+| Salario_SS | N | SI | 16 | 188 | 203 | Ceros a la izquierda, dos decimales (9999999999999.99) |
+| Aporte Ordinario Voluntario | N | NO | 16 | 204 | 219 | Ídem |
+| Salario_ISR | N | NO | 16 | 220 | 235 | Solo si es diferente del Salario_SS |
+| Otras remuneraciones aplicables al ISR | N | NO | 16 | 236 | 251 | Otros beneficios del período |
+| RNC o Cédula del Agente de Retención del ISR | N | NO | 11 | 252 | 262 | Agente de retención único; justificado a la derecha con espacios |
+| Remuneraciones de otros empleadores | N | NO | 16 | 263 | 278 | Solo cuando quien reporta es el agente de retención único |
+| Ingresos Exentos de ISR | N | NO | 16 | 279 | 294 | Ej. salario 13 (ver diferencias 2026) |
+| Saldo a favor del período | N | NO | 16 | 295 | 310 | Solo para novedades IN, AD y SA |
+| Salario cotizable Infotep | N | NO | 16 | 311 | 326 | Solo si es diferente del Salario_SS; si no, ceros |
+| Tipo Ingreso | N | NO | 4 | 327 | 330 | Ver diferencias 2026 |
+
+### Sumario
+| Tipo de Registro | AN | SI | 1 | 1 | 1 | S |
+| Número de Registros | N | SI | 6 | 2 | 7 | Incluye encabezado y sumario; ceros a la izquierda |
+
+## Archivo de Autodeterminación (mensual y retroactiva)
+
+Cada envío sustituye en todas sus partes al anterior. Mensual: mismo período de transmisión que las
+Novedades. Retroactiva: transcurrido el período, para corregir notificaciones o liquidaciones no
+pagadas. No sustituye al de Novedades; si hay diferencias con la nómina, el sistema genera
+movimientos automáticamente (p. ej. cambio de salario).
+
+### Encabezado
+| Tipo de Registro | AN | SI | 1 | 1 | 1 | E |
+| Proceso | AN | SI | 2 | 2 | 3 | AM mensual / AR retroactiva |
+| RNC o Cédula del empleador | N | SI | 11 | 4 | 14 | Justificado a la derecha con espacios |
+| Período de autodeterminación | N | SI | 6 | 15 | 20 | MMAAAA |
+
+### Detalle
+| Concepto | Tipo | Req. | Long. | Desde | Hasta |
+|---|---|---|---|---|---|
+| Tipo de Registro (D) | AN | SI | 1 | 1 | 1 |
+| Clave de Nómina | N | SI | 3 | 2 | 4 |
+| Tipo de Documento (C/N/P) | AN | SI | 1 | 5 | 5 |
+| Número de documento | AN | SI | 25 | 6 | 30 |
+| Nombres | AN | NO | 50 | 31 | 80 |
+| Primer Apellido | AN | NO | 40 | 81 | 120 |
+| Segundo Apellido | AN | NO | 40 | 121 | 160 |
+| Sexo | AN | NO | 1 | 161 | 161 |
+| Fecha de Nacimiento | N | NO | 8 | 162 | 169 |
+| Salario_SS | N | SI | 16 | 170 | 185 |
+| Aporte Ordinario Voluntario | N | NO | 16 | 186 | 201 |
+| Salario_ISR | N | NO | 16 | 202 | 217 |
+| Otras remuneraciones aplicables al ISR | N | NO | 16 | 218 | 233 |
+| RNC o Cédula del Agente de Retención del ISR | N | NO | 11 | 234 | 244 |
+| Remuneraciones de otros empleadores | N | NO | 16 | 245 | 260 |
+| Ingresos Exentos de ISR | N | NO | 16 | 261 | 276 |
+| Saldo a favor del período | N | NO | 16 | 277 | 292 |
+| Salario cotizable Infotep | N | NO | 16 | 293 | 308 |
+| Tipo Ingreso | N | NO | 4 | 309 | 312 |
+
+### Sumario: igual que en Novedades (S + número de registros en 6 posiciones).
+
+## Diferencias con las plantillas 2026 (Autodeterminación v5.5, Novedades v5.3)
+
+Leídas del código de sus macros (`*.macros.txt`), que es lo que la TSS distribuye hoy:
+
+1. **Ingresos exentos de ISR**: el campo de 16 posiciones va siempre en `0000000000000.00`. Los exentos
+   se informan en segmentos opcionales al final del registro, cada uno de 18 posiciones (código de 2 +
+   monto de 16), solo si el monto es mayor que cero: `01` Regalía Pascual (salario 13), `02` Preaviso,
+   Cesantía, Viáticos e Indemnizaciones por Accidentes Laborales, `03` Retención por Pensión Alimenticia.
+2. **Tipo Ingreso**: códigos 0001 Normal, 0006 Pensionado antes de la Ley 87-01, 0009 Entrada de
+   trabajador, 0010 Salida de trabajador, 0011 Trabajador con jornada reducida (los 0002-0005 y 0007
+   del instructivo ya no se ofrecen). En Novedades, solo se informa en IN, SA y AD; en las demás va 0000.
+3. **Nombre del archivo**: `AM_<RNC>_<MMAAAA>.txt` (o `AR_…`) y `NV_<RNC>_<MMAAAA>.txt`.
+
+Formato de los campos según las macros: montos con punto y dos decimales, rellenos de ceros a la
+izquierda hasta 16 (vacío → `0000000000000.00`); RNC o cédula del agente y fechas, rellenos de espacios
+a la izquierda; documento, nombres y apellidos, rellenos de espacios a la derecha; registros separados
+por CRLF (Print # de VBA). Las macros rechazan montos negativos y exigen que al menos uno de los montos
+del trabajador sea mayor que cero.

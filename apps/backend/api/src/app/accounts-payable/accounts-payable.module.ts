@@ -43,6 +43,8 @@ import { PayablesInboxProvider } from './inbox/payables-inbox.provider';
 // Paying a supplier moves money: the payment routes demand step-up, whose guard lives in Auth.
 import { AuthModule } from '../auth/auth.module';
 import { UploadsModule } from '../common/uploads/uploads.module';
+import { ReceivedBillsController } from './received-bills.controller';
+import { ReceivedBillsService } from './received-bills.service';
 
 @Module({
   imports: [
@@ -73,9 +75,11 @@ import { UploadsModule } from '../common/uploads/uploads.module';
     // Mailed supplier documents are judged as a `vendorBill` before they are read (`BillMailHandler`).
     UploadsModule,
   ],
-  controllers: [BillCaptureController, AccountsPayableController, VendorDebitNotesController, VendorPaymentsController, SupplierStatementsController],
+  controllers: [BillCaptureController, ReceivedBillsController, AccountsPayableController, VendorDebitNotesController, VendorPaymentsController, SupplierStatementsController],
   providers: [AccountsPayableCopilotTools,
     BillCaptureService,
+    // A supplier's e-CF the receptor accepted, read into a suggested bill.
+    ReceivedBillsService,
     PayablesInboxProvider,
     // Supplier bills received at the company's address (inbound-mail) become drafts or wait for review.
     BillMailHandler,

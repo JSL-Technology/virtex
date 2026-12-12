@@ -404,7 +404,8 @@ export class TenantBookkeepingProvisioner {
   ): Promise<void> {
     const tax = marketFor(country).accounting.taxDepreciation;
     if (!tax) return;
-    for (const category of tax.categories) {
+    // A conditional category (accelerated depreciation for listed goods) is the company's to adopt.
+    for (const category of tax.categories.filter((entry) => !entry.conditional)) {
       await manager.query(
         `INSERT INTO "fixed_asset_categories"
            ("organization_id", "code", "name", "name_translations", "tax_category_code", "tax_method", "tax_annual_rate")

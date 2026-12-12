@@ -1,0 +1,1199 @@
+# Código fuente VBA de «Plantilla-Archivo-de-Autodeterminacion-v5.5.xlsm» (TSS), extraído con olevba sin ejecutarlo. Es la referencia de cómo la TSS arma el archivo .txt. Ayuda de lectura: la plantilla es el documento.
+
+VBA MACRO ThisWorkbook.cls 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/ThisWorkbook'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Private Sub Workbook_Open()
+Reporte.Visible = xlSheetHidden
+End Sub
+
+-------------------------------------------------------------------------------
+VBA MACRO Plantilla.cls 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/Plantilla'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Private Sub Worksheet_Change(ByVal Target As Range)
+    If Target.Address = "$D$8" Then
+       Application.EnableEvents = False
+        
+        Dim Mes
+        Dim Ano
+        Dim Completo
+        
+        Completo = Target.Value
+        
+        Ano = Right(Completo, 4)
+        Mes = Left(Completo, 2)
+        
+        'Limpiamos el dropdown de la tasa de riesgo
+        
+            Range("N2").Value = ""
+            Range("N3").Value = ""
+            Range("N4").Value = ""
+            Range("N5").Value = ""
+            
+            
+        'Utilizamos como referencia si período es mayor o menor 052007 para determinar que tasa de riesgo es la correspondiente
+        If (Ano > 2007) Then
+            Range("N2").Value = 0.011
+            Range("N3").Value = 0.0115
+            Range("N4").Value = 0.012
+            Range("N5").Value = 0.013
+        Else
+        
+            If (Ano >= 2007) And (Mes > "05") Then
+                
+                Range("N2").Value = 0.011
+                Range("N3").Value = 0.0115
+                Range("N4").Value = 0.012
+                Range("N5").Value = 0.013
+                
+            Else
+                Range("N2").Value = 0.012
+                Range("N3").Value = 0.013
+                Range("N4").Value = 0.014
+                Range("N5").Value = 0.016
+            End If
+                
+         
+      End If
+      
+     
+   
+        
+        Application.EnableEvents = True
+    End If
+End Sub
+
+-------------------------------------------------------------------------------
+VBA MACRO mdCodigo.bas 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/mdCodigo'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+' ==========================================================
+' =                                                        =
+' = Plantilla para generar el archivo de autodeterminación =
+' = Autores: Héctor Minaya, Ronny Carreras & Rafael Vega   =
+' = Modificado por: Charlie Peña                           =
+' = Tesorería de la Seguridad Social                       =
+' =                                                        =
+' ==========================================================
+    
+    Public PrimeraFila As Long
+    Public UltimaFila As Long
+    Public MensajedeError As String
+
+
+Sub GenerarPlantilla()
+
+    PrimeraFila = 14
+    UltimaFila = BuscarUltimaFila(PrimeraFila) ' Busca la ultima fila donde haya datos
+    MensajedeError = "Resumen de Errores: "
+
+    ' Valida el tipo, periodo, RNC
+    Plantilla.Cells(6, 4).Value = ValidarTipoArchivo(Plantilla.Cells(6, 4).Value, MensajedeError)
+    Plantilla.Cells(7, 4).Value = ValidarRNCCedula(Plantilla.Cells(7, 4).Value, MensajedeError)
+    Plantilla.Cells(8, 4).Value = ValidarPeriodo(Plantilla.Cells(8, 4).Value, MensajedeError)
+    
+   ' Plantilla.Cells(9, 4).Value = ValidarTasaImponible(Plantilla.Cells(9, 4).Value, MensajedeError)
+    
+    'verificar si el cuerpo esta vacio
+    If PrimeraFila = UltimaFila Then
+    
+        If (Len(Trim(Plantilla.Cells(PrimeraFila, 2))) = 0) And (Len(Trim(Plantilla.Cells(PrimeraFila, 3))) = 0) _
+                And (Len(Trim(Plantilla.Cells(PrimeraFila, 4))) = 0) And (Len(Trim(Plantilla.Cells(PrimeraFila, 5))) = 0) _
+                And (Len(Trim(Plantilla.Cells(PrimeraFila, 6))) = 0) And (Len(Trim(Plantilla.Cells(PrimeraFila, 7))) = 0) _
+                And (Len(Trim(Plantilla.Cells(PrimeraFila, 8))) = 0) And (Len(Trim(Plantilla.Cells(PrimeraFila, 9))) = 0) _
+                And (Len(Trim(Plantilla.Cells(PrimeraFila, 10))) = 0) And (Len(Trim(Plantilla.Cells(PrimeraFila, 11))) = 0) _
+                And (Len(Trim(Plantilla.Cells(PrimeraFila, 12))) = 0) And (Len(Trim(Plantilla.Cells(PrimeraFila, 13))) = 0) _
+                And (Len(Trim(Plantilla.Cells(PrimeraFila, 14))) = 0) And (Len(Trim(Plantilla.Cells(PrimeraFila, 15))) = 0) _
+                And (Len(Trim(Plantilla.Cells(PrimeraFila, 16))) = 0) And (Len(Trim(Plantilla.Cells(PrimeraFila, 17))) = 0) _
+                And (Len(Trim(Plantilla.Cells(PrimeraFila, 18))) = 0) And (Len(Trim(Plantilla.Cells(PrimeraFila, 19))) = 0) _
+                And (Len(Trim(Plantilla.Cells(PrimeraFila, 20))) = 0) And (Len(Trim(Plantilla.Cells(PrimeraFila, 21))) = 0) Then
+            MensajedeError = MensajedeError & Chr(13) + Chr(10) & "Tiene que introducir por lo menos un trabajador."
+            MsgBox MensajedeError, vbCritical, "Hay errores en la información que ha introducido"
+            Reporte.Visible = xlSheetHidden
+        Exit Sub
+        End If
+     End If
+    
+    'Da formato de texto a las celdas
+    Plantilla.Cells(1, 1).Copy
+    Plantilla.Range(Cells(PrimeraFila, 2), Cells(UltimaFila, 21)).PasteSpecial (xlPasteFormats)
+    Application.CutCopyMode = False
+    
+    For i = PrimeraFila To UltimaFila
+        Call ValidarLlave(Trim(Plantilla.Cells(i, 4).Value), MensajedeError, i)
+        Call Repetidos(Trim(Plantilla.Cells(i, 3).Value), Trim(Plantilla.Cells(i, 4).Value), Trim(Plantilla.Cells(i, 2).Value), MensajedeError, i)
+        
+        Plantilla.Cells(i, 2).Value = ValidarNomina(Plantilla.Cells(i, 2).Value, MensajedeError, i)
+        Plantilla.Cells(i, 3).Value = ValidarTipoDoc(Plantilla.Cells(i, 3).Value, Plantilla.Cells(i, 4).Value, MensajedeError, i)
+        Plantilla.Cells(i, 5).Value = ValidarAlfaNum(Plantilla.Cells(i, 5).Value, MensajedeError, i, "El Nombre")
+        Plantilla.Cells(i, 6).Value = ValidarAlfaNum(Plantilla.Cells(i, 6).Value, MensajedeError, i, "El 1er. Apellido")
+        Plantilla.Cells(i, 7).Value = ValidarAlfaNum(Plantilla.Cells(i, 7).Value, MensajedeError, i, "El 2do. Apellido")
+        Plantilla.Cells(i, 9).Value = ValidarFechaNac(Plantilla.Cells(i, 9).Value, MensajedeError, i)
+        Plantilla.Cells(i, 10).Value = ValidarMonto(Plantilla.Cells(i, 10).Value, MensajedeError, i)
+        Plantilla.Cells(i, 11).Value = ValidarMonto(Plantilla.Cells(i, 11).Value, MensajedeError, i)
+        Plantilla.Cells(i, 12).Value = ValidarMonto(Plantilla.Cells(i, 12).Value, MensajedeError, i)
+        Plantilla.Cells(i, 13).Value = ValidarTipoIng(Plantilla.Cells(i, 13).Value, MensajedeError, i)
+        Plantilla.Cells(i, 14).Value = ValidarMonto(Plantilla.Cells(i, 14).Value, MensajedeError, i)
+        Plantilla.Cells(i, 15).Value = ValidarRNCCedulaAR(Plantilla.Cells(i, 15).Value, MensajedeError, i)
+        Plantilla.Cells(i, 16).Value = ValidarMonto(Plantilla.Cells(i, 16).Value, MensajedeError, i)
+        Plantilla.Cells(i, 17).Value = ValidarMonto(Plantilla.Cells(i, 17).Value, MensajedeError, i)
+        Plantilla.Cells(i, 18).Value = ValidarMonto(Plantilla.Cells(i, 18).Value, MensajedeError, i)
+        Plantilla.Cells(i, 19).Value = ValidarMonto(Plantilla.Cells(i, 19).Value, MensajedeError, i)
+        Plantilla.Cells(i, 20).Value = ValidarMonto(Plantilla.Cells(i, 20).Value, MensajedeError, i)
+        Plantilla.Cells(i, 21).Value = ValidarMonto(Plantilla.Cells(i, 21).Value, MensajedeError, i)
+        
+        
+        'Call ValidarMontoSSISR(Plantilla.Cells(i, 10).Value, Plantilla.Cells(i, 12).Value, MensajedeError, i)
+        Call ValidarSalarioSS(Trim(Plantilla.Cells(i, 10).Value), Trim(Plantilla.Cells(i, 11).Value), Trim(Plantilla.Cells(i, 12).Value), Plantilla.Cells(i, 14).Value, Plantilla.Cells(i, 16).Value, Plantilla.Cells(i, 17).Value, Plantilla.Cells(i, 18).Value, Plantilla.Cells(i, 19).Value, Plantilla.Cells(i, 20).Value, Plantilla.Cells(i, 21).Value, MensajedeError, i)
+        'Call ValidarSalarioSS(Trim(Plantilla.Cells(i, 10).Value), Trim(Plantilla.Cells(i, 11).Value), Trim(Plantilla.Cells(i, 12).Value), Plantilla.Cells(i, 14).Value, Plantilla.Cells(i, 16).Value, Plantilla.Cells(i, 18).Value, Plantilla.Cells(i, 19).Value, Plantilla.Cells(i, 20).Value, Plantilla.Cells(i, 21).Value, MensajedeError, i)
+    Next
+    
+    Plantilla.Cells(10, 5).Value = ((UltimaFila - PrimeraFila) + 1) 'esto se usa para el sumario
+    
+    'If CInt(Plantilla.Cells(10, 5).Value) = 0 Then
+        'MensajedeError = MensajedeError & Chr(13) + Chr(10) & "Tiene que introducir por lo menos un trabajador."
+    'End If
+
+    If Len(MensajedeError) > 21 Then
+        ' Hay un error de validacion.
+        MsgBox MensajedeError, vbCritical, "Hay errores en la información que ha introducido"
+        Reporte.Visible = xlSheetHidden
+    Else
+        ' Todo bien.
+        mdArchivo.GenerarArchivoAD
+        'mdReporte.GenerarReporte
+        'Reporte.Visible = xlSheetVisible
+    End If
+
+End Sub
+
+Function BuscarUltimaFila(ByVal PrimeraFila As Long) As Long
+    
+    ' Esta funcion busca la primera fila que se encuentre sin data, la anterior es la ultima fila
+    Dim HayFilas As Boolean, Fila As Long
+   ' Fila = CInt(PrimeraFila) - 1
+    Fila = CLng(PrimeraFila)
+    HayFilas = True
+    Do Until HayFilas = False
+        If (Len(Trim(Plantilla.Cells(Fila, 2))) = 0) And (Len(Trim(Plantilla.Cells(Fila, 3))) = 0) _
+            And (Len(Trim(Plantilla.Cells(Fila, 4))) = 0) And (Len(Trim(Plantilla.Cells(Fila, 5))) = 0) _
+            And (Len(Trim(Plantilla.Cells(Fila, 6))) = 0) And (Len(Trim(Plantilla.Cells(Fila, 7))) = 0) _
+            And (Len(Trim(Plantilla.Cells(Fila, 8))) = 0) And (Len(Trim(Plantilla.Cells(Fila, 9))) = 0) _
+            And (Len(Trim(Plantilla.Cells(Fila, 10))) = 0) And (Len(Trim(Plantilla.Cells(Fila, 11))) = 0) _
+            And (Len(Trim(Plantilla.Cells(Fila, 12))) = 0) And (Len(Trim(Plantilla.Cells(Fila, 13))) = 0) _
+            And (Len(Trim(Plantilla.Cells(Fila, 14))) = 0) And (Len(Trim(Plantilla.Cells(Fila, 15))) = 0) _
+            And (Len(Trim(Plantilla.Cells(Fila, 16))) = 0) And (Len(Trim(Plantilla.Cells(Fila, 17))) = 0) _
+            And (Len(Trim(Plantilla.Cells(Fila, 18))) = 0) And (Len(Trim(Plantilla.Cells(Fila, 19))) = 0) _
+            And (Len(Trim(Plantilla.Cells(Fila, 20))) = 0) And (Len(Trim(Plantilla.Cells(Fila, 21))) = 0) Then
+            HayFilas = False
+        Else
+            HayFilas = True
+            Fila = CLng(Fila) + 1
+        End If
+        
+    Loop
+    
+    If Fila = PrimeraFila Then
+        BuscarUltimaFila = Fila
+    Else
+        BuscarUltimaFila = Fila - 1
+    End If
+    
+    
+    Dim donde_se_quedo As Long
+    donde_se_quedo = CLng((Fila))
+    hasta_donde_limpiar = CLng((CLng(donde_se_quedo) + 200))
+    
+    ' Limpia las celdas que ya no se vayan a usar despudes de la ultima fila
+    For i = CLng(donde_se_quedo) To CLng(hasta_donde_limpiar)
+        Plantilla.Cells(i, 2).Value = Null
+        Plantilla.Cells(i, 3).Value = Null
+        Plantilla.Cells(i, 4).Value = Null
+        Plantilla.Cells(i, 5).Value = Null
+        Plantilla.Cells(i, 6).Value = Null
+        Plantilla.Cells(i, 7).Value = Null
+        Plantilla.Cells(i, 8).Value = Null
+        Plantilla.Cells(i, 9).Value = Null
+        Plantilla.Cells(i, 10).Value = Null
+        Plantilla.Cells(i, 11).Value = Null
+        Plantilla.Cells(i, 12).Value = Null
+        Plantilla.Cells(i, 13).Value = Null
+        Plantilla.Cells(i, 14).Value = Null
+        Plantilla.Cells(i, 15).Value = Null
+        Plantilla.Cells(i, 16).Value = Null
+        Plantilla.Cells(i, 17).Value = Null
+        Plantilla.Cells(i, 18).Value = Null
+        Plantilla.Cells(i, 19).Value = Null
+        Plantilla.Cells(i, 20).Value = Null
+        Plantilla.Cells(i, 21).Value = Null
+    Next i
+    
+End Function
+
+Function Repetidos(ByVal TDoc As String, ByVal NssCed As String, ByVal nom As String, ByRef MensajedeError As String, ByVal Fila As String) As Boolean
+    
+    Dim count As Long
+    count = 0
+    Repetidos = False
+    For i = PrimeraFila To UltimaFila
+        If (Trim(TDoc) = Trim(Plantilla.Cells(i, 3).Value)) And (Trim(NssCed) = Trim(Plantilla.Cells(i, 4).Value)) And (Trim(nom) = Trim(Plantilla.Cells(i, 2).Value)) Then
+            count = CLng(count) + CLng(1)
+        End If
+    Next
+    
+    If CLng(count) > 1 Then
+        Repetidos = True
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El trabajador: " & TDoc & " | " & NssCed & " En la fila " & Fila & " se encuentra más de una vez en la misma nómina.  (" & nom & ")"
+    Else
+        Repetidos = False
+    End If
+
+End Function
+
+Function ValidarLlave(ByVal NssCed As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+
+    ' Validar que el Número de Documento no se encuentre vacío.
+    If (Len(NssCed) = 0) Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "En la fila " & Fila & " debe digitar el NSS o la Cédula o el Pasaporte. "
+    End If
+
+End Function
+
+Function Cedulas_NoValidas(ByVal Cedula As String) As Boolean
+
+    ' Busca a ver si la cedula esta entre una de las 60 y algo que no cumplen
+    ' con lo del digito verificador y como quiera estan en el padron.
+    
+    Dim i As Integer
+    Cedulas_NoValidas = False
+    For i = 3 To 71
+        If Trim(Cedula) = Trim(CedulasInvalidas.Cells(i, 3).Value) Then
+            Cedulas_NoValidas = True
+        End If
+    Next i
+
+End Function
+
+Function Valida_Cedula(ByVal Cedula As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+    Const sSecuencia = "1212121212"
+    Dim Verificador As Integer, Suma As Integer, i As Integer, l As Integer, VericaCedula As String
+    
+    Valida_Cedula = n
+    Cedula = Replace(Trim(Cedula), "-", "")
+    
+    If (Len(Cedula) > 0) And (Len(Cedula) < 11) Then
+        Do Until Len(Cedula) = 11
+            Cedula = "0" & CStr(Cedula)
+        Loop
+    ElseIf Len(Cedula) = 0 Then
+        Valida_Cedula = Cedula
+        ' Deja q la cedula entre vacia
+        'MensajedeError = MensajedeError & Chr(13) + Chr(10) & "La Cedula " & Cedula & " de la fila " & Fila & " es invalida."
+        Exit Function
+    ElseIf Len(Cedula) > 11 Then
+        Valida_Cedula = Cedula
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "La Cédula " & Cedula & " de la fila " & Fila & " es inválida."
+        Exit Function
+    End If
+    
+    On Error Resume Next
+    
+    For i = 1 To Len(Cedula)
+        
+        l = CInt(Mid(Cedula, i, 1))
+        
+        If Err.Number Then
+            Valida_Cedula = Cedula
+            MensajedeError = MensajedeError & Chr(13) + Chr(10) & "La Cédula " & Cedula & " de la fila " & Fila & " es inválida."
+            Exit Function
+            On Error GoTo 0
+        End If
+    Next
+    
+    On Error GoTo 0
+    
+    If Len(Cedula) < 11 Then
+        Valida_Cedula = Cedula
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "La Cédula " & Cedula & " de la fila " & Fila & " es inválida."
+        Exit Function
+    End If
+
+   ''ignorar el dígito verificador para los documentos(identificador)de los cedulados extranjeros(cedulados en TSS por el módulo solicitud de asignación de NSS)
+'    If Left(Cedula, 2) = 88 Then
+'        Valida_Cedula = Cedula
+'        Exit Function
+'    End If
+'    '**********************************************************************************************************************************************************
+'
+'    For i = 1 To 10
+'        If CInt(Mid(Cedula, i, 1)) * CInt(Mid(sSecuencia, i, 1)) > 9 Then
+'            Suma = Suma + (CInt(Mid(Cedula, i, 1)) * CInt(Mid(sSecuencia, i, 1)) Mod 10) + 1
+'        Else
+'            Suma = Suma + CInt(Mid(Cedula, i, 1)) * CInt(Mid(sSecuencia, i, 1))
+'        End If
+'    Next
+'
+'    Verificador = ((Fix(Suma / 10) * 10) + 10) - Suma
+
+'    If Verificador = 10 Then
+'        Verificador = 0
+'    End If
+
+'    On Error Resume Next
+    
+'    VericaCedula = CStr(Verificador)
+
+'    If Err.Number <> 0 Then
+'        VericaCedula = "N"
+'    End If
+    
+'    On Error GoTo 0
+    
+'    If VericaCedula = Right(Cedula, 1) Then
+'        Valida_Cedula = Cedula
+'    Else
+'        Valida_Cedula = Cedula
+'        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "La Cédula " & Cedula & " de la fila " & Fila & " es inválida."
+'        Exit Function
+'    End If
+
+Valida_Cedula = Cedula
+
+End Function
+
+Function ValidarNSS(nss As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+
+    ' Limpiar la variable
+    nss = Trim(nss)
+    nss = Replace(nss, ".", "")
+    nss = Replace(nss, "-", "")
+    nss = Replace(nss, "/", "")
+    nss = Replace(nss, "|", "")
+    nss = Replace(nss, "\", "")
+    'nss = Left(nss, 9)
+    
+    ' Dejar salir si es nulo
+    If Len(nss) = 0 Then
+        ValidarNSS = nss
+        Exit Function
+    End If
+    
+    'Valir que sea numerico
+    If (IsNumeric(nss) = False) Then
+        ValidarNSS = nss
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El NSS " & nom & "de la fila " & Fila & " es inválido."
+        Exit Function
+    End If
+    
+    ' Le agrega los 0 que faltan
+    If (Len(nss) > 0) And (Len(nss) < 9) Then
+        Do Until Len(nss) = 9
+            nss = "0" & CStr(nss)
+        Loop
+    End If
+    
+        'Definiendo digito verificador.
+        Dim digitoVerificador As String
+        digitoVerificador = "45237926"
+ 
+        'Recorriendo la cadena para determinar la suma de comprobacion
+        Dim i As Integer
+        Dim t As Integer
+        Dim m As Integer '(Modulo t % 9) = ultimo digito del NSS
+ 
+        'Calculando la sumatoria
+        t = 0
+        For i = 1 To 8
+            'Multiplicando cada digito del NSS por su correspondiente del Digito Verificador
+            t = t + (CInt(Mid(nss, i, 1)) * CInt(Mid(digitoVerificador, i, 1)))
+        Next
+
+        'Calculando a m (Modulo)
+        m = t Mod 9
+
+        'Verificando el ultimo digito del NSS
+        If m = CInt(Mid(nss, 9, 1)) Then
+
+        Else
+            ValidarNSS = nss
+            MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El NSS " & nom & " de la fila " & Fila & " es inválido."
+            Exit Function
+        End If
+        
+    ValidarNSS = nss
+
+End Function
+
+Function ValidarNomina(ByVal nom As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+
+    ' Limpiar la variable
+    nom = Trim(nom) ' Quitar Espacios
+    nom = Replace(nom, ".", "") ' Quitar los puntos
+    nom = Left(nom, 3) ' Se toman los primeros 3 digitos
+    'nom = Replace(nom, "0", "") ' Quitar los 0 --- no se puede, Ej.: 10
+
+  
+   ' Verificar si es numerico
+    If (IsNumeric(nom) = False) Or (Len(nom) = 0) Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Código de Nómina " & nom & " de la fila " & Fila & " es inválido."
+        ValidarNomina = nom
+        Exit Function
+    End If
+    
+    ' Completar los 0 iniciales
+    nom = CStr(nom)
+    Do Until Len(nom) = 3
+        nom = "0" & CStr(nom)
+    Loop
+    
+    ValidarNomina = nom
+    
+End Function
+
+Function ValidarSalario(ByVal sal As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+
+    ' Limpiar las variables
+    sal = Trim(sal)
+    'sal = Replace(sal, ".", "")
+    sal = Replace(sal, ",", "")
+   
+    
+    ' Que no sea mayor de 15
+    If (Len(sal) > 15) Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Salario " & sal & " de la fila " & Fila & " es inválido."
+        ValidarSalario = sal
+        Exit Function
+    End If
+    
+    ' En caso de que este .n ponerlo .n0
+    If Left(Right(sal, 2), 1) = "." Then
+        sal = CStr(sal) & "0"
+    End If
+    
+   ' Si es .0 completar.
+    If Right(sal, 2) = ".0" Then
+        sal = sal & "0"
+    End If
+    
+    ' Si no tiene .00 ponerlo
+    If Left(Right(sal, 3), 1) <> "." Then
+        sal = sal & ".00"
+    End If
+    
+    ' Si es . completar
+    If Right(sal, 1) = "." Then
+        sal = sal & "00"
+    End If
+    
+
+    
+        ' Ver que es numerico y que no sea nulo
+    If (Len(sal) = 0) Or (IsNumeric(sal) = False) Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Salario " & sal & " de la fila " & Fila & " es inválido."
+        ValidarSalario = sal
+        Exit Function
+    End If
+    
+    ' El salario no puede ser 0
+    If CDbl(sal) = CDbl(0) Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Salario " & sal & " de la fila " & Fila & " es inválido."
+        ValidarSalario = sal
+        Exit Function
+    End If
+    
+    ValidarSalario = sal
+    
+
+End Function
+
+Function ValidarMonto(sal As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+
+    ' Limpiar las variables
+    sal = Trim(sal)
+    sal = Replace(sal, ",", "")
+    'sal = Replace(sal, ".", "")
+    
+    ' 0.00
+    If Len(sal) = 0 Then
+        ValidarMonto = "0.00"
+        Exit Function
+    End If
+    
+    ' Ver que es numerico
+    If (IsNumeric(sal) = False) Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Monto " & sal & " de la fila " & Fila & " es inválido."
+        ValidarMonto = sal '"0.00"
+        Exit Function
+    End If
+    
+    ' Que no sea mayor de 15
+    If (Len(sal) > 15) Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Monto " & sal & " de la fila " & Fila & " es inválido."
+        ValidarMonto = sal
+        Exit Function
+    End If
+    
+    ' En caso de que este .n ponerlo .n0
+    If Left(Right(sal, 2), 1) = "." Then
+        sal = CStr(sal) & "0"
+    End If
+    
+    ' Si no tiene .00 ponerlo
+    If Left(Right(sal, 3), 1) <> "." Then
+        sal = sal & ".00"
+    End If
+    
+    ' Si es .0 completar.
+    If Right(sal, 2) = ".0" Then
+        sal = sal & "0"
+    End If
+    
+    ' Si es . completar
+    If Right(sal, 1) = "." Then
+        sal = sal & "00"
+    End If
+    
+    ValidarMonto = sal
+
+End Function
+
+Function ValidarMontoSSISR(sal As String, isr As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+ 
+    If sal <= 0 And isr <= 0 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Salario Cotizable " & sal & " de la fila " & Fila & " no puede ser '0' si el Salario ISR es '0'."
+        ValidarMontoSSISR = sal
+        Exit Function
+    End If
+    
+    ValidarMontoSSISR = sal
+
+End Function
+
+Function ValidarSalarioSS(sal As String, aporte_voluntario As String, isr As String, Otras_remuneraciones As String, remuneraciones_otros_emp As String, saldo_favor_periodo As String, regalia_pascual As String, accidentes_laborales As String, ret_pension_alimenticia As String, salario_infotep As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+ 
+     ' Ver que es numerico.
+    If (IsNumeric(sal) = False Or IsNumeric(aporte_voluntario) = False Or IsNumeric(isr) = False Or IsNumeric(Otras_remuneraciones) = False Or IsNumeric(remuneraciones_otros_emp) = False Or IsNumeric(regalia_pascual) = False Or IsNumeric(accidentes_laborales) = False Or IsNumeric(ret_pension_alimenticia) = False Or IsNumeric(salario_infotep) = False) Then
+        Exit Function
+    End If
+ 
+    ' Validar que uno de los montos esten.
+    If sal = 0 And aporte_voluntario = 0 And isr = 0 And Otras_remuneraciones = 0 And remuneraciones_otros_emp = 0 And regalia_pascual = 0 And accidentes_laborales = 0 And ret_pension_alimenticia = 0 And salario_infotep = 0 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Salario Cotizable " & sal & " de la fila " & Fila & " no puede ser '0', de lo contrario, debe llenar una de las siguientes casillas (Aporte Voluntario, Salario ISR, Otras Remuneraciones, Remuneración Otros Agentes, Regalía Pascual, Accidentes Laborales, Retención Pensión Alimenticia, Salario INFOTEP)."
+        ValidarSalarioSS = sal
+        Exit Function
+    End If
+    
+    
+    
+    ' Ningun monto puede ser 0
+    If CDec(sal) < 0 Or CDec(aporte_voluntario) < 0 Or CDec(isr) < 0 Or CDec(Otras_remuneraciones) < 0 Or CDec(remuneraciones_otros_emp) < 0 Or CDec(saldo_favor_periodo) < 0 Or CDec(regalia_pascual) < 0 Or CDec(accidentes_laborales) < 0 Or CDec(ret_pension_alimenticia) < 0 Or CDec(salario_infotep) < 0 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "En la fila " & Fila & " se encuentra uno o más montos en negativo, ninguno de los montos puede ser negativo."
+        ValidarSalarioSS = sal
+        Exit Function
+    End If
+    
+    ' Si el salario y el Aporte son 0.
+    If sal = 0 And aporte_voluntario = 0 Then
+        ValidarSalarioSS = sal
+        Exit Function
+    End If
+    
+    ValidarSalarioSS = sal
+
+End Function
+
+Function ValidarPeriodo(ByVal periodo As String, ByRef MensajedeError As String) As String
+
+    ' No puede venir vacio.
+    If Len(periodo) = 0 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Período es requerido para la fila 8"
+        ValidarPeriodo = periodo
+        Exit Function
+    End If
+    
+    
+    If Len(periodo) <> 6 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Período está incorrecto, debe ser en el formato MMAAAA. (No tiene 6 posiciones)"
+        ValidarPeriodo = periodo
+        Exit Function
+    End If
+    
+    ' Validar las letras
+    periodo = Trim(periodo)
+    periodo = Replace(periodo, "/", "")
+    periodo = Replace(periodo, "\", "")
+    periodo = Replace(periodo, "|", "")
+    
+    ' Q sea numeric
+    If IsNumeric(periodo) = False Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "No puede introducir letras en el período de la fila 8."
+        ValidarPeriodo = periodo
+        Exit Function
+    End If
+    
+    ' Validar el year
+    If CInt(Right(periodo, 4)) < 2003 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El año que introdujo en el período de la fila 8 es anterior al 2003."
+        ValidarPeriodo = periodo
+        Exit Function
+    End If
+    
+    ' Validar los meses.
+    If CInt(Left(periodo, 2)) > 12 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El mes que introdujo en el período de la fila 8 es mayor que 12."
+        ValidarPeriodo = periodo
+        Exit Function
+    End If
+    
+    ValidarPeriodo = periodo
+
+End Function
+
+Function ValidarRNCCedula(ByVal RNCcedula As String, ByRef MensajedeError As String) As String
+
+     'Limpiar
+    RNCcedula = Trim(RNCcedula)
+    If Len(RNCcedula) = 0 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El RNC o la Cédula es requerido para la fila 7"
+        ValidarRNCCedula = RNCcedula
+        Exit Function
+    ElseIf IsNumeric(RNCcedula) = False Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "No puede introducir letras en el  RNC o Cédula de la fila " & 7 & "."
+        ValidarRNCCedula = RNCcedula
+        Exit Function
+    ElseIf (Len(RNCcedula) = 9) Then
+        ValidarRNCCedula = RNCcedula
+    ElseIf (Len(RNCcedula) = 11) Then
+        ValidarRNCCedula = Valida_Cedula(RNCcedula, MensajedeError, 7)
+    ElseIf Len(RNCcedula) > 0 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El RNC o la Cédula que introdujo es inválido para la fila 7"
+        ValidarRNCCedula = RNCcedula
+        Exit Function
+    End If
+    
+    ValidarRNCCedula = RNCcedula
+        
+
+End Function
+
+Function ValidarRNCCedulaAR(ByVal RNCcedula As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+
+    'Limpiar
+    RNCcedula = Trim(RNCcedula)
+    
+    If (Len(RNCcedula) = 9) Then
+    ValidarRNCCedulaAR = RNCcedula
+    Else
+        If (Len(RNCcedula) = 11) Then
+            ValidarRNCCedulaAR = Valida_Cedula(RNCcedula, MensajedeError, Fila)
+        Else
+            If Len(RNCcedula) > 0 Then
+                MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El RNC o la Cédula del agente de Retención Unico que introdujo es inválido para la fila " & Fila
+                ValidarRNCCedulaAR = RNCcedula
+                Exit Function
+            Else
+            ValidarRNCCedulaAR = RNCcedula
+            End If
+        End If
+    End If
+    
+    ValidarRNCCedulaAR = RNCcedula
+    
+End Function
+
+
+Function ValidarTasaImponible(ByVal TasaImponible As String, ByRef MensajedeError As String) As String
+
+   TasaImponible = Trim(TasaImponible)
+    
+    ' ver si es numerica
+    If IsNumeric(TasaImponible) = False Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "La tasa de riesgo es inválida."
+        ValidarTasaImponible = TasaImponible
+        Exit Function
+    Else
+        If TasaImponible <> Plantilla.Cells(2, 14) And _
+           TasaImponible <> Plantilla.Cells(3, 14) And _
+           TasaImponible <> Plantilla.Cells(4, 14) And _
+           TasaImponible <> Plantilla.Cells(5, 14) Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "La tasa de riesgo debe ser " & _
+                         Format(Plantilla.Cells(2, 14), "Percent") & ", " & _
+                         Format(Plantilla.Cells(3, 14), "Percent") & ", " & _
+                         Format(Plantilla.Cells(4, 14), "Percent") & ", " & _
+                         Format(Plantilla.Cells(5, 14), "Percent")
+            ValidarTasaImponible = TasaImponible
+        Exit Function
+        End If
+    End If
+    ValidarTasaImponible = TasaImponible
+
+End Function
+Function ValidarTipoDoc(ByVal TipoDoc As String, ByVal Doc As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+        
+ Select Case UCase(TipoDoc)
+ 
+    Case "N"
+    Plantilla.Cells(Fila, 4).Value = ValidarNSS(Plantilla.Cells(Fila, 4).Value, MensajedeError, Fila)
+    ValidarTipoDoc = UCase(TipoDoc)
+    
+    Case "C"
+    If Cedulas_NoValidas(Plantilla.Cells(Fila, 4).Value) = False Then ' hay que ver si no esta entre las erroneas
+        'Plantilla.Cells(9, 11).Copy
+        'Plantilla.Cells(Fila, 4).PasteSpecial (xlPasteFormats)
+        'Application.CutCopyMode = False
+        Plantilla.Cells(Fila, 4).Value = Valida_Cedula(Plantilla.Cells(Fila, 4).Value, MensajedeError, Fila)
+        ValidarTipoDoc = UCase(TipoDoc)
+    End If
+    Case "P", "E"
+        ValidarTipoDoc = UCase(TipoDoc)
+    If Len(Trim(Plantilla.Cells(Fila, 5).Value)) = 0 Or Len(Trim(Plantilla.Cells(Fila, 6).Value)) = 0 _
+        Or Len(Trim(Plantilla.Cells(Fila, 8).Value)) = 0 _
+        Or Len(Trim(Plantilla.Cells(Fila, 9).Value)) = 0 Or Len(Trim(Plantilla.Cells(Fila, 4).Value)) = 0 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "Núm. Doc, Nombres, 1er. Apellido, Sexo y Fecha Nac. son obligatorios en empleado de la fila " & Fila
+        Exit Function
+    Else
+        Plantilla.Cells(Fila, 8).Value = ValidarSexo(Plantilla.Cells(Fila, 8).Value, MensajedeError, Fila)
+        Plantilla.Cells(Fila, 9).Value = ValidarFechaNac(Plantilla.Cells(Fila, 9).Value, MensajedeError, Fila)
+    
+    End If
+ 
+    Case Else
+    MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Tipo de Documento de la fila" & Fila & " no es válido"
+    ValidarTipoDoc = TipoDoc
+    Exit Function
+    
+End Select
+    
+End Function
+         
+Function ValidarFechaNac(ByVal fechanac As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+    ' No puede venir vacio.
+    'If Len(fechanac) <> 8 Then
+    '    MensajedeError = MensajedeError & Chr(13) + Chr(10) & "La fecha de Nac en la fila " & Fila & " está incorrecta debe ser en el formato DDMMAAAA. (No tiene 8 posiciones)"
+    '    ValidarFechaNac = fechanac
+    '    Exit Function
+    'End If
+    If Len(Trim(fechanac)) <> 0 Then
+        ' Validar las letras
+        fechanac = Trim(fechanac)
+        fechanac = Replace(fechanac, "/", "")
+        fechanac = Replace(fechanac, "\", "")
+        fechanac = Replace(fechanac, "|", "")
+        
+        ' Q sea numeric
+        If IsNumeric(fechanac) = False Then
+            MensajedeError = MensajedeError & Chr(13) + Chr(10) & "No puede introducir letras en la fecha de nacimiento de la fila " & Fila
+            ValidarFechaNac = fechanac
+            Exit Function
+        End If
+        
+        ' Validar los meses.
+        If CInt(Mid(fechanac, 3, 2)) > 12 Then
+            MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El mes que introdujo en la fecha de nacimiento de la fila " & Fila & " es mayor que 12."
+            ValidarFechaNac = fechanac
+            Exit Function
+        End If
+        
+        ' Validar los dias.
+        If CInt(Left(fechanac, 2)) > 31 Then
+            MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El día que introdujo en la fecha de nacimiento de la fila " & Fila & " es mayor que 31."
+            ValidarFechaNac = fechanac
+            Exit Function
+        End If
+    End If
+    
+    ValidarFechaNac = fechanac
+
+End Function
+
+Function ValidarSexo(ByVal sexo As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+
+    ' Validar que el Número de Documento no se encuentre vacío.
+    If UCase(sexo) <> "M" And UCase(sexo) <> "F" Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "En la fila " & Fila & " el sexo de ser M --> Masculino o F --> Femenino"
+    End If
+    ValidarSexo = UCase(sexo)
+End Function
+
+Function ValidarTipoArchivo(ByVal tipoarch As String, ByRef MensajedeError As String) As String
+    If Len(tipoarch) = 0 Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Tipo de Archivo es requerido para la fila 6"
+        ValidarTipoArchivo = UCase(tipoarch)
+        Exit Function
+    End If
+    If UCase(tipoarch) <> "AM" And UCase(tipoarch) <> "AR" Then
+        MensajedeError = MensajedeError & Chr(13) + Chr(10) & "El Tipo de Archivo en la fila 6 es inválido"
+    End If
+    ValidarTipoArchivo = UCase(tipoarch)
+End Function
+
+Function ValidarAlfaNum(ByVal cadena As String, ByRef MensajedeError As String, ByVal Fila As String, ByVal campo As String) As String
+
+    Dim cTemp As String
+    Dim iLen As Integer
+    Dim iCtr As Integer
+    Dim sChar As String
+    
+    'Valida si todos los caracteres de la candena son alphabéticos o numéricos
+    
+    cTemp = cadena
+    iLen = Len(cTemp)
+    If iLen > 0 Then
+        For iCtr = 1 To iLen
+            cChar = Mid(cTemp, iCtr, 1)
+            If Not cChar Like "[A-Za-z" & Chr(45) & Chr(96) & Chr(39) & Chr(32) & _
+            Chr(193) & Chr(196) & Chr(201) & Chr(203) & Chr(205) & Chr(207) & Chr(209) & Chr(211) & Chr(214) & _
+            Chr(214) & Chr(218) & Chr(220) & Chr(225) & Chr(228) & Chr(233) & Chr(235) & Chr(237) & Chr(239) & _
+            Chr(241) & Chr(243) & Chr(246) & Chr(250) & Chr(255) & "]" Then
+            MensajedeError = MensajedeError & Chr(13) + Chr(10) & campo & " de la " & Fila & " no es alfabético."
+            ValidarAlfaNum = cadena
+            Exit Function
+            End If
+        Next
+    
+    ValidarAlfaNum = cadena
+    End If
+
+
+End Function
+
+Function ValidarTipoIng(ByVal TipoIngreso As String, ByRef MensajedeError As String, ByVal Fila As String) As String
+   
+         ' Validar el tipo de ingreso.
+        If TipoIngreso <> "Normal" And _
+        TipoIngreso <> "Pensionado antes de la Ley 87-01" And _
+        TipoIngreso <> "Entrada de trabajador" And _
+        TipoIngreso <> "Salida de trabajador" And _
+        TipoIngreso <> "Trabajador con jornada reducida" Then
+            MensajedeError = MensajedeError & Chr(13) + Chr(10) & "En la fila " & Fila & " Tipo de Ingreso es Inválido"
+        End If
+       
+    ValidarTipoIng = TipoIngreso
+End Function
+-------------------------------------------------------------------------------
+VBA MACRO mdArchivo.bas 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/mdArchivo'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Sub GenerarArchivoAD()
+
+    Dim PathArchivo As String, NombreArchivoCompleto As String, NombreArchivo As String
+    
+    PathArchivo = Trim(PlantillaAutoDeterminacion.ThisWorkbook.Path)
+    NombreArchivo = Plantilla.Cells(6, 4).Value & "_" & Plantilla.Cells(7, 4).Value & "_" & Plantilla.Cells(8, 4).Value & ".txt"
+    NombreArchivoCompleto = PathArchivo & "\" & NombreArchivo
+    
+    'Crear el archivo.
+    Open NombreArchivoCompleto For Output As #1
+    Print #1, CStr(Encabezado)
+        
+        For i = mdCodigo.PrimeraFila To mdCodigo.UltimaFila
+            Print #1, Detalle(i)
+        Next i
+        
+    Print #1, CStr(Sumario)
+    Close #1
+    
+    MsgBox "Archivo Creado en: " & NombreArchivoCompleto, vbInformation, "Archivo de Autodeterminación Generado Correctamente"
+
+End Sub
+
+Function Detalle(ByVal i As Long) As String
+
+    Detalle = "D" & AbultarParametroN(Trim(Plantilla.Cells(i, 2).Value), 3) & _
+                    AbultarParametroC(Trim(Plantilla.Cells(i, 3).Value), 1) & _
+                    AbultarParametroCI(Trim(Plantilla.Cells(i, 4).Value), 25) & _
+                    AbultarParametroCI(Trim(Plantilla.Cells(i, 5).Value), 50) & _
+                    AbultarParametroCI(Trim(Plantilla.Cells(i, 6).Value), 40) & _
+                    AbultarParametroCI(Trim(Plantilla.Cells(i, 7).Value), 40) & _
+                    AbultarParametroC(Trim(Plantilla.Cells(i, 8).Value), 1) & _
+                    AbultarParametroC(Trim(Plantilla.Cells(i, 9).Value), 8) & _
+                    AbultarParametroN(Trim(Plantilla.Cells(i, 10).Value), 16) & _
+                    AbultarParametroN(Trim(Plantilla.Cells(i, 11).Value), 16) & _
+                    AbultarParametroN(Trim(Plantilla.Cells(i, 12).Value), 16) & _
+                    AbultarParametroN(Trim(Plantilla.Cells(i, 14).Value), 16) & _
+                    AbultarParametroC(Trim(Plantilla.Cells(i, 15).Value), 11) & _
+                    AbultarParametroN(Trim(Plantilla.Cells(i, 16).Value), 16) & _
+                    AbultarParametroN("0.00", 16) & _
+                    AbultarParametroN(Trim(Plantilla.Cells(i, 17).Value), 16) & _
+                    AbultarParametroN(Trim(Plantilla.Cells(i, 21).Value), 16) & _
+                    AbultarParametroING(Trim(Plantilla.Cells(i, 13).Value)) & _
+                    AbultarParametroING_EX(Trim(Plantilla.Cells(i, 18).Value), 16, 18) & _
+                    AbultarParametroING_EX(Trim(Plantilla.Cells(i, 19).Value), 16, 19) & _
+                    AbultarParametroING_EX(Trim(Plantilla.Cells(i, 20).Value), 16, 20)
+
+End Function
+
+Function Encabezado() As String
+
+    Dim texto As String, rnc As String, periodo As String
+    rnc = Plantilla.Cells(7, 4).Value
+    periodo = Plantilla.Cells(8, 4).Value
+    
+    If Len(rnc) = 9 Then
+        rnc = "  " & Right(rnc, 9)
+    ElseIf Len(rnc) = 11 Then
+        rnc = rnc
+    End If
+    
+    periodo = AbultarParametroN(periodo, 6)
+    
+    If Plantilla.Cells(6, 4).Value = "AM" Then
+    texto = "EAM" & rnc & periodo
+    Else
+        If Plantilla.Cells(6, 4).Value = "AR" Then
+            texto = "EAR" & rnc & periodo
+        End If
+    End If
+    Encabezado = texto
+
+End Function
+
+Function Sumario() As String
+
+    Dim texto As String
+    Dim Registros As String
+    
+    Registros = CStr(CLng(Plantilla.Cells(10, 5).Value) + 2)
+    Registros = AbultarParametroN(CStr(Registros), 6)
+    
+    texto = "S" & Registros
+    
+    Sumario = texto
+
+End Function
+
+
+Function AbultarParametroN(ByVal Parametro As String, ByVal cant As Long) As String
+    
+    ' Con esta funcion se rellenan de 0 los parametros en el archivo
+    
+    ' Si es mayor entonces recortarlo
+    If Len(Parametro) > cant Then
+        Parametro = Left(Parametro, cant)
+    End If
+    
+    Do Until Len(Parametro) = cant
+        Parametro = "0" & CStr(Parametro)
+    Loop
+    
+    AbultarParametroN = CStr(Parametro)
+
+End Function
+
+
+Function AbultarParametroING_EX(ByVal Parametro As String, ByVal cant As Long, ByVal Posicion As Integer) As String
+    If Len(Parametro) > 0 And Parametro <> 0 Then
+        If Posicion = 18 Then
+           AbultarParametroING_EX = "01" & AbultarParametroN(Parametro, cant)
+        ElseIf Posicion = 19 Then
+            AbultarParametroING_EX = "02" & AbultarParametroN(Parametro, cant)
+        ElseIf Posicion = 20 Then
+            AbultarParametroING_EX = "03" & AbultarParametroN(Parametro, cant)
+        End If
+    Else
+        AbultarParametroING_EX = ""
+    End If
+End Function
+
+
+Function AbultarParametroING(ByVal Parametro As String) As String
+    Dim CodIngreso As String
+    
+    ' Con esta funcion se rellenan de 0 los parametros en el archivo
+      If Parametro = "Normal" Then
+                CodIngreso = "1"
+            End If
+            If Parametro = "Pensionado antes de la Ley 87-01" Then
+                CodIngreso = "6"
+            End If
+            If Parametro = "Entrada de trabajador" Then
+                CodIngreso = "9"
+            End If
+            If Parametro = "Salida de trabajador" Then
+                CodIngreso = "10"
+            End If
+            If Parametro = "Trabajador con jornada reducida" Then
+                CodIngreso = "11"
+            End If
+            
+      
+    ' Si es mayor entonces recortarlo
+    If Len(CodIngreso) > 4 Then
+        CodIngreso = Left(CodIngreso, cant)
+    End If
+    
+    Do Until Len(CodIngreso) = 4
+        CodIngreso = "0" & CStr(CodIngreso)
+    Loop
+    
+    AbultarParametroING = CStr(CodIngreso)
+
+End Function
+
+
+          
+
+Function AbultarParametroC(ByVal Parametro As String, ByVal cant As Long) As String
+    
+    ' Con esta funcion se rellenan de " " a la izquierda los parametros en el archivo
+    
+    ' Si es mayor entonces recortarlo
+    If Len(Parametro) > cant Then
+        Parametro = Left(Parametro, cant)
+    End If
+    
+    Do Until Len(Parametro) = cant
+        Parametro = " " & CStr(Parametro)
+    Loop
+    
+    AbultarParametroC = CStr(Parametro)
+
+End Function
+
+Function AbultarParametroCI(ByVal Parametro As String, ByVal cant As Long) As String
+    
+    ' Con esta funcion se rellenan de " " a la derecha los parametros en el archivo
+    
+    ' Si es mayor entonces recortarlo
+    If Len(Parametro) > cant Then
+        Parametro = Left(Parametro, cant)
+    End If
+    
+    Do Until Len(Parametro) = cant
+        Parametro = CStr(Parametro) & " "
+    Loop
+    
+    AbultarParametroCI = CStr(Parametro)
+
+End Function
+
+-------------------------------------------------------------------------------
+VBA MACRO Reporte.cls 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/Reporte'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+(empty macro)
+-------------------------------------------------------------------------------
+VBA MACRO mdReporte.bas 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/mdReporte'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+
+Sub GenerarReporte()
+
+        LimpiarReporte
+
+        Dim ii As Integer
+        For i = mdCodigo.PrimeraFila To mdCodigo.UltimaFila
+
+            ii = (i - 3)
+            Reporte.Cells(ii, 2).Value = Plantilla.Cells(i, 4).Value
+            Reporte.Cells(ii, 3).Value = Plantilla.Cells(i, 6).Value & Chr(32) & Plantilla.Cells(i, 7).Value & Chr(44) & Chr(32) & Plantilla.Cells(i, 5).Value
+            Reporte.Cells(ii, 4).Value = Plantilla.Cells(i, 10).Value
+            Reporte.Cells(ii, 5).Value = Plantilla.Cells(i, 11).Value
+            Reporte.Cells(ii, 6).Value = CalculaRetencion(Plantilla.Cells(i, 10).Value)
+            Reporte.Cells(ii, 7).Value = CalculaContribucion(Plantilla.Cells(i, 10).Value)
+            Reporte.Cells(ii, 8).Value = CalculaRiesgoLaboral(Plantilla.Cells(i, 10).Value)
+            Reporte.Cells(ii, 9).Value = CInt(Reporte.Cells(ii, 6).Value) + CInt(Reporte.Cells(ii, 7).Value) + CInt(Reporte.Cells(ii, 8).Value) + CInt(Reporte.Cells(ii, 5).Value)
+            Reporte.Cells(ii, 10).Value = Plantilla.Cells(i, 12).Value
+            Reporte.Cells(ii, 11).Value = Plantilla.Cells(i, 13).Value
+            Reporte.Cells(ii, 12).Value = Plantilla.Cells(i, 15).Value
+            Reporte.Cells(ii, 13).Value = Reporte.Cells(ii, 10).Value + Reporte.Cells(ii, 11).Value + Reporte.Cells(ii, 12).Value
+            Reporte.Cells(ii, 14).Value = Plantilla.Cells(i, 16).Value
+            Reporte.Cells(ii, 15).Value = Plantilla.Cells(i, 17).Value
+            Reporte.Cells(ii, 16).Value = Plantilla.Cells(i, 18).Value
+
+
+        Next i
+
+End Sub
+
+Sub LimpiarReporte()
+
+    For i = mdCodigo.PrimeraFila To mdCodigo.UltimaFila
+
+        Reporte.Cells(i, 2).Value = Null
+        Reporte.Cells(i, 3).Value = Null
+        Reporte.Cells(i, 4).Value = Null
+        Reporte.Cells(i, 5).Value = Null
+        Reporte.Cells(i, 6).Value = Null
+        Reporte.Cells(i, 7).Value = Null
+        Reporte.Cells(i, 8).Value = Null
+        Reporte.Cells(i, 9).Value = Null
+        Reporte.Cells(i, 10).Value = Null
+        Reporte.Cells(i, 11).Value = Null
+        Reporte.Cells(i, 12).Value = Null
+        Reporte.Cells(i, 13).Value = Null
+        Reporte.Cells(i, 14).Value = Null
+        Reporte.Cells(i, 15).Value = Null
+        Reporte.Cells(i, 16).Value = Null
+
+    Next i
+
+End Sub
+
+Function CalculaRiesgoLaboral(ByVal Salario As Double) As Double
+
+    If Salario > (Plantilla.Cells(10, 7).Value * 4) Then
+        CalculaRiesgoLaboral = (Plantilla.Cells(10, 7).Value * 4 * Plantilla.Cells(9, 4).Value)
+    Else
+        CalculaRiesgoLaboral = (Salario * Plantilla.Cells(9, 4).Value)
+    End If
+
+End Function
+
+Function CalculaRetencion(ByVal Salario As Double) As Double
+    If Len(Salario) = 0 Then
+        CalculaRetencion = ""
+        Exit Function
+    End If
+    
+    If Salario > (Plantilla.Cells(10, 7).Value * 20) Then
+        CalculaRetencion = (Plantilla.Cells(10, 7).Value * 20 * 0.0258)
+    Else
+        CalculaRetencion = (Salario * 0.0258)
+    End If
+End Function
+
+Function CalculaContribucion(ByVal Salario As Double) As Double
+    If Len(Salario) = 0 Then
+        CalculaContribucion = ""
+        Exit Function
+    End If
+    
+    If Salario > (Plantilla.Cells(10, 7).Value * 20) Then
+        CalculaContribucion = (Plantilla.Cells(10, 7).Value * 20 * 0.0642)
+    Else
+        CalculaContribucion = (Salario * 0.0642)
+    End If
+    
+End Function
+
+Function EliminaCero(ByVal Fila As String) As Double
+    If Trim(Fila) = "0.00" Then
+        EliminaCero = ""
+    Else
+        EliminaCero = Fila
+    End If
+End Function
+
+-------------------------------------------------------------------------------
+VBA MACRO CedulasInvalidas.cls 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/CedulasInvalidas'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+(empty macro)
+-------------------------------------------------------------------------------
+VBA MACRO UserForm1.frm 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/UserForm1'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+(empty macro)
+-------------------------------------------------------------------------------
+VBA MACRO UserForm2.frm 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/UserForm2'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+(empty macro)
+-------------------------------------------------------------------------------
+VBA MACRO UserForm3.frm 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/UserForm3'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+(empty macro)
+

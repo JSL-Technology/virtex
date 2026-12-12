@@ -42,6 +42,8 @@ import { InvoiceStatus } from '../../apps/backend/api/src/app/invoices/entities/
 import { adjustmentCodeFor } from '../../apps/backend/api/src/app/markets';
 import { TaxTreatment } from '../../apps/backend/api/src/app/invoices/entities/invoice-line-item.entity';
 import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
+import { FiscalContingencyService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-contingency.service';
+import { FiscalContingencyScope } from '../../apps/backend/api/src/app/einvoicing/entities/fiscal-contingency.entity';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { makeTestCertificate } from './support/test-certificate';
 import { grantProbeSubscription } from './support/probe-subscription';
@@ -87,6 +89,7 @@ async function main(): Promise<void> {
   const organizations = app.get(OrganizationsService, { strict: false });
   const ledger = app.get(StockLedgerService, { strict: false });
   const certificates = app.get(SigningCertificateService, { strict: false });
+  const contingencies = app.get(FiscalContingencyService, { strict: false });
   const inventory = app.get(InventoryService, { strict: false });
 
   const stamp = Date.now();
@@ -227,11 +230,23 @@ async function main(): Promise<void> {
 
   // ── Traditional NCF (serie B): numbered and printed, no certificate, nothing transmitted ────
   //
-  // A company that issues serie B was told it could not invoice until it loaded a signing
-  // certificate it does not need. With a live B range it is ready, and an invoice with no type
-  // chosen is drawn from it.
+  // This company already holds e-NCF ranges: it is an electronic issuer, and the Decreto 587-24
+  // (arts. 40.2–42) lets it hand out pre-printed serie B only under a contingency it declared to
+  // the DGII. Without one the B range is there but not issuable; once declared, a company without
+  // a certificate is ready, and an invoice with no type chosen is drawn from the serie B.
   await fiscalRanges.registerRange(orgId, { documentType: 'B01', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
   await fiscalRanges.registerRange(orgId, { documentType: 'B02', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
+  const undeclared = await invoices.invoicingContext(orgId);
+  const b01Undeclared = undeclared.fiscalDocumentTypes.find((t) => t.code === 'B01');
+  check(
+    'un emisor electrónico no emite serie B sin contingencia declarada',
+    !undeclared.ready && b01Undeclared?.issuable === false && b01Undeclared.blockedBy === 'invoices.type_blocked.no_contingency',
+    `${b01Undeclared?.blockedBy ?? 'sin B01'} · listo ${undeclared.ready}`,
+  );
+  const contingency = await contingencies.declare(orgId, null, {
+    scope: FiscalContingencyScope.TOTAL,
+    reason: 'Sonda: falla de conectividad con la DGII',
+  });
   const traditionalReady = await invoices.invoicingContext(orgId);
   check(
     'con un rango B y sin certificado, el inquilino puede facturar',
@@ -315,6 +330,10 @@ async function main(): Promise<void> {
   }
   check('un impuesto fijo no vigente no se cobra ni se omite: se rechaza', staleRefused === 'invoices.fixed_tax_not_in_force', staleRefused || 'emitida');
   await inventory.update(bottle.id, { exciseTaxId: null } as never, orgId);
+
+  // The contingency ends: the serie B it covered is owed its replacing e-CF (art. 42). From here
+  // on the company issues electronically again.
+  await contingencies.end(orgId, contingency.id, null, { note: 'Sonda: conectividad restablecida' });
 
   // A company that issues only electronic comprobantes cannot be handed a B by mistake.
   await ds.query(
@@ -480,12 +499,25 @@ async function main(): Promise<void> {
   await fiscalRanges.registerRange(orgId, { documentType: 'B03', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
   await fiscalRanges.registerRange(orgId, { documentType: 'E33', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
   const interest = { description: 'Intereses por mora', quantity: 1, unitPrice: 500, taxTreatment: TaxTreatment.TAXED, isService: true };
+  // An electronic issuer outside a contingency modifies even a paper NCF with an e-CF (Formato
+  // e-CF, nota 79): it may not hand out serie B, so the debit note of a B01 is an E33.
+  const electronicDebitOfPaper = await invoices.createDebitNote(
+    traditional.id,
+    { reason: 'LATE_PAYMENT_INTEREST', description: 'Intereses por pago tardío', lines: [{ ...interest, unitPrice: 50 }] } as never,
+    orgId,
+  );
+  check('fuera de contingencia, la nota de débito de un B01 sale como E33', Boolean(electronicDebitOfPaper.fiscalNumber?.startsWith('E33')), electronicDebitOfPaper.fiscalNumber ?? 'sin número');
+  // Under a declared contingency the company issues on paper again, and its notes follow the serie B.
+  const paperAgain = await contingencies.declare(orgId, null, {
+    scope: FiscalContingencyScope.TOTAL,
+    reason: 'Sonda: indisponibilidad de los servicios de la DGII',
+  });
   const traditionalDebit = await invoices.createDebitNote(
     traditional.id,
     { reason: 'LATE_PAYMENT_INTEREST', description: 'Intereses por pago tardío', lines: [interest] } as never,
     orgId,
   );
-  check('la nota de débito de un B01 sale como B03, con su motivo canónico', Boolean(traditionalDebit.fiscalNumber?.startsWith('B03')) && traditionalDebit.type === 'DEBIT_NOTE' && traditionalDebit.adjustmentReason === 'LATE_PAYMENT_INTEREST', `${traditionalDebit.fiscalNumber} · ${traditionalDebit.adjustmentReason}`);
+  check('bajo contingencia, la nota de débito de un B01 sale como B03, con su motivo canónico', Boolean(traditionalDebit.fiscalNumber?.startsWith('B03')) && traditionalDebit.type === 'DEBIT_NOTE' && traditionalDebit.adjustmentReason === 'LATE_PAYMENT_INTEREST', `${traditionalDebit.fiscalNumber} · ${traditionalDebit.adjustmentReason}`);
   check('y cobra lo que suma: 500 + 18 % = 590, pendiente de cobro', Number(traditionalDebit.total) === 590 && Number(traditionalDebit.balance) === 590 && traditionalDebit.status === 'Pending', `${traditionalDebit.total} / ${traditionalDebit.balance} / ${traditionalDebit.status}`);
   const [debitPosted] = await ds.query(
     `SELECT COALESCE(SUM(debit), 0)::float AS debit FROM journal_entry_lines WHERE journal_entry_id = $1`, [traditionalDebit.journalEntryId],
@@ -535,6 +567,7 @@ async function main(): Promise<void> {
     await returns.generate(orgId, '608', { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) })
   ).body;
   check('el 608 la declara con el código elegido', report608.split('\n').some((row) => row.startsWith(`${cancelled.fiscalNumber}|`) && row.endsWith('|04')), report608.split('\n').find((row) => row.startsWith(cancelled.fiscalNumber ?? '-')) ?? 'no está');
+  await contingencies.end(orgId, paperAgain.id, null, { note: 'Sonda: servicios restablecidos' });
 
   // ── A withholding rate the buyer's regime does not justify is refused ───────
   //

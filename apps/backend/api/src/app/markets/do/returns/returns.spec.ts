@@ -7,7 +7,7 @@ import type {
   ReturnPurchaseRecord,
   ReturnSalesRecord,
 } from '../../contracts';
-import { FORMAT_607_BOXES, annulled608, foreign609, novedades, purchases606, sales607, suir } from './index';
+import { FORMAT_607_BOXES, annulled608, annulmentCode, consumerInvoices607, foreign609, novedades, purchases606, sales607, suir } from './index';
 
 /**
  * The DGII's periodic returns, built from the period's facts.
@@ -21,6 +21,12 @@ import { FORMAT_607_BOXES, annulled608, foreign609, novedades, purchases606, sal
  * box, independently of the generator — a test written from the code agrees with the code.
  */
 describe('DGII periodic returns', () => {
+  const periodOf = ({ year, month }: { year: number; month: number }) => {
+    const mm = String(month).padStart(2, '0');
+    const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    return { year, month, from: `${year}-${mm}-01`, to: `${year}-${mm}-${last}` };
+  };
+
   const dataset = (
     parts: {
       sales?: readonly ReturnSalesRecord[];
@@ -29,15 +35,17 @@ describe('DGII periodic returns', () => {
       payslips?: readonly ReturnPayslipRecord[];
       events?: readonly ReturnEmployeeEventRecord[];
       fiscalProfile?: Record<string, string>;
+      period?: { year: number; month: number };
+      filerTaxId?: string;
     } = {},
   ): ReturnDataset => ({
     filer: {
-      taxId: '131-19031-7',
+      taxId: parts.filerTaxId ?? '131-19031-7',
       legalName: 'Mi Empresa SRL',
       country: 'DO',
       fiscalProfile: parts.fiscalProfile ?? { tipoIngreso: '01' },
     },
-    period: { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' },
+    period: periodOf(parts.period ?? { year: 2026, month: 8 }),
     sales: async () => parts.sales ?? [],
     purchases: async () => parts.purchases ?? [],
     foreignPurchases: async () => parts.foreign ?? [],
@@ -45,6 +53,7 @@ describe('DGII periodic returns', () => {
     journals: async () => [],
     payslips: async () => parts.payslips ?? [],
     employeeEvents: async () => parts.events ?? [],
+    withholdingsSuffered: async () => [],
   });
 
   const sale = (overrides: Partial<ReturnSalesRecord> = {}): ReturnSalesRecord => ({
@@ -138,12 +147,13 @@ describe('DGII periodic returns', () => {
 
     it('writes the header and a cash sale exactly as the format lays them out', async () => {
       const body = await fileOf(sales607, dataset({ sales: [sale()] }));
-      const [header, row] = body.split('\n');
+      const [header, row] = body.split('\r\n');
 
       // 607 | RNC | período | cantidad de registros
       expect(header).toBe('607|131190317|202608|1');
       //           1         2 3             4 5  6        7 8       9      10   11   12   13   14   15   16   17      18   19   20   21   22   23
-      expect(row).toBe('101234563|1|E310000000001||01|20260815||1000.00|180.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|1180.00|0.00|0.00|0.00|0.00|0.00|0.00');
+      // 5 — tipo de ingreso: one digit, as the DGII's tool writes it (`Mid(campo, 2, 1)` of `01`).
+      expect(row).toBe('101234563|1|E310000000001||1|20260815||1000.00|180.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|1180.00|0.00|0.00|0.00|0.00|0.00|0.00');
     });
 
     it('reports what the customer withheld, and when, from the receipts that carried it', async () => {
@@ -160,7 +170,7 @@ describe('DGII periodic returns', () => {
           ],
         }),
       );
-      const boxes = body.split('\n')[1].split('|');
+      const boxes = body.split('\r\n')[1].split('|');
       expect(boxes[6]).toBe('20260910'); // 7 — Fecha de Retención
       expect(boxes[9]).toBe('54.00'); // 10 — ITBIS retenido por terceros
       expect(boxes[11]).toBe('100.00'); // 12 — Retención renta por terceros
@@ -170,22 +180,22 @@ describe('DGII periodic returns', () => {
     it('leaves the withholding date empty when nothing was withheld', async () => {
       // Expected at issuance is not withheld: until a receipt carries it, boxes 7, 10 and 12 are empty.
       const body = await fileOf(sales607, dataset({ sales: [sale()] }));
-      const boxes = body.split('\n')[1].split('|');
+      const boxes = body.split('\r\n')[1].split('|');
       expect(boxes[6]).toBe('');
       expect(boxes[9]).toBe('0.00');
     });
 
     it('classifies an eleven-digit identifier as a cédula', async () => {
       const body = await fileOf(sales607, dataset({ sales: [sale({ counterpartyTaxId: '00112345678' })] }));
-      expect(body.split('\n')[1].split('|')[1]).toBe('2');
+      expect(body.split('\r\n')[1].split('|')[1]).toBe('2');
     });
 
     it('reports the legal service charge in box 16', async () => {
       const body = await fileOf(sales607, dataset({ sales: [sale({ serviceCharge: 100 })] }));
-      expect(body.split('\n')[1].split('|')[15]).toBe('100.00');
+      expect(body.split('\r\n')[1].split('|')[15]).toBe('100.00');
     });
 
-    it('writes a till ticket with the same twenty-three boxes', async () => {
+    it('leaves a factura de consumo under RD$250,000 out of the TXT: it goes to the summary (NG 10-18)', async () => {
       const ticket = sale({
         fiscalNumber: 'B0200000001',
         documentType: 'B02',
@@ -198,8 +208,73 @@ describe('DGII periodic returns', () => {
         settlement: { cash: 118, transfer: 0, card: 0, credit: 0, giftCard: 0, swap: 0, other: 0 },
         origin: 'TILL',
       });
-      const body = await fileOf(sales607, dataset({ sales: [ticket] }));
-      expect(body.split('\n')[1]).toBe('||B0200000001||01|20260802||100.00|18.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|118.00|0.00|0.00|0.00|0.00|0.00|0.00');
+      const body = await fileOf(sales607, dataset({ sales: [sale(), ticket] }));
+      expect(body.split('\r\n')).toHaveLength(2);
+      expect(body).not.toContain('B0200000001');
+    });
+
+    it('writes a factura de consumo of RD$250,000 or more as a line, with the buyer identified', async () => {
+      const large = sale({
+        fiscalNumber: 'E320000000009',
+        documentType: 'E32',
+        counterpartyTaxId: '00112345678',
+        netAmount: 250000,
+        taxAmount: 45000,
+        total: 295000,
+        settlement: { cash: 0, transfer: 295000, card: 0, credit: 0, giftCard: 0, swap: 0, other: 0 },
+      });
+      const row = (await fileOf(sales607, dataset({ sales: [large] }))).split('\r\n')[1].split('|');
+      expect(row.slice(0, 3)).toEqual(['00112345678', '2', 'E320000000009']);
+      expect(row[7]).toBe('250000.00');
+
+      const anonymous = await sales607.build(dataset({ sales: [{ ...large, counterpartyTaxId: null }] }), {});
+      expect(anonymous.refusal).toMatchObject({
+        messageKey: 'compliance.report_607_record_incomplete',
+        params: { count: 1, documents: 'E320000000009 (1)' },
+      });
+    });
+
+    it('lets a note on a small factura de consumo through without the buyer, as the tool does', async () => {
+      const note = sale({
+        fiscalNumber: 'E340000000001',
+        documentType: 'E34',
+        modifiedFiscalNumber: 'E320000000001',
+        counterpartyTaxId: null,
+        netAmount: 50,
+        taxAmount: 9,
+        total: 59,
+        settlement: { cash: 0, transfer: 0, card: 0, credit: 0, giftCard: 0, swap: 0, other: 0 },
+      });
+      const row = (await fileOf(sales607, dataset({ sales: [note] }))).split('\r\n')[1].split('|');
+      expect(row.slice(0, 4)).toEqual(['', '', 'E340000000001', 'E320000000001']);
+    });
+
+    it('refuses the lines the DGII tool rejects, naming each with the fields to correct', async () => {
+      const result = await sales607.build(
+        dataset({
+          sales: [
+            sale({ fiscalNumber: 'E310000000002', counterpartyTaxId: null }),
+            sale({ fiscalNumber: 'E340000000002', documentType: 'E34', modifiedFiscalNumber: null }),
+            sale({ fiscalNumber: 'E310000000003', netAmount: 10, taxAmount: 18 }),
+            sale({ fiscalNumber: 'E310000000004', settlement: { cash: 0, transfer: 0, card: 0, credit: 0, giftCard: 0, swap: 0, other: 0 } }),
+          ],
+        }),
+        {},
+      );
+      expect(result.refusal).toMatchObject({
+        messageKey: 'compliance.report_607_record_incomplete',
+        params: { count: 4, documents: 'E310000000002 (1); E340000000002 (4); E310000000003 (8); E310000000004 (17)' },
+      });
+    });
+
+    it('writes the income type as one digit; unstated or unknown, the 01 every e-CF declared', async () => {
+      const row = (await fileOf(sales607, dataset({ sales: [sale()], fiscalProfile: { tipoIngreso: '04' } }))).split('\r\n')[1];
+      expect(row.split('|')[4]).toBe('4');
+      for (const fiscalProfile of [{}, { tipoIngreso: '99' }] as Array<Record<string, string>>) {
+        const unstated = (await fileOf(sales607, dataset({ sales: [sale()], fiscalProfile }))).split('\r\n')[1];
+        // The e-CF builder's own default (`incomeTypeCode`): the two never disagree.
+        expect(unstated.split('|')[4]).toBe('1');
+      }
     });
 
     it('leaves an annulled comprobante to the 608', async () => {
@@ -207,7 +282,7 @@ describe('DGII periodic returns', () => {
         sales607,
         dataset({ sales: [sale(), sale({ fiscalNumber: 'E310000000002', annulled: true })] }),
       );
-      expect(body.split('\n')).toHaveLength(2);
+      expect(body.split('\r\n')).toHaveLength(2);
       expect(body).toContain('607|131190317|202608|1');
       expect(body).not.toContain('E310000000002');
     });
@@ -215,12 +290,46 @@ describe('DGII periodic returns', () => {
     it('counts no records when the period is empty', async () => {
       expect(await fileOf(sales607, dataset())).toBe('607|131190317|202608|0');
     });
+
+    it('ends lines in CRLF with no break after the last, as the DGII tool writes the file', async () => {
+      const body = await fileOf(sales607, dataset({ sales: [sale(), sale({ fiscalNumber: 'E310000000002' })] }));
+      expect(body.match(/\r\n/g)).toHaveLength(2);
+      expect(body.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
+      expect(body.endsWith('\r\n')).toBe(false);
+    });
+  });
+
+  describe('607-FC — resumen de facturas de consumo', () => {
+    it('totals every factura de consumo of the period, including those also in the TXT, and none annulled', async () => {
+      const consumer = (overrides: Partial<ReturnSalesRecord>) =>
+        sale({ documentType: 'B02', counterpartyTaxId: null, ...overrides });
+      const body = await fileOf(
+        consumerInvoices607,
+        dataset({
+          sales: [
+            sale(), // a crédito fiscal: not a factura de consumo
+            consumer({ fiscalNumber: 'B0200000001', netAmount: 100, taxAmount: 18, serviceCharge: 10 }),
+            consumer({ fiscalNumber: 'E320000000001', documentType: 'E32', netAmount: 300000, taxAmount: 54000, counterpartyTaxId: '00112345678' }),
+            consumer({ fiscalNumber: 'B0200000002', netAmount: 999, taxAmount: 0, annulled: true }),
+          ],
+        }),
+      );
+      expect(body.split('\r\n').slice(1)).toEqual([
+        'Cantidad NCFs Emitidos de F.C.|2',
+        'Total Monto Facturado|300100.00',
+        'Total ITBIS Facturado|54018.00',
+        'Impuesto Selectivo al Consumo|0.00',
+        'Total Otros Impuestos/Tasas|0.00',
+        'Total Monto Propina Legal|10.00',
+        'De ellas, menores de RD$250,000.00|1',
+      ]);
+    });
   });
 
   describe('606 — compras', () => {
     it('emits a header and the full column set', async () => {
       const body = await fileOf(purchases606, dataset({ purchases: [purchase()] }));
-      const [header, row] = body.split('\n');
+      const [header, row] = body.split('\r\n');
       expect(header).toBe('606|131190317|202608|1');
       expect(row.split('|')).toHaveLength(23);
     });
@@ -231,29 +340,111 @@ describe('DGII periodic returns', () => {
         purchases606,
         dataset({ purchases: [purchase({ goodsAmount: 1000, taxAmount: 0, total: 1000 })] }),
       );
-      expect(body.split('\n')[1].split('|')[10]).toBe('0.00');
+      expect(body.split('\r\n')[1].split('|')[10]).toBe('0.00');
     });
 
-    it('carries the withholding and the deductible remainder', async () => {
+    it('carries the withholding and the deductible remainder, as the DGII tool computes it', async () => {
       const body = await fileOf(
         purchases606,
         dataset({
           purchases: [
             purchase({
+              paidOn: '2026-08-20',
               taxWithheld: 54,
+              taxProportional: 30,
               taxToCost: 20,
               incomeTaxWithheld: 100,
-              fiscalAttributes: { purchaseCategory: '06', isrRetentionType: '02' },
+              fiscalAttributes: { purchaseCategory: '02', isrRetentionType: '02' },
             }),
           ],
         }),
       );
-      const columns = body.split('\n')[1].split('|');
+      const columns = body.split('\r\n')[1].split('|');
+      expect(columns[6]).toBe('20260820'); // fecha de pago
       expect(columns[11]).toBe('54.00'); // ITBIS retenido
+      expect(columns[12]).toBe('30.00'); // ITBIS sujeto a proporcionalidad
       expect(columns[13]).toBe('20.00'); // ITBIS llevado al costo
-      expect(columns[14]).toBe('160.00'); // ITBIS por adelantar: 180 − 0 − 20
+      // ITBIS por adelantar = facturado − llevado al costo (instructivo 606, campo 15; the tool's
+      // `ItbisAdelantar = ItbisFacturado - ItbisAgregado`). Proportionality is not subtracted here.
+      expect(columns[14]).toBe('160.00');
       expect(columns[16]).toBe('02'); // tipo de retención en ISR
       expect(columns[17]).toBe('100.00');
+      expect(columns[22]).toBe('01'); // forma de pago: the method that settled it
+    });
+
+    it('reports a bill still owed at the end of the month as a purchase on credit, without a payment date', async () => {
+      const body = await fileOf(purchases606, dataset({ purchases: [purchase({ paidOn: null })] }));
+      const columns = body.split('\r\n')[1].split('|');
+      expect(columns[6]).toBe('');
+      expect(columns[22]).toBe('04');
+    });
+
+    it('leaves a payment made after the period, and its withholding, to the month it was made', async () => {
+      const paidLater = purchase({
+        paidOn: '2026-09-05',
+        taxWithheld: 54,
+        incomeTaxWithheld: 100,
+        fiscalAttributes: { purchaseCategory: '02', isrRetentionType: '02' },
+      });
+      const august = (await fileOf(purchases606, dataset({ purchases: [paidLater] }))).split('\r\n')[1].split('|');
+      expect(august[6]).toBe('');
+      expect(august[11]).toBe('0.00');
+      expect(august[16]).toBe('');
+      expect(august[17]).toBe('0.00');
+      expect(august[22]).toBe('04');
+
+      // September's 606 sends it again, on its NCF and original date, with the withholding.
+      const september = (
+        await fileOf(purchases606, dataset({ period: { year: 2026, month: 9 }, purchases: [paidLater] }))
+      ).split('\r\n')[1].split('|');
+      expect(september[3]).toBe('B0100000001');
+      expect(september[5]).toBe('20260810');
+      expect(september[6]).toBe('20260905');
+      expect(september[11]).toBe('54.00');
+      expect(september[16]).toBe('02');
+      expect(september[17]).toBe('100.00');
+    });
+
+    it('names the filer on the comprobantes it issues itself for minor expenses and payments abroad', async () => {
+      const body = await fileOf(
+        purchases606,
+        dataset({
+          // A valid RNC: the line is checked like any other, and the DGII rejects a wrong one.
+          filerTaxId: '131190316',
+          purchases: [
+            purchase({ fiscalNumber: 'B1300000001', supplierTaxId: null, supplierName: 'Caja chica' }),
+            purchase({ fiscalNumber: 'E470000000001', supplierTaxId: null, supplierName: 'Cloud Inc.', supplierCountry: 'US' }),
+          ],
+        }),
+      );
+      const [, minor, abroad] = body.split('\r\n');
+      expect(minor.split('|').slice(0, 2)).toEqual(['131190316', '1']);
+      expect(abroad.split('|').slice(0, 2)).toEqual(['131190316', '1']);
+    });
+
+    it('refuses the lines the DGII tool rejects, naming each with the fields to correct', async () => {
+      const result = await purchases606.build(
+        dataset({
+          purchases: [
+            // A comprobante de compras is issued to a person: a cédula, not an RNC.
+            purchase({ fiscalNumber: 'B1100000001', supplierTaxId: '130862346' }),
+            // An ISR withholding without its type.
+            purchase({ fiscalNumber: 'B0100000003', paidOn: '2026-08-20', incomeTaxWithheld: 100 }),
+            // Nothing billed.
+            purchase({ fiscalNumber: 'B0100000004', goodsAmount: 0, servicesAmount: 0, taxAmount: 0 }),
+            // Paid by a method that has no DGII code.
+            purchase({ fiscalNumber: 'B0100000005', paidOn: '2026-08-20', paymentFiscalCode: null }),
+          ],
+        }),
+        {},
+      );
+      expect(result.refusal).toMatchObject({
+        messageKey: 'compliance.report_606_record_incomplete',
+        params: {
+          count: 4,
+          bills: 'B1100000001 (1); B0100000003 (17); B0100000004 (10); B0100000005 (23)',
+        },
+      });
     });
 
     it('refuses to produce a file the DGII would reject, naming the documents without a supplier id (QA B-02)', async () => {
@@ -285,7 +476,7 @@ describe('DGII periodic returns', () => {
     describe('supplier credit notes', () => {
       it('reports the note as its own record, paired with the bill it modifies', async () => {
         const body = await fileOf(purchases606, dataset({ purchases: [purchase(), creditNote()] }));
-        const [header, , noteRow] = body.split('\n');
+        const [header, , noteRow] = body.split('\r\n');
         expect(header).toBe('606|131190317|202608|2');
 
         const columns = noteRow.split('|');
@@ -318,19 +509,41 @@ describe('DGII periodic returns', () => {
     it('reports an annulled comprobante with the code recorded when it was voided', async () => {
       const body = await fileOf(
         annulled608,
-        dataset({ sales: [sale({ annulled: true, annulmentCode: '02', annulmentReason: 'Error de impresión' })] }),
+        dataset({ sales: [sale({ fiscalNumber: 'B0100000001', annulled: true, annulmentCode: '02', annulmentReason: 'Error de impresión' })] }),
       );
-      const [header, row] = body.split('\n');
+      const [header, row] = body.split('\r\n');
       expect(header).toBe('608|131190317|202608|1');
-      expect(row).toBe('E310000000001|20260815|02');
+      expect(row).toBe('B0100000001|20260815|02');
     });
 
-    it('derives the code from the words only for a document voided before one was recorded', async () => {
+    it('leaves an e-NCF out: the 608 tool takes paper NCFs only, and an e-NCF is annulled by ANECF', async () => {
+      const body = await fileOf(annulled608, dataset({ sales: [sale({ annulled: true, annulmentCode: '04' })] }));
+      expect(body).toBe('608|131190317|202608|0');
+    });
+
+    it('derives the code from the words only where they are the DGII catalogue\'s own', async () => {
       const body = await fileOf(
         annulled608,
-        dataset({ sales: [sale({ annulled: true, annulmentReason: 'Duplicado por error' })] }),
+        dataset({ sales: [sale({ fiscalNumber: 'B0100000001', annulled: true, annulmentReason: 'Devolución de productos' })] }),
       );
-      expect(body.split('\n')[1]).toBe('E310000000001|20260815|03');
+      expect(body.split('\r\n')[1]).toBe('B0100000001|20260815|06');
+      expect(annulmentCode('Impresión defectuosa')).toBe('03');
+      expect(annulmentCode('Errores de impresión')).toBe('02');
+      expect(annulmentCode('Pérdida de talonario')).toBe('10');
+      // Neither «duplicado» nor «cancelada» is one of the ten, and «06» is not «otros».
+      expect(annulmentCode('Duplicado por error')).toBeNull();
+      expect(annulmentCode('Cancelada')).toBeNull();
+    });
+
+    it('refuses an uncoded annulment unless the filer states its type, and then files that one', async () => {
+      const voided = sale({ fiscalNumber: 'B0100000001', annulled: true, annulmentReason: 'Duplicado por error' });
+      const refused = await annulled608.build(dataset({ sales: [voided] }), {});
+      expect(refused.refusal).toMatchObject({
+        messageKey: 'compliance.report_608_annulment_type_missing',
+        params: { count: 1, documents: 'B0100000001 (Duplicado por error)' },
+      });
+      const body = await fileOf(annulled608, dataset({ sales: [voided] }), { tipoAnulacion: '04' });
+      expect(body.split('\r\n')[1]).toBe('B0100000001|20260815|04');
     });
 
     it('reports nothing for a comprobante a credit note reversed', async () => {
@@ -339,28 +552,73 @@ describe('DGII periodic returns', () => {
     });
   });
 
+  /**
+   * Written from the DGII's «Herramienta de Envío Formato 609» v2018.5.0 (its «Generar Archivo»
+   * macro and «Listas» sheet), not from the generator: header `609|RNC|AAAAMM|n`, then thirteen fields.
+   */
   describe('609 — pagos al exterior', () => {
-    it('reports a non-resident supplier with the tax withheld', async () => {
-      const foreign = purchase({
+    const foreign = (overrides: Partial<ReturnPurchaseRecord> = {}) =>
+      purchase({
         reference: 'bill-2',
-        supplierName: 'Global Services LLC',
+        supplierName: 'Global Services, LLC',
         supplierTaxId: '12-3456789',
         supplierCountry: 'US',
-        fiscalNumber: null,
+        fiscalNumber: 'INV-2026/0815',
         date: '2026-08-20',
-        fiscalAttributes: {},
+        paidOn: '2026-08-25',
+        fiscalAttributes: { foreignServiceDetail: '21', foreignRelatedParty: '0' },
         paymentFiscalCode: null,
         servicesAmount: 5000,
         goodsAmount: 0,
         taxAmount: 0,
         incomeTaxWithheld: 1350,
         total: 5000,
+        ...overrides,
       });
 
-      const body = await fileOf(foreign609, dataset({ foreign: [foreign] }));
-      const [header, row] = body.split('\n');
+    it('writes the thirteen fields of the DGII tool', async () => {
+      const body = await fileOf(foreign609, dataset({ foreign: [foreign()] }));
+      const [header, row] = body.split('\r\n');
       expect(header).toBe('609|131190317|202608|1');
-      expect(row).toBe('Global Services LLC|02|20260820|5000.00|1350.00');
+      // name | 2 company (fees to companies) | NIT | 840 USA | 2 | 21 | not related | number | date | billed | paid | base | ISR
+      expect(row).toBe('Global Services LLC|2|123456789|840|2|21|0|INV20260815|20260820|5000.00|20260825|5000.00|1350.00');
+    });
+
+    it('leaves the retention date empty and the base at zero when nothing was withheld', async () => {
+      const body = await fileOf(foreign609, dataset({ foreign: [foreign({ incomeTaxWithheld: 0 })] }));
+      const boxes = body.split('\r\n')[1].split('|');
+      expect(boxes).toHaveLength(13);
+      expect(boxes.slice(10)).toEqual(['', '0.00', '0.00']);
+    });
+
+    it('dates the retention in the reported month when the payment falls in another', async () => {
+      const body = await fileOf(foreign609, dataset({ foreign: [foreign({ paidOn: '2026-09-02' })] }));
+      expect(body.split('\r\n')[1].split('|')[10]).toBe('20260820');
+    });
+
+    it('takes the kind of payee from the bill when the service does not fix it', async () => {
+      const row = (await fileOf(
+        foreign609,
+        dataset({ foreign: [foreign({ fiscalAttributes: { foreignServiceDetail: '52', foreignRelatedParty: '1', foreignPayeeKind: '1' } })] }),
+      )).split('\r\n')[1].split('|');
+      expect(row.slice(1, 7)).toEqual(['1', '123456789', '840', '5', '52', '1']);
+    });
+
+    it('refuses the file and names the payments with missing fields, instead of guessing them', async () => {
+      const result = await foreign609.build(
+        dataset({
+          foreign: [
+            foreign({ reference: 'bill-3', fiscalNumber: null, supplierCountry: null, fiscalAttributes: { foreignServiceDetail: '52' } }),
+          ],
+        }),
+        {},
+      );
+      expect(result).toEqual({
+        refusal: {
+          messageKey: 'compliance.report_609_payment_incomplete',
+          params: { count: 1, bills: 'bill-3 (Global Services, LLC: 2, 4, 7, 8)' },
+        },
+      });
     });
   });
 
@@ -371,45 +629,140 @@ describe('DGII periodic returns', () => {
    * lived in payroll and the module knew the names of four funds.
    */
   describe('TSS — seguridad social', () => {
+    // Ana's cédula passes its check digit; Luis has only an NSS.
     const payslip = (overrides: Partial<ReturnPayslipRecord> = {}): ReturnPayslipRecord => ({
+      employeeId: 'emp-ana',
       employeeName: 'Ana Pérez',
       socialSecurityNumber: '12345678901',
+      identity: { documentType: 'CEDULA', documentCountry: 'DO', number: '001-0000001-7' },
       contributoryBase: 50_000,
+      taxableEarnings: 50_000,
+      yearEndBonus: 0,
+      hiredOn: '2024-01-15',
+      terminatedOn: null,
       contributions: [
-        { code: 'AFP', employeeAmount: 1437.5, employerAmount: 3914 },
-        { code: 'SFS', employeeAmount: 1526.5, employerAmount: 3573.5 },
-        { code: 'SRL', employeeAmount: 0, employerAmount: 605 },
-        { code: 'INFOTEP', employeeAmount: 0, employerAmount: 500 },
+        { code: 'AFP', employeeAmount: 1437.5, employerAmount: 3550, appliedBase: 50_000 },
+        { code: 'SFS', employeeAmount: 1520, employerAmount: 3545, appliedBase: 50_000 },
+        { code: 'SRL', employeeAmount: 0, employerAmount: 550, appliedBase: 50_000 },
+        { code: 'INFOTEP', employeeAmount: 0, employerAmount: 500, appliedBase: 50_000 },
       ],
       ...overrides,
     });
+    const luis = (overrides: Partial<ReturnPayslipRecord> = {}) =>
+      payslip({ employeeId: 'emp-luis', employeeName: 'Luis Gómez', socialSecurityNumber: '40212345', identity: null, ...overrides });
 
-    it('declares what was paid, fund by fund, from the period’s approved payslips', async () => {
-      const body = await fileOf(suir, dataset({ payslips: [payslip()] }));
-      const [, period, count, columns, row] = body.split('\n');
+    const linesOf = (body: string) => {
+      expect(body.endsWith('\r\n')).toBe(true);
+      return body.slice(0, -2).split('\r\n');
+    };
+    /** A field of a positional record, by the instructivo's 1-based «desde» and «hasta». */
+    const field = (line: string, from: number, to: number) => line.slice(from - 1, to);
+    const money16 = (value: string) => value.padStart(16, '0');
 
-      expect(period).toBe('# Periodo: 202608');
-      expect(count).toBe('# Empleados: 1');
-      expect(columns).toContain('NSS|Nombre|SalarioCotizable');
-      // NSS, name, contributory base, then each fund's employee and employer share.
-      expect(row).toBe('12345678901|Ana Pérez|50000.00|1437.50|3914.00|1526.50|3573.50|605.00|500.00');
+    it('builds the autodeterminación in the TSS layout: header, one detail per worker, summary', async () => {
+      const lines = linesOf(await fileOf(suir, dataset({ payslips: [payslip(), luis()] })));
+      expect(lines).toHaveLength(4);
+      // E + AM + the RNC right-justified in 11 + MMAAAA.
+      expect(lines[0]).toBe('EAM  131190317082026');
+      // S + header, two details and summary.
+      expect(lines[3]).toBe('S000004');
+
+      const ana = lines[1];
+      expect(ana).toHaveLength(312);
+      expect(field(ana, 1, 1)).toBe('D');
+      expect(field(ana, 2, 4)).toBe('001');
+      expect(field(ana, 5, 5)).toBe('C');
+      expect(field(ana, 6, 30)).toBe('00100000017'.padEnd(25, ' '));
+      // Names, sex and birth date only for a worker without cédula or NSS.
+      expect(field(ana, 31, 169).trim()).toBe('');
+      expect(field(ana, 170, 185)).toBe(money16('50000.00'));
+      // Salario ISR and Salario INFOTEP equal to the Salario SS: reported as zero.
+      expect(field(ana, 202, 217)).toBe(money16('0.00'));
+      expect(field(ana, 234, 244)).toBe(' '.repeat(11));
+      expect(field(ana, 261, 276)).toBe('0000000000000.00');
+      expect(field(ana, 293, 308)).toBe(money16('0.00'));
+      expect(field(ana, 309, 312)).toBe('0001');
+
+      expect(field(lines[2], 5, 30)).toBe('N' + '40212345'.padEnd(25, ' '));
     });
 
-    it('sums a fund that appears twice, as an adjustment run leaves it', async () => {
-      const body = await fileOf(
-        suir,
-        dataset({
-          payslips: [
-            payslip({
-              contributions: [
-                { code: 'AFP', employeeAmount: 1000, employerAmount: 2000 },
-                { code: 'AFP', employeeAmount: 437.5, employerAmount: 1914 },
-              ],
-            }),
-          ],
-        }),
+    it('states the salary subject to ISR and to INFOTEP when they differ from the SDSS salary', async () => {
+      const slip = payslip({
+        taxableEarnings: 62_500.5,
+        contributions: [{ code: 'INFOTEP', employeeAmount: 0, employerAmount: 600, appliedBase: 60_000 }],
+      });
+      const [, ana] = linesOf(await fileOf(suir, dataset({ payslips: [slip] })));
+      expect(field(ana, 202, 217)).toBe(money16('62500.50'));
+      expect(field(ana, 293, 308)).toBe(money16('60000.00'));
+    });
+
+    it('declares each worker once, however many runs paid them in the month', async () => {
+      const half = payslip({
+        contributoryBase: 25_000,
+        taxableEarnings: 25_000,
+        contributions: [{ code: 'INFOTEP', employeeAmount: 0, employerAmount: 250, appliedBase: 25_000 }],
+      });
+      const lines = linesOf(await fileOf(suir, dataset({ payslips: [half, half, luis()] })));
+      expect(lines).toHaveLength(4);
+      expect(field(lines[1], 170, 185)).toBe(money16('50000.00'));
+      expect(field(lines[1], 293, 308)).toBe(money16('0.00'));
+    });
+
+    it('declares the regalía pascual in its exempt segment, not as salary', async () => {
+      const bonus = payslip({
+        contributoryBase: 0,
+        taxableEarnings: 0,
+        yearEndBonus: 50_000,
+        contributions: [{ code: 'INFOTEP', employeeAmount: 250, employerAmount: 0, appliedBase: 50_000 }],
+      });
+      const [, ana] = linesOf(await fileOf(suir, dataset({ period: { year: 2026, month: 12 }, payslips: [payslip({ hiredOn: '2024-01-15' }), bonus] })));
+      expect(ana).toHaveLength(312 + 18);
+      expect(field(ana, 170, 185)).toBe(money16('50000.00'));
+      expect(field(ana, 261, 276)).toBe('0000000000000.00');
+      expect(ana.slice(312)).toBe('01' + money16('50000.00'));
+    });
+
+    it('marks who joined or left in the period', async () => {
+      const lines = linesOf(
+        await fileOf(suir, dataset({ payslips: [payslip({ hiredOn: '2026-08-10' }), luis({ terminatedOn: '2026-08-20' })] })),
       );
-      expect(body.split('\n')[4]).toContain('|1437.50|3914.00|');
+      expect(field(lines[1], 309, 312)).toBe('0009');
+      expect(field(lines[2], 309, 312)).toBe('0010');
+    });
+
+    it('builds a retroactive one and names the file as the TSS template does', async () => {
+      const result = await suir.build(dataset({ payslips: [payslip()] }), { proceso: 'AR', claveNomina: '2' });
+      expect(result.file?.startsWith('EAR  131190317082026\r\nD002C')).toBe(true);
+      const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
+      const filer = { taxId: '131-19031-7', legalName: 'X', country: 'DO', fiscalProfile: {} };
+      expect(suir.fileName(period, { filer, options: { proceso: 'AR' } })).toBe('AR_131190317_082026.txt');
+      expect(suir.fileName(period, { filer, options: {} })).toBe('AM_131190317_082026.txt');
+      expect(novedades.fileName(period, { filer, options: {} })).toBe('NV_131190317_082026.txt');
+    });
+
+    it('refuses a payroll key that is not three digits', async () => {
+      const result = await suir.build(dataset({ payslips: [payslip()] }), { claveNomina: 'A1' });
+      expect(result.refusal).toEqual({ messageKey: 'returns.do.tss_payroll_key_invalid' });
+    });
+
+    it('refuses a worker the TSS could not identify, naming them', async () => {
+      const result = await suir.build(dataset({ payslips: [payslip(), luis({ employeeName: 'Sin Documento', employeeId: 'x', socialSecurityNumber: null })] }), {});
+      expect(result.refusal).toEqual({ messageKey: 'returns.do.tss_employee_id_missing', params: { count: 1, employees: 'Sin Documento' } });
+    });
+
+    it('refuses a cédula that fails its check digit when there is no NSS to fall back on', async () => {
+      const wrong = payslip({ socialSecurityNumber: null, identity: { documentType: 'CEDULA', documentCountry: 'DO', number: '00100000010' } });
+      const result = await suir.build(dataset({ payslips: [wrong] }), {});
+      expect(result.refusal).toEqual({ messageKey: 'returns.do.tss_cedula_invalid', params: { count: 1, employees: 'Ana Pérez' } });
+      // With an NSS, the worker is declared by it.
+      const [, line] = linesOf(await fileOf(suir, dataset({ payslips: [payslip({ identity: wrong.identity })] })));
+      expect(field(line, 5, 5)).toBe('N');
+    });
+
+    it('refuses a worker with only a passport, whose sex and birth date the product does not hold', async () => {
+      const foreign = payslip({ socialSecurityNumber: null, identity: { documentType: 'PASSPORT', documentCountry: 'XX', number: 'AB123456' } });
+      const result = await suir.build(dataset({ payslips: [foreign] }), {});
+      expect(result.refusal?.messageKey).toBe('returns.do.tss_passport_data_missing');
     });
 
     it('refuses to declare a period nothing was approved for', async () => {
@@ -418,23 +771,49 @@ describe('DGII periodic returns', () => {
       expect(result.refusal).toMatchObject({ messageKey: 'returns.do.tss_requires_approved_run' });
     });
 
-    it('reports who joined, who left and whose salary changed, in the TSS’s own words', async () => {
-      const body = await fileOf(
-        novedades,
-        dataset({
-          events: [
-            { kind: 'HIRE', employeeName: 'Ana Pérez', socialSecurityNumber: '1', effectiveDate: '2026-08-03', salary: null, currencyCode: null },
-            { kind: 'SALARY_CHANGE', employeeName: 'Luis Gómez', socialSecurityNumber: '2', effectiveDate: '2026-08-15', salary: 60_000, currencyCode: 'DOP' },
-            { kind: 'TERMINATION', employeeName: 'Sara Díaz', socialSecurityNumber: null, effectiveDate: '2026-08-28', salary: null, currencyCode: null },
-          ],
-        }),
+    it('reports who joined, who left and whose salary changed, with the period’s figures', async () => {
+      const event = (kind: 'HIRE' | 'TERMINATION' | 'SALARY_CHANGE', employeeId: string, employeeName: string, socialSecurityNumber: string, effectiveDate: string) => ({
+        kind, employeeId, employeeName, socialSecurityNumber, effectiveDate, salary: kind === 'SALARY_CHANGE' ? 60_000 : null, currencyCode: null,
+        identity: null,
+      });
+      const lines = linesOf(
+        await fileOf(
+          novedades,
+          dataset({
+            payslips: [payslip({ hiredOn: '2026-08-03', contributoryBase: 47_000, taxableEarnings: 47_000 }), luis()],
+            events: [
+              { ...event('HIRE', 'emp-ana', 'Ana Pérez', '12345678901', '2026-08-03'), identity: payslip().identity },
+              event('SALARY_CHANGE', 'emp-luis', 'Luis Gómez', '40212345', '2026-08-15'),
+            ],
+          }),
+        ),
       );
-      const [, , count, , ...rows] = body.split('\n');
+      expect(lines[0]).toBe('ENV  131190317082026');
+      expect(lines[3]).toBe('S000004');
+      const [ana, luisLine] = [lines[1], lines[2]];
+      expect(ana).toHaveLength(330);
+      expect(field(ana, 2, 4)).toBe('001');
+      expect(field(ana, 5, 6)).toBe('IN');
+      expect(field(ana, 7, 14)).toBe('03082026');
+      expect(field(ana, 15, 22)).toBe(' '.repeat(8));
+      expect(field(ana, 23, 48)).toBe('C' + '00100000017'.padEnd(25, ' '));
+      expect(field(ana, 188, 203)).toBe(money16('47000.00'));
+      expect(field(ana, 279, 294)).toBe('0000000000000.00');
+      expect(field(ana, 327, 330)).toBe('0009');
+      expect(field(luisLine, 5, 6)).toBe('AD');
+      expect(field(luisLine, 23, 23)).toBe('N');
+      expect(field(luisLine, 327, 330)).toBe('0001');
+    });
 
-      expect(count).toBe('# Registros: 3');
-      expect(rows[0]).toBe('ALTA|1|Ana Pérez|20260803|');
-      expect(rows[1]).toBe('CAMBIO_SALARIO|2|Luis Gómez|20260815|60000.00');
-      expect(rows[2]).toBe('BAJA||Sara Díaz|20260828|');
+    it('refuses a novedad for a worker with no approved payslip in the period', async () => {
+      const result = await novedades.build(
+        dataset({
+          events: [{ kind: 'TERMINATION', employeeId: 'emp-sara', employeeName: 'Sara Díaz', socialSecurityNumber: '1', effectiveDate: '2026-08-28', salary: null, currencyCode: null }],
+        }),
+        {},
+      );
+      expect(result.refusal).toEqual({ messageKey: 'returns.do.tss_novedad_without_payslip', params: { count: 1, employees: 'Sara Díaz' } });
+      expect((await novedades.build(dataset(), {})).refusal).toEqual({ messageKey: 'returns.do.tss_no_novedades' });
     });
 
     it('needs the right to read payroll, which reading a sales return is not', () => {

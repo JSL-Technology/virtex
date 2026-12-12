@@ -231,7 +231,7 @@
     "hyperformula": "^3.3.0",
     "ioredis": "^5.7.0",
     "ipaddr.js": "^2.3.0",
-    "isolated-vm": "^7.0.1",
+    "isolated-vm": "^6.2.0",
     "joi": "^17.13.9",
     "jose": "^5.10.0",
     "keyv": "^5.6.0",
@@ -269,6 +269,7 @@
     "web-push": "^3.6.7",
     "xml-crypto": "^6.1.2",
     "xmlbuilder": "^15.1.1",
+    "xmllint-wasm": "^5.3.0",
     "zone.js": "~0.15.0"
   },
   "engines": {
@@ -316,6 +317,9 @@
     },
     "@nestjs-modules/mailer": {
       "glob": "^13.0.7"
+    },
+    "exceljs": {
+      "unzipper": "^0.12.5"
     }
   }
 }

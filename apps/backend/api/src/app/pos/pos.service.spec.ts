@@ -53,7 +53,7 @@ describe('PosService', () => {
   type TillOrganization = { id: string; country: string | null; taxId: string | null; taxpayerKind?: string; legalName?: string };
 
   const makeService = (
-    overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization } = {},
+    overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization; submissions?: any; signing?: any; contingencies?: any; offlineNumbers?: any; received?: any } = {},
   ) => {
     const shift = overrides.activeShift ?? null;
     const shiftsRepo: any = {
@@ -61,7 +61,7 @@ describe('PosService', () => {
       create: jest.fn((v) => ({ ...v })),
       save: jest.fn(async (v) => ({ id: 'shift-1', ...v })),
     };
-    const salesRepo: any = { find: jest.fn(), create: jest.fn(), save: jest.fn() };
+    const salesRepo: any = { find: jest.fn(), findOne: jest.fn(async () => overrides.received ?? null), create: jest.fn(), save: jest.fn() };
     const inventory: any = overrides.inventory ?? { decreaseStock: jest.fn().mockResolvedValue({ unitCost: 4 }) };
     const lockedQuery: any = {
       where: jest.fn().mockReturnThis(),
@@ -78,12 +78,25 @@ describe('PosService', () => {
       // The tenant's standard rate, for a product marked taxed with no rate of its own (QA C-08).
       query: jest.fn(async () => [{ rate: 18 }]),
     };
-    const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
+    const dataSource: any = {
+      transaction: jest.fn(async (cb) => cb(manager)),
+      // The tenant-scoped connection the e-CF is sent on, after the sale commits.
+      createQueryRunner: jest.fn(() => ({ connect: jest.fn(), query: jest.fn(), release: jest.fn() })),
+      createEntityManager: jest.fn(() => manager),
+    };
     const posting: any = { post: jest.fn().mockResolvedValue(undefined), reverse: jest.fn().mockResolvedValue(undefined) };
     // The market's numbering. By default a market whose till hands out no authority receipt.
     const numbering: TillNumbering = overrides.numbering ?? { forCountry: jest.fn(() => ({})) };
-    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures);
-    return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting };
+    // The e-CF outbox: by default a market whose regime does not handle the till's document.
+    const submissions = overrides.submissions ?? { handles: jest.fn(() => false) };
+    const signing = overrides.signing ?? { assertReadyToSign: jest.fn() };
+    // No declared contingency, and none needed: the till hands its usual receipt.
+    const contingencies = overrides.contingencies ?? {
+      paperIssuing: jest.fn(async () => ({ declarationRequired: false, covered: true })),
+      assertPaperAllowed: jest.fn(async () => undefined),
+    };
+    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never);
+    return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting, submissions, signing, contingencies };
   };
 
   const openShift = (over: Record<string, unknown> = {}) => ({
@@ -149,6 +162,72 @@ describe('PosService', () => {
     expect(shift.cashSalesTotal).toBe(73.6);
   });
 
+  describe('a sale the till rang offline (Instructivo de Contingencia de FE)', () => {
+    const RUNG_AT = new Date(Date.now() - 60 * 60 * 1000);
+    const reservedRow = {
+      id: 'held-1', organizationId: 'org-1', terminalId: 'main', fiscalNumber: 'B0200000051',
+      fiscalDocumentType: 'B02', fiscalSequence: 51, fiscalSeries: 'B02', expiresOn: '2027-12-31',
+    };
+    const offlineNumbers = () => ({
+      claim: jest.fn(async () => reservedRow),
+      markSpent: jest.fn(async () => undefined),
+    });
+    const DOMINICAN = { id: 'org-1', country: 'DO', taxId: '131246753' };
+    // The catalogue now says 10.00; the customer paid 9.00, as the till showed it before it lost the server.
+    const offlineSale = (over: Record<string, unknown> = {}) => ({
+      terminalId: 'main',
+      items: [{ productId: WIDGET, price: 9, quantity: 1 }],
+      subtotal: 9,
+      tax: 1.62,
+      total: 10.62,
+      offline: { fiscalNumber: 'B0200000051', issuedAt: RUNG_AT },
+      ...over,
+    });
+
+    it('keeps the price paid, prints the reserved number, and is dated and posted when it was rung', async () => {
+      const held = offlineNumbers();
+      const { service, posting, contingencies } = makeService({
+        activeShift: openShift({ openedAt: new Date(Date.now() - 3 * 60 * 60 * 1000) }),
+        organization: DOMINICAN,
+        offlineNumbers: held,
+      });
+      const sale = await service.processSale('org-1', cashier, offlineSale() as never);
+
+      expect(sale).toMatchObject({ subtotal: 9, tax: 1.62, total: 10.62, fiscalNumber: 'B0200000051', fiscalDocumentType: 'B02', fiscalSequence: 51 });
+      expect(sale.items[0]).toMatchObject({ price: 9, priceListId: null });
+      expect(sale.createdAt).toEqual(RUNG_AT);
+      expect(sale.offlineSyncedAt).toBeInstanceOf(Date);
+      // The contingency that must cover the pre-printed receipt is the one in force when it was printed.
+      expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null, RUNG_AT);
+      expect(held.claim).toHaveBeenCalledWith(expect.anything(), 'org-1', 'main', 'B0200000051', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+      expect(held.markSpent).toHaveBeenCalledWith(expect.anything(), reservedRow, sale.id);
+      expect(posting.post.mock.calls[0][3]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('answers a second delivery with the sale already received', async () => {
+      const received = { id: 'sale-already', fiscalNumber: 'B0200000051' };
+      const held = offlineNumbers();
+      const { service } = makeService({ activeShift: openShift(), received, offlineNumbers: held });
+      await expect(service.processSale('org-1', cashier, offlineSale() as never)).resolves.toBe(received);
+      expect(held.claim).not.toHaveBeenCalled();
+    });
+
+    it('refuses a taxpayer document, and a moment before the shift opened or ahead of the server', async () => {
+      const opened = new Date(Date.now() - 30 * 60 * 1000);
+      const { service } = makeService({ activeShift: openShift({ openedAt: opened }), organization: DOMINICAN, offlineNumbers: offlineNumbers() });
+      await expect(service.processSale('org-1', cashier, offlineSale() as never)).rejects.toMatchObject({ messageKey: 'pos.offline_moment_invalid' });
+      await expect(
+        service.processSale('org-1', cashier, offlineSale({ offline: { fiscalNumber: 'B0200000051', issuedAt: new Date(Date.now() + 60 * 60 * 1000) } }) as never),
+      ).rejects.toMatchObject({ messageKey: 'pos.offline_moment_invalid' });
+      await expect(
+        service.processSale('org-1', cashier, offlineSale({
+          customerName: 'Comprador SRL', customerTaxId: '131246753',
+          offline: { fiscalNumber: 'B0200000051', issuedAt: new Date(Date.now() - 60 * 1000) },
+        }) as never),
+      ).rejects.toMatchObject({ messageKey: 'pos.offline_buyer_tax_id' });
+    });
+  });
+
   describe('the receipt the market hands a consumer at the till (QA R3-C02)', () => {
     const sell = (service: PosService) =>
       service.processSale('org-1', cashier, {
@@ -176,6 +255,181 @@ describe('PosService', () => {
       expect(numbering.forCountry).toHaveBeenCalledWith('DO');
       expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }));
       expect(sale).toMatchObject({ fiscalNumber: 'B0200000001', fiscalDocumentType: 'B02', fiscalSequence: 1, fiscalSeries: '' });
+    });
+
+    describe('to a buyer who names a tax identifier (crédito fiscal at the till)', () => {
+      const organization = { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda' };
+      const sellTo = (service: PosService, buyer: { customerName?: string; customerTaxId?: string }) =>
+        service.processSale('org-1', cashier, {
+          terminalId: 'main',
+          items: [{ productId: WIDGET, price: 10, quantity: 1 }],
+          subtotal: 10,
+          tax: 1.8,
+          total: 11.8,
+          ...buyer,
+        });
+
+      it('hands the normalised identifier to the market and keeps it on the sale', async () => {
+        const assignTillReceiptNumber = jest.fn().mockResolvedValue({
+          fiscalNumber: 'E310000000001', documentType: 'E31', expiresAt: '2027-12-31', sequence: 1, series: '',
+        });
+        const { service } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) },
+          organization,
+        });
+
+        const sale = await sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '1-01-23456-3' });
+
+        expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ buyerTaxId: '101234563' }));
+        expect(sale).toMatchObject({ customerTaxId: '101234563', fiscalDocumentType: 'E31' });
+      });
+
+      it('refuses an identifier with no name — a crédito fiscal names who it is for', async () => {
+        const assignTillReceiptNumber = jest.fn();
+        const { service } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) },
+          organization,
+        });
+
+        await expect(sellTo(service, { customerTaxId: '101234563' })).rejects.toMatchObject({ message: 'pos.buyer_name_required' });
+        expect(assignTillReceiptNumber).not.toHaveBeenCalled();
+      });
+
+      it('refuses the sale rather than hand the buyer a consumer receipt when no taxpayer receipt is drawn', async () => {
+        const { service } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber: jest.fn().mockResolvedValue(null) })) },
+          organization,
+        });
+
+        await expect(sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '101234563' }))
+          .rejects.toMatchObject({ message: 'pos.taxpayer_receipt_unavailable' });
+      });
+    });
+
+    describe('under a declared contingency (Decreto 587-24, art. 40.2)', () => {
+      const paperReceipt = () =>
+        jest.fn().mockResolvedValue({ fiscalNumber: 'B0200000007', documentType: 'B02', expiresAt: '2027-12-31', sequence: 7, series: '' });
+      const organization = { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda' };
+
+      it('asks for the pre-printed receipt first while a declared contingency covers the till', async () => {
+        const assignTillReceiptNumber = paperReceipt();
+        const contingencies = {
+          paperIssuing: jest.fn(async () => ({ declarationRequired: true, covered: true })),
+          assertPaperAllowed: jest.fn(async () => undefined),
+        };
+        const { service } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) },
+          organization,
+          contingencies,
+        });
+        const sale = await sell(service);
+        expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ preferTraditional: true }));
+        expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null);
+        expect(sale).toMatchObject({ fiscalNumber: 'B0200000007', fiscalDocumentType: 'B02' });
+      });
+
+      it('refuses a pre-printed receipt of an electronic issuer that declared none, and posts nothing', async () => {
+        const refusal = new BadRequestException('einvoicing.paper_document_requires_contingency');
+        const contingencies = {
+          paperIssuing: jest.fn(async () => ({ declarationRequired: true, covered: false })),
+          assertPaperAllowed: jest.fn(async () => {
+            throw refusal;
+          }),
+        };
+        const { service, posting } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber: paperReceipt() })) },
+          organization,
+          contingencies,
+        });
+        await expect(sell(service)).rejects.toBe(refusal);
+        expect(posting.post).not.toHaveBeenCalled();
+      });
+    });
+
+    /** Audit 2026-12-10, C-06: a Dominican company with an e-NCF range hands out an E32. */
+    const electronic = (submissions: any = {}, signing: any = { assertReadyToSign: jest.fn() }) =>
+      makeService({
+        activeShift: openShift(),
+        numbering: {
+          forCountry: () => ({
+            assignTillReceiptNumber: jest.fn().mockResolvedValue({
+              fiscalNumber: 'E320000000001', documentType: 'E32', expiresAt: '2027-12-31', sequence: 1, series: '',
+            }),
+          }),
+        },
+        organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda' },
+        submissions: {
+          handles: jest.fn(() => true),
+          canTransmit: jest.fn(async () => true),
+          registerPendingPosSale: jest.fn(async () => undefined),
+          processPosSale: jest.fn(async () => null),
+          ...submissions,
+        },
+        signing,
+      });
+
+    describe('the ticket waits for the e-CF to be sealed, and for nothing after it (Informe Técnico e-CF §18.2.3)', () => {
+      it('returns once the e-CF is sealed, while the exchange with the DGII is still under way', async () => {
+        const processPosSale = jest.fn((_sale: string, _org: string, onSealed?: () => void) => {
+          onSealed?.();
+          return new Promise(() => undefined); // the DGII never answers
+        });
+        const { service } = electronic({ processPosSale });
+        await expect(sell(service)).resolves.toMatchObject({ fiscalNumber: 'E320000000001' });
+        expect(processPosSale).toHaveBeenCalledWith(expect.any(String), 'org-1', expect.any(Function));
+      });
+
+      it('a signer that never finishes holds the till for five seconds at most', async () => {
+        jest.useFakeTimers();
+        try {
+          const { service } = electronic({ processPosSale: jest.fn(() => new Promise(() => undefined)) });
+          let done = false;
+          const sold = sell(service).then((sale) => ((done = true), sale));
+          await jest.advanceTimersByTimeAsync(4_900);
+          expect(done).toBe(false);
+          await jest.advanceTimersByTimeAsync(200);
+          await expect(sold).resolves.toMatchObject({ fiscalNumber: 'E320000000001' });
+        } finally {
+          jest.useRealTimers();
+        }
+      });
+
+      it('a transmission that fails does not hold the till either', async () => {
+        const { service } = electronic({ processPosSale: jest.fn(async () => Promise.reject(new Error('boom'))) });
+        await expect(sell(service)).resolves.toMatchObject({ fiscalNumber: 'E320000000001' });
+      });
+
+      it('the ticket carries the stamp of a sale with a comprobante, and asks for none without one', async () => {
+        const stamp = { documentType: 'E32', securityCode: 'Ab3dE9' };
+        const printedStamp = jest.fn(async () => stamp);
+        const { service } = electronic({ printedStamp });
+        await expect(service.withFiscalStamp('org-1', { id: 'sale-1', fiscalNumber: 'E320000000001' } as never)).resolves.toMatchObject({
+          fiscalStamp: stamp,
+        });
+        expect(printedStamp).toHaveBeenCalledWith('org-1', { posSaleId: 'sale-1' });
+        printedStamp.mockClear();
+        await expect(service.withFiscalStamp('org-1', { id: 'sale-2', fiscalNumber: null } as never)).resolves.toMatchObject({ fiscalStamp: null });
+        expect(printedStamp).not.toHaveBeenCalled();
+      });
+    });
+
+    it('owes an electronic receipt to the DGII: the submission commits with the sale', async () => {
+      const { service, submissions, signing } = electronic();
+      const sale = await sell(service);
+      expect(sale).toMatchObject({ fiscalNumber: 'E320000000001', fiscalDocumentType: 'E32' });
+      expect(signing.assertReadyToSign).toHaveBeenCalledWith('org-1', expect.anything());
+      expect(submissions.registerPendingPosSale).toHaveBeenCalledWith(expect.objectContaining({ fiscalNumber: 'E320000000001' }), 'DO', expect.anything());
+    });
+
+    it('refuses the sale rather than spend an e-NCF nobody can transmit', async () => {
+      const { service, submissions } = electronic({ canTransmit: jest.fn(async () => false) });
+      await expect(sell(service)).rejects.toMatchObject({ messageKey: 'invoices.transmission_not_configured' });
+      expect(submissions.registerPendingPosSale).not.toHaveBeenCalled();
     });
 
     it('issues none where the market has none, or when the company has no identifier to name', async () => {
@@ -491,7 +745,8 @@ describe('PosService — reports and voids', () => {
     const inventory: any = { increaseStock: jest.fn().mockResolvedValue(undefined) };
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
-    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures);
+    const submissions: any = { handles: jest.fn(() => true) };
+    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never);
     return { service, inventory, manager, posting };
   };
 

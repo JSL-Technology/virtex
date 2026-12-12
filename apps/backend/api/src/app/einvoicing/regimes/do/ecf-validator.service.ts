@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { EcfBuildContext } from './ecf-xml-builder.service';
 import { roundAmount } from '../../../common/money';
+import { DGII_TERRITORIAL_CODE_SET } from './dgii-catalogues';
+import { knownMarket } from '../../../markets';
 
 export interface EcfValidationIssue {
   /** The element or rule the document fails. Always the DGII's own element name, never translated. */
@@ -40,19 +42,33 @@ export class EcfValidationError extends Error {
  * that its address was missing, or that a credit-fiscal invoice had no buyer RNC, was when the
  * document came back rejected — with the e-NCF already consumed and a customer waiting.
  *
- * This is a structural and business-rule validator, not an XSD parser. That is a deliberate choice:
- * the DGII versions its XSD per document type and per environment, and a validator pinned to one
- * copy of a schema goes stale silently. What is encoded here are the rules that do not move — which
- * elements are mandatory for which document type, which identifiers must be well-formed, which
- * totals must agree — expressed so a failure names the field and says what to do about it.
- *
- * Where an operator's authorized environment does publish an XSD, this runs first and catches the
- * common cases with a useful message; the schema remains the authority.
+ * This is the business-rule half of the check, expressed so a failure names the field and says
+ * what to do about it: which data is mandatory for which document type, which identifiers must be
+ * well-formed, which totals must agree. The structural half is the DGII's own XSD, which
+ * `DgiiSchemaValidatorService` applies to the built document right after this (audit 2026-12-10,
+ * C-01: this class used to be the only check, and its idea of the format was not the schema's —
+ * it demanded two-digit provinces the schema forbids, and an expiry date the 32 and 34 must not
+ * carry).
  */
+/**
+ * The pre-printed type an e-CF of each type replaces, by its two-digit e-CF type: the Dominican
+ * market's own table read backwards (`MarketContingencyPolicy.electronicEquivalent`). «El tipo de
+ * e-CF emitido deberá corresponder al tipo equivalente del comprobante no electrónico que se
+ * reemplaza» (Informe Técnico e-CF, §19.2.3).
+ */
+const PAPER_EQUIVALENT_OF: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(knownMarket('DO')?.documents.contingency?.electronicEquivalent ?? {}).map(([paper, electronic]) => [
+    electronic.slice(1),
+    paper,
+  ]),
+);
+
 @Injectable()
 export class EcfValidatorService {
-  /** Document types that must carry the buyer's RNC and legal name. */
-  private static readonly REQUIRES_BUYER_TAX_ID = new Set(['31', '33', '34', '44', '45']);
+  /** Document types that must carry the buyer's RNC and legal name (*Formato e-CF*, fields 38 and 40). */
+  private static readonly REQUIRES_BUYER_TAX_ID = new Set(['31', '41', '44', '45']);
+  /** The only types whose schema has no `FechaVencimientoSecuencia`. */
+  private static readonly NO_SEQUENCE_EXPIRY = new Set(['32', '34']);
   /** Consumo: the buyer's RNC becomes mandatory above this amount. */
   private static readonly CONSUMO_BUYER_THRESHOLD = 250_000;
 
@@ -88,7 +104,7 @@ export class EcfValidatorService {
         params: { declared: ctx.tipoECF, encoded: ctx.eNCF.substring(1, 3) },
       });
     }
-    if (!ctx.fechaVencimientoSecuencia) {
+    if (!ctx.fechaVencimientoSecuencia && !EcfValidatorService.NO_SEQUENCE_EXPIRY.has(ctx.tipoECF)) {
       issues.push({
         field: 'FechaVencimientoSecuencia',
         messageKey: 'einvoicing.do.range_authorization_has_no_expiry_date',
@@ -128,22 +144,29 @@ export class EcfValidatorService {
         messageKey: 'einvoicing.do.issuer_registered_address_required_fill_under',
       });
     }
-    if (ctx.emisor.provincia && !/^\d{2}$/.test(ctx.emisor.provincia)) {
+    // Six-digit codes of the schema's own enumeration: `PP0000` for a province, `PPMM00` or
+    // `PPMMDD` for a municipality or distrito municipal.
+    if (ctx.emisor.provincia && !(DGII_TERRITORIAL_CODE_SET.has(ctx.emisor.provincia) && ctx.emisor.provincia.endsWith('0000'))) {
       issues.push({
         field: 'Provincia',
-        messageKey: 'einvoicing.do.province_must_declared_with_dgii_two',
+        messageKey: 'einvoicing.do.province_code_not_in_dgii_catalogue',
+        params: { value: ctx.emisor.provincia },
       });
     }
-    if (ctx.emisor.municipio && !/^\d{4}$/.test(ctx.emisor.municipio)) {
+    if (ctx.emisor.municipio && !(DGII_TERRITORIAL_CODE_SET.has(ctx.emisor.municipio) && !ctx.emisor.municipio.endsWith('0000'))) {
       issues.push({
         field: 'Municipio',
-        messageKey: 'einvoicing.do.municipality_must_declared_with_dgii_four',
+        messageKey: 'einvoicing.do.municipality_code_not_in_dgii_catalogue',
+        params: { value: ctx.emisor.municipio },
       });
     }
 
     // ── Buyer ────────────────────────────────────────────────────────────────
     const buyerTaxId = ctx.comprador?.rnc ?? '';
-    if (EcfValidatorService.REQUIRES_BUYER_TAX_ID.has(ctx.tipoECF)) {
+    // A note carries the buyer of the document it modifies, so it needs one unless that was a consumo.
+    const modifiesConsumo = /^(E32|B02)/.test(ctx.modifica?.eNCFModificado ?? '');
+    const noteNeedsBuyer = ['33', '34'].includes(ctx.tipoECF) && !modifiesConsumo;
+    if (EcfValidatorService.REQUIRES_BUYER_TAX_ID.has(ctx.tipoECF) || noteNeedsBuyer) {
       if (!buyerTaxId && !ctx.comprador?.identificadorExtranjero) {
         issues.push({
           field: 'RNCComprador',
@@ -202,7 +225,9 @@ export class EcfValidatorService {
       });
     }
     if (ctx.formasPago) {
-      const declared = round2(ctx.formasPago.reduce((sum, p) => sum + p.monto, 0));
+      // Payments are stated in the document's currency; the total is in pesos.
+      const rate = ctx.otraMoneda?.tipoCambio ?? 1;
+      const declared = round2(ctx.formasPago.reduce((sum, p) => sum + p.monto, 0) * rate);
       if (Math.abs(declared - round2(montoTotal)) > 0.05) {
         issues.push({
           field: 'TablaFormasPago',
@@ -211,7 +236,7 @@ export class EcfValidatorService {
         });
       }
       for (const pago of ctx.formasPago) {
-        if (!/^0[1-7]$/.test(pago.forma)) {
+        if (!/^0?[1-8]$/.test(pago.forma)) {
           issues.push({
             field: 'FormaPago',
             messageKey: 'einvoicing.do.payment_method_code_unknown',
@@ -253,6 +278,16 @@ export class EcfValidatorService {
           params: { line },
         });
       }
+      for (const tax of item.impuestosAdicionales ?? []) {
+        const code = Number(tax.tipo);
+        if (!/^\d{3}$/.test(tax.tipo) || code < 1 || code > 39) {
+          issues.push({
+            field: 'TipoImpuesto',
+            messageKey: 'einvoicing.do.additional_tax_code_unknown',
+            params: { line, value: tax.tipo },
+          });
+        }
+      }
       if (!itbisRatesInForce.some((rate) => Math.abs(rate - item.itbisTasa) < 1e-6)) {
         issues.push({
           field: 'IndicadorFacturacion',
@@ -281,6 +316,29 @@ export class EcfValidatorService {
           field: 'CodigoModificacion',
           messageKey: 'einvoicing.do.modification_code_must_between',
         });
+      }
+    }
+
+    // ── Replacement of a paper NCF issued in contingency (Decreto 587-24, art. 41) ──
+    // CodigoModificacion 4 says this e-CF replaces a pre-printed NCF: it must cite one, of the type
+    // equivalent to its own (B01 by E31, B04 by E34…), with the date it was issued on. On any other
+    // document but a note, a reference can only be that.
+    const replacing = ctx.modifica?.codigoModificacion === '4';
+    if (ctx.modifica && !['33', '34'].includes(ctx.tipoECF) && !replacing) {
+      issues.push({ field: 'CodigoModificacion', messageKey: 'einvoicing.do.reference_on_invoice_must_be_replacement' });
+    }
+    if (replacing) {
+      const replaced = ctx.modifica?.eNCFModificado ?? '';
+      const equivalent = PAPER_EQUIVALENT_OF[ctx.tipoECF];
+      if (!/^B\d{10}$/.test(replaced) || !equivalent || replaced.slice(0, 3) !== equivalent) {
+        issues.push({
+          field: 'NCFModificado',
+          messageKey: 'einvoicing.do.replacement_must_cite_equivalent_paper_ncf',
+          params: { value: replaced, type: `E${ctx.tipoECF}`, expected: equivalent ?? '—' },
+        });
+      }
+      if (!/^\d{2}-\d{2}-\d{4}$/.test(ctx.modifica?.fechaEmisionModificado ?? '')) {
+        issues.push({ field: 'FechaNCFModificado', messageKey: 'einvoicing.do.replacement_needs_replaced_issue_date' });
       }
     }
 

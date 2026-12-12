@@ -2,10 +2,10 @@
  * DGII e-CF service endpoints, resolved per environment.
  *
  * The DGII exposes three environments — TesteCF (pruebas), CerteCF (certificación) and Producción —
- * each a different host prefix over the same service paths. The DGII versions these paths in its
- * "Descripción Técnica y Funcional de e-CF"; every value here is therefore overridable through
- * configuration (see `DgiiConfigService`) so an operator can pin the exact paths its authorized
- * environment publishes without a code change. The defaults follow the DGII's published hosts.
+ * each a path prefix (`testecf`, `certecf`, `ecf`) on the same hosts. The defaults are the URLs of
+ * the DGII's *Descripción Técnica Servicios DGII* (May 2026, kept in
+ * `docs/fiscal/do-republica-dominicana/01-tecnica`); every value can still be pinned through
+ * configuration (see `DgiiConfigService`) should the DGII move one before this file follows.
  */
 export type DgiiEnvironment = 'TesteCF' | 'CerteCF' | 'Produccion';
 
@@ -18,13 +18,14 @@ export interface DgiiEndpoints {
   /** POST (multipart) — submits a signed e-CF for reception; returns a trackId. */
   reception: string;
   /**
-   * POST (multipart) — the "Recepción de Factura de Consumo" service.
+   * POST (multipart) — «Recepción de resumen factura de consumo electrónica», on the consumo host.
    *
-   * Consumo comprobantes below the DGII's threshold are NOT sent to the ordinary reception service:
-   * they go to this one, as a summary. Sending every document to `reception` — which is what the
-   * transport did — means every E32 is rejected.
+   * An E32 below RD$250,000 is declared here as a summary (RFCE), and answered synchronously; at or
+   * above it, the full E32 goes to `reception` like any other type.
    */
   receptionConsumo: string;
+  /** GET — the verdict on a summary, by RNC, e-NCF and código de seguridad (`consultarfce`). */
+  consumoSummaryStatus: string;
   /** GET — polls the final DGII verdict for a trackId. */
   status: string;
   /** GET — lists trackIds for an e-NCF (reconciliation / idempotency checks). */
@@ -35,45 +36,62 @@ export interface DgiiEndpoints {
   voidRange: string;
   /** Public "consulta timbre" URL encoded in the QR of a fiscal-credit representación impresa. */
   timbre: string;
-  /** Public "consulta timbre" URL for consumo documents (representación impresa de consumo). */
+  /** Public "consulta timbre" URL of an E32 below RD$250,000, on the consumo host (four parameters). */
   timbreConsumo: string;
 }
 
-const HOSTS: Record<DgiiEnvironment, string> = {
-  TesteCF: 'https://ecf.dgii.gov.do/testecf',
-  CerteCF: 'https://ecf.dgii.gov.do/certecf',
-  Produccion: 'https://ecf.dgii.gov.do/ecf',
+/**
+ * The two DGII hosts. Every service lives under `{host}/{ambiente}/{servicio}`, and the consumo
+ * services — summary reception, summary lookup and the consumo QR — live on their own host
+ * (*Descripción Técnica Servicios DGII*, May 2026; *Informe Técnico e-CF* §18.2.3).
+ */
+const ECF_HOST = 'https://ecf.dgii.gov.do';
+const FC_HOST = 'https://fc.dgii.gov.do';
+
+const AMBIENTE: Record<DgiiEnvironment, string> = {
+  TesteCF: 'testecf',
+  CerteCF: 'certecf',
+  Produccion: 'ecf',
 };
 
+/** Paths as the service description writes them; the DGII's hosts do not care about case. */
 const PATHS = {
-  seed: '/autenticacion/api/Autenticacion/Semilla',
-  validateSeed: '/autenticacion/api/Autenticacion/ValidarSemilla',
-  reception: '/recepcion/api/FacturasElectronicas',
+  seed: '/autenticacion/api/autenticacion/semilla',
+  validateSeed: '/autenticacion/api/autenticacion/validarsemilla',
+  reception: '/recepcion/api/facturaselectronicas',
+  status: '/consultaresultado/api/consultas/estado',
+  trackIds: '/consultatrackids/api/trackids/consulta',
+  commercialApproval: '/aprobacioncomercial/api/aprobacioncomercial',
+  voidRange: '/anulacionrangos/api/operaciones/anularrango',
+  timbre: '/consultatimbre',
+};
+
+const CONSUMO_PATHS = {
   receptionConsumo: '/recepcionfc/api/recepcion/ecf',
-  status: '/consultaresultado/api/Consultas/Estado',
-  trackIds: '/consultatrackids/api/TrackIds/Consulta',
-  commercialApproval: '/aprobacioncomercial/api/RecepcionComercial',
-  voidRange: '/anulacionrangos/api/Anulacion',
-  timbre: '/ConsultaTimbre',
-  timbreConsumo: '/ConsultaTimbreFC',
+  consumoSummaryStatus: '/consultarfce/api/Consultas/Consulta',
+  timbreConsumo: '/consultatimbrefc',
 };
 
 export function resolveDgiiEndpoints(
   environment: DgiiEnvironment,
-  overrides: Partial<DgiiEndpoints> & { baseUrl?: string } = {},
+  overrides: Partial<DgiiEndpoints> & { baseUrl?: string; consumoBaseUrl?: string } = {},
 ): DgiiEndpoints {
-  const base = (overrides.baseUrl ?? HOSTS[environment]).replace(/\/+$/, '');
+  const trim = (url: string) => url.replace(/\/+$/, '');
+  const base = trim(overrides.baseUrl ?? `${ECF_HOST}/${AMBIENTE[environment]}`);
+  // A deployment that pins one host (a simulator, a proxy) gets the consumo services there too.
+  const consumo = trim(overrides.consumoBaseUrl ?? overrides.baseUrl ?? `${FC_HOST}/${AMBIENTE[environment]}`);
   return {
     environment,
     seed: overrides.seed ?? `${base}${PATHS.seed}`,
     validateSeed: overrides.validateSeed ?? `${base}${PATHS.validateSeed}`,
     reception: overrides.reception ?? `${base}${PATHS.reception}`,
-    receptionConsumo: overrides.receptionConsumo ?? `${base}${PATHS.receptionConsumo}`,
+    receptionConsumo: overrides.receptionConsumo ?? `${consumo}${CONSUMO_PATHS.receptionConsumo}`,
+    consumoSummaryStatus: overrides.consumoSummaryStatus ?? `${consumo}${CONSUMO_PATHS.consumoSummaryStatus}`,
     status: overrides.status ?? `${base}${PATHS.status}`,
     trackIds: overrides.trackIds ?? `${base}${PATHS.trackIds}`,
     commercialApproval: overrides.commercialApproval ?? `${base}${PATHS.commercialApproval}`,
     voidRange: overrides.voidRange ?? `${base}${PATHS.voidRange}`,
     timbre: overrides.timbre ?? `${base}${PATHS.timbre}`,
-    timbreConsumo: overrides.timbreConsumo ?? `${base}${PATHS.timbreConsumo}`,
+    timbreConsumo: overrides.timbreConsumo ?? `${consumo}${CONSUMO_PATHS.timbreConsumo}`,
   };
 }

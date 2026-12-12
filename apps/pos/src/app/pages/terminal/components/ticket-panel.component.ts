@@ -79,6 +79,22 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
         data-testid="pos-customer"
       />
     </label>
+    @if (till.buyerTaxIdAccepted()) {
+      <label class="customer">
+        <span class="sr-only">{{ 'pos.customer_tax_id' | translate }}</span>
+        <input
+          type="text"
+          inputmode="numeric"
+          maxlength="20"
+          autocomplete="off"
+          [placeholder]="'pos.customer_tax_id' | translate"
+          [title]="'pos.customer_tax_id_hint' | translate"
+          [ngModel]="till.customerTaxId()"
+          (ngModelChange)="till.customerTaxId.set($event)"
+          data-testid="pos-customer-tax-id"
+        />
+      </label>
+    }
 
     <div
       class="lines"

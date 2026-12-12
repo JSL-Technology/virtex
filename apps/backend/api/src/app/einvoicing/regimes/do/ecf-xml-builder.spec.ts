@@ -27,8 +27,8 @@ describe('e-CF XML builder', () => {
       rnc: '131190317',
       razonSocial: 'ACME SRL',
       direccion: 'Av. 27 de Febrero 100',
-      municipio: '3201',
-      provincia: '32',
+      municipio: '320100',
+      provincia: '320000',
     },
     comprador: { rnc: '101234563', razonSocial: 'Cliente SRL' },
     items: [
@@ -49,8 +49,8 @@ describe('e-CF XML builder', () => {
   };
 
   describe('structure', () => {
-    it('declares the schema namespace', () => {
-      expect(builder.build(context())).toContain('xmlns:xsi');
+    it('has the bare ECF root the schema declares, with no namespace', () => {
+      expect(builder.build(context())).toMatch(/<ECF><Encabezado>/);
     });
 
     it('carries the authorization expiry the schema requires', () => {
@@ -60,7 +60,7 @@ describe('e-CF XML builder', () => {
     it('declares the payment breakdown on a cash sale', () => {
       const xml = builder.build(context());
       expect(xml).toContain('<TablaFormasPago>');
-      expect(value(xml, 'FormaPago')).toBe('01');
+      expect(value(xml, 'FormaPago')).toBe('1');
       expect(value(xml, 'MontoPago')).toBe('1180.00');
     });
 
@@ -72,7 +72,7 @@ describe('e-CF XML builder', () => {
       expect(value(xml, 'FechaLimitePago')).toBe('30-09-2026');
     });
 
-    it('numbers the lines from one and paginates', () => {
+    it('numbers the lines from one, and leaves pagination to multi-page printouts', () => {
       const xml = builder.build(
         context({
           items: [
@@ -83,7 +83,7 @@ describe('e-CF XML builder', () => {
       );
       expect(xml).toContain('<NumeroLinea>1</NumeroLinea>');
       expect(xml).toContain('<NumeroLinea>2</NumeroLinea>');
-      expect(value(xml, 'NoLineaHasta')).toBe('2');
+      expect(xml).not.toContain('<Paginacion>');
     });
   });
 
@@ -121,19 +121,25 @@ describe('e-CF XML builder', () => {
       expect(xml).toContain('<IndicadorFacturacion>3</IndicadorFacturacion>');
     });
 
-    it('charges ITBIS on the base including the excise', () => {
+    it('declares ISC by its Table I code, in the element its code range calls for', () => {
+      // TotalITBIS1 is MontoGravadoI1 × 18 %, the formula the DGII recomputes; the ISC is added to
+      // the total as MontoImpuestoAdicional, not hidden in an item element no schema has.
       const xml = builder.build(
         context({
           items: [
             {
               nombre: 'Bebida', indicadorBienoServicio: '1', cantidad: 1,
-              precioUnitario: 1000, itbisTasa: 0.18, montoImpuestoSelectivo: 100,
+              precioUnitario: 1000, itbisTasa: 0.18,
+              impuestosAdicionales: [{ tipo: '023', tasa: 10, monto: 100 }],
             },
           ],
         }),
       );
-      expect(value(xml, 'TotalITBIS')).toBe('198.00');
+      expect(value(xml, 'TotalITBIS')).toBe('180.00');
       expect(value(xml, 'MontoImpuestoAdicional')).toBe('100.00');
+      expect(value(xml, 'MontoImpuestoSelectivoConsumoAdvalorem')).toBe('100.00');
+      expect(value(xml, 'MontoTotal')).toBe('1280.00');
+      expect(xml).not.toContain('<MontoImpuestoSelectivoConsumoEspecifico>');
     });
   });
 
@@ -153,13 +159,18 @@ describe('e-CF XML builder', () => {
   });
 
   describe('foreign currency', () => {
-    it('declares the currency and rate, instead of passing dollars off as pesos', () => {
+    it('declares the currency and rate, with the totals in pesos and the dollars beside them', () => {
       const xml = builder.build(
-        context({ otraMoneda: { tipoMoneda: 'USD', tipoCambio: 58.5, montoTotal: 20.17 } }),
+        context({ otraMoneda: { tipoMoneda: 'USD', tipoCambio: 58.5 }, items: [
+          { nombre: 'Servicio', indicadorBienoServicio: '2', cantidad: 1, precioUnitario: 17.09, itbisTasa: 0.18 },
+        ] }),
       );
       expect(value(xml, 'TipoMoneda')).toBe('USD');
-      expect(value(xml, 'TipoCambio')).toBe('58.5000');
+      expect(value(xml, 'TipoCambio')).toBe('58.50');
       expect(value(xml, 'MontoTotalOtraMoneda')).toBe('20.17');
+      expect(value(xml, 'MontoItemOtraMoneda')).toBe('17.09');
+      // 17.09 USD × 58.5 = 999.77 DOP; its 18 % ITBIS is 179.96.
+      expect(value(xml, 'MontoTotal')).toBe('1179.73');
     });
   });
 
@@ -198,12 +209,29 @@ describe('e-CF XML builder', () => {
       expect(issues.map((i) => i.field)).toContain(field);
     });
 
+    it('passes a credit note and a consumo, which carry no sequence expiry', () => {
+      const note = context({
+        tipoECF: '34', eNCF: 'E340000000001', fechaVencimientoSecuencia: undefined,
+        modifica: { eNCFModificado: 'E310000000001', fechaEmisionModificado: '30-08-2026', codigoModificacion: '1' },
+      });
+      expect(validator.validate(note, 1180, DO_ITBIS_2026)).toEqual([]);
+    });
+
+    it('rejects the old two- and four-digit territorial codes the schema does not have', () => {
+      const issues = validator.validate(
+        context({ emisor: { rnc: '131190317', razonSocial: 'ACME', direccion: 'Calle 1', municipio: '3201', provincia: '32' } }),
+        1180,
+        DO_ITBIS_2026,
+      );
+      expect(issues.map((i) => i.field)).toEqual(expect.arrayContaining(['Municipio', 'Provincia']));
+    });
+
     it('rejects a municipality that is not a coded value', () => {
       const issues = validator.validate(
         context({
           emisor: {
             rnc: '131190317', razonSocial: 'ACME', direccion: 'Calle 1',
-            municipio: 'Santo Domingo Este', provincia: '32',
+            municipio: 'Santo Domingo Este', provincia: '320000',
           },
         }),
         1180,
@@ -221,6 +249,35 @@ describe('e-CF XML builder', () => {
     it('rejects a payment breakdown that does not add up to the total', () => {
       const issues = validator.validate(context({ formasPago: [{ forma: '01', monto: 1 }] }), 1180, DO_ITBIS_2026);
       expect(issues.map((i) => i.field)).toContain('TablaFormasPago');
+    });
+
+    describe('the e-CF that replaces a serie B issued in contingency (Decreto 587-24, art. 41)', () => {
+      const replacing = (eNCFModificado: string, codigoModificacion = '4', fechaEmisionModificado = '01-10-2026') =>
+        context({ modifica: { eNCFModificado, fechaEmisionModificado, codigoModificacion } });
+
+      it('passes an E31 citing the B01 it replaces with code 4', () => {
+        expect(validator.validate(replacing('B0100000123'), 1180, DO_ITBIS_2026)).toEqual([]);
+      });
+
+      it('refuses one that cites a paper type other than its equivalent, or an e-CF', () => {
+        for (const cited of ['B0200000123', 'E310000000009']) {
+          expect(validator.validate(replacing(cited), 1180, DO_ITBIS_2026).map((i) => i.messageKey)).toContain(
+            'einvoicing.do.replacement_must_cite_equivalent_paper_ncf',
+          );
+        }
+      });
+
+      it('refuses one without the date the paper NCF was issued on', () => {
+        expect(validator.validate(replacing('B0100000123', '4', '2026-10-01'), 1180, DO_ITBIS_2026).map((i) => i.field)).toContain(
+          'FechaNCFModificado',
+        );
+      });
+
+      it('refuses any other reference on a document that is not a note', () => {
+        expect(validator.validate(replacing('B0100000123', '3'), 1180, DO_ITBIS_2026).map((i) => i.messageKey)).toContain(
+          'einvoicing.do.reference_on_invoice_must_be_replacement',
+        );
+      });
     });
 
     it('rejects a type that does not match the e-NCF it was drawn from', () => {

@@ -11,6 +11,7 @@ import { CertificateVaultService } from './services/certificate-vault.service';
 import { EcfSignerService } from './regimes/do/ecf-signer.service';
 import { EcfXmlBuilderService } from './regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from './regimes/do/ecf-validator.service';
+import { DgiiSchemaValidatorService } from './regimes/do/dgii-schema-validator.service';
 import { DgiiConfigService } from './regimes/do/dgii-config.service';
 import { DgiiAuthService } from './regimes/do/dgii-auth.service';
 import { DgiiTransportService } from './regimes/do/dgii-transport.service';
@@ -18,6 +19,10 @@ import { SigningReadinessService } from './services/signing-readiness.service';
 import { SigningCertificateService } from './services/signing-certificate.service';
 import { DgiiEventXmlBuilder } from './regimes/do/dgii-event-xml.builder';
 import { DgiiDocumentEventsService } from './regimes/do/dgii-document-events.service';
+import { DgiiReceptorService } from './regimes/do/dgii-receptor.service';
+import { DgiiReceptorAuthService } from './regimes/do/dgii-receptor-auth.service';
+import { DgiiReceptorController, ReceivedFiscalDocumentsController } from './regimes/do/dgii-receptor.controller';
+import { ReceivedFiscalDocument } from './entities/received-fiscal-document.entity';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
 import { SharedModule } from '../shared/shared.module';
 import { EinvoicingController } from './einvoicing.controller';
@@ -39,6 +44,9 @@ import { FiscalSubmission } from './entities/fiscal-submission.entity';
 import { TransmissionConfigService } from './services/transmission-config.service';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconciler';
+import { FiscalContingency } from './entities/fiscal-contingency.entity';
+import { FiscalContingencyService } from './services/fiscal-contingency.service';
+import { FiscalContingencyController } from './fiscal-contingency.controller';
 
 /**
  * Electronic invoicing, for every market whose authority has a regime: the certificate vault, the
@@ -67,16 +75,19 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
       FiscalDocumentRange,
       FiscalRegimeSettings,
       FiscalSubmission,
+      ReceivedFiscalDocument,
+      FiscalContingency,
     ]),
   ],
   // FiscalRegimeSettingsController lives in EinvoicingAdminModule: it needs AuthModule (step-up),
   // and AuthModule reaches this module, so importing it here would close a cycle.
-  controllers: [EinvoicingController],
+  controllers: [EinvoicingController, DgiiReceptorController, ReceivedFiscalDocumentsController, FiscalContingencyController],
   providers: [
     CertificateVaultService,
     EcfSignerService,
     EcfXmlBuilderService,
     EcfValidatorService,
+    DgiiSchemaValidatorService,
     DgiiConfigService,
     DgiiAuthService,
     DgiiTransportService,
@@ -84,6 +95,8 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
     SigningCertificateService,
     DgiiEventXmlBuilder,
     DgiiDocumentEventsService,
+    DgiiReceptorService,
+    DgiiReceptorAuthService,
     FiscalDocumentEventsService,
     // The regime backbone. `XmlSignatureService` and `RegimeTransportService` were written,
     // tested and left unregistered, which is why every market but the Dominican Republic still
@@ -108,6 +121,7 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
     TransmissionConfigService,
     FiscalSubmissionService,
     FiscalSubmissionReconciler,
+    FiscalContingencyService,
   ],
   exports: [
     SigningReadinessService,
@@ -122,6 +136,7 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
     TransmissionConfigService,
     FiscalSubmissionService,
     FiscalRegimeSettingsService,
+    FiscalContingencyService,
   ],
 })
 export class EinvoicingModule {}

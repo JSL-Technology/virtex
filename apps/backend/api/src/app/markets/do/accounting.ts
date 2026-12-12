@@ -36,6 +36,11 @@ export const accounting: MarketAccounting = {
       { code: 'DO-1', nameKey: 'fixed_assets.tax_categories.do_1', method: 'DECLINING_BALANCE', annualRate: 0.05, legalBasis: 'Ley 11-92, art. 287, categoría 1' },
       { code: 'DO-2', nameKey: 'fixed_assets.tax_categories.do_2', method: 'DECLINING_BALANCE', annualRate: 0.25, legalBasis: 'Ley 11-92, art. 287, categoría 2' },
       { code: 'DO-3', nameKey: 'fixed_assets.tax_categories.do_3', method: 'DECLINING_BALANCE', annualRate: 0.15, legalBasis: 'Ley 11-92, art. 287, categoría 3' },
+      // Ley 30-26, art. 24 (CT art. 287 e) IX): new industrial machinery and equipment of chapters 84
+      // and 85 of the tariff, with a normal life of five years or more and not parts, may depreciate at
+      // twice its category's rate. The DGII lists the goods by norma general.
+      { code: 'DO-2-ACC', nameKey: 'fixed_assets.tax_categories.do_2_accelerated', method: 'DECLINING_BALANCE', annualRate: 0.5, legalBasis: 'Ley 11-92, art. 287 e) IX (Ley 30-26, art. 24), doble de la categoría 2', conditional: true },
+      { code: 'DO-3-ACC', nameKey: 'fixed_assets.tax_categories.do_3_accelerated', method: 'DECLINING_BALANCE', annualRate: 0.3, legalBasis: 'Ley 11-92, art. 287 e) IX (Ley 30-26, art. 24), doble de la categoría 3', conditional: true },
     ],
     caveat: 'fixed_assets.tax_categories.do_caveat',
   },

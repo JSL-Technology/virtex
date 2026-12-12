@@ -1,5 +1,5 @@
 import { EntityManager } from 'typeorm';
-import { Invoice } from '../../invoices/entities/invoice.entity';
+import { Invoice, PaymentMethod } from '../../invoices/entities/invoice.entity';
 import { LoadedCertificate } from '../services/certificate-vault.service';
 import type { FiscalDocumentEventsPort } from './fiscal-document-events.port';
 
@@ -50,6 +50,11 @@ export interface SealedFiscalDocument {
    * regime that prints no such link.
    */
   verificationUrl?: string | null;
+  /**
+   * When the document was signed, as the sealed document states it and as it must be printed: the
+   * Dominican `FechaHoraFirma`. Filled in `seal`; absent in a regime that prints no signing time.
+   */
+  signedAt?: string | null;
   /**
    * The number the AUTHORITY settles when the document is transmitted, where its regime assigns it
    * then rather than from a range the taxpayer draws (`AUTHORITY_ON_TRANSMISSION`).
@@ -114,6 +119,26 @@ export interface FiscalRegimeContext {
    * what the authority already accepted, which is how one sale ends with two fiscal documents.
    */
   attempt: number;
+  /**
+   * How the document was settled, by method, where it was more than one: a till sale paid partly
+   * in cash and partly by card. Absent, the invoice's single payment method settles its total.
+   */
+  settlement?: ReadonlyArray<{ method: PaymentMethod; amount: number }>;
+  /**
+   * The pre-printed document this electronic one replaces, issued while a declared contingency
+   * kept the company from issuing electronically (DO: Decreto 587-24, art. 41). The invoice in the
+   * context then carries the REPLACING document's number and type; this names the one it replaces,
+   * the date it was issued on, and the market's reference code for a replacement. A replacement is
+   * sent to the authority only, never to the buyer.
+   */
+  replaces?: { fiscalNumber: string; issuedOn: string; referenceCode: string };
+  /**
+   * The document a note modifies, when it is not an invoice of this product: a till sale, which a
+   * return's credit note cites (DO: the E32 an E34 credits). Named with its fiscal number, the date
+   * it was issued on, and the market's code for why. A note of an invoice reads its original from
+   * `invoice.originalInvoiceId` instead.
+   */
+  modifies?: { fiscalNumber: string; issuedOn: string; referenceCode: string; reason?: string };
 }
 
 /**

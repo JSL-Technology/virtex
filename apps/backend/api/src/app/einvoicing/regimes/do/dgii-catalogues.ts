@@ -1,4 +1,5 @@
 import { PaymentMethod } from '../../../invoices/entities/invoice.entity';
+import { DGII_TERRITORIAL_CODES } from './dgii-territorial-codes';
 
 /**
  * The DGII's coded catalogues, as the e-CF schema requires them.
@@ -14,130 +15,89 @@ import { PaymentMethod } from '../../../invoices/entities/invoice.entity';
  * place.
  */
 
-// ── Provinces (ONE / DGII two-digit codes) ───────────────────────────────────
-
-export const DOMINICAN_PROVINCE_CODES: Readonly<Record<string, string>> = Object.freeze({
-  '01': 'Distrito Nacional',
-  '02': 'Azua',
-  '03': 'Bahoruco',
-  '04': 'Barahona',
-  '05': 'Dajabón',
-  '06': 'Duarte',
-  '07': 'Elías Piña',
-  '08': 'El Seibo',
-  '09': 'Espaillat',
-  '10': 'Independencia',
-  '11': 'La Altagracia',
-  '12': 'La Romana',
-  '13': 'La Vega',
-  '14': 'María Trinidad Sánchez',
-  '15': 'Monte Cristi',
-  '16': 'Pedernales',
-  '17': 'Peravia',
-  '18': 'Puerto Plata',
-  '19': 'Hermanas Mirabal',
-  '20': 'Samaná',
-  '21': 'San Cristóbal',
-  '22': 'San Juan',
-  '23': 'San Pedro de Macorís',
-  '24': 'Sánchez Ramírez',
-  '25': 'Santiago',
-  '26': 'Santiago Rodríguez',
-  '27': 'Valverde',
-  '28': 'Monseñor Nouel',
-  '29': 'Monte Plata',
-  '30': 'Hato Mayor',
-  '31': 'San José de Ocoa',
-  '32': 'Santo Domingo',
-});
+// ── Provinces and municipalities (DGII six-digit territorial codes) ────────────
 
 /**
- * Resolve a stored province value to its DGII code.
+ * The schema's `ProvinciaMunicipioType` is an enumeration of SIX-digit codes — `PPMMDD`: province,
+ * municipality within it, distrito municipal within that. `Provincia` carries `PP0000` and
+ * `Municipio` carries `PPMM00` (or `PPMMDD` for a distrito municipal).
  *
- * `organizations.state` already holds the code for the Dominican Republic — the signup form offers
- * the coded division list — so a two-digit value passes through. A legacy row holding the name is
- * matched case- and accent-insensitively rather than dropped.
+ * The previous catalogue produced two-digit provinces and four-digit municipalities, and the
+ * validator demanded exactly those, so a correctly configured issuer was refused by the product
+ * and an incorrectly configured one was refused by the DGII (audit 2026-12-10, C-02). The codes
+ * now come from the XSD itself ({@link DGII_TERRITORIAL_CODES}), and a spec keeps the two in step.
+ */
+export const DGII_TERRITORIAL_CODE_SET: ReadonlySet<string> = new Set(
+  DGII_TERRITORIAL_CODES.map(([code]) => code),
+);
+
+/** The province names by their two-digit prefix, e.g. `'32' → 'Santo Domingo'`. */
+export const DOMINICAN_PROVINCE_CODES: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(
+    DGII_TERRITORIAL_CODES.filter(([code]) => code.endsWith('0000')).map(([code, name]) => [
+      code.slice(0, 2),
+      name,
+    ]),
+  ),
+);
+
+/**
+ * Resolve a stored province value to its six-digit DGII code (`PP0000`).
+ *
+ * `organizations.state` holds the two-digit division code the signup form offers, so that passes
+ * through as its `PP0000` form; a six-digit code is accepted as is, and a legacy row holding the
+ * name is matched case- and accent-insensitively rather than dropped.
  */
 export function provinceCode(value: string | null | undefined): string | null {
-  const raw = (value ?? '').trim();
-  if (!raw) return null;
-  if (/^\d{2}$/.test(raw) && DOMINICAN_PROVINCE_CODES[raw]) return raw;
-
-  const normalized = normalize(raw);
-  for (const [code, name] of Object.entries(DOMINICAN_PROVINCE_CODES)) {
-    if (normalize(name) === normalized) return code;
-  }
-  return null;
+  const prefix = provincePrefix(value);
+  return prefix ? `${prefix}0000` : null;
 }
 
-// ── Municipalities (DGII four-digit codes: province + municipality) ──────────
-
 /**
- * The municipality catalogue, keyed by `provinceCode` and then by normalized municipality name.
+ * The six-digit DGII code of a municipality (`PPMM00`) or distrito municipal (`PPMMDD`), or null.
  *
- * The DGII codes a municipality as the two-digit province followed by a two-digit sequence within
- * it. Only the municipalities that actually appear as taxpayer addresses are enumerated here; a
- * value that does not resolve yields the province's cabecera (`01`), which is the municipality the
- * province is administered from, and never a fabricated code for a place that does not exist.
+ * Null when it cannot be determined — `Municipio` is optional in the schema, and omitting it is
+ * honest where declaring the province's cabecera for a company located elsewhere is not (the old
+ * fallback did exactly that).
  */
-const MUNICIPALITIES: Readonly<Record<string, Readonly<Record<string, string>>>> = Object.freeze({
-  '01': { 'santo domingo de guzman': '01', 'distrito nacional': '01' },
-  '32': {
-    'santo domingo este': '01',
-    'santo domingo oeste': '02',
-    'santo domingo norte': '03',
-    boca_chica: '04',
-    'boca chica': '04',
-    'san antonio de guerra': '05',
-    'los alcarrizos': '06',
-    'pedro brand': '07',
-  },
-  '25': {
-    santiago: '01',
-    'santiago de los caballeros': '01',
-    'bisono': '02',
-    'villa bisono': '02',
-    janico: '03',
-    'licey al medio': '04',
-    'san jose de las matas': '05',
-    tamboril: '06',
-    'villa gonzalez': '07',
-    'punal': '08',
-    sabana_iglesia: '09',
-    'sabana iglesia': '09',
-  },
-  '13': { 'la vega': '01', constanza: '02', jarabacoa: '03', jima_abajo: '04' },
-  '18': { 'puerto plata': '01', altamira: '02', guananico: '03', imbert: '04', 'los hidalgos': '05', luperon: '06', sosua: '07', 'villa isabela': '08', 'villa montellano': '09' },
-  '11': { higuey: '01', 'salvaleon de higuey': '01', 'san rafael del yuma': '02' },
-  '12': { 'la romana': '01', guaymate: '02', 'villa hermosa': '03' },
-  '23': { 'san pedro de macoris': '01', consuelo: '02', 'quisqueya': '03', 'ramon santana': '04', 'los llanos': '05', 'guayacanes': '06' },
-  '21': { 'san cristobal': '01', bajos_de_haina: '02', 'bajos de haina': '02', 'cambita garabitos': '03', 'villa altagracia': '04', yaguate: '05', 'san gregorio de nigua': '06', 'los cacaos': '07', sabana_grande_de_palenque: '08' },
-  '06': { 'san francisco de macoris': '01', arenoso: '02', castillo: '03', pimentel: '04', villa_riva: '05', 'las guaranas': '06', 'eugenio maria de hostos': '07' },
-  '17': { bani: '01', nizao: '02' },
-  '02': { azua: '01', 'azua de compostela': '01', 'las charcas': '02', 'las yayas de viajama': '03', padre_las_casas: '04', peralta: '05', sabana_yegua: '06', pueblo_viejo: '07', 'estebania': '08', guayabal: '09', tabara_arriba: '10' },
-  '04': { barahona: '01', cabral: '02', enriquillo: '03', paraiso: '04', 'vicente noble': '05', 'el penon': '06', 'la cienaga': '07', fundacion: '08', 'las salinas': '09', polo: '10', jaquimeyes: '11' },
-  '28': { bonao: '01', maimon: '02', piedra_blanca: '03' },
-  '29': { 'monte plata': '01', bayaguana: '02', sabana_grande_de_boya: '03', yamasa: '04', peralvillo: '05' },
-});
-
-/** Four-digit DGII municipality code, or null when the province itself cannot be determined. */
 export function municipalityCode(
   province: string | null | undefined,
   municipality: string | null | undefined,
 ): string | null {
-  const pCode = provinceCode(province);
-  if (!pCode) return null;
+  const prefix = provincePrefix(province);
+  if (!prefix) return null;
 
   const raw = (municipality ?? '').trim();
-  // A stored four-digit code passes through; a two-digit one is a municipality within the province.
-  if (/^\d{4}$/.test(raw)) return raw;
-  if (/^\d{2}$/.test(raw)) return `${pCode}${raw}`;
+  if (!raw) return null;
+  // Stored codes: the six-digit DGII code, the legacy four-digit `PPMM`, or the two-digit `MM`.
+  if (/^\d{6}$/.test(raw)) return raw.startsWith(prefix) && DGII_TERRITORIAL_CODE_SET.has(raw) ? raw : null;
+  if (/^\d{4}$/.test(raw)) return known(raw.startsWith(prefix) ? `${raw}00` : null);
+  if (/^\d{2}$/.test(raw)) return known(`${prefix}${raw}00`);
 
-  const table = MUNICIPALITIES[pCode];
-  const key = normalize(raw).replace(/\s+/g, ' ');
-  const found = table?.[key] ?? table?.[key.replace(/ /g, '_')];
-  // Falling back to the province's cabecera is a real municipality, not an invented code.
-  return `${pCode}${found ?? '01'}`;
+  const wanted = normalize(raw).replace(/[_\s]+/g, ' ');
+  const candidates = DGII_TERRITORIAL_CODES.filter(
+    ([code, name]) => code.startsWith(prefix) && !code.endsWith('0000') && normalize(name) === wanted,
+  );
+  // A municipality and its head distrito municipal share a name; the municipality is what is meant.
+  const municipio = candidates.find(([code]) => code.endsWith('00')) ?? candidates[0];
+  return municipio ? municipio[0] : null;
+}
+
+function provincePrefix(value: string | null | undefined): string | null {
+  const raw = (value ?? '').trim();
+  if (!raw) return null;
+  if (/^\d{2}$/.test(raw)) return DOMINICAN_PROVINCE_CODES[raw] ? raw : null;
+  if (/^\d{6}$/.test(raw)) return raw.endsWith('0000') && DGII_TERRITORIAL_CODE_SET.has(raw) ? raw.slice(0, 2) : null;
+
+  const normalized = normalize(raw).replace(/^provincia /, '');
+  for (const [prefix, name] of Object.entries(DOMINICAN_PROVINCE_CODES)) {
+    if (normalize(name) === normalized) return prefix;
+  }
+  return null;
+}
+
+function known(code: string | null): string | null {
+  return code && DGII_TERRITORIAL_CODE_SET.has(code) ? code : null;
 }
 
 // ── Payment methods (DGII "Forma de Pago") ───────────────────────────────────
@@ -149,56 +109,105 @@ export const DGII_PAYMENT_FORMS: Readonly<Record<PaymentMethod, string>> = Objec
   [PaymentMethod.CREDIT_CARD]: '03',
   [PaymentMethod.DEBIT_CARD]: '03',
   [PaymentMethod.CREDIT]: '04',
-  [PaymentMethod.SWAP]: '05',
-  [PaymentMethod.GIFT_CARD]: '06',
-  [PaymentMethod.OTHER]: '07',
+  [PaymentMethod.SWAP]: '06',
+  [PaymentMethod.GIFT_CARD]: '05',
+  [PaymentMethod.OTHER]: '08',
 });
 
 export function paymentFormCode(method: PaymentMethod | null | undefined): string {
-  return DGII_PAYMENT_FORMS[method ?? PaymentMethod.CASH] ?? '07';
+  return DGII_PAYMENT_FORMS[method ?? PaymentMethod.CASH] ?? '08';
 }
 
 // ── Units of measure ─────────────────────────────────────────────────────────
 
 /**
- * DGII unit-of-measure codes for the units a catalogue actually uses. `UnidadMedida` is optional in
- * the schema, so an unmapped unit is omitted rather than sent as an invented code.
+ * DGII unit-of-measure codes (`UnidadMedidaType` of the e-CF XSD) for the units a catalogue
+ * actually uses. `UnidadMedida` is optional in the schema, so an unmapped unit is omitted rather
+ * than sent as an invented code.
+ *
+ * The previous table was not the DGII's: it sent kilograms as `1` (Barril), litres as `11`
+ * (Contenedor), hours as `47` (Lata). Every value below is the schema's own enumeration.
  */
 const UNIT_CODES: Readonly<Record<string, string>> = Object.freeze({
+  BARRIL: '1',
+  BOLSA: '2',
+  BOTELLA: '5',
+  CAJA: '6',
+  CJ: '6',
+  CAJETILLA: '7',
+  CM: '8',
+  CENTIMETRO: '8',
+  CONJUNTO: '10',
+  KIT: '10',
+  DIA: '12',
+  DOCENA: '13',
+  DOC: '13',
+  GAL: '15',
+  GALON: '15',
+  GL: '15',
+  G: '17',
+  GR: '17',
+  GRAMO: '17',
+  HR: '19',
+  H: '19',
+  HORA: '19',
+  KG: '21',
+  KILOGRAMO: '21',
+  KWH: '22',
+  LB: '23',
+  LIBRA: '23',
+  L: '24',
+  LT: '24',
+  LITRO: '24',
+  LOTE: '25',
+  M: '26',
+  METRO: '26',
+  M2: '27',
+  M3: '28',
+  MIN: '30',
+  MINUTO: '30',
+  PAQ: '31',
+  PAQUETE: '31',
+  PAR: '32',
+  PIE: '33',
+  FT: '33',
+  PZA: '34',
+  PIEZA: '34',
+  ROLLO: '35',
+  SEG: '37',
+  TON: '39',
+  TONELADA: '39',
+  YD: '41',
+  YARDA: '41',
   UND: '43',
-  UNIDAD: '43',
+  UN: '43',
   U: '43',
-  KG: '1',
-  KILOGRAMO: '1',
-  G: '2',
-  GRAMO: '2',
-  LB: '3',
-  LIBRA: '3',
-  QQ: '4',
-  TON: '5',
-  L: '11',
-  LT: '11',
-  LITRO: '11',
-  GAL: '12',
-  GALON: '12',
-  ML: '13',
-  M: '21',
-  METRO: '21',
-  CM: '22',
-  KM: '23',
-  M2: '31',
-  M3: '32',
-  HR: '47',
-  HORA: '47',
-  DIA: '48',
-  MES: '49',
-  CAJA: '44',
-  PAQUETE: '45',
-  DOCENA: '46',
+  UNIDAD: '43',
+  EA: '44',
+  MILLAR: '45',
+  SACO: '46',
+  LATA: '47',
+  QQ: '51',
+  QUINTAL: '51',
+  P2: '53',
+  PULG: '55',
+  IN: '55',
+  HA: '58',
+  HECTAREA: '58',
+  ML: '59',
+  MILILITRO: '59',
+  MG: '60',
+  MILIGRAMO: '60',
+  OZ: '61',
+  ONZA: '61',
 });
 
 export function unitOfMeasureCode(unit: string | null | undefined): string | null {
-  const key = (unit ?? '').trim().toUpperCase();
+  const key = (unit ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
   if (!key) return null;
   return UNIT_CODES[key] ?? null;
 }

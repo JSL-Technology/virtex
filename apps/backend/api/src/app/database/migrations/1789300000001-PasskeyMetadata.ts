@@ -9,8 +9,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * the account-security screen can show each passkey with a name, when it was added, whether it is a
  * synced passkey, and when it was last used. Existing rows backfill to sensible defaults.
  */
-export class PasskeyMetadata1789300000000 implements MigrationInterface {
-  name = 'PasskeyMetadata1789300000000';
+export class PasskeyMetadata1789300000001 implements MigrationInterface {
+  name = 'PasskeyMetadata1789300000001';
 
   public async up(q: QueryRunner): Promise<void> {
     await q.query(`ALTER TABLE "passkeys" ADD COLUMN IF NOT EXISTS "name" varchar(100)`);

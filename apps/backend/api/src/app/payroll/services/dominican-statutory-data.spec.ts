@@ -76,6 +76,26 @@ describeWithDb('Dominican statutory data as seeded', () => {
     expect(er(r, C.SRL)).toBeCloseTo(1021.81, 2); // was 440 on a 40,000 base
   });
 
+  // Ley 30-26 (audit 2026-12-10, N-24): the 2017 scale applies through 31-dic-2026 and the 2027
+  // scale (exempt RD$480,000; 15 / 20 / 25 / 27 %) from 1-ene-2027.
+  it('switches the salaried ISR scale on 1-ene-2027', async () => {
+    const engine = new DominicanPayrollEngine();
+    const isr = async (date: string, salary: number) =>
+      engine.computeStatutory({ contributoryBase: salary, taxableEarnings: salary }, await parameters.resolve('DO', date)).incomeTax;
+
+    // RD$60,000 a month: 56,454 after AFP and SFS, 677,448 a year.
+    expect(await isr('2026-12-31', 60000)).toBeCloseTo(3486.65, 2); // 31,216 + 20 % over 624,329
+    expect(await isr('2027-01-31', 60000)).toBeCloseTo(2468.1, 2); // 15 % over 480,000
+    // RD$39,000 a month (about 444,000 a year after AFP and SFS): taxed in 2026, exempt in 2027.
+    expect(await isr('2026-12-31', 39000)).toBeGreaterThan(0);
+    expect(await isr('2027-01-31', 39000)).toBe(0);
+    // RD$500,000 a month reaches the new 27 % bracket.
+    const top = await parameters.resolve('DO', '2027-01-31');
+    expect(top.taxBrackets.map((b) => b.rate)).toEqual([0, 0.15, 0.2, 0.25, 0.27]);
+    // 479,610.21 after capped AFP and SFS → 5,755,322.52 a year → 1,048,250 + 27 % over 4,800,000.
+    expect(await isr('2027-01-31', 500000)).toBeCloseTo(108848.92, 1);
+  });
+
   it('withholds nothing from the salario de Navidad (NOM-03)', async () => {
     const params = await parameters.resolve('DO', '2026-12-15');
     const bonus = new DominicanPayrollEngine().computeBonus({ bonusAmount: 30000 } as never, params);

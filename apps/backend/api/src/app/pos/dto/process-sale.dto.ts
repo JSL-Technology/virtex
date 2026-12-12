@@ -3,11 +3,13 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsDate,
   IsIn,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -54,6 +56,20 @@ export class PosPaymentDto {
   reference?: string;
 }
 
+/**
+ * A sale the till rang while it could not reach the server, as it hands it over once it can: the
+ * comprobante it printed (one the server reserved for this terminal) and when it was rung.
+ */
+export class OfflineSaleDto {
+  @IsString()
+  @Matches(/^[A-Z0-9]{1,19}$/, { message: 'validation.constraints.matches' })
+  fiscalNumber: string;
+
+  @Type(() => Date)
+  @IsDate()
+  issuedAt: Date;
+}
+
 export class ProcessSaleDto {
   @IsString()
   @MaxLength(120, { message: 'validation.constraints.max_length|{"max":120}' })
@@ -89,6 +105,16 @@ export class ProcessSaleDto {
   customerName?: string;
 
   /**
+   * The buyer's tax identifier, when they ask for the document that credits them the tax
+   * (`MarketNumbering.taxpayerTillReceiptType`). Checked against the market's rule by the numbering;
+   * requires `customerName`, which that document states beside it.
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9A-Za-z\s-]{1,20}$/, { message: 'validation.constraints.matches' })
+  customerTaxId?: string;
+
+  /**
    * How the customer paid (QA C-04). Several entries make a mixed payment. Optional so an older
    * till keeps working; when present it must cover the total, and only cash may exceed it — the
    * difference is the change.
@@ -99,4 +125,26 @@ export class ProcessSaleDto {
   @ValidateNested({ each: true })
   @Type(() => PosPaymentDto)
   payments?: PosPaymentDto[];
+
+  /**
+   * Present only for a sale rung offline: it is charged at the prices the customer paid, carries the
+   * reserved comprobante the ticket printed, and is dated when it was rung.
+   */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OfflineSaleDto)
+  offline?: OfflineSaleDto;
+}
+
+/** Comprobantes a terminal keeps for the sales it may have to ring offline. */
+export class ReserveOfflineNumbersDto {
+  @IsString()
+  @MaxLength(120, { message: 'validation.constraints.max_length|{"max":120}' })
+  terminalId: string;
+
+  /** How many it should hold, those it holds already included. */
+  @IsNumber({ maxDecimalPlaces: 0 })
+  @Min(1, { message: 'validation.constraints.min|{"min":1}' })
+  @Max(200, { message: 'validation.constraints.max|{"max":200}' })
+  count: number;
 }

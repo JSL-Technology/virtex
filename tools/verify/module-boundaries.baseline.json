@@ -1,8 +1,8 @@
 {
   "generatedFrom": "tools/verify/module-boundaries.mjs",
-  "total": 1101,
+  "total": 1100,
   "byRule": {
-    "private-import": 431,
+    "private-import": 430,
     "private-import:spec": 232,
     "forbidden-dependency": 199,
     "forbidden-dependency:spec": 91,
@@ -12,7 +12,7 @@
     "forward-ref": 29
   },
   "counts": {
-    "private-import|contabilidad|identidad": 55,
+    "private-import|contabilidad|identidad": 54,
     "private-import|contabilidad|configuracion": 24,
     "private-import:spec|contabilidad|identidad": 27,
     "private-import:spec|contabilidad|configuracion": 22,

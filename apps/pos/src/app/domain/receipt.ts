@@ -1,7 +1,9 @@
 import { terminalDisplayName } from '../core/terminal-config.service';
 import type {
+  FiscalStamp,
   PosContext,
   PosSale,
+  PosSaleReturn,
   ShiftReport,
   TenderMethod,
 } from '../core/pos-api.service';
@@ -47,16 +49,88 @@ const STYLE = `
   td { padding: 1px 0; vertical-align: top; }
   .big td { font-size: 14px; font-weight: 700; padding-top: 3px; }
   .void { border: 2px solid #000; text-align: center; font-weight: 700; padding: 4px; margin: 6px 0; letter-spacing: 2px; }
+  .doc { text-align: center; font-weight: 700; margin-top: 4px; }
+  /* The DGII's QR: at least 22 x 22 mm with 3 mm clear around it; on a roll, centred at the foot. */
+  .qr { display: block; width: 26mm; height: 26mm; padding: 3mm; margin: 4px auto 0; image-rendering: pixelated; }
+  .legend { border: 1px solid #000; padding: 4px; margin: 6px 0; text-align: center; font-weight: 700; }
 `;
 
 function headerHtml(header: ReceiptHeader, f: PrintFormat): string {
   const org = header.context?.organization;
+  const dominican = org?.country === 'DO';
+  const commercial = org?.commercialName && org.commercialName !== org.legalName ? org.commercialName : null;
   return [
-    `<h1>${escapeHtml(org?.legalName || f.t('apps.pos'))}</h1>`,
-    org?.taxId
-      ? `<p class="c">${escapeHtml(f.t('pos.ticket.tax_id', { taxId: org.taxId }))}</p>`
-      : '',
+    // The name the public knows the business by heads the ticket, its legal name below it (the
+    // DGII's representación impresa, *Informe Técnico e-CF* §18.2.1).
+    `<h1>${escapeHtml(commercial || org?.legalName || f.t('apps.pos'))}</h1>`,
+    commercial && org?.legalName ? `<p class="c">${escapeHtml(org.legalName)}</p>` : '',
     header.branch ? `<p class="c">${escapeHtml(header.branch)}</p>` : '',
+    org?.taxId
+      ? `<p class="c">${escapeHtml(f.t(dominican ? 'pos.ticket.rnc' : 'pos.ticket.tax_id', { taxId: org.taxId }))}</p>`
+      : '',
+    org?.address ? `<p class="c">${escapeHtml(org.address)}</p>` : '',
+  ].join('');
+}
+
+/**
+ * The buyer's tax ID, on a taxpayer document: the Dominican crédito fiscal prints «RNC Comprador»
+ * (*Informe Técnico e-CF* §18), and a note on it names the same buyer.
+ */
+function buyerTaxIdHtml(sale: PosSale, header: ReceiptHeader, f: PrintFormat): string {
+  if (!sale.customerTaxId) return '';
+  const dominican = header.context?.organization?.country === 'DO';
+  return `<p>${escapeHtml(f.t(dominican ? 'pos.ticket.buyer_rnc' : 'pos.ticket.buyer_tax_id', { taxId: sale.customerTaxId }))}</p>`;
+}
+
+/** The Dominican document types a till can hand out, by the name the DGII prints them under. */
+const DO_DOCUMENT_TITLES = new Set(['B01', 'B02', 'B04', 'E31', 'E32', 'E34']);
+
+/**
+ * The comprobante block: what the document is and its number. A Dominican one is titled by its
+ * type («Factura de Consumo Electrónica») and numbered as «e-NCF» or «NCF»; elsewhere, the number.
+ */
+function fiscalDocumentHtml(sale: PosSale, header: ReceiptHeader, f: PrintFormat): string {
+  if (!sale.fiscalNumber) {
+    // The comprobante fiscal is what makes the ticket a tax document (QA R3-C02); without one the
+    // ticket says so instead of passing for a receipt the customer can claim.
+    return header.context?.organization?.country === 'DO'
+      ? `<p class="muted">${escapeHtml(f.t('pos.ticket.not_fiscal'))}</p>`
+      : '';
+  }
+  const type = sale.fiscalDocumentType ?? sale.fiscalStamp?.documentType ?? null;
+  if (header.context?.organization?.country !== 'DO' || !type || !DO_DOCUMENT_TITLES.has(type)) {
+    return `<p><strong>${escapeHtml(f.t('pos.ticket.fiscal_number', { number: sale.fiscalNumber }))}</strong></p>`;
+  }
+  const electronic = type.startsWith('E');
+  return (
+    `<p class="doc">${escapeHtml(f.t('pos.ticket.document_type.' + type.toLowerCase()))}</p>` +
+    `<p class="c"><strong>${escapeHtml(f.t(electronic ? 'pos.ticket.encf' : 'pos.ticket.ncf', { number: sale.fiscalNumber }))}</strong></p>`
+  );
+}
+
+/**
+ * The electronic document's verification, at the foot (*Informe Técnico e-CF* §18.2.3): the QR,
+ * the security code beneath it, the signing time as signed; and, while the DGII has not received
+ * it, the contingency legend. A document not sealed yet says to reprint the ticket for them.
+ */
+function fiscalStampHtml(
+  issued: { fiscalNumber?: string | null; fiscalStamp?: FiscalStamp | null },
+  f: PrintFormat,
+): string {
+  const stamp = issued.fiscalStamp;
+  if (!issued.fiscalNumber || !stamp) return '';
+  if (!stamp.securityCode) {
+    return `<hr><p class="c muted">${escapeHtml(f.t('pos.ticket.stamp_pending'))}</p>`;
+  }
+  return [
+    `<hr>`,
+    // Only a data URI the server drew is embedded: nothing on the ticket is fetched when printed.
+    stamp.qrDataUri?.startsWith('data:image/png;base64,')
+      ? `<img class="qr" alt="QR" src="${escapeHtml(stamp.qrDataUri)}">`
+      : '',
+    `<p class="c">${escapeHtml(f.t('pos.ticket.security_code', { code: stamp.securityCode }))}</p>`,
+    stamp.signedAt ? `<p class="c">${escapeHtml(f.t('pos.ticket.signed_at', { signedAt: stamp.signedAt }))}</p>` : '',
+    stamp.contingencyLegend ? `<div class="legend">${escapeHtml(stamp.contingencyLegend)}</div>` : '',
   ].join('');
 }
 
@@ -87,17 +161,12 @@ export function receiptHtml(
   const body = [
     headerHtml(header, f),
     `<hr>`,
-    // The comprobante fiscal is what makes the ticket a tax document (QA R3-C02); without one the
-    // ticket says so instead of passing for a receipt the customer can claim.
-    sale.fiscalNumber
-      ? `<p><strong>${escapeHtml(f.t('pos.ticket.fiscal_number', { number: sale.fiscalNumber }))}</strong></p>`
-      : header.context?.organization?.country === 'DO'
-        ? `<p class="muted">${escapeHtml(f.t('pos.ticket.not_fiscal'))}</p>`
-        : '',
+    fiscalDocumentHtml(sale, header, f),
     `<p>${escapeHtml(f.t('pos.ticket.number', { number: sale.id.slice(0, 8).toUpperCase() }))}</p>`,
     `<p>${escapeHtml(f.dateTime(sale.createdAt))}</p>`,
     `<p>${escapeHtml(f.t('pos.ticket.terminal_cashier', { terminal: terminalDisplayName(header.terminalId, (key) => f.t(key)), cashier: header.cashier }))}</p>`,
     `<p>${escapeHtml(f.t('pos.customer'))}: ${escapeHtml(sale.customerName || f.t('pos.walk_in_customer'))}</p>`,
+    buyerTaxIdHtml(sale, header, f),
     sale.status === 'CANCELLED'
       ? `<div class="void">${escapeHtml(f.t('pos.ticket.voided'))}</div>${sale.voidReason ? `<p>${escapeHtml(sale.voidReason)}</p>` : ''}`
       : '',
@@ -110,10 +179,68 @@ export function receiptHtml(
     Number(sale.changeDue) > 0
       ? `<tr><td>${escapeHtml(f.t('pos.pay.change'))}</td><td class="r">${escapeHtml(f.money(sale.changeDue))}</td></tr>`
       : '',
-    `</table><hr>`,
+    `</table>`,
+    fiscalStampHtml(sale, f),
+    `<hr>`,
     `<p class="c">${escapeHtml(f.t('pos.ticket.thanks'))}</p>`,
   ].join('');
   return document(f.t('pos.ticket.title'), f.lang, body);
+}
+
+/**
+ * A return's slip: the credit note that refunds it (DO: «Nota de Crédito Electrónica», E34; B04 on
+ * paper), the comprobante it modifies, the lines and amounts given back, how, why, and a line for
+ * the customer to sign for the money. A late return says that only the price went back.
+ */
+export function returnReceiptHtml(
+  saleReturn: PosSaleReturn,
+  sale: PosSale,
+  header: ReceiptHeader,
+  f: PrintFormat,
+): string {
+  const dominican = header.context?.organization?.country === 'DO';
+  const type = saleReturn.fiscalDocumentType ?? saleReturn.fiscalStamp?.documentType ?? null;
+  const rows = (saleReturn.items ?? [])
+    .map(
+      (line) =>
+        `<tr><td>${escapeHtml(line.productName)}<br><span class="muted">${escapeHtml(line.quantity)} × ${escapeHtml(f.money(line.price))}</span></td>` +
+        `<td class="r">${escapeHtml(f.money(line.lineSubtotal))}</td></tr>`,
+    )
+    .join('');
+  let documentBlock = `<p class="doc">${escapeHtml(f.t('pos.return.slip_title'))}</p>`;
+  if (saleReturn.fiscalNumber) {
+    documentBlock =
+      dominican && type && DO_DOCUMENT_TITLES.has(type)
+        ? `<p class="doc">${escapeHtml(f.t('pos.ticket.document_type.' + type.toLowerCase()))}</p>` +
+          `<p class="c"><strong>${escapeHtml(f.t(type.startsWith('E') ? 'pos.ticket.encf' : 'pos.ticket.ncf', { number: saleReturn.fiscalNumber }))}</strong></p>`
+        : documentBlock +
+          `<p><strong>${escapeHtml(f.t('pos.ticket.fiscal_number', { number: saleReturn.fiscalNumber }))}</strong></p>`;
+  }
+  const body = [
+    headerHtml(header, f),
+    `<hr>`,
+    documentBlock,
+    sale.fiscalNumber
+      ? `<p>${escapeHtml(f.t('pos.return.modifies', { number: sale.fiscalNumber }))}</p>`
+      : `<p>${escapeHtml(f.t('pos.return.of_ticket', { number: sale.id.slice(0, 8).toUpperCase() }))}</p>`,
+    `<p>${escapeHtml(f.t('pos.return.sale_date', { when: f.dateTime(sale.createdAt) }))}</p>`,
+    `<p>${escapeHtml(f.dateTime(saleReturn.createdAt))}</p>`,
+    `<p>${escapeHtml(f.t('pos.ticket.terminal_cashier', { terminal: terminalDisplayName(header.terminalId, (key) => f.t(key)), cashier: header.cashier }))}</p>`,
+    `<p>${escapeHtml(f.t('pos.customer'))}: ${escapeHtml(sale.customerName || f.t('pos.walk_in_customer'))}</p>`,
+    buyerTaxIdHtml(sale, header, f),
+    `<p>${escapeHtml(f.t('pos.return.reason_label'))}: ${escapeHtml(saleReturn.reason)}</p>`,
+    `<hr><table>${rows}</table><hr>`,
+    `<table>`,
+    `<tr><td>${escapeHtml(f.t('pos.subtotal'))}</td><td class="r">${escapeHtml(f.money(saleReturn.subtotal))}</td></tr>`,
+    `<tr><td>${escapeHtml(f.t('pos.taxes'))}</td><td class="r">${escapeHtml(f.money(saleReturn.tax))}</td></tr>`,
+    `<tr class="big"><td>${escapeHtml(f.t('pos.return.refunded'))}</td><td class="r">${escapeHtml(f.money(saleReturn.total))}</td></tr>`,
+    `<tr><td>${escapeHtml(f.t('pos.return.refund_method'))}</td><td class="r">${escapeHtml(f.t('pos.pay.method.' + saleReturn.refundMethod))}</td></tr>`,
+    `</table>`,
+    saleReturn.late ? `<p class="muted">${escapeHtml(f.t('pos.return.late_note'))}</p>` : '',
+    fiscalStampHtml(saleReturn, f),
+    `<hr><p class="c">${escapeHtml(f.t('pos.return.customer_signature'))}</p><p>&nbsp;</p><p class="c">______________________</p>`,
+  ].join('');
+  return document(f.t('pos.return.slip_title'), f.lang, body);
 }
 
 const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
@@ -156,7 +283,13 @@ export function shiftReportHtml(
       f.t('pos.report.voided', { count: report.voidedCount }),
       f.money(report.voidedTotal),
     ),
+    report.refundsCount
+      ? row(f.t('pos.report.refunds', { count: report.refundsCount }), f.money(report.refundsTotal ?? 0))
+      : '',
     row(f.t('pos.report.opening_float'), f.money(shift.openingBalance)),
+    report.cashRefunds
+      ? row(f.t('pos.report.cash_refunds'), f.money(-Number(report.cashRefunds)))
+      : '',
     row(
       f.t('pos.report.expected_cash'),
       f.money(

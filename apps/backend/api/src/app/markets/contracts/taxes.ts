@@ -96,6 +96,40 @@ export interface MarketWithholdingRegime {
   /** The period the regime applies in. Open bounds are null. */
   effectiveFrom: string | null;
   effectiveTo: string | null;
+  /**
+   * The kind of service the regime is limited to, by a code of the market's own
+   * `MarketWithholding.serviceCategories`. Applies only to a document that states it: the
+   * Dominican Norma General 02-05 withholds 30 % of the ITBIS on professional services and on the
+   * rental of movable goods between companies, not on every service, and no product line says
+   * which one a service is — the person recording the purchase does. Absent means any service.
+   */
+  serviceCategory?: string;
+  /**
+   * Not applied, from `effectiveFrom`, when the payee is a company that invoiced the operation with
+   * an electronic fiscal document — which only an issuer the authority authorised can issue. The
+   * Dominican Norma General 02-2026 lifts the withholding of Norma General 02-05 in that case.
+   */
+  waivedForElectronicCompanyPayee?: { effectiveFrom: string; legalBasis: string };
+  /**
+   * A regime for a payment ABROAD, limited to what the payment is for, by a code of the market's
+   * `MarketWithholding.foreignConcepts`. A regime that names one applies only to a payee established
+   * outside the market, and only when the purchase states that concept; a regime that names none
+   * never applies to such a payee — a domestic table is not the rule for a payment abroad.
+   */
+  foreignConcept?: string;
+  /**
+   * Applies only to a payment whose base, in the market's currency, EXCEEDS this amount: the
+   * Dominican 30 % on payments abroad over RD$1,000 million (Ley 30-26, art. 20). More specific than
+   * the same regime without a threshold.
+   */
+  minimumBaseAmount?: number;
+}
+
+/** A kind of service a market's withholding distinguishes, offered for a document to state. */
+export interface WithholdingServiceCategory {
+  code: string;
+  label: string;
+  labelKey: string;
 }
 
 export interface MarketWithholding {
@@ -113,6 +147,13 @@ export interface MarketWithholding {
   configurationRequired: boolean;
   /** Shown when `configurationRequired`, naming precisely what has to be set up. */
   configurationNote?: string;
+  /** The kinds of service its regimes are limited to (`MarketWithholdingRegime.serviceCategory`). */
+  serviceCategories?: readonly WithholdingServiceCategory[];
+  /**
+   * What a payment abroad may be for, as the market's regimes for payments abroad distinguish it
+   * (`MarketWithholdingRegime.foreignConcept`). Absent: the product withholds nothing abroad.
+   */
+  foreignConcepts?: readonly WithholdingServiceCategory[];
 }
 
 export interface MarketTaxes {
@@ -131,6 +172,13 @@ export interface MarketTaxes {
    * levies none.
    */
   serviceChargeRate: number;
+  /**
+   * The calendar days after a sale within which a credit note still gives the tax back. A note
+   * issued later refunds the price only: the tax the sale bore stays declared, and the note says so
+   * (the Dominican Republic: 30 days, Reglamento 293-11 arts. 8 and 28, Código Tributario art. 338).
+   * Absent: a credit note always refunds the tax it credits.
+   */
+  creditNoteTaxRefundWindowDays?: { days: number; legalBasis: string };
   coverage: {
     /** Whether the product determines the market's tax on a sale. */
     taxDetermination: CoverageLine;

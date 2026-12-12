@@ -24,7 +24,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
   beforeAll(async () => {
     ds = await openTestDataSource();
     organizationId = await createTestOrganization(ds, 'dgii-reports');
-    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '130000001' WHERE id = $1`, [organizationId]);
+    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '130000001', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`, [organizationId]);
     const org = organizationId;
     const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
 
@@ -41,7 +41,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
         [org, number, ncf, issueDate, customer, status, type, original, CUSTOMER_RNC, extra.voidReason ?? null],
       );
     const issued = await invoice('FAC-1', 'B0100000011', 'Pending', 'INVOICE', '2026-10-05', null);
-    await invoice('FAC-2', 'B0100000012', 'Void', 'INVOICE', '2026-10-06', null, { voidReason: 'Error en la digitación' });
+    await invoice('FAC-2', 'B0100000012', 'Void', 'INVOICE', '2026-10-06', null, { voidReason: 'Errores de impresión' });
     await invoice('FAC-3', null, 'Draft', 'INVOICE', '2026-10-07', null);
     await invoice('FAC-4', 'B0100000099', 'Pending', 'INVOICE', '2026-09-30', null); // another month
     await invoice('NC-1', 'B0400000005', 'Credit Note', 'CREDIT_NOTE', '2026-10-20', issued);
@@ -74,11 +74,12 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       new ReturnDatasetFactory(
         ds,
         {} as never, // AccountBalancesService: a sales return reads no ledger
-        {} as never, // PurchaseFiscalRecordsRegistry: the 606/609 are not run here
+        // PurchaseFiscalRecordsRegistry: the 606/609 are not run here, and the IT-1 sees no purchases.
+        { source: () => ({ fiscalDocuments: async () => [] }) } as never,
         {} as never, // PayrollFiscalRecordsRegistry: nor any payslip
       ),
     );
-    report = async (kind) => (await returns.generate(org, kind, { year: 2026, month: 10 })).body.split('\n');
+    report = async (kind) => (await returns.generate(org, kind, { year: 2026, month: 10 })).body.split('\r\n');
   });
 
   afterAll(() => dropTestOrganization(ds, organizationId));
@@ -136,6 +137,115 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
 
   // FAC-CMP-03: a market without these formats is told so, with a 400 that names its country — never
   // a Dominican file, never a 500.
+  describe('IT-1 draft: the lines and the thirty-day rule, as the invoices store them (audit 2026-12-10)', () => {
+    beforeAll(async () => {
+      const org = organizationId;
+      const document = async (number: string, ncf: string, type: string, issueDate: string, original: string | null, subtotal: number, tax: number) =>
+        (
+          await ds.query(
+            `INSERT INTO invoices (organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
+                                   total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_id)
+             VALUES ($1, $2, $3, 'QA Cliente Fiscal', $4, $4, $5::numeric, $6::numeric, $5::numeric + $6::numeric, $5::numeric + $6::numeric, 1,
+                     (CASE WHEN $7::text = 'CREDIT_NOTE' THEN 'Credit Note' ELSE 'Pending' END)::invoices_status_enum,
+                     $7::invoices_type_enum, $8, $9, (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1)) RETURNING id`,
+            [org, number, ncf, issueDate, subtotal, tax, type, original, CUSTOMER_RNC],
+          )
+        )[0].id as string;
+      const line = (invoiceId: string, base: number, rate: number, treatment: string) =>
+        ds.query(
+          `INSERT INTO invoice_line_item ("invoiceId", description, quantity, price, "taxRate", "taxAmount", line_subtotal, taxable_base, tax_treatment)
+           VALUES ($1, 'QA', 1, $2::numeric, $3::numeric, round($2::numeric * $3::numeric, 2), $2::numeric, $2::numeric, $4::invoice_line_item_tax_treatment_enum)`,
+          [invoiceId, base, rate, treatment],
+        );
+      // September's sale; its note sixty-six days later gives the price back without the ITBIS.
+      const september = await document('FAC-L1', 'B0100000021', 'INVOICE', '2026-09-15', null, 300, 54);
+      await line(september, 300, 0.18, 'TAXED');
+      const late = await document('NC-L1', 'B0400000021', 'CREDIT_NOTE', '2026-11-20', september, 100, 0);
+      await line(late, 100, 0, 'EXEMPT');
+      // November's sale and a note on it ten days later, which does give the ITBIS back.
+      const november = await document('FAC-L2', 'B0100000022', 'INVOICE', '2026-11-02', null, 1000, 180);
+      await line(november, 1000, 0.18, 'TAXED');
+      const timely = await document('NC-L2', 'B0400000022', 'CREDIT_NOTE', '2026-11-12', november, 200, 36);
+      await line(timely, 200, 0.18, 'TAXED');
+    });
+
+    it('counts the late note as a note, adds it back, and reduces the 18 % by the timely one only', async () => {
+      const draft = (await returns.generate(organizationId, 'IT-1', { year: 2026, month: 11 })).body.split('\r\n');
+      // Anexo A: 1000 − (100 + 200) + 100.
+      expect(draft).toContain('4|Notas de crédito (04 y 34)|2|300.00');
+      expect(draft).toContain('9|Otras operaciones (positivas): notas de crédito de más de 30 días|1|100.00');
+      expect(draft).toContain('11|Total operaciones (1+2+3-4+5+6+7+8+9-10)||800.00');
+      expect(draft).toContain('43|Notas de crédito emitidas con más de 30 días desde la facturación (art. 338 CT)|100.00');
+      // IT-1: everything taxed, 1000 − 200 at 18 %.
+      expect(draft).toContain('10|Total operaciones gravadas (1-9)|800.00');
+      expect(draft).toContain('11|Gravadas al 18 %|800.00');
+      expect(draft).toContain('16|ITBIS cobrado (18 % de la casilla 11)|144.00');
+    });
+
+    it('refuses October, whose invoices were stored without lines, rather than guess their split', async () => {
+      await expect(returns.generate(organizationId, 'IT-1', { year: 2026, month: 10 })).rejects.toMatchObject({
+        messageKey: 'compliance.report_it1_lines_missing',
+      });
+    });
+  });
+
+  describe('623: what the State withheld, read from the receipts of the fiscal year', () => {
+    const STATE_RNC = '401007551';
+    beforeAll(async () => {
+      const org = organizationId;
+      const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
+      const ministry = await one(
+        `INSERT INTO customers (organization_id, "companyName", "taxId", country, taxpayer_type)
+         VALUES ($1, 'QA Ministerio', $2, 'DO', 'GOVERNMENT') RETURNING id`,
+        [org, STATE_RNC],
+      );
+      const invoice = await one(
+        `INSERT INTO invoices (organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
+                               total_in_base_currency, version, customer_id, status, type, customer_tax_id)
+         VALUES ($1, 'FAC-G1', 'B1500000001', 'QA Ministerio', '2026-11-20', '2026-11-20', 10000, 1800, 11800, 11800, 1, $2,
+                 'Paid'::invoices_status_enum, 'INVOICE'::invoices_type_enum, $3) RETURNING id`,
+        [org, ministry, STATE_RNC],
+      );
+      const [{ gl }] = await ds.query(`SELECT gl_account_id AS gl FROM bank_accounts WHERE organization_id = $1 LIMIT 1`, [org]);
+      const bank = await one(
+        `INSERT INTO bank_accounts (organization_id, name, bank_name, currency_code, gl_account_id)
+         VALUES ($1, 'QA Reservas', 'Banco de Reservas', 'DOP', $2) RETURNING id`,
+        [org, gl],
+      );
+      const receipt = (date: string, status: string) =>
+        one(
+          `INSERT INTO customer_payments (organization_id, customer_id, payment_date, bank_account_id, total_amount, payment_method, reference, status)
+           VALUES ($1, $2, $3, $4, 10760, 'BANK_TRANSFER', 'TRF-778899', $5::customer_payments_status_enum) RETURNING id`,
+          [org, ministry, date, bank, status],
+        );
+      for (const [date, status] of [['2026-12-02', 'POSTED'], ['2026-12-03', 'VOID']] as const) {
+        const id = await receipt(date, status);
+        await ds.query(
+          `INSERT INTO customer_payment_lines (payment_id, invoice_id, amount, tax_withheld, income_tax_withheld) VALUES ($1, $2, 10760, 540, 500)`,
+          [id, invoice],
+        );
+      }
+    });
+
+    it('declares the State’s income-tax withholding of the year, dated by its receipt — not a company’s, not a voided one', async () => {
+      const generated = await returns.generate(organizationId, '623', { year: 2026, month: 12 });
+      expect(generated.fileName).toBe('DGII_623_202612.txt');
+      expect(generated.records).toBe(1);
+      const [header, line, end] = generated.body.split('\r\n');
+      expect(header).toBe('623' + '130000001  ' + '2026' + '3112' + '000000000001' + '0000000000500.00');
+      expect(line).toBe(
+        STATE_RNC + '202612' + '20261202' + '0000000000000500.00' + '0000000000TRF778899' + '      Transferencia' + ' '.repeat(23) + 'BANCO DE RESERVAS',
+      );
+      expect(end).toBe('');
+    });
+
+    it('is asked for by the month the fiscal year closes', async () => {
+      await expect(returns.generate(organizationId, '623', { year: 2026, month: 11 })).rejects.toMatchObject({
+        messageKey: 'compliance.return_closing_month_invalid',
+      });
+    });
+  });
+
   it('does not file a DGII format for a company of another market, and says so', async () => {
     const ecuador = await createTestOrganization(ds, 'dgii-ec');
     try {

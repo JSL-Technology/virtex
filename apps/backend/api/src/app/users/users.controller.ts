@@ -45,8 +45,8 @@ export class UsersController {
 
   @Get('job-titles')
   @AuthenticatedOnly(
-    'Acts on the caller\'s own profile. Editing SOMEBODY ELSE\'s user record is PATCH /users/:id,\n' +
-    'which declares USERS_EDIT.',
+    'Returns the fixed list of job titles the product defines (an enum in code): no tenant data and ' +
+    'no other user is read, so any signed-in user filling in a profile may see it.',
   )
   @ApiOperation({ summary: 'Get list of available job titles' })
   getJobTitles() {
@@ -214,7 +214,8 @@ export class UsersController {
 
   @Delete('profile/avatar')
   @AuthenticatedOnly(
-    'Acts on the caller\'s own profile, like uploading the avatar above.',
+    'Acts on the caller\'s own profile only: it clears the avatar of the authenticated user and ' +
+    'never of anyone else, exactly like uploading it above. Another user\'s record is PATCH /users/:id.',
   )
   @ApiOperation({ summary: 'Remove the current user\'s avatar' })
   async removeAvatar(@CurrentUser() user: AuthenticatedUser) {

@@ -852,6 +852,151 @@
     "en": "Void",
     "pt": "Cancelar"
   },
+  "accounts_payable.foreign_payee_kind.company": {
+    "es": "Persona jurídica",
+    "en": "Company",
+    "pt": "Pessoa jurídica"
+  },
+  "accounts_payable.foreign_payee_kind.individual": {
+    "es": "Persona física",
+    "en": "Natural person",
+    "pt": "Pessoa física"
+  },
+  "accounts_payable.foreign_related_party.no": {
+    "es": "No",
+    "en": "No",
+    "pt": "Não"
+  },
+  "accounts_payable.foreign_related_party.yes": {
+    "es": "Sí",
+    "en": "Yes",
+    "pt": "Sim"
+  },
+  "accounts_payable.foreign_service_detail.advertising": {
+    "es": "Publicidad",
+    "en": "Advertising",
+    "pt": "Publicidade"
+  },
+  "accounts_payable.foreign_service_detail.fees_companies": {
+    "es": "Honorarios por servicios profesionales (personas morales)",
+    "en": "Professional fees (companies)",
+    "pt": "Honorários por serviços profissionais (pessoas jurídicas)"
+  },
+  "accounts_payable.foreign_service_detail.fees_individuals": {
+    "es": "Honorarios por servicios profesionales (personas físicas)",
+    "en": "Professional fees (individuals)",
+    "pt": "Honorários por serviços profissionais (pessoas físicas)"
+  },
+  "accounts_payable.foreign_service_detail.insurance": {
+    "es": "Gastos de seguros",
+    "en": "Insurance",
+    "pt": "Seguros"
+  },
+  "accounts_payable.foreign_service_detail.know_how": {
+    "es": "Transferencia de know-how",
+    "en": "Transfer of know-how",
+    "pt": "Transferência de know-how"
+  },
+  "accounts_payable.foreign_service_detail.loans_banks": {
+    "es": "Préstamos con bancos",
+    "en": "Loans from banks",
+    "pt": "Empréstimos com bancos"
+  },
+  "accounts_payable.foreign_service_detail.loans_finance_companies": {
+    "es": "Préstamos con financieras",
+    "en": "Loans from finance companies",
+    "pt": "Empréstimos com financeiras"
+  },
+  "accounts_payable.foreign_service_detail.loans_individuals": {
+    "es": "Préstamos con personas físicas",
+    "en": "Loans from individuals",
+    "pt": "Empréstimos com pessoas físicas"
+  },
+  "accounts_payable.foreign_service_detail.loans_international": {
+    "es": "Préstamos con organismos internacionales",
+    "en": "Loans from international organisations",
+    "pt": "Empréstimos com organismos internacionais"
+  },
+  "accounts_payable.foreign_service_detail.maintenance": {
+    "es": "Mantenimiento de activos fijos",
+    "en": "Maintenance of fixed assets",
+    "pt": "Manutenção de ativos fixos"
+  },
+  "accounts_payable.foreign_service_detail.other_financial": {
+    "es": "Otros gastos financieros",
+    "en": "Other financial expenses",
+    "pt": "Outras despesas financeiras"
+  },
+  "accounts_payable.foreign_service_detail.other_personnel": {
+    "es": "Otros gastos de personal",
+    "en": "Other personnel expenses",
+    "pt": "Outras despesas de pessoal"
+  },
+  "accounts_payable.foreign_service_detail.other_rentals": {
+    "es": "Otros arrendamientos",
+    "en": "Other rentals",
+    "pt": "Outros aluguéis"
+  },
+  "accounts_payable.foreign_service_detail.other_representation": {
+    "es": "Otros gastos de representación",
+    "en": "Other representation expenses",
+    "pt": "Outras despesas de representação"
+  },
+  "accounts_payable.foreign_service_detail.other_royalties": {
+    "es": "Otras regalías",
+    "en": "Other royalties",
+    "pt": "Outros royalties"
+  },
+  "accounts_payable.foreign_service_detail.other_services_companies": {
+    "es": "Seguridad, mensajería, transporte y otros servicios (personas morales)",
+    "en": "Security, courier, transport and other services (companies)",
+    "pt": "Segurança, mensageria, transporte e outros serviços (pessoas jurídicas)"
+  },
+  "accounts_payable.foreign_service_detail.other_services_individuals": {
+    "es": "Seguridad, mensajería, transporte y otros servicios (personas físicas)",
+    "en": "Security, courier, transport and other services (individuals)",
+    "pt": "Segurança, mensageria, transporte e outros serviços (pessoas físicas)"
+  },
+  "accounts_payable.foreign_service_detail.patents": {
+    "es": "Cesión o uso de patentes",
+    "en": "Assignment or use of patents",
+    "pt": "Cessão ou uso de patentes"
+  },
+  "accounts_payable.foreign_service_detail.promotions": {
+    "es": "Promociones",
+    "en": "Promotions",
+    "pt": "Promoções"
+  },
+  "accounts_payable.foreign_service_detail.public_relations": {
+    "es": "Relaciones públicas",
+    "en": "Public relations",
+    "pt": "Relações públicas"
+  },
+  "accounts_payable.foreign_service_detail.real_estate_rent_companies": {
+    "es": "Arrendamiento de inmuebles (a personas morales)",
+    "en": "Real-estate rent (to companies)",
+    "pt": "Aluguel de imóveis (a pessoas jurídicas)"
+  },
+  "accounts_payable.foreign_service_detail.real_estate_rent_individuals": {
+    "es": "Arrendamiento de inmuebles (a personas físicas)",
+    "en": "Real-estate rent (to individuals)",
+    "pt": "Aluguel de imóveis (a pessoas físicas)"
+  },
+  "accounts_payable.foreign_service_detail.repairs": {
+    "es": "Reparación de activos fijos",
+    "en": "Repair of fixed assets",
+    "pt": "Reparação de ativos fixos"
+  },
+  "accounts_payable.foreign_service_detail.salaries": {
+    "es": "Sueldos y salarios",
+    "en": "Salaries and wages",
+    "pt": "Salários e ordenados"
+  },
+  "accounts_payable.foreign_service_detail.trademarks": {
+    "es": "Cesión o uso de marcas",
+    "en": "Assignment or use of trademarks",
+    "pt": "Cessão ou uso de marcas"
+  },
   "accounts_payable.form.add_line": {
     "es": "Agregar línea",
     "en": "Add line",
@@ -1123,20 +1268,35 @@
     "en": "The invoice to void, \"{{id}}\", was not found.",
     "pt": "A fatura a cancelar, \"{{id}}\", não foi encontrada."
   },
-  "accounts_payable.isr_retention_type.other": {
-    "es": "Otros",
-    "en": "Other",
-    "pt": "Outros"
+  "accounts_payable.isr_retention_type.beef_cattle": {
+    "es": "Retenciones subsector de ganadería de carne bovina",
+    "en": "Beef cattle subsector withholdings",
+    "pt": "Retenções do subsetor de pecuária de corte bovina"
+  },
+  "accounts_payable.isr_retention_type.interest_resident_companies": {
+    "es": "Intereses pagados a personas jurídicas residentes",
+    "en": "Interest paid to resident legal entities",
+    "pt": "Juros pagos a pessoas jurídicas residentes"
+  },
+  "accounts_payable.isr_retention_type.interest_resident_individuals": {
+    "es": "Intereses pagados a personas físicas residentes",
+    "en": "Interest paid to resident individuals",
+    "pt": "Juros pagos a pessoas físicas residentes"
   },
   "accounts_payable.isr_retention_type.other_income": {
     "es": "Otras rentas",
     "en": "Other income",
     "pt": "Outras rendas"
   },
+  "accounts_payable.isr_retention_type.phone_games": {
+    "es": "Juegos telefónicos",
+    "en": "Telephone games",
+    "pt": "Jogos telefônicos"
+  },
   "accounts_payable.isr_retention_type.presumed_income": {
-    "es": "Rentas presuntas",
-    "en": "Presumed income",
-    "pt": "Rendas presumidas"
+    "es": "Otras rentas (rentas presuntas)",
+    "en": "Other income (presumed income)",
+    "pt": "Outras rendas (rendas presumidas)"
   },
   "accounts_payable.isr_retention_type.rentals": {
     "es": "Alquileres",
@@ -1148,10 +1308,10 @@
     "en": "Service fees",
     "pt": "Honorários por serviços"
   },
-  "accounts_payable.isr_retention_type.undeclared_movable_property": {
-    "es": "Bienes muebles no declarados",
-    "en": "Undeclared movable property",
-    "pt": "Bens móveis não declarados"
+  "accounts_payable.isr_retention_type.state_suppliers": {
+    "es": "Retención por proveedores del Estado",
+    "en": "Withholding on State suppliers",
+    "pt": "Retenção de fornecedores do Estado"
   },
   "accounts_payable.line_product_not_inventory_item_requires": {
     "es": "La línea \"{{product}}\" no es de inventario y requiere una cuenta de gasto.",
@@ -1642,9 +1802,9 @@
     "pt": "Aquisições de ativos"
   },
   "accounts_payable.purchase_category.cost_of_sales": {
-    "es": "Costo de ventas",
-    "en": "Cost of sales",
-    "pt": "Custo das vendas"
+    "es": "Compras y gastos que formarán parte del costo de venta",
+    "en": "Purchases and expenses forming part of the cost of sales",
+    "pt": "Compras e despesas que farão parte do custo das vendas"
   },
   "accounts_payable.purchase_category.extraordinary_expenses": {
     "es": "Gastos extraordinarios",
@@ -1656,15 +1816,10 @@
     "en": "Financial expenses",
     "pt": "Despesas financeiras"
   },
-  "accounts_payable.purchase_category.fixed_asset_leasing": {
-    "es": "Arrendamiento de activos fijos",
-    "en": "Fixed asset leasing",
-    "pt": "Locação de ativos fixos"
-  },
-  "accounts_payable.purchase_category.improvement_expenses": {
-    "es": "Gastos de mejoras",
-    "en": "Improvement expenses",
-    "pt": "Despesas de melhorias"
+  "accounts_payable.purchase_category.fixed_asset_expenses": {
+    "es": "Gastos de activos fijos",
+    "en": "Fixed asset expenses",
+    "pt": "Despesas com ativos fixos"
   },
   "accounts_payable.purchase_category.insurance_expenses": {
     "es": "Gastos de seguros",
@@ -1676,20 +1831,20 @@
     "en": "Leases",
     "pt": "Arrendamentos"
   },
-  "accounts_payable.purchase_category.merchandise_purchases": {
-    "es": "Compras de mercancías",
-    "en": "Merchandise purchases",
-    "pt": "Compras de mercadorias"
+  "accounts_payable.purchase_category.other_admitted_deductions": {
+    "es": "Otras deducciones admitidas",
+    "en": "Other admitted deductions",
+    "pt": "Outras deduções admitidas"
   },
   "accounts_payable.purchase_category.personnel_expenses": {
     "es": "Gastos de personal",
     "en": "Personnel expenses",
     "pt": "Despesas com pessoal"
   },
-  "accounts_payable.purchase_category.related_services": {
-    "es": "Servicios relacionados",
-    "en": "Related services",
-    "pt": "Serviços relacionados"
+  "accounts_payable.purchase_category.representation_expenses": {
+    "es": "Gastos de representación",
+    "en": "Representation expenses",
+    "pt": "Despesas de representação"
   },
   "accounts_payable.purchase_category.work_goods_services": {
     "es": "Bienes y servicios para el trabajo",
@@ -1725,6 +1880,96 @@
     "es": "Diario de Compras (COMPRAS) no encontrado.",
     "en": "The Purchases journal (COMPRAS) was not found.",
     "pt": "O diário de Compras (COMPRAS) não foi encontrado."
+  },
+  "accounts_payable.received.bill": {
+    "es": "Factura",
+    "en": "Bill",
+    "pt": "Fatura"
+  },
+  "accounts_payable.received.document": {
+    "es": "Documento",
+    "en": "Document",
+    "pt": "Documento"
+  },
+  "accounts_payable.received.empty_help": {
+    "es": "Cuando un proveedor te envíe un documento electrónico y tu receptor lo acepte, aparecerá aquí.",
+    "en": "When a supplier sends you an electronic document and your receptor accepts it, it appears here.",
+    "pt": "Quando um fornecedor enviar um documento eletrônico e seu receptor o aceitar, ele aparecerá aqui."
+  },
+  "accounts_payable.received.empty_title": {
+    "es": "No hay documentos por registrar",
+    "en": "No documents to enter",
+    "pt": "Não há documentos a registrar"
+  },
+  "accounts_payable.received.enter_bill": {
+    "es": "Registrar factura",
+    "en": "Enter bill",
+    "pt": "Registrar fatura"
+  },
+  "accounts_payable.received.issue_date": {
+    "es": "Emitido",
+    "en": "Issued",
+    "pt": "Emitido"
+  },
+  "accounts_payable.received.load_failed": {
+    "es": "No se pudieron cargar los documentos recibidos.",
+    "en": "The received documents could not be loaded.",
+    "pt": "Não foi possível carregar os documentos recebidos."
+  },
+  "accounts_payable.received.only_pending": {
+    "es": "Solo los pendientes de registrar",
+    "en": "Only those still to enter",
+    "pt": "Só os pendentes de registro"
+  },
+  "accounts_payable.received.pending": {
+    "es": "Por registrar",
+    "en": "To enter",
+    "pt": "A registrar"
+  },
+  "accounts_payable.received.received_at": {
+    "es": "Recibido",
+    "en": "Received",
+    "pt": "Recebido"
+  },
+  "accounts_payable.received.subtitle": {
+    "es": "Lo que tus proveedores te enviaron y tu receptor aceptó. Registra cada compra desde el documento firmado, sin digitarla.",
+    "en": "What your suppliers sent you and your receptor accepted. Enter each purchase from the signed document, without typing it.",
+    "pt": "O que seus fornecedores enviaram e seu receptor aceitou. Registre cada compra a partir do documento assinado, sem digitá-la."
+  },
+  "accounts_payable.received.supplier": {
+    "es": "Proveedor",
+    "en": "Supplier",
+    "pt": "Fornecedor"
+  },
+  "accounts_payable.received.title": {
+    "es": "Documentos electrónicos recibidos",
+    "en": "Received electronic documents",
+    "pt": "Documentos eletrônicos recebidos"
+  },
+  "accounts_payable.received.total": {
+    "es": "Total",
+    "en": "Total",
+    "pt": "Total"
+  },
+  "accounts_payable.received.view_bill": {
+    "es": "Ver factura",
+    "en": "View bill",
+    "pt": "Ver fatura"
+  },
+  "accounts_payable.received_document_not_a_purchase": {
+    "es": "Solo un comprobante de un proveedor que tu receptor aceptó se registra como compra; una aprobación comercial o un comprobante no recibido, no.",
+    "en": "Only a supplier's document your receptor accepted is entered as a purchase; a commercial approval or a document not received is not.",
+    "pt": "Só um documento de um fornecedor que o seu receptor aceitou é registrado como compra; uma aprovação comercial ou um documento não recebido, não."
+  },
+  "accounts_payable.received_document_not_found": {
+    "es": "No se encontró el comprobante electrónico recibido.",
+    "en": "The received electronic document was not found.",
+    "pt": "O documento eletrônico recebido não foi encontrado."
+  },
+  "accounts_payable.received_document_unreadable": {
+    "es": "El comprobante {{document}} no es de los que se anotan como compra, o no se pudo leer: regístralo a mano.",
+    "en": "Document {{document}} is not of a kind entered as a purchase, or could not be read: enter it by hand.",
+    "pt": "O documento {{document}} não é de um tipo registrado como compra, ou não pôde ser lido: registre-o manualmente."
   },
   "accounts_payable.settlement_settled_exceeds_balance_balance_bill": {
     "es": "El pago de {{settled}} excede el saldo de {{balance}} de la factura {{id}}.",

@@ -1,4 +1,9 @@
 {
+  "fiscal_returns.annual_help": {
+    "es": "Declaración anual: elige el mes en que cierra tu año fiscal; cubre los doce meses que terminan ahí.",
+    "en": "Annual return: choose the month your fiscal year closes; it covers the twelve months ending there.",
+    "pt": "Declaração anual: escolha o mês em que fecha seu ano fiscal; cobre os doze meses que terminam ali."
+  },
   "fiscal_returns.changed_alert": {
     "es": "{{count}} declaración(es) presentada(s) cambiaron después de presentarse. Revisa si corresponde una rectificativa.",
     "en": "{{count}} filed return(s) changed after filing. Check whether a rectifying return is due.",
@@ -63,6 +68,11 @@
     "es": "La presentación se deshizo.",
     "en": "The filing was undone.",
     "pt": "A entrega foi desfeita."
+  },
+  "fiscal_returns.closing_month": {
+    "es": "Cierre del año fiscal",
+    "en": "Fiscal year closing",
+    "pt": "Encerramento do ano fiscal"
   },
   "fiscal_returns.detail": {
     "es": "Detalle de la declaración",
@@ -253,6 +263,11 @@
     "es": "Declaraciones fiscales",
     "en": "Fiscal returns",
     "pt": "Declarações fiscais"
+  },
+  "fiscal_returns.untracked_help": {
+    "es": "Se prepara mes a mes, pero solo se presenta cuando hay algo que declarar, así que no aparece en el calendario.",
+    "en": "It is prepared month by month but only filed when there is something to declare, so it is not on the calendar.",
+    "pt": "É preparada mês a mês, mas só é apresentada quando há algo a declarar, por isso não aparece no calendário."
   },
   "fiscal_returns.year": {
     "es": "Año",

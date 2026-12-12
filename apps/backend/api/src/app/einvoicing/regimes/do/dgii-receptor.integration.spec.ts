@@ -1,0 +1,306 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { DataSource } from 'typeorm';
+import { createTestOrganization, describeWithDb, openTestDataSource } from '../../../common/database/testing/integration-db';
+import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
+import { SigningCertificate } from '../../entities/signing-certificate.entity';
+import {
+  ReceivedFiscalDocument,
+  ReceivedFiscalDocumentKind,
+  ReceivedFiscalDocumentStatus,
+} from '../../entities/received-fiscal-document.entity';
+import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
+import { DgiiReceptorService } from './dgii-receptor.service';
+import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
+import { EcfSignerService } from './ecf-signer.service';
+import { EcfBuildContext, EcfXmlBuilderService } from './ecf-xml-builder.service';
+import { FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
+import { DgiiReceptorAuthService } from './dgii-receptor-auth.service';
+
+/**
+ * The company as an electronic receptor (audit 2026-12-10, C-04), against a real PostgreSQL, the
+ * DGII's own XSD and real signatures made with the PKCS#12 fixtures a developer uploads.
+ *
+ * A supplier (RNC 131190317) sends the tenant (RNC 101010632) an e-CF; the tenant must answer
+ * with a signed ARECF whose Estado and motive say what happened, and keep what it received.
+ */
+describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => {
+  jest.setTimeout(120_000);
+
+  const FIXTURES = join(__dirname, '../../../../../../../../tools/fixtures/signing-certificates');
+  const PASSWORD = 'virtex-pruebas';
+  const RECEPTOR = '101010632';
+  const SUPPLIER = '131190317';
+
+  const vault = new CertificateVaultService({
+    get: (key: string) => (key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-prueba-para-certificados' : undefined),
+  } as never);
+  const signer = new EcfSignerService();
+  const schema = new DgiiSchemaValidatorService();
+  const builder = new EcfXmlBuilderService();
+  const pfx = (rnc: string) => readFileSync(join(FIXTURES, `test-ecf-do-${rnc}.p12`));
+  const supplierKey: LoadedCertificate = vault.parsePkcs12(pfx(SUPPLIER), PASSWORD);
+
+  const config = {
+    get: (key: string) => ({ API_PUBLIC_URL: 'https://erp.example.do/', API_PREFIX: 'api/v1' } as Record<string, string>)[key],
+    getOrThrow: (key: string) => {
+      if (key !== 'JWT_SECRET') throw new Error(key);
+      return 'secreto-de-prueba-para-tokens-de-receptor-0123456789';
+    },
+  };
+  const claimed = new Set<string>();
+  const cache = { claimOnce: async (key: string) => (claimed.has(key) ? false : (claimed.add(key), true)) };
+  const authentication = new DgiiReceptorAuthService(config as never, signer, cache as never);
+
+  let dataSource: DataSource;
+  let service: DgiiReceptorService;
+  let organizationId: string;
+  let sequence = 0;
+
+  beforeAll(async () => {
+    dataSource = await openTestDataSource();
+    service = new DgiiReceptorService(
+      dataSource.getRepository(ReceivedFiscalDocument),
+      dataSource.getRepository(SigningCertificate),
+      dataSource.getRepository('Invoice') as never,
+      dataSource.getRepository(FiscalRegimeSettings),
+      authentication,
+      vault,
+      signer,
+      new DgiiEventXmlBuilder(),
+      schema,
+      dataSource,
+      config as never,
+    );
+  });
+
+  afterAll(async () => {
+    await dataSource?.destroy();
+  });
+
+  beforeEach(async () => {
+    organizationId = await createTestOrganization(dataSource, 'QA-RECEPTOR');
+    await dataSource.query(`UPDATE "organizations" SET "country" = 'DO', "tax_id" = $2, "timezone" = 'America/Santo_Domingo' WHERE "id" = $1`, [
+      organizationId,
+      RECEPTOR,
+    ]);
+    await dataSource.getRepository(SigningCertificate).save({
+      organizationId,
+      regime: 'DGII',
+      alias: 'Receptor de prueba',
+      encryptedPfx: vault.encrypt(pfx(RECEPTOR)),
+      encryptedPassword: vault.encrypt(PASSWORD),
+      isActive: true,
+      notAfter: new Date(Date.now() + 86_400_000),
+    } as Partial<SigningCertificate>);
+  });
+
+  afterEach(async () => {
+    await dataSource.query(`DELETE FROM "organizations" WHERE "id" = $1`, [organizationId]);
+  });
+
+  /** An E31 the supplier issued to `buyer`, signed with the supplier's certificate. */
+  const supplierEcf = (buyer = RECEPTOR, overrides: Partial<EcfBuildContext> = {}): string => {
+    const eNCF = `E31${String(++sequence + (Date.now() % 1_000_000) * 100).padStart(10, '0')}`;
+    const xml = builder.build({
+      tipoECF: '31',
+      eNCF,
+      fechaVencimientoSecuencia: '31-12-2027',
+      tipoIngresos: '01',
+      tipoPago: '1',
+      formasPago: [{ forma: '01', monto: 1180 }],
+      fechaEmision: '09-11-2026',
+      fechaHoraFirma: '09-11-2026 10:15:00',
+      emisor: { rnc: SUPPLIER, razonSocial: 'Proveedor de Prueba SRL', direccion: 'Av. Churchill 1', provincia: '320000', municipio: '320100' },
+      comprador: { rnc: buyer, razonSocial: 'Receptor de Prueba SRL' },
+      items: [{ nombre: 'Mercancía', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1000, itbisTasa: 0.18 }],
+      ...overrides,
+    });
+    return signer.sign(xml, supplierKey, 'ECF');
+  };
+
+  const tag = (xml: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1];
+  const rows = () => dataSource.getRepository(ReceivedFiscalDocument).find({ where: { organizationId }, order: { receivedAt: 'ASC' } });
+
+  it('acknowledges a valid e-CF with Estado 0, signed and conforming to ARECF v1.0.xsd, and keeps it', async () => {
+    const ecf = supplierEcf();
+    const ack = await service.receiveEcf(RECEPTOR, ecf);
+
+    expect(await schema.validate(ack, 'ARECF v1.0.xsd')).toEqual([]);
+    expect(signer.verify(ack)).toBe(true);
+    expect(tag(ack, 'Estado')).toBe('0');
+    expect(ack).not.toContain('CodigoMotivoNoRecibido');
+    expect(tag(ack, 'RNCEmisor')).toBe(SUPPLIER);
+    expect(tag(ack, 'RNCComprador')).toBe(RECEPTOR);
+    expect(tag(ack, 'eNCF')).toBe(tag(ecf, 'eNCF'));
+
+    const [row] = await rows();
+    expect(row).toMatchObject({
+      kind: ReceivedFiscalDocumentKind.FISCAL_DOCUMENT,
+      status: ReceivedFiscalDocumentStatus.RECEIVED,
+      issuerTaxId: SUPPLIER,
+      documentNumber: tag(ecf, 'eNCF'),
+      documentType: '31',
+      issueDate: '2026-11-09',
+      total: '1180.00',
+      payload: ecf,
+      acknowledgement: ack,
+    });
+  });
+
+  it('answers a second copy «envío duplicado» (motive 3) and keeps the first as received', async () => {
+    const ecf = supplierEcf();
+    await service.receiveEcf(RECEPTOR, ecf);
+    const again = await service.receiveEcf(RECEPTOR, ecf);
+
+    expect([tag(again, 'Estado'), tag(again, 'CodigoMotivoNoRecibido')]).toEqual(['1', '3']);
+    expect((await rows()).map((r) => [r.status, r.reasonCode])).toEqual([
+      [ReceivedFiscalDocumentStatus.RECEIVED, null],
+      [ReceivedFiscalDocumentStatus.NOT_RECEIVED, 3],
+    ]);
+  });
+
+  it('refuses a document altered after it was signed (motive 2)', async () => {
+    const forged = supplierEcf().replace('<MontoTotal>1180.00</MontoTotal>', '<MontoTotal>118.00</MontoTotal>');
+    const ack = await service.receiveEcf(RECEPTOR, forged);
+    expect([tag(ack, 'Estado'), tag(ack, 'CodigoMotivoNoRecibido')]).toEqual(['1', '2']);
+  });
+
+  it('refuses an e-CF addressed to another buyer (motive 4)', async () => {
+    const ack = await service.receiveEcf(RECEPTOR, supplierEcf('130456781'));
+    expect([tag(ack, 'Estado'), tag(ack, 'CodigoMotivoNoRecibido')]).toEqual(['1', '4']);
+  });
+
+  it('refuses an e-CF its own schema rejects, even well signed (motive 1)', async () => {
+    const unsigned = builder
+      .build({
+        tipoECF: '31', eNCF: 'E310000099999', fechaVencimientoSecuencia: '31-12-2027', tipoIngresos: '01', tipoPago: '1',
+        fechaEmision: '09-11-2026', emisor: { rnc: SUPPLIER, razonSocial: 'P', direccion: 'D' }, comprador: { rnc: RECEPTOR, razonSocial: 'R' },
+        items: [{ nombre: 'X', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1, itbisTasa: 0.18 }],
+      })
+      .replace('<TipoIngresos>01</TipoIngresos>', '<TipoIngresos>99</TipoIngresos>');
+    const ack = await service.receiveEcf(RECEPTOR, signer.sign(unsigned, supplierKey, 'ECF'));
+    expect([tag(ack, 'Estado'), tag(ack, 'CodigoMotivoNoRecibido')]).toEqual(['1', '1']);
+  });
+
+  it('is not found for an RNC with no active receptor', async () => {
+    await expect(service.receiveEcf('130000001', supplierEcf())).rejects.toMatchObject({ messageKey: 'einvoicing.do.receptor_not_found' });
+  });
+
+  describe('Aprobación comercial', () => {
+    const approval = (rncEmisor: string, eNCF = 'E310000000077') => {
+      const xml = new DgiiEventXmlBuilder().buildCommercialApproval({
+        rncEmisor,
+        rncComprador: SUPPLIER,
+        eNCF,
+        fechaEmision: '09-11-2026',
+        montoTotal: 1180,
+        estado: '2',
+        detalleMotivoRechazo: 'Mercancía no recibida',
+        fechaHoraAprobacion: '10-11-2026 09:00:00',
+      });
+      return signer.sign(xml, supplierKey, 'ACECF');
+    };
+
+    it('refuses a verdict on another issuer’s document', async () => {
+      await expect(service.receiveCommercialApproval(RECEPTOR, approval('130456781'))).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.commercial_approval_not_for_this_issuer',
+      });
+    });
+
+    it('refuses a verdict on a document this company never issued', async () => {
+      await expect(service.receiveCommercialApproval(RECEPTOR, approval(RECEPTOR))).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.commercial_approval_unknown_document',
+      });
+    });
+
+    it('refuses a verdict whose signature does not hold', async () => {
+      const forged = approval(RECEPTOR).replace('<Estado>2</Estado>', '<Estado>1</Estado>');
+      await expect(service.receiveCommercialApproval(RECEPTOR, forged)).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.received_document_signature_invalid',
+      });
+    });
+  });
+
+  describe('Autenticación (optional service)', () => {
+    const declare = (on: boolean) =>
+      dataSource.query(
+        `INSERT INTO "fiscal_regime_settings" ("organization_id", "country_code", "inbound_authentication") VALUES ($1, 'DO', $2)
+           ON CONFLICT ("organization_id", "country_code") DO UPDATE SET "inbound_authentication" = EXCLUDED."inbound_authentication"`,
+        [organizationId, on],
+      );
+    const signedSeed = async (rnc = RECEPTOR) => signer.sign(await service.authenticationSeed(rnc), supplierKey, 'SemillaModel');
+
+    it('hands out a SemillaModel with a valor and a fecha', async () => {
+      const seed = await service.authenticationSeed(RECEPTOR);
+      expect(seed).toMatch(/^<\?xml[^>]*\?><SemillaModel [^>]*><valor>[A-Za-z0-9+/=]{96}<\/valor><fecha>[^<]+<\/fecha><\/SemillaModel>$/);
+      expect(await service.authenticationSeed(RECEPTOR)).not.toBe(seed);
+    });
+
+    it('exchanges a signed seed for a one-hour token, once', async () => {
+      const seed = await signedSeed();
+      const token = await service.authenticate(RECEPTOR, seed);
+      expect(token.token.split('.')).toHaveLength(3);
+      expect(token.expedido).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+      expect(Date.parse(token.expira) - Date.parse(token.expedido)).toBe(3_600_000);
+      await expect(service.authenticate(RECEPTOR, seed)).rejects.toMatchObject({ messageKey: 'einvoicing.do.receptor_auth_seed_used' });
+    });
+
+    it('refuses a seed altered after signing and one issued for another receptor', async () => {
+      const seed = await signedSeed();
+      const forged = seed.replace(/<valor>(.)/, (_m, c: string) => `<valor>${c === 'A' ? 'B' : 'A'}`);
+      await expect(service.authenticate(RECEPTOR, forged)).rejects.toMatchObject({ messageKey: 'einvoicing.do.receptor_auth_seed_unknown' });
+
+      const foreign = signer.sign(authentication.seed('130456781'), supplierKey, 'SemillaModel');
+      await expect(service.authenticate(RECEPTOR, foreign)).rejects.toMatchObject({ messageKey: 'einvoicing.do.receptor_auth_seed_unknown' });
+    });
+
+    it('refuses an unsigned seed', async () => {
+      await expect(service.authenticate(RECEPTOR, await service.authenticationSeed(RECEPTOR))).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.receptor_auth_signature_invalid',
+      });
+    });
+
+    it('asks nothing of a company that did not declare authentication', async () => {
+      await declare(false);
+      const ack = await service.receiveEcf(RECEPTOR, supplierEcf());
+      expect(tag(ack, 'Estado')).toBe('0');
+    });
+
+    it('requires a valid token for this receptor once declared', async () => {
+      await declare(true);
+      await expect(service.receiveEcf(RECEPTOR, supplierEcf())).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.receptor_token_required',
+      });
+      await expect(service.receiveEcf(RECEPTOR, supplierEcf(), 'Bearer a.b.c')).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.receptor_token_invalid',
+      });
+
+      // A token another receptor handed out opens nothing here.
+      const elsewhere = await authentication.exchange('130456781', signer.sign(authentication.seed('130456781'), supplierKey, 'SemillaModel'));
+      await expect(service.receiveEcf(RECEPTOR, supplierEcf(), `Bearer ${elsewhere.token}`)).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.receptor_token_invalid',
+      });
+
+      const { token } = await service.authenticate(RECEPTOR, await signedSeed());
+      const ack = await service.receiveEcf(RECEPTOR, supplierEcf(), `Bearer ${token}`);
+      expect(tag(ack, 'Estado')).toBe('0');
+      await expect(service.receiveCommercialApproval(RECEPTOR, 'x', undefined)).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.receptor_token_required',
+      });
+    });
+
+    it('tells the settings screen the addresses to register', async () => {
+      await declare(true);
+      const services = await service.services(organizationId);
+      expect(services).toEqual({
+        ready: true,
+        inboundAuthentication: true,
+        baseUrl: `https://erp.example.do/api/v1/einvoicing/do/receptor/${RECEPTOR}`,
+        authenticationUrl: `https://erp.example.do/api/v1/einvoicing/do/receptor/${RECEPTOR}/fe/autenticacion`,
+        receptionUrl: `https://erp.example.do/api/v1/einvoicing/do/receptor/${RECEPTOR}/fe/recepcion/api/ecf`,
+        commercialApprovalUrl: `https://erp.example.do/api/v1/einvoicing/do/receptor/${RECEPTOR}/fe/aprobacioncomercial/api/ecf`,
+      });
+    });
+  });
+});

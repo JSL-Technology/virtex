@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SignedXml } from 'xml-crypto';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { InternalServerError } from '../../../i18n/localized.exception';
+import { elementTexts } from './xml-scan';
 
 /**
  * Applies the enveloped XMLDSig signature the DGII mandates for e-CF and for the authentication
@@ -51,6 +52,32 @@ export class EcfSignerService {
     }
 
     return sig.getSignedXml();
+  }
+
+  /**
+   * Whether a document signed by someone else carries a valid enveloped signature over all of it.
+   *
+   * What a receptor must check before acknowledging an e-CF (ARECF motive 2, «error de firma
+   * digital»). The key is the certificate the signature itself carries; whether that certificate
+   * belongs to the issuer is the DGII's to say, and it does when the document reaches it. Exactly
+   * one reference, to the whole document (`URI=""`), is required: a signature over a fragment
+   * would let the rest of the document say anything.
+   */
+  verify(signedXml: string): boolean {
+    const signature = /<(?:[\w-]+:)?Signature\b[\s\S]*<\/(?:[\w-]+:)?Signature>/.exec(signedXml)?.[0];
+    const certificate = elementTexts(signedXml, 'X509Certificate')[0];
+    if (!signature || !certificate) return false;
+    const body = certificate.replace(/\s+/g, '');
+    const pem = `-----BEGIN CERTIFICATE-----\n${(body.match(/.{1,64}/g) ?? []).join('\n')}\n-----END CERTIFICATE-----\n`;
+    try {
+      const verifier = new SignedXml({ publicCert: pem });
+      verifier.loadSignature(signature);
+      if (!verifier.checkSignature(signedXml)) return false;
+      const references = verifier.getReferences();
+      return references.length === 1 && (references[0].uri ?? '') === '';
+    } catch {
+      return false;
+    }
   }
 
   /**

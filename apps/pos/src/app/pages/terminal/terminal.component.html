@@ -59,6 +59,22 @@
         />
         {{ (connectivity.online() ? 'pos.online' : 'pos.offline') | translate }}
       </span>
+      @if (till.offlinePending()) {
+        <button
+          type="button"
+          class="chip chip--offline"
+          role="status"
+          [attr.title]="(till.offlineRefused() ? 'pos.offline_sale.sync_refused_count' : 'pos.offline_sale.pending') | translate: { count: till.offlineRefused() || till.offlinePending() }"
+          (click)="till.syncOffline()"
+        >
+          {{ 'pos.offline_sale.pending' | translate: { count: till.offlinePending() } }}
+        </button>
+      }
+      @if (!connectivity.online() && till.shiftReady()) {
+        <span class="chip" role="status">
+          {{ 'pos.offline_sale.numbers_left' | translate: { count: till.offlineNumbersLeft() } }}
+        </span>
+      }
     </div>
 
     <nav class="actions" [attr.aria-label]="'pos.actions' | translate">

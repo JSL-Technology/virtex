@@ -2964,15 +2964,25 @@
     "en": "Category 2 — Cars and light trucks, office furniture and equipment, computers and data-processing equipment (25 %)",
     "pt": "Categoria 2 — Automóveis e caminhões leves, mobiliário e equipamento de escritório, computadores e equipamento de processamento de dados (25 %)"
   },
+  "fixed_assets.tax_categories.do_2_accelerated": {
+    "es": "Categoría 2, depreciación acelerada — maquinaria y equipo industrial nuevo, capítulos 84 y 85 del arancel, vida útil de 5 años o más, que no sean piezas (50 %, Ley 30-26)",
+    "en": "Category 2, accelerated depreciation — new industrial machinery and equipment, tariff chapters 84 and 85, useful life of 5 years or more, not parts (50 %, Law 30-26)",
+    "pt": "Categoria 2, depreciação acelerada — máquinas e equipamentos industriais novos, capítulos 84 e 85 da tarifa, vida útil de 5 anos ou mais, que não sejam peças (50 %, Lei 30-26)"
+  },
   "fixed_assets.tax_categories.do_3": {
     "es": "Categoría 3 — Cualquier otra propiedad depreciable (15 %)",
     "en": "Category 3 — Any other depreciable property (15 %)",
     "pt": "Categoria 3 — Qualquer outro bem depreciável (15 %)"
   },
+  "fixed_assets.tax_categories.do_3_accelerated": {
+    "es": "Categoría 3, depreciación acelerada — maquinaria y equipo industrial nuevo, capítulos 84 y 85 del arancel, vida útil de 5 años o más, que no sean piezas (30 %, Ley 30-26)",
+    "en": "Category 3, accelerated depreciation — new industrial machinery and equipment, tariff chapters 84 and 85, useful life of 5 years or more, not parts (30 %, Law 30-26)",
+    "pt": "Categoria 3, depreciação acelerada — máquinas e equipamentos industriais novos, capítulos 84 e 85 da tarifa, vida útil de 5 anos ou mais, que não sejam peças (30 %, Lei 30-26)"
+  },
   "fixed_assets.tax_categories.do_caveat": {
-    "es": "La DGII deprecia las categorías 2 y 3 en cuentas agrupadas, sobre el saldo de la cuenta al cierre del ejercicio (Ley 11-92, art. 287). Este libro calcula activo por activo a la misma tasa: coincide salvo en las bajas, donde la ley resta lo cobrado del saldo de la cuenta en lugar de reconocer una ganancia o una pérdida. Verificar con un contador local.",
-    "en": "The DGII depreciates categories 2 and 3 in pooled accounts, on the account's balance at the close of the year (Law 11-92, art. 287). This book works asset by asset at the same rate: it agrees except on disposals, where the law takes the proceeds off the account's balance instead of recognising a gain or a loss. Check with a local accountant.",
-    "pt": "A DGII deprecia as categorias 2 e 3 em contas agrupadas, sobre o saldo da conta no fechamento do exercício (Lei 11-92, art. 287). Este livro calcula ativo por ativo à mesma taxa: coincide exceto nas baixas, em que a lei desconta o valor recebido do saldo da conta em vez de reconhecer ganho ou perda. Verificar com um contador local."
+    "es": "La DGII deprecia las categorías 2 y 3 en cuentas agrupadas, sobre el saldo de la cuenta al cierre del ejercicio (Ley 11-92, art. 287). Este libro calcula activo por activo a la misma tasa: coincide salvo en las bajas, donde la ley resta lo cobrado del saldo de la cuenta en lugar de reconocer una ganancia o una pérdida. La depreciación acelerada (doble tasa, Ley 30-26) solo aplica a los bienes que la DGII incluya en su norma general. Verificar con un contador local.",
+    "en": "The DGII depreciates categories 2 and 3 in pooled accounts, on the account's balance at the close of the year (Law 11-92, art. 287). This book works asset by asset at the same rate: it agrees except on disposals, where the law takes the proceeds off the account's balance instead of recognising a gain or a loss. Accelerated depreciation (double rate, Law 30-26) applies only to the goods the DGII lists in its general rule. Check with a local accountant.",
+    "pt": "A DGII deprecia as categorias 2 e 3 em contas agrupadas, sobre o saldo da conta no fechamento do exercício (Lei 11-92, art. 287). Este livro calcula ativo por ativo à mesma taxa: coincide exceto nas baixas, em que a lei desconta o valor recebido do saldo da conta em vez de reconhecer ganho ou perda. A depreciação acelerada (taxa em dobro, Lei 30-26) só se aplica aos bens que a DGII incluir em sua norma geral. Verificar com um contador local."
   },
   "fixed_assets.tax_categories.mx_34_i": {
     "es": "Construcciones (5 %)",

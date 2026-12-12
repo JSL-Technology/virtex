@@ -6,6 +6,10 @@
  * * Amounts carry two decimals with a dot separator and no thousands separator.
  * * An amount of zero is written as `0.00`; an inapplicable text field is left empty.
  * * The first line is the header the DGII expects for the format.
+ * * Lines end in CRLF and the last one has no line break: the DGII's own tools (606, 607, 608,
+ *   609) write the file with VBA `Print #`, which ends a line in CRLF, and print the last record
+ *   with `Print #1, strDetalle;`, which ends it without one. The file is the same bytes the DGII's
+ *   tool would produce. The 623 is positional and ends every line, see `state-withholdings-623.ts`.
  */
 import type { ReturnPeriod } from '../../contracts';
 
@@ -47,9 +51,12 @@ export function header(format: string, taxId: string, period: ReturnPeriod, reco
   return [format, digitsOnly(taxId), dgiiPeriod(period), String(records)].join('|');
 }
 
+/** How the DGII's tools end a line. */
+export const LINE_BREAK = '\r\n';
+
 /** The file: the header, then one line per record. */
 export function fileOf(format: string, taxId: string, period: ReturnPeriod, rows: readonly string[]): { file: string; records: number } {
-  return { file: [header(format, taxId, period, rows.length), ...rows].join('\n'), records: rows.length };
+  return { file: [header(format, taxId, period, rows.length), ...rows].join(LINE_BREAK), records: rows.length };
 }
 
 /** `DGII_607_202606.txt`: what the file is called when a person downloads it. */

@@ -429,6 +429,47 @@ describe('VendorBillFormPage', () => {
   });
 
   /**
+   * A supplier's e-CF the receptor accepted: the server reads the signed document, and the form is
+   * filled from it as from an uploaded one — the excise it states included — with the XML kept.
+   */
+  it('fills the form from a received electronic document and keeps its XML', () => {
+    flushPickers();
+    (component as any).prefillFromReceived('r-1');
+    const request = httpMock.expectOne(`${API}/accounts-payable/received-documents/r-1/suggestion`);
+    expect(request.request.method).toBe('POST');
+    request.flush({
+      attachment: { id: 'att-x', fileName: 'E310000000124.xml', mimeType: 'application/xml' },
+      market: { countryCode: 'DO', generic: false, documentKind: 'NCF' },
+      documentKind: 'invoice',
+      supplier: { match: { id: 's1', name: 'Suplidora del Caribe', taxId: '130862346' }, name: 'Suplidora', taxId: '130862346', taxIdValid: true, registry: null },
+      bill: {
+        supplierFiscalNumber: 'E310000000124',
+        modifiedSupplierFiscalNumber: null,
+        date: '2026-09-05',
+        dueDate: null,
+        currencyCode: 'DOP',
+        paymentMethodCode: null,
+        fiscalAttributes: {},
+        taxAmount: 180,
+        serviceCharge: null,
+        exciseAmount: 100,
+        otherTaxes: null,
+        subtotal: 1000,
+        total: 1280,
+      },
+      lines: [{ description: 'Bebida', quantity: 1, unitPrice: 1000, total: 1000, productId: null, expenseAccountId: 'a1', matchedBy: 'history' }],
+      checks: { supplierDocument: { status: 'ok', error: null, type: 'E31', warnings: [] }, arithmetic: [], duplicateBillId: null, sameFileBillId: null },
+      confidence: { supplier: 1, document: 1, dates: 1, amounts: 1, lines: 1 },
+    });
+
+    expect(component.form.get('vendorId')?.value).toBe('s1');
+    expect(component.form.get('supplierFiscalNumber')?.value).toBe('E310000000124');
+    expect(component.form.get('date')?.value).toBe('2026-09-05');
+    expect(component.form.get('exciseAmount')?.value).toBe(100);
+    expect(component.attachments().map((attachment) => attachment.id)).toEqual(['att-x']);
+  });
+
+  /**
    * AP-03: a bill the server takes for a probable duplicate (same supplier, date and total, nothing
    * to tell them apart) is asked about, not refused — and the confirmed retry is the same form,
    * under the same idempotency key, so a double click on «Registrar» still records one bill.

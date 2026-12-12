@@ -2029,6 +2029,11 @@
     "en": "digital certificate missing",
     "pt": "falta o certificado digital"
   },
+  "invoices.type_blocked.no_contingency": {
+    "es": "solo en contingencia declarada",
+    "en": "only in a declared contingency",
+    "pt": "somente em contingência declarada"
+  },
   "invoices.type_blocked.no_range": {
     "es": "sin rango vigente",
     "en": "no current range",

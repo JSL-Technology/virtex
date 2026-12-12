@@ -142,4 +142,12 @@ export class FiscalRegimeSettings {
 
   @Column({ name: 'credential_updated_at', type: 'timestamptz', nullable: true })
   credentialUpdatedAt?: Date | null;
+
+  /**
+   * Whether the company's electronic receptor declared authentication: its counterparties must then
+   * obtain a token from its authentication service before posting documents to it. Off unless the
+   * company declared it to its authority — a token nobody was told to ask for refuses every supplier.
+   */
+  @Column({ name: 'inbound_authentication', type: 'boolean', default: false })
+  inboundAuthentication!: boolean;
 }

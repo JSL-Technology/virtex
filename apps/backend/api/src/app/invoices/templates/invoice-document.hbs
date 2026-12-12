@@ -29,6 +29,7 @@
   }
   .fiscal-box .doc-title { font-size: 12px; font-weight: 700; letter-spacing: .04em; }
   .fiscal-box .ncf { font-size: 15px; font-weight: 700; font-family: 'Courier New', monospace; margin: 4px 0; }
+  .contingency-legend { margin: 10px 0 0; padding: 6px 10px; border: 1.5px solid #000; font-weight: 700; font-size: 11px; text-align: center; }
   .fiscal-box .meta { font-size: 9.5px; }
   .draft-banner {
     border: 1.5px dashed #a11; color: #a11; font-weight: 700;
@@ -99,6 +100,10 @@
       </div>
     {{/if}}
   </header>
+
+  {{#if fiscal.contingencyLegend}}
+  <p class="contingency-legend">{{fiscal.contingencyLegend}}</p>
+  {{/if}}
 
   <div class="parties">
     <div class="party">

@@ -9,6 +9,7 @@ import { FiscalDocumentRange } from '../../entities/fiscal-document-range.entity
 import { CertificateVaultService } from '../../services/certificate-vault.service';
 import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiReceptionResult, DgiiTransportService } from './dgii-transport.service';
+import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
 import { DgiiDocumentEventsService } from './dgii-document-events.service';
 import { EcfSignerService } from './ecf-signer.service';
@@ -60,6 +61,7 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
       { voidSequenceRange: voidAtDgii } as unknown as DgiiTransportService,
       ranges,
       dataSource,
+      new DgiiSchemaValidatorService(),
     );
   });
 

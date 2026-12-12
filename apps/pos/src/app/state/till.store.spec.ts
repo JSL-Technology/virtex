@@ -75,7 +75,10 @@ describe('TillStore', () => {
 
   afterEach(() => http.verify());
 
-  it('sends the same idempotency key when the same cart is charged again after a failure', () => {
+  /** Lets the offline path (IndexedDB or its fallback, all promises) run to its end. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('sends the same idempotency key when the same cart is charged again after a failure', async () => {
     till.add(coffee);
     till
       .charge({ ...startTender(118), cash: 200 })
@@ -90,6 +93,9 @@ describe('TillStore', () => {
       payments: [{ method: 'cash', amount: 200 }],
     });
     first.error(new ProgressEvent('error'), { status: 0 });
+    // Unreachable, the till tried to ring it offline, and with no comprobante reserved could not.
+    await settle();
+    expect(toast['error']).toHaveBeenCalledWith('pos.offline_sale.no_numbers');
 
     till.charge({ ...startTender(118), cash: 200 }).subscribe();
     const retry = http.expectOne(`${POS}/sales`);
@@ -110,17 +116,126 @@ describe('TillStore', () => {
     expect(till.shift()?.salesCount).toBe(1);
   });
 
-  it('a new cart gets a new key', () => {
+  it('a new cart gets a new key', async () => {
     till.add(coffee);
     till.charge(startTender(118)).subscribe({ error: () => void 0 });
     const first = http.expectOne(`${POS}/sales`);
     const key = first.request.headers.get('Idempotency-Key');
     first.error(new ProgressEvent('error'), { status: 0 });
+    await settle();
     till.increment('p1', 1);
     till.charge(startTender(236)).subscribe({ error: () => void 0 });
     const second = http.expectOne(`${POS}/sales`);
     expect(second.request.headers.get('Idempotency-Key')).not.toBe(key);
     second.error(new ProgressEvent('error'), { status: 0 });
+    await settle();
+  });
+
+  describe('offline (Instructivo de Contingencia de FE)', () => {
+    const holding = {
+      numbers: [
+        { fiscalNumber: 'B0200000051', documentType: 'B02', expiresOn: '2099-12-31' },
+        { fiscalNumber: 'B0200000052', documentType: 'B02', expiresOn: '2099-12-31' },
+      ],
+      contingencyRequired: true,
+    };
+    const stored = (key: string) => JSON.parse(localStorage.getItem(`virtex.pos.offline.${key}`) ?? 'null');
+
+    beforeEach(() => {
+      localStorage.setItem('virtex.pos.offline.holding.main', JSON.stringify(holding));
+    });
+
+    it('rings an unreachable sale on the next reserved comprobante, kept on the device before the ticket', async () => {
+      till.add(coffee);
+      let sale: unknown = null;
+      till.charge({ ...startTender(118), cash: 200 }).subscribe((value) => (sale = value));
+      const attempt = http.expectOne(`${POS}/sales`);
+      const key = attempt.request.headers.get('Idempotency-Key');
+      attempt.error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+
+      expect(sale).toMatchObject({ fiscalNumber: 'B0200000051', fiscalDocumentType: 'B02', total: 118, changeDue: 82, offline: true });
+      const queue = stored('queue.main');
+      expect(queue).toHaveLength(1);
+      expect(queue[0]).toMatchObject({ key, payload: { total: 118, offline: { fiscalNumber: 'B0200000051' } } });
+      expect(stored('holding.main').numbers.map((n: { fiscalNumber: string }) => n.fiscalNumber)).toEqual(['B0200000052']);
+      expect(till.lines()).toEqual([]);
+      expect(till.offlinePending()).toBe(1);
+      // The company issues e-CF: the cashier is told the contingency must be declared.
+      expect(toast['warning']).toHaveBeenCalledWith('pos.offline_sale.sold_contingency');
+      // The stock it took, on the till's own copy of the catalogue.
+      expect(till.shift()?.salesCount).toBe(1);
+      // The device still believes it is online, so the till tries to hand the sale over at once —
+      // with the key it was rung with; the server is still unreachable and the sale stays queued.
+      const delivery = http.expectOne(`${POS}/sales`);
+      expect(delivery.request.headers.get('Idempotency-Key')).toBe(key);
+      expect(delivery.request.body.offline.fiscalNumber).toBe('B0200000051');
+      delivery.error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect(till.offlinePending()).toBe(1);
+    });
+
+    it('never rings offline a taxpayer’s comprobante, and never a refusal', async () => {
+      till.context.set({ buyerTaxIdAccepted: true } as never);
+      till.add(coffee);
+      till.customer.set('Comprador SRL');
+      till.customerTaxId.set('131246753');
+      till.charge(startTender(118)).subscribe({ error: () => void 0 });
+      http.expectOne(`${POS}/sales`).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect(toast['error']).toHaveBeenCalledWith('pos.offline_buyer_tax_id');
+      expect(stored('queue.main')).toBeNull();
+
+      till.customerTaxId.set('');
+      till.charge(startTender(118)).subscribe({ error: () => void 0 });
+      http.expectOne(`${POS}/sales`).flush({ messageKey: 'pos.no_open_shift' }, { status: 400, statusText: 'Bad Request' });
+      http.match(`${POS}/shifts/active?terminalId=main`).forEach((request) => request.flush(null));
+      await settle();
+      expect(stored('queue.main')).toBeNull();
+    });
+
+    it('hands the queue to the server with the key it was rung with, and keeps what the server refuses', async () => {
+      const queued = (key: string, fiscalNumber: string) => ({
+        key,
+        payload: { terminalId: 'main', items: [], subtotal: 100, tax: 18, total: 118, payments: [], offline: { fiscalNumber, issuedAt: '2026-12-11T14:00:00.000Z' } },
+        sale: { id: `offline-${key}` },
+      });
+      localStorage.setItem('virtex.pos.offline.queue.main', JSON.stringify([queued('k1', 'B0200000049'), queued('k2', 'B0200000050')]));
+
+      const done = till.syncOffline();
+      await settle();
+      const first = http.expectOne(`${POS}/sales`);
+      expect(first.request.headers.get('Idempotency-Key')).toBe('k1');
+      expect(first.request.body.offline.fiscalNumber).toBe('B0200000049');
+      first.flush({ id: 'sale-49', total: 118, items: [], payments: [], changeDue: 0, status: 'PAID', createdAt: '' });
+      await settle();
+      http
+        .expectOne(`${POS}/sales`)
+        .flush({ messageKey: 'einvoicing.paper_document_requires_contingency' }, { status: 400, statusText: 'Bad Request' });
+      await done;
+      http.match(() => true).forEach((request) => request.flush(request.request.url.endsWith('/catalog') ? [] : null));
+
+      const queue = stored('queue.main');
+      expect(queue.map((item: { key: string }) => item.key)).toEqual(['k2']);
+      expect(queue[0].errorKey).toBe('einvoicing.paper_document_requires_contingency');
+      expect(toast['success']).toHaveBeenCalledWith('pos.offline_sale.synced', { count: 1 });
+    });
+
+    it('does not offer again a reserved number a queued sale already printed', async () => {
+      localStorage.setItem(
+        'virtex.pos.offline.queue.main',
+        JSON.stringify([{ key: 'k1', payload: { offline: { fiscalNumber: 'B0200000051' } }, sale: {} }]),
+      );
+      till.topUpOfflineNumbers();
+      const reserve = http.expectOne(`${POS}/offline-numbers`);
+      expect(reserve.request.body).toEqual({ terminalId: 'main', count: 20 });
+      reserve.flush(holding);
+      await settle();
+      expect(stored('holding.main').numbers.map((n: { fiscalNumber: string }) => n.fiscalNumber)).toEqual(['B0200000052']);
+      // The queued sale itself is offered to the server meanwhile; it is still unreachable.
+      http.match(`${POS}/sales`).forEach((request) => request.error(new ProgressEvent('error'), { status: 0 }));
+      await settle();
+    });
   });
 
   it('when the server says prices moved, the catalogue is reloaded and the ticket re-priced', () => {
@@ -135,6 +250,50 @@ describe('TillStore', () => {
     http.expectOne(`${POS}/catalog`).flush([{ ...coffee, price: 120 }]);
     expect(till.lines()[0].price).toBe(120);
     expect(toast['error']).toHaveBeenCalledWith('pos.prices_changed');
+  });
+
+  describe('the buyer’s tax ID (crédito fiscal at the till)', () => {
+    const context = (buyerTaxIdAccepted: boolean) =>
+      till.context.set({
+        organization: { legalName: 'Tienda', taxId: '130456781', country: 'DO' },
+        currency: 'DOP',
+        standardTaxRate: 0.18,
+        taxRequiresConfiguration: false,
+        buyerTaxIdAccepted,
+      });
+
+    it('is sent with the sale where the market takes one, and cleared once the sale is made', () => {
+      context(true);
+      till.add(coffee);
+      till.customer.set('Comprador SRL');
+      till.customerTaxId.set(' 101-23456-3 ');
+      till.charge(startTender(118)).subscribe();
+      const sale = http.expectOne(`${POS}/sales`);
+      expect(sale.request.body).toMatchObject({ customerName: 'Comprador SRL', customerTaxId: '101-23456-3' });
+      sale.flush({ id: 'sale-1', total: 118, items: [], payments: [], changeDue: 0, status: 'PAID', createdAt: '' });
+      http.expectOne(`${POS}/catalog`).flush([coffee]);
+      expect(till.customerTaxId()).toBe('');
+    });
+
+    it('is never sent where the market takes none', () => {
+      context(false);
+      till.add(coffee);
+      till.customerTaxId.set('101234563');
+      till.charge(startTender(118)).subscribe({ error: () => void 0 });
+      const sale = http.expectOne(`${POS}/sales`);
+      expect(sale.request.body.customerTaxId).toBeUndefined();
+      sale.error(new ProgressEvent('error'), { status: 0 });
+    });
+
+    it('travels with a parked ticket', () => {
+      till.add(coffee);
+      till.customer.set('Comprador SRL');
+      till.customerTaxId.set('101234563');
+      expect(till.park()).toBe(true);
+      expect(till.customerTaxId()).toBe('');
+      till.recall(till.parked()[0].id);
+      expect(till.customerTaxId()).toBe('101234563');
+    });
   });
 
   it('parks a ticket and recalls it, parking the open one in its place', () => {

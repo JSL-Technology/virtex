@@ -325,7 +325,10 @@ export class VendorBillFormPage implements OnInit {
     }
     set('taxAmount', bill.taxAmount, confidence.amounts);
     set('serviceCharge', bill.serviceCharge, confidence.amounts);
-    if (filled['taxAmount'] !== undefined || filled['serviceCharge'] !== undefined || readAnAttribute) {
+    set('exciseAmount', bill.exciseAmount, confidence.amounts);
+    set('otherTaxes', bill.otherTaxes, confidence.amounts);
+    const readATax = ['taxAmount', 'serviceCharge', 'exciseAmount', 'otherTaxes'].some((field) => filled[field] !== undefined);
+    if (readATax || readAnAttribute) {
       this.showFiscalDetail.set(true);
     }
 
@@ -596,6 +599,22 @@ export class VendorBillFormPage implements OnInit {
     });
   }
 
+  /**
+   * A supplier's e-CF the company's electronic receptor accepted: the server reads the signed
+   * document field by field and the form is filled as from an uploaded one, the XML kept with it.
+   */
+  private prefillFromReceived(receivedId: string): void {
+    this.documentState.set('reading');
+    this.accountsPayable.suggestFromReceived(receivedId).subscribe({
+      next: (result) => {
+        this.capture.set(result);
+        this.keepAttachment({ ...result.attachment, vendorBillId: null, fileSize: 0, createdAt: '' });
+        this.applyCapture(result);
+      },
+      error: (err) => this.documentFailed(err),
+    });
+  }
+
   private prefillFromPurchaseOrder(orderId: string): void {
     this.isLoading.set(true);
     this.purchasing.getOrder(orderId).subscribe({
@@ -736,6 +755,10 @@ export class VendorBillFormPage implements OnInit {
     const mailAttachment = this.route.snapshot?.queryParamMap?.get('attachment');
     if (fromMail && mailAttachment && !this.route.snapshot?.paramMap?.get('id')) {
       this.prefillFromMail(fromMail, mailAttachment);
+    }
+    const fromReceived = this.route.snapshot?.queryParamMap?.get('fromReceived');
+    if (fromReceived && !this.route.snapshot?.paramMap?.get('id')) {
+      this.prefillFromReceived(fromReceived);
     }
     this.route.paramMap
       .pipe(

@@ -1,4 +1,5 @@
 import type { CapabilityCoverage } from './coverage';
+import type { WithholdingPartyType } from './taxes';
 
 /**
  * The periodic returns a market's authority requires, and how the product helps file them.
@@ -37,6 +38,11 @@ export interface ReturnPeriod {
   from: string;
   /** Last day of the period, `YYYY-MM-DD`. */
   to: string;
+  /**
+   * How many months the period spans, ending in `month`: 12 for an annual filing, whose `year` and
+   * `month` then name the month the fiscal year closed. Absent: one month.
+   */
+  months?: number;
 }
 
 /** Who is filing, as every return states it. */
@@ -109,6 +115,56 @@ export interface ReturnSalesRecord {
   annulmentReason: string | null;
   /** Where it was issued: a document screen or a till. */
   origin: 'DOCUMENT' | 'TILL';
+  /**
+   * Its lines as the tax engine stored them, for a return that splits the period's sales by rate,
+   * by treatment or between goods and services (the Dominican IT-1). Absent where the origin keeps
+   * no lines; a generator that needs them refuses rather than infer a split from the totals.
+   */
+  lines?: readonly ReturnSalesLine[];
+  /**
+   * A credit note issued after the market's window to give back the tax
+   * (`MarketTaxes.creditNoteTaxRefundWindowDays`): it refunds the price only, and the tax of the
+   * sale it credits stays declared. False on anything that is not such a note.
+   */
+  lateCreditNote?: boolean;
+}
+
+/** One line of an issued document, as the tax engine stored it. */
+export interface ReturnSalesLine {
+  /** `TAXED` at `rate`; `ZERO_RATED` with right to deduct (exports); `EXEMPT` without it. */
+  treatment: 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
+  /** The rate as a fraction (0.18), zero unless taxed. */
+  rate: number;
+  /** What the tax was charged on: the line's amount net of its share of any document discount. */
+  base: number;
+  tax: number;
+  /** A service, as opposed to a good. */
+  service: boolean;
+}
+
+/**
+ * What a customer withheld from the company when it paid: one receipt applied to one document, dated
+ * by the receipt, because the withholding happens when the customer pays.
+ */
+export interface ReturnWithholdingSuffered {
+  /** Who withheld: the customer, as its record names it. */
+  payerTaxId: string | null;
+  payerName: string | null;
+  /** What kind of taxpayer the customer is recorded as: the State withholds on rules of its own. */
+  payerType: WithholdingPartyType | null;
+  /** The document paid, and when it was issued (`YYYY-MM-DD`). */
+  fiscalNumber: string | null;
+  issueDate: string;
+  /** The receipt's date (`YYYY-MM-DD`): the date of the withholding. */
+  withheldOn: string;
+  incomeTaxWithheld: number;
+  taxWithheld: number;
+  /** How the customer paid. */
+  method: 'TRANSFER' | 'CHECK' | 'CASH' | 'CARD' | 'OTHER';
+  /** The transfer or cheque number, as recorded on the receipt. */
+  reference: string | null;
+  /** The bank the receipt was deposited at. */
+  bankName: string | null;
 }
 
 /** One document the company RECEIVED in the period, as its purchases return reports it. */
@@ -162,7 +218,32 @@ export interface ReturnAccountRecord {
   debit: number;
   credit: number;
   closingBalance: number;
+  /** What the account is, as the chart classifies it. Absent where a source does not say. */
+  type?: 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE';
+  /** Its group in the financial statements. */
+  category?: ReturnAccountCategory;
+  /** False for a heading that only totals its children: summing it would count them twice. */
+  postable?: boolean;
+  /**
+   * Signed `debit − credit` of the period WITHOUT the year-end closing entries: what the account
+   * earned or spent in the period even after the close moved its balance to retained earnings. An
+   * income-statement filing reads this, never `debit − credit`, which a close brings to zero.
+   */
+  resultMovement?: number;
 }
+
+export type ReturnAccountCategory =
+  | 'CURRENT_ASSET'
+  | 'NON_CURRENT_ASSET'
+  | 'CURRENT_LIABILITY'
+  | 'NON_CURRENT_LIABILITY'
+  | 'OWNERS_EQUITY'
+  | 'RETAINED_EARNINGS'
+  | 'OPERATING_REVENUE'
+  | 'NON_OPERATING_REVENUE'
+  | 'OPERATING_EXPENSE'
+  | 'NON_OPERATING_EXPENSE'
+  | 'COST_OF_GOODS_SOLD';
 
 /** One posted journal entry of the period, with its lines. */
 export interface ReturnJournalRecord {
@@ -183,18 +264,46 @@ export interface ReturnJournalLine {
 }
 
 /** One employee's payslip of the period, as a social-security filing reports it. */
-export interface ReturnPayslipRecord {
+/** The worker's identity document: catalogue code (`CEDULA`, `PASSPORT`…), issuing country, number. */
+export interface ReturnWorkerIdentity {
+  readonly documentType: string | null;
+  readonly documentCountry: string | null;
+  readonly number: string;
+}
+
+/** Who the worker is, as an authority's file names them. Every field optional: not every source says. */
+export interface ReturnWorker {
+  readonly employeeId?: string;
+  readonly identity?: ReturnWorkerIdentity | null;
+  readonly givenNames?: string;
+  readonly familyNames?: string;
+  /** `YYYY-MM-DD`; null when not recorded or not ended. */
+  readonly hiredOn?: string | null;
+  readonly terminatedOn?: string | null;
+}
+
+export interface ReturnPayslipRecord extends ReturnWorker {
   employeeName: string;
   /** The identifier the country's social security assigned the worker, where it is recorded. */
   socialSecurityNumber: string | null;
   /** The base the statutory contributions were computed on. */
   contributoryBase: number;
   /** What each fund took, by the code this market's own engine gives the fund. */
-  contributions: readonly { code: string; employeeAmount: number; employerAmount: number }[];
+  contributions: readonly { code: string; employeeAmount: number; employerAmount: number; appliedBase?: number }[];
+  /** What the payslip paid before deductions; absent from a source that does not say. */
+  grossEarnings?: number;
+  /** The base its income tax was computed on. */
+  taxableBase?: number;
+  /** The income tax withheld on it. */
+  incomeTax?: number;
+  /** The earnings the income tax applies to, before the contributions that reduce its base. */
+  taxableEarnings?: number;
+  /** A year-end bonus it paid (the Dominican regalía pascual). */
+  yearEndBonus?: number;
 }
 
 /** Something the social-security authority must be told about an employee in the period. */
-export interface ReturnEmployeeEventRecord {
+export interface ReturnEmployeeEventRecord extends ReturnWorker {
   kind: 'HIRE' | 'TERMINATION' | 'SALARY_CHANGE';
   employeeName: string;
   socialSecurityNumber: string | null;
@@ -232,6 +341,8 @@ export interface ReturnDataset {
   payslips(): Promise<readonly ReturnPayslipRecord[]>;
   /** Hires, terminations and salary changes of the period, in date order. */
   employeeEvents(): Promise<readonly ReturnEmployeeEventRecord[]>;
+  /** What customers withheld from the company on receipts dated in the period, in date order. */
+  withholdingsSuffered(): Promise<readonly ReturnWithholdingSuffered[]>;
 }
 
 /** Something an authority asks for beyond the period. */
@@ -274,9 +385,15 @@ export interface MarketReturnFiling {
   /**
    * `MONTHLY` for a filing with a deadline every month; `ON_REQUEST` for one the authority asks
    * for when it audits, refunds or offsets — tracking that as monthly would show eleven months
-   * «not filed» that were never due.
+   * «not filed» that were never due; `ANNUAL` for one that covers a fiscal year.
    */
-  periodicity: 'MONTHLY' | 'ON_REQUEST';
+  periodicity: 'MONTHLY' | 'ANNUAL' | 'ON_REQUEST';
+  /**
+   * `ANNUAL` only: the months a fiscal year may close in, as the authority lets a company choose
+   * (the DGII: March, June, September or December). The filing is asked for by its closing month,
+   * and covers the twelve months that end there.
+   */
+  closingMonths?: readonly number[];
   /** What the file is, for the download: `text/plain`, `application/xml`. */
   mediaType: string;
   /** Its extension, without the dot. */
@@ -299,8 +416,17 @@ export interface MarketReturnFiling {
     dataset: ReturnDataset,
     options: Readonly<Record<string, string>>,
   ): Promise<MarketReturnResult> | MarketReturnResult;
-  /** What the file is called when it is downloaded. */
-  fileName(period: ReturnPeriod): string;
+  /**
+   * What the file is called when it is downloaded. Some authorities name the file after the filer
+   * and an option (the TSS: `AM_<RNC>_<MMAAAA>.txt`), so both are given; most need the period only.
+   */
+  fileName(period: ReturnPeriod, context?: ReturnFileNameContext): string;
+}
+
+/** What a file's name may depend on beyond the period. */
+export interface ReturnFileNameContext {
+  readonly filer: ReturnFiler;
+  readonly options: Readonly<Record<string, string>>;
 }
 
 export interface MarketReturns {

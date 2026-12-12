@@ -1,5 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { Invoice } from '../../invoices/entities/invoice.entity';
+import { FiscalContingency } from './fiscal-contingency.entity';
 
 /**
  * Where one electronic document stands with its authority, in every market that has one — the
@@ -14,8 +15,9 @@ import { Invoice } from '../../invoices/entities/invoice.entity';
  *    unknown): the reconciler asks again. Never resent blindly — that is how one sale ends with two
  *    fiscal documents.
  *  - `CONTINGENCY`: issued while the authority could not be reached. The sale happened and the
- *    number is spent, so the document is owed and retried; a fault that outlives a day of retries
- *    becomes an `ERROR` the tenant sees instead of being retried forever in silence.
+ *    number is spent, so the document is owed and retried with a growing interval; an outage that
+ *    outlives a day becomes an `ERROR` the tenant sees (and is still retried), well inside the
+ *    72 hours Decreto 587-24 art. 40 gives to transmit it. `contingencySince` keeps the fact.
  *  - `ACCEPTED` / `ACCEPTED_WITH_OBSERVATIONS` / `REJECTED`: the authority's verdict, with its
  *    messages verbatim. The middle one is its own verdict where the authority has one («Aceptado
  *    Condicional»): the document stands and the observations are the taxpayer's to read.
@@ -33,10 +35,36 @@ export enum FiscalSubmissionStatus {
   ERROR = 'ERROR',
 }
 
+/**
+ * Whether the authority has the document: it answered on it, or holds it and has yet to. What a
+ * document issued in contingency stops saying about itself once true (Decreto 587-24, art. 40.1).
+ */
+export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
+  return (
+    status === FiscalSubmissionStatus.ACCEPTED ||
+    status === FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS ||
+    status === FiscalSubmissionStatus.REJECTED ||
+    status === FiscalSubmissionStatus.SENT
+  );
+}
+
 @Entity({ name: 'fiscal_submissions' })
 @Index('UQ_fiscal_submissions_invoice', ['invoiceId'], { unique: true })
+@Index('UQ_fiscal_submissions_pos_sale', ['posSaleId'], { unique: true })
+@Index('UQ_fiscal_submissions_pos_sale_return', ['posSaleReturnId'], { unique: true })
+@Check('CHK_fiscal_submissions_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id") = 1`)
 @Index('IDX_fiscal_submissions_due', ['organizationId', 'status', 'nextAttemptAt'])
+@Index('IDX_fiscal_submissions_contingency', ['organizationId', 'contingencySince'], { where: '"contingency_since" IS NOT NULL' })
 @Check('CHK_fiscal_submissions_attempts', `"attempts" >= 0`)
+@Check(
+  'CHK_fiscal_submissions_replacement',
+  `("replaces_fiscal_number" IS NULL AND "replaces_issued_on" IS NULL AND "contingency_id" IS NULL) OR ("replaces_fiscal_number" IS NOT NULL AND "replaces_issued_on" IS NOT NULL AND "contingency_id" IS NOT NULL)`,
+)
+@Index('UQ_fiscal_submissions_replaces', ['organizationId', 'replacesFiscalNumber'], {
+  unique: true,
+  where: '"replaces_fiscal_number" IS NOT NULL',
+})
+@Index('IDX_fiscal_submissions_contingency_id', ['contingencyId'], { where: '"contingency_id" IS NOT NULL' })
 export class FiscalSubmission {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -49,13 +77,34 @@ export class FiscalSubmission {
   @JoinColumn({ name: 'organization_id', foreignKeyConstraintName: 'FK_fiscal_submissions_organization' })
   organization?: unknown;
 
-  @Column({ name: 'invoice_id', type: 'uuid' })
-  invoiceId: string;
+  /** The invoice this submission transmits; null when it is a till sale's (`posSaleId`). */
+  @Column({ name: 'invoice_id', type: 'uuid', nullable: true })
+  invoiceId: string | null;
 
   /** RESTRICT: a fiscal document's transmission record outlives nothing it describes. */
   @ManyToOne(() => Invoice, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'invoice_id', foreignKeyConstraintName: 'FK_fiscal_submissions_invoice' })
   invoice?: Invoice;
+
+  /**
+   * The till sale this submission transmits (audit 2026-12-10, C-06); null for an invoice's. A sale
+   * is not copied into an invoice: that would post it and report it in the 607 twice.
+   */
+  @Column({ name: 'pos_sale_id', type: 'uuid', nullable: true })
+  posSaleId: string | null;
+
+  // By name: the entity is the POS's.
+  @ManyToOne('PosSale', { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'pos_sale_id', foreignKeyConstraintName: 'FK_fiscal_submissions_pos_sale' })
+  posSale?: unknown;
+
+  /** The return of a till sale this submission transmits: its credit note (E34). */
+  @Column({ name: 'pos_sale_return_id', type: 'uuid', nullable: true })
+  posSaleReturnId?: string | null;
+
+  @ManyToOne('PosSaleReturn', { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'pos_sale_return_id', foreignKeyConstraintName: 'FK_fiscal_submissions_pos_sale_return' })
+  posSaleReturn?: unknown;
 
   @Column({ name: 'country_code', type: 'varchar', length: 2 })
   countryCode: string;
@@ -95,6 +144,14 @@ export class FiscalSubmission {
   @Column({ name: 'verification_url', type: 'text', nullable: true })
   verificationUrl?: string | null;
 
+  /**
+   * When the document was signed, as the signed document itself states it, for printing: the
+   * Dominican «Fecha de Firma Digital» (`FechaHoraFirma`, `dd-MM-aaaa HH:mm:ss`), which is also the
+   * QR's `FechaFirma`. Null until sealed, and in a regime that prints no such time.
+   */
+  @Column({ name: 'signature_time', type: 'varchar', length: 32, nullable: true })
+  signatureTime?: string | null;
+
   /** The stamp the authority returned, where it returns one to keep (the stamped CFDI, the CAE). */
   @Column({ type: 'text', nullable: true })
   authorization?: string | null;
@@ -118,6 +175,39 @@ export class FiscalSubmission {
 
   @Column({ name: 'last_error', type: 'text', nullable: true })
   lastError?: string | null;
+
+  /**
+   * When the document first could not be transmitted because the authority (or the issuer's own
+   * connection) was unreachable — Decreto 587-24, arts. 40.1 and 43. Kept after it is transmitted:
+   * it is what makes its printed representation carry the contingency legend, and what the
+   * 72-hour transmission term is measured against.
+   */
+  @Column({ name: 'contingency_since', type: 'timestamptz', nullable: true })
+  contingencySince?: Date | null;
+
+  /**
+   * The pre-printed document this electronic one replaces, issued during a declared contingency
+   * (Decreto 587-24, art. 41). Set, the submission's own `fiscalNumber` and `documentType` are the
+   * replacing e-CF's, not the invoice's: the invoice keeps the paper number its buyer holds, and the
+   * replacement goes to the authority only.
+   */
+  @Column({ name: 'replaces_fiscal_number', type: 'varchar', length: 64, nullable: true })
+  replacesFiscalNumber?: string | null;
+
+  /** The date the replaced document was issued on (`FechaNCFModificado`). */
+  @Column({ name: 'replaces_issued_on', type: 'date', nullable: true })
+  replacesIssuedOn?: string | null;
+
+  @Column({ name: 'contingency_id', type: 'uuid', nullable: true })
+  contingencyId?: string | null;
+
+  @ManyToOne(() => FiscalContingency, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'contingency_id', foreignKeyConstraintName: 'FK_fiscal_submissions_contingency' })
+  contingency?: FiscalContingency;
+
+  /** The expiry of the range the submission's own number was drawn from, where it is not the invoice's. */
+  @Column({ name: 'sequence_expires_on', type: 'date', nullable: true })
+  sequenceExpiresOn?: string | null;
 
   @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
   sentAt?: Date | null;

@@ -43,6 +43,21 @@ export interface WithholdingRequest {
    * CMP-05). Required: withholding on a backdated document is the one in force on its date.
    */
   documentDate: string;
+  /**
+   * The kind of service the document states, by a code of the market's `serviceCategories`, for
+   * the regimes limited to one (Dominican Norma General 02-05). None: those regimes do not apply.
+   */
+  serviceCategory?: string | null;
+  /** The document is an electronic fiscal document, which some waivers turn on (NG 02-2026). */
+  electronicDocument?: boolean;
+  /**
+   * What a payment abroad is for, by a code of the market's `foreignConcepts`. A purchase from a
+   * supplier established abroad is withheld under the market's regimes for payments abroad only
+   * when it states one.
+   */
+  foreignConcept?: string | null;
+  /** The document's base in the market's currency, for a regime with a threshold. */
+  baseAmountInMarketCurrency?: number;
 }
 
 /**
@@ -133,14 +148,7 @@ export class WithholdingResolverService {
     const none = this.outsideWithholdingMarket(countryCode, request);
     if (none) return none;
 
-    const regimes = await this.purchaseRegimesFor(
-      manager,
-      organizationId,
-      countryCode,
-      supplier,
-      scope,
-      request.documentDate,
-    );
+    const regimes = await this.purchaseRegimesFor(manager, organizationId, countryCode, supplier, scope, request);
     return this.reconcile(regimes, request, organizationId, `proveedor ${supplier.id}`);
   }
 
@@ -152,9 +160,9 @@ export class WithholdingResolverService {
    * supplier the tenant has not classified withholds nothing automatically, exactly as an
    * unclassified customer does on the sales side.
    *
-   * A supplier abroad is outside the domestic regime: a payment abroad is withheld under the rules
-   * for payments abroad (the DGII's 609), which are not these and which this product does not
-   * apply on its own initiative.
+   * A supplier abroad is outside the domestic regime: a payment abroad is withheld under the
+   * market's regimes for payments abroad, by what the bill says it pays for (the Dominican 27 %,
+   * 15 % or 30 %), and under none when the bill does not say — the rate depends on it.
    */
   private async purchaseRegimesFor(
     manager: EntityManager,
@@ -162,11 +170,14 @@ export class WithholdingResolverService {
     countryCode: string | null,
     supplier: { taxpayerType?: TaxpayerType | null; country?: string | null },
     scope: 'SERVICES' | 'GOODS',
-    on: string,
+    request: WithholdingRequest,
   ): Promise<MarketWithholdingRegime[]> {
-    const payee = supplier.taxpayerType ?? null;
-    if (!payee || payee === TaxpayerType.FOREIGN) return [];
-    if (supplier.country && countryCode && supplier.country !== countryCode) return [];
+    const abroad =
+      supplier.taxpayerType === TaxpayerType.FOREIGN ||
+      Boolean(supplier.country && countryCode && supplier.country.toUpperCase() !== countryCode.toUpperCase());
+    const payee = abroad ? TaxpayerType.FOREIGN : (supplier.taxpayerType ?? null);
+    if (!payee) return [];
+    if (abroad && !request.foreignConcept) return [];
 
     const settings = await manager.getRepository(OrganizationSettings).findOne({
       where: { organizationId },
@@ -185,7 +196,16 @@ export class WithholdingResolverService {
         }
       : knownMarket(countryCode)?.taxes.withholding;
 
-    return applicableWithholdingRegimes(scheme, { payer, payee, scope, on });
+    return applicableWithholdingRegimes(scheme, {
+      payer,
+      payee,
+      scope,
+      on: request.documentDate,
+      serviceCategory: request.serviceCategory ?? null,
+      electronic: request.electronicDocument ?? false,
+      foreignConcept: abroad ? request.foreignConcept : null,
+      baseAmount: request.baseAmountInMarketCurrency,
+    });
   }
 
   /**
@@ -350,7 +370,11 @@ export class WithholdingResolverService {
   }
 
   private slotOf(regime: MarketWithholdingRegime): string {
-    return `${regime.kind}|${[...regime.payers].sort().join(',')}|${regime.scope}`;
+    // The kind of service is part of the slot: a tenant's own 30 % on professional services does
+    // not replace the built-in 100 % on security, nor a general rule of theirs a specific one.
+    // A payment abroad's concept and threshold too: a tenant's domestic rule is not the rule for a
+    // payment abroad.
+    return `${regime.kind}|${[...regime.payers].sort().join(',')}|${regime.scope}|${regime.serviceCategory ?? '*'}|${regime.foreignConcept ?? '-'}|${regime.minimumBaseAmount ?? '-'}`;
   }
 
   private ratesOf(regimes: MarketWithholdingRegime[]): ResolvedWithholding {

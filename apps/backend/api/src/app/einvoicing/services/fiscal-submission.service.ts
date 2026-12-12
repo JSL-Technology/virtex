@@ -1,12 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../entities/fiscal-submission.entity';
 import { Invoice } from '../../invoices/entities/invoice.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import { AuthorityAssignedNumber, FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
 import { NotFoundError, ConflictError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
+import { currentLanguage } from '../../i18n/request-locale';
+import * as QRCode from 'qrcode';
 import { TransmissionConfigService } from './transmission-config.service';
+import { PosSale } from '../../pos/entities/pos-sale.entity';
+import { posReturnAsInvoice, posSaleAsInvoice, settlementOf } from '../../pos/pos-sale-fiscal-document';
+import { PosSaleReturn } from '../../pos/entities/pos-sale-return.entity';
+import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
+import { adjustmentCodeFor, knownMarket } from '../../markets';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -17,12 +24,23 @@ const POLL_MINUTES = 10;
 /** Backoff for failures on our side: 2, 4, 8 … minutes, capped at six hours. */
 const MAX_BACKOFF_MINUTES = 6 * 60;
 /**
- * Attempts a contingency is retried for before it is surfaced as an error.
+ * How long a contingency is retried quietly before it is surfaced as an error (still retried).
  *
- * At one pass every ten minutes that is a day. A fault that outlives a day of retries is not an
- * outage, and retrying it forever in silence is how a document nobody transmitted stays invisible.
+ * Decreto 587-24 art. 40.1 gives the issuer 72 hours to transmit what it issued offline; an outage
+ * that has lasted a day is told to the tenant with two days still left to act on it. Measured from
+ * `contingencySince`, not by counting attempts, because the interval between attempts grows.
  */
-const MAX_CONTINGENCY_ATTEMPTS = 144;
+const CONTINGENCY_SURFACED_AFTER_MS = 24 * 60 * 60 * 1000;
+/**
+ * The interval between attempts while the authority is unreachable: 10, 20, 40 minutes, then hourly.
+ *
+ * The DGII asks for progressive backoff and no bursts against a service that is down («Estándares de
+ * Comportamiento Esperado en la Integración», §4 and §5.2); hourly still transmits well within the
+ * 72 hours once it is back.
+ */
+export function contingencyRetryMinutes(attempts: number): number {
+  return Math.min(60, POLL_MINUTES * 2 ** Math.max(0, Math.min(attempts - 1, 6)));
+}
 
 const RETRIABLE = [
   FiscalSubmissionStatus.PENDING,
@@ -110,13 +128,84 @@ export class FiscalSubmissionService {
   }
 
   /**
+   * Record, inside the till's transaction, that this sale's e-CF is owed to the authority (audit
+   * 2026-12-10, C-06). The sale is the document: nothing is copied into an invoice.
+   */
+  async registerPendingPosSale(sale: PosSale, countryCode: string, manager: EntityManager): Promise<void> {
+    const adapter = this.registry.forCountry(countryCode);
+    if (!adapter) return;
+    await manager.query(
+      `INSERT INTO fiscal_submissions (organization_id, pos_sale_id, country_code, regime, fiscal_number, document_type, status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')
+       ON CONFLICT (pos_sale_id) DO NOTHING`,
+      [sale.organizationId, sale.id, adapter.countryCode, adapter.regime, sale.fiscalNumber ?? null, sale.fiscalDocumentType ?? null],
+    );
+  }
+
+  /**
+   * Record that a till return's credit note is owed to the authority, in the return's own
+   * transaction: the return and the obligation to transmit its note commit or roll back together.
+   */
+  async registerPendingPosReturn(saleReturn: PosSaleReturn, countryCode: string, manager: EntityManager): Promise<void> {
+    const adapter = this.registry.forCountry(countryCode);
+    if (!adapter) return;
+    await manager.query(
+      `INSERT INTO fiscal_submissions (organization_id, pos_sale_return_id, country_code, regime, fiscal_number, document_type, status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')
+       ON CONFLICT (pos_sale_return_id) DO NOTHING`,
+      [
+        saleReturn.organizationId,
+        saleReturn.id,
+        adapter.countryCode,
+        adapter.regime,
+        saleReturn.fiscalNumber ?? null,
+        saleReturn.fiscalDocumentType ?? null,
+      ],
+    );
+  }
+
+  /** The same as `processPosSale`, for a till return's credit note. */
+  async processPosReturn(returnId: string, organizationId: string, onSealed?: () => void): Promise<FiscalSubmission | null> {
+    const claimed = await this.claim(organizationId, `pos_sale_return_id = $2`, returnId, RETRIABLE);
+    if (!claimed) {
+      return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleReturnId: returnId, organizationId } });
+    }
+    return this.run(claimed, onSealed);
+  }
+
+  /**
    * Build, seal and transmit one invoice's document, if it is due. Safe to call from several
    * places at once: only the caller that wins the claim does anything.
    */
   async process(invoiceId: string, organizationId: string): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `invoice_id = $2`, invoiceId, RETRIABLE);
     if (!claimed) return this.findByInvoice(invoiceId, organizationId);
+    return this.run(claimed);
+  }
 
+  /** The same, for a till sale's document. */
+  async processPosSale(saleId: string, organizationId: string, onSealed?: () => void): Promise<FiscalSubmission | null> {
+    const claimed = await this.claim(organizationId, `pos_sale_id = $2`, saleId, RETRIABLE);
+    if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleId: saleId, organizationId } });
+    return this.run(claimed, onSealed);
+  }
+
+  /** The same, by the submission's own id, whichever document it carries. */
+  async processSubmission(submissionId: string, organizationId: string): Promise<FiscalSubmission | null> {
+    const claimed = await this.claim(organizationId, `id = $2`, submissionId, RETRIABLE);
+    if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
+    return this.run(claimed);
+  }
+
+  /**
+   * Build, seal, store and transmit one claimed submission.
+   *
+   * `onSealed` is told as soon as the sealed document is stored, before the exchange with the
+   * authority: what is printed for the buyer (the security code, the signing time, the QR) exists
+   * from that moment, whatever the authority then answers, or however long it takes to.
+   */
+  private async run(claimed: FiscalSubmission, onSealed?: () => void): Promise<FiscalSubmission | null> {
+    const organizationId = claimed.organizationId;
     const adapter = this.registry.forCountry(claimed.countryCode);
     if (!adapter) return this.finish(claimed, { status: FiscalSubmissionStatus.ERROR, lastError: `No regime for ${claimed.countryCode}` });
 
@@ -131,11 +220,60 @@ export class FiscalSubmissionService {
         payload: sealed.payload,
         documentKey: sealed.documentKey,
         verificationUrl: sealed.verificationUrl ?? null,
+        signatureTime: sealed.signedAt ?? null,
       });
+      onSealed?.();
       const result = await adapter.transmit(sealed, context);
       return this.record(claimed, result, sealed.documentKey, sealed.assignedNumber ?? null);
     } catch (error) {
       return this.failure(claimed, error, adapter);
+    }
+  }
+
+  /**
+   * What a till receipt prints of its electronic document (*Informe Técnico e-CF* §18.2.3): the
+   * security code, the signing time as signed, the QR that verifies it against the authority, and
+   * the market's contingency legend while the authority has not received it (Decreto 587-24, art.
+   * 40.1). Null when the sale owes no electronic document; the fields are null until it is sealed.
+   */
+  async printedStamp(
+    organizationId: string,
+    document: { posSaleId: string } | { posSaleReturnId: string },
+  ): Promise<PrintedFiscalStamp | null> {
+    const submission = await this.dataSource
+      .getRepository(FiscalSubmission)
+      .findOne({
+        where:
+          'posSaleId' in document
+            ? { posSaleId: document.posSaleId, organizationId }
+            : { posSaleReturnId: document.posSaleReturnId, organizationId },
+      });
+    if (!submission) return null;
+    const legendKey = knownMarket(submission.countryCode)?.documents.contingency?.offlineLegendKey ?? null;
+    const qrDataUri = submission.verificationUrl ? await this.qrDataUri(submission.verificationUrl) : null;
+    return {
+      documentType: submission.documentType ?? null,
+      status: submission.status,
+      securityCode: submission.documentKey ?? null,
+      signedAt: submission.signatureTime ?? null,
+      verificationUrl: submission.verificationUrl ?? null,
+      qrDataUri,
+      contingencyLegend:
+        legendKey && submission.contingencySince && !receivedByAuthority(submission.status)
+          ? this.i18n.translate(legendKey, currentLanguage())
+          : null,
+    };
+  }
+
+  /** The QR as an image the ticket embeds, so printing needs no network. */
+  private async qrDataUri(url: string): Promise<string | null> {
+    try {
+      // Error correction Q: a thermal print is often smudged or folded where the buyer scans it.
+      return await QRCode.toDataURL(url, { margin: 0, width: 264, errorCorrectionLevel: 'Q' });
+    } catch (error) {
+      // A missing QR must not stop the ticket from printing; the security code is still on it.
+      this.logger.warn(`QR not drawn for a till receipt: ${(error as Error).message}`);
+      return null;
     }
   }
 
@@ -157,9 +295,12 @@ export class FiscalSubmissionService {
   }
 
   /** What is due now in a tenant: to transmit, and to ask about. */
-  async findDue(organizationId: string, limit = 50): Promise<Array<Pick<FiscalSubmission, 'id' | 'invoiceId' | 'status'>>> {
+  async findDue(
+    organizationId: string,
+    limit = 50,
+  ): Promise<Array<Pick<FiscalSubmission, 'id' | 'invoiceId' | 'posSaleId' | 'status' | 'countryCode'>>> {
     return this.dataSource.query(
-      `SELECT id, invoice_id AS "invoiceId", status FROM fiscal_submissions
+      `SELECT id, invoice_id AS "invoiceId", pos_sale_id AS "posSaleId", status, country_code AS "countryCode" FROM fiscal_submissions
         WHERE organization_id = $1
           AND status IN ('PENDING', 'ERROR', 'NOT_CONFIGURED', 'CONTINGENCY', 'SENT')
           AND (next_attempt_at IS NULL OR next_attempt_at <= now())
@@ -183,7 +324,7 @@ export class FiscalSubmissionService {
     await this.patch(submission.id, organizationId, { nextAttemptAt: null });
     return (submission.status === FiscalSubmissionStatus.SENT
       ? await this.poll(submission.id, organizationId)
-      : await this.process(submission.invoiceId, organizationId)) ?? submission;
+      : await this.processSubmission(submission.id, organizationId)) ?? submission;
   }
 
   /** Settings were saved: what waited for them is due now, not in an hour. */
@@ -224,15 +365,56 @@ export class FiscalSubmissionService {
   }
 
   private async contextFor(submission: FiscalSubmission): Promise<FiscalRegimeContext> {
+    return asReplacement(await this.documentContextFor(submission), submission);
+  }
+
+  private async documentContextFor(submission: FiscalSubmission): Promise<FiscalRegimeContext> {
     const manager = this.dataSource.manager;
+    // `claim` has already counted this run, so `attempts` IS the number of this attempt.
+    const base = { organizationId: submission.organizationId, manager, attempt: submission.attempts };
+    if (submission.posSaleId || submission.posSaleReturnId) {
+      const rows: Array<{ country: string | null; timezone: string | null }> = await manager.query(
+        `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
+        [submission.organizationId],
+      );
+      const timeZone = organizationTimeZone(rows[0]);
+      if (submission.posSaleReturnId) {
+        const saleReturn = await manager.findOne(PosSaleReturn, {
+          where: { id: submission.posSaleReturnId, organizationId: submission.organizationId },
+        });
+        const sale = saleReturn
+          ? await manager.findOne(PosSale, { where: { id: saleReturn.posSaleId, organizationId: submission.organizationId } })
+          : null;
+        if (!saleReturn || !sale?.fiscalNumber) throw new NotFoundError('einvoicing.invoice_not_found');
+        const referenceCode = adjustmentCodeFor(
+          submission.countryCode,
+          saleReturn.fullReturn && !saleReturn.late ? 'ANNULMENT' : 'GOODS_RETURN',
+          'CREDIT_NOTE',
+        );
+        if (!referenceCode) throw new NotFoundError('einvoicing.invoice_not_found');
+        return {
+          ...base,
+          invoice: posReturnAsInvoice(saleReturn, sale, timeZone),
+          modifies: {
+            fiscalNumber: sale.fiscalNumber,
+            issuedOn: fiscalDate(timeZone, sale.createdAt),
+            referenceCode,
+            reason: saleReturn.reason,
+          },
+        };
+      }
+      const sale = await manager.findOne(PosSale, { where: { id: submission.posSaleId as string, organizationId: submission.organizationId } });
+      if (!sale) throw new NotFoundError('einvoicing.invoice_not_found');
+      return { ...base, invoice: posSaleAsInvoice(sale, timeZone), settlement: settlementOf(sale) };
+    }
     const invoice = await manager.findOne(Invoice, {
-      where: { id: submission.invoiceId, organizationId: submission.organizationId },
+      where: { id: submission.invoiceId as string, organizationId: submission.organizationId },
       relations: ['lineItems'],
     });
     if (!invoice) throw new NotFoundError('einvoicing.invoice_not_found');
-    // `claim` has already counted this run, so `attempts` IS the number of this attempt.
-    return { invoice, organizationId: submission.organizationId, manager, attempt: submission.attempts };
+    return { ...base, invoice };
   }
+
 
   private async record(
     submission: FiscalSubmission,
@@ -256,6 +438,8 @@ export class FiscalSubmissionService {
    * the document already authorised leaves the number the authority first granted.
    */
   private async settleNumber(submission: FiscalSubmission, assigned: AuthorityAssignedNumber): Promise<void> {
+    // A till sale draws its number from the company's range before it is sent: there is none to settle.
+    if (!submission.invoiceId) return;
     await this.dataSource
       .createQueryBuilder()
       .update(Invoice)
@@ -300,17 +484,20 @@ export class FiscalSubmissionService {
           respondedAt: new Date(),
           nextAttemptAt: null,
         });
-      case 'CONTINGENCY':
-        // The document is issued and owed: retried, and surfaced as an error only once the fault
-        // has outlived a day of retries.
+      case 'CONTINGENCY': {
+        // The document is issued and owed (Decreto 587-24, arts. 40.1 and 43): kept, retried with a
+        // growing interval, and surfaced as an error once the outage has outlived a day.
+        const since = submission.contingencySince ?? new Date();
         return this.finish(submission, {
           ...base,
+          contingencySince: since,
           status:
-            submission.attempts >= MAX_CONTINGENCY_ATTEMPTS
+            Date.now() - since.getTime() >= CONTINGENCY_SURFACED_AFTER_MS
               ? FiscalSubmissionStatus.ERROR
               : FiscalSubmissionStatus.CONTINGENCY,
-          nextAttemptAt: minutesFromNow(POLL_MINUTES),
+          nextAttemptAt: minutesFromNow(contingencyRetryMinutes(submission.attempts)),
         });
+      }
       case 'REJECTED':
         return this.finish(submission, { ...base, status: FiscalSubmissionStatus.REJECTED, sentAt: submission.sentAt ?? new Date(), respondedAt: new Date(), nextAttemptAt: null });
       case 'NOT_CONFIGURED':
@@ -372,6 +559,39 @@ export class FiscalSubmissionService {
 }
 
 /**
+ * The context of a submission that replaces a pre-printed document (Decreto 587-24, art. 41): the
+ * document is described with the REPLACING e-CF's number, type and range expiry, which the
+ * submission holds, and names what it replaces. The invoice itself keeps the paper number its buyer
+ * holds; only this transmission carries the electronic one.
+ */
+export function asReplacement(context: FiscalRegimeContext, submission: FiscalSubmission): FiscalRegimeContext {
+  if (!submission.replacesFiscalNumber || !submission.replacesIssuedOn) return context;
+  const referenceCode = knownMarket(submission.countryCode)?.documents.contingency?.replacementReferenceCode;
+  if (!referenceCode) return context;
+  return {
+    ...context,
+    invoice: Object.assign(Object.create(Object.getPrototypeOf(context.invoice)), context.invoice, {
+      fiscalNumber: submission.fiscalNumber ?? null,
+      fiscalDocumentType: submission.documentType ?? null,
+      fiscalNumberExpiresAt: submission.sequenceExpiresOn ?? null,
+    }),
+    replaces: { fiscalNumber: submission.replacesFiscalNumber, issuedOn: String(submission.replacesIssuedOn), referenceCode },
+  };
+}
+
+/**
+ * Whether an attempt ended because the authority could not be reached — the outcome after which
+ * nothing more is sent to it in the same pass. An error on our side (`lastError`) is not one.
+ */
+export function foundAuthorityUnreachable(after: Pick<FiscalSubmission, 'status' | 'contingencySince' | 'lastError'> | null): boolean {
+  if (!after?.contingencySince) return false;
+  return (
+    after.status === FiscalSubmissionStatus.CONTINGENCY ||
+    (after.status === FiscalSubmissionStatus.ERROR && !after.lastError)
+  );
+}
+
+/**
  * A submission as a screen may see it.
  *
  * The sealed payload and the authority's raw response stay on the server: both are large, neither
@@ -398,4 +618,17 @@ function minutesFromNow(minutes: number): Date {
 /** 2^attempts minutes, capped: a transient fault clears quickly, a persistent one stops hammering. */
 export function backoffMinutes(attempts: number): number {
   return Math.min(MAX_BACKOFF_MINUTES, 2 ** Math.max(1, Math.min(attempts, 10)));
+}
+
+/** What a printed receipt carries of its electronic document; see `FiscalSubmissionService.printedStamp`. */
+export interface PrintedFiscalStamp {
+  documentType: string | null;
+  status: FiscalSubmissionStatus;
+  /** The Dominican código de seguridad: the first six characters of the signature's digest. */
+  securityCode: string | null;
+  /** The signing time as the signed document states it (`dd-MM-aaaa HH:mm:ss` in the DGII's case). */
+  signedAt: string | null;
+  verificationUrl: string | null;
+  qrDataUri: string | null;
+  contingencyLegend: string | null;
 }

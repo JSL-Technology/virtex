@@ -31,6 +31,21 @@ export interface VoidedSequenceRange {
   hasta: string;
 }
 
+/** Acuse de recibo: the receptor's answer to an e-CF a supplier sent it. */
+export interface ReceiptAcknowledgementContext {
+  /** RNC of the supplier that issued the e-CF. */
+  rncEmisor: string;
+  /** RNC of the receptor answering: the tenant. */
+  rncComprador: string;
+  eNCF: string;
+  /** 0 e-CF recibido, 1 e-CF no recibido. */
+  estado: 0 | 1;
+  /** With estado 1: 1 especificación, 2 firma digital, 3 envío duplicado, 4 RNC comprador no corresponde. */
+  codigoMotivoNoRecibido?: 1 | 2 | 3 | 4;
+  /** DD-MM-YYYY HH:mm:ss. */
+  fechaHoraAcuseRecibo: string;
+}
+
 export interface SequenceVoidContext {
   /** RNC of the taxpayer voiding the numbers. */
   rnc: string;
@@ -40,7 +55,8 @@ export interface SequenceVoidContext {
 }
 
 /**
- * Builds the two DGII messages that are part of the e-CF cycle but are not comprobantes.
+ * Builds the DGII messages that are part of the e-CF cycle but are not comprobantes: the
+ * commercial approval (ACECF), the annulment of numbers (ANECF) and the acuse de recibo (ARECF).
  *
  * ## Why these are separate from {@link EcfXmlBuilderService}
  *
@@ -50,12 +66,11 @@ export interface SequenceVoidContext {
  *
  * ## On the element names
  *
- * These follow the ACECF and ANECF layouts published with DGII Norma 01-2020 and its e-CF format
- * annexes. They could NOT be verified against the live XSD from this environment — the DGII hosts
- * are unreachable from it — so the shape is asserted by unit tests against the documented layout
- * and nothing more. Before a tenant transmits in Producción, run one message of each kind through
- * TesteCF and compare the rejection messages: the DGII names the offending element, which is the
- * cheapest possible conformance check and the one an operator can run without this codebase.
+ * They follow `ACECF v.1.0.xsd` and `ANECF v.1.0.xsd`, the official schemas kept in
+ * `docs/fiscal/do-republica-dominicana/05-xsd`. `DgiiDocumentEventsService` validates every message
+ * against its schema before signing it, and `dgii-event-xml.spec.ts` does the same in the test
+ * suite, so a drift from the layout fails here and not at the DGII. Certification (TesteCF/CerteCF)
+ * remains the authority's own check and has to be run by the taxpayer.
  *
  * The signature is applied afterwards by {@link EcfSignerService} with the root local name — `ACECF`
  * or `ANECF` — so the enveloped reference resolves the same way it does for a comprobante.
@@ -90,32 +105,64 @@ export class DgiiEventXmlBuilder {
     return root.end({ pretty: false });
   }
 
-  /** Anulación de e-NCF: authorized numbers the taxpayer declares it will never use. */
+  /**
+   * Anulación de e-NCF: authorized numbers the taxpayer declares it will never use.
+   *
+   * Laid out as `ANECF v.1.0.xsd` defines it: an `Encabezado` with the total, then one `Anulacion`
+   * per document type (at most ten, one per e-CF type), each listing its stretches under
+   * `TablaRangoSecuenciasAnuladaseNCF` and its own count. A single number is a stretch whose ends
+   * coincide.
+   */
   buildSequenceVoid(ctx: SequenceVoidContext): string {
-    const root = xmlbuilder
-      .create('ANECF', { encoding: 'UTF-8' })
-      .att('xmlns:xsi', DgiiEventXmlBuilder.XSI);
+    if (ctx.ranges.length === 0) {
+      throw new Error('An ANECF must declare at least one stretch of numbers.');
+    }
+    const byType = new Map<string, VoidedSequenceRange[]>();
+    for (const range of ctx.ranges) {
+      const type = range.tipoECF.replace(/^E/, '');
+      byType.set(type, [...(byType.get(type) ?? []), range]);
+    }
 
-    const anulacion = root.ele('Anulacion');
-    anulacion.ele('Version', '1.0');
-    anulacion.ele('RNC', ctx.rnc);
-    anulacion.ele('CantidadeNCFAnulados', String(this.countVoided(ctx.ranges)));
-    anulacion.ele('FechaHoraAnulacioneNCF', ctx.fechaHoraAnulacion);
+    const root = xmlbuilder.create('ANECF', { encoding: 'UTF-8' });
 
-    ctx.ranges.forEach((range, index) => {
-      const info = anulacion.ele('InformacioneNCF');
-      // Line number within the message, 1-based, as the schema's `Linea` attribute expects.
-      info.att('Linea', String(index + 1));
-      // '1' = anulación por rango. The other codes cover single numbers and full-range voids; a
-      // single number is expressed here as a range whose ends coincide, which is valid and keeps
-      // one code path instead of three.
-      info.ele('TipoAnulacion', '1');
-      info.ele('TipoeCF', range.tipoECF);
-      info.ele('SecuenciaeNCFDesde', range.desde);
-      info.ele('SecuenciaeNCFHasta', range.hasta);
-      info.ele('CantidadeNCFAnulados', String(this.countRange(range)));
-    });
+    const encabezado = root.ele('Encabezado');
+    encabezado.ele('Version', '1.0');
+    encabezado.ele('RncEmisor', ctx.rnc);
+    encabezado.ele('CantidadeNCFAnulados', String(this.countVoided(ctx.ranges)));
+    encabezado.ele('FechaHoraAnulacioneNCF', ctx.fechaHoraAnulacion);
 
+    const detalle = root.ele('DetalleAnulacion');
+    let line = 0;
+    for (const [type, ranges] of byType) {
+      const anulacion = detalle.ele('Anulacion');
+      anulacion.ele('NoLinea', String(++line));
+      anulacion.ele('TipoeCF', type);
+      const tabla = anulacion.ele('TablaRangoSecuenciasAnuladaseNCF');
+      for (const range of ranges) {
+        const secuencias = tabla.ele('Secuencias');
+        secuencias.ele('SecuenciaeNCFDesde', range.desde);
+        secuencias.ele('SecuenciaeNCFHasta', range.hasta);
+      }
+      anulacion.ele('CantidadeNCFAnulados', String(this.countVoided(ranges)));
+    }
+
+    return root.end({ pretty: false });
+  }
+
+  /** Acuse de recibo (ARECF), laid out as `ARECF v1.0.xsd` defines it. */
+  buildReceiptAcknowledgement(ctx: ReceiptAcknowledgementContext): string {
+    if ((ctx.estado === 1) !== Boolean(ctx.codigoMotivoNoRecibido)) {
+      throw new Error('An ARECF states a motive exactly when the e-CF was not received.');
+    }
+    const root = xmlbuilder.create('ARECF', { encoding: 'UTF-8' });
+    const detalle = root.ele('DetalleAcusedeRecibo');
+    detalle.ele('Version', '1.0');
+    detalle.ele('RNCEmisor', ctx.rncEmisor);
+    detalle.ele('RNCComprador', ctx.rncComprador);
+    detalle.ele('eNCF', ctx.eNCF);
+    detalle.ele('Estado', String(ctx.estado));
+    if (ctx.codigoMotivoNoRecibido) detalle.ele('CodigoMotivoNoRecibido', String(ctx.codigoMotivoNoRecibido));
+    detalle.ele('FechaHoraAcuseRecibo', ctx.fechaHoraAcuseRecibo);
     return root.end({ pretty: false });
   }
 

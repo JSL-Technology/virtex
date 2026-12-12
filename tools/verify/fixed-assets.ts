@@ -441,7 +441,13 @@ async function main() {
     `${categoryTwo?.name} / ${categoryTwo?.nameTranslations['en']}`,
   );
   const catalogue = (await company.call('GET', '/api/v1/fixed-assets/tax-categories')).json<{ authority: string; categories: Array<{ code: string }> } | null>();
-  check('the market\'s catalogue is the DGII\'s', catalogue?.authority === 'DGII' && catalogue.categories.length === 3, catalogue?.authority);
+  // CT art. 287: the three categories, and the accelerated ones Ley 30-26 (art. 24) added to 2 and 3.
+  const dgiiCodes = ['DO-1', 'DO-2', 'DO-3', 'DO-2-ACC', 'DO-3-ACC'];
+  check(
+    'the market\'s catalogue is the DGII\'s',
+    catalogue?.authority === 'DGII' && JSON.stringify(catalogue.categories.map((c) => c.code)) === JSON.stringify(dgiiCodes),
+    `${catalogue?.authority} ${catalogue?.categories.map((c) => c.code).join(', ')}`,
+  );
 
   const createdCategory = await company.call(
     'POST',
@@ -472,7 +478,7 @@ async function main() {
   const unknown = await company.call('POST', '/api/v1/fixed-assets/categories', { code: 'QA-X', name: 'X', taxCategoryCode: 'DO-9' }, freshKey());
   check(
     'a tax category the DGII does not have is refused, naming the ones it has',
-    unknown.statusCode === 400 && unknown.json<Refusal>().messageKey === 'fixed_assets.tax_category_unknown' && unknown.json<Refusal>().params?.['known'] === 'DO-1, DO-2, DO-3',
+    unknown.statusCode === 400 && unknown.json<Refusal>().messageKey === 'fixed_assets.tax_category_unknown' && unknown.json<Refusal>().params?.['known'] === dgiiCodes.join(', '),
     `HTTP ${unknown.statusCode} ${JSON.stringify(unknown.json<Refusal>().params)}`,
   );
 

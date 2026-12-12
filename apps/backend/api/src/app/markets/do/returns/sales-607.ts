@@ -1,5 +1,5 @@
-import type { MarketReturnFiling, ReturnDataset, ReturnSalesRecord } from '../../contracts';
-import { compactDate, digitsOnly, fileName, fileOf, identificationType, money } from './formats';
+import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnSalesRecord } from '../../contracts';
+import { compactDate, digitsOnly, dgiiPeriod, fileName, fileOf, identificationType, LINE_BREAK, money, round2 } from './formats';
 
 /**
  * 607 — Ventas de bienes y servicios.
@@ -9,8 +9,21 @@ import { compactDate, digitsOnly, fileName, fileOf, identificationType, money } 
  * the reversal, so leaving it out subtracted the sale twice. Only an ANNULLED comprobante is not a
  * sale — that one is the 608's. *Verificar con contador local.*
  *
- * A till ticket that carries a comprobante is a sale like any other and is reported in the same
- * record shape; it simply has no counterparty and no withholding (QA R3-C02).
+ * Checked against the DGII's own tool («Herramienta de Envío Formato 607», NG 07-2018 y 05-2019),
+ * its instructivo, and the DGII's official answers in its Comunidad de Ayuda (2019, 2025):
+ *
+ * * A factura de consumo (B02 / E32) whose «monto facturado» is under RD$250,000 is NOT a line of
+ *   the TXT: Norma General 10-18 sets that threshold from July 2018, and those invoices are declared
+ *   in the «Resumen General de Facturas de Consumo» of the Oficina Virtual instead — `607-FC`
+ *   produces its figures. One of RD$250,000 or more is a line, with the buyer's identification.
+ *   A till ticket is a factura de consumo like any other.
+ * * Every line identifies the buyer — RNC (1), cédula (2) or passport / foreign tax id (3) —
+ *   except a credit or debit note on a factura de consumo under the threshold, which the tool lets
+ *   through without one.
+ * * «Tipo de ingreso» is ONE digit, 1 to 6: the tool writes `Mid(campo, 2, 1)` of the list's `01`
+ *   to `06` and refuses any other length.
+ * * «Monto facturado» is not less than the ITBIS facturado, and a line that is not a credit note
+ *   states how it was paid in at least one of the seven columns 17 to 23.
  */
 export const FORMAT_607_BOXES = [
   'RNC/Cédula o Pasaporte',
@@ -38,6 +51,14 @@ export const FORMAT_607_BOXES = [
   'Otras Formas de Ventas',
 ] as const;
 
+/** Norma General 10-18: from July 2018, a factura de consumo is a 607 line from this amount up. */
+export const CONSUMER_INVOICE_THRESHOLD = 250_000;
+/** Facturas de consumo: the paper B02 and the electronic E32. */
+const CONSUMER_TYPES = new Set(['B02', 'E32']);
+/** Notes, which modify a comprobante: debit B03 / E33, credit B04 / E34. */
+const NOTE_TYPES = new Set(['B03', 'E33', 'B04', 'E34']);
+const CREDIT_NOTE_TYPES = new Set(['B04', 'E34']);
+
 export const sales607: MarketReturnFiling = {
   code: '607',
   labelKey: 'returns.do.607',
@@ -46,15 +67,106 @@ export const sales607: MarketReturnFiling = {
   extension: 'txt',
   tracked: true,
   async build(dataset: ReturnDataset) {
-    const sales = await dataset.sales();
-    // «Tipo de ingreso» is the company's own classification of what it sells, declared once in its
-    // fiscal profile; `01` ingresos por operaciones is the ordinary case.
-    const incomeType = dataset.filer.fiscalProfile['tipoIngreso'] || '01';
-    const rows = sales.filter((sale) => !sale.annulled).map((sale) => record607(sale, incomeType));
-    return fileOf('607', dataset.filer.taxId, dataset.period, rows);
+    // The 607 states the income type each e-CF already declared to the DGII (`TipoIngresos`): the
+    // company's, or «01 Ingresos por operaciones» when it stated none or an unknown one, exactly as
+    // the e-CF builder fills it. A different value here would contradict the documents themselves.
+    const incomeType = incomeTypeDigit(dataset.filer.fiscalProfile['tipoIngreso']) ?? DEFAULT_INCOME_TYPE_DIGIT;
+    const sales = (await dataset.sales()).filter((sale) => !sale.annulled);
+    const types = new Map(sales.map((sale) => [sale.fiscalNumber, typeOf(sale.fiscalNumber, sale.documentType)]));
+    const lines = sales.filter((sale) => !isSummarised(sale, types));
+
+    const incomplete = lines
+      .map((sale) => ({ sale, fields: missingFields(sale, types) }))
+      .filter((entry) => entry.fields.length > 0);
+    if (incomplete.length > 0) {
+      return refuse('compliance.report_607_record_incomplete', {
+        count: incomplete.length,
+        documents: incomplete.slice(0, 10).map(({ sale, fields }) => `${sale.fiscalNumber} (${fields.join(', ')})`).join('; '),
+      });
+    }
+    return fileOf('607', dataset.filer.taxId, dataset.period, lines.map((sale) => record607(sale, incomeType)));
   },
   fileName: (period) => fileName('607', period),
 };
+
+/**
+ * «Resumen General de Facturas de Consumo (F.C.)» — what is typed into the Oficina Virtual beside
+ * the 607 TXT: the number of facturas de consumo issued and their totals. The DGII's official answer
+ * (Comunidad de Ayuda, 2025) is that it covers EVERY factura de consumo of the period, including
+ * those of RD$250,000 or more that are also lines of the TXT. A period with nothing to declare is
+ * typed as zeros.
+ *
+ * Not a file the DGII receives: the figures to type, under the names the form gives them. The form
+ * also asks for a «Tipo de venta» whose list the DGII does not publish outside the Oficina Virtual;
+ * it is chosen there.
+ */
+export const consumerInvoices607: MarketReturnFiling = {
+  code: '607-FC',
+  labelKey: 'returns.do.607_fc',
+  periodicity: 'MONTHLY',
+  mediaType: 'text/plain; charset=utf-8',
+  extension: 'txt',
+  // Filed with the 607, whose own generation the calendar tracks.
+  tracked: false,
+  async build(dataset: ReturnDataset) {
+    const consumer = (await dataset.sales()).filter(
+      (sale) => !sale.annulled && CONSUMER_TYPES.has(typeOf(sale.fiscalNumber, sale.documentType)),
+    );
+    const sum = (pick: (sale: ReturnSalesRecord) => number) => money(round2(consumer.reduce((total, sale) => total + pick(sale), 0)));
+    const belowThreshold = consumer.filter((sale) => sale.netAmount < CONSUMER_INVOICE_THRESHOLD).length;
+    const lines = [
+      `Resumen General de Facturas de Consumo (F.C.) — RNC ${digitsOnly(dataset.filer.taxId)} — período ${dgiiPeriod(dataset.period)}`,
+      `Cantidad NCFs Emitidos de F.C.|${consumer.length}`,
+      `Total Monto Facturado|${sum((sale) => sale.netAmount)}`,
+      `Total ITBIS Facturado|${sum((sale) => sale.taxAmount)}`,
+      `Impuesto Selectivo al Consumo|${sum((sale) => sale.exciseAmount)}`,
+      `Total Otros Impuestos/Tasas|${sum((sale) => sale.otherTaxes)}`,
+      `Total Monto Propina Legal|${sum((sale) => sale.serviceCharge)}`,
+      // Whether the TXT is needed at all: with only facturas de consumo under the threshold, the
+      // DGII asks for the box «Marcar sólo si remitirá Factura(s) de Consumo menores de
+      // RD$250,000.00» and no TXT.
+      `De ellas, menores de RD$250,000.00|${belowThreshold}`,
+    ];
+    return { file: lines.join(LINE_BREAK), records: consumer.length };
+  },
+  fileName: (period) => `DGII_607_FC_${dgiiPeriod(period)}.txt`,
+};
+
+/** «01 Ingresos por operaciones (no financieros)»: what an ordinary sale is, and the e-CF's default. */
+const DEFAULT_INCOME_TYPE_DIGIT = '1';
+
+/** `01`…`06` from the company's fiscal profile, as the one digit the 607 carries; null otherwise. */
+export function incomeTypeDigit(code: string | undefined): string | null {
+  const match = /^0?([1-6])$/.exec((code ?? '').trim());
+  return match ? match[1] : null;
+}
+
+/** The comprobante type: the one recorded, or read from the number itself. */
+export function typeOf(fiscalNumber: string, recorded: string | null): string {
+  if (recorded && /^[BE]\d{2}$/.test(recorded)) return recorded;
+  return fiscalNumber.slice(0, 3).toUpperCase();
+}
+
+/** A factura de consumo under the threshold: declared in the summary, not as a line. */
+function isSummarised(sale: ReturnSalesRecord, types: ReadonlyMap<string, string>): boolean {
+  return CONSUMER_TYPES.has(types.get(sale.fiscalNumber) ?? '') && sale.netAmount < CONSUMER_INVOICE_THRESHOLD;
+}
+
+/** The 607 field numbers a line cannot be filed without, as the DGII's tool validates them. */
+function missingFields(sale: ReturnSalesRecord, types: ReadonlyMap<string, string>): number[] {
+  const fields: number[] = [];
+  const type = types.get(sale.fiscalNumber) ?? '';
+  const modifiedType = sale.modifiedFiscalNumber ? typeOf(sale.modifiedFiscalNumber, null) : '';
+  const identificationWaived =
+    NOTE_TYPES.has(type) && CONSUMER_TYPES.has(modifiedType) && sale.netAmount < CONSUMER_INVOICE_THRESHOLD;
+  const taxId = digitsOnly(sale.counterpartyTaxId);
+  if (!identificationWaived && (!taxId || taxId === '00000000000')) fields.push(1);
+  if (NOTE_TYPES.has(type) && !sale.modifiedFiscalNumber) fields.push(4);
+  if (round2(sale.netAmount) < round2(sale.taxAmount)) fields.push(8);
+  const settled = Object.values(sale.settlement).reduce((total, amount) => total + amount, 0);
+  if (!CREDIT_NOTE_TYPES.has(type) && round2(settled) <= 0) fields.push(17);
+  return fields;
+}
 
 /** One 607 record: refuses to write a line that is not exactly the published twenty-three boxes. */
 function record607(sale: ReturnSalesRecord, incomeType: string): string {
@@ -92,4 +204,8 @@ function record607(sale: ReturnSalesRecord, incomeType: string): string {
     throw new Error(`607 record has ${boxes.length} boxes; the format has ${FORMAT_607_BOXES.length}`);
   }
   return boxes.join('|');
+}
+
+function refuse(messageKey: string, params: Record<string, string | number>): MarketReturnResult {
+  return { refusal: { messageKey, params } };
 }

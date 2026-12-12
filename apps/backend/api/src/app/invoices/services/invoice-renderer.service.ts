@@ -6,7 +6,7 @@ import * as puppeteer from 'puppeteer';
 import * as QRCode from 'qrcode';
 import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { FiscalSubmission } from '../../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../../einvoicing/entities/fiscal-submission.entity';
 import { minorUnitsFor } from '../../currencies/currency-catalogue';
 import { InternalServerError } from '../../i18n/localized.exception';
 import {
@@ -207,7 +207,11 @@ export class InvoiceRendererService implements OnModuleDestroy {
   /** The same document as HTML — used by the PDF path and served directly for on-screen printing. */
   async renderHtml(context: InvoiceRenderContext): Promise<string> {
     const template = this.compiledTemplate();
-    const { invoice, organization, submission } = context;
+    const { invoice, organization } = context;
+    // The e-CF that replaced a pre-printed document went to the authority only (Decreto 587-24,
+    // art. 41): the buyer's document is still the paper one, and its print shows none of the
+    // replacement's verification, number or signature.
+    const submission = context.submission?.replacesFiscalNumber ? null : context.submission;
     const house = normaliseRegionalFormat(context.regionalFormat);
 
     const [qrDataUri, logoDataUri] = await Promise.all([
@@ -313,7 +317,10 @@ export class InvoiceRendererService implements OnModuleDestroy {
         documentType: invoice.fiscalDocumentType,
         validUntil: invoice.fiscalNumberExpiresAt ? formatDate(invoice.fiscalNumberExpiresAt, locale, house) : null,
         securityCode: submission?.documentKey ?? null,
-        signedAt: submission?.sentAt ? formatDateTime(submission.sentAt, locale, house) : null,
+        // The signing time the signed document states, verbatim: it is also the QR's `FechaFirma`, and
+        // the DGII requires the printed one to be it (*Informe Técnico e-CF* §18.2.3). The time it
+        // was sent only where a regime records no signing time of its own.
+        signedAt: submission?.signatureTime ?? (submission?.sentAt ? formatDateTime(submission.sentAt, locale, house) : null),
         status: submission?.status ?? null,
         qrDataUri,
         qrUrl: submission?.verificationUrl ?? null,
@@ -328,11 +335,26 @@ export class InvoiceRendererService implements OnModuleDestroy {
         electronic: issued && electronic,
         traditional: issued && Boolean(invoice.fiscalNumber) && documentKind !== null && !electronic,
         authority,
+        // Issued while the authority could not be reached and not received by it yet: the market's
+        // own legend says so on the document handed to the buyer (DO: Decreto 587-24, art. 40.1).
+        contingencyLegend: this.contingencyLegend(issuerCountry, issued && electronic, submission, language),
       },
     });
   }
 
   // ── Internals ──────────────────────────────────────────────────────────────
+
+  private contingencyLegend(
+    country: string,
+    electronic: boolean,
+    submission: Pick<FiscalSubmission, 'status' | 'contingencySince'> | null | undefined,
+    language: Parameters<I18nService['translate']>[1],
+  ): string | null {
+    const legendKey = knownMarket(country)?.documents.contingency?.offlineLegendKey;
+    if (!legendKey || !electronic || !submission?.contingencySince) return null;
+    if (receivedByAuthority(submission.status)) return null;
+    return this.i18n.translate(legendKey, language);
+  }
 
   private compiledTemplate(): HandlebarsTemplateDelegate {
     if (this.template) return this.template;

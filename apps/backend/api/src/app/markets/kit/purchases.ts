@@ -2,7 +2,7 @@ import type { ReceivedDocumentCheck } from '../contracts';
 
 /** A check result, completed with what an ordinary outcome leaves out. */
 export function receivedDocumentResult(kind: string, partial: Partial<ReceivedDocumentCheck>): ReceivedDocumentCheck {
-  return { status: 'ok', kind, normalized: null, type: null, error: null, warnings: [], requiresSupplierTaxId: false, ...partial };
+  return { status: 'ok', kind, normalized: null, type: null, error: null, warnings: [], requiresSupplierTaxId: false, electronic: false, ...partial };
 }
 
 /**

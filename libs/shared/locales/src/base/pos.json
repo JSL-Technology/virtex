@@ -39,6 +39,16 @@
     "en": "Branch",
     "pt": "Filial"
   },
+  "pos.buyer_name_required": {
+    "es": "Indica el nombre o la razón social del comprador: el comprobante con crédito fiscal lo lleva junto a su identificación.",
+    "en": "Enter the buyer's name or company name: the tax-credit document states it beside their identification.",
+    "pt": "Informe o nome ou a razão social do comprador: o comprovante com crédito fiscal o traz junto à identificação."
+  },
+  "pos.buyer_tax_id_not_supported": {
+    "es": "En este país la caja no emite el comprobante con crédito fiscal del comprador ({{authority}}). Emite una factura desde Ventas.",
+    "en": "In this country the till does not issue the buyer's tax-credit document ({{authority}}). Issue an invoice from Sales.",
+    "pt": "Neste país o caixa não emite o comprovante com crédito fiscal do comprador ({{authority}}). Emita uma fatura em Vendas."
+  },
   "pos.cancel": {
     "es": "Cancelar",
     "en": "Cancel",
@@ -124,6 +134,16 @@
     "en": "Customer",
     "pt": "Cliente"
   },
+  "pos.customer_tax_id": {
+    "es": "Identificación fiscal del comprador (crédito fiscal)",
+    "en": "Buyer's tax ID (tax-credit document)",
+    "pt": "Identificação fiscal do comprador (crédito fiscal)"
+  },
+  "pos.customer_tax_id_hint": {
+    "es": "Déjalo vacío para una venta de consumo.",
+    "en": "Leave it empty for a consumer sale.",
+    "pt": "Deixe vazio para uma venda de consumo."
+  },
   "pos.decrease_qty": {
     "es": "Restar una unidad de {{name}}",
     "en": "Remove one {{name}}",
@@ -138,6 +158,11 @@
     "es": "Agrega productos para empezar.",
     "en": "Add products to begin.",
     "pt": "Adiciona produtos para começar."
+  },
+  "pos.fiscal_number_invalid": {
+    "es": "Ese no es un número de comprobante válido.",
+    "en": "That is not a valid fiscal document number.",
+    "pt": "Esse não é um número de comprovante válido."
   },
   "pos.foreign_shift_supervisor": {
     "es": "Este turno lo abrió otro cajero. Como supervisor puedes vender en él y cerrarlo.",
@@ -189,6 +214,11 @@
     "en": "We could not load the shift’s sales.",
     "pt": "Não foi possível carregar as vendas do turno."
   },
+  "pos.journal.find_other_shift": {
+    "es": "Buscar el comprobante {{number}} en otros turnos",
+    "en": "Find document {{number}} on other shifts",
+    "pt": "Procurar o comprovante {{number}} noutros turnos"
+  },
   "pos.journal.loading": {
     "es": "Cargando ventas…",
     "en": "Loading sales…",
@@ -198,6 +228,16 @@
     "es": "Pago",
     "en": "Payment",
     "pt": "Pagamento"
+  },
+  "pos.journal.not_found": {
+    "es": "Ninguna venta lleva ese comprobante.",
+    "en": "No sale carries that document.",
+    "pt": "Nenhuma venda tem esse comprovante."
+  },
+  "pos.journal.other_shift": {
+    "es": "otro turno",
+    "en": "other shift",
+    "pt": "outro turno"
   },
   "pos.journal.search": {
     "es": "Busca por ticket, cliente o producto",
@@ -258,6 +298,81 @@
     "es": "Sin conexión",
     "en": "Offline",
     "pt": "Sem ligação"
+  },
+  "pos.offline_buyer_tax_id": {
+    "en": "Offline the till issues consumer receipts only: a receipt with the buyer's tax ID needs a connection.",
+    "es": "Sin conexión la caja solo emite comprobantes de consumo: el comprobante con la identificación fiscal del comprador necesita conexión.",
+    "pt": "Sem conexão o caixa emite apenas comprovantes de consumo: o comprovante com o documento fiscal do comprador precisa de conexão."
+  },
+  "pos.offline_moment_invalid": {
+    "en": "The offline sale's time is not possible: it is later than the server's time or earlier than the shift's opening. Check the till's clock.",
+    "es": "La hora de la venta sin conexión no es posible: es posterior a la hora del servidor o anterior a la apertura del turno. Revisa el reloj de la caja.",
+    "pt": "A hora da venda sem conexão não é possível: é posterior à hora do servidor ou anterior à abertura do turno. Verifique o relógio do caixa."
+  },
+  "pos.offline_number_expired": {
+    "en": "Receipt {{fiscalNumber}} expired on {{expiresOn}}, before the sale: review that sale with your accountant.",
+    "es": "El comprobante {{fiscalNumber}} venció el {{expiresOn}}, antes de la venta: revisa esa venta con tu contador.",
+    "pt": "O comprovante {{fiscalNumber}} venceu em {{expiresOn}}, antes da venda: revise essa venda com seu contador."
+  },
+  "pos.offline_number_not_reserved": {
+    "en": "Receipt {{fiscalNumber}} is not reserved for this till: the offline sale cannot be recorded with it.",
+    "es": "El comprobante {{fiscalNumber}} no está reservado para esta caja: la venta sin conexión no se puede registrar con él.",
+    "pt": "O comprovante {{fiscalNumber}} não está reservado para este caixa: a venda sem conexão não pode ser registrada com ele."
+  },
+  "pos.offline_number_used": {
+    "en": "Receipt {{fiscalNumber}} was already used by another sale.",
+    "es": "El comprobante {{fiscalNumber}} ya lo usó otra venta.",
+    "pt": "O comprovante {{fiscalNumber}} já foi usado por outra venda."
+  },
+  "pos.offline_numbers_unavailable": {
+    "en": "There are no pre-printed receipts in force to reserve for this till. Register a range of consumer receipts (series B) to sell offline.",
+    "es": "No hay comprobantes preimpresos vigentes para reservar a esta caja. Registra un rango de comprobantes de consumo (serie B) para poder vender sin conexión.",
+    "pt": "Não há comprovantes pré-impressos vigentes para reservar a este caixa. Registre uma faixa de comprovantes de consumo (série B) para vender sem conexão."
+  },
+  "pos.offline_sale.duplicate_of_online": {
+    "es": "Esta venta ya había llegado al servidor antes de perder la conexión y quedó registrada con otro comprobante. Un supervisor debe conciliar los dos tickets y reportar el comprobante sin conexión como anulado.",
+    "en": "This sale had already reached the server before the connection dropped and was recorded with another receipt. A supervisor must reconcile the two tickets and report the offline receipt as voided.",
+    "pt": "Esta venda já tinha chegado ao servidor antes da queda da conexão e foi registrada com outro comprovante. Um supervisor deve conciliar os dois tickets e informar o comprovante sem conexão como anulado."
+  },
+  "pos.offline_sale.no_numbers": {
+    "es": "Sin conexión y sin comprobantes reservados para esta caja: no se puede registrar la venta. Reconecta la caja para reservar comprobantes.",
+    "en": "Offline and with no receipts reserved for this till: the sale cannot be recorded. Reconnect the till to reserve receipts.",
+    "pt": "Sem conexão e sem comprovantes reservados para este caixa: a venda não pode ser registrada. Reconecte o caixa para reservar comprovantes."
+  },
+  "pos.offline_sale.numbers_left": {
+    "es": "{{count}} comprobantes reservados para vender sin conexión",
+    "en": "{{count}} receipts reserved for selling offline",
+    "pt": "{{count}} comprovantes reservados para vender sem conexão"
+  },
+  "pos.offline_sale.pending": {
+    "es": "{{count}} sin enviar",
+    "en": "{{count}} not sent",
+    "pt": "{{count}} não enviadas"
+  },
+  "pos.offline_sale.sold": {
+    "es": "Venta registrada sin conexión, con un comprobante reservado para esta caja. Se enviará al servidor al recuperar la conexión.",
+    "en": "Sale recorded offline, on a receipt reserved for this till. It will be sent to the server when the connection returns.",
+    "pt": "Venda registrada sem conexão, com um comprovante reservado para este caixa. Será enviada ao servidor quando a conexão voltar."
+  },
+  "pos.offline_sale.sold_contingency": {
+    "es": "Venta registrada sin conexión con un comprobante de contingencia. Como tu empresa emite comprobantes electrónicos, ese comprobante solo es válido si declaras la contingencia ante la autoridad fiscal dentro del plazo que fija la norma; después se reemplaza por uno electrónico.",
+    "en": "Sale recorded offline on a contingency receipt. Because your company issues electronic receipts, it is valid only if you declare the contingency to the tax authority within the period the rules set; it is then replaced by an electronic one.",
+    "pt": "Venda registrada sem conexão com um comprovante de contingência. Como sua empresa emite comprovantes eletrônicos, ele só é válido se você declarar a contingência à autoridade fiscal no prazo que a norma fixa; depois é substituído por um eletrônico."
+  },
+  "pos.offline_sale.sync_refused": {
+    "es": "El servidor rechazó una venta registrada sin conexión.",
+    "en": "The server refused a sale recorded offline.",
+    "pt": "O servidor recusou uma venda registrada sem conexão."
+  },
+  "pos.offline_sale.sync_refused_count": {
+    "es": "{{count}} venta(s) sin conexión siguen pendientes porque el servidor las rechazó. Revisa el motivo en el listado de pendientes; se reintentan solas.",
+    "en": "{{count}} offline sale(s) are still pending because the server refused them. Check the reason in the pending list; they are retried automatically.",
+    "pt": "{{count}} venda(s) sem conexão continuam pendentes porque o servidor as recusou. Verifique o motivo na lista de pendentes; são reenviadas automaticamente."
+  },
+  "pos.offline_sale.synced": {
+    "es": "{{count}} venta(s) registradas sin conexión ya están en el servidor.",
+    "en": "{{count}} sale(s) recorded offline are now on the server.",
+    "pt": "{{count}} venda(s) registradas sem conexão já estão no servidor."
   },
   "pos.online": {
     "es": "En línea",
@@ -509,6 +624,11 @@
     "en": "By payment method",
     "pt": "Por forma de pagamento"
   },
+  "pos.report.cash_refunds": {
+    "es": "Reembolsos en efectivo",
+    "en": "Cash refunds",
+    "pt": "Reembolsos em dinheiro"
+  },
   "pos.report.cash_sales": {
     "es": "Ventas en efectivo",
     "en": "Cash sales",
@@ -579,6 +699,11 @@
     "en": "Printed: {{when}}",
     "pt": "Impresso: {{when}}"
   },
+  "pos.report.refunds": {
+    "es": "Devoluciones ({{count}})",
+    "en": "Returns ({{count}})",
+    "pt": "Devoluções ({{count}})"
+  },
   "pos.report.sales_count": {
     "es": "Ventas",
     "en": "Sales",
@@ -618,6 +743,156 @@
     "es": "Reporte Z · cierre de turno",
     "en": "Z report · shift close",
     "pt": "Relatório Z · fecho de turno"
+  },
+  "pos.return.action": {
+    "es": "Devolución",
+    "en": "Return",
+    "pt": "Devolução"
+  },
+  "pos.return.all": {
+    "es": "Devolver todo lo pendiente",
+    "en": "Return everything left",
+    "pt": "Devolver tudo o que falta"
+  },
+  "pos.return.already_returned": {
+    "es": "Ya devuelto",
+    "en": "Already returned",
+    "pt": "Já devolvido"
+  },
+  "pos.return.confirm": {
+    "es": "Devolver {{amount}}",
+    "en": "Refund {{amount}}",
+    "pt": "Devolver {{amount}}"
+  },
+  "pos.return.customer_signature": {
+    "es": "Recibido por el cliente",
+    "en": "Received by the customer",
+    "pt": "Recebido pelo cliente"
+  },
+  "pos.return.done": {
+    "es": "Devolución registrada.",
+    "en": "Return recorded.",
+    "pt": "Devolução registada."
+  },
+  "pos.return.error": {
+    "es": "No se pudo registrar la devolución.",
+    "en": "The return could not be recorded.",
+    "pt": "Não foi possível registar a devolução."
+  },
+  "pos.return.late_note": {
+    "es": "Fuera del plazo legal para devolver el impuesto: se reembolsa solo el precio, sin impuestos.",
+    "en": "Past the legal period for refunding the tax: only the price is refunded, without taxes.",
+    "pt": "Fora do prazo legal para devolver o imposto: reembolsa-se só o preço, sem impostos."
+  },
+  "pos.return.loading": {
+    "es": "Cargando devoluciones anteriores…",
+    "en": "Loading earlier returns…",
+    "pt": "A carregar devoluções anteriores…"
+  },
+  "pos.return.modifies": {
+    "es": "Comprobante modificado: {{number}}",
+    "en": "Document modified: {{number}}",
+    "pt": "Comprovante modificado: {{number}}"
+  },
+  "pos.return.of_ticket": {
+    "es": "Devolución del ticket {{number}}",
+    "en": "Return of ticket {{number}}",
+    "pt": "Devolução do talão {{number}}"
+  },
+  "pos.return.previous": {
+    "es": "Devoluciones anteriores",
+    "en": "Earlier returns",
+    "pt": "Devoluções anteriores"
+  },
+  "pos.return.product": {
+    "es": "Producto",
+    "en": "Product",
+    "pt": "Produto"
+  },
+  "pos.return.quantity": {
+    "es": "Devolver",
+    "en": "Return",
+    "pt": "Devolver"
+  },
+  "pos.return.quantity_of": {
+    "es": "Cantidad a devolver de {{product}}",
+    "en": "Quantity of {{product}} to return",
+    "pt": "Quantidade de {{product}} a devolver"
+  },
+  "pos.return.reason_label": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "pos.return.refund_method": {
+    "es": "Reembolso por",
+    "en": "Refund by",
+    "pt": "Reembolso por"
+  },
+  "pos.return.refunded": {
+    "es": "Total reembolsado",
+    "en": "Total refunded",
+    "pt": "Total reembolsado"
+  },
+  "pos.return.reprint": {
+    "es": "Reimprimir nota de crédito",
+    "en": "Reprint credit note",
+    "pt": "Reimprimir nota de crédito"
+  },
+  "pos.return.sale_date": {
+    "es": "Fecha de la venta: {{when}}",
+    "en": "Sale date: {{when}}",
+    "pt": "Data da venda: {{when}}"
+  },
+  "pos.return.server_prices": {
+    "es": "Vista previa: el servidor calcula el reembolso a partir de la venta y emite la nota de crédito.",
+    "en": "Preview: the server prices the refund from the sale and issues the credit note.",
+    "pt": "Pré-visualização: o servidor calcula o reembolso a partir da venda e emite a nota de crédito."
+  },
+  "pos.return.slip_title": {
+    "es": "Nota de crédito",
+    "en": "Credit note",
+    "pt": "Nota de crédito"
+  },
+  "pos.return.sold": {
+    "es": "Vendido",
+    "en": "Sold",
+    "pt": "Vendido"
+  },
+  "pos.return.title": {
+    "es": "Devolución de mercancía",
+    "en": "Goods return",
+    "pt": "Devolução de mercadoria"
+  },
+  "pos.return_exceeds_sold": {
+    "es": "No se puede devolver más de lo vendido: de «{{product}}» quedan {{remaining}} por devolver.",
+    "en": "You cannot return more than was sold: {{remaining}} of “{{product}}” are left to return.",
+    "pt": "Não se pode devolver mais do que foi vendido: de «{{product}}» restam {{remaining}} por devolver."
+  },
+  "pos.return_has_nothing_to_refund": {
+    "es": "La devolución no reembolsa ningún importe.",
+    "en": "The return refunds nothing.",
+    "pt": "A devolução não reembolsa nenhum valor."
+  },
+  "pos.return_line_not_on_sale": {
+    "es": "La línea {{line}} no está en la venta.",
+    "en": "Line {{line}} is not on the sale.",
+    "pt": "A linha {{line}} não está na venda."
+  },
+  "pos.return_line_repeated": {
+    "es": "La línea {{line}} aparece dos veces en la devolución.",
+    "en": "Line {{line}} appears twice in the return.",
+    "pt": "A linha {{line}} aparece duas vezes na devolução."
+  },
+  "pos.return_needs_open_shift": {
+    "es": "Para registrar una devolución, esta caja necesita un turno abierto: el reembolso sale de su gaveta.",
+    "en": "To record a return this till needs an open shift: the refund comes out of its drawer.",
+    "pt": "Para registar uma devolução, este caixa precisa de um turno aberto: o reembolso sai da sua gaveta."
+  },
+  "pos.return_of_voided_sale": {
+    "es": "Esa venta está anulada; no hay nada que devolver.",
+    "en": "That sale is voided; there is nothing to return.",
+    "pt": "Essa venda está anulada; não há nada a devolver."
   },
   "pos.sale_already_voided": {
     "es": "Esa venta ya está anulada.",
@@ -892,6 +1167,11 @@
     "en": "Taxes",
     "pt": "Impostos"
   },
+  "pos.taxpayer_receipt_unavailable": {
+    "es": "No hay una secuencia vigente para el comprobante con crédito fiscal ({{types}}). Regístrala en Configuración → Fiscal o cobra la venta como consumo, sin identificación del comprador.",
+    "en": "There is no range in force for the tax-credit document ({{types}}). Register one in Settings → Fiscal, or ring the sale as a consumer sale without the buyer's identification.",
+    "pt": "Não há sequência vigente para o comprovante com crédito fiscal ({{types}}). Registre-a em Configurações → Fiscal ou cobre a venda como consumo, sem a identificação do comprador."
+  },
   "pos.terminal_default_name": {
     "en": "main",
     "es": "principal",
@@ -907,10 +1187,56 @@
     "es": "Ya hay un turno abierto en esta terminal.",
     "pt": "Já existe um turno aberto neste terminal."
   },
+  "pos.ticket.buyer_rnc": {
+    "literal": "RNC Comprador: {{taxId}}"
+  },
+  "pos.ticket.buyer_tax_id": {
+    "es": "Id. fiscal del comprador: {{taxId}}",
+    "en": "Buyer tax ID: {{taxId}}",
+    "pt": "Documento fiscal do comprador: {{taxId}}"
+  },
+  "pos.ticket.document_type.b01": {
+    "literal": "Factura de Crédito Fiscal"
+  },
+  "pos.ticket.document_type.b02": {
+    "literal": "Factura de Consumo"
+  },
+  "pos.ticket.document_type.b04": {
+    "literal": "Nota de Crédito"
+  },
+  "pos.ticket.document_type.e31": {
+    "literal": "Factura de Crédito Fiscal Electrónica"
+  },
+  "pos.ticket.document_type.e32": {
+    "literal": "Factura de Consumo Electrónica"
+  },
+  "pos.ticket.document_type.e34": {
+    "literal": "Nota de Crédito Electrónica"
+  },
+  "pos.ticket.encf": {
+    "literal": "e-NCF: {{number}}"
+  },
   "pos.ticket.fiscal_number": {
     "en": "Fiscal no.: {{number}}",
     "es": "N.º fiscal: {{number}}",
     "pt": "N.º fiscal: {{number}}"
+  },
+  "pos.ticket.ncf": {
+    "literal": "NCF: {{number}}"
+  },
+  "pos.ticket.rnc": {
+    "literal": "RNC: {{taxId}}"
+  },
+  "pos.ticket.security_code": {
+    "literal": "Código de Seguridad: {{code}}"
+  },
+  "pos.ticket.signed_at": {
+    "literal": "Fecha de Firma Digital: {{signedAt}}"
+  },
+  "pos.ticket.stamp_pending": {
+    "en": "The electronic receipt is still being signed: reprint this ticket for its QR code and security code.",
+    "es": "El comprobante electrónico aún se está firmando: reimprima este ticket para obtener su código QR y su código de seguridad.",
+    "pt": "O comprovante eletrônico ainda está sendo assinado: reimprima este ticket para obter o código QR e o código de segurança."
   },
   "pos.ticket.not_fiscal": {
     "en": "Not a fiscal receipt: the company has no authorised range in force.",
@@ -1044,5 +1370,10 @@
     "es": "Ver estos atajos",
     "en": "See these shortcuts",
     "pt": "Ver estes atalhos"
+  },
+  "pos.electronic_sale_needs_credit_note": {
+    "es": "La venta tiene el comprobante electrónico {{fiscalNumber}}, que ya se debe a la autoridad fiscal y no se puede anular desde la caja. Regístrala como devolución: se emite la nota de crédito electrónica que lo referencia.",
+    "en": "The sale carries the electronic fiscal document {{fiscalNumber}}, which is already owed to the tax authority and cannot be voided from the till. Record it as a return: the electronic credit note that references it is issued.",
+    "pt": "A venda tem o comprovante eletrônico {{fiscalNumber}}, que já é devido à autoridade fiscal e não pode ser anulado no caixa. Registe-a como devolução: emite-se a nota de crédito eletrônica que o referencia."
   }
 }

@@ -50,8 +50,15 @@ function buyerIsTaxpayer(document: DocumentToNumber): boolean {
   return (digits.length === 9 || digits.length === 11) && isValidDominicanTaxId(digits);
 }
 
-/** A note is drawn from the series of the document it modifies: pre-printed (`B`) or electronic (`E`). */
-function originalIsTraditional(document: DocumentToNumber): boolean {
+/**
+ * A note is drawn from the series of the document it modifies, pre-printed (`B`) or electronic
+ * (`E`), except that an issuer that must issue electronically (outside a declared contingency, see
+ * `FiscalContingencyService.paperIssuing`) modifies a pre-printed NCF with an e-CF: the DGII's
+ * format allows the modified number to be either (*Formato e-CF* v1.0, nota 79), and Decreto 587-24
+ * art. 42 leaves it no serie B to draw from. The caller says so with the ELECTRONIC kind.
+ */
+function noteIsTraditional(document: DocumentToNumber): boolean {
+  if (document.emissionKind === 'ELECTRONIC') return false;
   return (document.original?.fiscalNumber ?? '').toUpperCase().startsWith('B');
 }
 
@@ -69,9 +76,9 @@ const NUMBERING: MarketNumbering = {
   typeOf(document) {
     switch (document.purpose) {
       case 'CREDIT_NOTE':
-        return originalIsTraditional(document) ? 'B04' : 'E34';
+        return noteIsTraditional(document) ? 'B04' : 'E34';
       case 'DEBIT_NOTE':
-        return originalIsTraditional(document) ? 'B03' : 'E33';
+        return noteIsTraditional(document) ? 'B03' : 'E33';
       default: {
         const taxpayer = buyerIsTaxpayer(document);
         if (document.emissionKind === 'TRADITIONAL') return taxpayer ? 'B01' : 'B02';
@@ -82,8 +89,13 @@ const NUMBERING: MarketNumbering = {
   // An NCF range carries no series: the type is the number's own prefix.
   acceptsSeries: (_type, series) => series === '',
   format: formatByMask(DOCUMENT_TYPES),
-  // The till hands the consumer a consumo receipt from the company's pre-printed range.
+  // The till hands the consumer an electronic consumo (E32) where the company has an e-NCF range in
+  // force, and a pre-printed B02 only where it has none.
   tillReceiptType: 'B02',
+  electronicTillReceiptType: 'E32',
+  // A buyer who gives their RNC or cédula at the till receives a crédito fiscal, as at the counter.
+  taxpayerTillReceiptType: 'B01',
+  electronicTaxpayerTillReceiptType: 'E31',
 };
 
 /**
@@ -128,4 +140,31 @@ export const documents: MarketDocuments = {
   debitNotes: true,
   defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
   numbering: NUMBERING,
+  contingency: {
+    legalBasis: 'Ley 32-23, art. 21; Decreto 587-24, arts. 40–43; Norma General 01-2020, art. 10',
+    // Art. 40.1, párrafo: «e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado
+    // para su validez fiscal, a partir de las setenta y dos (72) horas.»
+    offlineLegendKey: 'invoice.pdf.contingency_legend_do',
+    offlineTransmissionHours: 72,
+    // Art. 40.2, párrafo: a contingency in which no e-CF can be issued lasts fifteen calendar days at
+    // most. Art. 41: the e-CF that replace what was issued on paper are sent within thirty calendar
+    // days of its end, to the DGII only, each referencing the paper NCF with CodigoModificacion 4.
+    declaredMaxDays: 15,
+    replacementDays: 30,
+    replacementReferenceCode: '4',
+    // «El tipo de e-CF emitido deberá corresponder al tipo equivalente del comprobante no electrónico
+    // que se reemplaza» (Informe Técnico e-CF, §19.2.3).
+    electronicEquivalent: {
+      B01: 'E31',
+      B02: 'E32',
+      B03: 'E33',
+      B04: 'E34',
+      B11: 'E41',
+      B13: 'E43',
+      B14: 'E44',
+      B15: 'E45',
+      B16: 'E46',
+      B17: 'E47',
+    },
+  },
 };

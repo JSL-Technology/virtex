@@ -1077,6 +1077,14 @@
       "VOID",
       "CANCELLED"
     ],
+    "pos.ticket.document_type": [
+      "B01",
+      "B02",
+      "B04",
+      "E31",
+      "E32",
+      "E34"
+    ],
     "purchasing.agreements.status": [
       "DRAFT",
       "ACTIVE",
@@ -1934,6 +1942,26 @@
       "host_unresolvable",
       "private_address",
       "method_not_allowed"
+    ],
+    "returns.do.option.cierre_fiscal": [
+      "03",
+      "06",
+      "09",
+      "12"
+    ],
+    "returns.do.option.tss_proceso": [
+      "am",
+      "ar"
+    ],
+    "returns.do.option.tamano_empresa": [
+      "micro",
+      "pequena",
+      "mediana",
+      "grande"
+    ],
+    "returns.do.option.agropecuario": [
+      "si",
+      "no"
     ]
   },
   "not_keys": [

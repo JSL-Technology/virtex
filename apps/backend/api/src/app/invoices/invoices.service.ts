@@ -21,6 +21,7 @@ import {
   fiscalAuthorityOf,
   fiscalDocumentTypesFor,
   fiscalIdentifierLabel,
+  creditNoteRefundsTax,
   knownMarket,
   marketFor,
   type CancellationRoute,
@@ -41,6 +42,7 @@ import { SigningReadinessService } from '../einvoicing/services/signing-readines
 import { InvoicePostingService } from './services/invoice-posting.service';
 import { PriceResolver, type ResolvedPrice } from '../price-lists/price-resolver.service';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
+import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { ComputedDocument, computeDocument, TaxableLineInput } from './sales-tax.engine';
 import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
 import { roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
@@ -274,6 +276,8 @@ export class InvoicesService {
     private readonly prices: PriceResolver,
     /** The electronic regimes of every market but DO: outbox, transmission and verdict (FAC-EINV-01). */
     private readonly fiscalSubmissions: FiscalSubmissionService,
+    /** Pre-printed documents of an electronic issuer only under a declared contingency (Decreto 587-24, art. 40.2). */
+    private readonly contingencies: FiscalContingencyService,
   ) {}
 
   /** Invoices whose regime submission was registered in this process, to transmit after commit. */
@@ -535,6 +539,7 @@ export class InvoicesService {
         countryCode,
         await this.fiscalToday(organizationId, manager),
         manager,
+        invoice.branchId ?? null,
       );
       if (requestedType && issuable.options.length && !issuable.options.some((o) => o.code === requestedType.toUpperCase())) {
         throw new BadRequestError('invoices.document_type_not_allowed_by_emission_mode', {
@@ -550,6 +555,14 @@ export class InvoicesService {
       throw new BadRequestError('invoices.issuer_tax_id_required');
     }
 
+    // A note follows the series of what it modifies, but an issuer that must issue electronically
+    // (no declared contingency) modifies even a pre-printed NCF with an e-CF: the paper series is
+    // closed to it, and an E34 may cite a B01 (*Formato e-CF*, nota 79).
+    if (invoice.type !== InvoiceType.INVOICE) {
+      const paper = await this.contingencies.paperIssuing(organizationId, invoice.branchId ?? null);
+      if (paper.declarationRequired && !paper.covered) emissionKind = 'ELECTRONIC';
+    }
+
     let assignment;
     if (invoice.type === InvoiceType.CREDIT_NOTE) {
       assignment = await adapter.assignCreditNoteNumber({
@@ -557,6 +570,7 @@ export class InvoicesService {
         organizationId,
         manager,
         requestedType,
+        emissionKind,
         originalInvoice: await this.requireOriginal(invoice, organizationId, manager),
       });
     } else if (invoice.type === InvoiceType.DEBIT_NOTE) {
@@ -573,11 +587,16 @@ export class InvoicesService {
         organizationId,
         manager,
         requestedType,
+        emissionKind,
         originalInvoice: await this.requireOriginal(invoice, organizationId, manager),
       });
     } else {
       assignment = await adapter.assignSalesNumber({ invoice, organizationId, manager, requestedType, emissionKind });
     }
+
+    // A pre-printed number of an electronic issuer, outside a declared contingency or past its
+    // term, is refused here — inside the issuing transaction, so the number drawn is given back.
+    await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, invoice.branchId ?? null);
 
     invoice.fiscalNumber = assignment.fiscalNumber;
     invoice.fiscalDocumentType = assignment.documentType;
@@ -1457,6 +1476,15 @@ export class InvoicesService {
           .getRepository(Organization)
           .findOne({ where: { id: organizationId }, select: ['id', 'country'] })
       )?.country;
+      // The credit note's own date, in the TENANT's zone. Taken from the server clock in UTC, a
+      // note raised in Santo Domingo after 20:00 was dated tomorrow — and a note dated after the
+      // period close lands in a month the taxpayer has already reported.
+      const today = await this.fiscalToday(organizationId, manager);
+      // Past the market's window a credit note gives back the price only: the tax the invoice bore
+      // stays declared (DO: 30 days, Reglamento 293-11 arts. 8 and 28; Código Tributario art. 338;
+      // DGII Consultas 18-2024 and 5-2025). Its lines then carry no tax, and the e-CF's
+      // `IndicadorNotaCredito` (from the two dates) is 1. Audit 2026-12-10.
+      const refundsTax = creditNoteRefundsTax(creditCountry ?? null, toIsoDate(original.issueDate), today);
       const computed = computeDocument({
         countryCode: creditCountry,
         currencyCode: original.currencyCode,
@@ -1468,8 +1496,8 @@ export class InvoicesService {
           quantity: s.quantity,
           unitPrice: s.line.price,
           discountRate: s.line.discountRate,
-          taxTreatment: s.line.taxTreatment,
-          taxRate: s.line.taxRate,
+          taxTreatment: refundsTax ? s.line.taxTreatment : TaxTreatment.EXEMPT,
+          taxRate: refundsTax ? s.line.taxRate : 0,
           // The excise the original line bore, as a rate, so the note credits it too. Omitting it
           // credited the tax and the base and left the customer charged the excise for goods they
           // returned.
@@ -1507,10 +1535,6 @@ export class InvoicesService {
         manager,
       );
 
-      // The credit note's own date, in the TENANT's zone. Taken from the server clock in UTC, a
-      // note raised in Santo Domingo after 20:00 was dated tomorrow — and a note dated after the
-      // period close lands in a month the taxpayer has already reported.
-      const today = await this.fiscalToday(organizationId, manager);
       const noteLines = selections.map((s, index) => {
         const c = computed.lines[index];
         return manager.create(InvoiceLineItem, {
@@ -1554,7 +1578,8 @@ export class InvoicesService {
         // Why the note is issued, in the product's own terms. Derived from what is credited when
         // the caller states nothing: crediting the whole document annuls it; crediting part of it
         // says only that the amounts change, and the words the issuer wrote carry the rest.
-        adjustmentReason: dto.adjustmentReason ?? (isFullCredit ? 'ANNULMENT' : 'OTHER'),
+        // A late note (the tax stays declared) does not annul the invoice: it gives the goods' price back.
+        adjustmentReason: dto.adjustmentReason ?? (isFullCredit ? (refundsTax ? 'ANNULMENT' : 'GOODS_RETURN') : 'OTHER'),
         status: InvoiceStatus.DRAFT,
         type: InvoiceType.CREDIT_NOTE,
         // Issued where the invoice it corrects was issued.
@@ -1633,7 +1658,9 @@ export class InvoicesService {
         Math.max(0, original.balance - computed.netReceivable),
         original.currencyCode,
       );
-      if (isFullCredit) {
+      // A late note credits the price only: the invoice keeps the tax it bore and is not annulled,
+      // and whatever the customer still owes of it stays on the balance.
+      if (isFullCredit && refundsTax) {
         original.status = InvoiceStatus.VOID;
         original.voidedAt = new Date();
         original.voidReason = dto.reason ?? 'Anulada por nota de crédito total';
@@ -2118,6 +2145,7 @@ export class InvoicesService {
     countryCode: string | null,
     today: string,
     manager: EntityManager = this.dataSource.manager,
+    branchId: string | null = null,
   ): Promise<IssuableTypes> {
     // Read outside the caller's transaction: a setting, not part of what the document writes.
     const settings = await this.orgSettings.getForOrg(organizationId);
@@ -2134,8 +2162,20 @@ export class InvoicesService {
     // The mode only narrows a market that has both kinds; in one that has only electronic types
     // (or only traditional ones) there is nothing to choose, and the mode cannot empty the list.
     const bothKinds = all.some((option) => option.electronic) && all.some((option) => !option.electronic);
+    // A pre-printed type of a company that issues electronically: only while a contingency it
+    // declared covers the branch, and within its term (Decreto 587-24, arts. 40.2 and 42). Under
+    // one, a company that chose to issue electronically only is offered the pre-printed types too:
+    // they are what the law has it issue until the contingency ends.
+    const paper = all.some((option) => !option.electronic)
+      ? await this.contingencies.paperIssuing(organizationId, branchId)
+      : { declarationRequired: false, covered: true };
+    const underContingency = paper.declarationRequired && paper.covered;
     const offered = all.filter(
-      (option) => !bothKinds || mode === 'BOTH' || (mode === 'ELECTRONIC') === option.electronic,
+      (option) =>
+        !bothKinds ||
+        mode === 'BOTH' ||
+        (mode === 'ELECTRONIC') === option.electronic ||
+        (underContingency && !option.electronic),
     );
     if (!offered.length) {
       return { mode, options: [], certificateReady: true, automaticKind: null, bothKinds, certificateRequired };
@@ -2165,17 +2205,20 @@ export class InvoicesService {
       const available = live.has(option.code);
       const signable = !needsCertificate(option) || certificateReady;
       const transmittable = !needsTransmission(option) || transmissionReady;
+      const declared = option.electronic || !paper.declarationRequired || paper.covered;
       return {
         ...option,
         available,
-        issuable: available && signable && transmittable,
+        issuable: available && signable && transmittable && declared,
         blockedBy: !available
           ? 'invoices.type_blocked.no_range'
           : !signable
             ? 'invoices.type_blocked.no_certificate'
             : !transmittable
               ? 'invoices.type_blocked.no_transmission'
-              : null,
+              : !declared
+                ? 'invoices.type_blocked.no_contingency'
+                : null,
       };
     });
 
@@ -2184,8 +2227,16 @@ export class InvoicesService {
     // is where the law is going; traditional when that is all the company can issue today.
     let automaticKind: EmissionKind | null = null;
     if (bothKinds) {
+      // Under a declared contingency the company cannot issue electronically — that is what it
+      // declared — so the pre-printed kind comes first until it ends, whatever its mode.
       const candidates: EmissionKind[] =
-        mode === 'ELECTRONIC' ? ['ELECTRONIC'] : mode === 'TRADITIONAL' ? ['TRADITIONAL'] : ['ELECTRONIC', 'TRADITIONAL'];
+        underContingency
+          ? ['TRADITIONAL', 'ELECTRONIC']
+          : mode === 'ELECTRONIC'
+            ? ['ELECTRONIC']
+            : mode === 'TRADITIONAL'
+              ? ['TRADITIONAL']
+              : ['ELECTRONIC', 'TRADITIONAL'];
       const automatic = (kind: EmissionKind, option: IssuableTypeOption) =>
         option.electronic === (kind === 'ELECTRONIC') &&
         (adapter.automaticTypes?.(kind) ?? [option.code]).includes(option.code);
