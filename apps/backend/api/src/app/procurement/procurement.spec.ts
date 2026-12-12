@@ -1,3 +1,4 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { ConflictException } from '@nestjs/common';
@@ -717,11 +718,7 @@ describeWithDb('purchasing', () => {
         orders.receive(order.id, { lines: [{ lineId: order.lines[0].id, quantity: 10.5 }] }, organizationId),
       ).rejects.toBeDefined();
 
-      await dataSource.query(
-        `INSERT INTO "organization_settings" ("organization_id", "po_receipt_over_tolerance_bps") VALUES ($1, 500)
-         ON CONFLICT ("organization_id") DO UPDATE SET "po_receipt_over_tolerance_bps" = 500`,
-        [organizationId],
-      );
+      await setCompanySettings(dataSource, organizationId, { poReceiptOverToleranceBps: 500 });
       const received = await orders.receive(order.id, { lines: [{ lineId: order.lines[0].id, quantity: 10.5 }] }, organizationId);
       expect(received.status).toBe(PurchaseOrderStatus.RECEIVED);
       await expect(

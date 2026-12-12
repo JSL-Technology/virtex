@@ -1,3 +1,5 @@
+import { AccountDefaults } from '../chart-of-accounts/entities/account-defaults.entity';
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource, In } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -14,8 +16,6 @@ import { DepreciationRunTrigger, FixedAssetDepreciationRun } from './entities/fi
 import { describeEntryOrigin } from '../journal-entries/entry-origin';
 import { allowPostingsThrough } from '../accounting/period-status';
 import { CreateFixedAssetDto } from './dto/fixed-asset.dto';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
@@ -83,7 +83,6 @@ describeWithDb('fixed-asset register', () => {
       posting,
       new SchedulerLockService(dataSource),
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
       lookup,
       taxBooks,
     );
@@ -160,14 +159,11 @@ describeWithDb('fixed-asset register', () => {
     await make('gain', '4901', AccountType.REVENUE, AccountCategory.NON_OPERATING_REVENUE, AccountNature.CREDIT);
     await make('loss', '5901', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({
-        organizationId,
+    await setCompanySettings(dataSource, organizationId, {
         baseCurrency: 'DOP',
         defaultDepreciationExpenseAccountId: account['depreciation'],
         defaultAccumulatedDepreciationAccountId: account['accumulated'],
-      }),
-    );
+      });
   });
 
   afterAll(() => dropTestOrganization(dataSource, organizationId));
@@ -411,9 +407,7 @@ describeWithDb('fixed-asset register', () => {
     const orphan = await register({ name: 'Sin cuentas' });
     await dataSource.query(`UPDATE fixed_asset SET accumulated_depreciation_account_id = NULL WHERE id = $1`, [orphan.id]);
     // Neither the asset nor the company names an account to credit.
-    const settings = await dataSource.getRepository(OrganizationSettings).findOneByOrFail({ organizationId });
-    settings.defaultAccumulatedDepreciationAccountId = null;
-    await dataSource.getRepository(OrganizationSettings).save(settings);
+    await setCompanySettings(dataSource, organizationId, { defaultAccumulatedDepreciationAccountId: null });
 
     const preview = await depreciation.preview(organizationId, '2026-02-28');
     expect(preview.skipped).toEqual(
@@ -506,9 +500,7 @@ describeWithDb('fixed-asset register', () => {
    * leaves, in the disposal's own entry.
    */
   it('follows the company\'s convention unless the asset names one, and keeps it once charged', async () => {
-    const settings = await dataSource.getRepository(OrganizationSettings).findOneByOrFail({ organizationId });
-    settings.defaultDepreciationConvention = 'MID_MONTH';
-    await dataSource.getRepository(OrganizationSettings).save(settings);
+    await setCompanySettings(dataSource, organizationId, { defaultDepreciationConvention: 'MID_MONTH' });
     try {
       const defaulted = await register({ name: 'Convención de la empresa', acquisitionDate: '2026-02-10' });
       const named = await register({ name: 'Convención propia', acquisitionDate: '2026-02-10', depreciationConvention: 'DAILY' });
@@ -525,8 +517,7 @@ describeWithDb('fixed-asset register', () => {
         messageKey: 'fixed_assets.valuation_locked_after_depreciation',
       });
     } finally {
-      settings.defaultDepreciationConvention = 'FULL_MONTH';
-      await dataSource.getRepository(OrganizationSettings).save(settings);
+      await setCompanySettings(dataSource, organizationId, { defaultDepreciationConvention: 'FULL_MONTH' });
     }
   });
 
@@ -572,18 +563,17 @@ describeWithDb('fixed-asset register', () => {
 
   it('refuses a disposal whose months due have no account to be charged to', async () => {
     const asset = await register({ name: 'Sin cuenta de gasto', acquisitionDate: '2026-01-01', depreciationConvention: 'NEXT_MONTH' });
-    const settings = await dataSource.getRepository(OrganizationSettings).findOneByOrFail({ organizationId });
-    const before = settings.defaultDepreciationExpenseAccountId;
-    settings.defaultDepreciationExpenseAccountId = null;
-    await dataSource.getRepository(OrganizationSettings).save(settings);
+    const { defaultDepreciationExpenseAccountId: before } = await dataSource
+      .getRepository(AccountDefaults)
+      .findOneByOrFail({ organizationId });
+    await setCompanySettings(dataSource, organizationId, { defaultDepreciationExpenseAccountId: null });
     try {
       await expect(
         assets.dispose(asset.id, { disposalDate: '2026-03-10', salePrice: 0, disposalReason: 'Robo' }, organizationId, ACTOR),
       ).rejects.toMatchObject({ messageKey: 'fixed_assets.disposal_depreciation_accounts_missing' });
       expect(await chargesOf(asset.id)).toEqual([]);
     } finally {
-      settings.defaultDepreciationExpenseAccountId = before;
-      await dataSource.getRepository(OrganizationSettings).save(settings);
+      await setCompanySettings(dataSource, organizationId, { defaultDepreciationExpenseAccountId: before });
     }
   });
 });

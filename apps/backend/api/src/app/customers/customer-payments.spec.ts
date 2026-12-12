@@ -1,9 +1,9 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
@@ -186,15 +186,12 @@ describeWithDb('customer collections', () => {
     // A liability, never a negative receivable: money held against no document is owed back.
     await make('advances', '2170', AccountType.LIABILITY, AccountCategory.CURRENT_LIABILITY, AccountNature.CREDIT, AccountRole.CUSTOMER_ADVANCES);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({
-        organizationId,
+    await setCompanySettings(dataSource, organizationId, {
         baseCurrency: 'DOP',
         defaultAccountsReceivableId: account['receivable'],
         defaultCustomerAdvancesAccountId: account['advances'],
         defaultForexGainLossAccountId: account['forex'],
-      }),
-    );
+      });
 
     await dataSource.getRepository(AccountingPeriod).save([
       { organizationId, name: 'Mayo 2026', startDate: '2026-05-01' as unknown as Date, endDate: '2026-05-31' as unknown as Date, status: PeriodStatus.OPEN },

@@ -1,3 +1,4 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
@@ -205,14 +206,11 @@ describeWithDb('the accounting core', () => {
     await make('expense', '5101', 'Gastos operativos', AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT);
     await make('forex', '5901', 'Diferencia cambiaria', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT, AccountRole.FOREX_GAIN_LOSS);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({
-        organizationId,
+    await setCompanySettings(dataSource, organizationId, {
         baseCurrency: 'DOP',
         defaultRetainedEarningsAccountId: account['retained'],
         defaultForexGainLossAccountId: account['forex'],
-      }),
-    );
+      });
 
     const periods = await dataSource.getRepository(AccountingPeriod).save([
       { organizationId, name: 'Enero 2026', startDate: '2026-01-01' as unknown as Date, endDate: '2026-01-31' as unknown as Date, status: PeriodStatus.OPEN },
@@ -309,7 +307,7 @@ describeWithDb('the accounting core', () => {
       );
       // The dates are fixed and today is not: allow postings a year ahead, so January 2027 is
       // within the horizon whenever this runs (FIN-JE-02) — the series is what is under test.
-      await dataSource.getRepository(OrganizationSettings).update({ organizationId }, { maxFuturePostingDays: 366 });
+      await setCompanySettings(dataSource, organizationId, { maxFuturePostingDays: 366 });
 
       const december = await post('2026-12-15', 'Antes de fin de año', [
         { accountId: account['cash'], debit: 100 },

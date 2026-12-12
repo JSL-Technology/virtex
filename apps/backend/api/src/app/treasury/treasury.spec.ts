@@ -1,3 +1,4 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { BanksService } from './banks.service';
@@ -5,7 +6,6 @@ import { Bank } from './entities/bank.entity';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
@@ -185,14 +185,11 @@ describeWithDb('treasury', () => {
     // Where an opening balance's counterpart goes: opening-balance equity, in a real chart.
     await make('equity', '3150', AccountType.EQUITY, AccountCategory.OWNERS_EQUITY, AccountNature.CREDIT);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({
-        organizationId,
+    await setCompanySettings(dataSource, organizationId, {
         baseCurrency: 'DOP',
         defaultBankFeesAccountId: account['fees'],
         defaultForexGainLossAccountId: account['forex'],
-      }),
-    );
+      });
 
     await dataSource.getRepository(AccountingPeriod).save([
       { organizationId, name: 'Marzo 2026', startDate: '2026-03-01' as unknown as Date, endDate: '2026-03-31' as unknown as Date, status: PeriodStatus.OPEN },

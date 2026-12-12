@@ -1,3 +1,5 @@
+import { domainSettingsRegistryFor, setCompanySettings } from '../common/database/testing/company-settings';
+import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { DataSource } from 'typeorm';
 import {
   createTestOrganization,
@@ -39,14 +41,20 @@ describeWithDb('organization settings sections', () => {
     organizationId = await createTestOrganization(dataSource, 'Settings');
     otherOrganizationId = await createTestOrganization(dataSource, 'Settings other');
     for (const org of [organizationId, otherOrganizationId]) {
-      await dataSource.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [org]);
+      await setCompanySettings(dataSource, org, { baseCurrency: 'DOP' });
     }
     account['receivable'] = await addAccount(organizationId, '1102', 'ASSET');
     account['revenue'] = await addAccount(organizationId, '4101', 'REVENUE');
     account['header'] = await addAccount(organizationId, '1100', 'ASSET', false);
     account['foreign'] = await addAccount(otherOrganizationId, '1102', 'ASSET');
+    // The registries as the application wires them: every domain's settings, real account
+    // determination and the real ledger-posting gateway.
     service = new OrganizationSettingsSectionsService(
-      dataSource.getRepository(OrganizationSettings),
+      domainSettingsRegistryFor(dataSource),
+      accountDeterminationFor(),
+      // The real gateway; this screen only asks it whether the books have entries, so no posting
+      // engine is behind it — a post would fail loudly instead of pretending.
+      ledgerPostingFor(dataSource, {} as never),
       new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
       dataSource,
     );
@@ -122,8 +130,8 @@ describeWithDb('organization settings sections', () => {
     ).rejects.toMatchObject({ messageKey: 'organizations.settings.reminder_days_count' });
     // The column holds the same line, for any writer the section does not see.
     await expect(
-      dataSource.query(`UPDATE organization_settings SET collections_reminder_days = '{1,500}' WHERE organization_id = $1`, [organizationId]),
-    ).rejects.toThrow(/CHK_organization_settings_reminder_days/);
+      setCompanySettings(dataSource, organizationId, { collectionsReminderDays: [1, 500] }),
+    ).rejects.toThrow(/CHK_collections_settings_reminder_days/);
   });
 
   it('lets the base currency change only before there are books', async () => {

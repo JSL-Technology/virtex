@@ -1,3 +1,4 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
@@ -193,10 +194,7 @@ describeWithDb('budget control', () => {
 
   /** The company's budget control, as its settings screen would leave it. */
   const controlSettings = (mode: 'block' | 'warn' | 'none', toleranceBps = 0) =>
-    dataSource.query(
-      `UPDATE organization_settings SET budget_control_mode = $2, budget_tolerance_bps = $3 WHERE organization_id = $1`,
-      [organizationId, mode, toleranceBps],
-    );
+    setCompanySettings(dataSource, organizationId, { budgetControlMode: mode, budgetToleranceBps: toleranceBps });
 
   /** A budget for one month with one line on the marketing expense account. */
   async function budgetOf(

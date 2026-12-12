@@ -1,3 +1,4 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -127,11 +128,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
     await ds.getRepository(Account).update({ id: account['capitalAdjustment'] }, { isInflationAdjustable: false });
     await ds.getRepository(Account).update({ id: account['capital'] }, { inflationAdjustmentAccountId: account['capitalAdjustment'] });
 
-    await ds.query(
-      `INSERT INTO organization_settings (organization_id, base_currency, inflation_adjustment_policy, inflation_index_series_code, default_inflation_adjustment_account_id)
-       VALUES ($1, 'ARS', 'YEAR_END', 'AR-FACPCE', $2)`,
-      [organizationId, account['recpam']],
-    );
+    await setCompanySettings(ds, organizationId, { baseCurrency: 'ARS', inflationAdjustmentPolicy: 'YEAR_END', inflationIndexSeriesCode: 'AR-FACPCE', defaultInflationAdjustmentAccountId: account['recpam'] });
 
     const months = Array.from({ length: 12 }, (_, index) => index + 1);
     await ds.getRepository(AccountingPeriod).save(
@@ -361,7 +358,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
     expect(await close()).toMatchObject({ due: true, performed: false });
     // 600 × 313.84… / 110
     expect(await balance('equipment')).toBe(1711.87);
-    await ds.query(`UPDATE organization_settings SET inflation_adjustment_policy = 'NONE' WHERE organization_id = $1`, [organizationId]);
+    await setCompanySettings(ds, organizationId, { inflationAdjustmentPolicy: 'NONE' });
     expect(await close()).toMatchObject({ due: false, performed: false });
   });
 

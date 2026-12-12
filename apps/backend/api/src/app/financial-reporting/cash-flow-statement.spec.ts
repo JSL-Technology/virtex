@@ -1,3 +1,4 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
@@ -166,13 +167,10 @@ describeWithDb('the statement of cash flows', () => {
     await make('gain', '4902', 'Ganancia cambiaria', AccountType.REVENUE, AccountCategory.NON_OPERATING_REVENUE, AccountNature.CREDIT, AccountRole.FOREX_GAIN_LOSS);
     await make('depreciation', '5201', 'Gasto de depreciación', AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({
-        organizationId,
+    await setCompanySettings(dataSource, organizationId, {
         baseCurrency: 'DOP',
         defaultForexGainLossAccountId: account['gain'],
-      }),
-    );
+      });
 
     await dataSource.getRepository(AccountingPeriod).save([
       { organizationId, name: 'Enero 2026', startDate: '2026-01-01' as unknown as Date, endDate: '2026-01-31' as unknown as Date, status: PeriodStatus.OPEN },

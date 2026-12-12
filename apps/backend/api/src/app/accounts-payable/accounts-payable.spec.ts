@@ -1,13 +1,12 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
 import { paymentTermFixture, paymentTermsFor } from '../payment-terms/contracts/payment-terms.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
@@ -244,15 +243,12 @@ describeWithDb('accounts payable', () => {
     await make('inventory', '1140', AccountType.ASSET, AccountCategory.CURRENT_ASSET, AccountNature.DEBIT, AccountRole.INVENTORY);
     await make('forex', '5901', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT, AccountRole.FOREX_GAIN_LOSS);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({
-        organizationId,
+    await setCompanySettings(dataSource, organizationId, {
         baseCurrency: 'DOP',
         defaultAccountsPayableId: account['payable'],
         defaultForexGainLossAccountId: account['forex'],
         defaultInventoryId: account['inventory'],
-      }),
-    );
+      });
 
     await dataSource.getRepository(AccountingPeriod).save([
       { organizationId, name: 'Marzo 2026', startDate: '2026-03-01', endDate: '2026-03-31', status: PeriodStatus.OPEN },

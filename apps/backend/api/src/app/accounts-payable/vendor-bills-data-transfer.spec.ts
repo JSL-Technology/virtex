@@ -1,3 +1,5 @@
+import { accountDeterminationFor } from '../journal-entries/contracts/ledger-posting.testing';
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { DataSource } from 'typeorm';
 import {
   createTestOrganization,
@@ -64,10 +66,7 @@ describeWithDb('vendor bills import', () => {
     };
     expenseId = await account('6105');
     const payables = await account('2101');
-    await dataSource.query(
-      `INSERT INTO organization_settings (organization_id, base_currency, default_accounts_payable_id) VALUES ($1, 'DOP', $2)`,
-      [organizationId, payables],
-    );
+    await setCompanySettings(dataSource, organizationId, { baseCurrency: 'DOP', defaultAccountsPayableId: payables });
 
     // The service's own suite covers what it enforces; here it stands in, with one of its refusals.
     const payablesService = {
@@ -91,6 +90,7 @@ describeWithDb('vendor bills import', () => {
       suppliers,
       dataSource,
       dataSource.getRepository(VendorBill),
+      accountDeterminationFor(),
     );
     context = { organizationId, userId: actor };
   });

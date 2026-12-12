@@ -1,5 +1,6 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
@@ -56,19 +57,6 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
   const account: Record<string, string> = {};
   const ACTOR = '11111111-1111-4111-8111-111111111111';
 
-  /** The company's settings, read by their columns — without the organizations module's entity. */
-  const settingsReader = {
-    getForOrg: async (id: string, manager?: EntityManager) => {
-      const [row] = await (manager ?? dataSource.manager).query(
-        `SELECT "default_depreciation_expense_account_id" AS "defaultDepreciationExpenseAccountId",
-                "default_accumulated_depreciation_account_id" AS "defaultAccumulatedDepreciationAccountId",
-                "default_depreciation_convention" AS "defaultDepreciationConvention"
-           FROM "organization_settings" WHERE "organization_id" = $1`,
-        [id],
-      );
-      return row ?? null;
-    },
-  };
 
   beforeAll(async () => {
     dataSource = await openTestDataSource();
@@ -90,7 +78,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
     const lookup = new JournalLookupService(dataSource.getRepository(Journal));
     const i18n = new I18nService();
     const taxBooks = new TaxBookService(dataSource, i18n);
-    depreciation = new DepreciationService(posting, new SchedulerLockService(dataSource), dataSource, settingsReader as never, lookup, taxBooks);
+    depreciation = new DepreciationService(posting, new SchedulerLockService(dataSource), dataSource, lookup, taxBooks);
     capitalization = new FixedAssetCapitalizationService(dataSource, posting, lookup, new LedgerNarrativeService(i18n), testExchangeRateResolver(dataSource));
     assets = new FixedAssetsService(dataSource.getRepository(FixedAsset), dataSource, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(dataSource));
     balances = new AccountBalancesService(dataSource);
@@ -128,11 +116,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
     await make('payable', '2101', AccountType.LIABILITY, AccountCategory.CURRENT_LIABILITY, AccountNature.CREDIT);
     await make('equity', '3101', AccountType.EQUITY, AccountCategory.OWNERS_EQUITY, AccountNature.CREDIT);
     await make('depreciation', '5201', AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT);
-    await dataSource.query(
-      `INSERT INTO "organization_settings" ("organization_id", "base_currency", "default_depreciation_expense_account_id", "default_accumulated_depreciation_account_id")
-       VALUES ($1, 'DOP', $2, $3)`,
-      [organizationId, account['depreciation'], account['accumulated']],
-    );
+    await setCompanySettings(dataSource, organizationId, { baseCurrency: 'DOP', defaultDepreciationExpenseAccountId: account['depreciation'], defaultAccumulatedDepreciationAccountId: account['accumulated'] });
   });
 
   afterAll(async () => {
@@ -551,12 +535,12 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
     });
 
     // Without an expense account to charge, the close cannot depreciate them: the line says which.
-    await dataSource.query(`UPDATE "organization_settings" SET "default_depreciation_expense_account_id" = NULL WHERE "organization_id" = $1`, [organizationId]);
+    await setCompanySettings(dataSource, organizationId, { defaultDepreciationExpenseAccountId: null });
     try {
       const [blocked] = await provider.blockersFor(december);
       expect(blocked).toMatchObject({ descriptionKey: 'fixed_assets.closing.depreciation_skipped', isCompleted: false, params: { count: expect.any(Number) } });
     } finally {
-      await dataSource.query(`UPDATE "organization_settings" SET "default_depreciation_expense_account_id" = $2 WHERE "organization_id" = $1`, [organizationId, account['depreciation']]);
+      await setCompanySettings(dataSource, organizationId, { defaultDepreciationExpenseAccountId: account['depreciation'] });
     }
 
     // Before its first asset, the register has nothing to say.

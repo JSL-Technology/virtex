@@ -1,3 +1,4 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { PeriodGateRegistry } from '../contracts/closing/period-gate.contract';
@@ -193,15 +194,12 @@ describeWithDb('inventory posting', () => {
     await make('opening', '3150', AccountType.EQUITY, AccountCategory.OWNERS_EQUITY, AccountNature.CREDIT, AccountRole.OPENING_BALANCE_EQUITY);
     await make('adjustment', '5150', AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT, AccountRole.INVENTORY_ADJUSTMENT);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({
-        organizationId,
+    await setCompanySettings(dataSource, organizationId, {
         baseCurrency: 'DOP',
         defaultInventoryId: account['inventory'],
         defaultOpeningBalanceEquityAccountId: account['opening'],
         defaultInventoryAdjustmentAccountId: account['adjustment'],
-      }),
-    );
+      });
 
     const year = new Date().getFullYear();
     await dataSource.getRepository(AccountingPeriod).save([
@@ -582,9 +580,7 @@ describeWithDb('inventory posting', () => {
         }),
       );
       account['grni'] = grni.id;
-      await dataSource
-        .getRepository(OrganizationSettings)
-        .update({ organizationId }, { defaultGoodsReceivedNotInvoicedAccountId: grni.id });
+      await setCompanySettings(dataSource, organizationId, { defaultGoodsReceivedNotInvoicedAccountId: grni.id });
     });
 
     const today = () => companyToday();

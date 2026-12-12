@@ -1,3 +1,5 @@
+import { AccountDefaults } from '../chart-of-accounts/entities/account-defaults.entity';
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
@@ -111,7 +113,7 @@ describeWithDb('group consolidation', () => {
     consolidation = new ConsolidationService(
       dataSource.getRepository(Organization),
       dataSource.getRepository(ConsolidationMap),
-      dataSource.getRepository(OrganizationSettings),
+      dataSource.getRepository(AccountDefaults),
       dataSource.getRepository(IntercompanyTransaction),
       resolver,
       reporting,
@@ -216,13 +218,10 @@ describeWithDb('group consolidation', () => {
     await make('revenue', '4101', 'Ingresos', AccountType.REVENUE, AccountCategory.OPERATING_REVENUE, AccountNature.CREDIT);
     await make('expense', '5101', 'Gastos', AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({
-        organizationId: org.id,
+    await setCompanySettings(dataSource, org.id, {
         baseCurrency: currency,
         exchangeRateType: ExchangeRateType.OFFICIAL,
-      }),
-    );
+      });
 
     await dataSource.getRepository(AccountingPeriod).save([
       {
@@ -572,10 +571,8 @@ describeWithDb('group consolidation', () => {
 
   it('eliminates intercompany funding: the receivable and the payable, not the cash', async () => {
     await tradeBothCompanies();
-    const parentSettings = await dataSource.getRepository(OrganizationSettings).findOneByOrFail({ organizationId: parentId });
-    const subSettings = await dataSource.getRepository(OrganizationSettings).findOneByOrFail({ organizationId: subsidiaryId });
-    await dataSource.getRepository(OrganizationSettings).update({ id: parentSettings.id }, { defaultIntercompanyReceivableAccountId: parentAccount['receivable'] });
-    await dataSource.getRepository(OrganizationSettings).update({ id: subSettings.id }, { defaultIntercompanyPayableAccountId: subAccount['payable'] });
+    await setCompanySettings(dataSource, parentId, { defaultIntercompanyReceivableAccountId: parentAccount['receivable'] });
+    await setCompanySettings(dataSource, subsidiaryId, { defaultIntercompanyPayableAccountId: subAccount['payable'] });
     const lent = await post(parentId, parentJournal.id, '2026-12-31', 'Préstamo a la subsidiaria', [
       { accountId: parentAccount['receivable'], debit: 1_000 },
       { accountId: parentAccount['cash'], credit: 1_000 },
@@ -604,8 +601,8 @@ describeWithDb('group consolidation', () => {
   it('eliminates a sale from the parent to the subsidiary: revenue, cost and the open balances', async () => {
     await tradeBothCompanies();
     await dataSource.query(`UPDATE organizations SET tax_id = CASE id WHEN $1 THEN '101010101' WHEN $2 THEN '76.123.456-7' END WHERE id IN ($1, $2)`, [parentId, subsidiaryId]);
-    await dataSource.query(`UPDATE organization_settings SET default_accounts_receivable_id = $2, default_sales_revenue_id = $3 WHERE organization_id = $1`, [parentId, parentAccount['receivable'], parentAccount['revenue']]);
-    await dataSource.query(`UPDATE organization_settings SET default_accounts_payable_id = $2 WHERE organization_id = $1`, [subsidiaryId, subAccount['payable']]);
+    await setCompanySettings(dataSource, parentId, { defaultAccountsReceivableId: parentAccount['receivable'], defaultSalesRevenueId: parentAccount['revenue'] });
+    await setCompanySettings(dataSource, subsidiaryId, { defaultAccountsPayableId: subAccount['payable'] });
 
     // Parent: a 500 USD sale, on credit, to a customer that is the subsidiary.
     await post(parentId, parentJournal.id, '2026-12-31', 'Venta a la subsidiaria', [

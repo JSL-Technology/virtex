@@ -1,3 +1,4 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { DataSource } from 'typeorm';
 import {
   createTestOrganization,
@@ -67,10 +68,7 @@ describeWithDb('opening balances import', () => {
     await account('3101'); // capital
     const receivables = await account('1201');
     const bank = await account('1102');
-    await dataSource.query(
-      `INSERT INTO organization_settings (organization_id, base_currency, default_accounts_receivable_id) VALUES ($1, 'DOP', $2)`,
-      [organizationId, receivables],
-    );
+    await setCompanySettings(dataSource, organizationId, { baseCurrency: 'DOP', defaultAccountsReceivableId: receivables });
     await dataSource.query(
       `INSERT INTO bank_accounts (organization_id, name, currency_code, gl_account_id) VALUES ($1, 'Banco', 'DOP', $2)`,
       [organizationId, bank],

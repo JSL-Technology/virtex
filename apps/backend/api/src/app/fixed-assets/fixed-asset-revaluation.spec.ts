@@ -1,5 +1,6 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
@@ -58,19 +59,6 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
   const ACTOR = '11111111-1111-4111-8111-111111111111';
   const MANUAL = { trigger: DepreciationRunTrigger.MANUAL, ranByUserId: ACTOR } as const;
 
-  /** The company's settings, read by their columns — without the organizations module's entity. */
-  const settingsReader = {
-    getForOrg: async (id: string, manager?: EntityManager) => {
-      const [row] = await (manager ?? dataSource.manager).query(
-        `SELECT "default_depreciation_expense_account_id" AS "defaultDepreciationExpenseAccountId",
-                "default_accumulated_depreciation_account_id" AS "defaultAccumulatedDepreciationAccountId",
-                "default_depreciation_convention" AS "defaultDepreciationConvention"
-           FROM "organization_settings" WHERE "organization_id" = $1`,
-        [id],
-      );
-      return row ?? null;
-    },
-  };
 
   beforeAll(async () => {
     dataSource = await openTestDataSource();
@@ -93,7 +81,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     const i18n = new I18nService();
     const narrative = new LedgerNarrativeService(i18n);
     taxBooks = new TaxBookService(dataSource, i18n);
-    depreciation = new DepreciationService(posting, new SchedulerLockService(dataSource), dataSource, settingsReader as never, lookup, taxBooks);
+    depreciation = new DepreciationService(posting, new SchedulerLockService(dataSource), dataSource, lookup, taxBooks);
     capitalization = new FixedAssetCapitalizationService(dataSource, posting, lookup, narrative, testExchangeRateResolver(dataSource));
     assets = new FixedAssetsService(dataSource.getRepository(FixedAsset), dataSource, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(dataSource));
     categories = new FixedAssetCategoriesService(dataSource);
@@ -138,11 +126,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     await make('impairmentLoss', '5902', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT);
     await make('revaluationLoss', '5903', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT);
     // No retained earnings account yet: a class that transfers its surplus as it is used must say so.
-    await dataSource.query(
-      `INSERT INTO "organization_settings" ("organization_id", "base_currency", "default_depreciation_expense_account_id", "default_accumulated_depreciation_account_id")
-       VALUES ($1, 'DOP', $2, $3)`,
-      [organizationId, account['depreciation'], account['accumulated']],
-    );
+    await setCompanySettings(dataSource, organizationId, { baseCurrency: 'DOP', defaultDepreciationExpenseAccountId: account['depreciation'], defaultAccumulatedDepreciationAccountId: account['accumulated'] });
   });
 
   afterAll(async () => {
@@ -152,7 +136,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
   });
 
   const setRetainedEarnings = (accountId: string | null) =>
-    dataSource.query(`UPDATE "organization_settings" SET "default_retained_earnings_account_id" = $2 WHERE "organization_id" = $1`, [organizationId, accountId]);
+    setCompanySettings(dataSource, organizationId, { defaultRetainedEarningsAccountId: accountId });
   const klass = (code: string, transfer: SurplusTransfer, model = MeasurementModel.REVALUATION) =>
     categories.create(
       {

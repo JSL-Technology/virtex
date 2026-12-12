@@ -23,7 +23,12 @@ describeWithDb('account determination: the settings column, else the chart role'
 
   /** A person re-pointing a default account on the settings screen, as the screen writes it. */
   const repoint = (manager: DataSource['manager'], column: string, accountId: string) =>
-    manager.query(`UPDATE organization_settings SET "${column}" = $2 WHERE organization_id = $1`, [organizationId, accountId]);
+    // The default accounts live in chart-of-accounts' own table since ARQ-03.
+    manager.query(
+      `INSERT INTO account_defaults (organization_id, "${column}") VALUES ($1, $2)
+       ON CONFLICT (organization_id) DO UPDATE SET "${column}" = EXCLUDED."${column}"`,
+      [organizationId, accountId],
+    );
 
   const account = async (orgId: string, code: string, role: AccountRole | null) =>
     (

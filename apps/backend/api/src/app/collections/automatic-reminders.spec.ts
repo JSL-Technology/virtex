@@ -1,6 +1,7 @@
 // The invoice renderer loads puppeteer at import; nothing here renders a page.
 jest.mock('puppeteer', () => ({}));
 
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { DataSource } from 'typeorm';
 import { Customer } from '../customers/entities/customer.entity';
 import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
@@ -76,15 +77,12 @@ describeWithDb('automatic payment reminders', () => {
     );
     // In service: a subscription in force, where the product keeps it.
     await grantTestSubscription(dataSource, row.id, { status: 'active' });
-    await dataSource.query(`INSERT INTO "organization_settings" ("organization_id") VALUES ($1)`, [row.id]);
+    await setCompanySettings(dataSource, row.id, {  });
     return row.id;
   };
 
   const schedule = (days: number[] | null) =>
-    dataSource.query(
-      `UPDATE organization_settings SET collections_automatic_reminders = $2, collections_reminder_days = $3 WHERE organization_id = $1`,
-      [organizationId, days !== null, days ?? [-3, 1, 7, 15, 30]],
-    );
+    setCompanySettings(dataSource, organizationId, { collectionsAutomaticReminders: days !== null, collectionsReminderDays: days ?? [-3, 1, 7, 15, 30] });
 
   const customer = async (overrides: Partial<Customer> = {}) =>
     (

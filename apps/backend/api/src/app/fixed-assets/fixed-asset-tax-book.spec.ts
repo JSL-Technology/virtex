@@ -1,5 +1,6 @@
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetCategoriesService } from './fixed-asset-categories.service';
@@ -60,18 +61,6 @@ describeWithDb('fixed-asset categories and the tax book', () => {
    * The company's settings, read as the depreciation service asks for them — by their columns,
    * without the organizations module's entity: the defaults an asset falls back on.
    */
-  const settingsReader = {
-    getForOrg: async (organizationId: string, manager?: EntityManager) => {
-      const [row] = await (manager ?? dataSource.manager).query(
-        `SELECT "default_depreciation_expense_account_id" AS "defaultDepreciationExpenseAccountId",
-                "default_accumulated_depreciation_account_id" AS "defaultAccumulatedDepreciationAccountId",
-                "default_depreciation_convention" AS "defaultDepreciationConvention"
-           FROM "organization_settings" WHERE "organization_id" = $1`,
-        [organizationId],
-      );
-      return row ?? null;
-    },
-  };
 
   beforeAll(async () => {
     dataSource = await openTestDataSource();
@@ -98,7 +87,6 @@ describeWithDb('fixed-asset categories and the tax book', () => {
       posting,
       new SchedulerLockService(dataSource),
       dataSource,
-      settingsReader as never,
       lookup,
       taxBooks,
     );
@@ -168,11 +156,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
     await make('accumulated', '1591', AccountType.ASSET, AccountCategory.NON_CURRENT_ASSET, AccountNature.CREDIT);
     await make('depreciation', '5201', AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT);
     await make('loss', '5901', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT);
-    await dataSource.query(
-      `INSERT INTO "organization_settings" ("organization_id", "base_currency", "default_depreciation_expense_account_id", "default_accumulated_depreciation_account_id")
-       VALUES ($1, 'DOP', $2, $3)`,
-      [organizationId, account['depreciation'], account['accumulated']],
-    );
+    await setCompanySettings(dataSource, organizationId, { baseCurrency: 'DOP', defaultDepreciationExpenseAccountId: account['depreciation'], defaultAccumulatedDepreciationAccountId: account['accumulated'] });
     return { organizationId, ledgerId: ledger.id, account };
   }
 
