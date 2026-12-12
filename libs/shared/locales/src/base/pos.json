@@ -614,6 +614,11 @@
     "en": "A product's price has changed. Prices have been reloaded: check the total before charging.",
     "pt": "O preço de um produto mudou. Os preços foram recarregados: confira o total antes de cobrar."
   },
+  "pos.product_bears_excise": {
+    "es": "«{{product}}» lleva impuesto selectivo y no se vende en caja: emítalo en una factura.",
+    "en": "“{{product}}” bears an excise and is not sold at the till: issue it on an invoice.",
+    "pt": "“{{product}}” tem imposto seletivo e não é vendido no caixa: emita-o em uma fatura."
+  },
   "pos.product_not_available": {
     "es": "Uno de los productos ya no está disponible para la venta.",
     "en": "One of the products is no longer available for sale.",

@@ -3,7 +3,7 @@ import { EntityManager } from 'typeorm';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { adjustmentCodeFor } from '../../../markets';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
-import { TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
+import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../../organizations/entities/organization-settings.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
@@ -483,7 +483,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         descuentoMonto: (Number(line.discountAmount) || 0) + (Number(line.documentDiscountAmount) || 0),
         itbisTasa: Number(line.taxRate) || 0,
         exento: line.taxTreatment === TaxTreatment.EXEMPT,
-        impuestosAdicionales: exciseOf(line.exciseAmount, index + 1),
+        ...exciseOf(line, index + 1),
       }));
 
     const tipoECF = this.typeOf(invoice);
@@ -603,16 +603,47 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 }
 
 /**
- * ISC on a line, as the schema needs it: by its Table I code. The product records the excise
- * amount but not which of the 39 codes it is, and an ISC without its code has no valid place in
- * any e-CF (the old builder wrote it into an item element no schema has, so every such document was
- * rejected). It is refused here with a reason instead of being transmitted wrong.
+ * ISC and the other additional taxes on a line, as the schema needs them: by their Table I code,
+ * with the item fields the DGII recomputes them from (audit 2026-12-12, N-03). The market computes
+ * them by the product's codes when the line is sold and the line records them (`exciseDetails`).
+ * An excise recorded without its code (a rate or fixed amount of the tenant's own) has no valid
+ * place in any e-CF, and is refused here with a reason instead of being transmitted wrong.
  */
-function exciseOf(amount: unknown, line: number): EcfItemInput['impuestosAdicionales'] {
-  if (!(Number(amount) > 0)) return undefined;
-  throw new EcfValidationError([
-    { field: 'TablaImpuestoAdicional', messageKey: 'einvoicing.do.excise_line_has_no_dgii_tax_code', params: { line } },
-  ]);
+export function exciseOf(
+  line: InvoiceLineItem,
+  index: number,
+): Pick<EcfItemInput, 'impuestosAdicionales' | 'referencia'> {
+  const details = line.exciseDetails;
+  if (!details) {
+    if (!(Number(line.exciseAmount) > 0)) return {};
+    throw new EcfValidationError([
+      { field: 'TablaImpuestoAdicional', messageKey: 'einvoicing.do.excise_line_has_no_dgii_tax_code', params: { line: index } },
+    ]);
+  }
+  const impuestosAdicionales = details.excises
+    .filter((excise) => Number(excise.amount) > 0)
+    .map((excise) => ({ tipo: excise.code, tasa: Number(excise.printedRate), monto: Number(excise.amount) }));
+  const a = details.attributes ?? {};
+  const number = (key: string): number | undefined => {
+    const value = Number(a[key]);
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  };
+  const text = (key: string): string | undefined => (a[key] === undefined || a[key] === null ? undefined : String(a[key]));
+  const cantidadReferencia = number('CantidadReferencia');
+  return {
+    impuestosAdicionales: impuestosAdicionales.length > 0 ? impuestosAdicionales : undefined,
+    referencia:
+      cantidadReferencia !== undefined
+        ? {
+            cantidadReferencia,
+            unidadReferencia: text('UnidadReferencia'),
+            subcantidad: number('Subcantidad'),
+            codigoSubcantidad: text('CodigoSubcantidad'),
+            gradosAlcohol: number('GradosAlcohol'),
+            precioUnitarioReferencia: number('PrecioUnitarioReferencia'),
+          }
+        : undefined,
+  };
 }
 
 /** How the document was settled, as the DGII's `TablaFormasPago` expects it. */

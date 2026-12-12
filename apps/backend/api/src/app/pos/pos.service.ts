@@ -322,6 +322,10 @@ export class PosService {
         if (!product) {
           throw new BadRequestError('pos.product_not_available', { productId: item.productId });
         }
+        if (product.bearsExcise) {
+          // The till charges the consumption tax only; an excise left out would be under-declared.
+          throw new BadRequestError('pos.product_bears_excise', { product: product.name });
+        }
 
         const listed = listPrices[itemIndex];
         // Offline, the customer already paid the price the till showed: that is the sale, whatever

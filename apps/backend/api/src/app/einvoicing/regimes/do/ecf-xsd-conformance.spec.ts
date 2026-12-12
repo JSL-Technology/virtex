@@ -93,10 +93,12 @@ describe('e-CF ↔ DGII XSD conformance', () => {
             cantidad: 1,
             precioUnitario: 1000,
             itbisTasa: 0.18,
-            impuestosAdicionales: [{ tipo: '006', tasa: 632.58, monto: 50 }],
+            // 1 × 5 % × 632.58 × 0.355 × 1 (Formato e-CF, field 107 c); inside the ITBIS base.
+            impuestosAdicionales: [{ tipo: '006', tasa: 632.58, monto: 11.23 }],
+            referencia: { cantidadReferencia: 1, unidadReferencia: '5', subcantidad: 0.355, codigoSubcantidad: '24', gradosAlcohol: 5 },
           },
         ],
-        formasPago: [{ forma: '01', monto: 1230 }],
+        formasPago: [{ forma: '01', monto: 1193.25 }],
       }),
     ],
     [
@@ -298,10 +300,11 @@ describe('e-CF ↔ DGII XSD conformance', () => {
       [
         'rfce tasas mixtas e ISC',
         consumo({
-          formasPago: [{ forma: '01', monto: 1678 }],
+          formasPago: [{ forma: '01', monto: 1641.25 }],
           items: [
             { nombre: 'Bien 18 %', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1000, itbisTasa: 0.18,
-              impuestosAdicionales: [{ tipo: '006', tasa: 632.58, monto: 50 }] },
+              impuestosAdicionales: [{ tipo: '006', tasa: 632.58, monto: 11.23 }],
+              referencia: { cantidadReferencia: 1, unidadReferencia: '5', subcantidad: 0.355, codigoSubcantidad: '24', gradosAlcohol: 5 }, },
             { nombre: 'Bien 16 %', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 300, itbisTasa: 0.16 },
             { nombre: 'Exento', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 100, itbisTasa: 0, exento: true },
           ],

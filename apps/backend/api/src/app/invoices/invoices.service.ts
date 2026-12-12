@@ -12,7 +12,7 @@ import {
   CancellationMode,
   PaymentMethod,
 } from './entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from './entities/invoice-line-item.entity';
+import { InvoiceLineItem, LineExciseDetails, TaxTreatment } from './entities/invoice-line-item.entity';
 import { CreateInvoiceDto, InvoiceLineDto } from './dto/create-invoice.dto';
 import { CreateCreditNoteDto } from './dto/create-credit-note.dto';
 import { CancelInvoiceBodyDto, DebitNoteBodyDto } from './dto/debit-note.dto';
@@ -23,8 +23,10 @@ import {
   fiscalIdentifierLabel,
   creditNoteRefundsTax,
   knownMarket,
+  marketExcise,
   marketFor,
   type CancellationRoute,
+  type MarketExcise,
 } from '../markets';
 import { fiscalReasonsOn, type FiscalReason } from '../localization/contracts/fiscal-reasons.contract';
 import { CustomersService } from '../customers/customers.service';
@@ -43,7 +45,7 @@ import { InvoicePostingService } from './services/invoice-posting.service';
 import { PriceResolver, type ResolvedPrice } from '../price-lists/price-resolver.service';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
-import { ComputedDocument, computeDocument, TaxableLineInput } from './sales-tax.engine';
+import { ComputedDocument, ComputedLine, computeDocument, ExciseComponentInput, TaxableLineInput } from './sales-tax.engine';
 import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
 import { roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
@@ -773,6 +775,14 @@ export class InvoicesService {
 
     const products = await this.loadProducts(dto.lineItems, organizationId, manager);
     const fixedTaxPerUnit = await this.fixedTaxesPerUnit(products, organizationId, toIsoDate(dto.issueDate), exchangeRate, manager);
+    const excise = marketExcise(organization?.country ?? null);
+    const electronic = await this.willIssueElectronically(
+      organizationId,
+      organization?.country ?? null,
+      dto.fiscalDocumentType ?? null,
+      manager,
+      dto.branchId ?? null,
+    );
     const listPrices = await this.listPrices(dto, organizationId, customer.id, currencyCode, manager);
     const standardRate = await standardSalesTaxRate(manager, organizationId);
     const determined = await this.determinedTaxRate(
@@ -788,19 +798,15 @@ export class InvoicesService {
       const line = this.resolveLine(lineDto, products, index, determined?.rate, standardRate, {
         listPrice: listPrices[index],
         catalogueApplies: currencyCode === baseCurrency,
-        exciseUnitAmount: fixedTaxPerUnit(lineDto.productId),
+        exciseUnitAmount: fixedTaxPerUnit.perUnit(lineDto.productId),
+      });
+      this.applyMarketExcise(line, index, excise, {
+        electronic,
+        exchangeRate,
+        specificRate: fixedTaxPerUnit.inBooks(lineDto.productId),
       });
       resolved.push(line);
-      taxInputs.push({
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        discountRate: line.discountRate,
-        taxTreatment: line.taxTreatment,
-        taxRate: line.taxRate,
-        exciseRate: line.exciseRate,
-        exciseUnitAmount: line.exciseUnitAmount,
-        isService: line.isService,
-      });
+      taxInputs.push(this.taxInputOf(line));
     }
 
     const withholding = await this.withholdingResolver.resolve(
@@ -815,13 +821,7 @@ export class InvoicesService {
         documentDate: toIsoDate(dto.issueDate),
         // The Dominican State does not withhold its 5 % from an e-CF (Ley 32-23, art. 34; audit
         // 2026-12-12, H-06): whether this document will be electronic is part of the rule.
-        electronicDocument: await this.willIssueElectronically(
-          organizationId,
-          organization?.country ?? null,
-          dto.fiscalDocumentType ?? null,
-          manager,
-          dto.branchId ?? null,
-        ),
+        electronicDocument: electronic,
       },
     );
 
@@ -880,6 +880,14 @@ export class InvoicesService {
 
     const products = await this.loadProducts(dto.lineItems, organizationId, manager);
     const fixedTaxPerUnit = await this.fixedTaxesPerUnit(products, organizationId, toIsoDate(dto.issueDate), exchangeRate, manager);
+    const excise = marketExcise(organization?.country ?? null);
+    const electronic = await this.willIssueElectronically(
+      organizationId,
+      organization?.country ?? null,
+      dto.fiscalDocumentType ?? null,
+      manager,
+      dto.branchId ?? null,
+    );
     const listPrices = await this.listPrices(dto, organizationId, customer.id, currencyCode, manager);
     const standardRate = await standardSalesTaxRate(manager, organizationId);
     const determined = await this.determinedTaxRate(
@@ -897,19 +905,15 @@ export class InvoicesService {
       const line = this.resolveLine(lineDto, products, index, determined?.rate, standardRate, {
         listPrice: listPrices[index],
         catalogueApplies: currencyCode === baseCurrency,
-        exciseUnitAmount: fixedTaxPerUnit(lineDto.productId),
+        exciseUnitAmount: fixedTaxPerUnit.perUnit(lineDto.productId),
+      });
+      this.applyMarketExcise(line, index, excise, {
+        electronic,
+        exchangeRate,
+        specificRate: fixedTaxPerUnit.inBooks(lineDto.productId),
       });
       resolved.push(line);
-      taxInputs.push({
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        discountRate: line.discountRate,
-        taxTreatment: line.taxTreatment,
-        taxRate: line.taxRate,
-        exciseRate: line.exciseRate,
-        exciseUnitAmount: line.exciseUnitAmount,
-        isService: line.isService,
-      });
+      taxInputs.push(this.taxInputOf(line));
     }
 
     // ── Withholding ──────────────────────────────────────────────────────────
@@ -934,13 +938,7 @@ export class InvoicesService {
         documentDate: toIsoDate(dto.issueDate),
         // The Dominican State does not withhold its 5 % from an e-CF (Ley 32-23, art. 34; audit
         // 2026-12-12, H-06): whether this document will be electronic is part of the rule.
-        electronicDocument: await this.willIssueElectronically(
-          organizationId,
-          organization?.country ?? null,
-          dto.fiscalDocumentType ?? null,
-          manager,
-          dto.branchId ?? null,
-        ),
+        electronicDocument: electronic,
       },
     );
 
@@ -977,6 +975,7 @@ export class InvoicesService {
         isService: c.isService,
         exciseAmount: c.exciseAmount,
         exciseUnitAmount: line.exciseUnitAmount,
+        exciseDetails: this.exciseDetailsOf(c, line.exciseAttributes),
         // Snapshotted from the product, like the rate beside it: a document is a record of what
         // was declared, not a view over the catalogue as it stands today.
         fiscalCodes: line.fiscalCodes,
@@ -1129,9 +1128,15 @@ export class InvoicesService {
     date: string,
     exchangeRate: number,
     manager: EntityManager,
-  ): Promise<(productId: string | null | undefined) => number> {
+  ): Promise<{
+    /** In the document's currency. */
+    perUnit: (productId: string | null | undefined) => number;
+    /** In the books' currency, as the catalogue states it; null when the product names none. */
+    inBooks: (productId: string | null | undefined) => number | null;
+  }> {
     const ids = [...new Set([...products.values()].map((p) => p.exciseTaxId).filter((id): id is string => Boolean(id)))];
     const amounts = new Map<string, number>();
+    const booked = new Map<string, number>();
     if (ids.length > 0) {
       const taxes = await manager.getRepository(Tax).find({ where: { id: In(ids), organizationId } });
       for (const tax of taxes) {
@@ -1142,14 +1147,83 @@ export class InvoicesService {
           throw new BadRequestError('invoices.fixed_tax_not_in_force', { tax: tax.name, date });
         }
         amounts.set(tax.id, Number(tax.rate) / (exchangeRate > 0 ? exchangeRate : 1));
+        booked.set(tax.id, Number(tax.rate));
       }
       const missing = ids.filter((id) => !amounts.has(id));
       if (missing.length > 0) throw new BadRequestError('invoices.fixed_tax_not_found');
     }
-    return (productId) => {
-      const taxId = productId ? products.get(productId)?.exciseTaxId : null;
-      return taxId ? (amounts.get(taxId) ?? 0) : 0;
+    const taxOf = (productId: string | null | undefined) => (productId ? products.get(productId)?.exciseTaxId : null);
+    return {
+      perUnit: (productId) => {
+        const taxId = taxOf(productId);
+        return taxId ? (amounts.get(taxId) ?? 0) : 0;
+      },
+      inBooks: (productId) => {
+        const taxId = taxOf(productId);
+        return taxId ? (booked.get(taxId) ?? null) : null;
+      },
     };
+  }
+
+  /**
+   * The line's excise as its market computes it, by the authority's codes (audit 2026-12-12, N-03).
+   *
+   * Where the market computes excises (the Dominican ISC of Table I) and the product names a code,
+   * the market's components replace the tenant's own rate and fixed amount: the fixed tax the
+   * product names is then the specific amount in force, which the market multiplies by the degrees,
+   * the volume and the reference quantity, never by the quantity alone. A product that carries an
+   * excise of the tenant's own and no code cannot be stated on an electronic document of a market
+   * that requires the code, and is refused before anything is numbered.
+   */
+  private applyMarketExcise(
+    line: ResolvedLine,
+    index: number,
+    excise: MarketExcise | undefined,
+    context: { electronic: boolean; exchangeRate: number; specificRate: number | null },
+  ): void {
+    if (!excise) return;
+    const attributes = line.fiscalCodes ?? {};
+    if (!excise.appliesTo(attributes)) {
+      if (context.electronic && (line.exciseRate > 0 || line.exciseUnitAmount > 0)) {
+        throw new BadRequestError('invoices.excise.product_needs_authority_code', { line: index + 1, description: line.description });
+      }
+      return;
+    }
+    const result = excise.compute({
+      attributes,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      unitOfMeasure: line.unitOfMeasure,
+      specificRate: context.specificRate,
+      exchangeRate: context.exchangeRate > 0 ? context.exchangeRate : 1,
+    });
+    if (!result.ok) {
+      throw new BadRequestError(result.messageKey, { ...(result.params ?? {}), line: index + 1 });
+    }
+    line.exciseRate = 0;
+    line.exciseUnitAmount = 0;
+    line.exciseComponents = result.components;
+    line.exciseAttributes = result.attributes;
+  }
+
+  private taxInputOf(line: ResolvedLine): TaxableLineInput {
+    return {
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      discountRate: line.discountRate,
+      taxTreatment: line.taxTreatment,
+      taxRate: line.taxRate,
+      ...(line.exciseComponents
+        ? { exciseComponents: line.exciseComponents }
+        : { exciseRate: line.exciseRate, exciseUnitAmount: line.exciseUnitAmount }),
+      isService: line.isService,
+    };
+  }
+
+  /** What the line records of its excises by code, or null when they are the tenant's own. */
+  private exciseDetailsOf(computed: ComputedLine, attributes: Record<string, string | number> | null): LineExciseDetails | null {
+    if (!attributes) return null;
+    return { excises: computed.excises, attributes };
   }
 
   private async loadProducts(
@@ -1244,6 +1318,8 @@ export class InvoicesService {
       taxRate,
       exciseRate: Number(product?.exciseRate ?? 0),
       exciseUnitAmount: pricing.exciseUnitAmount ?? 0,
+      exciseComponents: null,
+      exciseAttributes: null,
       fiscalCodes: this.fiscalCodesOf(product),
       isService,
       unitOfMeasure: dto.unitOfMeasure ?? product?.unitOfMeasure ?? 'UND',
@@ -1519,10 +1595,13 @@ export class InvoicesService {
           discountRate: s.line.discountRate,
           taxTreatment: refundsTax ? s.line.taxTreatment : TaxTreatment.EXEMPT,
           taxRate: refundsTax ? s.line.taxRate : 0,
-          // The excise the original line bore, as a rate, so the note credits it too. Omitting it
-          // credited the tax and the base and left the customer charged the excise for goods they
-          // returned.
-          exciseRate: proportion(s.line.exciseAmount, s.line.taxableBase || s.line.lineSubtotal),
+          // The excise the original line bore, so the note credits it too. Omitting it credited
+          // the tax and the base and left the customer charged the excise for goods they returned.
+          // By code where the market computed it (N-03): each excise in proportion to the quantity
+          // credited, keeping its place in or out of the consumption-tax base.
+          ...(s.line.exciseDetails
+            ? { exciseComponents: creditedExcises(s.line.exciseDetails, Number(s.line.quantity)) }
+            : { exciseRate: proportion(s.line.exciseAmount, s.line.taxableBase || s.line.lineSubtotal) }),
           isService: s.line.isService,
         })),
         // The note inherits the invoice's document-level rates so the credit mirrors what was
@@ -1576,6 +1655,7 @@ export class InvoicesService {
           taxTreatment: c.taxTreatment,
           isService: c.isService,
           exciseAmount: c.exciseAmount,
+          exciseDetails: s.line.exciseDetails ? { excises: c.excises, attributes: s.line.exciseDetails.attributes } : null,
           unitCost: s.line.unitCost,
           creditedQuantity: 0,
         });
@@ -2534,6 +2614,10 @@ interface ResolvedLine {
   exciseRate: number;
   /** The product's fixed tax per unit, in the document's currency (FAC-TX-01). */
   exciseUnitAmount: number;
+  /** The excises the market computed by code, in place of the two above (N-03). */
+  exciseComponents: ExciseComponentInput[] | null;
+  /** The item fields the e-invoice states for those excises. */
+  exciseAttributes: Record<string, string | number> | null;
   /** The catalogue values the market's regime needs on this line, from the product. */
   fiscalCodes: Record<string, string> | null;
   isService: boolean;
@@ -2556,4 +2640,19 @@ function proportion(part: number, whole: number): number {
 
 function round6(value: number): number {
   return roundAmount(value, 6);
+}
+
+/**
+ * The excises of an issued line as components a credit note charges back: each one's amount per
+ * unit of the original quantity, so crediting all of it gives back exactly what was charged.
+ */
+function creditedExcises(details: LineExciseDetails, originalQuantity: number): ExciseComponentInput[] {
+  const quantity = originalQuantity > 0 ? originalQuantity : 1;
+  return details.excises.map((excise) => ({
+    code: excise.code,
+    printedRate: excise.printedRate,
+    rateOnBase: 0,
+    perUnitAmount: Number(excise.amount) / quantity,
+    inConsumptionTaxBase: excise.inConsumptionTaxBase,
+  }));
 }

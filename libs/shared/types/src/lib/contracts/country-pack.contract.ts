@@ -133,6 +133,15 @@ export interface PublicCountryPack {
     fiscalAttributes: CountryPackFiscalField[];
   };
 
+  products: {
+    /**
+     * What a product states about its excises in this market (the Dominican ISC of Table I: code,
+     * degrees of alcohol, reference quantities, retail price), stored in its `fiscalCodes`. Empty
+     * where the market computes no excise by code: the product form then shows no such section.
+     */
+    fiscalAttributes: CountryPackFiscalField[];
+  };
+
   /**
    * Withholding at source exists in this market: the buyer may withhold part of the tax or of the
    * price and remit it on the seller's behalf. Drives the withholding fields of invoices and bills

@@ -2,6 +2,7 @@
 import type { MarketTaxes, MarketWithholding } from '../contracts';
 import { valueAddedTax } from '../kit/taxes';
 import { implemented } from '../kit/coverage';
+import { excise } from './taxes/excise';
 
 /**
  * The regimes below are the ones that arise on an ordinary invoice or bill, and on a payment abroad
@@ -385,6 +386,9 @@ export const taxes: MarketTaxes = {
     days: 30,
     legalBasis: 'Reglamento 293-11, arts. 8 y 28; Código Tributario, art. 338, párrafo',
   },
+  // ISC and the other additional taxes of Table I of the Formato e-CF, by the product's codes
+  // (audit 2026-12-12, N-03).
+  excise,
   coverage: {
     taxDetermination: implemented('ITBIS 18 % / 16 % / exento'),
     withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR 15 % desde 01-07-2026, Ley 30-26); pagos del Estado: ITBIS 30 % (100 % en servicios de personas físicas), ISR 5 % a proveedores registrados (personas físicas y jurídicas) dispensado cuando la operación se ampara en un e-CF de cualquier tipo (Ley 32-23 art. 34, Decreto 587-24 art. 44, Consultas DGII 14-2024 y 23-2025), ISR 10 %/15 % a personas físicas no registradas; ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras; ISR a pagos al exterior por concepto: 27 %, 15 % regalías y servicios digitales desde 01-07-2026, 30 % sobre RD$1.000 millones (Ley 30-26), fletes, dividendos e intereses'),

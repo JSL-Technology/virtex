@@ -51,7 +51,34 @@ export interface TaxableLineInput {
    * consumption-tax base. Charged whatever the treatment: an exempt good can carry a specific tax.
    */
   exciseUnitAmount?: number;
+  /**
+   * The line's excises as its market computes them (the Dominican ISC by its Table I code: audit
+   * 2026-12-12, N-03). In place of `exciseRate` and `exciseUnitAmount`, never beside them: each
+   * component is charged on its own and only those `inConsumptionTaxBase` are added to the base the
+   * consumption tax is charged on, which is how the DGII computes the ITBIS of an item that bears
+   * codes 001–005 (outside) or 006–039 (inside).
+   */
+  exciseComponents?: readonly ExciseComponentInput[];
   isService: boolean;
+}
+
+export interface ExciseComponentInput {
+  code: string;
+  /** As the authority prints it: a percentage, or the amount in force of a specific excise. */
+  printedRate: number;
+  /** Fraction of the line's taxable base. */
+  rateOnBase: number;
+  /** Amount per unit sold, in the document's currency. */
+  perUnitAmount: number;
+  inConsumptionTaxBase: boolean;
+}
+
+/** One excise charged on a line, rounded, as the document records it. */
+export interface ComputedExcise {
+  code: string;
+  printedRate: number;
+  amount: number;
+  inConsumptionTaxBase: boolean;
 }
 
 export interface DocumentTaxInput {
@@ -115,6 +142,10 @@ export interface ComputedLine {
   taxableBase: number;
   taxAmount: number;
   exciseAmount: number;
+  /** The part of `exciseAmount` the consumption tax was charged on. */
+  exciseInTaxBase: number;
+  /** Each excise of the line, where the market computed them by code; empty otherwise. */
+  excises: ComputedExcise[];
   taxRate: number;
   taxTreatment: TaxTreatment;
   isService: boolean;
@@ -268,12 +299,26 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
     if (!Number.isFinite(exciseUnitAmount) || exciseUnitAmount < 0) {
       throw new BadRequestError('invoices.fixed_tax_amount_invalid');
     }
+    const components = line.exciseComponents ?? null;
+    if (components) {
+      if (exciseRate > 0 || exciseUnitAmount > 0) {
+        throw new BadRequestError('invoices.excise_components_and_rates_exclusive');
+      }
+      for (const component of components) {
+        if (!Number.isFinite(component.rateOnBase) || component.rateOnBase < 0 || component.rateOnBase > 1) {
+          throw new BadRequestError('invoices.tax_rate_must_expressed_fraction_between');
+        }
+        if (!Number.isFinite(component.perUnitAmount) || component.perUnitAmount < 0) {
+          throw new BadRequestError('invoices.fixed_tax_amount_invalid');
+        }
+      }
+    }
 
     const gross = round(line.quantity * line.unitPrice);
     const discountAmount = round(gross * discountRate);
     const lineSubtotal = round(gross - discountAmount);
 
-    return { line, gross, discountAmount, lineSubtotal, effectiveRate, exciseRate, exciseUnitAmount };
+    return { line, gross, discountAmount, lineSubtotal, effectiveRate, exciseRate, exciseUnitAmount, components };
   });
 
   const subtotal = sum(bases.map((base) => base.lineSubtotal));
@@ -299,11 +344,25 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
     const documentDiscountAmount = documentDiscountShares[index];
     const taxableBase = round(base.lineSubtotal - documentDiscountAmount);
     // The ad-valorem part on the discounted base; the specific part on the quantity, which no
-    // discount on the price reduces.
-    const exciseAmount = round(taxableBase * base.exciseRate + base.line.quantity * base.exciseUnitAmount);
-    // Excise is part of the base the consumption tax is charged on, which is how the DGII computes
-    // ITBIS on an item subject to ISC.
-    const taxAmount = round((taxableBase + exciseAmount) * base.effectiveRate);
+    // discount on the price reduces. Each excise the market computed by code is rounded on its own,
+    // as the authority totals them by code.
+    const excises: ComputedExcise[] = (base.components ?? [])
+      .map((component) => ({
+        code: component.code,
+        printedRate: component.printedRate,
+        amount: round(taxableBase * component.rateOnBase + base.line.quantity * component.perUnitAmount),
+        inConsumptionTaxBase: component.inConsumptionTaxBase,
+      }))
+      .filter((excise) => excise.amount > 0);
+    const exciseAmount = base.components
+      ? sum(excises.map((excise) => excise.amount))
+      : round(taxableBase * base.exciseRate + base.line.quantity * base.exciseUnitAmount);
+    // The tenant's own excise is part of the base the consumption tax is charged on; a market's,
+    // only where the market says so (the DGII: codes 006–039 inside, 001–005 outside).
+    const exciseInTaxBase = base.components
+      ? sum(excises.filter((excise) => excise.inConsumptionTaxBase).map((excise) => excise.amount))
+      : exciseAmount;
+    const taxAmount = round((taxableBase + exciseInTaxBase) * base.effectiveRate);
 
     return {
       gross: base.gross,
@@ -313,6 +372,8 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
       taxableBase,
       taxAmount,
       exciseAmount,
+      exciseInTaxBase,
+      excises,
       taxRate: base.effectiveRate,
       taxTreatment: base.line.taxTreatment,
       isService: base.line.isService,

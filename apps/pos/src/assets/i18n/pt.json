@@ -337,6 +337,7 @@
   "pos.payment_overpaid_non_cash": "Somente o dinheiro pode ultrapassar o total: cartão e transferência são cobrados pelo valor exato.",
   "pos.payment_short": "O pagamento ({{paid}}) não cobre o total da venda ({{total}}).",
   "pos.prices_changed": "O preço de um produto mudou. Os preços foram recarregados: confira o total antes de cobrar.",
+  "pos.product_bears_excise": "“{{product}}” tem imposto seletivo e não é vendido no caixa: emita-o em uma fatura.",
   "pos.product_not_available": "Um dos produtos não está mais disponível para venda.",
   "pos.quantity_of": "Quantidade de {{name}}",
   "pos.reload_catalogue": "Recarregar o catálogo",

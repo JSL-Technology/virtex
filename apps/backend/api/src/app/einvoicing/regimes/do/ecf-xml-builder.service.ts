@@ -53,6 +53,27 @@ export interface EcfImpuestoAdicional {
   monto: number;
 }
 
+export interface EcfItemReferencia {
+  cantidadReferencia: number;
+  /** Table IV code. */
+  unidadReferencia?: string;
+  subcantidad?: number;
+  /** Table IV code of the subquantity. */
+  codigoSubcantidad?: string;
+  gradosAlcohol?: number;
+  /** The retail price (PVP) per reference unit, with ITBIS, in pesos. */
+  precioUnitarioReferencia?: number;
+}
+
+/**
+ * Whether Table I's code is part of the ITBIS base (Formato e-CF, field 101): the ISC, codes
+ * 006–039, are; propina legal and the other additional taxes, 001–005, are not.
+ */
+export function isInItbisBase(code: string): boolean {
+  const n = Number(code);
+  return n >= 6 && n <= 39;
+}
+
 export interface EcfItemInput {
   nombre: string;
   descripcion?: string;
@@ -70,6 +91,11 @@ export interface EcfItemInput {
   exento?: boolean;
   /** Taxes other than ITBIS (ISC, CDT…), each with its Table I code. At most two per line. */
   impuestosAdicionales?: EcfImpuestoAdicional[];
+  /**
+   * The fields an item bearing ISC (codes 006–039) states for the DGII to recompute it from
+   * (Formato e-CF, item fields 13–18), in pesos where they are amounts.
+   */
+  referencia?: EcfItemReferencia;
   /** ITBIS the buyer withholds on this line. When no line carries one, the document's is apportioned. */
   itbisRetenido?: number;
   /** ISR the buyer withholds on this line. When no line carries one, the document's is apportioned. */
@@ -470,13 +496,25 @@ export class EcfXmlBuilderService {
       foreignBase[discount.indicadorFacturacion] = this.round(foreignBase[discount.indicadorFacturacion] - amount);
     }
 
-    // The DGII recomputes TotalITBISn as MontoGravadoIn × tasa n, so that is how it is computed here.
-    const itbisOf = (b: Record<Indicador, number>) => ({
-      1: this.round(b[1] * ITBIS_RATE[1]),
-      2: this.round(b[2] * ITBIS_RATE[2]),
+    // The ISC of codes 006–039 on the taxed lines, by rate: part of the ITBIS base (field 101).
+    const isc = zero();
+    const foreignIsc = zero();
+    for (const line of lines) {
+      for (const tax of line.impuestos) {
+        if (!isInItbisBase(tax.tipo)) continue;
+        isc[line.indicador] = this.round(isc[line.indicador] + tax.montoDop);
+        foreignIsc[line.indicador] = this.round(foreignIsc[line.indicador] + tax.monto);
+      }
+    }
+
+    // The DGII recomputes TotalITBISn as (MontoGravadoIn + ISC in its base) × tasa n, so that is how
+    // it is computed here.
+    const itbisOf = (b: Record<Indicador, number>, inBase: Record<Indicador, number>) => ({
+      1: this.round((b[1] + inBase[1]) * ITBIS_RATE[1]),
+      2: this.round((b[2] + inBase[2]) * ITBIS_RATE[2]),
       3: 0,
     });
-    const itbis = itbisOf(base);
+    const itbis = itbisOf(base, isc);
     const gravadoTotal = this.round(base[1] + base[2] + base[3]);
     const totalItbis = this.round(itbis[1] + itbis[2] + itbis[3]);
 
@@ -494,7 +532,7 @@ export class EcfXmlBuilderService {
 
     let foreign: Totals['foreign'] = null;
     if (foreignRate) {
-      const fItbis = itbisOf(foreignBase);
+      const fItbis = itbisOf(foreignBase, foreignIsc);
       const fGravado = this.round(foreignBase[1] + foreignBase[2] + foreignBase[3]);
       const fTotalItbis = this.round(fItbis[1] + fItbis[2] + fItbis[3]);
       const fAdicional = this.round([...adicionales.values()].reduce((s, t) => s + t.foreign, 0));
@@ -750,6 +788,7 @@ export class EcfXmlBuilderService {
     if (descripcion) out.DescripcionItem = this.clip(descripcion, 1000);
     out.CantidadItem = this.decimal(line.cantidad, 2);
     if (item.unidadMedida) out.UnidadMedida = Number(item.unidadMedida);
+    if (item.referencia) Object.assign(out, this.referencia(item.referencia, layout, path));
     out.PrecioUnitarioItem = this.decimal(line.precio, 4);
 
     if (line.descuento > 0) {
@@ -779,6 +818,24 @@ export class EcfXmlBuilderService {
     }
 
     out.MontoItem = this.money(line.monto);
+    return out;
+  }
+
+  /** Item fields 13–18, in the schema's order, where the type has a place for them. */
+  private referencia(ref: EcfItemReferencia, layout: SchemaLayout, path: string): Record<string, unknown> {
+    const allows = (name: string) => this.allows(layout, path, name);
+    const out: Record<string, unknown> = {};
+    if (allows('CantidadReferencia')) out.CantidadReferencia = this.decimal(ref.cantidadReferencia, 2);
+    if (ref.unidadReferencia && allows('UnidadReferencia')) out.UnidadReferencia = Number(ref.unidadReferencia);
+    if (ref.subcantidad && allows('TablaSubcantidad')) {
+      const sub: Record<string, unknown> = { Subcantidad: this.decimal(ref.subcantidad, 3) };
+      if (ref.codigoSubcantidad) sub.CodigoSubcantidad = Number(ref.codigoSubcantidad);
+      out.TablaSubcantidad = { SubcantidadItem: [sub] };
+    }
+    if (ref.gradosAlcohol && allows('GradosAlcohol')) out.GradosAlcohol = this.decimal(ref.gradosAlcohol, 2);
+    if (ref.precioUnitarioReferencia && allows('PrecioUnitarioReferencia')) {
+      out.PrecioUnitarioReferencia = this.decimal(ref.precioUnitarioReferencia, 2);
+    }
     return out;
   }
 

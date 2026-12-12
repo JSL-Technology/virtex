@@ -893,6 +893,146 @@
     "en": "The exchange rate configured for {{currencyCode}} is not valid.",
     "pt": "A taxa de câmbio configurada para {{currencyCode}} não é válida."
   },
+  "invoices.excise.do.ad_valorem_needs_specific": {
+    "es": "El ISC ad valorem {{code}} se calcula después del específico: indique también el código {{specific}}.",
+    "en": "Ad valorem excise {{code}} is computed after the specific one: also set code {{specific}}.",
+    "pt": "O imposto ad valorem {{code}} é calculado depois do específico: informe também o código {{specific}}."
+  },
+  "invoices.excise.do.alcohol_degrees_out_of_range": {
+    "es": "Los grados de alcohol ({{degrees}}) deben estar entre 0 y 100.",
+    "en": "Alcohol by volume ({{degrees}}) must be between 0 and 100.",
+    "pt": "O teor alcoólico ({{degrees}}) deve estar entre 0 e 100."
+  },
+  "invoices.excise.do.attribute_not_a_number": {
+    "es": "El campo {{field}} debe ser un número positivo.",
+    "en": "Field {{field}} must be a positive number.",
+    "pt": "O campo {{field}} deve ser um número positivo."
+  },
+  "invoices.excise.do.attribute_not_a_unit": {
+    "es": "El campo {{field}} debe ser un código de la Tabla IV (unidades de medida).",
+    "en": "Field {{field}} must be a Table IV code (units of measure).",
+    "pt": "O campo {{field}} deve ser um código da Tabela IV (unidades de medida)."
+  },
+  "invoices.excise.do.attribute_required": {
+    "es": "El código {{code}} requiere el campo {{field}}.",
+    "en": "Code {{code}} requires field {{field}}.",
+    "pt": "O código {{code}} exige o campo {{field}}."
+  },
+  "invoices.excise.do.codes_do_not_match": {
+    "es": "El ISC ad valorem {{adValorem}} no corresponde al específico {{specific}}: deben ser del mismo producto.",
+    "en": "Ad valorem excise {{adValorem}} does not match specific excise {{specific}}: they must be for the same product.",
+    "pt": "O imposto ad valorem {{adValorem}} não corresponde ao específico {{specific}}: devem ser do mesmo produto."
+  },
+  "invoices.excise.do.exchange_rate_invalid": {
+    "es": "La tasa de cambio del documento no es válida para calcular el ISC.",
+    "en": "The document's exchange rate is not valid for computing the excise.",
+    "pt": "A taxa de câmbio do documento não é válida para calcular o imposto seletivo."
+  },
+  "invoices.excise.do.field.ad_valorem_code": {
+    "es": "ISC ad valorem (Tabla I)",
+    "en": "Ad valorem excise (Table I)",
+    "pt": "Imposto seletivo ad valorem (Tabela I)"
+  },
+  "invoices.excise.do.field.alcohol_degrees": {
+    "es": "Grados de alcohol (%)",
+    "en": "Alcohol by volume (%)",
+    "pt": "Teor alcoólico (%)"
+  },
+  "invoices.excise.do.field.other_code": {
+    "es": "Otro impuesto adicional (Tabla I)",
+    "en": "Other additional tax (Table I)",
+    "pt": "Outro imposto adicional (Tabela I)"
+  },
+  "invoices.excise.do.field.reference_quantity": {
+    "es": "Cantidad de referencia",
+    "en": "Reference quantity",
+    "pt": "Quantidade de referência"
+  },
+  "invoices.excise.do.field.reference_unit": {
+    "es": "Unidad de referencia (código de la Tabla IV)",
+    "en": "Reference unit (Table IV code)",
+    "pt": "Unidade de referência (código da Tabela IV)"
+  },
+  "invoices.excise.do.field.reference_unit_price": {
+    "es": "Precio unitario de referencia (PVP, RD$)",
+    "en": "Reference unit price (retail price, RD$)",
+    "pt": "Preço unitário de referência (preço ao consumidor, RD$)"
+  },
+  "invoices.excise.do.field.specific_code": {
+    "es": "ISC específico (Tabla I)",
+    "en": "Specific excise (Table I)",
+    "pt": "Imposto seletivo específico (Tabela I)"
+  },
+  "invoices.excise.do.field.subquantity": {
+    "es": "Subcantidad",
+    "en": "Subquantity",
+    "pt": "Subquantidade"
+  },
+  "invoices.excise.do.field.subquantity_unit": {
+    "es": "Unidad de la subcantidad (código de la Tabla IV)",
+    "en": "Subquantity unit (Table IV code)",
+    "pt": "Unidade da subquantidade (código da Tabela IV)"
+  },
+  "invoices.excise.do.help.ad_valorem_code": {
+    "es": "El de la misma bebida o cigarrillo que el específico (código específico + 17). Requiere el precio de referencia.",
+    "en": "The one for the same drink or cigarette as the specific code (specific code + 17). Requires the reference price.",
+    "pt": "O da mesma bebida ou cigarro que o específico (código específico + 17). Exige o preço de referência."
+  },
+  "invoices.excise.do.help.other_code": {
+    "es": "CDT (002), seguros (003), telecomunicaciones (004) o primera placa (005): un porcentaje del monto, fuera de la base del ITBIS.",
+    "en": "CDT (002), insurance (003), telecommunications (004) or first registration (005): a percentage of the amount, outside the ITBIS base.",
+    "pt": "CDT (002), seguros (003), telecomunicações (004) ou primeiro emplacamento (005): uma porcentagem do valor, fora da base do ITBIS."
+  },
+  "invoices.excise.do.help.reference_quantity": {
+    "es": "Unidades de presentación que contiene una unidad vendida: botellas por caja, cajetillas por cartón.",
+    "en": "Presentation units in one unit sold: bottles per case, packs per carton.",
+    "pt": "Unidades de apresentação em uma unidade vendida: garrafas por caixa, maços por pacote."
+  },
+  "invoices.excise.do.help.reference_unit_price": {
+    "es": "Precio de venta al público de una unidad de referencia, con ITBIS: la base del ISC ad valorem.",
+    "en": "Retail price of one reference unit, ITBIS included: the base of the ad valorem excise.",
+    "pt": "Preço ao consumidor de uma unidade de referência, com ITBIS: a base do imposto ad valorem."
+  },
+  "invoices.excise.do.help.specific_code": {
+    "es": "Alcohol (006–018) o cigarrillos (019–022). El monto vigente es el impuesto fijo que el producto nombra.",
+    "en": "Alcohol (006–018) or cigarettes (019–022). The amount in force is the fixed tax the product names.",
+    "pt": "Álcool (006–018) ou cigarros (019–022). O valor vigente é o imposto fixo que o produto indica."
+  },
+  "invoices.excise.do.help.subquantity": {
+    "es": "Alcohol: litros de volumen de cada unidad de referencia (0.355). Cigarrillos: unidades por cajetilla.",
+    "en": "Alcohol: litres of volume of each reference unit (0.355). Cigarettes: units per pack.",
+    "pt": "Álcool: litros de volume de cada unidade de referência (0.355). Cigarros: unidades por maço."
+  },
+  "invoices.excise.do.reference_price_too_low": {
+    "es": "Línea {{line}}: el precio de referencia no deja base para el ISC ad valorem {{code}} después del específico.",
+    "en": "Line {{line}}: the reference price leaves no base for ad valorem excise {{code}} after the specific one.",
+    "pt": "Linha {{line}}: o preço de referência não deixa base para o imposto ad valorem {{code}} depois do específico."
+  },
+  "invoices.excise.do.specific_rate_missing": {
+    "es": "Línea {{line}}: el ISC específico {{code}} necesita el monto vigente. Asigne al producto el impuesto fijo con la tasa del trimestre.",
+    "en": "Line {{line}}: specific excise {{code}} needs the amount in force. Assign the product the fixed tax with the quarter's rate.",
+    "pt": "Linha {{line}}: o imposto específico {{code}} precisa do valor vigente. Atribua ao produto o imposto fixo com a taxa do trimestre."
+  },
+  "invoices.excise.do.too_many_taxes": {
+    "es": "Línea {{line}}: el e-CF admite dos impuestos adicionales por ítem.",
+    "en": "Line {{line}}: the e-CF admits two additional taxes per item.",
+    "pt": "Linha {{line}}: o e-CF admite dois impostos adicionais por item."
+  },
+  "invoices.excise.do.unknown_code": {
+    "es": "El código {{code}} no es un impuesto de ese tipo en la Tabla I del Formato e-CF.",
+    "en": "Code {{code}} is not a tax of that kind in Table I of the e-CF format.",
+    "pt": "O código {{code}} não é um imposto desse tipo na Tabela I do formato e-CF."
+  },
+  "invoices.excise.product_needs_authority_code": {
+    "es": "Línea {{line}} («{{description}}»): el producto lleva un impuesto selectivo sin su código de la autoridad. Indique el código del ISC en el producto antes de emitir el comprobante electrónico.",
+    "en": "Line {{line}} (“{{description}}”): the product bears an excise without the authority's code. Set the excise code on the product before issuing the electronic document.",
+    "pt": "Linha {{line}} (“{{description}}”): o produto tem um imposto seletivo sem o código da autoridade. Informe o código do imposto no produto antes de emitir o documento eletrônico."
+  },
+  "invoices.excise_components_and_rates_exclusive": {
+    "es": "Una línea no puede llevar a la vez los impuestos selectivos del mercado y una tasa o monto fijo propios.",
+    "en": "A line cannot carry the market's excises and an excise rate or fixed amount of its own at the same time.",
+    "pt": "Uma linha não pode ter ao mesmo tempo os impostos seletivos do mercado e uma taxa ou valor fixo próprios."
+  },
   "invoices.export.balance": {
     "es": "Saldo",
     "en": "Balance",

@@ -121,9 +121,9 @@ describe('e-CF XML builder', () => {
       expect(xml).toContain('<IndicadorFacturacion>3</IndicadorFacturacion>');
     });
 
-    it('declares ISC by its Table I code, in the element its code range calls for', () => {
-      // TotalITBIS1 is MontoGravadoI1 × 18 %, the formula the DGII recomputes; the ISC is added to
-      // the total as MontoImpuestoAdicional, not hidden in an item element no schema has.
+    it('declares ISC by its Table I code, in the element its code range calls for, inside the ITBIS base', () => {
+      // Formato e-CF, field 101: TotalITBIS1 = (MontoGravadoI1 + ISC 006–039) × 18 %. The ISC is
+      // added to the total as MontoImpuestoAdicional, not hidden in an item element no schema has.
       const xml = builder.build(
         context({
           items: [
@@ -135,11 +135,56 @@ describe('e-CF XML builder', () => {
           ],
         }),
       );
-      expect(value(xml, 'TotalITBIS')).toBe('180.00');
+      expect(value(xml, 'MontoGravadoI1')).toBe('1000.00');
+      expect(value(xml, 'TotalITBIS')).toBe('198.00');
       expect(value(xml, 'MontoImpuestoAdicional')).toBe('100.00');
       expect(value(xml, 'MontoImpuestoSelectivoConsumoAdvalorem')).toBe('100.00');
-      expect(value(xml, 'MontoTotal')).toBe('1280.00');
+      expect(value(xml, 'MontoTotal')).toBe('1298.00');
       expect(xml).not.toContain('<MontoImpuestoSelectivoConsumoEspecifico>');
+    });
+
+    it('keeps the taxes of codes 001–005 outside the ITBIS base', () => {
+      const xml = builder.build(
+        context({
+          items: [
+            {
+              nombre: 'Servicio de telecomunicaciones', indicadorBienoServicio: '2', cantidad: 1,
+              precioUnitario: 1000, itbisTasa: 0.18,
+              impuestosAdicionales: [{ tipo: '004', tasa: 10, monto: 100 }],
+            },
+          ],
+        }),
+      );
+      expect(value(xml, 'TotalITBIS')).toBe('180.00');
+      expect(value(xml, 'OtrosImpuestosAdicionales')).toBe('100.00');
+      expect(value(xml, 'MontoTotal')).toBe('1280.00');
+    });
+
+    it('states the item fields the DGII recomputes the ISC from, in the schema order', () => {
+      const xml = builder.build(
+        context({
+          items: [
+            {
+              nombre: 'Cerveza, caja de 24', indicadorBienoServicio: '1', cantidad: 10, unidadMedida: '6',
+              precioUnitario: 2500, itbisTasa: 0.18,
+              impuestosAdicionales: [
+                { tipo: '006', tasa: 632.58, monto: 2694.79 },
+                { tipo: '023', tasa: 10, monto: 2528.52 },
+              ],
+              referencia: { cantidadReferencia: 24, unidadReferencia: '5', subcantidad: 0.355, codigoSubcantidad: '24', gradosAlcohol: 5, precioUnitarioReferencia: 150 },
+            },
+          ],
+        }),
+      );
+      const item = xml.slice(xml.indexOf('<Item>'), xml.indexOf('</Item>'));
+      const order = ['UnidadMedida', 'CantidadReferencia', 'UnidadReferencia', 'TablaSubcantidad', 'GradosAlcohol', 'PrecioUnitarioReferencia', 'PrecioUnitarioItem'];
+      const positions = order.map((name) => item.indexOf(`<${name}>`));
+      expect(positions.every((p) => p >= 0)).toBe(true);
+      expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+      expect(value(item, 'Subcantidad')).toBe('0.355');
+      expect(value(item, 'GradosAlcohol')).toBe('5.00');
+      // (25000 + 2694.79 + 2528.52) × 18 %
+      expect(value(xml, 'TotalITBIS1')).toBe('5440.20');
     });
   });
 

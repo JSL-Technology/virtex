@@ -259,10 +259,20 @@
     "en": "A total contingency covers the whole company: do not name branches.",
     "pt": "Uma contingência total abrange toda a empresa: não indique filiais."
   },
+  "einvoicing.do.ad_valorem_excise_needs_specific": {
+    "es": "Línea {{line}}: el ISC ad valorem {{code}} exige el ISC específico del mismo producto.",
+    "en": "Line {{line}}: ad valorem excise {{code}} requires the specific excise of the same product.",
+    "pt": "Linha {{line}}: o imposto ad valorem {{code}} exige o imposto específico do mesmo produto."
+  },
   "einvoicing.do.additional_tax_code_unknown": {
     "es": "la línea {{line}} declara el impuesto adicional «{{value}}», que no está en la Tabla I de la DGII (001–039)",
     "en": "line {{line}} declares additional tax \"{{value}}\", which is not in DGII Table I (001–039)",
     "pt": "a linha {{line}} declara o imposto adicional \"{{value}}\", que não está na Tabela I da DGII (001–039)"
+  },
+  "einvoicing.do.additional_tax_rate_mismatch": {
+    "es": "Línea {{line}}: la tasa {{rate}} del impuesto {{code}} no es la de la Tabla I ({{expected}}).",
+    "en": "Line {{line}}: rate {{rate}} of tax {{code}} is not Table I's ({{expected}}).",
+    "pt": "Linha {{line}}: a taxa {{rate}} do imposto {{code}} não é a da Tabela I ({{expected}})."
   },
   "einvoicing.do.authority_refused_credentials": {
     "es": "La DGII rechazó las credenciales de firma de la empresa: {{detail}}. Revisa que el certificado esté vigente y delegado para el RNC en la Oficina Virtual; los comprobantes se enviarán cuando se corrija.",
@@ -398,6 +408,11 @@
     "es": "la tasa de cambio debe ser mayor que cero",
     "en": "the exchange rate must be greater than zero",
     "pt": "a taxa de câmbio deve ser maior que zero"
+  },
+  "einvoicing.do.excise_item_field_required": {
+    "es": "Línea {{line}}: un ítem con ISC debe declarar {{field}}.",
+    "en": "Line {{line}}: an item bearing excise must state {{field}}.",
+    "pt": "Linha {{line}}: um item com imposto seletivo deve declarar {{field}}."
   },
   "einvoicing.do.excise_line_has_no_dgii_tax_code": {
     "es": "la línea {{line}} lleva ISC, y la DGII exige declararlo con su código de la Tabla I (006–039), que el producto aún no registra; emítelo con otro medio autorizado",
@@ -603,6 +618,16 @@
     "es": "El documento firmado no contiene un SignatureValue.",
     "en": "The signed document contains no SignatureValue.",
     "pt": "O documento assinado não contém um SignatureValue."
+  },
+  "einvoicing.do.specific_excise_not_in_bulk": {
+    "es": "Línea {{line}}: un ítem a granel no lleva ISC específico ({{code}}).",
+    "en": "Line {{line}}: a bulk item bears no specific excise ({{code}}).",
+    "pt": "Linha {{line}}: um item a granel não tem imposto específico ({{code}})."
+  },
+  "einvoicing.do.specific_excise_rate_required": {
+    "es": "Línea {{line}}: el ISC específico {{code}} debe declarar la tasa vigente.",
+    "en": "Line {{line}}: specific excise {{code}} must state the rate in force.",
+    "pt": "Linha {{line}}: o imposto específico {{code}} deve declarar a taxa vigente."
   },
   "einvoicing.do.summary_disagrees_with_document": {
     "es": "el resumen de la factura de consumo {{eNcf}} no coincide con el comprobante firmado; no se envió",
