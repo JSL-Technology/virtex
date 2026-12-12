@@ -37,7 +37,7 @@ import { SYSTEM_JOURNALS } from '../../apps/backend/api/src/app/contracts/ledger
 
 /** A tax id that passes each country's real check-digit algorithm. */
 const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; taxId: string; kind: string }> = [
-  { country: 'DO', taxId: '131190317', kind: 'company' },
+  { country: 'DO', taxId: '131190316', kind: 'company' },
   { country: 'US', taxId: '12-3456789', kind: 'company' },
   { country: 'MX', taxId: 'DEM010203AB5', kind: 'company' },
   { country: 'CL', taxId: '76086428-5', kind: 'company' },

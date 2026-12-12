@@ -130,7 +130,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
       const auth = { invalidate: jest.fn(async () => undefined) } as unknown as DgiiAuthService;
       const transport = new DgiiTransportService(config, auth);
       mockedAxios.post.mockRejectedValueOnce({ response: { status: 401, data: {} } });
-      await expect(transport.sendEcf('org-1', 'old-token', '<ECF/>', '131190317', 'E310000000001')).rejects.toMatchObject({
+      await expect(transport.sendEcf('org-1', 'old-token', '<ECF/>', '131190316', 'E310000000001')).rejects.toMatchObject({
         messageKey: 'einvoicing.transport.authority_token_rejected',
       });
       expect(auth.invalidate).toHaveBeenCalledWith('org-1');
@@ -140,7 +140,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
       const auth = { invalidate: jest.fn(async () => undefined) } as unknown as DgiiAuthService;
       const transport = new DgiiTransportService(config, auth);
       mockedAxios.post.mockRejectedValueOnce({ response: { status: 400, data: { mensajes: ['XML inválido'] } } });
-      const result = await transport.sendEcf('org-1', 'token', '<ECF/>', '131190317', 'E310000000001');
+      const result = await transport.sendEcf('org-1', 'token', '<ECF/>', '131190316', 'E310000000001');
       expect(result.estado).toBe('Rechazado');
       expect(auth.invalidate).not.toHaveBeenCalled();
     });

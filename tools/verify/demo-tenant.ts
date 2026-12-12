@@ -79,7 +79,7 @@ async function main() {
       phoneVerified: false,
       passwordHash: await argon2.hash(PASSWORD, { type: argon2.argon2id }),
       organizationName: 'Nortex Comercial',
-      taxId: '131190317',
+      taxId: '131190316',
       taxpayerKind: 'company',
       fiscalProfile: {},
       fiscalRegionId: region.id,

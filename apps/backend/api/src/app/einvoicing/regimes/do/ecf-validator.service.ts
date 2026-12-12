@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EcfBuildContext } from './ecf-xml-builder.service';
 import { roundAmount } from '../../../common/money';
 import { DGII_TERRITORIAL_CODE_SET } from './dgii-catalogues';
-import { knownMarket } from '../../../markets';
+import { knownMarket, validateTaxId } from '../../../markets';
 
 export interface EcfValidationIssue {
   /** The element or rule the document fails. Always the DGII's own element name, never translated. */
@@ -366,9 +366,15 @@ export class EcfValidatorService {
     return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
   }
 
+  /**
+   * An RNC (9 digits, weighted mod-11) or a cédula (11 digits, Luhn) WITH its check digit
+   * (audit 2026-12-12, N-07). Length alone let a mistyped identifier reach the DGII, which rejects
+   * the comprobante — and a rejected e-CF costs a reissue. The arithmetic is the market's own
+   * (`markets/do/identity.ts`), the same one that admits the identifier when it is first stored.
+   */
   private isDominicanTaxId(value: string): boolean {
     const digits = (value ?? '').replace(/\D/g, '');
-    return digits.length === 9 || digits.length === 11;
+    return (digits.length === 9 || digits.length === 11) && validateTaxId('DO', digits);
   }
 }
 

@@ -270,9 +270,9 @@
     "pt": "um documento do tipo {{type}} exige a razão social do comprador"
   },
   "einvoicing.do.buyer_rnc_national_id_must_have": {
-    "es": "el RNC o cédula del comprador debe tener 9 u 11 dígitos",
-    "en": "the buyer's RNC or national ID must have 9 or 11 digits",
-    "pt": "o RNC ou documento do comprador deve ter 9 ou 11 dígitos"
+    "es": "el RNC o la cédula del comprador no es válido: revisa los dígitos y el dígito verificador",
+    "en": "the buyer's RNC or national ID is not valid: check the digits and the check digit",
+    "pt": "o RNC ou documento do comprador não é válido: verifique os dígitos e o dígito verificador"
   },
   "einvoicing.do.buyer_tax_id_required_for_type": {
     "es": "un comprobante tipo {{type}} requiere el RNC o cédula del comprador",
@@ -415,9 +415,9 @@
     "pt": "o endereço fiscal do emissor é obrigatório; preencha-o em Configurações → Empresa"
   },
   "einvoicing.do.issuer_rnc_must_have_11_digits": {
-    "es": "el RNC del emisor debe tener 9 u 11 dígitos; revísalo en los datos de la empresa",
-    "en": "the issuer's RNC must have 9 or 11 digits; check it in the company details",
-    "pt": "o RNC do emissor deve ter 9 ou 11 dígitos; verifique-o nos dados da empresa"
+    "es": "el RNC del emisor no es válido (9 u 11 dígitos con su dígito verificador); revísalo en los datos de la empresa",
+    "en": "the issuer's RNC is not valid (9 or 11 digits with its check digit); check it in the company details",
+    "pt": "o RNC do emissor não é válido (9 ou 11 dígitos com o dígito verificador); verifique-o nos dados da empresa"
   },
   "einvoicing.do.issuer_rnc_required_document": {
     "es": "El RNC del emisor del comprobante es obligatorio.",

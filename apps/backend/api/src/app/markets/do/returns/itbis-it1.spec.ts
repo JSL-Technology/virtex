@@ -10,7 +10,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
   const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
 
   const dataset = (sales: readonly ReturnSalesRecord[], purchases: readonly ReturnPurchaseRecord[] = []): ReturnDataset => ({
-    filer: { taxId: '131-19031-7', legalName: 'Mi Empresa SRL', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
+    filer: { taxId: '131-19031-6', legalName: 'Mi Empresa SRL', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
     period,
     sales: async () => sales,
     purchases: async () => purchases,

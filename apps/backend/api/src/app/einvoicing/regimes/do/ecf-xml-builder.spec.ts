@@ -24,7 +24,7 @@ describe('e-CF XML builder', () => {
     fechaEmision: '31-08-2026',
     fechaHoraFirma: '31-08-2026 10:15:00',
     emisor: {
-      rnc: '131190317',
+      rnc: '131190316',
       razonSocial: 'ACME SRL',
       direccion: 'Av. 27 de Febrero 100',
       municipio: '320100',
@@ -201,7 +201,7 @@ describe('e-CF XML builder', () => {
 
     it.each([
       ['sin vencimiento de secuencia', { fechaVencimientoSecuencia: undefined }, 'FechaVencimientoSecuencia'],
-      ['sin dirección del emisor', { emisor: { rnc: '131190317', razonSocial: 'ACME' } }, 'DireccionEmisor'],
+      ['sin dirección del emisor', { emisor: { rnc: '131190316', razonSocial: 'ACME' } }, 'DireccionEmisor'],
       ['sin comprador en crédito fiscal', { comprador: undefined }, 'RNCComprador'],
       ['sin forma de pago al contado', { formasPago: [] }, 'TablaFormasPago'],
     ])('rejects a comprobante %s', (_label, overrides, field) => {
@@ -219,7 +219,7 @@ describe('e-CF XML builder', () => {
 
     it('rejects the old two- and four-digit territorial codes the schema does not have', () => {
       const issues = validator.validate(
-        context({ emisor: { rnc: '131190317', razonSocial: 'ACME', direccion: 'Calle 1', municipio: '3201', provincia: '32' } }),
+        context({ emisor: { rnc: '131190316', razonSocial: 'ACME', direccion: 'Calle 1', municipio: '3201', provincia: '32' } }),
         1180,
         DO_ITBIS_2026,
       );
@@ -230,7 +230,7 @@ describe('e-CF XML builder', () => {
       const issues = validator.validate(
         context({
           emisor: {
-            rnc: '131190317', razonSocial: 'ACME', direccion: 'Calle 1',
+            rnc: '131190316', razonSocial: 'ACME', direccion: 'Calle 1',
             municipio: 'Santo Domingo Este', provincia: '320000',
           },
         }),
