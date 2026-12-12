@@ -804,6 +804,11 @@
     "en": "A product appears on more than one line.",
     "pt": "Um produto aparece em mais de uma linha."
   },
+  "inventory.excise_rate_beside_market_codes": {
+    "es": "Un producto con código de ISC no lleva además una tasa de impuesto selectivo propia: se cobraría dos veces.",
+    "en": "A product with an excise code does not also carry an excise rate of its own: it would be charged twice.",
+    "pt": "Um produto com código de imposto seletivo não tem também uma taxa própria: seria cobrado duas vezes."
+  },
   "inventory.excise_tax_must_be_fixed": {
     "es": "«{{tax}}» es un impuesto porcentual; aquí solo cabe uno de monto fijo por unidad.",
     "en": "«{{tax}}» is a percentage tax; only a fixed amount per unit fits here.",
@@ -1008,6 +1013,21 @@
     "es": "Error al actualizar el producto.",
     "en": "Error updating the product.",
     "pt": "Erro ao atualizar o produto."
+  },
+  "inventory.product_form.excise_code_none": {
+    "es": "Ninguno",
+    "en": "None",
+    "pt": "Nenhum"
+  },
+  "inventory.product_form.excise_codes": {
+    "es": "Impuestos selectivos (ISC)",
+    "en": "Excise taxes",
+    "pt": "Impostos seletivos"
+  },
+  "inventory.product_form.excise_codes_help": {
+    "es": "Solo si usted es productor o importador del bien gravado: la autoridad fiscal recalcula el impuesto con estos datos.",
+    "en": "Only if you produce or import the taxed good: the authority recomputes the tax from these fields.",
+    "pt": "Somente se você produz ou importa o bem tributado: a autoridade recalcula o imposto com estes dados."
   },
   "inventory.product_form.fill_details_your_product_service": {
     "es": "Completa la información detallada de tu producto o servicio.",
@@ -1398,6 +1418,11 @@
     "es": "«{{name}}» es un servicio: no tiene existencias.",
     "en": "«{{name}}» is a service: it holds no stock.",
     "pt": "«{{name}}» é um serviço: não tem estoque."
+  },
+  "inventory.specific_excise_needs_fixed_tax": {
+    "es": "El ISC específico {{code}} necesita el impuesto fijo con el monto vigente (salvo venta a granel).",
+    "en": "Specific excise {{code}} needs the fixed tax with the amount in force (unless sold in bulk).",
+    "pt": "O imposto específico {{code}} precisa do imposto fixo com o valor vigente (salvo venda a granel)."
   },
   "inventory.stock.below_reorder": {
     "es": "Bajo el punto de pedido",

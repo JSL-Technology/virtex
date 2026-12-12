@@ -1,3 +1,4 @@
+import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
@@ -253,6 +254,33 @@ describe('the DGII regime, as an adapter', () => {
 
     expect(result.status).toBe('CONTINGENCY');
     expect(result.messages[0]).toContain('DGII no disponible');
+  });
+
+  it('reports credentials the DGII refused as configuration, with its words, not as an outage', async () => {
+    const said = 'El RNC 131190316 del certificado no está delegado para realizar transacciones.';
+    const { adapter, context } = build({
+      token: jest.fn(async () => {
+        throw new DgiiCredentialsRefusedError([said]);
+      }),
+    });
+
+    const result = await adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: 'A1B2C3' }, context);
+
+    expect(result.status).toBe('NOT_CONFIGURED');
+    expect(result.messages).toEqual([said]);
+  });
+
+  it('adopts the accepted submission of an e-NCF sent twice, whatever order the DGII lists them in', async () => {
+    const trackIds = jest.fn(async () => [
+      { trackId: 'trk-resend', estado: 'Rechazado' },
+      { trackId: 'trk-first', estado: 'Aceptado' },
+    ]);
+    const { adapter, context, transport } = build({ trackIds, attempt: 2 });
+
+    const result = await adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: null }, context);
+
+    expect(result).toMatchObject({ status: 'ACCEPTED', trackingId: 'trk-first' });
+    expect(transport.sendEcf).not.toHaveBeenCalled();
   });
 
   it('does not ask about an e-NCF on the first attempt, and adopts an existing trackId afterwards', async () => {

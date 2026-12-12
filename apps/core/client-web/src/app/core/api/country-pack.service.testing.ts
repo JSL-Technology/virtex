@@ -13,6 +13,7 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
     supplierDocumentExample: 'B0100000001',
     purchaseClassification: true,
   },
+  products: { fiscalAttributes: [] },
   purchases: {
     fiscalAttributes: [
       {
@@ -84,12 +85,13 @@ export function provideMutableTestCountryPack(): {
 function providePackState(state: WritableSignal<TenantCountryPackResponse | null>): Provider {
   const stub: Pick<
     CountryPackService,
-    'pack' | 'withholding' | 'fiscalNumbering' | 'purchaseFiscalFields' | 'einvoicingRegime'
+    'pack' | 'withholding' | 'fiscalNumbering' | 'purchaseFiscalFields' | 'productFiscalFields' | 'einvoicingRegime'
   > = {
     pack: state.asReadonly(),
     withholding: computed(() => state()?.withholding.applies ?? false),
     fiscalNumbering: computed(() => state()?.documents.fiscalNumbering ?? false),
     purchaseFiscalFields: computed(() => state()?.purchases.fiscalAttributes ?? []),
+    productFiscalFields: computed(() => state()?.products?.fiscalAttributes ?? []),
     einvoicingRegime: computed(() => state()?.einvoicing ?? null),
   };
   return { provide: CountryPackService, useValue: stub };

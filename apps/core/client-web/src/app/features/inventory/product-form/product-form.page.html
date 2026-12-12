@@ -282,6 +282,31 @@
               <small id="exciseTaxId-help" class="field-hint">{{ 'inventory.product_form.fixed_tax_help' | translate }}</small>
             </div>
           }
+          @if (fiscalFields().length) {
+            <!-- Lo que la DGII recalcula del ítem con ISC (Tabla I del Formato e-CF; auditoría N-03). -->
+            <fieldset class="fiscal-codes">
+              <legend>{{ 'inventory.product_form.excise_codes' | translate }}</legend>
+              <p class="field-hint">{{ 'inventory.product_form.excise_codes_help' | translate }}</p>
+              @for (field of fiscalFields(); track field.key) {
+                <div class="form-field">
+                  <label [attr.for]="'fiscal-' + field.key">{{ field.labelKey ? (field.labelKey | translate) : field.label }}</label>
+                  @if (field.type === 'select') {
+                    <select [id]="'fiscal-' + field.key" [value]="fiscalCodes()[field.key] ?? ''" (change)="setFiscalCode(field.key, $any($event.target).value)">
+                      <option value="">{{ 'inventory.product_form.excise_code_none' | translate }}</option>
+                      @for (option of field.options; track option.code) {
+                        <option [value]="option.code" [selected]="fiscalCodes()[field.key] === option.code">{{ option.labelKey ? (option.labelKey | translate) : option.label }}</option>
+                      }
+                    </select>
+                  } @else {
+                    <input type="text" inputmode="decimal" [id]="'fiscal-' + field.key" [value]="fiscalCodes()[field.key] ?? ''" (input)="setFiscalCode(field.key, $any($event.target).value)" [placeholder]="field.example ?? ''" [attr.pattern]="field.pattern" autocomplete="off">
+                  }
+                  @if (field.helpKey || field.help) {
+                    <small class="field-hint">{{ field.helpKey ? (field.helpKey | translate) : field.help }}</small>
+                  }
+                </div>
+              }
+            </fieldset>
+          }
         </section>
 
         <section class="form-section">

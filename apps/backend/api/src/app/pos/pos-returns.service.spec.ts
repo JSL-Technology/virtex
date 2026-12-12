@@ -165,7 +165,7 @@ describe('PosReturnsService.returnSale', () => {
       createQueryBuilder: jest.fn((entity: { name: string }) => query(entity.name === 'PosSale' ? sale : shift)),
       findOne: jest.fn(async (entity: { name: string }) =>
         entity.name === 'Organization'
-          ? { id: 'org-1', country: 'DO', taxId: '131190317', timezone: 'America/Santo_Domingo' }
+          ? { id: 'org-1', country: 'DO', taxId: '131190316', timezone: 'America/Santo_Domingo' }
           : entity.name === 'Product'
             ? { id: 'p1', kind: 'GOOD' }
             : null,

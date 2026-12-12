@@ -244,6 +244,11 @@
     "en": "other shift",
     "pt": "outro turno"
   },
+  "pos.journal.rejected": {
+    "es": "Rechazado por la autoridad fiscal",
+    "en": "Rejected by the tax authority",
+    "pt": "Rejeitado pela autoridade fiscal"
+  },
   "pos.journal.search": {
     "es": "Busca por ticket, cliente o producto",
     "en": "Search by ticket, customer or product",
@@ -614,6 +619,11 @@
     "en": "A product's price has changed. Prices have been reloaded: check the total before charging.",
     "pt": "O preço de um produto mudou. Os preços foram recarregados: confira o total antes de cobrar."
   },
+  "pos.product_bears_excise": {
+    "es": "«{{product}}» lleva impuesto selectivo y no se vende en caja: emítalo en una factura.",
+    "en": "“{{product}}” bears an excise and is not sold at the till: issue it on an invoice.",
+    "pt": "“{{product}}” tem imposto seletivo e não é vendido no caixa: emita-o em uma fatura."
+  },
   "pos.product_not_available": {
     "es": "Uno de los productos ya no está disponible para la venta.",
     "en": "One of the products is no longer available for sale.",
@@ -623,6 +633,36 @@
     "es": "Cantidad de {{name}}",
     "en": "Quantity of {{name}}",
     "pt": "Quantidade de {{name}}"
+  },
+  "pos.reissue.action": {
+    "es": "Reemitir el comprobante rechazado",
+    "en": "Reissue the rejected document",
+    "pt": "Reemitir o comprovante rejeitado"
+  },
+  "pos.reissue.confirm": {
+    "es": "Reemitir",
+    "en": "Reissue",
+    "pt": "Reemitir"
+  },
+  "pos.reissue.done": {
+    "es": "Comprobante {{number}} reemitido: se envía a la autoridad fiscal.",
+    "en": "Document {{number}} reissued: it is being sent to the tax authority.",
+    "pt": "Comprovante {{number}} reemitido: está sendo enviado à autoridade fiscal."
+  },
+  "pos.reissue.error": {
+    "es": "No se pudo reemitir el comprobante.",
+    "en": "The document could not be reissued.",
+    "pt": "Não foi possível reemitir o comprovante."
+  },
+  "pos.reissue.reason": {
+    "es": "Qué se corrigió",
+    "en": "What was corrected",
+    "pt": "O que foi corrigido"
+  },
+  "pos.rejected_sale_has_returns": {
+    "es": "La venta {{fiscalNumber}} tiene devoluciones: no puede anularse. Reemita su comprobante corregido.",
+    "en": "Sale {{fiscalNumber}} has returns: it cannot be voided. Reissue its document corrected.",
+    "pt": "A venda {{fiscalNumber}} tem devoluções: não pode ser anulada. Reemita o comprovante corrigido."
   },
   "pos.reload_catalogue": {
     "es": "Recargar el catálogo",
@@ -913,6 +953,11 @@
     "es": "Para registrar una devolución, esta caja necesita un turno abierto: el reembolso sale de su gaveta.",
     "en": "To record a return this till needs an open shift: the refund comes out of its drawer.",
     "pt": "Para registar uma devolução, este caixa precisa de um turno aberto: o reembolso sai da sua gaveta."
+  },
+  "pos.return_not_found": {
+    "es": "Devolución no encontrada.",
+    "en": "Return not found.",
+    "pt": "Devolução não encontrada."
   },
   "pos.return_of_voided_sale": {
     "es": "Esa venta está anulada; no hay nada que devolver.",

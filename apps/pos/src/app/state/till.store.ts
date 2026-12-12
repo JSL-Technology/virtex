@@ -768,6 +768,11 @@ export class TillStore {
     return shift ? this.api.listSales(shift.id) : of([]);
   }
 
+  /** Send a ticket the authority rejected again, corrected (audit 2026-12-12, N-02). */
+  reissueRejectedSale(sale: PosSale, reason: string): Observable<PosSale> {
+    return this.api.reissueRejectedSale(sale.id, { reason }, newIdempotencyKey());
+  }
+
   voidSale(sale: PosSale, reason: string): Observable<PosSale> {
     return this.api.voidSale(sale.id, reason, newIdempotencyKey()).pipe(
       tap((voided) => {

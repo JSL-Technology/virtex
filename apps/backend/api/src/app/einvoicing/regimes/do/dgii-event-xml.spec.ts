@@ -155,7 +155,7 @@ describe('DgiiEventXmlBuilder', () => {
   });
 
   describe('acuse de recibo (ARECF)', () => {
-    const base = { rncEmisor: '131190317', rncComprador: '101010632', eNCF: 'E310000000042', fechaHoraAcuseRecibo: '09-11-2026 10:15:00' };
+    const base = { rncEmisor: '131190316', rncComprador: '101010632', eNCF: 'E310000000042', fechaHoraAcuseRecibo: '09-11-2026 10:15:00' };
 
     it('validates against ARECF v1.0.xsd, received and not received', async () => {
       for (const ctx of [

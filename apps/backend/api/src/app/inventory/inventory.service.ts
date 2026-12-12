@@ -14,6 +14,7 @@ import { ProductImagesService } from './product-images.service';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
 import { ProductCategoriesService } from './product-categories.service';
 import { likeTerm } from '../common/database/search-term';
+import { marketExcise } from '../markets';
 
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
 
@@ -60,6 +61,16 @@ export function normaliseAttributes(
   return entries.length ? Object.fromEntries(entries) : null;
 }
 
+/** Codes a market requires of an item: bounded keys and values, nothing empty. */
+export function normaliseFiscalCodes(codes: Record<string, unknown> | null | undefined): Record<string, string> | null {
+  if (!codes || typeof codes !== 'object' || Array.isArray(codes)) return null;
+  const entries = Object.entries(codes)
+    .map(([key, value]) => [String(key).trim().slice(0, 40), value == null ? '' : String(value).trim().slice(0, 100)])
+    .filter(([key, value]) => /^[A-Za-z][A-Za-z0-9_]*$/.test(key) && value)
+    .slice(0, MAX_ATTRIBUTES);
+  return entries.length ? Object.fromEntries(entries) : null;
+}
+
 @Injectable()
 export class InventoryService implements GoodsReceiptPort {
   constructor(
@@ -82,6 +93,35 @@ export class InventoryService implements GoodsReceiptPort {
    * The tax a product charges per unit is a FIXED tax of the same company (FAC-TX-01). Read by SQL:
    * the catalogue belongs to configuration, and inventory only checks the row it points at.
    */
+  /**
+   * The product's fiscal codes, trimmed, and checked against its market's excise rules where the
+   * market declares any (audit 2026-12-12, N-03): a Dominican product that names an ISC code states
+   * the degrees, volumes and retail price the DGII recomputes it from, names the specific amount in
+   * force as its fixed tax unless it is sold in bulk, and carries no excise rate of the tenant's
+   * beside the market's, which would charge it twice.
+   */
+  private async checkedFiscalCodes(
+    manager: EntityManager,
+    organizationId: string,
+    raw: Record<string, unknown> | null | undefined,
+    product: { exciseRate?: number | null; exciseTaxId?: string | null; unitOfMeasure?: string | null },
+  ): Promise<Record<string, string> | null> {
+    const codes = normaliseFiscalCodes(raw);
+    if (!codes) return null;
+    const [org] = await manager.query(`SELECT "country" FROM "organizations" WHERE "id" = $1`, [organizationId]);
+    const excise = marketExcise(org?.country ?? null);
+    if (!excise || !excise.appliesTo(codes)) return codes;
+    const refusal = excise.validateAttributes(codes);
+    if (refusal) throw new BadRequestError(refusal.messageKey, refusal.params);
+    if (Number(product.exciseRate ?? 0) > 0) throw new BadRequestError('inventory.excise_rate_beside_market_codes');
+    const bulk = ['18', 'GRAN', 'GRANEL'].includes(String(product.unitOfMeasure ?? '').trim().toUpperCase());
+    const specific = excise.taxes.find((tax) => tax.kind === 'SPECIFIC' && Object.values(codes).includes(tax.code));
+    if (specific && !bulk && !product.exciseTaxId) {
+      throw new BadRequestError('inventory.specific_excise_needs_fixed_tax', { code: specific.code });
+    }
+    return codes;
+  }
+
   private async assertFixedTax(manager: EntityManager, organizationId: string, taxId: string | null | undefined): Promise<void> {
     if (!taxId) return;
     const [tax] = await manager.query(`SELECT "name", "type" FROM "taxes" WHERE "id" = $1 AND "organization_id" = $2`, [taxId, organizationId]);
@@ -112,11 +152,13 @@ export class InventoryService implements GoodsReceiptPort {
             : await standardSalesTaxRate(manager, organizationId)
           : 0;
       await this.assertFixedTax(manager, organizationId, createProductDto.exciseTaxId);
+      const fiscalCodes = await this.checkedFiscalCodes(manager, organizationId, createProductDto.fiscalCodes, createProductDto);
       const { stock: openingStock = 0, warehouseId, imageIds = [], ...fields } = createProductDto;
       let product = await manager.save(
         manager.create(Product, {
           ...fields,
           attributes: normaliseAttributes(fields.attributes),
+          fiscalCodes,
           stock: 0,
           taxTreatment: treatment,
           taxRate,
@@ -232,6 +274,23 @@ export class InventoryService implements GoodsReceiptPort {
       if (changes.taxTreatment && changes.taxTreatment !== 'TAXED') changes.taxRate = 0;
       if (changes.exciseTaxId !== undefined) await this.assertFixedTax(manager, organizationId, changes.exciseTaxId);
       if (changes.attributes !== undefined) changes.attributes = normaliseAttributes(changes.attributes);
+      if (
+        changes.fiscalCodes !== undefined ||
+        changes.exciseRate !== undefined ||
+        changes.exciseTaxId !== undefined ||
+        changes.unitOfMeasure !== undefined
+      ) {
+        changes.fiscalCodes = await this.checkedFiscalCodes(
+          manager,
+          organizationId,
+          changes.fiscalCodes !== undefined ? changes.fiscalCodes : product.fiscalCodes,
+          {
+            exciseRate: changes.exciseRate !== undefined ? changes.exciseRate : product.exciseRate,
+            exciseTaxId: changes.exciseTaxId !== undefined ? changes.exciseTaxId : product.exciseTaxId,
+            unitOfMeasure: changes.unitOfMeasure !== undefined ? changes.unitOfMeasure : product.unitOfMeasure,
+          },
+        );
+      }
 
       // A price or cost that changes leaves a row behind: who, when, from what, to what.
       const before = { price: Number(product.price), cost: Number(product.cost) };

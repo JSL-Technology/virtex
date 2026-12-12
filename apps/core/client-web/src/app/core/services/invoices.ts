@@ -231,6 +231,40 @@ export interface CancellationOptions {
   blockedBy: string | null;
 }
 
+/** One attempt the authority rejected, as the server keeps it (audit 2026-12-12, N-02). */
+export interface FiscalRejectionRecord {
+  id: string;
+  fiscalNumber: string | null;
+  documentType: string | null;
+  trackingId: string | null;
+  messages: string[];
+  sequenceConsumed: boolean | null;
+  rejectedAt: string;
+  resolution: 'REISSUED' | 'ANNULLED' | null;
+  resolvedAt: string | null;
+  resolvedFiscalNumber: string | null;
+  resolutionReason: string | null;
+}
+
+/** Where a document stands after its authority rejected it, and what may be done with it. */
+export interface InvoiceRejectionState {
+  rejected: boolean;
+  numberReusable: boolean;
+  annulBlockedBy: string | null;
+  reissueBlockedBy: string | null;
+  messages: string[];
+  history: FiscalRejectionRecord[];
+}
+
+/** What a reissue may correct: the buyer it names, and the type it is issued as. */
+export interface ReissueRejectedRequest {
+  reason: string;
+  customerTaxId?: string | null;
+  customerName?: string;
+  customerAddress?: string | null;
+  documentType?: string;
+}
+
 export interface InvoiceQuery {
   page?: number;
   limit?: number;
@@ -437,6 +471,30 @@ export class InvoicesService {
 
   cancellationOptions(invoiceId: string): Observable<CancellationOptions> {
     return this.http.get<CancellationOptions>(`${this.apiUrl}/${invoiceId}/cancellation`);
+  }
+
+  rejection(invoiceId: string): Observable<InvoiceRejectionState> {
+    return this.http.get<InvoiceRejectionState>(`${this.apiUrl}/${invoiceId}/rejection`);
+  }
+
+  /** Send a rejected document again, corrected: the same sale, a new electronic document. */
+  reissueRejected(invoiceId: string, request: ReissueRejectedRequest): Observable<Invoice> {
+    const operation = `invoice:reissue-rejected:${invoiceId}:${JSON.stringify(request)}`;
+    return this.http
+      .post<Invoice>(`${this.apiUrl}/${invoiceId}/rejection/reissue`, request, {
+        headers: { 'Idempotency-Key': this.idempotency.keyFor(operation) },
+      })
+      .pipe(tap(() => this.idempotency.settle(operation)));
+  }
+
+  /** Annul a rejected document: entries reversed, goods returned, its number given back if unspent. */
+  annulRejected(invoiceId: string, request: { reason: string }): Observable<Invoice> {
+    const operation = `invoice:annul-rejected:${invoiceId}:${JSON.stringify(request)}`;
+    return this.http
+      .post<Invoice>(`${this.apiUrl}/${invoiceId}/rejection/annul`, request, {
+        headers: { 'Idempotency-Key': this.idempotency.keyFor(operation) },
+      })
+      .pipe(tap(() => this.idempotency.settle(operation)));
   }
 
   cancelInvoice(invoiceId: string, request: { reason: string; reasonCode?: string }): Observable<Invoice> {

@@ -374,6 +374,14 @@ export const envValidation = Joi.object({
     then: Joi.boolean().truthy('true').falsy('false').default(false),
     otherwise: Joi.boolean().truthy('true').falsy('false').valid(false).default(false),
   }),
+  // Markets whose signing trust store (`SIGNING_TRUSTED_CA_BUNDLE_<CC>`) a production process must
+  // have before it starts (audit 2026-12-12, N-05): a comma-separated list of country codes, or
+  // `none` for a cell that serves none of them. Unset: `DO` in production, nothing elsewhere. Built
+  // with tools/trust/build-ca-bundle.mjs from the authority's Trusted List.
+  SIGNING_TRUST_STORES_REQUIRED: Joi.string()
+    .uppercase()
+    .pattern(/^(NONE|[A-Z]{2}(,[A-Z]{2})*)$/)
+    .optional(),
   // Which outbound effects this process may cause (config/external-effects.ts): `all`, `none`, or a
   // comma-separated list of kinds. Unset: `all` in a real deployment, `none` when development-like.
   // A real deployment may NOT be configured with `none`: one that silently stops transmitting fiscal

@@ -3,7 +3,7 @@ import { EntityManager } from 'typeorm';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { adjustmentCodeFor } from '../../../markets';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
-import { TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
+import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../../organizations/entities/organization-settings.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
@@ -11,6 +11,7 @@ import { CertificateVaultService, LoadedCertificate } from '../../services/certi
 import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiConfigService } from './dgii-config.service';
 import { DgiiDocumentEventsService } from './dgii-document-events.service';
+import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { DgiiTransportService } from './dgii-transport.service';
 import { EcfSignerService } from './ecf-signer.service';
 import { EcfValidationError, EcfValidatorService } from './ecf-validator.service';
@@ -219,6 +220,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         status: dgiiVerdict(result.estado),
         trackingId: result.trackId ?? null,
         messages: result.mensajes ?? [],
+        sequenceConsumed: result.secuenciaUtilizada ?? null,
         raw: result.raw,
       };
     } catch (error) {
@@ -268,7 +270,13 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
     try {
       const result = await this.transport.sendConsumoSummary(context.organizationId, token, signed, rncEmisor, eNcf);
-      return { status: dgiiVerdict(result.estado), trackingId: null, messages: result.mensajes ?? [], raw: result.raw };
+      return {
+        status: dgiiVerdict(result.estado),
+        trackingId: null,
+        messages: result.mensajes ?? [],
+        sequenceConsumed: result.secuenciaUtilizada ?? null,
+        raw: result.raw,
+      };
     } catch (error) {
       return this.contingency(error, eNcf);
     }
@@ -282,7 +290,13 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     securityCode: string,
   ): Promise<FiscalTransmissionResult> {
     const status = await this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode);
-    return { status: dgiiVerdict(status.estado), trackingId: null, messages: status.mensajes ?? [], raw: status.raw };
+    return {
+      status: dgiiVerdict(status.estado),
+      trackingId: null,
+      messages: status.mensajes ?? [],
+      sequenceConsumed: status.secuenciaUtilizada ?? null,
+      raw: status.raw,
+    };
   }
 
   /**
@@ -329,6 +343,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       status: dgiiVerdict(status.estado),
       trackingId,
       messages: status.mensajes ?? [],
+      sequenceConsumed: status.secuenciaUtilizada ?? null,
       raw: status.raw,
     };
   }
@@ -380,7 +395,9 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         taxId.replace(/\D/g, ''),
         eNcf,
       );
-      const existing = entries[0];
+      // An attempt the DGII rejected before this document was corrected is not this document.
+      const rejected = new Set(context.rejectedTrackingIds ?? []);
+      const existing = decisiveTrackId(entries.filter((entry) => !rejected.has(entry.trackId)));
       if (!existing) return null;
       this.logger.log(`e-CF ${eNcf}: trackId existente ${existing.trackId} adoptado.`);
       return {
@@ -398,6 +415,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
   /** The DGII could not be reached: the comprobante is issued and owed, not failed. */
   private contingency(error: unknown, eNcf: string): FiscalTransmissionResult {
+    // The DGII refused the taxpayer's credentials: not an outage to wait out, a configuration to fix.
+    // Reported as such, with the DGII's own words, so the tenant reads what to correct.
+    if (error instanceof DgiiCredentialsRefusedError) {
+      this.logger.warn(`e-CF ${eNcf}: la DGII rechazó las credenciales — ${error.dgiiMessages.join(' · ')}`);
+      return { status: 'NOT_CONFIGURED', messages: error.dgiiMessages, raw: null };
+    }
     const message = error instanceof ServiceUnavailableException ? error.message : (error as Error)?.message ?? String(error);
     this.logger.warn(`e-CF ${eNcf} en contingencia: ${message}`);
     return { status: 'CONTINGENCY', messages: [message], raw: null };
@@ -476,7 +499,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         descuentoMonto: (Number(line.discountAmount) || 0) + (Number(line.documentDiscountAmount) || 0),
         itbisTasa: Number(line.taxRate) || 0,
         exento: line.taxTreatment === TaxTreatment.EXEMPT,
-        impuestosAdicionales: exciseOf(line.exciseAmount, index + 1),
+        ...exciseOf(line, index + 1),
       }));
 
     const tipoECF = this.typeOf(invoice);
@@ -596,16 +619,47 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 }
 
 /**
- * ISC on a line, as the schema needs it: by its Table I code. The product records the excise
- * amount but not which of the 39 codes it is, and an ISC without its code has no valid place in
- * any e-CF (the old builder wrote it into an item element no schema has, so every such document was
- * rejected). It is refused here with a reason instead of being transmitted wrong.
+ * ISC and the other additional taxes on a line, as the schema needs them: by their Table I code,
+ * with the item fields the DGII recomputes them from (audit 2026-12-12, N-03). The market computes
+ * them by the product's codes when the line is sold and the line records them (`exciseDetails`).
+ * An excise recorded without its code (a rate or fixed amount of the tenant's own) has no valid
+ * place in any e-CF, and is refused here with a reason instead of being transmitted wrong.
  */
-function exciseOf(amount: unknown, line: number): EcfItemInput['impuestosAdicionales'] {
-  if (!(Number(amount) > 0)) return undefined;
-  throw new EcfValidationError([
-    { field: 'TablaImpuestoAdicional', messageKey: 'einvoicing.do.excise_line_has_no_dgii_tax_code', params: { line } },
-  ]);
+export function exciseOf(
+  line: InvoiceLineItem,
+  index: number,
+): Pick<EcfItemInput, 'impuestosAdicionales' | 'referencia'> {
+  const details = line.exciseDetails;
+  if (!details) {
+    if (!(Number(line.exciseAmount) > 0)) return {};
+    throw new EcfValidationError([
+      { field: 'TablaImpuestoAdicional', messageKey: 'einvoicing.do.excise_line_has_no_dgii_tax_code', params: { line: index } },
+    ]);
+  }
+  const impuestosAdicionales = details.excises
+    .filter((excise) => Number(excise.amount) > 0)
+    .map((excise) => ({ tipo: excise.code, tasa: Number(excise.printedRate), monto: Number(excise.amount) }));
+  const a = details.attributes ?? {};
+  const number = (key: string): number | undefined => {
+    const value = Number(a[key]);
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  };
+  const text = (key: string): string | undefined => (a[key] === undefined || a[key] === null ? undefined : String(a[key]));
+  const cantidadReferencia = number('CantidadReferencia');
+  return {
+    impuestosAdicionales: impuestosAdicionales.length > 0 ? impuestosAdicionales : undefined,
+    referencia:
+      cantidadReferencia !== undefined
+        ? {
+            cantidadReferencia,
+            unidadReferencia: text('UnidadReferencia'),
+            subcantidad: number('Subcantidad'),
+            codigoSubcantidad: text('CodigoSubcantidad'),
+            gradosAlcohol: number('GradosAlcohol'),
+            precioUnitarioReferencia: number('PrecioUnitarioReferencia'),
+          }
+        : undefined,
+  };
 }
 
 /** How the document was settled, as the DGII's `TablaFormasPago` expects it. */
@@ -652,4 +706,27 @@ export function receivedVerdict(codigo: number | null, estado: string | null): R
     default:
       return 'NOT_FOUND';
   }
+}
+
+/**
+ * Which of an e-NCF's trackIds says what became of it, when it was sent more than once.
+ *
+ * Every submission leaves an entry (`ConsultaTrackIds`), a resend of an e-NCF the DGII already has
+ * comes back «Rechazado», and the list is in no promised order. The first entry was taken, so an
+ * accepted comprobante resent once could be adopted as rejected. An acceptance wins, then a
+ * conditional one, then one still in process (the DGII may yet accept it), then a rejection.
+ */
+export function decisiveTrackId<T extends { estado?: string }>(entries: readonly T[]): T | undefined {
+  const rank = (estado: string | undefined): number => {
+    const value = (estado ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (/condicional/.test(value)) return 1;
+    if (/aceptad/.test(value)) return 0;
+    if (/proceso/.test(value)) return 2;
+    if (/rechazad/.test(value)) return 3;
+    return 4;
+  };
+  return [...entries].sort((a, b) => rank(a.estado) - rank(b.estado))[0];
 }

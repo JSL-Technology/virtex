@@ -1,6 +1,7 @@
 import { EntityManager } from 'typeorm';
 import type { ProductPicturesPort } from './product-pictures.contract';
 import { Product, ProductKind, ProductStatus } from '../entities/product.entity';
+import { marketExcise } from '../../markets';
 
 /**
  * What a sales channel needs to know to price one line: the catalogue's own answer, never the
@@ -19,6 +20,12 @@ export interface SellableProduct {
   taxRate: number;
   /** Whether selling it moves stock. Services do not. */
   stocked: boolean;
+  /**
+   * Whether it bears an excise: a rate or fixed tax of the tenant's, or a code of the market's
+   * (the Dominican ISC). A till prices a line at its consumption tax only and cannot charge one,
+   * so such a product is invoiced, not rung up (audit 2026-12-12, N-03).
+   */
+  bearsExcise: boolean;
 }
 
 /**
@@ -38,7 +45,22 @@ export async function findSellableProduct(
     price: Number(product.price),
     taxRate: effectiveProductTaxRate(product, await standardSalesTaxRate(manager, organizationId)),
     stocked: product.kind !== ProductKind.SERVICE,
+    bearsExcise: productBearsExcise(product, await organizationCountry(manager, organizationId)),
   };
+}
+
+/** Whether a product carries an excise of any kind, in the tenant's market. */
+export function productBearsExcise(
+  product: Pick<Product, 'exciseRate' | 'exciseTaxId' | 'fiscalCodes'>,
+  countryCode: string | null,
+): boolean {
+  if (Number(product.exciseRate ?? 0) > 0 || Boolean(product.exciseTaxId)) return true;
+  return marketExcise(countryCode)?.appliesTo(product.fiscalCodes ?? null) ?? false;
+}
+
+async function organizationCountry(manager: EntityManager, organizationId: string): Promise<string | null> {
+  const rows: Array<{ country: string | null }> = await manager.query(`SELECT "country" FROM "organizations" WHERE "id" = $1`, [organizationId]);
+  return rows[0]?.country ?? null;
 }
 
 /**
@@ -133,7 +155,7 @@ export async function listSellableCatalogue(
   /** What each product shows as its picture: its first photo, linked, or the address it was given. */
   pictures: ProductPicturesPort,
 ): Promise<SellableCatalogueItem[]> {
-  const [products, standardRate] = await Promise.all([
+  const [products, standardRate, country] = await Promise.all([
     manager
       .createQueryBuilder(Product, 'product')
       .leftJoinAndSelect('product.category', 'category')
@@ -143,9 +165,12 @@ export async function listSellableCatalogue(
       .take(SELLABLE_CATALOGUE_LIMIT)
       .getMany(),
     standardSalesTaxRate(manager, organizationId),
+    organizationCountry(manager, organizationId),
   ]);
-  const imageUrls = await pictures.urlsFor(organizationId, products, manager);
-  return products.map((product) => ({
+  // A product that bears an excise is not offered to a till, which cannot charge it (N-03).
+  const sellable = products.filter((product) => !productBearsExcise(product, country));
+  const imageUrls = await pictures.urlsFor(organizationId, sellable, manager);
+  return sellable.map((product) => ({
     id: product.id,
     name: product.name,
     sku: product.sku ?? null,

@@ -82,6 +82,28 @@ export interface FiscalCertificateView {
   createdAt: string;
 }
 
+/** Where the delivery of a filed document to the buyer's electronic receptor stands (N-01). */
+export type CounterpartyDeliveryStatus = 'PENDING' | 'DELIVERED' | 'NOT_RECEIVED' | 'NOT_ELECTRONIC' | 'SKIPPED' | 'FAILED';
+
+export interface CounterpartyDeliveryView {
+  id: string;
+  submissionId: string;
+  fiscalNumber: string;
+  counterpartyTaxId: string | null;
+  counterpartyName: string | null;
+  status: CounterpartyDeliveryStatus;
+  endpointHost: string | null;
+  reasonCode: string | null;
+  acknowledgementVerified: boolean | null;
+  acknowledgedAt: string | null;
+  attempts: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
+  messages: string[];
+  deliveredAt: string | null;
+  hasAcknowledgement: boolean;
+}
+
 /**
  * Client for the electronic-invoicing API: certificate management and per-invoice transmission
  * status, in every market with a regime. The authorised ranges are every market's
@@ -134,5 +156,20 @@ export class EinvoicingService {
 
   downloadXml(invoiceId: string): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/invoices/${invoiceId}/xml`, { responseType: 'blob' });
+  }
+
+  // ── Delivery to the buyer's electronic receptor (audit 2026-12-12, N-01) ─────
+  /** `null` when the document has no delivery: a consumer, or not yet swept into the outbox. */
+  getDelivery(invoiceId: string): Observable<CounterpartyDeliveryView | null> {
+    return this.http.get<CounterpartyDeliveryView | null>(`${this.baseUrl}/invoices/${invoiceId}/delivery`);
+  }
+
+  /** Another attempt now. Safe to repeat: a delivered document is refused, a pending one is leased. */
+  retryDelivery(invoiceId: string): Observable<CounterpartyDeliveryView> {
+    return this.http.post<CounterpartyDeliveryView>(`${this.baseUrl}/invoices/${invoiceId}/delivery/retry`, {});
+  }
+
+  downloadAcknowledgement(invoiceId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/invoices/${invoiceId}/delivery/acknowledgement`, { responseType: 'blob' });
   }
 }

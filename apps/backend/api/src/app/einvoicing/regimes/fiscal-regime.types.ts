@@ -103,6 +103,12 @@ export interface FiscalTransmissionResult {
   authorization?: string | null;
   /** Every message the authority sent, verbatim. Never summarised: they are the audit evidence. */
   messages: string[];
+  /**
+   * Whether the authority counts the document's number as spent, where it says (the DGII's
+   * `secuenciaUtilizada`). False on a rejection: the number may carry the corrected document.
+   * Absent or null: the authority did not say, and the number is treated as spent.
+   */
+  sequenceConsumed?: boolean | null;
   /** The raw response, stored so a rejection can be diagnosed without re-sending. */
   raw?: unknown;
 }
@@ -119,6 +125,14 @@ export interface FiscalRegimeContext {
    * what the authority already accepted, which is how one sale ends with two fiscal documents.
    */
   attempt: number;
+  /**
+   * The authority's handles of earlier attempts it rejected, when the document went to it again
+   * after a rejection (audit 2026-12-12, N-02). A regime that adopts a handle the authority already
+   * holds for the number must never adopt one of these: under a number the authority did not
+   * consume, the rejected attempt is still on its list, and adopting it would record the corrected
+   * document as rejected without ever sending it.
+   */
+  rejectedTrackingIds?: readonly string[];
   /**
    * How the document was settled, by method, where it was more than one: a till sale paid partly
    * in cash and partly by card. Absent, the invoice's single payment method settles its total.

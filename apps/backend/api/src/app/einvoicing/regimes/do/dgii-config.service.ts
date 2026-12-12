@@ -148,4 +148,5 @@ const PINNED_ENDPOINTS: Readonly<Record<string, string>> = {
   EINVOICE_DO_TRACKIDS_URL: 'trackIds',
   EINVOICE_DO_ECF_VALIDITY_URL: 'ecfValidity',
   EINVOICE_DO_APPROVAL_URL: 'commercialApproval',
+  EINVOICE_DO_DIRECTORY_URL: 'directory',
 };
