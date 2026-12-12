@@ -387,7 +387,11 @@ export class WithholdingResolverService {
     // not replace the built-in 100 % on security, nor a general rule of theirs a specific one.
     // A payment abroad's concept and threshold too: a tenant's domestic rule is not the rule for a
     // payment abroad.
-    return `${regime.kind}|${[...regime.payers].sort().join(',')}|${regime.scope}|${regime.serviceCategory ?? '*'}|${regime.foreignConcept ?? '-'}|${regime.minimumBaseAmount ?? '-'}|${regime.payeeRegistration ?? '*'}`;
+    //
+    // The payee's registration is NOT part of it: a tenant's regime cannot state one, so its rule is
+    // for every payee, and replaces the built-in rules of that slot for the registered and the
+    // unregistered alike — a tenant's own State rate replaces the built-in 5 % (PR #199 review).
+    return `${regime.kind}|${[...regime.payers].sort().join(',')}|${regime.scope}|${regime.serviceCategory ?? '*'}|${regime.foreignConcept ?? '-'}|${regime.minimumBaseAmount ?? '-'}`;
   }
 
   private ratesOf(regimes: MarketWithholdingRegime[]): ResolvedWithholding {

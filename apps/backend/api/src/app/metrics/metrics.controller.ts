@@ -25,10 +25,22 @@ export class MetricsController extends PrometheusController {
   @Public()
   override async index(@Res({ passthrough: true }) response: unknown, @Headers('authorization') authorization?: string): Promise<string> {
     const token = this.config.get<string>('METRICS_TOKEN')?.trim();
-    const presented = /^Bearer\s+(.+)$/i.exec(authorization ?? '')?.[1]?.trim() ?? '';
+    const presented = bearerToken(authorization);
     if (!token || !sameSecret(presented, token)) throw new NotFoundError('common.not_found');
     return super.index(response);
   }
+}
+
+/**
+ * The credential of an `Authorization: Bearer …` header, read without a regular expression: the
+ * header is the caller's, and a pattern like `\s+(.+)` backtracks on a long run of spaces (CodeQL
+ * js/polynomial-redos). Anything longer than a token can be is refused unread.
+ */
+function bearerToken(header: string | undefined): string {
+  if (!header || header.length > 512) return '';
+  const value = header.trim();
+  if (value.slice(0, 7).toLowerCase() !== 'bearer ') return '';
+  return value.slice(7).trim();
 }
 
 function sameSecret(a: string, b: string): boolean {

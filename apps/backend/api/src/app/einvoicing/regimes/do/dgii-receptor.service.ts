@@ -121,8 +121,10 @@ export class DgiiReceptorService {
       const tipo = tagOf(xml, 'TipoeCF') ?? '';
       const buyer = digitsOf(tagOf(xml, 'RNCComprador'));
       let motive: NotReceivedMotive | null = null;
+      // Who signed is kept on the row (`signer_tax_id`): the issuer, or a person signing for it.
+      let signer: SignerVerdict | null = null;
       if (!isEcfType(tipo) || (await this.schema.validate(xml, ecfSchemaName(tipo))).length > 0) motive = NotReceivedMotive.SPECIFICATION;
-      else if (!this.signer.verify(xml) || !this.signedBy(xml, issuer).accepted) motive = NotReceivedMotive.SIGNATURE;
+      else if (!this.signer.verify(xml) || !(signer = this.signedBy(xml, issuer)).accepted) motive = NotReceivedMotive.SIGNATURE;
       else if (buyer !== receptor.rnc) motive = NotReceivedMotive.BUYER_MISMATCH;
       else if (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.FISCAL_DOCUMENT, issuer, eNcf)) {
         motive = NotReceivedMotive.DUPLICATE;
@@ -144,6 +146,8 @@ export class DgiiReceptorService {
             reasonCode: answer,
             payload: xml,
             acknowledgement,
+            signerTaxId: signer?.accepted ? signer.holderTaxId : null,
+            signerVerified: signer?.accepted ? signer.holderKind === 'company' : false,
           }),
         );
 
@@ -178,9 +182,17 @@ export class DgiiReceptorService {
     }
     if (!this.signer.verify(xml)) throw new BadRequestError('einvoicing.do.received_document_signature_invalid');
     if (issuer !== receptor.rnc) throw new BadRequestError('einvoicing.do.commercial_approval_not_for_this_issuer');
-    // The verdict is the BUYER's: its certificate, not anyone's, must have signed it (H-02).
-    if (!RNC.test(buyer) || !this.signedBy(xml, buyer).accepted) {
+    // The verdict is the BUYER's: its certificate, not anyone's, must have signed it (H-02). A
+    // natural person's certificate proves the person, not that the person represents the buyer —
+    // the DGII keeps that delegation and the certificate does not say it — so such a verdict is
+    // kept as unverified: received, shown, and never taken for the buyer's own.
+    const signer = RNC.test(buyer) ? this.signedBy(xml, buyer) : null;
+    if (!signer?.accepted) {
       throw new BadRequestError('einvoicing.do.received_document_signer_not_counterparty');
+    }
+    const verified = signer.holderKind === 'company';
+    if (!verified) {
+      this.logger.warn(`ACECF de ${eNcf} firmado por la persona ${signer.holderTaxId}, no por el RNC ${buyer}: se guarda sin verificar.`);
     }
 
     await withTenant(this.dataSource, receptor.organizationId, async () => {
@@ -190,7 +202,7 @@ export class DgiiReceptorService {
       });
       if (!issued) throw new BadRequestError('einvoicing.do.commercial_approval_unknown_document', { eNcf });
       // A verdict is given once; the same message sent again is not an error.
-      if (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL, issuer, eNcf)) return;
+      if (verified && (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL, issuer, eNcf))) return;
       try {
         await this.received.save(
           this.received.create({
@@ -206,6 +218,8 @@ export class DgiiReceptorService {
             status: estado === '1' ? ReceivedFiscalDocumentStatus.ACCEPTED : ReceivedFiscalDocumentStatus.REJECTED,
             rejectionReason: estado === '2' ? tagOf(xml, 'DetalleMotivoRechazo') : null,
             payload: xml,
+            signerTaxId: signer.holderTaxId,
+            signerVerified: verified,
           }),
         );
       } catch (error) {
@@ -376,7 +390,15 @@ export class DgiiReceptorService {
 
   private async alreadyHeld(organizationId: string, kind: ReceivedFiscalDocumentKind, issuer: string, eNcf: string): Promise<boolean> {
     const held = await this.received.findOne({
-      where: { organizationId, kind, issuerTaxId: issuer, documentNumber: eNcf, status: Not(ReceivedFiscalDocumentStatus.NOT_RECEIVED) },
+      where: {
+        organizationId,
+        kind,
+        issuerTaxId: issuer,
+        documentNumber: eNcf,
+        status: Not(ReceivedFiscalDocumentStatus.NOT_RECEIVED),
+        // A verdict signed by an unverified person does not take the buyer's place.
+        ...(kind === ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL ? { signerVerified: true } : {}),
+      },
       select: { id: true },
     });
     return Boolean(held);

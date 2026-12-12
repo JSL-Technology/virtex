@@ -163,6 +163,8 @@ export class ReceivedFiscalDocumentsController {
       status: row.status,
       reasonCode: row.reasonCode ?? null,
       rejectionReason: row.rejectionReason ?? null,
+      signerTaxId: row.signerTaxId ?? null,
+      signerVerified: row.signerVerified,
       receivedAt: row.receivedAt,
     }));
   }

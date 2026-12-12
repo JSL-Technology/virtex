@@ -42,7 +42,7 @@ export { ReceivedAuthorityStatus };
 @Index('IDX_received_fiscal_documents_org_received', ['organizationId', 'receivedAt'])
 @Index('UQ_received_fiscal_documents_document', ['organizationId', 'kind', 'issuerTaxId', 'documentNumber'], {
   unique: true,
-  where: `"status" <> 'NOT_RECEIVED'`,
+  where: `"status" <> 'NOT_RECEIVED' AND ("signer_verified" OR "kind" = 'FISCAL_DOCUMENT')`,
 })
 export class ReceivedFiscalDocument {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_received_fiscal_documents' })
@@ -111,4 +111,16 @@ export class ReceivedFiscalDocument {
   /** The answer as the authority gave it: the evidence of the check. */
   @Column({ name: 'authority_response', type: 'jsonb', nullable: true })
   authorityResponse?: unknown;
+
+  /** The identifier on the signing certificate: the party's own, or its representative's. */
+  @Column({ name: 'signer_tax_id', type: 'varchar', length: 20, nullable: true })
+  signerTaxId?: string | null;
+
+  /**
+   * Whether the certificate is the named party's own. A natural person's certificate proves the
+   * person, not that the person represents the party; such a commercial verdict is kept, but is
+   * not taken as the counterparty's (migration ReceivedDocumentSigner1790090000000).
+   */
+  @Column({ name: 'signer_verified', type: 'boolean', default: true })
+  signerVerified: boolean;
 }

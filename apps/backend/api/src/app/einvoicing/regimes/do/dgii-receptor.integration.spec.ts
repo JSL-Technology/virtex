@@ -198,9 +198,16 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       expect([tag(ack, 'Estado'), tag(ack, 'CodigoMotivoNoRecibido')]).toEqual(['1', '2']); // …the signer does not
     });
 
-    it('accepts one signed by a natural person, the representative the DGII allows', async () => {
+    it('accepts one signed by a natural person, the representative the DGII allows, and says who signed', async () => {
       const ack = await service.receiveEcf(RECEPTOR, signedWith('persona-00112345673'));
       expect(tag(ack, 'Estado')).toBe('0');
+      // The certificate does not prove the delegation; the authority is asked before a purchase (H-04).
+      expect(await rows()).toEqual([expect.objectContaining({ signerTaxId: '00112345673', signerVerified: false })]);
+    });
+
+    it('records the issuer as the verified signer of one signed with its own certificate', async () => {
+      await service.receiveEcf(RECEPTOR, supplierEcf());
+      expect(await rows()).toEqual([expect.objectContaining({ signerTaxId: SUPPLIER, signerVerified: true })]);
     });
 
     it('refuses, with a trust store configured, a certificate no authorised provider issued', async () => {
@@ -272,6 +279,49 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       await expect(service.receiveCommercialApproval(RECEPTOR, signer.sign(xml, other, 'ACECF'))).rejects.toMatchObject({
         messageKey: 'einvoicing.do.received_document_signer_not_counterparty',
       });
+    });
+
+    it('keeps a verdict signed by a natural person as unverified, and never in place of the buyer’s own', async () => {
+      const eNCF = 'E310000000079';
+      const [{ id: customerId }] = await dataSource.query(
+        `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Comprador QA', $1, $2) RETURNING id`,
+        [organizationId, SUPPLIER],
+      );
+      await dataSource.query(
+        `INSERT INTO invoices (organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total,
+                               total_in_base_currency, version, customer_id, status, fiscal_number, fiscal_document_type, issued_at)
+         VALUES ($1, 'QA-ACECF-1', 'Comprador QA', '2026-11-09', '2026-11-09', 1000, 180, 1180, 1180, 1, $2, 'Pending', $3, 'E31', now())`,
+        [organizationId, customerId, eNCF],
+      );
+      const verdict = (estado: '1' | '2', key: Parameters<typeof signer.sign>[1]) =>
+        signer.sign(
+          new DgiiEventXmlBuilder().buildCommercialApproval({
+            rncEmisor: RECEPTOR,
+            rncComprador: SUPPLIER,
+            eNCF,
+            fechaEmision: '09-11-2026',
+            montoTotal: 1180,
+            estado,
+            ...(estado === '2' ? { detalleMotivoRechazo: 'Mercancía no recibida' } : {}),
+            fechaHoraAprobacion: '10-11-2026 09:00:00',
+          }),
+          key,
+          'ACECF',
+        );
+      const stranger = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-persona-00112345673.p12')), PASSWORD);
+
+      // Anyone holding a person's certificate can sign; that alone does not speak for the buyer.
+      await service.receiveCommercialApproval(RECEPTOR, verdict('2', stranger));
+      // The buyer's own verdict, arriving after, is kept — not discarded as a duplicate…
+      await service.receiveCommercialApproval(RECEPTOR, verdict('1', supplierKey));
+      // …and is the one that counts: sent again, it is not kept twice.
+      await service.receiveCommercialApproval(RECEPTOR, verdict('1', supplierKey));
+
+      const approvals = (await rows()).filter((row) => row.kind === ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL);
+      expect(approvals).toEqual([
+        expect.objectContaining({ status: 'REJECTED', signerTaxId: '00112345673', signerVerified: false }),
+        expect.objectContaining({ status: 'ACCEPTED', signerTaxId: SUPPLIER, signerVerified: true }),
+      ]);
     });
 
     it('refuses a verdict whose signature does not hold', async () => {
