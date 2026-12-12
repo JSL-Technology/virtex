@@ -357,6 +357,14 @@ export const envValidation = Joi.object({
     then: Joi.string().min(16).default(devSecret('SIGNING_CERT_ENCRYPTION_KEY')),
     otherwise: Joi.string().min(16).optional(),
   }),
+  // Bearer token the metrics scraper presents at GET /metrics. Unset: the route answers 404.
+  METRICS_TOKEN: Joi.string().min(24).optional(),
+  // How long a decrypted signing certificate stays in memory (certificate-vault.service.ts). 0 turns
+  // the cache off; at most a day, so a key rotation is never waited on for longer.
+  SIGNING_CERT_CACHE_TTL_SECONDS: Joi.number().integer().min(0).max(86400).default(900),
+  // Receptor endpoints: requests per minute across ALL companies, per process, on top of the
+  // per-route limits. The public receptor is unauthenticated by default (DGII makes it optional).
+  RECEPTOR_GLOBAL_LIMIT_PER_MINUTE: Joi.number().integer().min(10).max(100000).default(600),
   // Accept a SELF-SIGNED signing certificate (the fixtures in tools/fixtures/signing-certificates)
   // so the electronic-document flow can be exercised locally. Only a development or test process
   // may set it: in any other environment a deployment that carried it would sign documents no

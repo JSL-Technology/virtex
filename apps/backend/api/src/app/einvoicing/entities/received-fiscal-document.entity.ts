@@ -1,5 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
+import { ReceivedAuthorityStatus } from '../../contracts/fiscal-records/received-document-verification.contract';
 
 /**
  * What reached the company as an electronic receptor: a supplier's fiscal document, or a
@@ -22,14 +23,26 @@ export enum ReceivedFiscalDocumentStatus {
   REJECTED = 'REJECTED',
 }
 
+/**
+ * What the tax authority says about a supplier's document, asked before it becomes a bill (audit
+ * 2026-12-12, H-04). A document can be well formed, well signed and addressed to the company, and
+ * still not be a comprobante: never reported, or annulled. Only `ACCEPTED` (and, for an E32 below
+ * RD$250,000, `CONDITIONAL`) credits the company the ITBIS it states.
+ */
+export { ReceivedAuthorityStatus };
+
 /** Migration `ReceivedFiscalDocuments1789940000000` explains the table. */
 @Entity({ name: 'received_fiscal_documents' })
 @Check('CHK_received_fiscal_documents_kind', `"kind" IN ('FISCAL_DOCUMENT', 'COMMERCIAL_APPROVAL')`)
 @Check('CHK_received_fiscal_documents_status', `"status" IN ('RECEIVED', 'NOT_RECEIVED', 'ACCEPTED', 'REJECTED')`)
+@Check(
+  'CHK_received_fiscal_documents_authority_status',
+  `"authority_status" IS NULL OR "authority_status" IN ('ACCEPTED', 'CONDITIONAL', 'REJECTED', 'NOT_FOUND')`,
+)
 @Index('IDX_received_fiscal_documents_org_received', ['organizationId', 'receivedAt'])
 @Index('UQ_received_fiscal_documents_document', ['organizationId', 'kind', 'issuerTaxId', 'documentNumber'], {
   unique: true,
-  where: `"status" <> 'NOT_RECEIVED'`,
+  where: `"status" <> 'NOT_RECEIVED' AND ("signer_verified" OR "kind" = 'FISCAL_DOCUMENT')`,
 })
 export class ReceivedFiscalDocument {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_received_fiscal_documents' })
@@ -87,4 +100,27 @@ export class ReceivedFiscalDocument {
 
   @CreateDateColumn({ name: 'received_at', type: 'timestamptz' })
   receivedAt: Date;
+
+  /** The authority's last answer about the document; null until it is asked. */
+  @Column({ name: 'authority_status', type: 'varchar', length: 16, nullable: true })
+  authorityStatus?: ReceivedAuthorityStatus | null;
+
+  @Column({ name: 'authority_checked_at', type: 'timestamptz', nullable: true })
+  authorityCheckedAt?: Date | null;
+
+  /** The answer as the authority gave it: the evidence of the check. */
+  @Column({ name: 'authority_response', type: 'jsonb', nullable: true })
+  authorityResponse?: unknown;
+
+  /** The identifier on the signing certificate: the party's own, or its representative's. */
+  @Column({ name: 'signer_tax_id', type: 'varchar', length: 20, nullable: true })
+  signerTaxId?: string | null;
+
+  /**
+   * Whether the certificate is the named party's own. A natural person's certificate proves the
+   * person, not that the person represents the party; such a commercial verdict is kept, but is
+   * not taken as the counterparty's (migration ReceivedDocumentSigner1790090000000).
+   */
+  @Column({ name: 'signer_verified', type: 'boolean', default: true })
+  signerVerified: boolean;
 }

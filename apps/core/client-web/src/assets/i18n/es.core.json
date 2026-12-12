@@ -106,6 +106,7 @@
   "common.next": "Siguiente",
   "common.next_page": "Página siguiente",
   "common.no_file_chosen": "Ningún archivo seleccionado",
+  "common.not_found": "No encontrado.",
   "common.not_recorded": "Sin registrar",
   "common.pager_page": "Página {{page}}",
   "common.pager_range": "{{first}}–{{last}} de {{total}}",

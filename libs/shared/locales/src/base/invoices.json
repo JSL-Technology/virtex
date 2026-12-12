@@ -2049,6 +2049,11 @@
     "en": "Type {{type}} is not a valid credit-note document.",
     "pt": "O tipo {{type}} não é um documento de nota de crédito válido."
   },
+  "invoices.withholding_changed_with_emission_kind": {
+    "es": "La retención del borrador se calculó para otra modalidad de emisión que la del comprobante {{type}} que se asignaría (cambió la contingencia). Guarda el borrador de nuevo para recalcularla con la modalidad vigente.",
+    "en": "The draft's withholding was worked out for a different issuing mode than the {{type}} document it would receive (the contingency changed). Save the draft again to recalculate it for the mode now in force.",
+    "pt": "A retenção do rascunho foi calculada para outro modo de emissão que o do comprovante {{type}} que seria atribuído (a contingência mudou). Salve o rascunho de novo para recalculá-la com o modo vigente."
+  },
   "invoices.withholding_not_in_market": {
     "es": "En tu país las facturas no llevan retenciones en la fuente; deja las retenciones en 0.",
     "en": "Invoices in your country carry no withholding at source; leave withholding at 0.",

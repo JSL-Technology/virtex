@@ -74,6 +74,21 @@
         <span class="chip" role="status">
           {{ 'pos.offline_sale.numbers_left' | translate: { count: till.offlineNumbersLeft() } }}
         </span>
+        @if (till.contingencyMissing()) {
+          <!-- An e-CF issuer without a declared contingency: nothing is printed until one is (H-05). -->
+          <form class="chip chip--offline contingency" role="alert" (submit)="$event.preventDefault(); till.attestContingency(contingencyRef.value); contingencyRef.value = ''">
+            <span>{{ 'pos.offline_sale.contingency_banner' | translate }}</span>
+            <input
+              #contingencyRef
+              type="text"
+              maxlength="120"
+              required
+              [attr.aria-label]="'pos.offline_sale.contingency_reference' | translate"
+              [placeholder]="'pos.offline_sale.contingency_reference' | translate"
+            />
+            <button type="submit" class="btn btn-sm">{{ 'pos.offline_sale.contingency_attest' | translate }}</button>
+          </form>
+        }
       }
     </div>
 

@@ -255,6 +255,31 @@ describeWithDb('withholding resolution', () => {
       expect(resolved.incomeTaxWithholdingRate).toBe(0.05);
       expect(resolved.regimeCodes).toEqual(['DO-ITBIS-ESTADO-2027', 'DO-ISR-5-ESTADO']);
     });
+
+    it('replaces the State’s income-tax rate for every payee, registered or not', async () => {
+      // The built-in 5 % is qualified by the payee's registration; a tenant's rule cannot be, and
+      // so is the rule for all of them — it must not lose to the built-in on specificity.
+      await dataSource.getRepository(TenantWithholdingRegime).save(
+        dataSource.getRepository(TenantWithholdingRegime).create({
+          organizationId,
+          code: 'DO-ISR-ESTADO-2027',
+          label: 'ISR retenido por el Estado — tasa vigente',
+          kind: 'INCOME',
+          rate: 0.03,
+          payers: [TaxpayerType.GOVERNMENT],
+          payees: [],
+          scope: 'ANY',
+          legalBasis: 'Norma publicada tras la última versión del producto',
+          isActive: true,
+        }),
+      );
+
+      const resolved = await resolve(buyer(TaxpayerType.GOVERNMENT), 'GOODS');
+
+      expect(resolved.incomeTaxWithholdingRate).toBe(0.03);
+      expect(resolved.regimeCodes).toContain('DO-ISR-ESTADO-2027');
+      expect(resolved.regimeCodes).not.toContain('DO-ISR-5-ESTADO');
+    });
   });
 
   describe('a rate stated on the request', () => {

@@ -136,6 +136,8 @@ describe('the module graph', () => {
     const declaredControllers = new Set<string>();
     for (const file of moduleFiles) {
       const source = readFileSync(file, 'utf8');
+      // A dynamic module that takes its controller as an option (PrometheusModule's `controller`).
+      for (const match of source.matchAll(/\bcontroller\s*:\s*(\w*Controller)\b/g)) declaredControllers.add(match[1]);
       const at = source.indexOf('controllers:');
       if (at === -1) continue;
       const open = source.indexOf('[', at);

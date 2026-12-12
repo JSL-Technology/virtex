@@ -66,3 +66,15 @@ export async function dropTestOrganization(dataSource: DataSource | undefined, i
   if (id) await dataSource.query(`DELETE FROM organizations WHERE id = $1`, [id]);
   await dataSource.destroy();
 }
+
+/**
+ * Runs a test's cleanup of fiscal records inside the declared exception of the retention guard
+ * (`FiscalRecordRetention1790080000000`): issued documents cannot otherwise be deleted for ten years.
+ */
+export async function purgeFiscalRecords(dataSource: DataSource, statements: Array<[string, unknown[]]>): Promise<void> {
+  await dataSource.transaction(async (manager) => {
+    await manager.query(`SET LOCAL virtex.fiscal_retention_override = 'on'`);
+    for (const [sql, params] of statements) await manager.query(sql, params);
+  });
+}
+

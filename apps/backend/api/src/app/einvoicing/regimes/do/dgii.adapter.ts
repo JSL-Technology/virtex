@@ -36,6 +36,8 @@ import { BadRequestError } from '../../../i18n/localized.exception';
 import {
   FiscalRegimeAdapter,
   FiscalRegimeContext,
+  ReceivedDocumentQuery,
+  ReceivedDocumentVerdict,
   FiscalTransmissionResult,
   RegimeNotConfigured,
   SealedFiscalDocument,
@@ -281,6 +283,29 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
   ): Promise<FiscalTransmissionResult> {
     const status = await this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode);
     return { status: dgiiVerdict(status.estado), trackingId: null, messages: status.mensajes ?? [], raw: status.raw };
+  }
+
+  /**
+   * «Consulta de estado e-CF» for a supplier's comprobante (audit 2026-12-12, H-04): the receptor's
+   * own question, made with the company's certificate as the buyer the DGII knows it as. The
+   * código de seguridad is the first six characters of the document's SignatureValue.
+   */
+  async verifyReceived(organizationId: string, manager: EntityManager, query: ReceivedDocumentQuery): Promise<ReceivedDocumentVerdict> {
+    const certificate = await this.loadCertificate({ organizationId, manager } as FiscalRegimeContext);
+    const token = await this.auth.getToken(organizationId, certificate);
+    let securityCode: string | null = null;
+    try {
+      securityCode = this.signer.securityCode(query.payload);
+    } catch {
+      securityCode = null;
+    }
+    const answer = await this.transport.queryEcfValidity(organizationId, token, {
+      rncEmisor: query.issuerTaxId,
+      eNcf: query.documentNumber,
+      rncComprador: query.buyerTaxId ?? null,
+      securityCode,
+    });
+    return { status: receivedVerdict(answer.codigo, answer.estado), total: answer.montoTotal, raw: answer.raw };
   }
 
   /** Ask the DGII for the verdict of a comprobante it received. */
@@ -604,4 +629,27 @@ function toDgiiDate(isoDate: string): string {
 /** The text of the first `<name>` element of a document, or null. */
 function tagOf(xml: string, name: string): string | null {
   return new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1] ?? null;
+}
+
+/**
+ * The «Consulta de estado e-CF» answer as a verdict: by `codigo` where it is given (0 no encontrado,
+ * 1 aceptado, 2 rechazado, 4 aceptado condicional), by `estado` otherwise. Anything unrecognised is
+ * NOT accepted — a document is credited on a positive answer only.
+ */
+export function receivedVerdict(codigo: number | null, estado: string | null): ReceivedDocumentVerdict['status'] {
+  if (codigo === 1) return 'ACCEPTED';
+  if (codigo === 4) return 'CONDITIONAL';
+  if (codigo === 2) return 'REJECTED';
+  if (codigo === 0) return 'NOT_FOUND';
+  switch ((estado ?? '').toLowerCase().replace(/\s+/g, '')) {
+    case 'aceptado':
+      return 'ACCEPTED';
+    case 'aceptadocondicional':
+      return 'CONDITIONAL';
+    case 'rechazado':
+    case 'anulado':
+      return 'REJECTED';
+    default:
+      return 'NOT_FOUND';
+  }
 }

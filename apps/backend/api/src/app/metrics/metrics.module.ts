@@ -2,11 +2,14 @@
 import { Module } from '@nestjs/common';
 import { PrometheusModule, makeCounterProvider, makeGaugeProvider } from '@willsoto/nestjs-prometheus';
 import { MetricsService } from './metrics.service';
+import { MetricsController } from './metrics.controller';
 
 @Module({
   imports: [
     PrometheusModule.register({
       path: '/metrics',
+      // Public to the scraper only, with its own token (METRICS_TOKEN).
+      controller: MetricsController,
       defaultMetrics: {
         enabled: true,
       },

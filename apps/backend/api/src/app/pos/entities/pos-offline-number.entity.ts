@@ -1,6 +1,8 @@
-import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformer } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
+import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
+import { PosSale } from './pos-sale.entity';
 
 /**
  * A comprobante drawn from the company's range for one terminal while it was online, for a sale it
@@ -30,6 +32,9 @@ export class PosOfflineNumber {
   @Column({ name: 'branch_id', type: 'uuid', nullable: true })
   branchId?: string | null;
 
+  @IssuedAtBranch('FK_pos_offline_numbers_branch')
+  branch?: BranchRef | null;
+
   @Column({ name: 'fiscal_number', type: 'varchar', length: 19 })
   fiscalNumber: string;
 
@@ -55,6 +60,11 @@ export class PosOfflineNumber {
   /** The sale that spent it; null while the terminal still holds it. */
   @Column({ name: 'pos_sale_id', type: 'uuid', nullable: true })
   posSaleId?: string | null;
+
+  /** A spent number keeps its sale: the sale cannot be deleted from under it. */
+  @ManyToOne(() => PosSale, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'pos_sale_id', foreignKeyConstraintName: 'FK_pos_offline_numbers_sale' })
+  posSale?: PosSale | null;
 
   @Column({ name: 'used_at', type: 'timestamptz', nullable: true })
   usedAt?: Date | null;

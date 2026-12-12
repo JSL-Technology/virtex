@@ -158,12 +158,33 @@ jobs:
 
       - run: npm run migration:run
 
+      # A backup is only as good as its last restore (audit 2026-12-12, H-07): dump the migrated
+      # schema, restore it into a scratch database and compare what a recovery needs.
+      # Run with the server's own client tools: the runner's are newer than PostgreSQL 16, and a
+      # dump restored by a newer pg_restore sets parameters (transaction_timeout) that 16 refuses.
+      - name: Backup and restore test
+        run: |
+          docker run --rm --network host \
+            -e DB_HOST -e DB_PORT -e DB_USERNAME -e DB_PASSWORD -e DB_NAME \
+            -v "$GITHUB_WORKSPACE/tools/db:/tools:ro" -v "$RUNNER_TEMP/backups:/backups" \
+            pgvector/pgvector:pg16 \
+            bash -c '/tools/backup.sh /backups && /tools/restore-test.sh "$(ls /backups/*.dump)"'
+
       # The TypeScript project references are derived from the dependency graph, and `typecheck`
       # refuses to run against stale ones. Checking it explicitly turns "the workspace is out of
       # sync" into a named failure instead of a confusing one inside the next step.
       - run: npx nx sync:check
 
-      - run: npx nx run-many -t lint test build typecheck
+      # The API suite runs on its own, streamed, with recycled workers. Run together with the other
+      # projects' tests and builds under `run-many`, its output was buffered by Nx and the task ended
+      # with no Jest summary at all (main, 12-12-2026): the shape of a worker killed for memory, not
+      # of a failing assertion, and impossible to diagnose from a log that stops mid-line.
+      - run: npx nx run-many -t lint test build typecheck --exclude=api --outputStyle=stream
+      - run: npx nx run-many -t lint build typecheck --projects=api --outputStyle=stream
+      - name: API tests
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npx nx test api --outputStyle=stream --skip-nx-cache -- --ci --maxWorkers=2 --logHeapUsage
 
       # Everything that has to stay true about the translations.
       #
@@ -701,3 +722,56 @@ jobs:
             exit 0
           fi
           npx nx fix-ci
+
+  images:
+    # The deployable images are built on every change so a Dockerfile that no longer builds is caught
+    # before a release tag, not at it. Nothing is pushed from here; the release workflow publishes.
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/backend/api/Dockerfile
+          target: runtime
+          push: false
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: Migration image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/backend/api/Dockerfile
+          target: migrate
+          push: false
+          cache-from: type=gha,scope=api
+      - name: Web image (client-web + POS)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/core/client-web/Dockerfile
+          push: false
+          load: true
+          tags: virtex-web:ci
+          # Placeholders: generate-environment refuses a production build without them, which is the
+          # point; the real values are repository variables, read by release.yml.
+          build-args: |
+            API_URL=https://api.example.invalid/api/v1
+            RECAPTCHA_V3_SITE_KEY=ci-build-placeholder
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      # The nginx configuration is only proven by nginx: start the image and ask it for each app.
+      - name: Web image serves the ERP, the POS and its health check
+        run: |
+          docker run -d --name web -p 8080:8080 virtex-web:ci
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/healthz
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<base href="/"'
+          curl -fsS http://127.0.0.1:8080/pos/ | grep -q '<base href="/pos/"'
+          curl -fsS http://127.0.0.1:8080/pos/terminal | grep -q '<base href="/pos/"'
+          curl -fsSI http://127.0.0.1:8080/ | grep -qi '^x-content-type-options: nosniff'
+      - name: Web container log
+        if: failure()
+        run: docker logs web || true

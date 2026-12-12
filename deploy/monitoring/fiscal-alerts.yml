@@ -1,0 +1,35 @@
+# Prometheus alert rules for the fiscal pipeline. Scrape /api/v1/metrics with
+# `Authorization: Bearer $METRICS_TOKEN` (the endpoint answers 404 without it).
+groups:
+  - name: virtex-fiscal
+    rules:
+      - alert: FiscalSubmissionsStuck
+        # The DGII grants 72 h to transmit a contingency; page well before it runs out.
+        expr: max by (country) (fiscal_submissions_oldest_pending_seconds) > 6 * 3600
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "e-CF sin confirmar desde hace más de 6 h ({{ $labels.country }})"
+      - alert: FiscalSubmissionsNearDeadline
+        expr: max by (country) (fiscal_submissions_oldest_pending_seconds) > 48 * 3600
+        labels: { severity: critical }
+        annotations:
+          summary: "e-CF pendiente > 48 h: quedan < 24 h del plazo de 72 h ({{ $labels.country }})"
+      - alert: FiscalBacklogGrowing
+        expr: sum by (country) (fiscal_submissions_backlog) > 500
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "Cola fiscal con más de 500 envíos ({{ $labels.country }})"
+      - alert: FiscalSubmissionErrors
+        expr: sum by (country) (fiscal_submissions_backlog{status="ERROR"}) > 0
+        for: 5m
+        labels: { severity: warn }
+        annotations:
+          summary: "Envíos fiscales en ERROR que requieren intervención ({{ $labels.country }})"
+      - alert: FiscalNotConfigured
+        expr: sum by (country) (fiscal_submissions_backlog{status="NOT_CONFIGURED"}) > 0
+        for: 30m
+        labels: { severity: warn }
+        annotations:
+          summary: "Comprobantes emitidos por un inquilino sin certificado o credenciales fiscales"

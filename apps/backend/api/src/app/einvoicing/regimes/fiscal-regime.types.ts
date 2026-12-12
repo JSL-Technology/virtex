@@ -149,6 +149,23 @@ export interface FiscalRegimeContext {
  * certificate problem, a transmit failure is usually the authority being down, and a status check
  * is something a scheduler repeats for hours afterwards.
  */
+/** A supplier's document to ask the authority about (H-04). */
+export interface ReceivedDocumentQuery {
+  issuerTaxId: string;
+  documentNumber: string;
+  buyerTaxId?: string | null;
+  /** The document as received, signature included: some authorities ask for a code derived from it. */
+  payload: string;
+}
+
+/** What the authority answered about it. */
+export interface ReceivedDocumentVerdict {
+  status: 'ACCEPTED' | 'CONDITIONAL' | 'REJECTED' | 'NOT_FOUND';
+  /** The total the authority holds for it, when it says: a document altered after acceptance differs. */
+  total: number | null;
+  raw: unknown;
+}
+
 export interface FiscalRegimeAdapter {
   /** ISO 3166-1 alpha-2 of the market this implements. */
   readonly countryCode: string;
@@ -175,6 +192,12 @@ export interface FiscalRegimeAdapter {
    * the door then says so instead of naming a country's service.
    */
   readonly documentEvents?: FiscalDocumentEventsPort;
+
+  /**
+   * Whether a document a SUPPLIER issued to the company is valid before the authority. Optional: a
+   * regime whose authority offers no such query has nothing to answer, and the caller says so.
+   */
+  verifyReceived?(organizationId: string, manager: EntityManager, query: ReceivedDocumentQuery): Promise<ReceivedDocumentVerdict>;
 
   /**
    * The same document, sealed with the taxpayer's certificate.

@@ -514,6 +514,11 @@
     "en": "the digital signature of the received document is not valid",
     "pt": "a assinatura digital do documento recebido não é válida"
   },
+  "einvoicing.do.received_document_signer_not_counterparty": {
+    "es": "El documento no está firmado con un certificado del comprador emitido por una entidad autorizada por la DGII.",
+    "en": "The document is not signed with a certificate of the buyer issued by a DGII-authorised provider.",
+    "pt": "O documento não está assinado com um certificado do comprador emitido por uma entidade autorizada pela DGII."
+  },
   "einvoicing.do.received_document_unreadable": {
     "es": "el documento recibido no es un XML legible con RNCEmisor y e-NCF",
     "en": "the received document is not a readable XML with RNCEmisor and e-NCF",
@@ -543,6 +548,11 @@
     "es": "la firma digital de la semilla no es válida o no cubre todo el documento",
     "en": "the seed's digital signature is invalid or does not cover the whole document",
     "pt": "a assinatura digital da semente não é válida ou não cobre todo o documento"
+  },
+  "einvoicing.do.receptor_busy": {
+    "es": "El servicio de recepción está ocupado. Inténtalo de nuevo en unos segundos.",
+    "en": "The reception service is busy. Retry in a few seconds.",
+    "pt": "O serviço de recepção está ocupado. Tente novamente em alguns segundos."
   },
   "einvoicing.do.receptor_not_found": {
     "es": "no hay un receptor electrónico activo con ese RNC",

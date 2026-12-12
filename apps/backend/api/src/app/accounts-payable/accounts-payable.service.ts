@@ -595,7 +595,7 @@ export class AccountsPayableService {
     const manager = this.dataSource.manager;
     const supplier = await manager.findOne(Supplier, {
       where: { id: bill.vendorId, organizationId },
-      select: ['id', 'taxpayerType', 'country'],
+      select: ['id', 'taxpayerType', 'country', 'taxId'],
     });
     if (!supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: bill.vendorId });
     const services = Number(bill.servicesAmount ?? 0);
@@ -626,7 +626,7 @@ export class AccountsPayableService {
   private resolvePurchaseWithholding(
     manager: EntityManager,
     organizationId: string,
-    supplier: Pick<Supplier, 'id' | 'taxpayerType' | 'country'>,
+    supplier: Pick<Supplier, 'id' | 'taxpayerType' | 'country' | 'taxId'>,
     scope: 'SERVICES' | 'GOODS',
     request: WithholdingRequest,
   ): Promise<ResolvedWithholding> {

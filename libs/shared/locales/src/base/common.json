@@ -429,6 +429,11 @@
     "en": "No file chosen",
     "pt": "Nenhum arquivo selecionado"
   },
+  "common.not_found": {
+    "es": "No encontrado.",
+    "en": "Not found.",
+    "pt": "Não encontrado."
+  },
   "common.not_recorded": {
     "es": "Sin registrar",
     "en": "Not recorded",

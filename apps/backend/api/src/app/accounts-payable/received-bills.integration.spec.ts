@@ -8,6 +8,11 @@ import {
 } from '../common/database/testing/integration-db';
 import type { BillCaptureService } from './bill-capture.service';
 import { ReceivedBillsService } from './received-bills.service';
+import {
+  ReceivedAuthorityStatus,
+  ReceivedDocumentVerifierRegistry,
+  type ReceivedVerification,
+} from '../contracts/fiscal-records/received-document-verification.contract';
 
 /**
  * From the receptor's table to a purchase, against the migrated schema: which received documents are
@@ -18,6 +23,12 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
   let organizationId: string;
   let service: ReceivedBillsService;
   const ids: Record<string, string> = {};
+  // Electronic invoicing's verifier, as Purchasing reaches it: through the contract (H-04). What the
+  // verifier itself asks and keeps is proven in einvoicing's received-document-verification spec.
+  const accepted: ReceivedVerification = { checked: true, status: ReceivedAuthorityStatus.ACCEPTED, checkedAt: new Date() };
+  const verify = jest.fn(async (_org: string, _id: string): Promise<ReceivedVerification> => accepted);
+  const verifier = new ReceivedDocumentVerifierRegistry();
+  verifier.register({ verify });
   const capture = {
     stage: jest.fn(
       async (
@@ -132,6 +143,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       ds,
       capture as unknown as BillCaptureService,
       new UploadInspector(),
+      verifier,
     );
   });
 
@@ -219,6 +231,42 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       ),
     ).rejects.toMatchObject({
       messageKey: 'accounts_payable.received_document_not_found',
+    });
+  });
+
+  describe('the authority’s word before a purchase (audit 2026-12-12, H-04)', () => {
+    beforeEach(() => verify.mockClear());
+
+    it('asks about the document before proposing a bill from it', async () => {
+      await service.suggest(organizationId, null, ids.pending);
+      expect(verify).toHaveBeenCalledWith(organizationId, ids.pending);
+    });
+
+    it('refuses a document the authority rejected or does not hold', async () => {
+      verify.mockResolvedValueOnce({ checked: true, status: ReceivedAuthorityStatus.REJECTED, checkedAt: new Date() });
+      await expect(service.suggest(organizationId, null, ids.pending)).rejects.toMatchObject({
+        messageKey: 'accounts_payable.received_document_rejected_by_authority',
+      });
+      verify.mockResolvedValueOnce({ checked: true, status: ReceivedAuthorityStatus.NOT_FOUND, checkedAt: new Date() });
+      await expect(service.suggest(organizationId, null, ids.pending)).rejects.toMatchObject({
+        messageKey: 'accounts_payable.received_document_not_found_at_authority',
+      });
+    });
+
+    it('proceeds without the answer only when no question could be asked, and never past a failure', async () => {
+      verify.mockResolvedValueOnce({ checked: false, reason: 'external_effects_disabled' });
+      await expect(service.suggest(organizationId, null, ids.pending)).resolves.toBeDefined();
+      verify.mockRejectedValueOnce(new Error('ECONNRESET'));
+      await expect(service.suggest(organizationId, null, ids.pending)).rejects.toThrow('ECONNRESET');
+    });
+
+    it('shows what the authority last said in the list', async () => {
+      await ds.query(
+        `UPDATE "received_fiscal_documents" SET "authority_status" = 'CONDITIONAL', "authority_checked_at" = now() WHERE "id" = $1`,
+        [ids.pending],
+      );
+      const row = (await service.list(organizationId)).find((r) => r.documentNumber === 'E310000000124');
+      expect(row).toMatchObject({ authorityStatus: 'CONDITIONAL', authorityCheckedAt: expect.any(Date) });
     });
   });
 });

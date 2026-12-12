@@ -246,17 +246,19 @@ export class FiscalContingencyService {
     organizationId: string,
     branchId: string | null | undefined,
     at: Date = new Date(),
-  ): Promise<{ declarationRequired: boolean; covered: boolean }> {
+  ): Promise<{ declarationRequired: boolean; covered: boolean; coveredUntil: Date | null }> {
     const manager = this.dataSource.manager;
     const country = await this.countryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
     if (!policy || !(await this.issuesElectronically(manager, organizationId, country as string))) {
-      return { declarationRequired: false, covered: true };
+      return { declarationRequired: false, covered: true, coveredUntil: null };
     }
     const covering = await this.coveringContingency(manager, organizationId, branchId, at);
+    const until = covering ? new Date(covering.startedAt.getTime() + policy.declaredMaxDays * DAY_MS) : null;
     return {
       declarationRequired: true,
-      covered: covering !== null && at.getTime() <= covering.startedAt.getTime() + policy.declaredMaxDays * DAY_MS,
+      covered: until !== null && at.getTime() <= until.getTime(),
+      coveredUntil: until,
     };
   }
 

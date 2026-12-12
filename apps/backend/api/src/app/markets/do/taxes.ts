@@ -258,13 +258,17 @@ const WITHHOLDING: MarketWithholding = {
       code: 'DO-ITBIS-100-PF',
       kind: 'VAT',
       rate: 1,
-      payers: ['COMPANY', 'WITHHOLDING_AGENT'],
+      // The State too: a natural person's service paid by a public institution has its ITBIS
+      // withheld in full, not the State's general 30 % (DGII, «Guía técnica: retenciones realizadas
+      // por instituciones del Estado», 2026, §4: servicio de fumigación y asesoría contable de una
+      // persona física, ITBIS retenido = 100 % del ITBIS facturado).
+      payers: ['COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT'],
       payees: ['INDIVIDUAL'],
       scope: 'SERVICES',
       label: 'ITBIS retenido 100 % — servicios prestados por persona física',
       // Previously cited as Norma General 02-05 art. 2, which concerns professional services between
       // companies. Verificar con contabilidad/legal.
-      legalBasis: 'Norma General 08-2004 (DGII); Reglamento de ITBIS, Decreto 293-11, art. 25',
+      legalBasis: 'Norma General 08-2004 (DGII); Reglamento de ITBIS, Decreto 293-11, art. 25, párrafo V; DGII Guía técnica de retenciones del Estado (2026), §4',
       effectiveFrom: '2005-01-01',
       effectiveTo: null,
     },
@@ -283,7 +287,7 @@ const WITHHOLDING: MarketWithholding = {
       code: 'DO-ISR-10-SERV-PF',
       kind: 'INCOME',
       rate: 0.1,
-      payers: ['COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT'],
+      payers: ['COMPANY', 'WITHHOLDING_AGENT'],
       payees: ['INDIVIDUAL'],
       scope: 'SERVICES',
       label: 'ISR retenido 10 % — honorarios y servicios de persona física',
@@ -296,7 +300,7 @@ const WITHHOLDING: MarketWithholding = {
       code: 'DO-ISR-15-SERV-PF',
       kind: 'INCOME',
       rate: 0.15,
-      payers: ['COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT'],
+      payers: ['COMPANY', 'WITHHOLDING_AGENT'],
       payees: ['INDIVIDUAL'],
       scope: 'SERVICES',
       label: 'ISR retenido 15 % — honorarios y servicios de persona física',
@@ -309,11 +313,50 @@ const WITHHOLDING: MarketWithholding = {
       kind: 'INCOME',
       rate: 0.05,
       payers: ['GOVERNMENT'],
-      payees: ['COMPANY', 'WITHHOLDING_AGENT'],
+      // Personas físicas y jurídicas (art. 309 lit. e, as rewritten by Ley 30-26, art. 17). The State
+      // does NOT apply the 15 % of lit. b to a REGISTERED natural person: DGII Comunidad de Ayuda CA70,
+      // edited for Ley 30-26 (audit 2026-12-12, H-06).
+      payees: ['COMPANY', 'WITHHOLDING_AGENT', 'INDIVIDUAL'],
+      payeeRegistration: 'REGISTERED',
       scope: 'ANY',
-      label: 'ISR retenido 5 % — pagos del Estado a personas jurídicas',
-      legalBasis: 'Ley 11-92, art. 309, párrafo; Ley 253-12',
+      label: 'ISR retenido 5 % — pagos del Estado a proveedores registrados',
+      legalBasis: 'Código Tributario, art. 309, lit. e (Ley 253-12; Ley 30-26, art. 17); DGII CA70; DGII Guía técnica de retenciones del Estado (2026), §3.1',
       effectiveFrom: '2013-01-01',
+      effectiveTo: null,
+      // Ley 32-23, art. 34; Decreto 587-24, art. 44: a State supplier authorised as an electronic
+      // issuer is not withheld the 5 % when the operation is invoiced with an accepted e-CF, of any
+      // type (DGII Consultas 14-2024, G. L. 4271, and 23-2025, G. L. 4604, archived in
+      // 09-normativa-complementaria/). Only this withholding is lifted: the State's 30 % of the ITBIS
+      // stays.
+      waivedForElectronicPayee: {
+        effectiveFrom: '2023-05-16',
+        legalBasis: 'Ley 32-23, art. 34; Decreto 587-24, art. 44; DGII Consultas 14-2024 y 23-2025',
+      },
+    },
+    {
+      code: 'DO-ISR-10-ESTADO-PF-NO-REG',
+      kind: 'INCOME',
+      rate: 0.1,
+      payers: ['GOVERNMENT'],
+      payees: ['INDIVIDUAL'],
+      payeeRegistration: 'UNREGISTERED',
+      scope: 'ANY',
+      label: 'ISR retenido 10 % — pagos del Estado a personas físicas no registradas',
+      legalBasis: 'Código Tributario, art. 309, lits. b y f (antes de la Ley 30-26); DGII CA70',
+      effectiveFrom: '2013-01-01',
+      effectiveTo: '2026-06-30',
+    },
+    {
+      code: 'DO-ISR-15-ESTADO-PF-NO-REG',
+      kind: 'INCOME',
+      rate: 0.15,
+      payers: ['GOVERNMENT'],
+      payees: ['INDIVIDUAL'],
+      payeeRegistration: 'UNREGISTERED',
+      scope: 'ANY',
+      label: 'ISR retenido 15 % — pagos del Estado a personas físicas no registradas',
+      legalBasis: 'Código Tributario, art. 309, lits. b y f, modificado por la Ley 30-26, art. 17; DGII CA70; DGII Guía técnica de retenciones del Estado (2026), §3.1',
+      effectiveFrom: '2026-07-01',
       effectiveTo: null,
     },
   ],
@@ -344,6 +387,6 @@ export const taxes: MarketTaxes = {
   },
   coverage: {
     taxDetermination: implemented('ITBIS 18 % / 16 % / exento'),
-    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR 15 % desde 01-07-2026, Ley 30-26); ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras; ISR a pagos al exterior por concepto: 27 %, 15 % regalías y servicios digitales desde 01-07-2026, 30 % sobre RD$1.000 millones (Ley 30-26), fletes, dividendos e intereses'),
+    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR 15 % desde 01-07-2026, Ley 30-26); pagos del Estado: ITBIS 30 % (100 % en servicios de personas físicas), ISR 5 % a proveedores registrados (personas físicas y jurídicas) dispensado cuando la operación se ampara en un e-CF de cualquier tipo (Ley 32-23 art. 34, Decreto 587-24 art. 44, Consultas DGII 14-2024 y 23-2025), ISR 10 %/15 % a personas físicas no registradas; ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras; ISR a pagos al exterior por concepto: 27 %, 15 % regalías y servicios digitales desde 01-07-2026, 30 % sobre RD$1.000 millones (Ley 30-26), fletes, dividendos e intereses'),
   },
 };

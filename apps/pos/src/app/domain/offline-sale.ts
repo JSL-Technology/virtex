@@ -18,6 +18,34 @@ export interface OfflineHolding {
    * in the DGII's Oficina Virtual (Instructivo de Contingencia de FE; Decreto 587-24, art. 40.2).
    */
   contingencyRequired: boolean;
+  /**
+   * Until when the contingency the server knew of covers pre-printed sales (ISO 8601); null or
+   * absent when none did the last time the till could ask.
+   */
+  contingencyCoveredUntil?: string | null;
+}
+
+/**
+ * The cashier's record that the contingency was declared in the Oficina Virtual after the till lost
+ * the server, which therefore cannot know of it (audit 2026-12-12, H-05). Kept on the device with
+ * who recorded it and when; the server still checks every sale against the declared contingency
+ * when it receives it.
+ */
+export interface ContingencyAttestation {
+  reference: string;
+  attestedAt: string;
+  attestedBy: string | null;
+}
+
+/**
+ * Whether the till may print a pre-printed comprobante at `at`: always where the company does not
+ * issue e-CF; otherwise only inside a contingency the server reported, or one the cashier recorded
+ * as declared. Without either, printing would hand the customer a receipt that is no comprobante.
+ */
+export function paperAllowed(holding: OfflineHolding, at: Date, attestation: ContingencyAttestation | null): boolean {
+  if (!holding.contingencyRequired) return true;
+  if (holding.contingencyCoveredUntil && at.getTime() <= Date.parse(holding.contingencyCoveredUntil)) return true;
+  return Boolean(attestation?.reference.trim());
 }
 
 /** A sale rung offline, waiting for the server. */
@@ -29,6 +57,8 @@ export interface QueuedSale {
   sale: PosSale;
   /** The server refused it for a reason a person must fix; it stays queued and is retried. */
   errorKey?: string;
+  /** The contingency the cashier recorded as declared when it was rung, if that is what allowed it. */
+  contingency?: ContingencyAttestation;
 }
 
 /**

@@ -64,6 +64,27 @@ export class CertificateVaultService {
     return crypto.scryptSync(this.secret(), salt, 32);
   }
 
+  /**
+   * The key for a stored salt, derived once per process: each record has its own salt, so this
+   * holds one 32-byte key per stored value read, bounded like the certificate cache. A key derived
+   * from another secret is never reused — the secret is part of the cache key's digest.
+   */
+  private keyFor(salt: Buffer): Buffer {
+    const secret = this.secret();
+    const id = crypto.createHash('sha256').update(secret).update(salt).digest('base64');
+    const known = this.derived.get(id);
+    if (known) return known;
+    const derived = this.key(salt);
+    this.derived.set(id, derived);
+    if (this.derived.size > CertificateVaultService.CACHE_MAX * 2) {
+      const oldest = this.derived.keys().next().value;
+      if (oldest !== undefined) this.derived.delete(oldest);
+    }
+    return derived;
+  }
+
+  private readonly derived = new Map<string, Buffer>();
+
   encrypt(plaintext: Buffer | string): string {
     const salt = crypto.randomBytes(CertificateVaultService.SALT_BYTES);
     const iv = crypto.randomBytes(CertificateVaultService.IV_BYTES);
@@ -94,7 +115,7 @@ export class CertificateVaultService {
       throw new InternalServerError('einvoicing.certificate_encrypted_data_format_invalid');
     }
     const salt = Buffer.from(saltB64, 'base64');
-    const decipher = crypto.createDecipheriv('aes-256-gcm', this.key(salt), Buffer.from(ivB64, 'base64'));
+    const decipher = crypto.createDecipheriv('aes-256-gcm', this.keyFor(salt), Buffer.from(ivB64, 'base64'));
     decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
     return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]);
   }
@@ -153,10 +174,65 @@ export class CertificateVaultService {
     return isDevLikeEnvironment() && String(this.config.get('SIGNING_ALLOW_TEST_CERTIFICATES')) === 'true';
   }
 
-  /** Decrypts a stored certificate and returns its usable PEM material for signing. */
+  /**
+   * Decrypts a stored certificate and returns its usable PEM material for signing.
+   *
+   * Two scrypt derivations and a PKCS#12 parse cost about 85 ms of synchronous CPU, and the public
+   * receptor endpoints used to pay it on every request, before reading the body (audit 2026-12-12,
+   * H-03): a few dozen requests a second held the event loop of every tenant. The material is now
+   * kept in memory, keyed by a digest of the CIPHERTEXT — a certificate replaced or re-encrypted is
+   * a different key, so no invalidation can be forgotten — for `SIGNING_CERT_CACHE_TTL_SECONDS`
+   * (default 900; 0 turns the cache off). The private key already lives in this process while it
+   * signs; the cache lengthens that, never widens who can read it.
+   */
   load(certificate: SigningCertificate): LoadedCertificate {
+    const ttlMs = this.cacheTtlMs();
+    const key = ttlMs > 0 ? this.cacheKey(certificate) : null;
+    if (key) {
+      const hit = this.cache.get(key);
+      if (hit && hit.expiresAt > Date.now()) {
+        // Re-insert: the Map's order is the eviction order, least recently used first.
+        this.cache.delete(key);
+        this.cache.set(key, hit);
+        return hit.value;
+      }
+      if (hit) this.cache.delete(key);
+    }
     const pfx = this.decrypt(certificate.encryptedPfx);
     const password = this.decrypt(certificate.encryptedPassword).toString('utf8');
-    return this.parsePkcs12(pfx, password);
+    const value = this.parsePkcs12(pfx, password);
+    if (key) {
+      this.cache.set(key, { value, expiresAt: Date.now() + ttlMs });
+      while (this.cache.size > CertificateVaultService.CACHE_MAX) {
+        const oldest = this.cache.keys().next().value;
+        if (oldest === undefined) break;
+        this.cache.delete(oldest);
+      }
+    }
+    return value;
+  }
+
+  /** Forget every decrypted certificate (a certificate deactivated, a key rotated, a test). */
+  clearCache(): void {
+    this.cache.clear();
+  }
+
+  private static readonly CACHE_MAX = 512;
+  private readonly cache = new Map<string, { value: LoadedCertificate; expiresAt: number }>();
+
+  private cacheTtlMs(): number {
+    const raw = this.config.get<string | number>('SIGNING_CERT_CACHE_TTL_SECONDS');
+    const seconds = raw === undefined || raw === null || raw === '' ? 900 : Number(raw);
+    return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
+  }
+
+  private cacheKey(certificate: SigningCertificate): string | null {
+    if (!certificate.encryptedPfx || !certificate.encryptedPassword) return null;
+    return crypto
+      .createHash('sha256')
+      .update(certificate.encryptedPfx)
+      .update('\u0000')
+      .update(certificate.encryptedPassword)
+      .digest('hex');
   }
 }

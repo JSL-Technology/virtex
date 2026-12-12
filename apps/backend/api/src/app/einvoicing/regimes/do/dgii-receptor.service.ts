@@ -10,16 +10,21 @@ import {
 } from '../../entities/received-fiscal-document.entity';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
-import { certificateRegimeFor } from '../../contracts/certificate-policy';
+import { certificatePolicyFor, certificateRegimeFor } from '../../contracts/certificate-policy';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { withTenant } from '../../../shared/tenancy/tenant-job';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
-import { BadRequestError, NotFoundError } from '../../../i18n/localized.exception';
+import { BadRequestError, NotFoundError, TooManyRequestsError } from '../../../i18n/localized.exception';
 import { EcfSignerService } from './ecf-signer.service';
 import { DgiiReceptorAuthService } from './dgii-receptor-auth.service';
 import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { ecfSchemaName, isEcfType } from './dgii-xsd';
+import { isDevLikeEnvironment } from '../../../config/environment';
+import { loadTrustAnchors } from '../../services/certificate-trust';
+import { assessSigner, certificatesOf, dominicanSigningTime, SignerVerdict } from '../../services/signer-identity';
+import { elementTexts } from './xml-scan';
+import type * as forge from 'node-forge';
 
 const COUNTRY = 'DO';
 const RNC = /^(\d{9}|\d{11})$/;
@@ -48,7 +53,8 @@ interface Receptor {
   organizationId: string;
   rnc: string;
   timeZone: string;
-  certificate: LoadedCertificate;
+  /** Decrypted only when an answer has to be signed (audit 2026-12-12, H-03). */
+  certificate: () => LoadedCertificate;
 }
 
 /**
@@ -102,6 +108,7 @@ export class DgiiReceptorService {
 
   /** «Recepción»: keep the e-CF and answer with the signed ARECF. */
   async receiveEcf(rnc: string, xml: string, authorization?: string): Promise<string> {
+    this.admit();
     const receptor = await this.receptor(rnc);
     await this.assertAuthenticated(receptor, authorization);
 
@@ -114,8 +121,10 @@ export class DgiiReceptorService {
       const tipo = tagOf(xml, 'TipoeCF') ?? '';
       const buyer = digitsOf(tagOf(xml, 'RNCComprador'));
       let motive: NotReceivedMotive | null = null;
+      // Who signed is kept on the row (`signer_tax_id`): the issuer, or a person signing for it.
+      let signer: SignerVerdict | null = null;
       if (!isEcfType(tipo) || (await this.schema.validate(xml, ecfSchemaName(tipo))).length > 0) motive = NotReceivedMotive.SPECIFICATION;
-      else if (!this.signer.verify(xml)) motive = NotReceivedMotive.SIGNATURE;
+      else if (!this.signer.verify(xml) || !(signer = this.signedBy(xml, issuer)).accepted) motive = NotReceivedMotive.SIGNATURE;
       else if (buyer !== receptor.rnc) motive = NotReceivedMotive.BUYER_MISMATCH;
       else if (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.FISCAL_DOCUMENT, issuer, eNcf)) {
         motive = NotReceivedMotive.DUPLICATE;
@@ -137,6 +146,8 @@ export class DgiiReceptorService {
             reasonCode: answer,
             payload: xml,
             acknowledgement,
+            signerTaxId: signer?.accepted ? signer.holderTaxId : null,
+            signerVerified: signer?.accepted ? signer.holderKind === 'company' : false,
           }),
         );
 
@@ -158,6 +169,7 @@ export class DgiiReceptorService {
    * success or refusal only, as the DGII's service description defines it.
    */
   async receiveCommercialApproval(rnc: string, xml: string, authorization?: string): Promise<void> {
+    this.admit();
     const receptor = await this.receptor(rnc);
     await this.assertAuthenticated(receptor, authorization);
     const issuer = digitsOf(tagOf(xml, 'RNCEmisor'));
@@ -170,6 +182,18 @@ export class DgiiReceptorService {
     }
     if (!this.signer.verify(xml)) throw new BadRequestError('einvoicing.do.received_document_signature_invalid');
     if (issuer !== receptor.rnc) throw new BadRequestError('einvoicing.do.commercial_approval_not_for_this_issuer');
+    // The verdict is the BUYER's: its certificate, not anyone's, must have signed it (H-02). A
+    // natural person's certificate proves the person, not that the person represents the buyer —
+    // the DGII keeps that delegation and the certificate does not say it — so such a verdict is
+    // kept as unverified: received, shown, and never taken for the buyer's own.
+    const signer = RNC.test(buyer) ? this.signedBy(xml, buyer) : null;
+    if (!signer?.accepted) {
+      throw new BadRequestError('einvoicing.do.received_document_signer_not_counterparty');
+    }
+    const verified = signer.holderKind === 'company';
+    if (!verified) {
+      this.logger.warn(`ACECF de ${eNcf} firmado por la persona ${signer.holderTaxId}, no por el RNC ${buyer}: se guarda sin verificar.`);
+    }
 
     await withTenant(this.dataSource, receptor.organizationId, async () => {
       const issued = await this.invoices.findOne({
@@ -178,7 +202,7 @@ export class DgiiReceptorService {
       });
       if (!issued) throw new BadRequestError('einvoicing.do.commercial_approval_unknown_document', { eNcf });
       // A verdict is given once; the same message sent again is not an error.
-      if (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL, issuer, eNcf)) return;
+      if (verified && (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL, issuer, eNcf))) return;
       try {
         await this.received.save(
           this.received.create({
@@ -194,6 +218,8 @@ export class DgiiReceptorService {
             status: estado === '1' ? ReceivedFiscalDocumentStatus.ACCEPTED : ReceivedFiscalDocumentStatus.REJECTED,
             rejectionReason: estado === '2' ? tagOf(xml, 'DetalleMotivoRechazo') : null,
             payload: xml,
+            signerTaxId: signer.holderTaxId,
+            signerVerified: verified,
           }),
         );
       } catch (error) {
@@ -252,17 +278,41 @@ export class DgiiReceptorService {
    * declared authentication: a counterparty that authenticates anyway loses nothing.
    */
   async authenticationSeed(rnc: string): Promise<string> {
+    this.admit();
     await this.receptor(rnc);
     return this.authentication.seed(rnc);
   }
 
   /** `POST validacioncertificado`. */
   async authenticate(rnc: string, signedSeed: string) {
+    this.admit();
     await this.receptor(rnc);
     return this.authentication.exchange(rnc, signedSeed);
   }
 
   // ── internals ────────────────────────────────────────────────────────────────
+
+  /**
+   * A ceiling on the public endpoints across every company and every caller, per process
+   * (`RECEPTOR_GLOBAL_LIMIT_PER_MINUTE`, default 600). The per-route throttles count per client;
+   * requests spread over many addresses passed them all, and each one costs a schema validation
+   * and a signature check (audit 2026-12-12, H-03). A sliding window of one minute, in buckets of
+   * a second: O(60) memory, no clock drift between buckets.
+   */
+  private admit(now = Date.now()): void {
+    const limit = Number(this.config.get('RECEPTOR_GLOBAL_LIMIT_PER_MINUTE') ?? 600) || 600;
+    const second = Math.floor(now / 1000);
+    for (const key of this.window.keys()) if (key <= second - 60) this.window.delete(key);
+    let used = 0;
+    for (const count of this.window.values()) used += count;
+    if (used >= limit) {
+      this.logger.warn(`Receptor: límite global de ${limit} solicitudes por minuto alcanzado.`);
+      throw new TooManyRequestsError('einvoicing.do.receptor_busy');
+    }
+    this.window.set(second, (this.window.get(second) ?? 0) + 1);
+  }
+
+  private readonly window = new Map<number, number>();
 
   /** The bearer token, when the company declared authentication; nothing otherwise. */
   private async assertAuthenticated(receptor: Receptor, authorization: string | undefined): Promise<void> {
@@ -300,15 +350,55 @@ export class DgiiReceptorService {
         organizationId: candidate.id,
         rnc,
         timeZone: organizationTimeZone({ country: candidate.country ?? COUNTRY, timezone: candidate.timezone ?? undefined }),
-        certificate: this.vault.load(stored),
+        certificate: () => this.vault.load(stored),
       };
     }
     throw new NotFoundError('einvoicing.do.receptor_not_found');
   }
 
+  /**
+   * Whether the certificate that signed `xml` chains to an authority the DGII accepts and belongs
+   * to `taxId` (or to a natural person, the representative the DO allows). Every refusal is logged
+   * with its reason; the counterparty only learns «error de firma digital».
+   */
+  private signedBy(xml: string, taxId: string): SignerVerdict {
+    const policy = certificatePolicyFor(COUNTRY);
+    if (!policy) return { accepted: false, reason: 'no_trust_store' };
+    const now = new Date();
+    const verdict = assessSigner(certificatesOf(elementTexts(xml, 'X509Certificate')), {
+      country: COUNTRY,
+      taxId,
+      policy,
+      anchors: this.trustAnchors(),
+      signedAt: dominicanSigningTime(tagOf(xml, 'FechaHoraFirma'), now),
+      now,
+      developmentWithoutStore: isDevLikeEnvironment() && this.trustAnchors().length === 0,
+      allowTestCertificates: this.vault.testCertificatesAllowed(),
+    });
+    if (!verdict.accepted) {
+      this.logger.warn(`Firma de ${taxId} rechazada en recepción: ${verdict.reason}${verdict.detail ? ` (${verdict.detail})` : ''}.`);
+    }
+    return verdict;
+  }
+
+  private anchors?: forge.pki.Certificate[];
+
+  private trustAnchors(): forge.pki.Certificate[] {
+    this.anchors ??= loadTrustAnchors(COUNTRY, (name) => this.config.get<string>(name));
+    return this.anchors;
+  }
+
   private async alreadyHeld(organizationId: string, kind: ReceivedFiscalDocumentKind, issuer: string, eNcf: string): Promise<boolean> {
     const held = await this.received.findOne({
-      where: { organizationId, kind, issuerTaxId: issuer, documentNumber: eNcf, status: Not(ReceivedFiscalDocumentStatus.NOT_RECEIVED) },
+      where: {
+        organizationId,
+        kind,
+        issuerTaxId: issuer,
+        documentNumber: eNcf,
+        status: Not(ReceivedFiscalDocumentStatus.NOT_RECEIVED),
+        // A verdict signed by an unverified person does not take the buyer's place.
+        ...(kind === ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL ? { signerVerified: true } : {}),
+      },
       select: { id: true },
     });
     return Boolean(held);
@@ -326,7 +416,7 @@ export class DgiiReceptorService {
     });
     await this.schema.assertValidUnsigned(xml, 'ARECF v1.0.xsd', 'ARECF');
     if (motive) this.logger.log(`e-CF ${eNcf} de ${issuer}: no recibido (motivo ${motive}).`);
-    return this.signer.sign(xml, receptor.certificate, 'ARECF');
+    return this.signer.sign(xml, receptor.certificate(), 'ARECF');
   }
 }
 

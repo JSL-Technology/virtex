@@ -46,6 +46,7 @@ import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconciler';
 import { FiscalContingency } from './entities/fiscal-contingency.entity';
 import { FiscalContingencyService } from './services/fiscal-contingency.service';
+import { ReceivedDocumentVerificationService } from './services/received-document-verification.service';
 import { FiscalContingencyController } from './fiscal-contingency.controller';
 
 /**
@@ -121,6 +122,7 @@ import { FiscalContingencyController } from './fiscal-contingency.controller';
     TransmissionConfigService,
     FiscalSubmissionService,
     FiscalSubmissionReconciler,
+    ReceivedDocumentVerificationService,
     FiscalContingencyService,
   ],
   exports: [
@@ -137,6 +139,7 @@ import { FiscalContingencyController } from './fiscal-contingency.controller';
     FiscalSubmissionService,
     FiscalRegimeSettingsService,
     FiscalContingencyService,
+    ReceivedDocumentVerificationService,
   ],
 })
 export class EinvoicingModule {}

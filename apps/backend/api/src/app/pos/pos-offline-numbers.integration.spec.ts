@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource, purgeFiscalRecords } from '../common/database/testing/integration-db';
 import { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
@@ -37,7 +37,7 @@ describeWithDb('POS offline comprobantes, against the real schema', () => {
 
   afterAll(async () => {
     await ds.query(`DELETE FROM pos_offline_numbers WHERE organization_id = $1`, [organizationId]);
-    await ds.query(`DELETE FROM pos_sales WHERE organization_id = $1`, [organizationId]);
+    await purgeFiscalRecords(ds, [[`DELETE FROM pos_sales WHERE organization_id = $1`, [organizationId]]]);
     await dropTestOrganization(ds, organizationId);
   });
 
@@ -91,10 +91,15 @@ describeWithDb('POS offline comprobantes, against the real schema', () => {
       ds.transaction((manager) => service().claim(manager, organizationId, 'QA-OFF', 'B0200000501', '2026-12-11')),
     ).rejects.toMatchObject({ messageKey: 'pos.offline_number_used' });
     const view = await new PosOfflineNumbersService(ds, {} as never, {
-      paperIssuing: async () => ({ declarationRequired: true, covered: false }),
+      paperIssuing: async () => ({ declarationRequired: true, covered: false, coveredUntil: null }),
     } as never).held(organizationId, 'QA-OFF');
     expect(view.numbers.map((number) => number.fiscalNumber)).toEqual(['B0200000502', 'B0200000504']);
     expect(view.contingencyRequired).toBe(true);
+    expect(view.contingencyCoveredUntil).toBeNull();
+    const covered = await new PosOfflineNumbersService(ds, {} as never, {
+      paperIssuing: async () => ({ declarationRequired: true, covered: true, coveredUntil: new Date('2026-12-26T12:00:00Z') }),
+    } as never).held(organizationId, 'QA-OFF');
+    expect(covered.contingencyCoveredUntil).toBe('2026-12-26T12:00:00.000Z');
   });
 
   it('refuses another terminal’s number, and one that had expired the day the sale was rung', async () => {

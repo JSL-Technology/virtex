@@ -22,6 +22,13 @@ export interface OfflineNumbersView {
    * 40.2), which the till must tell the cashier before it prints one.
    */
   contingencyRequired: boolean;
+  /**
+   * Until when the contingency declared now covers pre-printed sales (ISO 8601), or null when none
+   * does. The till refuses to print an offline receipt past it unless the cashier records that the
+   * contingency was declared since (audit 2026-12-12, H-05): it used to print first and learn at
+   * sync, days later, that the receipts were no comprobantes.
+   */
+  contingencyCoveredUntil: string | null;
 }
 
 /**
@@ -176,6 +183,7 @@ export class PosOfflineNumbersService {
         expiresOn: row.expiresOn ? String(row.expiresOn).slice(0, 10) : null,
       })),
       contingencyRequired: paper.declarationRequired,
+      contingencyCoveredUntil: paper.declarationRequired && paper.coveredUntil ? paper.coveredUntil.toISOString() : null,
     };
   }
 }

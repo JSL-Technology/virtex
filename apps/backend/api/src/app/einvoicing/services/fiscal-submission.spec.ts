@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { FiscalSubmissionService, backoffMinutes, contingencyRetryMinutes, foundAuthorityUnreachable } from './fiscal-submission.service';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
-import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource } from '../../common/database/testing/integration-db';
+import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
 
 /**
  * FAC-EINV-01 (audit 2026-11-07): seven regimes could build, seal and transmit, and no issued
@@ -108,8 +108,10 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
   });
 
   afterAll(async () => {
-    await ds.query(`DELETE FROM fiscal_submissions WHERE organization_id = $1`, [organizationId]);
-    await ds.query(`DELETE FROM invoices WHERE organization_id = $1`, [organizationId]);
+    await purgeFiscalRecords(ds, [
+      [`DELETE FROM fiscal_submissions WHERE organization_id = $1`, [organizationId]],
+      [`DELETE FROM invoices WHERE organization_id = $1`, [organizationId]],
+    ]);
     await ds.query(`DELETE FROM customers WHERE organization_id = $1`, [organizationId]);
     await dropTestOrganization(ds, organizationId);
   });
