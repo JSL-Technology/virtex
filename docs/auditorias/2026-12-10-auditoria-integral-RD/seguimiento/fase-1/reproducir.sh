@@ -21,7 +21,10 @@ sed 's/name=" IndicadorServicioTodoIncluidoType"/name="IndicadorServicioTodoIncl
 
 {
   echo "# xmllint $(xmllint --version 2>&1 | head -1 | sed 's/^xmllint: //') — $(date -u +%Y-%m-%dT%H:%MZ)"
-  for f in "$HERE"/xml/*.xml; do
+  # Solo los e-CF (`NN-….xml`): el volcado incluye ahora los RFCE (`rfce-….xml`), que tienen su propio
+  # XSD y se validan con el script de la re-auditoría del 12-12-2026 (H-10):
+  # docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/reproducir.sh
+  for f in "$HERE"/xml/[0-9][0-9]*.xml; do
     t=$(basename "$f" | cut -c1-2)
     s="$XSD/e-CF $t v.1.0.xsd"; [ "$t" = 31 ] && s="$TMP/e31.xsd"
     xmllint --noout --schema "$s" "$f" 2>&1 | sed "s#$ROOT/##"

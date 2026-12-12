@@ -158,6 +158,11 @@ jobs:
 
       - run: npm run migration:run
 
+      # A backup is only as good as its last restore (audit 2026-12-12, H-07): dump the migrated
+      # schema, restore it into a scratch database and compare what a recovery needs.
+      - name: Backup and restore test
+        run: tools/db/backup.sh "$RUNNER_TEMP/backups" && tools/db/restore-test.sh "$(ls "$RUNNER_TEMP"/backups/*.dump)"
+
       # The TypeScript project references are derived from the dependency graph, and `typecheck`
       # refuses to run against stale ones. Checking it explicitly turns "the workspace is out of
       # sync" into a named failure instead of a confusing one inside the next step.

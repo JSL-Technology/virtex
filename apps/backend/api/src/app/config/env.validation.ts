@@ -357,6 +357,8 @@ export const envValidation = Joi.object({
     then: Joi.string().min(16).default(devSecret('SIGNING_CERT_ENCRYPTION_KEY')),
     otherwise: Joi.string().min(16).optional(),
   }),
+  // Bearer token the metrics scraper presents at GET /metrics. Unset: the route answers 404.
+  METRICS_TOKEN: Joi.string().min(24).optional(),
   // How long a decrypted signing certificate stays in memory (certificate-vault.service.ts). 0 turns
   // the cache off; at most a day, so a key rotation is never waited on for longer.
   SIGNING_CERT_CACHE_TTL_SECONDS: Joi.number().integer().min(0).max(86400).default(900),

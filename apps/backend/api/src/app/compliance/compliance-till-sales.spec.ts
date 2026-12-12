@@ -1,7 +1,7 @@
 import { DataSource } from 'typeorm';
 import { ReturnsService } from './returns/returns.service';
 import { ReturnDatasetFactory } from './returns/return-dataset';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource, purgeFiscalRecords } from '../common/database/testing/integration-db';
 
 /**
  * FAC-CMP-01 / INV-01 (audit 2026-11-07): the 607 and the 608 answered 500 for EVERY Dominican tenant.
@@ -57,8 +57,10 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
   });
 
   afterAll(async () => {
-    await ds.query(`DELETE FROM pos_sale_returns WHERE organization_id = $1`, [organizationId]);
-    await ds.query(`DELETE FROM pos_shifts WHERE organization_id = $1`, [organizationId]);
+    await purgeFiscalRecords(ds, [
+      [`DELETE FROM pos_sale_returns WHERE organization_id = $1`, [organizationId]],
+      [`DELETE FROM pos_shifts WHERE organization_id = $1`, [organizationId]],
+    ]);
     await dropTestOrganization(ds, organizationId);
   });
 

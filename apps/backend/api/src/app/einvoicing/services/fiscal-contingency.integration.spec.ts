@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
-import { createTestOrganization, describeWithDb, newId, openTestDataSource } from '../../common/database/testing/integration-db';
+import { createTestOrganization, describeWithDb, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
 import { CertificateVaultService } from './certificate-vault.service';
 import { FiscalRangeService } from './fiscal-range.service';
 import { FiscalSubmissionService } from './fiscal-submission.service';
@@ -94,8 +94,10 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
   });
 
   afterEach(async () => {
-    await ds.query(`DELETE FROM fiscal_submissions WHERE organization_id = $1`, [organizationId]);
-    await ds.query(`DELETE FROM invoices WHERE organization_id = $1`, [organizationId]);
+    await purgeFiscalRecords(ds, [
+      [`DELETE FROM fiscal_submissions WHERE organization_id = $1`, [organizationId]],
+      [`DELETE FROM invoices WHERE organization_id = $1`, [organizationId]],
+    ]);
     await ds.query(`DELETE FROM organizations WHERE id = $1`, [organizationId]);
   });
 

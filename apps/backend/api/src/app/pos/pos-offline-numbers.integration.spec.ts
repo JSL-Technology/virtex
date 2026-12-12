@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource, purgeFiscalRecords } from '../common/database/testing/integration-db';
 import { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
@@ -37,7 +37,7 @@ describeWithDb('POS offline comprobantes, against the real schema', () => {
 
   afterAll(async () => {
     await ds.query(`DELETE FROM pos_offline_numbers WHERE organization_id = $1`, [organizationId]);
-    await ds.query(`DELETE FROM pos_sales WHERE organization_id = $1`, [organizationId]);
+    await purgeFiscalRecords(ds, [[`DELETE FROM pos_sales WHERE organization_id = $1`, [organizationId]]]);
     await dropTestOrganization(ds, organizationId);
   });
 

@@ -2617,6 +2617,7 @@
   "common.next": "Next",
   "common.next_page": "Next page",
   "common.no_file_chosen": "No file chosen",
+  "common.not_found": "Not found.",
   "common.not_recorded": "Not recorded",
   "common.pager_page": "Page {{page}}",
   "common.pager_range": "{{first}}–{{last}} of {{total}}",
