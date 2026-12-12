@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -53,6 +54,8 @@ export interface PayrollRunWarning {
   amount: number;
   monthlyBaseSalary: number;
 }
+
+@Audited()
 
 @Entity('payroll_runs')
 @Index('IDX_payroll_run_org_period', ['organizationId', 'periodYear', 'periodMonth', 'runType'])

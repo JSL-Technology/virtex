@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -14,6 +15,7 @@ import {
 } from '../../common/database/numeric.transformer';
 
 /** One invoice settled, in whole or in part, by one receipt. */
+@NotAudited('a line of an audited document: audited through the document, as one business event')
 @Entity({ name: 'customer_payment_lines' })
 @Index('IDX_customer_payment_lines_invoice', ['invoiceId'])
 export class CustomerPaymentLine {

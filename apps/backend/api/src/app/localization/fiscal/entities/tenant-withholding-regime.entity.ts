@@ -1,3 +1,4 @@
+import { Audited } from '../../../audit/audited.decorator';
 import {
   Check,
   Column,
@@ -36,6 +37,7 @@ import { TaxpayerType, type WithholdingKind, type WithholdingScope } from '../..
   'CHK_tenant_withholding_regimes_rate',
   '"rate" >= 0 AND "rate" <= 1 AND array_length("payers", 1) >= 1',
 )
+@Audited()
 @Entity({ name: 'tenant_withholding_regimes' })
 @Index('IDX_tenant_withholding_regimes_org', ['organizationId', 'isActive'])
 @Check('CHK_tenant_withholding_regimes_period', `"effective_to" IS NULL OR "effective_from" IS NULL OR "effective_to" >= "effective_from"`)

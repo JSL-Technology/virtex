@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import type { EarlyPaymentDiscountOffer, PaymentScheduleLine } from '@virtex/shared/types';
 
 import {
@@ -61,6 +62,7 @@ export interface MatchException {
 })
 @Index('IDX_vendor_bills_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
 @Check('CHK_vendor_bills_payment_schedule', `"payment_schedule" IS NULL OR (jsonb_typeof("payment_schedule") = 'array' AND jsonb_array_length("payment_schedule") >= 1)`)
+@Audited()
 @Entity({ name: 'vendor_bills' })
 export class VendorBill {
   @PrimaryGeneratedColumn('uuid')

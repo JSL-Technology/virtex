@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { DocumentTypeForApproval } from './approval-policy.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -8,6 +9,7 @@ export enum ApprovalStatus {
   REJECTED = 'REJECTED',
 }
 
+@NotAudited("the workflow's own trail: each step records who decided and when")
 @Entity({ name: 'approval_requests' })
 // Every read of this table is "the requests of this tenant", and there was no index at all.
 @Index('IDX_approval_requests_org_status', ['organizationId', 'status'])

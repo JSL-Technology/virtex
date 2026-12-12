@@ -1,3 +1,4 @@
+import { NotAudited, Audited } from '../../audit/audited.decorator';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -21,6 +22,7 @@ export enum PurchaseAgreementStatus {
  * still stand — the quantity ordered, or what was received of an order closed short — read under a
  * lock on the agreement, so two releases at once cannot both take the last units.
  */
+@Audited()
 @Entity('purchase_agreements')
 @Index('UQ_purchase_agreements_org_number', ['organizationId', 'number'], { unique: true })
 @Index('IDX_purchase_agreements_org_status', ['organizationId', 'status'])
@@ -82,6 +84,7 @@ export class PurchaseAgreement extends BaseEntity {
   organization?: TenantRef;
 }
 
+@NotAudited('a line of an audited document: audited through the document, as one business event')
 @Entity('purchase_agreement_lines')
 // The partial index the tax link is read through (ARQ-05): only a line that names its tax.
 @Index('IDX_purchase_agreement_lines_tax', ['taxId'], { where: '"tax_id" IS NOT NULL' })

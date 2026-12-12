@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Check, Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { PurchaseOrderLine } from '../../procurement/entities/purchase-order-line.entity';
 import type { VendorBill } from './vendor-bill.entity';
@@ -13,6 +14,7 @@ export enum VendorBillLineNature {
   SERVICES = 'SERVICES',
 }
 
+@NotAudited('a line of an audited document: audited through the document, as one business event')
 @Entity()
 // The partial index the tax link is read through (ARQ-05): only a line that names its tax.
 @Index('IDX_vendor_bill_line_tax', ['taxId'], { where: '"tax_id" IS NOT NULL' })

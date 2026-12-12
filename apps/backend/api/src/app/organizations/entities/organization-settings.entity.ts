@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import type { RegionalFormat } from '@virtex/shared/types';
 import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn, Index, RelationId } from 'typeorm';
 import { Organization } from './organization.entity';
@@ -19,6 +20,7 @@ const DEFAULT_BASE_CURRENCY = 'USD' as const;
  * `security_policies`), and «Configuración» reaches them through `DomainSettingsRegistry`.
  */
 @Index('ux_organization_settings_organization_id', ['organizationId'], { unique: true })
+@Audited()
 @Entity({ name: 'organization_settings' })
 export class OrganizationSettings {
   constructor(partial?: Partial<OrganizationSettings>) {

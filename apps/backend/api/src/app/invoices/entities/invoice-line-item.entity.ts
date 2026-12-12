@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index, Check } from 'typeorm';
 import type { Invoice } from './invoice.entity';
 import { Product } from '../../inventory/entities/product.entity';
@@ -7,6 +8,7 @@ import { numericTransformer, numericTransformerNotNull } from '../../common/data
 export { TaxTreatment } from '../../contracts/tax-calculation/tax-calculation.contract';
 import { TaxTreatment } from '../../contracts/tax-calculation/tax-calculation.contract';
 
+@NotAudited('a line of an audited document: audited through the document, as one business event')
 @Entity({ name: 'invoice_line_item' })
 @Check('CHK_invoice_line_item_excise_unit_amount', '"excise_unit_amount" >= 0')
 @Index('IDX_invoice_line_item_invoice', ['invoiceId'])

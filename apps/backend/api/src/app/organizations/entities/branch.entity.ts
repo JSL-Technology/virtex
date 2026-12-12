@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
 import { TenantOwned, TenantRef } from '../contracts/tenant-owned.contract';
@@ -24,6 +25,7 @@ import { TenantOwned, TenantRef } from '../contracts/tenant-owned.contract';
  * `001-001-…`, Peru's series per establishment, Mexico's place of issue. Both codes are optional
  * here because the Dominican e-NCF is numbered per taxpayer, not per establishment.
  */
+@Audited()
 @Entity({ name: 'branches' })
 @Index('UQ_branches_org_code', ['organizationId', 'code'], { unique: true })
 @Index('UQ_branches_org_headquarters', ['organizationId'], { unique: true, where: '"is_headquarters" = true' })

@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Column,
   CreateDateColumn,
@@ -37,6 +38,7 @@ export enum MatchOrigin {
  * enforces before writing one. That is also what makes the balance proof computable: everything not
  * in a match is, by definition, an item in transit on one side or the other.
  */
+@Audited()
 @Entity({ name: 'reconciliation_matches' })
 @Index('IDX_reconciliation_matches_statement', ['statementId'])
 export class ReconciliationMatch {

@@ -1,5 +1,7 @@
 import { FinancialAuditSubscriber } from './financial-audit.subscriber';
 import { runInTenantContext } from '../shared/tenancy/tenant-context';
+import { Invoice } from '../invoices/entities/invoice.entity';
+import { Role } from '../roles/entities/role.entity';
 
 /**
  * AUD-01 (audit 2026-10-31): every automatic audit row had no author and no IP — the subscriber
@@ -7,10 +9,14 @@ import { runInTenantContext } from '../shared/tenancy/tenant-context';
  * interceptor puts in the request's context.
  */
 describe('FinancialAuditSubscriber — author and content of the trail', () => {
+  // The entity's own class decides whether it is audited (AUDIT-009): the real ones, so a change
+  // to their declarations is a change to what this suite sees.
+  const targets: Record<string, unknown> = { invoices: Invoice, roles: Role, ai_messages: class NotDeclared {} };
   function event(tableName: string, entity: Record<string, unknown>) {
     const save = jest.fn().mockResolvedValue(undefined);
     const create = jest.fn((_target: unknown, row: unknown) => row);
-    return { save, create, event: { metadata: { tableName }, entity, manager: { save, create } } };
+    const metadata = { tableName, target: targets[tableName], primaryColumns: [] };
+    return { save, create, event: { metadata, entity, manager: { save, create } } };
   }
 
   it('records who acted and from where when the change happens inside a request', async () => {

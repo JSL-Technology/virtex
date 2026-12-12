@@ -13,6 +13,9 @@ import { Budget } from '../budgets/entities/budget.entity';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
 import { FinancialAuditSubscriber } from './financial-audit.subscriber';
 import { AuditTrailService } from './audit.service';
+import { runInTenantContext } from '../shared/tenancy/tenant-context';
+import { SecurityPolicyService } from '../auth/security-policy/security-policy.service';
+import { setCompanySettings } from '../common/database/testing/company-settings';
 
 /**
  * Every change to a financial document leaves a row, in the transaction that made it.
@@ -154,6 +157,47 @@ describeWithDb('the financial audit trail', () => {
     ).rejects.toThrow('la operación falla después de escribir');
 
     expect(await rowsFor('budgets', budgetId)).toHaveLength(0);
+  });
+
+  /**
+   * AUDIT-009: ARQ-03 moved the company's configuration into tables of each domain, and none was
+   * on the subscriber's list — turning MFA off left no trace. Every domain's settings entity is
+   * now audited by construction, under the row's own key (the company), with its author.
+   */
+  it('records who changed the security policy and the default accounts, in the domains\' own tables', async () => {
+    const actor = { userId: '9c000000-0000-4000-8000-0000000000a1', ipAddress: '10.1.2.3' };
+    const store = { organizationId, manager: dataSource.manager, actor };
+    const glAccount = await dataSource.getRepository(Account).save(
+      dataSource.getRepository(Account).create({
+        organizationId, code: '1103', name: { es: 'Cuentas por cobrar' }, type: AccountType.ASSET,
+        category: AccountCategory.CURRENT_ASSET, nature: AccountNature.DEBIT, isPostable: true, isActive: true,
+      }),
+    );
+
+    await runInTenantContext(store, async () => {
+      await setCompanySettings(dataSource, organizationId, { requireMfa: true });
+      await setCompanySettings(dataSource, organizationId, { requireMfa: false });
+      await setCompanySettings(dataSource, organizationId, { defaultAccountsReceivableId: glAccount.id });
+    });
+
+    const mfa = await rowsFor('security_policies', organizationId);
+    expect(mfa.map((r) => r.actionType)).toEqual([ActionType.CREATE, ActionType.UPDATE]);
+    expect(mfa[1]).toMatchObject({ userId: actor.userId, ipAddress: actor.ipAddress, organizationId });
+    expect(mfa[1].newValue).toMatchObject({ requireMfa: false });
+
+    // Through the product's own path: the security page's service, whose store wrote with an
+    // upsert that the trail could only read as «created».
+    await runInTenantContext(store, () => new SecurityPolicyService(dataSource).setRequireMfa(organizationId, true));
+    const afterService = await rowsFor('security_policies', organizationId);
+    expect(afterService).toHaveLength(3);
+    expect(afterService[2]).toMatchObject({ actionType: ActionType.UPDATE, userId: actor.userId });
+    expect(afterService[2].newValue).toMatchObject({ requireMfa: true });
+    expect(afterService[2].previousValue).toMatchObject({ requireMfa: false });
+
+    const defaults = await rowsFor('account_defaults', organizationId);
+    expect(defaults).toHaveLength(1);
+    expect(defaults[0]).toMatchObject({ userId: actor.userId, actionType: ActionType.CREATE });
+    expect(defaults[0].newValue).toMatchObject({ defaultAccountsReceivableId: glAccount.id });
   });
 
   it('leaves tables that are not financial documents alone', async () => {

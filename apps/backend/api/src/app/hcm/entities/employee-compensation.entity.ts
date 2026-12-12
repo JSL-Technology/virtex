@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -26,6 +27,7 @@ export enum PayFrequency {
  * The amount is stored in the compensation currency at cents precision (via the numeric
  * transformer), never as a float.
  */
+@Audited()
 @Entity('employee_compensations')
 @Index('IDX_employee_comp_employee_effective', ['employeeId', 'effectiveFrom'], { unique: true })
 export class EmployeeCompensation extends BaseEntity {

@@ -1,3 +1,4 @@
+import { Audited } from '../../../audit/audited.decorator';
 import { Check, Column, JoinColumn, ManyToOne, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { NumberSeriesReset, NumberSeriesType } from '@virtex/shared/types';
 
@@ -8,6 +9,7 @@ import type { NumberSeriesReset, NumberSeriesType } from '@virtex/shared/types';
  * keeps each year's count and the configuration is edited without touching the hot row every
  * document locks.
  */
+@Audited()
 @Entity({ name: 'number_series' })
 @Index('UQ_number_series_type_scope', ['organizationId', 'type', 'scopeId'], { unique: true })
 // The same rules `isValidSeriesPattern` applies, held by the database too: a series always prints

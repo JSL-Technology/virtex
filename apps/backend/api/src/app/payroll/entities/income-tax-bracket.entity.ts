@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -25,6 +26,7 @@ import { numericTransformer, numericTransformerNotNull } from '../../common/data
  *
  * Global reference data: no `organization_id`, outside RLS.
  */
+@Audited()
 @Entity('payroll_income_tax_brackets')
 @Index('IDX_income_tax_bracket_lookup', ['countryCode', 'effectiveFrom', 'lowerAnnual'], {
   unique: true,

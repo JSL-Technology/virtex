@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { Account } from '../../chart-of-accounts/entities/account.entity';
@@ -8,6 +9,7 @@ import { InflationAdjustmentRun } from './inflation-adjustment-run.entity';
  * historical amount, the same amounts restated from the month each originated, what the books
  * already carried, and the difference it booked.
  */
+@NotAudited('a line of an inflation run, which posts a journal entry with its own trail')
 @Entity({ name: 'inflation_adjustment_run_lines' })
 @Index('IDX_inflation_adjustment_run_lines_run', ['runId'])
 export class InflationAdjustmentRunLine {

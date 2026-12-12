@@ -76,13 +76,12 @@ export async function setCompanySettings(
   const byOwner = route(manager, fields as Record<string, unknown>);
   if (!byOwner.has(OrganizationSettings)) byOwner.set(OrganizationSettings, {});
   for (const [owner, values] of byOwner) {
+    // Loaded and saved, as the settings stores write: an UPDATE with its previous row, which is
+    // what the audit subscriber records.
     const repository = manager.getRepository(owner);
     const existing = await repository.findOne({ where: { organizationId } });
-    if (existing) {
-      if (Object.keys(values).length) await repository.update({ organizationId }, values);
-    } else {
-      await repository.save(repository.create({ organizationId, ...values }));
-    }
+    if (existing && !Object.keys(values).length) continue;
+    await repository.save(Object.assign(existing ?? repository.create({ organizationId }), values));
   }
 }
 

@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { TaxpayerType } from '../../markets';
 import {
@@ -22,6 +23,7 @@ export enum SupplierStatus {
 @Index('IDX_suppliers_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
 @Index('UQ_suppliers_org_tax_id_key', ['organizationId', 'taxIdKey'], { unique: true, where: '"tax_id_key" IS NOT NULL' })
 @Check('CHK_suppliers_status', `"status" IN ('ACTIVE', 'BLOCKED')`)
+@Audited()
 @Entity({ name: 'suppliers' })
 // Both halves of the document reference travel together: a code with no country cannot be
 // resolved — a "cédula" is eleven Luhn-checked digits in Santo Domingo and six to ten

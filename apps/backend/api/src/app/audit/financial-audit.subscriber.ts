@@ -1,4 +1,5 @@
 import {
+  EntityMetadata,
   EntitySubscriberInterface,
   EventSubscriber,
   InsertEvent,
@@ -8,6 +9,7 @@ import {
 import { Logger } from '@nestjs/common';
 import { currentActor, currentOrganizationId } from '../shared/tenancy/tenant-context';
 import { ActionType, AuditLog } from './entities/audit-log.entity';
+import { isAudited } from './audited.decorator';
 
 /**
  * Every change to a financial document leaves a row, in the transaction that made it.
@@ -47,19 +49,19 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
   private readonly logger = new Logger(FinancialAuditSubscriber.name);
 
   listenTo(): typeof Object {
-    // Every entity reaches here and `shouldAudit` decides. TypeORM's per-entity subscription would
-    // mean one class per table, and a list of tables in one place is the point.
+    // Every entity reaches here and its own declaration decides (`@Audited()`): a list of tables
+    // kept here was forgotten by whoever moved a table elsewhere (AUDIT-009).
     return Object;
   }
 
   async afterInsert(event: InsertEvent<unknown>): Promise<void> {
-    await this.record(ActionType.CREATE, event.metadata.tableName, event.entity, null, event);
+    await this.record(ActionType.CREATE, event.metadata, event.entity, null, event);
   }
 
   async afterUpdate(event: UpdateEvent<unknown>): Promise<void> {
     await this.record(
       ActionType.UPDATE,
-      event.metadata.tableName,
+      event.metadata,
       event.entity,
       event.databaseEntity,
       event,
@@ -69,7 +71,7 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
   async afterRemove(event: RemoveEvent<unknown>): Promise<void> {
     await this.record(
       ActionType.DELETE,
-      event.metadata.tableName,
+      event.metadata,
       event.databaseEntity ?? event.entity,
       null,
       event,
@@ -78,15 +80,20 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
 
   private async record(
     actionType: ActionType,
-    tableName: string,
+    metadata: EntityMetadata,
     entity: unknown,
     previous: unknown,
     event: { manager: InsertEvent<unknown>['manager'] },
   ): Promise<void> {
-    if (!AUDITED_TABLES.has(tableName)) return;
+    // The entity declares it (`@Audited()`, inherited by every `DomainSettingsEntity`), AUDIT-009.
+    if (!isAudited(metadata.target)) return;
+    const tableName = metadata.tableName;
 
     const record = entity as Record<string, unknown> | null | undefined;
-    const entityId = record?.['id'];
+    // The row's own key: `id` for a document, `organization_id` for a domain's settings row, whose
+    // key is the company (ARQ-03). Reading only `id` left every settings change unaudited.
+    const primary = metadata.primaryColumns.length === 1 ? metadata.primaryColumns[0] : undefined;
+    const entityId = record?.['id'] ?? (record && primary ? primary.getEntityValue(record) : undefined);
     // A bulk update through the query builder carries no entity. There is nothing to identify, and
     // a row saying "some rows in this table changed" is not an audit trail. Those paths write
     // their own rows through `AuditTrailService.recordWithManager`.
@@ -179,85 +186,3 @@ function isPlainJson(value: unknown): boolean {
   return proto === Object.prototype || proto === null;
 }
 
-const AUDITED_TABLES: ReadonlySet<string> = new Set([
-  // Payables
-  'vendor_bills',
-  'vendor_payment',
-  'vendor_debit_note',
-  'payment_batches',
-  // Receivables and sales
-  'invoices',
-  'customer_payments',
-  'customers',
-  'quotes',
-  // Purchasing and the catalogue
-  'suppliers',
-  // A product is a financial record, not a label: its on-hand quantity and unit cost are what the
-  // inventory account on the balance sheet is worth, and changing either now posts an entry. While
-  // this was absent, the one change that could move an asset by hand left no trace of who made it.
-  'products',
-  // An inventory adjustment moves the same asset by hand: who drafted, posted, cancelled or
-  // reversed it — and what it said at each step — is the trail a stock count is audited by. Its
-  // lines are audited through the document, like an invoice's.
-  'inventory_adjustments',
-  // Treasury
-  'bank_accounts',
-  'bank_transfers',
-  // Reconciliation
-  'bank_statements',
-  'bank_transactions',
-  'reconciliation_rules',
-  // Fixed assets
-  'fixed_asset',
-  // Budgets
-  'budgets',
-  'budget_lines',
-  // Payroll: the run is the document (its status changes are calculate/approve/pay/cancel); the
-  // people and their pay; and the shared statutory parameters, whose change moves every filing.
-  // Payslips and payroll_inputs are the run's lines, audited through the run, not row by row.
-  'payroll_runs',
-  'employees',
-  'employee_compensations',
-  'payroll_concepts',
-  'payroll_statutory_contributions',
-  'payroll_statutory_references',
-  'payroll_income_tax_brackets',
-  // The configuration that decides where money is posted, which is a financial change even though
-  // it is not a document: moving the receivables account moves every future posting.
-  'organization_settings',
-  'tenant_withholding_regimes',
-  // Business processes are internal controls: publishing a new version of an approval workflow
-  // changes who must sign off what, and an auditor must be able to see who did it and when.
-  'workflow_definitions',
-  'accounting_periods',
-  'ledgers',
-  // A company's numbering (ARQ-04): a changed prefix or format, and a next number moved forward —
-  // the gap an auditor would otherwise read as deleted documents.
-  'number_series',
-  'number_series_counters',
-  // Access control (audit 2026-10-31, AUD-03): who may do what. A role's permissions changing is
-  // the most sensitive configuration change in the product; branch access decides which documents
-  // a person sees.
-  'roles',
-  'user_branch_access',
-  'branches',
-  'organization_domains',
-  // What a document is taxed and posted with.
-  'taxes',
-  'tax_jurisdictions',
-  'accounts',
-  'journals',
-  'payment_methods',
-  'banks',
-  'price_lists',
-  // Purchasing documents: a requisition approved, an order sent, a delivery received or voided.
-  'purchase_requisitions',
-  'purchase_orders',
-  'purchase_order_receipts',
-  'warehouses',
-  // The point of sale: a shift opened, closed with its count, a sale voided by a supervisor.
-  'pos_shifts',
-  'pos_sales',
-  // Stored documents: uploaded, moved, deleted.
-  'document_nodes',
-]);

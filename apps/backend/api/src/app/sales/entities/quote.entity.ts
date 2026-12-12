@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, JoinColumn, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -22,6 +23,7 @@ export enum QuoteStatus {
 // whole platform, so two companies could not both have a «COT-2026-000001».
 @Index('UQ_quotes_org_number', ['organizationId', 'quoteNumber'], { unique: true })
 @Index('IDX_quotes_org_branch', ['organizationId', 'branchId'])
+@Audited()
 @Entity({ name: 'quotes' })
 export class Quote {
   @PrimaryGeneratedColumn('uuid')

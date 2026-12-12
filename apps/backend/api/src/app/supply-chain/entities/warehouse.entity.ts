@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, Column, Index } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -8,6 +9,7 @@ import type { LocalizedName } from '@virtex/shared/types';
 
 @Index('IDX_warehouses_org_branch', ['organizationId', 'branchId'])
 @Index('UQ_warehouses_org_default', ['organizationId'], { unique: true, where: '"is_default" = true' })
+@Audited()
 @Entity('warehouses')
 @NameTranslationsCheck('warehouses')
 export class Warehouse extends BaseEntity {

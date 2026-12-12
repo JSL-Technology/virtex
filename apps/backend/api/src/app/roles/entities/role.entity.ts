@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import {
     Entity,
     PrimaryGeneratedColumn,
@@ -9,6 +10,8 @@ import {
     JoinColumn,
 } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
+
+@Audited()
 
 @Entity({ name: 'roles' })
 export class Role {

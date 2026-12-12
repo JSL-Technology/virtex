@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, Column, Index, OneToMany, VersionColumn } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -12,6 +13,8 @@ export enum PurchaseRequisitionStatus {
   REJECTED = 'REJECTED',
   CONVERTED_TO_PO = 'CONVERTED_TO_PO'
 }
+
+@Audited()
 
 @Entity('purchase_requisitions')
 // The requisition number is unique per tenant, not across the whole database.

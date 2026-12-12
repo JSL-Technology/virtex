@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import type { EarlyPaymentDiscountOffer, PaymentScheduleLine } from '@virtex/shared/types';
 import {
   Entity,
@@ -70,6 +71,7 @@ export enum PaymentMethod {
 @Index('IDX_invoices_org_branch', ['organizationId', 'branchId'])
 @Index('IDX_invoices_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
 @Check('CHK_invoices_payment_schedule', `"payment_schedule" IS NULL OR (jsonb_typeof("payment_schedule") = 'array' AND jsonb_array_length("payment_schedule") >= 1)`)
+@Audited()
 @Entity({ name: 'invoices' })
 @Check(
   'CHK_invoices_adjustment_reason',

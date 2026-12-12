@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Check,
   Column,
@@ -76,6 +77,7 @@ interface Ref {
  * depreciation charged before (`openingAccumulatedDepreciation`) and the month through which it
  * was charged, so the first run picks up from there instead of charging its whole past again.
  */
+@Audited()
 @Entity({ name: 'fixed_asset' })
 @Index('UQ_fixed_asset_org_number', ['organizationId', 'number'], { unique: true })
 @Index('IDX_fixed_asset_org_status', ['organizationId', 'status'])

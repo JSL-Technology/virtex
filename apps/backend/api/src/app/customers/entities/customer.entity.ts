@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import {
   Check,
@@ -51,6 +52,7 @@ export enum CustomerStatus {
   unique: true,
   where: '"is_final_consumer"',
 })
+@Audited()
 @Entity({ name: 'customers' })
 @Index('IDX_customers_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
 @Index('UQ_customers_org_email', ['organizationId', 'email'], { unique: true })

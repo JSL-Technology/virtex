@@ -1,3 +1,4 @@
+import { NotAudited, Audited } from '../../audit/audited.decorator';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -16,6 +17,7 @@ export enum SupplierQuoteStatus {
  * and how soon it delivers. One per supplier and RFQ; recording it again replaces it while the RFQ
  * is open. Totals are computed here from the lines, never taken from the request.
  */
+@Audited()
 @Entity('supplier_quotes')
 @Index('UQ_supplier_quotes_rfq_supplier', ['rfqId', 'supplierId'], { unique: true })
 @Check('CHK_supplier_quotes_status', `"status" IN ('RECEIVED', 'AWARDED', 'DECLINED')`)
@@ -70,6 +72,7 @@ export class SupplierQuote extends BaseEntity {
   organization?: TenantRef;
 }
 
+@NotAudited('a line of an audited document: audited through the document, as one business event')
 @Entity('supplier_quote_lines')
 // The partial index the tax link is read through (ARQ-05): only a line that names its tax.
 @Index('IDX_supplier_quote_lines_tax', ['taxId'], { where: '"tax_id" IS NOT NULL' })

@@ -72,9 +72,17 @@ export class EntitySettingsStore<T extends DomainSettingsEntity> implements Doma
   }
 
   /**
-   * An upsert of the fields named: the first change creates the row (the other columns take their
-   * schema default), later ones touch only what changed. A concurrent first write by two people
-   * meets on the primary key instead of creating two rows.
+   * Change the fields named: the first change creates the row (the other columns take their schema
+   * default), later ones change only what was named.
+   *
+   * Read, locked, then saved — not an upsert. TypeORM reports an upsert to subscribers as an
+   * INSERT with no previous row, so every change of a company's configuration reached the audit
+   * trail as «created», without what it was before (AUDIT-009). `save` on the locked row is an
+   * UPDATE with its previous values.
+   *
+   * Runs in the caller's transaction when there is one (as a savepoint), or in one of its own. Two
+   * people creating the row at once meet on the primary key: the loser retries once, and then finds
+   * the row and updates it — the same outcome the upsert gave, with its trail.
    */
   async write(manager: EntityManager, organizationId: string, changes: Record<string, unknown>): Promise<void> {
     this.columns();
@@ -83,11 +91,23 @@ export class EntitySettingsStore<T extends DomainSettingsEntity> implements Doma
       if (!allowed.has(field)) throw new Error(`${this.owner} settings do not hold "${field}".`);
     }
     if (Object.keys(changes).length === 0) return;
-    await manager.upsert(
-      this.entity,
-      { ...changes, organizationId, updatedAt: new Date() } as never,
-      { conflictPaths: ['organizationId'], skipUpdateIfNoValuesChanged: false },
-    );
+
+    const apply = (em: EntityManager) => async (): Promise<void> => {
+      const repository = em.getRepository(this.entity);
+      const current = await repository.findOne({
+        where: { organizationId } as never,
+        lock: { mode: 'pessimistic_write' },
+      });
+      const row = current ?? repository.create({ organizationId } as never);
+      Object.assign(row, changes, { updatedAt: new Date() });
+      await repository.save(row as never);
+    };
+    try {
+      await manager.transaction((em) => apply(em)());
+    } catch (error) {
+      if ((error as { driverError?: { code?: string } }).driverError?.code !== '23505') throw error;
+      await manager.transaction((em) => apply(em)());
+    }
   }
 
   private checkedColumns: ColumnMetadata[] | null = null;

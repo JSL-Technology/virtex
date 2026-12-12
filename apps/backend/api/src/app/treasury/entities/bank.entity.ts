@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Check,
   Entity,
@@ -39,6 +40,7 @@ export type BankKind = (typeof BANK_KINDS)[number];
  * account that lives there. Bank accounts point at it (`bank_accounts.bank_id`) and copy its name
  * and BIC, so a statement can still be matched by those fields after the catalogue entry changes.
  */
+@Audited()
 @Entity({ name: 'banks' })
 @Index('UQ_banks_org_name', ['organizationId', 'name'], { unique: true })
 @Check(

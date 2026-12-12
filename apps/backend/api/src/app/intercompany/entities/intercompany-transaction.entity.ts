@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Column,
   CreateDateColumn,
@@ -35,6 +36,7 @@ export enum IntercompanyTransactionStatus {
  * because the rate that applied on the transaction date is the rate both halves must use, and
  * looking it up again later can find a different one.
  */
+@Audited()
 @Entity({ name: 'intercompany_transactions' })
 @Index('IDX_intercompany_from_org_status', ['fromOrganizationId', 'status'])
 @Index('IDX_intercompany_to_org_status', ['toOrganizationId', 'status'])

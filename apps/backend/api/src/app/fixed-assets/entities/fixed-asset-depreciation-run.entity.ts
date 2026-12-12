@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -27,6 +28,7 @@ export enum DepreciationRunTrigger {
  *
  * A run that finds nothing due leaves no row: there is nothing it did to account for.
  */
+@NotAudited('the run record is itself the trail: who ran it, when, what it charged')
 @Entity({ name: 'fixed_asset_depreciation_runs' })
 @Index('IDX_fixed_asset_depreciation_runs_org_created', ['organizationId', 'createdAt'])
 @Check(

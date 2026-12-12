@@ -1,3 +1,4 @@
+import { Audited } from '../../../audit/audited.decorator';
 import { Check, Column, JoinColumn, ManyToOne, Entity, Generated, PrimaryColumn } from 'typeorm';
 import type { NumberSeries } from './number-series.entity';
 
@@ -13,6 +14,7 @@ import type { NumberSeries } from './number-series.entity';
  * RETURNING` in the transaction that writes the document: commit and the number is spent, roll
  * back and it returns to the series.
  */
+@Audited()
 @Entity({ name: 'number_series_counters' })
 @Check('CHK_number_series_counters_last', `"last_number" >= 0`)
 export class NumberSeriesCounter {

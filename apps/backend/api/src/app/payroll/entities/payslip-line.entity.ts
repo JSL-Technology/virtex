@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Entity, Column, Index, ManyToOne, JoinColumn } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -20,6 +21,7 @@ export enum PayslipLineKind {
  * only the `employeePortion` is withheld — so the split is visible line by line, not only in the
  * payslip's summary columns.
  */
+@NotAudited('a line of the payroll run, which is audited')
 @Entity('payslip_lines')
 @Index('IDX_payslip_line_payslip', ['payslipId'])
 export class PayslipLine extends BaseEntity {

@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, VersionColumn } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
@@ -45,6 +46,7 @@ export enum PurchaseOrderStatus {
  * product, with no table, no endpoint and no way to create a fifth.
  */
 @Index('IDX_purchase_orders_org_branch', ['organizationId', 'branchId'])
+@Audited()
 @Entity('purchase_orders')
 @Index('IDX_purchase_orders_org_number', ['organizationId', 'number'], { unique: true })
 @Index('IDX_purchase_orders_org_status', ['organizationId', 'status'])

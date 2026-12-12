@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Column,
   CreateDateColumn,
@@ -51,6 +52,7 @@ export interface PosPayment {
  * invoice when one is issued for the sale, and is null for a plain till receipt.
  */
 @Index('IDX_pos_sales_org_branch', ['organizationId', 'branchId'])
+@Audited()
 @Entity({ name: 'pos_sales' })
 @Index('IDX_pos_sales_org_created', ['organizationId', 'createdAt'])
 @Index('IDX_pos_sales_org_shift', ['organizationId', 'shiftId'])

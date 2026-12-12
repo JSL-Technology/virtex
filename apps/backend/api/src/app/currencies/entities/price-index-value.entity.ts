@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
@@ -20,6 +21,7 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn 
  * role cannot UPDATE or DELETE these rows (migration 1789770000000); each restatement run records
  * the revision of every month it used, and says so when a newer one appears.
  */
+@NotAudited('published reference data shared by every company, loaded from the source')
 @Entity({ name: 'price_index_values' })
 @Index('UQ_price_index_values_revision', ['seriesCode', 'period', 'revision'], { unique: true })
 @Check('CHK_price_index_values_value', `"value" > 0`)

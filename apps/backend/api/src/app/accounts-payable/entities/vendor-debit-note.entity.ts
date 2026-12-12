@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import type { VendorBill } from './vendor-bill.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
@@ -17,6 +18,7 @@ export enum VendorDebitNoteStatus {
   VOIDED = 'VOIDED',
 }
 
+@Audited()
 @Entity()
 @Index('UQ_vendor_debit_note_org_number', ['organizationId', 'number'], { unique: true })
 @Index('IDX_vendor_debit_note_bill', ['vendorBillId'])

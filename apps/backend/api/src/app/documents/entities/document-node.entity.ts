@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -39,6 +40,7 @@ export enum DocumentTemplateType {
  * search box that filtered a list nobody could add to. The storage service they would have needed
  * had been there the whole time, serving avatars and journal-entry attachments.
  */
+@Audited()
 @Entity({ name: 'document_nodes' })
 @Index('IDX_document_nodes_org_parent', ['organizationId', 'parentId'])
 // Two files cannot share a name in one folder, which is what makes a path mean one thing. Scoped

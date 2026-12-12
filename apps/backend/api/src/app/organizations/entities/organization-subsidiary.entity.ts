@@ -1,5 +1,6 @@
 
 
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, PrimaryColumn, ManyToOne, JoinColumn, Column, Check } from 'typeorm';
 import type { Organization } from './organization.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -10,6 +11,7 @@ import { numericTransformer, numericTransformerNotNull } from '../../common/data
  * balance sheet. Nothing enforced the range.
  */
 @Check('CHK_organization_subsidiaries_ownership', '"ownership" >= 0 AND "ownership" <= 100')
+@Audited()
 @Entity({ name: 'organization_subsidiaries' })
 export class OrganizationSubsidiary {
   @PrimaryColumn({ name: 'parent_organization_id' })

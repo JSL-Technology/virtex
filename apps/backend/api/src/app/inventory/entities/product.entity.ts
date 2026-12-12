@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ProductCategory } from './product-category.entity';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
@@ -48,6 +49,8 @@ export enum CostingMethod {
   WEIGHTED_AVERAGE = 'WEIGHTED_AVERAGE',
   STANDARD = 'STANDARD',
 }
+
+@Audited()
 
 @Entity({ name: 'products' })
 @Index(['organizationId', 'sku'], { unique: true, where: '"sku" IS NOT NULL' })

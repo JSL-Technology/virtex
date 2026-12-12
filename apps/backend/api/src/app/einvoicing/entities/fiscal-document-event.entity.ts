@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -58,6 +59,7 @@ export enum CounterpartyVerdict {
   REJECTED = 'REJECTED',
 }
 
+@NotAudited("the fiscal document's event log: append-only")
 @Entity({ name: 'fiscal_document_events' })
 @Index('IDX_fiscal_document_events_org_kind', ['organizationId', 'kind'])
 // A tenant answers a given counterparty document once. Partial, because a void carries no document

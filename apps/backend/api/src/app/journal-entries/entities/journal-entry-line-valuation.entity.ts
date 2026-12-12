@@ -1,4 +1,5 @@
 
+import { NotAudited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryColumn,
@@ -18,6 +19,7 @@ import { numericTransformerNotNull } from '../../common/database/numeric.transfo
   'CHK_journal_entry_line_valuations_sign',
   '"debit" >= 0 AND "credit" >= 0 AND NOT ("debit" > 0 AND "credit" > 0)',
 )
+@NotAudited('journal entries keep their own purposeful trail')
 @Entity({ name: 'journal_entry_line_valuations' })
 export class JournalEntryLineValuation {
   @PrimaryColumn({ type: 'uuid', name: 'journal_entry_line_id' })
