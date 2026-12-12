@@ -91,10 +91,15 @@ describeWithDb('POS offline comprobantes, against the real schema', () => {
       ds.transaction((manager) => service().claim(manager, organizationId, 'QA-OFF', 'B0200000501', '2026-12-11')),
     ).rejects.toMatchObject({ messageKey: 'pos.offline_number_used' });
     const view = await new PosOfflineNumbersService(ds, {} as never, {
-      paperIssuing: async () => ({ declarationRequired: true, covered: false }),
+      paperIssuing: async () => ({ declarationRequired: true, covered: false, coveredUntil: null }),
     } as never).held(organizationId, 'QA-OFF');
     expect(view.numbers.map((number) => number.fiscalNumber)).toEqual(['B0200000502', 'B0200000504']);
     expect(view.contingencyRequired).toBe(true);
+    expect(view.contingencyCoveredUntil).toBeNull();
+    const covered = await new PosOfflineNumbersService(ds, {} as never, {
+      paperIssuing: async () => ({ declarationRequired: true, covered: true, coveredUntil: new Date('2026-12-26T12:00:00Z') }),
+    } as never).held(organizationId, 'QA-OFF');
+    expect(covered.contingencyCoveredUntil).toBe('2026-12-26T12:00:00.000Z');
   });
 
   it('refuses another terminal’s number, and one that had expired the day the sale was rung', async () => {

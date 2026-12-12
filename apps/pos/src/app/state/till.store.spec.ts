@@ -138,11 +138,38 @@ describe('TillStore', () => {
         { fiscalNumber: 'B0200000052', documentType: 'B02', expiresOn: '2099-12-31' },
       ],
       contingencyRequired: true,
+      // A contingency the server reported, covering what is rung now.
+      contingencyCoveredUntil: '2099-12-31T00:00:00.000Z',
     };
     const stored = (key: string) => JSON.parse(localStorage.getItem(`virtex.pos.offline.${key}`) ?? 'null');
 
     beforeEach(() => {
       localStorage.setItem('virtex.pos.offline.holding.main', JSON.stringify(holding));
+    });
+
+    it('prints nothing offline for an e-CF issuer without a declared contingency, until the cashier records one (H-05)', async () => {
+      localStorage.setItem('virtex.pos.offline.holding.main', JSON.stringify({ ...holding, contingencyCoveredUntil: null }));
+      await (till as unknown as { restoreOffline(): Promise<void> }).restoreOffline?.();
+      till.add(coffee);
+      let failed: unknown = null;
+      till.charge({ ...startTender(118), cash: 200 }).subscribe({ error: (error) => (failed = error) });
+      http.expectOne(`${POS}/sales`).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect((failed as Error | null)?.message).toBe('pos.offline_sale.contingency_not_declared');
+      expect(toast['error']).toHaveBeenCalledWith('pos.offline_sale.contingency_not_declared');
+      // No number was spent and nothing was queued.
+      expect(stored('holding.main').numbers).toHaveLength(2);
+      expect(stored('queue.main')).toBeNull();
+
+      await till.attestContingency('OV-2026-000123');
+      let sale: unknown = null;
+      till.charge({ ...startTender(118), cash: 200 }).subscribe((value) => (sale = value));
+      http.expectOne(`${POS}/sales`).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect(sale).toMatchObject({ fiscalNumber: 'B0200000051' });
+      expect(stored('queue.main')[0].contingency).toMatchObject({ reference: 'OV-2026-000123' });
+      http.match(() => true).forEach((request) => request.error(new ProgressEvent('error'), { status: 0 }));
+      await settle();
     });
 
     it('rings an unreachable sale on the next reserved comprobante, kept on the device before the ticket', async () => {

@@ -107,7 +107,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     it('a company that does not issue electronically is not this rule’s subject', async () => {
       await register('B01');
       await expect(contingencies.assertPaperAllowed(organizationId, 'B01', null)).resolves.toBeUndefined();
-      expect(await contingencies.paperIssuing(organizationId, null)).toEqual({ declarationRequired: false, covered: true });
+      expect(await contingencies.paperIssuing(organizationId, null)).toEqual({ declarationRequired: false, covered: true, coveredUntil: null });
     });
 
     it('an electronic issuer draws a serie B only under a declared contingency, and an e-CF always', async () => {
@@ -119,9 +119,14 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
       });
       await expect(contingencies.assertPaperAllowed(organizationId, 'E31', null)).resolves.toBeUndefined();
 
-      await contingencies.declare(organizationId, null, { scope: FiscalContingencyScope.TOTAL, reason: 'Falla del sistema de facturación' });
+      const declared = await contingencies.declare(organizationId, null, { scope: FiscalContingencyScope.TOTAL, reason: 'Falla del sistema de facturación' });
       await expect(contingencies.assertPaperAllowed(organizationId, 'B01', null)).resolves.toBeUndefined();
-      expect(await contingencies.paperIssuing(organizationId, null)).toEqual({ declarationRequired: true, covered: true });
+      // Until when it covers: what a till cut off from the server prints against (H-05).
+      expect(await contingencies.paperIssuing(organizationId, null)).toEqual({
+        declarationRequired: true,
+        covered: true,
+        coveredUntil: new Date(declared.startedAt.getTime() + 15 * DAY),
+      });
     });
 
     it('no longer covers anything past its fifteen calendar days', async () => {

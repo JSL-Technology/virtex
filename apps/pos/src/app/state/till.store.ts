@@ -41,10 +41,12 @@ import {
 import { newIdempotencyKey } from '../domain/idempotency';
 import { TenderDraft, tenders } from '../domain/payment';
 import {
+  ContingencyAttestation,
   OfflineHolding,
   QueuedSale,
   isUnreachable,
   offlineTicket,
+  paperAllowed,
   takeNumber,
 } from '../domain/offline-sale';
 
@@ -171,6 +173,13 @@ export class TillStore {
   /** Of those, the ones the server refused for a reason a person must fix. */
   readonly offlineRefused = computed(() => this.offlineQueue().filter((sale) => sale.errorKey).length);
   readonly offlineNumbersLeft = computed(() => this.offlineHolding()?.numbers.length ?? 0);
+  /** The contingency the cashier recorded as declared, for sales the server could not cover. */
+  readonly contingencyAttestation = signal<ContingencyAttestation | null>(null);
+  /** Offline, an e-CF issuer, and no contingency known to cover the next receipt: the till must not print. */
+  readonly contingencyMissing = computed(() => {
+    const holding = this.offlineHolding();
+    return Boolean(holding) && !paperAllowed(holding as OfflineHolding, new Date(), this.contingencyAttestation());
+  });
   private syncing = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -538,6 +547,15 @@ export class TillStore {
     const key = this.saleKey;
     const issuedAt = new Date();
 
+    const attestation =
+      (await this.offlineStore.read<ContingencyAttestation>(this.contingencyKey())) ?? this.contingencyAttestation();
+    const current = (await this.offlineStore.read<OfflineHolding>(this.holdingKey())) ?? this.offlineHolding();
+    // An e-CF issuer prints a pre-printed comprobante only under a declared contingency (Decreto
+    // 587-24, art. 40.2). Refused BEFORE a number is taken or a ticket shown (H-05).
+    if (current && !paperAllowed(current, issuedAt, attestation)) {
+      this.toast.error('pos.offline_sale.contingency_not_declared');
+      throw new Error('pos.offline_sale.contingency_not_declared');
+    }
     const sale = await this.offlineStore.exclusive(`numbers.${terminalId}`, async () => {
       const holding = (await this.offlineStore.read<OfflineHolding>(this.holdingKey())) ?? this.offlineHolding();
       const { number, rest } = takeNumber(holding?.numbers ?? [], localDate(issuedAt));
@@ -567,6 +585,11 @@ export class TillStore {
           offline: { fiscalNumber: number.fiscalNumber, issuedAt: issuedAt.toISOString() },
         },
         sale: ticket,
+        ...(holding.contingencyRequired &&
+        !(holding.contingencyCoveredUntil && issuedAt.getTime() <= Date.parse(holding.contingencyCoveredUntil)) &&
+        attestation
+          ? { contingency: attestation }
+          : {}),
       };
       // Kept before anything is shown: a ticket printed for a sale the device then forgot would be
       // money in the drawer with no record anywhere.
@@ -606,6 +629,28 @@ export class TillStore {
     this.toast.warning(this.offlineHolding()?.contingencyRequired ? 'pos.offline_sale.sold_contingency' : 'pos.offline_sale.sold');
     this.scheduleSync();
     return sale;
+  }
+
+  /**
+   * Record that the contingency was declared in the DGII's Oficina Virtual, with the reference the
+   * declaration gave (H-05). The server cannot be told while the till cannot reach it; the record
+   * travels with every sale it allows and the server checks those sales against the contingency
+   * declared in the product when it receives them.
+   */
+  async attestContingency(reference: string): Promise<void> {
+    const value = reference.trim();
+    if (!value) return;
+    const attestation: ContingencyAttestation = {
+      reference: value.slice(0, 120),
+      attestedAt: new Date().toISOString(),
+      attestedBy: this.auth.user()?.id ?? null,
+    };
+    await this.offlineStore.write(this.contingencyKey(), attestation);
+    this.contingencyAttestation.set(attestation);
+  }
+
+  private contingencyKey(): string {
+    return `contingency.${this.terminalId()}`;
   }
 
   /**
@@ -675,12 +720,19 @@ export class TillStore {
       const printed = new Set(queue.map((item) => item.payload.offline.fiscalNumber));
       const kept: OfflineHolding = { ...holding, numbers: holding.numbers.filter((number) => !printed.has(number.fiscalNumber)) };
       await this.offlineStore.write(`holding.${terminalId}`, kept);
-      if (terminalId === this.terminalId()) this.offlineHolding.set(kept);
+      // The server answered: what it says about the contingency replaces the cashier's record,
+      // which was for the outage now over and must not open the next one (H-05).
+      await this.offlineStore.write<ContingencyAttestation | null>(`contingency.${terminalId}`, null);
+      if (terminalId === this.terminalId()) {
+        this.offlineHolding.set(kept);
+        this.contingencyAttestation.set(null);
+      }
     });
   }
 
   private async restoreOffline(): Promise<void> {
     this.offlineHolding.set(await this.offlineStore.read<OfflineHolding>(this.holdingKey()));
+    this.contingencyAttestation.set(await this.offlineStore.read<ContingencyAttestation>(this.contingencyKey()));
     this.offlineQueue.set((await this.offlineStore.read<QueuedSale[]>(this.queueKey())) ?? []);
     await this.syncOffline();
   }
