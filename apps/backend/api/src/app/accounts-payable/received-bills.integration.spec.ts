@@ -8,6 +8,10 @@ import {
 } from '../common/database/testing/integration-db';
 import type { BillCaptureService } from './bill-capture.service';
 import { ReceivedBillsService } from './received-bills.service';
+import { ReceivedFiscalDocument } from '../einvoicing/entities/received-fiscal-document.entity';
+import { ReceivedDocumentVerificationService } from '../einvoicing/services/received-document-verification.service';
+import type { ReceivedDocumentVerdict } from '../einvoicing/regimes/fiscal-regime.types';
+import { ExternalEffectDisabledError } from '../config/external-effects';
 
 /**
  * From the receptor's table to a purchase, against the migrated schema: which received documents are
@@ -18,6 +22,14 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
   let organizationId: string;
   let service: ReceivedBillsService;
   const ids: Record<string, string> = {};
+  // The DGII's «Consulta de estado e-CF», as the adapter answers it (H-04).
+  const verifyReceived = jest.fn(
+    async (_org: string, _manager: unknown, query: { documentNumber: string }): Promise<ReceivedDocumentVerdict> => ({
+      status: 'ACCEPTED',
+      total: query.documentNumber === 'E310000000124' ? 1180 : null,
+      raw: { codigo: 1, estado: 'Aceptado' },
+    }),
+  );
   const capture = {
     stage: jest.fn(
       async (
@@ -132,6 +144,9 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       ds,
       capture as unknown as BillCaptureService,
       new UploadInspector(),
+      new ReceivedDocumentVerificationService(ds.getRepository(ReceivedFiscalDocument), {
+        forCountry: () => ({ verifyReceived }),
+      } as never),
     );
   });
 
@@ -219,6 +234,54 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       ),
     ).rejects.toMatchObject({
       messageKey: 'accounts_payable.received_document_not_found',
+    });
+  });
+
+  describe('the authority’s word before a purchase (audit 2026-12-12, H-04)', () => {
+    const resetAnswer = () =>
+      ds.query(`UPDATE "received_fiscal_documents" SET "authority_status" = NULL, "authority_checked_at" = NULL WHERE "id" = $1`, [ids.pending]);
+    beforeEach(async () => {
+      verifyReceived.mockClear();
+      await resetAnswer();
+    });
+    afterEach(() => verifyReceived.mockClear());
+
+    it('keeps the DGII’s acceptance on the document and asks only once', async () => {
+      await service.suggest(organizationId, null, ids.pending);
+      await service.suggest(organizationId, null, ids.pending);
+      expect(verifyReceived).toHaveBeenCalledTimes(1);
+      expect(verifyReceived.mock.calls[0][2]).toMatchObject({ issuerTaxId: '130862346', documentNumber: 'E310000000124' });
+      const row = (await service.list(organizationId)).find((r) => r.documentNumber === 'E310000000124');
+      expect(row).toMatchObject({ authorityStatus: 'ACCEPTED', authorityCheckedAt: expect.any(Date) });
+    });
+
+    it('refuses a document the DGII rejected or does not hold, and asks again while it does not', async () => {
+      verifyReceived.mockResolvedValueOnce({ status: 'REJECTED', total: null, raw: { codigo: 2 } });
+      await expect(service.suggest(organizationId, null, ids.pending)).rejects.toMatchObject({
+        messageKey: 'accounts_payable.received_document_rejected_by_authority',
+      });
+      await resetAnswer();
+      verifyReceived.mockResolvedValueOnce({ status: 'NOT_FOUND', total: null, raw: { codigo: 0 } });
+      await expect(service.suggest(organizationId, null, ids.pending)).rejects.toMatchObject({
+        messageKey: 'accounts_payable.received_document_not_found_at_authority',
+      });
+      // «No encontrado» is asked again: the supplier may still be transmitting.
+      await service.suggest(organizationId, null, ids.pending);
+      expect(verifyReceived).toHaveBeenCalledTimes(3);
+    });
+
+    it('treats an acceptance of another total as not this document', async () => {
+      verifyReceived.mockResolvedValueOnce({ status: 'ACCEPTED', total: 118, raw: { codigo: 1, montoTotal: 118 } });
+      await expect(service.suggest(organizationId, null, ids.pending)).rejects.toMatchObject({
+        messageKey: 'accounts_payable.received_document_rejected_by_authority',
+      });
+    });
+
+    it('proceeds without the question only where the process may not call out', async () => {
+      verifyReceived.mockRejectedValueOnce(new ExternalEffectDisabledError('fiscal' as never));
+      await expect(service.suggest(organizationId, null, ids.pending)).resolves.toBeDefined();
+      verifyReceived.mockRejectedValueOnce(new Error('ECONNRESET'));
+      await expect(service.suggest(organizationId, null, ids.pending)).rejects.toThrow('ECONNRESET');
     });
   });
 });

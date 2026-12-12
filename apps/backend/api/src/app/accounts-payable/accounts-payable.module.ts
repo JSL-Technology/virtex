@@ -10,6 +10,7 @@ import { LocalizationProvisioningModule } from '../localization/localization-pro
 
 import { VendorBillsDataTransferProvider } from './vendor-bills-data-transfer.provider';
 import { Module } from '@nestjs/common';
+import { EinvoicingModule } from '../einvoicing/einvoicing.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { VendorPaymentsController } from './vendor-payments.controller';
 import { SupplierStatementsController } from './supplier-statement.controller';
@@ -72,6 +73,8 @@ import { ReceivedBillsService } from './received-bills.service';
     AuthModule,
     SuppliersModule,
     LocalizationProvisioningModule,
+    // `ReceivedDocumentVerificationService`: the authority's word on a supplier's e-CF (H-04).
+    EinvoicingModule,
     // Mailed supplier documents are judged as a `vendorBill` before they are read (`BillMailHandler`).
     UploadsModule,
   ],

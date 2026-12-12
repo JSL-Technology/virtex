@@ -30,6 +30,12 @@ export interface DgiiEndpoints {
   status: string;
   /** GET — lists trackIds for an e-NCF (reconciliation / idempotency checks). */
   trackIds: string;
+  /**
+   * GET — «Consulta de estado e-CF»: whether a comprobante, by RNC emisor, e-NCF, RNC comprador and
+   * código de seguridad, is Aceptado, Rechazado or unknown to the DGII. What a RECEPTOR asks before
+   * crediting itself a supplier's ITBIS (audit 2026-12-12, H-04).
+   */
+  ecfValidity: string;
   /** POST — submits/receives a commercial approval (aprobación comercial) response. */
   commercialApproval: string;
   /** POST — declares an authorized range as annulled (anulación de e-NCF). */
@@ -61,6 +67,7 @@ const PATHS = {
   reception: '/recepcion/api/facturaselectronicas',
   status: '/consultaresultado/api/consultas/estado',
   trackIds: '/consultatrackids/api/trackids/consulta',
+  ecfValidity: '/consultaestado/api/consultas/estado',
   commercialApproval: '/aprobacioncomercial/api/aprobacioncomercial',
   voidRange: '/anulacionrangos/api/operaciones/anularrango',
   timbre: '/consultatimbre',
@@ -89,6 +96,7 @@ export function resolveDgiiEndpoints(
     consumoSummaryStatus: overrides.consumoSummaryStatus ?? `${consumo}${CONSUMO_PATHS.consumoSummaryStatus}`,
     status: overrides.status ?? `${base}${PATHS.status}`,
     trackIds: overrides.trackIds ?? `${base}${PATHS.trackIds}`,
+    ecfValidity: overrides.ecfValidity ?? `${base}${PATHS.ecfValidity}`,
     commercialApproval: overrides.commercialApproval ?? `${base}${PATHS.commercialApproval}`,
     voidRange: overrides.voidRange ?? `${base}${PATHS.voidRange}`,
     timbre: overrides.timbre ?? `${base}${PATHS.timbre}`,

@@ -28,6 +28,14 @@ export interface DgiiStatusResult {
   raw: unknown;
 }
 
+/** «Consulta de estado e-CF»: `codigo` 0 no encontrado, 1 aceptado, 2 rechazado (and 4, condicional, for E32). */
+export interface DgiiEcfValidity {
+  codigo: number | null;
+  estado: string | null;
+  montoTotal: number | null;
+  raw: unknown;
+}
+
 export interface DgiiTrackIdEntry {
   trackId: string;
   estado?: string;
@@ -182,6 +190,36 @@ export class DgiiTransportService {
       };
     } catch (err) {
       throw this.transportError(organizationId, 'consultar el estado del e-CF', err);
+    }
+  }
+
+  /** Whether the DGII holds a comprobante, issued by anyone, as valid (H-04). */
+  async queryEcfValidity(
+    organizationId: string,
+    token: string,
+    query: { rncEmisor: string; eNcf: string; rncComprador?: string | null; securityCode?: string | null },
+  ): Promise<DgiiEcfValidity> {
+    try {
+      const { data } = await axios.get((await this.config.transmissionEndpointsFor(organizationId)).ecfValidity, {
+        timeout: this.config.httpTimeoutMs,
+        params: {
+          rncemisor: query.rncEmisor,
+          ncfelectronico: query.eNcf,
+          ...(query.rncComprador ? { rnccomprador: query.rncComprador } : {}),
+          ...(query.securityCode ? { codigoseguridad: query.securityCode } : {}),
+        },
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      });
+      const codigo = Number(data?.codigo ?? data?.Codigo);
+      const total = Number(data?.montoTotal ?? data?.MontoTotal);
+      return {
+        codigo: Number.isFinite(codigo) ? codigo : null,
+        estado: (data?.estado ?? data?.Estado ?? null) as string | null,
+        montoTotal: Number.isFinite(total) ? total : null,
+        raw: data,
+      };
+    } catch (err) {
+      throw this.transportError(organizationId, 'consultar la validez del e-CF recibido', err);
     }
   }
 

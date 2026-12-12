@@ -5,6 +5,8 @@ import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { purchaseCaptureProfile, readReceivedDocument } from '../markets';
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import { withTenant } from '../shared/tenancy/tenant-job';
+import { ReceivedAuthorityStatus } from '../einvoicing/entities/received-fiscal-document.entity';
+import { ReceivedDocumentVerificationService } from '../einvoicing/services/received-document-verification.service';
 import {
   BillCaptureService,
   type BillCaptureSuggestion,
@@ -25,6 +27,9 @@ export interface ReceivedPurchaseDocument {
   supplier: { id: string; name: string } | null;
   /** A live bill of that supplier with this document number: the purchase is already entered. */
   billId: string | null;
+  /** What the authority last said about the document; null until asked (H-04). */
+  authorityStatus: ReceivedAuthorityStatus | null;
+  authorityCheckedAt: Date | null;
 }
 
 /**
@@ -43,6 +48,7 @@ export class ReceivedBillsService {
     private readonly dataSource: DataSource,
     private readonly capture: BillCaptureService,
     private readonly inspector: UploadInspector,
+    private readonly verification: ReceivedDocumentVerificationService,
   ) {}
 
   /** The suppliers' documents the receptor acknowledged as received, newest first, with their bill. */
@@ -59,10 +65,13 @@ export class ReceivedBillsService {
       supplier_id: string | null;
       supplier_name: string | null;
       bill_id: string | null;
+      authority_status: ReceivedAuthorityStatus | null;
+      authority_checked_at: Date | null;
     }> = await withTenant(this.dataSource, organizationId, () =>
       this.dataSource.query(
         `SELECT r."id", r."country_code", r."issuer_tax_id", r."document_number", r."document_type",
                 to_char(r."issue_date", 'YYYY-MM-DD') AS issue_date, r."total", r."received_at",
+                r."authority_status", r."authority_checked_at",
                 s."id" AS supplier_id, s."name" AS supplier_name, b."id" AS bill_id
            FROM "received_fiscal_documents" r
            LEFT JOIN LATERAL (
@@ -97,6 +106,8 @@ export class ReceivedBillsService {
         ? { id: row.supplier_id, name: row.supplier_name ?? '' }
         : null,
       billId: row.bill_id,
+      authorityStatus: row.authority_status ?? null,
+      authorityCheckedAt: row.authority_checked_at ?? null,
     }));
   }
 
@@ -106,6 +117,15 @@ export class ReceivedBillsService {
     userId: string | null,
     receivedId: string,
   ): Promise<BillCaptureSuggestion> {
+    // The authority first, outside the tenant transaction: it is a network call (H-04). A document
+    // the DGII rejected, or does not hold, credits no ITBIS and is not proposed as a purchase.
+    const verdict = await this.verification.verify(organizationId, receivedId);
+    if (verdict.checked && verdict.status === ReceivedAuthorityStatus.REJECTED) {
+      throw new BadRequestError('accounts_payable.received_document_rejected_by_authority');
+    }
+    if (verdict.checked && verdict.status === ReceivedAuthorityStatus.NOT_FOUND) {
+      throw new BadRequestError('accounts_payable.received_document_not_found_at_authority');
+    }
     return withTenant(this.dataSource, organizationId, async () => {
       const manager = this.dataSource.manager;
       const [row]: Array<{

@@ -123,6 +123,7 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
       consumoSummaryStatus: 'https://fc.dgii.gov.do/ecf/consultarfce/api/Consultas/Consulta',
       status: 'https://ecf.dgii.gov.do/ecf/consultaresultado/api/consultas/estado',
       trackIds: 'https://ecf.dgii.gov.do/ecf/consultatrackids/api/trackids/consulta',
+      ecfValidity: 'https://ecf.dgii.gov.do/ecf/consultaestado/api/consultas/estado',
       commercialApproval: 'https://ecf.dgii.gov.do/ecf/aprobacioncomercial/api/aprobacioncomercial',
       voidRange: 'https://ecf.dgii.gov.do/ecf/anulacionrangos/api/operaciones/anularrango',
       timbre: 'https://ecf.dgii.gov.do/ecf/consultatimbre',
