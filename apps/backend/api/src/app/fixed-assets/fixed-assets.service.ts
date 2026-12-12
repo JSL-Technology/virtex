@@ -1,3 +1,4 @@
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, EntityManager, Repository } from 'typeorm';
@@ -22,7 +23,7 @@ import { REGISTER_REASON } from './register-reasons';
 import { valuationOrigin } from './valuation-origin';
 import { openingTerms, revisedTerms, type TaxBookAsset } from './tax-book-terms';
 import { assertDecliningOpeningAtYearEnd } from './fiscal-year-calendar';
-import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
 import { organizationMarket } from '../organizations/contracts/market.contract';
 import { marketFor, type MarketTaxDepreciation } from '../markets';
 import type { DepreciationConvention, LocalizedName } from '@virtex/shared/types';
@@ -688,8 +689,9 @@ export class FixedAssetsService {
       const transfersSurplus = !!surplusPolicy && surplusPolicy.surplusTransfer !== SurplusTransfer.NONE;
       let retainedEarningsAccountId: string | null = null;
       if (transfersSurplus) {
-        retainedEarningsAccountId = (await organizationDefaultAccounts(manager, organizationId, ['defaultRetainedEarningsAccountId']))
-          .defaultRetainedEarningsAccountId;
+        retainedEarningsAccountId = (await determineAccounts(manager, organizationId, [AccountRole.RETAINED_EARNINGS]))[
+          AccountRole.RETAINED_EARNINGS
+        ];
         if (!retainedEarningsAccountId || !surplusPolicy.revaluationSurplusAccountId) {
           throw new BadRequestError('fixed_assets.retained_earnings_account_required');
         }
@@ -793,8 +795,8 @@ export class FixedAssetsService {
 
   /** The company's default accumulated depreciation account: the last of an asset's defaults. */
   private async defaultAccounts(manager: EntityManager, organizationId: string): Promise<{ accumulated: string | null }> {
-    const defaults = await organizationDefaultAccounts(manager, organizationId, ['defaultAccumulatedDepreciationAccountId']);
-    return { accumulated: defaults.defaultAccumulatedDepreciationAccountId };
+    const defaults = await determineAccounts(manager, organizationId, [AccountRole.ACCUMULATED_DEPRECIATION]);
+    return { accumulated: defaults[AccountRole.ACCUMULATED_DEPRECIATION] };
   }
 
   private async marketTaxDepreciation(manager: EntityManager, organizationId: string): Promise<MarketTaxDepreciation | null> {

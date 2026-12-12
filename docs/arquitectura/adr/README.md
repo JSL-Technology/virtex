@@ -41,6 +41,7 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0033](0033-terminos-de-pago.md) | Los términos de pago son un maestro, y cada documento guarda su calendario | Aceptada |
 | [ADR-0034](0034-alta-de-tenants-y-sesion-compuesta.md) | El alta de una empresa es del plano de control, y la sesión la componen sus dueños | Aceptada |
 | [ADR-0035](0035-capas-sin-ciclos.md) | Las capas no tienen ciclos: el alta se compone por registro y la bitácora es plataforma | Aceptada |
+| [ADR-0036](0036-contabilizacion-por-contrato.md) | Los subledgers contabilizan por contrato y una sola regla decide la cuenta | Aceptada |
 
 ## Plantilla
 

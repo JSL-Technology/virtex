@@ -1,3 +1,5 @@
+import { AccountRole } from '../../contracts/accounting/account-role.contract';
+import { ACCOUNT_ROLE_SETTING } from '../../contracts/accounting/account-determination.contract';
 import { PayrollAccountingService } from './payroll-accounting.service';
 import type { Payslip, PayslipContribution } from '../entities/payslip.entity';
 
@@ -29,12 +31,21 @@ describe('PayrollAccountingService.postRun', () => {
   async function post(payslips: Partial<Payslip>[]) {
     const created: Array<{ lines: Array<{ accountId: string; debit: number; credit: number }> }> = [];
     const service = new PayrollAccountingService(
-      { createWithManager: jest.fn(async (_m: unknown, dto: never) => { created.push(dto); return { id: 'je-1' }; }) } as never,
-      { describeAll: jest.fn(async (_m: unknown, _o: unknown, specs: Record<string, unknown>) =>
-          Object.fromEntries(Object.keys(specs).map((k) => [k, k]))) } as never,
-      { requireDefault: jest.fn(async () => ({ id: 'ledger', currency: 'DOP' })) } as never,
-      { requireByCode: jest.fn(async () => ({ id: 'journal' })) } as never,
-      { getForOrg: jest.fn(async () => settings) } as never,
+      {
+        post: jest.fn(async (_m: unknown, _o: unknown, request: never) => { created.push(request); return { id: 'je-1', entryNumber: null, lines: [] }; }),
+        describeAll: jest.fn(async (_m: unknown, _o: unknown, specs: Record<string, unknown>) =>
+          Object.fromEntries(Object.keys(specs).map((k) => [k, k]))),
+        defaultLedger: jest.fn(async () => ({ id: 'ledger', currency: 'DOP' })),
+        hasJournal: jest.fn(async () => true),
+      } as never,
+      // The company's settings columns, read through the same role → column table the product uses.
+      {
+        accountsFor: jest.fn(async (_m: unknown, _o: unknown, roles: AccountRole[]) =>
+          Object.fromEntries(roles.map((role) => [
+            role,
+            (settings as Record<string, string | undefined>)[(ACCOUNT_ROLE_SETTING as Partial<Record<AccountRole, string>>)[role] ?? ''] ?? null,
+          ]))),
+      } as never,
     );
     await service.postRun({} as never, { id: 'run', organizationId: 'org', currencyCode: 'DOP', periodEnd: '2026-01-31', name: 'QA' } as never, payslips as Payslip[], {} as never);
     const byAccount = new Map<string, number>();

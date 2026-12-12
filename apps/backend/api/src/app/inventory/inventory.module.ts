@@ -23,7 +23,6 @@ import { ProductCategoriesService } from './product-categories.service';
 import { AuthModule } from '../auth/auth.module';
 import { InventoryPostingService } from './inventory-posting.service';
 import { StockLedgerService } from './stock-ledger.service';
-import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { GoodsReceiptPort } from './contracts/goods-receipt.contract';
 import { ProductImage } from './entities/product-image.entity';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
@@ -49,7 +48,8 @@ import { ProductsSearchSource } from './products-search.source';
       StockTransferLine,
     ]),
     AuthModule,
-    JournalEntriesModule,
+    // No accounting module: the stock entries post through contracts/ledger-posting and take their
+    // accounts from contracts/accounting/account-determination, both global (ARQ-02).
   ],
   // The stock controller first: its literal paths must win over the catalogue's `inventory/:id`.
   controllers: [StockController, InventoryController, ProductCategoriesController],

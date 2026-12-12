@@ -11,7 +11,6 @@ import { BanksService } from './banks.service';
 import { PaymentMethod } from './entities/payment-method.entity';
 import { PaymentMethodsService } from './payment-methods/payment-methods.service';
 import { PaymentMethodsController } from './payment-methods/payment-methods.controller';
-import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { ChartOfAccountsModule } from '../chart-of-accounts/chart-of-accounts.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { AuthModule } from '../auth/auth.module';
@@ -21,7 +20,7 @@ import { AccountingModule } from '../accounting/accounting.module';
 @Module({
   imports: [
     TypeOrmModule.forFeature([BankTransfer, BankAccount, Bank, PaymentMethod]),
-    JournalEntriesModule,
+    // Openings and transfers post through contracts/ledger-posting (ARQ-02).
     ChartOfAccountsModule,
     CurrenciesModule,
     AuthModule,

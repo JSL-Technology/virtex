@@ -1,3 +1,4 @@
+import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
 import { paymentTermFixture, paymentTermsFor } from '../payment-terms/contracts/payment-terms.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
@@ -40,8 +41,6 @@ import {
 } from '../treasury/entities/bank-account.entity';
 import { WithholdingResolverService } from '../localization/fiscal/withholding-resolver.service';
 import { TaxpayerType } from '../markets';
-import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
-import { I18nService } from '../i18n/i18n.service';
 import { VendorDebitNotesService } from './vendor-debit-notes.service';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
 import { VendorPaymentsService } from './vendor-payments.service';
@@ -143,7 +142,9 @@ describeWithDb('accounts payable', () => {
       // El servicio, no el repositorio: la lectura de los ajustes del inquilino tiene dueño desde
       // la separación modular, y pasarle el repositorio ya no compila.
       new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
-      entries,
+      // The contracts as the application wires them, over the real engine (ARQ-02).
+      ledgerPostingFor(dataSource, entries),
+      accountDeterminationFor(),
       dataSource,
       eventBus,
       // El inventario salió de la firma —`AccountsPayable` dejó de llamarlo y pasó a publicar un
@@ -161,9 +162,6 @@ describeWithDb('accounts payable', () => {
       // supplier's fiscal classification and the tenant's country, and a stub would let the tests
       // agree with a rule the product does not actually apply.
       new WithholdingResolverService(),
-      // The real narrative service, so the assertions read the sentences the ledger will actually
-      // carry rather than a stub's.
-      new LedgerNarrativeService(new I18nService()),
       inventory as never,
       numberSeriesFor(dataSource),
       // The real payment terms: a bill's due date follows the supplier's term (ARQ-11).
@@ -175,23 +173,13 @@ describeWithDb('accounts payable', () => {
     debitNotes = new VendorDebitNotesService(
       dataSource.getRepository(VendorDebitNote),
       dataSource,
-      entries,
-      new LedgerNarrativeService(new I18nService()),
-      // The two lookups, answered from the tenant's own rows: the spec seeds one default ledger and
-      // the COMPRAS journal, which is all the note asks them for.
-      {
-        requireDefault: (org: string, manager = dataSource.manager) =>
-          manager.findOneOrFail(Ledger, { where: { organizationId: org, isDefault: true } }),
-      } as never,
-      {
-        requireByCode: (org: string, code: string, manager = dataSource.manager) =>
-          manager.findOneOrFail(Journal, { where: { organizationId: org, code } }),
-      } as never,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      // The real gateway reads the default ledger and the COMPRAS journal the spec seeds.
+      ledgerPostingFor(dataSource, entries),
+      accountDeterminationFor(),
       numberSeriesFor(dataSource),
     );
 
-    vendorPayments = new VendorPaymentsService(dataSource.getRepository(PaymentBatch), dataSource, entries);
+    vendorPayments = new VendorPaymentsService(dataSource.getRepository(PaymentBatch), dataSource, ledgerPostingFor(dataSource, entries));
   });
 
   afterAll(async () => {

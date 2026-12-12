@@ -1,9 +1,9 @@
+import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { PeriodGateRegistry } from '../contracts/closing/period-gate.contract';
 import { PeriodGateSourceService } from '../accounting/period-gate.source';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
-import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
@@ -36,8 +36,6 @@ import { InventoryAdjustmentsService } from './inventory-adjustments.service';
 import { InventoryPostingService } from './inventory-posting.service';
 import { ProductCategoriesService } from './product-categories.service';
 import { ProductCategory } from './entities/product-category.entity';
-import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
-import { I18nService } from '../i18n/i18n.service';
 
 /**
  * Stock is an asset, and this is what makes the books say so.
@@ -71,8 +69,6 @@ describeWithDb('inventory posting', () => {
   const ledger = new StockLedgerService();
   let dataSource: DataSource;
   let entries: JournalEntriesService;
-  /** The real narrative service: the entries assert the sentences the ledger will carry. */
-  const narrative = new LedgerNarrativeService(new I18nService());
   let balances: AccountBalancesService;
 
   let organizationId: string;
@@ -113,10 +109,9 @@ describeWithDb('inventory posting', () => {
       dataSource.getRepository(Product),
       dataSource,
       new InventoryPostingService(
-        entries,
-        narrative,
+        ledgerPostingFor(dataSource, entries),
+        accountDeterminationFor(),
         new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
-        new JournalLookupService(dataSource.getRepository(Journal)),
       ),
       // The real category service: a product's category must belong to this tenant and still be
       // offered, and that check is part of what creating a product means now.
@@ -133,10 +128,9 @@ describeWithDb('inventory posting', () => {
       dataSource,
       ledger,
       new InventoryPostingService(
-        entries,
-        narrative,
+        ledgerPostingFor(dataSource, entries),
+        accountDeterminationFor(),
         new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
-        new JournalLookupService(dataSource.getRepository(Journal)),
       ),
       periodGate(),
       numberSeriesFor(dataSource),
@@ -278,10 +272,9 @@ describeWithDb('inventory posting', () => {
         dataSource.getRepository(Product),
         dataSource,
         new InventoryPostingService(
-          entries,
-          new LedgerNarrativeService(new I18nService()),
+          ledgerPostingFor(dataSource, entries),
+          accountDeterminationFor(),
           new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
-          new JournalLookupService(dataSource.getRepository(Journal)),
         ),
         new ProductCategoriesService(
           dataSource.getRepository(ProductCategory),
@@ -544,6 +537,8 @@ describeWithDb('inventory posting', () => {
     const product = await inventory.create(newProduct() as never, organizationId, ACTOR);
     await dataSource.transaction((manager) =>
       new InventoryPostingService(
+        ledgerPostingFor(
+        dataSource,
         new JournalEntriesService(
           dataSource.getRepository(JournalEntry),
           dataSource.getRepository(JournalEntryAttachment),
@@ -556,9 +551,9 @@ describeWithDb('inventory posting', () => {
           new AuditTrailService(dataSource.getRepository(AuditLog)),
           testExchangeRateResolver(dataSource),
         ),
-        narrative,
+        ),
+        accountDeterminationFor(),
         new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
-        new JournalLookupService(dataSource.getRepository(Journal)),
       ).postOpeningStock(manager, product, ACTOR),
     );
 

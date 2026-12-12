@@ -2,19 +2,25 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Product, ProductKind } from './entities/product.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { Journal } from '../journal-entries/entities/journal.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
-import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
-import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
-import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
-import { JournalEntryType } from '../journal-entries/entities/journal-entry.entity';
-import { ModuleSlug } from '../journal-entries/accounting-posting.port';
+import { LedgerPostingRegistry, LedgerPostingRequest } from '../contracts/ledger-posting/ledger-posting.contract';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { BadRequestError } from '../i18n/localized.exception';
 import { roundAmount, toCents } from '../common/money';
-import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { SYSTEM_JOURNALS, type SystemJournalCode } from '../contracts/ledger-posting/system-journals';
 import { described, LedgerText, NarrativeInput, withNote } from '../contracts/ledger-posting/ledger-text';
+
+/** Every account a stock movement can post to, resolved together (ARQ-02). */
+const INVENTORY_ROLES = [
+  AccountRole.INVENTORY,
+  AccountRole.OPENING_BALANCE_EQUITY,
+  AccountRole.INVENTORY_ADJUSTMENT,
+  AccountRole.GOODS_RECEIVED_NOT_INVOICED,
+] as const;
+
+type InventoryAccounts = Record<(typeof INVENTORY_ROLES)[number], string | null>;
 
 /** What an item was worth on the books at a point in time. */
 interface Valuation {
@@ -59,11 +65,11 @@ export class InventoryPostingService {
   private readonly logger = new Logger(InventoryPostingService.name);
 
   constructor(
-    private readonly posting: AccountingPostingPort,
-    /** The ledger's narrative, in the language the books are kept in. */
-    private readonly narrative: LedgerNarrativeService,
+    /** The ledger through its contract: posting and words in the books' language (ARQ-02). */
+    private readonly ledgerPosting: LedgerPostingRegistry,
+    /** Which account each concept posts to: the one rule every subledger shares (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
     private readonly orgSettings: OrgSettingsService,
-    private readonly journalLookup: JournalLookupService,
   ) {}
 
   /**
@@ -80,9 +86,9 @@ export class InventoryPostingService {
     const value = valueOf({ quantity: product.stock, unitCost: product.cost });
     if (product.kind === ProductKind.SERVICE || toCents(value) <= 0) return null;
 
-    const { settings, journal } = await this.context(manager, product.organizationId);
-    const inventoryId = settings.defaultInventoryId;
-    const openingId = settings.defaultOpeningBalanceEquityAccountId;
+    const { settings, accounts, journal } = await this.context(manager, product.organizationId);
+    const inventoryId = accounts[AccountRole.INVENTORY];
+    const openingId = accounts[AccountRole.OPENING_BALANCE_EQUITY];
     if (!inventoryId || !openingId) {
       throw new BadRequestError('inventory.organization_has_no_inventory_opening_balance');
     }
@@ -100,12 +106,12 @@ export class InventoryPostingService {
       {
         date: await organizationToday(manager, product.organizationId),
         ...described(words.entry),
-        journalId: journal.id,
+        journalCode: journal,
         currencyCode: settings.baseCurrency ?? 'USD',
         exchangeRate: 1,
         // An opening balance, not a transaction of the period — the closing process and every
         // comparative report depend on being able to tell the two apart.
-        entryType: JournalEntryType.OPENING_BALANCE,
+        kind: 'OPENING_BALANCE',
         lines: [
           {
             accountId: inventoryId,
@@ -148,9 +154,9 @@ export class InventoryPostingService {
     );
     if (toCents(delta) === 0) return null;
 
-    const { settings, journal } = await this.context(manager, product.organizationId);
-    const inventoryId = settings.defaultInventoryId;
-    const adjustmentId = settings.defaultInventoryAdjustmentAccountId;
+    const { settings, accounts, journal } = await this.context(manager, product.organizationId);
+    const inventoryId = accounts[AccountRole.INVENTORY];
+    const adjustmentId = accounts[AccountRole.INVENTORY_ADJUSTMENT];
     if (!inventoryId || !adjustmentId) {
       throw new BadRequestError('inventory.organization_has_no_inventory_inventory_adjustment');
     }
@@ -173,7 +179,7 @@ export class InventoryPostingService {
       {
         date: await organizationToday(manager, product.organizationId),
         ...described(withNote(words.entry, reason)),
-        journalId: journal.id,
+        journalCode: journal,
         currencyCode: settings.baseCurrency ?? 'USD',
         exchangeRate: 1,
         lines: [
@@ -222,9 +228,9 @@ export class InventoryPostingService {
     if (lines.length === 0) return null;
 
     // The purchases journal: a receipt is the first half of a purchase.
-    const { settings, journal } = await this.context(manager, organizationId, 'COMPRAS');
-    const inventoryId = settings.defaultInventoryId;
-    const grniId = settings.defaultGoodsReceivedNotInvoicedAccountId;
+    const { settings, accounts, journal } = await this.context(manager, organizationId, 'COMPRAS');
+    const inventoryId = accounts[AccountRole.INVENTORY];
+    const grniId = accounts[AccountRole.GOODS_RECEIVED_NOT_INVOICED];
     if (!inventoryId || !grniId) {
       throw new BadRequestError('inventory.goods_receipt_accounts_not_configured');
     }
@@ -241,7 +247,7 @@ export class InventoryPostingService {
       {
         date: receipt.date,
         ...described(words.entry),
-        journalId: journal.id,
+        journalCode: journal,
         currencyCode: settings.baseCurrency ?? undefined,
         exchangeRate: 1,
         lines: [
@@ -289,9 +295,9 @@ export class InventoryPostingService {
     const lines = adjustment.lines.filter((line) => toCents(line.amount) !== 0);
     if (lines.length === 0) return null;
 
-    const { settings, journal } = await this.context(manager, organizationId);
-    const inventoryId = settings.defaultInventoryId;
-    const adjustmentId = settings.defaultInventoryAdjustmentAccountId;
+    const { settings, accounts, journal } = await this.context(manager, organizationId);
+    const inventoryId = accounts[AccountRole.INVENTORY];
+    const adjustmentId = accounts[AccountRole.INVENTORY_ADJUSTMENT];
     if (!inventoryId || !adjustmentId) {
       throw new BadRequestError('inventory.organization_has_no_inventory_inventory_adjustment');
     }
@@ -321,7 +327,7 @@ export class InventoryPostingService {
       {
         date: adjustment.date,
         ...described(withNote(words.entry, adjustment.reason)),
-        journalId: journal.id,
+        journalCode: journal,
         currencyCode: settings.baseCurrency ?? 'USD',
         exchangeRate: 1,
         lines: [
@@ -370,9 +376,9 @@ export class InventoryPostingService {
     const lines = receipt.lines.filter((line) => toCents(line.amount) > 0);
     if (lines.length === 0) return null;
 
-    const { settings, journal } = await this.context(manager, organizationId, 'COMPRAS');
-    const inventoryId = settings.defaultInventoryId;
-    const grniId = settings.defaultGoodsReceivedNotInvoicedAccountId;
+    const { settings, accounts, journal } = await this.context(manager, organizationId, 'COMPRAS');
+    const inventoryId = accounts[AccountRole.INVENTORY];
+    const grniId = accounts[AccountRole.GOODS_RECEIVED_NOT_INVOICED];
     if (!inventoryId || !grniId) {
       throw new BadRequestError('inventory.goods_receipt_accounts_not_configured');
     }
@@ -389,7 +395,7 @@ export class InventoryPostingService {
       {
         date: receipt.date,
         ...described(words.entry),
-        journalId: journal.id,
+        journalCode: journal,
         currencyCode: settings.baseCurrency ?? undefined,
         exchangeRate: 1,
         lines: [
@@ -410,17 +416,29 @@ export class InventoryPostingService {
     );
   }
 
+  /**
+   * Whether a stock adjustment can post: both accounts it moves between resolve. The draft screen
+   * asks this before posting, by the same rule the posting itself applies (ARQ-02).
+   */
+  async adjustmentAccountsConfigured(manager: EntityManager, organizationId: string): Promise<boolean> {
+    const accounts = await this.accountDetermination.accountsFor(manager, organizationId, [
+      AccountRole.INVENTORY,
+      AccountRole.INVENTORY_ADJUSTMENT,
+    ]);
+    return Boolean(accounts[AccountRole.INVENTORY] && accounts[AccountRole.INVENTORY_ADJUSTMENT]);
+  }
+
   private async post(
     manager: EntityManager,
     organizationId: string,
-    dto: CreateJournalEntryDto,
+    request: LedgerPostingRequest,
     context: { actorUserId: string | null; systemReason: string; idempotencyKey?: string },
   ): Promise<string> {
-    const entry = await this.posting.createWithManager(manager, dto, organizationId, {
+    const entry = await this.ledgerPosting.post(manager, organizationId, request, {
       ...context,
-      module: ModuleSlug.INVENTORY,
+      module: 'inventory',
     });
-    this.logger.log(`${dto.description} contabilizado en ${entry.entryNumber ?? entry.id}.`);
+    this.logger.log(`${request.description} contabilizado en ${entry.entryNumber ?? entry.id}.`);
     return entry.id;
   }
 
@@ -428,10 +446,13 @@ export class InventoryPostingService {
     manager: EntityManager,
     organizationId: string,
     journalCode: SystemJournalCode = SYSTEM_JOURNALS.general.code,
-  ): Promise<{ settings: OrganizationSettings; journal: Journal }> {
+  ): Promise<{ settings: OrganizationSettings; accounts: InventoryAccounts; journal: SystemJournalCode }> {
     const settings = await this.orgSettings.requireForOrg(organizationId, manager);
-    const journal = await this.journalLookup.requireByCode(organizationId, journalCode, manager);
-    return { settings, journal };
+    if (!(await this.ledgerPosting.hasJournal(manager, organizationId, journalCode))) {
+      throw new BadRequestError('journal_entries.journal_code_not_found', { code: journalCode });
+    }
+    const accounts = await this.accountDetermination.accountsFor(manager, organizationId, INVENTORY_ROLES);
+    return { settings, accounts, journal: journalCode };
   }
 
   /** The entry's narrative, in the language the tenant's books are kept in. */
@@ -440,6 +461,6 @@ export class InventoryPostingService {
     organizationId: string,
     keys: Record<K, { key: string; params?: Record<string, NarrativeInput> }>,
   ): Promise<Record<K, LedgerText>> {
-    return this.narrative.describeAll(manager, organizationId, keys);
+    return this.ledgerPosting.describeAll(manager, organizationId, keys);
   }
 }

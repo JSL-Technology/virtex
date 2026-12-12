@@ -5,7 +5,7 @@ import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entit
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorPaymentQueryDto } from './dto/vendor-payment-query.dto';
 import { VoidVendorPaymentDto } from './dto/void-vendor-payment.dto';
-import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
+import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
@@ -47,7 +47,7 @@ export class VendorPaymentsService {
     @InjectRepository(PaymentBatch)
     private readonly batches: Repository<PaymentBatch>,
     private readonly dataSource: DataSource,
-    private readonly posting: AccountingPostingPort,
+    private readonly ledgerPosting: LedgerPostingRegistry,
   ) {}
 
   async findAll(
@@ -172,15 +172,15 @@ export class VendorPaymentsService {
       }
 
       if (batch.journalEntryId) {
-        const reversal = await this.posting.createSystemReversal(
-          batch.journalEntryId,
+        const reversal = await this.ledgerPosting.reverse(
+          manager,
           organizationId,
+          batch.journalEntryId,
           {
-            reversalDate: (dto.reversalDate ?? (await organizationToday(manager, organizationId))).slice(0, 10),
+            date: (dto.reversalDate ?? (await organizationToday(manager, organizationId))).slice(0, 10),
             reason: `Anulación de pago ${batch.number}: ${reason}`,
           },
-          manager,
-          { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-payment-void' },
+          { actorUserId, module: 'accounts-payable', systemReason: 'vendor-payment-void' },
         );
         batch.reversalJournalEntryId = reversal.id;
       }

@@ -1,13 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { Invoice, InvoiceType } from '../entities/invoice.entity';
-import { Account } from '../../chart-of-accounts/entities/account.entity';
-import { AccountRole } from '../../chart-of-accounts/enums/account-enums';
-import { ModuleSlug, AccountingPostingPort } from '../../journal-entries/accounting-posting.port';
+import { AccountRole } from '../../contracts/accounting/account-role.contract';
+import { AccountDeterminationRegistry } from '../../contracts/accounting/account-determination.contract';
 import {
-  CreateJournalEntryDto,
-  CreateJournalEntryLineDto,
-} from '../../journal-entries/dto/create-journal-entry.dto';
+  DefaultLedger,
+  LedgerPostingLine,
+  LedgerPostingRegistry,
+  LedgerPostingRequest,
+} from '../../contracts/ledger-posting/ledger-posting.contract';
 import {
   allocate,
   roundToCurrency,
@@ -15,12 +16,8 @@ import {
   toMinorUnits,
 } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
-import { LedgerNarrativeService } from '../../journal-entries/ledger-narrative.service';
 import { OrgSettingsService } from '../../organizations/services/org-settings.service';
-import { LedgerLookupService } from '../../accounting/services/ledger-lookup.service';
-import { JournalLookupService } from '../../journal-entries/services/journal-lookup.service';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
-import type { Ledger } from '../../accounting/entities/ledger.entity';
 import type { SystemJournalCode } from '../../contracts/ledger-posting/system-journals';
 import { described, LedgerText } from '../../contracts/ledger-posting/ledger-text';
 import { composeKey } from '@virtex/shared/types';
@@ -70,12 +67,9 @@ export class InvoicePostingService {
   private readonly logger = new Logger(InvoicePostingService.name);
 
   constructor(
-    private readonly posting: AccountingPostingPort,
-    private readonly narrative: LedgerNarrativeService,
+    private readonly ledgerPosting: LedgerPostingRegistry,
+    private readonly accountDetermination: AccountDeterminationRegistry,
     private readonly orgSettings: OrgSettingsService,
-    private readonly ledgerLookup: LedgerLookupService,
-    private readonly journalLookup: JournalLookupService,
-    private readonly dataSource: DataSource,
   ) {}
 
   /**
@@ -84,13 +78,14 @@ export class InvoicePostingService {
    */
   async post(invoice: Invoice, manager: EntityManager): Promise<Invoice> {
     const settings = await this.requireSettings(invoice.organizationId, manager);
+    const accounts = await this.requireAccounts(invoice.organizationId, manager);
     const ledger = await this.requireDefaultLedger(invoice.organizationId, manager);
     const isCredit = invoice.type === InvoiceType.CREDIT_NOTE;
 
-    const revenueEntry = await this.postRevenue(invoice, settings, ledger, manager, isCredit);
+    const revenueEntry = await this.postRevenue(invoice, accounts, ledger, manager, isCredit);
     if (revenueEntry) invoice.journalEntryId = revenueEntry;
 
-    const costEntry = await this.postCost(invoice, settings, ledger, manager, isCredit);
+    const costEntry = await this.postCost(invoice, settings, accounts, ledger, manager, isCredit);
     if (costEntry) invoice.costJournalEntryId = costEntry;
 
     return invoice;
@@ -104,11 +99,12 @@ export class InvoicePostingService {
    */
   async postCancellation(invoice: Invoice, date: string, manager: EntityManager): Promise<{ revenueEntryId: string | null; costEntryId: string | null }> {
     const settings = await this.requireSettings(invoice.organizationId, manager);
+    const accounts = await this.requireAccounts(invoice.organizationId, manager);
     const ledger = await this.requireDefaultLedger(invoice.organizationId, manager);
     const cancellation = { date };
     return {
-      revenueEntryId: await this.postRevenue(invoice, settings, ledger, manager, true, cancellation),
-      costEntryId: await this.postCost(invoice, settings, ledger, manager, true, cancellation),
+      revenueEntryId: await this.postRevenue(invoice, accounts, ledger, manager, true, cancellation),
+      costEntryId: await this.postCost(invoice, settings, accounts, ledger, manager, true, cancellation),
     };
   }
 
@@ -116,8 +112,8 @@ export class InvoicePostingService {
 
   private async postRevenue(
     invoice: Invoice,
-    settings: OrganizationSettings,
-    ledger: Ledger,
+    accounts: SalesAccounts,
+    ledger: DefaultLedger,
     manager: EntityManager,
     isCredit: boolean,
     cancellation?: { date: string },
@@ -126,7 +122,7 @@ export class InvoicePostingService {
     const debits: PostingLine[] = [];
     const credits: PostingLine[] = [];
 
-    push(debits, settings.defaultAccountsReceivableId, invoice.netReceivable, 'Cuenta por cobrar');
+    push(debits, accounts[AccountRole.ACCOUNTS_RECEIVABLE], invoice.netReceivable, 'Cuenta por cobrar');
 
     // Withholding is an ASSET, not a receivable from the customer.
     //
@@ -139,18 +135,18 @@ export class InvoicePostingService {
     // `invoicingGaps` asks for it up front so the refusal never arrives mid-sale.
     const withholding = invoice.taxWithheld + invoice.incomeTaxWithheld;
     if (roundToCurrency(withholding, currency) > 0) {
-      if (!settings.defaultTaxWithheldReceivableId) {
+      if (!accounts[AccountRole.WITHHOLDING_RECEIVABLE]) {
         throw new BadRequestError('invoices.no_account_configured_withholding_suffered_document');
       }
       push(
         debits,
-        settings.defaultTaxWithheldReceivableId,
+        accounts[AccountRole.WITHHOLDING_RECEIVABLE],
         invoice.taxWithheld,
         'Impuesto retenido por el cliente',
       );
       push(
         debits,
-        settings.defaultTaxWithheldReceivableId,
+        accounts[AccountRole.WITHHOLDING_RECEIVABLE],
         invoice.incomeTaxWithheld,
         'Retención de renta',
       );
@@ -162,7 +158,7 @@ export class InvoicePostingService {
     // disagree about what was billed.
     push(
       debits,
-      settings.defaultSalesDiscountsId ?? settings.defaultSalesRevenueId,
+      accounts[AccountRole.SALES_DISCOUNTS] ?? accounts[AccountRole.SALES_REVENUE],
       invoice.discountTotal,
       'Descuento comercial',
     );
@@ -178,28 +174,23 @@ export class InvoicePostingService {
     );
     push(
       credits,
-      settings.defaultSalesRevenueId,
+      accounts[AccountRole.SALES_REVENUE],
       roundToCurrency(invoice.goodsTotal + goodsDiscount, currency),
       'Ingresos por ventas',
     );
     push(
       credits,
-      settings.defaultServiceRevenueId ?? settings.defaultSalesRevenueId,
+      accounts[AccountRole.SERVICE_REVENUE] ?? accounts[AccountRole.SALES_REVENUE],
       roundToCurrency(invoice.servicesTotal + servicesDiscount, currency),
       'Ingresos por servicios',
     );
-    push(credits, settings.defaultSalesTaxId, invoice.tax, 'Impuesto sobre las ventas');
+    push(credits, accounts[AccountRole.TAX_PAYABLE], invoice.tax, 'Impuesto sobre las ventas');
 
     // Excise (ISC / IEPS / ICE). It is inside `total`, so leaving it uncredited put the entry out
     // of balance by exactly the excise — which is why an invoice subject to one could not be
     // issued at all, and reported the failure as an arithmetic disagreement.
     if (roundToCurrency(invoice.excise, currency) > 0) {
-      const exciseAccountId = await this.resolveAccount(
-        manager,
-        invoice.organizationId,
-        AccountRole.EXCISE_TAX_PAYABLE,
-        settings.defaultExciseTaxPayableId,
-      );
+      const exciseAccountId = accounts[AccountRole.EXCISE_TAX_PAYABLE];
       if (!exciseAccountId) {
         throw new BadRequestError('invoices.no_account_configured_excise_tax_payable');
       }
@@ -208,12 +199,12 @@ export class InvoicePostingService {
 
     if (roundToCurrency(invoice.serviceCharge, currency) > 0) {
       // Never revenue: it is collected for the staff and owed to them.
-      if (!settings.defaultServiceChargePayableId) {
+      if (!accounts[AccountRole.SERVICE_CHARGE_PAYABLE]) {
         throw new BadRequestError('invoices.no_account_configured_legal_service_charge');
       }
       push(
         credits,
-        settings.defaultServiceChargePayableId,
+        accounts[AccountRole.SERVICE_CHARGE_PAYABLE],
         invoice.serviceCharge,
         'Propina legal por pagar',
       );
@@ -239,22 +230,22 @@ export class InvoicePostingService {
     }
 
     const journal = await this.requireJournal(invoice.organizationId, 'VENTAS', manager);
-    const dto: CreateJournalEntryDto = {
-      date: new Date(`${cancellation?.date ?? invoice.issueDate}T00:00:00.000Z`).toISOString(),
+    const request: LedgerPostingRequest = {
+      journalCode: journal,
+      date: cancellation?.date ?? invoice.issueDate,
       ...described(cancellation ? await this.describeCancellation(manager, invoice) : await this.describe(manager, invoice)),
-      journalId: journal.id,
       currencyCode: currency,
       exchangeRate: invoice.exchangeRate,
       lines: this.toLines(debits, credits, isCredit),
     };
 
-    const entry = await this.posting.createWithManager(
+    const entry = await this.ledgerPosting.post(
       manager,
-      dto,
       invoice.organizationId,
+      request,
       {
         actorUserId: null,
-        module: ModuleSlug.AR,
+        module: 'accounts-receivable',
         systemReason: cancellation ? 'invoice-cancelled' : 'invoice-issued',
         idempotencyKey: cancellation ? `invoice:${invoice.id}:cancellation-revenue` : `invoice:${invoice.id}:revenue`,
       },
@@ -270,14 +261,15 @@ export class InvoicePostingService {
   private async postCost(
     invoice: Invoice,
     settings: OrganizationSettings,
-    ledger: Ledger,
+    accounts: SalesAccounts,
+    ledger: DefaultLedger,
     manager: EntityManager,
     isCredit: boolean,
     cancellation?: { date: string },
   ): Promise<string | null> {
     const cost = roundToCurrency(invoice.costOfSale, settings.baseCurrency);
     if (cost <= 0) return null;
-    if (!settings.defaultCostOfGoodsSoldId || !settings.defaultInventoryId) {
+    if (!accounts[AccountRole.COST_OF_GOODS_SOLD] || !accounts[AccountRole.INVENTORY]) {
       // The goods have already left the stock ledger in this transaction. Posting the sale without
       // its cost would leave the inventory account overstated by exactly that amount, silently —
       // it used to be a log warning (audit 2026-10-31, INV-03). Refusing rolls the stock movement
@@ -288,38 +280,38 @@ export class InvoicePostingService {
     }
 
     const journal = await this.requireJournal(invoice.organizationId, 'GENERAL', manager);
-    const words = await this.narrative.describeAll(manager, invoice.organizationId, {
+    const words = await this.ledgerPosting.describeAll(manager, invoice.organizationId, {
       cost: { key: 'ledger.sales.cost_of_sales' },
       stock: { key: 'ledger.sales.stock_released' },
     });
     const debits: PostingLine[] = [
-      { accountId: settings.defaultCostOfGoodsSoldId, amount: cost, ...described(words.cost) },
+      { accountId: accounts[AccountRole.COST_OF_GOODS_SOLD], amount: cost, ...described(words.cost) },
     ];
     const credits: PostingLine[] = [
-      { accountId: settings.defaultInventoryId, amount: cost, ...described(words.stock) },
+      { accountId: accounts[AccountRole.INVENTORY], amount: cost, ...described(words.stock) },
     ];
 
-    const dto: CreateJournalEntryDto = {
-      date: new Date(`${cancellation?.date ?? invoice.issueDate}T00:00:00.000Z`).toISOString(),
-      ...described(await this.narrative.describe(
+    const request: LedgerPostingRequest = {
+      journalCode: journal,
+      date: cancellation?.date ?? invoice.issueDate,
+      ...described(await this.ledgerPosting.describe(
         manager,
         invoice.organizationId,
         'ledger.sales.cost_of',
         { document: cancellation ? await this.describeCancellation(manager, invoice) : await this.describe(manager, invoice) },
       )),
-      journalId: journal.id,
       currencyCode: settings.baseCurrency,
       exchangeRate: 1,
       lines: this.toLines(debits, credits, isCredit),
     };
 
-    const entry = await this.posting.createWithManager(
+    const entry = await this.ledgerPosting.post(
       manager,
-      dto,
       invoice.organizationId,
+      request,
       {
         actorUserId: null,
-        module: ModuleSlug.AR,
+        module: 'accounts-receivable',
         systemReason: cancellation ? 'invoice-cancelled' : 'invoice-cost-of-sale',
         idempotencyKey: cancellation ? `invoice:${invoice.id}:cancellation-cost` : `invoice:${invoice.id}:cost`,
       },
@@ -349,8 +341,8 @@ export class InvoicePostingService {
     debits: PostingLine[],
     credits: PostingLine[],
     reverse: boolean,
-  ): CreateJournalEntryLineDto[] {
-    const build = (line: PostingLine, isDebit: boolean): CreateJournalEntryLineDto => ({
+  ): LedgerPostingLine[] {
+    const build = (line: PostingLine, isDebit: boolean): LedgerPostingLine => ({
       accountId: line.accountId,
       debit: isDebit ? line.amount : 0,
       credit: isDebit ? 0 : line.amount,
@@ -361,19 +353,6 @@ export class InvoicePostingService {
       ...debits.map((line) => build(line, !reverse)),
       ...credits.map((line) => build(line, reverse)),
     ];
-  }
-
-  /** An account by its operational role, falling back to the legacy settings column. */
-  private async resolveAccount(
-    manager: EntityManager,
-    organizationId: string,
-    role: AccountRole,
-    fallbackId: string | null | undefined,
-  ): Promise<string | null> {
-    const account = await (manager ?? this.dataSource.manager).findOne(Account, {
-      where: { organizationId, systemRole: role },
-    });
-    return account?.id ?? fallbackId ?? null;
   }
 
   /**
@@ -393,7 +372,7 @@ export class InvoicePostingService {
           : 'INVOICE';
     // A key composed from data, so composed as one: `ledger.sales.credit_note`, as the catalogue
     // spells it.
-    return this.narrative.describe(manager, invoice.organizationId, composeKey('ledger.sales', kind), {
+    return this.ledgerPosting.describe(manager, invoice.organizationId, composeKey('ledger.sales', kind), {
       number: invoice.invoiceNumber,
       // The fiscal number in parentheses when there is one, and nothing at all when there is not —
       // an empty pair of brackets reads as a field that failed to fill.
@@ -403,7 +382,7 @@ export class InvoicePostingService {
   }
 
   private describeCancellation(manager: EntityManager, invoice: Invoice): Promise<LedgerText> {
-    return this.narrative.describe(manager, invoice.organizationId, 'ledger.sales.cancellation', {
+    return this.ledgerPosting.describe(manager, invoice.organizationId, 'ledger.sales.cancellation', {
       number: invoice.invoiceNumber,
       fiscal: invoice.fiscalNumber ? ` (${invoice.fiscalNumber})` : '',
       customer: invoice.customerName,
@@ -416,33 +395,60 @@ export class InvoicePostingService {
   ): Promise<OrganizationSettings> {
     const settings = await this.orgSettings.getForOrg(organizationId, manager);
 
-    if (
-      !settings ||
-      !settings.defaultAccountsReceivableId ||
-      !settings.defaultSalesRevenueId ||
-      !settings.defaultSalesTaxId
-    ) {
+    if (!settings) {
       throw new BadRequestError('invoices.organization_accounting_setup_incomplete_accounts_receivable');
     }
     return settings;
   }
 
-  private async requireDefaultLedger(organizationId: string, manager: EntityManager) {
-    const ledger = await this.ledgerLookup.findDefault(organizationId, manager);
+  /**
+   * Every account a sales entry can touch, from the one rule all subledgers share
+   * (`AccountDeterminationRegistry`): the settings column a person chose, else the chart's role.
+   * The receivable, revenue and output tax are demanded here; the rest only where a line needs them.
+   */
+  private async requireAccounts(organizationId: string, manager: EntityManager): Promise<SalesAccounts> {
+    const accounts = await this.accountDetermination.accountsFor(manager, organizationId, SALES_ROLES);
+    if (
+      !accounts[AccountRole.ACCOUNTS_RECEIVABLE] ||
+      !accounts[AccountRole.SALES_REVENUE] ||
+      !accounts[AccountRole.TAX_PAYABLE]
+    ) {
+      throw new BadRequestError('invoices.organization_accounting_setup_incomplete_accounts_receivable');
+    }
+    return accounts;
+  }
+
+  private async requireDefaultLedger(organizationId: string, manager: EntityManager): Promise<DefaultLedger> {
+    const ledger = await this.ledgerPosting.defaultLedger(manager, organizationId);
     if (!ledger) {
       throw new BadRequestError('invoices.organization_has_no_default_ledger_create');
     }
     return ledger;
   }
 
-  private async requireJournal(organizationId: string, code: SystemJournalCode, manager: EntityManager) {
-    const journal = await this.journalLookup.findByCode(organizationId, code, manager);
-    if (!journal) {
+  private async requireJournal(organizationId: string, code: SystemJournalCode, manager: EntityManager): Promise<SystemJournalCode> {
+    if (!(await this.ledgerPosting.hasJournal(manager, organizationId, code))) {
       throw new BadRequestError('invoices.no_journal_code_organization_create_under', { code });
     }
-    return journal;
+    return code;
   }
 }
+
+/** The roles a sales document can post to, resolved together. */
+const SALES_ROLES = [
+  AccountRole.ACCOUNTS_RECEIVABLE,
+  AccountRole.WITHHOLDING_RECEIVABLE,
+  AccountRole.SALES_DISCOUNTS,
+  AccountRole.SALES_REVENUE,
+  AccountRole.SERVICE_REVENUE,
+  AccountRole.TAX_PAYABLE,
+  AccountRole.EXCISE_TAX_PAYABLE,
+  AccountRole.SERVICE_CHARGE_PAYABLE,
+  AccountRole.COST_OF_GOODS_SOLD,
+  AccountRole.INVENTORY,
+] as const;
+
+type SalesAccounts = Record<(typeof SALES_ROLES)[number], string | null>;
 
 interface PostingLine {
   accountId: string;

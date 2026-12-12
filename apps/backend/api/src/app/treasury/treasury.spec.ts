@@ -1,3 +1,4 @@
+import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { BanksService } from './banks.service';
 import { Bank } from './entities/bank.entity';
@@ -108,7 +109,8 @@ describeWithDb('treasury', () => {
     banks = new BanksService(dataSource.getRepository(Bank), dataSource.getRepository(BankAccount));
     treasury = new TreasuryService(
       dataSource.getRepository(BankAccount),
-      entries,
+      ledgerPostingFor(dataSource, entries),
+      accountDeterminationFor(),
       balances,
       testExchangeRateResolver(dataSource),
       // El calendario fiscal dejó de recibir el repositorio de empresas al moverse a `accounting/`:

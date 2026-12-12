@@ -27,7 +27,6 @@ import { ProcurementController } from './procurement.controller';
 import { PurchaseOrdersController } from './purchase-orders.controller';
 import { AuthModule } from '../auth/auth.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
-import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { LifecycleRegistry } from '../shared/lifecycle/lifecycle.registry';
 import { PURCHASE_ORDER_LIFECYCLE, REQUISITION_LIFECYCLE } from './procurement-lifecycles';
 
@@ -66,8 +65,8 @@ import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module'
     // A receipt brings goods into stock (and onto the books) through the inventory module.
     InventoryModule,
     AuthModule,
-    // Document numbering, and the landed-cost entry (CMP-21) through the posting port.
-    JournalEntriesModule,
+    // No JournalEntriesModule: document numbers come from contracts/document-numbering and the
+    // landed-cost entry (CMP-21) posts through contracts/ledger-posting, both global (ARQ-02).
     // A foreign-currency order is costed at the spot rate of the day its goods arrive (QA A-12).
     CurrenciesModule,
   ],

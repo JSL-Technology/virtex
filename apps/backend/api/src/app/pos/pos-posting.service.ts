@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { PosSale } from './entities/pos-sale.entity';
 import { LedgerPostingLine, LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
-import { organizationPostingAccounts } from '../organizations/contracts/posting-accounts.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { BadRequestError } from '../i18n/localized.exception';
 import { roundAmount, sumAmounts } from '../common/money';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
@@ -50,7 +52,11 @@ export interface PosSalePosting {
  */
 @Injectable()
 export class PosPostingService {
-  constructor(private readonly ledger: LedgerPostingRegistry) {}
+  constructor(
+    private readonly ledger: LedgerPostingRegistry,
+    /** Which account each concept posts to: the one rule every subledger shares (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
+  ) {}
 
   /** Post a sale's entries and stamp their ids on it. The caller saves the sale. */
   async post(
@@ -60,12 +66,24 @@ export class PosPostingService {
     date: string,
     actorUserId: string,
   ): Promise<void> {
-    const settings = await organizationPostingAccounts(manager, sale.organizationId);
-    const cashAccountId = settings?.cashId ?? null;
-    const bankAccountId = settings?.bankId ?? cashAccountId;
+    const accounts = await this.accountDetermination.accountsFor(manager, sale.organizationId, [
+      AccountRole.CASH,
+      AccountRole.BANK,
+      AccountRole.SALES_REVENUE,
+      AccountRole.SERVICE_REVENUE,
+      AccountRole.TAX_PAYABLE,
+      AccountRole.COST_OF_GOODS_SOLD,
+      AccountRole.INVENTORY,
+    ]);
+    const cashAccountId = accounts[AccountRole.CASH];
+    const bankAccountId = accounts[AccountRole.BANK] ?? cashAccountId;
+    const revenueAccountId = accounts[AccountRole.SALES_REVENUE];
+    const taxAccountId = accounts[AccountRole.TAX_PAYABLE];
+    const costAccountId = accounts[AccountRole.COST_OF_GOODS_SOLD];
+    const inventoryAccountId = accounts[AccountRole.INVENTORY];
     if (
-      !settings?.salesRevenueId ||
-      !settings.salesTaxId ||
+      !revenueAccountId ||
+      !taxAccountId ||
       (amounts.cash > 0 && !cashAccountId) ||
       (amounts.nonCash > 0 && !bankAccountId)
     ) {
@@ -73,6 +91,7 @@ export class PosPostingService {
       // this service exists to close. The message names what to configure.
       throw new BadRequestError('pos.accounting_setup_incomplete');
     }
+    const baseCurrency = await organizationBaseCurrency(manager, sale.organizationId);
 
     const ticket = sale.id.substring(0, 8).toUpperCase();
     const words = await this.ledger.describeAll(manager, sale.organizationId, {
@@ -94,9 +113,9 @@ export class PosPostingService {
     };
     add(cashAccountId, amounts.cash, 0, words.cash);
     add(bankAccountId, amounts.nonCash, 0, words.nonCash);
-    add(settings.salesRevenueId, 0, amounts.goodsRevenue, words.header);
-    add(settings.serviceRevenueId ?? settings.salesRevenueId, 0, amounts.servicesRevenue, words.header);
-    add(settings.salesTaxId, 0, amounts.tax, words.header);
+    add(revenueAccountId, 0, amounts.goodsRevenue, words.header);
+    add(accounts[AccountRole.SERVICE_REVENUE] ?? revenueAccountId, 0, amounts.servicesRevenue, words.header);
+    add(taxAccountId, 0, amounts.tax, words.header);
 
     const debit = sumAmounts(lines.map((l) => l.debit));
     const credit = sumAmounts(lines.map((l) => l.credit));
@@ -112,7 +131,7 @@ export class PosPostingService {
           journalCode: 'VENTAS',
           date,
           ...described(words.header),
-          currencyCode: settings.baseCurrency ?? undefined,
+          currencyCode: baseCurrency,
           exchangeRate: 1,
           lines,
         },
@@ -122,7 +141,7 @@ export class PosPostingService {
     }
 
     const cost = roundAmount(amounts.costOfSale);
-    if (cost > 0 && settings.costOfGoodsSoldId && settings.inventoryId) {
+    if (cost > 0 && costAccountId && inventoryAccountId) {
       const entry = await this.ledger.post(
         manager,
         sale.organizationId,
@@ -130,11 +149,11 @@ export class PosPostingService {
           journalCode: 'GENERAL',
           date,
           ...described(words.costHeader),
-          currencyCode: settings.baseCurrency ?? undefined,
+          currencyCode: baseCurrency,
           exchangeRate: 1,
           lines: [
-            { accountId: settings.costOfGoodsSoldId, debit: cost, credit: 0, ...described(words.cost) },
-            { accountId: settings.inventoryId, debit: 0, credit: cost, ...described(words.stock) },
+            { accountId: costAccountId, debit: cost, credit: 0, ...described(words.cost) },
+            { accountId: inventoryAccountId, debit: 0, credit: cost, ...described(words.stock) },
           ],
         },
         { actorUserId, module: 'inventory', systemReason: 'pos-sale-cost', idempotencyKey: `pos-sale:${sale.id}:cost` },

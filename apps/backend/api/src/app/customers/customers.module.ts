@@ -14,7 +14,6 @@ import { CustomerPaymentLine } from './entities/customer-payment-line.entity';
 import { CustomerPaymentsController } from './customer-payments.controller';
 import { CustomerPaymentsService } from './customer-payments.service';
 import { CurrenciesModule } from '../currencies/currencies.module';
-import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { CustomerContact } from './entities/customer-contact.entity';
 import { CustomerAddress } from './entities/customer-address.entity';
 import { CustomerGroup } from './entities/customer-group.entity';
@@ -45,7 +44,8 @@ import { CustomersSearchSource } from './customers-search.source';
       CustomerGroup,
     ]),
     AuthModule,
-    JournalEntriesModule,
+    // Receipts post through contracts/ledger-posting (ARQ-02); the chart module stays for the
+    // ageing's control-account balance.
     ChartOfAccountsModule,
     // AccountingPeriod/AccountPeriodLock owned by accounting; get the guard from its leaf module.
     PeriodLockModule,

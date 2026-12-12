@@ -5,9 +5,11 @@ import { Repository, DataSource, EntityManager } from 'typeorm';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
 import { CreateVendorDebitNoteDto } from './dto/create-vendor-debit-note.dto';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
-import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
+import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
+import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { UpdateVendorDebitNoteDto } from './dto/update-vendor-debit-note.dto';
-import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import {
   BadRequestError,
   ConflictError,
@@ -15,15 +17,11 @@ import {
   NotFoundError,
 } from '../i18n/localized.exception';
 import { VoidVendorDebitNoteDto } from './dto/void-vendor-debit-note.dto';
-import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
-import { LedgerLookupService } from '../accounting/services/ledger-lookup.service';
-import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { roundAmount, toCents } from '../common/money';
 import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
-import { assertPostableAccount, isInventoryAccount, resolvePurchaseTaxAccount } from './payables-accounts';
+import { assertPostableAccount, isInventoryAccount } from './payables-accounts';
 import { checkReceivedDocument, fiscalAuthorityOf } from '../markets';
 import { VendorDebitNoteQueryDto } from './dto/vendor-debit-note-query.dto';
 import { billPayable } from './vendor-bill-balance';
@@ -66,12 +64,10 @@ export class VendorDebitNotesService {
     @InjectRepository(VendorDebitNote)
     private vendorDebitNoteRepository: Repository<VendorDebitNote>,
     private dataSource: DataSource,
-    private journalEntriesService: AccountingPostingPort,
-    /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */
-    private readonly narrative: LedgerNarrativeService,
-    private readonly ledgerLookup: LedgerLookupService,
-    private readonly journalLookup: JournalLookupService,
-    private readonly orgSettings: OrgSettingsService,
+    /** The ledger through its contract: posting, words in the books' language, the default ledger (ARQ-02). */
+    private readonly ledgerPosting: LedgerPostingRegistry,
+    /** Which account each concept posts to: the one rule every subledger shares (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
     /** Every document number comes from its series (ARQ-04). */
     private readonly numberSeries: DocumentNumbering,
   ) {}
@@ -130,32 +126,33 @@ export class VendorDebitNotesService {
           throw new BadRequestError('accounts_payable.debit_note_tax_exceeds_bill_tax', { available });
         }
       }
-      await assertPostableAccount(manager, organizationId, dto.expenseAccountId);
+      await assertPostableAccount(this.accountDetermination, manager, organizationId, dto.expenseAccountId);
 
-      const settings = await this.orgSettings.getForOrg(organizationId, manager);
-      if (!settings || !settings.defaultAccountsPayableId) {
+      const accounts = await this.accountDetermination.accountsFor(manager, organizationId, [
+        AccountRole.ACCOUNTS_PAYABLE,
+        AccountRole.TAX_RECEIVABLE,
+      ]);
+      const payableAccountId = accounts[AccountRole.ACCOUNTS_PAYABLE];
+      if (!payableAccountId) {
         throw new BadRequestError('accounts_payable.default_payable_account_not_configured');
       }
       // The inventory control account is not a counterpart a note can credit: the note moves no
       // stock, so the books' inventory fell below the warehouse's by the note's amount (QA R3-A10).
       // Goods going back are an inventory adjustment (stock out); the note then credits the
       // adjustment account, and together they post exactly «payable against inventory».
-      if (
-        dto.expenseAccountId === settings.defaultInventoryId ||
-        (await isInventoryAccount(manager, organizationId, dto.expenseAccountId))
-      ) {
+      if (await isInventoryAccount(this.accountDetermination, manager, organizationId, dto.expenseAccountId)) {
         throw new BadRequestError('accounts_payable.debit_note_counterpart_cannot_be_inventory');
       }
-      const taxAccountId =
-        toCents(taxAmount) > 0
-          ? await resolvePurchaseTaxAccount(manager, organizationId, settings.defaultPurchaseTaxId)
-          : null;
+      const taxAccountId = toCents(taxAmount) > 0 ? accounts[AccountRole.TAX_RECEIVABLE] : null;
       if (toCents(taxAmount) > 0 && !taxAccountId) {
         throw new BadRequestError('accounts_payable.no_purchase_tax_account_configured_bill');
       }
 
-      const defaultLedger = await this.ledgerLookup.requireDefault(organizationId, manager);
-      const journal = await this.journalLookup.requireByCode(organizationId, 'COMPRAS', manager);
+      const defaultLedger = await this.ledgerPosting.defaultLedger(manager, organizationId);
+      if (!defaultLedger) throw new BadRequestError('accounting.default_ledger_not_found');
+      if (!(await this.ledgerPosting.hasJournal(manager, organizationId, SYSTEM_JOURNALS.purchases.code))) {
+        throw new BadRequestError('journal_entries.journal_code_not_found', { code: SYSTEM_JOURNALS.purchases.code });
+      }
 
       const date = dto.date ? dto.date.slice(0, 10) : await organizationToday(manager, organizationId);
       const number = await this.numberSeries.allocate(manager, organizationId, 'VENDOR_DEBIT_NOTE', { year: Number(date.slice(0, 4)) });
@@ -183,7 +180,7 @@ export class VendorDebitNotesService {
       if (toCents(vendorBill.balance) <= 0) vendorBill.status = VendorBillStatus.PAID;
       await manager.save(vendorBill);
 
-      const words = await this.narrative.describeAll(manager, organizationId, {
+      const words = await this.ledgerPosting.describeAll(manager, organizationId, {
         header: { key: 'ledger.debit_note.vendor_entry', params: { reason: `${number} · ${reason}` } },
         payable: {
           key: 'ledger.debit_note.vendor_payable',
@@ -202,22 +199,22 @@ export class VendorDebitNotesService {
         ...described(description),
         valuations: [{ ledgerId: defaultLedger.id, debit, credit }],
       });
-      const lines = [line(settings.defaultAccountsPayableId, amount, 0, words.payable)];
+      const lines = [line(payableAccountId, amount, 0, words.payable)];
       if (taxAccountId && toCents(taxAmount) > 0) lines.push(line(taxAccountId, 0, taxAmount, words.tax));
       lines.push(line(dto.expenseAccountId, 0, roundAmount(amount - taxAmount), words.counterpart));
 
-      const entry = await this.journalEntriesService.createWithManager(
+      const entry = await this.ledgerPosting.post(
         manager,
+        organizationId,
         {
+          journalCode: SYSTEM_JOURNALS.purchases.code,
           date,
           ...described(words.header),
-          journalId: journal.id,
           lines,
           currencyCode: vendorBill.currencyCode,
           exchangeRate: vendorBill.exchangeRate,
-        } as CreateJournalEntryDto,
-        organizationId,
-        { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-debit-note' },
+        },
+        { actorUserId, module: 'accounts-payable', systemReason: 'vendor-debit-note' },
       );
       // Recorded so the note can be voided by reversing exactly what it posted.
       savedDebitNote.journalEntryId = entry.id;
@@ -365,15 +362,15 @@ export class VendorDebitNotesService {
         throw new BadRequestError('accounts_payable.debit_note_bill_already_voided');
       }
 
-      const reversal = await this.journalEntriesService.createSystemReversal(
-        note.journalEntryId,
+      const reversal = await this.ledgerPosting.reverse(
+        manager,
         organizationId,
+        note.journalEntryId,
         {
-          reversalDate: (dto.reversalDate ?? new Date().toISOString()).slice(0, 10),
+          date: (dto.reversalDate ?? new Date().toISOString()).slice(0, 10),
           reason: `Anulación de nota de débito: ${reason}`,
         },
-        manager,
-        { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-debit-note-void' },
+        { actorUserId, module: 'accounts-payable', systemReason: 'vendor-debit-note-void' },
       );
 
       bill.balance = roundAmount(Number(bill.balance) + Number(note.amount));

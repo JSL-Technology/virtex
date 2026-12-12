@@ -11,10 +11,11 @@ import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { UpdateVendorBillDto } from './dto/update-vendor-bill.dto';
 import { PayVendorBillsDto } from './dto/pay-vendor-bills.dto';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
-import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
+import { LedgerPostingLine, LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
+import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
 import { WithholdingResolverService } from '../localization/fiscal/withholding-resolver.service';
-import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { VendorPayment } from './entities/vendor-payment.entity';
@@ -24,18 +25,11 @@ import type { VendorBillPostedEvent, VendorBillVoidedEvent } from './events/vend
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import { PurchaseOrderStatus } from '../procurement/entities/purchase-order.entity';
-import {
-  CreateJournalEntryDto,
-  CreateJournalEntryLineDto,
-} from '../journal-entries/dto/create-journal-entry.dto';
 import { WorkflowsService } from '../workflows/workflows.service';
 import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
-import { Journal } from '../journal-entries/entities/journal.entity';
-import { Ledger } from '../accounting/entities/ledger.entity';
-import { resolveAccountByRole } from './payables-accounts';
 import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { BankAccount } from '../treasury/entities/bank-account.entity';
-import { AccountRole } from '../chart-of-accounts/enums/account-enums';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import {
   BadRequestError,
   ConflictError,
@@ -93,6 +87,19 @@ const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
  * Approval now posts synchronously, in the request, with the tax and withholding lines the document
  * describes.
  */
+/** Every account a vendor bill or a payment run can post to, resolved together (ARQ-02). */
+const PAYABLE_ROLES = [
+  AccountRole.ACCOUNTS_PAYABLE,
+  AccountRole.INVENTORY,
+  AccountRole.GOODS_RECEIVED_NOT_INVOICED,
+  AccountRole.COST_OF_GOODS_SOLD,
+  AccountRole.TAX_RECEIVABLE,
+  AccountRole.WITHHOLDING_PAYABLE,
+  AccountRole.SERVICE_CHARGE_PAYABLE,
+  AccountRole.SALES_DISCOUNTS,
+  AccountRole.FOREX_GAIN_LOSS,
+] as const;
+
 @Injectable()
 export class AccountsPayableService {
   private readonly logger = new Logger(AccountsPayableService.name);
@@ -101,7 +108,10 @@ export class AccountsPayableService {
     @InjectRepository(VendorBill)
     private readonly vendorBillRepository: Repository<VendorBill>,
     private readonly orgSettings: OrgSettingsService,
-    private readonly journalEntriesService: AccountingPostingPort,
+    /** The ledger, through its contract: the bill posts in the caller's transaction (ARQ-02). */
+    private readonly ledgerPosting: LedgerPostingRegistry,
+    /** Which account each concept posts to: the one rule every subledger shares (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
     private readonly dataSource: DataSource,
     private readonly eventEmitter: EventEmitter2,
     private readonly afterCommit: AfterCommit,
@@ -118,8 +128,6 @@ export class AccountsPayableService {
      * The same resolver the sales side uses, with payer and payee the other way round.
      */
     private readonly withholding: WithholdingResolverService,
-    /** The ledger's narrative, in the language the books are kept in. */
-    private readonly narrative: LedgerNarrativeService,
     /**
      * Goods in and out in the bill's own transaction (AP-05): the same port a purchase-order
      * receipt uses, so stock, average cost and kardex move with the entry or not at all.
@@ -145,18 +153,10 @@ export class AccountsPayableService {
     asOfDate: string,
   ): Promise<number> {
     const accountId =
-      (await this.resolveAccount(
-        this.dataSource.manager,
-        organizationId,
-        AccountRole.ACCOUNTS_PAYABLE,
-        settings?.defaultAccountsPayableId,
-      )) ?? null;
+      await this.accountDetermination.accountFor(this.dataSource.manager, organizationId, AccountRole.ACCOUNTS_PAYABLE);
     if (!accountId) return 0;
 
-    const ledger = await this.dataSource.manager.findOneBy(Ledger, {
-      organizationId,
-      isDefault: true,
-    });
+    const ledger = await this.ledgerPosting.defaultLedger(this.dataSource.manager, organizationId);
     if (!ledger) return 0;
 
     const signed = await this.balances.balanceOf(accountId, {
@@ -895,27 +895,24 @@ export class AccountsPayableService {
     organizationId: string,
     actorUserId: string | null,
   ): Promise<VendorBill> {
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    if (!settings?.defaultAccountsPayableId) {
+    const accounts = await this.accountDetermination.accountsFor(manager, organizationId, PAYABLE_ROLES);
+    const payableAccountId = accounts[AccountRole.ACCOUNTS_PAYABLE];
+    if (!payableAccountId) {
       throw new BadRequestError('accounts_payable.default_payable_account_not_configured');
     }
 
-    const ledger = await manager.findOneBy(Ledger, { organizationId, isDefault: true });
+    const ledger = await this.ledgerPosting.defaultLedger(manager, organizationId);
     if (!ledger) {
       throw new BadRequestError(
         'accounts_payable.no_default_ledger_has_configured_organization',
       );
     }
 
-    const purchaseJournal = await manager.findOneBy(Journal, {
-      organizationId,
-      code: 'COMPRAS',
-    });
-    if (!purchaseJournal) {
+    if (!(await this.ledgerPosting.hasJournal(manager, organizationId, SYSTEM_JOURNALS.purchases.code))) {
       throw new BadRequestError('accounts_payable.purchases_journal_compras_not_found');
     }
 
-    const lines: CreateJournalEntryLineDto[] = [];
+    const lines: LedgerPostingLine[] = [];
     const debit = (accountId: string, amount: number, description: LedgerText | string) => {
       if (toCents(amount) === 0) return;
       lines.push({
@@ -943,7 +940,7 @@ export class AccountsPayableService {
 
     //  El relato del asiento en el idioma de los libros del inquilino. Eran literales castellanos,
     //  de modo que un inquilino que compra y factura en inglés leía su propio mayor en castellano.
-    const words = await this.narrative.describeAll(manager, organizationId, {
+    const words = await this.ledgerPosting.describeAll(manager, organizationId, {
       deductibleTax: { key: 'ledger.purchase.deductible_tax' },
       taxToCost: { key: 'ledger.purchase.non_deductible_tax' },
       exciseTax: { key: 'ledger.purchase.excise_and_other' },
@@ -963,12 +960,12 @@ export class AccountsPayableService {
 
     for (const line of bill.lines) {
       if (line.productId) {
-        if (!settings.defaultInventoryId) {
+        if (!accounts[AccountRole.INVENTORY]) {
           throw new BadRequestError(
             'accounts_payable.default_inventory_account_not_configured',
           );
         }
-        const goodsLine = await this.narrative.describe(
+        const goodsLine = await this.ledgerPosting.describe(
           manager,
           organizationId,
           'ledger.purchase.goods_line',
@@ -985,13 +982,13 @@ export class AccountsPayableService {
         // cheaper than the order left a residue in GRNI that nothing would ever clear.
         const billedMatched = roundAmount(Number(line.unitPrice) * matched.grniQuantity);
         if (matched.grniAmount > 0) {
-          if (!settings.defaultGoodsReceivedNotInvoicedAccountId) {
+          if (!accounts[AccountRole.GOODS_RECEIVED_NOT_INVOICED]) {
             throw new BadRequestError('accounts_payable.grni_account_not_configured');
           }
-          debit(settings.defaultGoodsReceivedNotInvoicedAccountId, matched.grniAmount, goodsLine);
+          debit(accounts[AccountRole.GOODS_RECEIVED_NOT_INVOICED], matched.grniAmount, goodsLine);
         }
         // What the bill itself brings in, at the bill's price; stock moves for it below.
-        debit(settings.defaultInventoryId, roundAmount(line.total - billedMatched), goodsLine);
+        debit(accounts[AccountRole.INVENTORY], roundAmount(line.total - billedMatched), goodsLine);
 
         // The invoice priced the received goods differently from the order (AP-05). The share of
         // those goods still on the shelf takes the difference into its average cost, and so into
@@ -1010,12 +1007,12 @@ export class AccountsPayableService {
           line.receivedCostAbsorbed = absorbed;
           line.receivedCostUnits = units;
           await manager.update(VendorBillLine, { id: line.id }, { receivedCostAbsorbed: absorbed, receivedCostUnits: units });
-          signed(settings.defaultInventoryId, toInventory, goodsLine);
+          signed(accounts[AccountRole.INVENTORY], toInventory, goodsLine);
           if (toCents(toCostOfSales) !== 0) {
-            if (!settings.defaultCostOfGoodsSoldId) {
+            if (!accounts[AccountRole.COST_OF_GOODS_SOLD]) {
               throw new BadRequestError('accounts_payable.cost_of_sales_account_not_configured');
             }
-            signed(settings.defaultCostOfGoodsSoldId, toCostOfSales, goodsLine);
+            signed(accounts[AccountRole.COST_OF_GOODS_SOLD], toCostOfSales, goodsLine);
           }
         }
       } else {
@@ -1034,18 +1031,13 @@ export class AccountsPayableService {
     // that is the activity that bore them.
     const costBearingAccountId =
       bill.lines.find((line) => line.expenseAccountId)?.expenseAccountId ??
-      settings.defaultInventoryId;
+      accounts[AccountRole.INVENTORY];
     const deductibleTax = roundAmount(
       bill.taxAmount - bill.taxToCost - bill.taxProportional,
     );
 
     if (toCents(deductibleTax) !== 0) {
-      const taxReceivableId = await this.resolveAccount(
-        manager,
-        organizationId,
-        AccountRole.TAX_RECEIVABLE,
-        settings.defaultPurchaseTaxId,
-      );
+      const taxReceivableId = accounts[AccountRole.TAX_RECEIVABLE];
       if (!taxReceivableId) {
         throw new BadRequestError('accounts_payable.no_purchase_tax_account_configured_bill');
       }
@@ -1067,21 +1059,16 @@ export class AccountsPayableService {
 
     const totalWithheld = roundAmount(bill.taxWithheld + bill.incomeTaxWithheld);
     if (toCents(totalWithheld) !== 0) {
-      const withholdingPayableId = await this.resolveAccount(
-        manager,
-        organizationId,
-        AccountRole.WITHHOLDING_PAYABLE,
-        settings.defaultTaxWithheldPayableId,
-      );
+      const withholdingPayableId = accounts[AccountRole.WITHHOLDING_PAYABLE];
       if (!withholdingPayableId) {
         throw new BadRequestError('accounts_payable.no_withholding_payable_account_configured_document');
       }
       credit(withholdingPayableId, totalWithheld, words.withheld);
     }
 
-    if (toCents(bill.serviceCharge) !== 0 && settings.defaultServiceChargePayableId) {
+    if (toCents(bill.serviceCharge) !== 0 && accounts[AccountRole.SERVICE_CHARGE_PAYABLE]) {
       credit(
-        settings.defaultServiceChargePayableId,
+        accounts[AccountRole.SERVICE_CHARGE_PAYABLE],
         bill.serviceCharge,
         words.serviceCharge,
       );
@@ -1089,20 +1076,20 @@ export class AccountsPayableService {
 
     // What the supplier is actually owed: the document total less anything withheld from them.
     const payable = roundAmount(bill.total - totalWithheld);
-    credit(settings.defaultAccountsPayableId, payable, words.payable);
+    credit(payableAccountId, payable, words.payable);
 
-    const entry = await this.journalEntriesService.createWithManager(
+    const entry = await this.ledgerPosting.post(
       manager,
+      organizationId,
       {
+        journalCode: SYSTEM_JOURNALS.purchases.code,
         date: toIsoDate(bill.date),
         ...described(words.entry),
-        journalId: purchaseJournal.id,
         lines,
         currencyCode: bill.currencyCode,
         exchangeRate: bill.currencyCode === undefined ? undefined : bill.exchangeRate,
-      } as CreateJournalEntryDto,
-      organizationId,
-      { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-bill-approved' },
+      },
+      { actorUserId, module: 'accounts-payable', systemReason: 'vendor-bill-approved' },
     );
 
     // Goods received, in THIS transaction (AP-05). The ledger debited the inventory account above;
@@ -1498,16 +1485,6 @@ export class AccountsPayableService {
     }
   }
 
-  /** An account by its operational role, falling back to the legacy settings column. */
-  private resolveAccount(
-    manager: EntityManager,
-    organizationId: string,
-    role: AccountRole,
-    fallbackId: string | null | undefined,
-  ): Promise<string | null> {
-    return resolveAccountByRole(manager, organizationId, role, fallbackId);
-  }
-
   // ───────────────────────────────────────────────────────────────────────────
   // Payment
   // ───────────────────────────────────────────────────────────────────────────
@@ -1527,23 +1504,21 @@ export class AccountsPayableService {
   ): Promise<PaymentBatch> {
     return this.dataSource.transaction(async (manager) => {
       const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-      if (!settings?.defaultAccountsPayableId) {
+      const accounts = await this.accountDetermination.accountsFor(manager, organizationId, PAYABLE_ROLES);
+      const payableAccountId = accounts[AccountRole.ACCOUNTS_PAYABLE];
+      if (!settings || !payableAccountId) {
         throw new BadRequestError('accounts_payable.accounts_payable_account_not_configured');
       }
       const baseCurrency = settings.baseCurrency ?? 'USD';
 
-      const ledger = await manager.findOneBy(Ledger, { organizationId, isDefault: true });
+      const ledger = await this.ledgerPosting.defaultLedger(manager, organizationId);
       if (!ledger) {
         throw new BadRequestError(
           'accounts_payable.no_default_ledger_has_configured_organization',
         );
       }
 
-      const paymentJournal = await manager.findOneBy(Journal, {
-        organizationId,
-        code: 'PAGOS',
-      });
-      if (!paymentJournal) {
+      if (!(await this.ledgerPosting.hasJournal(manager, organizationId, SYSTEM_JOURNALS.payments.code))) {
         throw new BadRequestError('accounts_payable.payments_journal_pagos_not_found');
       }
 
@@ -1602,7 +1577,7 @@ export class AccountsPayableService {
         }),
       );
 
-      const entryLines: CreateJournalEntryLineDto[] = [];
+      const entryLines: LedgerPostingLine[] = [];
       let cashOutBase = 0;
       let payableDebitBase = 0;
       let withheldBase = 0;
@@ -1721,7 +1696,7 @@ export class AccountsPayableService {
         });
       };
 
-      const paid = await this.narrative.describeAll(manager, organizationId, {
+      const paid = await this.ledgerPosting.describeAll(manager, organizationId, {
         payable: { key: 'ledger.vendor_payment.payable_settled' },
         bankOut: { key: 'ledger.vendor_payment.bank_out' },
         withheld: { key: 'ledger.vendor_payment.withheld_from_supplier' },
@@ -1733,16 +1708,11 @@ export class AccountsPayableService {
         },
       });
 
-      push(settings.defaultAccountsPayableId, payableDebitBase, 0, paid.payable);
+      push(payableAccountId, payableDebitBase, 0, paid.payable);
       push(bankAccount.glAccountId, 0, cashOutBase, paid.bankOut);
 
       if (toCents(withheldBase) !== 0) {
-        const withholdingPayableId = await this.resolveAccount(
-          manager,
-          organizationId,
-          AccountRole.WITHHOLDING_PAYABLE,
-          settings.defaultTaxWithheldPayableId,
-        );
+        const withholdingPayableId = accounts[AccountRole.WITHHOLDING_PAYABLE];
         if (!withholdingPayableId) {
           throw new BadRequestError('accounts_payable.no_withholding_payable_account_configured_document');
         }
@@ -1750,12 +1720,7 @@ export class AccountsPayableService {
       }
 
       if (toCents(discountBase) !== 0) {
-        const discountAccountId = await this.resolveAccount(
-          manager,
-          organizationId,
-          AccountRole.SALES_DISCOUNTS,
-          settings.defaultSalesDiscountsId,
-        );
+        const discountAccountId = accounts[AccountRole.SALES_DISCOUNTS];
         if (!discountAccountId) {
           throw new BadRequestError('accounts_payable.no_discount_account_configured_so_early');
         }
@@ -1763,12 +1728,7 @@ export class AccountsPayableService {
       }
 
       if (toCents(exchangeDifferenceBase) !== 0) {
-        const forexAccountId = await this.resolveAccount(
-          manager,
-          organizationId,
-          AccountRole.FOREX_GAIN_LOSS,
-          settings.defaultForexGainLossAccountId,
-        );
+        const forexAccountId = accounts[AccountRole.FOREX_GAIN_LOSS];
         if (!forexAccountId) {
           throw new BadRequestError('accounts_payable.no_exchange_difference_account_configured_payment');
         }
@@ -1780,16 +1740,16 @@ export class AccountsPayableService {
         );
       }
 
-      const entry = await this.journalEntriesService.createWithManager(
+      const entry = await this.ledgerPosting.post(
         manager,
+        organizationId,
         {
+          journalCode: SYSTEM_JOURNALS.payments.code,
           date: toIsoDate(dto.paymentDate),
           ...described(paid.entry),
-          journalId: paymentJournal.id,
           lines: entryLines,
-        } as CreateJournalEntryDto,
-        organizationId,
-        { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-payment' },
+        },
+        { actorUserId, module: 'accounts-payable', systemReason: 'vendor-payment' },
       );
 
       batch.status = PaymentBatchStatus.PAID;
@@ -2119,15 +2079,15 @@ export class AccountsPayableService {
       }
 
       if (bill.journalEntryId) {
-        const reversal = await this.journalEntriesService.createSystemReversal(
-          bill.journalEntryId,
+        const reversal = await this.ledgerPosting.reverse(
+          manager,
           organizationId,
+          bill.journalEntryId,
           {
-            reversalDate: toIsoDate(dto.reversalDate ?? new Date()),
+            date: toIsoDate(dto.reversalDate ?? new Date()),
             reason: `Anulación de factura: ${reason}`,
           },
-          manager,
-          { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-bill-void' },
+          { actorUserId, module: 'accounts-payable', systemReason: 'vendor-bill-void' },
         );
         bill.reversalJournalEntryId = reversal.id;
       }

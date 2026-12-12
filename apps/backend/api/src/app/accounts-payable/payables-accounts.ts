@@ -1,50 +1,30 @@
 import { EntityManager } from 'typeorm';
-import { Account } from '../chart-of-accounts/entities/account.entity';
-import { AccountRole } from '../chart-of-accounts/enums/account-enums';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { BadRequestError } from '../i18n/localized.exception';
 
 /**
- * An account by its operational role, falling back to the legacy settings column.
- *
- * One place for every payables document — bill, payment, debit note — so they all resolve "the
- * input tax account" the same way and a tenant that tags its chart by role gets the same answer
- * from each of them.
+ * Whether the account is the inventory control account: the one the settings point at, or the one
+ * the chart tags as inventory. Both, because a person may have re-pointed the setting and the old
+ * tagged account is still inventory on the balance sheet.
  */
-export async function resolveAccountByRole(
+export async function isInventoryAccount(
+  accounts: AccountDeterminationRegistry,
   manager: EntityManager,
   organizationId: string,
-  role: AccountRole,
-  fallbackId: string | null | undefined,
-): Promise<string | null> {
-  const account = await manager.findOne(Account, { where: { organizationId, systemRole: role } });
-  return account?.id ?? fallbackId ?? null;
-}
-
-/** Deductible tax paid on purchases: what a debit note gives back when it returns taxed goods. */
-export function resolvePurchaseTaxAccount(
-  manager: EntityManager,
-  organizationId: string,
-  fallbackId: string | null | undefined,
-): Promise<string | null> {
-  return resolveAccountByRole(manager, organizationId, AccountRole.TAX_RECEIVABLE, fallbackId);
-}
-
-/**
- * The account a caller named exists in this company, is active and takes postings — a header
- * account cannot carry a line, and an account from another company must not be named at all.
- */
-/** Whether the account is the books' inventory control account (by its system role). */
-export async function isInventoryAccount(manager: EntityManager, organizationId: string, accountId: string): Promise<boolean> {
-  const account = await manager.findOne(Account, { where: { id: accountId, organizationId }, select: ['id', 'systemRole'] });
-  return account?.systemRole === AccountRole.INVENTORY;
+  accountId: string,
+): Promise<boolean> {
+  if ((await accounts.accountFor(manager, organizationId, AccountRole.INVENTORY)) === accountId) return true;
+  return (await accounts.account(manager, organizationId, accountId))?.systemRole === AccountRole.INVENTORY;
 }
 
 export async function assertPostableAccount(
+  accounts: AccountDeterminationRegistry,
   manager: EntityManager,
   organizationId: string,
   accountId: string,
 ): Promise<void> {
-  const account = await manager.findOne(Account, { where: { id: accountId, organizationId } });
+  const account = await accounts.account(manager, organizationId, accountId);
   if (!account) throw new BadRequestError('accounts_payable.account_not_found');
   if (!account.isActive || !account.isPostable) {
     throw new BadRequestError('accounts_payable.account_not_postable', { code: account.code, name: account.name });

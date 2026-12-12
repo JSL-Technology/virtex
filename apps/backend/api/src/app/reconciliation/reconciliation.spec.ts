@@ -1,3 +1,4 @@
+import { ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
@@ -96,7 +97,7 @@ describeWithDb('bank reconciliation', () => {
       dataSource.getRepository(BankTransaction),
       dataSource.getRepository(ReconciliationRule),
       new CsvParserService(),
-      entries,
+      ledgerPostingFor(dataSource, entries),
       balances,
       // La superficie de lectura de asientos (B-03/B-04): la conciliación dejó de consultar las
       // tablas de asientos directamente. El spec se quedó con la firma anterior y dejó de

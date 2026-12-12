@@ -34,13 +34,8 @@ import {
 } from './dto/reconciliation-rule.dto';
 import { BankAccount } from '../treasury/entities/bank-account.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
-import { Ledger } from '../accounting/entities/ledger.entity';
-import { Journal } from '../journal-entries/entities/journal.entity';
-import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
+import { DefaultLedger, LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
-import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
-import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
-import { I18nService } from '../i18n/i18n.service';
 import { AccountBalancesService, toIsoDate } from '../chart-of-accounts/account-balances.service';
 import {
   roundAmount,
@@ -228,15 +223,21 @@ export class ReconciliationService {
     @InjectRepository(ReconciliationRule)
     private readonly rules: Repository<ReconciliationRule>,
     private readonly csvParser: CsvParserService,
-    private readonly posting: AccountingPostingPort,
+    /** The ledger through its contract: posting, words, the default ledger (ARQ-02). */
+    private readonly ledgerPosting: LedgerPostingRegistry,
     private readonly balances: AccountBalancesService,
     private readonly journalQuery: JournalQueryService,
     private readonly dataSource: DataSource,
-    /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */
-    private readonly narrative: LedgerNarrativeService = new LedgerNarrativeService(
-      new I18nService(),
-    ),
   ) {}
+
+  /** The company's default ledger; a company without one cannot reconcile against its books. */
+  private async requireLedger(manager: EntityManager, organizationId: string): Promise<DefaultLedger> {
+    const ledger = await this.ledgerPosting.defaultLedger(manager, organizationId);
+    if (!ledger) {
+      throw new BadRequestError('reconciliation.no_default_ledger_has_configured_organization');
+    }
+    return ledger;
+  }
 
   // ───────────────────────────────────────────────────────────────────────────
   // Import
@@ -423,10 +424,7 @@ export class ReconciliationService {
     );
     if (unmatched.length === 0) return [];
 
-    const ledger = await this.dataSource.manager.findOneByOrFail(Ledger, {
-      organizationId,
-      isDefault: true,
-    });
+    const ledger = await this.requireLedger(this.dataSource.manager, organizationId);
     const candidates = (
       await this.availableLedgerLines(
         this.dataSource.manager,
@@ -848,13 +846,7 @@ export class ReconciliationService {
     const bankAccount = await this.dataSource.manager.findOneByOrFail(BankAccount, {
       id: statement.bankAccountId,
     });
-    const ledger = await this.dataSource.manager.findOneBy(Ledger, {
-      organizationId,
-      isDefault: true,
-    });
-    if (!ledger) {
-      throw new BadRequestError('reconciliation.no_default_ledger_has_configured_organization');
-    }
+    const ledger = await this.requireLedger(this.dataSource.manager, organizationId);
 
     // Everything in this proof is in the ACCOUNT's currency, because that is what the statement is
     // in. The book balance therefore comes from the document-currency column for a foreign account
@@ -1023,15 +1015,15 @@ export class ReconciliationService {
           )
         : [];
       for (const entry of generated) {
-        await this.posting.createSystemReversal(
-          entry.id,
+        await this.ledgerPosting.reverse(
+          manager,
           organizationId,
+          entry.id,
           {
-            reversalDate: toIsoDate(new Date()),
+            date: toIsoDate(new Date()),
             reason: 'Conciliación deshecha: se revierte el asiento que generó',
           },
-          manager,
-          { actorUserId, module: ModuleSlug.GL, systemReason: 'bank-reconciliation-undo' },
+          { actorUserId, module: 'general-ledger', systemReason: 'bank-reconciliation-undo' },
         );
       }
       await manager.update(
@@ -1487,7 +1479,7 @@ export class ReconciliationService {
     // LEDGER's. On a domestic account the two coincide and nothing was visibly wrong; on a foreign
     // one no match could ever balance, so `closeStatement` was unreachable and the account could
     // not be reconciled at all.
-    const ledger = await manager.findOneByOrFail(Ledger, { organizationId, isDefault: true });
+    const ledger = await this.requireLedger(manager, organizationId);
     const accountCurrency = statement.currencyCode || bankAccount.currencyCode;
     const isForeign = accountCurrency !== ledger.currency;
 
@@ -1607,7 +1599,7 @@ export class ReconciliationService {
       ? endDate
       : toIsoDate(addDays(new Date(`${endDate}T00:00:00Z`), CANDIDATE_WINDOW_DAYS));
 
-    const ledger = await manager.findOneByOrFail(Ledger, { organizationId, isDefault: true });
+    const ledger = await this.requireLedger(manager, organizationId);
     const baseCurrency = options.baseCurrency ?? ledger.currency;
     const accountCurrency = options.accountCurrency ?? baseCurrency;
     const isForeign = accountCurrency !== baseCurrency;
@@ -1752,16 +1744,12 @@ export class ReconciliationService {
     organizationId: string,
     actorUserId: string,
   ): Promise<{ id: string }> {
-    const ledger = await manager.findOneBy(Ledger, { organizationId, isDefault: true });
-    if (!ledger) {
-      throw new BadRequestError('reconciliation.no_default_ledger_has_configured_organization');
-    }
-    const journal = await manager.findOneBy(Journal, { organizationId, code: SYSTEM_JOURNALS.reconciliation.code });
-    if (!journal) {
+    await this.requireLedger(manager, organizationId);
+    if (!(await this.ledgerPosting.hasJournal(manager, organizationId, SYSTEM_JOURNALS.reconciliation.code))) {
       throw new BadRequestError('reconciliation.reconciliation_journal_concil_not_found');
     }
 
-    const words = await this.narrative.describeAll(manager, organizationId, {
+    const words = await this.ledgerPosting.describeAll(manager, organizationId, {
       header: {
         key: 'ledger.reconciliation.entry',
         params: { description: transaction.description },
@@ -1769,12 +1757,13 @@ export class ReconciliationService {
       rule: target.lineNarrative,
     });
 
-    const entry = await this.posting.createWithManager(
+    const entry = await this.ledgerPosting.post(
       manager,
+      organizationId,
       {
+        journalCode: SYSTEM_JOURNALS.reconciliation.code,
         date: transaction.date,
         ...described(words.header),
-        journalId: journal.id,
         // The account's own currency when it is not the books': the entry converts at the day's
         // rate and keeps the document amount, so the line can be matched against the statement and
         // revalued at the close. Posting a dollar bank charge as though it were pesos is how a
@@ -1791,11 +1780,13 @@ export class ReconciliationService {
             accountId: target.targetAccountId,
             debit: transaction.credit,
             credit: transaction.debit,
-            description: words.rule,
+            // The rule's words with the message they came from, like every other system line. It
+            // was the `LedgerText` itself, smuggled in as `description` past a cast: the text
+            // survived as a string and the line lost its narrative (found moving onto the contract).
+            ...described(words.rule),
           },
         ],
-      } as CreateJournalEntryDto,
-      organizationId,
+      },
       {
         actorUserId,
         systemReason: `bank-reconciliation:${statement.id}`,
@@ -1804,7 +1795,7 @@ export class ReconciliationService {
       },
     );
 
-    const line = entry.lines?.find((candidate) => candidate.accountId === bankAccount.glAccountId);
+    const line = entry.lines.find((candidate) => candidate.accountId === bankAccount.glAccountId);
     if (!line) {
       throw new BadRequestError('reconciliation.entry_rule_generated_does_not_contain');
     }

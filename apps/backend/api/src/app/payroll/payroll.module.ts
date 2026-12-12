@@ -2,8 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
-import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
-import { AccountingModule } from '../accounting/accounting.module';
 import { Employee } from '../hcm/entities/employee.entity';
 import { EmployeeCompensation } from '../hcm/entities/employee-compensation.entity';
 import { PayrollRun } from './entities/payroll-run.entity';
@@ -32,8 +30,9 @@ import { PayrollController } from './payroll.controller';
  *
  * The statutory-parameter entities are registered here as global reference data; the tenant tables
  * (runs, payslips) and the employee tables are read through the same repositories the HCM module
- * owns. Accounting is reached through {@link JournalEntriesModule}, so the payroll entry goes through
- * the one validated, balanced posting path.
+ * owns. Accounting is reached through `contracts/ledger-posting` and the accounts through
+ * `contracts/accounting/account-determination` (ARQ-02): the entry still goes through the one
+ * validated, balanced posting path, and payroll no longer imports accounting to get there.
  */
 @Module({
   imports: [
@@ -51,8 +50,6 @@ import { PayrollController } from './payroll.controller';
       EmployeeCompensation,
     ]),
     AuthModule,
-    JournalEntriesModule,
-    AccountingModule,
     AuditModule,
     // The registry moved to a leaf so HCM can read a country's statutory identifiers without
     // importing all of payroll. Re-imported here so payroll's own consumers are unchanged.

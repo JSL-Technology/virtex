@@ -25,14 +25,12 @@ import { VendorPayment } from './entities/vendor-payment.entity';
 import { VendorDebitNote } from './entities/vendor-debit-note.entity';
 import { PaymentBatch } from './entities/payment-batch.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
-import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { WorkflowsModule } from '../workflows/workflows.module';
 import { ExchangeRate } from '../currencies/entities/exchange-rate.entity';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { VendorDebitNotesController } from './vendor-debit-notes.controller';
 import { VendorDebitNotesService } from './vendor-debit-notes.service';
 import { PeriodLockModule } from '../accounting/period-lock.module';
-import { AccountingModule } from '../accounting/accounting.module';
 import { VendorBillApprovalHandler } from './vendor-bill-approval.handler';
 import { VendorBillClosingBlockersProvider } from './vendor-bill-closing-blockers.provider';
 import { PurchaseFiscalRecordsProvider } from './purchase-fiscal-records.provider';
@@ -61,7 +59,8 @@ import { UploadsModule } from '../common/uploads/uploads.module';
       ExchangeRate,
       Supplier,
     ]),
-    JournalEntriesModule,
+    // Bills, payments and debit notes post through contracts/ledger-posting (ARQ-02); the chart
+    // module stays for the ageing's control-account balance.
     // For `GoodsReceiptPort` only: a bill's goods enter and leave stock in the bill's own
     // transaction (AP-05). They used to move after commit from an event handler, so a failed
     // handler left a posted entry with no stock behind it.
@@ -71,7 +70,6 @@ import { UploadsModule } from '../common/uploads/uploads.module';
     ChartOfAccountsModule,
     WithholdingModule,
     PeriodLockModule,
-    AccountingModule,
     AuthModule,
     SuppliersModule,
     LocalizationProvisioningModule,

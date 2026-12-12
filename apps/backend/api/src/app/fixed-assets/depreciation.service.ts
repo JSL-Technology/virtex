@@ -1,3 +1,4 @@
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { Injectable, Logger } from '@nestjs/common';
@@ -38,7 +39,7 @@ import { FiscalYearCalendar, yearOpenings } from './fiscal-year-calendar';
 import { revaluationShares } from './revaluation-shares';
 import { valuationOrigin } from './valuation-origin';
 import { KEPT_SHARE_SQL } from './kept-share';
-import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
 
 /**
  * Why an asset due a charge was left out of a run: no accounts to charge it to; or a revalued asset
@@ -706,7 +707,7 @@ export class DepreciationService extends DepreciationPort {
         const shares = revaluationShares(asset, charges, onUse);
         if (shares.transfers.some((transfer) => toCents(transfer) > 0)) {
           if (retainedEarnings === undefined) {
-            retainedEarnings = (await organizationDefaultAccounts(em, organizationId, ['defaultRetainedEarningsAccountId'])).defaultRetainedEarningsAccountId;
+            retainedEarnings = (await determineAccounts(em, organizationId, [AccountRole.RETAINED_EARNINGS]))[AccountRole.RETAINED_EARNINGS];
           }
           if (!retainedEarnings || !policy?.revaluationSurplusAccountId) {
             skipped.push({ id: asset.id, number: asset.number, name: asset.name, reason: 'missing_retained_earnings' });

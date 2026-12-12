@@ -2,6 +2,8 @@ import { EntityManager } from 'typeorm';
 import { PosPostingService } from './pos-posting.service';
 import { PosSale } from './entities/pos-sale.entity';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
+import { ACCOUNT_ROLE_SETTING, AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 
 /** A till sale's entries, through the ledger-posting contract (QA R3-C02). */
 describe('PosPostingService', () => {
@@ -27,7 +29,19 @@ describe('PosPostingService', () => {
       post: jest.fn(async (...args: unknown[]) => ({ id: `je-${(args[2] as { journalCode: string }).journalCode}` })),
       reverse: jest.fn<Promise<undefined>, unknown[]>(async () => undefined),
     };
-    return { service: new PosPostingService(ledger as unknown as LedgerPostingRegistry), ledger, manager };
+    // The company's settings columns, read through the role → column table the product uses (ARQ-02).
+    const accounts = {
+      accountsFor: jest.fn(async (_m: unknown, _o: unknown, roles: AccountRole[]) =>
+        Object.fromEntries(roles.map((role) => [
+          role,
+          (found as Record<string, string | undefined> | null)?.[(ACCOUNT_ROLE_SETTING as Partial<Record<AccountRole, string>>)[role] ?? ''] ?? null,
+        ]))),
+    };
+    return {
+      service: new PosPostingService(ledger as unknown as LedgerPostingRegistry, accounts as unknown as AccountDeterminationRegistry),
+      ledger,
+      manager,
+    };
   }
 
   it('posts revenue to VENTAS and cost to GENERAL, balanced, once per sale', async () => {

@@ -14,19 +14,13 @@ import {
 } from './dto/create-customer-payment.dto';
 import { Customer } from './entities/customer.entity';
 import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
-import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
+import { LedgerPostingLine, LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
+import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { Journal } from '../journal-entries/entities/journal.entity';
-import { Ledger } from '../accounting/entities/ledger.entity';
-import { Account } from '../chart-of-accounts/entities/account.entity';
 import { BankAccount } from '../treasury/entities/bank-account.entity';
-import { AccountRole } from '../chart-of-accounts/enums/account-enums';
-import { ModuleSlug } from '../journal-entries/accounting-posting.port';
-import {
-  CreateJournalEntryDto,
-  CreateJournalEntryLineDto,
-} from '../journal-entries/dto/create-journal-entry.dto';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import {
   BadRequestError,
   ConflictError,
@@ -39,7 +33,6 @@ import {
   toIsoDate,
 } from '../chart-of-accounts/account-balances.service';
 import { addDocumentToAgingRow, agingRowsAndTotals, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
-import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 
@@ -62,6 +55,15 @@ import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
  * advance or an overpayment could not be recorded at all, because the total had to equal the sum
  * applied to existing invoices; and a bounced cheque could not be reversed.
  */
+/** Every account a receipt can post to, resolved together (ARQ-02). */
+const COLLECTION_ROLES = [
+  AccountRole.ACCOUNTS_RECEIVABLE,
+  AccountRole.WITHHOLDING_RECEIVABLE,
+  AccountRole.SALES_DISCOUNTS,
+  AccountRole.CUSTOMER_ADVANCES,
+  AccountRole.FOREX_GAIN_LOSS,
+] as const;
+
 @Injectable()
 export class CustomerPaymentsService {
   private readonly logger = new Logger(CustomerPaymentsService.name);
@@ -69,7 +71,10 @@ export class CustomerPaymentsService {
   constructor(
     @InjectRepository(CustomerPayment)
     private readonly paymentRepository: Repository<CustomerPayment>,
-    private readonly posting: AccountingPostingPort,
+    /** The ledger through its contract: posting, words, the default ledger (ARQ-02). */
+    private readonly ledgerPosting: LedgerPostingRegistry,
+    /** Which account each concept posts to: the one rule every subledger shares (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
     private readonly numberSeries: DocumentNumbering,
     private readonly exchangeRates: ExchangeRates,
     private readonly dataSource: DataSource,
@@ -78,8 +83,6 @@ export class CustomerPaymentsService {
      * control account on the page instead of by somebody exporting both and subtracting.
      */
     private readonly balances: AccountBalancesService,
-    /** The ledger's narrative, in the language the books are kept in. */
-    private readonly narrative: LedgerNarrativeService,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -95,18 +98,14 @@ export class CustomerPaymentsService {
     settings: OrganizationSettings | null,
     asOfDate: string,
   ): Promise<number> {
-    const accountId = await this.resolveAccount(
+    const accountId = await this.accountDetermination.accountFor(
       this.dataSource.manager,
       organizationId,
       AccountRole.ACCOUNTS_RECEIVABLE,
-      settings?.defaultAccountsReceivableId,
     );
     if (!accountId) return 0;
 
-    const ledger = await this.dataSource.manager.findOneBy(Ledger, {
-      organizationId,
-      isDefault: true,
-    });
+    const ledger = await this.ledgerPosting.defaultLedger(this.dataSource.manager, organizationId);
     if (!ledger) return 0;
 
     return roundAmount(
@@ -133,7 +132,9 @@ export class CustomerPaymentsService {
   ): Promise<CustomerPayment> {
     const received = await this.dataSource.transaction(async (manager) => {
       const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-      if (!settings?.defaultAccountsReceivableId) {
+      const accounts = await this.accountDetermination.accountsFor(manager, organizationId, COLLECTION_ROLES);
+      const receivableAccountId = accounts[AccountRole.ACCOUNTS_RECEIVABLE];
+      if (!settings || !receivableAccountId) {
         throw new BadRequestError(
           'customers.default_receivable_account_not_configured_organization',
         );
@@ -154,18 +155,14 @@ export class CustomerPaymentsService {
         throw new BadRequestError('customers.receipt_has_no_funds_enter_amount');
       }
 
-      const ledger = await manager.findOneBy(Ledger, { organizationId, isDefault: true });
+      const ledger = await this.ledgerPosting.defaultLedger(manager, organizationId);
       if (!ledger) {
         throw new BadRequestError(
           'customers.no_default_ledger_has_configured_organization',
         );
       }
 
-      const collectionJournal = await manager.findOneBy(Journal, {
-        organizationId,
-        code: 'COBROS',
-      });
-      if (!collectionJournal) {
+      if (!(await this.ledgerPosting.hasJournal(manager, organizationId, SYSTEM_JOURNALS.collections.code))) {
         throw new BadRequestError('customers.collections_journal_cobros_not_found_create');
       }
 
@@ -391,7 +388,7 @@ export class CustomerPaymentsService {
       payment.advanceAppliedAmount = advanceDraw;
       payment.advanceAppliedBaseAmount = advanceDrawBase;
 
-      const entryLines: CreateJournalEntryLineDto[] = [];
+      const entryLines: LedgerPostingLine[] = [];
       // A receipt in a foreign currency records, on the lines that hold money in that currency (the
       // bank, the receivable, the advance), the document amount beside the ledger amount. Without it
       // the dollar account's dollar balance was blind to every collection — the cash position showed
@@ -428,7 +425,7 @@ export class CustomerPaymentsService {
       //  El relato del asiento, en el idioma en que se llevan los libros de este inquilino.
       //  Eran literales castellanos, de modo que un inquilino estadounidense abría su mayor y leía
       //  su propia contabilidad en un idioma que nadie en la empresa habla.
-      const words = await this.narrative.describeAll(manager, organizationId, {
+      const words = await this.ledgerPosting.describeAll(manager, organizationId, {
         bankIn: { key: 'ledger.collection.bank_in' },
         receivable: {
           key: 'ledger.collection.receivable_settled',
@@ -449,7 +446,7 @@ export class CustomerPaymentsService {
         credit: 0,
         rate: receiptRate,
       });
-      push(settings.defaultAccountsReceivableId, 0, receivableCreditBase, words.receivable, {
+      push(receivableAccountId, 0, receivableCreditBase, words.receivable, {
         debit: 0,
         credit: relievedInDocumentCurrency,
         // The invoices were booked at their own rates: the receivable is relieved at those.
@@ -457,12 +454,7 @@ export class CustomerPaymentsService {
       });
 
       if (toCents(withheldTaxBase) !== 0 || toCents(withheldIncomeBase) !== 0) {
-        const withholdingReceivableId = await this.resolveAccount(
-          manager,
-          organizationId,
-          AccountRole.WITHHOLDING_RECEIVABLE,
-          settings.defaultTaxWithheldReceivableId,
-        );
+        const withholdingReceivableId = accounts[AccountRole.WITHHOLDING_RECEIVABLE];
         if (!withholdingReceivableId) {
           throw new BadRequestError('customers.no_withholding_receivable_account_configured_customer');
         }
@@ -476,12 +468,7 @@ export class CustomerPaymentsService {
       }
 
       if (toCents(discountBase) !== 0) {
-        const discountAccountId = await this.resolveAccount(
-          manager,
-          organizationId,
-          AccountRole.SALES_DISCOUNTS,
-          settings.defaultSalesDiscountsId,
-        );
+        const discountAccountId = accounts[AccountRole.SALES_DISCOUNTS];
         if (!discountAccountId) {
           throw new BadRequestError('customers.no_discount_account_configured_receipt_grants');
         }
@@ -489,11 +476,7 @@ export class CustomerPaymentsService {
       }
 
       if (toCents(unappliedBase) !== 0 || toCents(advanceDrawBase) !== 0) {
-        const advanceAccountId = await this.resolveAdvanceAccount(
-          manager,
-          organizationId,
-          settings,
-        );
+        const advanceAccountId = this.requireAdvanceAccount(accounts[AccountRole.CUSTOMER_ADVANCES]);
         // Held, not earned: money against no document is owed back until it is applied — and when
         // it is applied, the obligation is discharged rather than the receivable credited twice.
         push(
@@ -510,12 +493,7 @@ export class CustomerPaymentsService {
       }
 
       if (toCents(exchangeDifferenceBase) !== 0) {
-        const forexAccountId = await this.resolveAccount(
-          manager,
-          organizationId,
-          AccountRole.FOREX_GAIN_LOSS,
-          settings.defaultForexGainLossAccountId,
-        );
+        const forexAccountId = accounts[AccountRole.FOREX_GAIN_LOSS];
         if (!forexAccountId) {
           throw new BadRequestError('customers.no_exchange_difference_account_configured_receipt');
         }
@@ -527,21 +505,21 @@ export class CustomerPaymentsService {
         );
       }
 
-      const entry = await this.posting.createWithManager(
+      const entry = await this.ledgerPosting.post(
         manager,
+        organizationId,
         {
+          journalCode: SYSTEM_JOURNALS.collections.code,
           date: toIsoDate(dto.paymentDate),
-          ...described(await this.narrative.describe(
+          ...described(await this.ledgerPosting.describe(
             manager,
             organizationId,
             'ledger.collection.receipt',
             { number: payment.receiptNumber ?? payment.id.slice(0, 8) },
           )),
-          journalId: collectionJournal.id,
           lines: entryLines,
-        } as CreateJournalEntryDto,
-        organizationId,
-        { actorUserId, module: ModuleSlug.AR, systemReason: 'customer-collection' },
+        },
+        { actorUserId, module: 'accounts-receivable', systemReason: 'customer-collection' },
       );
 
       payment.journalEntryId = entry.id;
@@ -640,15 +618,15 @@ export class CustomerPaymentsService {
       }
 
       if (payment.journalEntryId) {
-        const reversal = await this.posting.createSystemReversal(
-          payment.journalEntryId,
+        const reversal = await this.ledgerPosting.reverse(
+          manager,
           organizationId,
+          payment.journalEntryId,
           {
-            reversalDate: toIsoDate(dto.reversalDate ?? new Date()),
+            date: toIsoDate(dto.reversalDate ?? new Date()),
             reason: `Anulación de cobro: ${dto.reason}`,
           },
-          manager,
-          { actorUserId, module: ModuleSlug.AR, systemReason: 'customer-collection-void' },
+          { actorUserId, module: 'accounts-receivable', systemReason: 'customer-collection-void' },
         );
         payment.reversalJournalEntryId = reversal.id;
       }
@@ -802,18 +780,6 @@ export class CustomerPaymentsService {
   // Helpers
   // ───────────────────────────────────────────────────────────────────────────
 
-  private async resolveAccount(
-    manager: EntityManager,
-    organizationId: string,
-    role: AccountRole,
-    fallbackId: string | null | undefined,
-  ): Promise<string | null> {
-    const account = await manager.findOne(Account, {
-      where: { organizationId, systemRole: role },
-    });
-    return account?.id ?? fallbackId ?? null;
-  }
-
   /**
    * Where a customer advance is held: a current liability of its own.
    *
@@ -824,17 +790,7 @@ export class CustomerPaymentsService {
    * subledger against that account and had no way to know part of the balance was not a receivable
    * at all. Money held against no document is owed back, and a liability is where it belongs.
    */
-  private async resolveAdvanceAccount(
-    manager: EntityManager,
-    organizationId: string,
-    settings: OrganizationSettings,
-  ): Promise<string> {
-    const advanceId = await this.resolveAccount(
-      manager,
-      organizationId,
-      AccountRole.CUSTOMER_ADVANCES,
-      settings.defaultCustomerAdvancesAccountId,
-    );
+  private requireAdvanceAccount(advanceId: string | null): string {
     if (!advanceId) {
       throw new BadRequestError('customers.customer_advances_account_not_configured_organization');
     }

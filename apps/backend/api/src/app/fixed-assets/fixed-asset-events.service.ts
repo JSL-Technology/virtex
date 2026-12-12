@@ -1,3 +1,4 @@
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
@@ -19,7 +20,7 @@ import { ModuleSlug } from '../journal-entries/accounting-posting.port';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { resolvePostingPeriod } from '../accounting/period-status';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { LedgerText, narrated } from '../contracts/ledger-posting/ledger-text';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
@@ -1272,9 +1273,9 @@ export class FixedAssetEventsService {
   }
 
   private async requireRetainedEarnings(manager: EntityManager, organizationId: string): Promise<string> {
-    const { defaultRetainedEarningsAccountId } = await organizationDefaultAccounts(manager, organizationId, ['defaultRetainedEarningsAccountId']);
-    if (!defaultRetainedEarningsAccountId) throw new BadRequestError('fixed_assets.retained_earnings_account_required');
-    return defaultRetainedEarningsAccountId;
+    const retainedEarnings = (await determineAccounts(manager, organizationId, [AccountRole.RETAINED_EARNINGS]))[AccountRole.RETAINED_EARNINGS];
+    if (!retainedEarnings) throw new BadRequestError('fixed_assets.retained_earnings_account_required');
+    return retainedEarnings;
   }
 
   private async requireRevaluationClass(manager: EntityManager, categoryId: string, organizationId: string): Promise<FixedAssetCategory> {

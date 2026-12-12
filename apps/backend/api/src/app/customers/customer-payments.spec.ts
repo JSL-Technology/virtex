@@ -1,3 +1,4 @@
+import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -40,8 +41,6 @@ import {
   BankAccount,
   BankAccountType,
 } from '../treasury/entities/bank-account.entity';
-import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
-import { I18nService } from '../i18n/i18n.service';
 
 /**
  * Collections from customers.
@@ -114,14 +113,13 @@ describeWithDb('customer collections', () => {
 
     receipts = new CustomerPaymentsService(
       dataSource.getRepository(CustomerPayment),
-      entries,
+      // The contracts as the application wires them, over the real engine (ARQ-02).
+      ledgerPostingFor(dataSource, entries),
+      accountDeterminationFor(),
       numberSeriesFor(dataSource),
       testExchangeRateResolver(dataSource),
       dataSource,
       balances,
-      // The real narrative service, so the entries carry the sentences the ledger will actually
-      // show rather than a stub's.
-      new LedgerNarrativeService(new I18nService()),
     );
   });
 

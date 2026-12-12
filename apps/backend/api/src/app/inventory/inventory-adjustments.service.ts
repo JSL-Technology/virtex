@@ -21,7 +21,6 @@ import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { PeriodGateRegistry } from '../contracts/closing/period-gate.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
 import { personDisplayNames } from '../users/contracts/person-names.contract';
 
 const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
@@ -534,11 +533,8 @@ export class InventoryAdjustmentsService {
   }
 
   private async accountsConfigured(manager: EntityManager, organizationId: string): Promise<boolean> {
-    const accounts = await organizationDefaultAccounts(manager, organizationId, [
-      'defaultInventoryId',
-      'defaultInventoryAdjustmentAccountId',
-    ]);
-    return Boolean(accounts.defaultInventoryId && accounts.defaultInventoryAdjustmentAccountId);
+    // Asked of the service that posts the adjustment, so "ready" and "posts" read the same rule.
+    return this.posting.adjustmentAccountsConfigured(manager, organizationId);
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────

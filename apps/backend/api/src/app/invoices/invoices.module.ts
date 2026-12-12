@@ -27,7 +27,6 @@ import { PeriodLockModule } from '../accounting/period-lock.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { SharedModule } from '../shared/shared.module';
 import { EinvoicingModule } from '../einvoicing/einvoicing.module';
-import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { WithholdingModule } from '../localization/fiscal/withholding.module';
 import { SalesInboxProvider } from './inbox/sales-inbox.provider';
 
@@ -56,8 +55,7 @@ import { InvoicesSearchSource } from './invoices-search.source';
     CurrenciesModule,
     // FAC-PL-01: lines are priced from the customer's list, then the default list, then the catalogue.
     PriceListsModule,
-    // Neither JournalEntriesModule nor SharedModule import InvoicesModule — forwardRef was defensive.
-    JournalEntriesModule,
+    // No JournalEntriesModule: the sale posts through contracts/ledger-posting (ARQ-02).
     EinvoicingModule,
     // One numbering engine for every market, guided by the market's own rule (markets/<cc>/documents.ts).
     FiscalNumberingModule,

@@ -31,7 +31,34 @@ export interface LedgerPostingLine {
    * inflation restates it from. A subledger that knows — the asset an amount belongs to — says so.
    */
   originDate?: string;
+  /**
+   * The line's own currency, when it is not the entry's: a bank line in dollars on an entry in
+   * pesos. With it, `foreignCurrencyDebit`/`foreignCurrencyCredit` carry the amount in that currency
+   * and `exchangeRate` the rate it was converted at; `debit`/`credit` stay in the entry's currency.
+   */
+  currencyCode?: string;
+  foreignCurrencyDebit?: number;
+  foreignCurrencyCredit?: number;
+  exchangeRate?: number;
+  /**
+   * The amount in a ledger other than the primary one, in that ledger's own currency. Never the
+   * primary ledger's: accounting derives that one from `debit`/`credit`, and a second copy of it is
+   * how an entry once reached the books at `amount × rate²`.
+   */
+  valuations?: LedgerPostingValuation[];
 }
+
+export interface LedgerPostingValuation {
+  ledgerId: string;
+  debit: number;
+  credit: number;
+}
+
+/**
+ * What kind of entry the system is writing. Almost every posting is `SYSTEM_GENERATED`; a stock
+ * count's opening position is an `OPENING_BALANCE`, and the books read it as one.
+ */
+export type LedgerEntryKind = 'SYSTEM_GENERATED' | 'OPENING_BALANCE';
 
 export interface LedgerPostingRequest {
   /** One of the journals every company has (`SYSTEM_JOURNALS`); the gateway resolves it for the company. */
@@ -43,7 +70,34 @@ export interface LedgerPostingRequest {
   narrative?: NarrativeRef;
   currencyCode?: string;
   exchangeRate?: number;
+  /** The ledger the entry is written in, when not the company's default one. */
+  ledgerId?: string;
+  /** Defaults to `SYSTEM_GENERATED`. */
+  kind?: LedgerEntryKind;
   lines: LedgerPostingLine[];
+}
+
+/** The entry the ledger wrote: its id to link back to, its number to tell a person about. */
+export interface PostedLedgerEntry {
+  id: string;
+  /** `null` only while an entry waits for approval: the number is given when it posts. */
+  entryNumber: string | null;
+  /**
+   * The lines as written, by account: what a subledger links back to a single line by — a bank
+   * reconciliation matches the statement line to the bank-side line of the entry it generated.
+   */
+  lines: readonly PostedLedgerLine[];
+}
+
+export interface PostedLedgerLine {
+  id: string;
+  accountId: string;
+}
+
+/** The ledger a company keeps its books in by default: its id for valuations, its currency for amounts. */
+export interface DefaultLedger {
+  id: string;
+  currency: string;
 }
 
 export interface LedgerPostingContext {
@@ -60,6 +114,17 @@ export interface LedgerPostingContext {
    * rules, which a tag that came out of the ledger satisfies by construction.
    */
   tagsFromLedger?: boolean;
+  /**
+   * Post into a period that is already closed. Only for what the close itself writes — a
+   * revaluation, an inflation restatement — never for a document a person issued.
+   */
+  allowClosedPeriod?: boolean;
+  /**
+   * The lines on these accounts are reconciled as they are posted: the entry IS the bank's figure
+   * (an opening balance typed from the statement, a bank charge read off it), so leaving it open
+   * would put it in every reconciliation as an item the bank has never heard of.
+   */
+  reconciledAccountIds?: readonly string[];
 }
 
 /** Words in the books' language, from catalogue keys. */
@@ -72,7 +137,7 @@ export interface LedgerPostingGateway {
     organizationId: string,
     request: LedgerPostingRequest,
     context: LedgerPostingContext,
-  ): Promise<{ id: string }>;
+  ): Promise<PostedLedgerEntry>;
   /** Reverse an entry on the caller's transaction, dated `date`. */
   reverse(
     manager: EntityManager,
@@ -80,9 +145,22 @@ export interface LedgerPostingGateway {
     entryId: string,
     reversal: { date: string; reason: string },
     context: LedgerPostingContext,
-  ): Promise<void>;
+  ): Promise<PostedLedgerEntry>;
   /** Render catalogue keys in the company's books language, each with the message it came from. */
   describeAll<K extends string>(manager: EntityManager, organizationId: string, words: LedgerWords<K>): Promise<Record<K, LedgerText>>;
+  /** One catalogue key in the company's books language. */
+  describe(manager: EntityManager, organizationId: string, key: string, params?: Record<string, NarrativeInput>): Promise<LedgerText>;
+  /**
+   * The company's default ledger, or `null` when it has none yet. A subledger that values its lines
+   * in more than one ledger, or rounds to the ledger's currency, asks here instead of reading
+   * accounting's tables.
+   */
+  defaultLedger(manager: EntityManager, organizationId: string): Promise<DefaultLedger | null>;
+  /**
+   * Whether the company has the system journal. `post` refuses without it anyway; a subledger asks
+   * first when it would rather fail before doing its own work, with a message that names its document.
+   */
+  hasJournal(manager: EntityManager, organizationId: string, journalCode: SystemJournalCode): Promise<boolean>;
 }
 
 @Injectable()
@@ -107,6 +185,18 @@ export class LedgerPostingRegistry implements LedgerPostingGateway {
 
   describeAll<K extends string>(manager: EntityManager, organizationId: string, words: LedgerWords<K>): Promise<Record<K, LedgerText>> {
     return this.require().describeAll(manager, organizationId, words);
+  }
+
+  describe(...args: Parameters<LedgerPostingGateway['describe']>): ReturnType<LedgerPostingGateway['describe']> {
+    return this.require().describe(...args);
+  }
+
+  defaultLedger(...args: Parameters<LedgerPostingGateway['defaultLedger']>): ReturnType<LedgerPostingGateway['defaultLedger']> {
+    return this.require().defaultLedger(...args);
+  }
+
+  hasJournal(...args: Parameters<LedgerPostingGateway['hasJournal']>): ReturnType<LedgerPostingGateway['hasJournal']> {
+    return this.require().hasJournal(...args);
   }
 
   /** Accounting not loaded is a wiring error, not a sale to let through unposted. */

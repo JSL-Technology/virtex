@@ -19,6 +19,7 @@ import { WebsocketsModule } from '../websockets/websockets.module';
 import { AccountHierarchyVersion } from './entities/account-hierarchy-version.entity';
 import { AccountBalancesService } from './account-balances.service';
 import { AccountStructureProvisioning, CountryChartProvisioning } from './provisioning/chart-of-accounts.provisioning';
+import { AccountDeterminationService } from './services/account-determination.service';
 
 @Module({
   imports: [
@@ -58,6 +59,9 @@ import { AccountStructureProvisioning, CountryChartProvisioning } from './provis
     // (contracts/tenant-provisioning).
     AccountStructureProvisioning,
     CountryChartProvisioning,
+    // Which account a subledger posts a concept to: one rule for all of them
+    // (contracts/accounting/account-determination, ARQ-02).
+    AccountDeterminationService,
   ],
   exports: [ChartOfAccountsService, AccountBalancesService, AccountSegmentsService],
 })
