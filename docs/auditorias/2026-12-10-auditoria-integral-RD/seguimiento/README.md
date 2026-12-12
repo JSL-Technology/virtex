@@ -62,7 +62,11 @@ Pruebas: `dgii-receptor-auth.service.spec.ts`, `dgii-receptor.http.spec.ts` (Fas
 El IT-1 no se sube como archivo: se digita en la Oficina Virtual después del 606 y el 607, a más tardar el día 20 del
 mes siguiente, y el emisor de e-CF completa a mano las casillas 1 a 8 del Anexo A. El producto genera ahora, como
 formato `IT-1` del mercado DO (`markets/do/returns/itbis-it1.ts`), un borrador casilla por casilla con la numeración
-y las fórmulas del instructivo de 2019 (archivado en `docs/fiscal/do-republica-dominicana/12-declaraciones/`):
+y las fórmulas del instructivo IT-1 2020, edición actualizada del 21/07/2026 (archivado en
+`docs/fiscal/do-republica-dominicana/12-declaraciones/` junto a los de 2018 y 2019). El 12/12/2026 se cotejó el borrador
+contra esa edición: la numeración no cambia; se actualizaron los nombres (RST en lugar de PST en 44-46 y 53-55, tipos
+e-CF en las casillas 1 a 8 del Anexo A), el aviso de recargos (3 % + 1.10 %; 10 % + 4 % solo para deudas anteriores a
+junio de 2026) y se añadió el aviso de abril para las casillas 56 y 57 (la OFV no las llena; se digitan al 75 % o 100 %):
 
 - **Anexo A, II a V y VIII**: comprobantes por tipo (cantidad y monto), por forma de pago, por tipo de ingreso;
   retenciones sufridas (Estado en la 31, el resto en la 29); notas de crédito de más de 30 días (casillas 9 y 43,

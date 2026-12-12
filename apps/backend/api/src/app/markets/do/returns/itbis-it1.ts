@@ -13,8 +13,12 @@ import { incomeTypeDigit, typeOf } from './sales-607';
  * the OFV fills them from the 607 only for the paper NCF — so this draft gives every box the
  * product can derive from its own records, box by box, and names the ones it cannot.
  *
- * Box numbers and formulas are the DGII's «Instructivo de llenado del IT-1 y Anexo A» (version
- * 2019, the form's current numbering), archived with its text in
+ * Box numbers and formulas are the DGII's «Instructivo Llenado del Formulario IT-1 2020»
+ * (updated edition of July 2026; same numbering as the 2019 one, which it supersedes: it adds the
+ * e-CF types to the Anexo A's boxes 1 to 8 and renames the PST boxes 44-46 and 53-55 to the
+ * «Régimen Simplificado de Tributación» (RST)). Its section A heads boxes 39 to 43 as «40» to
+ * «43» twice; its own formulas (42 = 39 + 40, 50 = 18 % of 41, 51 = 18 % of 42, 52 = 18 % of 43
+ * × 0.30) fix the numbering used here. Both are archived with their text in
  * `docs/fiscal/do-republica-dominicana/12-declaraciones/`. *Verificar con contador local.*
  *
  * What it reads, and how:
@@ -37,9 +41,10 @@ import { incomeTypeDigit, typeOf } from './sales-607';
  *   606's own rule), classified by who was withheld from; those made to the company, from the
  *   receipts of the period's sales.
  *
- * What it does not compute: surcharges and interest. The instructivo's 10 % plus 4 % a month was
- * replaced by Ley 30-26 (3 % per month or fraction, capped at 100 %, plus 1.10 % a month of
- * interest); the OFV and the DGII's calculator compute them on the day it is filed.
+ * What it does not compute: surcharges and interest. The 2020 instructivo (boxes 35-36 and 64-65)
+ * states Ley 30-26's 3 % per month or fraction plus 1.10 % a month of interest, and keeps 10 %
+ * plus 4 % a month for debts before June 2026; the OFV and the DGII's calculator compute them on
+ * the day it is filed.
  */
 
 /** Anexo A, section II: the box for each comprobante type the company issues. */
@@ -216,7 +221,7 @@ export const itbisIt1: MarketReturnFiling = {
       'IT-1 — III. Liquidación',
       ...LIQUIDATION_LABELS.map(([box, label]) => `${box}|${label}|${money(it1[box])}`),
       '',
-      'IT-1 — IV. Penalidades: el borrador no las calcula. Desde la Ley 30-26 el recargo es de 3 % por mes o fracción, con tope de 100 %, más 1.10 % mensual de interés indemnizatorio; el instructivo de 2019 aún dice 10 % y 4 %. Usa la calculadora de la DGII o la Oficina Virtual.',
+      'IT-1 — IV. Penalidades: el borrador no las calcula. Desde la Ley 30-26 el recargo es de 3 % por mes o fracción, con tope de 100 %, más 1.10 % mensual de interés indemnizatorio; el 10 % y 4 % solo rige para deudas anteriores a junio de 2026 (instructivo IT-1 2020). Usa la calculadora de la DGII o la Oficina Virtual.',
       `38|Total a pagar (33+35+36+37)|${money(it1[38])}`,
       '',
       'IT-1 — A. ITBIS retenido (montos pagados|ITBIS)',
@@ -237,14 +242,14 @@ export const itbisIt1: MarketReturnFiling = {
 };
 
 const ANNEX_BOX_LABELS: readonly (readonly [number, string])[] = [
-  [1, 'Comprobantes válidos para crédito fiscal (01)'],
-  [2, 'Comprobantes de consumo (02)'],
-  [3, 'Notas de débito (03)'],
-  [4, 'Notas de crédito (04)'],
+  [1, 'Comprobantes válidos para crédito fiscal (01 y 31)'],
+  [2, 'Comprobantes de consumo (02 y 32)'],
+  [3, 'Notas de débito (03 y 33)'],
+  [4, 'Notas de crédito (04 y 34)'],
   [5, 'Registro único de ingresos (12)'],
-  [6, 'Regímenes especiales (14)'],
-  [7, 'Gubernamentales (15)'],
-  [8, 'Exportaciones (16)'],
+  [6, 'Regímenes especiales (14 y 44)'],
+  [7, 'Gubernamentales (15 y 45)'],
+  [8, 'Exportaciones (16 y 46)'],
   [9, 'Otras operaciones (positivas): notas de crédito de más de 30 días'],
   [10, 'Otras operaciones (negativas)'],
 ];
@@ -309,18 +314,18 @@ const WITHHELD_LABELS: readonly (readonly [number, string])[] = [
   [41, 'Total personas físicas y entidades no lucrativas (39+40)'],
   [42, 'Servicios sujetos a retención, sociedades (Norma 07-09)'],
   [43, 'Servicios sujetos a retención del 30 %, sociedades (Normas 02-05 y 07-07)'],
-  [44, 'Bienes o servicios de contribuyentes del PST al 18 %'],
-  [45, 'Bienes o servicios de contribuyentes del PST al 16 %'],
-  [46, 'Total PST (44+45)'],
+  [44, 'Bienes o servicios de contribuyentes acogidos al RST al 18 %'],
+  [45, 'Bienes o servicios de contribuyentes acogidos al RST al 16 %'],
+  [46, 'Total RST (44+45)'],
   [47, 'Bienes con comprobante de compras al 18 % (Norma 05-19)'],
   [48, 'Bienes con comprobante de compras al 16 % (Norma 05-19)'],
   [49, 'Total comprobantes de compras (47+48)'],
   [50, 'ITBIS: personas físicas y entidades no lucrativas (18 % de 41)'],
   [51, 'ITBIS: sociedades (18 % de 42)'],
   [52, 'ITBIS: sociedades al 30 % (18 % de 43 × 0.30)'],
-  [53, 'ITBIS: PST (18 % de 44)'],
-  [54, 'ITBIS: PST (16 % de 45)'],
-  [55, 'Total ITBIS PST (53+54)'],
+  [53, 'ITBIS retenido a contribuyentes del RST (18 % de 44)'],
+  [54, 'ITBIS retenido a contribuyentes del RST (16 % de 45)'],
+  [55, 'Total ITBIS retenido a contribuyentes del RST (53+54)'],
   [56, 'ITBIS: comprobantes de compras (18 % de 47)'],
   [57, 'ITBIS: comprobantes de compras (16 % de 48)'],
   [58, 'Total comprobantes de compras (56+57)'],
@@ -333,8 +338,8 @@ const WITHHELD_LABELS: readonly (readonly [number, string])[] = [
 
 /** What every draft says, whatever the period: the boxes only the taxpayer can fill. */
 const STANDING_NOTES: readonly string[] = [
-  '- Se digitan a mano, porque el producto no registra esos datos. Anexo A: casillas 10, 27 (consulta «Norma 08-04» en la Oficina Virtual), 28, 30, 34 a 42, 45 y 46, y la columna «Importaciones» (ITBIS pagado en la DGA). IT-1: casillas 8, 15, 28, 29 (el «nuevo saldo a favor» de la declaración anterior), 31, 32 y 61; en la sección A, la 40 (entidades sin fines de lucro) y la 44 y 45 (contribuyentes del PST).',
-  '- La casilla 54 es la fórmula del instructivo de 2019, que la Oficina Virtual valida. El art. 17 del Reglamento 50-13 excluye además del cálculo las ventas de activos de capital y las operaciones inmobiliarias y financieras no habituales: si las hubo, corrige las casillas del IT-1 antes de copiarla.',
+  '- Se digitan a mano, porque el producto no registra esos datos. Anexo A: casillas 10, 27 (consulta «Norma 08-04» en la Oficina Virtual), 28, 30, 34 a 42, 45 y 46, y la columna «Importaciones» (ITBIS pagado en la DGA). IT-1: casillas 8, 15, 28, 29 (el «nuevo saldo a favor» de la declaración anterior), 31, 32 y 61; en la sección A, la 40 (entidades sin fines de lucro) y la 44 y 45 (contribuyentes acogidos al RST).',
+  '- La casilla 54 es la fórmula del instructivo (2019 y 2020), que la Oficina Virtual valida. El art. 17 del Reglamento 50-13 excluye además del cálculo las ventas de activos de capital y las operaciones inmobiliarias y financieras no habituales: si las hubo, corrige las casillas del IT-1 antes de copiarla.',
 ];
 
 /** Anexo A, sections II to V, and box 43: from the period's comprobantes. */
@@ -600,6 +605,13 @@ function itbisWithheld(purchases: readonly ReturnPurchaseRecord[], dataset: Retu
   boxes[63] = Math.max(0, round2(box(61) - box(60)));
   reported606 = round2(reported606);
 
+  // Instructivo IT-1 2020, boxes 56 and 57: in April's period the OFV leaves them blank, for the
+  // taxpayer to state the ITBIS withheld at 75 % or 100 % as the Norma provides.
+  if (dataset.period.month === 4 && box(56) + box(57) > 0) {
+    warnings.push(
+      `- Abril: la Oficina Virtual no llena las casillas 56 y 57 (comprobantes de compras); digita el ITBIS que retuviste al 75 % o al 100 % según la norma. El borrador muestra 18 % y 16 % de las bases (${money(box(56))} y ${money(box(57))}).`,
+    );
+  }
   if (unclassified.length > 0) {
     warnings.push(
       `- ${unclassified.length} compra(s) con ITBIS retenido a una sociedad sin indicar el servicio (Norma 02-05 / 07-09): ${unclassified.slice(0, 10).join(', ')}. Clasifícalas en la compra o súmalas a mano en la casilla 42 o 43.`,

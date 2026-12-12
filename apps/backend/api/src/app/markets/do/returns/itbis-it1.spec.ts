@@ -2,8 +2,8 @@ import type { MarketReturnResult, ReturnDataset, ReturnPurchaseRecord, ReturnSal
 import { DO_FILINGS, itbisIt1 } from './index';
 
 /**
- * The IT-1 draft, against figures worked out by hand from the DGII's «Instructivo de llenado del
- * IT-1 y Anexo A» (2019): every expected value below is the instructivo's formula applied to the
+ * The IT-1 draft, against figures worked out by hand from the DGII's «Instructivo Llenado del
+ * Formulario IT-1 2020» (same numbering and formulas as the 2019 one): every expected value below is the instructivo's formula applied to the
  * period described, written independently of the generator.
  */
 describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
@@ -342,6 +342,33 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     const withExcise = sale({ exciseAmount: 100, taxAmount: 198, lines: [line({ tax: 198 })] });
     const { file } = await build([withExcise]);
     expect(file).toContain('suma 198.00 y la casilla 21 (tasa × base) da 180.00');
+  });
+
+  it('names the boxes as the 2020 form does: e-CF types in the Anexo A, RST instead of PST', async () => {
+    const { file } = await build(SALES, PURCHASES);
+    expect(file).toContain('1|Comprobantes válidos para crédito fiscal (01 y 31)|');
+    expect(file).toContain('4|Notas de crédito (04 y 34)|');
+    expect(file).toContain('44|Bienes o servicios de contribuyentes acogidos al RST al 18 %|');
+    expect(file).toContain('55|Total ITBIS retenido a contribuyentes del RST (53+54)|');
+    expect(file).not.toMatch(/\bPST\b/);
+  });
+
+  it('tells, in April, that the OFV leaves boxes 56 and 57 to be typed at 75 % or 100 %', async () => {
+    const april = { year: 2026, month: 4, from: '2026-04-01', to: '2026-04-30' };
+    const informal = purchase({
+      reference: 'CXP-3',
+      fiscalNumber: 'E410000000001',
+      supplierTaxId: '00114272360',
+      date: '2026-04-05',
+      paidOn: '2026-04-05',
+      goodsAmount: 100,
+      taxAmount: 18,
+      taxWithheld: 18,
+    });
+    const inApril = await itbisIt1.build({ ...dataset([sale({ issueDate: '2026-04-15' })], [informal]), period: april }, {});
+    expect(inApril.file).toContain('Abril: la Oficina Virtual no llena las casillas 56 y 57');
+    const { file } = await build(SALES, PURCHASES);
+    expect(file).not.toContain('Abril:');
   });
 
   it('gives no coefficient when every operation is taxed', async () => {

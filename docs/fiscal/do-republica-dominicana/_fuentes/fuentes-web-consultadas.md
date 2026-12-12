@@ -70,3 +70,10 @@ El instructivo IT-1 2019 (casillas 35 y 64) describe un recargo del 10 % el prim
 mes adicional (art. 252 CT en su redacción anterior). La Ley 30-26 lo sustituyó por un 3 % por mes o
 fracción con tope del 100 % (W-05, W-10, W-11, W-15). El borrador de IT-1 del producto **no calcula
 recargos ni intereses**: los deja a la calculadora de la DGII y lo advierte.
+
+## Documentos aportados por el usuario (12/12/2026)
+
+Dos documentos que no pudieron descargarse de forma automatizada los aportó el usuario y quedan archivados:
+
+- **Ley núm. 30-26** (copia firmada del Congreso Nacional, promulgada el 18/06/2026): `09-normativa-complementaria/Ley30-26_oficial.pdf` (COMP-13). Sustituye como referencia a la copia no oficial de W-22, con la que coincide en los artículos 15 (CT 297), 23 (CT 314) y 24 (CT 287).
+- **Instructivo Llenado del Formulario IT-1 2020** (edición actualizada del 21/07/2026): `12-declaraciones/Instructivo-Llenado-IT-1-2020.pdf` (DEC-04). Misma numeración que el de 2019; cambia los nombres (RST en lugar de PST en las casillas 44-46 y 53-55; tipos e-CF en las casillas 1-8 del Anexo A) y recoge el recargo de la Ley 30-26 (3 % por mes y 1.10 % de interés; 10 % + 4 % para deudas anteriores a junio de 2026). Su sección A repite por errata los números «40» a «43»; sus fórmulas confirman la numeración 39-43. El borrador IT-1 del producto se actualizó a esta edición.

@@ -6,6 +6,7 @@
 - **Fuente principal:** [Repositorio de documentación e-CF](https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx)
 - **Total de documentos oficiales descargados:** 103 archivos (69 de e-CF/marco legal + 34 formatos de envío) + contenidos extraídos de los ZIP + 1 guía de contexto
 - **Ampliación 11/12/2026:** 14 documentos más (IT-1, consultas DGII, reglamentos y normas de retención de ITBIS, Guía Básica del proveedor), cada uno con su extracción de texto `.txt` junto al PDF (por OCR en los Reglamentos 293-11 y 50-13, que son escaneos; el `.txt` lo indica en su cabecera). Los `.txt` son ayuda de búsqueda: el PDF es el documento.
+- **Ampliación 12/12/2026 (aportados por el usuario):** la Ley 30-26 en su copia oficial firmada (`09-normativa-complementaria/Ley30-26_oficial.pdf`, con capa OCR; COMP-13) y el «Instructivo Llenado del Formulario IT-1 2020» actualizado al 21/07/2026 (`12-declaraciones/Instructivo-Llenado-IT-1-2020.pdf`; DEC-04). No se descargaron de la web: la DGII rechaza la descarga automatizada y la Gaceta Oficial no estaba disponible.
 - **Verificación de integridad:** todos los PDF inician con firma `%PDF`, todos los XSD son XML válido (`xs:schema`), todos los formularios son ZIP válidos. Hashes en `SHA256SUMS.txt`.
 
 > Este expediente recoge la documentación **específica de e-CF** del repositorio oficial, los instrumentos de su **marco legal**, los **formularios administrativos** aplicables y la **normativa fiscal complementaria** que afecta a un sistema de facturación. No pretende ser "todo el portal DGII": existen además normas sectoriales, resoluciones y consultas técnicas que pueden afectar operaciones particulares.
@@ -24,10 +25,10 @@
 | `06-proveedores/` | Trámite de autorización y Guía Básica del proveedor de servicios de FE | 2 |
 | `07-marco-legal/` | Marco legal específico e-CF (leyes, decretos, normas, avisos) | 24 |
 | `08-formularios/` | Formularios administrativos (ZIP + Excel extraído) | 8 |
-| `09-normativa-complementaria/` | Normativa fiscal complementaria: Código Tributario, Reglamentos 293-11 (ITBIS) y 50-13 (Ley 253-12), Normas Generales de retención de ITBIS (02-05, 02-26, 08-04, 07-09, 01-11), construcción (07-07), facturas de consumo en el 607 (10-18) la guía de la DGII «Retenciones ISR ITBIS» (diciembre 2026) y el texto publicado de la Ley 30-26 | 12 |
+| `09-normativa-complementaria/` | Normativa fiscal complementaria: Código Tributario, Reglamentos 293-11 (ITBIS) y 50-13 (Ley 253-12), Normas Generales de retención de ITBIS (02-05, 02-26, 08-04, 07-09, 01-11), construcción (07-07), facturas de consumo en el 607 (10-18) la guía de la DGII «Retenciones ISR ITBIS» (diciembre 2026) y la Ley 30-26 (copia oficial firmada y texto publicado no oficial) | 13 |
 | `10-formatos-envio/` | Formatos de Envío de Datos (606/607/608/609/623, ITBIS, retenciones + sectoriales) en `core/` y `sectoriales/`; cada ZIP extraído en `*_extraido/` | 34 |
 | `11-referencia/` | Guía de contexto: cómo funciona la fiscalidad y facturación en RD | 1 |
-| `12-declaraciones/` | Declaración jurada del ITBIS (IT-1 y Anexo A: instructivos 2018 y 2019, resumen de cambios 2019) y consultas DGII sobre notas de crédito y el plazo de 30 días (18-2024, 5-2025, 22-2022) | 6 |
+| `12-declaraciones/` | Declaración jurada del ITBIS (IT-1 y Anexo A: instructivo 2020 actualizado —vigente—, instructivos 2018 y 2019, resumen de cambios 2019) y consultas DGII sobre notas de crédito y el plazo de 30 días (18-2024, 5-2025, 22-2022) | 7 |
 | `_fuentes/` | HTML originales de las páginas índice y registro de páginas web consultadas (`fuentes-web-consultadas.md`) | — |
 
 > **Punto de partida:** `11-referencia/00-como-funciona-la-fiscalidad-y-facturacion-en-RD.md` explica el ecosistema completo (NCF↔e-CF, ciclo e-CF, formatos 606/607/608/609, retenciones, obligatoriedad) y mapea cada tema a su carpeta.
@@ -89,7 +90,7 @@ FI-GDF-017 (proveedor, vers. B) · FI-GDF-016 (emisor, vers. F, 16/10/2026) · F
 - Ley 11-92 Código Tributario
 - Norma General 02-05 Retenciones de ITBIS
 - Norma General 02-26 Excepción de retenciones de ITBIS a emisores electrónicos (2026)
-- Ley 30-26 (texto publicado, copia no oficial): ISR de sociedades, anticipos, depreciación acelerada
+- Ley 30-26 — **copia oficial firmada** (`Ley30-26_oficial.pdf`, aportada por el usuario el 12/12/2026; capa OCR, su `.txt` tiene errores de reconocimiento) y texto publicado no oficial (`Ley30-26_texto-publicado.pdf`). El texto oficial confirma lo implementado: art. 297 ¶II (30 % en 2026-2028 desde RD$1,000 millones de ingresos), art. 314 (anticipos: TET 1.5 %, pequeñas 50/30/20, micro y agropecuario exentos) y art. 287 (depreciación doble, capítulos 84 y 85).
 
 ---
 
@@ -118,7 +119,6 @@ FI-GDF-017 (proveedor, vers. B) · FI-GDF-016 (emisor, vers. F, 16/10/2026) · F
 | **Ley 172-13** (Protección de Datos Personales) | No está alojada en el portal DGII (no es ley tributaria; pertenece a otra entidad) | Consultar fuente oficial externa (Congreso/INDOTEL) |
 | Listado de proveedores autorizados | Es una página web dinámica, no un documento | [Proveedores autorizados](https://dgii.gov.do) |
 | Portales/recursos web (Oficina Virtual, FAQ, Novedades, etc.) | Son páginas, no archivos | Ver "Enlaces permanentes" |
-| **Ley 30-26** e Instructivo de llenado IT-1 **2020** | Superan el límite de tamaño de la herramienta de descarga usada el 11/12/2026; deben archivarse a mano | URLs en `_fuentes/fuentes-web-consultadas.md` |
 | Resolución TSS 01-2025 (topes de cotización) | La URL citada responde 404 | `_fuentes/fuentes-web-consultadas.md` |
 
 ---
