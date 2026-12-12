@@ -94,6 +94,9 @@ function schemaDirectories(): string[] {
   return [
     join(__dirname, 'dgii-xsd'),
     join(__dirname, '..', 'dgii-xsd'),
+    // From the source tree (tests, ts-node), whatever the working directory: `nx test api` runs
+    // from apps/backend/api, the verifiers from the repository root.
+    join(__dirname, '..', '..', '..', '..', '..', '..', '..', '..', 'docs', 'fiscal', 'do-republica-dominicana', '05-xsd'),
     join(process.cwd(), 'docs', 'fiscal', 'do-republica-dominicana', '05-xsd'),
   ];
 }
