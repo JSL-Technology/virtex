@@ -5749,6 +5749,7 @@
   "invoices.type_blocked.no_range": "sem faixa vigente",
   "invoices.type_blocked.no_transmission": "Falta configurar a transmissão à autoridade fiscal",
   "invoices.type_type_not_valid_credit_note": "O tipo {{type}} não é um documento de nota de crédito válido.",
+  "invoices.withholding_changed_with_emission_kind": "A retenção do rascunho foi calculada para outro modo de emissão que o do comprovante {{type}} que seria atribuído (a contingência mudou). Salve o rascunho de novo para recalculá-la com o modo vigente.",
   "invoices.withholding_not_in_market": "No seu país as faturas não têm retenção na fonte; deixe as retenções em 0.",
   "invoices.withholding_stated_stated_not_what_applicable": "A retenção informada ({{stated}}) não corresponde ao regime aplicável ({{resolved}}, regimes: {{regimes}}). Se a exceção estiver correta, informe o motivo em «withholdingOverrideReason».",
   "invoices.you_asked_type_requested_document_type": "Você pediu o tipo {{requested}} e este documento corresponde ao tipo {{resolved}}. O tipo é determinado pelo documento, não pela solicitação.",

@@ -60,6 +60,11 @@ export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
     foreignConcept?: string | null;
     /** The payment's base in the market's currency, for a regime with a threshold. */
     baseAmount?: number;
+    /**
+     * The payee is registered with the tax authority. Unknown (undefined) is treated as registered:
+     * the higher rate for an unregistered person is applied only when the record shows it.
+     */
+    payeeRegistered?: boolean;
   },
 ): R[] {
   if (!table || table.configurationRequired) return [];
@@ -77,6 +82,7 @@ export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
         ? context.payee !== 'FOREIGN'
         : context.payee === 'FOREIGN' && regime.foreignConcept === (context.foreignConcept ?? null)) &&
       (regime.minimumBaseAmount === undefined || (context.baseAmount ?? 0) > regime.minimumBaseAmount) &&
+      registrationMatches(regime, context.payeeRegistered) &&
       !waived(regime, context),
   );
 
@@ -87,7 +93,10 @@ export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
     // payee; the one that names neither is the fallback.
     // A threshold the payment crossed is more specific still.
     const specificity = (regime: R) =>
-      Number(regime.minimumBaseAmount !== undefined) * 4 + Number(regime.serviceCategory !== undefined) * 2 + Number(Boolean(regime.payees));
+      Number(regime.minimumBaseAmount !== undefined) * 8 +
+      Number(regime.payeeRegistration !== undefined) * 4 +
+      Number(regime.serviceCategory !== undefined) * 2 +
+      Number(Boolean(regime.payees));
     return ofKind.sort((a, b) => specificity(b) - specificity(a))[0];
   };
 
@@ -99,9 +108,19 @@ function waived(
   regime: MarketWithholdingRegime,
   context: { payee: WithholdingPartyType; on: string; electronic?: boolean },
 ): boolean {
+  if (!context.electronic) return false;
+  const anyPayee = regime.waivedForElectronicPayee;
+  if (anyPayee && context.on >= anyPayee.effectiveFrom) return true;
   const waiver = regime.waivedForElectronicCompanyPayee;
-  if (!waiver || !context.electronic || context.on < waiver.effectiveFrom) return false;
+  if (!waiver || context.on < waiver.effectiveFrom) return false;
   return context.payee === 'COMPANY' || context.payee === 'WITHHOLDING_AGENT';
+}
+
+/** Whether the payee's registration is the one the regime is limited to. */
+function registrationMatches(regime: MarketWithholdingRegime, registered: boolean | undefined): boolean {
+  if (!regime.payeeRegistration) return true;
+  const isRegistered = registered ?? true;
+  return regime.payeeRegistration === 'REGISTERED' ? isRegistered : !isRegistered;
 }
 
 /** True when the period contains the date. Open bounds are null. */

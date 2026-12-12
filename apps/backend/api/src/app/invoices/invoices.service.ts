@@ -597,6 +597,9 @@ export class InvoicesService {
     // A pre-printed number of an electronic issuer, outside a declared contingency or past its
     // term, is refused here — inside the issuing transaction, so the number drawn is given back.
     await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, invoice.branchId ?? null);
+    if (invoice.type === InvoiceType.INVOICE) {
+      await this.assertWithholdingMatchesEmission(invoice, organizationId, countryCode, assignment.documentType, manager);
+    }
 
     invoice.fiscalNumber = assignment.fiscalNumber;
     invoice.fiscalDocumentType = assignment.documentType;
@@ -810,6 +813,15 @@ export class InvoicesService {
         incomeTaxWithholdingRate: dto.incomeTaxWithholdingRate,
         withholdingOverrideReason: dto.withholdingOverrideReason,
         documentDate: toIsoDate(dto.issueDate),
+        // The Dominican State does not withhold its 5 % from an e-CF (Ley 32-23, art. 34; audit
+        // 2026-12-12, H-06): whether this document will be electronic is part of the rule.
+        electronicDocument: await this.willIssueElectronically(
+          organizationId,
+          organization?.country ?? null,
+          dto.fiscalDocumentType ?? null,
+          manager,
+          dto.branchId ?? null,
+        ),
       },
     );
 
@@ -920,6 +932,15 @@ export class InvoicesService {
         incomeTaxWithholdingRate: dto.incomeTaxWithholdingRate,
         withholdingOverrideReason: dto.withholdingOverrideReason,
         documentDate: toIsoDate(dto.issueDate),
+        // The Dominican State does not withhold its 5 % from an e-CF (Ley 32-23, art. 34; audit
+        // 2026-12-12, H-06): whether this document will be electronic is part of the rule.
+        electronicDocument: await this.willIssueElectronically(
+          organizationId,
+          organization?.country ?? null,
+          dto.fiscalDocumentType ?? null,
+          manager,
+          dto.branchId ?? null,
+        ),
       },
     );
 
@@ -2255,6 +2276,61 @@ export class InvoicesService {
    * may offer AFIP's `01` where the catalogue lists `1`. A code the catalogue does not list is
    * electronic exactly when the market has a regime that signs.
    */
+  /**
+   * Whether a draft will be issued as an electronic fiscal document: the type the user chose, or
+   * the kind the company issues automatically today. Some withholding waivers depend on it (the
+   * Dominican State's 5 %, Ley 32-23 art. 34).
+   */
+  private async willIssueElectronically(
+    organizationId: string,
+    countryCode: string | null,
+    requestedType: string | null,
+    manager: EntityManager,
+    branchId: string | null,
+  ): Promise<boolean> {
+    if (requestedType) return this.isElectronicType(countryCode, requestedType.toUpperCase());
+    const issuable = await this.issuableTypes(
+      organizationId,
+      countryCode,
+      await this.fiscalToday(organizationId, manager),
+      manager,
+      branchId,
+    );
+    return issuable.automaticKind === 'ELECTRONIC';
+  }
+
+  /**
+   * The withholding a draft carries was resolved assuming it would be electronic (or not). If the
+   * number actually drawn is of the other kind — a contingency was declared or ended between the
+   * draft and its issue — and that changes which regimes apply, the draft is refused rather than
+   * issued with a withholding the law does not provide for. Saving the draft again resolves it with
+   * the kind now in force. A rate the tenant overrode with a reason is theirs and is left alone.
+   */
+  private async assertWithholdingMatchesEmission(
+    invoice: Invoice,
+    organizationId: string,
+    countryCode: string | null,
+    documentType: string | null,
+    manager: EntityManager,
+  ): Promise<void> {
+    if (invoice.withholdingOverrideReason) return;
+    const customer = invoice.customer ?? (await this.customersService.findOne(invoice.customerId, organizationId));
+    const actual = await this.withholdingResolver.resolve(
+      manager,
+      organizationId,
+      customer,
+      (invoice.servicesTotal ?? 0) > 0 ? 'SERVICES' : 'GOODS',
+      {
+        documentDate: toIsoDate(invoice.issueDate),
+        electronicDocument: this.isElectronicType(countryCode, documentType),
+      },
+    );
+    const recorded = [...(invoice.withholdingRegimeCodes ?? [])].sort().join(',');
+    if ([...actual.regimeCodes].sort().join(',') !== recorded) {
+      throw new BadRequestError('invoices.withholding_changed_with_emission_kind', { type: documentType });
+    }
+  }
+
   private isElectronicType(countryCode: string | null, code: string | null | undefined): boolean {
     if (!code) return false;
     const wanted = code.toUpperCase();

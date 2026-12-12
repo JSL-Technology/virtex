@@ -111,6 +111,20 @@ export interface MarketWithholdingRegime {
    */
   waivedForElectronicCompanyPayee?: { effectiveFrom: string; legalBasis: string };
   /**
+   * Not applied, from `effectiveFrom`, when the payee — of ANY classification — invoiced the
+   * operation with an electronic fiscal document. The Dominican State's 5 % income-tax withholding
+   * (Código Tributario art. 309 lit. e) is not made to a supplier authorised as an electronic issuer
+   * (Ley 32-23; DGII Consulta 14-2024 and Comunidad de Ayuda CA70).
+   */
+  waivedForElectronicPayee?: { effectiveFrom: string; legalBasis: string };
+  /**
+   * Limits the regime to a payee that is, or is not, registered with the tax authority (a natural
+   * person with a valid tax identifier on record). The Dominican State withholds 5 % from a
+   * registered supplier and 15 % from an unregistered natural person (art. 309 lits. b, e and f;
+   * DGII CA70). Absent means either. More specific than the same regime without it.
+   */
+  payeeRegistration?: 'REGISTERED' | 'UNREGISTERED';
+  /**
    * A regime for a payment ABROAD, limited to what the payment is for, by a code of the market's
    * `MarketWithholding.foreignConcepts`. A regime that names one applies only to a payee established
    * outside the market, and only when the purchase states that concept; a regime that names none

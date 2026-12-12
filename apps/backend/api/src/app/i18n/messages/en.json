@@ -5632,6 +5632,7 @@
   "invoices.type_blocked.no_range": "no current range",
   "invoices.type_blocked.no_transmission": "Transmission to the tax authority is not set up",
   "invoices.type_type_not_valid_credit_note": "Type {{type}} is not a valid credit-note document.",
+  "invoices.withholding_changed_with_emission_kind": "The draft's withholding was worked out for a different issuing mode than the {{type}} document it would receive (the contingency changed). Save the draft again to recalculate it for the mode now in force.",
   "invoices.withholding_not_in_market": "Invoices in your country carry no withholding at source; leave withholding at 0.",
   "invoices.withholding_stated_stated_not_what_applicable": "The withholding stated ({{stated}}) is not what the applicable regime produces ({{resolved}}, regimes: {{regimes}}). If the exception is correct, state why in `withholdingOverrideReason`.",
   "invoices.you_asked_type_requested_document_type": "You asked for type {{requested}} and this document is type {{resolved}}. The document determines the type, not the request.",

@@ -224,3 +224,5 @@ cf285200ae594cf067e168b86bd3427ca9e5b8e2175cb0a7178c58eacb790054  13-seguridad-s
 ee8f07ef3c3612620cc36938ca7046b67098954cd432f197b41d61a8635714da  11-referencia/notas-usuario/Depreciacion-acelerada_y_clasificacion-MIPYMES.md
 6f9a0d3f9708e77067cbbe6999ead66ea0c6041aabf8b03ec81112da59d4f1a8  11-referencia/notas-usuario/Resolucion-TSS-01-2025_topes-de-cotizacion.md
 d52b562a0e6266351913e57761398c678ffa92d778921b3edd7edbcc454f68bc  09-normativa-complementaria/NormaGeneral02-26_retenciones-ITBIS-emisores.txt
+ef0d6a26c51ebb9bbd0c7a718ff41c06c2e4eed8e5f714b13a3ac1b07ca1e9ce  09-normativa-complementaria/Consulta-14-2024-retencion-ISR-5-Estado-emisores-electronicos.pdf
+ba18c2e3ea3df9b241e322a09e559e49d791609a637050e3cff32a789e568408  09-normativa-complementaria/Consulta-23-2025-retencion-ISR-5-Estado-E31-E45.pdf

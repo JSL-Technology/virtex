@@ -61,4 +61,33 @@ describe('withholding regimes in force', () => {
       expect(attribute?.options?.map((option) => option.code)).toEqual(['PROFESSIONAL', 'MOVABLE_RENTAL', 'SECURITY', 'COMMISSIONS']);
     });
   });
+
+  describe('payments by the State: the 5 % (CT art. 309 lit. e), unregistered natural persons and the e-CF waiver', () => {
+    const state = { payer: TaxpayerType.GOVERNMENT, scope: 'SERVICES' as const };
+    const codes = (extra: Partial<Parameters<typeof applicableRegimes>[1]>) =>
+      applicableRegimes(scheme, { ...state, payee: TaxpayerType.INDIVIDUAL, on: '2026-08-01', ...extra }).map((regime) => [regime.code, regime.rate]);
+
+    it('withholds 5 % ISR from a registered natural person, not the 10 %/15 % of private payers (DGII CA70)', () => {
+      expect(codes({})).toEqual([['DO-ITBIS-30-ESTADO', 0.3], ['DO-ISR-5-ESTADO', 0.05]]);
+      expect(codes({ payeeRegistered: true })).toEqual([['DO-ITBIS-30-ESTADO', 0.3], ['DO-ISR-5-ESTADO', 0.05]]);
+    });
+
+    it('withholds 15 % from an unregistered natural person after Ley 30-26, and 10 % before', () => {
+      expect(codes({ payeeRegistered: false })).toEqual([['DO-ITBIS-30-ESTADO', 0.3], ['DO-ISR-15-ESTADO-PF-NO-REG', 0.15]]);
+      expect(codes({ payeeRegistered: false, on: '2026-06-30' })).toEqual([['DO-ITBIS-30-ESTADO', 0.3], ['DO-ISR-10-ESTADO-PF-NO-REG', 0.1]]);
+    });
+
+    it('lifts only the 5 % when the operation is backed by an e-CF, for natural and legal persons alike', () => {
+      expect(codes({ electronic: true })).toEqual([['DO-ITBIS-30-ESTADO', 0.3]]);
+      expect(codes({ electronic: true, payee: TaxpayerType.COMPANY })).toEqual([['DO-ITBIS-30-ESTADO', 0.3]]);
+      // Before Ley 32-23 there was no waiver.
+      expect(codes({ electronic: true, on: '2023-05-15' })).toEqual([['DO-ITBIS-30-ESTADO', 0.3], ['DO-ISR-5-ESTADO', 0.05]]);
+    });
+
+    it('still withholds 15 % ISR when a company pays a natural person for services', () => {
+      const company = applicableRegimes(scheme, { payer: TaxpayerType.COMPANY, payee: TaxpayerType.INDIVIDUAL, scope: 'SERVICES', on: '2026-08-01' });
+      expect(company.map((r) => [r.code, r.rate])).toContainEqual(['DO-ISR-15-SERV-PF', 0.15]);
+      expect(company.map((r) => r.code)).not.toContain('DO-ISR-5-ESTADO');
+    });
+  });
 });

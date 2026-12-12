@@ -115,7 +115,15 @@ export class WithholdingResolverService {
     const none = this.outsideWithholdingMarket(countryCode, request);
     if (none) return none;
 
-    const regimes = await this.regimesFor(manager, organizationId, countryCode, customer, scope, request.documentDate);
+    const regimes = await this.regimesFor(
+      manager,
+      organizationId,
+      countryCode,
+      customer,
+      scope,
+      request.documentDate,
+      request.electronicDocument ?? false,
+    );
     return this.reconcile(regimes, request, organizationId, `cliente ${customer.id}`);
   }
 
@@ -136,7 +144,7 @@ export class WithholdingResolverService {
   async resolveForPurchase(
     manager: EntityManager,
     organizationId: string,
-    supplier: { id: string; taxpayerType?: TaxpayerType | null; country?: string | null },
+    supplier: { id: string; taxpayerType?: TaxpayerType | null; country?: string | null; taxId?: string | null },
     scope: 'SERVICES' | 'GOODS',
     request: WithholdingRequest,
   ): Promise<ResolvedWithholding> {
@@ -168,7 +176,7 @@ export class WithholdingResolverService {
     manager: EntityManager,
     organizationId: string,
     countryCode: string | null,
-    supplier: { taxpayerType?: TaxpayerType | null; country?: string | null },
+    supplier: { taxpayerType?: TaxpayerType | null; country?: string | null; taxId?: string | null },
     scope: 'SERVICES' | 'GOODS',
     request: WithholdingRequest,
   ): Promise<MarketWithholdingRegime[]> {
@@ -205,6 +213,9 @@ export class WithholdingResolverService {
       electronic: request.electronicDocument ?? false,
       foreignConcept: abroad ? request.foreignConcept : null,
       baseAmount: request.baseAmountInMarketCurrency,
+      // A supplier with a tax identifier on record is registered; one without is not (the
+      // Dominican State withholds 15 % from an unregistered natural person, 5 % otherwise — CA70).
+      payeeRegistered: Boolean(supplier.taxId?.trim()),
     });
   }
 
@@ -306,6 +317,7 @@ export class WithholdingResolverService {
     customer: Pick<Customer, 'taxpayerType' | 'country'>,
     scope: 'SERVICES' | 'GOODS',
     on: string,
+    electronic = false,
   ): Promise<MarketWithholdingRegime[]> {
     const payer = customer.taxpayerType ?? null;
     if (!payer) return [];
@@ -335,7 +347,8 @@ export class WithholdingResolverService {
         }
       : knownMarket(countryCode)?.taxes.withholding;
 
-    return applicableWithholdingRegimes(scheme, { payer, payee, scope, on });
+    // The tenant is registered by definition (it issues fiscal documents under its own tax id).
+    return applicableWithholdingRegimes(scheme, { payer, payee, scope, on, electronic, payeeRegistered: true });
   }
 
   /**
@@ -374,7 +387,7 @@ export class WithholdingResolverService {
     // not replace the built-in 100 % on security, nor a general rule of theirs a specific one.
     // A payment abroad's concept and threshold too: a tenant's domestic rule is not the rule for a
     // payment abroad.
-    return `${regime.kind}|${[...regime.payers].sort().join(',')}|${regime.scope}|${regime.serviceCategory ?? '*'}|${regime.foreignConcept ?? '-'}|${regime.minimumBaseAmount ?? '-'}`;
+    return `${regime.kind}|${[...regime.payers].sort().join(',')}|${regime.scope}|${regime.serviceCategory ?? '*'}|${regime.foreignConcept ?? '-'}|${regime.minimumBaseAmount ?? '-'}|${regime.payeeRegistration ?? '*'}`;
   }
 
   private ratesOf(regimes: MarketWithholdingRegime[]): ResolvedWithholding {
