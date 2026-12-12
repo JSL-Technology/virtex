@@ -118,7 +118,7 @@ async function main(): Promise<void> {
     [orgId],
   );
   const [settings] = await ds.query(
-    `SELECT default_retained_earnings_account_id AS retained FROM organization_settings WHERE organization_id = $1`,
+    `SELECT default_retained_earnings_account_id AS retained FROM account_defaults WHERE organization_id = $1`,
     [orgId],
   );
 
@@ -403,7 +403,7 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   );
   const [settings] = await ds.query(
     `SELECT default_unrealized_forex_gain_loss_account_id AS unrealized, default_forex_gain_loss_account_id AS realized
-       FROM organization_settings WHERE organization_id = $1`,
+       FROM account_defaults WHERE organization_id = $1`,
     [orgId],
   );
   check(

@@ -82,7 +82,7 @@ async function main(): Promise<void> {
   const [settings] = await ds.query(
     `SELECT default_inventory_id AS inventory, default_goods_received_not_invoiced_account_id AS grni,
             default_cost_of_goods_sold_id AS cogs
-       FROM organization_settings WHERE organization_id = $1`,
+       FROM account_defaults WHERE organization_id = $1`,
     [orgId],
   );
 
@@ -296,7 +296,11 @@ async function main(): Promise<void> {
     over = (error as { messageKey?: string }).messageKey ?? 'rechazada';
   }
   check('sin tolerancia, recibir de más se rechaza', over !== '', over || 'se recibió');
-  await ds.query(`UPDATE organization_settings SET po_receipt_over_tolerance_bps = 500 WHERE organization_id = $1`, [orgId]);
+  await ds.query(
+    `INSERT INTO procurement_settings (organization_id, po_receipt_over_tolerance_bps) VALUES ($1, 500)
+     ON CONFLICT (organization_id) DO UPDATE SET po_receipt_over_tolerance_bps = EXCLUDED.po_receipt_over_tolerance_bps`,
+    [orgId],
+  );
   const { order: overReceived } = await orders.receiveDocument(third.id, { lines: [{ lineId: third.lines[0].id, quantity: 10.5 }] } as never, orgId, actor);
   check('con 5 % de tolerancia, 10,5 de 10 se acepta', overReceived.status === PurchaseOrderStatus.RECEIVED, overReceived.status);
   let tableRefused = '';

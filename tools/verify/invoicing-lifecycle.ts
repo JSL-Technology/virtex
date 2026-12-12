@@ -42,6 +42,7 @@ import { InvoiceStatus } from '../../apps/backend/api/src/app/invoices/entities/
 import { adjustmentCodeFor } from '../../apps/backend/api/src/app/markets';
 import { TaxTreatment } from '../../apps/backend/api/src/app/invoices/entities/invoice-line-item.entity';
 import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
+import { InvoicingSettingsService } from '../../apps/backend/api/src/app/invoices/settings/invoicing-settings.service';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { makeTestCertificate } from './support/test-certificate';
 import { grantProbeSubscription } from './support/probe-subscription';
@@ -88,6 +89,7 @@ async function main(): Promise<void> {
   const ledger = app.get(StockLedgerService, { strict: false });
   const certificates = app.get(SigningCertificateService, { strict: false });
   const inventory = app.get(InventoryService, { strict: false });
+  const invoicingSettings = app.get(InvoicingSettingsService, { strict: false });
 
   const stamp = Date.now();
   const region = await localization.findRegionByCountryCode('DO');
@@ -317,9 +319,8 @@ async function main(): Promise<void> {
   await inventory.update(bottle.id, { exciseTaxId: null } as never, orgId);
 
   // A company that issues only electronic comprobantes cannot be handed a B by mistake.
-  await ds.query(
-    `UPDATE organization_settings SET fiscal_emission_mode = 'ELECTRONIC' WHERE organization_id = $1`, [orgId],
-  );
+  // Through invoicing's own settings, which own the emission mode since ARQ-03.
+  await runAsTenantJob(ds, orgId, () => invoicingSettings.change(orgId, { fiscalEmissionMode: 'ELECTRONIC' }));
   let traditionalRefused = false;
   try {
     await invoices.create(
@@ -333,9 +334,8 @@ async function main(): Promise<void> {
     traditionalRefused = true;
   }
   check('en modalidad electrónica, un B02 se rechaza', traditionalRefused);
-  await ds.query(
-    `UPDATE organization_settings SET fiscal_emission_mode = 'BOTH' WHERE organization_id = $1`, [orgId],
-  );
+  // Through invoicing's own settings, which own the emission mode since ARQ-03.
+  await runAsTenantJob(ds, orgId, () => invoicingSettings.change(orgId, { fiscalEmissionMode: 'BOTH' }));
 
   const certificate = makeTestCertificate('SONDA FACTURACION', 30, org.taxId as string);
   await runAsTenantJob(ds, orgId, () =>
@@ -348,8 +348,44 @@ async function main(): Promise<void> {
     readyWithRanges.missing.join('; '),
   );
 
+  // The whole tenant, before and after: every table with the company's rows and every sequence.
+  // Not a list of the tables the preview is known to touch — the bug was a write through a path
+  // nobody listed (AUDIT-001).
+  const tenantTables: Array<{ table: string }> = await ds.query(
+    `SELECT c.table_name AS "table" FROM information_schema.columns c
+       JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+      WHERE c.table_schema = 'public' AND c.column_name = 'organization_id' AND t.table_type = 'BASE TABLE'
+      ORDER BY 1`,
+  );
+  const fingerprint = async (): Promise<Map<string, string>> => {
+    const prints = new Map<string, string>();
+    for (const { table } of tenantTables) {
+      const [{ print }] = await ds.query(
+        `SELECT count(*) || ':' || coalesce(md5(string_agg(x::text, ',' ORDER BY x::text)), '') AS print
+           FROM "${table}" x WHERE x.organization_id = $1`,
+        [orgId],
+      );
+      prints.set(table, print);
+    }
+    for (const { name, value } of await ds.query(
+      `SELECT schemaname || '.' || sequencename AS name, coalesce(last_value, 0)::text AS value FROM pg_sequences`,
+    )) {
+      prints.set(`sequence ${name}`, value);
+    }
+    return prints;
+  };
+  const beforePreview = await fingerprint();
+
   const preview = await invoices.previewIssue(draft.id, orgId);
   check('la previsualización dice que se puede emitir', preview.canExecute);
+
+  const afterPreviewPrint = await fingerprint();
+  const changedByPreview = [...beforePreview.keys()].filter((k) => beforePreview.get(k) !== afterPreviewPrint.get(k));
+  check(
+    `previsualizar no deja huella en ninguna de las ${tenantTables.length} tablas del inquilino ni en las secuencias`,
+    changedByPreview.length === 0,
+    changedByPreview.join(', '),
+  );
 
   const previewLedger = preview.effects.find((e) => e.kind === 'ledger');
   check('la previsualización muestra el asiento', Boolean(previewLedger));
@@ -526,7 +562,7 @@ async function main(): Promise<void> {
   check('y devuelve la mercancía al almacén', stockAfterCancel === stockBeforeSale, `antes ${stockBeforeSale}, después ${stockAfterCancel}`);
   const [reversal] = await ds.query(
     `SELECT
-       (SELECT COALESCE(SUM(debit - credit), 0)::float FROM journal_entry_lines WHERE journal_entry_id = ANY($1::uuid[]) AND account_id = (SELECT default_accounts_receivable_id FROM organization_settings WHERE organization_id = $3)) AS receivable,
+       (SELECT COALESCE(SUM(debit - credit), 0)::float FROM journal_entry_lines WHERE journal_entry_id = ANY($1::uuid[]) AND account_id = (SELECT default_accounts_receivable_id FROM account_defaults WHERE organization_id = $3)) AS receivable,
        (SELECT count(*)::int FROM journal_entries WHERE id = ANY($2::uuid[])) AS entries`,
     [[toCancel.journalEntryId, cancelled.cancellationJournalEntryId], [cancelled.cancellationJournalEntryId, cancelled.cancellationCostJournalEntryId], orgId],
   );
@@ -622,7 +658,7 @@ async function main(): Promise<void> {
     `SELECT COALESCE(SUM(l."debit" - l."credit"), 0)::numeric AS balance
      FROM "journal_entry_lines" l
      JOIN "journal_entries" e ON e."id" = l."journal_entry_id"
-     JOIN "organization_settings" s ON s."organization_id" = e."organization_id"
+     JOIN "account_defaults" s ON s."organization_id" = e."organization_id"
      WHERE e."organization_id" = $1 AND l."account_id" = s."default_accounts_receivable_id"`,
     [orgId],
   );

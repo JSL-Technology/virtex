@@ -1018,7 +1018,7 @@ async function main() {
   }
   const [surplusAccount] = await company.query<{ id: string }>(`SELECT id FROM accounts WHERE organization_id = $1 AND code = '3250'`, [company.organizationId]);
   const [retainedAccount] = await company.query<{ id: string }>(
-    `SELECT a.id FROM accounts a JOIN organization_settings s ON s.default_retained_earnings_account_id = a.id WHERE s.organization_id = $1`,
+    `SELECT a.id FROM accounts a JOIN account_defaults s ON s.default_retained_earnings_account_id = a.id WHERE s.organization_id = $1`,
     [company.organizationId],
   );
   check(
