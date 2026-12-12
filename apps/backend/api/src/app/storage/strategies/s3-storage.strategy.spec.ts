@@ -4,6 +4,7 @@ import { GetObjectCommand, NoSuchKey, PutObjectCommand } from '@aws-sdk/client-s
 import { Readable } from 'stream';
 import { S3StorageStrategy } from './s3-storage.strategy';
 import { isObjectKey } from '../object-keys';
+import { STORAGE_UNAVAILABLE } from '../storage.service';
 import { inspectedFile } from '../../common/uploads/testing/inspected-file';
 import { samplePng } from '../../common/uploads/testing/sample-files';
 
@@ -78,7 +79,7 @@ describe('S3StorageStrategy', () => {
       const { driver } = driverAnswering(async () => Promise.reject(answer));
       const error = await driver.getStream('misc/1780000000000-00112233445566778899aabbccddeeff.txt').catch((caught: unknown) => caught);
       expect(error).toBeInstanceOf(ServiceUnavailableException);
-      expect((error as { messageKey?: string }).messageKey).toBe('storage.temporarily_unavailable');
+      expect(error).toMatchObject({ code: STORAGE_UNAVAILABLE, messageKey: 'errors.storage_unavailable' });
       expect(logged).toHaveBeenCalled();
     }
   });

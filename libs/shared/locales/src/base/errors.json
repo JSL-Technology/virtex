@@ -262,6 +262,11 @@
     "en": "The certificate could not be loaded.",
     "pt": "Não foi possível carregar o certificado."
   },
+  "errors.malware_scan_unavailable": {
+    "es": "Ahora mismo no se puede revisar el archivo en busca de software malicioso. Inténtalo de nuevo en unos minutos.",
+    "en": "The file cannot be checked for malicious software right now. Try again in a few minutes.",
+    "pt": "No momento não é possível verificar o arquivo em busca de software malicioso. Tente novamente em alguns minutos."
+  },
   "errors.network": {
     "es": "No hay conexión con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.",
     "en": "There is no connection to the server. Check your internet connection and try again.",
@@ -366,6 +371,11 @@
     "es": "No se pudo iniciar el pago. Inténtalo de nuevo.",
     "en": "The payment could not be started. Please try again.",
     "pt": "Não foi possível iniciar o pagamento. Tente novamente."
+  },
+  "errors.storage_unavailable": {
+    "es": "No se pudo leer el archivo en este momento. Inténtalo de nuevo en unos minutos.",
+    "en": "The file could not be read right now. Try again in a few minutes.",
+    "pt": "Não foi possível ler o arquivo agora. Tente novamente em alguns minutos."
   },
   "errors.too_many_requests": {
     "es": "Demasiados intentos. Espera un momento antes de volver a intentarlo.",

@@ -772,6 +772,8 @@
       "encrypted",
       "unpacks_too_large",
       "unreadable_image",
+      "infected",
+      "unscannable",
       "count"
     ],
     "inbound_mail.bill_reason": [

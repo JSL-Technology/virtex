@@ -5,6 +5,7 @@ import type { ConfigService } from '@nestjs/config';
 import { Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { LocalStorageStrategy } from './local-storage.strategy';
 import { isObjectKey } from '../object-keys';
+import { STORAGE_UNAVAILABLE } from '../storage.service';
 import type { InspectedFile } from '../../common/uploads/upload-inspector';
 import { inspectedFile } from '../../common/uploads/testing/inspected-file';
 
@@ -98,7 +99,7 @@ describe('LocalStorageStrategy', () => {
     const error = await storage.getStream(storageKey).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(ServiceUnavailableException);
-    expect((error as { messageKey?: string }).messageKey).toBe('storage.temporarily_unavailable');
+    expect(error).toMatchObject({ code: STORAGE_UNAVAILABLE, messageKey: 'errors.storage_unavailable' });
     expect(logged).toHaveBeenCalled();
   });
 

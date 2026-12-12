@@ -48,7 +48,13 @@ describe('InboundMailInboxComponent', () => {
   it('names every attachment that came to nothing, and why: refused by the mailbox, or kept and not read', () => {
     const { fixture } = render([
       message({
-        skippedAttachments: [{ fileName: 'factura.pdf.exe', reason: 'not_allowed' }],
+        skippedAttachments: [
+          { fileName: 'factura.pdf.exe', reason: 'not_allowed' },
+          // Recognised by the malware scanner: refused for what it carried, and said so.
+          { fileName: 'pago.pdf', reason: 'infected' },
+          // Not judged whole by the scanner: refused, and never called malware.
+          { fileName: 'catalogo.pdf', reason: 'unscannable' },
+        ],
         review: { bills: [], unread: [{ attachmentId: 'x2', fileName: 'recibo.heic', reason: 'not_allowed' }, { attachmentId: 'x3', fileName: 'foto.jpg', reason: 'unreadable_image' }] },
       }),
     ]);
@@ -59,7 +65,11 @@ describe('InboundMailInboxComponent', () => {
     ]);
     const files = (group: HTMLElement) =>
       Array.from(group.querySelectorAll('.mail-inbox__refused-file') as NodeListOf<HTMLElement>).map((file) => file.textContent?.replace(/\s+/g, ' ').trim());
-    expect(files(groups[0])).toEqual(['factura.pdf.exe inbound_mail.attachment_reason.not_allowed']);
+    expect(files(groups[0])).toEqual([
+      'factura.pdf.exe inbound_mail.attachment_reason.not_allowed',
+      'pago.pdf inbound_mail.attachment_reason.infected',
+      'catalogo.pdf inbound_mail.attachment_reason.unscannable',
+    ]);
     expect(files(groups[1])).toEqual(['recibo.heic inbound_mail.attachment_reason.not_allowed', 'foto.jpg inbound_mail.attachment_reason.unreadable_image']);
   });
 

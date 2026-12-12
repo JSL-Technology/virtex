@@ -2,8 +2,11 @@ import sharp from 'sharp';
 import { BillMailHandler, draftFrom, reviewReasons } from './bill-mail.handler';
 import { BillCaptureSuggestion, SupplierDocument } from '../bill-capture.service';
 import { InboundMailAttachment, InboundMailHandlerRegistry, InboundMailMessage } from '../../contracts/inbound-mail/inbound-mail.contract';
-import { UploadInspector } from '../../common/uploads/upload-inspector';
+import { MALWARE_SCAN_UNAVAILABLE, UploadInspector } from '../../common/uploads/upload-inspector';
+import type { MalwareScanner } from '../../common/uploads/scanning/malware-scanner';
 import { brokenPng, sampleHeic, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
+import { ScriptedScanner, notScanning, unavailableScanner } from '../../common/uploads/testing/scanners';
+import { pdfCarryingEicar } from '../../common/uploads/testing/malware-samples';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 
 const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCaptureSuggestion =>
@@ -54,7 +57,7 @@ const message: InboundMailMessage = {
   mailboxOwnerUserId: null,
 };
 
-function build(read: BillCaptureSuggestion, poRows: unknown[] = []) {
+function build(read: BillCaptureSuggestion, poRows: unknown[] = [], scanner: MalwareScanner = notScanning()) {
   const dataSource = fakeTenantDataSource();
   (dataSource as unknown as { query: unknown }).query = jest.fn(async () => poRows);
   const capture = { capture: jest.fn(async () => read) };
@@ -65,7 +68,7 @@ function build(read: BillCaptureSuggestion, poRows: unknown[] = []) {
     bills as never,
     { checkFeature: async () => true } as never,
     { available: () => true } as never,
-    new UploadInspector(),
+    new UploadInspector(scanner),
     dataSource,
   );
   return { handler, capture, bills };
@@ -140,6 +143,29 @@ describe('BillMailHandler', () => {
       records: [],
       review: { unread: [{ attachmentId: 'h', fileName: 'IMG_0001.heic', reason: 'not_allowed' }] },
     });
+  });
+
+  it('never reads an attachment the scanner recognises as malware, and names it with why', async () => {
+    // Judged again when the message is read: signatures published since it arrived count too.
+    const scanner = new ScriptedScanner((bytes) =>
+      bytes.equals(pdfCarryingEicar()) ? { outcome: 'infected', signature: 'Win.Test.EICAR_HDB-1' } : { outcome: 'clean' },
+    );
+    const { handler, capture } = build(suggestion(), [], scanner);
+    const outcome = await handler.handle({
+      ...message,
+      attachments: [attached('v', 'factura.pdf', pdfCarryingEicar(), 'application/pdf'), attached('a', 'f.pdf', samplePdf(), 'application/pdf')],
+    });
+
+    expect(capture.capture).toHaveBeenCalledTimes(1);
+    expect(readDocument(capture).buffer.equals(samplePdf())).toBe(true);
+    expect(outcome.review).toEqual({ bills: [], unread: [{ attachmentId: 'v', fileName: 'factura.pdf', reason: 'infected' }] });
+  });
+
+  it('fails the message, for the queue to try again, while the scanner gives no verdict', async () => {
+    const { handler, capture, bills } = build(suggestion(), [], unavailableScanner());
+    await expect(handler.handle(message)).rejects.toMatchObject({ status: 503, code: MALWARE_SCAN_UNAVAILABLE });
+    expect(capture.capture).not.toHaveBeenCalled();
+    expect(bills.create).not.toHaveBeenCalled();
   });
 
   it('reads a mailed photo as the form would: rewritten, upright and without where it was taken', async () => {

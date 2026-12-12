@@ -1,13 +1,16 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import sharp from 'sharp';
 import {
   BadRequestError,
   PayloadTooLargeError,
+  ServiceUnavailableError,
   UnprocessableEntityError,
   UnsupportedMediaTypeError,
 } from '../../i18n/localized.exception';
 import { CONTENT_KINDS, ContentKind, RASTER_IMAGE_KINDS, RefusalReason, detectContent } from './content-detection';
 import { safeFileName, withExtension } from './file-names';
+import { MALWARE_SCANNER, MalwareScanResult, MalwareScanner } from './scanning/malware-scanner';
+import { ScanOutcome, uploadScans } from './scanning/scan-metrics';
 import { ImageNormalisation, UPLOAD_POLICIES, UploadPolicy, UploadPurpose, megabytes } from './upload-policy';
 
 declare const inspected: unique symbol;
@@ -59,9 +62,21 @@ export const UPLOAD_REFUSALS = [
   'unpacks_too_large',
   /** An image its purpose rewrites, which does not decode. */
   'unreadable_image',
+  /** Malware: the scanner recognised a signature in the bytes (`MalwareScanner`). */
+  'infected',
+  /** Too large or complex for the scanner to judge whole: it reached one of its limits first. */
+  'unscannable',
 ] as const;
 
 export type UploadRefusal = (typeof UPLOAD_REFUSALS)[number];
+
+/**
+ * The code of the 503 that answers a file when the scanner gave no verdict. The reader's
+ * client words it by this code (`errors.malware_scan_unavailable`): a 5xx's message key is never
+ * shown, so without its own code the person would read only that something went wrong, not that
+ * trying again in a few minutes is what to do.
+ */
+export const MALWARE_SCAN_UNAVAILABLE = 'MALWARE_SCAN_UNAVAILABLE';
 
 /** What `examine` found: the file as its purpose keeps it, or why it is refused. */
 export type UploadVerdict<P extends UploadPurpose = UploadPurpose> =
@@ -100,11 +115,21 @@ sharp.unblock({ operation: RASTER_DECODERS });
  *
  * Runs from `UploadInterceptor` for every multipart route, and directly wherever a file arrives
  * some other way (an inbound mail attachment). The rules are `UPLOAD_POLICIES`; the evidence is the
- * bytes (`detectContent`).
+ * bytes (`detectContent`) and, for a file its purpose takes, the malware scanner's verdict on them.
+ *
+ * ## Scanned before it is decoded, refused when there is no verdict
+ *
+ * The scanner sees the bytes as they came, after the cheap checks and before an image is decoded:
+ * a file crafted against a decoder is judged before the decoder reads it, and a file refused for
+ * its size or its kind costs no scan. When the scanner gives no verdict the file is not kept and the
+ * request fails with 503 `MALWARE_SCAN_UNAVAILABLE` — fail closed: a file nobody judged is not a
+ * clean file, and a person told to retry in a few minutes loses nothing.
  */
 @Injectable()
 export class UploadInspector {
   private readonly logger = new Logger(UploadInspector.name);
+
+  constructor(@Inject(MALWARE_SCANNER) private readonly scanner: MalwareScanner) {}
 
   /**
    * The file as `purpose` keeps it, or the request fails with the reason, in the reader's language.
@@ -119,6 +144,10 @@ export class UploadInspector {
   /**
    * The same judgement, as a value: for a caller that reads several files and reports the ones it
    * refused rather than failing on the first (an inbound mail's attachments).
+   *
+   * A scanner that gives no verdict is not a refusal of this file but a failure of the whole
+   * operation (503 `MALWARE_SCAN_UNAVAILABLE`): a mail is then not received at all, and whatever
+   * posted it has to post it again, rather than received with an attachment silently missing.
    */
   async examine<P extends UploadPurpose>(candidate: UploadCandidate, purpose: P): Promise<UploadVerdict<P>> {
     const policy = UPLOAD_POLICIES[purpose];
@@ -129,6 +158,8 @@ export class UploadInspector {
     const detection = detectContent(candidate.buffer, name);
     if ('refused' in detection) return { refused: refusalFor(detection.refused) };
     if (!policy.accepts.includes(detection.kind)) return { refused: 'not_allowed' };
+    const scanRefusal = await this.scanned(candidate.buffer, purpose);
+    if (scanRefusal) return { refused: scanRefusal };
 
     let kind: ContentKind = detection.kind;
     let buffer = candidate.buffer;
@@ -149,6 +180,38 @@ export class UploadInspector {
       ...(image ? { image } : {}),
     };
     return { file: Object.freeze(file) as InspectedFile<P> };
+  }
+
+  /**
+   * The refusal the scanner's verdict on these bytes calls for, or none. Throws 503
+   * `MALWARE_SCAN_UNAVAILABLE` when it gives no verdict, whatever the reason — logged with the
+   * reason, for the operator. Every outcome is counted in `upload_scans_total`; the signature or the
+   * limit reached is logged, never sent to the person.
+   */
+  private async scanned(bytes: Buffer, purpose: UploadPurpose): Promise<'infected' | 'unscannable' | null> {
+    let result: MalwareScanResult;
+    try {
+      result = await this.scanner.scan(bytes);
+    } catch (error) {
+      uploadScans.inc({ purpose, outcome: 'unavailable' satisfies ScanOutcome });
+      this.logger.error(`Refused a file (purpose ${purpose}) that could not be scanned: ${(error as Error).message}`);
+      throw new ServiceUnavailableError('errors.malware_scan_unavailable', {}, MALWARE_SCAN_UNAVAILABLE);
+    }
+    // A verdict the counter has no outcome for does not compile, nor one this switch leaves out.
+    uploadScans.inc({ purpose, outcome: result.outcome satisfies ScanOutcome });
+    switch (result.outcome) {
+      case 'clean':
+      case 'not_scanned':
+        return null;
+      case 'infected':
+        this.logger.warn(`Refused a file (purpose ${purpose}, ${bytes.length} bytes): the scanner found ${result.signature}.`);
+        return 'infected';
+      case 'unscannable':
+        this.logger.warn(
+          `Refused a file (purpose ${purpose}, ${bytes.length} bytes) the scanner could not judge whole: ${result.limit}.`,
+        );
+        return 'unscannable';
+    }
   }
 
   /**
@@ -202,6 +265,10 @@ export function refusalError(reason: UploadRefusal, policy: UploadPolicy, name: 
       return new UnprocessableEntityError('storage.content_unpacks_too_large');
     case 'unreadable_image':
       return new UnprocessableEntityError('storage.content_unreadable_image');
+    case 'infected':
+      return new UnprocessableEntityError('storage.content_infected', { name });
+    case 'unscannable':
+      return new UnprocessableEntityError('storage.content_unscannable', { name });
   }
 }
 

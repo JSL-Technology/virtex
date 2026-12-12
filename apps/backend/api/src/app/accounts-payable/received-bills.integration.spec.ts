@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
 import { UploadInspector } from '../common/uploads/upload-inspector';
+import { notScanning } from '../common/uploads/testing/scanners';
 import {
   createTestOrganization,
   describeWithDb,
@@ -142,7 +143,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
     service = new ReceivedBillsService(
       ds,
       capture as unknown as BillCaptureService,
-      new UploadInspector(),
+      new UploadInspector(notScanning()),
       verifier,
     );
   });
