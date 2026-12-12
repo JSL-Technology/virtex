@@ -6,7 +6,8 @@ import {
   JournalEntryType,
 } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Ledger } from './entities/ledger.entity';
 import {
@@ -79,13 +80,13 @@ export class ResultTransferService {
     manager: EntityManager,
     organizationId: string,
   ): Promise<{ retainedEarnings: boolean; closingJournal: boolean; defaultLedger: boolean }> {
-    const [settings, closingJournal, defaultLedger] = await Promise.all([
-      manager.findOneBy(OrganizationSettings, { organizationId }),
+    const [retainedEarningsId, closingJournal, defaultLedger] = await Promise.all([
+      retainedEarningsAccount(manager, organizationId),
       manager.findOneBy(Journal, { organizationId, code: SYSTEM_JOURNALS.closing.code }),
       manager.findOneBy(Ledger, { organizationId, isDefault: true }),
     ]);
     return {
-      retainedEarnings: !!settings?.defaultRetainedEarningsAccountId,
+      retainedEarnings: !!retainedEarningsId,
       closingJournal: !!closingJournal,
       defaultLedger: !!defaultLedger,
     };
@@ -148,8 +149,8 @@ export class ResultTransferService {
     },
     actorUserId: string | null,
   ): Promise<JournalEntry | null> {
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    if (!settings?.defaultRetainedEarningsAccountId) {
+    const retainedEarningsId = await retainedEarningsAccount(manager, organizationId);
+    if (!retainedEarningsId) {
       throw new BadRequestError(
         'accounting.retained_earnings_account_not_configured_organization',
       );
@@ -257,7 +258,7 @@ export class ResultTransferService {
       if (slot.cents === 0) continue;
       const retained = closingSideFor(-roundAmount(slot.cents / 100));
       lines.push({
-        accountId: settings.defaultRetainedEarningsAccountId,
+        accountId: retainedEarningsId,
         debit: retained.debit,
         credit: retained.credit,
         ...described(words.retained),
@@ -288,4 +289,9 @@ export class ResultTransferService {
     );
     return entry;
   }
+}
+
+/** Retained earnings by the one posting rule (ARQ-02): the column a person set, else the chart's role. */
+async function retainedEarningsAccount(manager: EntityManager, organizationId: string): Promise<string | null> {
+  return (await determineAccounts(manager, organizationId, [AccountRole.RETAINED_EARNINGS]))[AccountRole.RETAINED_EARNINGS];
 }

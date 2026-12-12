@@ -9,7 +9,10 @@ import { toIsoDate } from '../../common/dates';
 import { Journal, JournalType } from '../../journal-entries/entities/journal.entity';
 import { Ledger } from '../entities/ledger.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
+import { ensureOrganizationSettings, organizationBooksCurrency } from '../../organizations/contracts/base-currency.contract';
+import { provisionAccountDefaults } from '../../chart-of-accounts/services/account-defaults.service';
+import { determineAccounts } from '../../chart-of-accounts/services/account-determination.service';
+import { LedgerSettings } from '../settings/ledger-settings.entity';
 import { DocumentNumbering } from '../../contracts/document-numbering/document-numbering.contract';
 import { InternalServerError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
@@ -17,6 +20,18 @@ import { DEFAULT_LANGUAGE, LanguageCode } from '@virtex/shared/types';
 import { seedTenantDefaults } from '../../database/seeds/tenant-defaults';
 import { baseCurrencyOf, inflationAccountingOf, languageOfCountry, marketFor } from '../../markets';
 import { SYSTEM_JOURNALS } from '../../contracts/ledger-posting/system-journals';
+
+/** The accounts issuing an invoice posts to (`invoicingGaps`). */
+const SALES_CYCLE_ROLES = [
+  AccountRole.ACCOUNTS_RECEIVABLE,
+  AccountRole.SALES_REVENUE,
+  AccountRole.TAX_PAYABLE,
+  AccountRole.WITHHOLDING_RECEIVABLE,
+  AccountRole.SERVICE_CHARGE_PAYABLE,
+  AccountRole.SALES_DISCOUNTS,
+  AccountRole.COST_OF_GOODS_SOLD,
+  AccountRole.INVENTORY,
+] as const;
 
 /**
  * Everything a tenant needs in order to record a transaction, created at the moment the tenant is.
@@ -106,8 +121,8 @@ export class TenantBookkeepingProvisioner {
         organizationId,
         country: organization.country ?? null,
         booksLanguage: language,
-        baseCurrency: settings.baseCurrency ?? baseCurrency,
-        cashAccountId: settings.defaultCashId ?? null,
+        baseCurrency: settings.baseCurrency,
+        cashAccountId: settings.cashAccountId,
       },
       (key, lang) => this.i18n.translate(key, lang),
     );
@@ -180,9 +195,11 @@ export class TenantBookkeepingProvisioner {
   // ── Settings ───────────────────────────────────────────────────────────────
 
   /**
-   * Resolve every account role the tenant's chart declares and write them into the settings row.
+   * The settings a company's books are derived from, each written by its owner (ARQ-03): the
+   * organization's row and the books' currency (organizations' contract), the default accounts
+   * from the chart's roles (the chart's own table), and the ledger's inflation restatement.
    *
-   * A role the chart does not carry leaves its column null rather than aborting: the statutory
+   * A role the chart does not carry leaves its default empty rather than aborting: the statutory
    * plans (Colombia's PUC, Peru's PCGE) are imported later and may name their accounts differently,
    * and a tenant that can post 90 % of its transactions beats one that cannot be created. The roles
    * the sales cycle actually requires are asserted by {@link assertCanInvoice}.
@@ -192,71 +209,28 @@ export class TenantBookkeepingProvisioner {
     baseCurrency: string,
     manager: EntityManager,
     country: string | null = null,
-  ): Promise<OrganizationSettings> {
-    const repo = manager.getRepository(OrganizationSettings);
-    const byRole = await this.accountsByRole(organizationId, manager);
-
-    const existing = await repo.findOne({ where: { organizationId } });
-    const settings = existing ?? repo.create({ organizationId });
-
-    // An operator who re-pointed a role keeps their choice; only unset columns are filled in.
-    settings.baseCurrency = existing?.baseCurrency ?? baseCurrency;
-    settings.defaultAccountsReceivableId ??= byRole.get(AccountRole.ACCOUNTS_RECEIVABLE) ?? null;
-    settings.defaultAccountsPayableId ??= byRole.get(AccountRole.ACCOUNTS_PAYABLE) ?? null;
-    settings.defaultSalesRevenueId ??= byRole.get(AccountRole.SALES_REVENUE) ?? null;
-    settings.defaultServiceRevenueId ??= byRole.get(AccountRole.SERVICE_REVENUE) ?? null;
-    settings.defaultSalesTaxId ??= byRole.get(AccountRole.TAX_PAYABLE) ?? null;
-    settings.defaultPurchaseTaxId ??= byRole.get(AccountRole.TAX_RECEIVABLE) ?? null;
-    settings.defaultInventoryId ??= byRole.get(AccountRole.INVENTORY) ?? null;
-    settings.defaultCostOfGoodsSoldId ??= byRole.get(AccountRole.COST_OF_GOODS_SOLD) ?? null;
-    settings.defaultSalesDiscountsId ??= byRole.get(AccountRole.SALES_DISCOUNTS) ?? null;
-    settings.defaultServiceChargePayableId ??= byRole.get(AccountRole.SERVICE_CHARGE_PAYABLE) ?? null;
-    settings.defaultTaxWithheldReceivableId ??= byRole.get(AccountRole.WITHHOLDING_RECEIVABLE) ?? null;
-    settings.defaultExciseTaxPayableId ??= byRole.get(AccountRole.EXCISE_TAX_PAYABLE) ?? null;
-    settings.defaultTaxWithheldPayableId ??= byRole.get(AccountRole.WITHHOLDING_PAYABLE) ?? null;
-    settings.defaultCashId ??= byRole.get(AccountRole.CASH) ?? null;
-    settings.defaultBankId ??= byRole.get(AccountRole.BANK) ?? null;
-    settings.defaultRetainedEarningsAccountId ??= byRole.get(AccountRole.RETAINED_EARNINGS) ?? null;
-    settings.defaultForexGainLossAccountId ??= byRole.get(AccountRole.FOREX_GAIN_LOSS) ?? null;
-    settings.defaultUnrealizedForexGainLossAccountId ??= byRole.get(AccountRole.UNREALIZED_FOREX_GAIN_LOSS) ?? null;
-    settings.defaultDepreciationExpenseAccountId ??= byRole.get(AccountRole.DEPRECIATION_EXPENSE) ?? null;
-    settings.defaultAccumulatedDepreciationAccountId ??= byRole.get(AccountRole.ACCUMULATED_DEPRECIATION) ?? null;
-    settings.defaultInflationAdjustmentAccountId ??= byRole.get(AccountRole.INFLATION_ADJUSTMENT) ?? null;
+  ): Promise<{ baseCurrency: string; cashAccountId: string | null }> {
+    const booksCurrency = await ensureOrganizationSettings(manager, organizationId, baseCurrency);
+    const defaults = await provisionAccountDefaults(manager, organizationId);
 
     // Restated statements where the market's economy calls for them (IAS 29; FIN-AC-04): its
     // index, and — for a company whose books are kept in the currency that index measures — its
     // policy. A company keeping its books in another currency (a dollar functional currency) is not
-    // restated by a peso index. Only a NEW settings row takes the policy: re-provisioning keeps the
-    // one the company chose, `NONE` included.
+    // restated by a peso index. Only a company with no ledger settings yet takes the policy:
+    // re-provisioning keeps the one the company chose, `NONE` included.
     const inflation = inflationAccountingOf(country);
     if (inflation) {
-      const booksCurrency = (settings.baseCurrency ?? baseCurrency ?? '').toUpperCase();
-      settings.inflationIndexSeriesCode ??= inflation.series.code;
-      if (!existing && booksCurrency === inflation.series.currency) {
-        settings.inflationAdjustmentPolicy = inflation.defaultPolicy;
+      const ledger = manager.getRepository(LedgerSettings);
+      const existing = await ledger.findOne({ where: { organizationId } });
+      const row = existing ?? ledger.create({ organizationId });
+      row.inflationIndexSeriesCode ??= inflation.series.code;
+      if (!existing && booksCurrency.toUpperCase() === inflation.series.currency) {
+        row.inflationAdjustmentPolicy = inflation.defaultPolicy;
       }
+      await ledger.save(row);
     }
 
-    // Payroll: derived from the same roles the chart stamps, so a tenant can run payroll without
-    // hand-picking seven accounts — and re-pointing any of them survives a re-provision.
-    settings.defaultSalaryExpenseAccountId ??= byRole.get(AccountRole.SALARY_EXPENSE) ?? null;
-    settings.defaultEmployerContributionsExpenseAccountId ??=
-      byRole.get(AccountRole.EMPLOYER_CONTRIBUTIONS_EXPENSE) ?? null;
-    settings.defaultPayrollNetPayableAccountId ??= byRole.get(AccountRole.PAYROLL_NET_PAYABLE) ?? null;
-    settings.defaultPensionContributionsPayableAccountId ??= byRole.get(AccountRole.PENSION_CONTRIBUTIONS_PAYABLE) ?? null;
-    settings.defaultHealthContributionsPayableAccountId ??= byRole.get(AccountRole.HEALTH_CONTRIBUTIONS_PAYABLE) ?? null;
-    settings.defaultCustomerAdvancesAccountId ??= byRole.get(AccountRole.CUSTOMER_ADVANCES) ?? null;
-    settings.defaultGoodsReceivedNotInvoicedAccountId ??=
-      byRole.get(AccountRole.GOODS_RECEIVED_NOT_INVOICED) ?? null;
-    settings.defaultOpeningBalanceEquityAccountId ??=
-      byRole.get(AccountRole.OPENING_BALANCE_EQUITY) ?? null;
-    settings.defaultInventoryAdjustmentAccountId ??=
-      byRole.get(AccountRole.INVENTORY_ADJUSTMENT) ?? null;
-    settings.defaultOtherPayrollContributionsPayableAccountId ??= byRole.get(AccountRole.OTHER_PAYROLL_CONTRIBUTIONS_PAYABLE) ?? null;
-    settings.defaultPayrollTaxWithholdingPayableAccountId ??=
-      byRole.get(AccountRole.PAYROLL_TAX_WITHHOLDING_PAYABLE) ?? null;
-
-    return repo.save(settings);
+    return { baseCurrency: booksCurrency, cashAccountId: defaults.defaultCashId };
   }
 
   /** All role-tagged accounts of a tenant, as role → account id. */
@@ -445,15 +419,15 @@ export class TenantBookkeepingProvisioner {
   async invoicingGaps(organizationId: string, manager: EntityManager): Promise<string[]> {
     const gaps: string[] = [];
 
-    const settings = await manager
-      .getRepository(OrganizationSettings)
-      .findOne({ where: { organizationId } });
-    if (!settings) {
+    // The accounts the sales cycle posts to, by the same rule issuance uses (ARQ-02): the column a
+    // person set, else the account the chart tags with the role. A gap here is a refusal there.
+    const accounts = await determineAccounts(manager, organizationId, SALES_CYCLE_ROLES);
+    if ((await organizationBooksCurrency(manager, organizationId)) === null) {
       gaps.push('invoices.gaps.accounting_settings');
     } else {
-      if (!settings.defaultAccountsReceivableId) gaps.push('invoices.gaps.receivables_account');
-      if (!settings.defaultSalesRevenueId) gaps.push('invoices.gaps.sales_revenue_account');
-      if (!settings.defaultSalesTaxId) gaps.push('invoices.gaps.sales_tax_account');
+      if (!accounts[AccountRole.ACCOUNTS_RECEIVABLE]) gaps.push('invoices.gaps.receivables_account');
+      if (!accounts[AccountRole.SALES_REVENUE]) gaps.push('invoices.gaps.sales_revenue_account');
+      if (!accounts[AccountRole.TAX_PAYABLE]) gaps.push('invoices.gaps.sales_tax_account');
 
       // Asked for here rather than discovered mid-sale.
       //
@@ -463,22 +437,22 @@ export class TenantBookkeepingProvisioner {
       // it at the moment someone presses "Emitir", with a fiscal number about to be consumed, is
       // not. Every market this product sells into withholds at source and most tip legally, so
       // these are not exotic.
-      if (!settings.defaultTaxWithheldReceivableId) {
+      if (!accounts[AccountRole.WITHHOLDING_RECEIVABLE]) {
         gaps.push('invoices.gaps.tax_withheld_account');
       }
       // Only where the market levies a legal service charge (DO, CR): the opening chart no longer
       // gives everyone a «Propina Legal» account (audit 2026-11-07, LOC-02), and a market with no
       // charge must not be told it is missing one.
-      if (!settings.defaultServiceChargePayableId && (await this.leviesServiceCharge(organizationId, manager))) {
+      if (!accounts[AccountRole.SERVICE_CHARGE_PAYABLE] && (await this.leviesServiceCharge(organizationId, manager))) {
         gaps.push('invoices.gaps.service_charge_account');
       }
-      if (!settings.defaultSalesDiscountsId) {
+      if (!accounts[AccountRole.SALES_DISCOUNTS]) {
         gaps.push('invoices.gaps.sales_discounts_account');
       }
       // Selling goods relieves stock and posts its cost in the same transaction; without these the
       // issue is refused (INV-03), so say so before the fiscal number is about to be consumed.
-      if (!settings.defaultCostOfGoodsSoldId) gaps.push('invoices.gaps.cost_of_sales_account');
-      if (!settings.defaultInventoryId) gaps.push('invoices.gaps.inventory_account');
+      if (!accounts[AccountRole.COST_OF_GOODS_SOLD]) gaps.push('invoices.gaps.cost_of_sales_account');
+      if (!accounts[AccountRole.INVENTORY]) gaps.push('invoices.gaps.inventory_account');
     }
 
     const ledgers = await manager

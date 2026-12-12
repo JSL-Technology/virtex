@@ -1,4 +1,6 @@
 import { EntityManager, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { loadDomainSettings } from '../shared/settings/entity-settings.store';
+import { LedgerSettings } from './settings/ledger-settings.entity';
 import {
   AccountingPeriod,
   ModuleSlug,
@@ -122,9 +124,6 @@ export async function resolvePostingPeriod(
   return period;
 }
 
-/** The horizon when a company's settings have none: the column's own default. */
-export const DEFAULT_MAX_FUTURE_POSTING_DAYS = 31;
-
 /**
  * The transaction-local setting a close writes: the last day of the period (or fiscal year) it is
  * closing. The entries the close itself books — depreciation, revaluation, the restatement for
@@ -167,16 +166,16 @@ export async function postingHorizon(
   manager: EntityManager,
   organizationId: string,
 ): Promise<{ today: string; limit: string; days: number }> {
-  const [company]: Array<{ country: string | null; timezone: string | null; days: number | null; closing: string | null }> = await manager.query(
-    `SELECT o.country, o.timezone, s.max_future_posting_days AS days,
+  const [company]: Array<{ country: string | null; timezone: string | null; closing: string | null }> = await manager.query(
+    `SELECT o.country, o.timezone,
             NULLIF(current_setting('${CLOSING_THROUGH_SETTING}', true), '') AS closing
        FROM organizations o
-       LEFT JOIN organization_settings s ON s.organization_id = o.id
       WHERE o.id = $1`,
     [organizationId],
   );
   const today = fiscalDate(organizationTimeZone(company));
-  const days = company?.days ?? DEFAULT_MAX_FUTURE_POSTING_DAYS;
+  // The ledger's own setting (ARQ-03): its row, or the schema default when never set.
+  const days = (await loadDomainSettings(manager, LedgerSettings, organizationId)).maxFuturePostingDays;
   const ahead = addDays(today, days);
   const current = await findPeriodCovering(manager, organizationId, today);
   const periodEnd = current ? toIsoDate(current.endDate) : null;

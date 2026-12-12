@@ -52,6 +52,7 @@ describe('dashboard KPIs', () => {
     {} as never,
     {} as never,
     { balancesAsOf: async () => lifetime, movements } as never,
+    { accountsFor: async () => ({}) } as never,
   );
 
   it('EBITDA is the operating result plus depreciation, not the net income', async () => {

@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { roundAmount } from '../common/money';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
@@ -31,7 +33,17 @@ export class LandedCostsService {
     private readonly dataSource: DataSource,
     private readonly inventory: GoodsReceiptPort,
     private readonly ledger: LedgerPostingRegistry,
+    /** Inventory and cost of sales, by the rule every subledger shares (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
   ) {}
+
+  private async stockAccounts(manager: EntityManager, organizationId: string): Promise<{ inventory: string | null; cogs: string | null }> {
+    const accounts = await this.accountDetermination.accountsFor(manager, organizationId, [
+      AccountRole.INVENTORY,
+      AccountRole.COST_OF_GOODS_SOLD,
+    ]);
+    return { inventory: accounts[AccountRole.INVENTORY], cogs: accounts[AccountRole.COST_OF_GOODS_SOLD] };
+  }
 
 
 
@@ -69,11 +81,8 @@ export class LandedCostsService {
       const weights = await this.weightsFor(manager, organizationId, method, candidates);
       const shares = allocate(roundAmount(dto.amount), weights);
 
-      const [settings] = await manager.query(
-        `SELECT "default_inventory_id" AS inventory, "default_cost_of_goods_sold_id" AS cogs FROM "organization_settings" WHERE "organization_id" = $1`,
-        [organizationId],
-      );
-      if (!settings?.inventory) throw new BadRequestError('procurement.landed_cost.inventory_account_not_configured');
+      const settings = await this.stockAccounts(manager, organizationId);
+      if (!settings.inventory) throw new BadRequestError('procurement.landed_cost.inventory_account_not_configured');
 
       const lines: LandedCostAllocationLine[] = [];
       for (const [i, candidate] of candidates.entries()) {
@@ -104,7 +113,7 @@ export class LandedCostsService {
           description: label,
           lines: [
             ...(toInventory !== 0 ? [row(settings.inventory, toInventory, 0)] : []),
-            ...(toCostOfSales !== 0 ? [row(settings.cogs, toCostOfSales, 0)] : []),
+            ...(toCostOfSales !== 0 && settings.cogs ? [row(settings.cogs, toCostOfSales, 0)] : []),
             row(catalogue.account, 0, roundAmount(dto.amount)),
           ],
         },
@@ -162,10 +171,9 @@ export class LandedCostsService {
       // What could not leave the average cost (the units were sold meanwhile) moves from inventory
       // to the cost of sales, so the inventory account keeps matching the kardex.
       if (notReturned !== 0) {
-        const [settings] = await manager.query(
-          `SELECT "default_inventory_id" AS inventory, "default_cost_of_goods_sold_id" AS cogs FROM "organization_settings" WHERE "organization_id" = $1`,
-          [organizationId],
-        );
+        const { inventory, cogs } = await this.stockAccounts(manager, organizationId);
+        if (!inventory) throw new BadRequestError('procurement.landed_cost.inventory_account_not_configured');
+        if (!cogs) throw new BadRequestError('procurement.landed_cost.cost_of_sales_account_not_configured');
         const amount = Math.abs(notReturned);
         const row = (accountId: string, debit: number, credit: number) => ({ accountId, debit, credit, description: reason });
         await this.ledger.post(
@@ -175,7 +183,7 @@ export class LandedCostsService {
             journalCode: 'COMPRAS',
             date,
             description: reason,
-            lines: notReturned > 0 ? [row(settings.inventory, amount, 0), row(settings.cogs, 0, amount)] : [row(settings.cogs, amount, 0), row(settings.inventory, 0, amount)],
+            lines: notReturned > 0 ? [row(inventory, amount, 0), row(cogs, 0, amount)] : [row(cogs, amount, 0), row(inventory, 0, amount)],
           },
           { actorUserId, systemReason: 'landed-cost-void', module: 'inventory' },
         );

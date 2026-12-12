@@ -20,6 +20,8 @@ import { AccountHierarchyVersion } from './entities/account-hierarchy-version.en
 import { AccountBalancesService } from './account-balances.service';
 import { AccountStructureProvisioning, CountryChartProvisioning } from './provisioning/chart-of-accounts.provisioning';
 import { AccountDeterminationService } from './services/account-determination.service';
+import { AccountDefaults } from './entities/account-defaults.entity';
+import { AccountDefaultsService } from './services/account-defaults.service';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { AccountDeterminationService } from './services/account-determination.se
       AccountHistory,
       AccountSegmentDefinition,
       AccountHierarchyVersion,
+      // The company's default accounts (ARQ-03): the chart owns them, not Identity.
+      AccountDefaults,
     ]),
     BullModule.registerQueue({ name: 'account-jobs' }),
     AuditModule,
@@ -50,6 +54,7 @@ import { AccountDeterminationService } from './services/account-determination.se
   ],
   providers: [
     ChartOfAccountsService,
+    AccountDefaultsService,
     AccountBalancesService,
     AccountSegmentsService,
     AccountJobsProcessor,
@@ -63,6 +68,6 @@ import { AccountDeterminationService } from './services/account-determination.se
     // (contracts/accounting/account-determination, ARQ-02).
     AccountDeterminationService,
   ],
-  exports: [ChartOfAccountsService, AccountBalancesService, AccountSegmentsService],
+  exports: [ChartOfAccountsService, AccountBalancesService, AccountSegmentsService, AccountDefaultsService],
 })
 export class ChartOfAccountsModule {}

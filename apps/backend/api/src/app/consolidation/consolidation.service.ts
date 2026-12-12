@@ -9,7 +9,10 @@ import { addDaysIso, addMonthsIso, endOfMonthIso, IsoDate, startOfMonthIso, toIs
 import { splitSubsidiaryEquity, SubsidiaryEquityResult } from './group-eliminations';
 import { ConsolidationMap } from './entities/consolidation-map.entity';
 import { ConsolidationRun } from './entities/consolidation-run.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { AccountDefaults } from '../chart-of-accounts/entities/account-defaults.entity';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
+import { organizationBooksCurrency } from '../organizations/contracts/base-currency.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { ExchangeRates, ExchangeRateType } from '../contracts/exchange-rates/exchange-rates.contract';
 import {
   IntercompanyTransaction,
@@ -95,12 +98,24 @@ interface GroupMemberInput {
   acquisitionCost: number | null;
 }
 
+/**
+ * The accounts a member's eliminations are read from: the ones its subledgers posted to, by the
+ * same rule they used (ARQ-02), and its intercompany accounts, which have no chart role.
+ */
+interface MemberAccounts {
+  receivable: string | null;
+  payable: string | null;
+  salesRevenue: string | null;
+  intercompanyReceivable: string | null;
+  intercompanyPayable: string | null;
+}
+
 /** A member as consolidated: its rates, its account mapping and its default accounts. */
 interface GroupMember extends GroupMemberInput {
   functionalCurrency: string;
   rates: TranslationRates;
   mapping: Map<string, ReportAccountLine>;
-  settings: OrganizationSettings | null;
+  accounts: MemberAccounts;
   deconsolidated: boolean;
 }
 
@@ -206,8 +221,8 @@ export class ConsolidationService {
     private readonly orgRepository: Repository<Organization>,
     @InjectRepository(ConsolidationMap)
     private readonly mapRepository: Repository<ConsolidationMap>,
-    @InjectRepository(OrganizationSettings)
-    private readonly orgSettingsRepository: Repository<OrganizationSettings>,
+    @InjectRepository(AccountDefaults)
+    private readonly accountDefaultsRepository: Repository<AccountDefaults>,
     @InjectRepository(IntercompanyTransaction)
     private readonly intercompanyRepository: Repository<IntercompanyTransaction>,
     private readonly exchangeRates: ExchangeRates,
@@ -324,16 +339,14 @@ export class ConsolidationService {
       );
     }
 
-    const parentSettings = await this.orgSettingsRepository.findOneBy({
-      organizationId: parentOrganizationId,
-    });
-    if (!parentSettings) {
+    const parentCurrency = await organizationBooksCurrency(this.accountDefaultsRepository.manager, parentOrganizationId);
+    if (!parentCurrency) {
       throw new NotFoundError(
         'consolidation.settings_parent_organization_parent_organization_id',
         { parentOrganizationId },
       );
     }
-    const presentationCurrency = parentSettings.baseCurrency.toUpperCase();
+    const presentationCurrency = parentCurrency.toUpperCase();
     const rateType = await this.exchangeRates.rateTypeFor(parentOrganizationId);
 
     const warnings: ConsolidationWarning[] = [];
@@ -398,10 +411,10 @@ export class ConsolidationService {
     const consolidatedMembers: GroupMember[] = [];
 
     for (const member of members) {
-      const settings = await this.groupScope.read(member.organizationId, () =>
-        this.orgSettingsRepository.findOneBy({ organizationId: member.organizationId }),
+      const { currency, accounts } = await this.groupScope.read(member.organizationId, () =>
+        this.memberDefaults(member.organizationId),
       );
-      const functionalCurrency = (settings?.baseCurrency ?? presentationCurrency).toUpperCase();
+      const functionalCurrency = (currency ?? presentationCurrency).toUpperCase();
 
       // NIIF 10.20 / B88: a subsidiary's results enter the group from the date control is obtained
       // to the date it is lost. A member that left the group before the reporting date is not in
@@ -538,7 +551,7 @@ export class ConsolidationService {
         // The parent's result not yet closed into retained earnings is part of its equity; the
         // individual statement presents it outside the equity accounts (`unclosedResult`).
         this.addSynthetic(equityLines, 'CONS-UNC', 'consolidation.line.unclosed_result', AccountType.EQUITY, roundAmount(balanceSheet.equity.unclosedResult * rates.historical), member);
-        consolidatedMembers.push({ ...member, functionalCurrency, rates, mapping, settings, deconsolidated: false });
+        consolidatedMembers.push({ ...member, functionalCurrency, rates, mapping, accounts, deconsolidated: false });
         continue;
       }
 
@@ -546,7 +559,7 @@ export class ConsolidationService {
       const outsideShare = this.outsideShare(member.ownership);
       nonControllingResult = roundAmount(nonControllingResult + presentedResult * outsideShare);
       if (deconsolidated) continue;
-      consolidatedMembers.push({ ...member, functionalCurrency, rates, mapping, settings, deconsolidated });
+      consolidatedMembers.push({ ...member, functionalCurrency, rates, mapping, accounts, deconsolidated });
 
       const split = await this.subsidiaryEquity(member, functionalCurrency, presentationCurrency, rateType, rates, asOfDate, functionalEquity, presentedEquity, warnings);
       nonControllingEquity = roundAmount(nonControllingEquity + split.nonControlling);
@@ -977,8 +990,8 @@ export class ConsolidationService {
                 (SELECT SUM(l.credit - l.debit) FROM journal_entry_lines l
                   WHERE l.journal_entry_id = t.destination_journal_entry_id AND l.account_id = ts.default_intercompany_payable_id) AS to_amount
            FROM intercompany_transactions t
-           LEFT JOIN organization_settings fs ON fs.organization_id = t.from_organization_id
-           LEFT JOIN organization_settings ts ON ts.organization_id = t.to_organization_id
+           LEFT JOIN account_defaults fs ON fs.organization_id = t.from_organization_id
+           LEFT JOIN account_defaults ts ON ts.organization_id = t.to_organization_id
           WHERE t.from_organization_id = ANY($1::uuid[]) AND t.to_organization_id = ANY($1::uuid[])
             AND t.transaction_date <= ($2::date + 1)`,
       [ids, asOfDate],
@@ -1008,8 +1021,8 @@ export class ConsolidationService {
     for (const pair of pairs.values()) {
       const receivable = roundAmount(pair.receivable * pair.from.rates.closing);
       const payable = roundAmount(pair.payable * pair.to.rates.closing);
-      this.adjustLine(assetLines, await this.lineFor(pair.from.organizationId, pair.from.settings?.defaultIntercompanyReceivableAccountId ?? null, pair.from.mapping), -receivable, this.synthetic('CONS-ICR', 'consolidation.line.intercompany_receivable_eliminated', AccountType.ASSET, AccountCategory.CURRENT_ASSET));
-      this.adjustLine(liabilityLines, await this.lineFor(pair.to.organizationId, pair.to.settings?.defaultIntercompanyPayableAccountId ?? null, pair.to.mapping), -payable, this.synthetic('CONS-ICP', 'consolidation.line.intercompany_payable_eliminated', AccountType.LIABILITY, AccountCategory.CURRENT_LIABILITY));
+      this.adjustLine(assetLines, await this.lineFor(pair.from.organizationId, pair.from.accounts.intercompanyReceivable, pair.from.mapping), -receivable, this.synthetic('CONS-ICR', 'consolidation.line.intercompany_receivable_eliminated', AccountType.ASSET, AccountCategory.CURRENT_ASSET));
+      this.adjustLine(liabilityLines, await this.lineFor(pair.to.organizationId, pair.to.accounts.intercompanyPayable, pair.to.mapping), -payable, this.synthetic('CONS-ICP', 'consolidation.line.intercompany_payable_eliminated', AccountType.LIABILITY, AccountCategory.CURRENT_LIABILITY));
       this.settleResidual(equityLines, receivable, payable, pair.from, pair.to, warnings);
       eliminations.push({
         kind: 'INTRAGROUP_BALANCE',
@@ -1087,12 +1100,12 @@ export class ConsolidationService {
         if ([revenue, bought, receivable, payable].every((v) => toCents(v) === 0)) continue;
 
         if (toCents(revenue) !== 0) {
-          this.adjustLine(revenueLines, await this.lineFor(seller.organizationId, seller.settings?.defaultSalesRevenueId ?? null, seller.mapping), -revenue, this.synthetic('CONS-ISR', 'consolidation.line.intragroup_sales_eliminated', AccountType.REVENUE, AccountCategory.OPERATING_REVENUE));
+          this.adjustLine(revenueLines, await this.lineFor(seller.organizationId, seller.accounts.salesRevenue, seller.mapping), -revenue, this.synthetic('CONS-ISR', 'consolidation.line.intragroup_sales_eliminated', AccountType.REVENUE, AccountCategory.OPERATING_REVENUE));
           this.adjustLine(expenseLines, null, -revenue, this.synthetic('CONS-ICS', 'consolidation.line.intragroup_cost_eliminated', AccountType.EXPENSE, AccountCategory.COST_OF_GOODS_SOLD));
         }
         if (toCents(receivable) !== 0 || toCents(payable) !== 0) {
-          this.adjustLine(assetLines, await this.lineFor(seller.organizationId, seller.settings?.defaultAccountsReceivableId ?? null, seller.mapping), -receivable, this.synthetic('CONS-ICR', 'consolidation.line.intercompany_receivable_eliminated', AccountType.ASSET, AccountCategory.CURRENT_ASSET));
-          this.adjustLine(liabilityLines, await this.lineFor(buyer.organizationId, buyer.settings?.defaultAccountsPayableId ?? null, buyer.mapping), -payable, this.synthetic('CONS-ICP', 'consolidation.line.intercompany_payable_eliminated', AccountType.LIABILITY, AccountCategory.CURRENT_LIABILITY));
+          this.adjustLine(assetLines, await this.lineFor(seller.organizationId, seller.accounts.receivable, seller.mapping), -receivable, this.synthetic('CONS-ICR', 'consolidation.line.intercompany_receivable_eliminated', AccountType.ASSET, AccountCategory.CURRENT_ASSET));
+          this.adjustLine(liabilityLines, await this.lineFor(buyer.organizationId, buyer.accounts.payable, buyer.mapping), -payable, this.synthetic('CONS-ICP', 'consolidation.line.intercompany_payable_eliminated', AccountType.LIABILITY, AccountCategory.CURRENT_LIABILITY));
           this.settleResidual(equityLines, receivable, payable, seller, buyer, warnings);
         }
         if (Math.abs(revenue - bought) > Math.max(1, Math.abs(revenue) * 0.005)) {
@@ -1186,6 +1199,29 @@ export class ConsolidationService {
     }
     this.addSyntheticLine(lines, fallback, delta);
     return false;
+  }
+
+  /** A member's books currency and the accounts its eliminations read, in the member's own context. */
+  private async memberDefaults(organizationId: string): Promise<{ currency: string | null; accounts: MemberAccounts }> {
+    const manager = this.accountDefaultsRepository.manager;
+    const [currency, defaults, roles] = await Promise.all([
+      organizationBooksCurrency(manager, organizationId),
+      manager.findOne(AccountDefaults, {
+        where: { organizationId },
+        select: ['organizationId', 'defaultIntercompanyReceivableAccountId', 'defaultIntercompanyPayableAccountId'],
+      }),
+      determineAccounts(manager, organizationId, [AccountRole.ACCOUNTS_RECEIVABLE, AccountRole.ACCOUNTS_PAYABLE, AccountRole.SALES_REVENUE]),
+    ]);
+    return {
+      currency,
+      accounts: {
+        receivable: roles[AccountRole.ACCOUNTS_RECEIVABLE],
+        payable: roles[AccountRole.ACCOUNTS_PAYABLE],
+        salesRevenue: roles[AccountRole.SALES_REVENUE],
+        intercompanyReceivable: defaults?.defaultIntercompanyReceivableAccountId ?? null,
+        intercompanyPayable: defaults?.defaultIntercompanyPayableAccountId ?? null,
+      },
+    };
   }
 
   private synthetic(code: string, key: string, type: AccountType, category: AccountCategory): SyntheticLine {

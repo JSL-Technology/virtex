@@ -43,7 +43,9 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Readable } from 'stream';
 import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
 import { normaliseDimensionTags } from '../dimensions/dimension-tags';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { organizationBooksCurrency } from '../organizations/contracts/base-currency.contract';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { JournalEntryLineValuation } from './entities/journal-entry-line-valuation.entity';
 import { LedgerMappingRule } from '../accounting/entities/ledger-mapping-rule.entity';
 import { SaasService } from '../saas/saas.service';
@@ -294,8 +296,7 @@ export class JournalEntriesService {
         throw new BadRequestError('journal_entries.specified_ledger_does_not_exist_organization');
       }
       const baseForLedger =
-        (await manager.findOneBy(OrganizationSettings, { organizationId }))?.baseCurrency ??
-        defaultLedger.currency;
+        (await organizationBooksCurrency(manager, organizationId)) ?? defaultLedger.currency;
       if (requested.currency && baseForLedger && requested.currency !== baseForLedger) {
         throw new BadRequestError('journal_entries.secondary_ledger_currency_differs', {
           ledger: requested.name,
@@ -469,8 +470,7 @@ export class JournalEntriesService {
     // or loss at will — and in every jurisdiction that publishes an obligatory rate (DGII, DOF,
     // TRM, BNA) that is also a filing defect. A caller-supplied rate is now only accepted inside a
     // tolerance band around the resolved one, and what it was resolved from is recorded.
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    const baseCurrency = settings?.baseCurrency || defaultLedger.currency || 'USD';
+    const baseCurrency = (await organizationBooksCurrency(manager, organizationId)) || defaultLedger.currency || 'USD';
     const isForeignCurrency = Boolean(currencyCode && currencyCode !== baseCurrency);
     let rate = 1;
     let resolvedRate: ResolvedRate | null = null;
@@ -612,7 +612,10 @@ export class JournalEntriesService {
     // document currency balanced exactly. That difference is real and has to be booked, not
     // ignored: absorbing it silently is how a multicurrency ledger drifts.
     if (convertedDebitCents !== convertedCreditCents) {
-      const roundingAccountId = settings?.defaultForexGainLossAccountId;
+      // By the one posting rule (ARQ-02): the column a person set, else the chart's role.
+      const roundingAccountId = (await determineAccounts(manager, organizationId, [AccountRole.FOREX_GAIN_LOSS]))[
+        AccountRole.FOREX_GAIN_LOSS
+      ];
       if (!roundingAccountId) {
         throw new BadRequestError(
           'journal_entries.currency_conversion_left_rounding_difference_no',

@@ -50,7 +50,8 @@ import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entit
 import { InvoiceRenderContext } from './services/invoice-renderer.service';
 import { EmissionKind, FiscalDocumentTypeOption } from './interfaces/fiscal-adapter.interface';
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
-import type { FiscalEmissionMode } from '../organizations/contracts/fiscal-emission-mode.contract';
+import type { FiscalEmissionMode } from './settings/fiscal-emission-mode';
+import { InvoicingSettingsService } from './settings/invoicing-settings.service';
 
 /** One type the invoice form may offer, with what stands in its way (see `issuableTypes`). */
 /** How each line of a previewed document was priced, in the order of its lines. */
@@ -188,7 +189,7 @@ export interface InvoicingContext {
   untaxedWithoutRegistration: boolean;
   /** The types the company may offer on an invoice, each with what stands in its way. */
   fiscalDocumentTypes: IssuableTypeOption[];
-  /** Traditional, electronic, or both (`OrganizationSettings.fiscalEmissionMode`). */
+  /** Traditional, electronic, or both (`InvoicingSettings.fiscalEmissionMode`). */
   emissionMode: FiscalEmissionMode;
   /** The kind an invoice with no type chosen is issued as, or null where there is no choice. */
   automaticKind: EmissionKind | null;
@@ -271,6 +272,8 @@ export class InvoicesService {
     private readonly fiscalSubmissions: FiscalSubmissionService,
     /** The tax engine every document is priced by, and the rates in force it checks (ARQ-05). */
     private readonly taxCalculation: TaxCalculation,
+    /** How the company issues its comprobantes: invoicing's own settings (ARQ-03). */
+    private readonly invoicingSettings: InvoicingSettingsService,
   ) {}
 
   /** Invoices whose regime submission was registered in this process, to transmit after commit. */
@@ -2111,8 +2114,7 @@ export class InvoicesService {
     manager: EntityManager = this.dataSource.manager,
   ): Promise<IssuableTypes> {
     // Read outside the caller's transaction: a setting, not part of what the document writes.
-    const settings = await this.orgSettings.getForOrg(organizationId);
-    const mode: FiscalEmissionMode = settings?.fiscalEmissionMode ?? 'BOTH';
+    const mode: FiscalEmissionMode = (await this.invoicingSettings.load(organizationId)).fiscalEmissionMode;
     const adapter = this.fiscalAdapterFactory.forCountry(countryCode);
     const certificateRequired = certificatePolicyFor(countryCode) !== null;
 

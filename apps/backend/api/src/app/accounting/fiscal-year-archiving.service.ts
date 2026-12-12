@@ -5,7 +5,8 @@ import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThan, Repository } from 'typeorm';
 import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { LedgerSettings } from './settings/ledger-settings.entity';
+import { loadDomainSettings } from '../shared/settings/entity-settings.store';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { addMonthsIso, toIsoMonth, todayIso } from '../common/dates';
@@ -44,8 +45,7 @@ export class FiscalYearArchivingService {
   }
 
   private async archiveForOrganization(organizationId: string): Promise<void> {
-    const settings = await this.dataSource.getRepository(OrganizationSettings).findOneBy({ organizationId });
-    if (!settings) return;
+    const settings = await loadDomainSettings(this.dataSource.getRepository(LedgerSettings).manager, LedgerSettings, organizationId);
 
     const archiveYears = settings.fiscalArchiveAfterYears;
     // A calendar cut-off on a `date` column, in UTC. `new Date()` plus `setFullYear` reads the

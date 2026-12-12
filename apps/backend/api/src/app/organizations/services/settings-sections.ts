@@ -1,166 +1,81 @@
-import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.contract';
-import { AccountRole } from '../../contracts/accounting/account-role.contract';
-import { ACCOUNT_ROLE_SETTING } from '../../contracts/accounting/account-determination.contract';
-import { OrganizationSettings } from '../entities/organization-settings.entity';
-import { FISCAL_EMISSION_MODES } from '../contracts/fiscal-emission-mode.contract';
-import { BUDGET_CONTROL_MODES } from '../../contracts/accounting/budget-control.contract';
-import { normalizeReminderDays } from '../../contracts/collections/reminder-schedule.contract';
-import { DEPRECIATION_CONVENTIONS, INFLATION_ADJUSTMENT_POLICIES } from '@virtex/shared/types';
-import { PRICE_INDEX_SERIES_CODES } from '../../markets';
-
 /**
- * The organization's settings, by the section of «Configuración» that edits them (QA M-09).
+ * The sections of «Configuración», as a person looks for them (QA M-09; ARQ-03, ADR-0038).
  *
- * Eleven sections said «En desarrollo» while the settings row already held what most of them
- * describe — every default account the posting services read, the exchange-rate policy, the
- * taxpayer type, the archive retention — with no screen to change any of it. Each section names
- * exactly which columns it owns, so a section can never write another's: the API is the list
- * below, not "any column of the settings row".
+ * A section is a grouping of the screen and nothing else: it names fields, and each field belongs
+ * to the domain that owns it — the receivable account to the chart of accounts, the purchasing
+ * tolerances to purchasing, the reminder days to collections. `OrganizationSettingsSectionsService`
+ * resolves every field to its owner through `DomainSettingsRegistry`, which also carries the rule
+ * each value must satisfy; this file knows no table and no rule.
+ *
+ * A section can never write a field it does not name: the API is this list, not "any column".
  */
-
-/** An account type the field must have, or `null` when either side of the P&L is legitimate. */
-type ExpectedType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE' | null;
-
-type AccountField = keyof OrganizationSettings & `default${string}`;
-
-interface PolicyField<T> {
-  /** Accepts the value as sent, or returns the catalogue key explaining the refusal. */
-  validate(value: unknown): { ok: true; value: T } | { ok: false; key: string; params?: Record<string, unknown> };
-}
-
 export interface SettingsSection {
-  /** Default accounts the posting services read, and the type each must have. */
-  readonly accounts: Partial<Record<AccountField, ExpectedType>>;
-  /** Other columns the section edits, each with its own rule. */
-  readonly fields: Partial<Record<keyof OrganizationSettings, PolicyField<unknown>>>;
+  /** Default-account fields the section shows. */
+  readonly accounts: readonly string[];
+  /** Policy fields the section shows. */
+  readonly fields: readonly string[];
 }
-
-const enumField = <T extends string>(values: readonly T[], nullable = false): PolicyField<T | null> => ({
-  validate: (value) =>
-    (nullable && value === null) || values.includes(value as T)
-      ? { ok: true, value: value as T | null }
-      : { ok: false, key: 'organizations.settings.invalid_option', params: { options: values.join(', ') } },
-});
-
-const intField = (min: number, max: number): PolicyField<number> => ({
-  validate: (value) =>
-    Number.isInteger(value) && (value as number) >= min && (value as number) <= max
-      ? { ok: true, value: value as number }
-      : { ok: false, key: 'organizations.settings.integer_between', params: { min, max } },
-});
-
-const booleanField = (): PolicyField<boolean> => ({
-  validate: (value) =>
-    typeof value === 'boolean' ? { ok: true, value } : { ok: false, key: 'organizations.settings.yes_or_no' },
-});
-
-/** Days from a due date, as the reminder schedule reads them: whole, bounded, distinct, in order. */
-const reminderDaysField = (): PolicyField<number[]> => ({
-  validate: (value) => {
-    const result = normalizeReminderDays(value);
-    return result.ok ? { ok: true, value: result.days } : { ok: false, key: result.key, params: result.params };
-  },
-});
-
-const fractionField = (min: number, max: number): PolicyField<number> => ({
-  validate: (value) =>
-    typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
-      ? { ok: true, value }
-      : { ok: false, key: 'organizations.settings.number_between', params: { min, max } },
-});
 
 export const SETTINGS_SECTIONS = {
   accounting: {
-    accounts: {
-      defaultAccountsReceivableId: 'ASSET',
-      defaultAccountsPayableId: 'LIABILITY',
-      defaultSalesRevenueId: 'REVENUE',
-      defaultServiceRevenueId: 'REVENUE',
-      defaultSalesDiscountsId: 'REVENUE',
-      defaultCashId: 'ASSET',
-      defaultBankId: 'ASSET',
-      defaultBankFeesAccountId: 'EXPENSE',
-      defaultCustomerAdvancesAccountId: 'LIABILITY',
-      defaultOpeningBalanceEquityAccountId: 'EQUITY',
-      defaultDepreciationExpenseAccountId: 'EXPENSE',
-      defaultAccumulatedDepreciationAccountId: 'ASSET',
-      defaultInflationAdjustmentAccountId: null,
-    },
-    fields: {
-      // How a new asset's first and last months are charged (FINB-12).
-      defaultDepreciationConvention: enumField(DEPRECIATION_CONVENTIONS),
-    },
+    accounts: [
+      'defaultAccountsReceivableId',
+      'defaultAccountsPayableId',
+      'defaultSalesRevenueId',
+      'defaultServiceRevenueId',
+      'defaultSalesDiscountsId',
+      'defaultCashId',
+      'defaultBankId',
+      'defaultBankFeesAccountId',
+      'defaultCustomerAdvancesAccountId',
+      'defaultOpeningBalanceEquityAccountId',
+      'defaultDepreciationExpenseAccountId',
+      'defaultAccumulatedDepreciationAccountId',
+      'defaultInflationAdjustmentAccountId',
+    ],
+    // How a new asset's first and last months are charged (FINB-12).
+    fields: ['defaultDepreciationConvention'],
   },
   currencies: {
     // Realised on settlement, and unrealised at a period end (IAS 21): kept apart.
-    accounts: { defaultForexGainLossAccountId: null, defaultUnrealizedForexGainLossAccountId: null },
-    fields: {
-      exchangeRateType: enumField(Object.values(ExchangeRateType)),
-      fxRateMaxAgeDays: intField(0, 90),
-      fxRateTolerance: fractionField(0, 0.25),
-    },
+    accounts: ['defaultForexGainLossAccountId', 'defaultUnrealizedForexGainLossAccountId'],
+    fields: ['exchangeRateType', 'fxRateMaxAgeDays', 'fxRateTolerance'],
   },
   taxes: {
-    accounts: {
-      defaultSalesTaxId: 'LIABILITY',
-      defaultPurchaseTaxId: 'ASSET',
-      defaultTaxWithheldReceivableId: 'ASSET',
-      defaultTaxWithheldPayableId: 'LIABILITY',
-      defaultExciseTaxPayableId: 'LIABILITY',
-      defaultServiceChargePayableId: 'LIABILITY',
-    },
-    // Spelled out against the column's own type rather than imported from localization: the
-    // compiler still rejects a value the column cannot hold.
-    fields: {
-      taxpayerType: enumField(
-        ['INDIVIDUAL', 'COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT', 'FOREIGN'] as const satisfies readonly `${NonNullable<OrganizationSettings['taxpayerType']>}`[],
-        true,
-      ),
-    },
+    accounts: [
+      'defaultSalesTaxId',
+      'defaultPurchaseTaxId',
+      'defaultTaxWithheldReceivableId',
+      'defaultTaxWithheldPayableId',
+      'defaultExciseTaxPayableId',
+      'defaultServiceChargePayableId',
+    ],
+    fields: ['taxpayerType'],
   },
   // How the company issues its comprobantes: traditional NCF, electronic e-CF, or both.
-  fiscal: {
-    accounts: {},
-    fields: { fiscalEmissionMode: enumField(FISCAL_EMISSION_MODES) },
-  },
+  fiscal: { accounts: [], fields: ['fiscalEmissionMode'] },
   closing: {
-    accounts: { defaultRetainedEarningsAccountId: 'EQUITY' },
-    fields: {
-      fiscalArchiveAfterYears: intField(5, 30),
-      maxFuturePostingDays: intField(0, 366),
-      // Restatement for inflation (FIN-AC-04): when the close runs it, and with which index.
-      inflationAdjustmentPolicy: enumField(INFLATION_ADJUSTMENT_POLICIES),
-      inflationIndexSeriesCode: enumField(PRICE_INDEX_SERIES_CODES, true),
-    },
+    accounts: ['defaultRetainedEarningsAccountId'],
+    // Restatement for inflation (FIN-AC-04): when the close runs it, and with which index.
+    fields: ['fiscalArchiveAfterYears', 'maxFuturePostingDays', 'inflationAdjustmentPolicy', 'inflationIndexSeriesCode'],
   },
   intercompany: {
-    accounts: {
-      defaultIntercompanyReceivableAccountId: 'ASSET',
-      defaultIntercompanyPayableAccountId: 'LIABILITY',
-    },
-    fields: {},
+    accounts: ['defaultIntercompanyReceivableAccountId', 'defaultIntercompanyPayableAccountId'],
+    fields: [],
   },
-  budgets: {
-    accounts: {},
-    // What a posting past its budget line does, and how far past it may go first (FINB-20). The
-    // column CHECKs bound them too.
-    fields: { budgetControlMode: enumField(BUDGET_CONTROL_MODES), budgetToleranceBps: intField(0, 5000) },
-  },
-  collections: {
-    accounts: {},
-    // Reminders that go out on their own, and on which days from the due date (TES-13). The column
-    // CHECK bounds the days too.
-    fields: { collectionsAutomaticReminders: booleanField(), collectionsReminderDays: reminderDaysField() },
-  },
+  // What a posting past its budget line does, and how far past it may go first (FINB-20).
+  budgets: { accounts: [], fields: ['budgetControlMode', 'budgetToleranceBps'] },
+  // Reminders that go out on their own, and on which days from the due date (TES-13).
+  collections: { accounts: [], fields: ['collectionsAutomaticReminders', 'collectionsReminderDays'] },
   inventory: {
-    accounts: {
-      defaultInventoryId: 'ASSET',
-      defaultCostOfGoodsSoldId: 'EXPENSE',
-      defaultInventoryAdjustmentAccountId: 'EXPENSE',
-      defaultGoodsReceivedNotInvoicedAccountId: 'LIABILITY',
-    },
-    // Purchasing tolerances, in basis points (CMP-01, CMP-15). The column CHECK bounds them too.
-    fields: { poReceiptOverToleranceBps: intField(0, 5000), apMatchPriceToleranceBps: intField(0, 5000) },
+    accounts: [
+      'defaultInventoryId',
+      'defaultCostOfGoodsSoldId',
+      'defaultInventoryAdjustmentAccountId',
+      'defaultGoodsReceivedNotInvoicedAccountId',
+    ],
+    // Purchasing tolerances (CMP-01, CMP-15), shown beside the stock accounts they guard.
+    fields: ['poReceiptOverToleranceBps', 'apMatchPriceToleranceBps'],
   },
 } as const satisfies Record<string, SettingsSection>;
 
@@ -169,26 +84,3 @@ export type SettingsSectionId = keyof typeof SETTINGS_SECTIONS;
 export function isSettingsSection(id: string): id is SettingsSectionId {
   return Object.prototype.hasOwnProperty.call(SETTINGS_SECTIONS, id);
 }
-
-/**
- * The chart role each default account is provisioned from — what «default» means for an account
- * field. A tenant's settings start as exactly these (see `TenantBookkeepingProvisioner`); the
- * settings screen shows the account each role points at, so a person who re-pointed a field can see
- * what it was, and put it back.
- *
- * Fields with no role (bank fees, intercompany) have no default: the chart carries no such account
- * until someone creates one.
- */
-export const DEFAULT_ACCOUNT_ROLES: Partial<Record<AccountField, AccountRole>> = Object.fromEntries(
-  // The same role → column table the posting rule reads (ARQ-02), turned round: the screen's
-  // «default» and the account a subledger posts to when the column is empty are one fact.
-  (Object.entries(ACCOUNT_ROLE_SETTING) as [AccountRole, string][]).map(([role, field]) => [field, role]),
-) as Partial<Record<AccountField, AccountRole>>;
-
-/**
- * Every column the contract names is a column of the settings table: the contract lives in the
- * platform layer and cannot import the entity, so the check lives here, where both are in view.
- * A renamed column fails the build instead of resolving every subledger's account to `null`.
- */
-type ContractColumn = (typeof ACCOUNT_ROLE_SETTING)[keyof typeof ACCOUNT_ROLE_SETTING];
-export const CONTRACT_COLUMNS_EXIST: ContractColumn extends AccountField ? true : never = true;

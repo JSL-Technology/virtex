@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { loadDomainSettings } from '../shared/settings/entity-settings.store';
+import { CollectionsSettings } from './settings/collections-settings.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
@@ -58,13 +60,10 @@ export class AutomaticRemindersService {
 
   /** The company's schedule, or null when it has not turned it on. */
   async scheduleOf(organizationId: string): Promise<number[] | null> {
-    const [row] = await this.dataSource.query(
-      `SELECT collections_automatic_reminders AS enabled, collections_reminder_days AS days
-         FROM organization_settings WHERE organization_id = $1`,
-      [organizationId],
-    );
-    if (!row?.enabled) return null;
-    const days = (row.days as number[] | null) ?? [];
+    // Collections' own settings (ARQ-03): its row, or the schema default when never set.
+    const row = await loadDomainSettings(this.activities.manager, CollectionsSettings, organizationId);
+    if (!row.collectionsAutomaticReminders) return null;
+    const days = row.collectionsReminderDays ?? [];
     return days.length ? days.map(Number) : null;
   }
 

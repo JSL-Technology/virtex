@@ -1,4 +1,6 @@
 import { LEDGER_STATUS_VALUES } from '../contracts/accounting/ledger-statuses.contract';
+import { loadDomainSettings } from '../shared/settings/entity-settings.store';
+import { BudgetSettings } from './settings/budget-settings.entity';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -259,12 +261,8 @@ export class BudgetControlService implements BudgetControlSource, OnModuleInit {
     em: EntityManager,
     organizationId: string,
   ): Promise<{ mode: BudgetControlMode; toleranceBps: number }> {
-    const [row]: Array<{ mode: BudgetControlMode; tolerance_bps: number }> = await em.query(
-      `SELECT budget_control_mode AS mode, budget_tolerance_bps AS tolerance_bps
-         FROM organization_settings WHERE organization_id = $1`,
-      [organizationId],
-    );
-    return { mode: row?.mode ?? 'block', toleranceBps: Math.max(0, Number(row?.tolerance_bps ?? 0)) };
+    const row = await loadDomainSettings(em, BudgetSettings, organizationId);
+    return { mode: row.budgetControlMode, toleranceBps: Math.max(0, row.budgetToleranceBps) };
   }
 
   /** Revenue and liability budgets are read in credit sense; everything else in debit sense. */

@@ -139,9 +139,6 @@ describeWithDb('accounts payable', () => {
 
     payables = new AccountsPayableService(
       dataSource.getRepository(VendorBill),
-      // El servicio, no el repositorio: la lectura de los ajustes del inquilino tiene dueño desde
-      // la separación modular, y pasarle el repositorio ya no compila.
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
       // The contracts as the application wires them, over the real engine (ARQ-02).
       ledgerPostingFor(dataSource, entries),
       accountDeterminationFor(),

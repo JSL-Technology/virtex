@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CollectionsSettingsModule } from './settings/collections-settings.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { InvoicesModule } from '../invoices/invoices.module';
 import { MailModule } from '../mail/mail.module';
@@ -19,7 +20,14 @@ import { AutomaticRemindersScheduler } from './automatic-reminders.scheduler';
  * include it (`ai_collections`).
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([CollectionActivity]), InvoicesModule, MailModule, WorkflowEngineModule],
+  imports: [
+    // The domain's own settings (ARQ-03).
+    CollectionsSettingsModule,
+    TypeOrmModule.forFeature([CollectionActivity]),
+    InvoicesModule,
+    MailModule,
+    WorkflowEngineModule,
+  ],
   controllers: [CollectionsController],
   providers: [
     CollectionsService,

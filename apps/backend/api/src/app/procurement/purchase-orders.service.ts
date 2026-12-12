@@ -1,4 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { loadDomainSettings } from '../shared/settings/entity-settings.store';
+import { ProcurementSettings } from './settings/procurement-settings.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
@@ -501,11 +503,9 @@ export class PurchaseOrdersService {
         throw new BadRequestError('procurement.order_not_receivable', { status: order.status });
       }
 
-      const [tolerance] = await manager.query(
-        `SELECT "po_receipt_over_tolerance_bps" AS bps FROM "organization_settings" WHERE "organization_id" = $1`,
-        [organizationId],
-      );
-      const overTolerance = Math.max(0, Number(tolerance?.bps ?? 0)) / 10_000;
+      // Purchasing's own tolerance (ARQ-03): its row, or the schema default when never set.
+      const tolerance = await loadDomainSettings(manager, ProcurementSettings, organizationId);
+      const overTolerance = Math.max(0, tolerance.poReceiptOverToleranceBps) / 10_000;
 
       const byId = new Map(order.lines.map((line) => [line.id, line]));
       const requested = dto.lines?.length

@@ -16,8 +16,9 @@ import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
 import { WithholdingResolverService } from '../localization/fiscal/withholding-resolver.service';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
+import { organizationBaseCurrency, organizationBooksCurrency } from '../organizations/contracts/base-currency.contract';
+import { loadDomainSettings } from '../shared/settings/entity-settings.store';
+import { ProcurementSettings } from '../procurement/settings/procurement-settings.entity';
 import { VendorPayment } from './entities/vendor-payment.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AfterCommit } from '../contracts/transactions/after-commit.contract';
@@ -107,7 +108,6 @@ export class AccountsPayableService {
   constructor(
     @InjectRepository(VendorBill)
     private readonly vendorBillRepository: Repository<VendorBill>,
-    private readonly orgSettings: OrgSettingsService,
     /** The ledger, through its contract: the bill posts in the caller's transaction (ARQ-02). */
     private readonly ledgerPosting: LedgerPostingRegistry,
     /** Which account each concept posts to: the one rule every subledger shares (ARQ-02). */
@@ -149,7 +149,6 @@ export class AccountsPayableService {
    */
   private async payablesControlBalance(
     organizationId: string,
-    settings: OrganizationSettings | null,
     asOfDate: string,
   ): Promise<number> {
     const accountId =
@@ -195,8 +194,7 @@ export class AccountsPayableService {
   ): Promise<VendorBill> {
     const { attachmentIds, allowPossibleDuplicate, ...billFields } = dto;
     return this.dataSource.transaction(async (manager) => {
-      const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-      const baseCurrency = settings?.baseCurrency ?? 'USD';
+      const baseCurrency = (await organizationBooksCurrency(manager, organizationId)) ?? 'USD';
 
       // The supplier's commercial terms (audit 2026-11-07, CMP-17): a blocked supplier is not
       // billed; its currency, payment term and default expense account fill what the bill omits.
@@ -513,10 +511,10 @@ export class AccountsPayableService {
    */
   async previewTotals(dto: PurchaseTaxPreviewDto, organizationId: string): Promise<PurchaseTaxResult> {
     return this.dataSource.transaction(async (manager) => {
-      const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
+      const baseCurrency = await organizationBooksCurrency(manager, organizationId);
       return this.taxes.computePurchase(manager, organizationId, {
         date: dto.date ? toIsoDate(dto.date) : await organizationToday(manager, organizationId),
-        currencyCode: (dto.currencyCode ?? settings?.baseCurrency ?? 'USD').toUpperCase(),
+        currencyCode: (dto.currencyCode ?? baseCurrency ?? 'USD').toUpperCase(),
         lines: dto.lines,
       });
     });
@@ -1344,11 +1342,9 @@ export class AccountsPayableService {
   ): Promise<MatchException[]> {
     const linked = (bill.lines ?? []).filter((line) => line.purchaseOrderLineId);
     if (linked.length === 0) return [];
-    const settings = await manager.findOne(OrganizationSettings, {
-      where: { organizationId },
-      select: ['organizationId', 'apMatchPriceToleranceBps'],
-    });
-    const tolerance = Math.max(0, settings?.apMatchPriceToleranceBps ?? 200) / 10_000;
+    // Purchasing's own tolerance (ARQ-03): its row, or the schema default when the company never set one.
+    const settings = await loadDomainSettings(manager, ProcurementSettings, organizationId);
+    const tolerance = Math.max(0, settings.apMatchPriceToleranceBps) / 10_000;
     const billRate = Number(bill.exchangeRate) > 0 ? Number(bill.exchangeRate) : 1;
     const exceptions: MatchException[] = [];
     for (const line of linked) {
@@ -1503,13 +1499,13 @@ export class AccountsPayableService {
     actorUserId: string,
   ): Promise<PaymentBatch> {
     return this.dataSource.transaction(async (manager) => {
-      const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
+      const booksCurrency = await organizationBooksCurrency(manager, organizationId);
       const accounts = await this.accountDetermination.accountsFor(manager, organizationId, PAYABLE_ROLES);
       const payableAccountId = accounts[AccountRole.ACCOUNTS_PAYABLE];
-      if (!settings || !payableAccountId) {
+      if (!booksCurrency || !payableAccountId) {
         throw new BadRequestError('accounts_payable.accounts_payable_account_not_configured');
       }
-      const baseCurrency = settings.baseCurrency ?? 'USD';
+      const baseCurrency = booksCurrency;
 
       const ledger = await this.ledgerPosting.defaultLedger(manager, organizationId);
       if (!ledger) {
@@ -1836,8 +1832,7 @@ export class AccountsPayableService {
     // A slice by branch is a view of the same report; the whole-company figure is still the one
     // that ties to the control account. A person limited to some branches only ever sees theirs.
     const branchFilter = await this.agingBranchFilter(organizationId, options);
-    const settings = await this.orgSettings.getForOrg(organizationId);
-    const baseCurrency = settings?.baseCurrency ?? 'USD';
+    const baseCurrency = await organizationBaseCurrency(this.dataSource.manager, organizationId);
 
     const bills = await this.vendorBillRepository.find({
       where: {
@@ -1897,11 +1892,7 @@ export class AccountsPayableService {
     const { rows, totals } = agingRowsAndTotals(byVendor.values());
 
     // The general ledger's own figure for the same thing, so the two can be compared on the page.
-    const controlAccountBalance = await this.payablesControlBalance(
-      organizationId,
-      settings,
-      asOfDate,
-    );
+    const controlAccountBalance = await this.payablesControlBalance(organizationId, asOfDate);
 
     return {
       asOfDate,

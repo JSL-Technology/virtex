@@ -67,6 +67,29 @@ export const ACCOUNT_ROLE_SETTING = {
 /** A role that has a settings column. */
 export type ConfigurableAccountRole = keyof typeof ACCOUNT_ROLE_SETTING;
 
+/**
+ * Default accounts with no chart role: nothing in a chart marks «the bank-fees account» or «the
+ * intercompany receivable», so they are whatever the company chose, or nothing (ARQ-03).
+ */
+export const ROLELESS_ACCOUNT_SETTINGS = [
+  'defaultBankFeesAccountId',
+  'defaultIntercompanyReceivableAccountId',
+  'defaultIntercompanyPayableAccountId',
+] as const;
+export type RolelessAccountSetting = (typeof ROLELESS_ACCOUNT_SETTINGS)[number];
+
+/** A settings column that defaults a role's account, e.g. `defaultAccountsReceivableId`. */
+export type AccountRoleSetting = (typeof ACCOUNT_ROLE_SETTING)[ConfigurableAccountRole];
+
+/**
+ * The same table turned round — the role each settings column defaults from. What «default» means
+ * on the settings screen and the account a subledger posts to when the column is empty are one
+ * fact, so the screen reads this and never keeps a list of its own (ARQ-02, ARQ-03).
+ */
+export const ROLE_OF_ACCOUNT_SETTING: Readonly<Record<AccountRoleSetting, ConfigurableAccountRole>> = Object.freeze(
+  Object.fromEntries(Object.entries(ACCOUNT_ROLE_SETTING).map(([role, column]) => [column, role])),
+) as Record<AccountRoleSetting, ConfigurableAccountRole>;
+
 /** What a subledger may know about an account it posts to: enough to refuse it, not to change it. */
 export interface PostingAccount {
   id: string;
@@ -76,6 +99,8 @@ export interface PostingAccount {
   isActive: boolean;
   isPostable: boolean;
   systemRole: AccountRole | null;
+  /** The account's class, which a default-account field checks before accepting it. */
+  type: 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE';
 }
 
 export interface AccountDeterminationGateway {
@@ -93,6 +118,19 @@ export interface AccountDeterminationGateway {
   ): Promise<Record<R, string | null>>;
   /** The account, if it is the company's. */
   account(manager: EntityManager, organizationId: string, accountId: string): Promise<PostingAccount | null>;
+  /** The account the company chose for a default that has no chart role, or `null`. */
+  configuredAccount(manager: EntityManager, organizationId: string, setting: RolelessAccountSetting): Promise<string | null>;
+  /** Several of the company's accounts at once; ids that are not its accounts are absent. */
+  accounts(manager: EntityManager, organizationId: string, accountIds: readonly string[]): Promise<PostingAccount[]>;
+  /**
+   * The account the chart itself tags with each role, ignoring the settings: what «default» means
+   * for a default-account field, so a person who re-pointed one can see what it was (ARQ-03).
+   */
+  taggedAccounts<R extends AccountRole>(
+    manager: EntityManager,
+    organizationId: string,
+    roles: readonly R[],
+  ): Promise<Record<R, string | null>>;
 }
 
 /**
@@ -121,6 +159,22 @@ export class AccountDeterminationRegistry implements AccountDeterminationGateway
 
   account(...args: Parameters<AccountDeterminationGateway['account']>): ReturnType<AccountDeterminationGateway['account']> {
     return this.require().account(...args);
+  }
+
+  configuredAccount(...args: Parameters<AccountDeterminationGateway['configuredAccount']>): ReturnType<AccountDeterminationGateway['configuredAccount']> {
+    return this.require().configuredAccount(...args);
+  }
+
+  accounts(...args: Parameters<AccountDeterminationGateway['accounts']>): ReturnType<AccountDeterminationGateway['accounts']> {
+    return this.require().accounts(...args);
+  }
+
+  taggedAccounts<R extends AccountRole>(
+    manager: EntityManager,
+    organizationId: string,
+    roles: readonly R[],
+  ): Promise<Record<R, string | null>> {
+    return this.require().taggedAccounts(manager, organizationId, roles);
   }
 
   /** Accounting not loaded is a wiring error: posting with a guessed account would be worse. */

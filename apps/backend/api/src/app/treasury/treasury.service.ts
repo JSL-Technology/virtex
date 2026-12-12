@@ -10,7 +10,7 @@ import {
   UpdateBankAccountDto,
 } from './dto/bank-account.dto';
 import { Account } from '../chart-of-accounts/entities/account.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { organizationBooksCurrency } from '../organizations/contracts/base-currency.contract';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { LedgerPostingLine, LedgerPostingRegistry, PostedLedgerEntry } from '../contracts/ledger-posting/ledger-posting.contract';
@@ -455,12 +455,12 @@ export class TreasuryService {
     // period.
     const asOfDate = asOf ? toIsoDate(asOf) : await this.calendar.today(organizationId);
 
-    const [accounts, settings, ledger] = await Promise.all([
+    const [accounts, booksCurrency, ledger] = await Promise.all([
       this.bankAccountRepository.find({
         where: { organizationId, isActive: true },
         order: { name: 'ASC' },
       }),
-      this.dataSource.manager.findOneBy(OrganizationSettings, { organizationId }),
+      organizationBooksCurrency(this.dataSource.manager, organizationId),
       this.ledgerPosting.defaultLedger(this.dataSource.manager, organizationId),
     ]);
 
@@ -479,7 +479,7 @@ export class TreasuryService {
         })
       : new Map<string, number>();
 
-    const baseCurrency = settings?.baseCurrency ?? ledger.currency;
+    const baseCurrency = booksCurrency ?? ledger.currency;
 
     // One query per foreign currency in play, not one per bank account: several accounts in the
     // same currency share a result, and an all-domestic tenant makes none at all.
@@ -771,12 +771,8 @@ export class TreasuryService {
   ): Promise<string> {
     // Bank fees have a column and no chart role; without the column, the exchange-difference
     // account takes the charge, as it always did.
-    const settings = await manager.findOne(OrganizationSettings, {
-      where: { organizationId },
-      select: ['id', 'defaultBankFeesAccountId'],
-    });
     const feeAccountId =
-      settings?.defaultBankFeesAccountId ??
+      (await this.accountDetermination.configuredAccount(manager, organizationId, 'defaultBankFeesAccountId')) ??
       (await this.accountDetermination.accountFor(manager, organizationId, AccountRole.FOREX_GAIN_LOSS));
     if (!feeAccountId) {
       throw new BadRequestError('treasury.no_bank_fees_account_has_configured');

@@ -161,6 +161,11 @@ export interface LedgerPostingGateway {
    * first when it would rather fail before doing its own work, with a message that names its document.
    */
   hasJournal(manager: EntityManager, organizationId: string, journalCode: SystemJournalCode): Promise<boolean>;
+  /**
+   * Whether the company has any entry in its books. Settings that every posted amount depends on —
+   * the books' currency — may change only while this is false.
+   */
+  hasEntries(manager: EntityManager, organizationId: string): Promise<boolean>;
 }
 
 @Injectable()
@@ -197,6 +202,10 @@ export class LedgerPostingRegistry implements LedgerPostingGateway {
 
   hasJournal(...args: Parameters<LedgerPostingGateway['hasJournal']>): ReturnType<LedgerPostingGateway['hasJournal']> {
     return this.require().hasJournal(...args);
+  }
+
+  hasEntries(...args: Parameters<LedgerPostingGateway['hasEntries']>): ReturnType<LedgerPostingGateway['hasEntries']> {
+    return this.require().hasEntries(...args);
   }
 
   /** Accounting not loaded is a wiring error, not a sale to let through unposted. */

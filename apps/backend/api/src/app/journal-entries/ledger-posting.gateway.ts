@@ -130,6 +130,10 @@ export class LedgerPostingGatewayImpl implements LedgerPostingGateway, OnModuleI
     return (await this.journals.findByCode(organizationId, journalCode, manager)) !== null;
   }
 
+  async hasEntries(manager: EntityManager, organizationId: string): Promise<boolean> {
+    return manager.exists(JournalEntry, { where: { organizationId } });
+  }
+
   private context(context: LedgerPostingContext): PostingContext {
     return {
       actorUserId: context.actorUserId ?? null,

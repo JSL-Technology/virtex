@@ -1,4 +1,6 @@
 import { createHash } from 'crypto';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import {
@@ -191,20 +193,32 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
 
   /** The tenant's accounts with these codes, and which of them a subledger owns. */
   private async accounts(manager: EntityManager, organizationId: string, codes: string[]): Promise<Map<string, AccountRow>> {
+    // The control accounts by the rule their subledgers post with (ARQ-02): the column a person
+    // set, else the chart's role — so an account is refused here exactly when a subledger owns it.
+    const control = await determineAccounts(manager, organizationId, [
+      AccountRole.ACCOUNTS_RECEIVABLE,
+      AccountRole.ACCOUNTS_PAYABLE,
+      AccountRole.INVENTORY,
+    ]);
     const rows: AccountRow[] = await manager.query(
       `SELECT a.id, a.code, a."isPostable" AS "isPostable", a."isActive" AS "isActive",
               a.is_blocked_for_posting AS "blocked",
               CASE
-                WHEN a.id = s.default_accounts_receivable_id THEN 'receivables'
-                WHEN a.id = s.default_accounts_payable_id THEN 'payables'
-                WHEN a.id = s.default_inventory_id THEN 'inventory'
+                WHEN a.id = $3 THEN 'receivables'
+                WHEN a.id = $4 THEN 'payables'
+                WHEN a.id = $5 THEN 'inventory'
                 WHEN EXISTS (SELECT 1 FROM bank_accounts b
                               WHERE b.organization_id = a.organization_id AND b.gl_account_id = a.id) THEN 'bank'
               END AS "subledger"
          FROM accounts a
-         LEFT JOIN organization_settings s ON s.organization_id = a.organization_id
         WHERE a.organization_id = $1 AND a.code = ANY($2)`,
-      [organizationId, codes],
+      [
+        organizationId,
+        codes,
+        control[AccountRole.ACCOUNTS_RECEIVABLE],
+        control[AccountRole.ACCOUNTS_PAYABLE],
+        control[AccountRole.INVENTORY],
+      ],
     );
     return new Map(rows.map((row) => [row.code, row]));
   }

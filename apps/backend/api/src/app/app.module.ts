@@ -45,6 +45,8 @@ import { TreasuryModule } from './treasury/treasury.module';
 import { IntercompanyModule } from './intercompany/intercompany.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { OrgSettingsModule } from './organizations/org-settings.module';
+import { SecurityPolicyModule } from './auth/security-policy/security-policy.module';
+import { LedgerSettingsModule } from './accounting/settings/ledger-settings.module';
 import { SharedModule } from './shared/shared.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { I18nModule } from './i18n/i18n.module';
@@ -280,6 +282,10 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
 
 
     OrgSettingsModule,
+    // The sign-in policy, owned by auth (ARQ-03).
+    SecurityPolicyModule,
+    // How the company keeps its books, and the FX policy the rate resolver reads (ARQ-03).
+    LedgerSettingsModule,
     AuthModule,
     UsersModule,
     OrganizationsModule,

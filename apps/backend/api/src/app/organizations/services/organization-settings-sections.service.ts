@@ -1,10 +1,20 @@
-import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
-import { OrganizationSettings } from '../entities/organization-settings.entity';
+import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
+import {
+  DomainSettingsRegistry,
+  DomainSettingsStore,
+  ExpectedAccountType,
+} from '../../contracts/settings/domain-settings.contract';
+import {
+  AccountDeterminationRegistry,
+  AccountRoleSetting,
+  PostingAccount,
+  ROLE_OF_ACCOUNT_SETTING,
+} from '../../contracts/accounting/account-determination.contract';
+import { LedgerPostingRegistry } from '../../contracts/ledger-posting/ledger-posting.contract';
 import { OrgSettingsService } from './org-settings.service';
-import { DEFAULT_ACCOUNT_ROLES, SETTINGS_SECTIONS, SettingsSectionId, isSettingsSection } from './settings-sections';
+import { SETTINGS_SECTIONS, SettingsSectionId, isSettingsSection } from './settings-sections';
 
 /** An account as a settings screen shows it: enough to name it, never its balance. */
 export interface SettingsAccountRef {
@@ -36,190 +46,197 @@ export interface SettingsSectionPatch {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Read and change one section of the organization's settings (QA M-09). */
+/**
+ * Read and change one section of «Configuración» (QA M-09; ARQ-03, ADR-0038).
+ *
+ * The screen groups fields by what a person looks for; each field is stored by the domain that
+ * owns it. This service holds no field of its own: it asks the {@link DomainSettingsRegistry} which
+ * store owns each field, checks every value with that store's rule, checks an account against the
+ * chart through the account-determination contract, and writes every store of the patch in ONE
+ * transaction — so a section saves entirely or not at all, however many domains it spans.
+ */
 @Injectable()
-export class OrganizationSettingsSectionsService {
+export class OrganizationSettingsSectionsService implements OnApplicationBootstrap {
   constructor(
-    @InjectRepository(OrganizationSettings) private readonly repo: Repository<OrganizationSettings>,
+    private readonly registry: DomainSettingsRegistry,
+    private readonly accounts: AccountDeterminationRegistry,
+    private readonly ledger: LedgerPostingRegistry,
     private readonly settings: OrgSettingsService,
     private readonly dataSource: DataSource,
   ) {}
 
+  /**
+   * Every field a section names has an owner, and an account field is owned as an account: a
+   * section pointing at a field no loaded module declares fails the boot, not a person's save.
+   */
+  onApplicationBootstrap(): void {
+    for (const [section, definition] of Object.entries(SETTINGS_SECTIONS)) {
+      for (const field of definition.accounts) {
+        if (!(field in this.registry.requireStoreOf(field).accounts)) {
+          throw new Error(`Settings section "${section}" shows "${field}" as an account, and its owner does not.`);
+        }
+      }
+      for (const field of definition.fields) {
+        if (!(field in this.registry.requireStoreOf(field).fields)) {
+          throw new Error(`Settings section "${section}" shows "${field}" as a policy, and its owner does not.`);
+        }
+      }
+    }
+  }
+
   async get(sectionId: string, organizationId: string): Promise<SettingsSectionView> {
-    const section = this.section(sectionId);
-    const row = await this.row(organizationId);
-    const definition = SETTINGS_SECTIONS[section];
-
-    const ids = Object.keys(definition.accounts)
-      .map((field) => (row as unknown as Record<string, string | null>)[field])
-      .filter((id): id is string => !!id);
-    const found = await this.accountsById(organizationId, ids);
-
-    const accounts: Record<string, SettingsAccountRef | null> = {};
-    for (const field of Object.keys(definition.accounts)) {
-      const id = (row as unknown as Record<string, string | null>)[field];
-      accounts[field] = id ? (found.get(id) ?? null) : null;
-    }
-    const fields: Record<string, unknown> = {};
-    for (const field of Object.keys(definition.fields)) {
-      fields[field] = (row as unknown as Record<string, unknown>)[field] ?? null;
-    }
-
-    return {
-      section,
-      accounts,
-      expectedTypes: { ...definition.accounts },
-      fields,
-      defaultAccounts: await this.defaultAccounts(organizationId, Object.keys(definition.accounts)),
-      defaultFields: this.defaultFields(Object.keys(definition.fields)),
-      ...(section === 'currencies'
-        ? { baseCurrency: { code: row.baseCurrency, locked: await this.hasBooks(organizationId) } }
-        : {}),
-    };
+    return this.view(this.section(sectionId), organizationId, this.dataSource.manager);
   }
 
   async update(sectionId: string, organizationId: string, patch: SettingsSectionPatch): Promise<SettingsSectionView> {
     const section = this.section(sectionId);
     const definition = SETTINGS_SECTIONS[section];
-    const changes: Partial<Record<string, unknown>> = {};
+    const accountFields = new Set<string>(definition.accounts);
+    const policyFields = new Set<string>(definition.fields);
 
-    // Accounts: each must belong to this tenant, take postings, and be of the type its role needs.
-    const requested = Object.entries(patch.accounts ?? {});
-    for (const [field] of requested) {
-      if (!(field in definition.accounts)) {
-        throw new BadRequestError('organizations.settings.unknown_field', { field, section });
+    return this.dataSource.transaction(async (manager) => {
+      const changes = new Map<DomainSettingsStore, Record<string, unknown>>();
+      const stage = (field: string, value: unknown) => {
+        const store = this.registry.requireStoreOf(field);
+        changes.set(store, { ...(changes.get(store) ?? {}), [field]: value });
+      };
+
+      // Accounts: each must belong to this tenant, take postings, and be of the type its field needs.
+      const requested = Object.entries(patch.accounts ?? {});
+      for (const [field, id] of requested) {
+        if (!accountFields.has(field)) throw new BadRequestError('organizations.settings.unknown_field', { field, section });
+        if (id !== null && (typeof id !== 'string' || !UUID.test(id))) {
+          throw new BadRequestError('organizations.settings.account_not_usable', { field });
+        }
       }
+      const ids = requested.map(([, id]) => id).filter((id): id is string => !!id);
+      const found = new Map(
+        (await this.accounts.accounts(manager, organizationId, ids))
+          .filter((account) => account.isActive && account.isPostable)
+          .map((account) => [account.id, account]),
+      );
+      for (const [field, id] of requested) {
+        if (id === null) {
+          stage(field, null);
+          continue;
+        }
+        const account = found.get(id);
+        if (!account) throw new BadRequestError('organizations.settings.account_not_usable', { field });
+        const expected = this.expectedType(field);
+        if (expected && account.type !== expected) {
+          throw new BadRequestError('organizations.settings.account_wrong_type', {
+            field,
+            code: account.code,
+            expected,
+            actual: account.type,
+          });
+        }
+        stage(field, id);
+      }
+
+      // Policies: each with the rule of the domain that owns it.
+      for (const [field, value] of Object.entries(patch.fields ?? {})) {
+        if (!policyFields.has(field)) throw new BadRequestError('organizations.settings.unknown_field', { field, section });
+        const rule = this.registry.requireStoreOf(field).fields[field];
+        if (!rule) throw new BadRequestError('organizations.settings.unknown_field', { field, section });
+        const verdict = rule.validate(value);
+        if (!verdict.ok) throw new BadRequestError(verdict.key, { field, ...(verdict.params ?? {}) });
+        stage(field, verdict.value);
+      }
+
+      // The books' currency — the organization's own — only before there are books: every posted
+      // amount is in it.
+      if (patch.baseCurrency !== undefined) {
+        if (section !== 'currencies') throw new BadRequestError('organizations.settings.unknown_field', { field: 'baseCurrency', section });
+        const code = String(patch.baseCurrency).trim().toUpperCase();
+        if (!/^[A-Z]{3}$/.test(code)) throw new BadRequestError('organizations.settings.currency_code');
+        const current = await this.settings.requireForOrg(organizationId, manager);
+        if (code !== current.baseCurrency) {
+          if (await this.ledger.hasEntries(manager, organizationId)) {
+            throw new BadRequestError('organizations.settings.base_currency_locked');
+          }
+          await this.settings.update(organizationId, { baseCurrency: code }, manager);
+        }
+      }
+
+      for (const [store, values] of changes) await store.write(manager, organizationId, values);
+      return this.view(section, organizationId, manager);
+    });
+  }
+
+  private async view(section: SettingsSectionId, organizationId: string, manager: EntityManager): Promise<SettingsSectionView> {
+    const definition = SETTINGS_SECTIONS[section];
+    const current = await this.current(manager, organizationId, [...definition.accounts, ...definition.fields]);
+
+    const ids = definition.accounts.map((field) => current[field]).filter((id): id is string => typeof id === 'string');
+    const found = new Map((await this.accounts.accounts(manager, organizationId, ids)).map((account) => [account.id, account]));
+
+    const accounts: Record<string, SettingsAccountRef | null> = {};
+    const expectedTypes: Record<string, string | null> = {};
+    for (const field of definition.accounts) {
+      const id = current[field];
+      accounts[field] = typeof id === 'string' ? ref(found.get(id)) : null;
+      expectedTypes[field] = this.expectedType(field);
     }
-    const ids = requested.map(([, id]) => id).filter((id): id is string => !!id);
-    for (const [field, id] of requested) {
-      if (id !== null && (typeof id !== 'string' || !UUID.test(id))) {
-        throw new BadRequestError('organizations.settings.account_not_usable', { field });
-      }
-    }
-    const found = await this.accountsById(organizationId, ids, true);
-    for (const [field, id] of requested) {
-      if (id === null) {
-        changes[field] = null;
-        continue;
-      }
-      const account = found.get(id);
-      if (!account) throw new BadRequestError('organizations.settings.account_not_usable', { field });
-      const expected = (definition.accounts as Record<string, string | null>)[field];
-      if (expected && account.type !== expected) {
-        throw new BadRequestError('organizations.settings.account_wrong_type', {
-          field,
-          code: account.code,
-          expected,
-          actual: account.type,
-        });
-      }
-      changes[field] = id;
+    const fields: Record<string, unknown> = {};
+    const defaultFields: Record<string, unknown> = {};
+    for (const field of definition.fields) {
+      fields[field] = current[field] ?? null;
+      defaultFields[field] = this.registry.requireStoreOf(field).defaults()[field] ?? null;
     }
 
-    // Policies: each with its own rule.
-    for (const [field, value] of Object.entries(patch.fields ?? {})) {
-      const rule = (definition.fields as Record<string, { validate: (v: unknown) => { ok: boolean; value?: unknown; key?: string; params?: Record<string, unknown> } }>)[field];
-      if (!rule) throw new BadRequestError('organizations.settings.unknown_field', { field, section });
-      const result = rule.validate(value);
-      if (!result.ok) throw new BadRequestError(result.key as string, { field, ...(result.params ?? {}) });
-      changes[field] = result.value;
-    }
+    const settings = section === 'currencies' ? await this.settings.requireForOrg(organizationId, manager) : null;
+    return {
+      section,
+      accounts,
+      expectedTypes,
+      fields,
+      defaultAccounts: await this.defaultAccounts(manager, organizationId, definition.accounts),
+      defaultFields,
+      ...(settings
+        ? { baseCurrency: { code: settings.baseCurrency, locked: await this.ledger.hasEntries(manager, organizationId) } }
+        : {}),
+    };
+  }
 
-    // The books' currency, only before there are books: every posted amount is in it.
-    if (patch.baseCurrency !== undefined) {
-      if (section !== 'currencies') throw new BadRequestError('organizations.settings.unknown_field', { field: 'baseCurrency', section });
-      const code = String(patch.baseCurrency).trim().toUpperCase();
-      if (!/^[A-Z]{3}$/.test(code)) throw new BadRequestError('organizations.settings.currency_code');
-      const row = await this.row(organizationId);
-      if (code !== row.baseCurrency) {
-        if (await this.hasBooks(organizationId)) throw new BadRequestError('organizations.settings.base_currency_locked');
-        changes['baseCurrency'] = code;
-      }
-    }
+  /** The values on file for these fields, one read per owning store. */
+  private async current(manager: EntityManager, organizationId: string, fields: readonly string[]): Promise<Record<string, unknown>> {
+    const stores = new Set(fields.map((field) => this.registry.requireStoreOf(field)));
+    const out: Record<string, unknown> = {};
+    for (const store of stores) Object.assign(out, await store.read(manager, organizationId));
+    return out;
+  }
 
-    if (Object.keys(changes).length > 0) {
-      await this.settings.update(organizationId, changes as Partial<OrganizationSettings>);
+  private expectedType(field: string): ExpectedAccountType {
+    return this.registry.requireStoreOf(field).accounts[field] ?? null;
+  }
+
+  /** The account each field's chart role points at (null when the field has no role, or the chart lacks it). */
+  private async defaultAccounts(
+    manager: EntityManager,
+    organizationId: string,
+    fields: readonly string[],
+  ): Promise<Record<string, SettingsAccountRef | null>> {
+    const roleOf = (field: string) => ROLE_OF_ACCOUNT_SETTING[field as AccountRoleSetting];
+    const roles = fields.map(roleOf).filter((role): role is NonNullable<typeof role> => Boolean(role));
+    const tagged = await this.accounts.taggedAccounts(manager, organizationId, roles);
+    const ids = Object.values(tagged).filter((id): id is string => !!id);
+    const found = new Map((await this.accounts.accounts(manager, organizationId, ids)).map((account) => [account.id, account]));
+    const out: Record<string, SettingsAccountRef | null> = {};
+    for (const field of fields) {
+      const role = roleOf(field);
+      const id = role ? tagged[role] : null;
+      out[field] = id ? ref(found.get(id)) : null;
     }
-    return this.get(section, organizationId);
+    return out;
   }
 
   private section(id: string): SettingsSectionId {
     if (!isSettingsSection(id)) throw new NotFoundError('organizations.settings.unknown_section', { section: id });
     return id;
   }
-
-  private async row(organizationId: string): Promise<OrganizationSettings> {
-    const row = await this.repo.findOne({ where: { organizationId } });
-    if (!row) throw new NotFoundError('organizations.settings.not_found');
-    return row;
-  }
-
-  private async hasBooks(organizationId: string): Promise<boolean> {
-    const [{ exists }] = await this.dataSource.query(
-      `SELECT EXISTS (SELECT 1 FROM journal_entries WHERE organization_id = $1) AS exists`,
-      [organizationId],
-    );
-    return Boolean(exists);
-  }
-
-  /** The account each field's chart role points at (null when the field has no role, or the chart lacks it). */
-  private async defaultAccounts(organizationId: string, fields: string[]): Promise<Record<string, SettingsAccountRef | null>> {
-    const roles = fields
-      .map((field) => DEFAULT_ACCOUNT_ROLES[field as keyof typeof DEFAULT_ACCOUNT_ROLES])
-      .filter((role): role is NonNullable<typeof role> => Boolean(role));
-    const rows: Array<SettingsAccountRef & { role: string }> = roles.length
-      ? await this.dataSource.query(
-          `SELECT id, code, name, type::text AS type, system_role::text AS role
-             FROM accounts
-            WHERE organization_id = $1 AND system_role::text = ANY($2::text[])`,
-          [organizationId, roles],
-        )
-      : [];
-    const byRole = new Map(rows.map(({ role, ...account }) => [role, account as SettingsAccountRef]));
-    const out: Record<string, SettingsAccountRef | null> = {};
-    for (const field of fields) {
-      const role = DEFAULT_ACCOUNT_ROLES[field as keyof typeof DEFAULT_ACCOUNT_ROLES];
-      out[field] = role ? (byRole.get(role) ?? null) : null;
-    }
-    return out;
-  }
-
-  /** The column defaults the schema declares, which is what a new company starts with. */
-  private defaultFields(fields: string[]): Record<string, unknown> {
-    const out: Record<string, unknown> = {};
-    for (const field of fields) {
-      const column = this.repo.metadata.findColumnWithPropertyName(field);
-      const raw = column?.default;
-      if (typeof raw === 'function' || raw === undefined) out[field] = null;
-      // An array column declares its default as PostgreSQL writes it, `{-3,1,7}`; the screen
-      // compares it with the array the row holds.
-      else if (column?.isArray && typeof raw === 'string') out[field] = arrayLiteral(raw, column.type === 'int');
-      else out[field] = raw;
-    }
-    return out;
-  }
-
-  /** Accounts of this tenant; with `usable`, only active ones that take postings. */
-  private async accountsById(
-    organizationId: string,
-    ids: string[],
-    usable = false,
-  ): Promise<Map<string, SettingsAccountRef>> {
-    if (ids.length === 0) return new Map();
-    const rows: SettingsAccountRef[] = await this.dataSource.query(
-      `SELECT id, code, name, type::text AS type
-         FROM accounts
-        WHERE organization_id = $1 AND id = ANY($2::uuid[])
-          ${usable ? 'AND "isActive" = true AND "isPostable" = true' : ''}`,
-      [organizationId, ids],
-    );
-    return new Map(rows.map((row) => [row.id, row]));
-  }
 }
 
-/** `{a,b,c}` as PostgreSQL writes an array constant, as the values it holds. */
-function arrayLiteral(literal: string, numeric: boolean): Array<string | number> {
-  const body = literal.trim().replace(/^\{|\}$/g, '');
-  if (!body) return [];
-  return body.split(',').map((item) => (numeric ? Number(item.trim()) : item.trim()));
+function ref(account: PostingAccount | undefined): SettingsAccountRef | null {
+  return account ? { id: account.id, code: account.code, name: { ...account.name }, type: account.type } : null;
 }

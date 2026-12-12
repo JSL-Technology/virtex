@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FixedAssetSettingsModule } from './settings/fixed-asset-settings.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FixedAsset } from './entities/fixed-asset.entity';
 import { FixedAssetDepreciation } from './entities/fixed-asset-depreciation.entity';
@@ -30,6 +31,8 @@ import { CurrenciesModule } from '../currencies/currencies.module';
 
 @Module({
   imports: [
+    // The domain's own settings (ARQ-03).
+    FixedAssetSettingsModule,
     // `FixedAssetsService` injects `Repository<FixedAsset>` and this module never registered it.
     // `DepreciationModule` does `forFeature([FixedAsset])` for its own use but does not re-export
     // TypeOrmModule, so importing it brought the services and not the repository — and Nest could

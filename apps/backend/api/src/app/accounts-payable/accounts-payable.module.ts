@@ -1,4 +1,5 @@
 import { PaymentTermsModule } from '../payment-terms/payment-terms.module';
+import { ProcurementSettingsModule } from '../procurement/settings/procurement-settings.module';
 import { TaxesModule } from '../taxes/taxes.module';
 import { BillMailHandler } from './inbox/bill-mail.handler';
 import { InventoryModule } from '../inventory/inventory.module';
@@ -46,6 +47,8 @@ import { UploadsModule } from '../common/uploads/uploads.module';
 
 @Module({
   imports: [
+    // The domain's own settings (ARQ-03).
+    ProcurementSettingsModule,
     PaymentTermsModule,
     // The tax engine every purchase is priced by (ARQ-05).
     TaxesModule,

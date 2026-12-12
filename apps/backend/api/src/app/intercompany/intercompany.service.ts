@@ -5,7 +5,8 @@ import { Queue } from 'bullmq';
 import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
 import { CreateIntercompanyTransactionDto } from './dto/create-intercompany-transaction.dto';
 import { Organization } from '../organizations/entities/organization.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { AccountDefaults } from '../chart-of-accounts/entities/account-defaults.entity';
+import { organizationBooksCurrency } from '../organizations/contracts/base-currency.contract';
 import { inSameCorporateGroup } from '../organizations/contracts/corporate-group.contract';
 import {
   IntercompanyTransaction,
@@ -129,10 +130,11 @@ export class IntercompanyService {
 
       // Each company's rows in its own context. One after the other: reading the receiving company
       // switches this transaction's context for the duration, so nothing may run beside it.
-      const fromSettings = await manager.findOneBy(OrganizationSettings, { organizationId: fromOrganizationId });
-      const toSettings = await actAsTenantWithin(manager, toOrganizationId, () =>
-        manager.findOneBy(OrganizationSettings, { organizationId: toOrganizationId }),
-      );
+      const fromSettings = await manager.findOneBy(AccountDefaults, { organizationId: fromOrganizationId });
+      const [toSettings, toCurrency] = await actAsTenantWithin(manager, toOrganizationId, async () => [
+        await manager.findOneBy(AccountDefaults, { organizationId: toOrganizationId }),
+        await organizationBooksCurrency(manager, toOrganizationId),
+      ] as const);
       if (
         !fromSettings?.defaultIntercompanyReceivableAccountId ||
         !toSettings?.defaultIntercompanyPayableAccountId
@@ -165,7 +167,7 @@ export class IntercompanyService {
       // later — which is what the previous code did, with a different formula from the one it used
       // inside the transaction — lets the two halves of one movement use two different rates.
       const currencyCode = currency.toUpperCase();
-      const destinationCurrency = (toSettings.baseCurrency ?? currencyCode).toUpperCase();
+      const destinationCurrency = (toCurrency ?? currencyCode).toUpperCase();
       const rate = await this.exchangeRates.rateFor(
         currencyCode,
         destinationCurrency,
@@ -281,12 +283,13 @@ export class IntercompanyService {
         return;
       }
 
-      const [toOrg, fromOrg, toSettings] = await Promise.all([
+      const [toOrg, fromOrg, toSettings, toCurrency] = await Promise.all([
         manager.findOneBy(Organization, { id: transaction.toOrganizationId }),
         manager.findOneBy(Organization, { id: transaction.fromOrganizationId }),
-        manager.findOneBy(OrganizationSettings, {
+        manager.findOneBy(AccountDefaults, {
           organizationId: transaction.toOrganizationId,
         }),
+        organizationBooksCurrency(manager, transaction.toOrganizationId),
       ]);
       if (!toOrg || !fromOrg) {
         throw new NotFoundError('intercompany.one_organizations_not_found');
@@ -328,7 +331,7 @@ export class IntercompanyService {
         {
           date: toIsoDate(transaction.transactionDate),
           ...described(words.header),
-          currencyCode: toSettings.baseCurrency ?? undefined,
+          currencyCode: toCurrency ?? undefined,
           journalId: journal.id,
           lines: [
             {

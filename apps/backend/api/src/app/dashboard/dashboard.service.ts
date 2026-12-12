@@ -1,4 +1,5 @@
 import { LEDGER_STATUSES_SQL } from '../contracts/accounting/ledger-statuses.contract';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
 
 import { Injectable, Inject, Logger } from '@nestjs/common';
@@ -43,6 +44,8 @@ export class DashboardService {
     private readonly organizationRepository: Repository<Organization>,
     private readonly financialReportingService: FinancialReportingService,
     private readonly accountBalances: AccountBalancesService,
+    /** The company's cash and bank accounts, by the rule its subledgers post with (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
   ) {}
 
   private async getFinancialMetrics(organizationId: string) {
@@ -273,13 +276,13 @@ export class DashboardService {
 
     const today = new Date();
     const periodStart = startOfYear(today);
+    const cash = await this.accountDetermination.accountsFor(this.dataSource.manager, organizationId, [AccountRole.CASH, AccountRole.BANK]);
+    const cashAccounts = [cash[AccountRole.CASH], cash[AccountRole.BANK]].filter((id): id is string => !!id);
     const [row]: Array<{ fcf: string | null }> = await this.dataSource.query(
       `WITH cash AS (
          SELECT gl_account_id AS id FROM bank_accounts WHERE organization_id = $1
          UNION
-         SELECT default_cash_id FROM organization_settings WHERE organization_id = $1 AND default_cash_id IS NOT NULL
-         UNION
-         SELECT default_bank_id FROM organization_settings WHERE organization_id = $1 AND default_bank_id IS NOT NULL
+         SELECT id FROM unnest($5::uuid[]) AS id
        ),
        entries AS (
          SELECT je.id,
@@ -295,7 +298,7 @@ export class DashboardService {
           GROUP BY je.id
        )
        SELECT SUM(cash_delta) FILTER (WHERE NOT financing) AS fcf FROM entries`,
-      [organizationId, defaultLedger.id, format(periodStart, 'yyyy-MM-dd'), format(today, 'yyyy-MM-dd')],
+      [organizationId, defaultLedger.id, format(periodStart, 'yyyy-MM-dd'), format(today, 'yyyy-MM-dd'), cashAccounts],
     );
     const freeCashFlow = Number(row?.fcf ?? 0);
 

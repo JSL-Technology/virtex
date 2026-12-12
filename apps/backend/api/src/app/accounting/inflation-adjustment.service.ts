@@ -14,7 +14,10 @@ import { JournalLookupService } from '../journal-entries/services/journal-lookup
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { LedgerSettings } from './settings/ledger-settings.entity';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
+import { loadDomainSettings } from '../shared/settings/entity-settings.store';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
 import { PriceIndicesService, monthStart, type ResolvedPriceIndexValue } from '../currencies/price-indices.service';
 import { priceIndexSeries } from '../markets';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
@@ -338,9 +341,9 @@ export class InflationAdjustmentService {
     period: { startDate: Date | string; endDate: Date | string },
     manager: EntityManager,
   ): Promise<{ performed: boolean; runId: string | null; due: boolean }> {
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
+    const settings = await loadDomainSettings(manager, LedgerSettings, organizationId);
     const entryDate = toIsoDate(period.endDate);
-    const due = restatementDueAtClose(settings?.inflationAdjustmentPolicy, await this.isLastPeriodOfYear(manager, organizationId, entryDate));
+    const due = restatementDueAtClose(settings.inflationAdjustmentPolicy, await this.isLastPeriodOfYear(manager, organizationId, entryDate));
     if (!due) return { performed: false, runId: null, due: false };
     const month = toIsoMonth(entryDate);
     const ledger = await this.ledgerOf(manager, organizationId);
@@ -369,12 +372,15 @@ export class InflationAdjustmentService {
   ): Promise<RestatementPlan> {
     assertPeriod(period);
     const entryDate = endOfMonthIso(monthStart(period));
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    const policy: InflationAdjustmentPolicy = settings?.inflationAdjustmentPolicy ?? 'NONE';
-    const seriesCode = settings?.inflationIndexSeriesCode ?? null;
+    const settings = await loadDomainSettings(manager, LedgerSettings, organizationId);
+    const policy: InflationAdjustmentPolicy = settings.inflationAdjustmentPolicy ?? 'NONE';
+    const seriesCode = settings.inflationIndexSeriesCode ?? null;
     const series = priceIndexSeries(seriesCode);
     const ledger = await this.ledgerOf(manager, organizationId, options.ledgerId).catch(() => null);
-    const netMonetaryAccountId = settings?.defaultInflationAdjustmentAccountId ?? null;
+    // The account by the one posting rule (ARQ-02): the column a person set, else the chart's role.
+    const netMonetaryAccountId = (await determineAccounts(manager, organizationId, [AccountRole.INFLATION_ADJUSTMENT]))[
+      AccountRole.INFLATION_ADJUSTMENT
+    ];
 
     const plan: RestatementPlan = {
       period,

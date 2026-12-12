@@ -1,5 +1,6 @@
 
 import { Module } from '@nestjs/common';
+import { BudgetSettingsModule } from './settings/budget-settings.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BudgetsService } from './budgets.service';
 import { BudgetsController } from './budgets.controller';
@@ -11,6 +12,8 @@ import { Ledger } from '../accounting/entities/ledger.entity';
 
 @Module({
   imports: [
+    // The domain's own settings (ARQ-03).
+    BudgetSettingsModule,
     TypeOrmModule.forFeature([
       Budget,
       BudgetLine,

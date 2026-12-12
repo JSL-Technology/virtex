@@ -11,7 +11,8 @@ import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
 import { BadRequestError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
 import { CreateJournalEntryLineDto } from './dto/create-journal-entry.dto';
 import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { Journal } from './entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { closingSideFor } from '../chart-of-accounts/account-balances.service';
@@ -283,8 +284,11 @@ export class AdjustmentsService {
     }
     if (resultCents === 0) return;
 
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    if (!settings?.defaultRetainedEarningsAccountId) {
+    // Retained earnings by the one posting rule (ARQ-02): the column a person set, else the chart's role.
+    const retainedEarningsId = (await determineAccounts(manager, organizationId, [AccountRole.RETAINED_EARNINGS]))[
+      AccountRole.RETAINED_EARNINGS
+    ];
+    if (!retainedEarningsId) {
       throw new BadRequestError(
         'accounting.retained_earnings_account_not_configured_organization',
       );
@@ -331,7 +335,7 @@ export class AdjustmentsService {
 
     const retained = closingSideFor(-roundAmount(resultCents / 100));
     lines.push({
-      accountId: settings.defaultRetainedEarningsAccountId,
+      accountId: retainedEarningsId,
       debit: retained.debit,
       credit: retained.credit,
       ...described(words.resultTransfer),
