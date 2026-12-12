@@ -7434,7 +7434,7 @@
   "pos.offline_sale.numbers_left": "{{count}} comprovantes reservados para vender sem conexão",
   "pos.offline_sale.pending": "{{count}} não enviadas",
   "pos.offline_sale.sold": "Venda registrada sem conexão, com um comprovante reservado para este caixa. Será enviada ao servidor quando a conexão voltar.",
-  "pos.offline_sale.sold_contingency": "Venda registrada sem conexão com um comprovante série B. Como sua empresa emite e-CF, esse comprovante só é válido se você declarar a contingência na Oficina Virtual da DGII (no máximo 15 dias); depois é substituído por um e-CF.",
+  "pos.offline_sale.sold_contingency": "Venda registrada sem conexão com um comprovante de contingência. Como sua empresa emite comprovantes eletrônicos, ele só é válido se você declarar a contingência à autoridade fiscal no prazo que a norma fixa; depois é substituído por um eletrônico.",
   "pos.offline_sale.sync_refused": "O servidor recusou uma venda registrada sem conexão.",
   "pos.offline_sale.sync_refused_count": "{{count}} venda(s) sem conexão continuam pendentes porque o servidor as recusou. Verifique o motivo na lista de pendentes; são reenviadas automaticamente.",
   "pos.offline_sale.synced": "{{count}} venda(s) registradas sem conexão já estão no servidor.",

@@ -14,7 +14,7 @@ import type { ReceivedDocumentReading } from '../../contracts';
 export function readReceivedEcf(
   payload: string,
 ): ReceivedDocumentReading | null {
-  const xml = payload.replace(/^﻿/, '');
+  const xml = payload.replace(/^\uFEFF/, '');
   const header = section(xml, 'Encabezado');
   if (!header) return null;
   const idDoc = section(header, 'IdDoc') ?? '';

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SignedXml } from 'xml-crypto';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { InternalServerError } from '../../../i18n/localized.exception';
+import { elementTexts } from './xml-scan';
 
 /**
  * Applies the enveloped XMLDSig signature the DGII mandates for e-CF and for the authentication
@@ -64,7 +65,7 @@ export class EcfSignerService {
    */
   verify(signedXml: string): boolean {
     const signature = /<(?:[\w-]+:)?Signature\b[\s\S]*<\/(?:[\w-]+:)?Signature>/.exec(signedXml)?.[0];
-    const certificate = /<(?:[\w-]+:)?X509Certificate>([\s\S]*?)<\/(?:[\w-]+:)?X509Certificate>/.exec(signedXml)?.[1];
+    const certificate = elementTexts(signedXml, 'X509Certificate')[0];
     if (!signature || !certificate) return false;
     const body = certificate.replace(/\s+/g, '');
     const pem = `-----BEGIN CERTIFICATE-----\n${(body.match(/.{1,64}/g) ?? []).join('\n')}\n-----END CERTIFICATE-----\n`;

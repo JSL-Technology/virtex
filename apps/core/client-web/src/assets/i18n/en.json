@@ -7461,7 +7461,7 @@
   "pos.offline_sale.numbers_left": "{{count}} receipts reserved for selling offline",
   "pos.offline_sale.pending": "{{count}} not sent",
   "pos.offline_sale.sold": "Sale recorded offline, on a receipt reserved for this till. It will be sent to the server when the connection returns.",
-  "pos.offline_sale.sold_contingency": "Sale recorded offline on a series B receipt. Because your company issues e-CF, that receipt is valid only if you declare the contingency in the DGII Oficina Virtual (15 days at most); it is then replaced by an e-CF.",
+  "pos.offline_sale.sold_contingency": "Sale recorded offline on a contingency receipt. Because your company issues electronic receipts, it is valid only if you declare the contingency to the tax authority within the period the rules set; it is then replaced by an electronic one.",
   "pos.offline_sale.sync_refused": "The server refused a sale recorded offline.",
   "pos.offline_sale.sync_refused_count": "{{count}} offline sale(s) are still pending because the server refused them. Check the reason in the pending list; they are retried automatically.",
   "pos.offline_sale.synced": "{{count}} sale(s) recorded offline are now on the server.",

@@ -1,4 +1,5 @@
 import { RoleNamePipe } from '../../../shared/pipes/role-name.pipe';
+import { StorageUrlPipe } from '../../../shared/pipes/storage-url.pipe';
 import { SettingsSaveBarComponent } from '../shell';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MyProfilePage } from './my-profile.page';
@@ -95,6 +96,8 @@ describe('MyProfilePage', () => {
           RoleNamePipe,
           // The section's single save bar (CG-10).
           SettingsSaveBarComponent,
+          // The avatar is loaded from the API origin, as the page renders it.
+          StorageUrlPipe,
         ]
       }
     })

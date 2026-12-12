@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { withoutComments } from './xml-scan';
 
 /**
  * The DGII's published XSDs, read from the copies the repository keeps under
@@ -172,7 +173,7 @@ interface XsNode {
 function parseSchemaTree(text: string): XsNode {
   const root: XsNode = { local: '#root', attrs: {}, children: [] };
   const stack: XsNode[] = [root];
-  const source = text.replace(/<!--[\s\S]*?-->/g, '');
+  const source = withoutComments(text);
   const tag = /<(\/?)xs:([A-Za-z]+)((?:\s+[\w:]+\s*=\s*"[^"]*")*)\s*(\/?)>/g;
   for (let match = tag.exec(source); match; match = tag.exec(source)) {
     const [, closing, local, rawAttrs, selfClosing] = match;

@@ -301,7 +301,7 @@
   },
   "pos.offline_buyer_tax_id": {
     "en": "Offline the till issues consumer receipts only: a receipt with the buyer's tax ID needs a connection.",
-    "es": "Sin conexión la caja solo emite comprobantes de consumo: el comprobante con RNC o cédula necesita conexión.",
+    "es": "Sin conexión la caja solo emite comprobantes de consumo: el comprobante con la identificación fiscal del comprador necesita conexión.",
     "pt": "Sem conexão o caixa emite apenas comprovantes de consumo: o comprovante com o documento fiscal do comprador precisa de conexão."
   },
   "pos.offline_moment_invalid": {
@@ -355,9 +355,9 @@
     "pt": "Venda registrada sem conexão, com um comprovante reservado para este caixa. Será enviada ao servidor quando a conexão voltar."
   },
   "pos.offline_sale.sold_contingency": {
-    "es": "Venta registrada sin conexión con un comprobante serie B. Como tu empresa emite e-CF, ese comprobante solo es válido si declaras la contingencia en la Oficina Virtual de la DGII (máximo 15 días); después se reemplaza por un e-CF.",
-    "en": "Sale recorded offline on a series B receipt. Because your company issues e-CF, that receipt is valid only if you declare the contingency in the DGII Oficina Virtual (15 days at most); it is then replaced by an e-CF.",
-    "pt": "Venda registrada sem conexão com um comprovante série B. Como sua empresa emite e-CF, esse comprovante só é válido se você declarar a contingência na Oficina Virtual da DGII (no máximo 15 dias); depois é substituído por um e-CF."
+    "es": "Venta registrada sin conexión con un comprobante de contingencia. Como tu empresa emite comprobantes electrónicos, ese comprobante solo es válido si declaras la contingencia ante la autoridad fiscal dentro del plazo que fija la norma; después se reemplaza por uno electrónico.",
+    "en": "Sale recorded offline on a contingency receipt. Because your company issues electronic receipts, it is valid only if you declare the contingency to the tax authority within the period the rules set; it is then replaced by an electronic one.",
+    "pt": "Venda registrada sem conexão com um comprovante de contingência. Como sua empresa emite comprovantes eletrônicos, ele só é válido se você declarar a contingência à autoridade fiscal no prazo que a norma fixa; depois é substituído por um eletrônico."
   },
   "pos.offline_sale.sync_refused": {
     "es": "El servidor rechazó una venta registrada sin conexión.",

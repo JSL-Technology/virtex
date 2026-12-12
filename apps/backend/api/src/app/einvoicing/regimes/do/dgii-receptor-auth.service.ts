@@ -8,6 +8,7 @@ import { isDevLikeEnvironment } from '../../../config/environment';
 import { BadRequestError, UnauthorizedError } from '../../../i18n/localized.exception';
 import { loadTrustAnchors, verifyCertificateChain } from '../../services/certificate-trust';
 import { EcfSignerService } from './ecf-signer.service';
+import { elementTexts, withoutProlog } from './xml-scan';
 
 const COUNTRY = 'DO';
 const RNC = /^(\d{9}|\d{11})$/;
@@ -171,7 +172,7 @@ export class DgiiReceptorAuthService {
 
   /** The one `valor` of a document whose root is `SemillaModel`. */
   private valueOf(xml: string): string {
-    const body = xml.replace(/^\uFEFF/, '').replace(/<\?xml[^>]*\?>/, '').trimStart();
+    const body = withoutProlog(xml);
     if (!/^<(?:[\w-]+:)?SemillaModel\b/i.test(body)) throw new BadRequestError('einvoicing.do.receptor_seed_unreadable');
     const values = [...xml.matchAll(/<(?:[\w-]+:)?valor>([^<]*)<\/(?:[\w-]+:)?valor>/gi)];
     if (values.length !== 1) throw new BadRequestError('einvoicing.do.receptor_seed_unreadable');
@@ -180,9 +181,7 @@ export class DgiiReceptorAuthService {
 
   /** Who signed: the certificate the signature carries, held to the DGII's authorities. */
   private callerOf(xml: string, now: Date): { commonName: string; fingerprint: string } {
-    const bodies = [...xml.matchAll(/<(?:[\w-]+:)?X509Certificate>([\s\S]*?)<\/(?:[\w-]+:)?X509Certificate>/g)].map((m) =>
-      m[1].replace(/\s+/g, ''),
-    );
+    const bodies = elementTexts(xml, 'X509Certificate').map((text) => text.replace(/\s+/g, ''));
     let chain: forge.pki.Certificate[];
     try {
       chain = bodies.map((body) => forge.pki.certificateFromAsn1(forge.asn1.fromDer(forge.util.decode64(body))));
