@@ -172,7 +172,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     it('counts the late note as a note, adds it back, and reduces the 18 % by the timely one only', async () => {
       const draft = (await returns.generate(organizationId, 'IT-1', { year: 2026, month: 11 })).body.split('\r\n');
       // Anexo A: 1000 − (100 + 200) + 100.
-      expect(draft).toContain('4|Notas de crédito (04)|2|300.00');
+      expect(draft).toContain('4|Notas de crédito (04 y 34)|2|300.00');
       expect(draft).toContain('9|Otras operaciones (positivas): notas de crédito de más de 30 días|1|100.00');
       expect(draft).toContain('11|Total operaciones (1+2+3-4+5+6+7+8+9-10)||800.00');
       expect(draft).toContain('43|Notas de crédito emitidas con más de 30 días desde la facturación (art. 338 CT)|100.00');

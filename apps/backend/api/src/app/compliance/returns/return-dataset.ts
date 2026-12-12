@@ -461,11 +461,18 @@ export class ReturnDatasetFactory {
     const ledgerId = await this.ledgerOf(scope);
     const language = booksLanguageOf(scope.organization);
 
-    const [accounts, rows] = await Promise.all([
+    const [accounts, rows, results] = await Promise.all([
       manager.find(Account, { where: { organizationId }, order: { code: 'ASC' } }),
       this.balances.trialBalance({ organizationId, ledgerId, from: period.from, to: period.to }, manager),
+      // The same period without the year-end close, which would otherwise bring every revenue and
+      // expense account to zero and leave an income-tax return with nothing to declare.
+      this.balances.movements(
+        { organizationId, ledgerId, from: period.from, to: period.to, excludeClosingEntries: true },
+        manager,
+      ),
     ]);
     const byAccount = new Map(rows.map((row) => [row.accountId, row]));
+    const resultOf = new Map(results.map((row) => [row.accountId, roundAmount(row.debit - row.credit)]));
 
     return accounts.map((account): ReturnAccountRecord => {
       const row = byAccount.get(account.id);
@@ -478,6 +485,10 @@ export class ReturnDatasetFactory {
         debit: row?.debit ?? 0,
         credit: row?.credit ?? 0,
         closingBalance: row?.closingBalance ?? 0,
+        type: account.type as ReturnAccountRecord['type'],
+        category: account.category as ReturnAccountRecord['category'],
+        postable: account.isPostable !== false,
+        resultMovement: resultOf.get(account.id) ?? 0,
       };
     });
   }

@@ -39,6 +39,26 @@
     "en": "IR-17 · Other withholdings (draft)",
     "pt": "IR-17 · Outras retenções (rascunho)"
   },
+  "returns.do.ir2": {
+    "es": "IR-2 · Declaración anual de sociedades (borrador)",
+    "en": "IR-2 · Annual corporate income-tax return (draft)",
+    "pt": "IR-2 · Declaração anual de sociedades (rascunho)"
+  },
+  "returns.do.ir2_chart_unclassified": {
+    "es": "Tu catálogo de cuentas no indica el tipo de cada cuenta (activo, pasivo, patrimonio, ingreso o gasto): sin eso no se puede preparar el IR-2.",
+    "en": "Your chart of accounts does not give each account's type (asset, liability, equity, revenue or expense): the IR-2 cannot be prepared without it.",
+    "pt": "Seu plano de contas não indica o tipo de cada conta (ativo, passivo, patrimônio, receita ou despesa): sem isso não é possível preparar o IR-2."
+  },
+  "returns.do.ir2_filer_invalid": {
+    "es": "El RNC de la empresa ({{taxId}}) no es válido: corrígelo en los datos fiscales antes de preparar el IR-2.",
+    "en": "The company's RNC ({{taxId}}) is not valid: correct it in the tax details before preparing the IR-2.",
+    "pt": "O RNC da empresa ({{taxId}}) não é válido: corrija-o nos dados fiscais antes de preparar o IR-2."
+  },
+  "returns.do.ir2_no_books": {
+    "es": "No hay asientos contabilizados en el ejercicio: registra la contabilidad del año antes de preparar el IR-2.",
+    "en": "There are no posted entries in the fiscal year: record the year's accounting before preparing the IR-2.",
+    "pt": "Não há lançamentos contabilizados no exercício: registre a contabilidade do ano antes de preparar o IR-2."
+  },
   "returns.do.ir3": {
     "es": "IR-3 · Retenciones de asalariados (conciliación)",
     "en": "IR-3 · Employee withholdings (reconciliation)",
@@ -108,6 +128,56 @@
     "es": "Ingresos brutos de la declaración anterior (IR-2)",
     "en": "Gross income in the previous return (IR-2)",
     "pt": "Receita bruta da declaração anterior (IR-2)"
+  },
+  "returns.do.option.ir2_advances_paid": {
+    "es": "Anticipos pagados en el ejercicio (casilla 13.0)",
+    "en": "Advance payments made in the year (box 13.0)",
+    "pt": "Antecipações pagas no exercício (casa 13.0)"
+  },
+  "returns.do.option.ir2_dividends_earned": {
+    "es": "Dividendos ganados en otras compañías (casilla 4.0)",
+    "en": "Dividends earned from other companies (box 4.0)",
+    "pt": "Dividendos recebidos de outras empresas (casa 4.0)"
+  },
+  "returns.do.option.ir2_exempt_assets": {
+    "es": "Activos exentos del impuesto a los activos (casilla 7.0)",
+    "en": "Assets exempt from the asset tax (box 7.0)",
+    "pt": "Ativos isentos do imposto sobre ativos (casa 7.0)"
+  },
+  "returns.do.option.ir2_incentive_exemption": {
+    "es": "Exención por ley de incentivos (casilla 3.0)",
+    "en": "Incentive-law exemption (box 3.0)",
+    "pt": "Isenção por lei de incentivos (casa 3.0)"
+  },
+  "returns.do.option.ir2_law_392_07": {
+    "es": "Deducción por inversión, Ley 392-07 (casilla 10.0)",
+    "en": "Investment deduction, Law 392-07 (box 10.0)",
+    "pt": "Dedução por investimento, Lei 392-07 (casa 10.0)"
+  },
+  "returns.do.option.ir2_losses_carried": {
+    "es": "Pérdidas de años anteriores que compensas (casilla 8.0)",
+    "en": "Prior-year losses offset (box 8.0)",
+    "pt": "Prejuízos de anos anteriores compensados (casa 8.0)"
+  },
+  "returns.do.option.ir2_negative_adjustments": {
+    "es": "Ajustes negativos (Anexo G, casilla 5.0)",
+    "en": "Negative adjustments (Annex G, box 5.0)",
+    "pt": "Ajustes negativos (Anexo G, casa 5.0)"
+  },
+  "returns.do.option.ir2_other_credits": {
+    "es": "Otros créditos y compensaciones (casillas 15.0 a 21.0)",
+    "en": "Other credits and offsets (boxes 15.0 to 21.0)",
+    "pt": "Outros créditos e compensações (casas 15.0 a 21.0)"
+  },
+  "returns.do.option.ir2_positive_adjustments": {
+    "es": "Ajustes positivos (Anexo G, casilla 2.0)",
+    "en": "Positive adjustments (Annex G, box 2.0)",
+    "pt": "Ajustes positivos (Anexo G, casa 2.0)"
+  },
+  "returns.do.option.ir2_prior_credit": {
+    "es": "Saldo a favor del ejercicio anterior (casilla 22.0)",
+    "en": "Credit balance from the prior year (box 22.0)",
+    "pt": "Saldo credor do exercício anterior (casa 22.0)"
   },
   "returns.do.option.tamano_empresa": {
     "es": "Tamaño de la empresa (clasificación MIPYMES)",

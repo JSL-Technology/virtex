@@ -218,7 +218,32 @@ export interface ReturnAccountRecord {
   debit: number;
   credit: number;
   closingBalance: number;
+  /** What the account is, as the chart classifies it. Absent where a source does not say. */
+  type?: 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE';
+  /** Its group in the financial statements. */
+  category?: ReturnAccountCategory;
+  /** False for a heading that only totals its children: summing it would count them twice. */
+  postable?: boolean;
+  /**
+   * Signed `debit − credit` of the period WITHOUT the year-end closing entries: what the account
+   * earned or spent in the period even after the close moved its balance to retained earnings. An
+   * income-statement filing reads this, never `debit − credit`, which a close brings to zero.
+   */
+  resultMovement?: number;
 }
+
+export type ReturnAccountCategory =
+  | 'CURRENT_ASSET'
+  | 'NON_CURRENT_ASSET'
+  | 'CURRENT_LIABILITY'
+  | 'NON_CURRENT_LIABILITY'
+  | 'OWNERS_EQUITY'
+  | 'RETAINED_EARNINGS'
+  | 'OPERATING_REVENUE'
+  | 'NON_OPERATING_REVENUE'
+  | 'OPERATING_EXPENSE'
+  | 'NON_OPERATING_EXPENSE'
+  | 'COST_OF_GOODS_SOLD';
 
 /** One posted journal entry of the period, with its lines. */
 export interface ReturnJournalRecord {

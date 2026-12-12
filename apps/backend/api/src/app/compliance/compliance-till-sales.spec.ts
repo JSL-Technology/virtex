@@ -190,8 +190,8 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
       await refund('B0400000303', 40, 0, true, 303);
 
       const draft = (await returns.generate(organizationId, 'IT-1', { year: 2026, month: 12 })).body.split('\r\n');
-      expect(draft).toContain('2|Comprobantes de consumo (02)|1|300.00');
-      expect(draft).toContain('4|Notas de crédito (04)|2|140.00');
+      expect(draft).toContain('2|Comprobantes de consumo (02 y 32)|1|300.00');
+      expect(draft).toContain('4|Notas de crédito (04 y 34)|2|140.00');
       expect(draft).toContain('9|Otras operaciones (positivas): notas de crédito de más de 30 días|1|40.00');
       // 300 − 140 + 40, all of it taxed at 18 %: the late note reduces no rate.
       expect(draft).toContain('11|Total operaciones (1+2+3-4+5+6+7+8+9-10)||200.00');
