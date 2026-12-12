@@ -1,4 +1,5 @@
 import type { CoverageLine } from './coverage';
+import type { FiscalFieldSpec } from './identity';
 
 /**
  * How a market taxes a sale: its consumption taxes, whether a buyer withholds, and the legal
@@ -170,6 +171,102 @@ export interface MarketWithholding {
   foreignConcepts?: readonly WithholdingServiceCategory[];
 }
 
+/**
+ * How an excise (a selective tax on particular goods or services: alcohol, tobacco, insurance,
+ * telecommunications) is computed, as the market's authority states it.
+ *
+ * - `PERCENT_OF_PRICE`: a percentage of the line's taxable base (a 10 % tax on telecom services).
+ * - `SPECIFIC`: an amount per physical unit the authority defines (per litre of absolute alcohol,
+ *   per pack of twenty cigarettes), adjusted by decree. The amount in force is the tenant's: it is a
+ *   FIXED tax of its catalogue, dated, which the product names.
+ * - `AD_VALOREM`: a percentage of a reference price the authority defines (the retail price), not of
+ *   the price on the line.
+ */
+export type MarketExciseKind = 'PERCENT_OF_PRICE' | 'SPECIFIC' | 'AD_VALOREM';
+
+/** One excise of the market's catalogue, under the code its e-invoicing schema gives it. */
+export interface MarketExciseTax {
+  /** The authority's own code (Table I of the DGII: `002`, `006`, `023`…). */
+  code: string;
+  /** The authority's own words for it. */
+  label: string;
+  kind: MarketExciseKind;
+  /** What it is levied on, for grouping in a form: alcohol, tobacco, a service. */
+  family: 'ALCOHOL' | 'TOBACCO' | 'SERVICE' | 'VEHICLE';
+  /**
+   * The statutory rate as a fraction, where the law fixes it (`PERCENT_OF_PRICE`, `AD_VALOREM`).
+   * Absent for `SPECIFIC`, whose amount the tenant's dated catalogue carries.
+   */
+  rate?: number;
+  /**
+   * True when the consumption tax (ITBIS, IVA) is charged on top of this excise: the excise is part
+   * of its base. The DGII counts ISC codes 006–039 in the ITBIS base and codes 001–005 outside it
+   * (Formato e-CF, field 101).
+   */
+  inConsumptionTaxBase: boolean;
+  legalBasis: string;
+}
+
+/** What the market needs to compute a line's excise. Amounts are in the document's currency. */
+export interface MarketExciseInput {
+  /** The product's excise attributes, as `productFields` declares them. */
+  attributes: Readonly<Record<string, unknown>>;
+  quantity: number;
+  /** Unit price before discount, exclusive of tax. */
+  unitPrice: number;
+  /** The line's unit of measure, as the catalogue spells it (`L`, `GRANEL`, `UND`). */
+  unitOfMeasure: string | null;
+  /**
+   * The amount in force for a `SPECIFIC` excise on the document's date, in the books' currency:
+   * the tenant's FIXED tax the product names. Null when the product names none.
+   */
+  specificRate: number | null;
+  /** Units of the books' currency per unit of the document's. 1 for a document in the books' currency. */
+  exchangeRate: number;
+}
+
+/**
+ * One excise charged on a line, in the form the tax engine applies it: a rate on the line's taxable
+ * base, an amount per unit, or both.
+ */
+export interface MarketExciseComponent {
+  code: string;
+  /** The rate as the authority prints it: a percentage (`10`) or, for a `SPECIFIC`, the amount in force. */
+  printedRate: number;
+  /** Fraction of the line's taxable base. */
+  rateOnBase: number;
+  /** Amount per unit sold, in the document's currency. */
+  perUnitAmount: number;
+  inConsumptionTaxBase: boolean;
+}
+
+export type MarketExciseResult =
+  | {
+      ok: true;
+      components: MarketExciseComponent[];
+      /**
+       * The attributes the e-invoice states for the line (degrees of alcohol, reference quantity,
+       * reference price…), already validated: snapshotted on the line as they were sold.
+       */
+      attributes: Record<string, string | number>;
+    }
+  | { ok: false; messageKey: string; params?: Record<string, string | number> };
+
+/** The market's excises: its catalogue, what a product must say about them, and how they are computed. */
+export interface MarketExcise {
+  taxes: readonly MarketExciseTax[];
+  /**
+   * The excise attributes a product carries, stored under these keys in `products.fiscal_codes`.
+   * Declared as data so the product form renders them and the server validates them from one source.
+   */
+  productFields: readonly FiscalFieldSpec[];
+  /** True when the product's attributes make it subject to one of the market's excises. */
+  appliesTo(attributes: Readonly<Record<string, unknown>> | null | undefined): boolean;
+  /** Validates a product's attributes before they are stored. Null when they are consistent. */
+  validateAttributes(attributes: Readonly<Record<string, unknown>>): { messageKey: string; params?: Record<string, string | number> } | null;
+  compute(input: MarketExciseInput): MarketExciseResult;
+}
+
 export interface MarketTaxes {
   model: MarketTaxModel;
   /** Catalogue key of the tax's generic name in the market («Sales tax», «IVA»…). */
@@ -193,6 +290,11 @@ export interface MarketTaxes {
    * Absent: a credit note always refunds the tax it credits.
    */
   creditNoteTaxRefundWindowDays?: { days: number; legalBasis: string };
+  /**
+   * The market's excises, where the product computes them. Absent: a product's excise is the
+   * tenant's own (a rate and a fixed tax per unit), charged inside the consumption-tax base.
+   */
+  excise?: MarketExcise;
   coverage: {
     /** Whether the product determines the market's tax on a sale. */
     taxDetermination: CoverageLine;
