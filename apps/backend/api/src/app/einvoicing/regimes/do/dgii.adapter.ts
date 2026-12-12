@@ -1,4 +1,5 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { DgiiServiceStatusService } from './dgii-service-status.service';
 import { EntityManager } from 'typeorm';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { adjustmentCodeFor } from '../../../markets';
@@ -95,7 +96,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
      */
     readonly documentEvents: DgiiDocumentEventsService,
     private readonly schema: DgiiSchemaValidatorService,
+    /** The DGII's status portal, where the deployment holds its API key (L-11). */
+    @Optional() private readonly serviceStatus?: DgiiServiceStatusService,
   ) {}
+
+  /** What the DGII's status portal says of the tenant's environment; unknown without a key. */
+  async authorityAvailable(organizationId: string): Promise<boolean | null> {
+    return this.serviceStatus ? this.serviceStatus.available(organizationId) : null;
+  }
 
   /**
    * The comprobante in the DGII's schema, checked against its rules AND against the XSD itself

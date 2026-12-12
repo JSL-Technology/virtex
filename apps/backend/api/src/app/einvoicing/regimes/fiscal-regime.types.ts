@@ -214,6 +214,13 @@ export interface FiscalRegimeAdapter {
   verifyReceived?(organizationId: string, manager: EntityManager, query: ReceivedDocumentQuery): Promise<ReceivedDocumentVerdict>;
 
   /**
+   * Whether the authority reports its services up right now: `false` when it says they are down,
+   * `null` when it was not asked or did not say. Optional: the outbox waits instead of spending
+   * retries on an authority that announced it is unavailable, and carries on when it is unknown.
+   */
+  authorityAvailable?(organizationId: string): Promise<boolean | null>;
+
+  /**
    * The same document, sealed with the taxpayer's certificate.
    *
    * It takes the context, and may answer asynchronously, because sealing is where a regime learns

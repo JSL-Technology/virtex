@@ -119,6 +119,9 @@ export class DgiiCounterpartyDeliveryService {
           AND s.document_type = ANY($5)
           AND s.fiscal_number IS NOT NULL
           AND s.payload IS NOT NULL
+          -- An e-CF that replaces a paper comprobante of a contingency goes to the DGII only: the
+          -- buyer already holds the comprobante it replaces (Estándares de Comportamiento, §6.2).
+          AND s.replaces_fiscal_number IS NULL
           AND coalesce(s.responded_at, s.updated_at) > now() - make_interval(days => $6)
           AND NOT EXISTS (
                 SELECT 1 FROM fiscal_counterparty_deliveries d

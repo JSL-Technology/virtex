@@ -310,6 +310,20 @@ export class FiscalSubmissionService {
     );
   }
 
+  /**
+   * Whether the market's authority has said its services are down for this tenant's environment.
+   * Unknown counts as up: only an explicit announcement holds the queue back (L-11).
+   */
+  async authorityAnnouncedDown(organizationId: string, countryCode: string): Promise<boolean> {
+    const adapter = this.registry.forCountry(countryCode);
+    if (!adapter?.authorityAvailable) return false;
+    try {
+      return (await adapter.authorityAvailable(organizationId)) === false;
+    } catch {
+      return false;
+    }
+  }
+
   async findByInvoice(invoiceId: string, organizationId: string): Promise<FiscalSubmission | null> {
     return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { invoiceId, organizationId } });
   }

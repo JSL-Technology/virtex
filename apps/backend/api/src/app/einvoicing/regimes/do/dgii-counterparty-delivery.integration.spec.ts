@@ -68,6 +68,7 @@ describeWithDb('delivery of an accepted e-CF to the buyer, against the real sche
       await purgeFiscalRecords(ds, [
         ['DELETE FROM fiscal_counterparty_deliveries WHERE organization_id = $1', [organizationId]],
         ['DELETE FROM fiscal_submissions WHERE organization_id = $1', [organizationId]],
+        ['DELETE FROM fiscal_contingencies WHERE organization_id = $1', [organizationId]],
         ['DELETE FROM invoices WHERE organization_id = $1', [organizationId]],
       ]);
     }
@@ -115,6 +116,21 @@ describeWithDb('delivery of an accepted e-CF to the buyer, against the real sche
     expect(await deliveryOf(accepted.submissionId)).toMatchObject({ status: 'PENDING', fiscal_number: accepted.eNcf, document_type: 'E31' });
     expect(await deliveryOf(rejected.submissionId)).toBeUndefined();
     expect(await deliveryOf(consumo.submissionId)).toBeUndefined();
+  });
+
+  it('does not deliver an e-CF that replaces a paper comprobante: that goes to the DGII only', async () => {
+    const replacement = await filed();
+    const [contingency] = await ds.query(
+      `INSERT INTO fiscal_contingencies (organization_id, country_code, scope, started_at, reason)
+       VALUES ($1, 'DO', 'TOTAL', now() - interval '1 day', 'falla del sistema') RETURNING id`,
+      [organizationId],
+    );
+    await ds.query(
+      `UPDATE fiscal_submissions SET replaces_fiscal_number = 'B0100000001', replaces_issued_on = '2026-09-01', contingency_id = $2 WHERE id = $1`,
+      [replacement.submissionId, contingency.id],
+    );
+    await service.enqueue(organizationId);
+    expect(await deliveryOf(replacement.submissionId)).toBeUndefined();
   });
 
   it('delivers the signed e-CF as filed and keeps the buyer’s acknowledgement', async () => {

@@ -45,8 +45,15 @@ export class FiscalSubmissionReconciler {
         this.dataSource,
         async (organizationId) => {
           await this.tally(organizationId, backlog, oldest);
+          const announcedDown = new Map<string, boolean>();
           for (const due of await this.submissions.findDue(organizationId, 50)) {
             if (unreachable.has(due.countryCode)) break;
+            // The authority's own status channel said it is down: keep the queue, spend no retries
+            // (Estándares de Comportamiento, §5.1–5.3). Unknown is not down.
+            if (!announcedDown.has(due.countryCode)) {
+              announcedDown.set(due.countryCode, await this.submissions.authorityAnnouncedDown(organizationId, due.countryCode));
+            }
+            if (announcedDown.get(due.countryCode)) continue;
             try {
               const after =
                 due.status === FiscalSubmissionStatus.SENT
