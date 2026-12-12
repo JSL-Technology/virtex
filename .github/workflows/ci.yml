@@ -753,7 +753,25 @@ jobs:
           context: .
           file: apps/core/client-web/Dockerfile
           push: false
+          load: true
+          tags: virtex-web:ci
+          # Placeholders: generate-environment refuses a production build without them, which is the
+          # point; the real values are repository variables, read by release.yml.
           build-args: |
             API_URL=https://api.example.invalid/api/v1
+            RECAPTCHA_V3_SITE_KEY=ci-build-placeholder
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+      # The nginx configuration is only proven by nginx: start the image and ask it for each app.
+      - name: Web image serves the ERP, the POS and its health check
+        run: |
+          docker run -d --name web -p 8080:8080 virtex-web:ci
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/healthz
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<base href="/"'
+          curl -fsS http://127.0.0.1:8080/pos/ | grep -q '<base href="/pos/"'
+          curl -fsS http://127.0.0.1:8080/pos/terminal | grep -q '<base href="/pos/"'
+          curl -fsSI http://127.0.0.1:8080/ | grep -qi '^x-content-type-options: nosniff'
+      - name: Web container log
+        if: failure()
+        run: docker logs web || true
