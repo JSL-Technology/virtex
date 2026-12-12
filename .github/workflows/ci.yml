@@ -158,6 +158,11 @@ jobs:
 
       - run: npm run migration:run
 
+      # PostgreSQL does not track what a PL/pgSQL body reads: a DROP COLUMN succeeds while a trigger
+      # still selects it, and the first statement to fire the trigger fails in production. Every
+      # column the schema's functions reference must exist after the migrations.
+      - run: npm run verify:function-bodies
+
       # The TypeScript project references are derived from the dependency graph, and `typecheck`
       # refuses to run against stale ones. Checking it explicitly turns "the workspace is out of
       # sync" into a named failure instead of a confusing one inside the next step.
