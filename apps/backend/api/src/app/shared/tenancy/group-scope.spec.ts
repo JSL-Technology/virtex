@@ -132,6 +132,8 @@ describe('GroupScope', () => {
       expect(dataSource.tenantQueries).toEqual([
         "SELECT set_config('app.current_organization', $1, false)",
         'RESET app.current_organization',
+        // The reset is verified before the connection goes back to the pool (AUDIT-007).
+        "SELECT NULLIF(current_setting('app.current_organization', true), '') AS org",
       ]);
     });
 

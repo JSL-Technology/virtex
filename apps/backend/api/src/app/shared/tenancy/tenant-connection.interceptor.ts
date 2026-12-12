@@ -1,12 +1,13 @@
-import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
+import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { REQUEST_LOG_CONTEXT, RequestLogContext } from '../observability/request-id';
 import { Reflector } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, QueryRunner } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { Observable, defer, from, switchMap } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { AuthenticatedRequest } from '@virtex/shared/util-auth';
 import { runInTenantContext } from './tenant-context';
+import { DEFAULT_TRANSACTION_GRACE_MS, openTenantConnection, returnTenantConnection } from './tenant-connection';
 import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
 
 /**
@@ -42,12 +43,10 @@ import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
  * solo al que lo hacía hoy.
  */
 /** How long a transaction left open by late work may run before it is rolled back. */
-const TRANSACTION_GRACE_MS = 5_000;
+const TRANSACTION_GRACE_MS = DEFAULT_TRANSACTION_GRACE_MS;
 
 @Injectable()
 export class TenantConnectionInterceptor implements NestInterceptor {
-  private readonly logger = new Logger(TenantConnectionInterceptor.name);
-
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly reflector: Reflector,
@@ -74,32 +73,20 @@ export class TenantConnectionInterceptor implements NestInterceptor {
       return next.handle();
     }
 
-    return defer(() => {
-      const queryRunner = this.dataSource.createQueryRunner();
-
-      return from(
-        queryRunner.connect().then(async () => {
-          // `set_config` rather than `SET`, because SET takes no parameters and building the
-          // statement by hand would put a caller-influenced value into SQL text.
-          await queryRunner.query(`SELECT set_config('app.current_organization', $1, false)`, [
-            organizationId,
-          ]);
-          return queryRunner;
+    return defer(() =>
+      from(
+        openTenantConnection(this.dataSource, organizationId, {
+          kind: 'request',
+          // Read by the financial audit subscriber: the trail of every document written during
+          // this request names its author and address (audit 2026-10-31, AUD-01 — 71 of 71
+          // invoice audit rows had no author).
+          actor: {
+            userId: request.user?.id ?? null,
+            ipAddress: (request as { ip?: string }).ip ?? null,
+          },
         }),
       ).pipe(
-        switchMap((runner) => {
-          const store = {
-            organizationId,
-            manager: this.dataSource.createEntityManager(runner),
-            // Read by the financial audit subscriber: the trail of every document written during
-            // this request names its author and address (audit 2026-10-31, AUD-01 — 71 of 71
-            // invoice audit rows had no author).
-            actor: {
-              userId: request.user?.id ?? null,
-              ipAddress: (request as { ip?: string }).ip ?? null,
-            },
-          };
-
+        switchMap(({ runner, store }) => {
           // El contexto se abre alrededor de la SUSCRIPCIÓN, no de la construcción.
           //
           // `runInTenantContext(store, () => next.handle())` parecía bastar y no bastaba.
@@ -119,65 +106,15 @@ export class TenantConnectionInterceptor implements NestInterceptor {
           return new Observable<unknown>((subscriber) =>
             runInTenantContext(store, () => next.handle().subscribe(subscriber)),
           ).pipe(
+            // `finalize` runs on success, error and unsubscribe alike. The cleanup — a leaked
+            // transaction rolled back after a grace period, RESET verified, the connection destroyed
+            // if anything about its state is unknown — is the one every unit of work ends with.
             finalize(() => {
-              void this.returnToPool(runner, organizationId);
+              void returnTenantConnection(runner, { organizationId, graceMs: TRANSACTION_GRACE_MS });
             }),
           );
         }),
-      );
-    });
-  }
-
-  /**
-   * Hands the pinned connection back clean: no tenant variable and, above all, no open transaction.
-   *
-   * A transaction still active at this point belongs to work that outlived its request — a write
-   * fired without being awaited, or a handler interrupted by an aborted request. Releasing the
-   * connection as it was (which is what happened before) gave the pool a connection that was
-   * "idle in transaction": its row locks stayed held, every later request that touched those rows
-   * waited, the pool drained, and the whole API stopped answering every tenant (QA C-01). Rolling
-   * back is the only safe choice here — the work that owned the transaction can no longer finish
-   * on a released runner anyway — and it is logged loudly so the caller that leaked gets fixed.
-   */
-  /**
-   * Lets a transaction that outlived its request finish — a late audit row is legitimate work —
-   * and rolls it back only if it is still open after a short grace period.
-   */
-  private async settleTransaction(runner: QueryRunner, organizationId: string): Promise<void> {
-    if (!runner.isTransactionActive) return;
-    const deadline = Date.now() + TRANSACTION_GRACE_MS;
-    while (runner.isTransactionActive && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-    if (!runner.isTransactionActive) return;
-    this.logger.error(
-      `Conexión devuelta con una transacción abierta (organización ${organizationId}); ` +
-        'se revierte para no dejar bloqueos. Algún trabajo de la petición no se esperó.',
+      ),
     );
-    await runner.rollbackTransaction().catch(() => runner.query('ROLLBACK'));
-  }
-
-  private async returnToPool(runner: QueryRunner, organizationId: string): Promise<void> {
-    try {
-      await this.settleTransaction(runner, organizationId);
-      // RESET, not set_config to '': it returns the variable to unset, which is what the
-      // policies read as "no tenant". Assigning an empty string leaves a value behind that
-      // is not a uuid.
-      await runner.query(`RESET app.current_organization`);
-      // Checked again with no `await` between the check and the release below: work that started
-      // a transaction while RESET was in flight is caught here, before the pool can hand the
-      // connection to anyone else (`startTransaction` sets the flag synchronously).
-      await this.settleTransaction(runner, organizationId);
-    } catch (error) {
-      // A connection whose state could not be verified must not be reused by another tenant:
-      // releasing it WITH an error makes pg-pool destroy it instead of returning it.
-      const discard = (runner as unknown as { releasePostgresConnection?: (err: unknown) => Promise<void> })
-        .releasePostgresConnection;
-      if (discard) {
-        await discard.call(runner, error).catch(() => undefined);
-        return;
-      }
-    }
-    await runner.release().catch(() => undefined);
   }
 }

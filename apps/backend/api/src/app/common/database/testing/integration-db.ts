@@ -12,9 +12,38 @@ export const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NA
 /** `describe` when a database is configured, `describe.skip` otherwise (see jest.global-setup). */
 export const describeWithDb: jest.Describe = DB_AVAILABLE ? describe : describe.skip;
 
+/** The role the application runs as in production: no BYPASSRLS, no ownership, subject to FORCE RLS. */
+export const APPLICATION_ROLE = 'virtex_app';
+
+export interface TestDataSourceOptions {
+  /**
+   * Run every connection as this role (`SET ROLE` at connection start), so row-level security
+   * applies exactly as it does to the application. Without it the suite runs as the administrator
+   * that migrated the database — and an administrator bypasses RLS, so a suite that passes that way
+   * proves nothing about isolation (AUDIT-005).
+   *
+   * The administrator's login is kept on purpose: it needs no second password in CI, and fixtures
+   * that must cross tenants (creating the organizations themselves) use a separate administrator
+   * data source, never this one.
+   */
+  asRole?: string;
+  /** Pool size; the default of TypeORM otherwise. Small pools make saturation reproducible. */
+  poolSize?: number;
+  /** pg-pool `connectionTimeoutMillis`: how long a request for a connection may wait. */
+  acquireTimeoutMs?: number;
+}
+
 /** A connection to the migrated test database, with every entity of the application loaded. */
-export async function openTestDataSource(): Promise<DataSource> {
+export async function openTestDataSource(options: TestDataSourceOptions = {}): Promise<DataSource> {
+  const extra: Record<string, unknown> = {};
+  if (options.asRole) {
+    if (!/^[a-z_][a-z0-9_]*$/.test(options.asRole)) throw new Error(`Not a role name: ${options.asRole}`);
+    extra['options'] = `-c role=${options.asRole}`;
+  }
+  if (options.poolSize) extra['max'] = options.poolSize;
+  if (options.acquireTimeoutMs) extra['connectionTimeoutMillis'] = options.acquireTimeoutMs;
   const dataSource = new DataSource({
+    extra,
     type: 'postgres',
     host: process.env['DB_HOST'],
     port: Number(process.env['DB_PORT'] ?? 5432),
@@ -25,7 +54,17 @@ export async function openTestDataSource(): Promise<DataSource> {
     logging: false,
     entities: [`${__dirname}/../../../**/*.entity.{js,ts}`],
   });
-  return dataSource.initialize();
+  await dataSource.initialize();
+  if (options.asRole) {
+    const [{ role, bypass }] = await dataSource.query<{ role: string; bypass: boolean }[]>(
+      `SELECT current_user AS role, rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user`,
+    );
+    if (role !== options.asRole || bypass) {
+      await dataSource.destroy();
+      throw new Error(`Test data source runs as ${role} (bypassrls=${bypass}), not as ${options.asRole}`);
+    }
+  }
+  return dataSource;
 }
 
 export async function newId(dataSource: DataSource): Promise<string> {

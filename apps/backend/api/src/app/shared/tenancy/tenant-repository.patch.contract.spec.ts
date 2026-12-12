@@ -88,6 +88,8 @@ describe('tenancy patch contract', () => {
       expect(sql).toEqual([
         [`SELECT set_config('app.current_organization', $1, false)`, ['org-1']],
         ['RESET app.current_organization', undefined],
+        // …and the reset is verified before the connection goes back to the pool (AUDIT-007).
+        [`SELECT NULLIF(current_setting('app.current_organization', true), '') AS org`, undefined],
       ]);
 
       // Outside a context the runner is TypeORM's, untouched: no tenant is invented for it.

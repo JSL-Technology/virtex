@@ -37,6 +37,17 @@ export function runInTenantContext<T>(store: TenantStore, fn: () => T): T {
   return storage.run(store, fn);
 }
 
+/**
+ * Runs `fn` with NO tenant context, synchronously.
+ *
+ * For code that deliberately starts a SEPARATE unit of work — `openTenantConnection` creating the
+ * connection of a background job fired from inside a request. It is the explicit decision that the
+ * new connection is not a second connection of the current unit of work (AUDIT-002).
+ */
+export function withoutTenantContext<T>(fn: () => T): T {
+  return storage.exit(fn);
+}
+
 export function currentTenantStore(): TenantStore | undefined {
   return storage.getStore();
 }

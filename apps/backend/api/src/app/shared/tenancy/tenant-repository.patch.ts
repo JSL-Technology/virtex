@@ -1,5 +1,7 @@
 import { DataSource, EntityManager, QueryRunner, Repository } from 'typeorm';
 import { currentTenantStore } from './tenant-context';
+import { STAMP_TENANT_SQL, returnTenantConnection } from './tenant-connection';
+import { nestedConnections, timedAcquire } from '../observability/data-access-metrics';
 
 /**
  * Routes existing data access through the request's tenant-bound connection.
@@ -88,18 +90,34 @@ export function patchDataAccessForTenancy(): void {
   //
   // TypeORM assigns `manager` in the constructor. Declaring an accessor pair on the prototype means
   // that assignment lands in `__tenantDefaultManager`, and every read consults the request first.
+  //
+  // Only a repository built on the DataSource's DEFAULT manager is redirected — the ones Nest
+  // injects (`@InjectRepository`) and `dataSource.getRepository(X)`. A repository built on a
+  // manager that already owns a connection (`runner.manager.getRepository(X)`,
+  // `manager.withRepository(repo)`, the manager of a transaction callback) keeps that manager. The
+  // accessor used to redirect those too, and that broke TypeORM's own contract: inside a request, a
+  // write through `runner.manager.getRepository(X)` landed on the request's connection instead of
+  // the runner's transaction and survived its ROLLBACK, and a read there could not see what the
+  // transaction had just written (AUDIT-001; `tenant-repository.patch.contract.spec.ts` and
+  // `tenant-transactions.integration.spec.ts` hold both properties).
   const MANAGER_FIELD = Symbol.for('virtex.defaultManager');
 
   installedAccessor = function tenantManager(this: Record<symbol, unknown>): EntityManager {
+    const own = this[MANAGER_FIELD] as EntityManager | undefined;
+    if (own?.queryRunner) return own;
     const store = currentTenantStore();
-    return (store?.manager ?? this[MANAGER_FIELD]) as EntityManager;
+    return (store?.manager ?? own) as EntityManager;
   };
   Object.defineProperty(Repository.prototype, 'manager', {
     configurable: true,
     enumerable: true,
     get: installedAccessor as (this: Record<symbol, unknown>) => EntityManager,
     set(this: Record<symbol, unknown>, manager: EntityManager) {
-      this[MANAGER_FIELD] = manager;
+      // Non-enumerable on purpose: `EntityManager.withRepository` builds the new repository and
+      // then spreads the old one's own enumerable properties over it. An enumerable field here
+      // came along in that spread and put the DEFAULT manager back on a repository that had just
+      // been bound to a transaction — its writes then left the transaction (AUDIT-001).
+      Object.defineProperty(this, MANAGER_FIELD, { value: manager, writable: true, configurable: true, enumerable: false });
     },
   });
 
@@ -136,12 +154,39 @@ export function patchDataAccessForTenancy(): void {
 }
 
 /**
- * Stamps the tenant on a runner's connection when it connects, and resets it on release.
+ * What to do when a tenant unit of work asks the pool for a SECOND connection (AUDIT-002).
+ *
+ * A unit of work already holds one; a second is how a request comes to wait on itself: with the
+ * pool full, every request holds its connection and waits for another. `count` reports it on
+ * `db_nested_connections_total`; `throw` refuses it, which is what the production-like test
+ * harness runs with so a suite names the call site. The remedy at each call site is to use the
+ * unit of work's own manager (`TenantUnitOfWork`).
+ */
+export type NestedConnectionPolicy = 'count' | 'throw';
+
+export function nestedConnectionPolicy(env: NodeJS.ProcessEnv = process.env): NestedConnectionPolicy {
+  return env['TENANCY_NESTED_CONNECTIONS'] === 'throw' ? 'throw' : 'count';
+}
+
+export class NestedTenantConnectionError extends Error {
+  constructor() {
+    super(
+      'A second pooled connection was requested inside a tenant unit of work that already holds one. ' +
+        "Use the unit of work's manager (TenantUnitOfWork.manager()) instead of dataSource.query or dataSource.manager.",
+    );
+    this.name = 'NestedTenantConnectionError';
+  }
+}
+
+/**
+ * Stamps the tenant on a runner's connection when it connects, and gives it back through the one
+ * cleanup every tenant connection ends with (`returnTenantConnection`).
  *
  * Session-level (`set_config(..., false)`) because the runner may run many statements, inside and
- * outside transactions. RESET on release, never left behind: the connection returns to a shared
- * pool, and whoever borrows it next must not inherit this tenant. The flag is set BEFORE the
- * stamping query, because `query()` itself calls `connect()` and would otherwise recurse.
+ * outside transactions. The flag is set BEFORE the stamping query, because `query()` itself calls
+ * `connect()` and would otherwise recurse. A failed reset used to be swallowed and the connection
+ * returned to the pool still stamped (AUDIT-007); it is now verified and, if anything about its
+ * state is unknown, the connection is destroyed.
  */
 function bindRunnerToTenant(runner: QueryRunner, organizationId: string): void {
   const connect = runner.connect.bind(runner);
@@ -149,11 +194,15 @@ function bindRunnerToTenant(runner: QueryRunner, organizationId: string): void {
   let stamped = false;
 
   runner.connect = async () => {
-    const connection = await connect();
+    if (!stamped) {
+      nestedConnections.inc();
+      if (nestedConnectionPolicy() === 'throw') throw new NestedTenantConnectionError();
+    }
+    const connection = await timedAcquire('nested', connect);
     if (!stamped) {
       stamped = true;
       try {
-        await runner.query(`SELECT set_config('app.current_organization', $1, false)`, [organizationId]);
+        await runner.query(STAMP_TENANT_SQL, [organizationId]);
       } catch (error) {
         stamped = false;
         throw error;
@@ -163,10 +212,8 @@ function bindRunnerToTenant(runner: QueryRunner, organizationId: string): void {
   };
 
   runner.release = async () => {
-    if (stamped && !runner.isReleased) {
-      stamped = false;
-      await runner.query(`RESET app.current_organization`).catch(() => undefined);
-    }
-    return release();
+    if (!stamped) return release();
+    stamped = false;
+    return returnTenantConnection(runner, { organizationId, graceMs: 0, release });
   };
 }

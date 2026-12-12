@@ -198,6 +198,10 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
         // it is cut off in a minute instead of holding the whole service hostage.
         extra: {
           max: Number(config.get<number>('DB_POOL_SIZE', 20)),
+          // Bounded wait for a connection (AUDIT-002): pg-pool waits forever by default, and a
+          // request that waits forever while holding nothing to show for it is how a saturated pool
+          // turns into an API that answers nobody. Refused in time, it is a 503 DATABASE_SATURATED.
+          connectionTimeoutMillis: Number(config.get<number>('DB_POOL_ACQUIRE_TIMEOUT_MS', 10_000)),
           idle_in_transaction_session_timeout: Number(
             config.get<number>('DB_IDLE_IN_TRANSACTION_TIMEOUT_MS', 60_000),
           ),

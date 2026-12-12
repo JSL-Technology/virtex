@@ -1,6 +1,7 @@
 import { DataSource, EntityManager } from 'typeorm';
 import type { CompanyUnavailableReason } from '@virtex/shared/types';
 import { currentTenantStore, runInTenantContext } from './tenant-context';
+import { openTenantConnection, returnTenantConnection } from './tenant-connection';
 import { availabilityOf, readPlacements } from './placement';
 
 /**
@@ -30,20 +31,14 @@ export async function runAsTenantJob<T>(
     );
   }
 
-  const runner = dataSource.createQueryRunner();
-  await runner.connect();
-  await runner.query(`SELECT set_config('app.current_organization', $1, false)`, [organizationId]);
-
+  const { runner, store } = await openTenantConnection(dataSource, organizationId, { kind: 'job' });
   try {
-    return await runInTenantContext(
-      { organizationId, manager: dataSource.createEntityManager(runner) },
-      work,
-    );
+    return await runInTenantContext(store, work);
   } finally {
-    // RESET, never an empty string: the connection returns to a shared pool, and a value left
-    // behind would be inherited by whoever picks it up next.
-    await runner.query(`RESET app.current_organization`).catch(() => undefined);
-    await runner.release().catch(() => undefined);
+    // The same cleanup a request ends with: RESET verified, a leaked transaction rolled back, the
+    // connection destroyed rather than pooled if its state is unknown (AUDIT-007). The work was
+    // awaited, so a transaction still open here gets no grace.
+    await returnTenantConnection(runner, { organizationId, graceMs: 0 });
   }
 }
 

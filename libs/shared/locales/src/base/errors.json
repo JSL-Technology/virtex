@@ -122,6 +122,21 @@
     "en": "The data is well-formed but cannot be processed. Check the details.",
     "pt": "Os dados estão bem formados, mas não podem ser processados. Verifique os detalhes."
   },
+  "errors.database_saturated": {
+    "es": "El sistema está atendiendo demasiadas solicitudes. Intenta de nuevo en unos segundos.",
+    "en": "The system is handling too many requests. Try again in a few seconds.",
+    "pt": "O sistema está atendendo solicitações demais. Tente novamente em alguns segundos."
+  },
+  "errors.database_timeout": {
+    "es": "La operación tardó demasiado y se canceló. Intenta de nuevo o reduce el rango consultado.",
+    "en": "The operation took too long and was cancelled. Try again or narrow the range requested.",
+    "pt": "A operação demorou demais e foi cancelada. Tente novamente ou reduza o intervalo consultado."
+  },
+  "errors.database_unavailable": {
+    "es": "La base de datos no está disponible en este momento. Intenta de nuevo en unos minutos.",
+    "en": "The database is unavailable right now. Try again in a few minutes.",
+    "pt": "O banco de dados não está disponível no momento. Tente novamente em alguns minutos."
+  },
   "errors.default_values_could_not_initialised": {
     "es": "No se pudieron inicializar los valores por defecto.",
     "en": "The default values could not be initialised.",
