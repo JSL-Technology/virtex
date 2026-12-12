@@ -16,4 +16,7 @@ module.exports = {
   // Warns once, loudly, when no database is configured and the integration suites will skip —
   // so a green run without a DB cannot be mistaken for full coverage.
   globalSetup: '<rootDir>/jest.global-setup.cts',
+  // A Nest application per integration suite leaves a little of itself behind in the worker; over
+  // 400 suites that grows until the runner kills the process. Recycle a worker past this size.
+  workerIdleMemoryLimit: '1536MB',
 };

@@ -163,7 +163,16 @@ jobs:
       # sync" into a named failure instead of a confusing one inside the next step.
       - run: npx nx sync:check
 
-      - run: npx nx run-many -t lint test build typecheck
+      # The API suite runs on its own, streamed, with recycled workers. Run together with the other
+      # projects' tests and builds under `run-many`, its output was buffered by Nx and the task ended
+      # with no Jest summary at all (main, 12-12-2026): the shape of a worker killed for memory, not
+      # of a failing assertion, and impossible to diagnose from a log that stops mid-line.
+      - run: npx nx run-many -t lint test build typecheck --exclude=api --outputStyle=stream
+      - run: npx nx run-many -t lint build typecheck --projects=api --outputStyle=stream
+      - name: API tests
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npx nx test api --outputStyle=stream --skip-nx-cache -- --ci --maxWorkers=2 --logHeapUsage
 
       # Everything that has to stay true about the translations.
       #
