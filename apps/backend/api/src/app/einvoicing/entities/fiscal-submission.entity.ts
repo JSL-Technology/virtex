@@ -167,6 +167,14 @@ export class FiscalSubmission {
   @Column({ type: 'jsonb', nullable: true })
   response?: unknown;
 
+  /**
+   * The authority's `secuenciaUtilizada` on its last answer: whether the number was spent. False
+   * on a rejection means the same number may carry the corrected document (audit 2026-12-12, N-02);
+   * null where the authority did not say, read as spent.
+   */
+  @Column({ name: 'sequence_consumed', type: 'boolean', nullable: true })
+  sequenceConsumed?: boolean | null;
+
   @Column({ type: 'int', default: 0 })
   attempts: number;
 

@@ -94,4 +94,34 @@ describe('InvoiceDetailPage', () => {
       expect.objectContaining({ adjustmentReason: 'PRICE_REDUCTION', reason: 'Rebaja acordada con el cliente' }),
     );
   });
+
+  // Audit 2026-12-12, N-02: a rejected e-CF is reissued corrected, sending only what changed.
+  it('reissues a rejected document with only the corrections the user made', () => {
+    mockInvoicesService.reissueRejected = jest.fn().mockReturnValue(of({ invoiceNumber: 'INV-001', fiscalNumber: 'E310000000002' }));
+    mockInvoicesService.rejection = jest.fn().mockReturnValue(of({ rejected: false, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], history: [] }));
+    mockNotificationService.showSuccess = jest.fn();
+    const invoice = { id: '1', invoiceNumber: 'INV-001', customerName: 'Test Customer', customerTaxId: '131000001', customerAddress: '123 Street' } as never;
+    component.invoice.set(invoice);
+
+    component.openReissue(invoice);
+    expect(component.reissueName()).toBe('Test Customer');
+    component.reissueName.set('Cliente Corregido SRL');
+    component.reissueReason.set('Razón social corregida');
+    component.confirmReissue();
+
+    expect(mockInvoicesService.reissueRejected).toHaveBeenCalledWith('1', { reason: 'Razón social corregida', customerName: 'Cliente Corregido SRL' });
+    expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('invoices.detail.rejection.reissued', { number: 'E310000000002' });
+    expect(component.reissuing()).toBe(false);
+  });
+
+  it('refuses a reissue without saying what was corrected', () => {
+    mockInvoicesService.reissueRejected = jest.fn();
+    const invoice = { id: '1', invoiceNumber: 'INV-001', customerName: 'Test Customer' } as never;
+    component.invoice.set(invoice);
+    component.openReissue(invoice);
+    component.reissueReason.set('no');
+    component.confirmReissue();
+    expect(mockInvoicesService.reissueRejected).not.toHaveBeenCalled();
+    expect(mockNotificationService.showError).toHaveBeenCalledWith('invoices.detail.credit_note_reason_too_short');
+  });
 });

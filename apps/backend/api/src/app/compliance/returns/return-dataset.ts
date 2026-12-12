@@ -120,13 +120,22 @@ export class ReturnDatasetFactory {
       order: { issueDate: 'ASC', invoiceNumber: 'ASC' },
     });
 
+    // A document the authority rejected is not valid — «no se considerará válido» (*Informe Técnico
+    // e-CF*, §4) — whether it waits to be reissued or was annulled for it: it is in no sales report
+    // and no tax return (audit 2026-12-12, N-02). Reissued, its submission is live again, and it
+    // returns under the number the authority received.
+    const rejected = await this.rejectedInvoiceIds(manager, organizationId, documents);
+    const declared = documents.filter(
+      (document) => !rejected.has(document.id) && document.cancellationMode !== CancellationMode.REJECTED,
+    );
+
     const [modified, withholdings] = await Promise.all([
-      this.modifiedFiscalNumbers(manager, organizationId, documents),
+      this.modifiedFiscalNumbers(manager, organizationId, declared),
       this.collectedWithholdings(manager, organizationId, period),
     ]);
 
     const country = scope.organization.country ?? null;
-    const records = documents.map((document): ReturnSalesRecord => {
+    const records = declared.map((document): ReturnSalesRecord => {
       const withheld = withholdings.get(document.id);
       const original = document.originalInvoiceId ? modified.get(document.originalInvoiceId) : undefined;
       const issueDate = isoDate(document.issueDate);
@@ -166,6 +175,17 @@ export class ReturnDatasetFactory {
     return [...records, ...(await this.tillSales(scope, period)), ...(await this.tillReturns(scope, period))];
   }
 
+  /** Which of these documents stand rejected by the authority. */
+  private async rejectedInvoiceIds(manager: EntityManager, organizationId: string, documents: Invoice[]): Promise<Set<string>> {
+    if (!documents.length) return new Set();
+    const rows: Array<{ invoice_id: string }> = await manager.query(
+      `SELECT invoice_id FROM fiscal_submissions
+        WHERE organization_id = $1 AND status = 'REJECTED' AND invoice_id = ANY($2::uuid[])`,
+      [organizationId, documents.map((document) => document.id)],
+    );
+    return new Set(rows.map((row) => row.invoice_id));
+  }
+
   /**
    * The month's till tickets that carry a fiscal number, dated in the company's fiscal time zone
    * (QA R3-C02). Read straight from the tills' journal so the fiscal module does not depend on the
@@ -199,6 +219,9 @@ export class ReturnDatasetFactory {
          FROM pos_sales
         WHERE organization_id = $1 AND fiscal_number IS NOT NULL
           AND ("createdAt" AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
+          -- A ticket the authority rejected never existed fiscally (audit 2026-12-12, N-02).
+          AND NOT EXISTS (SELECT 1 FROM fiscal_submissions fs
+                           WHERE fs.pos_sale_id = pos_sales.id AND fs.status = 'REJECTED')
         ORDER BY "createdAt"`,
       [scope.organization.id, timeZone, period.from, period.to],
     );
@@ -275,6 +298,8 @@ export class ReturnDatasetFactory {
          JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
         WHERE r.organization_id = $1 AND r.fiscal_number IS NOT NULL
           AND (r.created_at AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
+          AND NOT EXISTS (SELECT 1 FROM fiscal_submissions fs
+                           WHERE fs.pos_sale_return_id = r.id AND fs.status = 'REJECTED')
         ORDER BY r.created_at`,
       [scope.organization.id, timeZone, period.from, period.to],
     );

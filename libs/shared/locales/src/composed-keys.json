@@ -1962,6 +1962,11 @@
     "returns.do.option.agropecuario": [
       "si",
       "no"
+    ],
+    "invoices.detail.rejection.resolution": [
+      "open",
+      "reissued",
+      "annulled"
     ]
   },
   "not_keys": [

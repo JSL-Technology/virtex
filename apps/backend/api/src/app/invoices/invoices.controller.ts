@@ -23,6 +23,8 @@ import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { CreditNoteBodyDto } from './dto/create-credit-note.dto';
 import { CancelInvoiceBodyDto, DebitNoteBodyDto } from './dto/debit-note.dto';
 import { IssueInvoiceDto } from './dto/issue-invoice.dto';
+import { AnnulRejectedDto, ReissueRejectedDto } from './dto/fiscal-rejection.dto';
+import { InvoiceRejectionService } from './services/invoice-rejection.service';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import type { HttpResponse as Response } from '../common/http/http.types';
 import { generatedFileResponse } from '../common/http/file-response';
@@ -65,6 +67,7 @@ export class InvoicesController {
     private readonly renderer: InvoiceRendererService,
     private readonly mail: MailService,
     private readonly ai: AiAssistPort,
+    private readonly rejections: InvoiceRejectionService,
   ) {}
 
   // Idempotent: creating issues by default (fiscal number, stock, ledger). A retry of the same
@@ -247,6 +250,44 @@ export class InvoicesController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.invoicesService.cancel(id, dto, user.organizationId, user.id);
+  }
+
+  /**
+   * Where the document stands after its authority rejected it, and what may be done (audit
+   * 2026-12-12, N-02): the authority's messages, every rejected attempt, whether its number may be
+   * reused, and why reissuing or annulling it is not available where it is not.
+   */
+  @Get(':id/rejection')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  rejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.rejections.state(id, user.organizationId);
+  }
+
+  /** Send a rejected document again, corrected: the same sale, a new e-CF. */
+  @Post(':id/rejection/reissue')
+  @Idempotent()
+  @HasPermission(PERMISSIONS.INVOICES_CREATE)
+  @HttpCode(HttpStatus.OK)
+  reissueRejected(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReissueRejectedDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.rejections.reissue(id, dto, user.organizationId, user.id);
+  }
+
+  /** Annul a rejected document: entries reversed on the day, goods returned, its number given back if unspent. */
+  @Post(':id/rejection/annul')
+  @Idempotent()
+  @UseGuards(PeriodLockGuard)
+  @HasPermission(PERMISSIONS.INVOICES_VOID)
+  @HttpCode(HttpStatus.OK)
+  annulRejected(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: AnnulRejectedDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.rejections.annul(id, dto, user.organizationId, user.id);
   }
 
   @Get(':id/pdf')

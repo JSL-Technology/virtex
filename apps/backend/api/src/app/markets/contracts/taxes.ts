@@ -223,6 +223,8 @@ export interface MarketExciseInput {
   specificRate: number | null;
   /** Units of the books' currency per unit of the document's. 1 for a document in the books' currency. */
   exchangeRate: number;
+  /** The line's position on the document, counted from 1, for a refusal to name it. */
+  line?: number;
 }
 
 /**

@@ -657,6 +657,116 @@
     "en": "Authority identifier",
     "pt": "Identificador da autoridade"
   },
+  "invoices.detail.rejection.annul": {
+    "es": "Anular por rechazo",
+    "en": "Annul for rejection",
+    "pt": "Anular pela rejeição"
+  },
+  "invoices.detail.rejection.annul_failed": {
+    "es": "No se pudo anular el comprobante.",
+    "en": "The document could not be annulled.",
+    "pt": "Não foi possível anular o comprovante."
+  },
+  "invoices.detail.rejection.annul_message": {
+    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. El documento sale de los reportes fiscales.",
+    "en": "The entries of {{number}} are reversed and the goods return to stock. The document leaves the tax reports.",
+    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. O documento sai dos relatórios fiscais."
+  },
+  "invoices.detail.rejection.annul_message_reusable": {
+    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. Como la autoridad no consumió el número, lo llevará el próximo comprobante.",
+    "en": "The entries of {{number}} are reversed and the goods return to stock. Since the authority did not consume the number, the next document will carry it.",
+    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. Como a autoridade não consumiu o número, o próximo comprovante o usará."
+  },
+  "invoices.detail.rejection.annul_title": {
+    "es": "Anular el comprobante rechazado",
+    "en": "Annul the rejected document",
+    "pt": "Anular o comprovante rejeitado"
+  },
+  "invoices.detail.rejection.annulled": {
+    "es": "Comprobante {{number}} anulado por rechazo.",
+    "en": "Document {{number}} annulled for rejection.",
+    "pt": "Comprovante {{number}} anulado pela rejeição."
+  },
+  "invoices.detail.rejection.customer_address": {
+    "es": "Dirección del comprador",
+    "en": "Buyer's address",
+    "pt": "Endereço do comprador"
+  },
+  "invoices.detail.rejection.customer_name": {
+    "es": "Nombre o razón social del comprador",
+    "en": "Buyer's name",
+    "pt": "Nome ou razão social do comprador"
+  },
+  "invoices.detail.rejection.customer_tax_id": {
+    "es": "Identificación fiscal del comprador",
+    "en": "Buyer's tax ID",
+    "pt": "Identificação fiscal do comprador"
+  },
+  "invoices.detail.rejection.history": {
+    "es": "Intentos rechazados ({{count}})",
+    "en": "Rejected attempts ({{count}})",
+    "pt": "Tentativas rejeitadas ({{count}})"
+  },
+  "invoices.detail.rejection.number_reusable": {
+    "es": "La autoridad no consumió el número {{number}}: el comprobante corregido puede llevarlo. Reemítalo corregido o, si los montos estaban mal, anúlelo y emita uno nuevo.",
+    "en": "The authority did not consume number {{number}}: the corrected document may carry it. Reissue it corrected or, if the amounts were wrong, annul it and issue a new one.",
+    "pt": "A autoridade não consumiu o número {{number}}: o comprovante corrigido pode usá-lo. Reemita-o corrigido ou, se os valores estavam errados, anule-o e emita um novo."
+  },
+  "invoices.detail.rejection.number_spent": {
+    "es": "El número {{number}} quedó consumido: la reemisión llevará uno nuevo del mismo tipo. Reemítalo corregido o, si los montos estaban mal, anúlelo.",
+    "en": "Number {{number}} is spent: the reissue will carry a new one of the same type. Reissue it corrected or, if the amounts were wrong, annul it.",
+    "pt": "O número {{number}} foi consumido: a reemissão terá um novo do mesmo tipo. Reemita-o corrigido ou, se os valores estavam errados, anule-o."
+  },
+  "invoices.detail.rejection.reason": {
+    "es": "Qué se corrigió",
+    "en": "What was corrected",
+    "pt": "O que foi corrigido"
+  },
+  "invoices.detail.rejection.reissue": {
+    "es": "Reemitir corregido",
+    "en": "Reissue corrected",
+    "pt": "Reemitir corrigido"
+  },
+  "invoices.detail.rejection.reissue_failed": {
+    "es": "No se pudo reemitir el comprobante.",
+    "en": "The document could not be reissued.",
+    "pt": "Não foi possível reemitir o comprovante."
+  },
+  "invoices.detail.rejection.reissue_hint": {
+    "es": "La venta, sus asientos y sus cobros se mantienen; se corrigen los datos del comprador y se envía un comprobante nuevo.",
+    "en": "The sale, its entries and its collections stand; the buyer's details are corrected and a new document is sent.",
+    "pt": "A venda, seus lançamentos e seus recebimentos se mantêm; os dados do comprador são corrigidos e um novo comprovante é enviado."
+  },
+  "invoices.detail.rejection.reissue_title": {
+    "es": "Reemitir el comprobante rechazado",
+    "en": "Reissue the rejected document",
+    "pt": "Reemitir o comprovante rejeitado"
+  },
+  "invoices.detail.rejection.reissued": {
+    "es": "Comprobante {{number}} reemitido: se envía a la autoridad.",
+    "en": "Document {{number}} reissued: it is being sent to the authority.",
+    "pt": "Comprovante {{number}} reemitido: está sendo enviado à autoridade."
+  },
+  "invoices.detail.rejection.resolution.annulled": {
+    "es": "anulado",
+    "en": "annulled",
+    "pt": "anulado"
+  },
+  "invoices.detail.rejection.resolution.open": {
+    "es": "pendiente de resolver",
+    "en": "awaiting resolution",
+    "pt": "pendente de resolução"
+  },
+  "invoices.detail.rejection.resolution.reissued": {
+    "es": "reemitido como {{number}}",
+    "en": "reissued as {{number}}",
+    "pt": "reemitido como {{number}}"
+  },
+  "invoices.detail.rejection.title": {
+    "es": "{{authority}} rechazó este comprobante: no es válido.",
+    "en": "{{authority}} rejected this document: it is not valid.",
+    "pt": "{{authority}} rejeitou este comprovante: ele não é válido."
+  },
   "invoices.detail.resend_to_authority": {
     "es": "Reenviar a {{authority}}",
     "en": "Resend to {{authority}}",
@@ -2113,6 +2223,46 @@
     "es": "Producto{{p1}} no encontrado{{p2}} en el catálogo: {{p3}}.",
     "en": "Product{{p1}} not found{{p2}} in the catalogue: {{p3}}.",
     "pt": "Produto{{p1}} não encontrado{{p2}} no catálogo: {{p3}}."
+  },
+  "invoices.rejection.annul_has_collections": {
+    "es": "El documento tiene cobros registrados. Anule los cobros antes de anularlo, o reemítalo corregido.",
+    "en": "The document has collections recorded. Void them before annulling it, or reissue it corrected.",
+    "pt": "O documento tem recebimentos registrados. Anule-os antes de anulá-lo, ou reemita-o corrigido."
+  },
+  "invoices.rejection.annul_has_notes": {
+    "es": "El documento tiene notas que lo modifican. Anúlelas primero, o reemítalo corregido.",
+    "en": "The document has notes modifying it. Annul them first, or reissue it corrected.",
+    "pt": "O documento tem notas que o modificam. Anule-as primeiro, ou reemita-o corrigido."
+  },
+  "invoices.rejection.document_voided": {
+    "es": "El documento ya está anulado.",
+    "en": "The document is already voided.",
+    "pt": "O documento já está anulado."
+  },
+  "invoices.rejection.no_number_drawn": {
+    "es": "No se obtuvo un número fiscal para reemitir el documento.",
+    "en": "No fiscal number was obtained to reissue the document.",
+    "pt": "Nenhum número fiscal foi obtido para reemitir o documento."
+  },
+  "invoices.rejection.not_issued": {
+    "es": "El documento no se ha emitido.",
+    "en": "The document has not been issued.",
+    "pt": "O documento não foi emitido."
+  },
+  "invoices.rejection.note_type_fixed": {
+    "es": "El tipo de una nota sigue al del documento que modifica: no se cambia al reemitirla.",
+    "en": "A note's type follows the document it modifies: it is not changed when reissued.",
+    "pt": "O tipo de uma nota segue o do documento que modifica: não é alterado ao reemiti-la."
+  },
+  "invoices.rejection.replacement_reissue_only": {
+    "es": "El comprobante en papel emitido en contingencia es válido: su e-CF de reemplazo rechazado se reemite, no se anula.",
+    "en": "The paper document issued under contingency is valid: its rejected replacement e-CF is reissued, not annulled.",
+    "pt": "O comprovante em papel emitido em contingência é válido: seu e-CF de substituição rejeitado é reemitido, não anulado."
+  },
+  "invoices.rejection.replacement_type_fixed": {
+    "es": "El e-CF que reemplaza un comprobante en papel se reemite con su mismo tipo ({{type}}).",
+    "en": "The e-CF replacing a paper document is reissued with its own type ({{type}}).",
+    "pt": "O e-CF que substitui um comprovante em papel é reemitido com o mesmo tipo ({{type}})."
   },
   "invoices.status.credit_note": {
     "es": "Nota de crédito",

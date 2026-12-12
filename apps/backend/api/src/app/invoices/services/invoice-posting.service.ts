@@ -106,9 +106,12 @@ export class InvoicePostingService {
     const settings = await this.requireSettings(invoice.organizationId, manager);
     const ledger = await this.requireDefaultLedger(invoice.organizationId, manager);
     const cancellation = { date };
+    // The mirror of what the issue posted: a sale's entries reversed are a credit, a credit note's
+    // reversed — a note the authority rejected and the issuer annulled (N-02) — are a debit.
+    const reverse = invoice.type !== InvoiceType.CREDIT_NOTE;
     return {
-      revenueEntryId: await this.postRevenue(invoice, settings, ledger, manager, true, cancellation),
-      costEntryId: await this.postCost(invoice, settings, ledger, manager, true, cancellation),
+      revenueEntryId: await this.postRevenue(invoice, settings, ledger, manager, reverse, cancellation),
+      costEntryId: await this.postCost(invoice, settings, ledger, manager, reverse, cancellation),
     };
   }
 

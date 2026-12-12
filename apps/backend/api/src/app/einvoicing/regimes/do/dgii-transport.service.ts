@@ -11,8 +11,29 @@ import { DGII_HTTPS_AGENT } from './dgii-http';
 export interface DgiiReceptionResult {
   trackId?: string;
   estado?: string;
+  /** `secuenciaUtilizada`: whether the e-NCF was spent; null where the answer did not say. */
+  secuenciaUtilizada?: boolean | null;
   mensajes: string[];
   raw: unknown;
+}
+
+/**
+ * The DGII's `secuenciaUtilizada` (*Descripción Técnica de Servicios*: consulta de resultado,
+ * consulta RFCE, recepción FC): `false` on a rejection means the e-NCF was not consumed and may
+ * carry the corrected document. Read as the DGII has written it — a boolean, or the words `true` /
+ * `false` — and null for anything else, which the product treats as spent.
+ */
+export function sequenceConsumedOf(data: unknown): boolean | null {
+  if (!data || typeof data !== 'object') return null;
+  const record = data as Record<string, unknown>;
+  const value = record['secuenciaUtilizada'] ?? record['SecuenciaUtilizada'] ?? record['secuenciautilizada'];
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    const word = value.trim().toLowerCase();
+    if (word === 'true') return true;
+    if (word === 'false') return false;
+  }
+  return null;
 }
 
 /** The fields of a DGII answer this transport reads, in the spellings the DGII has used. */
@@ -26,6 +47,7 @@ interface DgiiAnswer {
 
 export interface DgiiStatusResult {
   estado: string;
+  secuenciaUtilizada?: boolean | null;
   mensajes: string[];
   raw: unknown;
 }
@@ -130,6 +152,7 @@ export class DgiiTransportService {
       });
       return {
         estado: data?.estado ?? data?.Estado ?? 'EnProceso',
+        secuenciaUtilizada: sequenceConsumedOf(data),
         mensajes: this.extractMessages(data),
         raw: data,
       };
@@ -162,7 +185,7 @@ export class DgiiTransportService {
         headers: { ...form.getHeaders(), Authorization: `Bearer ${token}` },
         maxBodyLength: Infinity,
       });
-      return { ...read(data), mensajes: this.extractMessages(data), raw: data };
+      return { ...read(data), secuenciaUtilizada: sequenceConsumedOf(data), mensajes: this.extractMessages(data), raw: data };
     } catch (err) {
       const ax = err as AxiosError;
       const status = ax?.response?.status;
@@ -178,7 +201,7 @@ export class DgiiTransportService {
         // it, says the request did not reach the service that judges documents: retried, not
         // recorded as the comprobante being refused.
         if (mensajes.length > 0 && !isHtmlBody(body)) {
-          return { estado: 'Rechazado', mensajes, raw: body ?? { status } };
+          return { estado: 'Rechazado', secuenciaUtilizada: sequenceConsumedOf(body), mensajes, raw: body ?? { status } };
         }
       }
       throw this.transportError(organizationId, action, err);
@@ -196,6 +219,7 @@ export class DgiiTransportService {
       });
       return {
         estado: data?.estado ?? data?.Estado ?? 'EnProceso',
+        secuenciaUtilizada: sequenceConsumedOf(data),
         mensajes: this.extractMessages(data),
         raw: data,
       };

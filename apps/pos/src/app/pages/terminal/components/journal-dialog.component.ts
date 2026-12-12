@@ -6,7 +6,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { LucideAngularModule, Printer, Ban, Search, Undo2 } from 'lucide-angular';
+import { LucideAngularModule, Printer, Ban, Search, Undo2, RefreshCw } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import { DocumentsService } from '../../../core/documents.service';
@@ -95,6 +95,11 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
                     }}
                   </td>
                   <td>
+                    @if (sale.fiscalStatus === 'REJECTED') {
+                      <span class="tag tag--void">{{
+                        'pos.journal.rejected' | translate
+                      }}</span>
+                    }
                     @if (sale.status === 'CANCELLED') {
                       <span class="tag tag--void">{{
                         'pos.sale_status.cancelled' | translate
@@ -138,6 +143,21 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
                         />
                       </button>
                     }
+                    @if (auth.canSupervise() && sale.status === 'PAID' && sale.fiscalStatus === 'REJECTED') {
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        (click)="startReissue(sale)"
+                        [attr.aria-label]="'pos.reissue.action' | translate"
+                        [title]="'pos.reissue.action' | translate"
+                      >
+                        <lucide-icon
+                          [img]="ReissueIcon"
+                          size="16"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    }
                     @if (auth.canSupervise() && sale.status === 'PAID' && onThisShift(sale)) {
                       <button
                         type="button"
@@ -155,6 +175,43 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
                     }
                   </td>
                 </tr>
+                @if (reissuing()?.id === sale.id) {
+                  <tr class="void-row">
+                    <td colspan="6">
+                      <form
+                        class="void-form"
+                        (submit)="$event.preventDefault(); confirmReissue()"
+                      >
+                        <label class="field">
+                          {{ 'pos.reissue.reason' | translate }}
+                          <input
+                            type="text"
+                            minlength="3"
+                            maxlength="255"
+                            required
+                            [value]="reason()"
+                            (input)="reason.set($any($event.target).value)"
+                            autofocus
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          (click)="reissuing.set(null)"
+                        >
+                          {{ 'pos.cancel' | translate }}
+                        </button>
+                        <button
+                          type="submit"
+                          class="btn btn-sm btn-primary"
+                          [disabled]="reason().trim().length < 3 || busy()"
+                        >
+                          {{ 'pos.reissue.confirm' | translate }}
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                }
                 @if (voiding()?.id === sale.id) {
                   <tr class="void-row">
                     <td colspan="6">
@@ -339,6 +396,7 @@ export class JournalDialogComponent {
   protected readonly VoidIcon = Ban;
   protected readonly SearchIcon = Search;
   protected readonly ReturnIcon = Undo2;
+  protected readonly ReissueIcon = RefreshCw;
 
   protected readonly loading = signal(true);
   protected readonly sales = signal<PosSale[]>([]);
@@ -408,6 +466,36 @@ export class JournalDialogComponent {
   protected startVoid(sale: PosSale): void {
     this.reason.set('');
     this.voiding.set(sale);
+  }
+
+  protected readonly reissuing = signal<PosSale | null>(null);
+
+  protected startReissue(sale: PosSale): void {
+    this.reason.set('');
+    this.voiding.set(null);
+    this.reissuing.set(sale);
+  }
+
+  /** The rejected ticket's e-CF, sent again: the sale stands, the document is new. */
+  protected confirmReissue(): void {
+    const sale = this.reissuing();
+    const reason = this.reason().trim();
+    if (!sale || reason.length < 3 || this.busy()) return;
+    this.busy.set(true);
+    this.till.reissueRejectedSale(sale, reason).subscribe({
+      next: (reissued) => {
+        this.busy.set(false);
+        this.reissuing.set(null);
+        this.toast.success('pos.reissue.done', { number: reissued.fiscalNumber ?? '' });
+        this.sales.update((list) =>
+          list.map((s) => (s.id === reissued.id ? { ...reissued, fiscalStatus: 'PENDING' } : s)),
+        );
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.toast.error(this.till.errorKey(err, 'pos.reissue.error'));
+      },
+    });
   }
 
   protected confirmVoid(): void {

@@ -104,7 +104,7 @@ describe('Dominican excise (Table I of the Formato e-CF)', () => {
 
   it('refuses a specific code without the rate in force', () => {
     const result = excise.compute(input({ specificRate: null }));
-    expect(result).toEqual({ ok: false, messageKey: 'invoices.excise.do.specific_rate_missing', params: { code: '006' } });
+    expect(result).toEqual({ ok: false, messageKey: 'invoices.excise.do.specific_rate_missing', params: { code: '006', line: 1 } });
   });
 
   it('refuses inconsistent or incomplete attributes before they are stored', () => {

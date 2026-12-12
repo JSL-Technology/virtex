@@ -30,6 +30,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { InvoicesService } from '../../apps/backend/api/src/app/invoices/invoices.service';
 import { InvoiceRendererService } from '../../apps/backend/api/src/app/invoices/services/invoice-renderer.service';
+import { InvoiceRejectionService } from '../../apps/backend/api/src/app/invoices/services/invoice-rejection.service';
 import { ReturnsService } from '../../apps/backend/api/src/app/compliance/returns/returns.service';
 import { CustomersService } from '../../apps/backend/api/src/app/customers/customers.service';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
@@ -569,6 +570,143 @@ async function main(): Promise<void> {
   check('el 608 la declara con el código elegido', report608.split('\n').some((row) => row.startsWith(`${cancelled.fiscalNumber}|`) && row.endsWith('|04')), report608.split('\n').find((row) => row.startsWith(cancelled.fiscalNumber ?? '-')) ?? 'no está');
   await contingencies.end(orgId, paperAgain.id, null, { note: 'Sonda: servicios restablecidos' });
 
+  // ── An e-CF the DGII rejects: reissued or rejectedAnnulled, never left in the returns (N-02) ──────────
+  //
+  // A rejected e-CF «no se considerará válido» (*Informe Técnico e-CF*, §4). It used to stay
+  // issued, posted and in the 607 under a number the DGII holds void, with nothing to be done.
+  // The probe has no DGII: the verdict is written where the outbox would have recorded it.
+  const rejectionsService = app.get(InvoiceRejectionService, { strict: false });
+  const settled = async (invoiceId: string) => {
+    for (let i = 0; i < 50; i++) {
+      const [row] = await ds.query(`SELECT status FROM fiscal_submissions WHERE invoice_id = $1`, [invoiceId]);
+      if (row && row.status !== 'PENDING') return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  };
+  const rejectAt = async (invoiceId: string, consumed: boolean | null, trackId: string) => {
+    await settled(invoiceId);
+    await ds.query(
+      `UPDATE fiscal_submissions SET status = 'REJECTED', sequence_consumed = $2, tracking_id = $3,
+              payload = '<ECF>rechazado</ECF>', messages = '["Rechazado: RNC del comprador no válido"]'::jsonb,
+              responded_at = now(), next_attempt_at = NULL
+        WHERE invoice_id = $1`,
+      [invoiceId, consumed, trackId],
+    );
+  };
+  const rejectionPeriod = { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) };
+  const in607 = async (fiscalNumber: string | null | undefined) =>
+    Boolean(fiscalNumber) && (await returns.generate(orgId, '607', rejectionPeriod)).body.split('\n').some((row: string) => row.includes(`|${fiscalNumber}|`));
+
+  const toReject = await invoices.create(
+    { customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP', lineItems: [{ productId: bottle.id, quantity: 1 }] } as never,
+    orgId,
+  );
+  check('la factura a rechazar sale como e-CF', Boolean(toReject.fiscalNumber?.startsWith('E31')), toReject.fiscalNumber ?? 'sin e-NCF');
+  await rejectAt(toReject.id, false, `rechazo-${stamp}-1`);
+  check('un e-CF rechazado no se declara en el 607', !(await in607(toReject.fiscalNumber)));
+  const rejectedState = await rejectionsService.state(toReject.id, orgId);
+  check(
+    'el rechazo dice que el número puede reutilizarse cuando la DGII no lo consumió',
+    rejectedState.rejected && rejectedState.numberReusable && rejectedState.reissueBlockedBy === null && rejectedState.annulBlockedBy === null,
+    JSON.stringify({ ...rejectedState, history: rejectedState.history.length }),
+  );
+  check(
+    'un e-CF rechazado sigue sin poder anularse por la vía comercial',
+    (await refusalOf(() => invoices.cancel(toReject.id, { reason: 'Error' } as never, orgId))) === 'invoices.cancellation_credit_note_only',
+  );
+  const reissued = await rejectionsService.reissue(toReject.id, { reason: 'Nombre del comprador corregido', customerName: 'Comprador Corregido SRL' }, orgId, null);
+  const [afterReissue] = await ds.query(
+    `SELECT s.status, s.fiscal_number, s.attempts, s.payload, s.tracking_id,
+            (SELECT count(*)::int FROM fiscal_submission_rejections r WHERE r.submission_id = s.id AND r.resolution = 'REISSUED' AND r.payload = '<ECF>rechazado</ECF>') AS archived
+       FROM fiscal_submissions s WHERE s.invoice_id = $1`,
+    [toReject.id],
+  );
+  check(
+    'reemitido con el mismo e-NCF que la DGII no consumió, y el envío vuelve a empezar',
+    reissued.fiscalNumber === toReject.fiscalNumber && afterReissue.fiscal_number === toReject.fiscalNumber && afterReissue.tracking_id !== `rechazo-${stamp}-1`,
+    `${reissued.fiscalNumber} · ${afterReissue.status} · ${afterReissue.attempts}`,
+  );
+  check('el intento rechazado queda archivado tal como se envió', afterReissue.archived === 1, `${afterReissue.archived} archivados`);
+  check('la corrección del comprador queda en el documento', reissued.customerName === 'Comprador Corregido SRL', reissued.customerName);
+  check('reemitido, vuelve al 607 con su número', await in607(reissued.fiscalNumber));
+  check(
+    'un documento que no está rechazado no se reemite',
+    (await refusalOf(() => rejectionsService.reissue(toReject.id, { reason: 'Otra vez' }, orgId, null))) === 'einvoicing.rejection.not_rejected',
+  );
+
+  await rejectAt(toReject.id, true, `rechazo-${stamp}-2`);
+  const renumbered = await rejectionsService.reissue(toReject.id, { reason: 'Rechazo con secuencia consumida' }, orgId, null);
+  check(
+    'con la secuencia consumida, la reemisión lleva un e-NCF nuevo del mismo tipo',
+    Boolean(renumbered.fiscalNumber?.startsWith('E31')) && renumbered.fiscalNumber !== toReject.fiscalNumber,
+    `${toReject.fiscalNumber} → ${renumbered.fiscalNumber}`,
+  );
+  check('el e-NCF consumido ya no está en el 607', !(await in607(toReject.fiscalNumber)) && (await in607(renumbered.fiscalNumber)));
+
+  const stockBeforeRejected = Number((await ds.query(`SELECT stock FROM products WHERE id = $1`, [bottle.id]))[0].stock);
+  const toAnnul = await invoices.create(
+    { customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP', lineItems: [{ productId: bottle.id, quantity: 3 }] } as never,
+    orgId,
+  );
+  await rejectAt(toAnnul.id, false, `rechazo-${stamp}-3`);
+  const rejectedAnnulled = await rejectionsService.annul(toAnnul.id, { reason: 'Montos equivocados' }, orgId, null);
+  const stockAfterAnnul = Number((await ds.query(`SELECT stock FROM products WHERE id = $1`, [bottle.id]))[0].stock);
+  check(
+    'anulado por rechazo: queda anulado con su modo propio y saldo cero',
+    rejectedAnnulled.status === 'Void' && rejectedAnnulled.cancellationMode === 'REJECTED' && Number(rejectedAnnulled.balance) === 0,
+    `${rejectedAnnulled.status} · ${rejectedAnnulled.cancellationMode} · ${rejectedAnnulled.balance}`,
+  );
+  check('y la mercancía vuelve al almacén', stockAfterAnnul === stockBeforeRejected, `antes ${stockBeforeRejected}, después ${stockAfterAnnul}`);
+  const [annulReversal] = await ds.query(
+    `SELECT COALESCE(SUM(debit - credit), 0)::float AS receivable FROM journal_entry_lines
+      WHERE journal_entry_id = ANY($1::uuid[])
+        AND account_id = (SELECT default_accounts_receivable_id FROM organization_settings WHERE organization_id = $2)`,
+    [[toAnnul.journalEntryId, rejectedAnnulled.cancellationJournalEntryId], orgId],
+  );
+  check('sus asientos se revierten', Math.abs(Number(annulReversal.receivable)) < 0.005, `CxC neta ${annulReversal.receivable}`);
+  check('no se declara en el 607 ni en el 608', !(await in607(rejectedAnnulled.fiscalNumber)) &&
+    !(await returns.generate(orgId, '608', rejectionPeriod)).body.split('\n').some((row: string) => row.startsWith(`${rejectedAnnulled.fiscalNumber}|`)));
+  const [pooled] = await ds.query(
+    `SELECT count(*)::int AS n FROM fiscal_reusable_numbers WHERE organization_id = $1 AND fiscal_number = $2 AND reused_at IS NULL`,
+    [orgId, rejectedAnnulled.fiscalNumber],
+  );
+  check('su e-NCF no consumido vuelve al rango', pooled.n === 1, `${pooled.n} en la reserva`);
+  const nextSale = await invoices.create(
+    { customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP', lineItems: [{ productId: bottle.id, quantity: 1 }] } as never,
+    orgId,
+  );
+  check('el siguiente e-CF lleva ese número, sin hueco en la secuencia', nextSale.fiscalNumber === rejectedAnnulled.fiscalNumber, `${rejectedAnnulled.fiscalNumber} → ${nextSale.fiscalNumber}`);
+  check('y es el que se declara en el 607', await in607(nextSale.fiscalNumber));
+  // A credit note the DGII rejects and the issuer annuls gives the invoice back what it took.
+  const credited = await invoices.create(
+    { customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP', lineItems: [{ productId: bottle.id, quantity: 2 }] } as never,
+    orgId,
+  );
+  const stockBeforeNote = Number((await ds.query(`SELECT stock FROM products WHERE id = $1`, [bottle.id]))[0].stock);
+  const rejectedNote = await invoices.createCreditNote({ invoiceId: credited.id, reason: 'Devolución total' } as never, orgId);
+  const creditedAfterNote = await invoices.findOne(credited.id, orgId);
+  await rejectAt(rejectedNote.id, false, `rechazo-${stamp}-4`);
+  await rejectionsService.annul(rejectedNote.id, { reason: 'Nota emitida por error' }, orgId, null);
+  const restored = await invoices.findOne(credited.id, orgId);
+  const stockAfterNoteAnnul = Number((await ds.query(`SELECT stock FROM products WHERE id = $1`, [bottle.id]))[0].stock);
+  check(
+    'la nota de crédito anuló la factura; anulada la nota por rechazo, la factura vuelve a estar pendiente con su saldo',
+    creditedAfterNote.status === 'Void' && restored.status === 'Pending' && Number(restored.balance) === Number(credited.netReceivable) &&
+      Number(restored.creditedTotal) === 0 && restored.cancellationMode == null,
+    `${creditedAfterNote.status} → ${restored.status} · saldo ${restored.balance} · acreditado ${restored.creditedTotal}`,
+  );
+  check(
+    'y las cantidades vuelven a poder acreditarse',
+    (restored.lineItems ?? []).every((line) => Number(line.creditedQuantity) === 0),
+  );
+  check('la mercancía que la nota devolvió vuelve a salir', stockAfterNoteAnnul === stockBeforeNote, `antes ${stockBeforeNote}, después ${stockAfterNoteAnnul}`);
+
+  check(
+    'un documento anulado por rechazo no se reemite',
+    (await refusalOf(() => rejectionsService.reissue(toAnnul.id, { reason: 'x'.repeat(5) }, orgId, null))) === 'einvoicing.rejection.not_rejected' ||
+      (await refusalOf(() => rejectionsService.reissue(toAnnul.id, { reason: 'x'.repeat(5) }, orgId, null))) === 'invoices.rejection.document_voided',
+  );
+
   // ── A withholding rate the buyer's regime does not justify is refused ───────
   //
   // `WithholdingResolverService` derives the rate from the buyer's fiscal classification and
@@ -723,6 +861,9 @@ async function main(): Promise<void> {
     `SELECT COUNT(*)::int AS n FROM (
        SELECT "fiscal_number" FROM "invoices"
        WHERE "organization_id" = $1 AND "fiscal_number" IS NOT NULL
+         -- A document annulled for its rejection never existed fiscally: its unspent number is the
+         -- next document's (N-02), and the unique index is the same.
+         AND "cancellation_mode" IS DISTINCT FROM 'REJECTED'
        GROUP BY 1 HAVING COUNT(*) > 1
      ) d`,
     [orgId],

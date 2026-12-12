@@ -220,6 +220,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         status: dgiiVerdict(result.estado),
         trackingId: result.trackId ?? null,
         messages: result.mensajes ?? [],
+        sequenceConsumed: result.secuenciaUtilizada ?? null,
         raw: result.raw,
       };
     } catch (error) {
@@ -269,7 +270,13 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
     try {
       const result = await this.transport.sendConsumoSummary(context.organizationId, token, signed, rncEmisor, eNcf);
-      return { status: dgiiVerdict(result.estado), trackingId: null, messages: result.mensajes ?? [], raw: result.raw };
+      return {
+        status: dgiiVerdict(result.estado),
+        trackingId: null,
+        messages: result.mensajes ?? [],
+        sequenceConsumed: result.secuenciaUtilizada ?? null,
+        raw: result.raw,
+      };
     } catch (error) {
       return this.contingency(error, eNcf);
     }
@@ -283,7 +290,13 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     securityCode: string,
   ): Promise<FiscalTransmissionResult> {
     const status = await this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode);
-    return { status: dgiiVerdict(status.estado), trackingId: null, messages: status.mensajes ?? [], raw: status.raw };
+    return {
+      status: dgiiVerdict(status.estado),
+      trackingId: null,
+      messages: status.mensajes ?? [],
+      sequenceConsumed: status.secuenciaUtilizada ?? null,
+      raw: status.raw,
+    };
   }
 
   /**
@@ -330,6 +343,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       status: dgiiVerdict(status.estado),
       trackingId,
       messages: status.mensajes ?? [],
+      sequenceConsumed: status.secuenciaUtilizada ?? null,
       raw: status.raw,
     };
   }
@@ -381,7 +395,9 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         taxId.replace(/\D/g, ''),
         eNcf,
       );
-      const existing = decisiveTrackId(entries);
+      // An attempt the DGII rejected before this document was corrected is not this document.
+      const rejected = new Set(context.rejectedTrackingIds ?? []);
+      const existing = decisiveTrackId(entries.filter((entry) => !rejected.has(entry.trackId)));
       if (!existing) return null;
       this.logger.log(`e-CF ${eNcf}: trackId existente ${existing.trackId} adoptado.`);
       return {

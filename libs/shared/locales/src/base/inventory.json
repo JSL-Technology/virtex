@@ -1025,7 +1025,7 @@
     "pt": "Impostos seletivos"
   },
   "inventory.product_form.excise_codes_help": {
-    "es": "Solo si usted es productor o importador del bien gravado: la DGII recalcula el impuesto con estos datos.",
+    "es": "Solo si usted es productor o importador del bien gravado: la autoridad fiscal recalcula el impuesto con estos datos.",
     "en": "Only if you produce or import the taxed good: the authority recomputes the tax from these fields.",
     "pt": "Somente se você produz ou importa o bem tributado: a autoridade recalcula o imposto com estes dados."
   },

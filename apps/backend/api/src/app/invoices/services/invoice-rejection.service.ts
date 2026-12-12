@@ -1,0 +1,336 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DataSource, EntityManager } from 'typeorm';
+import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
+import { InvoiceLineItem } from '../entities/invoice-line-item.entity';
+import { InvoicesService } from '../invoices.service';
+import { InvoicePostingService } from './invoice-posting.service';
+import { FiscalRejectionService, VisibleRejection } from '../../einvoicing/services/fiscal-rejection.service';
+import { FiscalSubmission } from '../../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmissionService } from '../../einvoicing/services/fiscal-submission.service';
+import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
+import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
+import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { roundToCurrency } from '../../common/money';
+import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dto';
+
+/** What the screen offers for a document the authority rejected. */
+export interface InvoiceRejectionState {
+  rejected: boolean;
+  /** Whether the rejected number may carry the corrected document. */
+  numberReusable: boolean;
+  /** Why it cannot be annulled, as a message key; null when it can. */
+  annulBlockedBy: string | null;
+  /** Why it cannot be reissued, as a message key; null when it can. */
+  reissueBlockedBy: string | null;
+  messages: string[];
+  history: VisibleRejection[];
+}
+
+/**
+ * A sales document its authority rejected, and the two ways out of it (audit 2026-12-12, N-02).
+ *
+ * The rejection used to be the end of the road: the document stayed issued, posted and in the 607
+ * under a number the DGII holds void, with nothing the taxpayer could do with it in the product.
+ *
+ *  - **Reissue** — the same sale, corrected and sent again. Its entries, its stock and any
+ *    collection stand: what was wrong was the document, not the sale. The buyer it names and the
+ *    type it is issued as may be corrected; the amounts may not, they are the books'. Under the same
+ *    e-NCF where the DGII said it did not consume it (`secuenciaUtilizada = false`), under a new one
+ *    otherwise — the unspent one then goes back to its range.
+ *  - **Annul** — the document is undone: its entries mirrored on the day, its goods returned, a
+ *    credit note's effect on the invoice it credited reversed. Its number, where unspent, is given
+ *    back for the next document. Only a document nothing has collected or modified.
+ *
+ * Either way the rejected attempt is archived as it was sent and answered.
+ */
+@Injectable()
+export class InvoiceRejectionService {
+  private readonly logger = new Logger(InvoiceRejectionService.name);
+
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly invoices: InvoicesService,
+    private readonly rejections: FiscalRejectionService,
+    private readonly fiscalSubmissions: FiscalSubmissionService,
+    private readonly posting: InvoicePostingService,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
+
+  /** Where the document stands with its rejection, and what may be done with it. */
+  async state(invoiceId: string, organizationId: string): Promise<InvoiceRejectionState> {
+    const manager = this.dataSource.manager;
+    const invoice = await manager.findOne(Invoice, { where: { id: invoiceId, organizationId } });
+    if (!invoice) throw new NotFoundError('invoices.invoice_id_not_found', { id: invoiceId });
+    const submission = await manager.findOne(FiscalSubmission, { where: { invoiceId, organizationId } });
+    const history = await this.rejections.history(organizationId, { invoiceId }, manager);
+    const rejected = submission?.status === 'REJECTED';
+    if (!submission || !rejected) {
+      return { rejected: false, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], history };
+    }
+    const today = await organizationToday(manager, organizationId);
+    return {
+      rejected,
+      numberReusable: this.rejections.mayReuseNumber(submission, this.expiryOf(invoice, submission), today),
+      annulBlockedBy: await this.annulBlocker(invoice, submission, organizationId, manager),
+      reissueBlockedBy: invoice.status === InvoiceStatus.VOID ? 'invoices.rejection.document_voided' : null,
+      messages: submission.messages ?? [],
+      history,
+    };
+  }
+
+  /** Send the corrected document again, as a new e-CF of the same sale. */
+  async reissue(invoiceId: string, dto: ReissueRejectedDto, organizationId: string, actorUserId: string | null): Promise<Invoice> {
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const invoice = await this.lockInvoice(manager, invoiceId, organizationId);
+      const submission = await this.rejections.lockRejected(manager, organizationId, { invoiceId });
+      if (invoice.status === InvoiceStatus.VOID) throw new ConflictError('invoices.rejection.document_voided');
+      const today = await organizationToday(manager, organizationId);
+      const rejection = await this.rejections.archive(manager, submission);
+      const reusable = this.rejections.mayReuseNumber(submission, this.expiryOf(invoice, submission), today);
+
+      // A replacement of a pre-printed document under contingency (Decreto 587-24, art. 41): the
+      // invoice keeps the paper number its buyer holds; only the replacing e-CF is renumbered.
+      if (submission.replacesFiscalNumber) {
+        if (dto.documentType && dto.documentType.toUpperCase() !== submission.documentType) {
+          throw new BadRequestError('invoices.rejection.replacement_type_fixed', { type: submission.documentType ?? '—' });
+        }
+        this.applyBuyerCorrections(invoice, dto);
+        this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, invoice.customerTaxId ?? null);
+        const next = reusable
+          ? { fiscalNumber: submission.fiscalNumber ?? null, expiresAt: submission.sequenceExpiresOn ?? null }
+          : await this.rejections.redraw(manager, organizationId, submission.countryCode, submission.documentType as string, null, today);
+        const kept = await manager.save(invoice);
+        await this.rejections.reissue(manager, submission, rejection, {
+          fiscalNumber: next.fiscalNumber,
+          documentType: submission.documentType ?? null,
+          sequenceExpiresOn: next.expiresAt,
+          actorUserId,
+          reason: dto.reason,
+        });
+        return kept;
+      }
+
+      const requested = dto.documentType?.trim().toUpperCase() || null;
+      if (requested && invoice.type !== InvoiceType.INVOICE) {
+        // A note's type follows the document it modifies.
+        throw new BadRequestError('invoices.rejection.note_type_fixed');
+      }
+      const typeChanges = Boolean(requested && requested !== invoice.fiscalDocumentType);
+      this.applyBuyerCorrections(invoice, dto);
+
+      if (reusable && !typeChanges) {
+        this.rejections.assertBuyerQualifies(submission.countryCode, invoice.fiscalDocumentType ?? null, invoice.customerTaxId ?? null);
+      } else {
+        const previous = this.releasableNumber(invoice, submission, today);
+        const { assignment } = await this.invoices.assignFiscalNumber(
+          invoice,
+          invoice.type === InvoiceType.INVOICE ? (requested ?? invoice.fiscalDocumentType ?? null) : null,
+          organizationId,
+          manager,
+        );
+        if (!assignment.fiscalNumber) throw new ConflictError('invoices.rejection.no_number_drawn');
+        invoice.fiscalNumber = assignment.fiscalNumber;
+        invoice.fiscalDocumentType = assignment.documentType;
+        invoice.fiscalNumberExpiresAt = assignment.expiresAt;
+        invoice.fiscalSequence = assignment.sequence;
+        invoice.fiscalSeries = assignment.series;
+        // The rejected number was not spent, only replaced because the type changed: back to its range.
+        if (previous) await this.rejections.release(manager, organizationId, submission.id, previous);
+      }
+      invoice.notes = appendNote(invoice.notes, `Reemitido tras rechazo: ${dto.reason.trim()}`);
+      const kept = await manager.save(invoice);
+      await this.rejections.reissue(manager, submission, rejection, {
+        fiscalNumber: kept.fiscalNumber ?? null,
+        documentType: kept.fiscalDocumentType ?? null,
+        actorUserId,
+        reason: dto.reason,
+      });
+      return kept;
+    });
+
+    this.eventEmitter.emit('invoice.fiscal-reissued', { invoice: saved, actorUserId });
+    this.logger.log(`Documento ${saved.invoiceNumber} reemitido tras rechazo como ${saved.fiscalNumber ?? '—'}.`);
+    runAsTenantJob(this.dataSource, organizationId, () => this.fiscalSubmissions.process(saved.id, organizationId)).catch((error) =>
+      this.logger.error(`Fiscal transmission for ${saved.invoiceNumber} failed: ${(error as Error).message}`),
+    );
+    return saved;
+  }
+
+  /** Undo the document the authority rejected: it never existed fiscally. */
+  async annul(invoiceId: string, dto: AnnulRejectedDto, organizationId: string, actorUserId: string | null): Promise<Invoice> {
+    return this.dataSource.transaction(async (manager) => {
+      const invoice = await this.lockInvoice(manager, invoiceId, organizationId);
+      const submission = await this.rejections.lockRejected(manager, organizationId, { invoiceId });
+      const blocked = await this.annulBlocker(invoice, submission, organizationId, manager);
+      if (blocked) throw new ConflictError(blocked, { status: invoice.status });
+
+      const today = await organizationToday(manager, organizationId);
+      const rejection = await this.rejections.archive(manager, submission);
+      const release = this.releasableNumber(invoice, submission, today);
+
+      const entries = await this.posting.postCancellation(invoice, today, manager);
+      if (invoice.type === InvoiceType.INVOICE) {
+        await this.invoices.returnGoods(invoice, 'invoice_rejection_annulment', manager);
+      } else if (invoice.type === InvoiceType.CREDIT_NOTE) {
+        await this.undoCredit(invoice, organizationId, manager);
+      }
+
+      invoice.status = InvoiceStatus.VOID;
+      invoice.voidedAt = new Date();
+      invoice.voidReason = dto.reason.trim();
+      invoice.cancellationMode = CancellationMode.REJECTED;
+      invoice.cancellationReasonCode = null;
+      invoice.cancellationJournalEntryId = entries.revenueEntryId;
+      invoice.cancellationCostJournalEntryId = entries.costEntryId;
+      invoice.balance = 0;
+      const saved = await manager.save(invoice);
+      const { released } = await this.rejections.annul(manager, submission, rejection, {
+        actorUserId,
+        release,
+        organizationId,
+        reason: dto.reason,
+      });
+
+      this.eventEmitter.emit('invoice.cancelled', { invoice: saved, actorUserId });
+      this.logger.log(
+        `Documento ${saved.invoiceNumber} / ${saved.fiscalNumber ?? '—'} anulado por rechazo` +
+          `${released ? '; su número vuelve al rango' : ''}.`,
+      );
+      return saved;
+    });
+  }
+
+  /** Why the rejected document cannot be annulled, as a message key; null when it can. */
+  private async annulBlocker(invoice: Invoice, submission: FiscalSubmission, organizationId: string, manager: EntityManager): Promise<string | null> {
+    if (invoice.status === InvoiceStatus.VOID) return 'invoices.rejection.document_voided';
+    // The paper document a contingency e-CF replaces is valid on its own: the replacement is reissued.
+    if (submission.replacesFiscalNumber) return 'invoices.rejection.replacement_reissue_only';
+    const [touched] = await manager.query(
+      `SELECT
+         (SELECT count(*)::int FROM "customer_payment_lines" l JOIN "customer_payments" p ON p."id" = l."payment_id"
+           WHERE l."invoice_id" = $1 AND p."status" <> 'VOID') AS collections,
+         (SELECT count(*)::int FROM "invoices" n
+           WHERE n."original_invoice_id" = $1 AND n."organization_id" = $2 AND n."status" <> 'Void') AS notes`,
+      [invoice.id, organizationId],
+    );
+    if (touched.collections > 0) return 'invoices.rejection.annul_has_collections';
+    if (touched.notes > 0 || Number(invoice.creditedTotal) > 0) return 'invoices.rejection.annul_has_notes';
+    return null;
+  }
+
+  /**
+   * A credit note annulled: the invoice it credited gets back what the note took — the quantities
+   * it may credit again, its credited total, its balance and, where the note had annulled it, its
+   * standing — and the goods the note returned to stock leave it again.
+   */
+  private async undoCredit(note: Invoice, organizationId: string, manager: EntityManager): Promise<void> {
+    if (!note.originalInvoiceId) return;
+    await manager.query(`SELECT "id" FROM "invoices" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [note.originalInvoiceId, organizationId]);
+    const original = await manager.findOne(Invoice, { where: { id: note.originalInvoiceId, organizationId }, relations: ['lineItems'] });
+    if (!original) throw new NotFoundError('invoices.invoice_referenced_credit_note_does_not');
+    const byId = new Map((original.lineItems ?? []).map((line) => [line.id, line]));
+    for (const line of note.lineItems ?? []) {
+      const source = line.sourceLineId ? byId.get(line.sourceLineId) : undefined;
+      if (!source) continue;
+      source.creditedQuantity = Math.max(0, round6(Number(source.creditedQuantity) - Number(line.quantity)));
+      await manager.save(InvoiceLineItem, source);
+    }
+    const currency = original.currencyCode;
+    original.creditedTotal = roundToCurrency(Math.max(0, Number(original.creditedTotal) - Number(note.total)), currency);
+
+    // What the customer owes is what the invoice asked for, less what was collected and what the
+    // notes still standing credit: recomputed from those facts, not by adding back a figure the
+    // note may have capped at zero.
+    const [facts] = await manager.query(
+      `SELECT
+         COALESCE((SELECT sum(l."amount" + l."tax_withheld" + l."income_tax_withheld" + l."discount")
+                     FROM "customer_payment_lines" l JOIN "customer_payments" p ON p."id" = l."payment_id"
+                    WHERE l."invoice_id" = $1 AND p."status" <> 'VOID'), 0) AS collected,
+         COALESCE((SELECT sum(n."net_receivable") FROM "invoices" n
+                    WHERE n."original_invoice_id" = $1 AND n."organization_id" = $2 AND n."type" = $3
+                      AND n."status" <> 'Void' AND n."id" <> $4), 0) AS credited`,
+      [original.id, organizationId, InvoiceType.CREDIT_NOTE, note.id],
+    );
+    const owed = roundToCurrency(
+      Math.max(0, Number(original.netReceivable) - Number(facts.collected) - Number(facts.credited)),
+      currency,
+    );
+    original.balance = owed;
+    if (original.status === InvoiceStatus.VOID && original.cancellationMode === CancellationMode.CREDIT_NOTE) {
+      original.voidedAt = null;
+      original.voidReason = null;
+      original.cancellationMode = null;
+    }
+    // An invoice voided any other way stays voided; one the note had annulled or settled stands again.
+    if (original.status !== InvoiceStatus.VOID || original.cancellationMode === null) {
+      original.status = owed <= 0.005 ? InvoiceStatus.PAID : Number(facts.collected) > 0 ? InvoiceStatus.PARTIALLY_PAID : InvoiceStatus.PENDING;
+    }
+    await manager.save(Invoice, original);
+
+    // The goods the note brought back leave again, exactly as many as it brought.
+    const moved: Array<{ product_id: string; quantity: string }> = await manager.query(
+      `SELECT "product_id", sum("quantity")::text AS quantity FROM "stock_movements"
+        WHERE "organization_id" = $1 AND "source_type" = 'credit_note' AND "source_id" = $2
+        GROUP BY "product_id"`,
+      [organizationId, note.id],
+    );
+    for (const movement of moved) {
+      const quantity = Number(movement.quantity);
+      if (!(quantity > 0)) continue;
+      await this.invoices.relieveStock(
+        { ...note, branchId: original.branchId },
+        movement.product_id,
+        quantity,
+        'credit_note_rejection_annulment',
+        manager,
+      );
+    }
+  }
+
+  /** The rejected number, when the authority did not spend it and it is still valid: given back. */
+  private releasableNumber(invoice: Invoice, submission: FiscalSubmission, today: string) {
+    if (!invoice.fiscalNumber || !invoice.fiscalDocumentType) return null;
+    if (!this.rejections.mayReuseNumber(submission, this.expiryOf(invoice, submission), today)) return null;
+    if (invoice.fiscalSequence === null || invoice.fiscalSequence === undefined) return null;
+    return {
+      countryCode: submission.countryCode,
+      documentType: invoice.fiscalDocumentType,
+      series: invoice.fiscalSeries ?? null,
+      sequence: invoice.fiscalSequence,
+      fiscalNumber: invoice.fiscalNumber,
+      validUntil: dateOnly(invoice.fiscalNumberExpiresAt),
+    };
+  }
+
+  private expiryOf(invoice: Invoice, submission: FiscalSubmission): string | Date | null {
+    return submission.replacesFiscalNumber ? (submission.sequenceExpiresOn ?? null) : (invoice.fiscalNumberExpiresAt ?? null);
+  }
+
+  private applyBuyerCorrections(invoice: Invoice, dto: ReissueRejectedDto): void {
+    if (dto.customerTaxId !== undefined) invoice.customerTaxId = dto.customerTaxId?.replace(/[\s-]+/g, '') || null;
+    if (dto.customerName !== undefined) invoice.customerName = dto.customerName.trim();
+    if (dto.customerAddress !== undefined) invoice.customerAddress = dto.customerAddress?.trim() || null;
+  }
+
+  private async lockInvoice(manager: EntityManager, invoiceId: string, organizationId: string): Promise<Invoice> {
+    await manager.query(`SELECT "id" FROM "invoices" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [invoiceId, organizationId]);
+    const invoice = await manager.findOne(Invoice, { where: { id: invoiceId, organizationId }, relations: ['lineItems', 'customer'] });
+    if (!invoice) throw new NotFoundError('invoices.invoice_id_not_found', { id: invoiceId });
+    if (invoice.status === InvoiceStatus.DRAFT) throw new ConflictError('invoices.rejection.not_issued');
+    return invoice;
+  }
+}
+
+function round6(value: number): number {
+  return Math.round(value * 1e6) / 1e6;
+}
+
+function dateOnly(value: string | Date | null | undefined): string | null {
+  if (!value) return null;
+  return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10);
+}
+
+function appendNote(notes: string | null | undefined, line: string): string {
+  return notes?.trim() ? `${notes.trim()}\n${line}` : line;
+}

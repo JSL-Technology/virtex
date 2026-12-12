@@ -274,7 +274,7 @@ function compute(input: MarketExciseInput): MarketExciseResult {
   if (specific && !bulk) {
     const rate = input.specificRate;
     if (rate === null || !(rate > 0)) {
-      return { ok: false, messageKey: 'invoices.excise.do.specific_rate_missing', params: { code: specific.code } };
+      return { ok: false, messageKey: 'invoices.excise.do.specific_rate_missing', params: { code: specific.code, line: input.line ?? 1 } };
     }
     // Per reference unit (a bottle, a pack): the format's product without the quantity.
     specificPerReferenceUnit =
@@ -299,7 +299,7 @@ function compute(input: MarketExciseInput): MarketExciseResult {
       // unit, without the ad valorem itself, is the base of a reference unit.
       const base = ((parsed.referenceUnitPrice ?? 0) / (1 + ITBIS_1) - specificPerReferenceUnit) / (1 + rate);
       if (!(base > 0)) {
-        return { ok: false, messageKey: 'invoices.excise.do.reference_price_too_low', params: { code: adValorem.code } };
+        return { ok: false, messageKey: 'invoices.excise.do.reference_price_too_low', params: { code: adValorem.code, line: input.line ?? 1 } };
       }
       perUnitInDocument = toDocument(base * referenceQuantity * rate);
     }
@@ -324,7 +324,7 @@ function compute(input: MarketExciseInput): MarketExciseResult {
 
   // The XSD admits two additional taxes per item (TablaImpuestoAdicional/ImpuestoAdicional).
   if (components.length > 2) {
-    return { ok: false, messageKey: 'invoices.excise.do.too_many_taxes' };
+    return { ok: false, messageKey: 'invoices.excise.do.too_many_taxes', params: { line: input.line ?? 1 } };
   }
 
   // What the item states for the DGII to recompute from: the fields of the item a code requires.

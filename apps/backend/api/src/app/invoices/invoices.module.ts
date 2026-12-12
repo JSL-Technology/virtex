@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { InvoicesService } from './invoices.service';
 import { InvoicesController } from './invoices.controller';
 import { InvoicePostingService } from './services/invoice-posting.service';
+import { InvoiceRejectionService } from './services/invoice-rejection.service';
 import { TenantWithholdingRegime } from '../localization/fiscal/entities/tenant-withholding-regime.entity';
 // Sales tax in the markets with no national rate: the rate follows the delivery address, not the
 // product, and it used to come off the request unchecked.
@@ -70,6 +71,7 @@ import { InvoicesSearchSource } from './invoices-search.source';
     SalesLinesDataTransferProvider,
     InvoicesService,
     InvoicePostingService,
+    InvoiceRejectionService,
     // Withholding is resolved from the parties and the sale, never taken from the request.
     InvoiceRendererService,
     // The numbers already on invoices, for the ranges registered after them.

@@ -889,6 +889,16 @@
     "en": "The receiving customer was not found.",
     "pt": "O cliente destinatário não foi encontrado."
   },
+  "einvoicing.rejection.no_submission": {
+    "es": "Este documento no se ha enviado a la autoridad fiscal.",
+    "en": "This document has not been sent to the tax authority.",
+    "pt": "Este documento não foi enviado à autoridade fiscal."
+  },
+  "einvoicing.rejection.not_rejected": {
+    "es": "Solo un documento rechazado por la autoridad puede reemitirse o anularse por rechazo; este está en estado {{status}}.",
+    "en": "Only a document the authority rejected can be reissued or annulled for its rejection; this one is {{status}}.",
+    "pt": "Somente um documento rejeitado pela autoridade pode ser reemitido ou anulado pela rejeição; este está em {{status}}."
+  },
   "einvoicing.replacement_already_issued": {
     "es": "{{number}} ya tiene su e-CF de reemplazo ({{replacement}}).",
     "en": "{{number}} already has its replacement e-CF ({{replacement}}).",
@@ -918,6 +928,11 @@
     "es": "{{number}} no se emitió durante una contingencia declarada: no se reemplaza con un e-CF.",
     "en": "{{number}} was not issued during a declared contingency: it is not replaced with an e-CF.",
     "pt": "{{number}} não foi emitido durante uma contingência declarada: não é substituído por um e-CF."
+  },
+  "einvoicing.reusable_number_invalid": {
+    "es": "El número {{fiscalNumber}} no tiene una secuencia válida para devolverlo al rango.",
+    "en": "Number {{fiscalNumber}} has no valid sequence to return to its range.",
+    "pt": "O número {{fiscalNumber}} não tem uma sequência válida para voltar à faixa."
   },
   "einvoicing.series_series_does_not_match_document": {
     "es": "La serie «{{series}}» no es una que {{authority}} admita para el tipo de comprobante {{type}}. Revísala contra el acto que autorizó el rango: la autoridad rechaza todo documento numerado con una serie que no corresponde a su tipo.",

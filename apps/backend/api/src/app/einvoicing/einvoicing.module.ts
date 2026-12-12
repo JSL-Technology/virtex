@@ -43,6 +43,9 @@ import { DgiiRegimeAdapter } from './regimes/do/dgii.adapter';
 import { FiscalSubmission } from './entities/fiscal-submission.entity';
 import { TransmissionConfigService } from './services/transmission-config.service';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
+import { FiscalRejectionService } from './services/fiscal-rejection.service';
+import { FiscalSubmissionRejection } from './entities/fiscal-submission-rejection.entity';
+import { FiscalReusableNumber } from './entities/fiscal-reusable-number.entity';
 import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconciler';
 import { FiscalContingency } from './entities/fiscal-contingency.entity';
 import { FiscalContingencyService } from './services/fiscal-contingency.service';
@@ -78,6 +81,8 @@ import { FiscalContingencyController } from './fiscal-contingency.controller';
       FiscalSubmission,
       ReceivedFiscalDocument,
       FiscalContingency,
+      FiscalSubmissionRejection,
+      FiscalReusableNumber,
     ]),
   ],
   // FiscalRegimeSettingsController lives in EinvoicingAdminModule: it needs AuthModule (step-up),
@@ -121,6 +126,7 @@ import { FiscalContingencyController } from './fiscal-contingency.controller';
     FiscalRegimeRegistry,
     TransmissionConfigService,
     FiscalSubmissionService,
+    FiscalRejectionService,
     FiscalSubmissionReconciler,
     ReceivedDocumentVerificationService,
     FiscalContingencyService,
@@ -137,6 +143,7 @@ import { FiscalContingencyController } from './fiscal-contingency.controller';
     FiscalRegimeRegistry,
     TransmissionConfigService,
     FiscalSubmissionService,
+    FiscalRejectionService,
     FiscalRegimeSettingsService,
     FiscalContingencyService,
     ReceivedDocumentVerificationService,
