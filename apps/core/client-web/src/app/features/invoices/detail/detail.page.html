@@ -551,6 +551,40 @@
           }
         }
 
+        @if (delivery(); as d) {
+          <!-- Paso 3 del modelo emisor-receptor: el documento aceptado se entrega al comprador (N-01). -->
+          <div class="delivery-panel" [class.alert]="d.status === 'NOT_RECEIVED' || d.status === 'FAILED'"
+            [class.alert-warning]="d.status === 'NOT_RECEIVED' || d.status === 'FAILED'" role="status">
+            <span class="detail-label">{{ 'invoices.detail.delivery.title' | translate }}</span>
+            <strong>{{ ('invoices.detail.delivery.status.' + (d.status | lowercase)) | translate: { buyer: d.counterpartyName ?? d.counterpartyTaxId ?? '—' } }}</strong>
+            @if (d.status === 'NOT_RECEIVED' && d.reasonCode) {
+              <p>{{ ('invoices.detail.delivery.reason.' + d.reasonCode) | translate }}</p>
+            }
+            @if (d.status === 'DELIVERED' && d.acknowledgementVerified === false) {
+              <p class="detail-hint">{{ 'invoices.detail.delivery.unverified' | translate }}</p>
+            }
+            @if (d.status === 'PENDING' && d.nextAttemptAt) {
+              <p class="detail-hint">{{ 'invoices.detail.delivery.next_attempt' | translate: { when: (d.nextAttemptAt | date: 'short'), attempts: d.attempts } }}</p>
+            }
+            @if (d.lastError && d.status !== 'NOT_ELECTRONIC') {
+              <p class="detail-hint">{{ deliveryMessage(d.lastError) }}</p>
+            }
+            @for (message of d.messages; track $index) {
+              <div class="detail-hint">{{ deliveryMessage(message) }}</div>
+            }
+            <div class="draft-actions">
+              @if (d.hasAcknowledgement) {
+                <button type="button" class="secondary-button" (click)="downloadAcknowledgement()">{{ 'invoices.detail.delivery.download_acknowledgement' | translate }}</button>
+              }
+              @if (d.status !== 'DELIVERED' && d.status !== 'SKIPPED') {
+                <button type="button" class="secondary-button" [disabled]="deliveryBusy()" (click)="retryDelivery()">
+                  {{ (deliveryBusy() ? 'invoices.detail.delivery.retrying' : 'invoices.detail.delivery.retry') | translate }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
         <div class="authority-actions">
           <button type="button" (click)="downloadSubmissionXml()">{{ 'invoices.detail.download_signed_xml' | translate }}</button>
           @if (s.status !== 'ACCEPTED' && s.status !== 'ACCEPTED_WITH_OBSERVATIONS' && s.status !== 'REJECTED') {

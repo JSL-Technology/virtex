@@ -4,6 +4,7 @@ import { InvoicesService } from '../../../core/services/invoices';
 import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
+import { CounterpartyDeliveryView, EinvoicingService } from '../../../core/services/einvoicing';
 
 describe('InvoiceDetailPage', () => {
   let component: InvoiceDetailPage;
@@ -123,5 +124,25 @@ describe('InvoiceDetailPage', () => {
     component.confirmReissue();
     expect(mockInvoicesService.reissueRejected).not.toHaveBeenCalled();
     expect(mockNotificationService.showError).toHaveBeenCalledWith('invoices.detail.credit_note_reason_too_short');
+  });
+
+  // Audit 2026-12-12, N-01: the accepted e-CF is delivered to the buyer's receptor, retried on demand.
+  it('shows where the delivery to the buyer stands and asks for another attempt', () => {
+    const einvoicing = TestBed.inject(EinvoicingService);
+    const failed = { id: 'd1', submissionId: 's1', fiscalNumber: 'E310000000001', counterpartyTaxId: '131246753', counterpartyName: 'Cliente SRL', status: 'FAILED', endpointHost: 'receptor.example.do', reasonCode: null, acknowledgementVerified: null, acknowledgedAt: null, attempts: 10, nextAttemptAt: null, lastError: 'einvoicing.delivery.unreachable (ECONNREFUSED)', messages: [], deliveredAt: null, hasAcknowledgement: false } as CounterpartyDeliveryView;
+    jest.spyOn(einvoicing, 'getDelivery').mockReturnValue(of(failed));
+    const retry = jest.spyOn(einvoicing, 'retryDelivery').mockReturnValue(of({ ...failed, status: 'DELIVERED', attempts: 1, hasAcknowledgement: true }));
+    mockNotificationService.showSuccess = jest.fn();
+
+    component.loadDelivery();
+    expect(component.delivery()?.status).toBe('FAILED');
+    expect(component.deliveryMessage(failed.lastError)).toBe('einvoicing.delivery.unreachable');
+    expect(component.deliveryMessage('El receptor dijo otra cosa')).toBe('El receptor dijo otra cosa');
+
+    component.retryDelivery();
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(component.delivery()?.status).toBe('DELIVERED');
+    expect(component.deliveryBusy()).toBe(false);
+    expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('invoices.detail.delivery.retried');
   });
 });

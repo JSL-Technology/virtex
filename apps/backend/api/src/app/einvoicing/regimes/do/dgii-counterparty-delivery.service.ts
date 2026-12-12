@@ -1,0 +1,460 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { DataSource } from 'typeorm';
+import type * as forge from 'node-forge';
+import { CounterpartyDeliveryStatus, FiscalCounterpartyDelivery } from '../../entities/fiscal-counterparty-delivery.entity';
+import { FiscalSubmission, FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
+import { SigningCertificate } from '../../entities/signing-certificate.entity';
+import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
+import { certificatePolicyFor } from '../../contracts/certificate-policy';
+import { loadTrustAnchors } from '../../services/certificate-trust';
+import { assessSigner, certificatesOf, dominicanSigningTime } from '../../services/signer-identity';
+import { isDevLikeEnvironment } from '../../../config/environment';
+import { ConflictError, NotFoundError, ServiceUnavailableError } from '../../../i18n/localized.exception';
+import { ExternalEffectDisabledError } from '../../../config/external-effects';
+import { DgiiDirectoryService, DirectoryUnavailableError } from './dgii-directory.service';
+import { CounterpartyServiceError, DgiiCounterpartyClient } from './dgii-counterparty-client';
+import { EcfSignerService } from './ecf-signer.service';
+import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
+import { elementTexts } from './xml-scan';
+
+const COUNTRY = 'DO';
+const DGII_REGIME = 'DGII';
+const RNC = /^(\d{9}|\d{11})$/;
+
+/**
+ * The e-CF types that go to the buyer's receptor: those issued TO a taxpayer that can hold them —
+ * crédito fiscal, notas de débito y crédito, regímenes especiales, gubernamental.
+ *
+ * Not sent: 32 (consumo: a final consumer, and the RFCE below RD$250,000 is no e-CF), and the types
+ * the company issues about its own purchases or payments, where it is itself the receptor — 41
+ * (compras), 43 (gastos menores), 46 (exportación, buyer abroad) and 47 (pagos al exterior).
+ */
+export const DELIVERABLE_TYPES: readonly string[] = ['E31', 'E33', 'E34', 'E44', 'E45'];
+
+/** ARECF `CodigoMotivoNoRecibido` 3: the buyer already holds this e-CF — delivered. */
+const MOTIVE_DUPLICATE = '3';
+
+/** The give-up point: about a day of growing intervals (5, 10, 20 … 360 minutes). */
+export const MAX_DELIVERY_ATTEMPTS = 10;
+
+/** How long one attempt holds a delivery: a replica that died mid-attempt frees it after this. */
+const LEASE_MINUTES = 10;
+
+/** Accepted filings older than this are not swept into the outbox: the feature does not reach back. */
+const SWEEP_WINDOW_DAYS = 30;
+
+/** What a person sees of a delivery: no payload, the acknowledgement's verdict rather than its bytes. */
+export interface VisibleDelivery {
+  id: string;
+  submissionId: string;
+  fiscalNumber: string;
+  counterpartyTaxId: string | null;
+  counterpartyName: string | null;
+  status: CounterpartyDeliveryStatus;
+  endpointHost: string | null;
+  reasonCode: string | null;
+  acknowledgementVerified: boolean | null;
+  acknowledgedAt: Date | null;
+  attempts: number;
+  nextAttemptAt: Date | null;
+  lastError: string | null;
+  messages: string[];
+  deliveredAt: Date | null;
+  hasAcknowledgement: boolean;
+}
+
+/** How one attempt ended, for the reconciler: whether the DGII itself could not be reached. */
+export interface DeliveryOutcome {
+  delivery: FiscalCounterpartyDelivery | null;
+  authorityUnreachable: boolean;
+}
+
+/**
+ * Step 3 of the DGII's emisor-receptor model: the filed e-CF goes to the buyer (audit 2026-12-12,
+ * N-01).
+ *
+ *   1. A sweep puts every accepted e-CF of a {@link DELIVERABLE_TYPES deliverable type} in the
+ *      outbox (`fiscal_counterparty_deliveries`), once — the unique index makes the sweep safe on
+ *      several replicas.
+ *   2. Each due delivery is leased with a conditional update, so no two workers send it at once.
+ *   3. The buyer's RNC is read from the signed e-CF itself: what is delivered is what was filed.
+ *      The directory says whether it is an electronic receptor and where; one that is not gets the
+ *      printed representation (`NOT_ELECTRONIC`), which the product already produces.
+ *   4. The exact signed XML filed with the DGII is posted to `{urlRecepcion}/fe/recepcion/api/ecf`,
+ *      after the receptor's own authentication where it declared one.
+ *   5. The buyer's ARECF is kept as received, checked — schema, signature, signed by the buyer,
+ *      and answering this e-NCF between these two RNC — and its `Estado` decides the outcome:
+ *      `0` delivered, `1` not received with its motive, where motive 3 (already held) counts as
+ *      delivered.
+ *
+ * Failures are retried with a growing interval and surfaced as `FAILED` after
+ * {@link MAX_DELIVERY_ATTEMPTS}; a person can ask for another attempt at any time.
+ */
+@Injectable()
+export class DgiiCounterpartyDeliveryService {
+  private readonly logger = new Logger(DgiiCounterpartyDeliveryService.name);
+  private anchors?: forge.pki.Certificate[];
+
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly vault: CertificateVaultService,
+    private readonly directory: DgiiDirectoryService,
+    private readonly client: DgiiCounterpartyClient,
+    private readonly signer: EcfSignerService,
+    private readonly schema: DgiiSchemaValidatorService,
+    private readonly config: ConfigService,
+  ) {}
+
+  /** Put this tenant's accepted, deliverable e-CF in the outbox. Returns how many were added. */
+  async enqueue(organizationId: string): Promise<number> {
+    const rows: unknown[] = await this.dataSource.query(
+      `INSERT INTO fiscal_counterparty_deliveries
+              (organization_id, submission_id, country_code, fiscal_number, document_type, status, next_attempt_at)
+       SELECT s.organization_id, s.id, s.country_code, s.fiscal_number, s.document_type, 'PENDING', now()
+         FROM fiscal_submissions s
+        WHERE s.organization_id = $1
+          AND s.country_code = $2
+          AND s.status IN ($3, $4)
+          AND s.document_type = ANY($5)
+          AND s.fiscal_number IS NOT NULL
+          AND s.payload IS NOT NULL
+          AND coalesce(s.responded_at, s.updated_at) > now() - make_interval(days => $6)
+          AND NOT EXISTS (
+                SELECT 1 FROM fiscal_counterparty_deliveries d
+                 WHERE d.organization_id = s.organization_id AND d.submission_id = s.id)
+       ON CONFLICT DO NOTHING
+       RETURNING id`,
+      [
+        organizationId,
+        COUNTRY,
+        FiscalSubmissionStatus.ACCEPTED,
+        FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
+        [...DELIVERABLE_TYPES],
+        SWEEP_WINDOW_DAYS,
+      ],
+    );
+    return rows.length;
+  }
+
+  /** The deliveries due now, oldest first. */
+  async findDue(organizationId: string, limit = 50): Promise<Array<{ id: string }>> {
+    return this.dataSource.query(
+      `SELECT id FROM fiscal_counterparty_deliveries
+        WHERE organization_id = $1 AND status = 'PENDING'
+          AND (next_attempt_at IS NULL OR next_attempt_at <= now())
+        ORDER BY next_attempt_at NULLS FIRST, created_at
+        LIMIT $2`,
+      [organizationId, limit],
+    );
+  }
+
+  /** One attempt at a delivery, if it is due and nobody else holds it. */
+  async deliver(deliveryId: string, organizationId: string): Promise<DeliveryOutcome> {
+    const claimed = await this.claim(deliveryId, organizationId);
+    if (!claimed) return { delivery: null, authorityUnreachable: false };
+    try {
+      return { delivery: await this.attempt(claimed), authorityUnreachable: false };
+    } catch (error) {
+      const authorityUnreachable = error instanceof ServiceUnavailableError;
+      return { delivery: await this.failure(claimed, error), authorityUnreachable };
+    }
+  }
+
+  /** Another attempt now, whatever the delivery's state, short of one already delivered. */
+  async retryNow(organizationId: string, submissionId: string): Promise<VisibleDelivery> {
+    const existing = await this.repository().findOne({ where: { organizationId, submissionId } });
+    if (!existing) {
+      // Not swept yet: sweep this tenant, then look again.
+      await this.enqueue(organizationId);
+    }
+    const delivery = existing ?? (await this.repository().findOne({ where: { organizationId, submissionId } }));
+    if (!delivery) throw new NotFoundError('einvoicing.delivery.not_found');
+    if (delivery.status === CounterpartyDeliveryStatus.DELIVERED) throw new ConflictError('einvoicing.delivery.already_delivered');
+    await this.repository().update(
+      { id: delivery.id, organizationId },
+      { status: CounterpartyDeliveryStatus.PENDING, attempts: 0, nextAttemptAt: new Date(), lastError: null },
+    );
+    const { delivery: after } = await this.deliver(delivery.id, organizationId);
+    return visibleDelivery(after ?? (await this.repository().findOneOrFail({ where: { id: delivery.id, organizationId } })));
+  }
+
+  /** Where the delivery of one filed document stands, or `null` when it has none. */
+  async forSubmission(organizationId: string, submissionId: string): Promise<VisibleDelivery | null> {
+    const delivery = await this.repository().findOne({ where: { organizationId, submissionId } });
+    return delivery ? visibleDelivery(delivery) : null;
+  }
+
+  /** The acknowledgement the buyer signed, as received: the evidence the buyer holds the document. */
+  async acknowledgementOf(organizationId: string, submissionId: string): Promise<string | null> {
+    const delivery = await this.repository().findOne({ where: { organizationId, submissionId }, select: ['id', 'acknowledgement'] });
+    return delivery?.acknowledgement ?? null;
+  }
+
+  // ── One attempt ─────────────────────────────────────────────────────────────
+
+  private async claim(id: string, organizationId: string): Promise<FiscalCounterpartyDelivery | null> {
+    const result = await this.dataSource
+      .createQueryBuilder()
+      .update(FiscalCounterpartyDelivery)
+      .set({
+        attempts: () => 'attempts + 1',
+        nextAttemptAt: () => `now() + interval '${LEASE_MINUTES} minutes'`,
+      })
+      .where(`id = :id AND organization_id = :organizationId AND status = 'PENDING'`, { id, organizationId })
+      .andWhere('(next_attempt_at IS NULL OR next_attempt_at <= now())')
+      .returning(['id'])
+      .execute();
+    const row = (result.raw as Array<{ id: string }>)[0];
+    return row ? this.repository().findOne({ where: { id: row.id, organizationId } }) : null;
+  }
+
+  private async attempt(delivery: FiscalCounterpartyDelivery): Promise<FiscalCounterpartyDelivery> {
+    const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({
+      where: { id: delivery.submissionId, organizationId: delivery.organizationId },
+      select: ['id', 'organizationId', 'payload', 'fiscalNumber', 'status'],
+    });
+    if (!submission?.payload) return this.settle(delivery, CounterpartyDeliveryStatus.SKIPPED, { lastError: 'einvoicing.delivery.nothing_filed' });
+
+    const xml = submission.payload;
+    const issuer = digitsOf(tagOf(xml, 'RNCEmisor'));
+    const buyer = digitsOf(tagOf(xml, 'RNCComprador'));
+    const eNcf = tagOf(xml, 'eNCF') ?? delivery.fiscalNumber;
+    if (!RNC.test(buyer)) {
+      return this.settle(delivery, CounterpartyDeliveryStatus.SKIPPED, { lastError: 'einvoicing.delivery.no_buyer_tax_id' });
+    }
+    if (buyer === issuer) {
+      return this.settle(delivery, CounterpartyDeliveryStatus.SKIPPED, { counterpartyTaxId: buyer, lastError: 'einvoicing.delivery.buyer_is_issuer' });
+    }
+
+    const certificate = await this.certificate(delivery.organizationId);
+    let entry;
+    try {
+      entry = await this.directory.lookup(delivery.organizationId, buyer, certificate);
+    } catch (error) {
+      if (error instanceof DirectoryUnavailableError) {
+        return this.settle(delivery, CounterpartyDeliveryStatus.SKIPPED, { counterpartyTaxId: buyer, lastError: 'einvoicing.delivery.directory_unavailable' });
+      }
+      throw error;
+    }
+    if (!entry) {
+      return this.settle(delivery, CounterpartyDeliveryStatus.NOT_ELECTRONIC, { counterpartyTaxId: buyer, lastError: null });
+    }
+
+    let answer;
+    try {
+      answer = await this.client.deliver(
+        delivery.organizationId,
+        { receptionUrl: entry.receptionUrl, authenticationUrl: entry.authenticationUrl },
+        xml,
+        `${issuer}${eNcf}.xml`,
+        certificate,
+      );
+    } catch (error) {
+      // A refusal that carries an ARECF is the buyer's answer, not a failure of the channel.
+      if (error instanceof CounterpartyServiceError && error.body && /AcusedeRecibo|ARECF/i.test(error.body)) {
+        answer = { status: 400, body: error.body, endpoint: entry.receptionUrl };
+      } else {
+        delivery.counterpartyTaxId = buyer;
+        delivery.counterpartyName = entry.name;
+        delivery.endpoint = entry.receptionUrl;
+        throw error;
+      }
+    }
+
+    const reading = await this.read(answer.body, { issuer, buyer, eNcf });
+    const base: Partial<FiscalCounterpartyDelivery> = {
+      counterpartyTaxId: buyer,
+      counterpartyName: entry.name,
+      endpoint: answer.endpoint,
+      acknowledgement: reading.xml,
+      acknowledgementVerified: reading.verified,
+      acknowledgedAt: reading.xml ? new Date() : null,
+      reasonCode: reading.motive,
+      messages: [...(delivery.messages ?? []), ...reading.notes],
+      lastError: null,
+    };
+    if (reading.mismatch) {
+      // An acknowledgement of something else: the service is misbehaving; try again later.
+      throw Object.assign(new CounterpartyServiceError('unreadable_answer', reading.mismatch, true), { partial: base });
+    }
+    if (reading.estado === '1' && reading.motive !== MOTIVE_DUPLICATE) {
+      this.logger.warn(`e-CF ${eNcf}: el receptor ${buyer} respondió «no recibido» (motivo ${reading.motive ?? '—'}).`);
+      return this.settle(delivery, CounterpartyDeliveryStatus.NOT_RECEIVED, base);
+    }
+    if (answer.status >= 300 && reading.estado !== '1') {
+      throw new CounterpartyServiceError('refused', `HTTP ${answer.status}`, true, answer.body);
+    }
+    return this.settle(delivery, CounterpartyDeliveryStatus.DELIVERED, { ...base, deliveredAt: new Date() });
+  }
+
+  /**
+   * The ARECF as the buyer sent it, and what it says. Kept even when it does not verify — it is
+   * what was answered — but `verified` is true only for one that passes its XSD, whose signature
+   * holds, and whose signer is the buyer under the market's certificate policy.
+   */
+  private async read(body: string, expected: { issuer: string; buyer: string; eNcf: string }) {
+    const xml = /<(?:\w+:)?ARECF\b[\s\S]*<\/(?:\w+:)?ARECF>/i.exec(body ?? '')?.[0] ?? null;
+    const notes: string[] = [];
+    if (!xml) {
+      notes.push('einvoicing.delivery.no_acknowledgement');
+      return { xml: null, estado: null as string | null, motive: null as string | null, verified: false, mismatch: null as string | null, notes };
+    }
+    const estado = tagOf(xml, 'Estado');
+    const motive = tagOf(xml, 'CodigoMotivoNoRecibido');
+    const answered = {
+      issuer: digitsOf(tagOf(xml, 'RNCEmisor')),
+      buyer: digitsOf(tagOf(xml, 'RNCComprador')),
+      eNcf: (tagOf(xml, 'eNCF') ?? '').toUpperCase(),
+    };
+    const mismatch =
+      answered.issuer !== expected.issuer || answered.buyer !== expected.buyer || answered.eNcf !== expected.eNcf.toUpperCase()
+        ? `acknowledgement answers ${answered.eNcf || '?'} (${answered.issuer || '?'} → ${answered.buyer || '?'})`
+        : null;
+
+    let verified = false;
+    const schemaIssues = await this.schema.validate(xml, 'ARECF v1.0.xsd').catch(() => ['unvalidated']);
+    if (schemaIssues.length > 0) notes.push('einvoicing.delivery.acknowledgement_fails_schema');
+    else if (!this.signer.verify(xml)) notes.push('einvoicing.delivery.acknowledgement_signature_invalid');
+    else {
+      const policy = certificatePolicyFor(COUNTRY);
+      const now = new Date();
+      const verdict = policy
+        ? assessSigner(certificatesOf(elementTexts(xml, 'X509Certificate')), {
+            country: COUNTRY,
+            taxId: expected.buyer,
+            policy,
+            anchors: this.trustAnchors(),
+            signedAt: dominicanSigningTime(tagOf(xml, 'FechaHoraAcuseRecibo'), now),
+            now,
+            developmentWithoutStore: isDevLikeEnvironment() && this.trustAnchors().length === 0,
+            allowTestCertificates: this.vault.testCertificatesAllowed(),
+          })
+        : ({ accepted: false } as const);
+      verified = verdict.accepted;
+      if (!verified) notes.push('einvoicing.delivery.acknowledgement_signer_not_buyer');
+    }
+    return { xml, estado, motive: estado === '1' ? motive : null, verified, mismatch, notes };
+  }
+
+  private async failure(delivery: FiscalCounterpartyDelivery, error: unknown): Promise<FiscalCounterpartyDelivery> {
+    const partial = (error as { partial?: Partial<FiscalCounterpartyDelivery> })?.partial ?? {};
+    const key = failureKey(error);
+    const retryable = !(error instanceof CounterpartyServiceError) || error.retryable;
+    const detail = error instanceof CounterpartyServiceError ? `${key} (${error.detail})` : key;
+    // Not contacted because this process may not reach a fiscal service: not an attempt at all.
+    if (error instanceof ExternalEffectDisabledError) {
+      return this.settle(delivery, CounterpartyDeliveryStatus.PENDING, {
+        ...partial,
+        attempts: Math.max(0, delivery.attempts - 1),
+        lastError: key,
+        nextAttemptAt: minutesFromNow(60),
+      });
+    }
+    const exhausted = !retryable || delivery.attempts >= MAX_DELIVERY_ATTEMPTS;
+    this.logger.warn(`Entrega ${delivery.id} (${delivery.fiscalNumber}) falló, intento ${delivery.attempts}: ${detail}`);
+    return this.settle(delivery, exhausted ? CounterpartyDeliveryStatus.FAILED : CounterpartyDeliveryStatus.PENDING, {
+      counterpartyTaxId: delivery.counterpartyTaxId,
+      counterpartyName: delivery.counterpartyName,
+      endpoint: delivery.endpoint,
+      ...partial,
+      lastError: detail.slice(0, 1000),
+      nextAttemptAt: exhausted ? null : minutesFromNow(deliveryBackoffMinutes(delivery.attempts)),
+    });
+  }
+
+  private async settle(
+    delivery: FiscalCounterpartyDelivery,
+    status: CounterpartyDeliveryStatus,
+    changes: Partial<FiscalCounterpartyDelivery>,
+  ): Promise<FiscalCounterpartyDelivery> {
+    const update: Partial<FiscalCounterpartyDelivery> = {
+      ...changes,
+      status,
+      ...(status === CounterpartyDeliveryStatus.PENDING ? {} : { nextAttemptAt: null }),
+      ...(status === CounterpartyDeliveryStatus.DELIVERED ? {} : { deliveredAt: null }),
+    };
+    await this.repository().update({ id: delivery.id, organizationId: delivery.organizationId }, update as never);
+    return { ...delivery, ...update } as FiscalCounterpartyDelivery;
+  }
+
+  /** The company's active DGII certificate: it signs the receptor's seed, and its token reads the directory. */
+  private async certificate(organizationId: string): Promise<LoadedCertificate> {
+    const cert = await this.dataSource.getRepository(SigningCertificate).findOne({
+      where: { organizationId, isActive: true, regime: DGII_REGIME },
+      order: { createdAt: 'DESC' },
+    });
+    if (!cert) throw new CounterpartyServiceError('authentication_failed', 'einvoicing.delivery.no_certificate', true);
+    if (cert.notAfter && cert.notAfter.getTime() < Date.now()) {
+      throw new CounterpartyServiceError('authentication_failed', 'einvoicing.delivery.certificate_expired', true);
+    }
+    return this.vault.load(cert);
+  }
+
+  private trustAnchors(): forge.pki.Certificate[] {
+    this.anchors ??= loadTrustAnchors(COUNTRY, (name) => this.config.get<string>(name));
+    return this.anchors;
+  }
+
+  private repository() {
+    return this.dataSource.getRepository(FiscalCounterpartyDelivery);
+  }
+}
+
+/** Minutes until the next attempt after `attempts` failures: 5, 10, 20 … capped at six hours. */
+export function deliveryBackoffMinutes(attempts: number): number {
+  return Math.min(5 * 2 ** Math.max(0, attempts - 1), 360);
+}
+
+export function visibleDelivery(delivery: FiscalCounterpartyDelivery): VisibleDelivery {
+  return {
+    id: delivery.id,
+    submissionId: delivery.submissionId,
+    fiscalNumber: delivery.fiscalNumber,
+    counterpartyTaxId: delivery.counterpartyTaxId ?? null,
+    counterpartyName: delivery.counterpartyName ?? null,
+    status: delivery.status,
+    endpointHost: hostOf(delivery.endpoint ?? null),
+    reasonCode: delivery.reasonCode ?? null,
+    acknowledgementVerified: delivery.acknowledgementVerified ?? null,
+    acknowledgedAt: delivery.acknowledgedAt ?? null,
+    attempts: delivery.attempts,
+    nextAttemptAt: delivery.nextAttemptAt ?? null,
+    lastError: delivery.lastError ?? null,
+    messages: delivery.messages ?? [],
+    deliveredAt: delivery.deliveredAt ?? null,
+    hasAcknowledgement: Boolean(delivery.acknowledgement),
+  };
+}
+
+function failureKey(error: unknown): string {
+  if (error instanceof CounterpartyServiceError) {
+    if (/^einvoicing\.[a-z_.]+$/.test(error.detail)) return error.detail;
+    return `einvoicing.delivery.${error.reason}`;
+  }
+  if (error instanceof ExternalEffectDisabledError) return 'einvoicing.transport.authority_not_contacted';
+  const key = (error as { messageKey?: string })?.messageKey;
+  return key ?? (error as Error)?.message ?? String(error);
+}
+
+function hostOf(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
+}
+
+function minutesFromNow(minutes: number): Date {
+  return new Date(Date.now() + minutes * 60_000);
+}
+
+/** The text of the first element named `name` (any prefix, any letter case), or null. */
+export function tagOf(xml: string, name: string): string | null {
+  return new RegExp(`<(?:[\\w-]+:)?${name}>([^<]*)</(?:[\\w-]+:)?${name}>`, 'i').exec(xml)?.[1]?.trim() ?? null;
+}
+
+function digitsOf(value: string | null): string {
+  return (value ?? '').replace(/\D/g, '');
+}

@@ -51,6 +51,12 @@ import { FiscalContingency } from './entities/fiscal-contingency.entity';
 import { FiscalContingencyService } from './services/fiscal-contingency.service';
 import { ReceivedDocumentVerificationService } from './services/received-document-verification.service';
 import { FiscalContingencyController } from './fiscal-contingency.controller';
+import { FiscalCounterpartyDelivery } from './entities/fiscal-counterparty-delivery.entity';
+import { DgiiDirectoryService } from './regimes/do/dgii-directory.service';
+import { DgiiCounterpartyClient } from './regimes/do/dgii-counterparty-client';
+import { DgiiCounterpartyDeliveryService } from './regimes/do/dgii-counterparty-delivery.service';
+import { DgiiCounterpartyDeliveryReconciler } from './regimes/do/dgii-counterparty-delivery.reconciler';
+import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterparty-delivery.controller';
 
 /**
  * Electronic invoicing, for every market whose authority has a regime: the certificate vault, the
@@ -83,11 +89,18 @@ import { FiscalContingencyController } from './fiscal-contingency.controller';
       FiscalContingency,
       FiscalSubmissionRejection,
       FiscalReusableNumber,
+      FiscalCounterpartyDelivery,
     ]),
   ],
   // FiscalRegimeSettingsController lives in EinvoicingAdminModule: it needs AuthModule (step-up),
   // and AuthModule reaches this module, so importing it here would close a cycle.
-  controllers: [EinvoicingController, DgiiReceptorController, ReceivedFiscalDocumentsController, FiscalContingencyController],
+  controllers: [
+    EinvoicingController,
+    DgiiReceptorController,
+    ReceivedFiscalDocumentsController,
+    FiscalContingencyController,
+    DgiiCounterpartyDeliveryController,
+  ],
   providers: [
     CertificateVaultService,
     EcfSignerService,
@@ -130,6 +143,11 @@ import { FiscalContingencyController } from './fiscal-contingency.controller';
     FiscalSubmissionReconciler,
     ReceivedDocumentVerificationService,
     FiscalContingencyService,
+    // Step 3 of the emisor-receptor model: the filed e-CF goes to the buyer (audit 2026-12-12, N-01).
+    DgiiDirectoryService,
+    DgiiCounterpartyClient,
+    DgiiCounterpartyDeliveryService,
+    DgiiCounterpartyDeliveryReconciler,
   ],
   exports: [
     SigningReadinessService,

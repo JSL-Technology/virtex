@@ -359,6 +359,101 @@
     "en": "Delete draft",
     "pt": "Excluir rascunho"
   },
+  "invoices.detail.delivery.download_acknowledgement": {
+    "es": "Descargar acuse de recibo",
+    "en": "Download acknowledgement",
+    "pt": "Baixar aviso de recebimento"
+  },
+  "invoices.detail.delivery.next_attempt": {
+    "es": "Próximo intento: {{when}} (intentos: {{attempts}})",
+    "en": "Next attempt: {{when}} (attempts: {{attempts}})",
+    "pt": "Próxima tentativa: {{when}} (tentativas: {{attempts}})"
+  },
+  "invoices.detail.delivery.no_acknowledgement": {
+    "es": "No hay acuse de recibo que descargar.",
+    "en": "There is no acknowledgement to download.",
+    "pt": "Não há aviso de recebimento para baixar."
+  },
+  "invoices.detail.delivery.reason.1": {
+    "es": "Motivo: error de especificación del documento.",
+    "en": "Reason: the document does not meet its specification.",
+    "pt": "Motivo: erro de especificação do documento."
+  },
+  "invoices.detail.delivery.reason.2": {
+    "es": "Motivo: error en la firma digital.",
+    "en": "Reason: digital signature error.",
+    "pt": "Motivo: erro na assinatura digital."
+  },
+  "invoices.detail.delivery.reason.3": {
+    "es": "Motivo: envío duplicado.",
+    "en": "Reason: duplicate delivery.",
+    "pt": "Motivo: envio duplicado."
+  },
+  "invoices.detail.delivery.reason.4": {
+    "es": "Motivo: el comprador del documento no corresponde a quien lo recibió.",
+    "en": "Reason: the document's buyer is not the party that received it.",
+    "pt": "Motivo: o comprador do documento não corresponde a quem o recebeu."
+  },
+  "invoices.detail.delivery.retried": {
+    "es": "Se intentó entregar el documento al comprador.",
+    "en": "The document was sent to the buyer again.",
+    "pt": "Tentou-se entregar o documento ao comprador."
+  },
+  "invoices.detail.delivery.retry": {
+    "es": "Entregar de nuevo",
+    "en": "Deliver again",
+    "pt": "Entregar novamente"
+  },
+  "invoices.detail.delivery.retry_failed": {
+    "es": "No se pudo intentar la entrega.",
+    "en": "The delivery could not be attempted.",
+    "pt": "Não foi possível tentar a entrega."
+  },
+  "invoices.detail.delivery.retrying": {
+    "es": "Entregando…",
+    "en": "Delivering…",
+    "pt": "Entregando…"
+  },
+  "invoices.detail.delivery.status.delivered": {
+    "es": "{{buyer}} acusó recibo del documento",
+    "en": "{{buyer}} acknowledged receipt of the document",
+    "pt": "{{buyer}} acusou o recebimento do documento"
+  },
+  "invoices.detail.delivery.status.failed": {
+    "es": "No se pudo entregar a {{buyer}} tras varios intentos",
+    "en": "Could not be delivered to {{buyer}} after several attempts",
+    "pt": "Não foi possível entregar a {{buyer}} após várias tentativas"
+  },
+  "invoices.detail.delivery.status.not_electronic": {
+    "es": "{{buyer}} no es receptor electrónico: entréguele la representación impresa",
+    "en": "{{buyer}} is not an electronic receptor: give it the printed representation",
+    "pt": "{{buyer}} não é receptor eletrônico: entregue-lhe a representação impressa"
+  },
+  "invoices.detail.delivery.status.not_received": {
+    "es": "{{buyer}} respondió que no recibió el documento",
+    "en": "{{buyer}} answered that it did not receive the document",
+    "pt": "{{buyer}} respondeu que não recebeu o documento"
+  },
+  "invoices.detail.delivery.status.pending": {
+    "es": "Pendiente de entregar a {{buyer}}",
+    "en": "Waiting to be delivered to {{buyer}}",
+    "pt": "Aguardando entrega a {{buyer}}"
+  },
+  "invoices.detail.delivery.status.skipped": {
+    "es": "Este documento no se entrega a un receptor electrónico",
+    "en": "This document is not delivered to an electronic receptor",
+    "pt": "Este documento não é entregue a um receptor eletrônico"
+  },
+  "invoices.detail.delivery.title": {
+    "es": "Entrega al receptor del comprador",
+    "en": "Delivery to the buyer's receptor",
+    "pt": "Entrega ao receptor do comprador"
+  },
+  "invoices.detail.delivery.unverified": {
+    "es": "El acuse de recibo no pudo verificarse como firmado por el comprador; se conserva tal como llegó.",
+    "en": "The acknowledgement could not be verified as signed by the buyer; it is kept as received.",
+    "pt": "O aviso de recebimento não pôde ser verificado como assinado pelo comprador; é mantido como chegou."
+  },
   "invoices.detail.description": {
     "es": "Descripción",
     "en": "Description",

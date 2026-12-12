@@ -1967,6 +1967,27 @@
       "open",
       "reissued",
       "annulled"
+    ],
+    "invoices.detail.delivery.status": [
+      "pending",
+      "delivered",
+      "not_received",
+      "not_electronic",
+      "skipped",
+      "failed"
+    ],
+    "invoices.detail.delivery.reason": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "einvoicing.delivery": [
+      "endpoint_refused",
+      "unreachable",
+      "authentication_failed",
+      "refused",
+      "unreadable_answer"
     ]
   },
   "not_keys": [

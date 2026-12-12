@@ -259,6 +259,96 @@
     "en": "A total contingency covers the whole company: do not name branches.",
     "pt": "Uma contingência total abrange toda a empresa: não indique filiais."
   },
+  "einvoicing.delivery.acknowledgement_fails_schema": {
+    "es": "El acuse de recibo del comprador no cumple su esquema oficial.",
+    "en": "The buyer's acknowledgement does not conform to its official schema.",
+    "pt": "O aviso de recebimento do comprador não cumpre seu esquema oficial."
+  },
+  "einvoicing.delivery.acknowledgement_signature_invalid": {
+    "es": "La firma del acuse de recibo del comprador no es válida.",
+    "en": "The signature on the buyer's acknowledgement is not valid.",
+    "pt": "A assinatura do aviso de recebimento do comprador não é válida."
+  },
+  "einvoicing.delivery.acknowledgement_signer_not_buyer": {
+    "es": "El acuse de recibo no está firmado con un certificado del comprador.",
+    "en": "The acknowledgement is not signed with a certificate of the buyer.",
+    "pt": "O aviso de recebimento não está assinado com um certificado do comprador."
+  },
+  "einvoicing.delivery.already_delivered": {
+    "es": "El comprador ya acusó recibo de este documento; no se vuelve a enviar.",
+    "en": "The buyer has already acknowledged this document; it is not sent again.",
+    "pt": "O comprador já acusou o recebimento deste documento; ele não é enviado novamente."
+  },
+  "einvoicing.delivery.authentication_failed": {
+    "es": "No se pudo autenticar ante el servicio del comprador; se reintentará.",
+    "en": "Could not authenticate with the buyer's service; it will be retried.",
+    "pt": "Não foi possível autenticar no serviço do comprador; será tentado novamente."
+  },
+  "einvoicing.delivery.buyer_is_issuer": {
+    "es": "El comprador es la propia empresa: no hay entrega.",
+    "en": "The buyer is the company itself: there is no delivery.",
+    "pt": "O comprador é a própria empresa: não há entrega."
+  },
+  "einvoicing.delivery.certificate_expired": {
+    "es": "El certificado de firma de la empresa venció.",
+    "en": "The company's signing certificate has expired.",
+    "pt": "O certificado de assinatura da empresa expirou."
+  },
+  "einvoicing.delivery.directory_unavailable": {
+    "es": "La autoridad no publica el directorio de receptores en este ambiente: la entrega no se hace aquí.",
+    "en": "The authority publishes no receptor directory in this environment: no delivery is made here.",
+    "pt": "A autoridade não publica o diretório de receptores neste ambiente: a entrega não é feita aqui."
+  },
+  "einvoicing.delivery.endpoint_refused": {
+    "es": "La dirección registrada por el comprador no es un servicio HTTPS público admitido.",
+    "en": "The address the buyer registered is not an accepted public HTTPS service.",
+    "pt": "O endereço registrado pelo comprador não é um serviço HTTPS público aceito."
+  },
+  "einvoicing.delivery.no_acknowledgement": {
+    "es": "El receptor aceptó el envío sin devolver un acuse de recibo firmado.",
+    "en": "The receptor took the document without returning a signed acknowledgement.",
+    "pt": "O receptor aceitou o envio sem devolver um aviso de recebimento assinado."
+  },
+  "einvoicing.delivery.no_acknowledgement_held": {
+    "es": "No se tiene un acuse de recibo del comprador para este documento.",
+    "en": "No acknowledgement from the buyer is held for this document.",
+    "pt": "Não há um aviso de recebimento do comprador para este documento."
+  },
+  "einvoicing.delivery.no_buyer_tax_id": {
+    "es": "El documento no identifica al comprador: no hay receptor electrónico al que entregarlo.",
+    "en": "The document does not identify the buyer: there is no electronic receptor to deliver it to.",
+    "pt": "O documento não identifica o comprador: não há receptor eletrônico para entregá-lo."
+  },
+  "einvoicing.delivery.no_certificate": {
+    "es": "La empresa no tiene un certificado de firma activo para entregar el documento.",
+    "en": "The company has no active signing certificate to deliver the document with.",
+    "pt": "A empresa não tem um certificado de assinatura ativo para entregar o documento."
+  },
+  "einvoicing.delivery.not_found": {
+    "es": "Este documento no tiene una entrega al receptor del comprador.",
+    "en": "This document has no delivery to the buyer's receptor.",
+    "pt": "Este documento não tem uma entrega ao receptor do comprador."
+  },
+  "einvoicing.delivery.nothing_filed": {
+    "es": "No hay un documento firmado que entregar.",
+    "en": "There is no signed document to deliver.",
+    "pt": "Não há um documento assinado para entregar."
+  },
+  "einvoicing.delivery.refused": {
+    "es": "El servicio del comprador rechazó el envío.",
+    "en": "The buyer's service refused the document.",
+    "pt": "O serviço do comprador recusou o envio."
+  },
+  "einvoicing.delivery.unreachable": {
+    "es": "El servicio de recepción del comprador no respondió; se reintentará.",
+    "en": "The buyer's reception service did not answer; it will be retried.",
+    "pt": "O serviço de recepção do comprador não respondeu; será tentado novamente."
+  },
+  "einvoicing.delivery.unreadable_answer": {
+    "es": "El servicio del comprador respondió con un acuse que no corresponde a este documento.",
+    "en": "The buyer's service answered with an acknowledgement that does not match this document.",
+    "pt": "O serviço do comprador respondeu com um aviso que não corresponde a este documento."
+  },
   "einvoicing.do.ad_valorem_excise_needs_specific": {
     "es": "Línea {{line}}: el ISC ad valorem {{code}} exige el ISC específico del mismo producto.",
     "en": "Line {{line}}: ad valorem excise {{code}} requires the specific excise of the same product.",
