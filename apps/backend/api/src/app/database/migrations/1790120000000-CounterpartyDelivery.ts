@@ -38,6 +38,7 @@ export class CounterpartyDelivery1790120000000 implements MigrationInterface {
         "messages" jsonb NOT NULL DEFAULT '[]',
         "attempts" int NOT NULL DEFAULT 0,
         "next_attempt_at" timestamptz NULL,
+        "leased_until" timestamptz NULL,
         "last_error" text NULL,
         "delivered_at" timestamptz NULL,
         "created_at" timestamptz NOT NULL DEFAULT now(),

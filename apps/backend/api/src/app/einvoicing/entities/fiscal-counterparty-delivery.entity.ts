@@ -96,6 +96,14 @@ export class FiscalCounterpartyDelivery {
   @Column({ name: 'next_attempt_at', type: 'timestamptz', nullable: true })
   nextAttemptAt: Date | null;
 
+  /**
+   * Set while an attempt is in flight, cleared when it settles. `nextAttemptAt` alone cannot say
+   * whether a future time is a lease or a backoff, and a manual retry must not cut a lease short:
+   * it would send the document a second time while the first request is still running.
+   */
+  @Column({ name: 'leased_until', type: 'timestamptz', nullable: true })
+  leasedUntil: Date | null;
+
   @Column({ name: 'last_error', type: 'text', nullable: true })
   lastError: string | null;
 

@@ -174,10 +174,21 @@ export class DgiiCounterpartyDeliveryService {
     const delivery = existing ?? (await this.repository().findOne({ where: { organizationId, submissionId } }));
     if (!delivery) throw new NotFoundError('einvoicing.delivery.not_found');
     if (delivery.status === CounterpartyDeliveryStatus.DELIVERED) throw new ConflictError('einvoicing.delivery.already_delivered');
-    await this.repository().update(
-      { id: delivery.id, organizationId },
-      { status: CounterpartyDeliveryStatus.PENDING, attempts: 0, nextAttemptAt: new Date(), lastError: null },
-    );
+    // Conditional, like the lease itself: an attempt in flight keeps its lease, and a delivery that
+    // settled as delivered in the meantime is not reopened.
+    const reopened = await this.dataSource
+      .createQueryBuilder()
+      .update(FiscalCounterpartyDelivery)
+      .set({ status: CounterpartyDeliveryStatus.PENDING, attempts: 0, nextAttemptAt: () => 'now()', lastError: null })
+      .where(`id = :id AND organization_id = :organizationId AND status <> 'DELIVERED'`, { id: delivery.id, organizationId })
+      .andWhere('(leased_until IS NULL OR leased_until <= now())')
+      .returning(['id'])
+      .execute();
+    if ((reopened.raw as unknown[]).length === 0) {
+      const now = await this.repository().findOne({ where: { id: delivery.id, organizationId }, select: ['id', 'status'] });
+      if (now?.status === CounterpartyDeliveryStatus.DELIVERED) throw new ConflictError('einvoicing.delivery.already_delivered');
+      throw new ConflictError('einvoicing.delivery.in_flight');
+    }
     const { delivery: after } = await this.deliver(delivery.id, organizationId);
     return visibleDelivery(after ?? (await this.repository().findOneOrFail({ where: { id: delivery.id, organizationId } })));
   }
@@ -203,6 +214,7 @@ export class DgiiCounterpartyDeliveryService {
       .set({
         attempts: () => 'attempts + 1',
         nextAttemptAt: () => `now() + interval '${LEASE_MINUTES} minutes'`,
+        leasedUntil: () => `now() + interval '${LEASE_MINUTES} minutes'`,
       })
       .where(`id = :id AND organization_id = :organizationId AND status = 'PENDING'`, { id, organizationId })
       .andWhere('(next_attempt_at IS NULL OR next_attempt_at <= now())')
@@ -287,6 +299,15 @@ export class DgiiCounterpartyDeliveryService {
     }
     if (answer.status >= 300 && reading.estado !== '1') {
       throw new CounterpartyServiceError('refused', `HTTP ${answer.status}`, true, answer.body);
+    }
+    // Delivered only on the buyer's word: Estado 0, or 1 for a duplicate. An answer without a readable
+    // ARECF, or with a verdict the standard does not define, proves nothing; it is tried again, and a
+    // receptor that already holds the document answers the next attempt with motive 3.
+    if (reading.estado !== '0' && reading.estado !== '1') {
+      throw Object.assign(
+        new CounterpartyServiceError('unreadable_answer', 'einvoicing.delivery.no_acknowledgement', true, answer.body),
+        { partial: base },
+      );
     }
     return this.settle(delivery, CounterpartyDeliveryStatus.DELIVERED, { ...base, deliveredAt: new Date() });
   }
@@ -374,6 +395,7 @@ export class DgiiCounterpartyDeliveryService {
     const update: Partial<FiscalCounterpartyDelivery> = {
       ...changes,
       status,
+      leasedUntil: null,
       ...(status === CounterpartyDeliveryStatus.PENDING ? {} : { nextAttemptAt: null }),
       ...(status === CounterpartyDeliveryStatus.DELIVERED ? {} : { deliveredAt: null }),
     };

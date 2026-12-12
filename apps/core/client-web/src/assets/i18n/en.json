@@ -3610,6 +3610,7 @@
   "einvoicing.delivery.certificate_expired": "The company's signing certificate has expired.",
   "einvoicing.delivery.directory_unavailable": "The authority publishes no receptor directory in this environment: no delivery is made here.",
   "einvoicing.delivery.endpoint_refused": "The address the buyer registered is not an accepted public HTTPS service.",
+  "einvoicing.delivery.in_flight": "This document is being sent to the buyer right now; wait for the result before retrying.",
   "einvoicing.delivery.no_acknowledgement": "The receptor took the document without returning a signed acknowledgement.",
   "einvoicing.delivery.no_acknowledgement_held": "No acknowledgement from the buyer is held for this document.",
   "einvoicing.delivery.no_buyer_tax_id": "The document does not identify the buyer: there is no electronic receptor to deliver it to.",

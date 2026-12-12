@@ -279,6 +279,11 @@
     "en": "The buyer has already acknowledged this document; it is not sent again.",
     "pt": "O comprador já acusou o recebimento deste documento; ele não é enviado novamente."
   },
+  "einvoicing.delivery.in_flight": {
+    "es": "Este documento se está enviando al comprador en este momento; espera el resultado antes de reintentar.",
+    "en": "This document is being sent to the buyer right now; wait for the result before retrying.",
+    "pt": "Este documento está sendo enviado ao comprador neste momento; aguarde o resultado antes de tentar novamente."
+  },
   "einvoicing.delivery.authentication_failed": {
     "es": "No se pudo autenticar ante el servicio del comprador; se reintentará.",
     "en": "Could not authenticate with the buyer's service; it will be retried.",

@@ -239,4 +239,37 @@ describeWithDb('delivery of an accepted e-CF to the buyer, against the real sche
     await expect(service.retryNow(organizationId, failed.submissionId)).rejects.toMatchObject({ messageKey: 'einvoicing.delivery.already_delivered' });
     await expect(service.acknowledgementOf(organizationId, failed.submissionId)).resolves.toContain('<ARECF>');
   });
+
+  it('does not take an answer without an acknowledgement for a delivery', async () => {
+    const silent = await filed();
+    deliver.mockResolvedValueOnce({ status: 200, body: '', endpoint: 'https://x' });
+    await service.deliver(await due(silent.submissionId), organizationId);
+    const silentRow = await deliveryOf(silent.submissionId);
+    expect(silentRow).toMatchObject({ status: 'PENDING', delivered_at: null });
+    expect(silentRow.last_error).toContain('einvoicing.delivery.no_acknowledgement');
+
+    const unknown = await filed();
+    deliver.mockResolvedValueOnce({ status: 200, body: arecf(unknown.eNcf, 0).replace('<Estado>0</Estado>', '<Estado>7</Estado>'), endpoint: 'https://x' });
+    await service.deliver(await due(unknown.submissionId), organizationId);
+    const unknownRow = await deliveryOf(unknown.submissionId);
+    expect(unknownRow).toMatchObject({ status: 'PENDING', delivered_at: null });
+    expect(unknownRow.last_error).toContain('einvoicing.delivery.no_acknowledgement');
+  });
+
+  it('never cuts short an attempt in flight with a manual retry', async () => {
+    const { submissionId, eNcf } = await filed();
+    const id = await due(submissionId);
+    let release: (value: unknown) => void = () => undefined;
+    deliver.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    const first = service.deliver(id, organizationId);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect((await deliveryOf(submissionId)).leased_until).toBeInstanceOf(Date);
+
+    await expect(service.retryNow(organizationId, submissionId)).rejects.toMatchObject({ messageKey: 'einvoicing.delivery.in_flight' });
+    expect(deliver).toHaveBeenCalledTimes(1);
+
+    release({ status: 200, body: arecf(eNcf, 0), endpoint: 'https://x' });
+    await first;
+    expect(await deliveryOf(submissionId)).toMatchObject({ status: 'DELIVERED', leased_until: null });
+  });
 });

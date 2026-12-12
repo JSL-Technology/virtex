@@ -3610,6 +3610,7 @@
   "einvoicing.delivery.certificate_expired": "El certificado de firma de la empresa venció.",
   "einvoicing.delivery.directory_unavailable": "La autoridad no publica el directorio de receptores en este ambiente: la entrega no se hace aquí.",
   "einvoicing.delivery.endpoint_refused": "La dirección registrada por el comprador no es un servicio HTTPS público admitido.",
+  "einvoicing.delivery.in_flight": "Este documento se está enviando al comprador en este momento; espera el resultado antes de reintentar.",
   "einvoicing.delivery.no_acknowledgement": "El receptor aceptó el envío sin devolver un acuse de recibo firmado.",
   "einvoicing.delivery.no_acknowledgement_held": "No se tiene un acuse de recibo del comprador para este documento.",
   "einvoicing.delivery.no_buyer_tax_id": "El documento no identifica al comprador: no hay receptor electrónico al que entregarlo.",

@@ -123,6 +123,8 @@ describe('receptor helpers', () => {
     expect(rootElementOf('\uFEFF<?xml version="1.0"?><!-- x --><SemillaModel xmlns:xsi="i"><valor/></SemillaModel>')).toBe('SemillaModel');
     expect(rootElementOf('<ns:semillamodel/>')).toBe('semillamodel');
     expect(rootElementOf('{"seed":1}')).toBeNull();
+    // A root behind a comment that holds markup is read as the document's own.
+    expect(rootElementOf('<!-- <Otro/> --><SemillaModel><valor/></SemillaModel>')).toBe('SemillaModel');
   });
 });
 

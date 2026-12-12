@@ -6,6 +6,7 @@ import { assertExternalEffectAllowed, ExternalEffect } from '../../../config/ext
 import { DgiiConfigService } from './dgii-config.service';
 import { EcfSignerService } from './ecf-signer.service';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
+import { DOMParser } from '@xmldom/xmldom';
 
 /** The standard resources every electronic receptor exposes under its host (*Descripción Técnica Emisores Electrónicos*). */
 export const RECEPTOR_PATHS = {
@@ -229,9 +230,16 @@ export function tokenOf(body: string): ReceptorToken | null {
 
 /** The local name of the document's root element, as the seed's service wrote it. */
 export function rootElementOf(xml: string): string | null {
-  const body = (xml ?? '').replace(/^\uFEFF/, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!--[\s\S]*?-->/g, '');
-  const name = /<([A-Za-z_][\w.-]*:)?([A-Za-z_][\w.-]*)[\s/>]/.exec(body)?.[2];
-  return name ?? null;
+  // Read by a parser, not by stripping markup with patterns: a pattern can be fooled by nested or
+  // unterminated comments, a parser cannot.
+  let failed = false;
+  const doc = new DOMParser({ errorHandler: { warning: () => undefined, error: () => (failed = true), fatalError: () => (failed = true) } }).parseFromString(
+    (xml ?? '').replace(/^\uFEFF/, ''),
+    'text/xml',
+  );
+  const root = doc?.documentElement;
+  if (failed || !root || root.nodeName === 'parsererror') return null;
+  return root.localName ?? root.nodeName.replace(/^.*:/, '');
 }
 
 function asAuthenticationFailure(error: unknown): CounterpartyServiceError {
