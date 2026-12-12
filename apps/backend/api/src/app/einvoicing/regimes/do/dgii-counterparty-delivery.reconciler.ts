@@ -6,6 +6,7 @@ import { forEachTenant } from '../../../shared/tenancy/tenant-job';
 import { SchedulerLockService } from '../../../shared/scheduler/scheduler-lock.service';
 import { externalEffectAllowed, ExternalEffect } from '../../../config/external-effects';
 import { DgiiCounterpartyDeliveryService } from './dgii-counterparty-delivery.service';
+import { counterpartyDeliveryBacklog } from '../../services/fiscal-metrics';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const EVERY_MINUTES = 2;
@@ -35,10 +36,12 @@ export class DgiiCounterpartyDeliveryReconciler {
     if (!externalEffectAllowed(ExternalEffect.FiscalAuthority)) return;
     await this.schedulerLock.pruneFinished('fiscal-counterparty-deliveries', ONE_DAY_MS);
     let authorityUnreachable = false;
+    const open = new Map<string, number>();
     await this.schedulerLock.runOnce('fiscal-counterparty-deliveries', slot(EVERY_MINUTES), () =>
       forEachTenant(
         this.dataSource,
         async (organizationId) => {
+          await this.tally(organizationId, open);
           if (authorityUnreachable) return;
           const added = await this.deliveries.enqueue(organizationId);
           if (added) this.logger.log(`${added} e-CF aceptado(s) en cola de entrega al receptor (${organizationId}).`);
@@ -56,8 +59,30 @@ export class DgiiCounterpartyDeliveryReconciler {
         },
         undefined,
         (id, error) => this.logger.error(`Entrega al receptor falló para la empresa ${id}: ${(error as Error).message}`),
-      ),
+      ).then(() => this.publish(open)),
     );
+  }
+
+  /** This tenant's open deliveries, counted before the pass works on them. */
+  private async tally(organizationId: string, open: Map<string, number>): Promise<void> {
+    const rows: Array<{ country_code: string; status: string; n: number }> = await this.dataSource.query(
+      `SELECT country_code, status, count(*)::int AS n FROM fiscal_counterparty_deliveries
+        WHERE organization_id = $1 AND status IN ('PENDING', 'NOT_RECEIVED', 'FAILED')
+        GROUP BY country_code, status`,
+      [organizationId],
+    );
+    for (const row of rows) {
+      const key = `${row.country_code}|${row.status}`;
+      open.set(key, (open.get(key) ?? 0) + row.n);
+    }
+  }
+
+  private publish(open: Map<string, number>): void {
+    counterpartyDeliveryBacklog.reset();
+    for (const [key, n] of open) {
+      const [country, status] = key.split('|');
+      counterpartyDeliveryBacklog.set({ country, status }, n);
+    }
   }
 }
 

@@ -56,6 +56,7 @@ import { DgiiDirectoryService } from './regimes/do/dgii-directory.service';
 import { DgiiCounterpartyClient } from './regimes/do/dgii-counterparty-client';
 import { DgiiCounterpartyDeliveryService } from './regimes/do/dgii-counterparty-delivery.service';
 import { DgiiCounterpartyDeliveryReconciler } from './regimes/do/dgii-counterparty-delivery.reconciler';
+import { SigningTrustStoreCheck } from './services/signing-trust-store.check';
 import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterparty-delivery.controller';
 
 /**
@@ -148,6 +149,8 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     DgiiCounterpartyClient,
     DgiiCounterpartyDeliveryService,
     DgiiCounterpartyDeliveryReconciler,
+    // A production process does not start without the trust stores it signs against (N-05).
+    SigningTrustStoreCheck,
   ],
   exports: [
     SigningReadinessService,

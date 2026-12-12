@@ -33,3 +33,16 @@ groups:
         labels: { severity: warn }
         annotations:
           summary: "Comprobantes emitidos por un inquilino sin certificado o credenciales fiscales"
+      - alert: CounterpartyDeliveryFailed
+        # The e-CF was filed but the buyer's receptor never acknowledged it (N-01): someone has to look.
+        expr: sum by (country) (fiscal_counterparty_deliveries_open{status=~"FAILED|NOT_RECEIVED"}) > 0
+        for: 30m
+        labels: { severity: warn }
+        annotations:
+          summary: "e-CF aceptados sin acuse de recibo del comprador ({{ $labels.country }})"
+      - alert: SigningTrustStoreExpiring
+        # Regenerate the store from the authority's Trusted List (tools/trust/build-ca-bundle.mjs).
+        expr: min by (country) (signing_trust_store_nearest_expiry_seconds) < 60 * 86400
+        labels: { severity: warn }
+        annotations:
+          summary: "Una CA del almacén de firma vence en menos de 60 días ({{ $labels.country }})"
