@@ -5,8 +5,10 @@ import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { purchaseCaptureProfile, readReceivedDocument } from '../markets';
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import { withTenant } from '../shared/tenancy/tenant-job';
-import { ReceivedAuthorityStatus } from '../einvoicing/entities/received-fiscal-document.entity';
-import { ReceivedDocumentVerificationService } from '../einvoicing/services/received-document-verification.service';
+import {
+  ReceivedAuthorityStatus,
+  ReceivedDocumentVerifierRegistry,
+} from '../contracts/fiscal-records/received-document-verification.contract';
 import {
   BillCaptureService,
   type BillCaptureSuggestion,
@@ -48,7 +50,7 @@ export class ReceivedBillsService {
     private readonly dataSource: DataSource,
     private readonly capture: BillCaptureService,
     private readonly inspector: UploadInspector,
-    private readonly verification: ReceivedDocumentVerificationService,
+    private readonly verification: ReceivedDocumentVerifierRegistry,
   ) {}
 
   /** The suppliers' documents the receptor acknowledged as received, newest first, with their bill. */

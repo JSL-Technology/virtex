@@ -152,6 +152,10 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
   { table: 'fiscal_reason_codes', why: 'Catálogos de motivos de las autoridades fiscales (anulación), con vigencia y base legal.' },
   { table: 'fiscal_region_tax_templates', why: 'Plantillas de impuesto por región fiscal.' },
   { table: 'fiscal_regions', why: 'Regiones fiscales soportadas.' },
+  {
+    table: 'fiscal_retention_policies',
+    why: 'Años de conservación obligatoria de los registros fiscales por país (DO: 10 años, Ley 11-92 y Norma 01-2020); los lee el guard de borrado.',
+  },
   { table: 'identity_document_types', why: 'Catálogo de tipos de documento de identidad.' },
   { table: 'localization_templates', why: 'Plantillas de localización por país.' },
   { table: 'payroll_income_tax_brackets', why: 'Escalas de retención publicadas por la autoridad.' },

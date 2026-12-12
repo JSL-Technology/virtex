@@ -1967,14 +1967,14 @@
     "pt": "O documento eletrônico recebido não foi encontrado."
   },
   "accounts_payable.received_document_not_found_at_authority": {
-    "es": "La DGII aún no registra este comprobante. Puede que el proveedor no lo haya transmitido; vuelva a intentarlo más tarde o pídale que lo envíe.",
-    "en": "The DGII does not yet hold this document. The supplier may not have transmitted it; try again later or ask them to send it.",
-    "pt": "A DGII ainda não registra este comprovante. O fornecedor pode não tê-lo transmitido; tente mais tarde ou peça que o envie."
+    "es": "La autoridad tributaria aún no registra este comprobante. Puede que el proveedor no lo haya transmitido; vuelva a intentarlo más tarde o pídale que lo envíe.",
+    "en": "The tax authority does not yet hold this document. The supplier may not have transmitted it; try again later or ask them to send it.",
+    "pt": "A autoridade tributária ainda não registra este comprovante. O fornecedor pode não tê-lo transmitido; tente mais tarde ou peça que o envie."
   },
   "accounts_payable.received_document_rejected_by_authority": {
-    "es": "La DGII no reconoce este comprobante como válido (rechazado, anulado o con otro monto). No puede registrarse como compra ni dar crédito de ITBIS.",
-    "en": "The DGII does not recognise this document as valid (rejected, annulled or with another total). It cannot be entered as a purchase nor credit ITBIS.",
-    "pt": "A DGII não reconhece este comprovante como válido (rejeitado, anulado ou com outro valor). Não pode ser registrado como compra nem gerar crédito de ITBIS."
+    "es": "La autoridad tributaria no reconoce este comprobante como válido (rechazado, anulado o con otro monto). No puede registrarse como compra ni dar crédito fiscal.",
+    "en": "The tax authority does not recognise this document as valid (rejected, annulled or with another total). It cannot be entered as a purchase nor give tax credit.",
+    "pt": "A autoridade tributária não reconhece este comprovante como válido (rejeitado, anulado ou com outro valor). Não pode ser registrado como compra nem gerar crédito fiscal."
   },
   "accounts_payable.received_document_unreadable": {
     "es": "El comprobante {{document}} no es de los que se anotan como compra, o no se pudo leer: regístralo a mano.",

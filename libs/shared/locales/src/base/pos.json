@@ -345,9 +345,9 @@
     "pt": "Contingência não declarada"
   },
   "pos.offline_sale.contingency_not_declared": {
-    "es": "Sin conexión y sin contingencia declarada: no se puede imprimir un comprobante de la serie B. Declare la contingencia en la Oficina Virtual de la DGII y registre su referencia.",
-    "en": "Offline with no declared contingency: a B-series receipt cannot be printed. Declare the contingency in the DGII Oficina Virtual and record its reference.",
-    "pt": "Sem conexão e sem contingência declarada: não é possível imprimir um comprovante da série B. Declare a contingência na Oficina Virtual da DGII e registre sua referência."
+    "es": "Sin conexión y sin contingencia declarada: no se puede imprimir un comprobante de contingencia. Declare la contingencia ante la autoridad tributaria y registre su referencia.",
+    "en": "Offline with no declared contingency: a contingency receipt cannot be printed. Declare the contingency with the tax authority and record its reference.",
+    "pt": "Sem conexão e sem contingência declarada: não é possível imprimir um comprovante de contingência. Declare a contingência junto à autoridade tributária e registre sua referência."
   },
   "pos.offline_sale.contingency_reference": {
     "es": "Referencia de la declaración",

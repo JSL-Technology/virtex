@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ExternalEffectDisabledError } from '../../config/external-effects';
@@ -6,16 +6,18 @@ import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 import { withTenant } from '../../shared/tenancy/tenant-job';
 import {
   ReceivedAuthorityStatus,
+  type ReceivedDocumentVerifier,
+  ReceivedDocumentVerifierRegistry,
+  type ReceivedVerification,
+} from '../../contracts/fiscal-records/received-document-verification.contract';
+import {
   ReceivedFiscalDocument,
   ReceivedFiscalDocumentKind,
   ReceivedFiscalDocumentStatus,
 } from '../entities/received-fiscal-document.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 
-/** The outcome of asking; `checked: false` when no question could be asked, and why. */
-export type ReceivedVerification =
-  | { checked: true; status: ReceivedAuthorityStatus; checkedAt: Date }
-  | { checked: false; reason: 'no_authority_query' | 'external_effects_disabled' };
+export type { ReceivedVerification };
 
 /**
  * Asks the tax authority whether a document a supplier issued to the company is valid, and keeps
@@ -28,14 +30,20 @@ export type ReceivedVerification =
  * supplier's transmission is in progress.
  */
 @Injectable()
-export class ReceivedDocumentVerificationService {
+export class ReceivedDocumentVerificationService implements ReceivedDocumentVerifier, OnModuleInit {
   private readonly logger = new Logger(ReceivedDocumentVerificationService.name);
 
   constructor(
     @InjectRepository(ReceivedFiscalDocument)
     private readonly received: Repository<ReceivedFiscalDocument>,
     private readonly regimes: FiscalRegimeRegistry,
+    private readonly registry: ReceivedDocumentVerifierRegistry,
   ) {}
+
+  /** Purchasing asks through the registry (ContractsModule), never by importing this module. */
+  onModuleInit(): void {
+    this.registry.register(this);
+  }
 
   async verify(organizationId: string, receivedId: string): Promise<ReceivedVerification> {
     return withTenant(this.received.manager.connection, organizationId, async () => {
@@ -77,7 +85,7 @@ export class ReceivedDocumentVerificationService {
         Math.abs(verdict.total - stated) > 0.01
       ) {
         this.logger.warn(
-          `e-CF ${row.documentNumber} de ${row.issuerTaxId}: la DGII registra ${verdict.total} y el documento recibido dice ${stated}.`,
+          `Received document ${row.documentNumber} from ${row.issuerTaxId}: the authority records ${verdict.total}, the document says ${stated}.`,
         );
         status = ReceivedAuthorityStatus.REJECTED;
       }

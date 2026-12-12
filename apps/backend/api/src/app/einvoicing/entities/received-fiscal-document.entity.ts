@@ -1,5 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
+import { ReceivedAuthorityStatus } from '../../contracts/fiscal-records/received-document-verification.contract';
 
 /**
  * What reached the company as an electronic receptor: a supplier's fiscal document, or a
@@ -28,12 +29,7 @@ export enum ReceivedFiscalDocumentStatus {
  * still not be a comprobante: never reported, or annulled. Only `ACCEPTED` (and, for an E32 below
  * RD$250,000, `CONDITIONAL`) credits the company the ITBIS it states.
  */
-export enum ReceivedAuthorityStatus {
-  ACCEPTED = 'ACCEPTED',
-  CONDITIONAL = 'CONDITIONAL',
-  REJECTED = 'REJECTED',
-  NOT_FOUND = 'NOT_FOUND',
-}
+export { ReceivedAuthorityStatus };
 
 /** Migration `ReceivedFiscalDocuments1789940000000` explains the table. */
 @Entity({ name: 'received_fiscal_documents' })

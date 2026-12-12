@@ -1,7 +1,7 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformer } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-import { Branch } from '../../organizations/entities/branch.entity';
+import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 import { PosSale } from './pos-sale.entity';
 
 /**
@@ -32,9 +32,8 @@ export class PosOfflineNumber {
   @Column({ name: 'branch_id', type: 'uuid', nullable: true })
   branchId?: string | null;
 
-  @ManyToOne(() => Branch, { nullable: true, onDelete: 'NO ACTION' })
-  @JoinColumn({ name: 'branch_id', foreignKeyConstraintName: 'FK_pos_offline_numbers_branch' })
-  branch?: Branch | null;
+  @IssuedAtBranch('FK_pos_offline_numbers_branch')
+  branch?: BranchRef | null;
 
   @Column({ name: 'fiscal_number', type: 'varchar', length: 19 })
   fiscalNumber: string;
