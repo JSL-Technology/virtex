@@ -57,6 +57,18 @@ describe('EcfSignerService', () => {
     expect(signed).toContain('<Nota>   </Nota>');
   });
 
+  it('writes the characters the DGII table restricts as references, and the signature still holds', () => {
+    const body = `<Item><NombreItem>Caf\u00E9 "Don Pepe" \u2014 L'Or\u00E9al\u00AE \u00A9 5\u20AC &amp; <b/></NombreItem></Item>`.replace('<b/>', '&lt;1&gt;');
+    const signed = signer.sign(ecf(body), certificate, 'ECF');
+    expect(signed).toContain(
+      '<NombreItem>Caf\u00E9 &quot;Don Pepe&quot; \u2014 L&apos;Or\u00E9al&#174; &#169; 5&#8364; &amp; &lt;1&gt;</NombreItem>',
+    );
+    // The declaration and every attribute keep their own quotes.
+    expect(signed.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(signed).toContain('<Reference URI="">');
+    expect(signer.verify(signed)).toBe(true);
+  });
+
   it('drops comments before signing', () => {
     const signed = signer.sign(ecf().replace('<DetallesItems>', '<!-- borrador --><DetallesItems>'), certificate, 'ECF');
     expect(signed).not.toContain('borrador');

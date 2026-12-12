@@ -630,3 +630,71 @@ IaC y CD a un entorno real con PITR y WORM; monitoreo conectado a las alertas ex
 
 - Ejecutar `bash docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/reproducir.sh` para la validación XSD.
 - Ejecutar los `npm run verify:*` listados en `evidencias/verificaciones-base-real.txt`, con el entorno de `ci.yml`.
+
+---
+
+## 23. Remediación de los hallazgos (12-dic-2026)
+
+Rama `claude/modest-archimedes-bip8x1`, sobre `0d60aa59`. Las §1–§22 se conservan tal como se escribieron: describen el estado auditado. Esta sección dice qué cambió, con qué prueba y qué queda.
+
+### 23.1 Hallazgos
+
+| ID | Estado | Commit | Qué se hizo | Prueba |
+|---|---|---|---|---|
+| **N-01** | **Cerrado en código** | `b4224ad1`, `357b3fb2` | Directorio de la DGII por RNC (`obtenerdirectorioporrnc`) con caché y token; envío del e-CF aceptado (E31, E33, E34, E44, E45) al `urlRecepcion` del comprador, con semilla y `validacioncertificado` cuando el receptor los exige; lectura del ARECF: XSD, firma, firmante igual al comprador, e-NCF y RNC iguales. Estados `DELIVERED`, `NOT_RECEIVED` (motivos 1–4; el 3, duplicado, cuenta como entregado), `NOT_ELECTRONIC`, `SKIPPED` y `FAILED`. Reintento con espera exponencial (5 min a 6 h, 10 intentos) desde un reconciliador exclusivo por réplica. El envío solo va a direcciones públicas HTTPS, sin redirecciones ni proxy, y la respuesta tiene tope de tamaño. Hay un panel en el detalle de la factura con estado, reintento manual y descarga del ARECF, y una alerta `CounterpartyDeliveryFailed`. Un e-CF que sustituye un NCF de contingencia no se entrega: va solo a la DGII (Estándares §6.2) | `dgii-counterparty-delivery.integration.spec.ts` (10, base real con RLS), `dgii-counterparty-client.spec.ts` (18), `detail.spec.ts` |
+| **N-02** | **Cerrado** | `4e73d549` | Un e-CF rechazado deja de ser un callejón sin salida: se corrige y se reemite con un e-NCF nuevo, y el rechazado queda como secuencia utilizada. Se puede anular la factura y revertir su asiento. No entra en el 607 ni en el IT-1 | Suite del backend; `return-dataset` y facturas |
+| **N-03** | **Cerrado** | `53e5a1b9`, `96cf8a6e` | Contrato `MarketExcise`: el producto lleva su código de la Tabla I; el ISC específico y el ad valorem se calculan y llegan al e-CF con su código y la línea | `excise.spec.ts`, `ecf-excise-flow.spec.ts` |
+| **N-04** | **Cerrado en el repositorio; falta aplicarlo en GitHub** | `ea8ddaa4` | Un único check obligatorio, «CI required», que falla si falla cualquier trabajo. El ruleset de `main` (`.github/rulesets/main.json`: sin borrado, sin *force-push*, PR obligatorio, check estricto) y `tools/ci/apply-branch-ruleset.sh` para aplicarlo o comprobarlo. Un testigo (`merge-discipline.yml`) abre una incidencia por cada fusión sin CI verde | Ver §23.3 |
+| **N-05** | **Cerrado** | `e7cf89c9`, este commit | El almacén de CA se construye desde la TSL de INDOTEL y se verifica su firma XMLDSig y la huella fijada del firmante: 12 CA vigentes. `verify:trust-store` corre en CI. Un despliegue real (`isDevLikeEnvironment()` falso: producción, *staging* o NODE_ENV sin fijar) no arranca sin almacén legible y vigente. El vencimiento más próximo se publica como métrica, con la alerta `SigningTrustStoreExpiring`. Procedimiento en `docs/operacion/almacen-ca-firma-RD.md` | `signing-trust-store.check.spec.ts` (7), `build-ca-bundle.test.mjs` (5) |
+| **N-06** | **Cerrado** | `f9054309` | Los *fixtures* de conformidad pasan también por el validador de negocio; el incoherente se corrigió | `ecf-xsd-conformance.spec.ts` |
+| **N-07** | **Cerrado** | `f9054309` | El validador del e-CF exige el dígito verificador del RNC y de la cédula | `ecf-validator` |
+
+Además, a partir de la comparativa con la referencia (`../2026-12-12-comparativa-dgii-ecf-referencia/INFORME.md`, §7–§8), se corrigieron la firma sin espacios preservados, las peticiones a la DGII según su estándar (`625353da`), L-01…L-12 salvo L-10, y los caracteres restringidos de la *Descripción Técnica Emisores Electrónicos* (`xml-dgii-references.ts`).
+
+### 23.2 Verificación al cierre
+
+Todo se ejecutó en este contenedor, con PostgreSQL 16 y Redis reales y el entorno de `ci.yml`:
+
+| Comprobación | Resultado |
+|---|---|
+| Jest del backend, completo | 446 suites, **5.725 pruebas**, 0 fallos |
+| Jest de `client-web` | 273 suites, **1.713 pruebas**, 0 fallos |
+| Jest del POS | 9 suites, 66 pruebas, 0 fallos |
+| `tsc --noEmit` (API app/spec, client-web app/spec) | Sin errores |
+| ESLint sobre lo cambiado | 0 errores |
+| `check:schema-drift`, `i18n:verify`, `verify:boot` | OK |
+| 59 `verify:*` con base real | OK, salvo `verify:desktop-policy` (y `verify:security`, que lo incluye). Falla porque falta `apps/desktop/node_modules` (`js-yaml`) en este contenedor; esta rama no toca `apps/desktop`, y en CI se instala |
+| `verify:rls-runtime` | No ejecutado: necesita la conexión `virtex_app` de CI |
+
+### 23.3 Lo que este repositorio no puede hacer por sí mismo
+
+1. **Aplicar el ruleset de `main` (N-04).** El token de esta sesión no tiene permiso de administración (403). Un propietario del repositorio ejecuta `tools/ci/apply-branch-ruleset.sh`, o importa `.github/rulesets/main.json` en *Settings → Rules → Rulesets*. Hasta entonces, el testigo detecta las fusiones indebidas pero no las impide.
+2. **Confirmar la huella del firmante de la TSL** (`2424b712…567d88`) por un canal de INDOTEL independiente de la propia lista.
+
+### 23.4 Lo que sigue siendo «NV» (trámite o entorno real)
+
+- **Transmisión real a TesteCF** (L-10): semilla, E31, E32 y consulta, con el certificado de un contribuyente. Es lo que convierte «Sí en código (NV)» en «Sí». Hace falta una corrida manual con un certificado de prueba de la DGII: semilla → token → `recepcion` → `consultaresultado`.
+- **Entrega a receptores reales**: el directorio solo existe en TesteCF y producción, y cada receptor implementa el estándar a su manera. El primer piloto debe vigilar la alerta `CounterpartyDeliveryFailed`.
+- Certificación como emisor y, si aplica, como PSFE (fuera de alcance, §2).
+
+### 23.5 Puntuación recalculada
+
+Solo cambian las áreas que tienen nueva evidencia en código y pruebas. Las que dependen de operación real (3, 7, 8, 18, 20) no se mueven.
+
+| # | Área | Antes | **Ahora** | Motivo |
+|---|---|---|---|---|
+| 1 | Completitud funcional | 7 | **8** | N-01, N-02 y N-03 |
+| 2 | Robustez | 6 | **7** | Rechazos con salida; reintentos acotados; consulta al portal de estatus |
+| 11 | APIs e integraciones | 5 | **6** | Canal emisor→receptor completo; sin transmisión real (NV) |
+| 12 | DevOps | 4 | **5** | Check único, ruleset y testigo; el ruleset aún no está aplicado |
+| 13 | Calidad contable | 7 | **8** | Un rechazado ya no contamina los libros |
+| 15 | Formularios fiscales | 6 | **7** | Un rechazado ya no entra en el 607 ni en el IT-1; quedan IR-1 e IR-18 |
+| 16 | Facturación electrónica | 6 | **8** | N-01, N-03, N-06 y N-07; caracteres de la DGII |
+| 17 | Preparación como emisor | 5 | **7** | N-01, N-02 y N-05; falta TesteCF |
+| — | Resto | = | = | Sin cambio |
+
+**Media simple:** 119 / 19 = **6,3**. **Ponderada** (mismo criterio que §17): 162 / 26 = **6,2 / 10**, antes 5,6.
+
+Índice de §17.1: de los 9 bloques, **8 están listos en código**; solo el veredicto real de la DGII sigue sin verificar. La entrega al comprador electrónico, la resolución de rechazos y el ISC pasan de «No» a «Sí».
+
+**Clasificación:** el software queda **técnicamente listo para entrar a certificación como emisor electrónico**. Sigue en *MVP avanzado* hasta que un piloto supere TesteCF y CerteCF. Ese es el paso a *COMERCIALIZABLE CON LIMITACIONES* que anticipaba la §20.

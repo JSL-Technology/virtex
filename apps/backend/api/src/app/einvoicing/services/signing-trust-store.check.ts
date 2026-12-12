@@ -4,6 +4,7 @@ import { readFileSync } from 'fs';
 import { Gauge, register } from 'prom-client';
 import { allMarkets } from '../../markets';
 import { parsePemBundle } from './certificate-trust';
+import { isDevLikeEnvironment } from '../../config/environment';
 
 /** What a market's trust store holds, as the process found it at boot. */
 export interface TrustStoreReport {
@@ -105,7 +106,9 @@ export class SigningTrustStoreCheck implements OnApplicationBootstrap {
   constructor(private readonly config: ConfigService) {}
 
   onApplicationBootstrap(): void {
-    const production = this.config.get<string>('NODE_ENV') === 'production';
+    // A real deployment by the project's allow-list: staging signs too, and an unset NODE_ENV is not
+    // development.
+    const production = !isDevLikeEnvironment();
     const required = requiredStores(this.config.get<string>('SIGNING_TRUST_STORES_REQUIRED'), production);
     const reports = inspectTrustStores((key) => this.config.get<string>(key), { required });
     const now = Date.now();

@@ -3,6 +3,7 @@ import { SignedXml } from 'xml-crypto';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { InternalServerError } from '../../../i18n/localized.exception';
 import { elementTexts } from './xml-scan';
+import { withDgiiCharacterReferences } from './xml-dgii-references';
 import { compactXml } from './xml-whitespace';
 
 /**
@@ -62,7 +63,9 @@ export class EcfSignerService {
       throw new InternalServerError('einvoicing.do.cf_document_could_not_signed_p1', { p1: (err as Error).message });
     }
 
-    return sig.getSignedXml();
+    // The DGII's character table («Restricciones de Contenido»): `"`, `'`, ©, € and ® are written
+    // as references in the text. The signature is over the canonical form, which reads them back.
+    return withDgiiCharacterReferences(sig.getSignedXml());
   }
 
   /**

@@ -58,10 +58,22 @@ describe('signing trust store check', () => {
     expect(optional.length).toBe(problem === 'not_configured' ? 0 : 1);
   });
 
-  it('refuses to start a production process without the store, and only logs elsewhere', () => {
-    const check = (env: Record<string, string>) => new SigningTrustStoreCheck({ get: (key: string) => env[key] } as never);
-    expect(() => check({ NODE_ENV: 'production' }).onApplicationBootstrap()).toThrow(/Signing trust store missing or unusable for DO \(not_configured\)/);
-    expect(() => check({ NODE_ENV: 'production', SIGNING_TRUST_STORES_REQUIRED: 'none' }).onApplicationBootstrap()).not.toThrow();
-    expect(() => check({ NODE_ENV: 'development' }).onApplicationBootstrap()).not.toThrow();
+  it('refuses to start a real deployment without the store, and only logs in development', () => {
+    const original = process.env['NODE_ENV'];
+    const check = (nodeEnv: string | undefined, env: Record<string, string> = {}) => {
+      if (nodeEnv === undefined) delete process.env['NODE_ENV'];
+      else process.env['NODE_ENV'] = nodeEnv;
+      return () => new SigningTrustStoreCheck({ get: (key: string) => env[key] } as never).onApplicationBootstrap();
+    };
+    try {
+      expect(check('production')).toThrow(/Signing trust store missing or unusable for DO \(not_configured\)/);
+      // Staging, or a NODE_ENV nobody set, is a real deployment: it signs too.
+      expect(check('staging')).toThrow(/not_configured/);
+      expect(check(undefined)).toThrow(/not_configured/);
+      expect(check('production', { SIGNING_TRUST_STORES_REQUIRED: 'none' })).not.toThrow();
+      expect(check('development')).not.toThrow();
+    } finally {
+      process.env['NODE_ENV'] = original;
+    }
   });
 });

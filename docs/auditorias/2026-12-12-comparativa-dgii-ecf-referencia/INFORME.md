@@ -190,8 +190,8 @@ Al cerrar cada lección, anotar aquí la fecha, el commit y la prueba que la cub
 | ID | Estado | Prueba que lo cubre |
 |---|---|---|
 | L-01 | **Cerrado** (12-dic-2026) | `ecf-signer.service.spec.ts`: «accepts an authentic document its issuer indented after signing it (CRLF included)» y «still refuses a reindented document whose values were changed» |
-| L-02 | Pendiente: se implementa con N-01 | — |
-| L-03 | Pendiente: se implementa con N-01 | — |
+| L-02 | **Cerrado** con N-01 (`b4224ad1`) | `dgii-directory.service.ts` (consulta por RNC, arreglo u objeto, claves sin distinguir mayúsculas, caché 6 h / 1 h); `dgii-counterparty-delivery.integration.spec.ts` |
+| L-03 | **Cerrado** con N-01 (`b4224ad1`) | `dgii-counterparty-client.spec.ts` (18 pruebas: semilla, `validacioncertificado`, `fe/recepcion/api/ecf` multiparte, ARECF firmado por el comprador, SSRF) |
 | L-04 | **Cerrado** | `dgii-transport.service.spec.ts` (`decisiveTrackId`), `dgii.adapter.spec.ts`: «adopts the accepted submission of an e-NCF sent twice…» |
 | L-05 | **Cerrado** | `dgii-transport.service.spec.ts`: «reads «TrackId no encontrado.» (HTTP 400) as nothing received» |
 | L-06 | Ya existía | `dgii.adapter.spec.ts`, bloque «factura de consumo (E32)» |
@@ -199,8 +199,11 @@ Al cerrar cada lección, anotar aquí la fecha, el commit y la prueba que la cub
 | L-08 | **Cerrado** | `dgii-error-message.spec.ts` (11 formas de cuerpo) |
 | L-09 | **Cerrado** | `dgii-auth.service.spec.ts`: «reports a certificate the DGII says is not delegated as a configuration to fix»; `dgii.adapter.spec.ts`: «reports credentials the DGII refused as configuration» → `NOT_CONFIGURED` |
 | L-10 | **Parcial**: se compacta antes de firmar y hay prueba con la semilla en el formato que sirve la DGII. Falta la prueba contra TesteCF real, que requiere certificado | `ecf-signer.service.spec.ts`: «signs the seed compacted…» |
-| L-11 | Pendiente (opcional; requiere API key de la DGII) | — |
+| L-11 | **Cerrado** (`357b3fb2`), activo cuando se configura `EINVOICE_DO_STATUS_API_KEY` | `dgii-service-status.service.spec.ts`: el reconciliador no gasta reintentos mientras el portal anuncia «No Disponible»; ante cualquier error del portal se intenta como siempre |
 | L-12 | **Cerrado** | `dgii-http.ts` (`keepAlive`, `minVersion: 'TLSv1.2'`, `maxSockets`); `dgii-transport.service.spec.ts` comprueba que toda petición use ese agente |
+| Caracteres (§8) | **Cerrado** | `xml-dgii-references.ts`: `"` `'` © € ® en el texto se escriben como `&quot;` `&apos;` `&#169;` `&#8364;` `&#174;` (tabla «Restricciones de Contenido», 03-04-2025). Se usan las referencias decimales y no `&copy;`/`&euro;`/`&reg;`, que XML no declara. `ecf-signer.service.spec.ts`: la firma sigue verificando |
+
+L-10 es lo único que queda abierto, y no se cierra en código: necesita un certificado real y una corrida en TesteCF (trámite del contribuyente). El procedimiento está en el INFORME de la auditoría, §23.4.
 
 Commits: los que siguen a `53e5a1b9` en `claude/modest-archimedes-bip8x1`.
 
