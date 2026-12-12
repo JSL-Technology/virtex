@@ -1,3 +1,4 @@
+import { assertNotSimulating } from '../shared/transactions/simulation';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
@@ -71,6 +72,8 @@ export class MailService {
    * longer reaches them is an SMTP failure, which is the queue's business.
    */
   private async enqueue(job: MailJob, options: { jobId?: string } = {}): Promise<void> {
+    // A queued e-mail cannot be rolled back with the simulation that reached it (AUDIT-001).
+    assertNotSimulating(`mail:${job.template}`);
     // A caller that must not send the same e-mail twice names the job: BullMQ adds nothing for an
     // id it already holds, so a retried hand-off does not become a second e-mail.
     await this.mailQueue.add(job.template, job, options.jobId ? { ...MAIL_JOB_OPTIONS, jobId: options.jobId } : MAIL_JOB_OPTIONS);

@@ -1,3 +1,5 @@
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
+import { isSimulating } from '../shared/transactions/simulation';
 import { LIFETIME_USAGE_SOURCES, PERIOD_USAGE_SOURCES } from './usage-sources';
 import { monthlyQuotaWindow } from './quota-window';
 import { Injectable, OnModuleInit, Logger, Inject } from '@nestjs/common';
@@ -53,6 +55,8 @@ export class SaasService implements OnModuleInit {
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private metricsService: MetricsService,
     private userCacheService: UserCacheService,
+    /** Notifications about usage wait for the transaction that changed the usage (AUDIT-001). */
+    private readonly afterCommit: AfterCommit,
   ) {}
 
   /**
@@ -455,20 +459,29 @@ export class SaasService implements OnModuleInit {
         if (!isUnlimited && limitDef.limit > 0) {
             const percentage = result.count / limitDef.limit;
             if (percentage >= 0.8 && percentage < 1.0) {
-                this.emitLimitWarningEvent(organizationId, resource, result.count, limitDef.limit, percentage);
+                // The usage this warns about is the caller's transaction's: it becomes true when that
+                // commits, and never if it rolls back — a rolled-back issue or a preview (AUDIT-001).
+                await this.afterCommit.runAfterCommit(manager, 'saas.limit_warning', async () =>
+                    this.emitLimitWarningEvent(organizationId, resource, result.count, limitDef.limit, percentage),
+                );
             }
         }
     }
 
     if (result.limitReached) {
-        // Ensure cache is blocked
-        await this.cacheManager.set(cacheKey, false, 5 * 60 * 1000);
-        this.metricsService.limitHitCounter.labels(resource).inc();
-        this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit);
+        // A simulation (the issue preview) reports the refusal through its precondition; it must
+        // not block the cache, count a hit or notify anyone about an attempt that never happened.
+        if (!isSimulating()) {
+            await this.cacheManager.set(cacheKey, false, 5 * 60 * 1000);
+            this.metricsService.limitHitCounter.labels(resource).inc();
+            this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit);
+        }
         throw new SaasLimitReachedException(resource);
     } else {
         if (allowOverage && !isUnlimited && result.count > limitDef.limit) {
-            this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit);
+            await this.afterCommit.runAfterCommit(manager, 'saas.limit_reached', async () =>
+                this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit),
+            );
         }
     }
   }

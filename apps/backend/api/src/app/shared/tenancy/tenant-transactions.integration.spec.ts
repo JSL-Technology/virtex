@@ -11,6 +11,13 @@ import { Dimension } from '../../dimensions/entities/dimension.entity';
 import { openTenantConnection, returnTenantConnection } from './tenant-connection';
 import { runInTenantContext } from './tenant-context';
 import { patchDataAccessForTenancy } from './tenant-repository.patch';
+import {
+  assertNotSimulating,
+  EffectDuringSimulationError,
+  isSimulating,
+  simulate,
+  SimulationNotIsolatedError,
+} from '../transactions/simulation';
 
 /**
  * The transactional guarantees of a tenant unit of work, proven on PostgreSQL as the application role
@@ -182,5 +189,65 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
       for (const r of runners) await r.release();
     }
     expect(await countMarked('left-open')).toBe(0);
+  });
+
+  describe('simulate (the issue preview\'s primitive)', () => {
+    it('undoes every write of the unit of work — through its manager and through injected repositories', async () => {
+      const marker = `simulate-${await newId(admin)}`;
+      const seen = await inRequest(() =>
+        simulate(app, organizationId, 'test', async (m) => {
+          expect(isSimulating()).toBe(true);
+          await m.insert(Dimension, { name: `${marker}-a`, description: marker, organizationId });
+          // A repository as Nest injects it: built on the default manager, not on `m`.
+          await app.getRepository(Dimension).insert({ name: `${marker}-b`, description: marker, organizationId });
+          await app.transaction((inner) => inner.insert(Dimension, { name: `${marker}-c`, description: marker, organizationId }));
+          return m.count(Dimension, { where: { description: marker } });
+        }),
+      );
+      expect(seen).toBe(3);
+      expect(isSimulating()).toBe(false);
+      expect(await countMarked(marker)).toBe(0);
+    });
+
+    it('undoes them outside a request too, as a unit of work of its own', async () => {
+      const marker = `simulate-job-${await newId(admin)}`;
+      await simulate(app, organizationId, 'test', async () => {
+        await app.getRepository(Dimension).insert({ name: `${marker}-a`, description: marker, organizationId });
+      });
+      expect(await countMarked(marker)).toBe(0);
+    });
+
+    it('rolls back when the work fails, and lets the error through', async () => {
+      const marker = `simulate-fail-${await newId(admin)}`;
+      const failure = new Error('refused');
+      await expect(
+        inRequest(() =>
+          simulate(app, organizationId, 'test', async (m) => {
+            await m.insert(Dimension, { name: marker, description: marker, organizationId });
+            throw failure;
+          }),
+        ),
+      ).rejects.toBe(failure);
+      expect(await countMarked(marker)).toBe(0);
+    });
+
+    it('refuses to start inside an open transaction — a savepoint there could be committed by the caller', async () => {
+      await expect(
+        inRequest(() => app.transaction(() => simulate(app, organizationId, 'test', async () => 1))),
+      ).rejects.toBeInstanceOf(SimulationNotIsolatedError);
+    });
+
+    it('refuses for another company than the unit of work\'s', async () => {
+      await expect(
+        inRequest(() => simulate(app, '00000000-0000-0000-0000-000000000000', 'test', async () => 1)),
+      ).rejects.toBeInstanceOf(SimulationNotIsolatedError);
+    });
+
+    it('makes effects that cannot be rolled back refuse themselves', async () => {
+      await expect(
+        simulate(app, organizationId, 'test', async () => assertNotSimulating('mail:test')),
+      ).rejects.toBeInstanceOf(EffectDuringSimulationError);
+      expect(() => assertNotSimulating('mail:test')).not.toThrow();
+    });
   });
 });

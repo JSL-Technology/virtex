@@ -130,6 +130,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
     saas = new SaasService(
       ds.getRepository(Plan), {} as never, {} as never, {} as never, {} as never,
       {} as never, {} as never, {} as never, ds, {} as never, {} as never, {} as never,
+      { runAfterCommit: async (_m: unknown, _d: string, run: () => Promise<unknown>) => { await run(); } } as never,
     );
     billing = new BillingStateService(new SubscriptionsService());
   }, 60_000);

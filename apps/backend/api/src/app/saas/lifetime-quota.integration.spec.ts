@@ -69,6 +69,8 @@ describeWithDb('a lifetime quota counts what exists, in the tenant, one decision
       ds, cacheManager as never,
       { limitHitCounter: { labels: () => ({ inc: jest.fn() }) } } as never,
       {} as never,
+      // Runs the effect at once: what this suite proves is the count, not when notices go out.
+      { runAfterCommit: async (_m: unknown, _d: string, run: () => Promise<unknown>) => { await run(); } } as never,
     );
   }, 60_000);
 

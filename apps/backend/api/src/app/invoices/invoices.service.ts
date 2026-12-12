@@ -1,3 +1,4 @@
+import { simulate } from '../shared/transactions/simulation';
 import { lockRow } from '../shared/concurrency/row-lock';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
@@ -276,8 +277,14 @@ export class InvoicesService {
     private readonly invoicingSettings: InvoicingSettingsService,
   ) {}
 
-  /** Invoices whose regime submission was registered in this process, to transmit after commit. */
-  private readonly regimeSubmissionsToSend = new Set<string>();
+  /**
+   * The issued invoices that owe their regime a transmission, keyed by the entity `issueWithin`
+   * returned — not by id in a process-wide set. A set of ids outlived its transaction: a preview,
+   * or an issue that rolled back, left its id behind for as long as the process lived (AUDIT-001).
+   * A WeakSet entry lives exactly as long as the object the caller holds, and is consumed by
+   * `triggerFiscalTransmission` after the commit.
+   */
+  private readonly regimeSubmissionsToSend = new WeakSet<Invoice>();
 
   // ── Creation ───────────────────────────────────────────────────────────────
 
@@ -356,9 +363,12 @@ export class InvoicesService {
    * is always rolled back, then reads the rows it wrote. A second function that worked out what
    * WOULD happen would be a second source of truth about money, and the two would drift.
    *
-   * Nothing escapes the rollback: the fiscal number, the stock movement and both postings are
-   * database writes, and the non-database effects (`invoice.issued`, the e-CF submission) are
-   * emitted by `issue()` AFTER its transaction commits, so this path never reaches them.
+   * Nothing escapes the rollback: `simulate` runs on the unit of work's own connection, so the
+   * fiscal number, the stock movement, both postings and the quota counter — written through
+   * injected repositories as well as through `manager` — are all in the transaction it rolls
+   * back. The effects outside the database (mail, the authorities, quota notifications) refuse
+   * or defer themselves while simulating, and `invoice.issued` and the e-CF submission are emitted
+   * by `issue()` AFTER its transaction commits, so this path never reaches them.
    */
   async previewIssue(
     invoiceId: string,
@@ -368,78 +378,78 @@ export class InvoicesService {
     const preconditions: Precondition[] = [];
     const effects: TransitionEffect[] = [];
 
-    const runner = this.dataSource.createQueryRunner();
-    await runner.connect();
-    await runner.startTransaction();
-
     try {
-      const manager = runner.manager;
-      const invoice = await manager.getRepository(Invoice).findOne({
-        where: { id: invoiceId, organizationId },
-        relations: ['lineItems', 'customer'],
-      });
-
-      if (!invoice) throw new NotFoundError('invoices.invoice_invoice_id_not_found', { invoiceId });
-
-      if (invoice.status !== InvoiceStatus.DRAFT) {
-        preconditions.push({
-          code: 'invoices.document_invoice_number_has_already_issued',
-          status: 'failed',
-          messageKey: 'invoices.document_invoice_number_has_already_issued',
-          params: { invoiceNumber: invoice.invoiceNumber },
+      // On the request's own connection, in a full transaction that is always rolled back: every
+      // repository the real transition reaches writes there, so every write is undone (AUDIT-001).
+      return await simulate(this.dataSource, organizationId, 'invoices.previewIssue', async (manager) => {
+        const invoice = await manager.getRepository(Invoice).findOne({
+          where: { id: invoiceId, organizationId },
+          relations: ['lineItems', 'customer'],
         });
-        return { canExecute: false, preconditions, effects };
-      }
 
-      preconditions.push({
-        code: 'invoices.precondition.draft',
-        status: 'passed',
-        messageKey: 'invoices.precondition.draft',
-        params: {},
-      });
+        if (!invoice) throw new NotFoundError('invoices.invoice_invoice_id_not_found', { invoiceId });
 
-      const issued = await this.issueWithin(invoice, type ?? null, organizationId, manager);
+        if (invoice.status !== InvoiceStatus.DRAFT) {
+          preconditions.push({
+            code: 'invoices.document_invoice_number_has_already_issued',
+            status: 'failed',
+            messageKey: 'invoices.document_invoice_number_has_already_issued',
+            params: { invoiceNumber: invoice.invoiceNumber },
+          });
+          return { canExecute: false, preconditions, effects };
+        }
 
-      // Everything below reads back what the real code just wrote, inside the doomed transaction.
-      if (issued.fiscalNumber) {
-        effects.push({
-          kind: 'sequence',
-          titleKey: 'invoices.effect.fiscal_number',
-          value: issued.fiscalNumber,
-          documentType: issued.fiscalDocumentType ?? undefined,
-        });
         preconditions.push({
-          code: 'invoices.precondition.sequence_available',
+          code: 'invoices.precondition.draft',
           status: 'passed',
-          messageKey: 'invoices.precondition.sequence_available',
-          params: { number: issued.fiscalNumber },
+          messageKey: 'invoices.precondition.draft',
+          params: {},
         });
-      }
 
-      for (const [entryId, titleKey] of [
-        [issued.journalEntryId, 'invoices.effect.revenue_entry'],
-        [issued.costJournalEntryId, 'invoices.effect.cost_entry'],
-      ] as const) {
-        if (!entryId) continue;
-        const effect = await this.describeLedgerEffect(entryId, titleKey, manager);
-        if (effect) effects.push(effect);
-      }
+        const issued = await this.issueWithin(invoice, type ?? null, organizationId, manager);
 
-      const movements = (issued.lineItems ?? []).filter((l) => l.productId && !l.isService);
-      if (movements.length) {
-        effects.push({
-          kind: 'stock',
-          titleKey: 'invoices.effect.stock',
-          movements: movements.map((l) => ({
-            productName: l.description ?? l.productId ?? '',
-            quantity: Number(l.quantity),
-          })),
-        });
-      }
+        // Everything below reads back what the real code just wrote, inside the doomed transaction.
+        if (issued.fiscalNumber) {
+          effects.push({
+            kind: 'sequence',
+            titleKey: 'invoices.effect.fiscal_number',
+            value: issued.fiscalNumber,
+            documentType: issued.fiscalDocumentType ?? undefined,
+          });
+          preconditions.push({
+            code: 'invoices.precondition.sequence_available',
+            status: 'passed',
+            messageKey: 'invoices.precondition.sequence_available',
+            params: { number: issued.fiscalNumber },
+          });
+        }
 
-      return { canExecute: true, preconditions, effects };
+        for (const [entryId, titleKey] of [
+          [issued.journalEntryId, 'invoices.effect.revenue_entry'],
+          [issued.costJournalEntryId, 'invoices.effect.cost_entry'],
+        ] as const) {
+          if (!entryId) continue;
+          const effect = await this.describeLedgerEffect(entryId, titleKey, manager);
+          if (effect) effects.push(effect);
+        }
+
+        const movements = (issued.lineItems ?? []).filter((l) => l.productId && !l.isService);
+        if (movements.length) {
+          effects.push({
+            kind: 'stock',
+            titleKey: 'invoices.effect.stock',
+            movements: movements.map((l) => ({
+              productName: l.description ?? l.productId ?? '',
+              quantity: Number(l.quantity),
+            })),
+          });
+        }
+
+        return { canExecute: true, preconditions, effects };
+      });
     } catch (error) {
       // A domain error IS the blocking precondition, phrased by the code that would have blocked it.
+      // The simulation has already rolled back by the time it arrives here.
       if (isLocalizedError(error)) {
         preconditions.push({
           code: error.code,
@@ -451,10 +461,6 @@ export class InvoicesService {
         return { canExecute: false, preconditions, effects };
       }
       throw error;
-    } finally {
-      // Always. A preview that could commit would be the most expensive bug in the product.
-      await runner.rollbackTransaction().catch(() => undefined);
-      await runner.release().catch(() => undefined);
     }
   }
 
@@ -617,7 +623,7 @@ export class InvoicesService {
     // had a second outbox of its own until its regime became an adapter like the others.
     if (owesTransmission) {
       await this.fiscalSubmissions.registerPending(saved, countryCode as string, manager);
-      this.regimeSubmissionsToSend.add(saved.id);
+      this.regimeSubmissionsToSend.add(saved);
     }
 
     this.logger.log(
@@ -2372,7 +2378,7 @@ export class InvoicesService {
    * must not fail a sale that is already made.
    */
   private triggerFiscalTransmission(invoice: Invoice): void {
-    if (!this.regimeSubmissionsToSend.delete(invoice.id)) return;
+    if (!this.regimeSubmissionsToSend.delete(invoice)) return;
     runAsTenantJob(this.dataSource, invoice.organizationId, () =>
       this.fiscalSubmissions.process(invoice.id, invoice.organizationId),
     ).catch((error) =>
