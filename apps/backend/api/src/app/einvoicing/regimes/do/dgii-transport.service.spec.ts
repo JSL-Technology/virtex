@@ -1,0 +1,118 @@
+import axios, { AxiosError, AxiosHeaders } from 'axios';
+import { ServiceUnavailableError } from '../../../i18n/localized.exception';
+import { DgiiTransportService } from './dgii-transport.service';
+import { DgiiCredentialsRefusedError } from './dgii-error-message';
+import { DGII_HTTPS_AGENT } from './dgii-http';
+import { decisiveTrackId } from './dgii.adapter';
+
+jest.mock('axios', () => {
+  const actual = jest.requireActual('axios');
+  return { ...actual, __esModule: true, default: { ...actual.default, get: jest.fn(), post: jest.fn() }, get: jest.fn(), post: jest.fn() };
+});
+
+const mocked = axios as unknown as { get: jest.Mock; post: jest.Mock };
+
+/** An HTTP error the way axios raises it. */
+function httpError(status: number, data: unknown): AxiosError {
+  const error = new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_REQUEST');
+  error.response = { status, statusText: '', data, headers: {}, config: { headers: new AxiosHeaders() } } as never;
+  return error;
+}
+
+describe('DgiiTransportService against the DGII services as they answer', () => {
+  const endpoints = {
+    reception: 'https://ecf.dgii.gov.do/testecf/recepcion/api/facturaselectronicas',
+    trackIds: 'https://ecf.dgii.gov.do/testecf/consultatrackids/api/trackids/consulta',
+    commercialApproval: 'https://ecf.dgii.gov.do/testecf/aprobacioncomercial/api/aprobacioncomercial',
+    voidRange: 'https://ecf.dgii.gov.do/testecf/anulacionrangos/api/operaciones/anularrango',
+  };
+  const config = { httpTimeoutMs: 1_000, transmissionEndpointsFor: async () => endpoints };
+  const auth = { invalidate: jest.fn(async () => undefined) };
+  const transport = new DgiiTransportService(config as never, auth as never);
+
+  beforeEach(() => {
+    mocked.get.mockReset();
+    mocked.post.mockReset();
+  });
+
+  it('posts the e-CF as the multipart field «xml», named RNCEmisor + e-NCF, through the DGII agent', async () => {
+    mocked.post.mockResolvedValue({ data: { trackId: 'f0e1', mensajes: [] } });
+    const result = await transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001');
+    expect(result.trackId).toBe('f0e1');
+    const [url, form, options] = mocked.post.mock.calls[0];
+    expect(url).toBe(endpoints.reception);
+    expect(form.getBuffer().toString()).toContain('name="xml"; filename="131190316E310000000001.xml"');
+    expect(options.headers.Authorization).toBe('Bearer tok');
+    expect(options.httpsAgent).toBe(DGII_HTTPS_AGENT);
+  });
+
+  it('records the DGII’s own refusal of a document as «Rechazado», with its words', async () => {
+    mocked.post.mockRejectedValue(httpError(400, { trackId: null, mensajes: [{ valor: 'La firma del XML no es válida', codigo: 1 }] }));
+    const result = await transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001');
+    expect(result.estado).toBe('Rechazado');
+    expect(result.mensajes).toEqual(['La firma del XML no es válida']);
+  });
+
+  it('never takes a refusal of the credentials for a verdict on the document', async () => {
+    mocked.post.mockRejectedValue(httpError(400, 'El RNC 131190316 del certificado no está delegado para realizar transacciones.'));
+    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(
+      DgiiCredentialsRefusedError,
+    );
+  });
+
+  it('retries, rather than records as rejected, a 4xx that carries no word from the DGII', async () => {
+    mocked.post.mockRejectedValue(httpError(400, '<!DOCTYPE html><html><head><title>400 Bad Request</title></head></html>'));
+    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
+    mocked.post.mockRejectedValue(httpError(400, ''));
+    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
+  });
+
+  it('drops the token and retries on a 401', async () => {
+    mocked.post.mockRejectedValue(httpError(401, ''));
+    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
+    expect(auth.invalidate).toHaveBeenCalledWith('org');
+  });
+
+  it('reads «TrackId no encontrado.» (HTTP 400) as nothing received, not as an outage', async () => {
+    mocked.get.mockRejectedValue(httpError(400, { codigo: 0, estado: 'TrackId no encontrado.' }));
+    await expect(transport.queryTrackIds('org', 'tok', '131190316', 'E310000000001')).resolves.toEqual([]);
+    mocked.get.mockRejectedValue(httpError(500, ''));
+    await expect(transport.queryTrackIds('org', 'tok', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
+  });
+
+  it('names a commercial approval RNCComprador + e-NCF, as the standard asks', async () => {
+    mocked.post.mockResolvedValue({ data: { estado: 'Aceptado' } });
+    await transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001');
+    const [url, form] = mocked.post.mock.calls[0];
+    expect(url).toBe(endpoints.commercialApproval);
+    const body = form.getBuffer().toString();
+    expect(body).toContain('filename="101672919E310000000001.xml"');
+    expect(body).toContain('Content-Type: text/xml');
+  });
+
+  it('keeps the DGII’s message when it refuses an approval', async () => {
+    mocked.post.mockRejectedValue(httpError(400, 'El RNC del certificado no está delegado para realizar transacciones para el RNC: 101672919'));
+    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001')).rejects.toMatchObject({
+      dgiiMessages: ['El RNC del certificado no está delegado para realizar transacciones para el RNC: 101672919'],
+    });
+  });
+});
+
+describe('decisiveTrackId: what became of an e-NCF sent more than once', () => {
+  const entry = (trackId: string, estado: string) => ({ trackId, estado });
+
+  it.each([
+    [[entry('a', 'Rechazado'), entry('b', 'Aceptado')], 'b'],
+    [[entry('a', 'Aceptado'), entry('b', 'Rechazado')], 'a'],
+    [[entry('a', 'Rechazado'), entry('b', 'En Proceso')], 'b'],
+    [[entry('a', 'Rechazado'), entry('b', 'Aceptado Condicional')], 'b'],
+    [[entry('a', 'Aceptado Condicional'), entry('b', 'Aceptado')], 'b'],
+    [[entry('a', 'Rechazado')], 'a'],
+  ])('%j → %s', (entries, expected) => {
+    expect(decisiveTrackId(entries)?.trackId).toBe(expected);
+  });
+
+  it('has nothing to say about no entries', () => {
+    expect(decisiveTrackId([])).toBeUndefined();
+  });
+});

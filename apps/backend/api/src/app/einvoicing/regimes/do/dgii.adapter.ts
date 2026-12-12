@@ -11,6 +11,7 @@ import { CertificateVaultService, LoadedCertificate } from '../../services/certi
 import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiConfigService } from './dgii-config.service';
 import { DgiiDocumentEventsService } from './dgii-document-events.service';
+import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { DgiiTransportService } from './dgii-transport.service';
 import { EcfSignerService } from './ecf-signer.service';
 import { EcfValidationError, EcfValidatorService } from './ecf-validator.service';
@@ -380,7 +381,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         taxId.replace(/\D/g, ''),
         eNcf,
       );
-      const existing = entries[0];
+      const existing = decisiveTrackId(entries);
       if (!existing) return null;
       this.logger.log(`e-CF ${eNcf}: trackId existente ${existing.trackId} adoptado.`);
       return {
@@ -398,6 +399,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
   /** The DGII could not be reached: the comprobante is issued and owed, not failed. */
   private contingency(error: unknown, eNcf: string): FiscalTransmissionResult {
+    // The DGII refused the taxpayer's credentials: not an outage to wait out, a configuration to fix.
+    // Reported as such, with the DGII's own words, so the tenant reads what to correct.
+    if (error instanceof DgiiCredentialsRefusedError) {
+      this.logger.warn(`e-CF ${eNcf}: la DGII rechazó las credenciales — ${error.dgiiMessages.join(' · ')}`);
+      return { status: 'NOT_CONFIGURED', messages: error.dgiiMessages, raw: null };
+    }
     const message = error instanceof ServiceUnavailableException ? error.message : (error as Error)?.message ?? String(error);
     this.logger.warn(`e-CF ${eNcf} en contingencia: ${message}`);
     return { status: 'CONTINGENCY', messages: [message], raw: null };
@@ -652,4 +659,27 @@ export function receivedVerdict(codigo: number | null, estado: string | null): R
     default:
       return 'NOT_FOUND';
   }
+}
+
+/**
+ * Which of an e-NCF's trackIds says what became of it, when it was sent more than once.
+ *
+ * Every submission leaves an entry (`ConsultaTrackIds`), a resend of an e-NCF the DGII already has
+ * comes back «Rechazado», and the list is in no promised order. The first entry was taken, so an
+ * accepted comprobante resent once could be adopted as rejected. An acceptance wins, then a
+ * conditional one, then one still in process (the DGII may yet accept it), then a rejection.
+ */
+export function decisiveTrackId<T extends { estado?: string }>(entries: readonly T[]): T | undefined {
+  const rank = (estado: string | undefined): number => {
+    const value = (estado ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (/condicional/.test(value)) return 1;
+    if (/aceptad/.test(value)) return 0;
+    if (/proceso/.test(value)) return 2;
+    if (/rechazad/.test(value)) return 3;
+    return 4;
+  };
+  return [...entries].sort((a, b) => rank(a.estado) - rank(b.estado))[0];
 }

@@ -3602,6 +3602,7 @@
   "einvoicing.contingency_term_exceeded": "La contingencia superó los {{days}} días calendario que permite la norma: ya no ampara la emisión de un {{type}}. Restablece la emisión de {{electronic}} y declara su salida.",
   "einvoicing.contingency_total_names_no_branches": "Una contingencia total abarca toda la empresa: no indiques sucursales.",
   "einvoicing.do.additional_tax_code_unknown": "la línea {{line}} declara el impuesto adicional «{{value}}», que no está en la Tabla I de la DGII (001–039)",
+  "einvoicing.do.authority_refused_credentials": "La DGII rechazó las credenciales de firma de la empresa: {{detail}}. Revisa que el certificado esté vigente y delegado para el RNC en la Oficina Virtual; los comprobantes se enviarán cuando se corrija.",
   "einvoicing.do.buyer_legal_name_required_for_type": "un comprobante tipo {{type}} requiere la razón social del comprador",
   "einvoicing.do.buyer_rnc_national_id_must_have": "el RNC o la cédula del comprador no es válido: revisa los dígitos y el dígito verificador",
   "einvoicing.do.buyer_tax_id_required_for_type": "un comprobante tipo {{type}} requiere el RNC o cédula del comprador",

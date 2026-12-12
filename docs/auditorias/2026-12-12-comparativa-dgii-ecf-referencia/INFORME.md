@@ -149,7 +149,7 @@ Cada lección cita su evidencia en la referencia y el punto exacto de Virtex don
 | **L-03** | **ALTA** (insumo de N-01) | Rutas emisor→receptor: `fe/autenticacion/api/semilla`, `fe/autenticacion/api/validacioncertificado`, `fe/recepcion/api/ecf`, `fe/aprobacioncomercial/api/ecf` | `RestApi.ts` (`ENDPOINTS_SENDER_RECEIVER`) | Virtex ya **sirve** esas rutas como receptor, pero no las **consume** como emisor | En N-01, reutilizar el perfil de rutas y hacer el handshake con el host del comprador |
 | **L-04** | MEDIA | Cuando un e-NCF se envió más de una vez, la entrada decisiva es Aceptado > Aceptado condicional > En proceso > Rechazado, no la primera | `ECF.ts` (`TRACK_STATUS_PRIORITY`, `pickTrackStatus`) | `dgii.adapter.ts::adoptExistingTrackId` usa `entries[0]` | Elegir por prioridad y probar con listas mixtas en cualquier orden |
 | **L-05** | MEDIA | `ConsultaTrackIds` responde a un e-NCF desconocido con **HTTP 400** `{codigo:0, estado:'TrackId no encontrado.'}`, no con una lista vacía | `ECF.ts::isTrackIdNotFound`; README | Virtex convierte el 400 en `ServiceUnavailable` y luego lo traga en `catch` → `null`. El efecto final es el mismo, pero se registra como fallo de transporte | Reconocer el 400 «no encontrado» como respuesta válida vacía, sin ruido en logs ni métricas de caída |
-| **L-06** | MEDIA | Un RFCE nunca tiene trackId. Para saber si ya se recibió se consulta `ConsultaEstado` **con el código de seguridad exacto**; sin él, «no encontrado» no prueba nada | `ECF.ts::checkDocumentStatus`; README | `adoptExistingTrackId` solo consulta TrackIds; un RFCE con respuesta perdida se reenvía | En el reintento de un resumen, consultar `consultarfce`/`ConsultaEstado` con el código guardado antes de reenviar |
+| **L-06** | MEDIA | Un RFCE nunca tiene trackId. Para saber si ya se recibió se consulta **con el código de seguridad exacto**; sin él, «no encontrado» no prueba nada | `ECF.ts::checkDocumentStatus`; README | **Ya cubierto** (corrección de este informe): `dgii.adapter.ts::transmitConsumoSummary` consulta `consultarfce` con el código de seguridad guardado desde el segundo intento, antes de reenviar | Ninguna |
 | **L-07** | BAJA | Recortar por **puntos de código**, no por unidades UTF-16; nunca recortar identificadores ni campos con formato | `limitEcfFieldLengths.ts` | `ecf-xml-builder.service.ts::clip` usa `.length`/`.slice`, que pueden partir un emoji en un surrogate suelto. Recorta `NumeroFacturaInterna` (20) y `WebSite` (50), que son identificador y URL | Recortar con `Array.from`. Para `NumeroFacturaInterna` y `WebSite`, rechazar en validación en lugar de recortar |
 | **L-08** | MEDIA | La DGII devuelve errores en muchas formas: cadena simple, JSON servido como `text/plain`, `{mensaje}`, `{mensajes:[…]}`, ProblemDetails/ModelState y HTML | `DgiiApiError.ts::extractDgiiErrorMessage` (22 pruebas) | `dgii-transport.service.ts::extractMessages` solo lee `mensajes`/`mensaje`; una cadena o un ProblemDetails dan `[]` | Extractor común con todas las formas, longitud acotada y pruebas por forma |
 | **L-09** | **ALTA** | La validación de semilla puede fallar con HTTP 400 y una **cadena simple**: «El RNC … del certificado no está delegado para realizar transacciones». Es un error **permanente de configuración**, no una caída | CHANGELOG 1.8.5 | `dgii-auth.service.ts::transportError` lo convierte en `ServiceUnavailableError('authority_unreachable')`. El documento entra en contingencia y se reintenta indefinidamente sin decirle al administrador la causa real | Distinguir 4xx de autenticación (certificado no delegado, vencido o RNC distinto) como estado `CONFIGURATION_REQUIRED`, con el mensaje DGII visible en la pantalla de preparación de firma y alerta. Sin reintento ciego |
@@ -187,6 +187,58 @@ grep -n "transportError" -A25 apps/backend/api/src/app/einvoicing/regimes/do/dgi
 
 Al cerrar cada lección, anotar aquí la fecha, el commit y la prueba que la cubre.
 
-| ID | Estado | Commit | Prueba |
-|---|---|---|---|
-| L-01 … L-12 | Pendiente | — | — |
+| ID | Estado | Prueba que lo cubre |
+|---|---|---|
+| L-01 | **Cerrado** (12-dic-2026) | `ecf-signer.service.spec.ts`: «accepts an authentic document its issuer indented after signing it (CRLF included)» y «still refuses a reindented document whose values were changed» |
+| L-02 | Pendiente: se implementa con N-01 | — |
+| L-03 | Pendiente: se implementa con N-01 | — |
+| L-04 | **Cerrado** | `dgii-transport.service.spec.ts` (`decisiveTrackId`), `dgii.adapter.spec.ts`: «adopts the accepted submission of an e-NCF sent twice…» |
+| L-05 | **Cerrado** | `dgii-transport.service.spec.ts`: «reads «TrackId no encontrado.» (HTTP 400) as nothing received» |
+| L-06 | Ya existía | `dgii.adapter.spec.ts`, bloque «factura de consumo (E32)» |
+| L-07 | **Cerrado** | `ecf-xml-builder.service.ts::clip` por puntos de código; `WebSite` de más de 50 se omite en lugar de cortarse |
+| L-08 | **Cerrado** | `dgii-error-message.spec.ts` (11 formas de cuerpo) |
+| L-09 | **Cerrado** | `dgii-auth.service.spec.ts`: «reports a certificate the DGII says is not delegated as a configuration to fix»; `dgii.adapter.spec.ts`: «reports credentials the DGII refused as configuration» → `NOT_CONFIGURED` |
+| L-10 | **Parcial**: se compacta antes de firmar y hay prueba con la semilla en el formato que sirve la DGII. Falta la prueba contra TesteCF real, que requiere certificado | `ecf-signer.service.spec.ts`: «signs the seed compacted…» |
+| L-11 | Pendiente (opcional; requiere API key de la DGII) | — |
+| L-12 | **Cerrado** | `dgii-http.ts` (`keepAlive`, `minVersion: 'TLSv1.2'`, `maxSockets`); `dgii-transport.service.spec.ts` comprueba que toda petición use ese agente |
+
+Commits: los que siguen a `53e5a1b9` en `claude/modest-archimedes-bip8x1`.
+
+---
+
+## 8. Revisión de firma, peticiones a la DGII y endpoints (12-dic-2026)
+
+Revisión línea por línea de la firma, de cada petición a la DGII y de los endpoints que Virtex expone como receptor, contra *Descripción Técnica Servicios DGII*, *Descripción Técnica Emisores Electrónicos* y *Firmado de e-CF* (en `docs/fiscal/do-republica-dominicana/`).
+
+### 8.1 Defectos encontrados y corregidos
+
+| ID | Gravedad | Defecto | Fuente de la regla | Corrección |
+|---|---|---|---|---|
+| R-01 | **ALTA** | La **semilla de autenticación se firmaba tal como la entrega la DGII, con su indentación**. La DGII verifica con `preserveWhiteSpace=false`: descarta esos espacios antes de canonicalizar, así que el digest no coincide. El primer handshake real con la DGII habría fallado («firma no válida») y ningún e-CF se habría enviado | *Emisores Electrónicos*, «Firmado de XML»: «Debe realizarse la firma sin la preservación de los espacios»; *Firmado de e-CF*: ejemplos .NET, Java y PHP con `preserveWhiteSpace=false` | `xml-whitespace.ts::compactXml`: antes de firmar quita los comentarios y los espacios entre elementos, sin tocar el texto de ningún valor, y rechaza el XML mal formado. Se aplica a todo lo que firma `EcfSignerService` (semilla, ECF, RFCE, ARECF, ACECF, ANECF) |
+| R-02 | MEDIA | La referencia de la firma declaraba dos transformaciones (*enveloped* + C14N); el modelo de la DGII declara solo *enveloped*. El digest era el mismo, pero la estructura se apartaba del ejemplo oficial | *Firmado de e-CF*, «Ejemplo de la estructura de una firma» | Solo `enveloped-signature`; el digest sigue siendo sobre C14N inclusiva |
+| R-03 | MEDIA | Al recibir, un e-CF auténtico reindentado después de firmarse se respondía con ARECF motivo 2 | L-01 | Segunda verificación sobre la forma compacta |
+| R-04 | MEDIA | El ACECF se enviaba como `AC_{eNCF}.xml`; el estándar es `RNCComprador + e-NCF` | *Emisores Electrónicos*, «Nombre de los Archivos XML» | `sendCommercialApproval` recibe el RNC comprador y nombra el archivo según el estándar; `type=text/xml` como en los ejemplos `curl` |
+| R-05 | **ALTA** | Cualquier 4xx de la recepción se registraba como **Rechazado**, aunque no trajera palabra alguna de la DGII (página HTML de un *gateway*, cuerpo vacío) o fuera un rechazo de credenciales. Un e-CF válido se daba por anulado | — | `post()`: solo es rechazo un 4xx con mensajes de la DGII. Un rechazo de credenciales lanza `DgiiCredentialsRefusedError` (→ `NOT_CONFIGURED`). Lo demás es transitorio y se reintenta |
+| R-06 | **ALTA** | «El RNC del certificado no está delegado…» en `validarsemilla` se trataba como caída de la DGII: contingencia y reintento indefinido sin decirle la causa al usuario | L-09; *Servicios DGII*, «Validaciones» de cada servicio | Igual que R-05, con mensaje localizado `einvoicing.do.authority_refused_credentials` |
+| R-07 | BAJA | Los errores de la DGII que llegan como cadena simple o ProblemDetails se perdían (`[]`) y el log solo decía `HTTP 400` | L-08 | `dgii-error-message.ts::dgiiMessages`. El log incluye el texto de la DGII |
+| R-08 | BAJA | Una contraparte que copia literalmente la ruta `/fe/recepción/api/ecf` del estándar recibía 404 | *Emisores Electrónicos*, «Especificaciones recepción» | `caseInsensitiveRoutePaths` pliega la tilde (codificada o no) sin cambiar la forma de la ruta |
+
+### 8.2 Verificado como correcto (sin cambios)
+
+| Punto | Regla | Virtex |
+|---|---|---|
+| Rutas y hosts de todos los servicios DGII (semilla, validar semilla, recepción, recepción FC, consulta RFCE, resultado, TrackIds, consulta estado, aprobación comercial, anulación, timbre y timbre FC) | *Servicios DGII* | `dgii-endpoints.ts` coincide, por ambiente (`testecf`/`certecf`/`ecf`) |
+| Parámetros: `consultarfce` (`RNC_Emisor`, `ENCF`, `Cod_Seguridad_eCF`), `consultaestado` (`rncemisor`, `ncfelectronico`, `rnccomprador`, `codigoseguridad`), `consultatrackids` (`rncemisor`, `encf`), `consultaresultado` (`trackid`) | *Servicios DGII* (ejemplos de URL) | Coinciden; la DGII no distingue mayúsculas en los parámetros |
+| Multipart: campo `xml`, nombre `RNCEmisor+e-NCF.xml` para e-CF y RFCE, `Content-Length` | *Servicios DGII*; el SDK de referencia advierte «Multipart cannot be empty» | axios 1.20 calcula el `Content-Length` de `form-data` (`lib/adapters/http.js`, `getLength`) |
+| Cabecera `Authorization: Bearer {token}` | *Servicios DGII* | Sí |
+| Firma: RSA-SHA256, SHA-256, C14N inclusiva, `URI=""`, `X509Data/X509Certificate` | *Firmado de e-CF* | Sí (probado en `ecf-signer.service.spec.ts`) |
+| Código de seguridad = primeros 6 caracteres de `SignatureValue` | *Informe Técnico* §18.2.3 | Sí |
+| QR: parámetros y casos E32 < 250 000 en el host FC | *Informe Técnico* §18.2.3 | Sí |
+| Receptor: las 4 rutas `/fe/...`, sin distinguir mayúsculas, token en JSON o XML según `Accept` con fechas en formato universal, ARECF firmado y validado contra XSD, aprobación comercial 200/400 | *Emisores Electrónicos*, «Creación de Servicios» | Sí |
+| Sin etiquetas vacías | *Emisores Electrónicos* | El constructor omite los campos vacíos; 23/23 fixtures válidos contra el XSD |
+
+### 8.3 Pendiente
+
+- **N-01** (con L-02 y L-03): enviar el e-CF al receptor electrónico del comprador, usando el directorio por RNC.
+- **Prueba real contra TesteCF** (L-10). Es lo único que confirma R-01/R-02 del lado de la DGII. Requiere un certificado y una delegación de prueba, que son trámites administrativos del contribuyente.
+- **Caracteres de escape** (*Emisores Electrónicos*, «Restricciones de contenido»): la DGII pide `&quot;`, `&apos;`, `&copy;`, `&euro;` y `&reg;` en los campos ALFANUM. El XML que se genera hoy es válido y el digest no cambia con esa forma (la C14N los normaliza), pero no sigue esa preferencia de escritura. Riesgo bajo; queda registrado.

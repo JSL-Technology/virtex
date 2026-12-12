@@ -593,7 +593,8 @@ export class EcfXmlBuilderService {
     const telefono = this.phone(e.telefono);
     if (telefono) emisor.TablaTelefonoEmisor = { TelefonoEmisor: [telefono] };
     if (this.isEmail(e.correo)) emisor.CorreoEmisor = e.correo;
-    if (e.webSite) emisor.WebSite = this.clip(e.webSite, 50);
+    // A URL cut short is a different, wrong URL: one longer than the schema's 50 is left out.
+    if (e.webSite && Array.from(e.webSite.trim()).length <= 50) emisor.WebSite = e.webSite.trim();
     if (e.actividadEconomica) emisor.ActividadEconomica = this.clip(e.actividadEconomica, 100);
     // An internal reference: a long one is cut rather than allowed to block the comprobante.
     if (e.numeroFacturaInterna) emisor.NumeroFacturaInterna = this.clip(e.numeroFacturaInterna, 20);
@@ -898,9 +899,14 @@ export class EcfXmlBuilderService {
     return places <= 2 ? fixed : fixed.replace(/(\.\d\d\d*?)0+$/, '$1');
   }
 
+  /**
+   * At most `max` characters, as the XSD counts them: code points. Cutting UTF-16 units split an
+   * emoji or any astral character into a lone surrogate, which is not a character XML can carry.
+   */
   private clip(value: string, max: number): string {
     const text = value.trim();
-    return text.length > max ? text.slice(0, max).trimEnd() : text;
+    const chars = Array.from(text);
+    return chars.length > max ? chars.slice(0, max).join('').trimEnd() : text;
   }
 
   /** The schema takes `999-999-9999`; anything else is left out rather than rejected. */

@@ -264,6 +264,11 @@
     "en": "line {{line}} declares additional tax \"{{value}}\", which is not in DGII Table I (001–039)",
     "pt": "a linha {{line}} declara o imposto adicional \"{{value}}\", que não está na Tabela I da DGII (001–039)"
   },
+  "einvoicing.do.authority_refused_credentials": {
+    "es": "La DGII rechazó las credenciales de firma de la empresa: {{detail}}. Revisa que el certificado esté vigente y delegado para el RNC en la Oficina Virtual; los comprobantes se enviarán cuando se corrija.",
+    "en": "The DGII refused the company's signing credentials: {{detail}}. Check that the certificate is valid and delegated for the RNC in the Oficina Virtual; the documents will be sent once it is fixed.",
+    "pt": "A DGII recusou as credenciais de assinatura da empresa: {{detail}}. Verifique se o certificado está válido e delegado para o RNC na Oficina Virtual; os comprovantes serão enviados quando for corrigido."
+  },
   "einvoicing.do.buyer_legal_name_required_for_type": {
     "es": "un comprobante tipo {{type}} requiere la razón social del comprador",
     "en": "a type {{type}} document requires the buyer's legal name",

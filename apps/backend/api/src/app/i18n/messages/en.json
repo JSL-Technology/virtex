@@ -3552,6 +3552,7 @@
   "einvoicing.contingency_term_exceeded": "The contingency has exceeded the {{days}} calendar days the rules allow: it no longer covers issuing a {{type}}. Restore issuing {{electronic}} and declare its end.",
   "einvoicing.contingency_total_names_no_branches": "A total contingency covers the whole company: do not name branches.",
   "einvoicing.do.additional_tax_code_unknown": "line {{line}} declares additional tax \"{{value}}\", which is not in DGII Table I (001–039)",
+  "einvoicing.do.authority_refused_credentials": "The DGII refused the company's signing credentials: {{detail}}. Check that the certificate is valid and delegated for the RNC in the Oficina Virtual; the documents will be sent once it is fixed.",
   "einvoicing.do.buyer_legal_name_required_for_type": "a type {{type}} document requires the buyer's legal name",
   "einvoicing.do.buyer_rnc_national_id_must_have": "the buyer's RNC or national ID is not valid: check the digits and the check digit",
   "einvoicing.do.buyer_tax_id_required_for_type": "a type {{type}} document requires the buyer's RNC or national ID",
