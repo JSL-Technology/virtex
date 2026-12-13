@@ -21,6 +21,7 @@ import {
   InvoicesService,
   CreateInvoiceDto,
   CreateInvoiceLine,
+  Invoice,
   InvoicePreview,
   InvoicingContext,
   TaxTreatment,
@@ -294,6 +295,10 @@ export class NewInvoicePage implements OnInit {
       serviceChargeRate: [0, [Validators.min(0), Validators.max(0.5)]],
       taxWithholdingRate: [0, [Validators.min(0), Validators.max(1)]],
       incomeTaxWithholdingRate: [0, [Validators.min(0), Validators.max(1)]],
+      //  Por qué la retención difiere de la del régimen del comprador. El servidor rechaza una tasa
+      //  distinta sin razón; el formulario ofrecía las tasas y no la razón, así que cualquier
+      //  excepción acababa en un error que no se podía resolver desde aquí.
+      withholdingOverrideReason: ['', [Validators.maxLength(500)]],
       notes: [''],
       lineItems: this.fb.array([this.createLineItem()]),
     },
@@ -316,7 +321,8 @@ export class NewInvoicePage implements OnInit {
     //  Los clientes ya NO se descargan enteros al abrir: el campo los busca en el servidor. Ver
     //  `searchCustomers` más abajo.
     this.currenciesService.getCurrencies().subscribe((data) => this.currencies.set(data));
-    this.checkCopyFrom();
+    if (this.editingId) this.loadDraft(this.editingId);
+    else this.checkCopyFrom();
 
     //  El vencimiento sale de las condiciones del cliente, no del día de hoy.
     //
@@ -443,6 +449,8 @@ export class NewInvoicePage implements OnInit {
         // lists each gap and links to where it is fixed. It used to be told twice: the same
         // sentence also came up as a red «Error» toast that covered the title (QA U52). Nothing
         // failed — it is the company's state — so the page states it once, where it stays.
+        //  El borrador va DESPUÉS de los valores por defecto del contexto, que si no lo pisarían.
+        if (this.pendingDraft) this.applyDraft();
       },
       error: () =>
         this.notificationService.showError('invoices.new.invoicing_configuration_could_not_loaded'),
@@ -594,14 +602,14 @@ export class NewInvoicePage implements OnInit {
    */
   private syncPaymentMethod(): void {
     const control = this.invoiceForm.get('paymentMethod');
-    if (!control || control.dirty) return;
+    if (!control || control.dirty || this.paymentMethodChosen) return;
     const { issueDate, dueDate, paymentMethod } = this.invoiceForm.getRawValue();
     const method = dueDate && issueDate && dueDate > issueDate ? 'CREDIT' : 'CASH';
 
     // With the company's own methods, the same rule picks the first of the right kind («On account»
     // for a credit sale, «Cash» for one paid on the spot) until the person chooses.
     const codeControl = this.invoiceForm.get('paymentMethodCode');
-    if (this.usesOwnPaymentMethods() && codeControl && !codeControl.dirty) {
+    if (this.usesOwnPaymentMethods() && codeControl && !codeControl.dirty && !this.paymentMethodChosen) {
       const current = this.paymentMethods().find((row) => row.code === codeControl.value);
       if (current && current.kind !== 'CASH' && current.kind !== 'CREDIT') return;
       const match = this.paymentMethods().find((row) => row.kind === method);
@@ -613,10 +621,118 @@ export class NewInvoicePage implements OnInit {
     if (method !== paymentMethod) control.setValue(method, { emitEvent: false });
   }
 
+  /** A draft being edited already carries the method someone chose; the dates no longer pick it. */
+  private paymentMethodChosen = false;
+
   /** True once the user has set a due date themselves; the terms stop deciding for them. */
   private dueDateTouched = false;
   /** Guards the flag above while this page is the one writing the field. */
   private settingDueDate = false;
+
+  /**
+   * The draft being edited (`/invoices/:id/edit`), or null for a new document.
+   *
+   * The server has always replaced a draft's contents (`PUT /invoices/:id`); no screen called it.
+   * A draft could only be issued as it stood or discarded, and «Copiar de» on a draft sent the
+   * person here with a `replaceDraft` parameter nothing read, so it created a second document.
+   */
+  readonly editingId = this.route.snapshot.paramMap.get('id');
+  /** Loaded, waiting for the invoicing context, whose defaults would otherwise overwrite it. */
+  private pendingDraft: Invoice | null = null;
+
+  /** Whether the form states a withholding rate of its own, which the server checks against the regime. */
+  statesWithholding(): boolean {
+    const { taxWithholdingRate, incomeTaxWithholdingRate } = this.invoiceForm.getRawValue();
+    return Boolean(numberOrUndefined(taxWithholdingRate) || numberOrUndefined(incomeTaxWithholdingRate));
+  }
+
+  private loadDraft(id: string): void {
+    this.invoicesService.getInvoiceById(id).subscribe({
+      next: (invoice) => {
+        if (invoice.status !== 'Draft') {
+          //  Un documento emitido no se edita: se corrige con una nota de crédito.
+          this.notificationService.showError('invoices.new.only_drafts_can_be_edited');
+          void this.router.navigate(['/invoices', id]);
+          return;
+        }
+        this.pendingDraft = invoice;
+        if (this.context()) this.applyDraft();
+      },
+      error: (err) => {
+        this.notificationService.showHttpError(err, 'invoices.new.draft_could_not_be_loaded');
+        void this.router.navigate(['/invoices']);
+      },
+    });
+  }
+
+  /** Puts the draft's stated contents in the form, exactly as they will be sent back. */
+  private applyDraft(): void {
+    const invoice = this.pendingDraft;
+    if (!invoice) return;
+    this.pendingDraft = null;
+
+    //  Las fechas y la forma de pago son las que alguien guardó: las condiciones del cliente no
+    //  las recalculan al cargar.
+    this.dueDateTouched = true;
+    this.paymentMethodChosen = true;
+    const overridden = Boolean(invoice.withholdingOverrideReason);
+    this.invoiceForm.patchValue(
+      {
+        customerId: invoice.customerId,
+        issueDate: invoice.issueDate.slice(0, 10),
+        dueDate: invoice.dueDate.slice(0, 10),
+        currencyCode: invoice.currencyCode,
+        branchId: invoice.branchId ?? null,
+        paymentMethod: invoice.paymentMethod,
+        paymentMethodCode: invoice.paymentMethodCode ?? '',
+        documentDiscountRate: invoice.documentDiscountRate ?? 0,
+        serviceChargeRate: invoice.serviceChargeRate ?? 0,
+        //  Sin excepción, la retención es la del régimen: no se envía tasa y el servidor la resuelve.
+        taxWithholdingRate: overridden ? (invoice.withholdingOverrideTaxRate ?? 0) : 0,
+        incomeTaxWithholdingRate: overridden ? (invoice.withholdingOverrideIncomeTaxRate ?? 0) : 0,
+        withholdingOverrideReason: invoice.withholdingOverrideReason ?? '',
+        notes: invoice.notes ?? '',
+      },
+      { emitEvent: false },
+    );
+    for (const field of this.documentFiscalFields()) {
+      const declared = invoice.fiscalAttributes?.[field.key];
+      const control = this.fiscalAttributesGroup.get(field.key);
+      if (control && declared) control.setValue(declared, { emitEvent: false });
+    }
+    this.fillLines(invoice);
+    //  Al final, porque `applyGratuitous` limpia lo que una entrega gratuita no puede llevar.
+    this.invoiceForm.get('gratuitous')!.setValue(invoice.consideration === 'GRATUITOUS');
+
+    this.invoiceForm.markAsPristine();
+    this.requestPreview();
+    if (this.route.snapshot.queryParamMap.get('pickSource')) {
+      queueMicrotask(() => this.openCopyFrom());
+    }
+  }
+
+  /** The document's lines, with the prices they carry: a stored price is not re-priced on load. */
+  private fillLines(invoice: Invoice): void {
+    this.lineItems.clear();
+    for (const item of invoice.lineItems) {
+      const group = this.createLineItem();
+      group.patchValue(
+        {
+          productId: item.productId ?? '',
+          description: item.description,
+          quantity: item.quantity,
+          unitPrice: item.price,
+          discountRate: item.discountRate,
+          taxTreatment: item.taxTreatment,
+          taxRate: item.taxRate,
+          autoPrice: false,
+        },
+        { emitEvent: false },
+      );
+      this.lineItems.push(group, { emitEvent: false });
+    }
+    if (this.lineItems.length === 0) this.lineItems.push(this.createLineItem(), { emitEvent: false });
+  }
 
   private checkCopyFrom(): void {
     // A new invoice for this customer — from the customer's row menu (QA R3-B08).
@@ -680,20 +796,9 @@ export class NewInvoicePage implements OnInit {
         if (control && declared && declared !== field.companyAnswer) control.setValue(declared);
       }
 
-      this.lineItems.clear();
-      for (const item of invoice.lineItems) {
-        const group = this.createLineItem();
-        group.patchValue({
-          productId: item.productId ?? '',
-          description: item.description,
-          quantity: item.quantity,
-          unitPrice: item.price,
-          discountRate: item.discountRate,
-          taxTreatment: item.taxTreatment,
-          taxRate: item.taxRate,
-        });
-        this.lineItems.push(group);
-      }
+      this.fillLines(invoice);
+      this.invoiceForm.markAsDirty();
+      this.requestPreview();
       this.notificationService.showInfo('invoices.new.data_loaded_from_invoice_number', { invoiceNumber: invoice.invoiceNumber });
     });
   }
@@ -914,6 +1019,9 @@ export class NewInvoicePage implements OnInit {
       incomeTaxWithholdingRate: gratuitous || this.withholdingAbsent()
         ? undefined
         : numberOrUndefined(value.incomeTaxWithholdingRate),
+      withholdingOverrideReason: gratuitous || this.withholdingAbsent()
+        ? undefined
+        : (value.withholdingOverrideReason as string)?.trim() || undefined,
       issue,
       lineItems: (value.lineItems as Array<Record<string, unknown>>).map(
         (line): CreateInvoiceLine => ({
@@ -948,6 +1056,10 @@ export class NewInvoicePage implements OnInit {
     const payload = this.buildPayload(issue);
 
     this.isSaving.set(true);
+    if (this.editingId) {
+      this.submitEdit(this.editingId, payload);
+      return;
+    }
     this.invoicesService.createInvoice(payload, this.draftKey).subscribe({
       next: (invoice) => {
         //  Estaban compuestos con literales en español dentro del componente, donde ninguna
@@ -962,6 +1074,47 @@ export class NewInvoicePage implements OnInit {
         //  abierta seguiría anunciándose como «el formulario nuevo», y el siguiente clic en «Nuevo»
         //  la enfocaría con el documento ya guardado dentro. Ver `TabContext.close`.
         void this.router.navigate(['/invoices', invoice.id]).then(() => this.tab?.close());
+      },
+      error: (err) => {
+        this.notificationService.showHttpError(err, 'errors.save_document');
+        this.isSaving.set(false);
+      },
+    });
+  }
+
+  /**
+   * Save a draft being edited, and issue it if that was asked.
+   *
+   * Two requests, because they are two operations with their own permission, plan limit and
+   * idempotency key on the server. If the issue is refused, the edit is already saved: the person
+   * is told why it was not issued and stays on the draft they just saved, with nothing lost.
+   */
+  private submitEdit(id: string, payload: CreateInvoiceDto): void {
+    const { issue, ...contents } = payload;
+    this.invoicesService.updateDraft(id, contents).subscribe({
+      next: (saved) => {
+        this.invoiceForm.markAsPristine();
+        if (!issue) {
+          this.notificationService.showSuccess(
+            this.translate.instant('invoices.new.draft_number_saved', { number: saved.invoiceNumber }),
+          );
+          void this.router.navigate(['/invoices', id]).then(() => this.tab?.close());
+          return;
+        }
+        this.invoicesService.issue(id, payload.fiscalDocumentType).subscribe({
+          next: (issued) => {
+            this.notificationService.showSuccess(
+              this.translate.instant('invoices.new.invoice_number_issued', {
+                number: issued.fiscalNumber ?? issued.invoiceNumber,
+              }),
+            );
+            void this.router.navigate(['/invoices', id]).then(() => this.tab?.close());
+          },
+          error: (err) => {
+            this.notificationService.showHttpError(err, 'invoices.new.draft_saved_not_issued');
+            this.isSaving.set(false);
+          },
+        });
       },
       error: (err) => {
         this.notificationService.showHttpError(err, 'errors.save_document');

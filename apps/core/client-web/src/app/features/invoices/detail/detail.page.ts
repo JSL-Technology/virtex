@@ -1,3 +1,4 @@
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { CountryService } from '../../../core/services/country.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
@@ -43,7 +44,7 @@ import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-ba
 @Component({
   selector: 'app-invoice-detail-page',
   standalone: true,
-  imports: [AiProvenanceBadgeComponent, TransitionPreviewComponent, CommonModule, LucideAngularModule, InvoiceToolbarComponent, FormsModule, // The QR is the element the norm requires on the printed representation; the page used to show
+  imports: [CanOpenDirective, AiProvenanceBadgeComponent, TransitionPreviewComponent, CommonModule, LucideAngularModule, InvoiceToolbarComponent, FormsModule, // The QR is the element the norm requires on the printed representation; the page used to show
     // a text link instead, while `angularx-qrcode` was already a dependency of the project.
     QRCodeComponent, TranslateModule, ...FORMAT_PIPES, DocumentShellComponent,
     ...VX_FORM_A11Y, VxBadgeComponent, VxAmountComponent, VxTabsComponent, InvoiceEmailDialogComponent],
@@ -699,11 +700,24 @@ export class InvoiceDetailPage implements OnInit {
     });
   }
 
-  /** "Copiar de" only makes sense on a draft: it pulls another document's lines into this one. */
+  /** A draft is edited in the screen it was composed in; issued documents are corrected by note. */
+  editDraft(): void {
+    const invoice = this.invoice();
+    if (!invoice || invoice.status !== 'Draft') return;
+    void this.router.navigate(['/invoices', invoice.id, 'edit']);
+  }
+
+  /**
+   * "Copiar de" only makes sense on a draft: it pulls another document's lines into this one.
+   *
+   * It opened `/invoices/new` with a `replaceDraft` parameter nothing read, so saving created a
+   * second document beside the draft. It opens this draft's edit screen with the picker instead,
+   * and saving replaces the draft.
+   */
   handleCopyFrom(): void {
     const invoice = this.invoice();
     if (!invoice || invoice.status !== 'Draft') return;
-    void this.router.navigate(['/invoices/new'], { queryParams: { replaceDraft: invoice.id, pickSource: 1 } });
+    void this.router.navigate(['/invoices', invoice.id, 'edit'], { queryParams: { pickSource: 1 } });
   }
 
   handleCopyTo(): void {

@@ -221,6 +221,44 @@ async function main(): Promise<void> {
   check('un borrador no consume numeración fiscal', draft.status === InvoiceStatus.DRAFT && !draft.fiscalNumber);
   check('un borrador no se contabiliza', !draft.journalEntryId);
 
+  // ── Editing a draft keeps the terms that were stated ────────────────────────
+  //
+  // A draft is rebuilt from what was stated each time it is edited. The invoice kept the discount
+  // and the service charge only as amounts, so an edit screen could not send them back and the
+  // first save dropped them.
+  const editable = await invoices.create(
+    {
+      customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP', issue: false,
+      documentDiscountRate: 0.1, serviceChargeRate: 0.1,
+      lineItems: [{ productId: good.id, quantity: 1 }],
+    } as never,
+    orgId,
+  );
+  check(
+    'un borrador guarda el descuento y el cargo por servicio como se escribieron',
+    editable.documentDiscountRate === 0.1 && editable.serviceChargeRate === 0.1,
+    JSON.stringify({ discount: editable.documentDiscountRate, service: editable.serviceChargeRate }),
+  );
+  const edited = await invoices.updateDraft(
+    editable.id,
+    {
+      customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP',
+      documentDiscountRate: editable.documentDiscountRate, serviceChargeRate: editable.serviceChargeRate,
+      lineItems: [{ productId: good.id, quantity: 3 }],
+    } as never,
+    orgId,
+  );
+  const reread = await invoices.findOne(editable.id, orgId);
+  check(
+    'editar un borrador reemplaza sus líneas y conserva sus términos',
+    reread.lineItems.length === 1 && Number(reread.lineItems[0].quantity) === 3
+      && reread.documentDiscountRate === 0.1 && reread.serviceChargeRate === 0.1
+      && reread.discountTotal === edited.discountTotal && reread.discountTotal > 0
+      && reread.status === InvoiceStatus.DRAFT && !reread.fiscalNumber,
+    JSON.stringify({ lines: reread.lineItems.map((l) => l.quantity), discount: reread.discountTotal, rate: reread.documentDiscountRate }),
+  );
+  await invoices.discardDraft(editable.id, orgId);
+
   // ── Previewing, which must change nothing ───────────────────────────────────
   //
   // The preview runs the REAL transition and rolls it back, so the only way to trust it is to check

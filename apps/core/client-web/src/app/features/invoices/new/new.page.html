@@ -1,5 +1,5 @@
 <vx-draft-shell
-  [title]="'invoices.new.create_sales_invoice' | translate"
+  [title]="(editingId ? 'invoices.new.edit_draft' : 'invoices.new.create_sales_invoice') | translate"
   [subtitle]="'invoices.new.invoices' | translate"
   [dirty]="invoiceForm.dirty"
   [saving]="isSaving()"
@@ -482,6 +482,16 @@
               <input id="incomeTaxWithholdingRate" type="number" appPercent step="0.01" min="0" max="100"
                      formControlName="incomeTaxWithholdingRate" class="form-control" />
             </div>
+            <!-- Solo se pide cuando se escribe una tasa: sin tasa, la retención es la del régimen. -->
+            @if (statesWithholding()) {
+            <div class="form-group">
+              <label class="form-label" for="withholdingOverrideReason">{{ 'invoices.new.withholding_override_reason' | translate }}</label>
+              <textarea id="withholdingOverrideReason" rows="2" maxlength="500"
+                        formControlName="withholdingOverrideReason" class="form-control"
+                        aria-describedby="withholdingOverrideReasonHint"></textarea>
+              <p class="hint" id="withholdingOverrideReasonHint">{{ 'invoices.new.withholding_override_reason_hint' | translate }}</p>
+            </div>
+            }
           </div>
         </div>
         }

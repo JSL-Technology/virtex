@@ -425,6 +425,9 @@
               | translate
           }}
         </button>
+        <button type="button" class="secondary-button" [appCanOpen]="'/invoices/' + inv.id + '/edit'" (click)="editDraft()">
+          {{ 'invoices.detail.edit_draft' | translate }}
+        </button>
         <button type="button" class="secondary-button" (click)="discardDraft()">
           {{ 'invoices.detail.delete_draft' | translate }}
         </button>

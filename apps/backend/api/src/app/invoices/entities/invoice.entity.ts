@@ -91,6 +91,12 @@ export enum PaymentMethod {
   'CHK_invoices_adjustment_reason',
   `"adjustment_reason" IS NULL OR "adjustment_reason" IN (${ADJUSTMENT_REASONS.map((reason) => `'${reason}'`).join(', ')})`,
 )
+@Check('CHK_invoices_document_discount_rate', `"document_discount_rate" >= 0 AND "document_discount_rate" < 1`)
+@Check('CHK_invoices_service_charge_rate', `"service_charge_rate" >= 0 AND "service_charge_rate" <= 0.5`)
+@Check(
+  'CHK_invoices_withholding_override_rates',
+  `("withholding_override_tax_rate" IS NULL OR "withholding_override_tax_rate" BETWEEN 0 AND 1) AND ("withholding_override_income_tax_rate" IS NULL OR "withholding_override_income_tax_rate" BETWEEN 0 AND 1)`,
+)
 @Check('CHK_invoices_consideration', `"consideration" IN ('ONEROUS', 'GRATUITOUS')`)
 // A delivery free of charge is owed by nobody and paid by nobody: no receivable, no withholding (no
 // payment to withhold from) and no service charge (no service billed). Enforced here so no path —
@@ -360,6 +366,32 @@ export class Invoice {
    */
   @Column({ name: 'withholding_override_reason', type: 'text', nullable: true })
   withholdingOverrideReason: string | null;
+
+  /**
+   * The withholding rates the person stated against the regime, kept with the reason above.
+   *
+   * Null unless there is an override. A draft is rebuilt from what was stated each time it is
+   * edited; without these the edit screen could only send the regime's rates back, and the
+   * override would vanish on the first save.
+   */
+  @Column('decimal', { name: 'withholding_override_tax_rate', precision: 7, scale: 6, nullable: true, transformer: numericTransformer })
+  withholdingOverrideTaxRate: number | null;
+
+  @Column('decimal', { name: 'withholding_override_income_tax_rate', precision: 7, scale: 6, nullable: true, transformer: numericTransformer })
+  withholdingOverrideIncomeTaxRate: number | null;
+
+  /**
+   * The document discount as stated, a fraction of the subtotal; `discountTotal` is its result.
+   *
+   * Stored for the same reason as the rates above: a draft is rebuilt from what was stated, and an
+   * amount cannot be turned back into the rate that produced it exactly.
+   */
+  @Column('decimal', { name: 'document_discount_rate', precision: 7, scale: 6, default: 0, transformer: numericTransformerNotNull })
+  documentDiscountRate: number;
+
+  /** The statutory service charge as stated (the 10 % propina legal in RD); `serviceCharge` is its result. */
+  @Column('decimal', { name: 'service_charge_rate', precision: 7, scale: 6, default: 0, transformer: numericTransformerNotNull })
+  serviceChargeRate: number;
 
   /**
    * How the tax rate was determined, in a market that has no national rate.

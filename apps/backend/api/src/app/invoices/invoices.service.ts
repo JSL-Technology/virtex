@@ -13,7 +13,7 @@ import {
   PaymentMethod,
 } from './entities/invoice.entity';
 import { InvoiceLineItem, LineExciseDetails, TaxTreatment } from './entities/invoice-line-item.entity';
-import { CreateInvoiceDto, InvoiceLineDto } from './dto/create-invoice.dto';
+import { CreateInvoiceDto, InvoiceLineDto, UpdateInvoiceDraftDto } from './dto/create-invoice.dto';
 import { CreateCreditNoteDto } from './dto/create-credit-note.dto';
 import { CancelInvoiceBodyDto, DebitNoteBodyDto } from './dto/debit-note.dto';
 import {
@@ -1157,6 +1157,11 @@ export class InvoicesService {
       // recorded which regime, if any, it was supposed to come from.
       withholdingRegimeCodes: withholding.regimeCodes,
       withholdingOverrideReason: withholding.override?.reason ?? null,
+      // What was stated, so a draft edited later is rebuilt from the same terms (see the columns).
+      withholdingOverrideTaxRate: withholding.override ? withholding.taxWithholdingRate : null,
+      withholdingOverrideIncomeTaxRate: withholding.override ? withholding.incomeTaxWithholdingRate : null,
+      documentDiscountRate: dto.documentDiscountRate ?? 0,
+      serviceChargeRate: dto.serviceChargeRate ?? 0,
       // Which jurisdictions produced the rate, so a return can be filed per jurisdiction and a
       // sale correctly left untaxed for want of nexus is distinguishable from one nobody taxed.
       taxDetermination: determined
@@ -1626,12 +1631,19 @@ export class InvoicesService {
   /** Replace the contents of a draft. Issued documents are immutable by law and by design. */
   async updateDraft(
     invoiceId: string,
-    dto: CreateInvoiceDto,
+    dto: UpdateInvoiceDraftDto,
     organizationId: string,
     actorUserId: string | null = null,
   ): Promise<Invoice> {
     return this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
+      // Locked before its status is read, as `issue` does. Without it an edit and an issue of the
+      // same draft raced: the edit read DRAFT, the issue committed, and the edit then replaced the
+      // lines and totals of a document that already carried a fiscal number and a posted entry.
+      await manager.query(
+        `SELECT "id" FROM "invoices" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`,
+        [invoiceId, organizationId],
+      );
       const existing = await repo.findOne({
         where: { id: invoiceId, organizationId },
         relations: ['lineItems'],
@@ -1676,6 +1688,13 @@ export class InvoicesService {
         totalInBaseCurrency: rebuilt.totalInBaseCurrency,
         costOfSale: rebuilt.costOfSale,
         fiscalAttributes: rebuilt.fiscalAttributes,
+        withholdingRegimeCodes: rebuilt.withholdingRegimeCodes,
+        withholdingOverrideReason: rebuilt.withholdingOverrideReason,
+        withholdingOverrideTaxRate: rebuilt.withholdingOverrideTaxRate,
+        withholdingOverrideIncomeTaxRate: rebuilt.withholdingOverrideIncomeTaxRate,
+        taxDetermination: rebuilt.taxDetermination,
+        documentDiscountRate: rebuilt.documentDiscountRate,
+        serviceChargeRate: rebuilt.serviceChargeRate,
         branchId: await reassignDocumentBranch(manager, organizationId, actorUserId, existing.branchId, dto.branchId),
       });
 

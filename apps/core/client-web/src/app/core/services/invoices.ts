@@ -125,6 +125,15 @@ export interface Invoice {
   originalInvoiceId?: string | null;
   /** Where it was issued; null for a company without branches. */
   branchId?: string | null;
+  /** The document discount as stated, a fraction; `discountTotal` is what it came to. */
+  documentDiscountRate?: number;
+  /** The statutory service charge as stated, a fraction; `serviceCharge` is what it came to. */
+  serviceChargeRate?: number;
+  /** Why the withholding differs from the buyer's regime; null when it follows the regime. */
+  withholdingOverrideReason?: string | null;
+  /** The withholding rates stated against the regime, with the reason above; null otherwise. */
+  withholdingOverrideTaxRate?: number | null;
+  withholdingOverrideIncomeTaxRate?: number | null;
 }
 
 /** The server derives every amount; the request carries intent, never totals. */
@@ -190,6 +199,8 @@ export interface CreateInvoiceDto {
   serviceChargeRate?: number;
   taxWithholdingRate?: number;
   incomeTaxWithholdingRate?: number;
+  /** Required by the server when the stated withholding rates differ from the buyer's regime. */
+  withholdingOverrideReason?: string;
   paymentMethod?: PaymentMethod;
   /** One of the company's payment methods by code (`ACH`), where the market lets it keep its own. */
   paymentMethodCode?: string;
@@ -202,6 +213,12 @@ export interface CreateInvoiceDto {
   issue?: boolean;
   lineItems: CreateInvoiceLine[];
 }
+
+/**
+ * A draft's new contents (`PUT /invoices/:id`). Issuing is its own request — `issue()` — so the
+ * flag is not part of it, and the server refuses a body that carries it.
+ */
+export type UpdateInvoiceDraftDto = Omit<CreateInvoiceDto, 'issue'>;
 
 /**
  * Why a note modifies the document it names, in the product's own terms. No authority code travels
@@ -430,7 +447,7 @@ export class InvoicesService {
     return this.http.post<InvoicePreview>(`${this.apiUrl}/preview`, invoice);
   }
 
-  updateDraft(id: string, invoice: CreateInvoiceDto): Observable<Invoice> {
+  updateDraft(id: string, invoice: UpdateInvoiceDraftDto): Observable<Invoice> {
     return this.http.put<Invoice>(`${this.apiUrl}/${id}`, invoice);
   }
 
