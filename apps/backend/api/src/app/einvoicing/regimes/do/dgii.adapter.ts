@@ -579,13 +579,19 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         telefono: org.phone || undefined,
         correo: org.email || undefined,
         webSite: org.website || undefined,
-        actividadEconomica: org.industry || undefined,
+        // The activity registered in the RNC, from the fiscal profile (I-05); never `industry`,
+        // which is the product's own category of the business.
+        actividadEconomica: org.fiscalProfile?.actividadEconomica?.trim() || undefined,
         numeroFacturaInterna: invoice.invoiceNumber,
       },
       comprador: {
         rnc: taxIdDigits(invoice.customerTaxId ?? invoice.customer?.taxId),
         razonSocial: invoice.customerName || invoice.customer?.companyName || undefined,
         direccion: invoice.customerAddress || undefined,
+        // Where the buyer receives the comprobante, and whom to reach about it (I-04). The builder
+        // drops an address that is not one, and the types whose schema has no such element.
+        correo: invoice.customer?.email?.trim() || undefined,
+        contacto: buyerContact(invoice.customer?.contactPerson, invoice.customer?.phone),
       },
       items,
       // No `descuentosGlobales`: the document discount is already inside each item's
@@ -812,4 +818,13 @@ export function decisiveTrackId<T extends { estado?: string }>(entries: readonly
     return 4;
   };
   return [...entries].sort((a, b) => rank(a.estado) - rank(b.estado))[0];
+}
+
+/**
+ * `ContactoComprador` (Formato e-CF v1.0): free text, «nombre y teléfono» of whom to reach at the
+ * buyer. Whichever of the two the customer has; nothing when neither.
+ */
+export function buyerContact(person: string | null | undefined, phone: string | null | undefined): string | undefined {
+  const parts = [person?.trim(), phone?.trim()].filter((part): part is string => !!part);
+  return parts.length > 0 ? parts.join(' / ') : undefined;
 }

@@ -592,7 +592,9 @@ export class FiscalSubmissionService {
     }
     const invoice = await manager.findOne(Invoice, {
       where: { id: submission.invoiceId as string, organizationId: submission.organizationId },
-      relations: ['lineItems'],
+      // The customer too: the comprobante names the buyer's e-mail and contact, which the invoice
+      // does not copy (audit 2026-12-13, I-04), and the RNC and name fall back to it.
+      relations: ['lineItems', 'customer'],
     });
     if (!invoice) throw new NotFoundError('einvoicing.invoice_not_found');
     return { ...base, invoice };
