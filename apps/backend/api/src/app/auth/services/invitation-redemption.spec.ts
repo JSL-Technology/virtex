@@ -3,6 +3,7 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { PasswordRecoveryService } from './password-recovery.service';
 import { createHash } from 'node:crypto';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 /**
  * Redeeming an invitation, against a real Postgres: what was wrong lived in what TypeORM writes.
@@ -12,29 +13,19 @@ import { createHash } from 'node:crypto';
  *  - Two concurrent redemptions of the same link could both find the pending row and both set a
  *    password. The token is now consumed by one conditional UPDATE, which exactly one wins.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('invitation redemption', () => {
   jest.setTimeout(120_000);
 
+  // AUDIT-005: everything, fixtures included, as the application role (RLS on) with no company:
+  // organizations, roles and users are written as signup writes them.
+  let db: AppRoleHarness;
   let ds: DataSource;
   let org: Organization;
   let service: PasswordRecoveryService;
 
   beforeAll(async () => {
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await ds.initialize();
+    db = await openAppRoleHarness();
+    ({ app: ds } = db);
     org = await ds.getRepository(Organization).save({ legalName: `INV ${Date.now()}` } as Organization);
 
     const passwordService = {
@@ -52,7 +43,7 @@ describeWithDb('invitation redemption', () => {
   });
 
   afterAll(async () => {
-    await ds?.destroy();
+    await db?.close();
   });
 
   async function invited(rawToken: string): Promise<User> {

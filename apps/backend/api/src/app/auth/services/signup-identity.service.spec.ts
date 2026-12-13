@@ -3,10 +3,11 @@ import { DataSource } from 'typeorm';
 import type { ConfigService } from '@nestjs/config';
 import type { JwtService } from '@nestjs/jwt';
 import {
+  AppRoleHarness,
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
-  openTestDataSource,
+  openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
 import { createDefaultTenantRoles } from '../../roles/tenant-roles.provisioning';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -24,7 +25,13 @@ import { SignupIdentityService } from './signup-identity.service';
 describeWithDb('SignupIdentityService', () => {
   jest.setTimeout(120_000);
 
+  // AUDIT-005: `ds` is the application role (RLS on), `admin` writes the fixtures.
+
+  let db: AppRoleHarness;
+
   let ds: DataSource;
+
+  let admin: DataSource;
   const orgs: string[] = [];
   const email = `qa-founder-${randomUUID()}@virtex.test`;
   const identity = new SignupIdentityService(
@@ -37,7 +44,7 @@ describeWithDb('SignupIdentityService', () => {
 
   /** A company and its administrator role, as onboarding creates them before enrolling the founder. */
   const company = async (label: string) => {
-    const id = await createTestOrganization(ds, label);
+    const id = await createTestOrganization(admin, label);
     orgs.push(id);
     const organization = await ds.getRepository(Organization).findOneByOrFail({ id });
     const { administrator } = await createDefaultTenantRoles(ds.manager, id);
@@ -52,13 +59,16 @@ describeWithDb('SignupIdentityService', () => {
     ).map((row) => `${row.organization_id}:${row.name}`);
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
+    db = await openAppRoleHarness();
+    ({ app: ds, admin } = db);
   });
   afterAll(async () => {
-    await ds.query(`DELETE FROM users WHERE email = $1`, [email]);
-    for (const id of orgs.slice(1)) await ds.query(`DELETE FROM organizations WHERE id = $1`, [id]);
-    await dropTestOrganization(ds, orgs[0]);
+    await admin.query(`DELETE FROM users WHERE email = $1`, [email]);
+    for (const id of orgs.slice(1)) await admin.query(`DELETE FROM organizations WHERE id = $1`, [id]);
+    await dropTestOrganization(admin, orgs[0]);
   });
+
+  afterAll(() => db?.close());
 
   it('a new person: a verified, active account in the company they founded, with the hash they chose', async () => {
     const first = await company('QA-arq07-founder-first');

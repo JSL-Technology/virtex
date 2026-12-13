@@ -9,6 +9,7 @@ import {
   DOMAIN_REVERIFY_FAILURE_THRESHOLD,
   SsoDomainReverificationService,
 } from './sso-domain-reverification.service';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 /**
  * SSO domain claims, against Postgres: the uniqueness that matters is enforced by a partial index,
@@ -19,13 +20,16 @@ import {
  *  - The first organization to prove DNS control wins; the second is told.
  *  - A verified claim whose record disappears lapses after a few days, and SSO goes with it.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('SSO domain claims', () => {
   jest.setTimeout(120_000);
 
+  // AUDIT-005: `ds` is the application role (RLS on), `owner` writes the fixtures.
+
+  let db: AppRoleHarness;
+
   let ds: DataSource;
+
+  let owner: DataSource;
   let admin: SsoAdminService;
   let reverify: SsoDomainReverificationService;
   let orgA: Organization;
@@ -39,20 +43,10 @@ describeWithDb('SSO domain claims', () => {
   const publish = (...values: string[]) => txt.mockResolvedValue(values.map((v) => [v]) as never);
 
   beforeAll(async () => {
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await ds.initialize();
-    orgA = await ds.getRepository(Organization).save({ legalName: `DOM A ${unique()}` } as Organization);
-    orgB = await ds.getRepository(Organization).save({ legalName: `DOM B ${unique()}` } as Organization);
+    db = await openAppRoleHarness();
+    ({ app: ds, admin: owner } = db);
+    orgA = await owner.getRepository(Organization).save({ legalName: `DOM A ${unique()}` } as Organization);
+    orgB = await owner.getRepository(Organization).save({ legalName: `DOM B ${unique()}` } as Organization);
 
     admin = new SsoAdminService(
       ds.getRepository(IdentityProvider),
@@ -71,15 +65,15 @@ describeWithDb('SSO domain claims', () => {
 
   afterAll(async () => {
     txt.mockRestore();
-    await ds?.destroy();
+    await db?.close();
   });
 
-  const claimOf = (id: string) => ds.getRepository(OrganizationDomain).findOneByOrFail({ id });
+  const claimOf = (id: string) => owner.getRepository(OrganizationDomain).findOneByOrFail({ id });
 
   it('lets two organizations hold a pending claim on the same domain, saying nothing about the other', async () => {
     const domain = aDomain();
-    const a = await admin.addDomain(orgA.id, domain);
-    const b = await admin.addDomain(orgB.id, domain);
+    const a = await db.asTenant(orgA.id, () => admin.addDomain(orgA.id, domain));
+    const b = await db.asTenant(orgB.id, () => admin.addDomain(orgB.id, domain));
 
     expect(a.verified).toBe(false);
     expect(b.verified).toBe(false);
@@ -88,49 +82,49 @@ describeWithDb('SSO domain claims', () => {
 
   it('is idempotent for the same organization', async () => {
     const domain = aDomain();
-    const first = await admin.addDomain(orgA.id, domain);
-    const again = await admin.addDomain(orgA.id, domain.toUpperCase() + '.');
+    const first = await db.asTenant(orgA.id, () => admin.addDomain(orgA.id, domain));
+    const again = await db.asTenant(orgA.id, () => admin.addDomain(orgA.id, domain.toUpperCase() + '.'));
     expect(again.id).toBe(first.id);
   });
 
   it('verifies the organization that proves DNS control, and refuses the next one', async () => {
     const domain = aDomain();
-    const a = await admin.addDomain(orgA.id, domain);
-    const b = await admin.addDomain(orgB.id, domain);
+    const a = await db.asTenant(orgA.id, () => admin.addDomain(orgA.id, domain));
+    const b = await db.asTenant(orgB.id, () => admin.addDomain(orgB.id, domain));
 
     publish(a.dnsRecord.value, b.dnsRecord.value);
-    await expect(admin.verifyDomain(orgA.id, a.id)).resolves.toEqual({ verified: true });
-    await expect(admin.verifyDomain(orgB.id, b.id)).rejects.toBeInstanceOf(ConflictException);
+    await expect(db.asTenant(orgA.id, () => admin.verifyDomain(orgA.id, a.id))).resolves.toEqual({ verified: true });
+    await expect(db.asTenant(orgB.id, () => admin.verifyDomain(orgB.id, b.id))).rejects.toBeInstanceOf(ConflictException);
     expect((await claimOf(b.id)).verified).toBe(false);
   });
 
   it('refuses a record that does not carry the organization\'s own token', async () => {
     const domain = aDomain();
-    const a = await admin.addDomain(orgA.id, domain);
+    const a = await db.asTenant(orgA.id, () => admin.addDomain(orgA.id, domain));
     publish('virtex-sso-verification=someone-else');
-    await expect(admin.verifyDomain(orgA.id, a.id)).rejects.toThrow();
+    await expect(db.asTenant(orgA.id, () => admin.verifyDomain(orgA.id, a.id))).rejects.toThrow();
   });
 
   it('discards a pending claim that outlived its window', async () => {
     const domain = aDomain();
-    const a = await admin.addDomain(orgA.id, domain);
-    await ds.query(
+    const a = await db.asTenant(orgA.id, () => admin.addDomain(orgA.id, domain));
+    await owner.query(
       `UPDATE organization_domains SET created_at = now() - ($2 || ' milliseconds')::interval WHERE id = $1`,
       [a.id, String(PENDING_DOMAIN_CLAIM_TTL_MS + 60_000)],
     );
 
-    const listed = await admin.listDomains(orgA.id);
+    const listed = await db.asTenant(orgA.id, () => admin.listDomains(orgA.id));
     expect(listed.find((d) => d.id === a.id)).toBeUndefined();
   });
 
   describe('daily re-verification', () => {
     async function verifiedClaimWithIdp() {
       const domain = aDomain();
-      const org = await ds.getRepository(Organization).save({ legalName: `DOM R ${unique()}` } as Organization);
-      const claim = await admin.addDomain(org.id, domain);
+      const org = await owner.getRepository(Organization).save({ legalName: `DOM R ${unique()}` } as Organization);
+      const claim = await db.asTenant(org.id, () => admin.addDomain(org.id, domain));
       publish(claim.dnsRecord.value);
-      await admin.verifyDomain(org.id, claim.id);
-      const idp = await ds.getRepository(IdentityProvider).save({
+      await db.asTenant(org.id, () => admin.verifyDomain(org.id, claim.id));
+      const idp = await owner.getRepository(IdentityProvider).save({
         organizationId: org.id,
         name: 'Okta',
         issuerUrl: 'https://idp.example',
@@ -169,7 +163,7 @@ describeWithDb('SSO domain claims', () => {
       await reverify.recheck(await claimOf(claimId));
 
       expect(await claimOf(claimId)).toMatchObject({ verified: false, verifiedAt: null });
-      const idp = await ds.getRepository(IdentityProvider).findOneByOrFail({ id: idpId });
+      const idp = await owner.getRepository(IdentityProvider).findOneByOrFail({ id: idpId });
       expect(idp.enabled).toBe(false);
     });
   });

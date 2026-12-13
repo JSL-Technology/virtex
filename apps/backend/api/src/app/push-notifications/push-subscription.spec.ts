@@ -4,7 +4,11 @@ import { isTrustedPushEndpoint } from './push-endpoint';
 import { SubscribePushDto } from './dto/push-subscription.dto';
 import { PushNotificationsController } from './push-notifications.controller';
 import { PushSubscription } from './entities/push-subscription.entity';
-import { describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * PLT-NOT-01 (audit 2026-11-07): `POST /push/subscribe` had no DTO, so the whitelist did not apply;
@@ -58,25 +62,29 @@ describe('subscribe DTO', () => {
 });
 
 describeWithDb('push subscriptions in the database', () => {
+  // AUDIT-005: `ds` is the application role (RLS on), `admin` writes the fixtures.
+  let db: AppRoleHarness;
   let ds: DataSource;
+  let admin: DataSource;
   let controller: PushNotificationsController;
   const users: string[] = [];
 
   const user = async () => {
-    const [{ id }] = await ds.query(`SELECT gen_random_uuid() AS id`);
-    await ds.query(`INSERT INTO users (id, email, "firstName", "lastName", status) VALUES ($1, $2, 'QA', 'Push', 'ACTIVE')`, [id, `qa-push-${id}@virtex.test`]);
+    const [{ id }] = await admin.query(`SELECT gen_random_uuid() AS id`);
+    await admin.query(`INSERT INTO users (id, email, "firstName", "lastName", status) VALUES ($1, $2, 'QA', 'Push', 'ACTIVE')`, [id, `qa-push-${id}@virtex.test`]);
     users.push(id);
     return { id } as never;
   };
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
+    db = await openAppRoleHarness();
+    ({ app: ds, admin } = db);
     controller = new PushNotificationsController(ds.getRepository(PushSubscription));
   });
 
   afterAll(async () => {
-    if (users.length) await ds.query(`DELETE FROM users WHERE id = ANY($1)`, [users]);
-    await ds.destroy();
+    if (users.length) await admin.query(`DELETE FROM users WHERE id = ANY($1)`, [users]);
+    await db?.close();
   });
 
   it('one row per endpoint, owned by whoever last subscribed that browser; nobody else is touched', async () => {
@@ -89,7 +97,7 @@ describeWithDb('push subscriptions in the database', () => {
     await controller.subscribe({ endpoint: bobEndpoint, keys: KEYS } as SubscribePushDto, bob);
     await controller.subscribe({ endpoint: bobEndpoint, keys: KEYS } as SubscribePushDto, bob); // re-subscribe: still one row
 
-    const rows: Array<{ endpoint: string; userId: string }> = await ds.query(
+    const rows: Array<{ endpoint: string; userId: string }> = await admin.query(
       `SELECT endpoint, "userId" FROM push_subscription WHERE "userId" = ANY($1) ORDER BY endpoint`,
       [users],
     );
@@ -100,7 +108,7 @@ describeWithDb('push subscriptions in the database', () => {
 
     // Bob cannot remove Alice's subscription by naming her endpoint.
     await controller.unsubscribe({ endpoint: aliceEndpoint }, bob);
-    const [{ n }] = await ds.query(`SELECT count(*)::int AS n FROM push_subscription WHERE endpoint = $1`, [aliceEndpoint]);
+    const [{ n }] = await admin.query(`SELECT count(*)::int AS n FROM push_subscription WHERE endpoint = $1`, [aliceEndpoint]);
     expect(n).toBe(1);
   });
 
@@ -109,7 +117,7 @@ describeWithDb('push subscriptions in the database', () => {
     const endpoint = `${FCM}-unique-${Date.now()}`;
     await controller.subscribe({ endpoint, keys: KEYS } as SubscribePushDto, carol);
     await expect(
-      ds.query(`INSERT INTO push_subscription (endpoint, p256dh, auth, "userId") VALUES ($1, 'x', 'y', $2)`, [endpoint, (carol as { id: string }).id]),
+      admin.query(`INSERT INTO push_subscription (endpoint, p256dh, auth, "userId") VALUES ($1, 'x', 'y', $2)`, [endpoint, (carol as { id: string }).id]),
     ).rejects.toMatchObject({ code: '23505' });
   });
 });

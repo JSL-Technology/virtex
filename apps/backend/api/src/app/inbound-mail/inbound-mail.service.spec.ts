@@ -4,7 +4,7 @@ import { InboundMailbox } from './entities/inbound-mailbox.entity';
 import { InboundMessage } from './entities/inbound-message.entity';
 import { InboundMailHandlerRegistry } from '../contracts/inbound-mail/inbound-mail.contract';
 import { parseInboundMail } from './inbound-payload';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import { AppRoleHarness, createTestOrganization, describeWithDb, dropTestOrganization, openAppRoleHarness } from '../common/database/testing/integration-db';
 import { patchDataAccessForTenancy } from '../shared/tenancy/tenant-repository.patch';
 import { withTenant } from '../shared/tenancy/tenant-job';
 import { InspectedFile, UploadInspector } from '../common/uploads/upload-inspector';
@@ -18,11 +18,12 @@ patchDataAccessForTenancy();
  * company, row-level security holds everywhere else, the same message is received once, and a
  * purpose's module turns it into records that say they came by mail.
  */
-const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
-
-(APP_PASSWORD ? describeWithDb : describe.skip)('InboundMailService (as virtex_app)', () => {
+describeWithDb('InboundMailService (as virtex_app)', () => {
   // Removing the test company cascades through every table that refers to a company.
   jest.setTimeout(60_000);
+  // Through the role harness: it used to need the role's password, and without it the suite was
+  // skipped (AUDIT-005).
+  let roles: AppRoleHarness;
   let admin: DataSource;
   let app: DataSource;
   let organizationId: string;
@@ -35,9 +36,9 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
   let nextKey = 0;
 
   beforeAll(async () => {
-    admin = await openTestDataSource();
+    roles = await openAppRoleHarness();
+    ({ app, admin } = roles);
     organizationId = await createTestOrganization(admin, 'inbound-mail');
-    app = await new DataSource({ ...(admin.options as object), username: 'virtex_app', password: APP_PASSWORD } as never).initialize();
     const storage = {
       upload: async (file: InspectedFile) => {
         const key = `k-${nextKey++}`;
@@ -74,8 +75,8 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
   });
 
   afterAll(async () => {
-    if (app?.isInitialized) await app.destroy();
     await dropTestOrganization(admin, organizationId);
+    await roles?.close();
   });
 
   const mail = (overrides: Record<string, unknown> = {}) =>

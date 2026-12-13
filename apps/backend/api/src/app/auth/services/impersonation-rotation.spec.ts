@@ -10,6 +10,7 @@ import { KeyManagementService } from './key-management.service';
 import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 /**
  * S-4: an impersonated session used to stop being one at its first rotation. The refresh path
@@ -20,13 +21,13 @@ import { JwtPayload } from '../interfaces/jwt-payload.interface';
  * Proven against Postgres with the real TokenService and SessionService, because the facts now
  * live in `refresh_tokens` and the point is what the rotation reads back from there.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('impersonation survives token rotation', () => {
   jest.setTimeout(120_000);
 
   const REFRESH_SECRET = 'rotation-spec-refresh-secret-rotation-spec';
+  // AUDIT-005: everything, fixtures included, as the application role (RLS on) with no company:
+  // organizations, roles and users are written as signup writes them.
+  let db: AppRoleHarness;
   let ds: DataSource;
   let tokens: TokenService;
   let sessions: SessionService;
@@ -38,18 +39,8 @@ describeWithDb('impersonation survives token rotation', () => {
   const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
   beforeAll(async () => {
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await ds.initialize();
+    db = await openAppRoleHarness();
+    ({ app: ds } = db);
 
     keys = new KeyManagementService({ get: () => undefined } as never);
     keys.onModuleInit();
@@ -112,7 +103,7 @@ describeWithDb('impersonation survives token rotation', () => {
   });
 
   afterAll(async () => {
-    await ds?.destroy();
+    await db?.close();
   });
 
   const claimsOf = (accessToken: string) => jwt.decode(accessToken) as JwtPayload;

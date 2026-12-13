@@ -9,6 +9,7 @@ import { KeyManagementService } from './key-management.service';
 import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { AuthConfig } from '../auth.config';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 /**
  * "Remember me", and what happens when a session is left alone — against Postgres, because both
@@ -21,13 +22,13 @@ import { AuthConfig } from '../auth.config';
  *  - the server gave every session a fourteen-day idle window, remembered or not;
  *  - "remember me" was re-inferred from a row's lifetime instead of being recorded.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('remembered and ordinary sessions', () => {
   jest.setTimeout(120_000);
 
   const REFRESH_SECRET = 'session-kinds-spec-refresh-secret-kinds-spec';
+  // AUDIT-005: everything, fixtures included, as the application role (RLS on) with no company:
+  // organizations, roles and users are written as signup writes them.
+  let db: AppRoleHarness;
   let ds: DataSource;
   let tokens: TokenService;
   let sessions: SessionService;
@@ -39,18 +40,8 @@ describeWithDb('remembered and ordinary sessions', () => {
   const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
   beforeAll(async () => {
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await ds.initialize();
+    db = await openAppRoleHarness();
+    ({ app: ds } = db);
 
     keys = new KeyManagementService({ get: () => undefined } as never);
     keys.onModuleInit();
@@ -113,7 +104,7 @@ describeWithDb('remembered and ordinary sessions', () => {
   });
 
   afterAll(async () => {
-    await ds?.destroy();
+    await db?.close();
   });
 
 
