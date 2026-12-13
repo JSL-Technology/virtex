@@ -15,7 +15,7 @@ describe('DgiiReceptorAuthService', () => {
   const RECEPTOR = '101010632';
   const vault = new CertificateVaultService({ get: () => undefined } as never);
   const signer = new EcfSignerService();
-  const caller = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190317.p12')), 'virtex-pruebas');
+  const caller = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
   const other = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-130456781.p12')), 'virtex-pruebas');
 
   const make = (settings: Record<string, string> = {}) => {

@@ -41,6 +41,11 @@ export enum CancellationMode {
   REPORTED = 'REPORTED',
   /** Reversed in full by a credit note: still the sale it was, corrected by the note. */
   CREDIT_NOTE = 'CREDIT_NOTE',
+  /**
+   * Annulled because the authority rejected its electronic document: it never existed fiscally, so
+   * it leaves the sales report and its number, where the authority did not spend it, is reissued.
+   */
+  REJECTED = 'REJECTED',
 }
 
 export enum InvoiceType {
@@ -72,17 +77,19 @@ export enum PaymentMethod {
   'CHK_invoices_adjustment_reason',
   `"adjustment_reason" IS NULL OR "adjustment_reason" IN (${ADJUSTMENT_REASONS.map((reason) => `'${reason}'`).join(', ')})`,
 )
-@Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE')`)
+@Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE', 'REJECTED')`)
 @Index('IDX_invoices_org_issue_date', ['organizationId', 'issueDate'])
 @Index('IDX_invoices_org_status', ['organizationId', 'status'])
 @Index('IDX_invoices_org_customer', ['organizationId', 'customerId'])
 // One fiscal number per tenant, enforced by the database rather than by hope. Re-provisioning a
 // range used to reset the counter and silently reissue numbers already on customers' invoices; the
 // overlap check in FiscalRangeService.register prevents it, and this index is what makes the
-// guarantee hold even if a future path forgets to ask.
+// guarantee hold even if a future path forgets to ask. A document annulled because the authority
+// rejected it never existed fiscally: the number it carried, where the authority did not spend it,
+// goes to the next document (audit 2026-12-12, N-02).
 @Index('UQ_invoices_org_fiscal_number', ['organizationId', 'fiscalNumber'], {
   unique: true,
-  where: '"fiscal_number" IS NOT NULL',
+  where: `"fiscal_number" IS NOT NULL AND "cancellation_mode" IS DISTINCT FROM 'REJECTED'`,
 })
 @Index('UQ_invoices_org_number', ['organizationId', 'invoiceNumber'], { unique: true })
 // The numbers already drawn from a range, for registering a new range that must not overlap them

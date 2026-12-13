@@ -21,7 +21,7 @@ import { DgiiReceptorAuthService } from './dgii-receptor-auth.service';
  * The company as an electronic receptor (audit 2026-12-10, C-04), against a real PostgreSQL, the
  * DGII's own XSD and real signatures made with the PKCS#12 fixtures a developer uploads.
  *
- * A supplier (RNC 131190317) sends the tenant (RNC 101010632) an e-CF; the tenant must answer
+ * A supplier (RNC 131190316) sends the tenant (RNC 101010632) an e-CF; the tenant must answer
  * with a signed ARECF whose Estado and motive say what happened, and keep what it received.
  */
 describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => {
@@ -30,7 +30,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
   const FIXTURES = join(__dirname, '../../../../../../../../tools/fixtures/signing-certificates');
   const PASSWORD = 'virtex-pruebas';
   const RECEPTOR = '101010632';
-  const SUPPLIER = '131190317';
+  const SUPPLIER = '131190316';
 
   const vault = new CertificateVaultService({
     get: (key: string) => (key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-prueba-para-certificados' : undefined),

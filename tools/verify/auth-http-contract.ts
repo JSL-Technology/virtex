@@ -252,7 +252,7 @@ async function main() {
       organizationName: 'Probe',
       countryCode: 'DO',
       taxpayerKind: 'company',
-      taxId: '131190317',
+      taxId: '131190316',
       firstName: 'A',
       lastName: 'B',
       email: 'do-probe@example.test',

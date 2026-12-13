@@ -164,7 +164,7 @@ describe('assertStoredCertificateUsable', () => {
 
   it("refuses one whose company's identifier has since changed", () => {
     expect(
-      refusal(() => assertStoredCertificateUsable(stored, { country: 'DO', taxId: '131190317' }, DO, ALLOW_TEST)),
+      refusal(() => assertStoredCertificateUsable(stored, { country: 'DO', taxId: '131190316' }, DO, ALLOW_TEST)),
     ).toBe('einvoicing.certificate.belongs_to_other_company');
   });
 

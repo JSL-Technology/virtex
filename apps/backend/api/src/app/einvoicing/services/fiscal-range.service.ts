@@ -4,6 +4,7 @@ import {
   FiscalDocumentRange,
   FiscalRangeSecretKind,
 } from '../entities/fiscal-document-range.entity';
+import { FiscalReusableNumber } from '../entities/fiscal-reusable-number.entity';
 import { CertificateVaultService } from './certificate-vault.service';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../../i18n/localized.exception';
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
@@ -116,6 +117,22 @@ export class FiscalRangeService {
     }
 
     const { current, end } = this.cursorOf(range);
+
+    // A number the authority rejected without spending it, given back when its document was
+    // annulled, goes first: the range then has no gap to explain (audit 2026-12-12, N-02).
+    const reusable = await this.takeReusable(manager, range, current, today);
+    if (reusable !== null) {
+      return {
+        number: reusable,
+        series: range.series,
+        documentType: range.documentType,
+        validUntil: range.validUntil ?? null,
+        authorizationCode: range.authorizationCode ?? null,
+        secret: criteria.withSecret ? this.secretOf(range) : null,
+        secretKind: range.secretKind ?? null,
+      };
+    }
+
     if (current >= end) {
       throw new BadRequestError('einvoicing.authorized_range_type_type_exhausted_range', {
         type: documentType,
@@ -153,6 +170,64 @@ export class FiscalRangeService {
       secret: criteria.withSecret ? this.secretOf(range) : null,
       secretKind: range.secretKind ?? null,
     };
+  }
+
+  /**
+   * Give back a number the authority rejected without consuming it (`secuenciaUtilizada = false`),
+   * for `drawNext` to hand out again before advancing its range. Only a number the range already
+   * issued, of its type and series, and not past its expiry; a number already free is left alone.
+   * Call inside the transaction that annuls the document that carried it.
+   */
+  async releaseUnspent(
+    manager: EntityManager,
+    released: {
+      organizationId: string;
+      countryCode: string;
+      documentType: string;
+      series: string | null;
+      sequence: number | string;
+      fiscalNumber: string;
+      validUntil: string | null;
+      submissionId: string | null;
+    },
+  ): Promise<void> {
+    const sequence = Number(released.sequence);
+    if (!Number.isSafeInteger(sequence) || sequence <= 0) {
+      throw new InternalServerError('einvoicing.reusable_number_invalid', { fiscalNumber: released.fiscalNumber });
+    }
+    await manager
+      .createQueryBuilder()
+      .insert()
+      .into(FiscalReusableNumber)
+      .values({
+        organizationId: released.organizationId,
+        countryCode: released.countryCode.toUpperCase(),
+        documentType: released.documentType,
+        series: released.series ?? '',
+        sequence: String(sequence),
+        fiscalNumber: released.fiscalNumber,
+        validUntil: released.validUntil,
+        releasedFromSubmissionId: released.submissionId,
+      })
+      .orIgnore()
+      .execute();
+  }
+
+  /** The lowest free reusable number of the locked range, marked taken; null when there is none. */
+  private async takeReusable(manager: EntityManager, range: FiscalDocumentRange, current: number, today: string): Promise<number | null> {
+    const rows: Array<{ id: string; sequence: string }> = await manager.query(
+      `SELECT "id", "sequence" FROM "fiscal_reusable_numbers"
+        WHERE "organization_id" = $1 AND "country_code" = $2 AND "document_type" = $3 AND "series" = $4
+          AND "reused_at" IS NULL AND "sequence" BETWEEN $5 AND $6
+          AND ("valid_until" IS NULL OR "valid_until" >= $7)
+        ORDER BY "sequence" ASC
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED`,
+      [range.organizationId, range.countryCode, range.documentType, range.series ?? '', String(range.startsAt), String(current), today],
+    );
+    if (!rows[0]) return null;
+    await manager.query(`UPDATE "fiscal_reusable_numbers" SET "reused_at" = now() WHERE "id" = $1`, [rows[0].id]);
+    return Number(rows[0].sequence);
   }
 
   /**

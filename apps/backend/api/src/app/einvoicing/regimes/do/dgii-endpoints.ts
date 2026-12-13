@@ -40,6 +40,15 @@ export interface DgiiEndpoints {
   commercialApproval: string;
   /** POST — declares an authorized range as annulled (anulación de e-NCF). */
   voidRange: string;
+  /**
+   * GET — «Consulta Directorio de Servicios», by RNC: whether a buyer is an electronic receptor and
+   * the hosts of its reception, commercial-approval and (optional) authentication services. Where
+   * the issuer reads the address it must deliver each e-CF to (audit 2026-12-12, N-01).
+   *
+   * Published for TesteCF — where it answers with the DGII's simulated receptor — and production
+   * only; certification has none, so it is `null` there unless a deployment pins one.
+   */
+  directory: string | null;
   /** Public "consulta timbre" URL encoded in the QR of a fiscal-credit representación impresa. */
   timbre: string;
   /** Public "consulta timbre" URL of an E32 below RD$250,000, on the consumo host (four parameters). */
@@ -70,6 +79,7 @@ const PATHS = {
   ecfValidity: '/consultaestado/api/consultas/estado',
   commercialApproval: '/aprobacioncomercial/api/aprobacioncomercial',
   voidRange: '/anulacionrangos/api/operaciones/anularrango',
+  directory: '/consultadirectorio/api/consultas/obtenerdirectorioporrnc',
   timbre: '/consultatimbre',
 };
 
@@ -99,6 +109,13 @@ export function resolveDgiiEndpoints(
     ecfValidity: overrides.ecfValidity ?? `${base}${PATHS.ecfValidity}`,
     commercialApproval: overrides.commercialApproval ?? `${base}${PATHS.commercialApproval}`,
     voidRange: overrides.voidRange ?? `${base}${PATHS.voidRange}`,
+    // Not published for certification: a pinned host (a simulator) still gets one.
+    directory:
+      overrides.directory !== undefined
+        ? overrides.directory
+        : environment === 'CerteCF' && !overrides.baseUrl
+          ? null
+          : `${base}${PATHS.directory}`,
     timbre: overrides.timbre ?? `${base}${PATHS.timbre}`,
     timbreConsumo: overrides.timbreConsumo ?? `${consumo}${CONSUMO_PATHS.timbreConsumo}`,
   };

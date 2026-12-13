@@ -4,6 +4,7 @@ import { InvoicesService } from '../../../core/services/invoices';
 import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
+import { CounterpartyDeliveryView, EinvoicingService } from '../../../core/services/einvoicing';
 
 describe('InvoiceDetailPage', () => {
   let component: InvoiceDetailPage;
@@ -93,5 +94,55 @@ describe('InvoiceDetailPage', () => {
       '1',
       expect.objectContaining({ adjustmentReason: 'PRICE_REDUCTION', reason: 'Rebaja acordada con el cliente' }),
     );
+  });
+
+  // Audit 2026-12-12, N-02: a rejected e-CF is reissued corrected, sending only what changed.
+  it('reissues a rejected document with only the corrections the user made', () => {
+    mockInvoicesService.reissueRejected = jest.fn().mockReturnValue(of({ invoiceNumber: 'INV-001', fiscalNumber: 'E310000000002' }));
+    mockInvoicesService.rejection = jest.fn().mockReturnValue(of({ rejected: false, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], history: [] }));
+    mockNotificationService.showSuccess = jest.fn();
+    const invoice = { id: '1', invoiceNumber: 'INV-001', customerName: 'Test Customer', customerTaxId: '131000001', customerAddress: '123 Street' } as never;
+    component.invoice.set(invoice);
+
+    component.openReissue(invoice);
+    expect(component.reissueName()).toBe('Test Customer');
+    component.reissueName.set('Cliente Corregido SRL');
+    component.reissueReason.set('Razón social corregida');
+    component.confirmReissue();
+
+    expect(mockInvoicesService.reissueRejected).toHaveBeenCalledWith('1', { reason: 'Razón social corregida', customerName: 'Cliente Corregido SRL' });
+    expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('invoices.detail.rejection.reissued', { number: 'E310000000002' });
+    expect(component.reissuing()).toBe(false);
+  });
+
+  it('refuses a reissue without saying what was corrected', () => {
+    mockInvoicesService.reissueRejected = jest.fn();
+    const invoice = { id: '1', invoiceNumber: 'INV-001', customerName: 'Test Customer' } as never;
+    component.invoice.set(invoice);
+    component.openReissue(invoice);
+    component.reissueReason.set('no');
+    component.confirmReissue();
+    expect(mockInvoicesService.reissueRejected).not.toHaveBeenCalled();
+    expect(mockNotificationService.showError).toHaveBeenCalledWith('invoices.detail.credit_note_reason_too_short');
+  });
+
+  // Audit 2026-12-12, N-01: the accepted e-CF is delivered to the buyer's receptor, retried on demand.
+  it('shows where the delivery to the buyer stands and asks for another attempt', () => {
+    const einvoicing = TestBed.inject(EinvoicingService);
+    const failed = { id: 'd1', submissionId: 's1', fiscalNumber: 'E310000000001', counterpartyTaxId: '131246753', counterpartyName: 'Cliente SRL', status: 'FAILED', endpointHost: 'receptor.example.do', reasonCode: null, acknowledgementVerified: null, acknowledgedAt: null, attempts: 10, nextAttemptAt: null, lastError: 'einvoicing.delivery.unreachable (ECONNREFUSED)', messages: [], deliveredAt: null, hasAcknowledgement: false } as CounterpartyDeliveryView;
+    jest.spyOn(einvoicing, 'getDelivery').mockReturnValue(of(failed));
+    const retry = jest.spyOn(einvoicing, 'retryDelivery').mockReturnValue(of({ ...failed, status: 'DELIVERED', attempts: 1, hasAcknowledgement: true }));
+    mockNotificationService.showSuccess = jest.fn();
+
+    component.loadDelivery();
+    expect(component.delivery()?.status).toBe('FAILED');
+    expect(component.deliveryMessage(failed.lastError)).toBe('einvoicing.delivery.unreachable');
+    expect(component.deliveryMessage('El receptor dijo otra cosa')).toBe('El receptor dijo otra cosa');
+
+    component.retryDelivery();
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(component.delivery()?.status).toBe('DELIVERED');
+    expect(component.deliveryBusy()).toBe(false);
+    expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('invoices.detail.delivery.retried');
   });
 });

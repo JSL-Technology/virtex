@@ -375,6 +375,14 @@ export const envValidation = Joi.object({
     then: Joi.boolean().truthy('true').falsy('false').default(false),
     otherwise: Joi.boolean().truthy('true').falsy('false').valid(false).default(false),
   }),
+  // Markets whose signing trust store (`SIGNING_TRUSTED_CA_BUNDLE_<CC>`) a production process must
+  // have before it starts (audit 2026-12-12, N-05): a comma-separated list of country codes, or
+  // `none` for a cell that serves none of them. Unset: `DO` in production, nothing elsewhere. Built
+  // with tools/trust/build-ca-bundle.mjs from the authority's Trusted List.
+  SIGNING_TRUST_STORES_REQUIRED: Joi.string()
+    .uppercase()
+    .pattern(/^(NONE|[A-Z]{2}(,[A-Z]{2})*)$/)
+    .optional(),
   // Which outbound effects this process may cause (config/external-effects.ts): `all`, `none`, or a
   // comma-separated list of kinds. Unset: `all` in a real deployment, `none` when development-like.
   // A real deployment may NOT be configured with `none`: one that silently stops transmitting fiscal
@@ -393,6 +401,10 @@ export const envValidation = Joi.object({
   // each tenant's channel is its own (`fiscal_regime_settings`). Set to `allow`, a single-tenant
   // deployment's `EINVOICE_<CC>_*` variables are read for tenants that saved no settings.
   EINVOICE_PROCESS_CREDENTIALS: Joi.string().valid('allow').optional(),
+  // API key of the DGII's «FE Estatus Servicios API» (statusecf.dgii.gov.do), granted by the DGII on
+  // request. With it, the outbox does not retry while the DGII reports its services down (L-11).
+  // A secret: set it in the deployment's secret store, never in a committed file.
+  EINVOICE_DO_STATUS_API_KEY: Joi.string().min(8).optional(),
   // How long a regime's transport waits for its authority, in milliseconds. Not a channel: it
   // applies in every process.
   EINVOICE_TIMEOUT_MS: Joi.number().integer().positive().optional(),

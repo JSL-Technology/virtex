@@ -325,4 +325,53 @@ describe('sales-tax engine', () => {
       expect(doc.subtotal).toBe(1500);
     });
   });
+
+  describe('excises the market computes by code (N-03)', () => {
+    const insc = { code: '023', printedRate: 10, rateOnBase: 0, perUnitAmount: 100, inConsumptionTaxBase: true };
+    const outside = { code: '004', printedRate: 10, rateOnBase: 0.1, perUnitAmount: 0, inConsumptionTaxBase: false };
+
+    it('charges the consumption tax on the excises inside its base only', () => {
+      const doc = computeDocument({
+        countryCode: 'DO',
+        currencyCode: 'DOP',
+        lines: [{ ...taxedGood, exciseComponents: [insc, outside] }],
+      });
+      const line = doc.lines[0];
+      expect(line.excises).toEqual([
+        { code: '023', printedRate: 10, amount: 100, inConsumptionTaxBase: true },
+        { code: '004', printedRate: 10, amount: 100, inConsumptionTaxBase: false },
+      ]);
+      expect(line.exciseAmount).toBe(200);
+      expect(line.exciseInTaxBase).toBe(100);
+      expect(line.taxAmount).toBe(198);
+      expect(doc.total).toBe(1000 + 200 + 198);
+    });
+
+    it('applies a percentage excise to the base net of the document discount', () => {
+      const doc = computeDocument({
+        countryCode: 'DO',
+        currencyCode: 'DOP',
+        documentDiscountRate: 0.1,
+        lines: [{ ...taxedGood, exciseComponents: [outside] }],
+      });
+      expect(doc.lines[0].exciseAmount).toBe(90);
+      expect(doc.lines[0].taxAmount).toBe(162);
+    });
+
+    it('refuses market excises beside a rate or fixed amount of the tenant', () => {
+      expect(() =>
+        computeDocument({
+          countryCode: 'DO',
+          currencyCode: 'DOP',
+          lines: [{ ...taxedGood, exciseRate: 0.1, exciseComponents: [insc] }],
+        }),
+      ).toThrow(BadRequestException);
+    });
+
+    it('records no excise by code for the tenant\'s own excise', () => {
+      const doc = computeDocument({ countryCode: 'DO', currencyCode: 'DOP', lines: [{ ...taxedGood, exciseRate: 0.1 }] });
+      expect(doc.lines[0].excises).toEqual([]);
+      expect(doc.lines[0].exciseInTaxBase).toBe(100);
+    });
+  });
 });

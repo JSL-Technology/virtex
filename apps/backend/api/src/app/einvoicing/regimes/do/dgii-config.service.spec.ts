@@ -131,4 +131,16 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
     });
     expect((await svc.endpointsFor('cert')).receptionConsumo).toBe('https://fc.dgii.gov.do/certecf/recepcionfc/api/recepcion/ecf');
   });
+
+  it('reads the receptor directory where the DGII publishes it, and has none in certification', async () => {
+    const svc = service({ NODE_ENV: 'production' }, saved);
+    expect((await svc.endpointsFor('prod')).directory).toBe(
+      'https://ecf.dgii.gov.do/ecf/consultadirectorio/api/consultas/obtenerdirectorioporrnc',
+    );
+    expect((await svc.endpointsFor('cert')).directory).toBeNull();
+    const dev = service({ NODE_ENV: 'development', EINVOICE_DO_ENVIRONMENT: 'TesteCF' }, {});
+    expect((await dev.endpointsFor('any')).directory).toBe(
+      'https://ecf.dgii.gov.do/testecf/consultadirectorio/api/consultas/obtenerdirectorioporrnc',
+    );
+  });
 });

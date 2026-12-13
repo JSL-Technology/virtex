@@ -1,0 +1,55 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+
+/**
+ * A fiscal number the authority rejected without consuming it (`secuenciaUtilizada = false`), given
+ * back when the document that carried it was annulled (audit 2026-12-12, N-02).
+ *
+ * The DGII lets such a number be used again; leaving it unissued would open a gap in the range that
+ * the taxpayer must then explain or annul. `FiscalRangeService.drawNext` hands out a free number
+ * from here before it advances the range, under `FOR UPDATE SKIP LOCKED`, so two issuances never
+ * take the same one.
+ */
+@Entity({ name: 'fiscal_reusable_numbers' })
+@Index('UQ_fiscal_reusable_numbers_number', ['organizationId', 'fiscalNumber'], { unique: true })
+@Index('IDX_fiscal_reusable_numbers_free', ['organizationId', 'countryCode', 'documentType', 'sequence'], {
+  where: '"reused_at" IS NULL',
+})
+export class FiscalReusableNumber {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ name: 'organization_id', type: 'uuid' })
+  organizationId: string;
+
+  @ManyToOne('Organization', { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'organization_id', foreignKeyConstraintName: 'FK_fiscal_reusable_numbers_organization' })
+  organization?: unknown;
+
+  @Column({ name: 'country_code', type: 'varchar', length: 2 })
+  countryCode: string;
+
+  @Column({ name: 'document_type', type: 'varchar', length: 8 })
+  documentType: string;
+
+  @Column({ type: 'varchar', length: 16, default: '' })
+  series: string;
+
+  /** The bare number, as the range counts it (bigint: read back as a string). */
+  @Column({ type: 'bigint' })
+  sequence: string;
+
+  @Column({ name: 'fiscal_number', type: 'varchar', length: 64 })
+  fiscalNumber: string;
+
+  @Column({ name: 'valid_until', type: 'date', nullable: true })
+  validUntil: string | null;
+
+  @Column({ name: 'released_at', type: 'timestamptz', default: () => 'now()' })
+  releasedAt: Date;
+
+  @Column({ name: 'released_from_submission_id', type: 'uuid', nullable: true })
+  releasedFromSubmissionId: string | null;
+
+  @Column({ name: 'reused_at', type: 'timestamptz', nullable: true })
+  reusedAt: Date | null;
+}

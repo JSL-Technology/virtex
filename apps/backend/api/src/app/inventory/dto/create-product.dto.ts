@@ -153,6 +153,16 @@ export class CreateProductDto {
   attributes?: Record<string, string> | null;
 
   /**
+   * The codes the tenant's market requires of the item on a fiscal document (the Mexican
+   * ClaveProdServ, the Dominican ISC code of Table I with its degrees of alcohol and reference
+   * quantities…), by the keys the market declares. Checked against the market by
+   * `InventoryService`; `null` removes them.
+   */
+  @IsObject()
+  @IsOptional()
+  fiscalCodes?: Record<string, string> | null;
+
+  /**
    * Photos uploaded before the product existed — the "create from photo" flow — to attach to it.
    * The first becomes the primary image.
    */

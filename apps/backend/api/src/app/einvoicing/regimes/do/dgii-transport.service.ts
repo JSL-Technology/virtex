@@ -5,12 +5,35 @@ import FormData from 'form-data';
 import { DgiiConfigService } from './dgii-config.service';
 import { DgiiAuthService } from './dgii-auth.service';
 import { ExternalEffectDisabledError } from '../../../config/external-effects';
+import { DgiiCredentialsRefusedError, dgiiMessages, isCredentialRefusal, isHtmlBody } from './dgii-error-message';
+import { DGII_HTTPS_AGENT } from './dgii-http';
 
 export interface DgiiReceptionResult {
   trackId?: string;
   estado?: string;
+  /** `secuenciaUtilizada`: whether the e-NCF was spent; null where the answer did not say. */
+  secuenciaUtilizada?: boolean | null;
   mensajes: string[];
   raw: unknown;
+}
+
+/**
+ * The DGII's `secuenciaUtilizada` (*Descripción Técnica de Servicios*: consulta de resultado,
+ * consulta RFCE, recepción FC): `false` on a rejection means the e-NCF was not consumed and may
+ * carry the corrected document. Read as the DGII has written it — a boolean, or the words `true` /
+ * `false` — and null for anything else, which the product treats as spent.
+ */
+export function sequenceConsumedOf(data: unknown): boolean | null {
+  if (!data || typeof data !== 'object') return null;
+  const record = data as Record<string, unknown>;
+  const value = record['secuenciaUtilizada'] ?? record['SecuenciaUtilizada'] ?? record['secuenciautilizada'];
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    const word = value.trim().toLowerCase();
+    if (word === 'true') return true;
+    if (word === 'false') return false;
+  }
+  return null;
 }
 
 /** The fields of a DGII answer this transport reads, in the spellings the DGII has used. */
@@ -24,6 +47,7 @@ interface DgiiAnswer {
 
 export interface DgiiStatusResult {
   estado: string;
+  secuenciaUtilizada?: boolean | null;
   mensajes: string[];
   raw: unknown;
 }
@@ -122,11 +146,13 @@ export class DgiiTransportService {
     try {
       const { data } = await axios.get((await this.config.transmissionEndpointsFor(organizationId)).consumoSummaryStatus, {
         timeout: this.config.httpTimeoutMs,
+        httpsAgent: DGII_HTTPS_AGENT,
         params: { RNC_Emisor: rncEmisor, ENCF: eNcf, Cod_Seguridad_eCF: codigoSeguridad },
         headers: { Authorization: `Bearer ${token}` },
       });
       return {
         estado: data?.estado ?? data?.Estado ?? 'EnProceso',
+        secuenciaUtilizada: sequenceConsumedOf(data),
         mensajes: this.extractMessages(data),
         raw: data,
       };
@@ -155,21 +181,28 @@ export class DgiiTransportService {
     try {
       const { data } = await axios.post<DgiiAnswer>(endpoint, form, {
         timeout: this.config.httpTimeoutMs,
+        httpsAgent: DGII_HTTPS_AGENT,
         headers: { ...form.getHeaders(), Authorization: `Bearer ${token}` },
         maxBodyLength: Infinity,
       });
-      return { ...read(data), mensajes: this.extractMessages(data), raw: data };
+      return { ...read(data), secuenciaUtilizada: sequenceConsumedOf(data), mensajes: this.extractMessages(data), raw: data };
     } catch (err) {
       const ax = err as AxiosError;
       const status = ax?.response?.status;
       // 401 is about the token, not the document: it expired early or was revoked. Recording it as
       // a rejection marked a valid comprobante as refused for good.
       if (status && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429) {
-        return {
-          estado: 'Rechazado',
-          mensajes: this.extractMessages(ax.response?.data) ?? [],
-          raw: ax.response?.data ?? { status },
-        };
+        const body = ax.response?.data;
+        const mensajes = this.extractMessages(body);
+        // A refusal of the credentials is not a verdict on this document: recorded as a rejection,
+        // a valid comprobante would have been taken for void.
+        if (isCredentialRefusal(mensajes)) throw new DgiiCredentialsRefusedError(mensajes);
+        // Only the DGII's own words are its verdict. A gateway's HTML page, or a 4xx with nothing in
+        // it, says the request did not reach the service that judges documents: retried, not
+        // recorded as the comprobante being refused.
+        if (mensajes.length > 0 && !isHtmlBody(body)) {
+          return { estado: 'Rechazado', secuenciaUtilizada: sequenceConsumedOf(body), mensajes, raw: body ?? { status } };
+        }
       }
       throw this.transportError(organizationId, action, err);
     }
@@ -180,11 +213,13 @@ export class DgiiTransportService {
     try {
       const { data } = await axios.get((await this.config.transmissionEndpointsFor(organizationId)).status, {
         timeout: this.config.httpTimeoutMs,
+        httpsAgent: DGII_HTTPS_AGENT,
         params: { trackId },
         headers: { Authorization: `Bearer ${token}` },
       });
       return {
         estado: data?.estado ?? data?.Estado ?? 'EnProceso',
+        secuenciaUtilizada: sequenceConsumedOf(data),
         mensajes: this.extractMessages(data),
         raw: data,
       };
@@ -202,6 +237,7 @@ export class DgiiTransportService {
     try {
       const { data } = await axios.get((await this.config.transmissionEndpointsFor(organizationId)).ecfValidity, {
         timeout: this.config.httpTimeoutMs,
+        httpsAgent: DGII_HTTPS_AGENT,
         params: {
           rncemisor: query.rncEmisor,
           ncfelectronico: query.eNcf,
@@ -234,6 +270,7 @@ export class DgiiTransportService {
     try {
       const { data } = await axios.get((await this.config.transmissionEndpointsFor(organizationId)).trackIds, {
         timeout: this.config.httpTimeoutMs,
+        httpsAgent: DGII_HTTPS_AGENT,
         params: { RncEmisor: rncEmisor, Encf: eNcf },
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -247,6 +284,11 @@ export class DgiiTransportService {
         }))
         .filter((row) => row.trackId);
     } catch (err) {
+      // An e-NCF the DGII has no trackId for is answered with HTTP 400 and
+      // `{ codigo: 0, estado: 'TrackId no encontrado.' }`, not with an empty list. That is an
+      // answer — nothing received — not a failure of the service.
+      const ax = err as AxiosError;
+      if (ax?.response?.status === 400 && dgiiMessages(ax.response.data).some((m) => /no\s+encontrad/i.test(m))) return [];
       throw this.transportError(organizationId, 'consultar los trackIds del e-NCF', err);
     }
   }
@@ -257,16 +299,25 @@ export class DgiiTransportService {
    * Part of the e-CF cycle a receiver is required to complete: the endpoint was configured and
    * never invoked, so a tenant could neither accept nor dispute what its suppliers issued to it.
    */
-  async sendCommercialApproval(organizationId: string, token: string, signedXml: string, eNcf: string): Promise<DgiiReceptionResult> {
+  async sendCommercialApproval(
+    organizationId: string,
+    token: string,
+    signedXml: string,
+    rncComprador: string,
+    eNcf: string,
+  ): Promise<DgiiReceptionResult> {
     const form = new FormData();
+    // «Formato Aprobación Comercial: RNCComprador + e-NCF» (*Descripción Técnica Emisores
+    // Electrónicos*, «Nombre de los Archivos XML»).
     form.append('xml', Buffer.from(signedXml, 'utf8'), {
-      filename: `AC_${eNcf}.xml`,
-      contentType: 'application/xml',
+      filename: `${rncComprador}${eNcf}.xml`,
+      contentType: 'text/xml',
     });
 
     try {
       const { data } = await axios.post((await this.config.transmissionEndpointsFor(organizationId)).commercialApproval, form, {
         timeout: this.config.httpTimeoutMs,
+        httpsAgent: DGII_HTTPS_AGENT,
         headers: { ...form.getHeaders(), Authorization: `Bearer ${token}` },
       });
       return {
@@ -290,12 +341,13 @@ export class DgiiTransportService {
     const form = new FormData();
     form.append('xml', Buffer.from(signedXml, 'utf8'), {
       filename: 'anulacion.xml',
-      contentType: 'application/xml',
+      contentType: 'text/xml',
     });
 
     try {
       const { data } = await axios.post((await this.config.transmissionEndpointsFor(organizationId)).voidRange, form, {
         timeout: this.config.httpTimeoutMs,
+        httpsAgent: DGII_HTTPS_AGENT,
         headers: { ...form.getHeaders(), Authorization: `Bearer ${token}` },
       });
       return {
@@ -310,22 +362,10 @@ export class DgiiTransportService {
   }
 
   private extractMessages(data: unknown): string[] {
-    const raw =
-      (data as { mensajes?: unknown })?.mensajes ?? (data as { Mensajes?: unknown })?.Mensajes;
-    if (!Array.isArray(raw)) {
-      const single = (data as { mensaje?: string })?.mensaje;
-      return single ? [single] : [];
-    }
-    return raw
-      .map((m) => {
-        if (typeof m === 'string') return m;
-        const obj = m as { valor?: string; mensaje?: string; Mensaje?: string };
-        return obj?.valor ?? obj?.mensaje ?? obj?.Mensaje ?? JSON.stringify(m);
-      })
-      .filter((m): m is string => Boolean(m));
+    return dgiiMessages(data);
   }
 
-  private transportError(organizationId: string, action: string, err: unknown): ServiceUnavailableError {
+  private transportError(organizationId: string, action: string, err: unknown): ServiceUnavailableError | DgiiCredentialsRefusedError {
     // Refused by the external-effects switch: nothing left this process. It surfaces as "not
     // transmitted, retry later" — the same state as an outage — never as a DGII verdict.
     if (err instanceof ExternalEffectDisabledError) {
@@ -340,8 +380,13 @@ export class DgiiTransportService {
       void this.auth.invalidate(organizationId).catch(() => undefined);
       return new ServiceUnavailableError('einvoicing.transport.authority_token_rejected');
     }
+    const said = ax?.response ? this.extractMessages(ax.response.data) : [];
+    if (ax?.response && ax.response.status >= 400 && ax.response.status < 500 && isCredentialRefusal(said)) {
+      this.logger.warn({ event: 'dgii_credentials_refused', organizationId }, `La DGII rechazó las credenciales al ${action}: ${said.join(' · ')}`);
+      return new DgiiCredentialsRefusedError(said);
+    }
     const detail = ax?.response
-      ? `HTTP ${ax.response.status}`
+      ? `HTTP ${ax.response.status}${said.length ? ` — ${said.join(' · ')}` : ''}`
       : ax?.code || (err as Error)?.message || 'error';
     // The detail is for whoever reads the log. What the reader is told is that the authority could
     // not be reached, which is the only part of this they can act on: the outbox retries it.

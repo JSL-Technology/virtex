@@ -23,6 +23,9 @@ import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import { VoidSaleDto } from './dto/void-sale.dto';
 import { ReturnSaleDto } from './dto/return-sale.dto';
 import { PosReturnsService } from './pos-returns.service';
+import { PosRejectionService } from './pos-rejection.service';
+import { PosSaleReturn } from './entities/pos-sale-return.entity';
+import { ReissueRejectedPosDto } from './dto/pos-rejection.dto';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { InModule } from '../shared/product-scope/product-scope';
 
@@ -37,6 +40,7 @@ export class PosController {
     private readonly pos: PosService,
     private readonly returns: PosReturnsService,
     private readonly offlineNumbers: PosOfflineNumbersService,
+    private readonly rejections: PosRejectionService,
   ) {}
 
   /**
@@ -171,6 +175,48 @@ export class PosController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.returns.returnSale(user.organizationId, id, dto, user);
+  }
+
+  /** Where a ticket stands after its authority rejected it (audit 2026-12-12, N-02). */
+  @Get('sales/:id/rejection')
+  @HasPermission(PERMISSIONS.POS_VIEW)
+  @BranchScoped(PosSale)
+  saleRejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.rejections.state(user.organizationId, { posSaleId: id });
+  }
+
+  /** Send a rejected ticket's e-CF again, corrected: the sale stands, the document is new. */
+  @Post('sales/:id/rejection/reissue')
+  @Idempotent()
+  @HasPermission(PERMISSIONS.POS_MANAGE_SHIFTS)
+  @BranchScoped(PosSale)
+  reissueRejectedSale(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReissueRejectedPosDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.rejections.reissueSale(user.organizationId, id, dto, user.id);
+  }
+
+  /** Where a return's credit note stands after its authority rejected it. */
+  @Get('returns/:id/rejection')
+  @HasPermission(PERMISSIONS.POS_VIEW)
+  @BranchScoped(PosSaleReturn)
+  returnRejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.rejections.state(user.organizationId, { posSaleReturnId: id });
+  }
+
+  /** Send a rejected return's credit note again: the refund was made, the note is reissued. */
+  @Post('returns/:id/rejection/reissue')
+  @Idempotent()
+  @HasPermission(PERMISSIONS.POS_MANAGE_SHIFTS)
+  @BranchScoped(PosSaleReturn)
+  reissueRejectedReturn(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReissueRejectedPosDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.rejections.reissueReturn(user.organizationId, id, dto, user.id);
   }
 
   /** A sale's returns, each with its credit note's verification, for a reprint. */

@@ -1,0 +1,14 @@
+check:schema-drift rc=0 11s :: 
+verify:ecf rc=0 3s :: EL e-CF 31 SE CONSTRUYE, VALIDA CONTRA EL XSD OFICIAL DE LA DGII Y SE FIRMA. ACECF y ANECF también validan firmados. (Los diez tipos: ecf-xsd-conformance.spec.ts. RFCE incluido. Sin cubrir aquí: la 
+verify:invoicing rc=0 18s :: UN INQUILINO NUEVO EMITE, CONTABILIZA Y ACREDITA CORRECTAMENTE
+verify:purchasing rc=0 13s :: COMPRAR MANTIENE EL MAYOR Y EL KÁRDEX DE ACUERDO
+verify:collections rc=0 15s :: Collections, plan features and the reminder schedule: all checks passed.
+verify:ledger rc=0 14s :: UNA EMPRESA NUEVA LLEVA, REORGANIZA Y CIERRA SUS LIBROS
+verify:fiscal-identity rc=0 11s :: 
+verify:rls rc=0 1s :: 
+verify:tenancy rc=0 13s :: CROSS-TENANT MEMBERSHIP WORKS END TO END
+verify:markets rc=0 19s :: ALL MARKETS PROVISION CLEANLY (through the real services)
+verify:auth-contract rc=0 15s ::     responseTime: 0
+verify:fixed-assets rc=0 17s :: Activos fijos: todas las comprobaciones pasaron.
+verify:boot rc=0 11s :: ✓ Module graph resolved: every provider in the application injected cleanly.
+verify:provisioning rc=0 14s :: EVERY SIGNUP PRODUCES A TENANT THAT CAN KEEP BOOKS

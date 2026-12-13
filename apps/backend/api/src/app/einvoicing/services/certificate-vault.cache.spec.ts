@@ -11,7 +11,7 @@ describe('decrypted certificates are kept, and the receptor has a global ceiling
   const vault = new CertificateVaultService({ get: (key: string) => settings[key] } as never);
   const stored = () =>
     ({
-      encryptedPfx: vault.encrypt(readFileSync(join(FIXTURES, 'test-ecf-do-131190317.p12'))),
+      encryptedPfx: vault.encrypt(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12'))),
       encryptedPassword: vault.encrypt('virtex-pruebas'),
     }) as SigningCertificate;
 

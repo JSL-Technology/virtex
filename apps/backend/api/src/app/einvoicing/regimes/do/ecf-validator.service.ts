@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { EcfBuildContext } from './ecf-xml-builder.service';
+import { EcfBuildContext, EcfItemInput } from './ecf-xml-builder.service';
 import { roundAmount } from '../../../common/money';
 import { DGII_TERRITORIAL_CODE_SET } from './dgii-catalogues';
-import { knownMarket } from '../../../markets';
+import { knownMarket, validateTaxId } from '../../../markets';
 
 export interface EcfValidationIssue {
   /** The element or rule the document fails. Always the DGII's own element name, never translated. */
@@ -288,6 +288,7 @@ export class EcfValidatorService {
           });
         }
       }
+      issues.push(...exciseIssues(item, line));
       if (!itbisRatesInForce.some((rate) => Math.abs(rate - item.itbisTasa) < 1e-6)) {
         issues.push({
           field: 'IndicadorFacturacion',
@@ -366,12 +367,73 @@ export class EcfValidatorService {
     return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
   }
 
+  /**
+   * An RNC (9 digits, weighted mod-11) or a cédula (11 digits, Luhn) WITH its check digit
+   * (audit 2026-12-12, N-07). Length alone let a mistyped identifier reach the DGII, which rejects
+   * the comprobante — and a rejected e-CF costs a reissue. The arithmetic is the market's own
+   * (`markets/do/identity.ts`), the same one that admits the identifier when it is first stored.
+   */
   private isDominicanTaxId(value: string): boolean {
     const digits = (value ?? '').replace(/\D/g, '');
-    return digits.length === 9 || digits.length === 11;
+    return (digits.length === 9 || digits.length === 11) && validateTaxId('DO', digits);
   }
 }
 
 function round2(value: number): number {
   return roundAmount(value);
+}
+
+/** Table I's fixed rates, in percent, for the codes whose rate is the format's own. */
+const FIXED_ADDITIONAL_RATES: Readonly<Record<string, number>> = { '001': 10, '002': 2, '003': 16, '004': 10, '005': 17 };
+/** Table IV: `18` granel. */
+const BULK_UNIT = '18';
+
+/**
+ * Formato e-CF, fields 104–109 and item fields 13–18: what an item bearing ISC must state for the
+ * DGII to recompute it, and the combinations it rejects. Checked here so a document the DGII would
+ * reject is refused before it is signed, with the reason, rather than after.
+ */
+function exciseIssues(item: EcfItemInput, line: number): EcfValidationIssue[] {
+  const issues: EcfValidationIssue[] = [];
+  const taxes = item.impuestosAdicionales ?? [];
+  if (taxes.length === 0) return issues;
+  const codes = taxes.map((tax) => Number(tax.tipo));
+  const bulk = item.unidadMedida === BULK_UNIT;
+  const ref = item.referencia;
+  const push = (field: string, messageKey: string, params: Record<string, string | number> = {}) =>
+    issues.push({ field, messageKey, params: { line, ...params } });
+
+  for (const tax of taxes) {
+    const fixed = FIXED_ADDITIONAL_RATES[tax.tipo];
+    const code = Number(tax.tipo);
+    const expected = fixed ?? (code >= 23 && code <= 35 ? 10 : code >= 36 && code <= 39 ? 20 : null);
+    if (expected !== null && Math.abs(tax.tasa - expected) > 1e-6) {
+      push('TasaImpuestoAdicional', 'einvoicing.do.additional_tax_rate_mismatch', { code: tax.tipo, rate: tax.tasa, expected });
+    }
+    if (code >= 6 && code <= 22 && !(tax.tasa > 0)) {
+      push('TasaImpuestoAdicional', 'einvoicing.do.specific_excise_rate_required', { code: tax.tipo });
+    }
+    if (code >= 6 && code <= 22 && bulk) {
+      push('MontoImpuestoSelectivoConsumoEspecifico', 'einvoicing.do.specific_excise_not_in_bulk', { code: tax.tipo });
+    }
+  }
+  const adValorem = codes.filter((code) => code >= 23 && code <= 39);
+  for (const code of adValorem) {
+    if (!bulk && !codes.includes(code - 17)) {
+      push('MontoImpuestoSelectivoConsumoEspecifico', 'einvoicing.do.ad_valorem_excise_needs_specific', {
+        code: String(code).padStart(3, '0'),
+      });
+    }
+    if (!bulk && !(ref?.precioUnitarioReferencia && ref.precioUnitarioReferencia > 0)) {
+      push('PrecioUnitarioReferencia', 'einvoicing.do.excise_item_field_required', { field: 'PrecioUnitarioReferencia' });
+    }
+  }
+  if (codes.some((code) => code >= 6 && code <= 22) && !(ref && ref.cantidadReferencia > 0)) {
+    push('CantidadReferencia', 'einvoicing.do.excise_item_field_required', { field: 'CantidadReferencia' });
+  }
+  if (codes.some((code) => code >= 6 && code <= 18)) {
+    if (!(ref?.gradosAlcohol && ref.gradosAlcohol > 0)) push('GradosAlcohol', 'einvoicing.do.excise_item_field_required', { field: 'GradosAlcohol' });
+    if (!(ref?.subcantidad && ref.subcantidad > 0)) push('Subcantidad', 'einvoicing.do.excise_item_field_required', { field: 'Subcantidad' });
+  }
+  return issues;
 }

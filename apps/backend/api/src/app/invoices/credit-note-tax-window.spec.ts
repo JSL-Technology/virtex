@@ -112,4 +112,25 @@ describe('credit note: the tax-refund window of the market', () => {
     const note = await service.createCreditNote({ invoiceId: 'inv-1' }, 'org-1');
     expect(note).toMatchObject({ subtotal: 2000, tax: 320, total: 2320 });
   });
+
+  it('credits each excise by its code, keeping it inside the ITBIS base (N-03)', async () => {
+    const fixture = invoiceOn('2026-11-20', 'DO');
+    const [line] = fixture.original.lineItems ?? [];
+    Object.assign(line, {
+      exciseAmount: 200,
+      taxAmount: 396,
+      exciseDetails: {
+        excises: [{ code: '023', printedRate: 10, amount: 200, inConsumptionTaxBase: true }],
+        attributes: { CantidadReferencia: 1, PrecioUnitarioReferencia: 1500 },
+      },
+    });
+    Object.assign(fixture.original, { tax: 396, excise: 200, total: 2596, balance: 2596 });
+    const { service } = serviceFor(fixture, '2026-12-10');
+    const note = await service.createCreditNote({ invoiceId: 'inv-1' }, 'org-1');
+    expect(note).toMatchObject({ subtotal: 2000, excise: 200, tax: 396, total: 2596 });
+    expect(note.lineItems?.[0].exciseDetails).toEqual({
+      excises: [{ code: '023', printedRate: 10, amount: 200, inConsumptionTaxBase: true }],
+      attributes: { CantidadReferencia: 1, PrecioUnitarioReferencia: 1500 },
+    });
+  });
 });

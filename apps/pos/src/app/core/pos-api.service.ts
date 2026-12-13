@@ -151,6 +151,8 @@ export interface PosSale {
   fiscalDocumentType?: string | null;
   /** What the ticket prints of an electronic document; null when the sale carries none. */
   fiscalStamp?: FiscalStamp | null;
+  /** Where its electronic document stands with the authority, in the journal; null without one. */
+  fiscalStatus?: string | null;
   /** Rung while the till could not reach the server, and not yet received by it (the till's own mark). */
   offline?: boolean;
   createdAt: string;
@@ -364,6 +366,20 @@ export class PosApiService {
       payload,
       { headers: { 'Idempotency-Key': idempotencyKey } },
     );
+  }
+
+  /**
+   * A ticket whose e-CF the authority rejected, sent again (audit 2026-12-12, N-02): under the same
+   * number where the DGII did not consume it, a new one otherwise. Supervisor only.
+   */
+  reissueRejectedSale(
+    saleId: string,
+    request: { reason: string; customerTaxId?: string | null; customerName?: string | null },
+    idempotencyKey: string,
+  ): Observable<PosSale> {
+    return this.http.post<PosSale>(`${this.api}/sales/${saleId}/rejection/reissue`, request, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
   }
 
   /** Supervisor only (`pos:manage_shifts`), on an open shift, with a reason. */

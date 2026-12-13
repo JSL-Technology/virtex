@@ -31,6 +31,9 @@ const { values } = parseArgs({
     person: { type: 'boolean', default: false },
     password: { type: 'string', default: 'virtex-pruebas' },
     days: { type: 'string', default: '365' },
+    // Start the validity this many days in the past, so a fixture can sign documents dated before
+    // the day it was generated (a token issued hours ago, a document signed last month).
+    'backdate-days': { type: 'string', default: '0' },
     out: { type: 'string' },
   },
 });
@@ -49,7 +52,7 @@ const keys = forge.pki.rsa.generateKeyPair(2048);
 const cert = forge.pki.createCertificate();
 cert.publicKey = keys.publicKey;
 cert.serialNumber = '01' + forge.util.bytesToHex(forge.random.getBytesSync(15));
-cert.validity.notBefore = new Date(Date.now() - 60_000);
+cert.validity.notBefore = new Date(Date.now() - 60_000 - Number(values['backdate-days']) * 86_400_000);
 cert.validity.notAfter = new Date(Date.now() + Number(values.days) * 86_400_000);
 
 const subject = [

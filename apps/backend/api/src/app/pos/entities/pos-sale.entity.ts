@@ -61,9 +61,11 @@ export interface PosPayment {
 @Index('IDX_pos_sales_fiscal_sequence', ['organizationId', 'fiscalDocumentType', 'fiscalSeries', 'fiscalSequence'], {
   where: '"fiscal_sequence" IS NOT NULL',
 })
+// A ticket voided because the authority rejected its e-CF never existed fiscally: the number it
+// carried, where the authority did not spend it, goes to the next ticket (audit 2026-12-12, N-02).
 @Index('UQ_pos_sales_org_fiscal_number', ['organizationId', 'fiscalNumber'], {
   unique: true,
-  where: '"fiscal_number" IS NOT NULL',
+  where: '"fiscal_number" IS NOT NULL AND "fiscal_rejected_at" IS NULL',
 })
 export class PosSale {
   @PrimaryGeneratedColumn('uuid')
@@ -152,6 +154,14 @@ export class PosSale {
   /** Why, in the supervisor's words. Required to void. */
   @Column({ name: 'void_reason', type: 'varchar', length: 255, nullable: true })
   voidReason: string | null;
+
+  /**
+   * When the ticket was voided because the authority rejected its e-CF (audit 2026-12-12, N-02):
+   * it never existed fiscally, its number leaves the unique index and, where the authority did not
+   * spend it, is handed to the next ticket. Null for every other ticket, voided or not.
+   */
+  @Column({ name: 'fiscal_rejected_at', type: 'timestamptz', nullable: true })
+  fiscalRejectedAt?: Date | null;
 
   /** The revenue entry: cash/bank against revenue and output tax (QA R3-C02). */
   @Column({ name: 'journal_entry_id', type: 'uuid', nullable: true })

@@ -40,7 +40,7 @@ describe('DGII periodic returns', () => {
     } = {},
   ): ReturnDataset => ({
     filer: {
-      taxId: parts.filerTaxId ?? '131-19031-7',
+      taxId: parts.filerTaxId ?? '131-19031-6',
       legalName: 'Mi Empresa SRL',
       country: 'DO',
       fiscalProfile: parts.fiscalProfile ?? { tipoIngreso: '01' },
@@ -150,7 +150,7 @@ describe('DGII periodic returns', () => {
       const [header, row] = body.split('\r\n');
 
       // 607 | RNC | período | cantidad de registros
-      expect(header).toBe('607|131190317|202608|1');
+      expect(header).toBe('607|131190316|202608|1');
       //           1         2 3             4 5  6        7 8       9      10   11   12   13   14   15   16   17      18   19   20   21   22   23
       // 5 — tipo de ingreso: one digit, as the DGII's tool writes it (`Mid(campo, 2, 1)` of `01`).
       expect(row).toBe('101234563|1|E310000000001||1|20260815||1000.00|180.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|1180.00|0.00|0.00|0.00|0.00|0.00|0.00');
@@ -283,12 +283,12 @@ describe('DGII periodic returns', () => {
         dataset({ sales: [sale(), sale({ fiscalNumber: 'E310000000002', annulled: true })] }),
       );
       expect(body.split('\r\n')).toHaveLength(2);
-      expect(body).toContain('607|131190317|202608|1');
+      expect(body).toContain('607|131190316|202608|1');
       expect(body).not.toContain('E310000000002');
     });
 
     it('counts no records when the period is empty', async () => {
-      expect(await fileOf(sales607, dataset())).toBe('607|131190317|202608|0');
+      expect(await fileOf(sales607, dataset())).toBe('607|131190316|202608|0');
     });
 
     it('ends lines in CRLF with no break after the last, as the DGII tool writes the file', async () => {
@@ -330,7 +330,7 @@ describe('DGII periodic returns', () => {
     it('emits a header and the full column set', async () => {
       const body = await fileOf(purchases606, dataset({ purchases: [purchase()] }));
       const [header, row] = body.split('\r\n');
-      expect(header).toBe('606|131190317|202608|1');
+      expect(header).toBe('606|131190316|202608|1');
       expect(row.split('|')).toHaveLength(23);
     });
 
@@ -477,7 +477,7 @@ describe('DGII periodic returns', () => {
       it('reports the note as its own record, paired with the bill it modifies', async () => {
         const body = await fileOf(purchases606, dataset({ purchases: [purchase(), creditNote()] }));
         const [header, , noteRow] = body.split('\r\n');
-        expect(header).toBe('606|131190317|202608|2');
+        expect(header).toBe('606|131190316|202608|2');
 
         const columns = noteRow.split('|');
         expect(columns).toHaveLength(23);
@@ -512,13 +512,13 @@ describe('DGII periodic returns', () => {
         dataset({ sales: [sale({ fiscalNumber: 'B0100000001', annulled: true, annulmentCode: '02', annulmentReason: 'Error de impresión' })] }),
       );
       const [header, row] = body.split('\r\n');
-      expect(header).toBe('608|131190317|202608|1');
+      expect(header).toBe('608|131190316|202608|1');
       expect(row).toBe('B0100000001|20260815|02');
     });
 
     it('leaves an e-NCF out: the 608 tool takes paper NCFs only, and an e-NCF is annulled by ANECF', async () => {
       const body = await fileOf(annulled608, dataset({ sales: [sale({ annulled: true, annulmentCode: '04' })] }));
-      expect(body).toBe('608|131190317|202608|0');
+      expect(body).toBe('608|131190316|202608|0');
     });
 
     it('derives the code from the words only where they are the DGII catalogue\'s own', async () => {
@@ -548,7 +548,7 @@ describe('DGII periodic returns', () => {
 
     it('reports nothing for a comprobante a credit note reversed', async () => {
       // It stays a sale of its period (607) and its note is the record of the reversal.
-      expect(await fileOf(annulled608, dataset({ sales: [sale()] }))).toBe('608|131190317|202608|0');
+      expect(await fileOf(annulled608, dataset({ sales: [sale()] }))).toBe('608|131190316|202608|0');
     });
   });
 
@@ -579,7 +579,7 @@ describe('DGII periodic returns', () => {
     it('writes the thirteen fields of the DGII tool', async () => {
       const body = await fileOf(foreign609, dataset({ foreign: [foreign()] }));
       const [header, row] = body.split('\r\n');
-      expect(header).toBe('609|131190317|202608|1');
+      expect(header).toBe('609|131190316|202608|1');
       // name | 2 company (fees to companies) | NIT | 840 USA | 2 | 21 | not related | number | date | billed | paid | base | ISR
       expect(row).toBe('Global Services LLC|2|123456789|840|2|21|0|INV20260815|20260820|5000.00|20260825|5000.00|1350.00');
     });
@@ -663,7 +663,7 @@ describe('DGII periodic returns', () => {
       const lines = linesOf(await fileOf(suir, dataset({ payslips: [payslip(), luis()] })));
       expect(lines).toHaveLength(4);
       // E + AM + the RNC right-justified in 11 + MMAAAA.
-      expect(lines[0]).toBe('EAM  131190317082026');
+      expect(lines[0]).toBe('EAM  131190316082026');
       // S + header, two details and summary.
       expect(lines[3]).toBe('S000004');
 
@@ -732,12 +732,12 @@ describe('DGII periodic returns', () => {
 
     it('builds a retroactive one and names the file as the TSS template does', async () => {
       const result = await suir.build(dataset({ payslips: [payslip()] }), { proceso: 'AR', claveNomina: '2' });
-      expect(result.file?.startsWith('EAR  131190317082026\r\nD002C')).toBe(true);
+      expect(result.file?.startsWith('EAR  131190316082026\r\nD002C')).toBe(true);
       const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
-      const filer = { taxId: '131-19031-7', legalName: 'X', country: 'DO', fiscalProfile: {} };
-      expect(suir.fileName(period, { filer, options: { proceso: 'AR' } })).toBe('AR_131190317_082026.txt');
-      expect(suir.fileName(period, { filer, options: {} })).toBe('AM_131190317_082026.txt');
-      expect(novedades.fileName(period, { filer, options: {} })).toBe('NV_131190317_082026.txt');
+      const filer = { taxId: '131-19031-6', legalName: 'X', country: 'DO', fiscalProfile: {} };
+      expect(suir.fileName(period, { filer, options: { proceso: 'AR' } })).toBe('AR_131190316_082026.txt');
+      expect(suir.fileName(period, { filer, options: {} })).toBe('AM_131190316_082026.txt');
+      expect(novedades.fileName(period, { filer, options: {} })).toBe('NV_131190316_082026.txt');
     });
 
     it('refuses a payroll key that is not three digits', async () => {
@@ -788,7 +788,7 @@ describe('DGII periodic returns', () => {
           }),
         ),
       );
-      expect(lines[0]).toBe('ENV  131190317082026');
+      expect(lines[0]).toBe('ENV  131190316082026');
       expect(lines[3]).toBe('S000004');
       const [ana, luisLine] = [lines[1], lines[2]];
       expect(ana).toHaveLength(330);

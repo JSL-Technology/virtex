@@ -15,8 +15,8 @@ import { FormsModule } from '@angular/forms';
 // Se importa ActivatedRoute para acceder a los parámetros de la URL.
 import { Router, ActivatedRoute } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
-import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoicesService, InvoiceStatus, PaymentMethod } from '../../../core/services/invoices';
-import { EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
+import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService, InvoiceStatus, PaymentMethod } from '../../../core/services/invoices';
+import { CounterpartyDeliveryView, EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
 import { NotificationService } from '../../../core/services/notification';
 import { translateOrLiteral } from '@virtex/shared/ui-i18n';
 import { InvoiceToolbarComponent } from '../components/invoice-toolbar/invoice-toolbar.component';
@@ -331,11 +331,148 @@ export class InvoiceDetailPage implements OnInit {
 
   loadSubmission(): void {
     this.submission.set(null);
+    this.rejection.set(null);
+    this.delivery.set(null);
     this.einvoicingService.getInvoiceStatus(this.id()).subscribe({
         // `null` means this document owes no authority anything — a market with no regime, or a
         // document that is not electronic — which the endpoint says plainly instead of with a 404.
-        next: (submission) => this.submission.set(submission),
+        next: (submission) => {
+          this.submission.set(submission);
+          if (submission) this.loadRejection();
+          if (submission) this.loadDelivery();
+        },
         error: () => this.submission.set(null),
+    });
+  }
+
+  // ── Delivery to the buyer's electronic receptor (audit 2026-12-12, N-01) ───────
+
+  /** Where the delivery of the filed document to the buyer stands; null when it has none. */
+  readonly delivery = signal<CounterpartyDeliveryView | null>(null);
+  readonly deliveryBusy = signal(false);
+
+  loadDelivery(): void {
+    this.einvoicingService.getDelivery(this.id()).subscribe({
+      next: (delivery) => this.delivery.set(delivery),
+      error: () => this.delivery.set(null),
+    });
+  }
+
+  retryDelivery(): void {
+    this.deliveryBusy.set(true);
+    this.einvoicingService.retryDelivery(this.id()).subscribe({
+      next: (delivery) => {
+        this.delivery.set(delivery);
+        this.deliveryBusy.set(false);
+        this.notificationService.showSuccess('invoices.detail.delivery.retried');
+      },
+      error: (err) => {
+        this.deliveryBusy.set(false);
+        this.notificationService.showHttpError(err, 'invoices.detail.delivery.retry_failed');
+      },
+    });
+  }
+
+  downloadAcknowledgement(): void {
+    this.einvoicingService.downloadAcknowledgement(this.id()).subscribe({
+      next: (blob) => saveFile({ blob, fileName: `ARECF-${this.submission()?.fiscalNumber || 'documento'}.xml` }),
+      error: () => this.notificationService.showError('invoices.detail.delivery.no_acknowledgement'),
+    });
+  }
+
+  /** A stored message key is translated; anything else is the counterparty's own words. */
+  deliveryMessage(value: string | null): string {
+    if (!value) return '';
+    const key = value.split(' (')[0];
+    return /^einvoicing\.[a-z_.]+$/.test(key) ? this.translate.instant(key) : value;
+  }
+
+  // ── A document the authority rejected (audit 2026-12-12, N-02) ───────────────
+
+  /** The rejection and its history; null while unknown or for a document never rejected. */
+  readonly rejection = signal<InvoiceRejectionState | null>(null);
+  /** The reissue being composed: what may be corrected before the document goes again. */
+  readonly reissuing = signal(false);
+  readonly reissueReason = signal('');
+  readonly reissueTaxId = signal('');
+  readonly reissueName = signal('');
+  readonly reissueAddress = signal('');
+
+  loadRejection(): void {
+    this.invoicesService.rejection(this.id()).subscribe({
+      next: (state) => this.rejection.set(state.rejected || state.history.length ? state : null),
+      error: () => this.rejection.set(null),
+    });
+  }
+
+  openReissue(invoice: Invoice): void {
+    this.reissueReason.set('');
+    this.reissueTaxId.set(invoice.customerTaxId ?? '');
+    this.reissueName.set(invoice.customerName ?? '');
+    this.reissueAddress.set(invoice.customerAddress ?? '');
+    this.reissuing.set(true);
+  }
+
+  closeReissue(): void {
+    this.reissuing.set(false);
+  }
+
+  /** Send the corrected document: only what changed goes, so an untouched field is not rewritten. */
+  confirmReissue(): void {
+    const invoice = this.invoice();
+    if (!invoice) return;
+    const reason = this.reissueReason().trim();
+    if (reason.length < 5) {
+      this.notificationService.showError('invoices.detail.credit_note_reason_too_short');
+      return;
+    }
+    const changed = <T>(next: T, current: T | null | undefined) => (next !== (current ?? '') ? next : undefined);
+    const request = {
+      reason,
+      customerTaxId: changed(this.reissueTaxId().trim(), invoice.customerTaxId),
+      customerName: changed(this.reissueName().trim(), invoice.customerName),
+      customerAddress: changed(this.reissueAddress().trim(), invoice.customerAddress),
+    };
+    this.documentBusy.set(true);
+    this.invoicesService
+      .reissueRejected(invoice.id, Object.fromEntries(Object.entries(request).filter(([, value]) => value !== undefined)) as typeof request)
+      .subscribe({
+        next: (saved) => {
+          this.documentBusy.set(false);
+          this.reissuing.set(false);
+          this.notificationService.showSuccess('invoices.detail.rejection.reissued', { number: saved.fiscalNumber ?? saved.invoiceNumber });
+          this.loadInvoice();
+        },
+        error: (err) => {
+          this.documentBusy.set(false);
+          this.notificationService.showHttpError(err, 'invoices.detail.rejection.reissue_failed');
+        },
+      });
+  }
+
+  async annulRejected(invoice: Invoice): Promise<void> {
+    const reason = await this.dialog.prompt({
+      title: 'invoices.detail.rejection.annul_title',
+      message: this.rejection()?.numberReusable ? 'invoices.detail.rejection.annul_message_reusable' : 'invoices.detail.rejection.annul_message',
+      messageParams: { number: invoice.fiscalNumber ?? invoice.invoiceNumber },
+      placeholder: 'invoices.detail.credit_note_reason',
+      minLength: 5,
+      tooShort: 'invoices.detail.credit_note_reason_too_short',
+      confirmText: 'invoices.detail.rejection.annul',
+      variant: 'danger',
+    });
+    if (!reason) return;
+    this.documentBusy.set(true);
+    this.invoicesService.annulRejected(invoice.id, { reason }).subscribe({
+      next: () => {
+        this.documentBusy.set(false);
+        this.notificationService.showSuccess('invoices.detail.rejection.annulled', { number: invoice.fiscalNumber ?? invoice.invoiceNumber });
+        this.loadInvoice();
+      },
+      error: (err) => {
+        this.documentBusy.set(false);
+        this.notificationService.showHttpError(err, 'invoices.detail.rejection.annul_failed');
+      },
     });
   }
 

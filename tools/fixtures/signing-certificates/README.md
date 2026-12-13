@@ -15,7 +15,7 @@ Todos vencen a los 10 años de generados.
 | Archivo | País | Titular | Identificador | Contraseña | Para qué |
 |---|---|---|---|---|---|
 | `test-ecf-do-130456781.p12` | RD | Colmado La Esquina SRL | RNC 130456781 | `virtex-pruebas` | Empresa de las pruebas de QA |
-| `test-ecf-do-131190317.p12` | RD | Empresa de pruebas Virtex | RNC 131190317 | `virtex-pruebas` | RNC de las sondas de `tools/verify` |
+| `test-ecf-do-131190316.p12` | RD | Empresa de pruebas Virtex | RNC 131190316 | `virtex-pruebas` | RNC de las sondas de `tools/verify` |
 | `test-ecf-do-101010632.p12` | RD | Distribuidora del Cibao SRL | RNC 101010632 | `virtex-pruebas` | Caso negativo: certificado de otra empresa |
 | `test-ecf-do-persona-00112345673.p12` | RD | Laura Martínez | Cédula 001-1234567-3 | `virtex-pruebas` | Certificado de la persona autorizada |
 | `test-ecf-mx-eku9003173c9.p12` | MX | Escuela Kemper Urgate | RFC EKU9003173C9 | `virtex-pruebas` | CSD de prueba (RFC de pruebas del SAT) |
@@ -45,7 +45,7 @@ node tools/dev/generate-test-ecf-certificate.mjs --country MX --tax-id <RFC> --n
 node tools/dev/generate-test-ecf-certificate.mjs --country CO --tax-id <NIT> --name "<Razón social>"
 ```
 
-Opciones: `--password` (por defecto `virtex-pruebas`), `--days` (por defecto
+Opciones: `--password` (por defecto `virtex-pruebas`), `--backdate-days` (por defecto 0: días que se adelanta el inicio de la vigencia), `--days` (por defecto
 365) y `--out` (por defecto `test-ecf-<país>-<identificador>.p12`).
 
 Las claves privadas de estos archivos son públicas a propósito: no protegen nada

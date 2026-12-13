@@ -1,13 +1,13 @@
 {
   "generatedFrom": "tools/verify/module-boundaries.mjs",
-  "total": 1100,
+  "total": 1098,
   "byRule": {
     "private-import": 430,
     "private-import:spec": 232,
     "forbidden-dependency": 199,
     "forbidden-dependency:spec": 91,
     "module-cycle": 5,
-    "foreign-entity-registration": 17,
+    "foreign-entity-registration": 15,
     "cross-module-transaction": 97,
     "forward-ref": 29
   },
@@ -112,7 +112,6 @@
     "foreign-entity-registration|compras|plataforma": 1,
     "foreign-entity-registration|finanzas|contabilidad": 2,
     "foreign-entity-registration|contabilidad|identidad": 2,
-    "foreign-entity-registration|reportes|ventas": 2,
     "foreign-entity-registration|reportes|inventario": 1,
     "foreign-entity-registration|reportes|compras": 2,
     "foreign-entity-registration|reportes|finanzas": 1,

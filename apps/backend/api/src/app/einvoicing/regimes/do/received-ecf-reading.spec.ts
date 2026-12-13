@@ -123,7 +123,7 @@ describe('Received e-CF → purchase reading (DO)', () => {
       'DO',
       builder.build(
         context({
-          formasPago: [{ forma: '1', monto: 1380 }],
+          formasPago: [{ forma: '1', monto: 1398 }],
           montoPropinaLegal: 100,
           items: [
             {
@@ -140,12 +140,13 @@ describe('Received e-CF → purchase reading (DO)', () => {
     );
     expect(reading).toMatchObject({
       subtotal: 1000,
-      taxAmount: 180,
+      // The ISC ad valorem is inside the ITBIS base (Formato e-CF, field 101).
+      taxAmount: 198,
       serviceCharge: 100,
       exciseAmount: 100,
       otherTaxes: null,
     });
-    expect(reading?.total).toBe(1380);
+    expect(reading?.total).toBe(1398);
   });
 
   it('reads a credit note with the comprobante it modifies', () => {

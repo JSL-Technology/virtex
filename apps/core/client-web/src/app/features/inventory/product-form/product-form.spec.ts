@@ -73,4 +73,21 @@ describe('ProductFormPage', () => {
     component.productForm.get('kind')?.setValue('SERVICE');
     expect(unit?.value).toBe('KG');
   });
+
+  it('sends the excise codes the market asks for, and nothing for those left empty (N-03)', () => {
+    component.productForm.patchValue({ name: 'Cerveza', price: 100 });
+    component.setFiscalCode('iscSpecificCode', '006');
+    component.setFiscalCode('alcoholDegrees', ' 5 ');
+    component.setFiscalCode('iscAdValoremCode', '');
+    component.saveProduct();
+    expect(mockInventoryService.createProduct).toHaveBeenCalledWith(
+      expect.objectContaining({ fiscalCodes: { iscSpecificCode: '006', alcoholDegrees: '5' } }),
+    );
+  });
+
+  it('sends no fiscal codes for a product that has none', () => {
+    component.productForm.patchValue({ name: 'Silla', price: 100 });
+    component.saveProduct();
+    expect(mockInventoryService.createProduct).toHaveBeenCalledWith(expect.objectContaining({ fiscalCodes: null }));
+  });
 });

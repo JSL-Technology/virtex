@@ -18,7 +18,7 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
     const id = await newId(ds);
     await ds.query(
       `INSERT INTO received_fiscal_documents (id, organization_id, country_code, kind, issuer_tax_id, document_number, status, payload, received_at)
-       VALUES ($1, $2, 'DO', 'FISCAL_DOCUMENT', '131190317', $3, 'RECEIVED', '<ECF/>', $4)`,
+       VALUES ($1, $2, 'DO', 'FISCAL_DOCUMENT', '131190316', $3, 'RECEIVED', '<ECF/>', $4)`,
       [id, organizationId, `E31${String(Math.floor(Math.random() * 1e10)).padStart(10, '0')}`, receivedAt],
     );
     return id;
