@@ -44,6 +44,15 @@ export interface PolicyField {
 }
 
 /**
+ * Whether an account may fill a field, as the server decides it: of the type the field expects, or,
+ * where it expects none (a result that can fall either way: exchange, inflation, cash over and
+ * short), an income or an expense account — never a balance-sheet one.
+ */
+export function accountFits(expected: string | null, type: string | null | undefined): boolean {
+  return expected ? type === expected : type === 'REVENUE' || type === 'EXPENSE';
+}
+
+/**
  * One section of the organization's settings, edited in place (QA M-09).
  *
  * Eleven sections said «En desarrollo» while the settings row already held the default accounts
@@ -303,7 +312,7 @@ export class SettingsSectionComponent implements OnInit {
           this.accounting.searchAccounts(query, Math.max(limit * 3, 50)).pipe(
             map((accounts) =>
               accounts
-                .filter((a) => a.isPostable && a.isActive !== false && (!expected || a.type === expected))
+                .filter((a) => a.isPostable && a.isActive !== false && accountFits(expected, a.type))
                 .slice(0, limit),
             ),
           ),

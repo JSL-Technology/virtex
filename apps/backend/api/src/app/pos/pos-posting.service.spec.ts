@@ -15,6 +15,7 @@ describe('PosPostingService', () => {
     defaultSalesTaxId: 'tax',
     defaultCostOfGoodsSoldId: 'cogs',
     defaultInventoryId: 'inventory',
+    defaultCashOverShortAccountId: 'over-short',
   };
   const sale = { id: 'sale-1', organizationId: 'org-1', terminalId: 'main', fiscalNumber: 'B0200000001' } as PosSale;
 
@@ -65,6 +66,63 @@ describe('PosPostingService', () => {
       service.post(manager, { ...sale } as PosSale, { cash: 118, nonCash: 0, goodsRevenue: 100, servicesRevenue: 0, tax: 18, costOfSale: 0 }, '2026-11-01', 'c'),
     ).rejects.toMatchObject({ messageKey: 'pos.accounting_setup_incomplete' });
     expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  describe('the cash-up difference (audit 2026-11-07, INV-03)', () => {
+    const shift = () => ({ id: 'a1b2c3d4-0000-4000-8000-000000000001', organizationId: 'org-1', terminalId: 'main', varianceJournalEntryId: null as string | null });
+    const entryOf = (ledger: ReturnType<typeof build>['ledger']) =>
+      ledger.post.mock.calls[0][2] as { journalCode: string; date: string; lines: Array<{ accountId: string; debit: number; credit: number }> };
+
+    it('a shortage leaves the drawer: Dr cash over and short, Cr cash, once per shift', async () => {
+      const { service, ledger, manager } = build();
+      const target = shift();
+      await service.postCashVariance(manager, target, -250.5, '2026-11-03', 'cashier-1');
+      const entry = entryOf(ledger);
+      expect(entry).toMatchObject({ journalCode: 'GENERAL', date: '2026-11-03' });
+      expect(entry.lines.map((l) => [l.accountId, l.debit, l.credit])).toEqual([
+        ['over-short', 250.5, 0],
+        ['cash', 0, 250.5],
+      ]);
+      expect(ledger.post.mock.calls[0][3]).toMatchObject({
+        idempotencyKey: 'pos-shift:a1b2c3d4-0000-4000-8000-000000000001:variance',
+        systemReason: 'pos-cash-variance',
+        actorUserId: 'cashier-1',
+      });
+      expect(ledger.describeAll.mock.calls[0][2]).toMatchObject({
+        header: { key: 'ledger.pos.cash_variance', params: { shift: 'A1B2C3D4', terminal: 'main' } },
+        cash: { key: 'ledger.pos.cash_short' },
+      });
+      expect(target.varianceJournalEntryId).toBe('je-GENERAL');
+    });
+
+    it('an overage enters it: Dr cash, Cr cash over and short', async () => {
+      const { service, ledger, manager } = build();
+      await service.postCashVariance(manager, shift(), 40, '2026-11-03', 'cashier-1');
+      expect(entryOf(ledger).lines.map((l) => [l.accountId, l.debit, l.credit])).toEqual([
+        ['cash', 40, 0],
+        ['over-short', 0, 40],
+      ]);
+      expect(ledger.describeAll.mock.calls[0][2]).toMatchObject({ cash: { key: 'ledger.pos.cash_over' } });
+    });
+
+    it('a drawer that balances posts nothing, not even a rounding residue', async () => {
+      const { service, ledger, manager } = build();
+      const target = shift();
+      await service.postCashVariance(manager, target, 0.001, '2026-11-03', 'cashier-1');
+      await service.postCashVariance(manager, target, 0, '2026-11-03', 'cashier-1');
+      expect(ledger.post).not.toHaveBeenCalled();
+      expect(target.varianceJournalEntryId).toBeNull();
+    });
+
+    it('refuses to close off the books when there is nowhere to post the difference', async () => {
+      for (const found of [{ ...settings, defaultCashOverShortAccountId: null }, { ...settings, defaultCashId: null }, null]) {
+        const { service, ledger, manager } = build(found);
+        await expect(service.postCashVariance(manager, shift(), -10, '2026-11-03', 'c')).rejects.toMatchObject({
+          messageKey: 'pos.cash_variance_account_missing',
+        });
+        expect(ledger.post).not.toHaveBeenCalled();
+      }
+    });
   });
 
   it('a void reverses both entries on the void date', async () => {

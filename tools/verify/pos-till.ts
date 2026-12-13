@@ -1,0 +1,282 @@
+/**
+ * Executable proof that the till sells only with the receipt the market requires, and that cashing
+ * up reaches the books (audit 2026-11-07, INV-02 and INV-03), over the real HTTP API of a freshly
+ * provisioned Dominican QA company. Run it as `virtex_app` too: every write meets row-level security.
+ *
+ * ## What this exists to stop from happening again
+ *
+ *  - INV-02: in the Dominican Republic every sale carries a fiscal receipt (Decreto 254-06, art. 1;
+ *    Norma General 06-2018), yet a till with no range in force completed the sale with a commercial
+ *    ticket and no comprobante. Now the till says so before the first charge (`GET /pos/context`),
+ *    the server refuses the sale with nothing persisted — no sale, no stock moved, no entry — and
+ *    once a range is registered the same sale is numbered and posted.
+ *  - INV-03: cashing up computed the difference and posted nothing, so the cash account kept money
+ *    the drawer did not have. Now the close posts it against «Faltantes y Sobrantes de Caja» (5160)
+ *    in the same transaction, a shortage and an overage each to its side, a balanced drawer nothing;
+ *    above the company's threshold a cashier is refused and a supervisor closes it.
+ *
+ * The float a shift opens with is not posted, by design: it is money already in the same cash
+ * account, and a float brought from the bank is a treasury transfer between the company's own
+ * accounts (`POST /treasury/bank-transfers`).
+ */
+import { bootApplication, qaCompanySession, qaMemberSession } from './support/qa-company-session';
+
+const failures: string[] = [];
+const check = (label: string, ok: boolean, detail = '') => {
+  console.log(`${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+  if (!ok) failures.push(label);
+};
+
+let sequence = 0;
+const freshKey = () => ({ 'idempotency-key': `qa-caja-${Date.now()}-${sequence++}` });
+
+interface Refusal {
+  messageKey?: string;
+  params?: Record<string, unknown>;
+}
+interface FiscalReceipt {
+  required: boolean;
+  types: string[];
+  blocker: 'issuer_tax_id' | 'no_range' | null;
+}
+interface Shift {
+  id: string;
+  status: string;
+  expectedBalance?: number | string | null;
+  closingVariance?: number | string | null;
+  varianceJournalEntryId?: string | null;
+}
+interface Sale {
+  id: string;
+  fiscalNumber: string | null;
+  fiscalDocumentType: string | null;
+  journalEntryId: string | null;
+  costJournalEntryId: string | null;
+}
+
+async function main(): Promise<void> {
+  const app = await bootApplication();
+  const company = await qaCompanySession(app, 'Caja', 'pro', 'DO');
+  check('a Dominican company is provisioned and its owner signs in', company.signedIn, company.organizationId);
+  const { call } = company;
+  const terminal = `qa-caja-${Date.now()}`;
+
+  // ── The company's cash-up settings, as provisioned ─────────────────────────────────────────────
+  const settings = await call('GET', '/api/v1/organizations/settings/pos');
+  const settingsView = settings.json<{ accounts: Record<string, { code: string } | null>; fields: Record<string, unknown> }>();
+  check(
+    'a new company opens with «Faltantes y Sobrantes de Caja» as its cash over and short account, and no threshold',
+    settings.statusCode === 200 &&
+      settingsView.accounts['defaultCashOverShortAccountId']?.code === '5160' &&
+      settingsView.fields['posCashVarianceApprovalThreshold'] === null,
+    settings.statusCode === 200 ? JSON.stringify(settingsView.accounts['defaultCashOverShortAccountId']) : settings.body.slice(0, 300),
+  );
+  const [ledger] = await company.query<{ cash_id: string; cash_code: string; over_short_id: string }>(
+    `SELECT s.default_cash_id AS cash_id, c.code AS cash_code, s.default_cash_over_short_account_id AS over_short_id
+       FROM organization_settings s JOIN accounts c ON c.id = s.default_cash_id
+      WHERE s.organization_id = $1`,
+    [company.organizationId],
+  );
+
+  // ── A good with stock, and a shift ──────────────────────────────────────────────────────────────
+  const product = await call('POST', '/api/v1/inventory', {
+    name: 'QA Café molido 1 lb',
+    sku: `QA-CAFE-${Date.now()}`,
+    price: 100,
+    cost: 60,
+    stock: 10,
+    kind: 'GOOD',
+    taxTreatment: 'TAXED',
+    taxRate: 0.18,
+  });
+  const productId = product.json<{ id: string }>().id;
+  check('a taxed good is created holding 10 units', product.statusCode === 201 && Boolean(productId), product.statusCode !== 201 ? product.body.slice(0, 300) : productId);
+  const stockOf = async () =>
+    Number((await company.query<{ stock: string }>(`SELECT stock FROM products WHERE id = $1`, [productId]))[0]?.stock);
+
+  const opened = await call('POST', '/api/v1/pos/shifts', { terminalId: terminal, openingBalance: 1000 });
+  const shift = opened.json<Shift>();
+  check('the owner opens a shift with a float of 1 000', opened.statusCode === 201 && shift.status === 'OPEN', opened.statusCode !== 201 ? opened.body.slice(0, 300) : shift.id);
+
+  // ── INV-02: no range in force, no sale ──────────────────────────────────────────────────────────
+  const before = await call('GET', '/api/v1/pos/context');
+  const receiptBefore = before.json<{ fiscalReceipt?: FiscalReceipt }>().fiscalReceipt;
+  check(
+    'before its first sale the till learns that no receipt can be drawn, and why: no range in force for E32 or B02',
+    before.statusCode === 200 &&
+      receiptBefore?.required === true &&
+      receiptBefore.blocker === 'no_range' &&
+      receiptBefore.types.join(',') === 'E32,B02',
+    JSON.stringify(receiptBefore),
+  );
+
+  const sale = {
+    terminalId: terminal,
+    items: [{ productId, price: 100, quantity: 1 }],
+    subtotal: 100,
+    tax: 18,
+    total: 118,
+    payments: [{ method: 'cash', amount: 118 }],
+  };
+  const refused = await call('POST', '/api/v1/pos/sales', sale, freshKey());
+  const refusal = refused.json<Refusal>();
+  check(
+    'a sale with no receipt to draw is refused, naming the receipts it lacks',
+    refused.statusCode === 400 && refusal.messageKey === 'pos.consumer_receipt_unavailable' && refusal.params?.['types'] === 'E32, B02',
+    `HTTP ${refused.statusCode} ${refused.body.slice(0, 300)}`,
+  );
+  const [persisted] = await company.query<{ sales: string; entries: string }>(
+    `SELECT (SELECT count(*) FROM pos_sales WHERE organization_id = $1) AS sales,
+            (SELECT count(*) FROM journal_entries WHERE organization_id = $1 AND idempotency_key LIKE 'pos-sale:%') AS entries`,
+    [company.organizationId],
+  );
+  check(
+    'and nothing of it is kept: no sale, no stock moved, no entry',
+    Number(persisted.sales) === 0 && Number(persisted.entries) === 0 && (await stockOf()) === 10,
+    JSON.stringify({ ...persisted, stock: await stockOf() }),
+  );
+
+  // ── The range is registered: the same sale is numbered and posted ──────────────────────────────
+  const range = await call('POST', '/api/v1/einvoicing/regime/ranges', {
+    documentType: 'B02',
+    startsAt: 1,
+    endsAt: 100,
+    validUntil: `${new Date().getUTCFullYear() + 1}-12-31`,
+  });
+  check('the DGII-authorised B02 range is registered', range.statusCode === 201, range.statusCode !== 201 ? range.body.slice(0, 300) : '');
+  const after = await call('GET', '/api/v1/pos/context');
+  check('the till then reads that the receipt can be drawn', after.json<{ fiscalReceipt?: FiscalReceipt }>().fiscalReceipt?.blocker === null);
+
+  const sold = await call('POST', '/api/v1/pos/sales', sale, freshKey());
+  const receipt = sold.json<Sale>();
+  check(
+    'the same sale now carries comprobante B0200000001 and its entries',
+    sold.statusCode === 201 && receipt.fiscalNumber === 'B0200000001' && Boolean(receipt.journalEntryId) && Boolean(receipt.costJournalEntryId),
+    sold.statusCode !== 201 ? sold.body.slice(0, 300) : JSON.stringify({ fiscalNumber: receipt.fiscalNumber }),
+  );
+  const saleLines = await company.query<{ code: string; debit: string; credit: string }>(
+    `SELECT a.code, l.debit, l.credit FROM journal_entry_lines l JOIN accounts a ON a.id = l.account_id
+      WHERE l.journal_entry_id = ANY($1::uuid[]) ORDER BY l.debit DESC, a.code`,
+    [[receipt.journalEntryId, receipt.costJournalEntryId].filter(Boolean)],
+  );
+  const cashDebit = saleLines.find((line) => line.code === ledger.cash_code && Number(line.debit) === 118);
+  const totalDebit = saleLines.reduce((sum, line) => sum + Number(line.debit), 0);
+  const totalCredit = saleLines.reduce((sum, line) => sum + Number(line.credit), 0);
+  check(
+    'it posted 118 to the till’s cash, balanced, and the good left the stock',
+    Boolean(cashDebit) && Math.abs(totalDebit - totalCredit) < 0.005 && (await stockOf()) === 9,
+    JSON.stringify(saleLines.map((line) => [line.code, Number(line.debit), Number(line.credit)])),
+  );
+
+  // ── INV-03: the owner closes 18 short; the difference reaches the books ────────────────────────
+  const closed = await call('POST', `/api/v1/pos/shifts/${shift.id}/close`, { closingBalance: 1100, closingNotes: 'QA: faltante de prueba' });
+  const closedShift = closed.json<Shift>();
+  check(
+    'the owner closes 1 100 counted against 1 118 expected: 18 short',
+    closed.statusCode === 201 && Number(closedShift.expectedBalance) === 1118 && Number(closedShift.closingVariance) === -18,
+    closed.statusCode !== 201 ? closed.body.slice(0, 300) : JSON.stringify({ expected: closedShift.expectedBalance, variance: closedShift.closingVariance }),
+  );
+  const shortLines = await linesOf(company.query, closedShift.varianceJournalEntryId);
+  check(
+    'the shortage is posted in the close: Dr 5160 Faltantes y Sobrantes de Caja 18, Cr cash 18',
+    JSON.stringify(shortLines) === JSON.stringify([['5160', 18, 0], [ledger.cash_code, 0, 18]]),
+    JSON.stringify(shortLines),
+  );
+  const again = await call('POST', `/api/v1/pos/shifts/${shift.id}/close`, { closingBalance: 1100, closingNotes: 'QA: faltante de prueba' });
+  check('a second close is refused: one entry per shift', again.statusCode === 400 && again.json<Refusal>().messageKey === 'pos.shift_already_closed', `HTTP ${again.statusCode}`);
+
+  // ── Above the threshold the cashier is refused, and a supervisor closes ────────────────────────
+  const threshold = await call('PATCH', '/api/v1/organizations/settings/pos', { fields: { posCashVarianceApprovalThreshold: 10 } });
+  check('the company sets 10 as the most a cashier may close with', threshold.statusCode === 200, threshold.statusCode !== 200 ? threshold.body.slice(0, 300) : '');
+  const cashier = await qaMemberSession(app, company, 'Cajero', ['pos:view', 'pos:operate']);
+  check('a cashier who may ring sales but not manage shifts signs in', cashier.signedIn);
+  const cashierTerminal = `${terminal}-2`;
+  const cashierShift = (await cashier.call('POST', '/api/v1/pos/shifts', { terminalId: cashierTerminal, openingBalance: 500 })).json<Shift>();
+  const cashierContext = (await cashier.call('GET', '/api/v1/pos/context')).json<{ fiscalReceipt?: FiscalReceipt }>();
+  check('the cashier’s till reads the same: a receipt can be drawn', cashierContext.fiscalReceipt?.blocker === null);
+
+  const overByCashier = await cashier.call('POST', `/api/v1/pos/shifts/${cashierShift.id}/close`, { closingBalance: 530, closingNotes: 'QA: sobrante de prueba' });
+  const supervisorRefusal = overByCashier.json<Refusal>();
+  const [stillOpen] = await company.query<{ status: string; variance_journal_entry_id: string | null }>(
+    `SELECT status, variance_journal_entry_id FROM pos_shifts WHERE id = $1`,
+    [cashierShift.id],
+  );
+  check(
+    'the cashier cannot close 30 over: a supervisor must, and nothing was closed or posted',
+    overByCashier.statusCode === 403 &&
+      supervisorRefusal.messageKey === 'pos.variance_needs_supervisor' &&
+      supervisorRefusal.params?.['variance'] === 30 &&
+      supervisorRefusal.params?.['threshold'] === 10 &&
+      stillOpen?.status === 'OPEN' &&
+      stillOpen.variance_journal_entry_id === null,
+    `HTTP ${overByCashier.statusCode} ${overByCashier.body.slice(0, 200)} / ${JSON.stringify(stillOpen)}`,
+  );
+  const bySupervisor = await call('POST', `/api/v1/pos/shifts/${cashierShift.id}/close`, { closingBalance: 530, closingNotes: 'QA: sobrante aceptado por el supervisor' });
+  const overLines = await linesOf(company.query, bySupervisor.json<Shift>().varianceJournalEntryId);
+  check(
+    'the supervisor closes it, and the overage is posted the other way: Dr cash 30, Cr 5160 30',
+    bySupervisor.statusCode === 201 && JSON.stringify(overLines) === JSON.stringify([[ledger.cash_code, 30, 0], ['5160', 0, 30]]),
+    `HTTP ${bySupervisor.statusCode} ${JSON.stringify(overLines)}`,
+  );
+
+  // ── A drawer that balances posts nothing ─────────────────────────────────────────────────────────
+  const balancedShift = (await cashier.call('POST', '/api/v1/pos/shifts', { terminalId: `${terminal}-3`, openingBalance: 200 })).json<Shift>();
+  const balanced = await cashier.call('POST', `/api/v1/pos/shifts/${balancedShift.id}/close`, { closingBalance: 200 });
+  check(
+    'a drawer that balances closes without words and without an entry',
+    balanced.statusCode === 201 && Number(balanced.json<Shift>().closingVariance) === 0 && !balanced.json<Shift>().varianceJournalEntryId,
+    `HTTP ${balanced.statusCode} ${balanced.body.slice(0, 200)}`,
+  );
+
+  // ── The books follow the drawers ─────────────────────────────────────────────────────────────────
+  const [cash] = await company.query<{ debit: string; credit: string }>(
+    `SELECT COALESCE(sum(l.debit), 0) AS debit, COALESCE(sum(l.credit), 0) AS credit
+       FROM journal_entry_lines l JOIN journal_entries e ON e.id = l.journal_entry_id
+      WHERE e.organization_id = $1 AND l.account_id = $2`,
+    [company.organizationId, ledger.cash_id],
+  );
+  const [overShort] = await company.query<{ balance: string }>(
+    `SELECT COALESCE(sum(l.debit - l.credit), 0) AS balance FROM journal_entry_lines l WHERE l.account_id = $1`,
+    [ledger.over_short_id],
+  );
+  check(
+    'the cash account moved exactly as the drawers did beyond their floats: +118 sold −18 short +30 over = 130; 5160 nets 12 over (a credit)',
+    Number(cash.debit) - Number(cash.credit) === 130 && Number(overShort.balance) === -12,
+    JSON.stringify({ cash: Number(cash.debit) - Number(cash.credit), overShort: Number(overShort.balance) }),
+  );
+  const entries = await company.query<{ system_reason: string; idempotency_key: string }>(
+    `SELECT system_reason, idempotency_key FROM journal_entries WHERE organization_id = $1 AND system_reason = 'pos-cash-variance' ORDER BY idempotency_key`,
+    [company.organizationId],
+  );
+  check(
+    'each variance entry is the system’s, keyed to its shift',
+    entries.length === 2 && entries.every((entry) => /^pos-shift:[0-9a-f-]{36}:variance$/.test(entry.idempotency_key)),
+    JSON.stringify(entries),
+  );
+
+  await app.close();
+  if (failures.length) {
+    console.error(`\n${failures.length} comprobación(es) fallaron.`);
+    process.exit(1);
+  }
+  console.log('\nCaja: todas las comprobaciones pasaron.');
+}
+
+/** An entry's lines as `[code, debit, credit]`, debits first. */
+async function linesOf(
+  query: <T>(sql: string, params?: unknown[]) => Promise<T[]>,
+  entryId: string | null | undefined,
+): Promise<Array<[string, number, number]>> {
+  if (!entryId) return [];
+  const rows = await query<{ code: string; debit: string; credit: string }>(
+    `SELECT a.code, l.debit, l.credit FROM journal_entry_lines l JOIN accounts a ON a.id = l.account_id
+      WHERE l.journal_entry_id = $1 ORDER BY l.debit DESC, a.code`,
+    [entryId],
+  );
+  return rows.map((row) => [row.code, Number(row.debit), Number(row.credit)]);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

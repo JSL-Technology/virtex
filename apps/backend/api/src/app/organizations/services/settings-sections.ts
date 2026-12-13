@@ -20,6 +20,18 @@ import { PRICE_INDEX_SERIES_CODES } from '../../markets';
 /** An account type the field must have, or `null` when either side of the P&L is legitimate. */
 type ExpectedType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE' | null;
 
+/**
+ * What `null` admits: an income or an expense account, never a balance-sheet one. A difference
+ * that can fall either way (exchange, inflation, cash over and short) is a result, and posting it
+ * to an asset would hide it in the balance sheet.
+ */
+export const PROFIT_OR_LOSS_TYPES: ReadonlySet<string> = new Set(['REVENUE', 'EXPENSE']);
+
+/** Whether an account of `type` may fill a field that expects `expected`. */
+export function accountTypeFits(expected: ExpectedType | string | undefined, type: string): boolean {
+  return expected ? type === expected : PROFIT_OR_LOSS_TYPES.has(type);
+}
+
 type AccountField = keyof OrganizationSettings & `default${string}`;
 
 interface PolicyField<T> {
@@ -59,6 +71,16 @@ const reminderDaysField = (): PolicyField<number[]> => ({
     const result = normalizeReminderDays(value);
     return result.ok ? { ok: true, value: result.days } : { ok: false, key: result.key, params: result.params };
   },
+});
+
+/** A whole number in range, or null where the policy may be left unset. */
+const optionalIntField = (min: number, max: number): PolicyField<number | null> => ({
+  validate: (value) =>
+    value === null
+      ? { ok: true, value: null }
+      : Number.isInteger(value) && (value as number) >= min && (value as number) <= max
+        ? { ok: true, value: value as number }
+        : { ok: false, key: 'organizations.settings.integer_between', params: { min, max } },
 });
 
 const fractionField = (min: number, max: number): PolicyField<number> => ({
@@ -152,6 +174,12 @@ export const SETTINGS_SECTIONS = {
     // CHECK bounds the days too.
     fields: { collectionsAutomaticReminders: booleanField(), collectionsReminderDays: reminderDaysField() },
   },
+  // The till: where a drawer counted over or short is recognised, and the largest difference a
+  // cashier closes without a supervisor (INV-03). Either side of the P&L may hold the difference.
+  pos: {
+    accounts: { defaultCashOverShortAccountId: null },
+    fields: { posCashVarianceApprovalThreshold: optionalIntField(0, 1_000_000_000) },
+  },
   inventory: {
     accounts: {
       defaultInventoryId: 'ASSET',
@@ -204,5 +232,6 @@ export const DEFAULT_ACCOUNT_ROLES: Partial<Record<AccountField, AccountRole>> =
   defaultInventoryId: AccountRole.INVENTORY,
   defaultCostOfGoodsSoldId: AccountRole.COST_OF_GOODS_SOLD,
   defaultInventoryAdjustmentAccountId: AccountRole.INVENTORY_ADJUSTMENT,
+  defaultCashOverShortAccountId: AccountRole.CASH_OVER_SHORT,
   defaultGoodsReceivedNotInvoicedAccountId: AccountRole.GOODS_RECEIVED_NOT_INVOICED,
 };

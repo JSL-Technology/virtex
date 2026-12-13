@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { PosSale } from './entities/pos-sale.entity';
+import type { PosShift } from './entities/pos-shift.entity';
 import type { PosSaleReturn } from './entities/pos-sale-return.entity';
 import { LedgerPostingLine, LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
 import { organizationPostingAccounts } from '../organizations/contracts/posting-accounts.contract';
@@ -250,6 +251,64 @@ export class PosPostingService {
       );
       saleReturn.costJournalEntryId = entry.id;
     }
+  }
+
+  /**
+   * Bring the cash account to what the drawer held when the shift was cashed up, and stamp the
+   * entry on the shift (audit 2026-11-07, INV-03). The caller saves the shift.
+   *
+   * **Short** (`GENERAL` journal): `Dr Cash over and short / Cr Cash`.
+   * **Over**: `Dr Cash / Cr Cash over and short`.
+   *
+   * The float is not posted: it is the company's cash before the shift and after it, in the same
+   * account; money that comes from the bank for it is a transfer between the company's own
+   * accounts, recorded in treasury. What the close adds to the books is the difference alone.
+   *
+   * Refused, inside the close's transaction, where either account is missing: a close that cannot
+   * post is the very defect this exists to end.
+   */
+  async postCashVariance(
+    manager: EntityManager,
+    shift: Pick<PosShift, 'id' | 'organizationId' | 'terminalId' | 'varianceJournalEntryId'>,
+    variance: number,
+    date: string,
+    actorUserId: string,
+  ): Promise<void> {
+    const amount = roundAmount(Math.abs(variance));
+    if (amount === 0) return;
+    const settings = await organizationPostingAccounts(manager, shift.organizationId);
+    if (!settings?.cashId || !settings.cashOverShortId) {
+      throw new BadRequestError('pos.cash_variance_account_missing');
+    }
+    const short = variance < 0;
+    const reference = shift.id.substring(0, 8).toUpperCase();
+    const words = await this.ledger.describeAll(manager, shift.organizationId, {
+      header: { key: 'ledger.pos.cash_variance', params: { shift: reference, terminal: shift.terminalId } },
+      cash: { key: short ? 'ledger.pos.cash_short' : 'ledger.pos.cash_over' },
+    });
+    const lines: LedgerPostingLine[] = short
+      ? [
+          { accountId: settings.cashOverShortId, debit: amount, credit: 0, ...described(words.header) },
+          { accountId: settings.cashId, debit: 0, credit: amount, ...described(words.cash) },
+        ]
+      : [
+          { accountId: settings.cashId, debit: amount, credit: 0, ...described(words.cash) },
+          { accountId: settings.cashOverShortId, debit: 0, credit: amount, ...described(words.header) },
+        ];
+    const entry = await this.ledger.post(
+      manager,
+      shift.organizationId,
+      {
+        journalCode: 'GENERAL',
+        date,
+        ...described(words.header),
+        currencyCode: settings.baseCurrency ?? undefined,
+        exchangeRate: 1,
+        lines,
+      },
+      { actorUserId, module: 'accounts-receivable', systemReason: 'pos-cash-variance', idempotencyKey: `pos-shift:${shift.id}:variance` },
+    );
+    shift.varianceJournalEntryId = entry.id;
   }
 
   /** Reverse the sale's entries on the void's date, in the void's transaction. */

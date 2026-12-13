@@ -11,6 +11,8 @@ export interface OrganizationPostingAccounts {
   salesTaxId: string | null;
   costOfGoodsSoldId: string | null;
   inventoryId: string | null;
+  /** A till's cash over or short (`AccountRole.CASH_OVER_SHORT`). */
+  cashOverShortId: string | null;
 }
 
 /**
@@ -32,5 +34,22 @@ export async function organizationPostingAccounts(
     salesTaxId: settings.defaultSalesTaxId ?? null,
     costOfGoodsSoldId: settings.defaultCostOfGoodsSoldId ?? null,
     inventoryId: settings.defaultInventoryId ?? null,
+    cashOverShortId: settings.defaultCashOverShortAccountId ?? null,
   };
+}
+
+/** How the company's tills are cashed up: what a cashier may close without a supervisor. */
+export interface OrganizationTillPolicy {
+  /** The largest cash over or short a cashier closes; null: any they explain. */
+  cashVarianceApprovalThreshold: number | null;
+}
+
+/** Read inside the caller's transaction, like the accounts. */
+export async function organizationTillPolicy(manager: EntityManager, organizationId: string): Promise<OrganizationTillPolicy> {
+  const settings = await manager.findOne(OrganizationSettings, {
+    where: { organizationId },
+    select: { organizationId: true, posCashVarianceApprovalThreshold: true },
+  });
+  const threshold = settings?.posCashVarianceApprovalThreshold;
+  return { cashVarianceApprovalThreshold: threshold === null || threshold === undefined ? null : Number(threshold) };
 }

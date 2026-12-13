@@ -217,6 +217,13 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
         </p>
       }
 
+      <!-- Where every sale carries a fiscal receipt, say before the first charge that none can be drawn. -->
+      @if (till.receiptBlocked(); as blocked) {
+        <p class="alert alert-warning" role="status" data-testid="pos-receipt-blocked">
+          {{ blocked.key | translate: blocked.params }}
+        </p>
+      }
+
       @if (till.shiftLoading()) {
         <p class="muted">{{ 'pos.loading_shift' | translate }}</p>
       } @else if (!till.shiftReady()) {

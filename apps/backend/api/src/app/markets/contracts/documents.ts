@@ -184,6 +184,28 @@ export interface MarketNumbering {
    */
   taxpayerTillReceiptType?: string;
   electronicTaxpayerTillReceiptType?: string;
+  /**
+   * Whether every till sale must carry the authority's receipt: where the law makes the receipt
+   * part of the sale, a till that cannot draw one (no range in force, no issuer identifier) refuses
+   * the sale and says why, instead of handing over a ticket that is no fiscal document (audit
+   * 2026-11-07, INV-02). Requires a till receipt type. Absent: the till hands its commercial ticket
+   * when no receipt can be drawn.
+   */
+  tillReceiptRequired?: boolean;
+}
+
+/**
+ * What a market asks of the till's receipt, read from its numbering: whether a sale may go without
+ * one, and the types each receipt is drawn as, the electronic one first — the order the till draws
+ * them in outside a contingency.
+ */
+export interface TillReceiptPolicy {
+  /** No receipt, no sale (`MarketNumbering.tillReceiptRequired`). */
+  required: boolean;
+  /** The consumer's receipt (DO: E32, B02). Empty: the till hands out its commercial ticket. */
+  types: readonly string[];
+  /** The receipt that credits a buyer the tax (DO: E31, B01). Empty: the till takes no buyer identifier. */
+  taxpayerTypes: readonly string[];
 }
 
 /**

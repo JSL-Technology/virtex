@@ -2,6 +2,7 @@ import type { PosSale, PosSaleReturn, ShiftReport } from '../core/pos-api.servic
 import {
   PrintFormat,
   escapeHtml,
+  fiscalDocumentLabel,
   receiptHtml,
   returnReceiptHtml,
   shiftReportHtml,
@@ -213,6 +214,54 @@ describe('receipt', () => {
       expect(html).toContain('pos.ticket.fiscal_number');
       expect(html).toContain('pos.ticket.tax_id');
       expect(html).not.toContain('pos.ticket.document_type');
+    });
+  });
+
+  describe('how a comprobante is named, on paper and on screen (audit 2026-11-07, INV-02)', () => {
+    it('a Dominican type is titled and numbered by NCF or e-NCF', () => {
+      expect(fiscalDocumentLabel({ fiscalNumber: 'B0200000001', fiscalDocumentType: 'B02' }, 'DO')).toEqual({
+        titleKey: 'pos.ticket.document_type.b02',
+        numberKey: 'pos.ticket.ncf',
+        number: 'B0200000001',
+      });
+      expect(fiscalDocumentLabel({ fiscalNumber: 'E310000000003', fiscalDocumentType: 'E31' }, 'DO')).toEqual({
+        titleKey: 'pos.ticket.document_type.e31',
+        numberKey: 'pos.ticket.encf',
+        number: 'E310000000003',
+      });
+    });
+
+    it('takes the type from the stamp when the sale does not state it', () => {
+      const label = fiscalDocumentLabel(
+        {
+          fiscalNumber: 'E340000000002',
+          fiscalDocumentType: null,
+          fiscalStamp: {
+            documentType: 'E34',
+            status: 'ACCEPTED',
+            securityCode: 'Ab1Cd2',
+            signedAt: null,
+            verificationUrl: null,
+            qrDataUri: null,
+            contingencyLegend: null,
+          },
+        },
+        'DO',
+      );
+      expect(label?.titleKey).toBe('pos.ticket.document_type.e34');
+      expect(label?.numberKey).toBe('pos.ticket.encf');
+    });
+
+    it('elsewhere, or for a type the DGII prints under no title, the number alone', () => {
+      const generic = { titleKey: null, numberKey: 'pos.ticket.fiscal_number', number: '001-002-000000123' };
+      expect(fiscalDocumentLabel({ fiscalNumber: '001-002-000000123', fiscalDocumentType: '01' }, 'EC')).toEqual(generic);
+      expect(fiscalDocumentLabel({ fiscalNumber: '001-002-000000123', fiscalDocumentType: 'B15' }, 'DO')).toEqual(generic);
+      expect(fiscalDocumentLabel({ fiscalNumber: '001-002-000000123', fiscalDocumentType: 'B02' }, null)).toEqual(generic);
+    });
+
+    it('nothing to name without a comprobante', () => {
+      expect(fiscalDocumentLabel({ fiscalNumber: null, fiscalDocumentType: 'B02' }, 'DO')).toBeNull();
+      expect(fiscalDocumentLabel({}, 'DO')).toBeNull();
     });
   });
 

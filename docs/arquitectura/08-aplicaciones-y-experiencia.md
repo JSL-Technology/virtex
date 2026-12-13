@@ -113,6 +113,18 @@ Las localizaciones requeridas por producto quedan pendientes.
 | Caja | Apertura, arqueo, cierre y diferencias con su asiento; un cajero no ve lo de otro |
 | Accesibilidad e idioma | Contraste y foco verificados; español, inglés y portugués |
 
+**Estado (caja, auditoría 2026-11-07 INV-02 e INV-03).**
+- Donde el mercado exige el comprobante fiscal (DO), sin comprobante no hay venta. La caja avisa
+  antes de cobrar y dice dónde registrar el rango. La confirmación de la venta muestra el
+  comprobante entregado («Factura de Consumo · NCF: …»), igual que el ticket impreso.
+- El cierre de turno contabiliza la diferencia del arqueo en la misma transacción que lo cierra.
+  Un faltante es un débito a la cuenta de faltantes y sobrantes de caja (rol `CASH_OVER_SHORT`,
+  5160) contra caja; un sobrante es lo contrario. Si la cuenta falta, el cierre se rechaza y el turno
+  sigue abierto.
+- Por encima del umbral de la empresa (Ajustes › Políticas contables › Punto de venta), la
+  diferencia la acepta un supervisor (`pos:manage_shifts`). El fondo de caja no se contabiliza: sale
+  de la misma cuenta de caja; si viene del banco, es una transferencia de tesorería.
+
 ## 5. Internacionalización y accesibilidad
 
 - Toda la interfaz sale de catálogos (`libs/shared/locales`, `i18n:verify`); ningún texto en el

@@ -6,7 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { LocaleStore } from '@virtex/shared/ui-i18n';
+import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
 import { environment } from '../../environments/environment';
 import type { CatalogueItem } from '../core/pos-api.service';
 import { ToastService } from '../core/toast.service';
@@ -56,6 +56,11 @@ describe('TillStore', () => {
         {
           provide: LocaleStore,
           useValue: { setTenantContext: jest.fn(), setLanguage: jest.fn() },
+        },
+        // Money as `<currency> <amount>`, so a test reads which amount was formatted in which currency.
+        {
+          provide: FormatService,
+          useValue: { money: (value: number, currency: string | null) => `${currency} ${value.toFixed(2)}` },
         },
       ],
     });
@@ -276,7 +281,111 @@ describe('TillStore', () => {
       );
     http.expectOne(`${POS}/catalog`).flush([{ ...coffee, price: 120 }]);
     expect(till.lines()[0].price).toBe(120);
-    expect(toast['error']).toHaveBeenCalledWith('pos.prices_changed');
+    expect(toast['error']).toHaveBeenCalledWith('pos.prices_changed', {});
+  });
+
+  describe('where every sale carries a fiscal receipt (audit 2026-11-07, INV-02)', () => {
+    const context = (fiscalReceipt: { required: boolean; types: string[]; blocker: 'issuer_tax_id' | 'no_range' | null }) =>
+      till.context.set({
+        organization: { legalName: 'Tienda', taxId: '130456781', country: 'DO' },
+        currency: 'DOP',
+        standardTaxRate: 0.18,
+        taxRequiresConfiguration: false,
+        buyerTaxIdAccepted: true,
+        fiscalReceipt,
+      });
+
+    it('says above the ticket, before the first charge, why no receipt can be drawn', () => {
+      context({ required: true, types: ['E32', 'B02'], blocker: 'no_range' });
+      expect(till.receiptBlocked()).toEqual({
+        key: 'pos.consumer_receipt_unavailable',
+        params: { types: 'E32, B02' },
+      });
+      context({ required: true, types: ['E32', 'B02'], blocker: 'issuer_tax_id' });
+      expect(till.receiptBlocked()).toEqual({ key: 'pos.issuer_tax_id_required', params: {} });
+    });
+
+    it('says nothing when a receipt can be drawn, where none is required, or to an older server', () => {
+      context({ required: true, types: ['E32', 'B02'], blocker: null });
+      expect(till.receiptBlocked()).toBeNull();
+      context({ required: false, types: [], blocker: null });
+      expect(till.receiptBlocked()).toBeNull();
+      till.context.set({
+        organization: { legalName: 'Tienda', taxId: null, country: 'CO' },
+        currency: 'COP',
+        standardTaxRate: 0.19,
+        taxRequiresConfiguration: false,
+      });
+      expect(till.receiptBlocked()).toBeNull();
+    });
+
+    it('a refusal names the receipt types, keeps the ticket, and re-reads what the till may issue', () => {
+      context({ required: true, types: ['E32', 'B02'], blocker: null });
+      till.add(coffee);
+      till.charge(startTender(118)).subscribe({ error: () => void 0 });
+      http.expectOne(`${POS}/sales`).flush(
+        { messageKey: 'pos.consumer_receipt_unavailable', params: { types: 'E32, B02' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      expect(toast['error']).toHaveBeenCalledWith('pos.consumer_receipt_unavailable', { types: 'E32, B02' });
+      expect(till.lines().map((line) => line.productId)).toEqual(['p1']);
+      http.expectOne(`${POS}/context`).flush({
+        organization: { legalName: 'Tienda', taxId: '130456781', country: 'DO' },
+        currency: 'DOP',
+        standardTaxRate: 0.18,
+        taxRequiresConfiguration: false,
+        buyerTaxIdAccepted: true,
+        fiscalReceipt: { required: true, types: ['E32', 'B02'], blocker: 'no_range' },
+      });
+      expect(till.receiptBlocked()?.key).toBe('pos.consumer_receipt_unavailable');
+    });
+
+    it('opening a shift re-reads it: a range registered meanwhile is in force', () => {
+      till.shift.set(null);
+      till.openShift(500).subscribe();
+      http.expectOne(`${POS}/shifts`).flush({
+        id: 's2',
+        terminalId: 'main',
+        userId: 'u1',
+        status: 'OPEN',
+        openingBalance: 500,
+        salesTotal: 0,
+        salesCount: 0,
+        openedAt: '',
+      });
+      // The offline reserve is topped up as before; refused here, the till simply sells online.
+      http
+        .expectOne(`${POS}/offline-numbers`)
+        .flush({ messageKey: 'pos.offline_numbers.no_range' }, { status: 400, statusText: 'Bad Request' });
+      http.expectOne(`${POS}/context`).flush({
+        organization: { legalName: 'Tienda', taxId: '130456781', country: 'DO' },
+        currency: 'DOP',
+        standardTaxRate: 0.18,
+        taxRequiresConfiguration: false,
+        fiscalReceipt: { required: true, types: ['E32', 'B02'], blocker: null },
+      });
+      expect(till.receiptBlocked()).toBeNull();
+    });
+  });
+
+  it('a difference above what a cashier may close with is refused with both amounts in the till’s currency (INV-03)', () => {
+    till.context.set({
+      organization: { legalName: 'Tienda', taxId: '130456781', country: 'DO' },
+      currency: 'DOP',
+      standardTaxRate: 0.18,
+      taxRequiresConfiguration: false,
+    });
+    till.closeShift(750, 'Billete roto').subscribe({ error: () => void 0 });
+    http.expectOne(`${POS}/shifts/s1/close`).flush(
+      { messageKey: 'pos.variance_needs_supervisor', params: { variance: -250, threshold: 100 } },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    expect(toast['error']).toHaveBeenCalledWith('pos.variance_needs_supervisor', {
+      variance: 'DOP -250.00',
+      threshold: 'DOP 100.00',
+    });
+    // The shift stays open: nothing was closed.
+    expect(till.shift()?.id).toBe('s1');
   });
 
   describe('the buyer’s tax ID (crédito fiscal at the till)', () => {

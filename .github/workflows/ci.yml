@@ -665,6 +665,21 @@ jobs:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
 
+      # The till (INV-02, INV-03), over the HTTP API of a Dominican QA company: no range in force, no
+      # sale and nothing kept; with a B02 range the same sale numbered and posted; a cash-up shortage
+      # and overage each posted to «Faltantes y Sobrantes de Caja» in the close, a balanced drawer
+      # nothing; above the threshold a cashier refused and a supervisor closing — and again as
+      # `virtex_app`.
+      - name: npm run verify:pos
+        if: ${{ !cancelled() }}
+        run: npm run verify:pos
+      - name: npm run verify:pos (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:pos
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
       # Pictures kept as keys and shown through signed links (PLT-STO-01..04), over the HTTP API of a
       # QA company with the local driver in a folder of its own: no static server, a photo, a logo and
       # a product photo each a link that opens without a session and is served inert, a forged link a

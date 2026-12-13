@@ -46,6 +46,15 @@ export interface PosContext {
   creditNoteTaxRefundWindowDays?: number | null;
   /** The till may take the buyer's tax ID and issue the taxpayer document (absent: older server). */
   buyerTaxIdAccepted?: boolean;
+  /**
+   * Whether a sale can carry the receipt the market requires (DO: every sale), and if not, why
+   * (absent: older server).
+   */
+  fiscalReceipt?: {
+    required: boolean;
+    types: string[];
+    blocker: 'issuer_tax_id' | 'no_range' | null;
+  };
 }
 
 export interface MyBranches {

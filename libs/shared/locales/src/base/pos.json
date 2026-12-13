@@ -54,6 +54,11 @@
     "en": "Cancel",
     "pt": "Cancelar"
   },
+  "pos.cash_variance_account_missing": {
+    "es": "No se puede cerrar el turno: la diferencia de caja no tiene dónde contabilizarse. Configura las cuentas de caja y de faltantes y sobrantes de caja en Ajustes › Cuentas predeterminadas.",
+    "en": "The shift cannot be closed: the cash difference has nowhere to be posted. Set the cash account and the cash over and short account in Settings › Default accounts.",
+    "pt": "Não é possível fechar o turno: a diferença de caixa não tem onde ser contabilizada. Configure as contas de caixa e de quebras de caixa em Configurações › Contas predefinidas."
+  },
   "pos.categories": {
     "es": "Categorías",
     "en": "Categories",
@@ -108,6 +113,11 @@
     "es": "Cerrar y cuadrar",
     "en": "Close and reconcile",
     "pt": "Fechar e conferir"
+  },
+  "pos.consumer_receipt_unavailable": {
+    "es": "La caja no puede cobrar: no hay una secuencia vigente para el comprobante de consumo ({{types}}) y en este país toda venta lleva comprobante fiscal. Regístrala en Ajustes › Comprobantes fiscales y vuelve a cobrar.",
+    "en": "The till cannot charge: there is no range in force for the consumer receipt ({{types}}), and in this country every sale carries a fiscal receipt. Register one in Settings › Fiscal documents and charge again.",
+    "pt": "O caixa não pode cobrar: não há sequência vigente para o comprovante de consumo ({{types}}) e neste país toda venda leva comprovante fiscal. Registre-a em Configurações › Comprovantes fiscais e cobre novamente."
   },
   "pos.context_error": {
     "es": "No pudimos cargar la configuración de la empresa (moneda e impuestos).",
@@ -203,6 +213,11 @@
     "es": "Sumar una unidad de {{name}}",
     "en": "Add one more {{name}}",
     "pt": "Adicionar uma unidade de {{name}}"
+  },
+  "pos.issuer_tax_id_required": {
+    "es": "La caja no puede emitir comprobantes fiscales sin la identificación fiscal de tu empresa, y en este país toda venta lleva uno. Regístrala en Ajustes › Perfil de la empresa.",
+    "en": "The till cannot issue fiscal receipts without your company's tax identification, and in this country every sale carries one. Register it in Settings › Company profile.",
+    "pt": "O caixa não pode emitir comprovantes fiscais sem a identificação fiscal da sua empresa, e neste país toda venda leva um. Registre-a em Configurações › Perfil da empresa."
   },
   "pos.journal.actions": {
     "es": "Acciones",
@@ -1258,9 +1273,9 @@
     "pt": "Impostos"
   },
   "pos.taxpayer_receipt_unavailable": {
-    "es": "No hay una secuencia vigente para el comprobante con crédito fiscal ({{types}}). Regístrala en Configuración → Fiscal o cobra la venta como consumo, sin identificación del comprador.",
-    "en": "There is no range in force for the tax-credit document ({{types}}). Register one in Settings → Fiscal, or ring the sale as a consumer sale without the buyer's identification.",
-    "pt": "Não há sequência vigente para o comprovante com crédito fiscal ({{types}}). Registre-a em Configurações → Fiscal ou cobre a venda como consumo, sem a identificação do comprador."
+    "es": "No hay una secuencia vigente para el comprobante con crédito fiscal ({{types}}). Regístrala en Ajustes › Comprobantes fiscales o cobra la venta como consumo, sin identificación del comprador.",
+    "en": "There is no range in force for the tax-credit document ({{types}}). Register one in Settings › Fiscal documents, or ring the sale as a consumer sale without the buyer's identification.",
+    "pt": "Não há sequência vigente para o comprovante com crédito fiscal ({{types}}). Registre-a em Configurações › Comprovantes fiscais ou cobre a venda como consumo, sem a identificação do comprador."
   },
   "pos.terminal_default_label": {
     "es": "Caja principal",
@@ -1310,6 +1325,11 @@
   },
   "pos.ticket.encf": {
     "literal": "e-NCF: {{number}}"
+  },
+  "pos.ticket.fiscal_document": {
+    "es": "Comprobante fiscal",
+    "en": "Fiscal document",
+    "pt": "Comprovante fiscal"
   },
   "pos.ticket.fiscal_number": {
     "en": "Fiscal no.: {{number}}",
@@ -1395,6 +1415,11 @@
     "en": "The count differs from what was expected by {{variance}}: explain the difference before closing.",
     "es": "El conteo difiere de lo esperado en {{variance}}: explica la diferencia antes de cerrar.",
     "pt": "A contagem difere do esperado em {{variance}}: explique a diferença antes de fechar."
+  },
+  "pos.variance_needs_supervisor": {
+    "es": "La diferencia de caja ({{variance}}) supera el máximo que un cajero puede cerrar ({{threshold}}): el turno lo cierra un supervisor.",
+    "en": "The cash difference ({{variance}}) exceeds what a cashier may close with ({{threshold}}): a supervisor closes this shift.",
+    "pt": "A diferença de caixa ({{variance}}) supera o máximo que um operador pode fechar ({{threshold}}): o turno é fechado por um supervisor."
   },
   "pos.variance_reason": {
     "en": "Why does it not balance? (required)",

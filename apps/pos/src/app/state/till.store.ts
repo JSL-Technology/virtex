@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
-import { resolveErrorKey } from '@virtex/shared/ui-i18n';
+import { FormatService, errorParamsOf, resolveErrorKey } from '@virtex/shared/ui-i18n';
 import {
   Observable,
   catchError,
@@ -72,6 +72,9 @@ const SYNC_RETRY_MS = 30_000;
 /** More than this many tickets on hold is a forgotten queue, not a busy counter. */
 const MAX_PARKED = 20;
 
+/** Refusals for want of the receipt the market requires: the till re-reads what it knows. */
+const RECEIPT_REFUSALS: ReadonlySet<string> = new Set(['pos.consumer_receipt_unavailable', 'pos.issuer_tax_id_required']);
+
 /**
  * The till's state: what it sells, the shift it sells into, and the ticket being rung up.
  *
@@ -86,6 +89,7 @@ export class TillStore {
   private readonly config = inject(TerminalConfigService);
   private readonly toast = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatService);
   private readonly connectivity = inject(ConnectivityService);
   private readonly offlineStore = inject(OfflineStore);
 
@@ -148,6 +152,18 @@ export class TillStore {
   /** The buyer's tax ID; empty for a consumer sale. Offered where the market takes it at the till. */
   readonly customerTaxId = signal('');
   readonly buyerTaxIdAccepted = computed(() => this.context()?.buyerTaxIdAccepted === true);
+  /**
+   * Why no sale can carry the receipt the market requires, as the message to show above the ticket
+   * (audit 2026-11-07, INV-02); null when it can, or where the market requires none. The server
+   * checks every sale anyway: a range can run out after this was read.
+   */
+  readonly receiptBlocked = computed<{ key: string; params: Record<string, unknown> } | null>(() => {
+    const receipt = this.context()?.fiscalReceipt;
+    if (!receipt?.required || !receipt.blocker) return null;
+    return receipt.blocker === 'issuer_tax_id'
+      ? { key: 'pos.issuer_tax_id_required', params: {} }
+      : { key: 'pos.consumer_receipt_unavailable', params: { types: receipt.types.join(', ') } };
+  });
   /** The line the keyboard acts on (+, −, Delete). */
   readonly selectedId = signal<string | null>(null);
   readonly totals = computed(() =>
@@ -285,6 +301,8 @@ export class TillStore {
           this.shift.set(shift);
           this.toast.success('pos.shift_opened');
           this.topUpOfflineNumbers();
+          // A new shift re-reads what the till may issue: a range registered since is now in force.
+          this.loadContext();
         }),
         catchError((err) => {
           const key = this.errorKey(err, 'pos.open_shift_error');
@@ -292,7 +310,7 @@ export class TillStore {
           if (key === 'pos.there_already_active_shift_for_this_terminal')
             this.loadShift();
           this.shiftError.set(key);
-          this.toast.error(key);
+          this.toast.error(key, errorParamsOf(err));
           return throwError(() => err);
         }),
       );
@@ -313,7 +331,11 @@ export class TillStore {
         else this.toast.warning('pos.shift_closed_with_variance');
       }),
       catchError((err) => {
-        this.toast.error(this.errorKey(err, 'pos.close_shift_error'));
+        // A difference above what a cashier may close with names both amounts.
+        this.toast.error(
+          this.errorKey(err, 'pos.close_shift_error'),
+          this.inCurrency(errorParamsOf(err), ['variance', 'threshold']),
+        );
         return throwError(() => err);
       }),
     );
@@ -514,7 +536,8 @@ export class TillStore {
             this.cartChanged();
           }
           if (key === 'pos.no_open_shift') this.loadShift();
-          this.toast.error(key);
+          if (RECEIPT_REFUSALS.has(key)) this.loadContext();
+          this.toast.error(key, errorParamsOf(err));
           return throwError(() => err);
         }),
         finalize(() => this.charging.set(false)),
@@ -793,7 +816,7 @@ export class TillStore {
         this.loadCatalogue();
       }),
       catchError((err) => {
-        this.toast.error(this.errorKey(err, 'pos.void.error'));
+        this.toast.error(this.errorKey(err, 'pos.void.error'), errorParamsOf(err));
         return throwError(() => err);
       }),
     );
@@ -844,7 +867,7 @@ export class TillStore {
         catchError((err) => {
           const key = this.errorKey(err, 'pos.return.error');
           if (key === 'pos.return_needs_open_shift') this.loadShift();
-          this.toast.error(key);
+          this.toast.error(key, errorParamsOf(err));
           return throwError(() => err);
         }),
       );
@@ -861,6 +884,20 @@ export class TillStore {
       report: this.api.shiftReport(shift.id),
       sales: this.api.listSales(shift.id),
     });
+  }
+
+  /**
+   * The server names amounts as plain numbers, so that each reader formats them; the till shows
+   * them in its own currency and the tenant's number format.
+   */
+  private inCurrency(params: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+    const shown = { ...params };
+    for (const key of keys) {
+      const value = shown[key];
+      const amount = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+      if (Number.isFinite(amount)) shown[key] = this.format.money(amount, this.currency());
+    }
+    return shown;
   }
 
   /**

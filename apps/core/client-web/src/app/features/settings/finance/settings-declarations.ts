@@ -376,6 +376,36 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
       }
     ],
   },
+  // Cashing up a till (audit 2026-11-07, INV-03): where the difference is posted, and the largest
+  // one a cashier closes without a supervisor.
+  {
+    section: 'pos',
+    anchor: 'pos',
+    titleKey: 'settings.declarations.pos',
+    groups: [
+      {
+        titleKey: 'settings.sections.groups.pos_cash',
+        fields: [
+          {
+            field: 'defaultCashOverShortAccountId',
+            labelKey: 'settings.sections.fields.cash_over_short_account',
+            helpKey: 'settings.sections.fields.cash_over_short_account_help'
+          }
+        ]
+      }
+    ],
+    policies: [
+      {
+        field: 'posCashVarianceApprovalThreshold',
+        labelKey: 'settings.sections.fields.cash_variance_approval_threshold',
+        helpKey: 'settings.sections.fields.cash_variance_approval_threshold_help',
+        kind: 'integer',
+        min: 0,
+        max: 1000000000,
+        nullable: true
+      }
+    ],
+  },
 ];
 
 /**
