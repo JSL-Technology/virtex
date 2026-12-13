@@ -81,7 +81,11 @@ const SYNC_RETRY_MS = 30_000;
 const MAX_PARKED = 20;
 
 /** Refusals for want of the receipt the market requires: the till re-reads what it knows. */
-const RECEIPT_REFUSALS: ReadonlySet<string> = new Set(['pos.consumer_receipt_unavailable', 'pos.issuer_tax_id_required']);
+const RECEIPT_REFUSALS: ReadonlySet<string> = new Set([
+  'pos.consumer_receipt_unavailable',
+  'pos.issuer_tax_id_required',
+  'pos.fiscal_attributes_missing',
+]);
 /** Refusals of a discount: the till re-reads the policy, which may have changed since it was read. */
 const DISCOUNT_REFUSALS: ReadonlySet<string> = new Set([
   'pos.discount_exceeds_line',
@@ -174,9 +178,15 @@ export class TillStore {
   readonly receiptBlocked = computed<{ key: string; params: Record<string, unknown> } | null>(() => {
     const receipt = this.context()?.fiscalReceipt;
     if (!receipt?.required || !receipt.blocker) return null;
-    return receipt.blocker === 'issuer_tax_id'
-      ? { key: 'pos.issuer_tax_id_required', params: {} }
-      : { key: 'pos.consumer_receipt_unavailable', params: { types: receipt.types.join(', ') } };
+    switch (receipt.blocker) {
+      case 'issuer_tax_id':
+        return { key: 'pos.issuer_tax_id_required', params: {} };
+      case 'fiscal_attributes':
+        // What every receipt declares and the company has not set (audit 2026-12-13, F-06).
+        return { key: 'pos.fiscal_attributes_missing', params: { fields: (receipt.missingFields ?? []).join(', ') } };
+      default:
+        return { key: 'pos.consumer_receipt_unavailable', params: { types: receipt.types.join(', ') } };
+    }
   });
   /** The line the keyboard acts on (+, −, Delete). */
   readonly selectedId = signal<string | null>(null);

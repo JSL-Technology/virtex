@@ -7629,6 +7629,7 @@
   "pos.electronic_sale_needs_credit_note": "La venta tiene el comprobante electrónico {{fiscalNumber}}, que ya se debe a la autoridad fiscal y no se puede anular desde la caja. Regístrala como devolución: se emite la nota de crédito electrónica que lo referencia.",
   "pos.email": "Correo",
   "pos.empty_order": "Agrega productos para empezar.",
+  "pos.fiscal_attributes_missing": "La caja no puede emitir comprobantes fiscales: cada comprobante declara datos que tu empresa no ha definido ({{fields}}), y en este país toda venta lleva uno. Defínelos en Ajustes › Perfil de la empresa › Datos fiscales.",
   "pos.fiscal_number_invalid": "Ese no es un número de comprobante válido.",
   "pos.foreign_shift_supervisor": "Este turno lo abrió otro cajero. Como supervisor puedes vender en él y cerrarlo.",
   "pos.fullscreen": "Pantalla completa",

@@ -42,7 +42,8 @@ interface Refusal {
 interface FiscalReceipt {
   required: boolean;
   types: string[];
-  blocker: 'issuer_tax_id' | 'no_range' | null;
+  blocker: 'issuer_tax_id' | 'fiscal_attributes' | 'no_range' | null;
+  missingFields?: string[];
 }
 interface Shift {
   id: string;
@@ -61,7 +62,9 @@ interface Sale {
 
 async function main(): Promise<void> {
   const app = await bootApplication();
-  const company = await qaCompanySession(app, 'Caja', 'pro', 'DO');
+  // A company that signed up before the income type was asked (audit 2026-12-13, F-06): every
+  // Dominican company provisioned before it is in this state until its owner answers it.
+  const company = await qaCompanySession(app, 'Caja', 'pro', 'DO', { fiscalProfile: {} });
   check('a Dominican company is provisioned and its owner signs in', company.signedIn, company.organizationId);
   const { call } = company;
   const terminal = `qa-caja-${Date.now()}`;
@@ -103,6 +106,50 @@ async function main(): Promise<void> {
   const shift = opened.json<Shift>();
   check('the owner opens a shift with a float of 1 000', opened.statusCode === 201 && shift.status === 'OPEN', opened.statusCode !== 201 ? opened.body.slice(0, 300) : shift.id);
 
+  const sale = {
+    terminalId: terminal,
+    items: [{ productId, price: 100, quantity: 1 }],
+    subtotal: 100,
+    tax: 18,
+    total: 118,
+    payments: [{ method: 'cash', amount: 118 }],
+  };
+  const kept = async () => {
+    const [row] = await company.query<{ sales: string; entries: string }>(
+      `SELECT (SELECT count(*) FROM pos_sales WHERE organization_id = $1) AS sales,
+              (SELECT count(*) FROM journal_entries WHERE organization_id = $1 AND idempotency_key LIKE 'pos-sale:%') AS entries`,
+      [company.organizationId],
+    );
+    return { sales: Number(row.sales), entries: Number(row.entries), stock: await stockOf() };
+  };
+
+  // ── F-06 with INV-02: what every comprobante declares, unanswered, no sale ───────────────────────
+  const unanswered = await call('GET', '/api/v1/pos/context');
+  const receiptUnanswered = unanswered.json<{ fiscalReceipt?: FiscalReceipt }>().fiscalReceipt;
+  check(
+    'a company that has not answered its income type learns it before the first sale, by the field’s name',
+    unanswered.statusCode === 200 &&
+      receiptUnanswered?.blocker === 'fiscal_attributes' &&
+      receiptUnanswered.missingFields?.join(',') === 'Tipo de ingreso',
+    JSON.stringify(receiptUnanswered),
+  );
+  const refusedUnanswered = await call('POST', '/api/v1/pos/sales', sale, freshKey());
+  const unansweredRefusal = refusedUnanswered.json<Refusal>();
+  check(
+    'its sale is refused in the till’s words, naming the field, and nothing of it is kept',
+    refusedUnanswered.statusCode === 400 &&
+      unansweredRefusal.messageKey === 'pos.fiscal_attributes_missing' &&
+      unansweredRefusal.params?.['fields'] === 'Tipo de ingreso' &&
+      JSON.stringify(await kept()) === JSON.stringify({ sales: 0, entries: 0, stock: 10 }),
+    `HTTP ${refusedUnanswered.statusCode} ${refusedUnanswered.body.slice(0, 200)} ${JSON.stringify(await kept())}`,
+  );
+  const answered = await call('PATCH', '/api/v1/organizations/profile', { fiscalProfile: { tipoIngreso: '01' } });
+  check(
+    'the owner answers it in the company profile: 01, operations income',
+    answered.statusCode === 200,
+    answered.statusCode !== 200 ? answered.body.slice(0, 300) : '',
+  );
+
   // ── INV-02: no range in force, no sale ──────────────────────────────────────────────────────────
   const before = await call('GET', '/api/v1/pos/context');
   const receiptBefore = before.json<{ fiscalReceipt?: FiscalReceipt }>().fiscalReceipt;
@@ -115,14 +162,6 @@ async function main(): Promise<void> {
     JSON.stringify(receiptBefore),
   );
 
-  const sale = {
-    terminalId: terminal,
-    items: [{ productId, price: 100, quantity: 1 }],
-    subtotal: 100,
-    tax: 18,
-    total: 118,
-    payments: [{ method: 'cash', amount: 118 }],
-  };
   const refused = await call('POST', '/api/v1/pos/sales', sale, freshKey());
   const refusal = refused.json<Refusal>();
   check(
@@ -130,15 +169,11 @@ async function main(): Promise<void> {
     refused.statusCode === 400 && refusal.messageKey === 'pos.consumer_receipt_unavailable' && refusal.params?.['types'] === 'E32, B02',
     `HTTP ${refused.statusCode} ${refused.body.slice(0, 300)}`,
   );
-  const [persisted] = await company.query<{ sales: string; entries: string }>(
-    `SELECT (SELECT count(*) FROM pos_sales WHERE organization_id = $1) AS sales,
-            (SELECT count(*) FROM journal_entries WHERE organization_id = $1 AND idempotency_key LIKE 'pos-sale:%') AS entries`,
-    [company.organizationId],
-  );
+  const persisted = await kept();
   check(
     'and nothing of it is kept: no sale, no stock moved, no entry',
-    Number(persisted.sales) === 0 && Number(persisted.entries) === 0 && (await stockOf()) === 10,
-    JSON.stringify({ ...persisted, stock: await stockOf() }),
+    persisted.sales === 0 && persisted.entries === 0 && persisted.stock === 10,
+    JSON.stringify(persisted),
   );
 
   // ── The range is registered: the same sale is numbered and posted ──────────────────────────────

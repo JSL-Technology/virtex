@@ -293,7 +293,12 @@ describe('TillStore', () => {
   });
 
   describe('where every sale carries a fiscal receipt (audit 2026-11-07, INV-02)', () => {
-    const context = (fiscalReceipt: { required: boolean; types: string[]; blocker: 'issuer_tax_id' | 'no_range' | null }) =>
+    const context = (fiscalReceipt: {
+      required: boolean;
+      types: string[];
+      blocker: 'issuer_tax_id' | 'fiscal_attributes' | 'no_range' | null;
+      missingFields?: string[];
+    }) =>
       till.context.set({
         organization: { legalName: 'Tienda', taxId: '130456781', country: 'DO' },
         currency: 'DOP',
@@ -311,6 +316,30 @@ describe('TillStore', () => {
       });
       context({ required: true, types: ['E32', 'B02'], blocker: 'issuer_tax_id' });
       expect(till.receiptBlocked()).toEqual({ key: 'pos.issuer_tax_id_required', params: {} });
+      // Audit 2026-12-13, F-06: what every receipt declares and the company has not set, by name.
+      context({ required: true, types: ['E32', 'B02'], blocker: 'fiscal_attributes', missingFields: ['Tipo de ingreso'] });
+      expect(till.receiptBlocked()).toEqual({ key: 'pos.fiscal_attributes_missing', params: { fields: 'Tipo de ingreso' } });
+    });
+
+    it('a refusal for an answer every receipt declares names it and re-reads what the till may issue', () => {
+      context({ required: true, types: ['E32', 'B02'], blocker: null });
+      till.add(coffee);
+      till.charge(startTender(118)).subscribe({ error: () => void 0 });
+      http.expectOne(`${POS}/sales`).flush(
+        { messageKey: 'pos.fiscal_attributes_missing', params: { fields: 'Tipo de ingreso' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      expect(toast['error']).toHaveBeenCalledWith('pos.fiscal_attributes_missing', { fields: 'Tipo de ingreso' });
+      expect(till.lines().map((line) => line.productId)).toEqual(['p1']);
+      http.expectOne(`${POS}/context`).flush({
+        organization: { legalName: 'Tienda', taxId: '130456781', country: 'DO' },
+        currency: 'DOP',
+        standardTaxRate: 0.18,
+        taxRequiresConfiguration: false,
+        buyerTaxIdAccepted: true,
+        fiscalReceipt: { required: true, types: ['E32', 'B02'], blocker: 'fiscal_attributes', missingFields: ['Tipo de ingreso'] },
+      });
+      expect(till.receiptBlocked()?.key).toBe('pos.fiscal_attributes_missing');
     });
 
     it('says nothing when a receipt can be drawn, where none is required, or to an older server', () => {

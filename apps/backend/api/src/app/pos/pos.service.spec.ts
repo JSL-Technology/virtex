@@ -467,6 +467,23 @@ describe('PosService', () => {
         expect(manager.save).not.toHaveBeenCalledWith(PosSale, expect.anything());
       });
 
+      it('refuses a Dominican sale, before drawing a number, when the company has not answered what every comprobante declares (F-06)', async () => {
+        const assignTillReceiptNumber = jest.fn();
+        const { service, posting, manager } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: () => ({ assignTillReceiptNumber }) },
+          organization: { id: 'org-1', country: 'DO', taxId: '130456781' },
+        });
+
+        await expect(sell(service)).rejects.toMatchObject({
+          messageKey: 'pos.fiscal_attributes_missing',
+          params: { fields: 'Tipo de ingreso' },
+        });
+        expect(assignTillReceiptNumber).not.toHaveBeenCalled();
+        expect(posting.post).not.toHaveBeenCalled();
+        expect(manager.save).not.toHaveBeenCalledWith(PosSale, expect.anything());
+      });
+
       it('refuses a Dominican sale when no range is in force for the e-CF or the pre-printed consumo, naming both', async () => {
         const assignTillReceiptNumber = jest.fn().mockResolvedValue(null);
         const { service, posting, manager } = makeService({
@@ -513,20 +530,28 @@ describe('PosService', () => {
       };
 
       it('is ready with a range in force for either type', async () => {
-        const { service, liveTypes } = withRanges(['E32'], { id: 'org-1', country: 'DO', taxId: '130456781' });
+        const { service, liveTypes } = withRanges(['E32'], { id: 'org-1', country: 'DO', taxId: '130456781', fiscalProfile: { tipoIngreso: '01' } });
         await expect(service.context('org-1')).resolves.toMatchObject({
           buyerTaxIdAccepted: true,
-          fiscalReceipt: { required: true, types: ['E32', 'B02'], blocker: null },
+          fiscalReceipt: { required: true, types: ['E32', 'B02'], blocker: null, missingFields: [] },
         });
         expect(liveTypes).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1', codes: ['E32', 'B02'] }));
       });
 
-      it('names what blocks it: the company\'s identifier, then a range in force', async () => {
+      it('names what blocks it, in the order a sale is refused: the identifier, the declared answers, a range in force', async () => {
         const noTaxId = withRanges(['E32'], { id: 'org-1', country: 'DO', taxId: null });
         await expect(noTaxId.service.context('org-1')).resolves.toMatchObject({ fiscalReceipt: { blocker: 'issuer_tax_id' } });
         expect(noTaxId.liveTypes).not.toHaveBeenCalled();
 
-        const noRange = withRanges([], { id: 'org-1', country: 'DO', taxId: '130456781' });
+        // Audit 2026-12-13, F-06: every comprobante declares the income type; a company that has not
+        // answered it cannot hand one, and the till says which answer is missing before the first sale.
+        const unanswered = withRanges(['E32'], { id: 'org-1', country: 'DO', taxId: '130456781' });
+        await expect(unanswered.service.context('org-1')).resolves.toMatchObject({
+          fiscalReceipt: { required: true, blocker: 'fiscal_attributes', missingFields: ['Tipo de ingreso'] },
+        });
+        expect(unanswered.liveTypes).not.toHaveBeenCalled();
+
+        const noRange = withRanges([], { id: 'org-1', country: 'DO', taxId: '130456781', fiscalProfile: { tipoIngreso: '01' } });
         await expect(noRange.service.context('org-1')).resolves.toMatchObject({ fiscalReceipt: { required: true, blocker: 'no_range' } });
       });
 

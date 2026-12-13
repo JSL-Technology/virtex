@@ -20,7 +20,12 @@ import {
 } from '../inventory/contracts/sellable-product.contract';
 import { ProductPicturesPort } from '../inventory/contracts/product-pictures.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
-import { issuedDocumentFiscalAttributes, organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
+import {
+  OrganizationFiscalIdentity,
+  issuedDocumentFiscalAttributes,
+  organizationFiscalIdentity,
+  unansweredDocumentFiscalFields,
+} from '../organizations/contracts/fiscal-identity.contract';
 import { organizationTillPolicy } from '../organizations/contracts/posting-accounts.contract';
 import { fiscalAuthorityOf, marketFor, tillReceiptPolicyOf } from '../markets';
 import { OpenShiftDto } from './dto/open-shift.dto';
@@ -67,6 +72,8 @@ export interface PosCatalogueItem extends SellableCatalogueItem {
  * till says so when it opens rather than at the first charge (audit 2026-11-07, INV-02).
  *
  * - `issuer_tax_id` — the company has no tax identifier: no comprobante can name its issuer.
+ * - `fiscal_attributes` — the company has not answered what its authority asks every document to
+ *   declare (DO: the income type, audit 2026-12-13 F-06); `missingFields` names them.
  * - `no_range` — no range is in force for any of `types`.
  *
  * Every sale is still checked when it is rung: a range can run out after the till read this.
@@ -75,8 +82,13 @@ export interface PosFiscalReceipt {
   required: boolean;
   /** The types the till draws, the electronic one first (DO: E32, B02). */
   types: readonly string[];
-  blocker: 'issuer_tax_id' | 'no_range' | null;
+  blocker: PosReceiptBlocker | null;
+  /** For `fiscal_attributes`, the fields as the authority names them; empty otherwise. */
+  missingFields: readonly string[];
 }
+
+/** Why no sale can carry the receipt its market requires (`PosFiscalReceipt.blocker`). */
+export type PosReceiptBlocker = 'issuer_tax_id' | 'fiscal_attributes' | 'no_range';
 
 /** What a till needs to know about the company it sells for, before the first sale. */
 export interface PosContext {
@@ -639,11 +651,15 @@ export class PosService {
    *
    * Refused, inside the sale's transaction so nothing of it is kept:
    * - a buyer's identifier where the market's till issues no taxpayer document, or where the company
-   *   has no identifier of its own to put on one — the buyer asked for a document that credits them
-   *   the tax, and is never handed a plain ticket instead;
+   *   cannot issue one — the buyer asked for a document that credits them the tax, and is never
+   *   handed a plain ticket instead;
    * - where the market requires the receipt (DO: every sale, `tillReceiptRequired`), a sale that
-   *   cannot carry one: no issuer identifier, or no range in force (audit 2026-11-07, INV-02). A
-   *   sale used to complete without a comprobante and without a word to the cashier.
+   *   cannot carry one: no issuer identifier, an answer every document must declare and the company
+   *   has not given (F-06), or no range in force (audit 2026-11-07, INV-02). A sale used to complete
+   *   without a comprobante and without a word to the cashier.
+   *
+   * The declared answers are checked before a number is drawn, in the till's own words; the sale
+   * then freezes them on itself (`issuedDocumentFiscalAttributes`) by the same rule.
    */
   private async drawTillReceipt(
     manager: EntityManager,
@@ -665,6 +681,12 @@ export class PosService {
       this.refusedWithoutReceipt(organizationId, terminalId, 'issuer_tax_id');
       throw new BadRequestError('pos.issuer_tax_id_required');
     }
+    const unanswered = unansweredDocumentFiscalFields(organization);
+    if (unanswered.length > 0) {
+      if (!policy.required && !buyerTaxId) return null;
+      this.refusedWithoutReceipt(organizationId, terminalId, 'fiscal_attributes');
+      throw new BadRequestError('pos.fiscal_attributes_missing', { fields: unanswered.join(', ') });
+    }
     // Under a declared contingency the till cannot issue the electronic receipt: that is what was
     // declared. It hands the pre-printed one instead.
     const paper = await this.contingencies.paperIssuing(organizationId, branchId);
@@ -684,29 +706,37 @@ export class PosService {
   }
 
   /**
-   * Whether this company's till can hand out the receipt its market requires: the same two
-   * conditions `drawTillReceipt` refuses a sale for, read for the till before its first sale.
+   * Whether this company's till can hand out the receipt its market requires: the conditions
+   * `drawTillReceipt` refuses a sale for, in the same order, read for the till before its first sale.
    */
   private async fiscalReceiptReadiness(
     manager: EntityManager,
     organizationId: string,
-    identity: { country: string | null; taxId: string | null } | null,
+    identity: Pick<OrganizationFiscalIdentity, 'country' | 'taxId' | 'fiscalProfile'> | null,
   ): Promise<PosFiscalReceipt> {
     const country = identity?.country ?? null;
     const policy = tillReceiptPolicyOf(country);
-    if (!policy.required) return { required: false, types: policy.types, blocker: null };
-    if (!identity?.taxId?.trim()) return { required: true, types: policy.types, blocker: 'issuer_tax_id' };
+    const answer = (blocker: PosReceiptBlocker | null, missingFields: readonly string[] = []): PosFiscalReceipt => ({
+      required: policy.required,
+      types: policy.types,
+      blocker,
+      missingFields,
+    });
+    if (!policy.required) return answer(null);
+    if (!identity?.taxId?.trim()) return answer('issuer_tax_id');
+    const unanswered = unansweredDocumentFiscalFields(identity);
+    if (unanswered.length > 0) return answer('fiscal_attributes', unanswered);
     const live = await this.numbering.forCountry(country).liveTypes({
       organizationId,
       codes: policy.types,
       today: await organizationToday(manager, organizationId),
       manager,
     });
-    return { required: true, types: policy.types, blocker: live.size > 0 ? null : 'no_range' };
+    return answer(live.size > 0 ? null : 'no_range');
   }
 
   /** A till that cannot sell is an operational fact as much as the cashier's error. */
-  private refusedWithoutReceipt(organizationId: string, terminalId: string, blocker: 'issuer_tax_id' | 'no_range'): void {
+  private refusedWithoutReceipt(organizationId: string, terminalId: string, blocker: PosReceiptBlocker): void {
     this.logger.warn(
       { event: 'pos_sale_refused_without_receipt', organizationId, terminalId, blocker },
       'POS sale refused: the market requires a fiscal receipt and none can be drawn',

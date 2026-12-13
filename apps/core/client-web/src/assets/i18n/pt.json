@@ -7650,6 +7650,7 @@
   "pos.electronic_sale_needs_credit_note": "A venda tem o comprovante eletrônico {{fiscalNumber}}, que já é devido à autoridade fiscal e não pode ser anulado no caixa. Registe-a como devolução: emite-se a nota de crédito eletrônica que o referencia.",
   "pos.email": "E-mail",
   "pos.empty_order": "Adiciona produtos para começar.",
+  "pos.fiscal_attributes_missing": "O caixa não pode emitir comprovantes fiscais: cada comprovante declara dados que sua empresa não definiu ({{fields}}), e neste país toda venda leva um. Defina-os em Configurações › Perfil da empresa › Dados fiscais.",
   "pos.fiscal_number_invalid": "Esse não é um número de comprovante válido.",
   "pos.foreign_shift_supervisor": "Outro operador abriu este turno. Como supervisor, você pode vender nele e fechá-lo.",
   "pos.fullscreen": "Ecrã inteiro",

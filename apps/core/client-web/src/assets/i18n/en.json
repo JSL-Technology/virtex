@@ -7650,6 +7650,7 @@
   "pos.electronic_sale_needs_credit_note": "The sale carries the electronic fiscal document {{fiscalNumber}}, which is already owed to the tax authority and cannot be voided from the till. Record it as a return: the electronic credit note that references it is issued.",
   "pos.email": "Email",
   "pos.empty_order": "Add products to begin.",
+  "pos.fiscal_attributes_missing": "The till cannot issue fiscal receipts: every receipt declares details your company has not set ({{fields}}), and in this country every sale carries one. Set them in Settings › Company profile › Tax details.",
   "pos.fiscal_number_invalid": "That is not a valid fiscal document number.",
   "pos.foreign_shift_supervisor": "Another cashier opened this shift. As a supervisor you can sell on it and close it.",
   "pos.fullscreen": "Full screen",

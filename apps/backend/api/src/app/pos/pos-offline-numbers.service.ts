@@ -3,7 +3,7 @@ import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
-import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
+import { organizationFiscalIdentity, unansweredDocumentFiscalFields } from '../organizations/contracts/fiscal-identity.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { marketFor } from '../markets';
@@ -68,6 +68,9 @@ export class PosOfflineNumbersService {
   /**
    * Top the terminal up to `count` numbers, drawn now from the company's pre-printed till range.
    * Refused when the company has none in force: offline the till would have nothing valid to print.
+   * Refused too while the company cannot issue the receipt at all — no identifier, or an answer every
+   * document must declare and it has not given (audit 2026-12-13, F-06): the till would print a
+   * comprobante the server must refuse when the sale arrives, after the customer took it home.
    */
   async reserve(organizationId: string, actorUserId: string, terminalId: string, count: number): Promise<OfflineNumbersView> {
     const { rows, branchId } = await this.dataSource.transaction(async (manager) => {
@@ -81,7 +84,7 @@ export class PosOfflineNumbersService {
       const country = organization?.country ?? null;
       const adapter = this.numbering.forCountry(country);
       const assign = adapter.assignTillReceiptNumber?.bind(adapter);
-      if (!assign || !organization?.taxId?.trim() || !country) {
+      if (!assign || !organization?.taxId?.trim() || !country || unansweredDocumentFiscalFields(organization).length > 0) {
         throw new BadRequestError('pos.offline_numbers_unavailable');
       }
       const electronic = new Set(

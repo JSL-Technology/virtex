@@ -48,6 +48,21 @@ export async function organizationFiscalIdentity(
 }
 
 /**
+ * What the company's authority asks every document to declare and the company has not answered
+ * (audit 2026-12-13, F-06), as the authority names each field; empty when nothing is missing.
+ *
+ * For an issuer that states nothing per document — a till — this is exactly what
+ * {@link issuedDocumentFiscalAttributes} would refuse, so it can be checked before a number is drawn
+ * or reserved, and told to the cashier before the first sale rather than at the first charge.
+ */
+export function unansweredDocumentFiscalFields(
+  identity: Pick<OrganizationFiscalIdentity, 'country' | 'fiscalProfile'> | null,
+): string[] {
+  const { missing } = resolveDocumentFiscalAttributes(identity?.country ?? null, { taxpayer: identity?.fiscalProfile });
+  return missing.map((field) => field.label);
+}
+
+/**
  * What an issued document declares to its authority (`fiscal_attributes`), frozen on it: what was
  * stated for it, else what the document it modifies declared, else the company's own answer
  * (audit 2026-12-13, F-06). One rule for every origin — a document screen, a till — so a receipt

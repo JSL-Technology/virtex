@@ -314,6 +314,11 @@
     "en": "Add products to begin.",
     "pt": "Adiciona produtos para começar."
   },
+  "pos.fiscal_attributes_missing": {
+    "es": "La caja no puede emitir comprobantes fiscales: cada comprobante declara datos que tu empresa no ha definido ({{fields}}), y en este país toda venta lleva uno. Defínelos en Ajustes › Perfil de la empresa › Datos fiscales.",
+    "en": "The till cannot issue fiscal receipts: every receipt declares details your company has not set ({{fields}}), and in this country every sale carries one. Set them in Settings › Company profile › Tax details.",
+    "pt": "O caixa não pode emitir comprovantes fiscais: cada comprovante declara dados que sua empresa não definiu ({{fields}}), e neste país toda venda leva um. Defina-os em Configurações › Perfil da empresa › Dados fiscais."
+  },
   "pos.fiscal_number_invalid": {
     "es": "Ese no es un número de comprobante válido.",
     "en": "That is not a valid fiscal document number.",

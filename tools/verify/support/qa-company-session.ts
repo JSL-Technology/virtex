@@ -121,6 +121,11 @@ export async function bootApplication(overrides: ProviderOverride[] = []): Promi
 export interface QaCompanySessionOptions {
   /** Seeded platform roles (`organization_id IS NULL`) to hand the owner before they sign in. */
   platformRoles?: string[];
+  /**
+   * The company's answers to its authority (`organizations.fiscal_profile`), in place of the ones
+   * its market's signup asks for — `{}` is a company that signed up before they were asked.
+   */
+  fiscalProfile?: Record<string, string>;
 }
 
 /** A request sent as whoever signed in, and what came back. */
@@ -176,7 +181,7 @@ export async function qaCompanySession(
       organizationName: `QA-${label.toUpperCase()} ${stamp}`,
       taxId: market.taxId,
       taxpayerKind: 'company',
-      fiscalProfile: market.fiscalProfile ?? {},
+      fiscalProfile: options.fiscalProfile ?? market.fiscalProfile ?? {},
       fiscalRegionId: region.id,
       industry: 'technology',
       companySize: '1-10',

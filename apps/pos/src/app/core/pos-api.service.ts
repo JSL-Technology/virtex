@@ -53,7 +53,9 @@ export interface PosContext {
   fiscalReceipt?: {
     required: boolean;
     types: string[];
-    blocker: 'issuer_tax_id' | 'no_range' | null;
+    blocker: 'issuer_tax_id' | 'fiscal_attributes' | 'no_range' | null;
+    /** For `fiscal_attributes`: what every receipt declares and the company has not set (absent: older server). */
+    missingFields?: string[];
   };
   /**
    * The largest discount a cashier grants on a line without a supervisor, in basis points of the
