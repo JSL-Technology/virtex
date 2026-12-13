@@ -1,0 +1,26 @@
+OK    31-con-descuento-global.xml 
+OK    31-con-isc-especifico.xml 
+OK    31-con-propina-legal.xml 
+OK    31-con-retenciones-de-itbis-e-isr.xml 
+OK    31-contado.xml 
+OK    31-credito.xml 
+OK    31-en-dolares.xml 
+OK    31-reemplazo-de-un-b01-emitido-en-contingencia.xml 
+OK    31-tasas-mixtas-descuento-por-linea-cantidades-fraccionarias.xml 
+OK    32-con-comprador.xml 
+OK    32-consumidor-anonimo.xml 
+OK    32-entrega-gratuita.xml 
+OK    32-reemplazo-de-un-b02-emitido-en-contingencia.xml 
+OK    33-nota-de-debito.xml 
+OK    34-nota-de-credito.xml 
+OK    41-compras-con-retencion.xml 
+OK    43-gastos-menores.xml 
+OK    44-regimenes-especiales.xml 
+OK    45-gubernamental.xml 
+OK    46-exportacion.xml 
+OK    47-pagos-al-exterior.xml 
+FALLA rfce-con-comprador.xml base ind1: items 0 vs totales 1000.00
+FALLA rfce-consumidor-anonimo.xml base ind1: items 0 vs totales 1000.00
+FALLA rfce-tasas-mixtas-e-isc.xml base ind1: items 0 vs totales 1000.00; base ind2: items 0 vs totales 300.00; base ind4: items 0 vs totales 100.00
+OK 21 FALLA 3
+# Nota: los 3 RFCE figuran como FALLA solo porque el resumen no lleva líneas (por diseño del XSD RFCE); la comprobación de bases por línea no les aplica. Sus totales cuadran con el e-CF 32 de origen.

@@ -1,0 +1,25 @@
+FIRMA OK 31-con-descuento-global.xml codigo= EBedGE
+FIRMA OK 31-con-isc-especifico.xml codigo= p6Bk5l
+FIRMA OK 31-con-propina-legal.xml codigo= ctRRH2
+FIRMA OK 31-con-retenciones-de-itbis-e-isr.xml codigo= BDVdFY
+FIRMA OK 31-contado.xml codigo= QLKntm
+FIRMA OK 31-credito.xml codigo= aC7Zvg
+FIRMA OK 31-en-dolares.xml codigo= eeqC24
+FIRMA OK 31-reemplazo-de-un-b01-emitido-en-contingencia.xml codigo= JPe1VM
+FIRMA OK 31-tasas-mixtas-descuento-por-linea-cantidades-fraccionarias.xml codigo= MvJzSO
+FIRMA OK 32-con-comprador.xml codigo= obyjLF
+FIRMA OK 32-consumidor-anonimo.xml codigo= lewEKd
+FIRMA OK 32-entrega-gratuita.xml codigo= rptOO2
+FIRMA OK 32-reemplazo-de-un-b02-emitido-en-contingencia.xml codigo= Yo9fO0
+FIRMA OK 33-nota-de-debito.xml codigo= ZQY1d+
+FIRMA OK 34-nota-de-credito.xml codigo= r6PtHt
+FIRMA OK 41-compras-con-retencion.xml codigo= mHm1lL
+FIRMA OK 43-gastos-menores.xml codigo= EcffDp
+FIRMA OK 44-regimenes-especiales.xml codigo= GOHhH7
+FIRMA OK 45-gubernamental.xml codigo= NKdIep
+FIRMA OK 46-exportacion.xml codigo= Y/yuzY
+FIRMA OK 47-pagos-al-exterior.xml codigo= EkD9Az
+FIRMA OK rfce-con-comprador.xml codigo= EpdYvy
+FIRMA OK rfce-consumidor-anonimo.xml codigo= PUNBV1
+FIRMA OK rfce-tasas-mixtas-e-isc.xml codigo= fDlzMq
+24 / 24
