@@ -265,10 +265,23 @@ export class DgiiTransportService {
    * This is the idempotency check: before re-transmitting a document after a timeout, ask whether
    * the DGII already has it. Without it a retry can submit the same comprobante twice, and the
    * endpoint was resolved in configuration but never called.
+   *
+   * Three answers, kept apart because they lead to different actions:
+   * - a list (possibly empty): the DGII answered — what it holds for this e-NCF, or nothing;
+   * - `null`: the environment publishes no such service (certification), so nobody can be asked;
+   * - a thrown error: the question could not be put (outage, refused token, refused credentials).
+   *   The caller must not read that as «nothing received» (audit 2026-12-13, H-02).
    */
-  async queryTrackIds(organizationId: string, token: string, rncEmisor: string, eNcf: string): Promise<DgiiTrackIdEntry[]> {
+  async queryTrackIds(organizationId: string, token: string, rncEmisor: string, eNcf: string): Promise<DgiiTrackIdEntry[] | null> {
+    let endpoint: string | null;
     try {
-      const { data } = await axios.get((await this.config.transmissionEndpointsFor(organizationId)).trackIds, {
+      endpoint = (await this.config.transmissionEndpointsFor(organizationId)).trackIds;
+    } catch (err) {
+      throw this.transportError(organizationId, 'consultar los trackIds del e-NCF', err);
+    }
+    if (!endpoint) return null;
+    try {
+      const { data } = await axios.get(endpoint, {
         timeout: this.config.httpTimeoutMs,
         httpsAgent: DGII_HTTPS_AGENT,
         params: { RncEmisor: rncEmisor, Encf: eNcf },

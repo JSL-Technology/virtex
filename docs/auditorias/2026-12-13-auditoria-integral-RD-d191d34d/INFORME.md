@@ -9,6 +9,9 @@
 | Relación con auditorías previas | `docs/auditorias/` contiene ocho informes de facturación RD (10 al 13-dic-2026) producidos por el mismo flujo de trabajo que después corrigió sus hallazgos. Aquí son **hipótesis**: cada afirmación relevante se volvió a comprobar sobre `d191d34d`, con ejecución propia y, donde fue posible, con herramientas ajenas al producto. |
 | Naturaleza | Dictamen técnico. **No es opinión jurídica ni dictamen fiscal.** Lo normativo debe confirmarlo un contador público autorizado o un abogado tributarista dominicano. |
 
+> **Adenda (13-dic-2026): H-02 corregido** en la rama `claude/eager-keller-hrzy9b`. El dictamen que
+> sigue describe `d191d34d` y no se reescribe. Detalle en §11.4.
+
 **Leyenda de estados (usada en todo el informe)**
 
 | Código | Significado |
@@ -432,6 +435,22 @@ La ruta RFCE ya trata el mismo caso correctamente: si no puede preguntar, devuel
 **Corrección propuesta:** igualar la ruta ordinaria a la RFCE (propagar el error de la consulta en lugar de reenviar). Además, ante un `REJECTED` cuyo mensaje indique duplicado, consultar los Track ID y adoptar el aceptado. Añadir una prueba que simule «consulta falla + reenvío rechazado por duplicado».
 
 **Probabilidad:** baja (requiere un *timeout* tras la recepción y la caída de un segundo servicio). **Impacto:** alto (documento fiscal duplicado o anulado por error). **Gravedad: MEDIA.**
+
+### 11.4 Corrección de H-02 (adenda)
+
+- **`dgii.adapter.ts` (`adoptExistingTrackId`).** Si la consulta de Track ID falla, el comprobante **no se reenvía**. Queda en `CONTINGENCY` y se vuelve a consultar en el siguiente intento, como ya hacía la ruta RFCE. Si la DGII rechaza las credenciales, queda en `NOT_CONFIGURED`.
+- **Hallazgo relacionado al corregir.** La DGII publica `consultatrackids` solo en TesteCF y Producción, no en CerteCF (*Descripción Técnica Servicios DGII*, «Consulta TrackIds»). El código lo llamaba igualmente en CerteCF: fallaba y se retransmitía a ciegas en cada reintento.
+- **Cambio en `dgii-endpoints.ts`.** `trackIds` es `null` en CerteCF, salvo que el despliegue fije un host, igual que `directory`.
+- **Cambio en el transporte.** Distingue tres respuestas:
+  - `[]`: la DGII no tiene nada para ese e-NCF;
+  - `null`: el ambiente no ofrece la consulta;
+  - un error: no se pudo preguntar.
+
+  Solo en el caso `null` (certificación, sin efecto fiscal) se transmite sin preguntar.
+- **Pruebas.** Se sustituyó la prueba que fijaba el defecto («transmits anyway when the idempotency lookup itself fails») y se añadieron cinco casos en `dgii.adapter.spec.ts`, uno en `dgii-transport.service.spec.ts` y dos aserciones en `dgii-config.service.spec.ts`.
+  - Con el adaptador anterior, los dos casos de H-02 fallan.
+  - Con la corrección pasan: Jest `einvoicing` 48 suites y 584 pruebas en verde; `tsc` sin errores; `verify:ecf`, `verify:invoicing` y `verify:boundaries` en verde.
+- **Riesgo residual.** Si la consulta respondió «nada» y aun así el reenvío vuelve rechazado por duplicado, el caso queda como rechazo para revisión humana. Solo ocurre si la DGII no es coherente consigo misma.
 
 **Notas:** preparación para facturación electrónica 8/10.
 

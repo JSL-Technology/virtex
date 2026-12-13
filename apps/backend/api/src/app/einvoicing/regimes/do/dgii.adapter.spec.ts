@@ -1,6 +1,7 @@
 import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { ServiceUnavailableError } from '../../../i18n/localized.exception';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { FiscalCredentialsRefusedError, FiscalRegimeContext } from '../fiscal-regime.types';
@@ -401,18 +402,63 @@ describe('the DGII regime, as an adapter', () => {
     expect(result.messages[0]).toContain('trk-prev');
   });
 
-  it('transmits anyway when the idempotency lookup itself fails, rather than not transmitting', async () => {
-    const { adapter, context, transport } = build({
-      attempt: 3,
-      trackIds: jest.fn(async () => {
-        throw new Error('timeout');
-      }),
+  describe('a retry when the DGII cannot be asked first (audit 2026-12-13, H-02)', () => {
+    const retry = (trackIds: jest.Mock) => {
+      const built = build({ attempt: 3, trackIds });
+      return {
+        ...built,
+        result: built.adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: null }, built.context),
+      };
+    };
+
+    it('does not transmit blind when the lookup fails: the comprobante stays owed, to be asked about again', async () => {
+      // The first attempt may have landed and been accepted; a resend would come back «Rechazado» as
+      // a duplicate and be recorded as a rejection of a valid comprobante.
+      const { result, transport } = retry(
+        jest.fn(async () => {
+          throw new ServiceUnavailableError('einvoicing.transport.authority_unreachable');
+        }),
+      );
+
+      await expect(result).resolves.toMatchObject({ status: 'CONTINGENCY' });
+      expect(transport.sendEcf).not.toHaveBeenCalled();
     });
 
-    const result = await adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: null }, context);
+    it('stops on refused credentials met during the lookup, without transmitting', async () => {
+      const { result, transport } = retry(
+        jest.fn(async () => {
+          throw new DgiiCredentialsRefusedError(['El certificado no está autorizado']);
+        }),
+      );
 
-    expect(transport.sendEcf).toHaveBeenCalledTimes(1);
-    expect(result.status).toBe('ACCEPTED');
+      await expect(result).resolves.toMatchObject({ status: 'NOT_CONFIGURED', credentialsRefused: true });
+      expect(transport.sendEcf).not.toHaveBeenCalled();
+    });
+
+    it('transmits when the DGII answers that it holds nothing for the e-NCF', async () => {
+      const { result, transport } = retry(jest.fn(async () => []));
+
+      await expect(result).resolves.toMatchObject({ status: 'ACCEPTED', trackingId: 'trk-1' });
+      expect(transport.sendEcf).toHaveBeenCalledTimes(1);
+    });
+
+    it('transmits when the DGII holds only attempts rejected before the document was corrected', async () => {
+      const built = build({ attempt: 2, trackIds: jest.fn(async () => [{ trackId: 'trk-old', estado: 'Rechazado' }]) });
+      const result = await built.adapter.transmit(
+        { payload: SIGNED_XML, contentType: 'application/xml', documentKey: null },
+        { ...built.context, rejectedTrackingIds: ['trk-old'] },
+      );
+
+      expect(result).toMatchObject({ status: 'ACCEPTED', trackingId: 'trk-1' });
+      expect(built.transport.sendEcf).toHaveBeenCalledTimes(1);
+    });
+
+    it('transmits where the environment publishes no lookup at all (certification)', async () => {
+      const { result, transport } = retry(jest.fn(async () => null));
+
+      await expect(result).resolves.toMatchObject({ status: 'ACCEPTED' });
+      expect(transport.sendEcf).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('asks the DGII again by trackId, and reports what it answers', async () => {

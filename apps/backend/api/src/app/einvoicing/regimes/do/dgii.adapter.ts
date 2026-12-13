@@ -417,8 +417,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
   /**
    * Ask the DGII whether it already holds this e-NCF before sending it again.
    *
-   * Best-effort: if the lookup itself fails we proceed to send, because refusing to transmit is
-   * worse than a duplicate the DGII will refuse.
+   * - The DGII answered with an entry that decides it: that verdict is adopted, nothing is sent.
+   * - The DGII answered that it holds nothing (or only attempts rejected before the document was
+   *   corrected): `null`, and the caller transmits.
+   * - The question could not be put — an outage, a refused token, refused credentials: the
+   *   comprobante stays owed (`CONTINGENCY`, or `NOT_CONFIGURED` for credentials) and is asked
+   *   about again on the next attempt. It is NOT sent blind (audit 2026-12-13, H-02): the attempt
+   *   before may have landed, and a resend of an e-NCF the DGII already accepted comes back
+   *   «Rechazado» as a duplicate — recorded as a rejection, it invited the tenant to reissue (two
+   *   accepted comprobantes for one sale) or to annul a sale the DGII and the buyer hold as valid.
+   *   The consumo summary follows the same rule (`transmitConsumoSummary`).
+   * - The environment publishes no such service (certification, where documents carry no fiscal
+   *   effect): nobody can be asked, so the document is transmitted, as the DGII's own set expects.
    */
   private async adoptExistingTrackId(
     context: FiscalRegimeContext,
@@ -427,29 +437,27 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     eNcf: string,
   ): Promise<FiscalTransmissionResult | null> {
     if (context.attempt <= 1) return null;
+    let entries: Awaited<ReturnType<DgiiTransportService['queryTrackIds']>>;
     try {
-      const entries = await this.transport.queryTrackIds(
-        context.organizationId,
-        token,
-        taxId.replace(/\D/g, ''),
-        eNcf,
-      );
-      // An attempt the DGII rejected before this document was corrected is not this document.
-      const rejected = new Set(context.rejectedTrackingIds ?? []);
-      const existing = decisiveTrackId(entries.filter((entry) => !rejected.has(entry.trackId)));
-      if (!existing) return null;
-      this.logger.log(`e-CF ${eNcf}: trackId existente ${existing.trackId} adoptado.`);
-      return {
-        status: dgiiVerdict(existing.estado),
-        trackingId: existing.trackId,
-        messages: [
-          `La DGII ya había recibido este e-NCF (trackId ${existing.trackId}); se adoptó en lugar de retransmitir.`,
-        ],
-        raw: existing,
-      };
-    } catch {
-      return null;
+      entries = await this.transport.queryTrackIds(context.organizationId, token, taxId.replace(/\D/g, ''), eNcf);
+    } catch (error) {
+      this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya lo tiene; no se retransmite a ciegas.`);
+      return this.contingency(error, eNcf);
     }
+    if (entries === null) return null;
+    // An attempt the DGII rejected before this document was corrected is not this document.
+    const rejected = new Set(context.rejectedTrackingIds ?? []);
+    const existing = decisiveTrackId(entries.filter((entry) => !rejected.has(entry.trackId)));
+    if (!existing) return null;
+    this.logger.log(`e-CF ${eNcf}: trackId existente ${existing.trackId} adoptado.`);
+    return {
+      status: dgiiVerdict(existing.estado),
+      trackingId: existing.trackId,
+      messages: [
+        `La DGII ya había recibido este e-NCF (trackId ${existing.trackId}); se adoptó en lugar de retransmitir.`,
+      ],
+      raw: existing,
+    };
   }
 
   /** The DGII could not be reached: the comprobante is issued and owed, not failed. */
