@@ -89,10 +89,10 @@ guarda y solo lo lee el SII de Chile. Tampoco es una copia del núcleo con otro 
 | Capacidad | Qué es | Lo que hay hoy | Lo que falta |
 |---|---|---|---|
 | Punto de venta | Venta en mostrador con su comprobante fiscal y su asiento | `pos`, la aplicación `apps/pos` y su contabilización (`pos-posting.service.ts`) | — |
-| Sesiones de caja | Apertura, arqueo, cierre y la diferencia contabilizada | El turno con fondo inicial, efectivo esperado y diferencia explicada (`pos-shift.entity.ts`) | El asiento de la diferencia; el arqueo por denominación |
+| Sesiones de caja | Apertura, arqueo, cierre y la diferencia contabilizada | El turno con fondo inicial, efectivo esperado y diferencia explicada (`pos-shift.entity.ts`); la diferencia se contabiliza al cerrar, y por encima del umbral de la empresa la acepta un supervisor (`pos-posting.service.ts`, INV-03) | El arqueo por denominación |
 | Venta sin conexión | Vender, cobrar y emitir con numeración reservada por caja; sincronizar con reglas explícitas | El POS muestra si está en línea | Todo: almacén local, numeración reservada, cola, conflictos, contingencia fiscal |
 | Dispositivos de tienda | Impresora, balanza, cajón, pantalla del cliente, lector | La impresora del POS y el escritorio Electron | Balanza y etiquetas con peso (PLU), cajón, pantalla del cliente |
-| Promociones | Reglas con vigencia, prioridad y exclusividad: descuentos, combos, cupones, precios por volumen | Listas de precios | Todo el motor de promociones y su asiento |
+| Promociones | Reglas con vigencia, prioridad y exclusividad: descuentos, combos, cupones, precios por volumen | Listas de precios; el descuento manual en caja, por línea o al ticket, dentro del límite del cajero o concedido por un supervisor, contabilizado en descuentos en ventas y llevado al ticket, a la nota de crédito y al e-CF (`till-discounts.ts`, INV-04) | El motor de reglas: vigencia, prioridad, exclusividad, combos, cupones y precios por volumen |
 | Listas de precios | Precio por cliente, moneda y vigencia | `price-lists` | — |
 | Facturación electrónica | El documento fiscal de cada régimen por el outbox | `einvoicing` y los constructores de `markets/<cc>` | La transmisión y la certificación son del país ([07](07-localizacion.md)) |
 | Facturación recurrente | Contratos que facturan con un calendario, con indexación y depósitos | Asientos recurrentes en contabilidad | Contratos y facturas recurrentes |
@@ -126,7 +126,7 @@ estar disponible.
 | Sesiones de caja | `ventas` | ◐ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
 | Venta sin conexión | `ventas` | — | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
 | Dispositivos de tienda | `ventas` | ◐ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
-| Promociones | `ventas` | — | ● | ● |  |  |  |  |  |  |  |  |  |  |  |
+| Promociones | `ventas` | ◐ | ● | ● |  |  |  |  |  |  |  |  |  |  |  |
 | Listas de precios | `ventas` | ✅ | ● | ● |  |  |  |  |  |  |  |  |  |  |  |
 | Facturación electrónica | `ventas` | ✅ | ● | ● | ● |  | ● | ● | ● | ● | ● | ● |  | ● | ● |
 | Facturación recurrente | `ventas` | — |  |  |  |  |  | ● |  |  |  |  |  |  | ● |
@@ -153,8 +153,8 @@ estar disponible.
 
 | Producto | Requiere | ✅ | ◐ | — | Lo que le falta para estar disponible |
 |---|:-:|:-:|:-:|:-:|---|
-| Retail | 9 | 4 | 2 | 3 | Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Promociones, Lotes, series y caducidad |
-| Trade | 6 | 3 | 0 | 3 | Promociones, Lotes, series y caducidad, Movilidad en campo |
+| Retail | 9 | 4 | 3 | 2 | Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Promociones, Lotes, series y caducidad |
+| Trade | 6 | 3 | 1 | 2 | Promociones, Lotes, series y caducidad, Movilidad en campo |
 | Food | 8 | 2 | 3 | 3 | Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Listas de materiales, Lotes, series y caducidad, Agenda y reservas |
 | Factory | 6 | 1 | 2 | 3 | Listas de materiales, Planificación (MRP), Control de calidad, Lotes, series y caducidad, Activos operativos |
 | Build | 4 | 2 | 2 | 0 | Costeo por proyecto, Activos operativos |

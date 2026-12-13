@@ -34,6 +34,10 @@ const TICKET_CHANGED = new Set([
   'pos.totals_changed',
   'pos.product_not_available',
   'pos.no_open_shift',
+  // A discount the signed-in user cannot grant, or larger than its line: fixed on the ticket.
+  'pos.discount_exceeds_line',
+  'pos.discount_needs_supervisor',
+  'pos.discount_supervisor_only',
 ]);
 
 /**
@@ -344,7 +348,7 @@ export class PaymentDialogComponent {
       // withdrawn, the shift gone) the cashier goes back to it; otherwise — a dropped connection —
       // the dialog stays, and charging again resends the same idempotency key, never a second sale.
       error: (err) => {
-        if (TICKET_CHANGED.has(this.till.errorKey(err, 'pos.sale_error')))
+        if (TICKET_CHANGED.has(this.till.errorKey(err, 'pos.sale_error')) || this.till.discountPastLimit())
           this.cancelled.emit();
       },
     });

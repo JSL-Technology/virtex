@@ -569,10 +569,35 @@
     "en": "Cash refunded at the till",
     "pt": "Dinheiro devolvido no caixa"
   },
+  "ledger.pos.cash_over": {
+    "es": "Sobrante de caja al cerrar el turno",
+    "en": "Cash over at the close of the shift",
+    "pt": "Sobra de caixa no fechamento do turno"
+  },
+  "ledger.pos.cash_short": {
+    "es": "Faltante de caja al cerrar el turno",
+    "en": "Cash short at the close of the shift",
+    "pt": "Falta de caixa no fechamento do turno"
+  },
+  "ledger.pos.cash_variance": {
+    "es": "Diferencia de caja del turno {{shift}} ({{terminal}})",
+    "en": "Cash difference of shift {{shift}} ({{terminal}})",
+    "pt": "Diferença de caixa do turno {{shift}} ({{terminal}})"
+  },
   "ledger.pos.cost_of": {
     "es": "Costo de la venta de punto de venta {{ticket}}",
     "en": "Cost of point-of-sale sale {{ticket}}",
     "pt": "Custo da venda de ponto de venda {{ticket}}"
+  },
+  "ledger.pos.discount": {
+    "es": "Descuentos concedidos en caja, venta {{ticket}}",
+    "en": "Discounts granted at the till, sale {{ticket}}",
+    "pt": "Descontos concedidos no caixa, venda {{ticket}}"
+  },
+  "ledger.pos.discount_returned": {
+    "es": "Descuento que vuelve con la devolución de la venta {{ticket}}",
+    "en": "Discount given back with the return of sale {{ticket}}",
+    "pt": "Desconto estornado com a devolução da venda {{ticket}}"
   },
   "ledger.pos.non_cash_in": {
     "es": "Cobro con tarjeta o transferencia",

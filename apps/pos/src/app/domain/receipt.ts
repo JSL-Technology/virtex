@@ -85,26 +85,55 @@ function buyerTaxIdHtml(sale: PosSale, header: ReceiptHeader, f: PrintFormat): s
 /** The Dominican document types a till can hand out, by the name the DGII prints them under. */
 const DO_DOCUMENT_TITLES = new Set(['B01', 'B02', 'B04', 'E31', 'E32', 'E34']);
 
+/** How a comprobante is named, on paper and on the till's screen alike. */
+export interface FiscalDocumentLabel {
+  /** Its title where the market names its types («Factura de Consumo»): an i18n key; null elsewhere. */
+  titleKey: string | null;
+  /** The number line («NCF: B0200000001», «N.º fiscal: …»): an i18n key that takes `{{number}}`. */
+  numberKey: string;
+  number: string;
+}
+
 /**
- * The comprobante block: what the document is and its number. A Dominican one is titled by its
- * type («Factura de Consumo Electrónica») and numbered as «e-NCF» or «NCF»; elsewhere, the number.
+ * How a sale's or a return's comprobante is named. A Dominican one is titled by its type
+ * («Factura de Consumo Electrónica») and numbered as «e-NCF» or «NCF»; elsewhere, by its number
+ * alone. Null when the document carries no comprobante.
  */
+export function fiscalDocumentLabel(
+  issued: Pick<PosSale, 'fiscalNumber' | 'fiscalDocumentType' | 'fiscalStamp'>,
+  country: string | null | undefined,
+): FiscalDocumentLabel | null {
+  if (!issued.fiscalNumber) return null;
+  const type = issued.fiscalDocumentType ?? issued.fiscalStamp?.documentType ?? null;
+  if (country !== 'DO' || !type || !DO_DOCUMENT_TITLES.has(type)) {
+    return { titleKey: null, numberKey: 'pos.ticket.fiscal_number', number: issued.fiscalNumber };
+  }
+  return {
+    titleKey: `pos.ticket.document_type.${type.toLowerCase()}`,
+    numberKey: type.startsWith('E') ? 'pos.ticket.encf' : 'pos.ticket.ncf',
+    number: issued.fiscalNumber,
+  };
+}
+
+/** The number line of a comprobante, in bold: centred under a title, or on its own. */
+function fiscalNumberHtml(label: FiscalDocumentLabel, f: PrintFormat): string {
+  const line = `<strong>${escapeHtml(f.t(label.numberKey, { number: label.number }))}</strong>`;
+  return label.titleKey ? `<p class="c">${line}</p>` : `<p>${line}</p>`;
+}
+
+/** The comprobante block: what the document is and its number (see {@link fiscalDocumentLabel}). */
 function fiscalDocumentHtml(sale: PosSale, header: ReceiptHeader, f: PrintFormat): string {
-  if (!sale.fiscalNumber) {
+  const label = fiscalDocumentLabel(sale, header.context?.organization?.country);
+  if (!label) {
     // The comprobante fiscal is what makes the ticket a tax document (QA R3-C02); without one the
     // ticket says so instead of passing for a receipt the customer can claim.
     return header.context?.organization?.country === 'DO'
       ? `<p class="muted">${escapeHtml(f.t('pos.ticket.not_fiscal'))}</p>`
       : '';
   }
-  const type = sale.fiscalDocumentType ?? sale.fiscalStamp?.documentType ?? null;
-  if (header.context?.organization?.country !== 'DO' || !type || !DO_DOCUMENT_TITLES.has(type)) {
-    return `<p><strong>${escapeHtml(f.t('pos.ticket.fiscal_number', { number: sale.fiscalNumber }))}</strong></p>`;
-  }
-  const electronic = type.startsWith('E');
   return (
-    `<p class="doc">${escapeHtml(f.t('pos.ticket.document_type.' + type.toLowerCase()))}</p>` +
-    `<p class="c"><strong>${escapeHtml(f.t(electronic ? 'pos.ticket.encf' : 'pos.ticket.ncf', { number: sale.fiscalNumber }))}</strong></p>`
+    (label.titleKey ? `<p class="doc">${escapeHtml(f.t(label.titleKey))}</p>` : '') +
+    fiscalNumberHtml(label, f)
   );
 }
 
@@ -138,19 +167,52 @@ function document(title: string, lang: string, body: string): string {
   return `<!doctype html><html lang="${escapeHtml(lang)}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body>${body}</body></html>`;
 }
 
+const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+/**
+ * A line on paper: what it is, quantity × price and its amount before any discount; beneath, the
+ * discount it carries (audit 2026-11-07, INV-04). The lines and the discounts then add up to the
+ * subtotal and the discount printed under them.
+ */
+function lineRowsHtml(
+  line: { productName: string; quantity: number; price: number; lineSubtotal?: number | null; discountAmount?: number | null },
+  f: PrintFormat,
+): string {
+  const discount = Number(line.discountAmount ?? 0);
+  const net = Number(line.lineSubtotal ?? line.price * line.quantity);
+  return (
+    `<tr><td>${escapeHtml(line.productName)}<br><span class="muted">${escapeHtml(line.quantity)} × ${escapeHtml(f.money(line.price))}</span></td>` +
+    `<td class="r">${escapeHtml(f.money(cents(net + discount)))}</td></tr>` +
+    (discount > 0
+      ? `<tr><td class="muted">${escapeHtml(f.t('pos.discount.printed_line'))}</td><td class="r">${escapeHtml(f.money(-discount))}</td></tr>`
+      : '')
+  );
+}
+
+/**
+ * The subtotal block: before the discounts and the discounts when there are any, so the paper adds
+ * up (subtotal − discounts + taxes = total); the subtotal alone, as always, when there are none.
+ */
+function subtotalRowsHtml(subtotal: number, discount: number, f: PrintFormat): string {
+  if (!(discount > 0)) {
+    return `<tr><td>${escapeHtml(f.t('pos.subtotal'))}</td><td class="r">${escapeHtml(f.money(subtotal))}</td></tr>`;
+  }
+  return (
+    `<tr><td>${escapeHtml(f.t('pos.subtotal'))}</td><td class="r">${escapeHtml(f.money(cents(subtotal + discount)))}</td></tr>` +
+    `<tr><td>${escapeHtml(f.t('pos.discount.total'))}</td><td class="r">${escapeHtml(f.money(-discount))}</td></tr>`
+  );
+}
+
 /** A sale's ticket. A voided sale prints with the void stamped across it and its reason. */
 export function receiptHtml(
   sale: PosSale,
   header: ReceiptHeader,
   f: PrintFormat,
 ): string {
-  const rows = (sale.items ?? [])
-    .map(
-      (line) =>
-        `<tr><td>${escapeHtml(line.productName)}<br><span class="muted">${escapeHtml(line.quantity)} × ${escapeHtml(f.money(line.price))}</span></td>` +
-        `<td class="r">${escapeHtml(f.money(line.lineSubtotal ?? line.price * line.quantity))}</td></tr>`,
-    )
-    .join('');
+  const rows = (sale.items ?? []).map((line) => lineRowsHtml(line, f)).join('');
+  const discount = Number(
+    sale.discountTotal ?? cents((sale.items ?? []).reduce((total, line) => total + Number(line.discountAmount ?? 0), 0)),
+  );
   const tenders = (sale.payments ?? [])
     .map(
       (payment) =>
@@ -172,7 +234,7 @@ export function receiptHtml(
       : '',
     `<hr><table>${rows}</table><hr>`,
     `<table>`,
-    `<tr><td>${escapeHtml(f.t('pos.subtotal'))}</td><td class="r">${escapeHtml(f.money(sale.subtotal))}</td></tr>`,
+    subtotalRowsHtml(Number(sale.subtotal), discount, f),
     `<tr><td>${escapeHtml(f.t('pos.taxes'))}</td><td class="r">${escapeHtml(f.money(sale.tax))}</td></tr>`,
     `<tr class="big"><td>${escapeHtml(f.t('pos.total'))}</td><td class="r">${escapeHtml(f.money(sale.total))}</td></tr>`,
     `</table><hr><table>${tenders}`,
@@ -198,24 +260,14 @@ export function returnReceiptHtml(
   header: ReceiptHeader,
   f: PrintFormat,
 ): string {
-  const dominican = header.context?.organization?.country === 'DO';
-  const type = saleReturn.fiscalDocumentType ?? saleReturn.fiscalStamp?.documentType ?? null;
-  const rows = (saleReturn.items ?? [])
-    .map(
-      (line) =>
-        `<tr><td>${escapeHtml(line.productName)}<br><span class="muted">${escapeHtml(line.quantity)} × ${escapeHtml(f.money(line.price))}</span></td>` +
-        `<td class="r">${escapeHtml(f.money(line.lineSubtotal))}</td></tr>`,
-    )
-    .join('');
-  let documentBlock = `<p class="doc">${escapeHtml(f.t('pos.return.slip_title'))}</p>`;
-  if (saleReturn.fiscalNumber) {
-    documentBlock =
-      dominican && type && DO_DOCUMENT_TITLES.has(type)
-        ? `<p class="doc">${escapeHtml(f.t('pos.ticket.document_type.' + type.toLowerCase()))}</p>` +
-          `<p class="c"><strong>${escapeHtml(f.t(type.startsWith('E') ? 'pos.ticket.encf' : 'pos.ticket.ncf', { number: saleReturn.fiscalNumber }))}</strong></p>`
-        : documentBlock +
-          `<p><strong>${escapeHtml(f.t('pos.ticket.fiscal_number', { number: saleReturn.fiscalNumber }))}</strong></p>`;
-  }
+  const label = fiscalDocumentLabel(saleReturn, header.context?.organization?.country);
+  const rows = (saleReturn.items ?? []).map((line) => lineRowsHtml(line, f)).join('');
+  // The share of the sale's discounts this return gives back: the customer is refunded what they paid.
+  const discount = cents((saleReturn.items ?? []).reduce((total, line) => total + Number(line.discountAmount ?? 0), 0));
+  // Titled as the credit note it is where the market names its types; a plain slip otherwise.
+  const documentBlock =
+    `<p class="doc">${escapeHtml(f.t(label?.titleKey ?? 'pos.return.slip_title'))}</p>` +
+    (label ? fiscalNumberHtml(label, f) : '');
   const body = [
     headerHtml(header, f),
     `<hr>`,
@@ -231,7 +283,7 @@ export function returnReceiptHtml(
     `<p>${escapeHtml(f.t('pos.return.reason_label'))}: ${escapeHtml(saleReturn.reason)}</p>`,
     `<hr><table>${rows}</table><hr>`,
     `<table>`,
-    `<tr><td>${escapeHtml(f.t('pos.subtotal'))}</td><td class="r">${escapeHtml(f.money(saleReturn.subtotal))}</td></tr>`,
+    subtotalRowsHtml(Number(saleReturn.subtotal), discount, f),
     `<tr><td>${escapeHtml(f.t('pos.taxes'))}</td><td class="r">${escapeHtml(f.money(saleReturn.tax))}</td></tr>`,
     `<tr class="big"><td>${escapeHtml(f.t('pos.return.refunded'))}</td><td class="r">${escapeHtml(f.money(saleReturn.total))}</td></tr>`,
     `<tr><td>${escapeHtml(f.t('pos.return.refund_method'))}</td><td class="r">${escapeHtml(f.t('pos.pay.method.' + saleReturn.refundMethod))}</td></tr>`,
@@ -285,6 +337,9 @@ export function shiftReportHtml(
     ),
     report.refundsCount
       ? row(f.t('pos.report.refunds', { count: report.refundsCount }), f.money(report.refundsTotal ?? 0))
+      : '',
+    report.discountsCount
+      ? row(f.t('pos.report.discounts', { count: report.discountsCount }), f.money(-Number(report.discountsTotal ?? 0)))
       : '',
     row(f.t('pos.report.opening_float'), f.money(shift.openingBalance)),
     report.cashRefunds

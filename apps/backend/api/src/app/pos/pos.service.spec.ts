@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { PosService } from './pos.service';
 import { PosShiftStatus } from './entities/pos-shift.entity';
-import { PosSaleStatus } from './entities/pos-sale.entity';
+import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
 
 /**
  * The rules that make a till trustworthy.
@@ -53,7 +53,7 @@ describe('PosService', () => {
   type TillOrganization = { id: string; country: string | null; taxId: string | null; taxpayerKind?: string; legalName?: string };
 
   const makeService = (
-    overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization; submissions?: any; signing?: any; contingencies?: any; offlineNumbers?: any; received?: any } = {},
+    overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization; submissions?: any; signing?: any; contingencies?: any; offlineNumbers?: any; received?: any; varianceThreshold?: number | null; discountLimitBps?: number } = {},
   ) => {
     const shift = overrides.activeShift ?? null;
     const shiftsRepo: any = {
@@ -72,19 +72,36 @@ describe('PosService', () => {
     const manager: any = {
       create: jest.fn((_e, v) => ({ id: 'sale-1', ...v })),
       save: jest.fn(async (_e, v) => v),
-      findOne: jest.fn(async (_e, options: { where: { id: string } }) =>
-        options.where.id === 'org-1' ? (overrides.organization ?? null) : (catalogue[options.where.id] ?? null)),
+      findOne: jest.fn(async (entity: { name?: string }, options: { where: { id?: string; organizationId?: string } }) => {
+        // The company's till policy: what a cashier may close (INV-03) and discount (INV-04) without
+        // a supervisor. Told by the entity's name: the settings entity is the organizations module's own.
+        if (entity?.name === 'OrganizationSettings') {
+          return {
+            organizationId: options.where.organizationId,
+            posCashVarianceApprovalThreshold: overrides.varianceThreshold ?? null,
+            posCashierDiscountLimitBps: overrides.discountLimitBps ?? 0,
+          };
+        }
+        const id = options.where.id ?? '';
+        return id === 'org-1' ? (overrides.organization ?? null) : (catalogue[id] ?? null);
+      }),
       createQueryBuilder: jest.fn(() => lockedQuery),
       // The tenant's standard rate, for a product marked taxed with no rate of its own (QA C-08).
       query: jest.fn(async () => [{ rate: 18 }]),
     };
     const dataSource: any = {
+      // Reads outside a sale (the till's context) go through the same manager.
+      manager,
       transaction: jest.fn(async (cb) => cb(manager)),
       // The tenant-scoped connection the e-CF is sent on, after the sale commits.
       createQueryRunner: jest.fn(() => ({ connect: jest.fn(), query: jest.fn(), release: jest.fn() })),
       createEntityManager: jest.fn(() => manager),
     };
-    const posting: any = { post: jest.fn().mockResolvedValue(undefined), reverse: jest.fn().mockResolvedValue(undefined) };
+    const posting: any = {
+      post: jest.fn().mockResolvedValue(undefined),
+      reverse: jest.fn().mockResolvedValue(undefined),
+      postCashVariance: jest.fn().mockResolvedValue(undefined),
+    };
     // The market's numbering. By default a market whose till hands out no authority receipt.
     const numbering: TillNumbering = overrides.numbering ?? { forCountry: jest.fn(() => ({})) };
     // The e-CF outbox: by default a market whose regime does not handle the till's document.
@@ -305,7 +322,7 @@ describe('PosService', () => {
         });
 
         await expect(sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '101234563' }))
-          .rejects.toMatchObject({ message: 'pos.taxpayer_receipt_unavailable' });
+          .rejects.toMatchObject({ message: 'pos.taxpayer_receipt_unavailable', params: { types: 'E31, B01' } });
       });
     });
 
@@ -432,18 +449,93 @@ describe('PosService', () => {
       expect(submissions.registerPendingPosSale).not.toHaveBeenCalled();
     });
 
-    it('issues none where the market has none, or when the company has no identifier to name', async () => {
-      const assignTillReceiptNumber = jest.fn();
-      const withoutTaxId = makeService({
-        activeShift: openShift(),
-        numbering: { forCountry: () => ({ assignTillReceiptNumber }) },
-        organization: { id: 'org-1', country: 'DO', taxId: null },
-      });
-      expect(await sell(withoutTaxId.service)).toMatchObject({ fiscalNumber: null, fiscalSequence: null });
-      expect(assignTillReceiptNumber).not.toHaveBeenCalled();
+    describe('where the market requires it, no receipt means no sale (audit 2026-11-07, INV-02)', () => {
+      it('refuses a Dominican sale when the company has no identifier to issue a comprobante under', async () => {
+        const assignTillReceiptNumber = jest.fn();
+        const { service, posting, manager } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: () => ({ assignTillReceiptNumber }) },
+          organization: { id: 'org-1', country: 'DO', taxId: null },
+        });
 
-      const noReceiptMarket = makeService({ activeShift: openShift(), organization: { id: 'org-1', country: 'CO', taxId: '900123456' } });
-      expect(await sell(noReceiptMarket.service)).toMatchObject({ fiscalNumber: null, fiscalDocumentType: null });
+        await expect(sell(service)).rejects.toMatchObject({ messageKey: 'pos.issuer_tax_id_required' });
+        expect(assignTillReceiptNumber).not.toHaveBeenCalled();
+        // Refused inside the sale's transaction: nothing of it is posted or saved.
+        expect(posting.post).not.toHaveBeenCalled();
+        expect(manager.save).not.toHaveBeenCalledWith(PosSale, expect.anything());
+      });
+
+      it('refuses a Dominican sale when no range is in force for the e-CF or the pre-printed consumo, naming both', async () => {
+        const assignTillReceiptNumber = jest.fn().mockResolvedValue(null);
+        const { service, posting, manager } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: () => ({ assignTillReceiptNumber }) },
+          organization: { id: 'org-1', country: 'DO', taxId: '130456781' },
+        });
+
+        await expect(sell(service)).rejects.toMatchObject({
+          messageKey: 'pos.consumer_receipt_unavailable',
+          params: { types: 'E32, B02' },
+        });
+        expect(assignTillReceiptNumber).toHaveBeenCalledTimes(1);
+        expect(posting.post).not.toHaveBeenCalled();
+        expect(manager.save).not.toHaveBeenCalledWith(PosSale, expect.anything());
+      });
+
+      it('still hands a ticket with no comprobante where the market\'s till hands out none', async () => {
+        const noReceiptMarket = makeService({ activeShift: openShift(), organization: { id: 'org-1', country: 'CO', taxId: '900123456' } });
+        expect(await sell(noReceiptMarket.service)).toMatchObject({ fiscalNumber: null, fiscalDocumentType: null });
+      });
+
+      it('refuses a buyer\'s identifier where the till issues no taxpayer document, naming the authority', async () => {
+        const { service } = makeService({ activeShift: openShift(), organization: { id: 'org-1', country: 'CO', taxId: '900123456' } });
+        await expect(
+          service.processSale('org-1', cashier, {
+            terminalId: 'main',
+            items: [{ productId: WIDGET, price: 10, quantity: 1 }],
+            subtotal: 10,
+            tax: 1.8,
+            total: 11.8,
+            customerName: 'Comprador SAS',
+            customerTaxId: '900765432',
+          }),
+        ).rejects.toMatchObject({ messageKey: 'pos.buyer_tax_id_not_supported', params: { authority: 'DIAN' } });
+      });
+    });
+
+    describe('the till learns before its first sale whether it can hand the receipt (INV-02)', () => {
+      const withRanges = (live: string[], organization: TillOrganization) => {
+        const liveTypes = jest.fn(async () => new Set(live));
+        const built = makeService({ numbering: { forCountry: () => ({ assignTillReceiptNumber: jest.fn(), liveTypes }) } as never, organization });
+        return { ...built, liveTypes };
+      };
+
+      it('is ready with a range in force for either type', async () => {
+        const { service, liveTypes } = withRanges(['E32'], { id: 'org-1', country: 'DO', taxId: '130456781' });
+        await expect(service.context('org-1')).resolves.toMatchObject({
+          buyerTaxIdAccepted: true,
+          fiscalReceipt: { required: true, types: ['E32', 'B02'], blocker: null },
+        });
+        expect(liveTypes).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1', codes: ['E32', 'B02'] }));
+      });
+
+      it('names what blocks it: the company\'s identifier, then a range in force', async () => {
+        const noTaxId = withRanges(['E32'], { id: 'org-1', country: 'DO', taxId: null });
+        await expect(noTaxId.service.context('org-1')).resolves.toMatchObject({ fiscalReceipt: { blocker: 'issuer_tax_id' } });
+        expect(noTaxId.liveTypes).not.toHaveBeenCalled();
+
+        const noRange = withRanges([], { id: 'org-1', country: 'DO', taxId: '130456781' });
+        await expect(noRange.service.context('org-1')).resolves.toMatchObject({ fiscalReceipt: { required: true, blocker: 'no_range' } });
+      });
+
+      it('requires nothing where the market\'s till hands out no receipt', async () => {
+        const { service, liveTypes } = withRanges([], { id: 'org-1', country: 'CO', taxId: '900123456' });
+        await expect(service.context('org-1')).resolves.toMatchObject({
+          buyerTaxIdAccepted: false,
+          fiscalReceipt: { required: false, types: [], blocker: null },
+        });
+        expect(liveTypes).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -602,6 +694,76 @@ describe('PosService', () => {
     });
   });
 
+  describe('the cash-up difference reaches the books (audit 2026-11-07, INV-03)', () => {
+    it('is posted in the close\'s own transaction, before the shift is saved as closed', async () => {
+      const shift = openShift({ cashSalesTotal: 250 });
+      const { service, posting, manager } = makeService({ activeShift: shift });
+      await service.closeShift('org-1', 's1', { closingBalance: 340, closingNotes: 'Cambio mal dado' }, cashier);
+      expect(posting.postCashVariance).toHaveBeenCalledWith(manager, shift, -10, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 'cashier-1');
+      const saved = manager.save.mock.invocationCallOrder[manager.save.mock.calls.findIndex(([entity]: unknown[]) => entity !== undefined)];
+      expect(posting.postCashVariance.mock.invocationCallOrder[0]).toBeLessThan(saved);
+    });
+
+    it('a close that is refused posts nothing', async () => {
+      const { service, posting } = makeService({ activeShift: openShift({ cashSalesTotal: 250 }) });
+      await expect(service.closeShift('org-1', 's1', { closingBalance: 825 }, cashier)).rejects.toMatchObject({
+        messageKey: 'pos.variance_needs_explanation',
+      });
+      expect(posting.postCashVariance).not.toHaveBeenCalled();
+    });
+
+    it('a posting that fails leaves the shift open: no close without its entry', async () => {
+      const shift = openShift({ cashSalesTotal: 250 });
+      const { service, posting, manager } = makeService({ activeShift: shift });
+      posting.postCashVariance.mockRejectedValueOnce(Object.assign(new BadRequestException(), { messageKey: 'pos.cash_variance_account_missing' }));
+      await expect(service.closeShift('org-1', 's1', { closingBalance: 340, closingNotes: 'Cambio mal dado' }, cashier)).rejects.toMatchObject({
+        messageKey: 'pos.cash_variance_account_missing',
+      });
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+
+    it('above the company\'s threshold a cashier cannot close; a supervisor can', async () => {
+      const refused = makeService({ activeShift: openShift({ cashSalesTotal: 250 }), varianceThreshold: 100 });
+      await expect(
+        refused.service.closeShift('org-1', 's1', { closingBalance: 100, closingNotes: 'Faltan billetes' }, cashier),
+      ).rejects.toMatchObject({ messageKey: 'pos.variance_needs_supervisor', params: { variance: -250, threshold: 100 } });
+      await expect(
+        refused.service.closeShift('org-1', 's1', { closingBalance: 100, closingNotes: 'Faltan billetes' }, cashier),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(refused.posting.postCashVariance).not.toHaveBeenCalled();
+
+      const accepted = makeService({ activeShift: openShift({ cashSalesTotal: 250 }), varianceThreshold: 100 });
+      await expect(
+        accepted.service.closeShift('org-1', 's1', { closingBalance: 100, closingNotes: 'Faltan billetes' }, supervisor),
+      ).resolves.toMatchObject({ closingVariance: -250, closedById: 'supervisor-1' });
+      expect(accepted.posting.postCashVariance).toHaveBeenCalledWith(expect.anything(), expect.anything(), -250, expect.any(String), 'supervisor-1');
+    });
+
+    it('at or under the threshold the cashier closes, and with no threshold any explained difference', async () => {
+      const atThreshold = makeService({ activeShift: openShift({ cashSalesTotal: 250 }), varianceThreshold: 100 });
+      await expect(
+        atThreshold.service.closeShift('org-1', 's1', { closingBalance: 450, closingNotes: 'Propina dejada' }, cashier),
+      ).resolves.toMatchObject({ closingVariance: 100 });
+
+      const none = makeService({ activeShift: openShift({ cashSalesTotal: 250 }), varianceThreshold: null });
+      await expect(
+        none.service.closeShift('org-1', 's1', { closingBalance: 1350, closingNotes: 'Depósito sin registrar' }, cashier),
+      ).resolves.toMatchObject({ closingVariance: 1000 });
+    });
+
+    it('a threshold of zero sends every difference to a supervisor, and none for a drawer that balances', async () => {
+      const strict = makeService({ activeShift: openShift({ cashSalesTotal: 250 }), varianceThreshold: 0 });
+      await expect(
+        strict.service.closeShift('org-1', 's1', { closingBalance: 349.99, closingNotes: 'Un centavo' }, cashier),
+      ).rejects.toMatchObject({ messageKey: 'pos.variance_needs_supervisor' });
+
+      const balanced = makeService({ activeShift: openShift({ cashSalesTotal: 250 }), varianceThreshold: 0 });
+      await expect(balanced.service.closeShift('org-1', 's1', { closingBalance: 350 }, cashier)).resolves.toMatchObject({
+        closingVariance: 0,
+      });
+    });
+  });
+
   it('only the shift\'s cashier or a supervisor may close it', async () => {
     const { service } = makeService({ activeShift: openShift({ userId: 'someone-else' }) });
     await expect(
@@ -627,10 +789,145 @@ describe('PosService', () => {
     expect(posting.post).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ costOfSale: 8 }),
-      { cash: 73.6, nonCash: 0, goodsRevenue: 20, servicesRevenue: 50, tax: 3.6, costOfSale: 8 },
+      { cash: 73.6, nonCash: 0, goodsRevenue: 20, servicesRevenue: 50, goodsDiscount: 0, servicesDiscount: 0, tax: 3.6, costOfSale: 8 },
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       'cashier-1',
     );
+  });
+
+  /**
+   * Audit 2026-11-07, INV-04: the till could not grant a discount. A line now carries one, its tax
+   * is charged on what is left, a cashier grants up to the company's limit and a supervisor past it.
+   */
+  describe('discounts at the till (INV-04)', () => {
+    // Two widgets at 10.00 with 2.00 off: 18.00 net, 3.24 of ITBIS (18 % of the net, not of 20.00).
+    const discounted = (discountAmount: number, over: Record<string, unknown> = {}) => {
+      const net = Math.round((20 - discountAmount) * 100) / 100;
+      const tax = Math.round(net * 0.18 * 100) / 100;
+      return {
+        terminalId: 'main',
+        items: [{ productId: WIDGET, price: 10, quantity: 2, discountAmount }],
+        subtotal: net,
+        tax,
+        total: Math.round((net + tax) * 100) / 100,
+        ...over,
+      };
+    };
+
+    it('charges the tax on the amount after the discount and records the discount on the line and the sale', async () => {
+      const shift = openShift();
+      const { service, posting } = makeService({ activeShift: shift, discountLimitBps: 1000 });
+
+      const sale = await service.processSale('org-1', cashier, discounted(2));
+
+      expect(sale.items[0]).toMatchObject({ price: 10, quantity: 2, discountAmount: 2, lineSubtotal: 18, lineTax: 3.24 });
+      expect(sale).toMatchObject({ subtotal: 18, discountTotal: 2, tax: 3.24, total: 21.24 });
+      expect(shift.salesTotal).toBe(21.24);
+      // The books get the net revenue AND the discount, so revenue can be credited gross.
+      expect(posting.post.mock.calls[0][2]).toMatchObject({ goodsRevenue: 18, goodsDiscount: 2, servicesRevenue: 0, servicesDiscount: 0, tax: 3.24 });
+    });
+
+    it('keeps a line without a discount exactly as before: no discount field, nothing to post', async () => {
+      const { service, posting } = makeService({ activeShift: openShift() });
+      const sale = await service.processSale('org-1', cashier, {
+        terminalId: 'main',
+        items: [{ productId: WIDGET, price: 10, quantity: 1, discountAmount: 0 }],
+        subtotal: 10,
+        tax: 1.8,
+        total: 11.8,
+      });
+      expect(sale.items[0]).not.toHaveProperty('discountAmount');
+      expect(sale.discountTotal).toBe(0);
+      expect(posting.post.mock.calls[0][2]).toMatchObject({ goodsDiscount: 0, servicesDiscount: 0 });
+    });
+
+    it('lets a cashier grant up to the company limit, and no more', async () => {
+      // 10 % of 20.00 is 2.00: granted. 2.01 is past it.
+      await expect(makeService({ activeShift: openShift(), discountLimitBps: 1000 }).service.processSale('org-1', cashier, discounted(2))).resolves.toBeDefined();
+
+      const { service, posting, inventory } = makeService({ activeShift: openShift(), discountLimitBps: 1000 });
+      const refused = service.processSale('org-1', cashier, discounted(2.01));
+      await expect(refused).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(refused).rejects.toMatchObject({ messageKey: 'pos.discount_needs_supervisor', params: { product: 'Widget', limit: 10 } });
+      // Refused before anything moved.
+      expect(posting.post).not.toHaveBeenCalled();
+      expect(inventory.decreaseStock).not.toHaveBeenCalled();
+    });
+
+    it('says so when the company leaves every discount to a supervisor', async () => {
+      const { service } = makeService({ activeShift: openShift() });
+      await expect(service.processSale('org-1', cashier, discounted(0.5))).rejects.toMatchObject({
+        messageKey: 'pos.discount_supervisor_only',
+        params: { product: 'Widget' },
+      });
+    });
+
+    it('lets a supervisor grant a discount past the limit, ringing on the shift of the cashier they relieve', async () => {
+      const { service } = makeService({ activeShift: openShift() });
+      const sale = await service.processSale('org-1', supervisor, discounted(5));
+      expect(sale).toMatchObject({ subtotal: 15, discountTotal: 5, tax: 2.7, total: 17.7 });
+    });
+
+    it('refuses a discount larger than the line, whoever grants it', async () => {
+      const { service } = makeService({ activeShift: openShift() });
+      await expect(service.processSale('org-1', supervisor, discounted(20.01))).rejects.toMatchObject({
+        messageKey: 'pos.discount_exceeds_line',
+      });
+    });
+
+    it('takes a whole-line discount: the line is given away and bears no tax', async () => {
+      const { service } = makeService({ activeShift: openShift() });
+      const sale = await service.processSale('org-1', supervisor, {
+        terminalId: 'main',
+        items: [
+          { productId: WIDGET, price: 10, quantity: 1, discountAmount: 10 },
+          { productId: WIDGET, price: 10, quantity: 1 },
+        ],
+        subtotal: 10,
+        tax: 1.8,
+        total: 11.8,
+      });
+      expect(sale.items[0]).toMatchObject({ discountAmount: 10, lineSubtotal: 0, lineTax: 0 });
+      expect(sale).toMatchObject({ subtotal: 10, discountTotal: 10, total: 11.8 });
+    });
+
+    it('refuses a sale whose till showed the amount before the discount', async () => {
+      const { service } = makeService({ activeShift: openShift(), discountLimitBps: 1000 });
+      // The line carries 2.00 off, but the till totalled 20.00 + 3.60.
+      await expect(service.processSale('org-1', cashier, discounted(2, { subtotal: 20, tax: 3.6, total: 23.6 }))).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
+    it('takes a discount an offline till granted past a limit changed since, and reports it', async () => {
+      const reserved = {
+        id: 'held-9', organizationId: 'org-1', terminalId: 'main', fiscalNumber: 'B0200000099',
+        fiscalDocumentType: 'B02', fiscalSequence: 99, fiscalSeries: 'B02', expiresOn: '2027-12-31',
+      };
+      const { service } = makeService({
+        activeShift: openShift(),
+        organization: { id: 'org-1', country: 'DO', taxId: '131246753' },
+        offlineNumbers: { claim: jest.fn(async () => reserved), markSpent: jest.fn(async () => undefined) },
+      });
+      const warn = jest.spyOn((service as unknown as { logger: { warn: (...args: unknown[]) => void } }).logger, 'warn').mockImplementation(() => undefined);
+
+      const sale = await service.processSale(
+        'org-1',
+        cashier,
+        discounted(3, { offline: { fiscalNumber: 'B0200000099', issuedAt: new Date(Date.now() - 60_000) } }),
+      );
+
+      expect(sale).toMatchObject({ discountTotal: 3, fiscalNumber: 'B0200000099' });
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ event: 'pos_sale_discount_past_limit', cashierId: 'cashier-1', discountTotal: 3, lines: [1] }),
+        expect.any(String),
+      );
+    });
+
+    it('tells the till the cashier limit, so it can offer what is within it', async () => {
+      const { service } = makeService({ organization: { id: 'org-1', country: 'CO', taxId: '900123456' }, discountLimitBps: 1500 });
+      await expect(service.context('org-1')).resolves.toMatchObject({ cashierDiscountLimitBps: 1500 });
+    });
   });
 });
 
@@ -724,6 +1021,20 @@ describe('PosService — reports and voids', () => {
     expect(report.itemsSold).toBe(2);
     expect(report.topProducts[0]).toMatchObject({ productId: PRODUCT, quantity: 2, total: 118 });
     expect(report.averageTicket).toBe(62.33);
+    expect(report.discountsCount).toBe(0);
+    expect(report.discountsTotal).toBe(0);
+  });
+
+  it('the report counts the discounted sales and what they gave away, voids apart (INV-04)', () => {
+    const report = PosService.buildReport(shift() as never, [
+      sale({ id: 'a', discountTotal: 10, subtotal: 90, tax: 16.2, total: 106.2 }),
+      sale({ id: 'b', discountTotal: 2.5, subtotal: 47.5, tax: 8.55, total: 56.05, items: [] }),
+      sale({ id: 'c', discountTotal: 0 }),
+      sale({ id: 'd', status: PosSaleStatus.CANCELLED, discountTotal: 7 }),
+    ] as never);
+
+    expect(report.discountsCount).toBe(2);
+    expect(report.discountsTotal).toBe(12.5);
   });
 
   const makeVoid = (found: { sale: any; shift: any }) => {

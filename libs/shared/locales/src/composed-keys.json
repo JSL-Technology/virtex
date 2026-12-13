@@ -772,6 +772,8 @@
       "encrypted",
       "unpacks_too_large",
       "unreadable_image",
+      "infected",
+      "unscannable",
       "count"
     ],
     "inbound_mail.bill_reason": [
@@ -1064,6 +1066,10 @@
     ],
     "permissions.actions": [],
     "permissions.groups": [],
+    "pos.discount.kind": [
+      "percent",
+      "amount"
+    ],
     "pos.pay.method": [
       "cash",
       "card",

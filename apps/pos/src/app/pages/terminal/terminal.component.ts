@@ -32,6 +32,7 @@ import { PosSale } from '../../core/pos-api.service';
 import { DEFAULT_TERMINAL_ID, TerminalConfigService } from '../../core/terminal-config.service';
 import { TillStore } from '../../state/till.store';
 import { CatalogPanelComponent } from './components/catalog-panel.component';
+import { DiscountDialogComponent, DiscountTarget } from './components/discount-dialog.component';
 import { JournalDialogComponent } from './components/journal-dialog.component';
 import { ParkedDialogComponent } from './components/parked-dialog.component';
 import { PaymentDialogComponent } from './components/payment-dialog.component';
@@ -43,7 +44,7 @@ import { TicketPanelComponent } from './components/ticket-panel.component';
 import { ToastsComponent } from './components/toasts.component';
 
 type Dialog =
-  'payment' | 'receipt' | 'shift' | 'journal' | 'settings' | 'shortcuts' | 'parked' | null;
+  'payment' | 'receipt' | 'shift' | 'journal' | 'settings' | 'shortcuts' | 'parked' | 'discount' | null;
 
 /**
  * The till: one full-screen surface — catalogue on the left, ticket on the right, the whole
@@ -71,6 +72,7 @@ type Dialog =
     SettingsDialogComponent,
     ShortcutsDialogComponent,
     ParkedDialogComponent,
+    DiscountDialogComponent,
     ToastsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -105,6 +107,8 @@ export class TerminalComponent {
   };
 
   protected readonly dialog = signal<Dialog>(null);
+  /** What the discount dialog grants a discount on, while it is open. */
+  protected readonly discountTarget = signal<DiscountTarget>({ kind: 'ticket' });
   protected readonly fullscreen = signal(false);
   protected readonly now = signal(new Date());
   protected readonly organization = computed(
@@ -129,12 +133,25 @@ export class TerminalComponent {
   protected open(dialog: Exclude<Dialog, null>): void {
     if (
       dialog === 'payment' &&
-      (this.till.lines().length === 0 || !this.till.canSell())
+      (this.till.lines().length === 0 ||
+        !this.till.canSell() ||
+        this.till.discountPastLimit())
     )
       return;
     if ((dialog === 'shift' || dialog === 'journal') && !this.till.shift())
       return;
     this.dialog.set(dialog);
+  }
+
+  /**
+   * The discount dialog, for a line or for the whole ticket (INV-04). Offered only where the server
+   * says what a cashier grants: a till that does not know the policy grants nothing.
+   */
+  protected openDiscount(target: DiscountTarget): void {
+    if (!this.till.discountsOffered() || this.till.lines().length === 0) return;
+    if (target.kind === 'line' && !this.till.lines().some((line) => line.productId === target.productId)) return;
+    this.discountTarget.set(target);
+    this.dialog.set('discount');
   }
 
   protected closeDialog(): void {
@@ -183,6 +200,13 @@ export class TerminalComponent {
       case 'F2':
         event.preventDefault();
         this.catalog()?.focusSearch();
+        return;
+      case 'F3':
+        // The selected line's discount; with Shift, or with no line selected, the ticket's.
+        event.preventDefault();
+        this.openDiscount(
+          !event.shiftKey && selected ? { kind: 'line', productId: selected } : { kind: 'ticket' },
+        );
         return;
       case 'F4':
         event.preventDefault();

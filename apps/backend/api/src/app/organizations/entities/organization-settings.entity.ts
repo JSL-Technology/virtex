@@ -28,6 +28,8 @@ const DEFAULT_BASE_CURRENCY = 'USD' as const;
 @Check('CHK_organization_settings_budget_control_mode', `"budget_control_mode" IN ('block', 'warn', 'none')`)
 @Check('CHK_organization_settings_budget_tolerance', '"budget_tolerance_bps" BETWEEN 0 AND 5000')
 @Check('CHK_organization_settings_max_future_posting_days', '"max_future_posting_days" BETWEEN 0 AND 366')
+@Check('CHK_organization_settings_pos_cash_variance_threshold', '"pos_cash_variance_approval_threshold" IS NULL OR "pos_cash_variance_approval_threshold" >= 0')
+@Check('CHK_organization_settings_pos_cashier_discount_limit', '"pos_cashier_discount_limit_bps" BETWEEN 0 AND 10000')
 @Check(
   'CHK_organization_settings_inflation_adjustment_policy',
   `"inflation_adjustment_policy" IN ('NONE', 'YEAR_END', 'EVERY_PERIOD')`,
@@ -251,6 +253,38 @@ export class OrganizationSettings {
    */
   @Column({ name: 'default_inventory_adjustment_account_id', type: 'uuid', nullable: true })
   defaultInventoryAdjustmentAccountId: string | null = null;
+
+  /**
+   * Where a till's cash over or short is recognised when its shift is cashed up
+   * (`AccountRole.CASH_OVER_SHORT`, audit 2026-11-07 INV-03).
+   */
+  @Column({ name: 'default_cash_over_short_account_id', type: 'uuid', nullable: true })
+  defaultCashOverShortAccountId: string | null = null;
+
+  /** Constrained like the excise account's: removing the account clears the setting. */
+  @ManyToOne('Account', { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({
+    name: 'default_cash_over_short_account_id',
+    foreignKeyConstraintName: 'FK_organization_settings_cash_over_short',
+  })
+  defaultCashOverShortAccount?: unknown;
+
+  /**
+   * The largest cash over or short, in whole units of the base currency, a cashier may close a
+   * shift with; a larger one is closed by a supervisor (`pos:manage_shifts`). Null: any difference
+   * the cashier explains. The column CHECK keeps it non-negative.
+   */
+  @Column({ name: 'pos_cash_variance_approval_threshold', type: 'integer', nullable: true })
+  posCashVarianceApprovalThreshold: number | null = null;
+
+  /**
+   * The largest discount a cashier grants on a till line, in basis points of the line's amount
+   * before it (1000 = 10 %); a larger one is a supervisor's (`pos:manage_shifts`) (audit
+   * 2026-11-07, INV-04). 0, the default: every discount is a supervisor's until the company says
+   * otherwise. Integer, like the purchasing tolerances; the column CHECK bounds it to 0–10000.
+   */
+  @Column({ name: 'pos_cashier_discount_limit_bps', type: 'int', default: 0 })
+  posCashierDiscountLimitBps!: number;
 
   /** Exchange differences realised on settlement (`AccountRole.FOREX_GAIN_LOSS`). */
   @Column({ name: 'default_forex_gain_loss_account_id', type: 'uuid', nullable: true })

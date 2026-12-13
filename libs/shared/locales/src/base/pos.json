@@ -54,6 +54,11 @@
     "en": "Cancel",
     "pt": "Cancelar"
   },
+  "pos.cash_variance_account_missing": {
+    "es": "No se puede cerrar el turno: la diferencia de caja no tiene dónde contabilizarse. Configura las cuentas de caja y de faltantes y sobrantes de caja en Ajustes › Cuentas predeterminadas.",
+    "en": "The shift cannot be closed: the cash difference has nowhere to be posted. Set the cash account and the cash over and short account in Settings › Default accounts.",
+    "pt": "Não é possível fechar o turno: a diferença de caixa não tem onde ser contabilizada. Configure as contas de caixa e de quebras de caixa em Configurações › Contas predefinidas."
+  },
   "pos.categories": {
     "es": "Categorías",
     "en": "Categories",
@@ -109,6 +114,11 @@
     "en": "Close and reconcile",
     "pt": "Fechar e conferir"
   },
+  "pos.consumer_receipt_unavailable": {
+    "es": "La caja no puede cobrar: no hay una secuencia vigente para el comprobante de consumo ({{types}}) y en este país toda venta lleva comprobante fiscal. Regístrala en Ajustes › Comprobantes fiscales y vuelve a cobrar.",
+    "en": "The till cannot charge: there is no range in force for the consumer receipt ({{types}}), and in this country every sale carries a fiscal receipt. Register one in Settings › Fiscal documents and charge again.",
+    "pt": "O caixa não pode cobrar: não há sequência vigente para o comprovante de consumo ({{types}}) e neste país toda venda leva comprovante fiscal. Registre-a em Configurações › Comprovantes fiscais e cobre novamente."
+  },
   "pos.context_error": {
     "es": "No pudimos cargar la configuración de la empresa (moneda e impuestos).",
     "en": "We could not load the company settings (currency and taxes).",
@@ -148,6 +158,146 @@
     "es": "Restar una unidad de {{name}}",
     "en": "Remove one {{name}}",
     "pt": "Diminuir uma unidade de {{name}}"
+  },
+  "pos.discount.amount": {
+    "es": "Importe del descuento",
+    "en": "Discount amount",
+    "pt": "Valor do desconto"
+  },
+  "pos.discount.amount_too_high": {
+    "es": "El descuento supera el importe ({{amount}}).",
+    "en": "The discount is more than the amount ({{amount}}).",
+    "pt": "O desconto passa do valor ({{amount}})."
+  },
+  "pos.discount.apply": {
+    "es": "Aplicar descuento",
+    "en": "Apply discount",
+    "pt": "Aplicar desconto"
+  },
+  "pos.discount.cashier_limit": {
+    "es": "Un cajero concede hasta el {{limit}} % de cada línea; por encima, lo concede un supervisor.",
+    "en": "A cashier grants up to {{limit}}% of each line; above that, a supervisor grants it.",
+    "pt": "Um operador concede até {{limit}} % de cada linha; acima disso, quem concede é um supervisor."
+  },
+  "pos.discount.invalid": {
+    "es": "Escribe un descuento válido.",
+    "en": "Enter a valid discount.",
+    "pt": "Digite um desconto válido."
+  },
+  "pos.discount.kind.amount": {
+    "es": "Importe",
+    "en": "Amount",
+    "pt": "Valor"
+  },
+  "pos.discount.kind.percent": {
+    "es": "Porcentaje",
+    "en": "Percentage",
+    "pt": "Percentual"
+  },
+  "pos.discount.kind_label": {
+    "es": "Tipo de descuento",
+    "en": "Discount type",
+    "pt": "Tipo de desconto"
+  },
+  "pos.discount.leaves": {
+    "es": "Queda (antes de impuestos)",
+    "en": "Leaves (before tax)",
+    "pt": "Resta (antes dos impostos)"
+  },
+  "pos.discount.line_action": {
+    "es": "Descuento en {{name}}",
+    "en": "Discount on {{name}}",
+    "pt": "Desconto em {{name}}"
+  },
+  "pos.discount.line_off": {
+    "es": "Descuento −{{amount}}",
+    "en": "Discount −{{amount}}",
+    "pt": "Desconto −{{amount}}"
+  },
+  "pos.discount.off": {
+    "es": "Descuento",
+    "en": "Discount",
+    "pt": "Desconto"
+  },
+  "pos.discount.on_line": {
+    "es": "Línea: {{name}}",
+    "en": "Line: {{name}}",
+    "pt": "Linha: {{name}}"
+  },
+  "pos.discount.on_ticket": {
+    "es": "Todo el ticket",
+    "en": "Whole ticket",
+    "pt": "Cupom inteiro"
+  },
+  "pos.discount.percent": {
+    "es": "Porcentaje de descuento (%)",
+    "en": "Discount percentage (%)",
+    "pt": "Percentual de desconto (%)"
+  },
+  "pos.discount.percent_too_high": {
+    "es": "Un descuento no pasa del 100 %.",
+    "en": "A discount cannot be more than 100%.",
+    "pt": "Um desconto não passa de 100 %."
+  },
+  "pos.discount.printed_line": {
+    "es": "Descuento",
+    "en": "Discount",
+    "pt": "Desconto"
+  },
+  "pos.discount.quick": {
+    "es": "Porcentajes frecuentes",
+    "en": "Common percentages",
+    "pt": "Percentuais frequentes"
+  },
+  "pos.discount.remove": {
+    "es": "Quitar descuento",
+    "en": "Remove discount",
+    "pt": "Remover desconto"
+  },
+  "pos.discount.supervisor_grants": {
+    "es": "Supera el {{limit}} % que concede un cajero: lo concedes como supervisor y la venta queda registrada a tu nombre.",
+    "en": "It is more than the {{limit}}% a cashier grants: you grant it as a supervisor and the sale is recorded under your name.",
+    "pt": "Passa dos {{limit}} % que um operador concede: você o concede como supervisor e a venda fica registrada em seu nome."
+  },
+  "pos.discount.supervisor_only_hint": {
+    "es": "En esta empresa los descuentos los concede un supervisor.",
+    "en": "In this company, discounts are granted by a supervisor.",
+    "pt": "Nesta empresa, os descontos são concedidos por um supervisor."
+  },
+  "pos.discount.ticket_action": {
+    "es": "Descuento al ticket",
+    "en": "Ticket discount",
+    "pt": "Desconto no cupom"
+  },
+  "pos.discount.ticket_set": {
+    "es": "Descuento al ticket: {{value}}",
+    "en": "Ticket discount: {{value}}",
+    "pt": "Desconto no cupom: {{value}}"
+  },
+  "pos.discount.title": {
+    "es": "Descuento",
+    "en": "Discount",
+    "pt": "Desconto"
+  },
+  "pos.discount.total": {
+    "es": "Descuentos",
+    "en": "Discounts",
+    "pt": "Descontos"
+  },
+  "pos.discount_exceeds_line": {
+    "es": "El descuento de {{product}} supera el importe de la línea.",
+    "en": "The discount on {{product}} is more than the line's amount.",
+    "pt": "O desconto de {{product}} supera o valor da linha."
+  },
+  "pos.discount_needs_supervisor": {
+    "es": "El descuento de {{product}} supera el {{limit}} % que concede un cajero: lo concede un supervisor.",
+    "en": "The discount on {{product}} is more than the {{limit}}% a cashier grants: a supervisor grants it.",
+    "pt": "O desconto de {{product}} passa dos {{limit}} % que um operador concede: quem o concede é um supervisor."
+  },
+  "pos.discount_supervisor_only": {
+    "es": "En esta empresa los descuentos los concede un supervisor (descuento de {{product}}).",
+    "en": "At this company, discounts are granted by a supervisor (discount on {{product}}).",
+    "pt": "Nesta empresa, os descontos são concedidos por um supervisor (desconto de {{product}})."
   },
   "pos.electronic_sale_needs_credit_note": {
     "es": "La venta tiene el comprobante electrónico {{fiscalNumber}}, que ya se debe a la autoridad fiscal y no se puede anular desde la caja. Regístrala como devolución: se emite la nota de crédito electrónica que lo referencia.",
@@ -203,6 +353,11 @@
     "es": "Sumar una unidad de {{name}}",
     "en": "Add one more {{name}}",
     "pt": "Adicionar uma unidade de {{name}}"
+  },
+  "pos.issuer_tax_id_required": {
+    "es": "La caja no puede emitir comprobantes fiscales sin la identificación fiscal de tu empresa, y en este país toda venta lleva uno. Regístrala en Ajustes › Perfil de la empresa.",
+    "en": "The till cannot issue fiscal receipts without your company's tax identification, and in this country every sale carries one. Register it in Settings › Company profile.",
+    "pt": "O caixa não pode emitir comprovantes fiscais sem a identificação fiscal da sua empresa, e neste país toda venda leva um. Registre-a em Configurações › Perfil da empresa."
   },
   "pos.journal.actions": {
     "es": "Acciones",
@@ -709,6 +864,11 @@
     "en": "Closed: {{when}}",
     "pt": "Fechado: {{when}}"
   },
+  "pos.report.discounts": {
+    "es": "Descuentos ({{count}})",
+    "en": "Discounts ({{count}})",
+    "pt": "Descontos ({{count}})"
+  },
   "pos.report.done": {
     "es": "Listo",
     "en": "Done",
@@ -1179,6 +1339,11 @@
     "en": "Shift sales",
     "pt": "Vendas do turno"
   },
+  "pos.shortcuts.line_discount": {
+    "es": "Descuento en la línea seleccionada",
+    "en": "Discount on the selected line",
+    "pt": "Desconto na linha selecionada"
+  },
   "pos.shortcuts.park": {
     "es": "Aparcar ticket",
     "en": "Park ticket",
@@ -1203,6 +1368,11 @@
     "es": "Turno y arqueo",
     "en": "Shift and cash-up",
     "pt": "Turno e fecho"
+  },
+  "pos.shortcuts.ticket_discount": {
+    "es": "Descuento al ticket",
+    "en": "Ticket discount",
+    "pt": "Desconto no cupom"
   },
   "pos.shortcuts.title": {
     "es": "Atajos de teclado",
@@ -1258,9 +1428,9 @@
     "pt": "Impostos"
   },
   "pos.taxpayer_receipt_unavailable": {
-    "es": "No hay una secuencia vigente para el comprobante con crédito fiscal ({{types}}). Regístrala en Configuración → Fiscal o cobra la venta como consumo, sin identificación del comprador.",
-    "en": "There is no range in force for the tax-credit document ({{types}}). Register one in Settings → Fiscal, or ring the sale as a consumer sale without the buyer's identification.",
-    "pt": "Não há sequência vigente para o comprovante com crédito fiscal ({{types}}). Registre-a em Configurações → Fiscal ou cobre a venda como consumo, sem a identificação do comprador."
+    "es": "No hay una secuencia vigente para el comprobante con crédito fiscal ({{types}}). Regístrala en Ajustes › Comprobantes fiscales o cobra la venta como consumo, sin identificación del comprador.",
+    "en": "There is no range in force for the tax-credit document ({{types}}). Register one in Settings › Fiscal documents, or ring the sale as a consumer sale without the buyer's identification.",
+    "pt": "Não há sequência vigente para o comprovante com crédito fiscal ({{types}}). Registre-a em Configurações › Comprovantes fiscais ou cobre a venda como consumo, sem a identificação do comprador."
   },
   "pos.terminal_default_label": {
     "es": "Caja principal",
@@ -1310,6 +1480,11 @@
   },
   "pos.ticket.encf": {
     "literal": "e-NCF: {{number}}"
+  },
+  "pos.ticket.fiscal_document": {
+    "es": "Comprobante fiscal",
+    "en": "Fiscal document",
+    "pt": "Comprovante fiscal"
   },
   "pos.ticket.fiscal_number": {
     "en": "Fiscal no.: {{number}}",
@@ -1395,6 +1570,11 @@
     "en": "The count differs from what was expected by {{variance}}: explain the difference before closing.",
     "es": "El conteo difiere de lo esperado en {{variance}}: explica la diferencia antes de cerrar.",
     "pt": "A contagem difere do esperado em {{variance}}: explique a diferença antes de fechar."
+  },
+  "pos.variance_needs_supervisor": {
+    "es": "La diferencia de caja ({{variance}}) supera el máximo que un cajero puede cerrar ({{threshold}}): el turno lo cierra un supervisor.",
+    "en": "The cash difference ({{variance}}) exceeds what a cashier may close with ({{threshold}}): a supervisor closes this shift.",
+    "pt": "A diferença de caixa ({{variance}}) supera o máximo que um operador pode fechar ({{threshold}}): o turno é fechado por um supervisor."
   },
   "pos.variance_reason": {
     "en": "Why does it not balance? (required)",

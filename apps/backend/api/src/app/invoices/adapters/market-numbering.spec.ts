@@ -10,6 +10,7 @@ import {
   knownMarket,
   marketCodes,
   marketFor,
+  tillReceiptPolicyOf,
   type DocumentToNumber,
   type MarketDefinition,
 } from '../../markets';
@@ -100,6 +101,11 @@ describe('every market declares a numbering its own catalogue can honour', () =>
     if (numbering.tillReceiptType) {
       expect(types.find((type) => type.code === numbering.tillReceiptType)?.purpose).toBe('INVOICE');
       expect(numbering.source).toBe('AUTHORITY_RANGE');
+    }
+    // A market that requires the till's receipt names one to draw (INV-02): otherwise every till
+    // sale there would be refused.
+    if (numbering.tillReceiptRequired) {
+      expect(numbering.tillReceiptType ?? numbering.electronicTillReceiptType).toBeDefined();
     }
     if (numbering.source !== 'AUTHORITY_RANGE') {
       // Only a range is drawn from, so only a range-numbered market formats a drawn number.
@@ -386,6 +392,22 @@ describe('MarketFiscalAdapter — a taxpayer buyer at the till (audit 2026-12-10
   it('still hands the consumer their consumo when no identifier is given', async () => {
     liveDocumentTypes.mockResolvedValueOnce(new Set(['E32']));
     expect(await till('DO')(context(null))).toMatchObject({ documentType: 'E32' });
+  });
+});
+
+describe('tillReceiptPolicyOf — what a market asks of the till\'s receipt (audit 2026-11-07, INV-02)', () => {
+  it('requires the Dominican consumo on every sale, the e-CF first, and offers the crédito fiscal', () => {
+    expect(tillReceiptPolicyOf('DO')).toEqual({ required: true, types: ['E32', 'B02'], taxpayerTypes: ['E31', 'B01'] });
+    expect(tillReceiptPolicyOf('do')).toEqual(tillReceiptPolicyOf('DO'));
+  });
+
+  it('requires nothing, and offers nothing, where the till hands out no receipt', () => {
+    for (const code of marketCodes().filter((candidate) => candidate !== 'DO')) {
+      const numbering = marketFor(code).documents.numbering;
+      if (numbering.tillReceiptType || numbering.electronicTillReceiptType) continue;
+      expect(tillReceiptPolicyOf(code)).toEqual({ required: false, types: [], taxpayerTypes: [] });
+    }
+    expect(tillReceiptPolicyOf(null)).toEqual({ required: false, types: [], taxpayerTypes: [] });
   });
 });
 

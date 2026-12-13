@@ -4,7 +4,7 @@ import { DataSource, Repository } from 'typeorm';
 import { OrganizationSettings } from '../entities/organization-settings.entity';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 import { OrgSettingsService } from './org-settings.service';
-import { DEFAULT_ACCOUNT_ROLES, SETTINGS_SECTIONS, SettingsSectionId, isSettingsSection } from './settings-sections';
+import { DEFAULT_ACCOUNT_ROLES, SETTINGS_SECTIONS, SettingsSectionId, accountTypeFits, isSettingsSection } from './settings-sections';
 
 /** An account as a settings screen shows it: enough to name it, never its balance. */
 export interface SettingsAccountRef {
@@ -105,11 +105,11 @@ export class OrganizationSettingsSectionsService {
       const account = found.get(id);
       if (!account) throw new BadRequestError('organizations.settings.account_not_usable', { field });
       const expected = (definition.accounts as Record<string, string | null>)[field];
-      if (expected && account.type !== expected) {
+      if (!accountTypeFits(expected, account.type)) {
         throw new BadRequestError('organizations.settings.account_wrong_type', {
           field,
           code: account.code,
-          expected,
+          expected: expected ?? 'REVENUE / EXPENSE',
           actual: account.type,
         });
       }

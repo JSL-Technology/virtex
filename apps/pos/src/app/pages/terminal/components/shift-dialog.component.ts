@@ -97,6 +97,17 @@ import { DialogComponent } from './dialog.component';
                   <dd>{{ r.refundsTotal ?? 0 | vxMoney: till.currency() }}</dd>
                 </div>
               }
+              @if (r.discountsCount) {
+                <!-- What the shift's standing sales were discounted, so the cash-up explains it (INV-04). -->
+                <div data-testid="pos-report-discounts">
+                  <dt>
+                    {{
+                      'pos.report.discounts' | translate: { count: r.discountsCount }
+                    }}
+                  </dt>
+                  <dd>−{{ r.discountsTotal ?? 0 | vxMoney: till.currency() }}</dd>
+                </div>
+              }
             </dl>
           </section>
           <section>

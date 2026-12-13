@@ -16,6 +16,12 @@ export interface PosSaleReturnItem {
   quantity: number;
   /** The rate the sale charged; the refund's own tax is zero on a late return. */
   taxRate: number;
+  /**
+   * The part of the sale line's discount that goes back with these units (audit 2026-11-07,
+   * INV-04): the refund is what the customer paid for them, not their price before it.
+   */
+  discountAmount?: number;
+  /** What is refunded before tax: the units' price, net of their part of the discount. */
   lineSubtotal: number;
   lineTax: number;
   isService?: boolean;

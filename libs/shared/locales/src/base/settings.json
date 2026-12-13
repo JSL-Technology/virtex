@@ -5687,5 +5687,45 @@
     "es": "¿Está seguro que desea eliminar permanentemente al usuario",
     "en": "Are you sure you want to permanently delete the user",
     "pt": "Tem certeza de que deseja excluir permanentemente o usuário"
+  },
+  "settings.declarations.pos": {
+    "es": "Punto de venta",
+    "en": "Point of sale",
+    "pt": "Ponto de venda"
+  },
+  "settings.sections.groups.pos_cash": {
+    "es": "Arqueo de caja",
+    "en": "Cashing up",
+    "pt": "Fechamento de caixa"
+  },
+  "settings.sections.fields.cash_over_short_account": {
+    "es": "Faltantes y sobrantes de caja",
+    "en": "Cash over and short",
+    "pt": "Quebras de caixa"
+  },
+  "settings.sections.fields.cash_over_short_account_help": {
+    "es": "Recibe la diferencia entre lo contado y lo esperado al cerrar un turno de caja: el faltante como gasto y el sobrante en contra.",
+    "en": "Receives the difference between what was counted and what was expected when a till shift is closed: a shortage as an expense, an overage against it.",
+    "pt": "Recebe a diferença entre o contado e o esperado ao fechar um turno de caixa: a falta como despesa e a sobra em sentido contrário."
+  },
+  "settings.sections.fields.cash_variance_approval_threshold": {
+    "es": "Diferencia máxima que cierra un cajero",
+    "en": "Largest difference a cashier closes",
+    "pt": "Diferença máxima que um operador fecha"
+  },
+  "settings.sections.fields.cash_variance_approval_threshold_help": {
+    "es": "En unidades de la moneda base. Por encima de este monto, el turno lo cierra un supervisor. Vacío: el cajero cierra cualquier diferencia que explique.",
+    "en": "In units of the base currency. Above this amount, a supervisor closes the shift. Empty: the cashier closes any difference they explain.",
+    "pt": "Em unidades da moeda base. Acima deste valor, o turno é fechado por um supervisor. Vazio: o operador fecha qualquer diferença que explique."
+  },
+  "settings.sections.fields.cashier_discount_limit": {
+    "es": "Descuento máximo que concede un cajero",
+    "en": "Largest discount a cashier grants",
+    "pt": "Desconto máximo que um operador concede"
+  },
+  "settings.sections.fields.cashier_discount_limit_help": {
+    "es": "Por línea, como porcentaje de su importe antes del descuento. Por encima, el descuento lo concede un supervisor. 0: todo descuento lo concede un supervisor.",
+    "en": "Per line, as a share of its amount before the discount. Above it, a supervisor grants the discount. 0: every discount is granted by a supervisor.",
+    "pt": "Por linha, como porcentagem do seu valor antes do desconto. Acima disso, quem concede o desconto é um supervisor. 0: todo desconto é concedido por um supervisor."
   }
 }

@@ -51,6 +51,7 @@ export const CONTROL_ACCOUNT_ROLES: ReadonlySet<string> = new Set([
   // Posted by the processes that own them.
   'COST_OF_GOODS_SOLD',
   'INVENTORY_ADJUSTMENT',
+  'CASH_OVER_SHORT',
   'ACCUMULATED_DEPRECIATION',
   'FOREX_GAIN_LOSS',
   'INFLATION_ADJUSTMENT',

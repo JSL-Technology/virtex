@@ -7,8 +7,11 @@ import { parseInboundMail } from './inbound-payload';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
 import { patchDataAccessForTenancy } from '../shared/tenancy/tenant-repository.patch';
 import { withTenant } from '../shared/tenancy/tenant-job';
-import { InspectedFile, UploadInspector } from '../common/uploads/upload-inspector';
-import { sampleDocm, sampleExe, sampleHtml, samplePdf } from '../common/uploads/testing/sample-files';
+import { InspectedFile, MALWARE_SCAN_UNAVAILABLE, UploadInspector } from '../common/uploads/upload-inspector';
+import { MalwareScanResult, MalwareScanUnavailable } from '../common/uploads/scanning/malware-scanner';
+import { sampleDocm, sampleExe, sampleHtml, samplePdf, sampleXml } from '../common/uploads/testing/sample-files';
+import { pdfCarryingEicar } from '../common/uploads/testing/malware-samples';
+import { ScriptedScanner } from '../common/uploads/testing/scanners';
 
 // What TenancyModule installs in the application: repositories follow the tenant's connection.
 patchDataAccessForTenancy();
@@ -33,6 +36,11 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
   const stored = new Map<string, Buffer>();
   const handled: string[] = [];
   let nextKey = 0;
+  // What the scanner answers, test by test: every file is clean unless a test says otherwise.
+  const everyFileClean = (): MalwareScanResult => ({ outcome: 'clean' });
+  let verdict: (bytes: Buffer) => MalwareScanResult | MalwareScanUnavailable = everyFileClean;
+  const scanner = new ScriptedScanner((bytes) => verdict(bytes));
+  afterEach(() => (verdict = everyFileClean));
 
   beforeAll(async () => {
     admin = await openTestDataSource();
@@ -61,7 +69,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       app.getRepository(InboundMessage),
       app,
       storage as never,
-      new UploadInspector(),
+      new UploadInspector(scanner),
       registry,
       { get: (key: string) => ({ INBOUND_MAIL_DOMAIN: 'in.virtex.test', INBOUND_MAIL_WEBHOOK_SECRET: 'x'.repeat(40) })[key] } as never,
       { add: async (_name: string, data: unknown) => queued.push(data) } as never,
@@ -190,5 +198,44 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
     ]);
     const referenced = new Set(rows.flatMap((row) => row.attachments.map((kept) => kept.storageKey)));
     expect([...stored.keys()].filter((key) => !referenced.has(key))).toEqual([]);
+  });
+
+  it('keeps no attachment the scanner recognises as malware, and lists it with why', async () => {
+    verdict = (bytes) => (bytes.equals(pdfCarryingEicar()) ? { outcome: 'infected', signature: 'Win.Test.EICAR_HDB-1' } : { outcome: 'clean' });
+    const result = await service.receive(
+      mail({
+        messageId: '<m6@supplier.com>',
+        attachments: [attachment('factura.pdf', 'application/pdf', pdfCarryingEicar()), attachment('recibo.pdf', 'application/pdf', samplePdf())],
+      }),
+    );
+    expect(result).toMatchObject({ accepted: true, duplicate: false });
+
+    const row = await saved((result as { messageId: string }).messageId);
+    expect(row.attachments.map((kept) => kept.fileName)).toEqual(['recibo.pdf']);
+    expect(row.skipped_attachments).toEqual([{ fileName: 'factura.pdf', reason: 'infected' }]);
+    expect([...stored.values()].some((bytes) => bytes.equals(pdfCarryingEicar()))).toBe(false);
+  });
+
+  it('receives nothing while the scanner gives no verdict, so the sender’s server delivers it again', async () => {
+    // The first attachment is judged and stored; the scanner stops answering at the second.
+    verdict = (bytes) => (bytes.equals(sampleXml()) ? new MalwareScanUnavailable('no answer within 30000 ms') : { outcome: 'clean' });
+    const before = new Set(stored.keys());
+    const delivery = mail({
+      messageId: '<m7@supplier.com>',
+      attachments: [attachment('uno.pdf', 'application/pdf', samplePdf()), attachment('dos.xml', 'application/xml', sampleXml())],
+    });
+    await expect(service.receive(delivery)).rejects.toMatchObject({ status: 503, code: MALWARE_SCAN_UNAVAILABLE });
+
+    const [{ n }] = await admin.query(`SELECT count(*)::int AS n FROM inbound_messages WHERE organization_id = $1 AND message_id = $2`, [
+      organizationId,
+      '<m7@supplier.com>',
+    ]);
+    expect(n).toBe(0);
+    // What was stored before the scanner stopped answering is gone again.
+    expect([...stored.keys()].filter((key) => !before.has(key))).toEqual([]);
+
+    // Delivered again once the scanner answers: received whole.
+    verdict = everyFileClean;
+    expect(await service.receive(delivery)).toMatchObject({ accepted: true, duplicate: false });
   });
 });

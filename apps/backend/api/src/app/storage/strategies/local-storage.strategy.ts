@@ -3,8 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Readable } from 'stream';
-import { StorageService, StoredFileStream } from '../storage.service';
-import { NotFoundError, ServiceUnavailableError } from '../../i18n/localized.exception';
+import { StorageService, StoredFileStream, storageUnavailable } from '../storage.service';
+import { NotFoundError } from '../../i18n/localized.exception';
 import { isDevLikeEnvironment } from '../../config/environment';
 
 /** Where uploads used to go: inside the source tree, under a folder a static server published. */
@@ -59,7 +59,7 @@ export class LocalStorageStrategy extends StorageService {
       const code = (error as NodeJS.ErrnoException).code;
       if (code === 'ENOENT' || code === 'ENOTDIR') throw new NotFoundError('storage.file_not_available');
       this.logger.error(`Failed to read file: ${storageKey}`, error);
-      throw new ServiceUnavailableError('storage.temporarily_unavailable');
+      throw storageUnavailable();
     }
     if (!stat.isFile()) throw new NotFoundError('storage.file_not_available');
 

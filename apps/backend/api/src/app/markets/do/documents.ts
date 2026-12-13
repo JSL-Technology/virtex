@@ -93,6 +93,10 @@ const NUMBERING: MarketNumbering = {
   // force, and a pre-printed B02 only where it has none.
   tillReceiptType: 'B02',
   electronicTillReceiptType: 'E32',
+  // Every transfer of goods and every service carries a comprobante fiscal (Decreto 254-06, art. 1;
+  // Norma General 06-2018; for the e-CF, Ley 32-23 and Decreto 587-24): a till that cannot draw one
+  // refuses the sale rather than hand a ticket that is none. *Verificar con contador/abogado local.*
+  tillReceiptRequired: true,
   // A buyer who gives their RNC or cédula at the till receives a crédito fiscal, as at the counter.
   taxpayerTillReceiptType: 'B01',
   electronicTaxpayerTillReceiptType: 'E31',

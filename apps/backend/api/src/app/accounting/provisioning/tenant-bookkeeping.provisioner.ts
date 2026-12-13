@@ -276,6 +276,7 @@ export class TenantBookkeepingProvisioner {
       byRole.get(AccountRole.OPENING_BALANCE_EQUITY) ?? null;
     settings.defaultInventoryAdjustmentAccountId ??=
       byRole.get(AccountRole.INVENTORY_ADJUSTMENT) ?? null;
+    settings.defaultCashOverShortAccountId ??= byRole.get(AccountRole.CASH_OVER_SHORT) ?? null;
     settings.defaultOtherPayrollContributionsPayableAccountId ??= byRole.get(AccountRole.OTHER_PAYROLL_CONTRIBUTIONS_PAYABLE) ?? null;
     settings.defaultPayrollTaxWithholdingPayableAccountId ??=
       byRole.get(AccountRole.PAYROLL_TAX_WITHHOLDING_PAYABLE) ?? null;

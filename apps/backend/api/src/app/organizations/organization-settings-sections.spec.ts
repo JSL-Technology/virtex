@@ -45,6 +45,7 @@ describeWithDb('organization settings sections', () => {
     account['revenue'] = await addAccount(organizationId, '4101', 'REVENUE');
     account['header'] = await addAccount(organizationId, '1100', 'ASSET', false);
     account['foreign'] = await addAccount(otherOrganizationId, '1102', 'ASSET');
+    account['expense'] = await addAccount(organizationId, '5160', 'EXPENSE');
     service = new OrganizationSettingsSectionsService(
       dataSource.getRepository(OrganizationSettings),
       new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
@@ -80,6 +81,39 @@ describeWithDb('organization settings sections', () => {
     await expect(
       service.update('accounting', organizationId, { accounts: { defaultAccountsReceivableId: 'not-a-uuid' } }),
     ).rejects.toMatchObject({ messageKey: 'organizations.settings.account_not_usable' });
+  });
+
+  it('the till: a cash over and short account on either side of the P&L, and a whole, non-negative threshold (INV-03)', async () => {
+    let view = await service.update('pos', organizationId, {
+      accounts: { defaultCashOverShortAccountId: account['expense'] },
+      fields: { posCashVarianceApprovalThreshold: 500 },
+    });
+    expect(view.accounts['defaultCashOverShortAccountId']).toEqual(expect.objectContaining({ code: '5160' }));
+    expect(view.fields['posCashVarianceApprovalThreshold']).toBe(500);
+    expect(view.expectedTypes['defaultCashOverShortAccountId']).toBeNull();
+
+    // A result that can fall either way takes an income account too, but never a balance-sheet one.
+    view = await service.update('pos', organizationId, { accounts: { defaultCashOverShortAccountId: account['revenue'] } });
+    expect(view.accounts['defaultCashOverShortAccountId']).toEqual(expect.objectContaining({ code: '4101' }));
+    await expect(
+      service.update('pos', organizationId, { accounts: { defaultCashOverShortAccountId: account['receivable'] } }),
+    ).rejects.toMatchObject({
+      messageKey: 'organizations.settings.account_wrong_type',
+      params: expect.objectContaining({ expected: 'REVENUE / EXPENSE', actual: 'ASSET' }),
+    });
+
+    // No threshold: any explained difference is the cashier's to close.
+    view = await service.update('pos', organizationId, { fields: { posCashVarianceApprovalThreshold: null } });
+    expect(view.fields['posCashVarianceApprovalThreshold']).toBeNull();
+    for (const refused of [-1, 2.5, '100']) {
+      await expect(
+        service.update('pos', organizationId, { fields: { posCashVarianceApprovalThreshold: refused } }),
+      ).rejects.toMatchObject({ messageKey: 'organizations.settings.integer_between' });
+    }
+    // The database holds the same line as the API (CHK_organization_settings_pos_cash_variance_threshold).
+    await expect(
+      dataSource.query(`UPDATE organization_settings SET pos_cash_variance_approval_threshold = -5 WHERE organization_id = $1`, [organizationId]),
+    ).rejects.toThrow(/CHK_organization_settings_pos_cash_variance_threshold/);
   });
 
   it('keeps each section to its own columns and its own rules', async () => {

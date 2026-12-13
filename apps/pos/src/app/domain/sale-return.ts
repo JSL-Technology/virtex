@@ -12,9 +12,13 @@ export interface ReturnableLine {
   remaining: number;
   lineSubtotal: number;
   lineTax: number;
+  /** The discount on the line (INV-04); 0 without one. */
+  discount: number;
   /** Already refunded of this line, so the last return gives back the exact remainder. */
   refundedSubtotal: number;
   refundedTax: number;
+  /** The part of the discount earlier returns already took back. */
+  refundedDiscount: number;
 }
 
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -37,8 +41,10 @@ export function returnableLines(sale: PosSale, previous: readonly PosSaleReturn[
       remaining: Math.max(0, round6(sold - returned)),
       lineSubtotal: Number(line.lineSubtotal),
       lineTax: Number(line.lineTax),
+      discount: Number(line.discountAmount ?? 0),
       refundedSubtotal: round2(earlier.reduce((sum, item) => sum + Number(item.lineSubtotal), 0)),
       refundedTax: round2(earlier.reduce((sum, item) => sum + Number(item.lineTax), 0)),
+      refundedDiscount: round2(earlier.reduce((sum, item) => sum + Number(item.discountAmount ?? 0), 0)),
     };
   });
 }
@@ -60,8 +66,8 @@ export function isLateReturn(sale: PosSale, windowDays: number | null | undefine
 
 /**
  * The refund the till previews, by the server's own rule: a line returned in part refunds its
- * price at the sale's rate, never beyond what is left of the line; the rest of a line refunds
- * exactly what is left of it; a late return refunds no tax.
+ * price at the sale's rate, less its share of the line's discount, never beyond what is left of
+ * the line; the rest of a line refunds exactly what is left of it; a late return refunds no tax.
  * The server recomputes it from the sale and its figure is the one printed.
  */
 export function previewRefund(
@@ -76,8 +82,10 @@ export function previewRefund(
     if (quantity <= 0 || quantity > line.remaining) continue;
     const subtotalLeft = round2(line.lineSubtotal - line.refundedSubtotal);
     const taxLeft = round2(line.lineTax - line.refundedTax);
+    const discountLeft = Math.max(0, round2(line.discount - line.refundedDiscount));
     const whole = quantity === line.remaining;
-    const lineSubtotal = Math.max(0, whole ? subtotalLeft : Math.min(subtotalLeft, round2(line.price * quantity)));
+    const share = whole ? discountLeft : Math.min(discountLeft, round2((line.discount * quantity) / line.sold));
+    const lineSubtotal = Math.max(0, whole ? subtotalLeft : Math.min(subtotalLeft, round2(round2(line.price * quantity) - share)));
     subtotal += lineSubtotal;
     if (!late) tax += Math.max(0, whole ? taxLeft : Math.min(taxLeft, round2(lineSubtotal * line.taxRate)));
   }

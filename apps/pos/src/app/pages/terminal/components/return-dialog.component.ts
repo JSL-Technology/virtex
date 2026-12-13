@@ -62,6 +62,16 @@ const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
                   <td>
                     {{ line.productName }}
                     <span class="muted">· {{ line.price | vxMoney: till.currency() }}</span>
+                    @if (line.discount > 0) {
+                      <!-- The refund gives back the price less this line's discount, in proportion (INV-04). -->
+                      <span class="muted">
+                        ·
+                        {{
+                          'pos.discount.line_off'
+                            | translate: { amount: (line.discount | vxMoney: till.currency()) }
+                        }}
+                      </span>
+                    }
                   </td>
                   <td class="r num">{{ line.sold }}</td>
                   <td class="r num">{{ line.returned }}</td>

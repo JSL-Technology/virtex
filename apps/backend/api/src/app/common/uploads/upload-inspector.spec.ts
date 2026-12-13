@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { crc32, deflateSync } from 'node:zlib';
 import { HttpException } from '@nestjs/common';
-import { UPLOAD_REFUSALS, UploadInspector, UploadRefusal, refusalError } from './upload-inspector';
+import { MALWARE_SCAN_UNAVAILABLE, UPLOAD_REFUSALS, UploadInspector, UploadRefusal, refusalError } from './upload-inspector';
 import { CONTENT_KINDS, RASTER_IMAGE_KINDS } from './content-detection';
 import { LARGEST_UPLOAD_BYTES, UPLOAD_POLICIES, UPLOAD_PURPOSES, UploadPurpose } from './upload-policy';
 import { isLocalizedError } from '../../i18n/localized.exception';
@@ -20,8 +20,19 @@ import {
   sampleXlsx,
   zipFile,
 } from './testing/sample-files';
+import { pdfCarryingEicar } from './testing/malware-samples';
+import {
+  ScriptedScanner,
+  cleanScanner,
+  infectedScanner,
+  limitReachingScanner,
+  notScanning,
+  unavailableScanner,
+} from './testing/scanners';
+import { ScanOutcome, uploadScans } from './scanning/scan-metrics';
 
-const inspector = new UploadInspector();
+// The rules other than scanning, judged as a deployment judges them: the scanner finds nothing.
+const inspector = new UploadInspector(cleanScanner());
 const examine = (purpose: UploadPurpose, originalname: string, buffer: Buffer) => inspector.examine({ originalname, buffer }, purpose);
 
 /** A PNG whose header declares `width` × `height` pixels and whose data is one empty row: what a decompression bomb looks like before it is decoded. */
@@ -136,7 +147,17 @@ describe('UploadInspector', () => {
 
     it('as the status and message each reason answers a request with', async () => {
       const statuses = Object.fromEntries(UPLOAD_REFUSALS.map((reason) => [reason, refusalError(reason, UPLOAD_POLICIES.document, 'a.pdf').getStatus()]));
-      expect(statuses).toEqual({ empty: 400, too_large: 413, not_allowed: 415, macros: 422, encrypted: 422, unpacks_too_large: 422, unreadable_image: 422 });
+      expect(statuses).toEqual({
+        empty: 400,
+        too_large: 413,
+        not_allowed: 415,
+        macros: 422,
+        encrypted: 422,
+        unpacks_too_large: 422,
+        unreadable_image: 422,
+        infected: 422,
+        unscannable: 422,
+      });
 
       const reject = (purpose: UploadPurpose, name: string, buffer: Buffer) => inspector.inspect({ originalname: name, buffer }, purpose).then(
         () => {
@@ -150,6 +171,94 @@ describe('UploadInspector', () => {
       expect(await reject('document', 'm.docm', sampleDocm())).toEqual({ status: 422, key: 'storage.content_with_macros', params: {} });
       expect(await reject('document', 'e.docx', sampleEncryptedOoxml())).toEqual({ status: 422, key: 'storage.content_encrypted', params: {} });
       expect(await reject('avatar', 'r.png', brokenPng())).toEqual({ status: 422, key: 'storage.content_unreadable_image', params: {} });
+    });
+  });
+
+  describe('scans what its purpose accepts before anything keeps it (PLT-STO-02)', () => {
+    /** How many verdicts `upload_scans_total` has counted for this purpose and outcome. */
+    const counted = async (purpose: UploadPurpose, outcome: ScanOutcome) =>
+      (await uploadScans.get()).values.find((value) => value.labels['purpose'] === purpose && value.labels['outcome'] === outcome)?.value ?? 0;
+
+    it('refuses a file the scanner recognises, naming the file and never the signature', async () => {
+      const refusing = new UploadInspector(infectedScanner('Pdf.Exploit.CVE_2026_0001-1'));
+      expect(await refusing.examine({ originalname: 'factura.pdf', buffer: pdfCarryingEicar() }, 'document')).toEqual({ refused: 'infected' });
+
+      const error = await refusing.inspect({ originalname: 'factura.pdf', buffer: pdfCarryingEicar() }, 'document').catch((caught: unknown) => caught);
+      expect(error).toMatchObject({ messageKey: 'storage.content_infected', params: { name: 'factura.pdf' } });
+      expect((error as HttpException).getStatus()).toBe(422);
+      // What the scanner named stays in the server's log: it tells an attacker which engine to beat.
+      expect(JSON.stringify((error as HttpException).getResponse())).not.toContain('CVE_2026_0001');
+    });
+
+    it('refuses a file the scanner could not judge whole as such, and never calls it malware', async () => {
+      const limited = new UploadInspector(limitReachingScanner('Heuristics.Limits.Exceeded.MaxRecursion'));
+      expect(await limited.examine({ originalname: 'catalogo.pdf', buffer: samplePdf() }, 'inboundMail')).toEqual({ refused: 'unscannable' });
+
+      const error = await limited.inspect({ originalname: 'catalogo.pdf', buffer: samplePdf() }, 'document').catch((caught: unknown) => caught);
+      expect(error).toMatchObject({ messageKey: 'storage.content_unscannable', params: { name: 'catalogo.pdf' } });
+      expect((error as HttpException).getStatus()).toBe(422);
+      // The limit reached is the operator's business, in the log; the person learns what to do.
+      expect(JSON.stringify((error as HttpException).getResponse())).not.toContain('MaxRecursion');
+    });
+
+    it('fails closed: with no verdict nothing is kept, and the 503 carries the code its wording is found by', async () => {
+      const blind = new UploadInspector(unavailableScanner());
+      const expected = { status: 503, code: MALWARE_SCAN_UNAVAILABLE, messageKey: 'errors.malware_scan_unavailable' };
+      await expect(blind.inspect({ originalname: 'f.pdf', buffer: samplePdf() }, 'document')).rejects.toMatchObject(expected);
+      // Not a refusal of the file: a caller reading several (a mail's attachments) fails whole.
+      await expect(blind.examine({ originalname: 'f.pdf', buffer: samplePdf() }, 'inboundMail')).rejects.toMatchObject(expected);
+    });
+
+    it('scans the bytes as they came, before a picture is decoded', async () => {
+      const scanner = cleanScanner();
+      const photo = await sampleJpeg({ width: 60, height: 20, orientation: 6, gps: true });
+      const kept = await new UploadInspector(scanner).inspect({ originalname: 'yo.jpg', buffer: photo }, 'avatar');
+      expect(scanner.scanned).toHaveLength(1);
+      expect(scanner.scanned[0].equals(photo)).toBe(true);
+      expect(kept.buffer.equals(photo)).toBe(false);
+      // A picture the scanner refuses is never handed to the decoder: a decompression bomb with a
+      // signature is refused for what it carries, not for what decoding it would cost.
+      const bomb = pngDeclaring(10_000, 10_000);
+      const refusing = new UploadInspector(infectedScanner());
+      expect(await refusing.examine({ originalname: 'r.png', buffer: bomb }, 'vendorBill')).toEqual({ refused: 'infected' });
+    });
+
+    it('costs no scan for a file the cheaper checks refuse', async () => {
+      const scanner = new ScriptedScanner(() => ({ outcome: 'clean' }));
+      const judging = new UploadInspector(scanner);
+      for (const [name, bytes] of [
+        ['vacio.pdf', Buffer.alloc(0)],
+        ['grande.png', Buffer.alloc(UPLOAD_POLICIES.logo.maxBytes + 1, 0x20)],
+        ['pagina.html', sampleHtml()],
+        ['macro.docm', sampleDocm()],
+      ] as const) {
+        expect(await judging.examine({ originalname: name, buffer: bytes }, 'logo')).toHaveProperty('refused');
+      }
+      expect(scanner.scanned).toEqual([]);
+    });
+
+    it('counts every verdict by purpose and outcome — never by company or file', async () => {
+      const before = {
+        clean: await counted('journalAttachment', 'clean'),
+        infected: await counted('journalAttachment', 'infected'),
+        unscannable: await counted('journalAttachment', 'unscannable'),
+        unavailable: await counted('journalAttachment', 'unavailable'),
+        notScanned: await counted('journalAttachment', 'not_scanned'),
+      };
+      await new UploadInspector(cleanScanner()).examine({ originalname: 'a.pdf', buffer: samplePdf() }, 'journalAttachment');
+      await new UploadInspector(infectedScanner()).examine({ originalname: 'b.pdf', buffer: samplePdf() }, 'journalAttachment');
+      await new UploadInspector(limitReachingScanner()).examine({ originalname: 'e.pdf', buffer: samplePdf() }, 'journalAttachment');
+      await new UploadInspector(unavailableScanner()).examine({ originalname: 'c.pdf', buffer: samplePdf() }, 'journalAttachment').catch(() => undefined);
+      // Development keeps the file, and the count says nobody judged it.
+      expect(await new UploadInspector(notScanning()).examine({ originalname: 'd.pdf', buffer: samplePdf() }, 'journalAttachment')).toHaveProperty('file');
+
+      expect(await counted('journalAttachment', 'clean')).toBe(before.clean + 1);
+      expect(await counted('journalAttachment', 'infected')).toBe(before.infected + 1);
+      expect(await counted('journalAttachment', 'unscannable')).toBe(before.unscannable + 1);
+      expect(await counted('journalAttachment', 'unavailable')).toBe(before.unavailable + 1);
+      expect(await counted('journalAttachment', 'not_scanned')).toBe(before.notScanned + 1);
+      const labels = new Set((await uploadScans.get()).values.flatMap((value) => Object.keys(value.labels)));
+      expect([...labels].sort()).toEqual(['outcome', 'purpose']);
     });
   });
 
