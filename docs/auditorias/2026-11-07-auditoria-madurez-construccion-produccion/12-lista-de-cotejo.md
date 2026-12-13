@@ -2,14 +2,14 @@
 
 Todos los hallazgos de los MD de la auditoría, con su estado en [`10-verificacion-de-cierre.md`](10-verificacion-de-cierre.md). ✅ = resuelto y verificado · ❌ = parcial o pendiente (en los parciales se indica lo que falta).
 
-**116 de 387 resueltos; 271 por corregir** (14 parciales). Aparte, 26 identificadores no son hallazgos (informativos o referencias) y se listan al final.
+**117 de 387 resueltos; 270 por corregir** (14 parciales). Aparte, 26 identificadores no son hallazgos (informativos o referencias) y se listan al final.
 
 Generado con `herramientas/lista-cotejo.mjs`; la descripción es un extracto de la ficha citada. La evidencia es la registrada en el informe de cierre (`herramientas/informe-cierre.mjs`, mapa `M`): commit y qué se comprobó. Cada commit citado se comprueba contra el repositorio al generar esta lista.
 
 | Severidad | ✅ | ❌ |
 |---|---|---|
 | Crítica | 13 | 0 |
-| Alta | 51 | 65 |
+| Alta | 52 | 64 |
 | Media | 41 | 131 |
 | Baja | 10 | 60 |
 | — | 1 | 15 |
@@ -58,7 +58,6 @@ Generado con `herramientas/lista-cotejo.mjs`; la descripción es un extracto de 
 | ❌ | IA-B05 | El cubo de ventas no existe en BD y dim_time está vacía: GET /bi/sales → 500. Ningún consumidor en frontend (grep bi/sales en apps/core/client-web sin resultados). Correcto: retirar el módu… | Sin corrección registrada. | `modulos/bi-dashboard-overview-reports.md:69` |
 | ❌ | IAM-A4 | api:typecheck falla (einvoicing/.../certificate-trust.spec.ts:25 TS2345) y 3 suites api rojas → CI en rojo (bloquea el gate 7 para TODO el backend, auth incluido). Causa en otro módulo pero… | Sin corrección registrada. | `modulos/auth.md:48` |
 | ❌ | IAM-R1 | Barrido estático: 808 handlers en 126 controladores, 0 sin @HasPermission/@Public/@AuthenticatedOnly . Deny-by-default probado: member→403 en GET/POST /roles, POST /users/invite, PATCH /use… | Sin corrección registrada. | `modulos/roles-permisos.md:30` |
-| ❌ | INV-04 | no hay devoluciones ni notas de crédito después del cierre del turno (voidSale → pos.sale_shift_closed), ni descuentos, ni identificación del cliente para B01/E31 (crédito fiscal). | Sin corrección registrada. | `modulos/pos.md:108` |
 | ❌ | INV-06 | no hay lotes, series ni vencimientos (grep de entidades → 0; stock_levels no tiene columna de lote). | Sin corrección registrada. | `modulos/inventory.md:89` |
 | ❌ | INV-07 | no hay reservas ni comprometido (grep reserv en inventory/supply-chain → solo comentarios). Un pedido de venta no aparta existencia, y el POS muestra el total de la empresa (/pos/catalog →… | Sin corrección registrada. | `modulos/inventory.md:93` |
 | ❌ | INV-14 | no existen conversiones ni unidades alternativas. No se puede comprar por caja y vender por unidad, y el BOM no puede consumir en gramos lo que se compra en kilos. | Sin corrección registrada. | `modulos/units-of-measure.md:74` |
@@ -138,6 +137,7 @@ Generado con `herramientas/lista-cotejo.mjs`; la descripción es un extracto de 
 | ✅ | IA-B03 | salesToday/sales_yesterday filtran solo status <> Draft: cuentan facturas Void y suman CreditNote en positivo (la tendencia sí resta NC, :90-96). Correcto: excluir Void, restar NC; prueba.… | Commit `b012b456`. `dashboard-charts.service.ts`: excluye borradores y anuladas, resta las notas de crédito, «hoy» en la zona horaria del inquilino. | `modulos/bi-dashboard-overview-reports.md:67` |
 | ✅ | INV-02 | si el tenant DO no tiene una secuencia B02 vigente (o le falta el RNC), la venta se completa sin comprobante fiscal y sin advertencia al cajero ni al servidor. Ejecutado: venta a1272cdb… co… | Commit `a4f703e4`. Política por mercado: `MarketNumbering.tillReceiptRequired` (DO: sí; Decreto 254-06 art. 1, Norma General 06-2018, Ley 32-23 y Decreto 587-24; verificar con contador/abogado local) y `tillReceiptPolicyOf`, con los tipos de consumo (E32, B02) y de crédito fisc… | `modulos/pos.md:98` |
 | ✅ | INV-03 | el descuadre del arqueo no se contabiliza. Cierre con 1150 contados frente a 1172 esperados → closingVariance: -22, pero 0 asientos de faltante. La cuenta de caja 1110 queda 22 por encima d… | Commit `a4f703e4`. El cierre contabiliza la diferencia del arqueo en su misma transacción (`PosPostingService.postCashVariance`): faltante Dr «Faltantes y Sobrantes de Caja» / Cr caja, sobrante al revés, diario GENERAL, clave idempotente `pos-shift:<id>:variance` y `pos_shifts.… | `modulos/pos.md:104` |
+| ✅ | INV-04 | no hay devoluciones ni notas de crédito después del cierre del turno (voidSale → pos.sale_shift_closed), ni descuentos, ni identificación del cliente para B01/E31 (crédito fiscal). | Commit `cec4a59a`. Las tres partes del hallazgo. Devoluciones después del cierre: la devolución se registra en el turno abierto de la caja aunque el de la venta esté cerrado, con su nota de crédito (685560d9, d06e80cc). Crédito fiscal: el RNC del comprador, E31/B01 y su línea d… | `modulos/pos.md:108` |
 | ✅ | JUR-01 | jurisdictions-geo: jurisdictions/payroll · arquitectura/multi-país | Commit `96754204`. `jurisdictions/jurisdiction-strategy.interface.ts`: `contributions: ContributionResult[]` con código libre, `ContributionConcept` (catálogo por país con cubeta PENSION/HEALTH/OTHER y si reduce la base del impuesto) e `incomeTaxConcept`; sin enum de regímenes… | `modulos/jurisdictions-geo.md:59` |
 | ✅ | LOC-02 | todo tenant hispano (MX, CO, CL, PE, AR, UY, GT…) recibe «AFP por Pagar (TSS)», «SFS por Pagar (TSS)», «SRL e INFOTEP por Pagar» y «Aportes Patronales (TSS/INFOTEP)», que son instituciones… | Commit `aeabe621`. Mismo arreglo que FIN-COA-03: roles neutros `PENSION_/HEALTH_/OTHER_PAYROLL_CONTRIBUTIONS_PAYABLE`, columnas `default_*_contributions_payable_account_id`, propina solo donde `serviceChargeRate > 0`, ISC/IEPS/ICE/INC por paquete. | `modulos/localization.md:69` |
 | ✅ | LOC-03 | el formulario de factura de BR (pt-BR) exige «uma faixa de comprovantes vigente, tradicional (série B) ou eletrônica (série E)», que es el modelo NCF de la DGII. BR también muestra el aviso… | Commit `96754204`. `InvoicingContext.untaxedWithoutRegistration` (solo US); el formulario ya no dice a BR que la factura «sairá sem imposto» sino que no se puede emitir hasta configurar el impuesto; las claves `invoices.gaps.fiscal_sequence*` neutras (serie B/E solo en `es-DO.j… | `modulos/localization.md:76` |
