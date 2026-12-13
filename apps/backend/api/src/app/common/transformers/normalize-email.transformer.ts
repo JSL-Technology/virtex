@@ -1,5 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
+import { canonicalE164 } from '../phone/e164';
 
 /**
  * Canonicalise a contact string to its stored form: trimmed and lower-cased.
@@ -26,11 +27,16 @@ const toCanonical = ({ value }: { value: unknown }): unknown =>
 export const NormalizeEmail = () => applyDecorators(Transform(toCanonical));
 
 /**
- * Canonicalise a verification destination that may be an email OR an E.164 phone number.
+ * Canonicalise a verification destination that may be an email OR a phone number.
  *
- * Identical trim + lower-case: an E.164 number is `+` followed by digits only, so lower-casing it
- * is a no-op, while an email is brought into the same canonical case the registration payload
- * carries — so the code stored against a `target` on send is found again on verify, and the
- * pre-verification token's `sub` matches the normalised email the checkout submits.
+ * An email is trimmed and lower-cased like `NormalizeEmail`; a phone number is rewritten to E.164
+ * (`+1 809-555-0123` → `+18095550123`). Either way the code stored against a `target` on send is
+ * found again on verify, and the pre-verification token's `sub` matches the normalised email the
+ * checkout submits. A value that is neither is passed through for the validator to refuse.
  */
-export const NormalizeContactTarget = () => applyDecorators(Transform(toCanonical));
+const toCanonicalTarget = ({ value }: { value: unknown }): unknown => {
+  if (typeof value !== 'string') return value;
+  return canonicalE164(value) ?? value.trim().toLowerCase();
+};
+
+export const NormalizeContactTarget = () => applyDecorators(Transform(toCanonicalTarget));

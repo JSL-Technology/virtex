@@ -5,7 +5,7 @@ import {
   ValidatorConstraintInterface,
   registerDecorator,
 } from 'class-validator';
-import { PhoneNumberUtil } from 'google-libphonenumber';
+import { canonicalE164 } from '../phone/e164';
 
 /**
  * The destination of a public verification code, checked against the channel it will travel on.
@@ -50,13 +50,9 @@ export class VerificationTargetConstraint implements ValidatorConstraintInterfac
   }
 
   private static isValidE164(value: string): boolean {
-    if (!value.startsWith('+')) return false;
-    try {
-      const util = PhoneNumberUtil.getInstance();
-      return util.isValidNumber(util.parseAndKeepRawInput(value));
-    } catch {
-      return false;
-    }
+    // `NormalizeContactTarget` has already rewritten a valid number to E.164, so the stored target
+    // and the one the verify call sends are the same string.
+    return canonicalE164(value) === value;
   }
 
   defaultMessage(args: ValidationArguments): string {
