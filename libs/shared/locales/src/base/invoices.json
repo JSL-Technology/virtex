@@ -1199,9 +1199,9 @@
     "pt": "Preço ao consumidor de uma unidade de referência, com ITBIS: a base do imposto ad valorem."
   },
   "invoices.excise.do.help.specific_code": {
-    "es": "Alcohol (006–018) o cigarrillos (019–022). El monto vigente es el impuesto fijo que el producto nombra.",
-    "en": "Alcohol (006–018) or cigarettes (019–022). The amount in force is the fixed tax the product names.",
-    "pt": "Álcool (006–018) ou cigarros (019–022). O valor vigente é o imposto fixo que o produto indica."
+    "es": "Alcohol (006–018) o cigarrillos (019–022). Se cobra el monto que publica la DGII para la fecha del documento; el impuesto fijo del producto solo se usa en fechas que ese catálogo todavía no cubre.",
+    "en": "Alcohol (006–018) or cigarettes (019–022). The amount the DGII publishes for the document's date is charged; the product's fixed tax is used only for dates that catalogue does not cover yet.",
+    "pt": "Álcool (006–018) ou cigarros (019–022). Cobra-se o valor que a DGII publica para a data do documento; o imposto fixo do produto só é usado em datas que esse catálogo ainda não cobre."
   },
   "invoices.excise.do.help.subquantity": {
     "es": "Alcohol: litros de volumen de cada unidad de referencia (0.355). Cigarrillos: unidades por cajetilla.",
@@ -1214,9 +1214,9 @@
     "pt": "Linha {{line}}: o preço de referência não deixa base para o imposto ad valorem {{code}} depois do específico."
   },
   "invoices.excise.do.specific_rate_missing": {
-    "es": "Línea {{line}}: el ISC específico {{code}} necesita el monto vigente. Asigne al producto el impuesto fijo con la tasa del trimestre.",
-    "en": "Line {{line}}: specific excise {{code}} needs the amount in force. Assign the product the fixed tax with the quarter's rate.",
-    "pt": "Linha {{line}}: o imposto específico {{code}} precisa do valor vigente. Atribua ao produto o imposto fixo com a taxa do trimestre."
+    "es": "Línea {{line}}: el catálogo de montos que publica la DGII todavía no cubre la fecha del documento para el ISC específico {{code}}. Asigna al producto el impuesto fijo con el monto vigente.",
+    "en": "Line {{line}}: the catalogue of amounts the DGII publishes does not cover the document's date yet for specific excise {{code}}. Give the product the fixed tax with the amount in force.",
+    "pt": "Linha {{line}}: o catálogo de valores que a DGII publica ainda não cobre a data do documento para o ISC específico {{code}}. Atribua ao produto o imposto fixo com o valor vigente."
   },
   "invoices.excise.do.too_many_taxes": {
     "es": "Línea {{line}}: el e-CF admite dos impuestos adicionales por ítem.",

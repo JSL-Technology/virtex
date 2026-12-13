@@ -6,6 +6,7 @@ import type {
   MarketExciseResult,
   MarketExciseTax,
 } from '../../contracts';
+import { exciseCatalogueCoverage, officialSpecificExcise } from './excise-specific-amounts';
 
 /**
  * The additional taxes of a Dominican e-CF line: Table I of the «Formato Comprobante Fiscal
@@ -20,10 +21,11 @@ import type {
  *   apportions over the lines itself.
  * - `002`–`005`: a percentage of the item's amount (CDT 2 %, ISC on insurance 16 % and on
  *   telecommunications 10 %, first registration of a vehicle 17 %), outside the ITBIS base.
- * - `006`–`022`: ISC específico, an amount per unit of absolute alcohol (`006`–`018`) or per pack of
- *   cigarettes (`019`–`022`), adjusted every quarter for inflation. The amount in force is the
- *   tenant's: a FIXED tax of its dated catalogue that the product names, printed as
- *   `TasaImpuestoAdicional`, which the DGII checks against the rate in force on the issue date.
+ * - `006`–`022`: ISC específico, an amount per litre of absolute alcohol (`006`–`018`) or per pack of
+ *   cigarettes (`019`–`022`), adjusted for inflation. The amount in force on the issue date comes
+ *   from the DGII's published amounts (`excise-specific-amounts.ts`), printed as
+ *   `TasaImpuestoAdicional`, which the DGII checks against the rate in force on that date. For a
+ *   date that catalogue does not cover, the FIXED tax the product names.
  * - `023`–`039`: ISC ad valorem, 10 % on alcohol and 20 % on cigarettes, of a base derived from
  *   the retail price (PVP) stated on the line.
  *
@@ -272,7 +274,9 @@ function compute(input: MarketExciseInput): MarketExciseResult {
 
   let specificPerReferenceUnit = 0;
   if (specific && !bulk) {
-    const rate = input.specificRate;
+    // The DGII's amount for the issue date, where the catalogue has it (audit 2026-12-13, R-07); the
+    // company's own fixed tax only for a date the catalogue does not reach.
+    const rate = officialSpecificExcise(specific.code, input.date)?.amount ?? input.specificRate;
     if (rate === null || !(rate > 0)) {
       return { ok: false, messageKey: 'invoices.excise.do.specific_rate_missing', params: { code: specific.code, line: input.line ?? 1 } };
     }
@@ -356,4 +360,5 @@ export const excise: MarketExcise = {
   appliesTo,
   validateAttributes,
   compute,
+  specificCoverage: exciseCatalogueCoverage,
 };

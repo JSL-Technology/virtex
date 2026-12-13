@@ -177,8 +177,9 @@ export interface MarketWithholding {
  *
  * - `PERCENT_OF_PRICE`: a percentage of the line's taxable base (a 10 % tax on telecom services).
  * - `SPECIFIC`: an amount per physical unit the authority defines (per litre of absolute alcohol,
- *   per pack of twenty cigarettes), adjusted by decree. The amount in force is the tenant's: it is a
- *   FIXED tax of its catalogue, dated, which the product names.
+ *   per pack of twenty cigarettes), adjusted by decree. The amount in force comes from the market's
+ *   official dated catalogue where it covers the document's date (`MarketExcise.specificCoverage`),
+ *   otherwise from the FIXED tax of the tenant's catalogue that the product names.
  * - `AD_VALOREM`: a percentage of a reference price the authority defines (the retail price), not of
  *   the price on the line.
  */
@@ -195,7 +196,7 @@ export interface MarketExciseTax {
   family: 'ALCOHOL' | 'TOBACCO' | 'SERVICE' | 'VEHICLE';
   /**
    * The statutory rate as a fraction, where the law fixes it (`PERCENT_OF_PRICE`, `AD_VALOREM`).
-   * Absent for `SPECIFIC`, whose amount the tenant's dated catalogue carries.
+   * Absent for `SPECIFIC`, whose amount varies by period (see `MarketExciseInput.specificRate`).
    */
   rate?: number;
   /**
@@ -217,10 +218,13 @@ export interface MarketExciseInput {
   /** The line's unit of measure, as the catalogue spells it (`L`, `GRANEL`, `UND`). */
   unitOfMeasure: string | null;
   /**
-   * The amount in force for a `SPECIFIC` excise on the document's date, in the books' currency:
-   * the tenant's FIXED tax the product names. Null when the product names none.
+   * The tenant's amount for a `SPECIFIC` excise, in the books' currency: the FIXED tax the product
+   * names, null when it names none. Used only for a date the market's official catalogue does not
+   * cover; where it does, the official amount is charged instead.
    */
   specificRate: number | null;
+  /** The document's issue date (ISO): which period's amounts are in force. */
+  date: string;
   /** Units of the books' currency per unit of the document's. 1 for a document in the books' currency. */
   exchangeRate: number;
   /** The line's position on the document, counted from 1, for a refusal to name it. */
@@ -267,6 +271,12 @@ export interface MarketExcise {
   /** Validates a product's attributes before they are stored. Null when they are consistent. */
   validateAttributes(attributes: Readonly<Record<string, unknown>>): { messageKey: string; params?: Record<string, string | number> } | null;
   compute(input: MarketExciseInput): MarketExciseResult;
+  /**
+   * The first and last day the market's official catalogue of `SPECIFIC` amounts covers (audit
+   * 2026-12-13, R-07), where the market carries one. A date outside it falls back to the tenant's
+   * fixed tax; the application warns when today is already outside.
+   */
+  specificCoverage?: () => { from: string; to: string };
 }
 
 export interface MarketTaxes {

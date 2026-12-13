@@ -97,7 +97,8 @@ export class InventoryService implements GoodsReceiptPort {
    * The product's fiscal codes, trimmed, and checked against its market's excise rules where the
    * market declares any (audit 2026-12-12, N-03): a Dominican product that names an ISC code states
    * the degrees, volumes and retail price the DGII recomputes it from, names the specific amount in
-   * force as its fixed tax unless it is sold in bulk, and carries no excise rate of the tenant's
+   * force as its fixed tax where the market publishes no catalogue of them and it is not sold in
+   * bulk, and carries no excise rate of the tenant's
    * beside the market's, which would charge it twice.
    */
   private async checkedFiscalCodes(
@@ -116,7 +117,9 @@ export class InventoryService implements GoodsReceiptPort {
     if (Number(product.exciseRate ?? 0) > 0) throw new BadRequestError('inventory.excise_rate_beside_market_codes');
     const bulk = ['18', 'GRAN', 'GRANEL'].includes(String(product.unitOfMeasure ?? '').trim().toUpperCase());
     const specific = excise.taxes.find((tax) => tax.kind === 'SPECIFIC' && Object.values(codes).includes(tax.code));
-    if (specific && !bulk && !product.exciseTaxId) {
+    // A market that publishes its specific amounts (the DGII's catalogue, R-07) prices them itself;
+    // the product's own fixed tax is then only the fallback for dates that catalogue does not cover.
+    if (specific && !bulk && !product.exciseTaxId && !excise.specificCoverage) {
       throw new BadRequestError('inventory.specific_excise_needs_fixed_tax', { code: specific.code });
     }
     return codes;

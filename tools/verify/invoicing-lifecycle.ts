@@ -343,6 +343,59 @@ async function main(): Promise<void> {
   check('un impuesto fijo no vigente no se cobra ni se omite: se rechaza', staleRefused === 'invoices.fixed_tax_not_in_force', staleRefused || 'emitida');
   await inventory.update(bottle.id, { exciseTaxId: null } as never, orgId);
 
+  // ── R-07: the ISC específico at the amount the DGII publishes for the date ───────────────────
+  // A beer that names codes 006/023 and no fixed tax of its own: inside the official catalogue it is
+  // priced at the DGII's amount; outside it, a product with no fixed tax is refused, never charged 0.
+  const beer = await productRepo.save(
+    productRepo.create({
+      name: `Cerveza ${stamp}`, price: 2500, cost: 900, stock: 0, organizationId: orgId,
+      kind: ProductKind.GOOD, taxTreatment: TaxTreatment.TAXED, taxRate: 0.18, unitOfMeasure: 'CAJA',
+    } as Partial<Product>),
+  );
+  await inventory.update(
+    beer.id,
+    { fiscalCodes: { iscSpecificCode: '006', iscAdValoremCode: '023', alcoholDegrees: '5', referenceQuantity: '24', subquantity: '0.355', referenceUnitPrice: '150' } } as never,
+    orgId,
+  );
+  const savedBeer = await productRepo.findOneByOrFail({ id: beer.id, organizationId: orgId });
+  check(
+    'un producto con ISC específico no necesita impuesto fijo propio: el monto lo publica la DGII',
+    savedBeer.fiscalCodes?.iscSpecificCode === '006' && !savedBeer.exciseTaxId,
+    JSON.stringify({ codes: savedBeer.fiscalCodes, tax: savedBeer.exciseTaxId }),
+  );
+  const inQuarter = await invoices.create(
+    { customerId: customer.id, issueDate: '2026-10-15', dueDate: '2026-10-15', currencyCode: 'DOP', issue: false, lineItems: [{ productId: beer.id, quantity: 10 }] } as never,
+    orgId,
+  );
+  const beerExcises = inQuarter.lineItems[0].exciseDetails?.excises ?? [];
+  const specificOfBeer = beerExcises.find((excise) => excise.code === '006');
+  check(
+    'el ISC específico de oct-dic 2026 es el de la DGII: RD$768.65 por litro de alcohol absoluto',
+    specificOfBeer?.printedRate === 768.65 && Number(specificOfBeer?.amount) === Math.round(0.05 * 768.65 * 0.355 * 24 * 10 * 100) / 100,
+    JSON.stringify(specificOfBeer ?? null),
+  );
+  let outsideRefused = '';
+  try {
+    await invoices.create(
+      { customerId: customer.id, issueDate: '2026-06-15', dueDate: '2026-06-15', currencyCode: 'DOP', issue: false, lineItems: [{ productId: beer.id, quantity: 1 }] } as never,
+      orgId,
+    );
+  } catch (error) {
+    outsideRefused = (error as { messageKey?: string }).messageKey ?? 'rechazado';
+  }
+  check('fuera del catálogo oficial, sin impuesto fijo del producto, se rechaza', outsideRefused === 'invoices.excise.do.specific_rate_missing', outsideRefused || 'emitida');
+  // A stale fixed tax named by the product does not block a date the catalogue covers.
+  await inventory.update(beer.id, { exciseTaxId: fixedTax.id } as never, orgId);
+  const stillPriced = await invoices.create(
+    { customerId: customer.id, issueDate: '2026-11-02', dueDate: '2026-11-02', currencyCode: 'DOP', issue: false, lineItems: [{ productId: beer.id, quantity: 1 }] } as never,
+    orgId,
+  );
+  check(
+    'un impuesto fijo vencido no estorba en fechas que cubre el catálogo',
+    stillPriced.lineItems[0].exciseDetails?.excises.find((excise) => excise.code === '006')?.printedRate === 768.65,
+  );
+  await inventory.update(beer.id, { exciseTaxId: null } as never, orgId);
+
   // The contingency ends: the serie B it covered is owed its replacing e-CF (art. 42). From here
   // on the company issues electronically again.
   await contingencies.end(orgId, contingency.id, null, { note: 'Sonda: conectividad restablecida' });

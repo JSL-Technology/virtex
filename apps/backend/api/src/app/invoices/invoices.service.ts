@@ -907,12 +907,14 @@ export class InvoicesService {
       const line = this.resolveLine(lineDto, products, index, determined?.rate, standardRate, {
         listPrice: listPrices[index],
         catalogueApplies: currencyCode === baseCurrency,
-        exciseUnitAmount: fixedTaxPerUnit.perUnit(lineDto.productId),
+        // A line whose excise the market computes takes no per-unit amount of the tenant's own.
+        exciseUnitAmount: this.marketComputesExcise(excise, products, lineDto.productId) ? 0 : fixedTaxPerUnit.perUnit(lineDto.productId),
       });
       this.applyMarketExcise(line, index, excise, {
         electronic,
         exchangeRate,
-        specificRate: fixedTaxPerUnit.inBooks(lineDto.productId),
+        specificRate: () => fixedTaxPerUnit.inBooks(lineDto.productId),
+        date: toIsoDate(dto.issueDate),
       });
       resolved.push(line);
       taxInputs.push(this.taxInputOf(line));
@@ -1021,12 +1023,14 @@ export class InvoicesService {
       const line = this.resolveLine(lineDto, products, index, determined?.rate, standardRate, {
         listPrice: listPrices[index],
         catalogueApplies: currencyCode === baseCurrency,
-        exciseUnitAmount: fixedTaxPerUnit.perUnit(lineDto.productId),
+        // A line whose excise the market computes takes no per-unit amount of the tenant's own.
+        exciseUnitAmount: this.marketComputesExcise(excise, products, lineDto.productId) ? 0 : fixedTaxPerUnit.perUnit(lineDto.productId),
       });
       this.applyMarketExcise(line, index, excise, {
         electronic,
         exchangeRate,
-        specificRate: fixedTaxPerUnit.inBooks(lineDto.productId),
+        specificRate: () => fixedTaxPerUnit.inBooks(lineDto.productId),
+        date: toIsoDate(dto.issueDate),
       });
       resolved.push(line);
       taxInputs.push(this.taxInputOf(line));
@@ -1262,6 +1266,7 @@ export class InvoicesService {
     const ids = [...new Set([...products.values()].map((p) => p.exciseTaxId).filter((id): id is string => Boolean(id)))];
     const amounts = new Map<string, number>();
     const booked = new Map<string, number>();
+    const outOfForce = new Map<string, string>();
     if (ids.length > 0) {
       const taxes = await manager.getRepository(Tax).find({ where: { id: In(ids), organizationId } });
       for (const tax of taxes) {
@@ -1269,7 +1274,9 @@ export class InvoicesService {
           throw new BadRequestError('invoices.fixed_tax_not_fixed', { tax: tax.name });
         }
         if ((tax.effectiveFrom && tax.effectiveFrom > date) || (tax.effectiveTo && tax.effectiveTo < date)) {
-          throw new BadRequestError('invoices.fixed_tax_not_in_force', { tax: tax.name, date });
+          // Refused when it is used, not when it is merely named: the market's official catalogue
+          // may be what prices the line on this date.
+          outOfForce.set(tax.id, tax.name);
         }
         amounts.set(tax.id, Number(tax.rate) / (exchangeRate > 0 ? exchangeRate : 1));
         booked.set(tax.id, Number(tax.rate));
@@ -1277,7 +1284,12 @@ export class InvoicesService {
       const missing = ids.filter((id) => !amounts.has(id));
       if (missing.length > 0) throw new BadRequestError('invoices.fixed_tax_not_found');
     }
-    const taxOf = (productId: string | null | undefined) => (productId ? products.get(productId)?.exciseTaxId : null);
+    const taxOf = (productId: string | null | undefined) => {
+      const taxId = productId ? products.get(productId)?.exciseTaxId : null;
+      const stale = taxId ? outOfForce.get(taxId) : undefined;
+      if (stale !== undefined) throw new BadRequestError('invoices.fixed_tax_not_in_force', { tax: stale, date });
+      return taxId;
+    };
     return {
       perUnit: (productId) => {
         const taxId = taxOf(productId);
@@ -1304,7 +1316,7 @@ export class InvoicesService {
     line: ResolvedLine,
     index: number,
     excise: MarketExcise | undefined,
-    context: { electronic: boolean; exchangeRate: number; specificRate: number | null },
+    context: { electronic: boolean; exchangeRate: number; specificRate: () => number | null; date: string },
   ): void {
     if (!excise) return;
     const attributes = line.fiscalCodes ?? {};
@@ -1319,7 +1331,10 @@ export class InvoicesService {
       quantity: line.quantity,
       unitPrice: line.unitPrice,
       unitOfMeasure: line.unitOfMeasure,
-      specificRate: context.specificRate,
+      // The tenant's fixed tax is read (and held to its validity) only for a date the market's
+      // official catalogue of specific amounts does not cover (audit 2026-12-13, R-07).
+      specificRate: this.officialCatalogueCovers(excise, context.date) ? null : context.specificRate(),
+      date: context.date,
       exchangeRate: context.exchangeRate > 0 ? context.exchangeRate : 1,
       line: index + 1,
     });
@@ -1330,6 +1345,18 @@ export class InvoicesService {
     line.exciseUnitAmount = 0;
     line.exciseComponents = result.components;
     line.exciseAttributes = result.attributes;
+  }
+
+  /** Whether the market computes this product's excise by the authority's codes. */
+  private marketComputesExcise(excise: MarketExcise | undefined, products: Map<string, Product>, productId: string | null | undefined): boolean {
+    if (!excise || !productId) return false;
+    return excise.appliesTo(this.fiscalCodesOf(products.get(productId)) ?? {});
+  }
+
+  /** Whether the market's official catalogue of specific excise amounts covers this date. */
+  private officialCatalogueCovers(excise: MarketExcise, date: string): boolean {
+    const coverage = excise.specificCoverage?.();
+    return Boolean(coverage && coverage.from <= date && date <= coverage.to);
   }
 
   private taxInputOf(line: ResolvedLine): TaxableLineInput {

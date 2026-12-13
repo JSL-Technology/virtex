@@ -34,6 +34,8 @@ describe('ISC, product to e-CF', () => {
       unitOfMeasure: line.unit,
       specificRate: line.specificRate,
       exchangeRate: 1,
+      // The DGII's worked examples use their own rates: a date before the official catalogue.
+      date: '2026-06-15',
     });
     if (!result.ok) throw new Error(result.messageKey);
     const document = computeDocument({
