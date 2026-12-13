@@ -599,8 +599,21 @@
           @if (s.status !== 'ACCEPTED' && s.status !== 'ACCEPTED_WITH_OBSERVATIONS' && s.status !== 'REJECTED') {
             <button type="button" [disabled]="documentBusy()" (click)="retrySubmission()">
               {{
-                (documentBusy() ? 'invoices.detail.resending' : 'invoices.detail.resend_to_authority') | translate: { authority: fiscalAuthority() }
+                (documentBusy()
+                  ? 'invoices.detail.resending'
+                  : s.status === 'UNKNOWN'
+                    ? 'invoices.detail.reconcile.ask_again'
+                    : 'invoices.detail.resend_to_authority'
+                ) | translate: { authority: fiscalAuthority() }
               }}
+            </button>
+          }
+          @if (s.status === 'UNKNOWN') {
+            <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="recordAuthorityHandle()">
+              {{ 'invoices.detail.reconcile.record_handle' | translate }}
+            </button>
+            <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="authorizeRetransmission()">
+              {{ 'invoices.detail.reconcile.authorize' | translate }}
             </button>
           }
         </div>

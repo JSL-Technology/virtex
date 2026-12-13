@@ -38,6 +38,7 @@ export enum StepUpScope {
   MOVE_FUNDS = 'move_funds',
   MANAGE_BANK_ACCOUNTS = 'manage_bank_accounts',
   MANAGE_FISCAL_CREDENTIALS = 'manage_fiscal_credentials',
+  RECONCILE_FISCAL_DOCUMENT = 'reconcile_fiscal_document',
 }
 
 /**
@@ -65,6 +66,7 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.MOVE_FUNDS,
   StepUpScope.MANAGE_BANK_ACCOUNTS,
   StepUpScope.MANAGE_FISCAL_CREDENTIALS,
+  StepUpScope.RECONCILE_FISCAL_DOCUMENT,
 ]);
 
 /**

@@ -10,7 +10,9 @@ import { environment } from '../../../environments/environment';
  * `CONTINGENCY` is a document issued while the authority could not be reached — the sale happened
  * and the number is spent, so it is owed and retried. `ACCEPTED_WITH_OBSERVATIONS` is an
  * authority's own third verdict («Aceptado Condicional»): the document stands and the observations
- * are the taxpayer's to read.
+ * are the taxpayer's to read. `UNKNOWN` is a document that may be at the authority and whose fate
+ * nobody knows yet (a timeout, a lost answer): it is never resent blind — it is asked about, and
+ * where the authority offers nothing to ask, a person reconciles it (audit 2026-12-13, H-02).
  */
 export type FiscalSubmissionStatus =
   | 'PENDING'
@@ -20,6 +22,7 @@ export type FiscalSubmissionStatus =
   | 'ACCEPTED'
   | 'ACCEPTED_WITH_OBSERVATIONS'
   | 'REJECTED'
+  | 'UNKNOWN'
   | 'ERROR';
 
 /**
@@ -147,6 +150,19 @@ export class EinvoicingService {
   /** Transmit it now, or ask the authority again about one already sent. */
   submitInvoice(invoiceId: string): Observable<FiscalSubmissionView> {
     return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/invoices/${invoiceId}/submit`, {});
+  }
+
+  /**
+   * A person authorizes resending a document of unknown fate (H-02). Requires a fresh step-up
+   * (`RECONCILE_FISCAL_DOCUMENT`) and a reason, which is kept as evidence.
+   */
+  authorizeRetransmission(submissionId: string, reason: string): Observable<FiscalSubmissionView> {
+    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authorize-retransmission`, { reason });
+  }
+
+  /** A person records the handle the authority gave the document; it is confirmed with the authority at once. */
+  recordAuthorityHandle(submissionId: string, trackingId: string, reason: string): Observable<FiscalSubmissionView> {
+    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authority-handle`, { trackingId, reason });
   }
 
   /** The same, from the fiscal-settings screen, where a submission is known by its own id. */
