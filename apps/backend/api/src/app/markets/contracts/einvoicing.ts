@@ -43,6 +43,27 @@ export interface MarketEInvoicing {
    * Null where nothing is signed with a certificate.
    */
   signing: { regime: string; representativeAllowed: boolean } | null;
+  /**
+   * The authority environments a company of this market may transmit to, from the safest.
+   *
+   * Every regime has certification and production. Some also run a PRE-certification environment
+   * apart from them, where a taxpayer tests its integration freely before applying and whenever
+   * its certificate or its software changes (`TEST`: the DGII's TesteCF). Omitted, the market has
+   * the two (`CERTIFICATION`, `PRODUCTION`).
+   */
+  environments?: readonly MarketFiscalEnvironment[];
   /** What the product does with the regime. */
   coverage: CoverageLine;
+}
+
+/** An authority environment, as `fiscal_regime_settings.environment` stores it. */
+export type MarketFiscalEnvironment = 'TEST' | 'CERTIFICATION' | 'PRODUCTION';
+
+/** The environments a market offers: its own list, or certification and production. */
+export function marketEnvironments(
+  einvoicing: Pick<MarketEInvoicing, 'environments' | 'channel'> | null | undefined,
+): readonly MarketFiscalEnvironment[] {
+  // A market whose regime the product does not operate sends nothing anywhere: no environment.
+  if (!einvoicing?.channel) return [];
+  return einvoicing.environments?.length ? einvoicing.environments : ['CERTIFICATION', 'PRODUCTION'];
 }

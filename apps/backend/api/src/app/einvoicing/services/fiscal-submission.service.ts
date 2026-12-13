@@ -1,9 +1,17 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../entities/fiscal-submission.entity';
 import { Invoice } from '../../invoices/entities/invoice.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
-import { AuthorityAssignedNumber, FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
+import {
+  AuthorityAssignedNumber,
+  FiscalRegimeAdapter,
+  FiscalRegimeContext,
+  FiscalTransmissionResult,
+  RegimeNotConfigured,
+  SealedFiscalDocument,
+  refusesCredentials,
+} from '../regimes/fiscal-regime.types';
 import { NotFoundError, ConflictError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
 import { currentLanguage } from '../../i18n/request-locale';
@@ -14,13 +22,46 @@ import { posReturnAsInvoice, posSaleAsInvoice, settlementOf } from '../../pos/po
 import { PosSaleReturn } from '../../pos/entities/pos-sale-return.entity';
 import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
 import { adjustmentCodeFor, knownMarket } from '../../markets';
+import { AuthorityConductService } from './authority-conduct.service';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
 /** A tenant that has not configured its regime is retried hourly, and at once when it saves settings. */
 const NOT_CONFIGURED_RETRY_MINUTES = 60;
-/** A verdict still outstanding is asked for again after this long. */
+/** The base interval of the contingency retries (see `contingencyRetryMinutes`). */
 const POLL_MINUTES = 10;
+/**
+ * Asking the authority for a verdict it has not given (audit 2026-12-13, F-03).
+ *
+ * The DGII's «Estándares de Comportamiento Esperado en la Integración» (consultas de estado) ask
+ * for progressive backoff and an explicit stop — by definitive status, by a maximum number of
+ * queries, or by total time — and, when a document stays without a verdict, a mark for manual
+ * review and no further automatic queries. The interval doubles from two minutes up to four hours;
+ * after `MAX_STATUS_POLLS` queries, or `STATUS_POLL_BUDGET_MS` since it was sent, the document is
+ * marked for review and asked about again only when a person says so.
+ */
+const FIRST_STATUS_POLL_MINUTES = 2;
+const MAX_STATUS_POLL_MINUTES = 4 * 60;
+export const MAX_STATUS_POLLS = 20;
+export const STATUS_POLL_BUDGET_MS = 72 * 60 * 60 * 1000;
+/**
+ * Failures on our side are retried with backoff; after this many attempts the document is marked for
+ * review and retried only when a person asks (the standards: «si el error transitorio persiste tras
+ * agotar los reintentos: suspender y escalar a revisión manual»). A contingency is not counted: the
+ * authority being down is retried until it answers, because the document is owed to it.
+ */
+export const MAX_ERROR_ATTEMPTS = 12;
+
+/** The wait before the next status query, after `polls` queries already made: 2, 4, 8 … 240 minutes. */
+export function statusPollMinutes(polls: number): number {
+  return Math.min(MAX_STATUS_POLL_MINUTES, FIRST_STATUS_POLL_MINUTES * 2 ** Math.max(0, Math.min(polls, 10)));
+}
+
+/** Whether the polling budget of a submission is spent: it is then left for a person to review. */
+export function statusPollingExhausted(polls: number, sentAt: Date | null | undefined, now = Date.now()): boolean {
+  if (polls >= MAX_STATUS_POLLS) return true;
+  return Boolean(sentAt) && now - new Date(sentAt as Date).getTime() >= STATUS_POLL_BUDGET_MS;
+}
 /** Backoff for failures on our side: 2, 4, 8 … minutes, capped at six hours. */
 const MAX_BACKOFF_MINUTES = 6 * 60;
 /**
@@ -77,13 +118,17 @@ const FINAL = [
 @Injectable()
 export class FiscalSubmissionService {
   private readonly logger = new Logger(FiscalSubmissionService.name);
+  private readonly conduct: AuthorityConductService;
 
   constructor(
     private readonly dataSource: DataSource,
     private readonly registry: FiscalRegimeRegistry,
     private readonly i18n: I18nService,
     private readonly transmission: TransmissionConfigService,
-  ) {}
+    @Optional() conduct?: AuthorityConductService,
+  ) {
+    this.conduct = conduct ?? new AuthorityConductService(dataSource);
+  }
 
   /** Whether a market's documents go through this pipeline: every market with a regime. */
   handles(countryCode: string | null | undefined): boolean {
@@ -209,25 +254,116 @@ export class FiscalSubmissionService {
     const adapter = this.registry.forCountry(claimed.countryCode);
     if (!adapter) return this.finish(claimed, { status: FiscalSubmissionStatus.ERROR, lastError: `No regime for ${claimed.countryCode}` });
 
+    // A document belongs to the environment it was first sent to (audit 2026-12-13, F-01): a test
+    // document is never sent to production because the company moved there, nor the other way.
+    const environment = await this.conduct.environmentOf(organizationId, claimed.countryCode);
+    if (claimed.environment && claimed.environment !== environment) {
+      return this.needsReview(claimed, 'einvoicing.submission_environment_changed', {
+        sentTo: claimed.environment,
+        current: environment,
+      });
+    }
+    // The authority refused the company's credentials: nothing is sent until that is fixed (F-02).
+    if (await this.conduct.activeSuspension(organizationId, claimed.countryCode)) {
+      return this.suspended(claimed, environment);
+    }
+    if (!claimed.environment) {
+      await this.patch(claimed.id, organizationId, { environment });
+      claimed = { ...claimed, environment } as FiscalSubmission;
+    }
+
     const context = await this.contextFor(claimed);
     try {
-      const built = await adapter.build(context);
-      const certificate = await adapter.loadCertificate(context);
-      const sealed = await adapter.seal(built, certificate, context);
-      // The sealed document is stored before it is sent: it is the evidence of what was declared,
-      // whatever the exchange that follows does.
-      await this.patch(claimed.id, organizationId, {
-        payload: sealed.payload,
-        documentKey: sealed.documentKey,
-        verificationUrl: sealed.verificationUrl ?? null,
-        signatureTime: sealed.signedAt ?? null,
-      });
+      const sealed = (await this.storedSeal(claimed, adapter)) ?? (await this.sealAndStore(claimed, adapter, context));
       onSealed?.();
       const result = await adapter.transmit(sealed, context);
       return this.record(claimed, result, sealed.documentKey, sealed.assignedNumber ?? null);
     } catch (error) {
       return this.failure(claimed, error, adapter);
     }
+  }
+
+  /**
+   * The document as it was sealed on an earlier attempt, where the regime can send it again as is
+   * (audit 2026-12-13, F-10).
+   *
+   * Sealing again on every retry changed the Dominican código de seguridad and `FechaHoraFirma`
+   * after the first attempt had already printed them for the buyer — on the till's ticket, in the
+   * QR — so a contingency retried after the receipt was handed over transmitted a document other
+   * than the one the buyer holds, and the RFCE carried a code the printed one did not. The document
+   * sealed first is the one issued: it is what is retried. A rejection that is corrected clears the
+   * stored payload (`FiscalRejectionService`), so the corrected document is sealed afresh.
+   *
+   * Only for a regime that says so (`restoreSealed`): one whose seal depends on the exchange itself
+   * — AFIP asks for the next number inside the request — seals each attempt.
+   */
+  private async storedSeal(claimed: FiscalSubmission, adapter: FiscalRegimeAdapter): Promise<SealedFiscalDocument | null> {
+    if (!claimed.payload || !adapter.restoreSealed) return null;
+    return adapter.restoreSealed({
+      payload: claimed.payload,
+      documentKey: claimed.documentKey ?? null,
+      verificationUrl: claimed.verificationUrl ?? null,
+      signedAt: claimed.signatureTime ?? null,
+    });
+  }
+
+  private async sealAndStore(
+    claimed: FiscalSubmission,
+    adapter: FiscalRegimeAdapter,
+    context: FiscalRegimeContext,
+  ): Promise<SealedFiscalDocument> {
+    const built = await adapter.build(context);
+    const certificate = await adapter.loadCertificate(context);
+    const sealed = await adapter.seal(built, certificate, context);
+    // The sealed document is stored before it is sent: it is the evidence of what was declared,
+    // whatever the exchange that follows does.
+    await this.patch(claimed.id, claimed.organizationId, {
+      payload: sealed.payload,
+      documentKey: sealed.documentKey,
+      verificationUrl: sealed.verificationUrl ?? null,
+      signatureTime: sealed.signedAt ?? null,
+    });
+    return sealed;
+  }
+
+  /**
+   * The exchange is suspended for refused credentials: the document waits as not configured, and
+   * is due again at once when the suspension is lifted (`resumeAuthority`, a new certificate).
+   */
+  private suspended(claimed: FiscalSubmission, environment: string): Promise<FiscalSubmission> {
+    const message = this.i18n.t('einvoicing.authority_exchange_suspended', { environment });
+    return this.finish(claimed, {
+      status: FiscalSubmissionStatus.NOT_CONFIGURED,
+      lastError: 'einvoicing.authority_exchange_suspended',
+      messages: appendOnce(claimed.messages, message),
+      nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
+    });
+  }
+
+  /** Stop retrying this document automatically, and say why: a person has to look at it. */
+  private needsReview(claimed: FiscalSubmission, messageKey: string, params: Record<string, unknown> = {}): Promise<FiscalSubmission> {
+    return this.finish(claimed, {
+      status: claimed.status === FiscalSubmissionStatus.SENT ? FiscalSubmissionStatus.SENT : FiscalSubmissionStatus.ERROR,
+      lastError: messageKey,
+      messages: appendOnce(claimed.messages, this.i18n.t(messageKey, params)),
+      reviewRequiredAt: new Date(),
+      nextAttemptAt: null,
+    });
+  }
+
+  /**
+   * Resume the exchange with the authority after a person fixed what it refused (F-02), and make
+   * what waited for it due now.
+   */
+  async resumeAuthority(organizationId: string, countryCode: string): Promise<number> {
+    await this.conduct.lift(organizationId, countryCode);
+    await this.registry.forCountry(countryCode)?.credentialsFixed?.(organizationId);
+    return this.requeueNotConfigured(organizationId, countryCode);
+  }
+
+  /** The suspension in force for the company, if any; see `AuthorityConductService`. */
+  authoritySuspension(organizationId: string, countryCode: string) {
+    return this.conduct.activeSuspension(organizationId, countryCode);
   }
 
   /**
@@ -284,13 +420,24 @@ export class FiscalSubmissionService {
     const adapter = this.registry.forCountry(claimed.countryCode);
     const handle = claimed.trackingId ?? claimed.documentKey;
     if (!adapter || !handle) {
-      return this.finish(claimed, { status: FiscalSubmissionStatus.SENT, nextAttemptAt: minutesFromNow(POLL_MINUTES) });
+      return this.needsReview(claimed, 'einvoicing.submission_has_no_handle_to_query');
     }
+    // The verdict is asked for in the environment the document went to, which the company may have
+    // left since: asking another environment's authority about it would only ever answer «not found».
+    const environment = await this.conduct.environmentOf(organizationId, claimed.countryCode);
+    if (claimed.environment && claimed.environment !== environment) {
+      return this.needsReview(claimed, 'einvoicing.submission_environment_changed', { sentTo: claimed.environment, current: environment });
+    }
+    if (await this.conduct.activeSuspension(organizationId, claimed.countryCode)) {
+      return this.finish(claimed, { nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES) });
+    }
+    const counted = { ...claimed, statusPolls: (claimed.statusPolls ?? 0) + 1 } as FiscalSubmission;
+    await this.patch(claimed.id, organizationId, { statusPolls: counted.statusPolls });
     try {
-      const result = await adapter.checkStatus(handle, await this.contextFor(claimed));
-      return this.record(claimed, result, claimed.documentKey ?? null);
+      const result = await adapter.checkStatus(handle, await this.contextFor(counted));
+      return this.record(counted, result, claimed.documentKey ?? null);
     } catch (error) {
-      return this.failure(claimed, error, adapter, FiscalSubmissionStatus.SENT);
+      return this.failure(counted, error, adapter, FiscalSubmissionStatus.SENT);
     }
   }
 
@@ -303,6 +450,7 @@ export class FiscalSubmissionService {
       `SELECT id, invoice_id AS "invoiceId", pos_sale_id AS "posSaleId", status, country_code AS "countryCode" FROM fiscal_submissions
         WHERE organization_id = $1
           AND status IN ('PENDING', 'ERROR', 'NOT_CONFIGURED', 'CONTINGENCY', 'SENT')
+          AND review_required_at IS NULL
           AND (next_attempt_at IS NULL OR next_attempt_at <= now())
         ORDER BY next_attempt_at NULLS FIRST, created_at
         LIMIT $2`,
@@ -324,6 +472,17 @@ export class FiscalSubmissionService {
     }
   }
 
+  /** Documents left for a person to review, oldest first (F-01, F-03). */
+  async findNeedingReview(organizationId: string, limit = 100): Promise<FiscalSubmission[]> {
+    return this.dataSource
+      .getRepository(FiscalSubmission)
+      .createQueryBuilder('s')
+      .where('s.organization_id = :organizationId AND s.review_required_at IS NOT NULL', { organizationId })
+      .orderBy('s.review_required_at', 'ASC')
+      .limit(Math.min(Math.max(limit, 1), 500))
+      .getMany();
+  }
+
   async findByInvoice(invoiceId: string, organizationId: string): Promise<FiscalSubmission | null> {
     return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { invoiceId, organizationId } });
   }
@@ -335,7 +494,8 @@ export class FiscalSubmissionService {
     if (FINAL.includes(submission.status)) {
       throw new ConflictError('einvoicing.submission_already_decided', { status: submission.status });
     }
-    await this.patch(submission.id, organizationId, { nextAttemptAt: null });
+    // A person looked at it: the review mark and the polling budget start over (F-03).
+    await this.patch(submission.id, organizationId, { nextAttemptAt: null, reviewRequiredAt: null, statusPolls: 0 });
     return (submission.status === FiscalSubmissionStatus.SENT
       ? await this.poll(submission.id, organizationId)
       : await this.processSubmission(submission.id, organizationId)) ?? submission;
@@ -369,6 +529,7 @@ export class FiscalSubmissionService {
           SET attempts = attempts + 1, next_attempt_at = now() + interval '${LEASE_MINUTES} minutes', updated_at = now()
         WHERE organization_id = $1 AND ${match}
           AND status = ANY($3::fiscal_submissions_status_enum[])
+          AND review_required_at IS NULL
           AND (next_attempt_at IS NULL OR next_attempt_at <= now())
         RETURNING id`,
       [organizationId, value, statuses],
@@ -479,7 +640,7 @@ export class FiscalSubmissionService {
       .execute();
   }
 
-  private recorded(
+  private async recorded(
     submission: FiscalSubmission,
     result: FiscalTransmissionResult,
     documentKey: string | null,
@@ -527,29 +688,63 @@ export class FiscalSubmissionService {
       case 'REJECTED':
         return this.finish(submission, { ...base, status: FiscalSubmissionStatus.REJECTED, sentAt: submission.sentAt ?? new Date(), respondedAt: new Date(), nextAttemptAt: null });
       case 'NOT_CONFIGURED':
-        return this.finish(submission, { ...base, status: FiscalSubmissionStatus.NOT_CONFIGURED, nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES) });
+        // Refused credentials stop the exchange for the whole company, not just this document: the
+        // next authentication would be refused the same way (F-02).
+        if (result.credentialsRefused) {
+          await this.conduct.suspend(submission.organizationId, submission.countryCode, result.messages.join(' · ') || 'credentials refused');
+        }
+        return this.finish(submission, {
+          ...base,
+          status: submission.status === FiscalSubmissionStatus.SENT ? FiscalSubmissionStatus.SENT : FiscalSubmissionStatus.NOT_CONFIGURED,
+          nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
+        });
       case 'PENDING':
       default: {
         const handle = result.trackingId ?? submission.trackingId ?? documentKey;
+        const sentAt = submission.sentAt ?? new Date();
         // Received, or possibly received: ask, do not resend. Without any handle to ask by, the
         // authority assigns the identity on acceptance and a resend cannot duplicate it.
+        if (handle && statusPollingExhausted(submission.statusPolls ?? 0, sentAt)) {
+          this.logger.warn(`${submission.countryCode}: submission ${submission.id} has no verdict after ${submission.statusPolls} queries; left for review`);
+          return this.finish(submission, {
+            ...base,
+            status: FiscalSubmissionStatus.SENT,
+            trackingId: result.trackingId ?? submission.trackingId ?? null,
+            sentAt,
+            lastError: 'einvoicing.submission_verdict_overdue',
+            messages: appendOnce(base.messages, this.i18n.t('einvoicing.submission_verdict_overdue', { polls: submission.statusPolls ?? 0 })),
+            reviewRequiredAt: new Date(),
+            nextAttemptAt: null,
+          });
+        }
         return this.finish(submission, {
           ...base,
           status: handle ? FiscalSubmissionStatus.SENT : FiscalSubmissionStatus.ERROR,
           trackingId: result.trackingId ?? submission.trackingId ?? null,
-          sentAt: submission.sentAt ?? new Date(),
-          nextAttemptAt: minutesFromNow(handle ? POLL_MINUTES : backoffMinutes(submission.attempts)),
+          sentAt,
+          nextAttemptAt: minutesFromNow(handle ? statusPollMinutes(submission.statusPolls ?? 0) : backoffMinutes(submission.attempts)),
         });
       }
     }
   }
 
-  private failure(
+  private async failure(
     submission: FiscalSubmission,
     error: unknown,
     adapter: FiscalRegimeAdapter,
     keep?: FiscalSubmissionStatus,
   ): Promise<FiscalSubmission> {
+    if (refusesCredentials(error)) {
+      const message = (error as { messageKey?: string; message?: string })?.messageKey ?? (error as Error).message;
+      const detail = (error as { authorityMessages?: string[] }).authorityMessages ?? [];
+      await this.conduct.suspend(submission.organizationId, submission.countryCode, detail.join(' · ') || message);
+      return this.finish(submission, {
+        status: keep ?? FiscalSubmissionStatus.NOT_CONFIGURED,
+        lastError: message,
+        messages: [...(submission.messages ?? []), ...detail],
+        nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
+      });
+    }
     if (error instanceof RegimeNotConfigured) {
       return this.finish(submission, {
         status: keep ?? FiscalSubmissionStatus.NOT_CONFIGURED,
@@ -566,11 +761,23 @@ export class FiscalSubmissionService {
     const messages = detail?.length
       ? [...(submission.messages ?? []), ...detail.map((issue) => `${issue.field}: ${this.i18n.t(issue.messageKey, issue.params ?? {})}`)]
       : submission.messages;
+    // Retries are not endless (the standards: suspend and escalate once they are spent). A status
+    // query counts against its own budget; a send, against the attempts.
+    const exhausted =
+      keep === FiscalSubmissionStatus.SENT
+        ? statusPollingExhausted(submission.statusPolls ?? 0, submission.sentAt)
+        : !submission.contingencySince && submission.attempts >= MAX_ERROR_ATTEMPTS;
     return this.finish(submission, {
       status: keep ?? FiscalSubmissionStatus.ERROR,
       lastError: message,
       messages,
-      nextAttemptAt: minutesFromNow(backoffMinutes(submission.attempts)),
+      ...(exhausted
+        ? { reviewRequiredAt: new Date(), nextAttemptAt: null }
+        : {
+            nextAttemptAt: minutesFromNow(
+              keep === FiscalSubmissionStatus.SENT ? statusPollMinutes(submission.statusPolls ?? 0) : backoffMinutes(submission.attempts),
+            ),
+          }),
     });
   }
 
@@ -635,6 +842,12 @@ export function visibleSubmission(submission: FiscalSubmission): Omit<FiscalSubm
 function returnedRows<T>(result: unknown): T[] {
   if (Array.isArray(result) && Array.isArray(result[0])) return result[0] as T[];
   return Array.isArray(result) ? (result as T[]) : [];
+}
+
+/** The messages with this one added, unless it is already the last: a retry does not repeat it. */
+function appendOnce(messages: string[] | null | undefined, message: string): string[] {
+  const list = messages ?? [];
+  return list[list.length - 1] === message ? list : [...list, message];
 }
 
 function minutesFromNow(minutes: number): Date {

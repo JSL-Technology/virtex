@@ -25,6 +25,7 @@ import {
   FiscalRangeSecretKind,
   FiscalRangesCardComponent,
   SigningCertificateCardComponent,
+  AuthorityConductCardComponent,
 } from '../../fiscal/shared';
 import { CountryPackService } from '../../../../core/api/country-pack.service';
 import { NotificationService } from '../../../../core/services/notification';
@@ -69,6 +70,7 @@ import { RouterLink } from '@angular/router';
     EmissionModeCardComponent,
     FiscalRangesCardComponent,
     SigningCertificateCardComponent,
+    AuthorityConductCardComponent,
   ],
   templateUrl: './einvoicing-regime.page.html',
   styleUrls: ['./einvoicing-regime.page.scss'],
@@ -98,10 +100,6 @@ export class EinvoicingRegimePage implements OnInit {
    * a free-text box, so a tenant had to know that a Chilean factura afecta is `33`.
    */
   readonly documentTypes = signal<FiscalDocumentTypeView[]>([]);
-  protected readonly environments = [
-    { value: 'CERTIFICATION', labelKey: 'settings.pages.einvoicing.env_certification' },
-    { value: 'PRODUCTION', labelKey: 'settings.pages.einvoicing.env_production' },
-  ] as const;
 
   /** The tenant's market, from the coverage statement the server sends. */
   readonly countryCode = computed(() => this.coverage()?.countryCode ?? '');
@@ -128,7 +126,6 @@ export class EinvoicingRegimePage implements OnInit {
   readonly configuredWithCertificate = computed(() => this.regime()?.channel === 'CERTIFICATE');
 
   readonly settingsForm = this.fb.group({
-    environment: ['CERTIFICATION', Validators.required],
     establishment: [''],
     emissionPoint: [''],
     numericCode: [''],
@@ -259,7 +256,6 @@ export class EinvoicingRegimePage implements OnInit {
   /** Nulls become empty strings: a form control holding null renders the string "null". */
   private formValueOf(settings: FiscalRegimeSettings): Record<string, string> {
     return {
-      environment: settings.environment,
       establishment: settings.establishment ?? '',
       emissionPoint: settings.emissionPoint ?? '',
       numericCode: settings.numericCode ?? '',
@@ -282,7 +278,9 @@ export class EinvoicingRegimePage implements OnInit {
     // Only the fields this market uses. Sending an empty `stateCode` from a Chilean tenant would
     // store a blank where the server expects two digits or nothing at all.
     const raw = this.settingsForm.getRawValue() as Record<string, string>;
-    const payload: Record<string, string> = { environment: raw['environment'] };
+    // The environment is not among them: it changes through its own, re-authenticated control
+    // (`AuthorityConductCardComponent`), because it decides whether documents have legal effect.
+    const payload: Record<string, string> = {};
     for (const field of this.fields()) {
       if (raw[field]?.trim()) payload[field] = raw[field].trim();
     }

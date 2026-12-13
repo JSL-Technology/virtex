@@ -12,6 +12,7 @@ import { AtomicCacheService } from '../../../cache/atomic-cache.service';
 import { CryptoUtil } from '../../../shared/utils/crypto.util';
 import { DgiiCredentialsRefusedError, dgiiMessages, isHtmlBody } from './dgii-error-message';
 import { DGII_HTTPS_AGENT } from './dgii-http';
+import { createHash } from 'node:crypto';
 
 interface CachedToken {
   token: string;
@@ -44,6 +45,15 @@ interface CachedToken {
  *
  * A token the DGII refuses (HTTP 401) is dropped from both levels by `invalidate`, which the
  * transport calls; the next attempt performs a fresh handshake.
+ *
+ * ## Refused credentials are remembered (audit 2026-12-13, F-02)
+ *
+ * When `ValidarSemilla` refuses the CREDENTIALS — a certificate not delegated for the RNC — every
+ * further handshake with the same certificate is refused the same way. The refusal is kept, in the
+ * process and in the shared cache, per tenant, environment and certificate, for
+ * `REFUSAL_MEMORY_MS`; meanwhile the refusal is answered from memory and nothing is sent. Another
+ * certificate is another key, and `forgetRefusal` clears it when a person says the cause was fixed.
+ * The DGII's standards ask exactly this: stop and escalate a configuration error, never repeat it.
  */
 @Injectable()
 export class DgiiAuthService {
@@ -56,6 +66,9 @@ export class DgiiAuthService {
   static readonly HANDSHAKE_LOCK_MS = 20_000;
   /** How often a waiting instance looks for the token the lock holder stores. */
   static readonly WAIT_POLL_MS = 250;
+  /** How long a refusal of the credentials is answered from memory (F-02). */
+  static readonly REFUSAL_MEMORY_MS = 15 * 60_000;
+  private readonly refusals = new Map<string, { messages: string[]; until: number }>();
 
   constructor(
     private readonly config: DgiiConfigService,
@@ -72,6 +85,8 @@ export class DgiiAuthService {
 
   async getToken(organizationId: string, cert: LoadedCertificate, force = false): Promise<string> {
     const key = await this.cacheKey(organizationId);
+    const refused = await this.knownRefusal(key, cert);
+    if (refused) throw new DgiiCredentialsRefusedError(refused);
     if (force) return this.handshake(organizationId, cert, key);
 
     const local = this.cache.get(key);
@@ -89,6 +104,55 @@ export class DgiiAuthService {
     const attempt = this.coordinatedHandshake(organizationId, cert, key).finally(() => this.pending.delete(key));
     this.pending.set(key, attempt);
     return attempt;
+  }
+
+  /** The cause of a refusal was fixed (the delegation, the RNC's authorisation): try again. */
+  async forgetRefusal(organizationId: string): Promise<void> {
+    const key = await this.cacheKey(organizationId);
+    for (const stored of [...this.refusals.keys()]) {
+      if (stored.startsWith(`${key}:`)) this.refusals.delete(stored);
+    }
+    try {
+      await this.sharedCache.del(DgiiAuthService.refusalKey(key));
+    } catch (error) {
+      this.logger.warn({ event: 'dgii_token_cache_error' }, `No se pudo borrar el rechazo compartido: ${(error as Error).message}`);
+    }
+  }
+
+  /** The certificate's fingerprint: refusals are per certificate, a new one is tried afresh. */
+  private static fingerprint(cert: LoadedCertificate): string {
+    return createHash('sha256').update(cert.certificatePem ?? '').digest('hex').slice(0, 32);
+  }
+
+  private static refusalKey(key: string): string {
+    return `einvoicing:dgii-refusal:${key}`;
+  }
+
+  private async knownRefusal(key: string, cert: LoadedCertificate): Promise<string[] | null> {
+    const local = this.refusals.get(`${key}:${DgiiAuthService.fingerprint(cert)}`);
+    if (local && local.until > this.now()) return local.messages;
+    try {
+      const stored = await this.sharedCache.get<string>(DgiiAuthService.refusalKey(key));
+      if (!stored) return null;
+      const parsed = JSON.parse(stored) as { fingerprint: string; messages: string[]; until: number };
+      if (parsed.fingerprint !== DgiiAuthService.fingerprint(cert) || !(parsed.until > this.now())) return null;
+      this.refusals.set(`${key}:${parsed.fingerprint}`, { messages: parsed.messages, until: parsed.until });
+      return parsed.messages;
+    } catch {
+      return null;
+    }
+  }
+
+  private async rememberRefusal(key: string, cert: LoadedCertificate, messages: string[]): Promise<void> {
+    const fingerprint = DgiiAuthService.fingerprint(cert);
+    const until = this.now() + DgiiAuthService.REFUSAL_MEMORY_MS;
+    this.refusals.set(`${key}:${fingerprint}`, { messages, until });
+    try {
+      // The DGII's words about the delegation, not a credential: stored as they are.
+      await this.sharedCache.set(DgiiAuthService.refusalKey(key), JSON.stringify({ fingerprint, messages, until }), DgiiAuthService.REFUSAL_MEMORY_MS);
+    } catch (error) {
+      this.logger.warn({ event: 'dgii_token_cache_error' }, `No se pudo guardar el rechazo compartido: ${(error as Error).message}`);
+    }
   }
 
   /** Drops the tenant's token in this process and in the shared cache: the next call shakes hands. */
@@ -136,7 +200,13 @@ export class DgiiAuthService {
   private async handshake(organizationId: string, cert: LoadedCertificate, key: string): Promise<string> {
     const seedXml = await this.fetchSeed(organizationId);
     const signedSeed = this.signer.sign(seedXml, cert, 'SemillaModel');
-    const token = await this.validateSeed(organizationId, signedSeed);
+    let token: CachedToken;
+    try {
+      token = await this.validateSeed(organizationId, signedSeed);
+    } catch (error) {
+      if (error instanceof DgiiCredentialsRefusedError) await this.rememberRefusal(key, cert, error.dgiiMessages);
+      throw error;
+    }
     this.cache.set(key, token);
     await this.writeShared(key, token);
     return token.token;

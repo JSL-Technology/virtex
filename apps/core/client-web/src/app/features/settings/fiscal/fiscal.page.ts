@@ -8,7 +8,13 @@ import {
   FiscalSettingsService,
   MarketCoverage,
 } from '../../../core/api/fiscal-settings.service';
-import { EmissionModeCardComponent, FiscalRangesCardComponent, ReceptorServicesCardComponent, SigningCertificateCardComponent } from './shared';
+import {
+  AuthorityConductCardComponent,
+  EmissionModeCardComponent,
+  FiscalRangesCardComponent,
+  ReceptorServicesCardComponent,
+  SigningCertificateCardComponent,
+} from './shared';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import { VxBadgeComponent } from '../../../shared/components/badge';
@@ -25,7 +31,7 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
 @Component({
   selector: 'app-fiscal-settings-page',
   standalone: true,
-  imports: [CommonModule, TranslateModule, VxBadgeComponent, EmissionModeCardComponent, FiscalRangesCardComponent, SigningCertificateCardComponent, ReceptorServicesCardComponent],
+  imports: [CommonModule, TranslateModule, VxBadgeComponent, EmissionModeCardComponent, FiscalRangesCardComponent, SigningCertificateCardComponent, ReceptorServicesCardComponent, AuthorityConductCardComponent],
   templateUrl: './fiscal.page.html',
   styleUrls: ['./fiscal.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

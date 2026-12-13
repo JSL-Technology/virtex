@@ -23,8 +23,16 @@ import { BadRequestError } from '../../../i18n/localized.exception';
  * wait out and never a verdict on a document: the outbox shows it to the tenant as configuration.
  */
 export class DgiiCredentialsRefusedError extends BadRequestError {
+  /** Read by the outbox (`refusesCredentials`): the exchange is suspended, not retried (F-02). */
+  readonly refusedCredentials = true;
+
   constructor(readonly dgiiMessages: string[]) {
     super('einvoicing.do.authority_refused_credentials', { detail: dgiiMessages.join(' · ') });
+  }
+
+  /** The DGII's own words, as the outbox records them. */
+  get authorityMessages(): string[] {
+    return this.dgiiMessages;
   }
 }
 

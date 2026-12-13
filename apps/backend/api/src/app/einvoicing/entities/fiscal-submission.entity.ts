@@ -56,6 +56,12 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
 @Index('IDX_fiscal_submissions_due', ['organizationId', 'status', 'nextAttemptAt'])
 @Index('IDX_fiscal_submissions_contingency', ['organizationId', 'contingencySince'], { where: '"contingency_since" IS NOT NULL' })
 @Check('CHK_fiscal_submissions_attempts', `"attempts" >= 0`)
+@Check('CHK_fiscal_submissions_status_polls', `"status_polls" >= 0`)
+@Check(
+  'CHK_fiscal_submissions_environment',
+  `"environment" IS NULL OR "environment" IN ('TEST', 'CERTIFICATION', 'PRODUCTION')`,
+)
+@Index('IDX_fiscal_submissions_review', ['organizationId', 'reviewRequiredAt'], { where: '"review_required_at" IS NOT NULL' })
 @Check(
   'CHK_fiscal_submissions_replacement',
   `("replaces_fiscal_number" IS NULL AND "replaces_issued_on" IS NULL AND "contingency_id" IS NULL) OR ("replaces_fiscal_number" IS NOT NULL AND "replaces_issued_on" IS NOT NULL AND "contingency_id" IS NOT NULL)`,
@@ -216,6 +222,32 @@ export class FiscalSubmission {
   /** The expiry of the range the submission's own number was drawn from, where it is not the invoice's. */
   @Column({ name: 'sequence_expires_on', type: 'date', nullable: true })
   sequenceExpiresOn?: string | null;
+
+  /**
+   * The authority environment the document was first transmitted to (audit 2026-12-13, F-01).
+   *
+   * Fixed at the first attempt and never changed: a document issued while the company was testing
+   * is not sent to production because the company switched in between, and one issued in
+   * production is not re-sent to a test environment. Null until the first attempt.
+   */
+  @Column({ name: 'environment', type: 'varchar', length: 16, nullable: true })
+  environment?: string | null;
+
+  /**
+   * How many times the authority was asked for a verdict it had not given yet (audit 2026-12-13,
+   * F-03). The interval between questions grows with it; past the limit the document stops being
+   * asked about and waits for a person (`reviewRequiredAt`).
+   */
+  @Column({ name: 'status_polls', type: 'int', default: 0 })
+  statusPolls!: number;
+
+  /**
+   * When automatic questions stopped because the authority kept the document «en proceso» too long
+   * (*Estándares de Comportamiento*, «Consultas de estado (B2B)»: condición de parada y revisión
+   * manual). Cleared when a person asks again.
+   */
+  @Column({ name: 'review_required_at', type: 'timestamptz', nullable: true })
+  reviewRequiredAt?: Date | null;
 
   @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
   sentAt?: Date | null;

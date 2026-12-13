@@ -60,12 +60,20 @@ export class EinvoicingController {
   // this one is the company's private key. It is encrypted at rest by the service, never stored as
   // a file.
   @ReceivesFile('file', 'signingCertificate')
-  uploadCertificate(
+  async uploadCertificate(
     @UploadedFile() certificate: InspectedFile<'signingCertificate'>,
     @Body() body: UploadCertificateFieldsDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.certificates.upload(user.organizationId, { pfx: certificate.buffer, password: body.password, alias: body.alias ?? '' });
+    const uploaded = await this.certificates.upload(user.organizationId, { pfx: certificate.buffer, password: body.password, alias: body.alias ?? '' });
+    // A new certificate is what most often fixes refused credentials: a suspension for the one it
+    // replaces lifts on its own (`AuthorityConductService`), and what waited is due now, not in an
+    // hour (audit 2026-12-13, F-02).
+    const country = await this.organizations.resolve(user.organizationId);
+    if (country && (await this.submissions.authoritySuspension(user.organizationId, country)) === null) {
+      await this.submissions.requeueNotConfigured(user.organizationId, country);
+    }
+    return uploaded;
   }
 
   @Get('certificates')

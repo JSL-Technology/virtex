@@ -111,6 +111,29 @@ export interface FiscalTransmissionResult {
   sequenceConsumed?: boolean | null;
   /** The raw response, stored so a rejection can be diagnosed without re-sending. */
   raw?: unknown;
+  /**
+   * The authority refused the company's CREDENTIALS, not the document (with `NOT_CONFIGURED`): a
+   * certificate not delegated for the taxpayer, a taxpayer not authorised as an electronic issuer.
+   * The outbox then suspends the exchange for the company and environment instead of
+   * authenticating again for every document (audit 2026-12-13, F-02).
+   */
+  credentialsRefused?: boolean;
+}
+
+/** What the outbox stored of a sealed document, to send it again as it was sealed. */
+export interface StoredSeal {
+  payload: string;
+  documentKey: string | null;
+  verificationUrl: string | null;
+  signedAt: string | null;
+}
+
+/**
+ * Whether an error is the authority refusing the company's credentials (F-02). Duck-typed on
+ * `refusedCredentials`, so a regime's own error class says it without the outbox importing it.
+ */
+export function refusesCredentials(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && (error as { refusedCredentials?: unknown }).refusedCredentials === true);
 }
 
 export interface FiscalRegimeContext {
@@ -260,6 +283,23 @@ export interface FiscalRegimeAdapter {
    * e-CF.
    */
   isTransmissionConfigured?(context: Pick<FiscalRegimeContext, 'organizationId' | 'manager'>): Promise<boolean>;
+
+  /**
+   * The document sealed on an earlier attempt, ready to send again exactly as it was sealed (audit
+   * 2026-12-13, F-10). A regime implements it when its seal is the final document — the Dominican
+   * e-CF, whose security code and signing time are printed for the buyer the moment it is sealed —
+   * so a retry sends what the buyer holds instead of sealing a different document. A regime whose
+   * request depends on the exchange itself (AFIP's next number) leaves it out and seals each
+   * attempt. Null: the stored document cannot be reused, and it is sealed again.
+   */
+  restoreSealed?(stored: StoredSeal): SealedFiscalDocument | null;
+
+  /**
+   * A person says the credentials the authority refused were fixed outside the product (F-02): a
+   * regime that remembers refusals (the DGII's, per certificate) forgets them, so the next attempt
+   * asks the authority again.
+   */
+  credentialsFixed?(organizationId: string): Promise<void>;
 }
 
 /** Thrown by a regime when the tenant has not configured what it needs. Never a 500. */

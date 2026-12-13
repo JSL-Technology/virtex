@@ -42,6 +42,7 @@ import { AfipRegimeAdapter } from './regimes/ar/afip.adapter';
 import { DgiiRegimeAdapter } from './regimes/do/dgii.adapter';
 import { FiscalSubmission } from './entities/fiscal-submission.entity';
 import { TransmissionConfigService } from './services/transmission-config.service';
+import { AuthorityConductService } from './services/authority-conduct.service';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalRejectionService } from './services/fiscal-rejection.service';
 import { FiscalSubmissionRejection } from './entities/fiscal-submission-rejection.entity';
@@ -141,6 +142,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     FiscalRegimeRegistry,
     TransmissionConfigService,
     FiscalSubmissionService,
+    AuthorityConductService,
     FiscalRejectionService,
     FiscalSubmissionReconciler,
     ReceivedDocumentVerificationService,
@@ -167,6 +169,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     FiscalRegimeRegistry,
     TransmissionConfigService,
     FiscalSubmissionService,
+    AuthorityConductService,
     FiscalRejectionService,
     FiscalRegimeSettingsService,
     FiscalContingencyService,

@@ -1,4 +1,4 @@
-import { Gauge, register } from 'prom-client';
+import { Counter, Gauge, register } from 'prom-client';
 
 /**
  * What an operator must be paged for in the fiscal pipeline (audit 2026-12-12, operations): documents
@@ -23,6 +23,43 @@ export const fiscalBacklog = gauge(
 export const fiscalOldestPendingSeconds = gauge(
   'fiscal_submissions_oldest_pending_seconds',
   'Age of the oldest fiscal document the authority has not yet received, by market',
+  ['country'],
+);
+
+function counter(name: string, help: string, labelNames: string[]): Counter<string> {
+  const existing = register.getSingleMetric(name);
+  if (existing) return existing as Counter<string>;
+  return new Counter({ name, help, labelNames });
+}
+
+/**
+ * Times the exchange with an authority was suspended because it refused a company's credentials
+ * (audit 2026-12-13, F-02). Every one is a company that cannot transmit until someone fixes its
+ * delegation or certificate: an operator is paged for it.
+ */
+export const fiscalAuthoritySuspensions = counter(
+  'fiscal_authority_suspensions_total',
+  'Exchanges with the fiscal authority suspended after it refused the company credentials',
+  ['country', 'environment'],
+);
+
+/**
+ * Companies whose exchange with the authority is suspended now, by market and environment.
+ * Published by the reconciler from `fiscal_regime_settings`.
+ */
+export const fiscalSuspendedCompanies = gauge(
+  'fiscal_authority_suspended_companies',
+  'Companies whose exchange with the fiscal authority is suspended for refused credentials',
+  ['country', 'environment'],
+);
+
+/**
+ * Documents the authority received and never decided on within the polling budget, which a person
+ * has to look at (audit 2026-12-13, F-03): the status is no longer asked for automatically.
+ */
+export const fiscalReviewRequired = gauge(
+  'fiscal_submissions_review_required',
+  'Fiscal documents whose verdict was not obtained within the polling budget and need a person',
   ['country'],
 );
 

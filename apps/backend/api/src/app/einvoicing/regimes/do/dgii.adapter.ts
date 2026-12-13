@@ -43,6 +43,7 @@ import {
   FiscalTransmissionResult,
   RegimeNotConfigured,
   SealedFiscalDocument,
+  StoredSeal,
 } from '../fiscal-regime.types';
 import { dgiiVerdict } from './dgii-estado';
 
@@ -185,6 +186,29 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       documentKey: securityCode,
       verificationUrl: await this.timbreUrl(context.organizationId, payload, securityCode),
       signedAt: tagOf(payload, 'FechaHoraFirma'),
+    };
+  }
+
+  /** The refused credentials were fixed at the DGII: the refusal it remembers is forgotten (F-02). */
+  async credentialsFixed(organizationId: string): Promise<void> {
+    await this.auth.forgetRefusal(organizationId);
+  }
+
+  /**
+   * The e-CF as it was signed on an earlier attempt (audit 2026-12-13, F-10). The signed XML IS the
+   * comprobante: its código de seguridad and `FechaHoraFirma` were printed for the buyer when it
+   * was signed, so a retry — after a contingency above all (Decreto 587-24, art. 40.1) — transmits
+   * that document, not a new signature of it. Refused (null) when the stored document is not a
+   * complete signed e-CF, which is then signed again.
+   */
+  restoreSealed(stored: StoredSeal): SealedFiscalDocument | null {
+    if (!/<(?:[\w-]+:)?Signature\b/.test(stored.payload) || !stored.documentKey) return null;
+    return {
+      payload: stored.payload,
+      contentType: 'application/xml',
+      documentKey: stored.documentKey,
+      verificationUrl: stored.verificationUrl,
+      signedAt: stored.signedAt ?? tagOf(stored.payload, 'FechaHoraFirma'),
     };
   }
 
@@ -427,7 +451,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     // Reported as such, with the DGII's own words, so the tenant reads what to correct.
     if (error instanceof DgiiCredentialsRefusedError) {
       this.logger.warn(`e-CF ${eNcf}: la DGII rechazó las credenciales — ${error.dgiiMessages.join(' · ')}`);
-      return { status: 'NOT_CONFIGURED', messages: error.dgiiMessages, raw: null };
+      return { status: 'NOT_CONFIGURED', messages: error.dgiiMessages, raw: null, credentialsRefused: true };
     }
     const message = error instanceof ServiceUnavailableException ? error.message : (error as Error)?.message ?? String(error);
     this.logger.warn(`e-CF ${eNcf} en contingencia: ${message}`);

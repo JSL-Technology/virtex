@@ -35,6 +35,11 @@ Métricas fiscales, publicadas por el reconciliador:
 
 - `fiscal_submissions_backlog{country,status}`: envíos no liquidados con la autoridad (PENDING, NOT_CONFIGURED, SENT, CONTINGENCY, ERROR).
 - `fiscal_submissions_oldest_pending_seconds{country}`: antigüedad del envío más viejo sin enviar. Se vigila frente al plazo de 72 h de la DGII.
+- `fiscal_authority_suspended_companies{country,environment}`: empresas cuyo intercambio con la autoridad está suspendido porque esta rechazó sus credenciales (certificado no delegado, RNC no autorizado). Nada de esa empresa se transmite hasta que se corrige y se reanuda desde Configuración fiscal o se activa otro certificado.
+- `fiscal_authority_suspensions_total{country,environment}`: suspensiones ocurridas (contador).
+- `fiscal_submissions_review_required{country}`: comprobantes que ya no se reintentan ni se consultan solos: sin veredicto tras el presupuesto de consultas (20 consultas o 72 h), con el ambiente cambiado después de enviarse o con los reintentos agotados.
+
+El reconciliador procesa varias empresas a la vez (`FISCAL_RECONCILE_CONCURRENCY`, 4 por defecto, máximo 16). Cada empresa usa su propia conexión, así que el valor debe quedar muy por debajo del tamaño del pool de PostgreSQL. Dentro de una empresa los documentos siguen en orden, y una pasada trabaja hasta 4,5 minutos.
 
 Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`.
 

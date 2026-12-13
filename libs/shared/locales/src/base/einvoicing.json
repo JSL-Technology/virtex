@@ -1093,5 +1093,35 @@
     "es": "Indicaste material secreto para el rango pero no de qué tipo es (CAF o clave técnica).",
     "en": "You supplied secret material for the range but not which kind it is (CAF or technical key).",
     "pt": "Você indicou material secreto para a faixa, mas não de que tipo é (CAF ou chave técnica)."
+  },
+  "einvoicing.environment_changes_through_its_own_control": {
+    "es": "El ambiente de la autoridad se cambia desde su propio control, con reautenticación: decide si los documentos tienen efecto fiscal.",
+    "en": "The authority environment is changed from its own control, with re-authentication: it decides whether documents have fiscal effect.",
+    "pt": "O ambiente da autoridade é alterado pelo seu próprio controle, com reautenticação: ele decide se os documentos têm efeito fiscal."
+  },
+  "einvoicing.environment_not_offered_in_market": {
+    "es": "El ambiente {{environment}} no existe en el régimen de {{country}}.",
+    "en": "The {{environment}} environment does not exist in the {{country}} regime.",
+    "pt": "O ambiente {{environment}} não existe no regime de {{country}}."
+  },
+  "einvoicing.authority_exchange_suspended": {
+    "es": "El intercambio con la autoridad está suspendido en el ambiente {{environment}}: rechazó las credenciales de la empresa. Corrige la delegación o el certificado y reanúdalo desde Configuración fiscal; el documento se enviará entonces.",
+    "en": "The exchange with the authority is suspended in the {{environment}} environment: it refused the company's credentials. Fix the delegation or the certificate and resume it from Fiscal settings; the document will be sent then.",
+    "pt": "O intercâmbio com a autoridade está suspenso no ambiente {{environment}}: ela recusou as credenciais da empresa. Corrija a delegação ou o certificado e retome-o nas Configurações fiscais; o documento será enviado então."
+  },
+  "einvoicing.submission_environment_changed": {
+    "es": "Este documento se envió al ambiente {{sentTo}} y la empresa está ahora en {{current}}: no se reenvía a otro ambiente. Revísalo; si debía tener efecto fiscal, emite un documento nuevo en el ambiente actual.",
+    "en": "This document was sent to the {{sentTo}} environment and the company is now in {{current}}: it is not sent to another environment. Review it; if it was meant to have fiscal effect, issue a new document in the current environment.",
+    "pt": "Este documento foi enviado ao ambiente {{sentTo}} e a empresa está agora em {{current}}: ele não é reenviado a outro ambiente. Revise-o; se devia ter efeito fiscal, emita um novo documento no ambiente atual."
+  },
+  "einvoicing.submission_has_no_handle_to_query": {
+    "es": "El documento figura como enviado pero no tiene identificador con el que consultar su estado ante la autoridad. Requiere revisión manual.",
+    "en": "The document is marked as sent but has no identifier to query its status with the authority. It needs manual review.",
+    "pt": "O documento consta como enviado, mas não tem identificador para consultar seu status junto à autoridade. Requer revisão manual."
+  },
+  "einvoicing.submission_verdict_overdue": {
+    "es": "La autoridad no ha dado un veredicto tras {{polls}} consultas. Ya no se consulta automáticamente: revísalo en el portal de la autoridad o pide otra consulta.",
+    "en": "The authority has given no verdict after {{polls}} queries. It is no longer queried automatically: check it on the authority's portal or ask for another query.",
+    "pt": "A autoridade não deu um veredito após {{polls}} consultas. Ele não é mais consultado automaticamente: verifique-o no portal da autoridade ou peça outra consulta."
   }
 }

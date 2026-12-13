@@ -10,6 +10,10 @@ export const einvoicing: MarketEInvoicing = {
   settingsFields: [],
   rangeSecret: null,
   signing: { regime: 'DGII', representativeAllowed: true },
+  // TesteCF (pre-certificación), CerteCF (certificación) and production: the DGII's three
+  // environments (*Descripción Técnica Servicios DGII*, «Descripción de Ambientes»; *Proceso de
+  // Certificación para ser Emisor Electrónico*: tests in pre-certification before applying).
+  environments: ['TEST', 'CERTIFICATION', 'PRODUCTION'],
   coverage: needsCredentials(
       'DGII e-CF',
       'tu certificado digital de la DGII',

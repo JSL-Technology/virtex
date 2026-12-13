@@ -58,7 +58,7 @@ export class DgiiConfigService {
       where: { organizationId, countryCode: 'DO' },
       select: ['id', 'environment'],
     });
-    if (row) return row.environment === FiscalEnvironment.PRODUCTION ? 'Produccion' : 'CerteCF';
+    if (row) return dgiiEnvironmentOf(row.environment);
     // No settings of its own: certification, unless this deployment was allowed to say otherwise.
     return (this.processConfigAllowed() ? pinned : null) ?? 'CerteCF';
   }
@@ -150,3 +150,19 @@ const PINNED_ENDPOINTS: Readonly<Record<string, string>> = {
   EINVOICE_DO_APPROVAL_URL: 'commercialApproval',
   EINVOICE_DO_DIRECTORY_URL: 'directory',
 };
+
+/**
+ * The DGII environment of a company's stored one: production, certification (CerteCF) or the
+ * pre-certification where it tests freely (TesteCF; audit 2026-12-13, F-01). Anything unknown is
+ * certification, never production.
+ */
+export function dgiiEnvironmentOf(environment: FiscalEnvironment | string | null | undefined): DgiiEnvironment {
+  switch (environment) {
+    case FiscalEnvironment.PRODUCTION:
+      return 'Produccion';
+    case FiscalEnvironment.TEST:
+      return 'TesteCF';
+    default:
+      return 'CerteCF';
+  }
+}

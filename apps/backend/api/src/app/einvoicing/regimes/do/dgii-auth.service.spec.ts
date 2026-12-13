@@ -75,6 +75,28 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
     await expect(failure).rejects.toMatchObject({ dgiiMessages: [said] });
   });
 
+  it('remembers refused credentials per certificate, on every instance, until told they were fixed (F-02)', async () => {
+    const said = 'El RNC 131190316 del certificado no está delegado para realizar transacciones.';
+    const store = sharedStore();
+    const refused = { certificatePem: 'CERT-A' } as LoadedCertificate;
+    mockedAxios.post.mockRejectedValueOnce(refusal(400, said));
+    await expect(instance(store).getToken('org-1', refused)).rejects.toBeInstanceOf(DgiiCredentialsRefusedError);
+    const seedsAfterRefusal = mockedAxios.get.mock.calls.length;
+
+    // Another instance, same certificate: answered from memory, nothing sent to the DGII.
+    await expect(instance(store).getToken('org-1', refused)).rejects.toMatchObject({ dgiiMessages: [said] });
+    expect(mockedAxios.get.mock.calls.length).toBe(seedsAfterRefusal);
+
+    // Another certificate is tried afresh.
+    expect(await instance(store).getToken('org-1', { certificatePem: 'CERT-B' } as LoadedCertificate)).toMatch(/^token-/);
+
+    // A person says the delegation was fixed: the same certificate is tried again.
+    const auth = instance(store);
+    await auth.forgetRefusal('org-1');
+    await auth.invalidate('org-1');
+    expect(await auth.getToken('org-1', refused, true)).toMatch(/^token-/);
+  });
+
   it('still treats a DGII that cannot answer as an outage, to be retried', async () => {
     mockedAxios.post.mockRejectedValueOnce(refusal(503, '<html><title>Service Unavailable</title></html>'));
     await expect(instance(sharedStore()).getToken('org-1', certificate)).rejects.toBeInstanceOf(ServiceUnavailableError);

@@ -5687,5 +5687,115 @@
     "es": "¿Está seguro que desea eliminar permanentemente al usuario",
     "en": "Are you sure you want to permanently delete the user",
     "pt": "Tem certeza de que deseja excluir permanentemente o usuário"
+  },
+  "settings.fiscal.authority.title": {
+    "es": "Autoridad fiscal",
+    "en": "Tax authority",
+    "pt": "Autoridade fiscal"
+  },
+  "settings.fiscal.authority.description": {
+    "es": "El ambiente al que se envían los comprobantes, el estado del intercambio con la autoridad y los documentos que requieren tu revisión.",
+    "en": "The environment documents are sent to, the state of the exchange with the authority, and the documents that need your review.",
+    "pt": "O ambiente para o qual os documentos são enviados, o estado do intercâmbio com a autoridade e os documentos que precisam da sua revisão."
+  },
+  "settings.fiscal.authority.env_test": {
+    "es": "Pre-certificación (TesteCF)",
+    "en": "Pre-certification (test)",
+    "pt": "Pré-certificação (testes)"
+  },
+  "settings.fiscal.authority.change_title": {
+    "es": "¿Cambiar el ambiente de la autoridad?",
+    "en": "Change the authority environment?",
+    "pt": "Alterar o ambiente da autoridade?"
+  },
+  "settings.fiscal.authority.to_production": {
+    "es": "Desde ahora, todo comprobante emitido produce efecto fiscal ante la autoridad. Los documentos ya enviados a pruebas no se reenvían a producción. Se te pedirá confirmar tu identidad.",
+    "en": "From now on every document you issue will have fiscal effect with the authority. Documents already sent to testing are not resent to production. You will be asked to confirm your identity.",
+    "pt": "A partir de agora cada documento que você emitir terá efeito fiscal perante a autoridade. Os documentos já enviados a testes não são reenviados à produção. Será solicitado que você confirme sua identidade."
+  },
+  "settings.fiscal.authority.to_testing": {
+    "es": "Los comprobantes que emitas desde ahora irán a un ambiente de pruebas y no tendrán efecto fiscal. Los documentos ya enviados se quedan en su ambiente. Se te pedirá confirmar tu identidad.",
+    "en": "Documents you issue from now on will go to a test environment and will have no fiscal effect. Documents already sent stay in their environment. You will be asked to confirm your identity.",
+    "pt": "Os documentos que você emitir a partir de agora irão para um ambiente de testes e não terão efeito fiscal. Os documentos já enviados permanecem em seu ambiente. Será solicitado que você confirme sua identidade."
+  },
+  "settings.fiscal.authority.change_confirm": {
+    "es": "Cambiar ambiente",
+    "en": "Change environment",
+    "pt": "Alterar ambiente"
+  },
+  "settings.fiscal.authority.changed": {
+    "es": "Ambiente cambiado.",
+    "en": "Environment changed.",
+    "pt": "Ambiente alterado."
+  },
+  "settings.fiscal.authority.change_failed": {
+    "es": "No se pudo cambiar el ambiente.",
+    "en": "The environment could not be changed.",
+    "pt": "Não foi possível alterar o ambiente."
+  },
+  "settings.fiscal.authority.suspended_title": {
+    "es": "Envíos detenidos: la autoridad rechazó tus credenciales",
+    "en": "Submissions stopped: the authority refused your credentials",
+    "pt": "Envios interrompidos: a autoridade recusou suas credenciais"
+  },
+  "settings.fiscal.authority.suspended_since": {
+    "es": "Desde {{since}}, en el ambiente {{environment}}, no se envía nada para no repetir una autenticación que la autoridad rechaza. Esto dijo la autoridad:",
+    "en": "Since {{since}}, in the {{environment}} environment, nothing is sent so as not to repeat an authentication the authority refuses. This is what the authority said:",
+    "pt": "Desde {{since}}, no ambiente {{environment}}, nada é enviado para não repetir uma autenticação que a autoridade recusa. Foi isto que a autoridade disse:"
+  },
+  "settings.fiscal.authority.suspended_hint": {
+    "es": "Corrige la delegación del certificado o la autorización de la empresa en el portal de la autoridad y reanuda. Subir otro certificado reanuda los envíos automáticamente.",
+    "en": "Fix the certificate delegation or the company authorisation on the authority portal and resume. Uploading another certificate resumes submissions automatically.",
+    "pt": "Corrija a delegação do certificado ou a autorização da empresa no portal da autoridade e retome. Enviar outro certificado retoma os envios automaticamente."
+  },
+  "settings.fiscal.authority.resume": {
+    "es": "Reanudar envíos",
+    "en": "Resume submissions",
+    "pt": "Retomar envios"
+  },
+  "settings.fiscal.authority.resume_title": {
+    "es": "¿Reanudar los envíos a la autoridad?",
+    "en": "Resume submissions to the authority?",
+    "pt": "Retomar os envios à autoridade?"
+  },
+  "settings.fiscal.authority.resume_message": {
+    "es": "Hazlo solo si ya corregiste la causa del rechazo. Si la autoridad vuelve a rechazar las credenciales, los envíos se detendrán otra vez. Se te pedirá confirmar tu identidad.",
+    "en": "Do it only if you have already fixed the cause of the refusal. If the authority refuses the credentials again, submissions will stop again. You will be asked to confirm your identity.",
+    "pt": "Faça isso somente se já corrigiu a causa da recusa. Se a autoridade recusar as credenciais novamente, os envios serão interrompidos de novo. Será solicitado que você confirme sua identidade."
+  },
+  "settings.fiscal.authority.resumed": {
+    "es": "Envíos reanudados: {{count}} documento(s) en cola.",
+    "en": "Submissions resumed: {{count}} document(s) queued.",
+    "pt": "Envios retomados: {{count}} documento(s) na fila."
+  },
+  "settings.fiscal.authority.resume_failed": {
+    "es": "No se pudieron reanudar los envíos.",
+    "en": "Submissions could not be resumed.",
+    "pt": "Não foi possível retomar os envios."
+  },
+  "settings.fiscal.authority.review_title": {
+    "es": "Documentos que requieren revisión ({{count}})",
+    "en": "Documents that need review ({{count}})",
+    "pt": "Documentos que precisam de revisão ({{count}})"
+  },
+  "settings.fiscal.authority.review_hint": {
+    "es": "Ya no se reintentan ni se consultan solos: la autoridad no dio veredicto a tiempo, el ambiente cambió después del envío o se agotaron los reintentos. Revísalos y pide otro intento cuando corresponda.",
+    "en": "They are no longer retried or queried on their own: the authority gave no verdict in time, the environment changed after sending, or the retries ran out. Review them and ask for another attempt when appropriate.",
+    "pt": "Eles não são mais reenviados nem consultados sozinhos: a autoridade não deu veredito a tempo, o ambiente mudou depois do envio ou as tentativas se esgotaram. Revise-os e peça outra tentativa quando for o caso."
+  },
+  "settings.fiscal.authority.retry": {
+    "es": "Reintentar",
+    "en": "Retry",
+    "pt": "Tentar novamente"
+  },
+  "settings.fiscal.authority.retried": {
+    "es": "Se pidió otro intento para {{number}}.",
+    "en": "Another attempt was requested for {{number}}.",
+    "pt": "Foi solicitada outra tentativa para {{number}}."
+  },
+  "settings.fiscal.authority.retry_failed": {
+    "es": "No se pudo reintentar el documento.",
+    "en": "The document could not be retried.",
+    "pt": "Não foi possível tentar novamente o documento."
   }
 }
