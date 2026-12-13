@@ -1,5 +1,4 @@
 import { numberSeriesFor } from '../../shared/number-series/number-series.testing';
-import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../../currencies/exchange-rate-resolver.testing';
@@ -30,6 +29,11 @@ import { PurchaseFiscalRecordsRegistry } from '../../contracts/fiscal-records/pu
 import { PayrollFiscalRecordsRegistry } from '../../contracts/fiscal-records/payroll-fiscal-records.registry';
 import { ReturnDatasetFactory } from './return-dataset';
 import { ReturnsService } from './returns.service';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * Mexico's electronic accounting: the three files of Anexo 24.
@@ -40,13 +44,10 @@ import { ReturnsService } from './returns.service';
  * real ledger, because the figures have to be the ones the balance sheet reads: a filing that
  * disagrees with the statements it came from is the defect worth catching.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('Mexican electronic accounting', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let entries: JournalEntriesService;
   let returns: ReturnsService;
 
@@ -58,20 +59,9 @@ describeWithDb('Mexican electronic accounting', () => {
   const RFC = 'AAA010101AAA';
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
 
-    const balances = new AccountBalancesService(dataSource);
+    const balances = new AccountBalancesService(db.app);
     // The engine any market's return goes through, over this ledger: the Mexican documents are
     // three filings of `markets/mx/returns/` and nothing here knows that.
     const purchases = {
@@ -86,30 +76,30 @@ describeWithDb('Mexican electronic accounting', () => {
     } as unknown as PayrollFiscalRecordsRegistry;
     returns = new ReturnsService(
       // By entity name: the class belongs to another module (verify:boundaries).
-      dataSource.getRepository('Organization'),
-      new ReturnDatasetFactory(dataSource, balances, purchases, payrollRecords),
+      db.app.getRepository('Organization'),
+      new ReturnDatasetFactory(db.app, balances, purchases, payrollRecords),
     );
     entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
+      db.app.getRepository(JournalEntry),
+      db.app.getRepository(JournalEntryAttachment),
+      db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
+      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new AuditTrailService(db.app.getRepository(AuditLog)),
+      testExchangeRateResolver(db.app),
     );
   });
 
   afterAll(async () => {
-    await dataSource?.destroy();
+    await db?.close();
   });
 
   beforeEach(async () => {
-    const org = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
+    const org = await db.admin.getRepository(Organization).save(
+      db.app.getRepository(Organization).create({
         legalName: `SAT ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Mexico_City',
         country: 'MX',
@@ -118,8 +108,8 @@ describeWithDb('Mexican electronic accounting', () => {
     );
     organizationId = org.id;
 
-    await dataSource.getRepository(Ledger).save(
-      dataSource.getRepository(Ledger).create({
+    await db.admin.getRepository(Ledger).save(
+      db.app.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'MXN',
@@ -128,7 +118,7 @@ describeWithDb('Mexican electronic accounting', () => {
       }),
     );
 
-    const journal = await dataSource.getRepository(Journal).save({
+    const journal = await db.admin.getRepository(Journal).save({
       organizationId,
       code: 'DIARIO',
       name: 'Diario general',
@@ -146,8 +136,8 @@ describeWithDb('Mexican electronic accounting', () => {
       fiscalGroupingCode: string | null,
       systemRole: AccountRole | null = null,
     ) => {
-      const saved = await dataSource.getRepository(Account).save(
-        dataSource.getRepository(Account).create({
+      const saved = await db.admin.getRepository(Account).save(
+        db.app.getRepository(Account).create({
           organizationId,
           code,
           name: { es: name },
@@ -168,18 +158,18 @@ describeWithDb('Mexican electronic accounting', () => {
     await make('payable', '201.01', 'Proveedores nacionales', AccountType.LIABILITY, AccountCategory.CURRENT_LIABILITY, AccountNature.CREDIT, '201.01', AccountRole.ACCOUNTS_PAYABLE);
     await make('revenue', '401.01', 'Ventas y/o servicios gravados', AccountType.REVENUE, AccountCategory.OPERATING_REVENUE, AccountNature.CREDIT, '401.01', AccountRole.SALES_REVENUE);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'MXN' }),
+    await db.admin.getRepository(OrganizationSettings).save(
+      db.app.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'MXN' }),
     );
 
-    await dataSource.getRepository(AccountingPeriod).save([
+    await db.admin.getRepository(AccountingPeriod).save([
       { organizationId, name: 'Mayo 2026', startDate: '2026-05-01' as unknown as Date, endDate: '2026-05-31' as unknown as Date, status: PeriodStatus.OPEN },
       { organizationId, name: 'Junio 2026', startDate: '2026-06-01' as unknown as Date, endDate: '2026-06-30' as unknown as Date, status: PeriodStatus.OPEN },
     ]);
   });
 
   afterEach(async () => {
-    await dataSource.getRepository(Organization).delete({ id: organizationId });
+    await db.admin.getRepository(Organization).delete({ id: organizationId });
   });
 
   const post = (
@@ -207,194 +197,203 @@ describeWithDb('Mexican electronic accounting', () => {
   const period = { year: 2026, month: 6 };
 
   describe('Catálogo de cuentas', () => {
-    it('maps every account onto its SAT grouping code, with its level and nature', async () => {
-      const xml = (await returns.generate(organizationId, 'catalogo', period)).body;
+    it('maps every account onto its SAT grouping code, with its level and nature', () =>
+      db.asTenant(organizationId, async () => {
+        const xml = (await returns.generate(organizationId, 'catalogo', period)).body;
 
-      expect(xml).toContain('catalogocuentas:Catalogo');
-      expect(xml).toContain('Version="1.3"');
-      expect(xml).toContain(`RFC="${RFC}"`);
-      expect(xml).toContain('Mes="06"');
-      expect(xml).toContain('Anio="2026"');
+        expect(xml).toContain('catalogocuentas:Catalogo');
+        expect(xml).toContain('Version="1.3"');
+        expect(xml).toContain(`RFC="${RFC}"`);
+        expect(xml).toContain('Mes="06"');
+        expect(xml).toContain('Anio="2026"');
 
-      // A bank account: grouping code 102.01, level 2, debit nature, child of 102.
-      expect(xml).toContain('CodAgrup="102.01"');
-      expect(xml).toContain('NumCta="102.01"');
-      expect(xml).toContain('Desc="Bancos nacionales"');
-      expect(xml).toContain('Nivel="2"');
-      expect(xml).toContain('SubCtaDe="102"');
-      expect(xml).toMatch(/NumCta="102\.01"[^>]*Natur="D"/);
-      // A liability increases on the credit side.
-      expect(xml).toMatch(/NumCta="201\.01"[^>]*Natur="A"/);
-    });
+        // A bank account: grouping code 102.01, level 2, debit nature, child of 102.
+        expect(xml).toContain('CodAgrup="102.01"');
+        expect(xml).toContain('NumCta="102.01"');
+        expect(xml).toContain('Desc="Bancos nacionales"');
+        expect(xml).toContain('Nivel="2"');
+        expect(xml).toContain('SubCtaDe="102"');
+        expect(xml).toMatch(/NumCta="102\.01"[^>]*Natur="D"/);
+        // A liability increases on the credit side.
+        expect(xml).toMatch(/NumCta="201\.01"[^>]*Natur="A"/);
+      }));
 
-    it('refuses to build a catalogue with an unmapped account rather than filing a blank code', async () => {
-      await dataSource
-        .getRepository(Account)
-        .update({ id: account['revenue'] }, { fiscalGroupingCode: null });
+    it('refuses to build a catalogue with an unmapped account rather than filing a blank code', () =>
+      db.asTenant(organizationId, async () => {
+        await db.app
+          .getRepository(Account)
+          .update({ id: account['revenue'] }, { fiscalGroupingCode: null });
 
-      // The SAT rejects the upload; discovering that at the Buzón Tributario on the deadline is a
-      // worse way to learn it. The message names how many and gives one example.
-      await expect(returns.generate(organizationId, 'catalogo', period)).rejects.toMatchObject({
-        messageKey: 'compliance.count_account_have_no_sat_grouping',
-      });
-    });
+        // The SAT rejects the upload; discovering that at the Buzón Tributario on the deadline is a
+        // worse way to learn it. The message names how many and gives one example.
+        await expect(returns.generate(organizationId, 'catalogo', period)).rejects.toMatchObject({
+          messageKey: 'compliance.count_account_have_no_sat_grouping',
+        });
+      }));
 
-    it('refuses to build anything for a taxpayer with no RFC', async () => {
-      await dataSource.getRepository(Organization).update({ id: organizationId }, { taxId: null });
+    it('refuses to build anything for a taxpayer with no RFC', () =>
+      db.asTenant(organizationId, async () => {
+        await db.admin.getRepository(Organization).update({ id: organizationId }, { taxId: null });
 
-      await expect(returns.generate(organizationId, 'catalogo', period)).rejects.toMatchObject({
-        messageKey: 'compliance.organization_has_no_rfc_file_sat',
-      });
-    });
+        await expect(returns.generate(organizationId, 'catalogo', period)).rejects.toMatchObject({
+          messageKey: 'compliance.organization_has_no_rfc_file_sat',
+        });
+      }));
   });
 
   describe('Balanza de comprobación', () => {
-    it('states the opening balance, the month and the closing balance in each account', async () => {
-      await post('2026-05-20', 'Venta de mayo', [
-        { accountId: account['bank'], debit: 10_000 },
-        { accountId: account['revenue'], credit: 10_000 },
-      ]);
-      await post('2026-06-10', 'Venta de junio', [
-        { accountId: account['bank'], debit: 4_000 },
-        { accountId: account['revenue'], credit: 4_000 },
-      ]);
-      await post('2026-06-20', 'Pago a proveedor', [
-        { accountId: account['payable'], debit: 1_500 },
-        { accountId: account['bank'], credit: 1_500 },
-      ]);
+    it('states the opening balance, the month and the closing balance in each account', () =>
+      db.asTenant(organizationId, async () => {
+        await post('2026-05-20', 'Venta de mayo', [
+          { accountId: account['bank'], debit: 10_000 },
+          { accountId: account['revenue'], credit: 10_000 },
+        ]);
+        await post('2026-06-10', 'Venta de junio', [
+          { accountId: account['bank'], debit: 4_000 },
+          { accountId: account['revenue'], credit: 4_000 },
+        ]);
+        await post('2026-06-20', 'Pago a proveedor', [
+          { accountId: account['payable'], debit: 1_500 },
+          { accountId: account['bank'], credit: 1_500 },
+        ]);
 
-      const xml = (await returns.generate(organizationId, 'balanza', period)).body;
+        const xml = (await returns.generate(organizationId, 'balanza', period)).body;
 
-      expect(xml).toContain('BCE:Balanza');
-      expect(xml).toContain('TipoEnvio="N"');
-      // The bank: opened June at 10,000, took 4,000 in and 1,500 out, closed at 12,500.
-      expect(xml).toMatch(
-        /NumCta="102\.01"\s+SaldoIni="10000\.00"\s+Debe="4000\.00"\s+Haber="1500\.00"\s+SaldoFin="12500\.00"/,
-      );
-      // Revenue in the SAT's own sense: a credit balance is stated positive, not as −14,000.
-      expect(xml).toMatch(
-        /NumCta="401\.01"\s+SaldoIni="10000\.00"\s+Debe="0\.00"\s+Haber="4000\.00"\s+SaldoFin="14000\.00"/,
-      );
-    });
+        expect(xml).toContain('BCE:Balanza');
+        expect(xml).toContain('TipoEnvio="N"');
+        // The bank: opened June at 10,000, took 4,000 in and 1,500 out, closed at 12,500.
+        expect(xml).toMatch(
+          /NumCta="102\.01"\s+SaldoIni="10000\.00"\s+Debe="4000\.00"\s+Haber="1500\.00"\s+SaldoFin="12500\.00"/,
+        );
+        // Revenue in the SAT's own sense: a credit balance is stated positive, not as −14,000.
+        expect(xml).toMatch(
+          /NumCta="401\.01"\s+SaldoIni="10000\.00"\s+Debe="0\.00"\s+Haber="4000\.00"\s+SaldoFin="14000\.00"/,
+        );
+      }));
 
-    it('leaves out an account that neither carried a balance nor moved', async () => {
-      await post('2026-06-10', 'Venta de junio', [
-        { accountId: account['bank'], debit: 4_000 },
-        { accountId: account['revenue'], credit: 4_000 },
-      ]);
+    it('leaves out an account that neither carried a balance nor moved', () =>
+      db.asTenant(organizationId, async () => {
+        await post('2026-06-10', 'Venta de junio', [
+          { accountId: account['bank'], debit: 4_000 },
+          { accountId: account['revenue'], credit: 4_000 },
+        ]);
 
-      const xml = (await returns.generate(organizationId, 'balanza', period)).body;
+        const xml = (await returns.generate(organizationId, 'balanza', period)).body;
 
-      // Filing every account in the chart with four zeroes is a larger file that says less.
-      expect(xml).not.toContain('NumCta="201.01"');
-      expect(xml).toContain('NumCta="102.01"');
-    });
+        // Filing every account in the chart with four zeroes is a larger file that says less.
+        expect(xml).not.toContain('NumCta="201.01"');
+        expect(xml).toContain('NumCta="102.01"');
+      }));
 
-    it('carries the correction date only on a complementary filing', async () => {
-      await post('2026-06-10', 'Venta', [
-        { accountId: account['bank'], debit: 1_000 },
-        { accountId: account['revenue'], credit: 1_000 },
-      ]);
+    it('carries the correction date only on a complementary filing', () =>
+      db.asTenant(organizationId, async () => {
+        await post('2026-06-10', 'Venta', [
+          { accountId: account['bank'], debit: 1_000 },
+          { accountId: account['revenue'], credit: 1_000 },
+        ]);
 
-      const ordinary = (await returns.generate(organizationId, 'balanza', period, { fechaModBal: '2026-07-15' })).body;
-      const complementary = (
-        await returns.generate(organizationId, 'balanza', period, { tipoEnvio: 'C', fechaModBal: '2026-07-15' })
-      ).body;
+        const ordinary = (await returns.generate(organizationId, 'balanza', period, { fechaModBal: '2026-07-15' })).body;
+        const complementary = (
+          await returns.generate(organizationId, 'balanza', period, { tipoEnvio: 'C', fechaModBal: '2026-07-15' })
+        ).body;
 
-      // The SAT rejects `FechaModBal` on an ordinary filing, which is why it is not simply always
-      // written.
-      expect(ordinary).not.toContain('FechaModBal');
-      expect(complementary).toContain('TipoEnvio="C"');
-      expect(complementary).toContain('FechaModBal="2026-07-15"');
-    });
+        // The SAT rejects `FechaModBal` on an ordinary filing, which is why it is not simply always
+        // written.
+        expect(ordinary).not.toContain('FechaModBal');
+        expect(complementary).toContain('TipoEnvio="C"');
+        expect(complementary).toContain('FechaModBal="2026-07-15"');
+      }));
   });
 
   describe('Pólizas del periodo', () => {
-    it("uses the ledger's own consecutive as NumUnIdenPol and lists every line", async () => {
-      await post('2026-06-10', 'Venta de contado', [
-        { accountId: account['bank'], debit: 4_000, description: 'Depósito' },
-        { accountId: account['revenue'], credit: 4_000, description: 'Ingreso' },
-      ]);
+    it("uses the ledger's own consecutive as NumUnIdenPol and lists every line", () =>
+      db.asTenant(organizationId, async () => {
+        await post('2026-06-10', 'Venta de contado', [
+          { accountId: account['bank'], debit: 4_000, description: 'Depósito' },
+          { accountId: account['revenue'], credit: 4_000, description: 'Ingreso' },
+        ]);
 
-      const xml = (await returns.generate(organizationId, 'polizas', period, { numOrden: 'ABC1234567/26' })).body;
+        const xml = (await returns.generate(organizationId, 'polizas', period, { numOrden: 'ABC1234567/26' })).body;
 
-      expect(xml).toContain('PLZ:Polizas');
-      expect(xml).toContain('TipoSolicitud="AF"');
-      // Gap-free, per journal, per fiscal year — allocated inside the posting transaction. This is
-      // the requirement that normally forces a ledger rewrite, and it was already satisfied.
-      expect(xml).toContain('NumUnIdenPol="DIARIO-2026-000001"');
-      expect(xml).toContain('Fecha="2026-06-10"');
-      expect(xml).toContain('Concepto="Venta de contado"');
-      expect(xml).toMatch(/NumCta="102\.01"[^>]*Debe="4000\.00" Haber="0\.00"/);
-      expect(xml).toMatch(/NumCta="401\.01"[^>]*Debe="0\.00" Haber="4000\.00"/);
-      expect(xml).toContain('DesCta="Bancos nacionales"');
-    });
+        expect(xml).toContain('PLZ:Polizas');
+        expect(xml).toContain('TipoSolicitud="AF"');
+        // Gap-free, per journal, per fiscal year — allocated inside the posting transaction. This is
+        // the requirement that normally forces a ledger rewrite, and it was already satisfied.
+        expect(xml).toContain('NumUnIdenPol="DIARIO-2026-000001"');
+        expect(xml).toContain('Fecha="2026-06-10"');
+        expect(xml).toContain('Concepto="Venta de contado"');
+        expect(xml).toMatch(/NumCta="102\.01"[^>]*Debe="4000\.00" Haber="0\.00"/);
+        expect(xml).toMatch(/NumCta="401\.01"[^>]*Debe="0\.00" Haber="4000\.00"/);
+        expect(xml).toContain('DesCta="Bancos nacionales"');
+      }));
 
-    it('leaves out an entry from another month', async () => {
-      await post('2026-05-20', 'Venta de mayo', [
-        { accountId: account['bank'], debit: 1_000 },
-        { accountId: account['revenue'], credit: 1_000 },
-      ]);
-      await post('2026-06-10', 'Venta de junio', [
-        { accountId: account['bank'], debit: 2_000 },
-        { accountId: account['revenue'], credit: 2_000 },
-      ]);
+    it('leaves out an entry from another month', () =>
+      db.asTenant(organizationId, async () => {
+        await post('2026-05-20', 'Venta de mayo', [
+          { accountId: account['bank'], debit: 1_000 },
+          { accountId: account['revenue'], credit: 1_000 },
+        ]);
+        await post('2026-06-10', 'Venta de junio', [
+          { accountId: account['bank'], debit: 2_000 },
+          { accountId: account['revenue'], credit: 2_000 },
+        ]);
 
-      const xml = (await returns.generate(organizationId, 'polizas', period, { numOrden: 'ABC1234567/26' })).body;
+        const xml = (await returns.generate(organizationId, 'polizas', period, { numOrden: 'ABC1234567/26' })).body;
 
-      expect(xml).toContain('Concepto="Venta de junio"');
-      expect(xml).not.toContain('Concepto="Venta de mayo"');
-    });
+        expect(xml).toContain('Concepto="Venta de junio"');
+        expect(xml).not.toContain('Concepto="Venta de mayo"');
+      }));
 
-    it('writes the order number only for the procedures that carry one', async () => {
-      await post('2026-06-10', 'Venta', [
-        { accountId: account['bank'], debit: 1_000 },
-        { accountId: account['revenue'], credit: 1_000 },
-      ]);
+    it('writes the order number only for the procedures that carry one', () =>
+      db.asTenant(organizationId, async () => {
+        await post('2026-06-10', 'Venta', [
+          { accountId: account['bank'], debit: 1_000 },
+          { accountId: account['revenue'], credit: 1_000 },
+        ]);
 
-      // `NumOrden` belongs to the audits (AF, FC); `NumTramite` to a refund (DE) or an offset (CO).
-      // Writing the wrong one, or both, is a rejected upload.
-      const audit = (
-        await returns.generate(organizationId, 'polizas', period, {
-          tipoSolicitud: 'AF',
-          numOrden: 'ABC1234567/26',
-          numTramite: 'IGNORADO',
-        })
-      ).body;
-      expect(audit).toContain('NumOrden="ABC1234567/26"');
-      expect(audit).not.toContain('NumTramite');
+        // `NumOrden` belongs to the audits (AF, FC); `NumTramite` to a refund (DE) or an offset (CO).
+        // Writing the wrong one, or both, is a rejected upload.
+        const audit = (
+          await returns.generate(organizationId, 'polizas', period, {
+            tipoSolicitud: 'AF',
+            numOrden: 'ABC1234567/26',
+            numTramite: 'IGNORADO',
+          })
+        ).body;
+        expect(audit).toContain('NumOrden="ABC1234567/26"');
+        expect(audit).not.toContain('NumTramite');
 
-      const refund = (
-        await returns.generate(organizationId, 'polizas', period, {
-          tipoSolicitud: 'DE',
-          numTramite: 'TR-2026-9',
-          numOrden: 'IGNORADO',
-        })
-      ).body;
-      expect(refund).toContain('NumTramite="TR-2026-9"');
-      expect(refund).not.toContain('NumOrden');
+        const refund = (
+          await returns.generate(organizationId, 'polizas', period, {
+            tipoSolicitud: 'DE',
+            numTramite: 'TR-2026-9',
+            numOrden: 'IGNORADO',
+          })
+        ).body;
+        expect(refund).toContain('NumTramite="TR-2026-9"');
+        expect(refund).not.toContain('NumOrden');
 
-      // A fiscalización compulsa is an audit: it answers an order, not a procedure.
-      const compulsa = (
-        await returns.generate(organizationId, 'polizas', period, {
-          tipoSolicitud: 'FC',
-          numOrden: 'ABC1234567/26',
-          numTramite: 'IGNORADO',
-        })
-      ).body;
-      expect(compulsa).toContain('NumOrden="ABC1234567/26"');
-      expect(compulsa).not.toContain('NumTramite');
+        // A fiscalización compulsa is an audit: it answers an order, not a procedure.
+        const compulsa = (
+          await returns.generate(organizationId, 'polizas', period, {
+            tipoSolicitud: 'FC',
+            numOrden: 'ABC1234567/26',
+            numTramite: 'IGNORADO',
+          })
+        ).body;
+        expect(compulsa).toContain('NumOrden="ABC1234567/26"');
+        expect(compulsa).not.toContain('NumTramite');
 
-      // A compensación is a procedure the taxpayer started: it answers its procedure number.
-      const offset = (
-        await returns.generate(organizationId, 'polizas', period, {
-          tipoSolicitud: 'CO',
-          numTramite: 'CO123456789012',
-          numOrden: 'IGNORADO',
-        })
-      ).body;
-      expect(offset).toContain('NumTramite="CO123456789012"');
-      expect(offset).not.toContain('NumOrden');
-    });
+        // A compensación is a procedure the taxpayer started: it answers its procedure number.
+        const offset = (
+          await returns.generate(organizationId, 'polizas', period, {
+            tipoSolicitud: 'CO',
+            numTramite: 'CO123456789012',
+            numOrden: 'IGNORADO',
+          })
+        ).body;
+        expect(offset).toContain('NumTramite="CO123456789012"');
+        expect(offset).not.toContain('NumOrden');
+      }));
   });
 });

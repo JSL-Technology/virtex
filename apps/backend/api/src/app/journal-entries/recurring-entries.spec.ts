@@ -1,5 +1,4 @@
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
-import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Job } from 'bullmq';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
@@ -34,6 +33,11 @@ import { RecurringJournalEntriesService } from './recurring-journal-entries.serv
 import { JournalEntryTemplatesService } from './journal-entry-templates.service';
 import { JournalEntryTemplate } from './entities/journal-entry-template.entity';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * A recurring template posts its occurrence once, however many times the job is delivered.
@@ -45,13 +49,10 @@ import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service
  * The transaction commits again and the entry is duplicated: a monthly rent, an insurance
  * amortisation or a payroll accrual booked twice, with nothing anywhere to flag it.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('recurring journal entries', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let processor: RecurringEntriesProcessor;
   let recurring: RecurringJournalEntriesService;
   let templates: JournalEntryTemplatesService;
@@ -61,56 +62,45 @@ describeWithDb('recurring journal entries', () => {
   const account: Record<string, string> = {};
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
 
     const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
+      db.app.getRepository(JournalEntry),
+      db.app.getRepository(JournalEntryAttachment),
+      db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
+      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new AuditTrailService(db.app.getRepository(AuditLog)),
+      testExchangeRateResolver(db.app),
     );
-    processor = new RecurringEntriesProcessor(dataSource, entries);
+    processor = new RecurringEntriesProcessor(db.app, entries);
     recurring = new RecurringJournalEntriesService(
-      new SchedulerLockService(dataSource),
-      dataSource.getRepository(RecurringJournalEntry),
+      new SchedulerLockService(db.app),
+      db.app.getRepository(RecurringJournalEntry),
       { add: jest.fn() } as never,
-      dataSource,
+      db.app,
     );
-    templates = new JournalEntryTemplatesService(dataSource.getRepository(JournalEntryTemplate), entries, dataSource);
+    templates = new JournalEntryTemplatesService(db.app.getRepository(JournalEntryTemplate), entries, db.app);
   });
 
   afterAll(async () => {
-    await dataSource?.destroy();
+    await db?.close();
   });
 
   beforeEach(async () => {
-    const org = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
+    const org = await db.admin.getRepository(Organization).save(
+      db.app.getRepository(Organization).create({
         legalName: `Recurrente ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
     );
     organizationId = org.id;
 
-    const ledger = await dataSource.getRepository(Ledger).save(
-      dataSource.getRepository(Ledger).create({
+    const ledger = await db.admin.getRepository(Ledger).save(
+      db.app.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -119,7 +109,7 @@ describeWithDb('recurring journal entries', () => {
       }),
     );
 
-    const journal = await dataSource.getRepository(Journal).save({
+    const journal = await db.admin.getRepository(Journal).save({
       organizationId,
       code: 'GENERAL',
       name: 'Diario general',
@@ -135,8 +125,8 @@ describeWithDb('recurring journal entries', () => {
       nature: AccountNature,
       systemRole: AccountRole | null = null,
     ) => {
-      const saved = await dataSource.getRepository(Account).save(
-        dataSource.getRepository(Account).create({
+      const saved = await db.admin.getRepository(Account).save(
+        db.app.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -154,23 +144,23 @@ describeWithDb('recurring journal entries', () => {
     await make('expense', '5101', AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT);
     await make('payable', '2101', AccountType.LIABILITY, AccountCategory.CURRENT_LIABILITY, AccountNature.CREDIT, AccountRole.ACCOUNTS_PAYABLE);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
+    await db.admin.getRepository(OrganizationSettings).save(
+      db.app.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
     );
 
-    await dataSource.getRepository(AccountingPeriod).save([
+    await db.admin.getRepository(AccountingPeriod).save([
       { organizationId, name: 'Marzo 2026', startDate: '2026-03-01' as unknown as Date, endDate: '2026-03-31' as unknown as Date, status: PeriodStatus.OPEN },
       { organizationId, name: 'Abril 2026', startDate: '2026-04-01' as unknown as Date, endDate: '2026-04-30' as unknown as Date, status: PeriodStatus.OPEN },
     ]);
   });
 
   afterEach(async () => {
-    await dataSource.getRepository(Organization).delete({ id: organizationId });
+    await db.admin.getRepository(Organization).delete({ id: organizationId });
   });
 
   const template = () =>
-    dataSource.getRepository(RecurringJournalEntry).save(
-      dataSource.getRepository(RecurringJournalEntry).create({
+    db.admin.getRepository(RecurringJournalEntry).save(
+      db.app.getRepository(RecurringJournalEntry).create({
         organizationId,
         description: 'Alquiler mensual',
         journalId,
@@ -194,158 +184,167 @@ describeWithDb('recurring journal entries', () => {
     } as Job<{ recurringEntryId: string; dateToPost: string; organizationId: string }>);
 
   const postedCount = () =>
-    dataSource.getRepository(JournalEntry).count({ where: { organizationId } });
+    db.app.getRepository(JournalEntry).count({ where: { organizationId } });
 
-  it('posts the occurrence once', async () => {
-    const entry = await template();
-    await run(entry.id, '2026-03-01');
+  it('posts the occurrence once', () =>
+    db.asTenant(organizationId, async () => {
+      const entry = await template();
+      await run(entry.id, '2026-03-01');
 
-    expect(await postedCount()).toBe(1);
-    const reloaded = await dataSource
-      .getRepository(RecurringJournalEntry)
-      .findOneByOrFail({ id: entry.id });
-    expect(reloaded.lastRunDate).toBe('2026-03-01');
-  });
+      expect(await postedCount()).toBe(1);
+      const reloaded = await db.app
+        .getRepository(RecurringJournalEntry)
+        .findOneByOrFail({ id: entry.id });
+      expect(reloaded.lastRunDate).toBe('2026-03-01');
+    }));
 
-  it('does nothing when the same job is delivered again', async () => {
-    // The case BullMQ produces on its own: a worker that dies after the commit and before the
-    // acknowledgement. The old processor committed a second identical entry — a rent booked twice.
-    const entry = await template();
-    await run(entry.id, '2026-03-01');
-    await run(entry.id, '2026-03-01');
+  it('does nothing when the same job is delivered again', () =>
+    db.asTenant(organizationId, async () => {
+      // The case BullMQ produces on its own: a worker that dies after the commit and before the
+      // acknowledgement. The old processor committed a second identical entry — a rent booked twice.
+      const entry = await template();
+      await run(entry.id, '2026-03-01');
+      await run(entry.id, '2026-03-01');
 
-    expect(await postedCount()).toBe(1);
-  });
+      expect(await postedCount()).toBe(1);
+    }));
 
-  it('still posts the next occurrence', async () => {
-    const entry = await template();
-    await run(entry.id, '2026-03-01');
-    await run(entry.id, '2026-04-01');
+  it('still posts the next occurrence', () =>
+    db.asTenant(organizationId, async () => {
+      const entry = await template();
+      await run(entry.id, '2026-03-01');
+      await run(entry.id, '2026-04-01');
 
-    expect(await postedCount()).toBe(2);
-  });
+      expect(await postedCount()).toBe(2);
+    }));
 
-  it('stamps an idempotency key the database enforces', async () => {
-    // The structural guard behind the re-read: two workers racing on a redelivered job can both
-    // find the template unstamped, and only a unique index makes the second posting impossible
-    // rather than merely unlikely.
-    const entry = await template();
-    await run(entry.id, '2026-03-01');
+  it('stamps an idempotency key the database enforces', () =>
+    db.asTenant(organizationId, async () => {
+      // The structural guard behind the re-read: two workers racing on a redelivered job can both
+      // find the template unstamped, and only a unique index makes the second posting impossible
+      // rather than merely unlikely.
+      const entry = await template();
+      await run(entry.id, '2026-03-01');
 
-    const [posted] = await dataSource
-      .getRepository(JournalEntry)
-      .find({ where: { organizationId } });
-    expect(posted.idempotencyKey).toBe(`recurring:${entry.id}:2026-03-01`);
-    expect(posted.systemReason).toBe('recurring-entry');
-  });
+      const [posted] = await db.app
+        .getRepository(JournalEntry)
+        .find({ where: { organizationId } });
+      expect(posted.idempotencyKey).toBe(`recurring:${entry.id}:2026-03-01`);
+      expect(posted.systemReason).toBe('recurring-entry');
+    }));
 
-  it('refuses a second posting of the same occurrence even past the date guard', async () => {
-    const entry = await template();
-    await run(entry.id, '2026-03-01');
+  it('refuses a second posting of the same occurrence even past the date guard', () =>
+    db.asTenant(organizationId, async () => {
+      const entry = await template();
+      await run(entry.id, '2026-03-01');
 
-    // Rewind the stamp, which is what a lost update would leave behind, and run again. The unique
-    // index on (organization, idempotency_key) returns the entry already posted instead of
-    // writing a second one.
-    await dataSource
-      .getRepository(RecurringJournalEntry)
-      .update({ id: entry.id }, { lastRunDate: null });
-    await run(entry.id, '2026-03-01');
+      // Rewind the stamp, which is what a lost update would leave behind, and run again. The unique
+      // index on (organization, idempotency_key) returns the entry already posted instead of
+      // writing a second one.
+      await db.app
+        .getRepository(RecurringJournalEntry)
+        .update({ id: entry.id }, { lastRunDate: null });
+      await run(entry.id, '2026-03-01');
 
-    expect(await postedCount()).toBe(1);
-  });
+      expect(await postedCount()).toBe(1);
+    }));
 
-  it('posts the occurrences a catch-up queued in any order, each once', async () => {
-    const entry = await template();
-    // The April job finishing before the March one: March must not look done.
-    await run(entry.id, '2026-04-01');
-    await run(entry.id, '2026-03-01');
-    await run(entry.id, '2026-03-01');
+  it('posts the occurrences a catch-up queued in any order, each once', () =>
+    db.asTenant(organizationId, async () => {
+      const entry = await template();
+      // The April job finishing before the March one: March must not look done.
+      await run(entry.id, '2026-04-01');
+      await run(entry.id, '2026-03-01');
+      await run(entry.id, '2026-03-01');
 
-    expect(await postedCount()).toBe(2);
-    const reloaded = await dataSource.getRepository(RecurringJournalEntry).findOneByOrFail({ id: entry.id });
-    expect(reloaded.lastRunDate).toBe('2026-04-01');
-    expect(recurring.dueDates(reloaded, '2026-05-15')).toEqual(['2026-05-01']);
-  });
+      expect(await postedCount()).toBe(2);
+      const reloaded = await db.app.getRepository(RecurringJournalEntry).findOneByOrFail({ id: entry.id });
+      expect(reloaded.lastRunDate).toBe('2026-04-01');
+      expect(recurring.dueDates(reloaded, '2026-05-15')).toEqual(['2026-05-01']);
+    }));
 
-  it('skips an occurrence queued before the entry was paused', async () => {
-    const entry = await template();
-    await dataSource.getRepository(RecurringJournalEntry).update({ id: entry.id }, { isActive: false });
-    await run(entry.id, '2026-03-01');
-    expect(await postedCount()).toBe(0);
-  });
+  it('skips an occurrence queued before the entry was paused', () =>
+    db.asTenant(organizationId, async () => {
+      const entry = await template();
+      await db.app.getRepository(RecurringJournalEntry).update({ id: entry.id }, { isActive: false });
+      await run(entry.id, '2026-03-01');
+      expect(await postedCount()).toBe(0);
+    }));
 
-  it('refuses a recurring entry that could never post, when it is saved', async () => {
-    const base = {
-      description: 'Seguro',
-      journalId,
-      frequency: Frequency.MONTHLY,
-      startDate: '2026-03-15',
-      lines: [
-        { accountId: account['expense'], debit: 1_000, credit: 0 },
-        { accountId: account['payable'], debit: 0, credit: 1_000 },
-      ],
-    };
-    await expect(
-      recurring.create({ ...base, lines: [base.lines[0], { ...base.lines[1], credit: 900 }] } as never, organizationId),
-    ).rejects.toMatchObject({ messageKey: 'journal_entries.journal_entry_does_not_balance' });
-    await expect(
-      recurring.create({ ...base, lines: [base.lines[0], { ...base.lines[1], accountId: '00000000-0000-4000-8000-0000000000ff' }] } as never, organizationId),
-    ).rejects.toMatchObject({ messageKey: 'journal_entries.stored_line_account_not_found' });
-    await expect(recurring.create({ ...base, endDate: '2026-01-01' } as never, organizationId)).rejects.toMatchObject({
-      messageKey: 'journal_entries.recurring_end_before_start',
-    });
-
-    const saved = await recurring.create(base as never, organizationId);
-    expect(saved.amount).toBe(1_000);
-    expect(saved.nextRunDate).toBe('2026-03-15');
-
-    const paused = await recurring.update(saved.id, { isActive: false } as never, organizationId);
-    expect(paused.isActive).toBe(false);
-    expect(paused.pendingOccurrences).toBe(0);
-  });
-
-  it('splits a template by its percentages so the entry balances', async () => {
-    const rent = await templates.create(
-      {
-        name: 'Alquiler',
-        description: 'Alquiler del local',
+  it('refuses a recurring entry that could never post, when it is saved', () =>
+    db.asTenant(organizationId, async () => {
+      const base = {
+        description: 'Seguro',
+        journalId,
+        frequency: Frequency.MONTHLY,
+        startDate: '2026-03-15',
         lines: [
-          { accountId: account['expense'], type: 'DEBIT', percentage: 60 },
-          { accountId: account['expense'], type: 'DEBIT', percentage: 40 },
-          { accountId: account['payable'], type: 'CREDIT' },
+          { accountId: account['expense'], debit: 1_000, credit: 0 },
+          { accountId: account['payable'], debit: 0, credit: 1_000 },
         ],
-      },
-      organizationId,
-    );
-    const posted = await templates.createEntryFromTemplate(
-      rent.id,
-      { date: '2026-03-10', description: 'Alquiler de marzo', amount: 1_000.01, journalId },
-      organizationId,
-      '11111111-1111-4111-8111-111111111111',
-    );
-    const lines = await dataSource.query<{ debit: string; credit: string }[]>(
-      `SELECT debit, credit FROM journal_entry_lines WHERE journal_entry_id = $1 ORDER BY debit DESC, credit DESC`,
-      [posted.id],
-    );
-    expect(lines.map((line) => [Number(line.debit), Number(line.credit)])).toEqual([
-      [600.01, 0],
-      [400, 0],
-      [0, 1_000.01],
-    ]);
+      };
+      await expect(
+        recurring.create({ ...base, lines: [base.lines[0], { ...base.lines[1], credit: 900 }] } as never, organizationId),
+      ).rejects.toMatchObject({ messageKey: 'journal_entries.journal_entry_does_not_balance' });
+      await expect(
+        recurring.create({ ...base, lines: [base.lines[0], { ...base.lines[1], accountId: '00000000-0000-4000-8000-0000000000ff' }] } as never, organizationId),
+      ).rejects.toMatchObject({ messageKey: 'journal_entries.stored_line_account_not_found' });
+      await expect(recurring.create({ ...base, endDate: '2026-01-01' } as never, organizationId)).rejects.toMatchObject({
+        messageKey: 'journal_entries.recurring_end_before_start',
+      });
 
-    await expect(
-      templates.create(
+      const saved = await recurring.create(base as never, organizationId);
+      expect(saved.amount).toBe(1_000);
+      expect(saved.nextRunDate).toBe('2026-03-15');
+
+      const paused = await recurring.update(saved.id, { isActive: false } as never, organizationId);
+      expect(paused.isActive).toBe(false);
+      expect(paused.pendingOccurrences).toBe(0);
+    }));
+
+  it('splits a template by its percentages so the entry balances', () =>
+    db.asTenant(organizationId, async () => {
+      const rent = await templates.create(
         {
-          name: 'Mal',
-          description: 'No suma 100',
+          name: 'Alquiler',
+          description: 'Alquiler del local',
           lines: [
             { accountId: account['expense'], type: 'DEBIT', percentage: 60 },
-            { accountId: account['expense'], type: 'DEBIT', percentage: 30 },
+            { accountId: account['expense'], type: 'DEBIT', percentage: 40 },
             { accountId: account['payable'], type: 'CREDIT' },
           ],
         },
         organizationId,
-      ),
-    ).rejects.toMatchObject({ messageKey: 'journal_entries.template_percentages_must_total_100' });
-  });
+      );
+      const posted = await templates.createEntryFromTemplate(
+        rent.id,
+        { date: '2026-03-10', description: 'Alquiler de marzo', amount: 1_000.01, journalId },
+        organizationId,
+        '11111111-1111-4111-8111-111111111111',
+      );
+      const lines = await db.admin.query<{ debit: string; credit: string }[]>(
+        `SELECT debit, credit FROM journal_entry_lines WHERE journal_entry_id = $1 ORDER BY debit DESC, credit DESC`,
+        [posted.id],
+      );
+      expect(lines.map((line) => [Number(line.debit), Number(line.credit)])).toEqual([
+        [600.01, 0],
+        [400, 0],
+        [0, 1_000.01],
+      ]);
+
+      await expect(
+        templates.create(
+          {
+            name: 'Mal',
+            description: 'No suma 100',
+            lines: [
+              { accountId: account['expense'], type: 'DEBIT', percentage: 60 },
+              { accountId: account['expense'], type: 'DEBIT', percentage: 30 },
+              { accountId: account['payable'], type: 'CREDIT' },
+            ],
+          },
+          organizationId,
+        ),
+      ).rejects.toMatchObject({ messageKey: 'journal_entries.template_percentages_must_total_100' });
+    }));
 });
