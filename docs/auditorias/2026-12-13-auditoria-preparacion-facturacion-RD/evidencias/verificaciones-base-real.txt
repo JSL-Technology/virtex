@@ -1,0 +1,165 @@
+# Verificaciones con PostgreSQL 16 y Redis reales — commit e1bec785 — 2026-12-13T00:48Z
+# 255 migraciones aplicadas desde cero: 255
+verify:ecf rc=0
+verify:invoicing rc=0
+verify:markets rc=0
+verify:trust-store rc=0
+verify:fiscal-identity rc=0
+verify:ledger rc=0
+verify:purchasing rc=0
+verify:fixed-assets rc=0
+check:schema-drift rc=0
+verify:rls rc=0
+verify:env-gating rc=0
+verify:tenant-scope rc=0
+
+## verify:invoicing (extracto)
+✓ un inquilino recién creado solo espera un rango de comprobantes para facturar — invoices.gaps.fiscal_sequence
+✓ un inquilino nuevo emite ambas series
+✓ un rango solapado es rechazado, como en cualquier mercado
+✓ con rangos pero sin certificado, el inquilino espera solo su certificado de firma — invoices.gaps.signing_certificate
+✓ un borrador no consume numeración fiscal
+✓ un borrador no se contabiliza
+✓ sin certificado, la emisión se bloquea
+✓ el bloqueo lleva a cargar el certificado — /overview#settings/fiscal
+✓ un intento bloqueado no consume numeración
+✓ un emisor electrónico no emite serie B sin contingencia declarada — invoices.type_blocked.no_contingency · listo false
+✓ con un rango B y sin certificado, el inquilino puede facturar —  · tipo TRADITIONAL
+✓ el E31 se ofrece, pero bloqueado por el certificado
+✓ sin elegir tipo, sale un B01 al contribuyente — B0100000001
+✓ un NCF tradicional no se transmite a la DGII
+✓ un NCF tradicional se contabiliza igual
+✓ un producto no puede llevar un impuesto porcentual como fijo — inventory.excise_tax_must_be_fixed
+✓ el impuesto fijo se cobra por unidad: 6 × 50 — selectivo 300, por unidad 50
+✓ y entra en la base del ITBIS: (6.000 + 300) × 18 % — 1134
+✓ el total suma el selectivo — 7434
+✓ un impuesto fijo no vigente no se cobra ni se omite: se rechaza — invoices.fixed_tax_not_in_force
+✓ en modalidad electrónica, un B02 se rechaza
+✓ con rangos y certificado, el inquilino está listo para facturar
+✓ la previsualización dice que se puede emitir
+✓ la previsualización muestra el asiento
+✓ el asiento previsualizado cuadra — debe 2360 / haber 2360
+✓ la previsualización dice qué número fiscal consumiría
+✓ previsualizar no emite el documento
+✓ previsualizar no contabiliza
+✓ previsualizar no consume numeración
+✓ el costo de la venta es el del inventario al salir, no el del borrador — costo 1500, esperado 1500
+✓ el asiento de costo contabiliza lo que salió del kárdex — contabilizado 1500
+✓ al emitir se asigna un e-NCF — E310000000001
+✓ el e-NCF lleva su fecha de vencimiento — 2027-12-31
+✓ la emisión genera un asiento contable
+✓ la emisión contabiliza el costo de la venta
+✓ el e-CF emitido tiene su registro de envío — PENDING
+✓ el envío queda en el buzón único, como régimen de su mercado — DO / DGII e-CF / E31
+✓ el número que previsualizó es el que se emitió — previsto E310000000001, emitido E310000000001
+✓ el importe que previsualizó es el que se contabilizó — previsto 2360, contabilizado 2360
+✓ la previsualización no dejó asientos huérfanos — antes 3, después 5
+✓ la factura emitida se imprime en PDF con Chromium — 84492 bytes, 1 página(s)
+✓ y el PDF es el de esa factura — FACTURA FAC-00000001
+✓ fuera de contingencia, la nota de débito de un B01 sale como E33 — E330000000001
+✓ bajo contingencia, la nota de débito de un B01 sale como B03, con su motivo canónico — B0300000001 · LATE_PAYMENT_INTEREST
+✓ y cobra lo que suma: 500 + 18 % = 590, pendiente de cobro — 590 / 590 / Pending
+✓ la nota de débito se contabiliza como una venta — debe 590
+✓ el tratamiento fiscal de cada cargo es el que se indica, no uno supuesto — ITBIS 0
+✓ la de un E31 sale como E33 y queda por transmitir — E330000000002 · PENDING
+✓ un e-CF no se anula: la ruta es la nota de crédito — CREDIT_NOTE_ONLY · invoices.cancellation_credit_note_only
+✓ y si se intenta, se rechaza diciendo por qué
+✓ una factura con nota de débito no se anula
+✓ un B01 se anula y se reporta, con los motivos de la DGII — REPORT · 10 motivos
+✓ sin motivo del catálogo, la anulación se rechaza
+✓ un motivo fuera del catálogo, también
+✓ la anulación deja la factura anulada y reportada, con su código — Void · REPORTED · 04
+✓ y devuelve la mercancía al almacén — antes 14, después 14
+✓ los asientos de anulación revierten la cuenta por cobrar y el costo — CxC neta 0 · 2 asientos
+✓ el 608 la declara con el código elegido — B0100000003|20261213|04
+✓ la factura a rechazar sale como e-CF — E310000000002
+✓ un e-CF rechazado no se declara en el 607
+✓ el rechazo dice que el número puede reutilizarse cuando la DGII no lo consumió — {"rejected":true,"numberReusable":true,"annulBlockedBy":null,"reissueBlockedBy":null,"messages":["Rechazado: RNC del comprador no válido"],"history":0}
+✓ un e-CF rechazado sigue sin poder anularse por la vía comercial
+✓ reemitido con el mismo e-NCF que la DGII no consumió, y el envío vuelve a empezar — E310000000002 · PENDING · 0
+✓ el intento rechazado queda archivado tal como se envió — 1 archivados
+✓ la corrección del comprador queda en el documento — Comprador Corregido SRL
+✓ reemitido, vuelve al 607 con su número
+✓ un documento que no está rechazado no se reemite
+✓ con la secuencia consumida, la reemisión lleva un e-NCF nuevo del mismo tipo — E310000000002 → E310000000003
+✓ el e-NCF consumido ya no está en el 607
+✓ anulado por rechazo: queda anulado con su modo propio y saldo cero — Void · REJECTED · 0
+✓ y la mercancía vuelve al almacén — antes 13, después 13
+✓ sus asientos se revierten — CxC neta 0
+✓ no se declara en el 607 ni en el 608
+✓ su e-NCF no consumido vuelve al rango — 1 en la reserva
+✓ el siguiente e-CF lleva ese número, sin hueco en la secuencia — E310000000004 → E310000000004
+✓ y es el que se declara en el 607
+✓ la nota de crédito anuló la factura; anulada la nota por rechazo, la factura vuelve a estar pendiente con su saldo — Void → Pending · saldo 2360 · acreditado 0
+✓ y las cantidades vuelven a poder acreditarse
+✓ la mercancía que la nota devolvió vuelve a salir — antes 10, después 10
+✓ un documento anulado por rechazo no se reemite
+✓ una retención que el régimen del comprador no justifica se rechaza
+✓ acepta cantidades fraccionadas
+✓ acepta una línea sin producto de catálogo
+✓ separa bienes de servicios — bienes 1520, servicios 1068.75
+✓ separa gravado de exento, con el descuento global prorrateado — exento 237.5, esperado 237.5
+✓ aplica propina legal — 258.88
+✓ descuenta la retención del importe a cobrar — total 3270.86, neto 3143.89
+✓ el total cuadra con sus componentes — esperado 3270.86, almacenado 3270.86
+✓ el mayor cuadra: débitos = créditos — débitos 48241.11, créditos 48241.11
+✓ la cuenta por cobrar queda deudora tras facturar — saldo 19232.89
+✓ la nota de crédito parcial se emite con su propio e-NCF — E340000000001
+✓ la nota de crédito guarda el motivo canónico que se le indicó — GOODS_RETURN → 3
+✓ la nota parcial reduce el saldo de la factura — antes 2360, después 1180
+✓ no se puede acreditar más de lo facturado
+✓ acreditar el total anula la operación y lo dice en términos del producto — ANNULMENT → 1
+✓ y la factura queda anulada por la nota de crédito — Void · CREDIT_NOTE
+✓ el tipo de comprobante es seleccionable — E320000000001
+✓ no existen comprobantes con e-NCF duplicado — 0 duplicado(s)
+✓ en Colombia, los comprobantes electrónicos piden certificado
+✓ en Colombia no hay modalidad que elegir: todo es electrónico
+✓ en Colombia, cada tipo ofrecido se marca como electrónico desde el catálogo — 01:true
+✓ un certificado de una empresa dominicana se rechaza para la colombiana
+✓ el certificado colombiano se guarda para el régimen de la DIAN — DIAN
+✓ y queda ligado al NIT de la empresa — 9745343903
+✓ en EE. UU. la factura se numera en el idioma de sus libros — INV-00000001 · sin número fiscal
+✓ y se anula como documento comercial, sin catálogo de motivos — VOID · 0
+✓ un código de motivo de otro país no cabe ahí — invoices.cancellation_reason_code_not_applicable
+✓ la anulación comercial revierte la factura — Void · VOID
+✓ y una nota de débito es un documento comercial con su serie — DN-00000001 · 25
+
+## verify:ecf
+✓ el comprobante valida contra el XSD oficial de la DGII (e-CF 31 v1.0)
+✓ IdDoc lleva la fecha de vencimiento de la secuencia — 31-12-2027
+✓ no declara envío diferido sin autorización de la DGII
+✓ una venta al contado declara su forma de pago — 1
+✓ el municipio es el código de seis dígitos del catálogo — 320100
+✓ la provincia es el código de seis dígitos del catálogo — 320000
+✓ el emisor declara su nombre comercial
+✓ el comprador queda identificado
+✓ separa el monto gravado del exento — gravado 2600.00, exento 300.00
+✓ la tasa cero se declara aparte del exento — 200.00
+✓ el indicador de facturación distingue exento (4) de tasa cero (3) — 1,1,4,3
+✓ cada línea declara si es bien o servicio — 1,2,1,1
+✓ la línea de servicio lleva su unidad de medida (19 = Hora)
+✓ el total del XML coincide con el que se firma en el QR — XML 3568.00, QR 3568.00
+✓ un comprobante completo pasa la validación previa
+✓ se rechaza un comprobante sin vencimiento de secuencia
+✓ se rechaza un crédito fiscal sin comprador identificado
+✓ se exige identificar al comprador en consumo sobre el umbral
+✓ se rechaza un desglose de pago que no suma el total
+✓ se exige la referencia al comprobante modificado en una nota
+✓ una factura en divisa declara su moneda y su tasa
+✓ una factura en divisa valida contra el XSD
+✓ el certificado sobrevive el cifrado en reposo
+✓ el comprobante se firma
+✓ la firma verifica criptográficamente
+✓ el comprobante FIRMADO valida contra el XSD oficial
+✓ el código de seguridad son seis caracteres — nY8X+5
+✓ el RFCE de una E32 firmada valida, firmado, contra RFCE 32 v.1.0.xsd
+✓ el RFCE lleva el código de seguridad de la E32 completa
+✓ la aprobación comercial identifica a ambas partes
+✓ un rechazo comercial lleva su motivo
+✓ la aprobación comercial se firma y verifica
+✓ la aprobación comercial firmada valida contra ACECF v.1.0.xsd
+✓ la anulación cuenta los e-NCF de extremo a extremo
+✓ la anulación de rango se firma y verifica
+✓ la anulación firmada valida contra ANECF v.1.0.xsd
+✓ la marca de tiempo fiscal usa la zona del contribuyente — 31-08-2026 20:30:00
+✓ una venta de la noche del último día del mes no salta de período — 2026-08-31
