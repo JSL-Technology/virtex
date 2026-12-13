@@ -1,4 +1,4 @@
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 
 /**
  * What every database-backed suite needs, in one place.
@@ -123,7 +123,11 @@ export async function dropTestOrganization(dataSource: DataSource | undefined, i
 export interface AppRoleHarness {
   admin: DataSource;
   app: DataSource;
-  asTenant<T>(organizationId: string, work: () => Promise<T>): Promise<T>;
+  /**
+   * Runs `work` in the company's unit of work. It gets that unit of work's manager, for code that
+   * takes one explicitly (contracts, provisioners); a service built on `app` finds it on its own.
+   */
+  asTenant<T>(organizationId: string, work: (manager: EntityManager) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -132,13 +136,19 @@ export async function openAppRoleHarness(options: Omit<TestDataSourceOptions, 'a
   // application installs it when the tenancy module loads, a suite has to ask for it.
   const { patchDataAccessForTenancy } = await import('../../../shared/tenancy/tenant-repository.patch');
   const { runAsTenantJob } = await import('../../../shared/tenancy/tenant-job');
+  const { currentTenantStore } = await import('../../../shared/tenancy/tenant-context');
   patchDataAccessForTenancy();
   const admin = await openTestDataSource();
   const app = await openTestDataSource({ ...options, asRole: APPLICATION_ROLE });
   return {
     admin,
     app,
-    asTenant: (organizationId, work) => runAsTenantJob(app, organizationId, work),
+    asTenant: (organizationId, work) =>
+      runAsTenantJob(app, organizationId, () => {
+        const store = currentTenantStore();
+        if (!store) throw new Error('asTenant: no unit of work was opened');
+        return work(store.manager);
+      }),
     // Both pools, in any order, any number of times: a suite whose afterAll forgets one leaves a
     // socket open and its worker has to be killed.
     close: async () => {

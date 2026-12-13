@@ -1,6 +1,6 @@
 import { DataSource } from 'typeorm';
 import { discoverReferences } from './dependents';
-import { describeWithDb, dropTestOrganization, openTestDataSource } from './testing/integration-db';
+import { APPLICATION_ROLE, describeWithDb, dropTestOrganization, openTestDataSource } from './testing/integration-db';
 
 /**
  * Where "is this record in use?" gets its answer (docs/CICLO_DE_VIDA_DE_REGISTROS.md).
@@ -15,7 +15,8 @@ describeWithDb('record lifecycle: references come from the schema', () => {
   let dataSource: DataSource;
 
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
+    // The catalog as the application sees it: what it can read is what `remove()` decides on (AUDIT-005).
+    dataSource = await openTestDataSource({ asRole: APPLICATION_ROLE });
   });
 
   afterAll(() => dropTestOrganization(dataSource, undefined));

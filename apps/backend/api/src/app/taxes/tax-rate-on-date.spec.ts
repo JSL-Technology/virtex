@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
+import { APPLICATION_ROLE, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
 import { assertAllowedTaxRate, computeDocument } from './contracts/tax-engine';
 import { TaxTreatment } from '../contracts/tax-calculation/tax-calculation.contract';
@@ -10,7 +10,8 @@ import { TaxTreatment } from '../contracts/tax-calculation/tax-calculation.contr
  */
 describeWithDb('tax rate validation on the document date', () => {
   let ds: DataSource;
-  beforeAll(async () => (ds = await openTestDataSource()));
+  // Global reference data: the application reads it with no company (AUDIT-005).
+  beforeAll(async () => (ds = await openTestDataSource({ asRole: APPLICATION_ROLE })));
   afterAll(async () => ds?.destroy());
 
   it('charges 12 % on an Ecuadorian invoice of March 2024 and refuses 15 % on it', async () => {
