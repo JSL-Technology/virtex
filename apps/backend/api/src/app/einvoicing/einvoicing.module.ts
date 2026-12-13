@@ -7,6 +7,8 @@ import { FiscalRegimeSettings } from './entities/fiscal-regime-settings.entity';
 import { Invoice } from '../invoices/entities/invoice.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { SigningKeyRotationService } from './services/signing-key-rotation.service';
+import { AwsKmsSigningDataKeys, SIGNING_DATA_KEYS } from './services/signing-data-keys';
 import { CertificateVaultService } from './services/certificate-vault.service';
 import { EcfSignerService } from './regimes/do/ecf-signer.service';
 import { EcfXmlBuilderService } from './regimes/do/ecf-xml-builder.service';
@@ -106,6 +108,8 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
   ],
   providers: [
     CertificateVaultService,
+    SigningKeyRotationService,
+    { provide: SIGNING_DATA_KEYS, useClass: AwsKmsSigningDataKeys },
     EcfSignerService,
     EcfXmlBuilderService,
     EcfValidatorService,

@@ -96,6 +96,11 @@ export class CertificateVaultService implements OnModuleInit {
     return ring;
   }
 
+  /** Whether any key is configured: without one the vault seals nothing, and nothing needs rotating. */
+  hasKeyring(): boolean {
+    return this.keyring() !== null;
+  }
+
   /** The id new material is sealed with: what the rotation compares stored records against. */
   activeKeyId(): string {
     return this.requireKeyring().active.id;
