@@ -9,6 +9,12 @@
 | Relación con auditorías previas | En `docs/auditorias/` hay cinco informes de facturación RD del 10 al 13-dic-2026, escritos por el mismo flujo de trabajo que luego corrigió los hallazgos. Aquí sus afirmaciones son **hipótesis**: se comprueban ejecutando el código, con herramientas ajenas al producto donde es posible. |
 | Naturaleza | Dictamen técnico. **No es una opinión jurídica ni un dictamen fiscal.** Lo normativo debe confirmarlo un contador público autorizado o un abogado tributarista dominicano. |
 
+> **Adenda de remediación (13-dic-2026, rama `claude/peaceful-heisenberg-ssuhsd`).** El dictamen
+> que sigue describe `006a5cdd` y no se reescribe. Después de emitirlo se corrigieron los hallazgos
+> I-01 a I-05; el detalle y las pruebas están en [REMEDIACION.md](REMEDIACION.md). Las
+> puntuaciones no se recalculan aquí: hacerlo corresponde a una nueva auditoría sobre el commit
+> fusionado.
+
 **Estados usados:**
 
 | Código | Significado |
