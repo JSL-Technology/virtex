@@ -1,0 +1,12 @@
+check:schema-drift rc=0
+verify:ecf rc=0
+verify:invoicing rc=0
+verify:purchasing rc=0
+verify:ledger rc=0
+verify:rls rc=0
+verify:tenancy rc=0
+verify:fixed-assets rc=0
+verify:journal-api rc=0
+verify:markets rc=0
+verify:money-rounding rc=0
+verify:boundaries rc=0
