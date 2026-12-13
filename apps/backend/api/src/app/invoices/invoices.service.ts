@@ -62,7 +62,7 @@ import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submissio
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { ComputedDocument, ComputedLine, computeDocument, ExciseComponentInput, TaxableLineInput } from './sales-tax.engine';
 import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
-import { roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
+import { convertToCurrency, roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
@@ -1188,7 +1188,7 @@ export class InvoicesService {
       // Rounded to the BASE currency's minor unit, because that is the currency it is measured in.
       // Rounding it to the document's scale gives a USD invoice into Chilean books two decimals
       // CLP does not have, and a CLP invoice into dollar books a whole peso of lost precision.
-      totalInBaseCurrency: roundToCurrency(computed.total * exchangeRate, baseCurrency),
+      totalInBaseCurrency: convertToCurrency(computed.total, exchangeRate, baseCurrency),
       costOfSale,
     });
   }
@@ -1912,10 +1912,7 @@ export class InvoicesService {
         netReceivable: original.consideration === 'GRATUITOUS' ? 0 : computed.netReceivable,
         balance: 0,
         creditedTotal: 0,
-        totalInBaseCurrency: roundToCurrency(
-          computed.total * original.exchangeRate,
-          baseCurrency,
-        ),
+        totalInBaseCurrency: convertToCurrency(computed.total, original.exchangeRate, baseCurrency),
         costOfSale,
         notes: dto.reason || `Nota de crédito de la factura ${original.invoiceNumber}`,
       });
@@ -2121,7 +2118,7 @@ export class InvoicesService {
         // Collected like an invoice: its own balance, owed by the customer.
         balance: computed.netReceivable,
         creditedTotal: 0,
-        totalInBaseCurrency: roundToCurrency(computed.total * original.exchangeRate, baseCurrency),
+        totalInBaseCurrency: convertToCurrency(computed.total, original.exchangeRate, baseCurrency),
         costOfSale: 0,
         notes: dto.description.trim(),
       });

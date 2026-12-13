@@ -35,6 +35,7 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0027](0027-prioridad-de-los-verticales.md) | Prioridad de los verticales: Retail, Farmacia, Restaurantes y Real Estate; los demás, placeholders | Aceptada |
 | [ADR-0028](0028-idioma-por-pais.md) | Idioma por país: cada mercado habla su variante, sobre catálogos base neutros | Aceptada |
 | [ADR-0029](0029-virtex-accounting.md) | VIRTEX Accounting: producto para firmas contables, con acceso delegado multicliente | Aceptada |
+| [ADR-0030](0030-documento-emitido-inmutable-y-redondeo-unico.md) | El documento emitido es una instantánea inmutable, y los importes se redondean con una sola regla | Aceptada |
 
 ## Plantilla
 

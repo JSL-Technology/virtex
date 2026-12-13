@@ -34,7 +34,21 @@
         "strict_required_status_checks_policy": true,
         "required_status_checks": [
           {
-            "context": "CI required"
+            "context": "CI required",
+            "integration_id": 15368
+          }
+        ],
+        "do_not_enforce_on_create": false
+      }
+    },
+    {
+      "type": "code_scanning",
+      "parameters": {
+        "code_scanning_tools": [
+          {
+            "tool": "CodeQL",
+            "security_alerts_threshold": "high_or_higher",
+            "alerts_threshold": "errors"
           }
         ]
       }

@@ -261,6 +261,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:numeric-transformers
 
+      # One rounding rule for every amount and quantity: `common/money`'s, half away from zero on
+      # the exact decimal. Forty-four hand-rolled `Math.round(x * 100) / 100` had grown back (the
+      # 606/607 formats and payroll's fiscal records among them), each printing 1.00 for 1.005.
+      - name: npm run verify:money-rounding
+        if: ${{ !cancelled() }}
+        run: npm run verify:money-rounding
+
       # A partial update carries what it changes: `PartialType` copies the create DTO's property
       # initializers into every instance, so a default declared there made every PATCH that left
       # the field out reset it — renaming an account turned it into a summary account.

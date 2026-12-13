@@ -18,6 +18,7 @@ import { EcfValidationError, EcfValidatorService } from './ecf-validator.service
 import {
   EcfBuildContext,
   EcfBuildError,
+  EcfDeclaredAmounts,
   EcfFormaPago,
   EcfItemInput,
   EcfXmlBuilderService,
@@ -34,6 +35,7 @@ import {
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { BadRequestError } from '../../../i18n/localized.exception';
+import { roundAmount, toCents } from '../../../common/money';
 import {
   FiscalRegimeAdapter,
   FiscalRegimeContext,
@@ -121,11 +123,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
     let payload: string;
     try {
-      const montoTotal = this.builder.montoTotal(ctx);
+      const declared = this.builder.declaredAmounts(ctx);
       // The ITBIS rates are the ones in force on the document's own date (SP-03).
       const [day, month, year] = ctx.fechaEmision.split('-');
       const rates = (await statutoryTaxRatesOn(context.manager, 'DO', `${year}-${month}-${day}`)) ?? [];
-      this.validator.assertValid(ctx, montoTotal, rates);
+      this.validator.assertValid(ctx, declared, rates);
+      assertDeclaresTheSale(declared, context.invoice);
       payload = this.builder.build(ctx);
     } catch (error) {
       // A document the builder cannot express is refused the same way as a rule failure: as a named
@@ -535,6 +538,9 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         descuentoMonto: (Number(line.discountAmount) || 0) + (Number(line.documentDiscountAmount) || 0),
         itbisTasa: Number(line.taxRate) || 0,
         exento: line.taxTreatment === TaxTreatment.EXEMPT,
+        // What the line was charged, as the sale recorded it: the comprobante declares it, it does
+        // not work it out again (audit 2026-12-13, I-01).
+        itbisMonto: Number(line.taxAmount) || 0,
         ...exciseOf(line, index + 1),
       }));
 
@@ -573,13 +579,19 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         telefono: org.phone || undefined,
         correo: org.email || undefined,
         webSite: org.website || undefined,
-        actividadEconomica: org.industry || undefined,
+        // The activity registered in the RNC, from the fiscal profile (I-05); never `industry`,
+        // which is the product's own category of the business.
+        actividadEconomica: org.fiscalProfile?.actividadEconomica?.trim() || undefined,
         numeroFacturaInterna: invoice.invoiceNumber,
       },
       comprador: {
         rnc: taxIdDigits(invoice.customerTaxId ?? invoice.customer?.taxId),
         razonSocial: invoice.customerName || invoice.customer?.companyName || undefined,
         direccion: invoice.customerAddress || undefined,
+        // Where the buyer receives the comprobante, and whom to reach about it (I-04). The builder
+        // drops an address that is not one, and the types whose schema has no such element.
+        correo: invoice.customer?.email?.trim() || undefined,
+        contacto: buyerContact(invoice.customer?.contactPerson, invoice.customer?.phone),
       },
       items,
       // No `descuentosGlobales`: the document discount is already inside each item's
@@ -712,6 +724,34 @@ export function exciseOf(
   };
 }
 
+/**
+ * The comprobante declares what the sale charged, to the cent (audit 2026-12-13, I-01).
+ *
+ * The total and the ITBIS the XML will carry are compared, in the currency the sale was recorded
+ * in, with the invoice's own `total` and `tax` — the figures its journal entry, its receivable, its
+ * printed copy and the 606/607 all quote. A difference is a defect upstream, never the buyer's or
+ * the DGII's to absorb, so the document is refused before it is signed instead of declared wrong.
+ */
+export function assertDeclaresTheSale(declared: EcfDeclaredAmounts, invoice: Pick<Invoice, 'total' | 'tax'>): void {
+  const recordedTotal = roundAmount(Number(invoice.total) || 0);
+  const recordedTax = roundAmount(Number(invoice.tax) || 0);
+  const { montoTotal, totalItbis } = declared.documentCurrency;
+  // In whole centavos: equal or not, with no tolerance for a difference to hide in.
+  if (toCents(montoTotal) === toCents(recordedTotal) && toCents(totalItbis) === toCents(recordedTax)) return;
+  throw new EcfValidationError([
+    {
+      field: 'MontoTotal',
+      messageKey: 'einvoicing.do.declared_amounts_differ_from_sale',
+      params: {
+        declaredTotal: montoTotal.toFixed(2),
+        declaredTax: totalItbis.toFixed(2),
+        recordedTotal: recordedTotal.toFixed(2),
+        recordedTax: recordedTax.toFixed(2),
+      },
+    },
+  ]);
+}
+
 /** How the document was settled, as the DGII's `TablaFormasPago` expects it. */
 function formasPago(invoice: Invoice): EcfFormaPago[] {
   return [{ forma: paymentFormCode(invoice.paymentMethod), monto: Number(invoice.total) || 0 }];
@@ -779,4 +819,13 @@ export function decisiveTrackId<T extends { estado?: string }>(entries: readonly
     return 4;
   };
   return [...entries].sort((a, b) => rank(a.estado) - rank(b.estado))[0];
+}
+
+/**
+ * `ContactoComprador` (Formato e-CF v1.0): free text, «nombre y teléfono» of whom to reach at the
+ * buyer. Whichever of the two the customer has; nothing when neither.
+ */
+export function buyerContact(person: string | null | undefined, phone: string | null | undefined): string | undefined {
+  const parts = [person?.trim(), phone?.trim()].filter((part): part is string => !!part);
+  return parts.length > 0 ? parts.join(' / ') : undefined;
 }

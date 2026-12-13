@@ -12,6 +12,7 @@
  *   tool would produce. The 623 is positional and ends every line, see `state-withholdings-623.ts`.
  */
 import type { ReturnPeriod } from '../../contracts';
+import { roundAmount } from '../../kit/money';
 
 /** `AAAAMM` for the report period. */
 export function dgiiPeriod(period: ReturnPeriod): string {
@@ -29,7 +30,7 @@ export function money(value: number): string {
 }
 
 export function round2(value: number): number {
-  return Math.round((Number(value ?? 0) + Number.EPSILON) * 100) / 100;
+  return roundAmount(Number(value ?? 0));
 }
 
 export function digitsOnly(value: string | null | undefined): string {

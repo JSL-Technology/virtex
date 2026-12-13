@@ -118,6 +118,10 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
       documentDiscountAmount: 0,
       taxRate: Number(item.taxRate) || 0,
       taxTreatment: Number(item.taxRate) > 0 ? TaxTreatment.TAXED : TaxTreatment.EXEMPT,
+      // What the till charged on the line, as the ticket shows it: the e-CF declares that amount
+      // and does not work it out again (audit 2026-12-13, I-01).
+      taxableBase: Number(item.lineSubtotal) || 0,
+      taxAmount: Number(item.lineTax) || 0,
       exciseAmount: 0,
     });
     return line;
@@ -188,6 +192,9 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
       documentDiscountAmount: 0,
       taxRate: taxed ? Number(item.taxRate) : 0,
       taxTreatment: taxed ? TaxTreatment.TAXED : TaxTreatment.EXEMPT,
+      // The ITBIS the return refunds on the line (none when late), as the till recorded it (I-01).
+      taxableBase: Number(item.lineSubtotal) || 0,
+      taxAmount: taxed ? Number(item.lineTax) || 0 : 0,
       exciseAmount: 0,
     });
     return line;

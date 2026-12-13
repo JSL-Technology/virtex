@@ -619,6 +619,16 @@
     "en": "the payment methods add up to {{declared}} while the document total is {{total}}",
     "pt": "as formas de pagamento somam {{declared}} e o total do documento é {{total}}"
   },
+  "einvoicing.do.line_itbis_does_not_follow_from_line": {
+    "es": "La línea {{line}} registra un ITBIS de {{recorded}}, pero su monto y su tasa dan {{expected}}. Vuelve a guardar el documento para recalcularlo antes de emitirlo.",
+    "en": "Line {{line}} records ITBIS of {{recorded}}, but its amount and rate give {{expected}}. Save the document again to recompute it before issuing it.",
+    "pt": "A linha {{line}} registra um ITBIS de {{recorded}}, mas o seu valor e a sua alíquota dão {{expected}}. Salve o documento novamente para recalculá-lo antes de emiti-lo."
+  },
+  "einvoicing.do.declared_amounts_differ_from_sale": {
+    "es": "El comprobante declararía un total de {{declaredTotal}} con ITBIS de {{declaredTax}}, y la venta registra {{recordedTotal}} con ITBIS de {{recordedTax}}. No se emite un comprobante que no coincide con lo cobrado; contacta a soporte.",
+    "en": "The comprobante would declare a total of {{declaredTotal}} with ITBIS of {{declaredTax}}, while the sale records {{recordedTotal}} with ITBIS of {{recordedTax}}. A comprobante that does not match what was charged is not issued; contact support.",
+    "pt": "O comprovante declararia um total de {{declaredTotal}} com ITBIS de {{declaredTax}}, e a venda registra {{recordedTotal}} com ITBIS de {{recordedTax}}. Não se emite um comprovante que não coincide com o cobrado; contate o suporte."
+  },
   "einvoicing.do.province_code_not_in_dgii_catalogue": {
     "es": "«{{value}}» no es un código de provincia del catálogo de la DGII (seis dígitos, p. ej. 320000); revisa la provincia en Ajustes › Empresa",
     "en": "\"{{value}}\" is not a province code in the DGII catalogue (six digits, e.g. 320000); check the province under Settings › Company",

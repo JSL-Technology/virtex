@@ -138,4 +138,22 @@ export class PosSaleReturn {
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
+
+  /**
+   * The transaction that wrote the document. Written only by the database (its snapshot trigger):
+   * once it commits, what the document charged or refunded is frozen there, whatever code path
+   * writes (PosDocumentsSnapshotImmutable1790131300000, ADR-0030). Never read or written by the
+   * application; mapped so the schema and the entities describe one table.
+   */
+  @Column({
+    type: 'bigint',
+    name: 'sealed_by_transaction',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+    comment:
+      'Transaction that wrote the document (pg_current_xact_id). Written only by its snapshot trigger; NULL on documents written before the guard existed.',
+  })
+  readonly sealedByTransaction?: string | null;
 }

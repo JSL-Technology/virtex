@@ -1,0 +1,40 @@
+# Verificaciones con PostgreSQL 16 (pgvector) y Redis 7 reales, configuración del job 'main' de ci.yml
+# 267 migraciones aplicadas desde una base vacía sin error
+check:schema-drift rc=0 19s
+verify:fiscal-identity rc=0 21s
+verify:trust-store rc=0 1s
+verify:boot rc=0 19s
+verify:ecf rc=0 4s
+verify:invoicing rc=0 33s
+verify:purchasing rc=0 21s
+verify:ledger rc=0 25s
+verify:journal-api rc=0 24s
+verify:fixed-assets rc=0 30s
+verify:rls rc=1 1s
+verify:provisioning rc=0 25s
+verify:markets rc=0 31s
+verify:tenancy rc=0 19s
+verify:auth-contract rc=0 21s
+verify:env-gating rc=0 1s
+verify:auth-contract: 40 ✓ / 0 ✗
+verify:boot: 1 ✓ / 0 ✗
+verify:ecf: 38 ✓ / 0 ✗
+verify:env-gating: 1 ✓ / 0 ✗
+verify:fiscal-identity: 0 ✓ / 0 ✗
+verify:fixed-assets: 94 ✓ / 0 ✗
+verify:invoicing: 132 ✓ / 0 ✗
+verify:journal-api: 9 ✓ / 0 ✗
+verify:ledger: 28 ✓ / 0 ✗
+verify:markets: 19 ✓ / 0 ✗
+verify:provisioning: 76 ✓ / 0 ✗
+verify:purchasing: 42 ✓ / 0 ✗
+verify:rls: 14 ✓ / 2 ✗
+verify:tenancy: 9 ✓ / 0 ✗
+verify:trust-store: 0 ✓ / 0 ✗
+
+## Detalle del fallo de verify:rls
+13:  ✗ toda tabla está protegida o clasificada explícitamente
+14-      esperado [], obtenido ["storage_pending_deletions"]
+--
+23:✗ 1 comprobaciones fallaron.
+24-

@@ -20,6 +20,7 @@ import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-tod
 import { fiscalDate } from '../../shared/fiscal-clock';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
+import { convertToCurrency } from '../../common/money';
 
 /** A quote as read: the row plus whether its validity has run out. */
 export type QuoteView = Quote & { expired: boolean };
@@ -81,7 +82,7 @@ export class QuotesService {
     const computed = await this.invoicesService.preview(this.asInvoice(dto), organizationId);
     const created = await this.dataSource.transaction(async (manager) => {
       const customer = await this.customersService.findOne(dto.customerId, organizationId);
-      const { currencyCode, exchangeRate } = await this.currencyFor(dto, organizationId, manager);
+      const { currencyCode, exchangeRate, baseCurrency } = await this.currencyFor(dto, organizationId, manager);
 
       // A quote is not an invoice: drawing its number from the CUSTOMER_INVOICE sequence consumed
       // invoice numbers for documents that may never be invoiced.
@@ -101,7 +102,7 @@ export class QuotesService {
         exchangeRate,
         status: QuoteStatus.DRAFT,
       } as Partial<Quote>);
-      this.applyComputation(quote, dto, computed, exchangeRate);
+      this.applyComputation(quote, dto, computed, exchangeRate, baseCurrency);
       return manager.save(quote);
     });
     this.announce(BUSINESS_EVENTS.QUOTE_CREATED, created, organizationId, {
@@ -121,7 +122,7 @@ export class QuotesService {
         throw new ConflictError('sales.quote_not_editable', { quoteNumber: quote.quoteNumber });
       }
       const customer = await this.customersService.findOne(dto.customerId, organizationId);
-      const { currencyCode, exchangeRate } = await this.currencyFor(dto, organizationId, manager);
+      const { currencyCode, exchangeRate, baseCurrency } = await this.currencyFor(dto, organizationId, manager);
 
       // The lines are the document: replaced whole, in the order written.
       await manager.delete(QuoteLine, { quote: { id: quote.id } });
@@ -134,7 +135,7 @@ export class QuotesService {
         exchangeRate,
         branchId: await reassignDocumentBranch(manager, organizationId, actorUserId, quote.branchId, dto.branchId),
       });
-      this.applyComputation(quote, dto, computed, exchangeRate);
+      this.applyComputation(quote, dto, computed, exchangeRate, baseCurrency);
       return manager.save(quote);
     });
   }
@@ -343,7 +344,13 @@ export class QuotesService {
     } as CreateInvoiceDto;
   }
 
-  private applyComputation(quote: Quote, dto: CreateQuoteDto, computed: PreviewedDocument, exchangeRate: number): void {
+  private applyComputation(
+    quote: Quote,
+    dto: CreateQuoteDto,
+    computed: PreviewedDocument,
+    exchangeRate: number,
+    baseCurrency: string,
+  ): void {
     quote.lines = dto.lines.map((line, index) => {
       const result = computed.lines[index];
       const priced = computed.pricing[index];
@@ -369,17 +376,18 @@ export class QuotesService {
       computed.discountTotal + computed.lines.reduce((sum, line) => sum + (line.discountAmount ?? 0), 0);
     quote.taxTotal = computed.tax + computed.excise;
     quote.total = computed.total;
-    quote.totalInBaseCurrency = Math.round(computed.total * exchangeRate * 100) / 100;
+    // In the base currency's own minor units, by the one conversion rule invoices use too.
+    quote.totalInBaseCurrency = convertToCurrency(computed.total, exchangeRate, baseCurrency);
   }
 
   private async currencyFor(
     dto: CreateQuoteDto,
     organizationId: string,
     manager: EntityManager,
-  ): Promise<{ currencyCode: string; exchangeRate: number }> {
+  ): Promise<{ currencyCode: string; exchangeRate: number; baseCurrency: string }> {
     const baseCurrency = await organizationBaseCurrency(manager, organizationId);
     const currencyCode = dto.currencyCode || baseCurrency;
-    if (currencyCode === baseCurrency) return { currencyCode, exchangeRate: 1 };
+    if (currencyCode === baseCurrency) return { currencyCode, exchangeRate: 1, baseCurrency };
     // Through the resolver: direct, inverted, or crossed through the dollar, in the direction the
     // document stores — units of base currency per one unit of transaction currency.
     const rateType = await this.exchangeRates.rateTypeFor(organizationId, manager);
@@ -387,7 +395,7 @@ export class QuotesService {
     if (!Number.isFinite(exchangeRate) || exchangeRate <= 0) {
       throw new BadRequestError('sales.exchange_rate_configured_currency_code_not', { currencyCode });
     }
-    return { currencyCode, exchangeRate };
+    return { currencyCode, exchangeRate, baseCurrency };
   }
 
   private async load(id: string, organizationId: string, manager: EntityManager, withLines: boolean): Promise<Quote> {

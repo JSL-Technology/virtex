@@ -6,11 +6,12 @@ import { StockLevel } from '../supply-chain/entities/stock-level.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { branchDefaultWarehouseId } from '../organizations/contracts/branch.contract';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
+import { roundAmount } from '../common/money';
 
 /** Quantities are stored to six decimals; anything smaller is rounding, not stock. */
 const QUANTITY_EPSILON = 1e-9;
 
-const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
+const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** One movement of one product in one warehouse. */
 export interface StockMove {

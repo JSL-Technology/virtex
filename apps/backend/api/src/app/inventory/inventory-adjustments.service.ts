@@ -24,7 +24,7 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
 import { personDisplayNames } from '../users/contracts/person-names.contract';
 
-const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
+const round6 = (value: number): number => roundAmount(value, 6);
 const EPSILON = 1e-9;
 
 /** Whether a document date can be posted to, and if not, why — for the draft, before posting. */

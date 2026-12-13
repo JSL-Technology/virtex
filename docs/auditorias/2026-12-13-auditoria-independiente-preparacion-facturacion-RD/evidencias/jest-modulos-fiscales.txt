@@ -1,0 +1,4 @@
+# Jest (--ci --maxWorkers=3) con PostgreSQL y Redis reales, commit 006a5cdd: einvoicing, invoices, markets/do, pos, accounts-payable, accounting, journal-entries, taxes
+Test Suites: 121 passed, 121 total
+Tests:       1403 passed, 1403 total
+Time:        288.459 s
