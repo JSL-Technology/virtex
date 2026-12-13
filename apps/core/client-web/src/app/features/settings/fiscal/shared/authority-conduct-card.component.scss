@@ -23,9 +23,9 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4);
-  border: 1px solid var(--border-danger, var(--border-strong));
+  border: 1px solid var(--error-border);
   border-radius: var(--radius-md);
-  background: var(--surface-danger-subtle, var(--surface-base));
+  background: var(--error-surface);
 
   p {
     margin: 0;

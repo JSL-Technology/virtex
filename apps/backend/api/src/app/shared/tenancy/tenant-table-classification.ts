@@ -191,6 +191,10 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
   { table: 'scheduled_job_runs', why: 'Cerrojo de trabajos programados del proceso; no lleva datos de negocio.' },
   { table: 'payment_webhook_events', why: 'Idempotencia de webhooks de Stripe: solo un id y su fecha.' },
   { table: 'mcp_oauth_clients', why: 'Agentes MCP registrados (RFC 7591): nombre y direcciones de retorno, sin datos de ninguna empresa.' },
+  {
+    table: 'storage_pending_deletions',
+    why: 'Objetos cuyo borrado falló, hasta que el barrido los borra (StorageReclaimer): la clave, el motivo y los intentos, sin columna de empresa ni nada del contenido.',
+  },
 ];
 
 /**
