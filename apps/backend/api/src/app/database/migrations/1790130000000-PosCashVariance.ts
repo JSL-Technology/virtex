@@ -18,9 +18,17 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *    account takes effect; on a code their own chart already uses, the next free one up to 5199.
  *    Their settings point at it.
  *  - `pos_shifts.variance_journal_entry_id`: the entry the close posted.
+ *  - Both foreign keys join two tenant tables, so both carry the same-tenant guard (migration
+ *    SameTenantReferences): a company's settings cannot name another company's account, nor its
+ *    shift another company's entry, even for a writer the row-level policies do not bind.
  *
  * Idempotent.
  */
+const GUARDED: ReadonlyArray<[table: string, constraint: string]> = [
+  ['organization_settings', 'FK_organization_settings_cash_over_short'],
+  ['pos_shifts', 'FK_pos_shifts_variance_journal_entry'],
+];
+
 export class PosCashVariance1790130000000 implements MigrationInterface {
   name = 'PosCashVariance1790130000000';
 
@@ -91,9 +99,18 @@ export class PosCashVariance1790130000000 implements MigrationInterface {
       ALTER TABLE "pos_shifts"
         ADD CONSTRAINT "FK_pos_shifts_variance_journal_entry"
           FOREIGN KEY ("variance_journal_entry_id") REFERENCES "journal_entries"("id") ON DELETE SET NULL`);
+
+    // Installs the guard on every eligible foreign key that lacks it, these two among them.
+    await q.query(`SELECT virtex_install_same_tenant_guards()`);
   }
 
   public async down(q: QueryRunner): Promise<void> {
+    for (const [table, constraint] of GUARDED) {
+      await q.query(`
+        DO $$ BEGIN
+          EXECUTE format('DROP TRIGGER IF EXISTS %I ON "${table}"', 'tg_same_tenant_' || substr(md5('${constraint}'), 1, 24));
+        END $$`);
+    }
     await q.query(`ALTER TABLE "pos_shifts" DROP CONSTRAINT IF EXISTS "FK_pos_shifts_variance_journal_entry"`);
     await q.query(`ALTER TABLE "pos_shifts" DROP COLUMN IF EXISTS "variance_journal_entry_id"`);
     await q.query(`ALTER TABLE "organization_settings" DROP CONSTRAINT IF EXISTS "FK_organization_settings_cash_over_short"`);
