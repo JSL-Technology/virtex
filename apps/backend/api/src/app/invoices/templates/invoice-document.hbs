@@ -61,6 +61,11 @@
   table.totals td.label { text-align: right; color: #333; }
   table.totals tr.grand td { border-top: 1.5px solid #111; font-weight: 700; font-size: 13px; padding-top: 6px; }
 
+  .reference { margin: 0 0 12px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 10px; }
+  .reference h2 { margin: 0 0 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  .reference p { margin: 1px 0; }
+  .excises { margin-top: 6px; font-size: 9px; color: #333; }
+  .excises td { padding: 1px 4px; }
   .notes { margin-top: 12px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 10px; }
   .legal { margin-top: 14px; font-size: 8.5px; color: #555; text-align: center; }
 </style>
@@ -121,6 +126,16 @@
     </div>
   </div>
 
+  {{#if reference}}
+  <section class="reference">
+    <h2>{{t 'invoice.pdf.reference_title'}}</h2>
+    <p>{{t 'invoice.pdf.reference_document'}} <strong>{{reference.fiscalNumber}}</strong></p>
+    <p>{{t 'invoice.pdf.reference_issue_date'}} <strong>{{reference.issueDate}}</strong></p>
+    {{#if reference.reason}}<p>{{t 'invoice.pdf.reference_reason'}} {{#if reference.reasonCode}}{{reference.reasonCode}} — {{/if}}{{reference.reason}}</p>{{/if}}
+    {{#if reference.reasonText}}<p>{{reference.reasonText}}</p>{{/if}}
+  </section>
+  {{/if}}
+
   <table class="lines">
     <thead>
       <tr>
@@ -171,12 +186,20 @@
         {{#if totals.exempt}}<tr><td class="label">{{t 'invoice.pdf.exempt_amount'}}</td><td class="num">{{totals.exempt}}</td></tr>{{/if}}
         <tr><td class="label">{{t 'invoice.pdf.taxed_amount'}}</td><td class="num">{{totals.taxed}}</td></tr>
         <tr><td class="label">{{taxColumnHeader}}</td><td class="num">{{totals.tax}}</td></tr>
+        {{#if totals.excise}}<tr><td class="label">{{t 'invoice.pdf.excise_total'}}</td><td class="num">{{totals.excise}}</td></tr>{{/if}}
         {{#if totals.serviceCharge}}<tr><td class="label">{{t 'invoice.pdf.statutory_service_charge_10'}}</td><td class="num">{{totals.serviceCharge}}</td></tr>{{/if}}
         <tr class="grand"><td class="label">{{t 'invoice.pdf.total_currencycode' currencyCode=currencyCode}}</td><td class="num">{{totals.total}}</td></tr>
         {{#if totals.taxWithheld}}<tr><td class="label">{{t 'invoice.pdf.itbis_withheld'}}</td><td class="num">−{{totals.taxWithheld}}</td></tr>{{/if}}
         {{#if totals.incomeTaxWithheld}}<tr><td class="label">{{t 'invoice.pdf.income_tax_withheld'}}</td><td class="num">−{{totals.incomeTaxWithheld}}</td></tr>{{/if}}
         {{#if totals.netReceivable}}<tr><td class="label">{{t 'invoice.pdf.net_payable'}}</td><td class="num"><strong>{{totals.netReceivable}}</strong></td></tr>{{/if}}
       </table>
+      {{#if excises.length}}
+      <table class="excises" aria-label="{{t 'invoice.pdf.excise_detail'}}">
+        {{#each excises}}
+        <tr><td>{{this.code}}</td><td>{{this.label}}</td><td class="num">{{this.rate}}</td><td class="num">{{this.amount}}</td></tr>
+        {{/each}}
+      </table>
+      {{/if}}
     </div>
   </div>
 

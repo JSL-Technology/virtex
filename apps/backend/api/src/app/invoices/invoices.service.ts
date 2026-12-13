@@ -17,6 +17,7 @@ import { CreateInvoiceDto, InvoiceLineDto } from './dto/create-invoice.dto';
 import { CreateCreditNoteDto } from './dto/create-credit-note.dto';
 import { CancelInvoiceBodyDto, DebitNoteBodyDto } from './dto/debit-note.dto';
 import {
+  adjustmentCodeFor,
   cancellationRouteFor,
   fiscalAuthorityOf,
   fiscalDocumentTypesFor,
@@ -51,7 +52,7 @@ import { roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
-import { InvoiceRenderContext } from './services/invoice-renderer.service';
+import { InvoiceRenderContext, PrintedReference } from './services/invoice-renderer.service';
 import { EmissionKind, FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/fiscal-adapter.interface';
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
 import type { FiscalEmissionMode } from '../organizations/contracts/fiscal-emission-mode.contract';
@@ -2259,7 +2260,32 @@ export class InvoicesService {
     // The issuer's house style for the numbers and dates it sends (`regional_format`).
     const regionalFormat = (await this.orgSettings.getForOrg(organizationId))?.regionalFormat ?? null;
 
-    return { invoice, context: { invoice, organization, submission, regionalFormat } };
+    return { invoice, context: { invoice, organization, submission, regionalFormat, modifies: await this.printedReferenceOf(invoice, organization) } };
+  }
+
+  /**
+   * What a note prints of the document it modifies (audit 2026-12-13, A-01): its fiscal number, its
+   * date and the reason, with the market's code for it. Read from the original itself, never from
+   * what the note's XML said, so a note printed before it was sealed says the same.
+   */
+  private async printedReferenceOf(invoice: Invoice, organization: Organization): Promise<PrintedReference | null> {
+    if (invoice.type === InvoiceType.INVOICE || !invoice.originalInvoiceId) return null;
+    const original = await this.dataSource.getRepository(Invoice).findOne({
+      where: { id: invoice.originalInvoiceId, organizationId: invoice.organizationId },
+      select: ['id', 'fiscalNumber', 'invoiceNumber', 'issueDate'],
+    });
+    if (!original) return null;
+    const reason = invoice.adjustmentReason ?? null;
+    return {
+      fiscalNumber: original.fiscalNumber ?? null,
+      documentNumber: original.invoiceNumber,
+      issueDate: String(original.issueDate).split('T')[0],
+      reason,
+      reasonText: invoice.notes?.trim() || null,
+      reasonCode: reason
+        ? adjustmentCodeFor(organization.country ?? '', reason, invoice.type === InvoiceType.DEBIT_NOTE ? 'DEBIT_NOTE' : 'CREDIT_NOTE')
+        : null,
+    };
   }
 
   /**

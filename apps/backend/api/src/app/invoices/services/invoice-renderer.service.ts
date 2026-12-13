@@ -57,6 +57,27 @@ export interface InvoiceRenderContext {
    * it is how they read their screen, not how the company writes to its customers.
    */
   regionalFormat?: RegionalFormat | null;
+  /**
+   * The document a note modifies, as the note must print it (audit 2026-12-13, A-01): a Dominican
+   * E33/E34 shows the e-NCF it modifies, that document's date and why (*Informe Técnico e-CF*,
+   * representación impresa; Formato e-CF, sección InformacionReferencia). Null on an invoice.
+   */
+  modifies?: PrintedReference | null;
+}
+
+/** The document a note modifies, as printed on the note. */
+export interface PrintedReference {
+  /** The fiscal number of the modified document (the e-NCF), or its internal number without one. */
+  fiscalNumber: string | null;
+  documentNumber: string;
+  /** `YYYY-MM-DD`. */
+  issueDate: string;
+  /** The product's reason (`AdjustmentReason`), translated when printed. */
+  reason: string | null;
+  /** What the issuer wrote on the note. */
+  reasonText: string | null;
+  /** The authority's code for the reason (the DGII's `CodigoModificacion`). */
+  reasonCode: string | null;
 }
 
 /** The printed invoice. Named apart from the e-mail's `invoice.hbs` so the two can never collide. */
@@ -298,12 +319,28 @@ export class InvoiceRendererService implements OnModuleDestroy {
       currencyCode: invoice.currencyCode,
       issueDate: formatDate(invoice.issueDate, locale, house),
       dueDate: formatDate(invoice.dueDate, locale, house),
+      // The note's reference to what it modifies (A-01): printed, not only declared in the XML.
+      reference: context.modifies
+        ? {
+            fiscalNumber: context.modifies.fiscalNumber ?? context.modifies.documentNumber,
+            issueDate: formatDate(context.modifies.issueDate, locale, house),
+            reason: context.modifies.reason
+              ? this.i18n.translate(`invoices.adjustment_reason.${context.modifies.reason.toLowerCase()}`, language)
+              : null,
+            reasonText: context.modifies.reasonText,
+            reasonCode: context.modifies.reasonCode,
+          }
+        : null,
+      // The excise the total contains, by the authority's code (A-02; RI model 1.4). It was part of
+      // the total and printed nowhere, so a buyer could not reconcile the figures.
+      excises: this.excisesOf(invoice, issuerCountry, format),
       totals: {
         subtotal: format(invoice.subtotal),
         discount: invoice.discountTotal > 0 ? format(invoice.discountTotal) : null,
         taxed: format(invoice.taxedTotal),
         exempt: invoice.exemptTotal > 0 ? format(invoice.exemptTotal) : null,
         tax: format(invoice.tax),
+        excise: Number(invoice.excise) > 0 ? format(invoice.excise) : null,
         serviceCharge: invoice.serviceCharge > 0 ? format(invoice.serviceCharge) : null,
         taxWithheld: invoice.taxWithheld > 0 ? format(invoice.taxWithheld) : null,
         incomeTaxWithheld:
@@ -343,6 +380,42 @@ export class InvoiceRendererService implements OnModuleDestroy {
   }
 
   // ── Internals ──────────────────────────────────────────────────────────────
+
+  /**
+   * The document's excises summed by code and rate, with the market's own name for each, from the
+   * lines' snapshot (`exciseDetails`). A line whose excise is the tenant's own carries no detail;
+   * the total still prints, under the market's generic heading.
+   */
+  private excisesOf(
+    invoice: Invoice,
+    country: string,
+    format: (value: number) => string,
+  ): Array<{ code: string; label: string; rate: string; amount: string }> {
+    const catalogue = new Map((knownMarket(country)?.taxes.excise?.taxes ?? []).map((tax) => [tax.code, tax]));
+    const sums = new Map<string, { code: string; rate: number; amount: number }>();
+    for (const line of invoice.lineItems ?? []) {
+      for (const excise of line.exciseDetails?.excises ?? []) {
+        const key = `${excise.code}|${excise.printedRate}`;
+        const sum = sums.get(key) ?? { code: excise.code, rate: Number(excise.printedRate) || 0, amount: 0 };
+        sum.amount += Number(excise.amount) || 0;
+        sums.set(key, sum);
+      }
+    }
+    return [...sums.values()]
+      .filter((sum) => sum.amount > 0)
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((sum) => {
+        const tax = catalogue.get(sum.code);
+        // A percentage prints as one; a specific excise prints the amount in force per unit.
+        const percent = tax ? tax.kind !== 'SPECIFIC' : sum.rate <= 100;
+        return {
+          code: sum.code,
+          label: tax?.label ?? sum.code,
+          rate: percent ? `${trimTrailingZeros(sum.rate)}%` : format(sum.rate),
+          amount: format(Math.round(sum.amount * 100) / 100),
+        };
+      });
+  }
 
   private contingencyLegend(
     country: string,
