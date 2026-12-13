@@ -210,7 +210,7 @@ export class DatasheetVariablesService {
         const [total, count] = await Promise.all([
           this.invoicedBetween(org, null, null),
           this.invoices.count({
-            where: { organizationId: org, type: InvoiceType.INVOICE, status: In(INVOICED_STATUSES) },
+            where: { organizationId: org, type: InvoiceType.INVOICE, status: In(INVOICED_STATUSES), consideration: 'ONEROUS' },
           }),
         ]);
         return count === 0 ? 0 : roundAmount(total / count);
@@ -381,6 +381,7 @@ export class DatasheetVariablesService {
           .where('invoice.organizationId = :org', { org })
           .andWhere('invoice.type = :type', { type: InvoiceType.INVOICE })
           .andWhere('invoice.status IN (:...statuses)', { statuses: INVOICED_STATUSES })
+          .andWhere("invoice.consideration = 'ONEROUS'")
           .andWhere('invoice.issueDate BETWEEN :from AND :to', {
             from: monthStart(today),
             to: monthEnd(today),
@@ -446,7 +447,9 @@ export class DatasheetVariablesService {
       .select('COALESCE(SUM(invoice.total_in_base_currency), 0)', 'total')
       .where('invoice.organizationId = :organizationId', { organizationId })
       .andWhere('invoice.type = :type', { type: InvoiceType.INVOICE })
-      .andWhere('invoice.status IN (:...statuses)', { statuses: INVOICED_STATUSES });
+      .andWhere('invoice.status IN (:...statuses)', { statuses: INVOICED_STATUSES })
+      // Sales: a delivery free of charge sold nothing (F-07).
+      .andWhere("invoice.consideration = 'ONEROUS'");
     if (from && to) {
       query.andWhere('invoice.issueDate BETWEEN :from AND :to', { from, to });
     }

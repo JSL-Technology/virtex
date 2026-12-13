@@ -110,6 +110,10 @@
   <p class="contingency-legend">{{fiscal.contingencyLegend}}</p>
   {{/if}}
 
+  {{#if gratuitous}}
+  <p class="contingency-legend">{{t 'invoice.pdf.gratuitous_legend'}}</p>
+  {{/if}}
+
   <div class="parties">
     <div class="party">
       <h2>{{t 'invoice.pdf.buyer'}}</h2>

@@ -2468,5 +2468,70 @@
     "es": "los datos fiscales que la autoridad pide en cada comprobante (Ajustes › Perfil de la empresa › Datos fiscales)",
     "en": "the tax details the authority asks for on every document (Settings › Company profile › Tax details)",
     "pt": "os dados fiscais que a autoridade pede em cada comprovante (Configurações › Perfil da empresa › Dados fiscais)"
+  },
+  "invoices.gratuitous.not_offered": {
+    "es": "La entrega gratuita no está definida para el país de tu empresa ({{country}}): emite el documento como una venta.",
+    "en": "A free-of-charge delivery is not defined for your company's country ({{country}}): issue the document as a sale.",
+    "pt": "A entrega gratuita não está definida para o país da sua empresa ({{country}}): emita o documento como uma venda."
+  },
+  "invoices.gratuitous.carries_withholding": {
+    "es": "Una entrega gratuita no lleva retención: no hay ningún pago del que retener.",
+    "en": "A free-of-charge delivery carries no withholding: there is no payment to withhold from.",
+    "pt": "Uma entrega gratuita não leva retenção: não há pagamento do qual reter."
+  },
+  "invoices.gratuitous.carries_service_charge": {
+    "es": "Una entrega gratuita no lleva cargo por servicio: no se le cobra nada al cliente.",
+    "en": "A free-of-charge delivery carries no service charge: nothing is charged to the customer.",
+    "pt": "Uma entrega gratuita não leva taxa de serviço: nada é cobrado do cliente."
+  },
+  "invoices.gratuitous.carries_discount": {
+    "es": "Una entrega gratuita no lleva descuentos: indica el valor de los bienes tal cual.",
+    "en": "A free-of-charge delivery carries no discounts: state the value of the goods as it is.",
+    "pt": "Uma entrega gratuita não leva descontos: informe o valor dos bens como ele é."
+  },
+  "invoices.gratuitous.carries_payment_method": {
+    "es": "Una entrega gratuita no lleva forma de pago: nadie la paga.",
+    "en": "A free-of-charge delivery has no payment method: nobody pays for it.",
+    "pt": "Uma entrega gratuita não tem forma de pagamento: ninguém a paga."
+  },
+  "invoices.gratuitous.document_type_not_allowed": {
+    "es": "El tipo de comprobante «{{type}}» no admite una entrega gratuita. Tipos que la admiten: {{allowed}}.",
+    "en": "Document type «{{type}}» cannot carry a free-of-charge delivery. Types that can: {{allowed}}.",
+    "pt": "O tipo de documento «{{type}}» não admite uma entrega gratuita. Tipos que a admitem: {{allowed}}."
+  },
+  "invoices.gratuitous.value_below_cost": {
+    "es": "«{{line}}»: el valor indicado ({{value}} {{currency}}) es inferior a su costo ({{cost}} {{currency}}), y la ley no admite un valor menor. Base legal: {{basis}}.",
+    "en": "«{{line}}»: the stated value ({{value}} {{currency}}) is below its cost ({{cost}} {{currency}}), and the law allows no lower value. Legal basis: {{basis}}.",
+    "pt": "«{{line}}»: o valor informado ({{value}} {{currency}}) é inferior ao seu custo ({{cost}} {{currency}}), e a lei não admite um valor menor. Base legal: {{basis}}."
+  },
+  "invoices.gratuitous.no_debit_note": {
+    "es": "Una entrega gratuita no admite nota de débito: nadie debe nada. Si el valor quedó corto, acredítala y emítela de nuevo.",
+    "en": "A free-of-charge delivery takes no debit note: nobody owes anything. If its value was stated too low, credit it and issue it again.",
+    "pt": "Uma entrega gratuita não admite nota de débito: ninguém deve nada. Se o valor ficou baixo, credite-a e emita-a novamente."
+  },
+  "invoices.gratuitous.no_giveaway_account": {
+    "es": "Configura la cuenta de obsequios y muestras entregados en Ajustes › Finanzas antes de emitir una entrega gratuita.",
+    "en": "Set up the gifts and samples account in Settings › Finance before issuing a free-of-charge delivery.",
+    "pt": "Configure a conta de brindes e amostras em Configurações › Finanças antes de emitir uma entrega gratuita."
+  },
+  "invoices.new.gratuitous": {
+    "es": "Entrega gratuita (muestra u obsequio)",
+    "en": "Free-of-charge delivery (sample or gift)",
+    "pt": "Entrega gratuita (amostra ou brinde)"
+  },
+  "invoices.new.gratuitous_help": {
+    "es": "Indica el valor de los bienes: el impuesto sobre ese valor lo asume tu empresa y el cliente no debe nada.",
+    "en": "State the value of the goods: your company bears the tax on that value and the customer owes nothing.",
+    "pt": "Informe o valor dos bens: sua empresa assume o imposto sobre esse valor e o cliente não deve nada."
+  },
+  "invoices.new.gratuitous_account_missing": {
+    "es": "Antes de emitirla, configura la cuenta de obsequios y muestras en Ajustes › Finanzas.",
+    "en": "Before issuing it, set up the gifts and samples account in Settings › Finance.",
+    "pt": "Antes de emiti-la, configure a conta de brindes e amostras em Configurações › Finanças."
+  },
+  "invoices.detail.gratuitous": {
+    "es": "Entrega gratuita",
+    "en": "Free-of-charge delivery",
+    "pt": "Entrega gratuita"
   }
 }

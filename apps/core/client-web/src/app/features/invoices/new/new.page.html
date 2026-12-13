@@ -207,7 +207,7 @@
                     </td>
                     <td>
                       <input type="number" appPercent step="0.01" min="0" max="99" formControlName="discountRate"
-                             class="form-control text-right" />
+                             class="form-control text-right" [readonly]="gratuitous()" />
                     </td>
                     <td>
                       <select formControlName="taxTreatment" class="form-control">
@@ -330,6 +330,24 @@
           <div class="card-body">
             <h3 class="section-title">{{ 'invoices.new.fiscal_document' | translate }}</h3>
 
+            <!-- A delivery free of charge (F-07), only where the market offers one. Its value and
+                 tax are stated; nobody owes anything, so payment, discounts and withholding go. -->
+            @if (gratuitousOffer(); as offer) {
+              <div class="form-group">
+                <label class="form-check" for="gratuitous">
+                  <input id="gratuitous" type="checkbox" formControlName="gratuitous"
+                         [attr.aria-describedby]="'gratuitous-help'" />
+                  {{ 'invoices.new.gratuitous' | translate }}
+                </label>
+                <p class="hint" id="gratuitous-help">
+                  {{ 'invoices.new.gratuitous_help' | translate }}
+                  @if (!offer.accountConfigured) {
+                    <strong>{{ 'invoices.new.gratuitous_account_missing' | translate }}</strong>
+                  }
+                </p>
+              </div>
+            }
+
             @if (numberedInternally()) {
               <!--
                 Not «this market has no electronic invoicing implemented yet»: in the United
@@ -389,6 +407,7 @@
                                 [defaults]="documentFiscalDefaults()" idPrefix="document-fiscal-" />
             }
 
+            @if (!gratuitous()) {
             <div class="form-group">
               <label class="form-label" for="paymentMethod">{{ 'invoices.new.payment_method' | translate }}</label>
               @if (usesOwnPaymentMethods()) {
@@ -412,9 +431,11 @@
               </select>
               }
             </div>
+            }
           </div>
         </div>
 
+        @if (!gratuitous()) {
         <div class="card">
           <div class="card-body">
             <h3 class="section-title">{{ 'invoices.new.discounts_charges' | translate }}</h3>
@@ -441,9 +462,10 @@
             }
           </div>
         </div>
+        }
 
         <!-- Only where the market withholds at source; a US invoice has no withholding (QA C-06). -->
-        @if (withholdingApplies()) {
+        @if (withholdingApplies() && !gratuitous()) {
         <div class="card">
           <div class="card-body">
             <h3 class="section-title">{{ 'invoices.new.withholding_source' | translate }}</h3>

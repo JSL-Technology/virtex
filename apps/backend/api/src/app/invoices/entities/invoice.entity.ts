@@ -33,6 +33,18 @@ export enum InvoiceStatus {
   CREDIT_NOTE = 'Credit Note',
 }
 
+/**
+ * What the customer gives for what the document delivers.
+ *
+ * `GRATUITOUS` is a delivery free of charge — a sample, a gift — that the market's law still treats
+ * as a transfer (`MarketDocuments.gratuitousTransfer`): the document states the goods' value and
+ * the consumption tax owed on it, the company bears both, and nobody owes it anything. Not a sale
+ * at price zero: a zero price states no value, and the tax the law charges on that value would be
+ * left undeclared (audit 2026-12-13, F-07).
+ */
+export const INVOICE_CONSIDERATIONS = ['ONEROUS', 'GRATUITOUS'] as const;
+export type InvoiceConsideration = (typeof INVOICE_CONSIDERATIONS)[number];
+
 /** How a VOID document came to be void. */
 export enum CancellationMode {
   /** A commercial document the authority never saw, voided because nothing had touched it. */
@@ -77,6 +89,14 @@ export enum PaymentMethod {
 @Check(
   'CHK_invoices_adjustment_reason',
   `"adjustment_reason" IS NULL OR "adjustment_reason" IN (${ADJUSTMENT_REASONS.map((reason) => `'${reason}'`).join(', ')})`,
+)
+@Check('CHK_invoices_consideration', `"consideration" IN ('ONEROUS', 'GRATUITOUS')`)
+// A delivery free of charge is owed by nobody and paid by nobody: no receivable, no withholding (no
+// payment to withhold from) and no service charge (no service billed). Enforced here so no path —
+// a migration, an import, a future screen — can record one that is half a sale.
+@Check(
+  'CHK_invoices_gratuitous_owes_nothing',
+  `"consideration" <> 'GRATUITOUS' OR ("net_receivable" = 0 AND "balance" = 0 AND "service_charge" = 0 AND "tax_withheld" = 0 AND "income_tax_withheld" = 0)`,
 )
 @Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE', 'REJECTED')`)
 @Index('IDX_invoices_org_issue_date', ['organizationId', 'issueDate'])
@@ -427,6 +447,10 @@ export class Invoice {
 
   @Column({ type: 'enum', enum: InvoiceType, default: InvoiceType.INVOICE })
   type: InvoiceType;
+
+  /** See `InvoiceConsideration`. A note follows the document it modifies. */
+  @Column({ type: 'varchar', length: 16, default: 'ONEROUS' })
+  consideration: InvoiceConsideration;
 
   @Column({
     name: 'payment_method',

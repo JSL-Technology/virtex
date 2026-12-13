@@ -129,6 +129,10 @@ export class InvoicePostingService {
     const debits: PostingLine[] = [];
     const credits: PostingLine[] = [];
 
+    if (invoice.consideration === 'GRATUITOUS') {
+      return this.postGratuitousTax(invoice, settings, manager, isCredit, cancellation);
+    }
+
     push(debits, settings.defaultAccountsReceivableId, invoice.netReceivable, 'Cuenta por cobrar');
 
     // Withholding is an ASSET, not a receivable from the customer.
@@ -222,6 +226,68 @@ export class InvoicePostingService {
       );
     }
 
+    return this.record(invoice, debits, credits, manager, isCredit, cancellation);
+  }
+
+  /**
+   * A delivery free of charge (F-07): the consumption tax the law charges on its stated value, which
+   * no customer pays, so the company bears it — Dr giveaway expense / Cr the tax and the excise
+   * payable. No receivable and no revenue: nothing was sold and nobody owes anything. The goods
+   * themselves are charged to the same expense by the cost entry (`postCost`).
+   */
+  private async postGratuitousTax(
+    invoice: Invoice,
+    settings: OrganizationSettings,
+    manager: EntityManager,
+    isCredit: boolean,
+    cancellation?: { date: string },
+  ): Promise<string | null> {
+    const currency = invoice.currencyCode;
+    const borne = roundToCurrency(invoice.tax + invoice.excise, currency);
+    if (borne <= 0) return null;
+
+    const giveawayId = await this.giveawayAccount(invoice, settings, manager);
+    const debits: PostingLine[] = [];
+    const credits: PostingLine[] = [];
+    push(debits, giveawayId, borne, 'Impuestos de la entrega gratuita');
+    push(credits, settings.defaultSalesTaxId, invoice.tax, 'Impuesto sobre las ventas');
+    if (roundToCurrency(invoice.excise, currency) > 0) {
+      const exciseAccountId = await this.resolveAccount(
+        manager,
+        invoice.organizationId,
+        AccountRole.EXCISE_TAX_PAYABLE,
+        settings.defaultExciseTaxPayableId,
+      );
+      if (!exciseAccountId) {
+        throw new BadRequestError('invoices.no_account_configured_excise_tax_payable');
+      }
+      push(credits, exciseAccountId, invoice.excise, 'Impuesto selectivo al consumo');
+    }
+    return this.record(invoice, debits, credits, manager, isCredit, cancellation);
+  }
+
+  /** Where a delivery free of charge is charged; refused by name when the company has none. */
+  private async giveawayAccount(invoice: Invoice, settings: OrganizationSettings, manager: EntityManager): Promise<string> {
+    const accountId = await this.resolveAccount(
+      manager,
+      invoice.organizationId,
+      AccountRole.GIVEAWAY_EXPENSE,
+      settings.defaultGiveawayExpenseAccountId,
+    );
+    if (!accountId) throw new BadRequestError('invoices.gratuitous.no_giveaway_account');
+    return accountId;
+  }
+
+  /** The sales entry, checked to the minor unit and posted under the document's own key. */
+  private async record(
+    invoice: Invoice,
+    debits: PostingLine[],
+    credits: PostingLine[],
+    manager: EntityManager,
+    isCredit: boolean,
+    cancellation?: { date: string },
+  ): Promise<string | null> {
+    const currency = invoice.currencyCode;
     if (debits.length === 0 && credits.length === 0) return null;
 
     // A last check in the document's own currency, exact to the minor unit.
@@ -280,7 +346,13 @@ export class InvoicePostingService {
   ): Promise<string | null> {
     const cost = roundToCurrency(invoice.costOfSale, settings.baseCurrency);
     if (cost <= 0) return null;
-    if (!settings.defaultCostOfGoodsSoldId || !settings.defaultInventoryId) {
+    // Goods given away are not a cost of anything sold: they go to the giveaway expense, so the
+    // gross margin stays the margin on sales (F-07).
+    const expenseAccountId =
+      invoice.consideration === 'GRATUITOUS'
+        ? await this.giveawayAccount(invoice, settings, manager)
+        : settings.defaultCostOfGoodsSoldId;
+    if (!expenseAccountId || !settings.defaultInventoryId) {
       // The goods have already left the stock ledger in this transaction. Posting the sale without
       // its cost would leave the inventory account overstated by exactly that amount, silently —
       // it used to be a log warning (audit 2026-10-31, INV-03). Refusing rolls the stock movement
@@ -293,10 +365,11 @@ export class InvoicePostingService {
     const journal = await this.requireJournal(invoice.organizationId, 'GENERAL', manager);
     const words = await this.narrative.describeAll(manager, invoice.organizationId, {
       cost: { key: 'ledger.sales.cost_of_sales' },
+      giveaway: { key: 'ledger.sales.goods_given_away' },
       stock: { key: 'ledger.sales.stock_released' },
     });
     const debits: PostingLine[] = [
-      { accountId: settings.defaultCostOfGoodsSoldId, amount: cost, ...described(words.cost) },
+      { accountId: expenseAccountId, amount: cost, ...described(invoice.consideration === 'GRATUITOUS' ? words.giveaway : words.cost) },
     ];
     const credits: PostingLine[] = [
       { accountId: settings.defaultInventoryId, amount: cost, ...described(words.stock) },
@@ -366,17 +439,24 @@ export class InvoicePostingService {
     ];
   }
 
-  /** An account by its operational role, falling back to the legacy settings column. */
+  /**
+   * The account the company's settings point the role at, else the chart's account of that role.
+   *
+   * The settings win. They are what the settings screen shows and what a person re-points; the
+   * role used to be read first, so an account chosen there was ignored for as long as the chart
+   * still carried the template's account of the role.
+   */
   private async resolveAccount(
     manager: EntityManager,
     organizationId: string,
     role: AccountRole,
-    fallbackId: string | null | undefined,
+    configuredId: string | null | undefined,
   ): Promise<string | null> {
+    if (configuredId) return configuredId;
     const account = await (manager ?? this.dataSource.manager).findOne(Account, {
       where: { organizationId, systemRole: role },
     });
-    return account?.id ?? fallbackId ?? null;
+    return account?.id ?? null;
   }
 
   /**

@@ -319,7 +319,35 @@ export interface MarketContingencyPolicy {
   electronicEquivalent: Readonly<Record<string, string>>;
 }
 
+/**
+ * A delivery free of charge — a sample, a gift to a customer — as the market's law treats it.
+ *
+ * Not a sale with its price at zero: the goods leave at a stated value, the consumption tax is owed
+ * on it where the law makes a gratuitous transfer a taxable one, and nobody owes the company
+ * anything. Which documents may carry one is the authority's: the DGII's Formato e-CF says that an
+ * invoice for a free delivery (TipoPago 3) is not valid for crédito fiscal.
+ */
+export interface MarketGratuitousTransfer {
+  /** The fiscal document types that may carry one. */
+  documentTypes: readonly string[];
+  /** Whether the consumption tax is owed on its stated value. */
+  taxable: boolean;
+  /**
+   * The least value the goods may be stated at: `COST` where the law puts the base of a gratuitous
+   * transfer at no less than what the goods cost (Dominican Código Tributario, art. 340.a); null
+   * where it sets none.
+   */
+  valueFloor: 'COST' | null;
+  /** The rule, by its official name. */
+  legalBasis: string;
+}
+
 export interface MarketDocuments {
+  /**
+   * Deliveries free of charge, where the product has examined how the market treats them; absent:
+   * not offered, rather than issued as something the authority would read as a sale.
+   */
+  gratuitousTransfer?: MarketGratuitousTransfer | null;
   /**
    * The authority numbers sales documents, so the invoice shows the fiscal-document section.
    * False where invoices are numbered internally and nothing else.

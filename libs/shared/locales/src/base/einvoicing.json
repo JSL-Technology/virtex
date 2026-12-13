@@ -600,9 +600,9 @@
     "pt": "\"{{value}}\" não é um código de forma de pagamento da DGII"
   },
   "einvoicing.do.payment_type_must_cash_credit": {
-    "es": "el tipo de pago debe ser 1 (contado) o 2 (crédito)",
-    "en": "the payment type must be 1 (cash) or 2 (credit)",
-    "pt": "o tipo de pagamento deve ser 1 (à vista) ou 2 (a prazo)"
+    "es": "el tipo de pago debe ser 1 (contado), 2 (crédito) o 3 (gratuito)",
+    "en": "the payment type must be 1 (cash), 2 (credit) or 3 (free of charge)",
+    "pt": "o tipo de pagamento deve ser 1 (à vista), 2 (a prazo) ou 3 (gratuito)"
   },
   "einvoicing.do.payments_do_not_match_total": {
     "es": "las formas de pago suman {{declared}} y el total del comprobante es {{total}}",
@@ -1128,5 +1128,15 @@
     "es": "El comprobante {{document}} no registra el tipo de ingreso que declara (TipoIngresos), y no se firma un e-CF con un tipo que nadie declaró.",
     "en": "Document {{document}} does not record the income type it declares (TipoIngresos), and an e-CF is not signed with a type nobody declared.",
     "pt": "O comprovante {{document}} não registra o tipo de receita que declara (TipoIngresos), e não se assina um e-CF com um tipo que ninguém declarou."
+  },
+  "einvoicing.do.gratuitous_not_fiscal_credit": {
+    "es": "una entrega gratuita (tipo de pago 3) no es válida para crédito fiscal: emítela en un comprobante de consumo",
+    "en": "a free-of-charge delivery (payment type 3) is not valid for tax credit: issue it on a consumer document",
+    "pt": "uma entrega gratuita (tipo de pagamento 3) não é válida para crédito fiscal: emita-a em um documento de consumidor"
+  },
+  "einvoicing.do.gratuitous_declares_no_payment": {
+    "es": "una entrega gratuita no declara formas de pago: nadie la paga",
+    "en": "a free-of-charge delivery declares no forms of payment: nobody pays for it",
+    "pt": "uma entrega gratuita não declara formas de pagamento: ninguém a paga"
   }
 }

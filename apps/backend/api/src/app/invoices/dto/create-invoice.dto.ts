@@ -15,10 +15,11 @@ import {
   MaxLength,
   Matches,
   IsObject,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { TaxTreatment } from '../entities/invoice-line-item.entity';
-import { PaymentMethod } from '../entities/invoice.entity';
+import { INVOICE_CONSIDERATIONS, InvoiceConsideration, PaymentMethod } from '../entities/invoice.entity';
 
 export class InvoiceLineDto {
   /**
@@ -170,6 +171,15 @@ export class CreateInvoiceDto {
   @IsEnum(PaymentMethod)
   @IsOptional()
   paymentMethod?: PaymentMethod;
+
+  /**
+   * `GRATUITOUS` for a delivery free of charge — a sample, a gift — where the company's market
+   * offers it (`MarketDocuments.gratuitousTransfer`). The lines state the goods' value; the
+   * customer owes nothing. Absent: a sale.
+   */
+  @IsIn(INVOICE_CONSIDERATIONS, { message: 'validation.constraints.is_in' })
+  @IsOptional()
+  consideration?: InvoiceConsideration;
 
   /**
    * One of the company's payment methods (`ACH`, `ZELLE`, `01`), by code. When present it decides

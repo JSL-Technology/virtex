@@ -607,6 +607,9 @@ const NO_SETTLEMENT: ReturnSettlement = Object.freeze({
  */
 function settlementOf(invoice: Invoice): ReturnSettlement {
   const amount = round(invoice.total);
+  // A delivery free of charge was paid by no method (F-07). The 607 has no column for it, so it is
+  // «otras formas de venta» — never cash or credit, which would declare a payment nobody made.
+  if (invoice.consideration === 'GRATUITOUS') return { ...NO_SETTLEMENT, other: amount };
   switch (invoice.paymentMethod) {
     case PaymentMethod.CASH:
       return { ...NO_SETTLEMENT, cash: amount };

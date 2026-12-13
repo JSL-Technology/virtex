@@ -78,6 +78,12 @@
             <span>{{ 'invoices.detail.fiscal_number' | translate }}</span>
             <strong>{{ inv.fiscalNumber || ('invoices.detail.not_assigned' | translate) }}</strong>
           </div>
+          @if (inv.consideration === 'GRATUITOUS') {
+            <!-- A delivery free of charge (F-07): its figures are a value and a tax, not a debt. -->
+            <div class="meta-item">
+              <vx-badge tone="info">{{ 'invoices.detail.gratuitous' | translate }}</vx-badge>
+            </div>
+          }
           <div class="meta-item">
             <span>{{ 'invoices.detail.currency' | translate }}</span>
             <strong>{{ inv.currencyCode }}</strong>

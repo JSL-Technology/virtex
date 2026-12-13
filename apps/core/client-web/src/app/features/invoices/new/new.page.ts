@@ -190,7 +190,21 @@ export class NewInvoicePage implements OnInit {
    * this file — which is why no other market could present a type even after its adapter existed.
    * The server names each type with a translation key and the catalogue holds the wording.
    */
-  fiscalTypes = computed(() => this.context()?.fiscalDocumentTypes ?? []);
+  fiscalTypes = computed(() => {
+    const types = this.context()?.fiscalDocumentTypes ?? [];
+    // A delivery free of charge travels only on the types its market names (F-07).
+    const gratuitous = this.gratuitousTypes();
+    return this.gratuitous() && gratuitous ? types.filter((type) => gratuitous.includes(type.code)) : types;
+  });
+
+  /**
+   * A delivery free of charge — a sample, a gift — offered only where the market has one (F-07):
+   * the lines state the goods' value, the tax on it is the company's, and the customer owes
+   * nothing, so the payment, discount, service-charge and withholding fields do not apply.
+   */
+  readonly gratuitousOffer = computed(() => this.context()?.gratuitousTransfer ?? null);
+  private readonly gratuitousTypes = computed(() => this.gratuitousOffer()?.documentTypes ?? null);
+  readonly gratuitous = signal(false);
 
   /** What the market's authority asks of each document, with the company's own answer. */
   readonly documentFiscalFields = computed(() => this.context()?.documentFiscalFields ?? []);
@@ -272,6 +286,7 @@ export class NewInvoicePage implements OnInit {
       // What the authority asks of this document (`InvoicingContext.documentFiscalFields`); an
       // empty answer declares the company's (audit 2026-12-13, F-06).
       fiscalAttributes: this.fb.group({}),
+      gratuitous: [false],
       paymentMethod: ['CASH'],
       // The company's own method, by code, in a market where it keeps its own list.
       paymentMethodCode: [''],
@@ -292,6 +307,10 @@ export class NewInvoicePage implements OnInit {
   }
 
   ngOnInit(): void {
+    this.invoiceForm
+      .get('gratuitous')!
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value: boolean) => this.applyGratuitous(Boolean(value)));
     this.loadContext();
     this.loadPaymentMethods();
     //  Los clientes ya NO se descargan enteros al abrir: el campo los busca en el servidor. Ver
@@ -620,6 +639,26 @@ export class NewInvoicePage implements OnInit {
     this.sourcePicker?.open((invoice) => this.copyFromInvoice(invoice.id));
   }
 
+  /**
+   * A delivery free of charge carries no terms of payment: they are cleared, not merely hidden, so
+   * what is previewed and sent is what the screen shows. A type chosen that may not carry one goes
+   * back to automatic.
+   */
+  private applyGratuitous(gratuitous: boolean): void {
+    this.gratuitous.set(gratuitous);
+    if (!gratuitous) return;
+    this.invoiceForm.patchValue(
+      { documentDiscountRate: 0, serviceChargeRate: 0, taxWithholdingRate: 0, incomeTaxWithholdingRate: 0 },
+      { emitEvent: false },
+    );
+    for (const line of (this.invoiceForm.get('lineItems') as FormArray).controls) {
+      line.get('discountRate')?.setValue(0, { emitEvent: false });
+    }
+    const type = this.invoiceForm.get('fiscalDocumentType')!;
+    if (type.value && !(this.gratuitousTypes() ?? []).includes(type.value)) type.setValue('', { emitEvent: false });
+    this.invoiceForm.updateValueAndValidity();
+  }
+
   private copyFromInvoice(copyFromId: string): void {
     this.invoicesService.getInvoiceById(copyFromId).subscribe((invoice) => {
       const note = this.translate.instant('invoices.new.copied_from_note', {
@@ -848,6 +887,7 @@ export class NewInvoicePage implements OnInit {
    */
   private buildPayload(issue: boolean): CreateInvoiceDto {
     const value = this.invoiceForm.getRawValue();
+    const gratuitous = this.gratuitous();
     return {
       customerId: value.customerId,
       issueDate: value.issueDate,
@@ -858,17 +898,20 @@ export class NewInvoicePage implements OnInit {
       currencyCode: value.currencyCode || undefined,
       branchId: value.branchId || undefined,
       notes: value.notes || undefined,
-      paymentMethod: value.paymentMethod || undefined,
-      paymentMethodCode: (this.usesOwnPaymentMethods() && value.paymentMethodCode) || undefined,
+      // A delivery free of charge states no payment, discount, charge or withholding: the server
+      // refuses each by name rather than drop it.
+      consideration: gratuitous ? 'GRATUITOUS' : undefined,
+      paymentMethod: (!gratuitous && value.paymentMethod) || undefined,
+      paymentMethodCode: (!gratuitous && this.usesOwnPaymentMethods() && value.paymentMethodCode) || undefined,
       // A market with no authority numbering has no document type to choose.
       fiscalDocumentType: (!this.numberedInternally() && value.fiscalDocumentType) || undefined,
       fiscalAttributes: nonEmpty(answeredFiscalFields(value.fiscalAttributes)),
-      documentDiscountRate: numberOrUndefined(value.documentDiscountRate),
-      serviceChargeRate: numberOrUndefined(value.serviceChargeRate),
+      documentDiscountRate: gratuitous ? undefined : numberOrUndefined(value.documentDiscountRate),
+      serviceChargeRate: gratuitous ? undefined : numberOrUndefined(value.serviceChargeRate),
       // Nothing is stated where the market has no withholding at source: the server refuses a rate
       // there rather than record an «override» of a regime that does not exist.
-      taxWithholdingRate: this.withholdingAbsent() ? undefined : numberOrUndefined(value.taxWithholdingRate),
-      incomeTaxWithholdingRate: this.withholdingAbsent()
+      taxWithholdingRate: gratuitous || this.withholdingAbsent() ? undefined : numberOrUndefined(value.taxWithholdingRate),
+      incomeTaxWithholdingRate: gratuitous || this.withholdingAbsent()
         ? undefined
         : numberOrUndefined(value.incomeTaxWithholdingRate),
       issue,
@@ -878,7 +921,7 @@ export class NewInvoicePage implements OnInit {
           description: (line['description'] as string) || undefined,
           quantity: Number(line['quantity']),
           unitPrice: numberOrUndefined(line['unitPrice']),
-          discountRate: numberOrUndefined(line['discountRate']),
+          discountRate: gratuitous ? undefined : numberOrUndefined(line['discountRate']),
           taxTreatment: line['taxTreatment'] as TaxTreatment,
           taxRate: numberOrUndefined(line['taxRate']),
         }),

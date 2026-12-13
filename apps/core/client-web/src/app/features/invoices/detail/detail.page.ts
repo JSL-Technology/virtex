@@ -1001,7 +1001,9 @@ export class InvoiceDetailPage implements OnInit {
   readonly debitLines = signal<DebitNoteRequest['lines']>([]);
 
   canDebit(invoice: Invoice): boolean {
-    return this.debitNotesSupported() && invoice.type === 'INVOICE' && !['Draft', 'Void', 'Credit Note'].includes(invoice.status);
+    // Nobody owes a delivery free of charge, so nothing can be added to what they owe (F-07).
+    return this.debitNotesSupported() && invoice.type === 'INVOICE' && invoice.consideration !== 'GRATUITOUS'
+      && !['Draft', 'Void', 'Credit Note'].includes(invoice.status);
   }
 
   /** Each correction under the permission the server checks for it: void for credits, create for debits. */

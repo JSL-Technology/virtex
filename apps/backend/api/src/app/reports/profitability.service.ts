@@ -124,7 +124,10 @@ export class ProfitabilityService {
       // Issued documents only. A draft is a proposal; a void invoice was withdrawn.
       .andWhere('invoice.status NOT IN (:...excluded)', {
         excluded: [InvoiceStatus.DRAFT, InvoiceStatus.VOID],
-      });
+      })
+      // Sales only: a delivery free of charge, and a note on one, earned nothing, and its cost is
+      // the giveaway expense, not a margin on what was sold (F-07).
+      .andWhere("invoice.consideration = 'ONEROUS'");
     if (actorUserId || range.branchId) {
       const scope = await loadBranchScope(this.lineRepository.manager, organizationId, actorUserId ?? null);
       applyBranchScope(query, 'invoice', scope, range.branchId);

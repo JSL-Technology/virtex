@@ -37,6 +37,9 @@ export type InvoiceStatus =
  * market's adapter owns, and the label travels as a translation key so the client carries no
  * country's vocabulary of its own.
  */
+/** What the customer gives for what the document delivers: a sale, or nothing at all. */
+export type InvoiceConsideration = 'ONEROUS' | 'GRATUITOUS';
+
 export interface FiscalDocumentTypeOption {
   /** The authority's own code, written verbatim into the document. */
   code: string;
@@ -115,6 +118,8 @@ export interface Invoice {
   paymentMethod: PaymentMethod;
   /** Which of the company's payment methods (`ZELLE`), where it named one. */
   paymentMethodCode?: string | null;
+  /** `GRATUITOUS`: a delivery free of charge — its value and tax stated, nothing owed. */
+  consideration?: InvoiceConsideration;
   lineItems: InvoiceLineItem[];
   notes?: string;
   originalInvoiceId?: string | null;
@@ -188,6 +193,8 @@ export interface CreateInvoiceDto {
   paymentMethod?: PaymentMethod;
   /** One of the company's payment methods by code (`ACH`), where the market lets it keep its own. */
   paymentMethodCode?: string;
+  /** A delivery free of charge, where the market offers one (`InvoicingContext.gratuitousTransfer`). */
+  consideration?: InvoiceConsideration;
   fiscalDocumentType?: string;
   /** The issuing branch. Omitted: the person's default branch, else the headquarters. */
   branchId?: string;
@@ -318,6 +325,11 @@ export interface InvoicingContext {
   fixedTaxes?: Array<{ id: string; name: string; amount: number }>;
   /** Whether the market's regime issues sales debit notes through the product (FAC-INV-05). */
   debitNotes?: boolean;
+  /**
+   * Where the market offers a delivery free of charge: the company's types that may carry one, and
+   * whether its chart has the account it is charged to. Null: not offered.
+   */
+  gratuitousTransfer?: { documentTypes: string[]; accountConfigured: boolean } | null;
   /** True where the tax base is sub-national and the tenant must configure it (US, Brazil). */
   taxRequiresConfiguration: boolean;
   /**

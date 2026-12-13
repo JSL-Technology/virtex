@@ -349,6 +349,9 @@ export class InvoiceRendererService implements OnModuleDestroy {
         netReceivable:
           invoice.netReceivable !== invoice.total ? format(invoice.netReceivable) : null,
       },
+      // A delivery free of charge says so on its face (F-07): the figures are its value and the
+      // tax on it, and none of it is charged to the customer.
+      gratuitous: invoice.consideration === 'GRATUITOUS',
       fiscal: {
         number: invoice.fiscalNumber,
         documentType: invoice.fiscalDocumentType,

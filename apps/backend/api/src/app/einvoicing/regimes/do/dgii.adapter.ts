@@ -539,7 +539,10 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       }));
 
     const tipoECF = this.typeOf(invoice);
-    const isCredit = invoice.paymentMethod === PaymentMethod.CREDIT;
+    // A delivery free of charge is TipoPago 3 (Formato e-CF v1.0): no form of payment, no term —
+    // nobody pays it (F-07). A note on one carries the same, like the delivery it corrects.
+    const isGratuitous = invoice.consideration === 'GRATUITOUS';
+    const isCredit = !isGratuitous && invoice.paymentMethod === PaymentMethod.CREDIT;
     const baseCurrency = await organizationBaseCurrency(manager, invoice.organizationId);
 
     const ctx: EcfBuildContext = {
@@ -547,9 +550,9 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       eNCF: invoice.fiscalNumber as string,
       fechaVencimientoSecuencia: invoice.fiscalNumberExpiresAt ? toDgiiDate(invoice.fiscalNumberExpiresAt) : undefined,
       tipoIngresos: incomeTypeOf(invoice),
-      tipoPago: isCredit ? '2' : '1',
+      tipoPago: isGratuitous ? '3' : isCredit ? '2' : '1',
       // A till sale paid partly in cash and partly by card declares each form with its own amount.
-      formasPago: isCredit
+      formasPago: isCredit || isGratuitous
         ? undefined
         : context.settlement?.length
           ? context.settlement.map((part) => ({ forma: paymentFormCode(part.method), monto: part.amount }))

@@ -277,6 +277,13 @@ export class OrganizationSettings {
   @Column({ name: 'default_bank_fees_account_id', type: 'uuid', nullable: true })
   defaultBankFeesAccountId: string | null = null;
 
+  /**
+   * See `AccountRole.GIVEAWAY_EXPENSE`: where a delivery free of charge charges the goods and the
+   * consumption tax owed on them. A gratuitous invoice is refused while it is unset.
+   */
+  @Column({ name: 'default_giveaway_expense_account_id', type: 'uuid', nullable: true })
+  defaultGiveawayExpenseAccountId: string | null = null;
+
   @Column({ name: 'default_depreciation_expense_account_id', type: 'uuid', nullable: true })
   defaultDepreciationExpenseAccountId: string | null = null;
 
