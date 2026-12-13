@@ -23,6 +23,17 @@ import { FiscalContingency } from './fiscal-contingency.entity';
  *    Condicional»): the document stands and the observations are the taxpayer's to read.
  *  - `ERROR`: the step on our side failed (build, seal), or the document is one the tenant has to
  *    correct; retried with backoff.
+ *  - `UNKNOWN`: a transmission may have reached the authority and nobody knows its fate — a send
+ *    that timed out after the request left, a reset connection, a worker that died between the POST
+ *    and writing the answer down, an answer of «duplicate» (audit 2026-12-13, H-02). It is never
+ *    sent again blind: the next attempt first asks the authority what it holds for the number, and
+ *    where the authority offers nothing to ask (DGII certification), it waits for a person — who can
+ *    record the handle found at the authority's portal, or authorize a resend explicitly.
+ *
+ * What is NOT a status: whether a person must look at the document (`reviewRequiredAt`, orthogonal
+ * to the status), and whether a request is in flight right now (an open row of
+ * `fiscal_submission_attempts`). Every change of status, handle or review mark is written to
+ * `fiscal_submission_transitions` by a trigger, with the actor and reason it was made under.
  */
 export enum FiscalSubmissionStatus {
   PENDING = 'PENDING',
@@ -33,6 +44,7 @@ export enum FiscalSubmissionStatus {
   ACCEPTED_WITH_OBSERVATIONS = 'ACCEPTED_WITH_OBSERVATIONS',
   REJECTED = 'REJECTED',
   ERROR = 'ERROR',
+  UNKNOWN = 'UNKNOWN',
 }
 
 /**
@@ -62,6 +74,12 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
   `"environment" IS NULL OR "environment" IN ('TEST', 'CERTIFICATION', 'PRODUCTION')`,
 )
 @Check('CHK_fiscal_submissions_sealed', `("sealed_at" IS NULL) = ("payload" IS NULL)`)
+@Check('CHK_fiscal_submissions_payload_digest', `("payload" IS NULL) = ("payload_sha256" IS NULL)`)
+@Check(
+  'CHK_fiscal_submissions_retransmission_authorization',
+  `("retransmission_authorized_at" IS NULL) = ("retransmission_authorized_by" IS NULL) AND ("retransmission_authorized_at" IS NULL) = ("retransmission_authorization_reason" IS NULL)`,
+)
+@Index('IDX_fiscal_submissions_unknown', ['organizationId', 'outcomeUnknownSince'], { where: `"status" = 'UNKNOWN'` })
 @Index('IDX_fiscal_submissions_review', ['organizationId', 'reviewRequiredAt'], { where: '"review_required_at" IS NOT NULL' })
 @Check(
   'CHK_fiscal_submissions_replacement',
@@ -179,6 +197,32 @@ export class FiscalSubmission {
    */
   @Column({ name: 'sealed_at', type: 'timestamptz', nullable: true })
   sealedAt?: Date | null;
+
+  /**
+   * SHA-256 of `payload`, hex. Computed by the database (`trg_fiscal_submissions_seal`), never by the
+   * application: the same trigger refuses to rewrite a sealed payload in place, so the digest is the
+   * fingerprint of the one document that was issued. Checked again before every retransmission.
+   */
+  @Column({ name: 'payload_sha256', type: 'varchar', length: 64, nullable: true, insert: false, update: false })
+  payloadSha256?: string | null;
+
+  /** Since when the document's fate at the authority is unknown (status `UNKNOWN`); kept as history. */
+  @Column({ name: 'outcome_unknown_since', type: 'timestamptz', nullable: true })
+  outcomeUnknownSince?: Date | null;
+
+  /**
+   * A person's explicit decision to send again a document whose fate could not be established, with
+   * who and why. Consumed by the next transmission (and recorded on its attempt); the only way an
+   * `UNKNOWN` document is resent where the authority offers nothing to ask.
+   */
+  @Column({ name: 'retransmission_authorized_at', type: 'timestamptz', nullable: true })
+  retransmissionAuthorizedAt?: Date | null;
+
+  @Column({ name: 'retransmission_authorized_by', type: 'uuid', nullable: true })
+  retransmissionAuthorizedBy?: string | null;
+
+  @Column({ name: 'retransmission_authorization_reason', type: 'text', nullable: true })
+  retransmissionAuthorizationReason?: string | null;
 
   /** Every message the authority sent, verbatim, accumulated across attempts. */
   @Column({ type: 'jsonb', default: () => `'[]'` })
