@@ -15,6 +15,7 @@ import { InstallmentReadContract1789990000000 } from './migrations/1789990000000
  * shared test database the same steps held exclusive locks on `customers`, `organizations` and the
  * rest for seconds, and the suites running beside it timed out waiting.
  */
+// AUDIT-005: administrator by design — migrates a database of its own forward and back, as the schema owner does on deploy.
 describeWithDb('PaymentTerms migration', () => {
   jest.setTimeout(120_000);
 

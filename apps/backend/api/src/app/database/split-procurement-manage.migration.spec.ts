@@ -13,6 +13,7 @@ import { SplitProcurementManage1789970000000 } from './migrations/1789970000000-
  * permissions, in place, keeping its other permissions and their order; `down` collapses only a
  * role that holds all six and never widens one that holds a subset.
  */
+// AUDIT-005: administrator by design — runs a migration's `up` and `down`, which only the schema owner runs in production.
 describeWithDb('SplitProcurementManage migration', () => {
   let ds: DataSource;
   let org: string;

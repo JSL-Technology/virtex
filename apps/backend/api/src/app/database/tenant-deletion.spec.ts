@@ -24,6 +24,7 @@ import { DataSource } from 'typeorm';
 const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
 const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
+// AUDIT-005: administrator by design — the offboarding delete is run by the schema owner, not by the application; what it proves is what the schema's cascades permit.
 describeWithDb('tenant deletion', () => {
   jest.setTimeout(120_000);
 

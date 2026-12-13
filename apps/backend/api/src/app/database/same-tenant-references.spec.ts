@@ -12,6 +12,7 @@ import { DataSource } from 'typeorm';
 const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
 const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
+// AUDIT-005: administrator by design — pins the same-tenant guards on every foreign key, the defence for the paths RLS does not cover (owner, migrations, referential actions).
 describeWithDb('same-tenant references', () => {
   jest.setTimeout(120_000);
   let ds: DataSource;

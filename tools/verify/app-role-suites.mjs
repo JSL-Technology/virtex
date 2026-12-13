@@ -8,7 +8,13 @@
  * AUDIT-001/002/003 were all of that kind, and the suites were green.
  *
  * A suite "runs as the application" when it opens `openAppRoleHarness()` or a data source with
- * `asRole: APPLICATION_ROLE`. The baseline (`app-role-suites.baseline.json`) lists the ones that do
+ * `asRole: APPLICATION_ROLE`. A suite whose subject is what only the owner of the schema does in
+ * production — a migration, the offboarding delete, a guard for paths RLS does not cover — says so
+ * in the file, with its reason:
+ *
+ *     // AUDIT-005: administrator by design — <why the application role is not the subject>
+ *
+ * Those are listed on every run, so the reasons stay in view. The baseline (`app-role-suites.baseline.json`) lists the ones that do
  * not yet. This fails when:
  *   - a suite with a database is neither migrated nor on the list (a new suite starts migrated);
  *   - a suite on the list is migrated or gone (take it off: the list only shrinks);
@@ -33,12 +39,19 @@ const dbSuites = files.filter((f) => /describeWithDb|DB_AVAILABLE/.test(readFile
 const migrated = new Set(
   dbSuites.filter((f) => /openAppRoleHarness\(|asRole:\s*APPLICATION_ROLE/.test(readFileSync(f, 'utf8'))),
 );
+const DECLARED = /\/\/ AUDIT-005: administrator by design — (.{30,})/;
+const declared = new Map(
+  dbSuites
+    .filter((f) => !migrated.has(f))
+    .map((f) => [f, DECLARED.exec(readFileSync(f, 'utf8'))?.[1]])
+    .filter(([, reason]) => reason),
+);
 const baseline = new Set(JSON.parse(readFileSync(BASELINE, 'utf8')).exceptions);
 const rel = (f) => relative(ROOT, f);
 
 const problems = [];
 for (const f of dbSuites) {
-  if (!migrated.has(f) && !baseline.has(rel(f))) problems.push(`new suite not running as the application role: ${rel(f)}`);
+  if (!migrated.has(f) && !declared.has(f) && !baseline.has(rel(f))) problems.push(`new suite not running as the application role: ${rel(f)}`);
 }
 for (const f of migrated) {
   const text = readFileSync(f, 'utf8');
@@ -47,6 +60,7 @@ for (const f of migrated) {
 const present = new Set(dbSuites.map(rel));
 for (const entry of baseline) {
   if (!present.has(entry)) problems.push(`on the list but no longer a database suite (remove it): ${entry}`);
+  else if (declared.has(join(ROOT, entry))) problems.push(`declared administrator by design but still on the list (remove it): ${entry}`);
   else if (migrated.has(join(ROOT, entry))) problems.push(`migrated but still on the list (remove it): ${entry}`);
 }
 
@@ -57,5 +71,6 @@ if (problems.length) {
 }
 console.log(
   `✓ app-role-suites: ${migrated.size} of ${dbSuites.length} database suites run as the application role; ` +
-    `${baseline.size} on the list of exceptions.`,
+    `${declared.size} administrator by design; ${baseline.size} on the list of exceptions.`,
 );
+for (const [f, reason] of declared) console.log(`    administrator by design: ${rel(f)} — ${reason}`);
