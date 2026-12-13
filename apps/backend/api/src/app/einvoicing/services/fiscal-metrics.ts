@@ -63,6 +63,17 @@ export const fiscalReviewRequired = gauge(
   ['country'],
 );
 
+/**
+ * Exchanges opened in the attempts ledger and never closed, older than any exchange can last
+ * (audit 2026-12-13, H-02): a worker died, or its database write failed, between sending and
+ * recording. The document is reconciled before any resend, but an operator should know it happened.
+ */
+export const fiscalStaleOpenAttempts = gauge(
+  'fiscal_submission_attempts_stale_open',
+  'Exchanges with the fiscal authority opened and never closed (worker crash or failed write after the exchange)',
+  ['country'],
+);
+
 /** Statuses that mean the authority does not hold, or has not decided on, the document. */
 export const UNSETTLED_STATUSES = ['PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ERROR', 'UNKNOWN'] as const;
 

@@ -1267,9 +1267,15 @@ export function foundAuthorityUnreachable(after: Pick<FiscalSubmission, 'status'
   if (!after?.contingencySince) return false;
   return (
     after.status === FiscalSubmissionStatus.CONTINGENCY ||
-    (after.status === FiscalSubmissionStatus.ERROR && !after.lastError)
+    (after.status === FiscalSubmissionStatus.ERROR && !after.lastError) ||
+    // An exchange that timed out or a lookup that went unanswered (H-02): the authority is not
+    // answering, and every further document sent now would only join the ones of unknown fate.
+    (after.status === FiscalSubmissionStatus.UNKNOWN && AUTHORITY_SILENT.has(after.lastError ?? ''))
   );
 }
+
+/** The reasons for an `UNKNOWN` outcome that mean the authority did not answer, not something about the document. */
+const AUTHORITY_SILENT = new Set(['einvoicing.do.send_outcome_unknown', 'einvoicing.do.lookup_failed', 'transmit_threw']);
 
 /**
  * A submission as a screen may see it.

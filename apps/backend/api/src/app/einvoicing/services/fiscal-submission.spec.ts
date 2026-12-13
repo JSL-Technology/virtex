@@ -57,6 +57,11 @@ describe('contingency (Decreto 587-24, arts. 40.1 and 43)', () => {
     expect(foundAuthorityUnreachable({ status: FiscalSubmissionStatus.ACCEPTED, contingencySince: since, lastError: null })).toBe(false);
     expect(foundAuthorityUnreachable({ status: FiscalSubmissionStatus.ERROR, contingencySince: null, lastError: null })).toBe(false);
     expect(foundAuthorityUnreachable(null)).toBe(false);
+    // H-02: an outcome unknown because the authority went silent stops the pass too; one unknown for
+    // a reason of the document's own (nothing to ask in the environment) does not.
+    expect(foundAuthorityUnreachable({ status: FiscalSubmissionStatus.UNKNOWN, contingencySince: since, lastError: 'einvoicing.do.send_outcome_unknown' })).toBe(true);
+    expect(foundAuthorityUnreachable({ status: FiscalSubmissionStatus.UNKNOWN, contingencySince: since, lastError: 'einvoicing.do.lookup_failed' })).toBe(true);
+    expect(foundAuthorityUnreachable({ status: FiscalSubmissionStatus.UNKNOWN, contingencySince: since, lastError: 'einvoicing.do.cannot_reconcile_in_environment' })).toBe(false);
   });
 });
 
