@@ -17,6 +17,8 @@ describe('a till sale as its e-CF', () => {
     ({
       id: '6f1c2a9e-0d4b-4c1e-9a77-3b2f5e8d1c00',
       organizationId: 'org-1',
+      // What the receipt declared when it was rung (F-06).
+      fiscalAttributes: { tipoIngreso: '01' },
       branchId: null,
       terminalId: 'T1',
       items: [
@@ -52,6 +54,8 @@ describe('a till sale as its e-CF', () => {
     ]);
     const invoice = posSaleAsInvoice(sale(), 'America/Santo_Domingo');
     expect(invoice.issueDate).toBe('2026-12-10');
+    // A till sale is always paid for (F-07).
+    expect(invoice.consideration).toBe('ONEROUS');
     expect(invoice.lineItems.map((line) => [line.taxTreatment, line.isService])).toEqual([
       ['TAXED', false],
       ['EXEMPT', false],
@@ -214,6 +218,8 @@ describe('a till sale as its e-CF', () => {
       ({
         id: '0b7e9a51-6f2d-4e8a-a1c3-5d9f2b4e7a10',
         organizationId: 'org-1',
+        // A note declares what its sale declared (F-06).
+        fiscalAttributes: { tipoIngreso: '01' },
         posSaleId: sale().id,
         branchId: null,
         terminalId: 'T1',

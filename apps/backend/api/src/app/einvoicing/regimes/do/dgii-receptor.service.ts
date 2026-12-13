@@ -54,7 +54,7 @@ interface Receptor {
   rnc: string;
   timeZone: string;
   /** Decrypted only when an answer has to be signed (audit 2026-12-12, H-03). */
-  certificate: () => LoadedCertificate;
+  certificate: () => Promise<LoadedCertificate>;
 }
 
 /**
@@ -416,7 +416,7 @@ export class DgiiReceptorService {
     });
     await this.schema.assertValidUnsigned(xml, 'ARECF v1.0.xsd', 'ARECF');
     if (motive) this.logger.log(`e-CF ${eNcf} de ${issuer}: no recibido (motivo ${motive}).`);
-    return this.signer.sign(xml, receptor.certificate(), 'ARECF');
+    return this.signer.sign(xml, await receptor.certificate(), 'ARECF');
   }
 }
 

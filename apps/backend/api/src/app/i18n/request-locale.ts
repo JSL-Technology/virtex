@@ -95,7 +95,7 @@ export function buildLocaleContext(
     locale: resolveLocale(language, countryCode),
     direction: LANGUAGE_DIRECTION[language],
     countryCode,
-    currency: (tenant?.currency ?? 'USD').toUpperCase(),
+    currency: tenant?.currency ? tenant.currency.toUpperCase() : null,
     // 'UTC' rather than the server's own zone: a server that happens to run in Frankfurt must
     // not decide what day a Dominican invoice was issued on.
     timezone: tenant?.timezone || 'UTC',

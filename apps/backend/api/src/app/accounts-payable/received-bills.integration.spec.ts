@@ -135,8 +135,8 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
     // The first is entered already: a live bill of that supplier with that number (written with a dash).
     await ds.query(
       `INSERT INTO vendor_bills (organization_id, vendor_id, supplier_fiscal_number, date, "dueDate", total, total_in_base_currency,
-                                 version, status, services_amount, goods_amount, tax_amount, fiscal_attributes)
-       VALUES ($1, $2, 'E31-0000000123', '2026-09-05', '2026-09-05', 1180, 1180, 1, 'OPEN', 0, 1000, 180, '{}'::jsonb)`,
+                                 version, status, services_amount, goods_amount, tax_amount, fiscal_attributes, currency_code)
+       VALUES ($1, $2, 'E31-0000000123', '2026-09-05', '2026-09-05', 1180, 1180, 1, 'OPEN', 0, 1000, 180, '{}'::jsonb, 'DOP')`,
       [org, supplier],
     );
     ids.supplier = supplier;

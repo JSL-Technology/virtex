@@ -19,12 +19,11 @@ import { numericTransformerWithDefault } from '../../common/database/numeric.tra
 import type { FiscalEmissionMode } from '../contracts/fiscal-emission-mode.contract';
 import type { BudgetControlMode } from '../../contracts/accounting/budget-control.contract';
 
-const DEFAULT_BASE_CURRENCY = 'USD' as const;
-
 @Index('ux_organization_settings_organization_id', ['organizationId'], { unique: true })
 // Declared here as well as in the migration, so the schema-drift check sees it.
 @Check('CK_organization_settings_fiscal_emission_mode', `"fiscal_emission_mode" IN ('BOTH', 'ELECTRONIC', 'TRADITIONAL')`)
 @Check('CHK_organization_settings_po_receipt_over_tolerance', '"po_receipt_over_tolerance_bps" BETWEEN 0 AND 5000')
+@Check('CHK_organization_settings_base_currency', `"base_currency" ~ '^[A-Z]{3}$'`)
 @Check('CHK_organization_settings_budget_control_mode', `"budget_control_mode" IN ('block', 'warn', 'none')`)
 @Check('CHK_organization_settings_budget_tolerance', '"budget_tolerance_bps" BETWEEN 0 AND 5000')
 @Check('CHK_organization_settings_max_future_posting_days', '"max_future_posting_days" BETWEEN 0 AND 366')
@@ -66,7 +65,11 @@ export class OrganizationSettings {
 
 
 
-  @Column({ name: 'base_currency', length: 3, default: DEFAULT_BASE_CURRENCY })
+  /**
+   * No column default: provisioning writes the market's currency (`baseCurrencyOf`), and a row
+   * written without one is refused rather than kept in dollars.
+   */
+  @Column({ name: 'base_currency', length: 3 })
   baseCurrency!: string;
 
   /**
@@ -307,6 +310,13 @@ export class OrganizationSettings {
    */
   @Column({ name: 'default_bank_fees_account_id', type: 'uuid', nullable: true })
   defaultBankFeesAccountId: string | null = null;
+
+  /**
+   * See `AccountRole.GIVEAWAY_EXPENSE`: where a delivery free of charge charges the goods and the
+   * consumption tax owed on them. A gratuitous invoice is refused while it is unset.
+   */
+  @Column({ name: 'default_giveaway_expense_account_id', type: 'uuid', nullable: true })
+  defaultGiveawayExpenseAccountId: string | null = null;
 
   @Column({ name: 'default_depreciation_expense_account_id', type: 'uuid', nullable: true })
   defaultDepreciationExpenseAccountId: string | null = null;

@@ -130,6 +130,7 @@ const ES = {
   cogs: 'Costo de Ventas',
   inventoryAdjustment: 'Ajustes de Inventario',
   cashOverShort: 'Faltantes y Sobrantes de Caja',
+  giveaway: 'Obsequios y Muestras Entregados',
   salaries: 'Sueldos y Salarios',
   rent: 'Alquileres',
   utilities: 'Servicios Públicos',
@@ -184,6 +185,7 @@ const PT: typeof ES = {
   cogs: 'Custo das Mercadorias Vendidas',
   inventoryAdjustment: 'Ajustes de Estoque',
   cashOverShort: 'Quebras de Caixa',
+  giveaway: 'Brindes e Amostras Entregues',
   salaries: 'Salários e Ordenados',
   rent: 'Aluguéis',
   utilities: 'Serviços Públicos',
@@ -238,6 +240,7 @@ const EN: typeof ES = {
   cogs: 'Cost of Goods Sold',
   inventoryAdjustment: 'Inventory Adjustments',
   cashOverShort: 'Cash Over and Short',
+  giveaway: 'Gifts and Samples Given Away',
   salaries: 'Salaries and Wages',
   rent: 'Rent Expense',
   utilities: 'Utilities',
@@ -533,6 +536,9 @@ function planIn(code: string, language: BooksLanguage, booksLanguage: BooksLangu
       leaf(code, { code: '5200', name: t.salaries, role: AccountRole.SALARY_EXPENSE }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
       leaf(code, { code: '5250', name: payroll.employerContributions, role: AccountRole.EMPLOYER_CONTRIBUTIONS_EXPENSE }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
       leaf(code, { code: '5300', name: t.rent }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
+      // Deliveries free of charge: the goods and the tax owed on them, which no customer pays. Not
+      // 5100: nothing was sold.
+      leaf(code, { code: '5350', name: t.giveaway, role: AccountRole.GIVEAWAY_EXPENSE }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
       leaf(code, { code: '5400', name: t.utilities }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
       leaf(code, { code: '5500', name: t.depreciationExpense, role: AccountRole.DEPRECIATION_EXPENSE }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
       leaf(code, { code: '5600', name: t.professional }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),

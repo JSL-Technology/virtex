@@ -14,10 +14,13 @@ import {
   ArrayMinSize,
   MaxLength,
   Matches,
+  IsObject,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { OmitType } from '@nestjs/mapped-types';
 import { TaxTreatment } from '../entities/invoice-line-item.entity';
-import { PaymentMethod } from '../entities/invoice.entity';
+import { INVOICE_CONSIDERATIONS, InvoiceConsideration, PaymentMethod } from '../entities/invoice.entity';
 
 export class InvoiceLineDto {
   /**
@@ -171,6 +174,15 @@ export class CreateInvoiceDto {
   paymentMethod?: PaymentMethod;
 
   /**
+   * `GRATUITOUS` for a delivery free of charge — a sample, a gift — where the company's market
+   * offers it (`MarketDocuments.gratuitousTransfer`). The lines state the goods' value; the
+   * customer owes nothing. Absent: a sale.
+   */
+  @IsIn(INVOICE_CONSIDERATIONS, { message: 'validation.constraints.is_in' })
+  @IsOptional()
+  consideration?: InvoiceConsideration;
+
+  /**
    * One of the company's payment methods (`ACH`, `ZELLE`, `01`), by code. When present it decides
    * the settlement kind as well — see `InvoicesService.resolvePaymentMethod`.
    */
@@ -207,4 +219,26 @@ export class CreateInvoiceDto {
   @IsBoolean()
   @IsOptional()
   issue?: boolean;
+
+  /**
+   * What the market's authority asks of this document, by the keys the market declares
+   * document-level (`FiscalFieldSpec.documentLevel`): the Dominican `tipoIngreso` of a lease
+   * invoiced by a company whose income is otherwise operations. Checked against the market's
+   * catalogue in the service; a key the market does not ask of a document is refused. A field left
+   * out takes the company's answer when the document is issued.
+   */
+  @IsObject()
+  @IsOptional()
+  fiscalAttributes?: Record<string, unknown>;
 }
+
+/**
+ * The body of `PUT /invoices/:id`: a draft's new contents.
+ *
+ * Everything a new document states except `issue`. On creation that flag defaults to issuing, so
+ * the same DTO on the edit endpoint accepted `issue: true` and then ignored it: the caller was told
+ * nothing and the draft stayed a draft. Issuing is its own request (`POST /invoices/:id/issue`),
+ * with its own permission, plan limit and idempotency key; with the field gone, the global
+ * `forbidNonWhitelisted` refuses a body that still carries it.
+ */
+export class UpdateInvoiceDraftDto extends OmitType(CreateInvoiceDto, ['issue'] as const) {}

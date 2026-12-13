@@ -7,6 +7,16 @@ import { readBlobError } from '../../../core/http/read-blob-error';
 
 export type FilingStatus = 'GENERATED' | 'SUBMITTED';
 
+/**
+ * Why the authority does not ask for a filing: the market's explanation, by catalogue key, and the
+ * rule it rests on (the DGII's 607 and 608 for a company whose comprobantes are all e-CF).
+ */
+export interface ReturnDispensation {
+  messageKey: string;
+  params?: Readonly<Record<string, string | number>>;
+  basis: string;
+}
+
 /** One month's return, as the server's filing calendar records it. */
 export interface FiscalReturnFiling {
   kind: string;
@@ -20,6 +30,8 @@ export interface FiscalReturnFiling {
   submittedAt: string | null;
   submissionReference: string | null;
   changedSinceSubmission: boolean;
+  /** Not owed this month, as its last generation decided from the month's own comprobantes. */
+  dispensation?: ReturnDispensation | null;
 }
 
 /** Something the authority asks for beyond the period, as its market declares it. */
@@ -53,6 +65,8 @@ export interface ReturnFiling {
    * everyone who reads returns may see — the social-security files name every employee's salary.
    */
   permission: string | null;
+  /** Not owed by this company as it is set up today; a built month is decided from its own records. */
+  dispensation?: ReturnDispensation | null;
   options: readonly ReturnFilingOption[];
 }
 

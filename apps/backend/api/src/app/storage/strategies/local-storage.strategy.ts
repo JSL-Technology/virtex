@@ -71,11 +71,13 @@ export class LocalStorageStrategy extends StorageService {
     };
   }
 
+  /** Gone afterwards, whether it was there or not; any other failure is the caller's to handle. */
   async delete(storageKey: string): Promise<void> {
     try {
       await fs.promises.unlink(this.resolve(storageKey));
     } catch (error) {
-      this.logger.error(`Failed to delete file: ${storageKey}`, error);
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw error;
     }
   }
 

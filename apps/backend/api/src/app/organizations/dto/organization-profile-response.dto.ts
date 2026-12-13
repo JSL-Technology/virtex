@@ -26,6 +26,8 @@ export class OrganizationProfileResponseDto extends OrganizationResponseDto {
   @ApiPropertyOptional() @Expose() phone: string | null;
   @ApiPropertyOptional() @Expose() website: string | null;
   @ApiPropertyOptional() @Expose() taxpayerKind: string | null;
+  /** The company's answers to what its authority requires (`MarketIdentity.fiscalFields`). */
+  @ApiPropertyOptional() @Expose() @Transform(({ obj }) => obj.fiscalProfile ?? {}) fiscalProfile: Record<string, string>;
 
   /** The stored ISO country, for the form's `country` control (the header calls it `countryCode`). */
   @ApiPropertyOptional()

@@ -142,6 +142,21 @@ export const documents: MarketDocuments = {
   adjustmentCodes: ADJUSTMENT_CODES,
   counterpartyVerdictCodes: COUNTERPARTY_VERDICT_CODES,
   debitNotes: true,
+  /**
+   * A delivery free of charge (audit 2026-12-13, F-07). Código Tributario, art. 336.2: the transfer
+   * of goods «a título oneroso o gratuito» is a transfer for the ITBIS; art. 50.k: whoever transfers
+   * goods or renders services «a título oneroso o gratuito» issues a comprobante for it. The Formato
+   * e-CF v1.0 gives it TipoPago 3 «Gratuito» and says such an invoice «no [es válida] para crédito
+   * fiscal»: it travels on a factura de consumo, electronic or on paper.
+   */
+  gratuitousTransfer: {
+    documentTypes: ['E32', 'B02'],
+    taxable: true,
+    // Art. 340.a: the base of a gratuitous transfer is the value the taxpayer assigns the goods,
+    // «el cual no podrá ser inferior al costo».
+    valueFloor: 'COST',
+    legalBasis: 'Código Tributario (Ley 11-92), arts. 50.k, 336.2 y 340.a; Formato e-CF v1.0, campo TipoPago (3: Gratuito)',
+  },
   defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
   numbering: NUMBERING,
   contingency: {

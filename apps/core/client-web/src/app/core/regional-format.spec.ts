@@ -39,6 +39,16 @@ describe('regional format', () => {
     expect(format.date('2026-09-14')).toBe('14/09/2026');
   });
 
+  it('states an amount in the books’ currency, and in none while the company has none', () => {
+    store.setTenantContext(context());
+    expect(format.money(1234.5)).toMatch(/1,234\.50/);
+    expect(format.money(1234.5)).not.toMatch(/US\$|USD/);
+    store.setTenantContext({ ...context(), currency: null });
+    // The bare figure, never a currency the company does not keep its books in.
+    expect(format.money(1234.5)).toBe('1,234.50');
+    expect(format.money(1234.5, 'EUR')).toMatch(/EUR|€/);
+  });
+
   it('writes the company’s decimal comma in numbers, money and percentages alike', () => {
     store.setTenantContext(context({ numberFormat: 'dot_comma' }));
     expect(format.number(1234567.5, '1.2-2')).toBe('1.234.567,50');

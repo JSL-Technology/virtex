@@ -168,7 +168,7 @@ describe('QuotesService', () => {
     await service.convertToInvoice('q-1', ORG);
 
     const [invoiceDto] = invoices.create.mock.calls[0];
-    expect(invoiceDto).toMatchObject({ customerId: 'cus-1', issue: false, notes: 'Entrega en 5 días' });
+    expect(invoiceDto).toMatchObject({ customerId: 'cus-1', issue: false, notes: 'Entrega en 5 días', consideration: 'ONEROUS' });
     expect(invoiceDto.lineItems[0]).toMatchObject({ productId: 'p-1', quantity: 1.5, unitPrice: 200, discountRate: 0.1 });
     expect(invoiceDto.dueDate).toBe(inDays(15));
     expect(stored).toMatchObject({ status: QuoteStatus.INVOICED, invoiceId: 'inv-1' });

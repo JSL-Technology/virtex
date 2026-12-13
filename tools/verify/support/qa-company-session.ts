@@ -55,8 +55,18 @@ function argentineCompanyCuit(seed: number): string {
 export const QA_OWNER_PASSWORD = 'QaVerificador!2026';
 
 /** What the signup of a QA company in each market needs that differs between them. */
-export const MARKET_FIXTURES: Record<string, (stamp: number) => { taxId: string; city: string; state: string; postalCode: string }> = {
-  DO: (stamp) => ({ taxId: dominicanRnc(String(13400000 + (stamp % 500000))), city: 'Santo Domingo', state: '32', postalCode: '10101' }),
+export const MARKET_FIXTURES: Record<
+  string,
+  (stamp: number) => { taxId: string; city: string; state: string; postalCode: string; fiscalProfile?: Record<string, string> }
+> = {
+  // The Dominican signup asks the income type every document declares (audit 2026-12-13, F-06).
+  DO: (stamp) => ({
+    taxId: dominicanRnc(String(13400000 + (stamp % 500000))),
+    city: 'Santo Domingo',
+    state: '32',
+    postalCode: '10101',
+    fiscalProfile: { tipoIngreso: '01' },
+  }),
   AR: (stamp) => ({ taxId: argentineCompanyCuit(stamp), city: 'Buenos Aires', state: 'C', postalCode: 'C1001' }),
 };
 
@@ -166,7 +176,7 @@ export async function qaCompanySession(
       organizationName: `QA-${label.toUpperCase()} ${stamp}`,
       taxId: market.taxId,
       taxpayerKind: 'company',
-      fiscalProfile: {},
+      fiscalProfile: market.fiscalProfile ?? {},
       fiscalRegionId: region.id,
       industry: 'technology',
       companySize: '1-10',

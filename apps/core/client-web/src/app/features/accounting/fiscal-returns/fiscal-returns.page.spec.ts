@@ -199,6 +199,25 @@ describe('FiscalReturnsPage', () => {
     expect(Math.min(...page.years())).toBe(2025);
   });
 
+  it('marks «not required», never overdue, what the authority does not ask this company for (F-08)', () => {
+    const DISPENSATION = { messageKey: 'returns.do.dispensed_electronic_issuer', params: { code: '607' }, basis: 'NG 01-20' };
+    FILES['DO-E'] = DGII.map((option) => (option.code === '607' ? { ...option, dispensation: DISPENSATION } : option));
+    PACKS['DO-E'] = PACKS['DO'];
+    const { page } = create('DO-E', [
+      // A month generated with a serie B comprobante: owed, whatever the setup says.
+      filing({ kind: '607', month: 2, dispensation: null }),
+      filing({ kind: '608', month: 2, dispensation: { ...DISPENSATION, params: { code: '608' } } }),
+    ]);
+    page.setYear(2025);
+    page.load();
+
+    expect(page.state('607', 1)).toBe('dispensed');
+    expect(page.dispensationOf('607', 1)?.basis).toBe('NG 01-20');
+    expect(page.state('607', 2)).toBe('overdue');
+    expect(page.state('608', 2)).toBe('dispensed');
+    expect(page.state('606', 1)).toBe('overdue');
+  });
+
   it('colours each month by where its return stands', () => {
     const { page } = create('DO', [
       filing({ kind: '606', month: 1, status: 'SUBMITTED', submissionReference: 'A-1' }),

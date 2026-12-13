@@ -94,7 +94,7 @@ export class SriBuilder {
 
   private document(input: SriBuildInput, accessKey: string): string {
     const { invoice, organization, customer } = input;
-    const currency = invoice.currencyCode ?? 'USD';
+    const currency = invoice.currencyCode;
     const amount = (value: number) => roundToCurrency(value, currency).toFixed(2);
 
     // A nota de crédito and a nota de débito are comprobantes in their own right: their own root,

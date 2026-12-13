@@ -7,6 +7,7 @@ import { ProcurementService } from './procurement.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { GoodsReceiptsService } from './goods-receipts.service';
 import { GoodsReceiptStatus } from './entities/purchase-order-receipt.entity';
+import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 
 /**
  * Purchasing.
@@ -83,6 +84,7 @@ describeWithDb('purchasing', () => {
       }),
     );
     organizationId = org.id;
+    await stateTestBooksCurrency(dataSource, organizationId);
 
     const supplier = await dataSource.getRepository(Supplier).save(
       dataSource.getRepository(Supplier).create({ organizationId, name: 'OfiSuministros SRL' }),
@@ -602,7 +604,7 @@ describeWithDb('purchasing', () => {
       ).rejects.toBeDefined();
 
       await dataSource.query(
-        `INSERT INTO "organization_settings" ("organization_id", "po_receipt_over_tolerance_bps") VALUES ($1, 500)
+        `INSERT INTO "organization_settings" ("organization_id", "base_currency", "po_receipt_over_tolerance_bps") VALUES ($1, 'USD', 500)
          ON CONFLICT ("organization_id") DO UPDATE SET "po_receipt_over_tolerance_bps" = 500`,
         [organizationId],
       );

@@ -7,6 +7,7 @@ import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { PaymentLikelihoodRegistry } from '../contracts/ai/payment-likelihood.contract';
 import { CollectionsService } from './collections.service';
 import { CollectionActivity } from './entities/collection-activity.entity';
+import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 
 /**
  * Collections against a real database: the worklist ranks what the person may see, a promise
@@ -75,6 +76,7 @@ describeWithDb('collections', () => {
       `INSERT INTO "organizations" ("legal_name", "slug", "timezone") VALUES ($1, $2, 'America/Santo_Domingo') RETURNING "id"`,
       [`COB ${tag}`, `cob-${tag}`],
     );
+    await stateTestBooksCurrency(dataSource, row.id);
     return row.id;
   };
 

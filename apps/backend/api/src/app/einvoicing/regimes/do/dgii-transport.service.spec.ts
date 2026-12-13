@@ -93,7 +93,7 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
   it('keeps the DGII’s message when it refuses an approval', async () => {
     mocked.post.mockRejectedValue(httpError(400, 'El RNC del certificado no está delegado para realizar transacciones para el RNC: 101672919'));
     await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001')).rejects.toMatchObject({
-      dgiiMessages: ['El RNC del certificado no está delegado para realizar transacciones para el RNC: 101672919'],
+      authorityMessages: ['El RNC del certificado no está delegado para realizar transacciones para el RNC: 101672919'],
     });
   });
 });

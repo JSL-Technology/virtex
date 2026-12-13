@@ -75,5 +75,9 @@ export abstract class StorageService {
   /** Read an object back. Used to serve attachments without proxying through memory. */
   abstract getStream(storageKey: string): Promise<StoredFileStream>;
 
+  /**
+   * Delete an object. Idempotent — an object already gone is deleted — and a failure is thrown, not
+   * logged: what to do about it is {@link StorageReclaimer}'s, which every caller goes through.
+   */
   abstract delete(storageKey: string): Promise<void>;
 }

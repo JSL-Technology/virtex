@@ -1,0 +1,81 @@
+@if (offered().length) {
+  <section class="card" aria-labelledby="authority-title">
+    <div class="card__head">
+      <h2 id="authority-title" class="card__title">
+        {{ 'settings.fiscal.authority.title' | translate }}
+        <vx-badge [tone]="environment() === 'PRODUCTION' ? 'ok' : 'warning'" size="sm">
+          {{ labelOf(environment()) | translate }}
+        </vx-badge>
+      </h2>
+      <p class="card__subtitle">{{ 'settings.fiscal.authority.description' | translate }}</p>
+    </div>
+    <div class="card__body">
+      @if (suspension(); as stopped) {
+        <div class="authority-alert" role="alert">
+          <strong>{{ 'settings.fiscal.authority.suspended_title' | translate }}</strong>
+          <p>
+            {{ 'settings.fiscal.authority.suspended_since' | translate: { since: (stopped.since | date: 'medium'), environment: (labelOf(stopped.environment) | translate) } }}
+          </p>
+          @if (stopped.reason) {
+            <blockquote class="authority-alert__reason">{{ stopped.reason }}</blockquote>
+          }
+          <p class="field-hint">{{ 'settings.fiscal.authority.suspended_hint' | translate }}</p>
+          @if (!readonly()) {
+            <button type="button" class="primary-button" [disabled]="busy()" (click)="resume()">
+              {{ 'settings.fiscal.authority.resume' | translate }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (canChoose()) {
+        <fieldset class="authority-environments" [disabled]="readonly() || busy()">
+          <legend>{{ 'settings.pages.einvoicing.environment' | translate }}</legend>
+          @for (option of offered(); track option) {
+            <label class="radio-field">
+              <input
+                type="radio"
+                name="authority-environment"
+                [value]="option"
+                [checked]="option === environment()"
+                (change)="choose(option)"
+              />
+              <span>{{ labelOf(option) | translate }}</span>
+            </label>
+          }
+          <small class="field-hint">{{ 'settings.pages.einvoicing.document_sent_test_environment_has_no' | translate }}</small>
+        </fieldset>
+      }
+
+      @if (currentLimitations().length) {
+        <div class="authority-note" role="note">
+          @for (key of currentLimitations(); track key) {
+            <p>{{ key | translate }}</p>
+          }
+        </div>
+      }
+
+      @if (review().length) {
+        <div class="authority-review">
+          <h3 class="authority-review__title">
+            {{ 'settings.fiscal.authority.review_title' | translate: { count: review().length } }}
+          </h3>
+          <p class="field-hint">{{ 'settings.fiscal.authority.review_hint' | translate }}</p>
+          <ul class="authority-review__list">
+            @for (row of review(); track row.id) {
+              <li class="authority-review__row">
+                <span class="authority-review__number">{{ row.fiscalNumber ?? '—' }}</span>
+                <span class="authority-review__reason">{{ row.messages[row.messages.length - 1] ?? row.lastError }}</span>
+                @if (!readonly()) {
+                  <button type="button" class="link-button" [disabled]="busy()" (click)="retry(row)">
+                    {{ 'settings.fiscal.authority.retry' | translate }}
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  </section>
+}

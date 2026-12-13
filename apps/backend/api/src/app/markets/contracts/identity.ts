@@ -137,6 +137,15 @@ export interface FiscalFieldSpec {
   example?: string;
   /** Restrict the whole field to one kind of taxpayer. */
   appliesTo?: readonly TaxpayerKindValue[];
+  /**
+   * The authority asks it of every DOCUMENT, not once of the taxpayer: the Dominican
+   * `TipoIngresos` is a field of each e-CF and of each line of the 607, and one company can issue
+   * operations income and a lease in the same month (audit 2026-12-13, F-06). The taxpayer's answer
+   * is then the default a document starts with; each document may state its own, and the value it
+   * was issued with is frozen on it (`fiscal_attributes`), so the document transmitted and the
+   * returns that list it later read the same answer whatever the profile says by then.
+   */
+  documentLevel?: boolean;
 }
 
 export interface MarketIdentity {

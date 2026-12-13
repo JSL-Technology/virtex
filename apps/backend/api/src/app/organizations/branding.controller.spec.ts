@@ -10,6 +10,7 @@ import type { AuthenticatedUser } from '../security/principal';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
 import { samplePng } from '../common/uploads/testing/sample-files';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 
 /**
  * The company's logo: kept as the key of its object, the object it replaces deleted once the change
@@ -49,6 +50,8 @@ describe('BrandingController — the logo', () => {
     const controller = new BrandingController(
       settings as unknown as OrgSettingsService,
       storage as unknown as StorageService,
+      // The real reclaimer over the fake store: what it deletes is what the store is asked to.
+      new StorageReclaimer(storage as unknown as StorageService, {} as never),
       links as unknown as StorageLinks,
       userCache as unknown as UserCacheService,
       organizations as unknown as Repository<Organization>,

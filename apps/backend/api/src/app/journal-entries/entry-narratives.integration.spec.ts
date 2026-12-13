@@ -80,6 +80,7 @@ describeWithDb('system narratives: the record in the books language, the message
       ds.getRepository(JournalEntryAttachment),
       ds,
       {} as never,
+      {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,

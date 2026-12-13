@@ -119,16 +119,18 @@ describe('LocalStorageStrategy', () => {
     await expect(storage.getStream('../secret.txt')).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('deletes an object, and only logs when there is nothing to delete', async () => {
-    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  it('deletes an object; one already gone is deleted; any other failure is thrown, not logged', async () => {
     const storage = new LocalStorageStrategy(config(root));
     const { storageKey } = await storage.upload(await note('e.txt', 'x'), 'org-1');
 
     await storage.delete(storageKey);
     expect(fs.existsSync(path.join(root, storageKey))).toBe(false);
-
     await expect(storage.delete(storageKey)).resolves.toBeUndefined();
-    expect(error).toHaveBeenCalledTimes(1);
+
+    // A key that is a directory cannot be unlinked: the caller (the reclaimer) must hear of it.
+    const folder = path.join(root, 'org-1', 'not-a-file');
+    fs.mkdirSync(folder, { recursive: true });
+    await expect(storage.delete('org-1/not-a-file')).rejects.toThrow();
   });
 
   it('says once, at start, where uploads made before the move were left, and how to keep them', () => {

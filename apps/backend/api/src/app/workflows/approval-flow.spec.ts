@@ -173,6 +173,7 @@ describeWithDb('approval flow', () => {
       dataSource.getRepository(JournalEntryAttachment),
       dataSource,
       {} as never,
+      {} as never,
       workflows,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,

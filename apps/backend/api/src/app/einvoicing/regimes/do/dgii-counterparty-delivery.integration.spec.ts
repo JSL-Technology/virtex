@@ -86,13 +86,13 @@ describeWithDb('delivery of an accepted e-CF to the buyer, against the real sche
     const invoiceId = await newId(ds);
     await ds.query(
       `INSERT INTO invoices (id, organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate",
-                             subtotal, tax, total, balance, total_in_base_currency, version, customer_id)
-       VALUES ($1, $2, $3, 'Cliente', '2026-09-05', '2026-10-05', 100, 18, 118, 118, 118, 1, $4)`,
+                             subtotal, tax, total, balance, total_in_base_currency, version, customer_id, currency_code)
+       VALUES ($1, $2, $3, 'Cliente', '2026-09-05', '2026-10-05', 100, 18, 118, 118, 118, 1, $4, 'DOP')`,
       [invoiceId, organizationId, `F-${eNcf}`, customerId],
     );
     const [row] = await ds.query(
-      `INSERT INTO fiscal_submissions (organization_id, invoice_id, country_code, regime, fiscal_number, document_type, status, payload, responded_at)
-       VALUES ($1, $2, 'DO', 'DGII e-CF', $3, $4, $5, $6, now()) RETURNING id`,
+      `INSERT INTO fiscal_submissions (organization_id, invoice_id, country_code, regime, fiscal_number, document_type, status, payload, sealed_at, responded_at)
+       VALUES ($1, $2, 'DO', 'DGII e-CF', $3, $4, $5, $6, now(), now()) RETURNING id`,
       [organizationId, invoiceId, eNcf, type, status, ecf(eNcf, buyer)],
     );
     submissions.push(row.id);
@@ -116,6 +116,39 @@ describeWithDb('delivery of an accepted e-CF to the buyer, against the real sche
     expect(await deliveryOf(accepted.submissionId)).toMatchObject({ status: 'PENDING', fiscal_number: accepted.eNcf, document_type: 'E31' });
     expect(await deliveryOf(rejected.submissionId)).toBeUndefined();
     expect(await deliveryOf(consumo.submissionId)).toBeUndefined();
+  });
+
+  it('delivers an e-CF accepted long ago that no pass looked at: there is no window (F-04)', async () => {
+    const old = await filed();
+    await ds.query(`UPDATE fiscal_submissions SET responded_at = now() - interval '120 days' WHERE id = $1`, [old.submissionId]);
+    await service.enqueue(organizationId);
+    expect(await deliveryOf(old.submissionId)).toMatchObject({ status: 'PENDING', fiscal_number: old.eNcf });
+  });
+
+  it('looks at each accepted filing once, queued or not, so the next pass reads only what is new', async () => {
+    const consumo = await filed('ACCEPTED', 'E32');
+    const accepted = await filed();
+    await service.enqueue(organizationId);
+    const swept: Array<{ id: string; counterparty_swept_at: Date | null }> = await ds.query(
+      `SELECT id, counterparty_swept_at FROM fiscal_submissions WHERE id = ANY($1::uuid[])`,
+      [[consumo.submissionId, accepted.submissionId]],
+    );
+    expect(swept.every((row) => row.counterparty_swept_at !== null)).toBe(true);
+    const [{ n }] = await ds.query(
+      `SELECT count(*)::int AS n FROM fiscal_submissions
+        WHERE organization_id = $1 AND country_code = 'DO' AND counterparty_swept_at IS NULL AND status IN ('ACCEPTED', 'ACCEPTED_WITH_OBSERVATIONS')`,
+      [organizationId],
+    );
+    expect(n).toBe(0);
+  });
+
+  it('a filing accepted after a pass is looked at by the next one', async () => {
+    const pending = await filed('SENT');
+    await service.enqueue(organizationId);
+    expect(await deliveryOf(pending.submissionId)).toBeUndefined();
+    await ds.query(`UPDATE fiscal_submissions SET status = 'ACCEPTED', responded_at = now() WHERE id = $1`, [pending.submissionId]);
+    await service.enqueue(organizationId);
+    expect(await deliveryOf(pending.submissionId)).toMatchObject({ status: 'PENDING' });
   });
 
   it('does not deliver an e-CF that replaces a paper comprobante: that goes to the DGII only', async () => {

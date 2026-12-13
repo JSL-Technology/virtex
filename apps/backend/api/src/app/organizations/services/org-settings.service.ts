@@ -114,6 +114,7 @@ export class OrgSettingsService extends MfaPolicyPort {
     taxWithheldPayableId: string | null;
     exciseTaxPayableId: string | null;
     inventoryAdjustmentAccountId: string | null;
+    giveawayExpenseAccountId: string | null;
     customerAdvancesAccountId: string | null;
     depreciationExpenseAccountId: string | null;
     accumulatedDepreciationAccountId: string | null;
@@ -141,6 +142,7 @@ export class OrgSettingsService extends MfaPolicyPort {
       taxWithheldPayableId: s.defaultTaxWithheldPayableId,
       exciseTaxPayableId: s.defaultExciseTaxPayableId,
       inventoryAdjustmentAccountId: s.defaultInventoryAdjustmentAccountId,
+      giveawayExpenseAccountId: s.defaultGiveawayExpenseAccountId,
       customerAdvancesAccountId: s.defaultCustomerAdvancesAccountId,
       depreciationExpenseAccountId: s.defaultDepreciationExpenseAccountId,
       accumulatedDepreciationAccountId: s.defaultAccumulatedDepreciationAccountId,

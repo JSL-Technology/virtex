@@ -6,7 +6,6 @@ import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import { readBlobError } from '../http/read-blob-error';
 import { environment } from '../../../environments/environment';
 
-// Interfaces based on backend entities (simplified for now)
 /**
  * Mirrors `VendorBillStatus` on the server.
  *

@@ -14,6 +14,8 @@ import { CountryNamesService } from '../../../core/i18n/countries';
 import { CountryFlagComponent } from '../../../shared/components/country-flag/country-flag.component';
 import { exampleNationalNumber } from '../../../shared/utils/phone.util';
 import { formatTaxId } from '../../../shared/utils/tax-id-format';
+import { TaxpayerKind } from '../../../core/services/country.service';
+import { VxFiscalFieldsComponent, answeredFiscalFields, fiscalFieldsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 
 /** The industries signup offers, by stored code. The same list, so the profile can show the answer. */
 const INDUSTRIES = ['TECHNOLOGY', 'RETAIL', 'MANUFACTURING', 'SERVICES', 'HEALTHCARE', 'CONSTRUCTION', 'OTHER'] as const;
@@ -45,7 +47,7 @@ const OPTIONAL_FIELDS = ['industry', 'address', 'city', 'state', 'postalCode', '
 @Component({
   selector: 'app-company-profile-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule, TranslateModule, CountryFlagComponent, SettingsSaveBarComponent, ...VX_FORM_A11Y],
+  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule, TranslateModule, CountryFlagComponent, SettingsSaveBarComponent, VxFiscalFieldsComponent, ...VX_FORM_A11Y],
   templateUrl: './company-profile.page.html',
   styleUrls: ['./company-profile.page.scss']
 })
@@ -101,6 +103,21 @@ export class CompanyProfilePage implements OnInit {
   readonly postalCodeLabel = computed(() => this.config()?.address.postalCodeLabel ?? '');
   readonly phoneExample = computed(() => exampleNationalNumber(this.selectedCountry()));
 
+  /**
+   * What the company's tax authority requires of it (`CountryConfig.fiscalFields`), editable here:
+   * collected at signup and then fixed, so a company whose answer changed — or that signed up
+   * before a field was asked — could never give it, and the documents that declare it could not be
+   * issued (audit 2026-12-13, F-06).
+   */
+  readonly taxpayerKind = signal<TaxpayerKind | null>(null);
+  readonly fiscalFields = computed(() => fiscalFieldsFor(this.config()?.fiscalFields ?? [], this.taxpayerKind()));
+  /** The stored answers, kept until the country's fields are known and their controls exist. */
+  private storedFiscalProfile: Record<string, string | string[]> = {};
+
+  get fiscalProfileGroup(): FormGroup {
+    return this.profileForm.get('fiscalProfile') as FormGroup;
+  }
+
   ngOnInit(): void {
     this.profileForm = this.fb.group({
       legalName: ['', Validators.required],
@@ -115,6 +132,7 @@ export class CompanyProfilePage implements OnInit {
       // profile impossible to save without inventing one.
       phone: [''],
       website: [''],
+      fiscalProfile: this.fb.group({}),
     });
 
     this.profileForm.get('country')?.valueChanges.subscribe((country: string) => this.onCountryChanged(country));
@@ -131,7 +149,12 @@ export class CompanyProfilePage implements OnInit {
   private refreshState(): void {
     this.dirty.set(this.profileForm.dirty);
     const missing = Object.entries(this.profileForm.controls).find(([, control]) => control.enabled && control.invalid);
-    this.blocked.set(missing ? { key: 'settings.company_profile.blocked_by_field', params: { field: this.fieldLabel(missing[0]) } } : null);
+    // A fiscal field is named by its own label, not by the group's.
+    const fiscal = missing?.[0] === 'fiscalProfile'
+      ? Object.entries(this.fiscalProfileGroup.controls).find(([, control]) => control.enabled && control.invalid)?.[0]
+      : undefined;
+    const name = fiscal ? `fiscal-${fiscal}` : missing?.[0];
+    this.blocked.set(name ? { key: 'settings.company_profile.blocked_by_field', params: { field: this.fieldLabel(name) } } : null);
   }
 
   /** The label the form shows for a control, for the message that names it. */
@@ -168,6 +191,7 @@ export class CompanyProfilePage implements OnInit {
 
   private applyConfig(config: CountryConfig | null): void {
     this.config.set(config);
+    this.syncFiscalProfile();
     const taxId = this.profileForm.get('taxId');
     if (config && taxId && !taxId.dirty) {
       // The stored canonical value, written with the country's separators.
@@ -180,6 +204,9 @@ export class CompanyProfilePage implements OnInit {
     this.organizationService.getProfile().subscribe({
       next: (data) => {
         this.countryLocked.set(!!data.countryLocked);
+        this.taxpayerKind.set(data.taxpayerKind === 'company' || data.taxpayerKind === 'individual' ? data.taxpayerKind : null);
+        this.storedFiscalProfile = data.fiscalProfile ?? {};
+        this.syncFiscalProfile();
         this.profileForm.patchValue({
           legalName: data.legalName ?? '',
           industry: data.industry ?? '',
@@ -205,6 +232,25 @@ export class CompanyProfilePage implements OnInit {
     });
   }
 
+  /**
+   * One control per fiscal field of the company's country and kind, holding its stored answer: a
+   * multi-valued answer is stored comma-separated and edited as a list.
+   */
+  private syncFiscalProfile(): void {
+    const group = this.fiscalProfileGroup;
+    if (!group) return;
+    const specs = this.fiscalFields();
+    syncFiscalFieldControls(group, specs, this.fb, { kind: this.taxpayerKind() });
+    for (const field of specs) {
+      const control = group.get(field.key);
+      if (!control || control.dirty) continue;
+      const stored = this.storedFiscalProfile[field.key] ?? '';
+      const codes = Array.isArray(stored) ? stored : stored.split(',').map((code) => code.trim()).filter(Boolean);
+      control.setValue(field.multiple ? codes : codes.join(','), { emitEvent: false });
+    }
+    if (!this.canEdit()) group.disable({ emitEvent: false });
+  }
+
   /** An industry stored outside the signup list is still shown, as itself. */
   protected industryIsCustom(): boolean {
     const value = this.profileForm.get('industry')?.value as string;
@@ -226,6 +272,11 @@ export class CompanyProfilePage implements OnInit {
     const payload: Partial<OrganizationProfile> = {};
     for (const [name, control] of Object.entries(this.profileForm.controls)) {
       if (!control.dirty || control.disabled) continue;
+      // Sent whole: the server replaces the profile and checks every required answer together.
+      if (name === 'fiscalProfile') {
+        payload.fiscalProfile = answeredFiscalFields((control as FormGroup).getRawValue());
+        continue;
+      }
       const value = typeof control.value === 'string' ? control.value.trim() : control.value;
       (payload as Record<string, unknown>)[name] =
         (OPTIONAL_FIELDS as readonly string[]).includes(name) && value === '' ? null : value;
@@ -234,6 +285,7 @@ export class CompanyProfilePage implements OnInit {
     this.organizationService.updateProfile(payload).subscribe({
       next: (data) => {
         this.notificationService.showSuccess('settings.company_profile.profile_updated_successfully');
+        if (data?.fiscalProfile) this.storedFiscalProfile = data.fiscalProfile;
         if (data?.taxId !== undefined) {
           this.profileForm.get('taxId')?.setValue(formatTaxId(data.taxId, this.taxIdExample()), { emitEvent: false });
         }

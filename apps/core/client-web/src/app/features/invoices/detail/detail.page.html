@@ -78,6 +78,12 @@
             <span>{{ 'invoices.detail.fiscal_number' | translate }}</span>
             <strong>{{ inv.fiscalNumber || ('invoices.detail.not_assigned' | translate) }}</strong>
           </div>
+          @if (inv.consideration === 'GRATUITOUS') {
+            <!-- A delivery free of charge (F-07): its figures are a value and a tax, not a debt. -->
+            <div class="meta-item">
+              <vx-badge tone="info">{{ 'invoices.detail.gratuitous' | translate }}</vx-badge>
+            </div>
+          }
           <div class="meta-item">
             <span>{{ 'invoices.detail.currency' | translate }}</span>
             <strong>{{ inv.currencyCode }}</strong>
@@ -418,6 +424,9 @@
             (documentBusy() ? 'invoices.detail.issuing' : 'invoices.detail.issue_document')
               | translate
           }}
+        </button>
+        <button type="button" class="secondary-button" [appCanOpen]="'/invoices/' + inv.id + '/edit'" (click)="editDraft()">
+          {{ 'invoices.detail.edit_draft' | translate }}
         </button>
         <button type="button" class="secondary-button" (click)="discardDraft()">
           {{ 'invoices.detail.delete_draft' | translate }}

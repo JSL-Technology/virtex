@@ -196,9 +196,9 @@ describeWithDb('the six regime adapters', () => {
         regime,
         alias: `${regime} pruebas`,
         isActive: true,
-        encryptedPfx: vault.encrypt(pfx),
-        encryptedPassword: vault.encrypt('clave'),
-      } as unknown as SigningCertificate),
+        encryptedPfx: await vault.encrypt(pfx),
+        encryptedPassword: await vault.encrypt('clave'),
+      }),
     );
   };
 

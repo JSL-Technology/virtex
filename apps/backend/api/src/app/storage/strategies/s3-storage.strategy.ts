@@ -79,12 +79,9 @@ export class S3StorageStrategy extends StorageService {
     };
   }
 
+  /** S3 answers a missing key with success; a refusal or an outage propagates. */
   async delete(storageKey: string): Promise<void> {
-    try {
-      await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucketName, Key: storageKey }));
-    } catch (error) {
-      this.logger.error(`S3 Delete Error: ${(error as Error).message}`, error);
-    }
+    await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucketName, Key: storageKey }));
   }
 }
 

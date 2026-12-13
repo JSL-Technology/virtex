@@ -4,6 +4,7 @@ import type {
   CounterpartyVerdictValue,
   FiscalDocumentTypeSpec,
   TillReceiptPolicy,
+  MarketGratuitousTransfer,
 } from '../contracts';
 import { CREDIT_NOTE_ONLY, VOID } from '../kit/documents';
 import { allMarkets, knownMarket, marketFor, normalizeMarketCode } from '../registry';
@@ -136,4 +137,12 @@ export function tillReceiptPolicyOf(countryCode: string | null | undefined): Til
 /** The authority's name, for messages: the market's own (`fiscalAuthority`), or the code itself. */
 export function fiscalAuthorityOf(countryCode: string | null | undefined): string {
   return knownMarket(countryCode)?.profile.fiscalAuthority ?? normalizeMarketCode(countryCode);
+}
+
+/**
+ * How the market treats a delivery free of charge, where the product has examined it; null where
+ * it has not, and the product offers none (audit 2026-12-13, F-07).
+ */
+export function gratuitousTransferOf(countryCode: string | null | undefined): MarketGratuitousTransfer | null {
+  return knownMarket(countryCode)?.documents.gratuitousTransfer ?? null;
 }

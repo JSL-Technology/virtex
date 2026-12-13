@@ -294,5 +294,30 @@
   },
   "fiscal.pe.08": {
     "literal": "08 · Nota de Débito"
+  },
+  "fiscal.fields.select": {
+    "es": "Selecciona",
+    "en": "Select",
+    "pt": "Selecione"
+  },
+  "fiscal.fields.select_several": {
+    "es": "Puedes elegir varios manteniendo Ctrl (⌘ en Mac).",
+    "en": "You can choose several by holding Ctrl (⌘ on a Mac).",
+    "pt": "Você pode escolher vários mantendo Ctrl (⌘ no Mac)."
+  },
+  "fiscal.fields.required": {
+    "es": "Este dato es obligatorio.",
+    "en": "This detail is required.",
+    "pt": "Este dado é obrigatório."
+  },
+  "fiscal.fields.invalid": {
+    "es": "Este valor no tiene el formato que pide la autoridad.",
+    "en": "This value does not have the format the authority requires.",
+    "pt": "Este valor não tem o formato que a autoridade exige."
+  },
+  "fiscal.fields.as_company": {
+    "es": "Como lo declara la empresa",
+    "en": "As the company declares it",
+    "pt": "Como a empresa declara"
   }
 }

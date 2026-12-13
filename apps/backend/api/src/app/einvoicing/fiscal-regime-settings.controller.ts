@@ -16,6 +16,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { FiscalRegimeSettingsService } from './services/fiscal-regime-settings.service';
 import {
   RegisterFiscalRangeDto,
+  SetFiscalEnvironmentDto,
   SetFiscalRangeActiveDto,
   UpsertFiscalRegimeSettingsDto,
   UpsertTransmissionSettingsDto,
@@ -109,6 +110,70 @@ export class FiscalRegimeSettingsController {
     @Body() dto: UpsertFiscalRegimeSettingsDto,
   ) {
     return this.settings.upsert(user.organizationId, dto);
+  }
+
+  /** The authority environments the company's market offers, and the one it is in (F-01). */
+  @Get('environment')
+  @HasPermission(PERMISSIONS.TAXES_VIEW)
+  @ApiOperation({ summary: 'Los ambientes de la autoridad que ofrece el mercado y el actual.' })
+  async environment(@CurrentUser() user: AuthenticatedUser) {
+    return this.settings.environmentView(user.organizationId);
+  }
+
+  /**
+   * Move the company to another environment. Re-authentication is required: production files
+   * documents with legal effect, and pre-certification or certification stops doing so.
+   */
+  @Put('environment')
+  @HasPermission(PERMISSIONS.TAXES_EDIT)
+  @RequireStepUp(StepUpScope.MANAGE_FISCAL_CREDENTIALS)
+  @ApiOperation({ summary: 'Cambiar el ambiente de la autoridad (pre-certificación, certificación o producción).' })
+  async setEnvironment(@CurrentUser() user: AuthenticatedUser, @Body() dto: SetFiscalEnvironmentDto) {
+    const saved = await this.settings.setEnvironment(user.organizationId, dto.environment);
+    // A suspension belongs to the environment it was given in; what waited on it is due now.
+    const country = await this.settings.countryOf(user.organizationId);
+    if ((await this.submissions.authoritySuspension(user.organizationId, country)) === null) {
+      await this.submissions.requeueNotConfigured(user.organizationId, country);
+    }
+    const view = await this.settings.environmentView(user.organizationId);
+    return { ...view, environment: saved.environment };
+  }
+
+  /**
+   * Whether the exchange with the authority is suspended because it refused the company's
+   * credentials, since when, in which environment and with the authority's words (F-02).
+   */
+  @Get('authority/suspension')
+  @HasPermission(PERMISSIONS.TAXES_VIEW)
+  @ApiOperation({ summary: 'Si el intercambio con la autoridad está suspendido por credenciales rechazadas.' })
+  async authoritySuspension(@CurrentUser() user: AuthenticatedUser) {
+    const country = await this.settings.countryOf(user.organizationId);
+    return { suspension: await this.submissions.authoritySuspension(user.organizationId, country) };
+  }
+
+  /**
+   * Resume it once the cause was fixed outside the product (the delegation at the DGII's portal,
+   * the RNC's authorisation). Re-authentication is required: it restarts transmissions with legal
+   * effect. What waited is due at once; if the authority refuses again, it is suspended again.
+   */
+  @Post('authority/resume')
+  @HasPermission(PERMISSIONS.TAXES_EDIT)
+  @RequireStepUp(StepUpScope.MANAGE_FISCAL_CREDENTIALS)
+  @ApiOperation({ summary: 'Reanudar el intercambio con la autoridad tras corregir las credenciales.' })
+  async resumeAuthority(@CurrentUser() user: AuthenticatedUser) {
+    const country = await this.settings.countryOf(user.organizationId);
+    return { requeued: await this.submissions.resumeAuthority(user.organizationId, country) };
+  }
+
+  /**
+   * Documents no longer retried or asked about automatically, and why (F-01, F-03): a verdict not
+   * given within the polling budget, an environment changed under a document, retries spent.
+   */
+  @Get('submissions/review')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  @ApiOperation({ summary: 'Documentos que requieren revisión manual.' })
+  async submissionsForReview(@CurrentUser() user: AuthenticatedUser) {
+    return (await this.submissions.findNeedingReview(user.organizationId)).map(visibleSubmission);
   }
 
   @Get('ranges')

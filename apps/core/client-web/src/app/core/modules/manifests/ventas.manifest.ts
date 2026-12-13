@@ -37,6 +37,17 @@ export const VENTAS_MODULE: ModuleManifest = {
       load: () => import('../../../features/invoices/new/new.page').then((m) => m.NewInvoicePage),
     },
     {
+      //  Un borrador se edita en la misma pantalla en que se compuso: la API reemplazaba su
+      //  contenido (`PUT /invoices/:id`) y ninguna pantalla la llamaba.
+      path: 'invoices/:id/edit',
+      kind: WindowKind.DRAFT,
+      permission: 'invoices:edit',
+      titleKey: 'page_titles.invoice_edit',
+      icon: 'FilePen',
+      entityKeyFn: (p) => `ventas:invoice:${p['id']}:edit`,
+      load: () => import('../../../features/invoices/new/new.page').then((m) => m.NewInvoicePage),
+    },
+    {
       path: 'invoices/:id',
       kind: WindowKind.DOCUMENT,
       permission: 'invoices:view',

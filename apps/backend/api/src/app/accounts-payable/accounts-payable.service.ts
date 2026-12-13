@@ -64,6 +64,7 @@ import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocum
 import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** Quantities carry six decimals, like the order lines they are matched against. */
 const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
@@ -190,8 +191,7 @@ export class AccountsPayableService {
   ): Promise<VendorBill> {
     const { attachmentIds, allowPossibleDuplicate, ...billFields } = dto;
     return this.dataSource.transaction(async (manager) => {
-      const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-      const baseCurrency = settings?.baseCurrency ?? 'USD';
+      const baseCurrency = await organizationBaseCurrency(manager, organizationId);
 
       // The supplier's commercial terms (audit 2026-11-07, CMP-17): a blocked supplier is not
       // billed; its currency, credit days and default expense account fill what the bill omits.
@@ -1545,7 +1545,7 @@ export class AccountsPayableService {
       if (!settings?.defaultAccountsPayableId) {
         throw new BadRequestError('accounts_payable.accounts_payable_account_not_configured');
       }
-      const baseCurrency = settings.baseCurrency ?? 'USD';
+      const baseCurrency = settings.baseCurrency;
 
       const ledger = await manager.findOneBy(Ledger, { organizationId, isDefault: true });
       if (!ledger) {
@@ -1897,8 +1897,8 @@ export class AccountsPayableService {
     // A slice by branch is a view of the same report; the whole-company figure is still the one
     // that ties to the control account. A person limited to some branches only ever sees theirs.
     const branchFilter = await this.agingBranchFilter(organizationId, options);
-    const settings = await this.orgSettings.getForOrg(organizationId);
-    const baseCurrency = settings?.baseCurrency ?? 'USD';
+    const settings = await this.orgSettings.requireForOrg(organizationId);
+    const baseCurrency = settings.baseCurrency;
 
     const bills = await this.vendorBillRepository.find({
       where: {

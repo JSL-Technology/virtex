@@ -155,6 +155,13 @@ export class FiscalDocumentRange {
   @Column({ name: 'encrypted_secret', type: 'text', nullable: true })
   encryptedSecret?: string | null;
 
+  /**
+   * The signing-keyring key `encryptedSecret` was sealed with (audit 2026-12-13, A-06); null when
+   * the range carries no secret or it was sealed before the keyring.
+   */
+  @Column({ name: 'encryption_key_id', type: 'varchar', length: 40, nullable: true })
+  encryptionKeyId?: string | null;
+
   /** Numbers left before the range is exhausted. */
   get remaining(): number {
     return Math.max(0, Number(this.endsAt) - Number(this.currentSequence));

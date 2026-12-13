@@ -1,4 +1,9 @@
 {
+  "hcm.compensation_currency_unknown": {
+    "es": "Indica la moneda del salario: el país de la empresa ({{country}}) no tiene una moneda de nómina definida.",
+    "en": "State the salary's currency: the company's country ({{country}}) has no payroll currency defined.",
+    "pt": "Informe a moeda do salário: o país da empresa ({{country}}) não tem uma moeda de folha definida."
+  },
   "hcm.compensation_with_effective_date_already_exists": {
     "es": "Ya existe una compensación con esa fecha de vigencia para este empleado.",
     "en": "A compensation with that effective date already exists for this employee.",

@@ -3,11 +3,14 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { WorkflowSubject, WorkflowToken } from '../contracts/workflow-graph';
+import { WorkflowDefinition } from './workflow-definition.entity';
 
 export enum WorkflowInstanceStatus {
   RUNNING = 'RUNNING',
@@ -41,6 +44,14 @@ export class WorkflowInstance {
 
   @Column({ name: 'definition_id', type: 'uuid' })
   definitionId: string;
+
+  /**
+   * The version it runs on. RESTRICT: a definition with instances cannot be deleted — the service
+   * says so first, and the database holds it when two requests race.
+   */
+  @ManyToOne(() => WorkflowDefinition, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'definition_id', foreignKeyConstraintName: 'FK_workflow_instances_definition' })
+  definition?: WorkflowDefinition;
 
   @Column({ name: 'definition_version', type: 'int' })
   definitionVersion: number;

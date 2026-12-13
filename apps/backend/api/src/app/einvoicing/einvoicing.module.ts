@@ -7,6 +7,8 @@ import { FiscalRegimeSettings } from './entities/fiscal-regime-settings.entity';
 import { Invoice } from '../invoices/entities/invoice.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { SigningKeyRotationService } from './services/signing-key-rotation.service';
+import { AwsKmsSigningDataKeys, SIGNING_DATA_KEYS } from './services/signing-data-keys';
 import { CertificateVaultService } from './services/certificate-vault.service';
 import { EcfSignerService } from './regimes/do/ecf-signer.service';
 import { EcfXmlBuilderService } from './regimes/do/ecf-xml-builder.service';
@@ -42,6 +44,7 @@ import { AfipRegimeAdapter } from './regimes/ar/afip.adapter';
 import { DgiiRegimeAdapter } from './regimes/do/dgii.adapter';
 import { FiscalSubmission } from './entities/fiscal-submission.entity';
 import { TransmissionConfigService } from './services/transmission-config.service';
+import { AuthorityConductService } from './services/authority-conduct.service';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalRejectionService } from './services/fiscal-rejection.service';
 import { FiscalSubmissionRejection } from './entities/fiscal-submission-rejection.entity';
@@ -105,6 +108,8 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
   ],
   providers: [
     CertificateVaultService,
+    SigningKeyRotationService,
+    { provide: SIGNING_DATA_KEYS, useClass: AwsKmsSigningDataKeys },
     EcfSignerService,
     EcfXmlBuilderService,
     EcfValidatorService,
@@ -141,6 +146,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     FiscalRegimeRegistry,
     TransmissionConfigService,
     FiscalSubmissionService,
+    AuthorityConductService,
     FiscalRejectionService,
     FiscalSubmissionReconciler,
     ReceivedDocumentVerificationService,
@@ -167,6 +173,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     FiscalRegimeRegistry,
     TransmissionConfigService,
     FiscalSubmissionService,
+    AuthorityConductService,
     FiscalRejectionService,
     FiscalRegimeSettingsService,
     FiscalContingencyService,

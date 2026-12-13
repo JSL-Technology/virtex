@@ -11,6 +11,7 @@ import { assertNotInUse } from '../common/database/dependents';
 import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
 import { organizationMarket } from '../organizations/contracts/market.contract';
 import { marketFor, type MarketTaxDepreciation, type MarketTaxDepreciationCategory } from '../markets';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** The market's tax categories, as the category form offers them. */
 export interface TaxCategoryCatalogue {
@@ -42,17 +43,10 @@ const ACCOUNT_FIELDS = [
 /** The accounts the register carries an asset on: never restated for exchange (IAS 21.23(b)). */
 const REGISTER_ACCOUNT_FIELDS: ReadonlySet<(typeof ACCOUNT_FIELDS)[number]> = new Set(['assetAccountId', 'accumulatedDepreciationAccountId', 'impairmentAccountId']);
 
-/** The books' currency, which the register's accounts carry. */
-async function baseCurrencyOf(manager: EntityManager, organizationId: string): Promise<string> {
-  const [row] = await manager.query<Array<{ base_currency: string | null }>>(`SELECT "base_currency" FROM "organization_settings" WHERE "organization_id" = $1`, [
-    organizationId,
-  ]);
-  return (row?.base_currency ?? 'USD').toUpperCase();
-}
 
 /** A category's account, checked as what it is for: the register's own, or one it posts the result to. */
 async function assertCategoryAccount(manager: EntityManager, organizationId: string, field: (typeof ACCOUNT_FIELDS)[number], accountId: string): Promise<void> {
-  if (REGISTER_ACCOUNT_FIELDS.has(field)) await assertRegisterAccount(manager, organizationId, accountId, await baseCurrencyOf(manager, organizationId));
+  if (REGISTER_ACCOUNT_FIELDS.has(field)) await assertRegisterAccount(manager, organizationId, accountId, await organizationBaseCurrency(manager, organizationId));
   else await assertPostableAccount(manager, organizationId, accountId);
 }
 

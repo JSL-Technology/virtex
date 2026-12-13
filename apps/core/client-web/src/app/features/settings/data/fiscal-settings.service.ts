@@ -88,8 +88,50 @@ export interface MarketCoverage {
   capabilities: CapabilityCoverage[];
 }
 
-/** Which of the authority's two worlds the tenant transmits to. */
-export type FiscalEnvironment = 'PRODUCTION' | 'CERTIFICATION';
+/**
+ * Which of the authority's environments the tenant transmits to: pre-certification (the DGII's
+ * TesteCF, where the market has one), certification, or production — the only one with legal effect.
+ */
+export type FiscalEnvironment = 'PRODUCTION' | 'CERTIFICATION' | 'TEST';
+
+/** The environment the company is in, and the ones its market offers. */
+export interface AuthorityEnvironment {
+  environment: FiscalEnvironment;
+  offered: FiscalEnvironment[];
+  /**
+   * What each offered environment cannot do, as message keys (audit 2026-12-13, A-04): the DGII's
+   * certification environment publishes no receiver directory, so nothing is delivered there.
+   */
+  limitations?: Partial<Record<FiscalEnvironment, string[]>>;
+}
+
+/**
+ * The exchange with the authority stopped because it refused the company's credentials (audit
+ * 2026-12-13, F-02): since when, in which environment, and what the authority said.
+ */
+export interface AuthoritySuspension {
+  since: string;
+  environment: FiscalEnvironment;
+  certificateId: string | null;
+  reason: string | null;
+}
+
+/** A document no longer retried or queried automatically, which a person has to look at. */
+export interface SubmissionForReview {
+  id: string;
+  invoiceId: string | null;
+  posSaleId: string | null;
+  posSaleReturnId: string | null;
+  fiscalNumber: string | null;
+  documentType: string | null;
+  status: string;
+  environment: FiscalEnvironment | null;
+  lastError: string | null;
+  messages: string[];
+  statusPolls: number;
+  reviewRequiredAt: string;
+  sentAt: string | null;
+}
 
 /**
  * The tenant's operational configuration for their market's e-invoicing regime.
@@ -241,6 +283,32 @@ export class FiscalSettingsService {
 
   saveRegimeSettings(input: Partial<FiscalRegimeSettings>): Observable<FiscalRegimeSettings> {
     return this.http.put<FiscalRegimeSettings>(`${this.einvoicing}/settings`, input);
+  }
+
+  authorityEnvironment(): Observable<AuthorityEnvironment> {
+    return this.http.get<AuthorityEnvironment>(`${this.einvoicing}/environment`);
+  }
+
+  /** Re-authenticated on the server: it decides whether documents have legal effect. */
+  setAuthorityEnvironment(environment: FiscalEnvironment): Observable<AuthorityEnvironment> {
+    return this.http.put<AuthorityEnvironment>(`${this.einvoicing}/environment`, { environment });
+  }
+
+  authoritySuspension(): Observable<{ suspension: AuthoritySuspension | null }> {
+    return this.http.get<{ suspension: AuthoritySuspension | null }>(`${this.einvoicing}/authority/suspension`);
+  }
+
+  /** Re-authenticated on the server: it restarts transmissions with legal effect. */
+  resumeAuthority(): Observable<{ requeued: number }> {
+    return this.http.post<{ requeued: number }>(`${this.einvoicing}/authority/resume`, {});
+  }
+
+  submissionsForReview(): Observable<SubmissionForReview[]> {
+    return this.http.get<SubmissionForReview[]>(`${this.einvoicing}/submissions/review`);
+  }
+
+  retrySubmission(id: string): Observable<unknown> {
+    return this.http.post(`${this.einvoicing}/submissions/${id}/retry`, {});
   }
 
   /** The company's electronic receptor, where its market has one; `null` elsewhere. */

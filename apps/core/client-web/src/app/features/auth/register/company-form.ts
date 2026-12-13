@@ -1,5 +1,6 @@
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { CountryConfig, FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
+import { fiscalFieldsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 
 /**
  * The company half of a signup: its fiscal configuration, what it does, and the plan it pays for.
@@ -104,50 +105,8 @@ export function syncFiscalFields(
 ): void {
   const group = configuration.get('fiscalProfile') as FormGroup | null;
   if (!group) return;
-
   const kind = configuration.get('taxpayerKind')?.value as TaxpayerKind | undefined;
-  const specs = (config?.fiscalFields ?? []).filter(
-    (field) => !field.appliesTo || !kind || field.appliesTo.includes(kind),
-  );
-  const wanted = new Set(specs.map((field) => field.key));
-
-  for (const existing of Object.keys(group.controls)) {
-    if (!wanted.has(existing)) group.removeControl(existing, { emitEvent: false });
-  }
-
-  for (const field of specs) {
-    const validators = field.required ? [Validators.required] : [];
-    if (field.type === 'text' && field.pattern) {
-      validators.push(Validators.pattern(field.pattern));
-    }
-    const current = group.get(field.key);
-    if (current) {
-      // A select whose option list no longer contains the chosen code must not keep it.
-      if (field.type === 'select' && current.value) {
-        const allowed = (field.options ?? []).filter(
-          (option) => !option.appliesTo || !kind || option.appliesTo.includes(kind),
-        );
-        if (field.multiple) {
-          // Drop only the entries that are no longer offered, keeping the rest of the choice.
-          const kept = (current.value as string[]).filter((code) =>
-            allowed.some((option) => option.code === code),
-          );
-          if (kept.length !== (current.value as string[]).length) {
-            current.setValue(kept, { emitEvent: false });
-          }
-        } else if (!allowed.some((option) => option.code === current.value)) {
-          current.setValue('', { emitEvent: false });
-        }
-      }
-      current.setValidators(validators);
-      current.updateValueAndValidity({ emitEvent: false });
-    } else {
-      // A multi-valued field holds an array from the start: initialising it with `''` and letting
-      // the template push strings in produces a control whose emptiness check
-      // (`Validators.required`) passes for `['']`.
-      group.addControl(field.key, fb.control(field.multiple ? [] : '', validators), { emitEvent: false });
-    }
-  }
+  syncFiscalFieldControls(group, fiscalFieldsFor(config?.fiscalFields ?? [], kind), fb, { kind });
 }
 
 /**

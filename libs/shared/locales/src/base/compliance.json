@@ -95,9 +95,9 @@
     "pt": "O 606 não foi gerado: {{count}} fatura(s) de fornecedor com NCF não têm RNC ou cédula válido do fornecedor ({{bills}}). Corrija o RNC no cadastro do fornecedor e gere novamente."
   },
   "compliance.report_607_record_incomplete": {
-    "es": "{{count}} comprobante(s) no cumplen lo que la herramienta de la DGII valida en cada línea del 607 (entre paréntesis, los campos del formato afectados: 1 identificación del comprador, obligatoria salvo en notas sobre facturas de consumo menores de RD$250,000; 4 comprobante modificado de una nota; 8 monto facturado menor que el ITBIS; 17 forma de pago): {{documents}}. Corrígelos y vuelve a generar el formato.",
-    "en": "{{count}} document(s) fail what the DGII's tool checks on every 607 line (in brackets, the fields of the format concerned: 1 the buyer's identification, required except on notes against consumer invoices under RD$250,000; 4 the document a note modifies; 8 billed amount below the ITBIS; 17 payment form): {{documents}}. Correct them and generate the file again.",
-    "pt": "{{count}} comprovante(s) não cumprem o que a ferramenta da DGII valida em cada linha do 607 (entre parênteses, os campos do formato afetados: 1 identificação do comprador, obrigatória exceto em notas sobre faturas de consumo menores de RD$250,000; 4 comprovante modificado de uma nota; 8 valor faturado menor que o ITBIS; 17 forma de pagamento): {{documents}}. Corrija-os e gere o arquivo novamente."
+    "es": "{{count}} comprobante(s) no cumplen lo que la herramienta de la DGII valida en cada línea del 607 (entre paréntesis, los campos del formato afectados: 1 identificación del comprador, obligatoria salvo en notas sobre facturas de consumo menores de RD$250,000; 4 comprobante modificado de una nota; 5 tipo de ingreso que el comprobante declaró; 8 monto facturado menor que el ITBIS; 17 forma de pago): {{documents}}. Corrígelos y vuelve a generar el formato.",
+    "en": "{{count}} document(s) fail what the DGII's tool checks on every 607 line (in brackets, the fields of the format concerned: 1 the buyer's identification, required except on notes against consumer invoices under RD$250,000; 4 the document a note modifies; 5 the income type the document declared; 8 billed amount below the ITBIS; 17 payment form): {{documents}}. Correct them and generate the file again.",
+    "pt": "{{count}} comprovante(s) não cumprem o que a ferramenta da DGII valida em cada linha do 607 (entre parênteses, os campos do formato afetados: 1 identificação do comprador, obrigatória exceto em notas sobre faturas de consumo menores de RD$250,000; 4 comprovante modificado de uma nota; 5 tipo de receita que o comprovante declarou; 8 valor faturado menor que o ITBIS; 17 forma de pagamento): {{documents}}. Corrija-os e gere o arquivo novamente."
   },
   "compliance.report_608_annulment_type_missing": {
     "es": "{{count}} comprobante(s) anulado(s) no tienen el tipo de anulación de la DGII (01 a 10) y su motivo no nombra uno: {{documents}}. Elige el tipo en la opción «Tipo de anulación» del 608 y vuelve a generarlo.",
@@ -168,5 +168,10 @@
     "es": "El año no es válido.",
     "en": "The year is not valid.",
     "pt": "O ano não é válido."
+  },
+  "compliance.report_it1_income_type_missing": {
+    "es": "{{count}} comprobante(s) del período no registran el tipo de ingreso que declararon, y la sección IV del Anexo A reparte las ventas por él: {{documents}}. No se supone un tipo de ingreso que el comprobante no declaró.",
+    "en": "{{count}} document(s) of the period do not record the income type they declared, and section IV of Annex A splits sales by it: {{documents}}. An income type the document did not declare is not assumed.",
+    "pt": "{{count}} comprovante(s) do período não registram o tipo de receita que declararam, e a seção IV do Anexo A reparte as vendas por ele: {{documents}}. Não se presume um tipo de receita que o comprovante não declarou."
   }
 }

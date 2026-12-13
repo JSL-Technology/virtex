@@ -33,6 +33,21 @@ groups:
         labels: { severity: warn }
         annotations:
           summary: "Comprobantes emitidos por un inquilino sin certificado o credenciales fiscales"
+      - alert: FiscalAuthoritySuspended
+        # The authority refused a company's credentials and the exchange stopped (audit 2026-12-13,
+        # F-02): nothing of that company is transmitted until its delegation or certificate is fixed.
+        expr: sum by (country, environment) (fiscal_authority_suspended_companies{environment="PRODUCTION"}) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "Intercambio con la autoridad suspendido por credenciales rechazadas ({{ $labels.country }}, {{ $labels.environment }})"
+      - alert: FiscalSubmissionsNeedReview
+        # No verdict within the polling budget, an environment changed under a document, or retries
+        # spent (F-01, F-03): no longer retried automatically, a person must look at them.
+        expr: sum by (country) (fiscal_submissions_review_required) > 0
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "Comprobantes que requieren revisión manual ({{ $labels.country }})"
       - alert: CounterpartyDeliveryFailed
         # The e-CF was filed but the buyer's receptor never acknowledged it (N-01): someone has to look.
         expr: sum by (country) (fiscal_counterparty_deliveries_open{status=~"FAILED|NOT_RECEIVED"}) > 0

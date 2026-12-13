@@ -1,3 +1,4 @@
+import { ExciseCatalogueWatchService } from './excise-catalogue-watch.service';
 import { InvoicesCopilotTools } from './invoices.copilot-tools';
 import { InvoicesDataTransferProvider, SalesLinesDataTransferProvider } from './invoices-data-transfer.provider';
 import { PriceListsModule } from '../price-lists/price-lists.module';
@@ -65,7 +66,8 @@ import { InvoicesSearchSource } from './invoices-search.source';
   controllers: [InvoicesController],
   providers: [
     // Makes this module searchable without the search knowing it (contracts/search).
-    InvoicesSearchSource,InvoicesCopilotTools, 
+    InvoicesSearchSource,InvoicesCopilotTools,
+    ExciseCatalogueWatchService,
     SalesInboxProvider,
     InvoicesDataTransferProvider,
     SalesLinesDataTransferProvider,

@@ -57,7 +57,7 @@ export class StatutoryReference {
   })
   value: number;
 
-  @Column({ name: 'currency_code', length: 3, default: 'DOP' })
+  @Column({ name: 'currency_code', length: 3 })
   currencyCode: string;
 
   @CreateDateColumn({ name: 'created_at' })

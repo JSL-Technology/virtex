@@ -9,6 +9,7 @@ import {
   WithholdingBracket,
 } from '../entities/company-payroll-parameter.entity';
 import { RecordCompanyParameterDto } from '../dto/company-parameter.dto';
+import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
 
 /**
  * The payroll parameters a company keeps for itself (see {@link CompanyPayrollParameter}).
@@ -106,11 +107,7 @@ export class CompanyPayrollParametersService {
   }
 
   private async currencyOf(organizationId: string): Promise<string> {
-    const [row] = await this.parameters.query(
-      `SELECT "base_currency" FROM "organization_settings" WHERE "organization_id" = $1`,
-      [organizationId],
-    );
-    return (row?.base_currency as string | undefined) ?? 'USD';
+    return organizationBaseCurrency(this.parameters.manager, organizationId);
   }
 }
 

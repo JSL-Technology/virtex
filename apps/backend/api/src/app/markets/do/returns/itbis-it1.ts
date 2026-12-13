@@ -101,6 +101,14 @@ export const itbisIt1: MarketReturnFiling = {
         documents: unknownType.slice(0, 10).map((sale) => sale.fiscalNumber).join(', '),
       });
     }
+    // Section IV splits the sales by the income type each comprobante declared (F-06).
+    const withoutIncomeType = sales.filter((sale) => !incomeTypeDigit(sale.fiscalAttributes['tipoIngreso']));
+    if (withoutIncomeType.length > 0) {
+      return refuse('compliance.report_it1_income_type_missing', {
+        count: withoutIncomeType.length,
+        documents: withoutIncomeType.slice(0, 10).map((sale) => sale.fiscalNumber).join(', '),
+      });
+    }
     const withoutLines = sales.filter((sale) => !sale.lines);
     if (withoutLines.length > 0) {
       return refuse('compliance.report_it1_lines_missing', {
@@ -382,10 +390,20 @@ function annexSales(sales: readonly ReturnSalesRecord[], dataset: ReturnDataset,
   for (const key of Object.keys(settlement) as SettlementKey[]) settlement[key] = round2(settlement[key]);
   const box19 = round2(Object.values(settlement).reduce((total, value) => total + value, 0));
 
-  // IV: every comprobante of the company declares the one income type its e-CF declared (the 607's
-  // rule), so the whole total is in that box.
-  const digit = Number(incomeTypeDigit(dataset.filer.fiscalProfile['tipoIngreso']) ?? '1');
-  const income: Record<number, number> = { [19 + digit]: box11 };
+  // IV: the total of box 11 by the income type each comprobante declared, frozen on it when it was
+  // issued (audit 2026-12-13, F-06) — what its e-CF and its 607 line said. Each document enters
+  // with the sign it has in box 11: a credit note subtracts, and a late credit note, which is also
+  // in box 9, adds back what it subtracted. The boxes therefore add up to box 11 by construction.
+  const byDigit: Record<number, number> = {};
+  for (const sale of sales) {
+    const type = typeOf(sale.fiscalNumber, sale.documentType);
+    const contribution = (ANNEX_TYPE_BOXES[type] === 4 ? -sale.netAmount : sale.netAmount) + (sale.lateCreditNote ? sale.netAmount : 0);
+    const digit = Number(incomeTypeDigit(sale.fiscalAttributes['tipoIngreso']));
+    byDigit[digit] = (byDigit[digit] ?? 0) + contribution;
+  }
+  const income: Record<number, number> = Object.fromEntries(
+    Object.entries(byDigit).map(([digit, total]) => [19 + Number(digit), round2(total)]),
+  );
 
   if (withheldLater > 0) {
     warnings.push(

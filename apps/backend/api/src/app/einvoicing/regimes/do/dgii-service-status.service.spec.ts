@@ -16,7 +16,8 @@ describe('DgiiServiceStatusService', () => {
     else process.env['EXTERNAL_EFFECTS'] = previous;
   });
   beforeEach(() => {
-    get = jest.spyOn(axios, 'get');
+    // Never calls through: an unanswered call is a refusal, not a request to the real portal (A-08).
+    get = jest.spyOn(axios, 'get').mockRejectedValue(new Error('no network in tests'));
   });
   afterEach(() => get.mockRestore());
 

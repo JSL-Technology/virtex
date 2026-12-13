@@ -111,7 +111,7 @@ export class PriceListFormPage implements OnInit {
     });
     this.priceListForm = this.fb.group({
       name: ['', Validators.required],
-      currency: [this.locale.currency(), Validators.required],
+      currency: [this.locale.currency() ?? '', Validators.required],
       validFrom: [today, Validators.required],
       validTo: [today, Validators.required],
       status: [PriceListStatus.DRAFT, Validators.required],

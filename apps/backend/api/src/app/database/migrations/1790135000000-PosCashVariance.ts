@@ -29,8 +29,8 @@ const GUARDED: ReadonlyArray<[table: string, constraint: string]> = [
   ['pos_shifts', 'FK_pos_shifts_variance_journal_entry'],
 ];
 
-export class PosCashVariance1790130000000 implements MigrationInterface {
-  name = 'PosCashVariance1790130000000';
+export class PosCashVariance1790135000000 implements MigrationInterface {
+  name = 'PosCashVariance1790135000000';
 
   public async up(q: QueryRunner): Promise<void> {
     await q.query(`

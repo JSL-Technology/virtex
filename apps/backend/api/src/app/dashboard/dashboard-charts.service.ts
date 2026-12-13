@@ -81,7 +81,8 @@ export class DashboardChartsService {
    * Revenue per month, from issued documents, net of credit notes.
    *
    * Drafts are excluded — they are not revenue — and a credit note subtracts, because a month in
-   * which everything was credited back did not earn what it billed.
+   * which everything was credited back did not earn what it billed. A delivery free of charge, and
+   * a note on one, is excluded from every sales figure on this page: nothing was sold (F-07).
    */
   async salesTrend(organizationId: string, months = 12): Promise<TrendPointDto[]> {
     const rows: { month: string; amount: string }[] = await this.dataSource.query(
@@ -92,6 +93,7 @@ export class DashboardChartsService {
               ), 0) AS amount
          FROM "invoices" i
         WHERE i."organization_id" = $1
+          AND i."consideration" = 'ONEROUS'
           AND i."status" <> $4
           AND i."issueDate" >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
         GROUP BY 1
@@ -140,6 +142,7 @@ export class DashboardChartsService {
               COALESCE(SUM(i."total_in_base_currency"), 0) AS amount
          FROM "invoices" i
         WHERE i."organization_id" = $1
+          AND i."consideration" = 'ONEROUS'
         GROUP BY i."status"
         ORDER BY 3 DESC`,
       [organizationId],
@@ -161,6 +164,7 @@ export class DashboardChartsService {
          JOIN "invoices" i ON i."id" = li."invoiceId"
          LEFT JOIN "products" p ON p."id" = li."productId"
         WHERE i."organization_id" = $1
+          AND i."consideration" = 'ONEROUS'
           AND i."status" NOT IN ($3, $4)
           AND i."issueDate" >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
         GROUP BY 1
@@ -199,11 +203,11 @@ export class DashboardChartsService {
        SELECT
          (SELECT COALESCE(SUM(CASE WHEN i."type" = 'CREDIT_NOTE' THEN -i."total_in_base_currency" ELSE i."total_in_base_currency" END), 0)
             FROM "invoices" i, tz
-           WHERE i."organization_id" = $1 AND i."status" NOT IN ($2, $5)
+           WHERE i."organization_id" = $1 AND i."status" NOT IN ($2, $5) AND i."consideration" = 'ONEROUS'
              AND i."issueDate" = tz.today) AS sales_today,
          (SELECT COALESCE(SUM(CASE WHEN i."type" = 'CREDIT_NOTE' THEN -i."total_in_base_currency" ELSE i."total_in_base_currency" END), 0)
             FROM "invoices" i, tz
-           WHERE i."organization_id" = $1 AND i."status" NOT IN ($2, $5)
+           WHERE i."organization_id" = $1 AND i."status" NOT IN ($2, $5) AND i."consideration" = 'ONEROUS'
              AND i."issueDate" = tz.today - 1) AS sales_yesterday,
          (SELECT COUNT(*)
             FROM "invoices" i

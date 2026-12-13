@@ -1,4 +1,5 @@
 import { excise, EXCISE_KEYS as K } from './excise';
+import { exciseCatalogueCoverage, officialSpecificExcise, SPECIFIC_EXCISE_PERIODS } from './excise-specific-amounts';
 import type { MarketExciseInput } from '../../contracts';
 
 /** What the engine does with a component: per unit × quantity, plus rate × base, rounded once. */
@@ -20,6 +21,8 @@ const input = (over: Partial<MarketExciseInput>): MarketExciseInput => ({
   unitOfMeasure: 'CAJA',
   specificRate: 632.58,
   exchangeRate: 1,
+  // Before the first period of the official catalogue: the tenant's fixed tax is what applies.
+  date: '2026-06-15',
   ...over,
 });
 
@@ -140,5 +143,56 @@ describe('Dominican excise (Table I of the Formato e-CF)', () => {
     expect(excise.appliesTo(null)).toBe(false);
     expect(excise.appliesTo({ codigoItem: 'X' })).toBe(false);
     expect(excise.appliesTo({ [K.otherCode]: '003' })).toBe(true);
+  });
+});
+
+/**
+ * The DGII's published specific amounts (audit 2026-12-13, R-07): a document dated in a period the
+ * catalogue covers is charged the official amount whatever the tenant's fixed tax says.
+ */
+describe('Dominican ISC específico: the official amounts by period', () => {
+  it('prices beer in October 2026 at the DGII\'s RD$768.65 per litre of absolute alcohol', () => {
+    const result = excise.compute(input({ date: '2026-10-15', specificRate: 1 }));
+    if (!result.ok) throw new Error(result.messageKey);
+    const specific = result.components.find((c) => c.code === '006');
+    expect(specific?.printedRate).toBe(768.65);
+    // 5 % × 768.65 × 0.355 L × 24 per case.
+    expect(amount(specific?.perUnitAmount ?? 0, 10)).toBe(amount(0.05 * 768.65 * 0.355 * 24, 10));
+  });
+
+  it('prices packs of twenty and of ten at RD$65.02 and RD$32.51 in the last quarter of 2026', () => {
+    expect(officialSpecificExcise('019', '2026-12-31')?.amount).toBe(65.02);
+    expect(officialSpecificExcise('020', '2026-11-02')?.amount).toBe(65.02);
+    expect(officialSpecificExcise('021', '2026-10-01')?.amount).toBe(32.51);
+    expect(officialSpecificExcise('022', '2026-10-01')?.amount).toBe(32.51);
+    for (let code = 6; code <= 18; code++) {
+      expect(officialSpecificExcise(String(code).padStart(3, '0'), '2026-10-01')?.amount).toBe(768.65);
+    }
+  });
+
+  it('has no amount for a code that is not specific, nor for a date outside every period', () => {
+    expect(officialSpecificExcise('023', '2026-10-01')).toBeNull();
+    expect(officialSpecificExcise('006', '2026-09-30')).toBeNull();
+    expect(officialSpecificExcise('006', '2027-01-01')).toBeNull();
+  });
+
+  it('falls back to the tenant\'s fixed tax outside the catalogue, and refuses a line with neither', () => {
+    const fallback = excise.compute(input({ date: '2027-01-04', specificRate: 800 }));
+    expect(fallback.ok && fallback.components.find((c) => c.code === '006')?.printedRate).toBe(800);
+    const neither = excise.compute(input({ date: '2027-01-04', specificRate: null }));
+    expect(neither).toMatchObject({ ok: false, messageKey: 'invoices.excise.do.specific_rate_missing' });
+    // Inside the catalogue a missing fixed tax is no longer a refusal.
+    expect(excise.compute(input({ date: '2026-10-15', specificRate: null })).ok).toBe(true);
+  });
+
+  it('declares how far it reaches, and no two periods overlap', () => {
+    expect(excise.specificCoverage?.()).toEqual(exciseCatalogueCoverage());
+    expect(exciseCatalogueCoverage()).toEqual({ from: '2026-10-01', to: '2026-12-31' });
+    const sorted = [...SPECIFIC_EXCISE_PERIODS].sort((a, b) => a.from.localeCompare(b.from));
+    for (const [index, period] of sorted.entries()) {
+      expect(period.from <= period.to).toBe(true);
+      if (index > 0) expect(sorted[index - 1].to < period.from).toBe(true);
+      expect(period.source).toMatch(/^ISC-\d{2} /);
+    }
   });
 });

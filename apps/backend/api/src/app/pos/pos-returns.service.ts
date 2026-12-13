@@ -14,7 +14,7 @@ import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factor
 import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
 import type { FiscalNumberAssignment } from '../invoices/interfaces/fiscal-adapter.interface';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
+import { issuedDocumentFiscalAttributes, organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { FiscalSubmissionService, PrintedFiscalStamp } from '../einvoicing/services/fiscal-submission.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
@@ -186,6 +186,7 @@ export class PosReturnsService {
         fiscalDocumentType: null,
         fiscalSequence: null,
         fiscalSeries: null,
+        fiscalAttributes: {},
         journalEntryId: null,
         costJournalEntryId: null,
         costOfReturn: 0,
@@ -200,6 +201,8 @@ export class PosReturnsService {
         saleReturn.fiscalDocumentType = note?.documentType ?? null;
         saleReturn.fiscalSequence = note?.sequence ?? null;
         saleReturn.fiscalSeries = note?.series ?? null;
+        // A note declares what the sale it modifies declared (audit 2026-12-13, F-06).
+        saleReturn.fiscalAttributes = note ? await issuedDocumentFiscalAttributes(manager, organizationId, { inherited: sale.fiscalAttributes }) : {};
       }
       const electronic = this.electronicCountry(country, saleReturn.fiscalDocumentType);
       if (electronic) {
@@ -325,6 +328,7 @@ export class PosReturnsService {
       branchId: saleReturn.branchId,
       type: InvoiceType.CREDIT_NOTE,
       status: InvoiceStatus.CREDIT_NOTE,
+      consideration: 'ONEROUS',
       customerName: sale.customerName ?? '',
       customerTaxId: null,
       tax: saleReturn.tax,

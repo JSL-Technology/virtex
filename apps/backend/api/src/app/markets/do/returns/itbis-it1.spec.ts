@@ -33,6 +33,8 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
 
   const NO_SETTLEMENT = { cash: 0, transfer: 0, card: 0, credit: 0, giftCard: 0, swap: 0, other: 0 };
   const sale = (overrides: Partial<ReturnSalesRecord> = {}): ReturnSalesRecord => ({
+    // What the comprobante declared when it was issued (F-06): an ordinary operations sale.
+    fiscalAttributes: { tipoIngreso: '01' },
     fiscalNumber: 'E310000000001',
     documentType: 'E31',
     issueDate: '2026-08-15',
@@ -260,6 +262,24 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     expect(boxes.get('I21')).toEqual(['374.00']);
   });
 
+  it('declares the ITBIS of a delivery free of charge: the transfer is taxed (Ley 11-92, art. 336.2; F-07)', async () => {
+    const gift = sale({
+      fiscalNumber: 'E320000000009',
+      documentType: 'E32',
+      counterpartyTaxId: null,
+      settlement: { ...NO_SETTLEMENT, other: 1180 },
+    });
+    const { boxes } = await build([gift]);
+    expect(boxes.get('A2')).toEqual(['1', '1000.00']);
+    // Paid by no method: «otras formas de venta», never cash or credit.
+    expect(boxes.get('A12')).toEqual(['0.00']);
+    expect(boxes.get('A15')).toEqual(['0.00']);
+    expect(boxes.get('A18')).toEqual(['1180.00']);
+    expect(boxes.get('I11')).toEqual(['1000.00']);
+    expect(boxes.get('I16')).toEqual(['180.00']);
+    expect(boxes.get('I21')).toEqual(['180.00']);
+  });
+
   it('classifies the ITBIS paid and applies the proportionality coefficient (Anexo A, IX)', async () => {
     const { boxes } = await build(SALES, PURCHASES);
     expect(boxes.get('A44')).toEqual(['300.00']);
@@ -321,6 +341,31 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     expect(boxes.get('I35')).toBeUndefined();
     expect(file).toContain('Ley 30-26');
     expect(file).toContain('3 % por mes o fracción');
+  });
+
+  it('splits section IV by the income type each comprobante declared, adding up to box 11 (F-06)', async () => {
+    const { boxes } = await build([
+      sale(),
+      sale({ fiscalNumber: 'E310000000002', netAmount: 3000, taxAmount: 540, fiscalAttributes: { tipoIngreso: '04' }, lines: [line({ base: 3000, tax: 540 })] }),
+      // A credit note on the lease subtracts from the lease's box, not the operations'.
+      sale({
+        fiscalNumber: 'E340000000001',
+        documentType: 'E34',
+        modifiedFiscalNumber: 'E310000000002',
+        netAmount: 500,
+        taxAmount: 90,
+        fiscalAttributes: { tipoIngreso: '04' },
+        lines: [line({ base: 500, tax: 90 })],
+      }),
+    ]);
+    expect(boxes.get('A11')).toEqual(['', '3500.00']);
+    expect(boxes.get('A20')).toEqual(['1000.00']);
+    expect(boxes.get('A23')).toEqual(['2500.00']);
+  });
+
+  it('refuses a comprobante that does not record its income type, rather than assume one (F-06)', async () => {
+    const result = await itbisIt1.build(dataset([sale({ fiscalAttributes: {} })]), {});
+    expect(result.refusal).toEqual({ messageKey: 'compliance.report_it1_income_type_missing', params: { count: 1, documents: 'E310000000001' } });
   });
 
   it('refuses a comprobante whose lines are not known, rather than split its total by guess', async () => {

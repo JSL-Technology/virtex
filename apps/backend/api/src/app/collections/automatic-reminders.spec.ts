@@ -76,7 +76,7 @@ describeWithDb('automatic payment reminders', () => {
     );
     // In service: a subscription in force, where the product keeps it.
     await grantTestSubscription(dataSource, row.id, { status: 'active' });
-    await dataSource.query(`INSERT INTO "organization_settings" ("organization_id") VALUES ($1)`, [row.id]);
+    await dataSource.query(`INSERT INTO "organization_settings" ("organization_id", "base_currency") VALUES ($1, 'USD')`, [row.id]);
     return row.id;
   };
 

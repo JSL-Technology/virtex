@@ -99,6 +99,7 @@ describeWithDb('group consolidation', () => {
       dataSource.getRepository(JournalEntryAttachment),
       dataSource,
       {} as never,
+      {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
@@ -614,8 +615,8 @@ describeWithDb('group consolidation', () => {
     const [{ id: customerId }] = await dataSource.query(`INSERT INTO customers ("companyName", "taxId", organization_id) VALUES ('QA Subsidiaria', '761234567', $1) RETURNING id`, [parentId]);
     await dataSource.query(
       `INSERT INTO invoices (organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total, balance,
-                             total_in_base_currency, version, customer_id, status, exchange_rate)
-       VALUES ($1, 'QA-IG-1', 'QA Subsidiaria', '2026-12-31', '2027-01-30', 500, 0, 500, 500, 500, 1, $2, 'Pending', 1)`,
+                             total_in_base_currency, version, customer_id, status, exchange_rate, currency_code)
+       VALUES ($1, 'QA-IG-1', 'QA Subsidiaria', '2026-12-31', '2027-01-30', 500, 0, 500, 500, 500, 1, $2, 'Pending', 1, (SELECT base_currency FROM organization_settings WHERE organization_id = $1))`,
       [parentId, customerId],
     );
     // Subsidiary: the same purchase, 30.000 CLP, on credit, from a supplier that is the parent.

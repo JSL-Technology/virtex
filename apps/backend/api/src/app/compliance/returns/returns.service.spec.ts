@@ -11,9 +11,11 @@ import { GenerateReturnQueryDto, returnOptionsOf } from '../dto/return-query.dto
  * filing from the company's own market, and the options its authority declares.
  */
 describe('ReturnsService — one door for every market', () => {
-  const organizationOf = (country: string) =>
+  const organizationOf = (country: string, emissionMode: string | null = 'BOTH') =>
     ({
       findOne: jest.fn().mockResolvedValue({ id: 'org-1', country, taxId: '131190317', legalName: 'QA', fiscalProfile: {} }),
+      // The company's emission mode, read from its settings.
+      manager: { query: jest.fn(async () => (emissionMode ? [{ mode: emissionMode }] : [])) },
     }) as never;
 
   const datasets = {
@@ -31,7 +33,22 @@ describe('ReturnsService — one door for every market', () => {
     })),
   } as never;
 
-  const service = (country: string) => new ReturnsService(organizationOf(country), datasets);
+  const service = (country: string, emissionMode: string | null = 'BOTH') => new ReturnsService(organizationOf(country, emissionMode), datasets);
+
+  it('says which filings the company is not asked for, as it is set up, and why', async () => {
+    const dispensed = (await service('DO', 'ELECTRONIC').available('org-1')).filter((filing) => filing.dispensation);
+    expect(dispensed.map((filing) => filing.code)).toEqual(['607', '608']);
+    expect(dispensed[0].dispensation?.messageKey).toBe('returns.do.dispensed_electronic_issuer');
+    expect((await service('DO', 'BOTH').available('org-1')).some((filing) => filing.dispensation)).toBe(false);
+  });
+
+  it('decides a built period from its own comprobantes, and still produces the file', async () => {
+    const generated = await service('DO', 'ELECTRONIC').generate('org-1', '607', { year: 2026, month: 8 });
+    expect(generated.dispensation).toMatchObject({ params: { code: '607' } });
+    expect(generated.body).toContain('607');
+    // A filing no market rule dispenses is owed.
+    expect((await service('DO', 'ELECTRONIC').generate('org-1', '606', { year: 2026, month: 8 })).dispensation).toBeNull();
+  });
 
   it('offers what the company’s own market files, and nothing else', async () => {
     expect((await service('DO').available('org-1')).map((filing) => filing.code)).toEqual([

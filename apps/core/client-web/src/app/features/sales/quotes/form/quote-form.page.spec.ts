@@ -1,7 +1,7 @@
 import { provideTestBranches } from '../../../../core/tenancy/branches.service.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { CustomersService } from '../../../../core/api/customers.service';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
@@ -48,6 +48,8 @@ describe('QuoteFormPage', () => {
         { provide: ActiveOrganizationService, useValue: { urlFor: (p: string) => `/acme${p}` } },
       ],
     });
+    // The company's books' currency, which a new quote starts in; a session without one offers none.
+    TestBed.inject(LocaleStore).setTenantContext({ countryCode: 'DO', currency: 'USD' } as never);
     const fixture = TestBed.createComponent(QuoteFormPage);
     fixture.componentInstance.id = id;
     fixture.detectChanges();

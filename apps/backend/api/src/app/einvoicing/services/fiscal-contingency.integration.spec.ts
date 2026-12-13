@@ -4,6 +4,7 @@ import { createTestOrganization, describeWithDb, newId, openTestDataSource, purg
 import { CertificateVaultService } from './certificate-vault.service';
 import { FiscalRangeService } from './fiscal-range.service';
 import { FiscalSubmissionService } from './fiscal-submission.service';
+import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalContingencyService } from './fiscal-contingency.service';
 import { FiscalContingencyScope } from '../entities/fiscal-contingency.entity';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
@@ -63,8 +64,8 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     const id = await newId(ds);
     await ds.query(
       `INSERT INTO invoices (id, organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                             total_in_base_currency, version, customer_id, status, fiscal_number, fiscal_document_type, issued_at, branch_id)
-       VALUES ($1, $2, $3, 'Cliente QA', $4, $4, 1000, 180, 1180, 1180, 1, $5, 'Pending', $6, $7, $8, $9)`,
+                             total_in_base_currency, version, customer_id, status, fiscal_number, fiscal_document_type, issued_at, branch_id, currency_code)
+       VALUES ($1, $2, $3, 'Cliente QA', $4, $4, 1000, 180, 1180, 1180, 1, $5, 'Pending', $6, $7, $8, $9, 'DOP')`,
       [id, organizationId, `QA-CONT-${id.slice(0, 8)}`, issuedAt.toISOString().slice(0, 10), customerId, fiscalNumber, fiscalNumber.slice(0, 3), issuedAt, branchId],
     );
     return id;
@@ -77,9 +78,13 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
     new PosIssuedFiscalNumbers(issued).onModuleInit();
     ranges = new FiscalRangeService(vault, issued);
-    const submissions = new FiscalSubmissionService(ds, registry as never, { t: (key: string) => key } as never, {
-      isConfigured: async () => true,
-    } as never);
+    const submissions = new FiscalSubmissionService(
+      ds,
+      registry as never,
+      { t: (key: string) => key } as never,
+      { isConfigured: async () => true } as never,
+      new AuthorityConductService(ds),
+    );
     contingencies = new FiscalContingencyService(ds, ranges, submissions, registry as never);
   });
 

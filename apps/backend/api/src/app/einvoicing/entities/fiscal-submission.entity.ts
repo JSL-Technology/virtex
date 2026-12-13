@@ -56,6 +56,13 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
 @Index('IDX_fiscal_submissions_due', ['organizationId', 'status', 'nextAttemptAt'])
 @Index('IDX_fiscal_submissions_contingency', ['organizationId', 'contingencySince'], { where: '"contingency_since" IS NOT NULL' })
 @Check('CHK_fiscal_submissions_attempts', `"attempts" >= 0`)
+@Check('CHK_fiscal_submissions_status_polls', `"status_polls" >= 0`)
+@Check(
+  'CHK_fiscal_submissions_environment',
+  `"environment" IS NULL OR "environment" IN ('TEST', 'CERTIFICATION', 'PRODUCTION')`,
+)
+@Check('CHK_fiscal_submissions_sealed', `("sealed_at" IS NULL) = ("payload" IS NULL)`)
+@Index('IDX_fiscal_submissions_review', ['organizationId', 'reviewRequiredAt'], { where: '"review_required_at" IS NOT NULL' })
 @Check(
   'CHK_fiscal_submissions_replacement',
   `("replaces_fiscal_number" IS NULL AND "replaces_issued_on" IS NULL AND "contingency_id" IS NULL) OR ("replaces_fiscal_number" IS NOT NULL AND "replaces_issued_on" IS NOT NULL AND "contingency_id" IS NOT NULL)`,
@@ -65,6 +72,10 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
   where: '"replaces_fiscal_number" IS NOT NULL',
 })
 @Index('IDX_fiscal_submissions_contingency_id', ['contingencyId'], { where: '"contingency_id" IS NOT NULL' })
+// What the sweep to the buyer's receptor has yet to look at: small, whatever the history's size.
+@Index('IDX_fiscal_submissions_counterparty_unswept', ['organizationId', 'countryCode'], {
+  where: `"counterparty_swept_at" IS NULL AND "status" IN ('ACCEPTED', 'ACCEPTED_WITH_OBSERVATIONS')`,
+})
 export class FiscalSubmission {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -160,6 +171,15 @@ export class FiscalSubmission {
   @Column({ type: 'text', nullable: true })
   payload?: string | null;
 
+  /**
+   * When `payload` was sealed. Written in the same update as the sealed document and cleared with
+   * it, so a stored payload is a sealed one by construction (`CHK_fiscal_submissions_sealed`): a
+   * retry sends this document again instead of sealing a new one, which would change what the buyer
+   * already holds printed (audit 2026-12-13, F-10).
+   */
+  @Column({ name: 'sealed_at', type: 'timestamptz', nullable: true })
+  sealedAt?: Date | null;
+
   /** Every message the authority sent, verbatim, accumulated across attempts. */
   @Column({ type: 'jsonb', default: () => `'[]'` })
   messages: string[];
@@ -217,11 +237,47 @@ export class FiscalSubmission {
   @Column({ name: 'sequence_expires_on', type: 'date', nullable: true })
   sequenceExpiresOn?: string | null;
 
+  /**
+   * The authority environment the document was first transmitted to (audit 2026-12-13, F-01).
+   *
+   * Fixed at the first attempt and never changed: a document issued while the company was testing
+   * is not sent to production because the company switched in between, and one issued in
+   * production is not re-sent to a test environment. Null until the first attempt.
+   */
+  @Column({ name: 'environment', type: 'varchar', length: 16, nullable: true })
+  environment?: string | null;
+
+  /**
+   * How many times the authority was asked for a verdict it had not given yet (audit 2026-12-13,
+   * F-03). The interval between questions grows with it; past the limit the document stops being
+   * asked about and waits for a person (`reviewRequiredAt`).
+   */
+  @Column({ name: 'status_polls', type: 'int', default: 0 })
+  statusPolls!: number;
+
+  /**
+   * When automatic questions stopped because the authority kept the document «en proceso» too long
+   * (*Estándares de Comportamiento*, «Consultas de estado (B2B)»: condición de parada y revisión
+   * manual). Cleared when a person asks again.
+   */
+  @Column({ name: 'review_required_at', type: 'timestamptz', nullable: true })
+  reviewRequiredAt?: Date | null;
+
   @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
   sentAt?: Date | null;
 
   @Column({ name: 'responded_at', type: 'timestamptz', nullable: true })
   respondedAt?: Date | null;
+
+  /**
+   * When the sweep to the buyer's receptor looked at this accepted filing — and put it in the
+   * delivery outbox, or found it is not a document a buyer receives (audit 2026-12-13, F-04). Each
+   * accepted filing is looked at exactly once, however long after its acceptance: the sweep used to
+   * read only the last thirty days, so an e-CF accepted while the sweep was not running was never
+   * delivered at all.
+   */
+  @Column({ name: 'counterparty_swept_at', type: 'timestamptz', nullable: true })
+  counterpartySweptAt?: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

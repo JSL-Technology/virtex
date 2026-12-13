@@ -7,6 +7,7 @@ import { SchedulerLockService } from '../../../shared/scheduler/scheduler-lock.s
 import { externalEffectAllowed, ExternalEffect } from '../../../config/external-effects';
 import { DgiiCounterpartyDeliveryService } from './dgii-counterparty-delivery.service';
 import { counterpartyDeliveryBacklog } from '../../services/fiscal-metrics';
+import { reconcilerConcurrency } from '../../services/fiscal-submission.reconciler';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const EVERY_MINUTES = 2;
@@ -59,6 +60,10 @@ export class DgiiCounterpartyDeliveryReconciler {
         },
         undefined,
         (id, error) => this.logger.error(`Entrega al receptor falló para la empresa ${id}: ${(error as Error).message}`),
+        undefined,
+        // Companies in parallel, bounded like the outbox (audit 2026-12-13, A-03): each buyer's
+        // receptor is its own host, and one slow receptor no longer delays every other company.
+        { concurrency: reconcilerConcurrency() },
       ).then(() => this.publish(open)),
     );
   }

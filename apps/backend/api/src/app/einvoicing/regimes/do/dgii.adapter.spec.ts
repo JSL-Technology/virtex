@@ -3,8 +3,9 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
-import { FiscalRegimeContext } from '../fiscal-regime.types';
+import { FiscalCredentialsRefusedError, FiscalRegimeContext } from '../fiscal-regime.types';
 import { DgiiRegimeAdapter } from './dgii.adapter';
+import type { EcfBuildContext } from './ecf-xml-builder.service';
 
 /**
  * The Dominican regime as an adapter of the one pipeline.
@@ -60,6 +61,8 @@ describe('the DGII regime, as an adapter', () => {
       type: InvoiceType.INVOICE,
       total: 1180,
       lineItems: [],
+      // What the comprobante declared when it was issued (F-06).
+      fiscalAttributes: { tipoIngreso: '01' },
       ...overrides,
     }) as unknown as Invoice;
 
@@ -188,6 +191,39 @@ describe('the DGII regime, as an adapter', () => {
     expect(calls).toEqual(['validate', 'build', 'schema']);
   });
 
+  describe('delivery free of charge (F-07)', () => {
+    const gift = (context: FiscalRegimeContext, overrides: Partial<Invoice> = {}) => ({
+      ...context,
+      invoice: invoice({
+        fiscalNumber: 'E320000000002', fiscalDocumentType: 'E32',
+        consideration: 'GRATUITOUS', paymentMethod: PaymentMethod.OTHER, ...overrides,
+      }),
+    });
+    const builtContext = (builder: { build: jest.Mock }) => builder.build.mock.calls[0][0] as EcfBuildContext;
+
+    it('declares TipoPago 3, with no form of payment and no deadline', async () => {
+      const { adapter, context, builder } = build();
+      await adapter.build(gift(context));
+      const ctx = builtContext(builder);
+      expect(ctx.tipoPago).toBe('3');
+      expect(ctx.formasPago).toBeUndefined();
+      expect(ctx.fechaLimitePago).toBeUndefined();
+    });
+
+    it('stays TipoPago 3 whatever payment method a stale row carries', async () => {
+      const { adapter, context, builder } = build();
+      await adapter.build(gift(context, { paymentMethod: PaymentMethod.CREDIT }));
+      expect(builtContext(builder)).toMatchObject({ tipoPago: '3', formasPago: undefined, fechaLimitePago: undefined });
+    });
+
+    it('a sale is still TipoPago 1 with its form of payment', async () => {
+      const { adapter, context, builder } = build();
+      await adapter.build(context);
+      expect(builtContext(builder).tipoPago).toBe('1');
+      expect(builtContext(builder).formasPago?.length).toBeGreaterThan(0);
+    });
+  });
+
   it('seals the document and derives the security code and the QR from what was signed', async () => {
     const { adapter, context } = build();
 
@@ -268,6 +304,24 @@ describe('the DGII regime, as an adapter', () => {
 
     expect(result.status).toBe('NOT_CONFIGURED');
     expect(result.messages).toEqual([said]);
+    // The outbox suspends the exchange on it instead of authenticating again per document (F-02).
+    expect(result.credentialsRefused).toBe(true);
+    expect(new DgiiCredentialsRefusedError([said])).toBeInstanceOf(FiscalCredentialsRefusedError);
+    expect(new DgiiCredentialsRefusedError([said]).authorityMessages).toEqual([said]);
+  });
+
+  it('restores the e-CF signed on an earlier attempt as it was signed (F-10)', () => {
+    const { adapter, signer } = build();
+    const signed = '<ECF><FechaHoraFirma>08-11-2026 10:15:42</FechaHoraFirma><ds:Signature>x</ds:Signature></ECF>';
+    const restored = adapter.restoreSealed({ payload: signed, documentKey: 'A1B2C3', verificationUrl: 'https://qr', signedAt: '08-11-2026 10:15:42' });
+    expect(restored).toEqual({
+      payload: signed,
+      contentType: 'application/xml',
+      documentKey: 'A1B2C3',
+      verificationUrl: 'https://qr',
+      signedAt: '08-11-2026 10:15:42',
+    });
+    expect(signer.sign).not.toHaveBeenCalled();
   });
 
   it('adopts the accepted submission of an e-NCF sent twice, whatever order the DGII lists them in', async () => {
@@ -398,6 +452,16 @@ describe('the DGII regime, as an adapter', () => {
       await expect(
         adapter.transmit({ payload: E32_SIGNED('1179.99'), contentType: 'application/xml', documentKey: 'A1B2C3' }, consumer(context)),
       ).rejects.toMatchObject({ issues: [expect.objectContaining({ messageKey: 'einvoicing.do.summary_disagrees_with_document' })] });
+      expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
+    });
+
+    it('on a retry, does not resend a summary when the DGII cannot be asked whether it holds it', async () => {
+      const { adapter, context, transport } = build({ attempt: 2 });
+      const outage = new Error('DGII no responde');
+      transport.queryConsumoSummary.mockRejectedValueOnce(outage);
+      await expect(
+        adapter.transmit({ payload: E32_SIGNED('1180.00'), contentType: 'application/xml', documentKey: 'A1B2C3' }, consumer(context)),
+      ).rejects.toBe(outage);
       expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
     });
 

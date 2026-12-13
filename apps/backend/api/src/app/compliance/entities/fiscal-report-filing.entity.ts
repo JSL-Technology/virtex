@@ -20,6 +20,7 @@ export enum FiscalReportFilingStatus {
 @Index('UQ_fiscal_report_filings_org_kind_period', ['organizationId', 'kind', 'year', 'month'], { unique: true })
 @Check('CHK_fiscal_report_filings_month', `"month" BETWEEN 1 AND 12`)
 @Check('CHK_fiscal_report_filings_status', `"status" IN ('GENERATED', 'SUBMITTED')`)
+@Check('CHK_fiscal_report_filings_dispensation', `"dispensation" IS NULL OR jsonb_typeof("dispensation") = 'object'`)
 export class FiscalReportFiling {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -55,6 +56,13 @@ export class FiscalReportFiling {
 
   @Column({ name: 'last_generated_by_user_id', type: 'uuid', nullable: true })
   lastGeneratedByUserId: string | null;
+
+  /**
+   * Why the authority did not ask for this month's filing, as its last generation decided from the
+   * month's own comprobantes (`MarketReturnFiling.dispensation`); null when it is owed.
+   */
+  @Column({ name: 'dispensation', type: 'jsonb', nullable: true })
+  dispensation: { messageKey: string; params?: Record<string, string | number>; basis: string } | null;
 
   /** SHA-256 of the file as it was filed. */
   @Column({ name: 'submitted_hash', type: 'varchar', length: 64, nullable: true })

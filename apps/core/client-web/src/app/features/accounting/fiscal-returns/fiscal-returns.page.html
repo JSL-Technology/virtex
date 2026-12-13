@@ -99,6 +99,12 @@
           <vx-badge [tone]="tone(cell.kind, cell.month)">{{ 'fiscal_returns.states.' + state(cell.kind, cell.month) | translate }}</vx-badge>
         </header>
 
+        @if (dispensationOf(cell.kind, cell.month); as dispensation) {
+          <p class="fr-detail__note" role="note">
+            {{ dispensation.messageKey | translate: dispensation.params ?? {} }}
+          </p>
+        }
+
         @if (selectedFiling(); as filing) {
           <dl class="fr-facts">
             <div>

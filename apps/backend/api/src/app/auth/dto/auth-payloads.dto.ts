@@ -1,6 +1,7 @@
-import { IsString, IsNotEmpty, IsUUID, Length, MaxLength, Matches, IsEmail, IsOptional } from 'class-validator';
+import { IsString, IsNotEmpty, IsUUID, Length, MaxLength, IsEmail, IsOptional } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
+import { IsE164PhoneNumber, NormalizePhone } from '../../common/validators/is-e164-phone-number.validator';
 
 // Fase 2.3: explicit DTOs for endpoints that previously used `@Body('field')` primitives or
 // inline-typed `@Body() body: { ... }`. Plain TS types carry no validation metadata, so the
@@ -8,9 +9,6 @@ import { NormalizeEmail } from '../../common/transformers/normalize-email.transf
 // straight through. These DTOs enforce type, length and format so every auth mutation is
 // validated and self-documented in Swagger (OWASP ASVS V5; CWE-20).
 
-// E.164 phone format (e.g. +18091234567). Shared with the controller's anti-SMS-bombing checks.
-export const E164_PHONE_REGEX = /^\+[1-9]\d{6,14}$/;
-const E164_MESSAGE = 'Phone number must be in E.164 format (e.g. +18091234567)';
 
 export class ImpersonateDto {
   @ApiProperty({ description: 'UUID of the user to impersonate', format: 'uuid' })
@@ -28,7 +26,8 @@ export class VerifyEmailCodeDto {
 export class SendPhoneOtpDto {
   @ApiProperty({ description: 'Destination phone number in E.164 format', example: '+18091234567' })
   @IsString()
-  @Matches(E164_PHONE_REGEX, { message: E164_MESSAGE })
+  @NormalizePhone()
+  @IsE164PhoneNumber()
   phoneNumber!: string;
 }
 
@@ -40,7 +39,8 @@ export class VerifyPhoneOtpDto {
 
   @ApiProperty({ description: 'Phone number the OTP was sent to (E.164)', example: '+18091234567' })
   @IsString()
-  @Matches(E164_PHONE_REGEX, { message: E164_MESSAGE })
+  @NormalizePhone()
+  @IsE164PhoneNumber()
   phoneNumber!: string;
 }
 

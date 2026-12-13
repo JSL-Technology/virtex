@@ -209,7 +209,7 @@ export class PurchaseOrderFormPage implements OnInit {
    */
   readonly currencyCodes = signal<string[]>([]);
   readonly currencyOptions = computed(() => {
-    const codes = new Set([this.locale.currency(), ...this.currencyCodes()]);
+    const codes = new Set([this.locale.currency(), ...this.currencyCodes()].filter((code): code is string => !!code));
     const own = this.current()?.currencyCode;
     if (own) codes.add(own);
     return [...codes];
@@ -222,7 +222,7 @@ export class PurchaseOrderFormPage implements OnInit {
   ngOnInit(): void {
     this.form = this.fb.group({
       supplierId: ['', [Validators.required]],
-      currencyCode: [this.locale.currency(), [Validators.required]],
+      currencyCode: [this.locale.currency() ?? '', [Validators.required]],
       branchId: [null as string | null],
       orderDate: [todayIso(), [Validators.required]],
       expectedDate: [''],
@@ -241,7 +241,7 @@ export class PurchaseOrderFormPage implements OnInit {
       next: (all) => this.currencyCodes.set(all.map((currency) => currency.code)),
       error: () => this.currencyCodes.set([]),
     });
-    this.currencyCode.set(this.locale.currency());
+    this.currencyCode.set(this.locale.currency() ?? '');
     this.form.get('currencyCode')?.valueChanges.subscribe((code: string) => this.currencyCode.set(code || null));
 
     if (!this.id && this.supplierId) this.form.patchValue({ supplierId: this.supplierId });

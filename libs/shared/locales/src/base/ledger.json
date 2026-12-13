@@ -1048,5 +1048,10 @@
     "es": "{{narrative}} — {{note}}",
     "en": "{{narrative}} — {{note}}",
     "pt": "{{narrative}} — {{note}}"
+  },
+  "ledger.sales.goods_given_away": {
+    "es": "Bienes entregados gratuitamente",
+    "en": "Goods given away free of charge",
+    "pt": "Bens entregues gratuitamente"
   }
 }

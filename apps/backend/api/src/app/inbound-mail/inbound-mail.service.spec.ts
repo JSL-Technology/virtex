@@ -12,6 +12,7 @@ import { MalwareScanResult, MalwareScanUnavailable } from '../common/uploads/sca
 import { sampleDocm, sampleExe, sampleHtml, samplePdf, sampleXml } from '../common/uploads/testing/sample-files';
 import { pdfCarryingEicar } from '../common/uploads/testing/malware-samples';
 import { ScriptedScanner } from '../common/uploads/testing/scanners';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 
 // What TenancyModule installs in the application: repositories follow the tenant's connection.
 patchDataAccessForTenancy();
@@ -69,6 +70,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       app.getRepository(InboundMessage),
       app,
       storage as never,
+      new StorageReclaimer(storage as never, app),
       new UploadInspector(scanner),
       registry,
       { get: (key: string) => ({ INBOUND_MAIL_DOMAIN: 'in.virtex.test', INBOUND_MAIL_WEBHOOK_SECRET: 'x'.repeat(40) })[key] } as never,

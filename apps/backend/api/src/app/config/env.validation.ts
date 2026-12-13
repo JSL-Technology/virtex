@@ -358,6 +358,32 @@ export const envValidation = Joi.object({
     then: Joi.string().min(16).default(devSecret('SIGNING_CERT_ENCRYPTION_KEY')),
     otherwise: Joi.string().min(16).optional(),
   }),
+  // The signing keyring (audit 2026-12-13, A-06; `einvoicing/services/signing-keyring.ts`). Each
+  // stored envelope names the key that sealed it, so these ids must stay stable once used. The ring
+  // as a whole (unique ids, an active key behind the retired ones) is checked when the vault starts:
+  // a misconfigured ring stops the boot.
+  // The id of SIGNING_CERT_ENCRYPTION_KEY; `local-1` when unset.
+  SIGNING_CERT_ENCRYPTION_KEY_ID: Joi.string().pattern(/^[A-Za-z0-9_-]{1,40}$/).optional(),
+  // An AWS KMS key (ARN or alias). When set it seals everything new — one data key per record — and
+  // SIGNING_CERT_ENCRYPTION_KEY only opens what it sealed before.
+  SIGNING_CERT_KMS_KEY: Joi.string().min(1).optional(),
+  // The id of SIGNING_CERT_KMS_KEY; `kms-1` when unset.
+  SIGNING_CERT_KMS_KEY_ID: Joi.string().pattern(/^[A-Za-z0-9_-]{1,40}$/).optional(),
+  // The KMS key's region, when it is not AWS_REGION.
+  SIGNING_CERT_KMS_REGION: Joi.string().optional(),
+  // Retired keys, decrypt-only, until the nightly rotation has re-sealed what they sealed: a JSON
+  // object from key id to its secret, or to {"kms": "<arn>"}.
+  SIGNING_CERT_RETIRED_KEYS: Joi.string()
+    .optional()
+    .custom((value: string) => {
+      const parsed: unknown = JSON.parse(value);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('must be a JSON object');
+      return value;
+    })
+    .messages({ 'any.custom': 'SIGNING_CERT_RETIRED_KEYS must be a JSON object from key id to its secret, or to an object with a "kms" key ARN.' }),
+  // Companies the fiscal outbox reconciler and the counterparty delivery work on at once, each on
+  // its own connection (audit 2026-12-13, A-03). Keep it well under the database pool.
+  FISCAL_RECONCILE_CONCURRENCY: Joi.number().integer().min(1).max(16).default(4),
   // Bearer token the metrics scraper presents at GET /metrics. Unset: the route answers 404.
   METRICS_TOKEN: Joi.string().min(24).optional(),
   // How long a decrypted signing certificate stays in memory (certificate-vault.service.ts). 0 turns

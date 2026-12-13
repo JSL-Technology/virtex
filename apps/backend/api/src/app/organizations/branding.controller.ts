@@ -11,6 +11,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { StorageService } from '../storage/storage.service';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 import { StorageLinks } from '../storage/storage-links';
 import { UserCacheService } from '../auth/modules/user-cache.service';
 import { Organization } from './entities/organization.entity';
@@ -55,6 +56,7 @@ export class BrandingController {
   constructor(
     private readonly settings: OrgSettingsService,
     private readonly storage: StorageService,
+    private readonly reclaimer: StorageReclaimer,
     private readonly links: StorageLinks,
     private readonly userCache: UserCacheService,
     @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
@@ -104,10 +106,10 @@ export class BrandingController {
       previousKey = await this.replaceLogo(user.organizationId, stored.storageKey);
     } catch (error) {
       // Not recorded anywhere: nothing would ever delete it.
-      await this.storage.delete(stored.storageKey);
+      await this.reclaimer.release([stored.storageKey], 'organizations.logo_not_recorded');
       throw error;
     }
-    if (previousKey) await this.storage.delete(previousKey);
+    if (previousKey) await this.reclaimer.release([previousKey], 'organizations.logo_replaced');
     return this.view(user.organizationId);
   }
 
@@ -118,7 +120,7 @@ export class BrandingController {
   async removeLogo(@CurrentUser() user: AuthenticatedUser) {
     // The object goes with it: it was only ever this company's logo.
     const previousKey = await this.replaceLogo(user.organizationId, null);
-    if (previousKey) await this.storage.delete(previousKey);
+    if (previousKey) await this.reclaimer.release([previousKey], 'organizations.logo_removed');
     return this.view(user.organizationId);
   }
 

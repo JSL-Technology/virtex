@@ -9,36 +9,35 @@ describe('decrypted certificates are kept, and the receptor has a global ceiling
   const FIXTURES = join(__dirname, '../../../../../../../tools/fixtures/signing-certificates');
   const settings: Record<string, string | undefined> = { SIGNING_CERT_ENCRYPTION_KEY: 'clave-de-prueba-para-certificados' };
   const vault = new CertificateVaultService({ get: (key: string) => settings[key] } as never);
-  const stored = () =>
-    ({
-      encryptedPfx: vault.encrypt(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12'))),
-      encryptedPassword: vault.encrypt('virtex-pruebas'),
-    }) as SigningCertificate;
+  const stored = async (): Promise<Pick<SigningCertificate, 'encryptedPfx' | 'encryptedPassword'>> => ({
+    encryptedPfx: await vault.encrypt(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12'))),
+    encryptedPassword: await vault.encrypt('virtex-pruebas'),
+  });
 
   afterEach(() => {
     vault.clearCache();
     delete settings.SIGNING_CERT_CACHE_TTL_SECONDS;
   });
 
-  it('parses a stored certificate once, and again when it is replaced', () => {
+  it('parses a stored certificate once, and again when it is replaced', async () => {
     const parse = jest.spyOn(vault, 'parsePkcs12');
-    const first = stored();
-    const a = vault.load(first);
-    const b = vault.load(first);
+    const first = await stored();
+    const a = await vault.load(first);
+    const b = await vault.load(first);
     expect(b).toBe(a);
     expect(parse).toHaveBeenCalledTimes(1);
 
-    vault.load(stored()); // a new upload is a new ciphertext: never served from the old entry
+    await vault.load(await stored()); // a new upload is a new ciphertext: never served from the old entry
     expect(parse).toHaveBeenCalledTimes(2);
     parse.mockRestore();
   });
 
-  it('keeps nothing when the cache is turned off', () => {
+  it('keeps nothing when the cache is turned off', async () => {
     settings.SIGNING_CERT_CACHE_TTL_SECONDS = '0';
     const parse = jest.spyOn(vault, 'parsePkcs12');
-    const cert = stored();
-    vault.load(cert);
-    vault.load(cert);
+    const cert = await stored();
+    await vault.load(cert);
+    await vault.load(cert);
     expect(parse).toHaveBeenCalledTimes(2);
     parse.mockRestore();
   });

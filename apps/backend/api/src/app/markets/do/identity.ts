@@ -75,6 +75,8 @@ export const identity: MarketIdentity = {
       ],
       help: 'La DGII lo requiere en el e-CF y en el reporte 607.',
       helpKey: 'fiscal.help.do_income_type',
+      // `TipoIngresos` is an element of each e-CF's IdDoc and field 5 of each 607 record.
+      documentLevel: true,
     },
   ],
   supranationalRegimeCodes: {},

@@ -116,6 +116,13 @@ export interface ReturnSalesRecord {
   /** Where it was issued: a document screen or a till. */
   origin: 'DOCUMENT' | 'TILL';
   /**
+   * What the document declared to its authority beyond its figures, frozen when it was issued
+   * (`FiscalFieldSpec.documentLevel`): the Dominican `tipoIngreso`. A return reads it from here,
+   * never from the company's profile as it stands when the return is generated (audit 2026-12-13,
+   * F-06). Empty where the market asks nothing of a document.
+   */
+  fiscalAttributes: Readonly<Record<string, string>>;
+  /**
    * Its lines as the tax engine stored them, for a return that splits the period's sales by rate,
    * by treatment or between goods and services (the Dominican IT-1). Absent where the origin keeps
    * no lines; a generator that needs them refuses rather than infer a split from the totals.
@@ -372,6 +379,31 @@ export interface ReturnRefusal {
   params?: Readonly<Record<string, string | number>>;
 }
 
+/**
+ * Why the authority does not ask this company for a filing this period, in the market's words and
+ * with the rule it rests on.
+ *
+ * Not a refusal: the file can still be produced — to check it, or because the authority asks for it
+ * anyway — but the calendar does not show the month as owed, and whoever files is told why.
+ */
+export interface ReturnDispensation {
+  /** Catalogue key of the explanation. */
+  messageKey: string;
+  params?: Readonly<Record<string, string | number>>;
+  /** The rule, by its official name: what a person would cite if the authority asked. */
+  basis: string;
+}
+
+/**
+ * What a market decides a dispensation from. `sales` is present when a period was built; without
+ * it the answer is about the company as it is set up (the calendar's view of a month not yet built).
+ */
+export interface ReturnDispensationFacts {
+  /** Which comprobantes the company issues, where its market has two kinds; null if not set. */
+  emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null;
+  sales?: readonly ReturnSalesRecord[];
+}
+
 /** What a generator produces: the file and how many records it declares, or why it cannot. */
 export type MarketReturnResult =
   | { readonly file: string; readonly records: number; readonly refusal?: undefined }
@@ -411,6 +443,8 @@ export interface MarketReturnFiling {
    * Named by the product's own permission key, as `prepareWith` names its routes.
    */
   permission?: string;
+  /** When the authority does not ask for this filing; absent for a filing that is always owed. */
+  dispensation?(facts: ReturnDispensationFacts): ReturnDispensation | null;
   /** The file itself, from the period's facts. */
   build(
     dataset: ReturnDataset,

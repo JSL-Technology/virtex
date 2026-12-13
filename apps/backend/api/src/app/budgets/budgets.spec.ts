@@ -97,6 +97,7 @@ describeWithDb('budget control', () => {
       dataSource.getRepository(JournalEntryAttachment),
       dataSource,
       {} as never,
+      {} as never,
       {
         startApprovalProcess: jest.fn(async () =>
           approvalRequired ? { id: 'approval-request' } : null,
