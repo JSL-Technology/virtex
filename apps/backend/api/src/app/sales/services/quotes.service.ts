@@ -292,6 +292,8 @@ export class QuotesService {
           issueDate,
           dueDate,
           currencyCode: quote.currencyCode,
+          // A quote offers a price: what it becomes is a sale, never a delivery free of charge (F-07).
+          consideration: 'ONEROUS',
           documentDiscountRate: Number(quote.documentDiscountRate) || undefined,
           notes: quote.notes ?? undefined,
           issue: options.issue === true,

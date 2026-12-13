@@ -54,6 +54,8 @@ describe('a till sale as its e-CF', () => {
     ]);
     const invoice = posSaleAsInvoice(sale(), 'America/Santo_Domingo');
     expect(invoice.issueDate).toBe('2026-12-10');
+    // A till sale is always paid for (F-07).
+    expect(invoice.consideration).toBe('ONEROUS');
     expect(invoice.lineItems.map((line) => [line.taxTreatment, line.isService])).toEqual([
       ['TAXED', false],
       ['EXEMPT', false],

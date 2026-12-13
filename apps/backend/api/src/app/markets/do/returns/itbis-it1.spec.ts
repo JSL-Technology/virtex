@@ -262,6 +262,24 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     expect(boxes.get('I21')).toEqual(['374.00']);
   });
 
+  it('declares the ITBIS of a delivery free of charge: the transfer is taxed (Ley 11-92, art. 336.2; F-07)', async () => {
+    const gift = sale({
+      fiscalNumber: 'E320000000009',
+      documentType: 'E32',
+      counterpartyTaxId: null,
+      settlement: { ...NO_SETTLEMENT, other: 1180 },
+    });
+    const { boxes } = await build([gift]);
+    expect(boxes.get('A2')).toEqual(['1', '1000.00']);
+    // Paid by no method: «otras formas de venta», never cash or credit.
+    expect(boxes.get('A12')).toEqual(['0.00']);
+    expect(boxes.get('A15')).toEqual(['0.00']);
+    expect(boxes.get('A18')).toEqual(['1180.00']);
+    expect(boxes.get('I11')).toEqual(['1000.00']);
+    expect(boxes.get('I16')).toEqual(['180.00']);
+    expect(boxes.get('I21')).toEqual(['180.00']);
+  });
+
   it('classifies the ITBIS paid and applies the proportionality coefficient (Anexo A, IX)', async () => {
     const { boxes } = await build(SALES, PURCHASES);
     expect(boxes.get('A44')).toEqual(['300.00']);

@@ -79,6 +79,8 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
     branchId: sale.branchId,
     type: InvoiceType.INVOICE,
     status: InvoiceStatus.PAID,
+    // A till sale is always paid for: the till has no delivery free of charge (F-07).
+    consideration: 'ONEROUS',
     // The e-CF's NumeroFacturaInterna: alphanumeric, at most 20 characters.
     invoiceNumber: sale.id.replace(/-/g, '').slice(0, 20).toUpperCase(),
     fiscalNumber: sale.fiscalNumber,
@@ -146,6 +148,8 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
     branchId: saleReturn.branchId,
     type: InvoiceType.CREDIT_NOTE,
     status: InvoiceStatus.CREDIT_NOTE,
+    // The return of a till sale, which was paid for (F-07).
+    consideration: 'ONEROUS',
     invoiceNumber: saleReturn.id.replace(/-/g, '').slice(0, 20).toUpperCase(),
     fiscalNumber: saleReturn.fiscalNumber,
     fiscalDocumentType: saleReturn.fiscalDocumentType,

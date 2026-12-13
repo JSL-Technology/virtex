@@ -605,7 +605,7 @@ const NO_SETTLEMENT: ReturnSettlement = Object.freeze({
  * One method per document, so the whole amount lands in its column; the others are zero, which is
  * not the same as absent — a positional record still has to carry them.
  */
-function settlementOf(invoice: Invoice): ReturnSettlement {
+export function settlementOf(invoice: Pick<Invoice, 'total' | 'consideration' | 'paymentMethod'>): ReturnSettlement {
   const amount = round(invoice.total);
   // A delivery free of charge was paid by no method (F-07). The 607 has no column for it, so it is
   // «otras formas de venta» — never cash or credit, which would declare a payment nobody made.

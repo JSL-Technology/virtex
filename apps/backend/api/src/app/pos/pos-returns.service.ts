@@ -312,6 +312,7 @@ export class PosReturnsService {
       branchId: saleReturn.branchId,
       type: InvoiceType.CREDIT_NOTE,
       status: InvoiceStatus.CREDIT_NOTE,
+      consideration: 'ONEROUS',
       customerName: sale.customerName ?? '',
       customerTaxId: null,
       tax: saleReturn.tax,

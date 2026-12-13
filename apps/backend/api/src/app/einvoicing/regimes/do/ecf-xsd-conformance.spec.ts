@@ -107,6 +107,8 @@ describe('e-CF ↔ DGII XSD conformance', () => {
     ],
     ['32 consumidor anónimo', base({ tipoECF: '32', eNCF: 'E320000000001', comprador: undefined, fechaVencimientoSecuencia: undefined })],
     ['32 con comprador', base({ tipoECF: '32', eNCF: 'E320000000002' })],
+    // A delivery free of charge (F-07): TipoPago 3, no payment table, no deadline.
+    ['32 entrega gratuita', base({ tipoECF: '32', eNCF: 'E320000000009', fechaVencimientoSecuencia: undefined, tipoPago: '3', formasPago: undefined })],
     // Decreto 587-24 art. 41: the e-CF that replaces a serie B issued under a declared contingency
     // cites it with CodigoModificacion 4 (Informe Técnico e-CF, §19.2.3).
     [

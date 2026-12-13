@@ -31,6 +31,9 @@ export class InvoicesDataTransferProvider implements DataTransferDataset, OnModu
     { key: 'total', property: 'total' },
     { key: 'saldo', property: 'balance' },
     { key: 'estado', property: 'status' },
+    // ONEROUS or GRATUITOUS (F-07): a delivery free of charge states a total nobody owes and is
+    // never revenue, so a register that sums the column must be able to tell it apart.
+    { key: 'contraprestacion', property: 'consideration' },
   ] as const;
 
   constructor(
@@ -77,6 +80,8 @@ export class SalesLinesDataTransferProvider implements DataTransferDataset, OnMo
     { key: 'subtotal', property: 'lineSubtotal' },
     { key: 'tasa_impuesto', property: 'taxRate' },
     { key: 'impuesto', property: 'taxAmount' },
+    // A line of a delivery free of charge was given away, not sold (F-07).
+    { key: 'contraprestacion', property: 'consideration' },
   ] as const;
 
   constructor(
@@ -103,6 +108,7 @@ export class SalesLinesDataTransferProvider implements DataTransferDataset, OnMo
       issueDate: line.invoice.issueDate,
       customerName: line.invoice.customerName,
       currencyCode: line.invoice.currencyCode,
+      consideration: line.invoice.consideration,
     }));
     return { rows: rows as unknown as Array<Record<string, unknown>>, total };
   }

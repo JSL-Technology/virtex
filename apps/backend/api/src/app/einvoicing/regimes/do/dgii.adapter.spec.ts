@@ -5,6 +5,7 @@ import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { FiscalCredentialsRefusedError, FiscalRegimeContext } from '../fiscal-regime.types';
 import { DgiiRegimeAdapter } from './dgii.adapter';
+import type { EcfBuildContext } from './ecf-xml-builder.service';
 
 /**
  * The Dominican regime as an adapter of the one pipeline.
@@ -188,6 +189,39 @@ describe('the DGII regime, as an adapter', () => {
     const { adapter, context, calls } = build();
     await adapter.build(context);
     expect(calls).toEqual(['validate', 'build', 'schema']);
+  });
+
+  describe('delivery free of charge (F-07)', () => {
+    const gift = (context: FiscalRegimeContext, overrides: Partial<Invoice> = {}) => ({
+      ...context,
+      invoice: invoice({
+        fiscalNumber: 'E320000000002', fiscalDocumentType: 'E32',
+        consideration: 'GRATUITOUS', paymentMethod: PaymentMethod.OTHER, ...overrides,
+      }),
+    });
+    const builtContext = (builder: { build: jest.Mock }) => builder.build.mock.calls[0][0] as EcfBuildContext;
+
+    it('declares TipoPago 3, with no form of payment and no deadline', async () => {
+      const { adapter, context, builder } = build();
+      await adapter.build(gift(context));
+      const ctx = builtContext(builder);
+      expect(ctx.tipoPago).toBe('3');
+      expect(ctx.formasPago).toBeUndefined();
+      expect(ctx.fechaLimitePago).toBeUndefined();
+    });
+
+    it('stays TipoPago 3 whatever payment method a stale row carries', async () => {
+      const { adapter, context, builder } = build();
+      await adapter.build(gift(context, { paymentMethod: PaymentMethod.CREDIT }));
+      expect(builtContext(builder)).toMatchObject({ tipoPago: '3', formasPago: undefined, fechaLimitePago: undefined });
+    });
+
+    it('a sale is still TipoPago 1 with its form of payment', async () => {
+      const { adapter, context, builder } = build();
+      await adapter.build(context);
+      expect(builtContext(builder).tipoPago).toBe('1');
+      expect(builtContext(builder).formasPago?.length).toBeGreaterThan(0);
+    });
   });
 
   it('seals the document and derives the security code and the QR from what was signed', async () => {
