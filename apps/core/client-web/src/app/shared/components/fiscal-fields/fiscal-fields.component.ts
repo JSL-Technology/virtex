@@ -64,7 +64,7 @@ import { fiscalOptionsFor } from './fiscal-field-controls';
   `,
   styles: [
     `
-      .fiscal-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--vx-space-4, 1rem); }
+      .fiscal-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--space-4); }
       .full-width { grid-column: 1 / -1; }
     `,
   ],

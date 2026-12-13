@@ -190,6 +190,10 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
   { table: 'typeorm_metadata', why: 'Metadatos de vistas de TypeORM.' },
   { table: 'scheduled_job_runs', why: 'Cerrojo de trabajos programados del proceso; no lleva datos de negocio.' },
   { table: 'payment_webhook_events', why: 'Idempotencia de webhooks de Stripe: solo un id y su fecha.' },
+  {
+    table: 'storage_pending_deletions',
+    why: 'Objetos cuyo borrado falló, en espera del barrido (`StorageReclaimer`): la clave, el motivo y los intentos; ningún contenido ni columna de empresa. El barrido recorre todas las empresas, así que una política por empresa le ocultaría lo que debe borrar.',
+  },
   { table: 'mcp_oauth_clients', why: 'Agentes MCP registrados (RFC 7591): nombre y direcciones de retorno, sin datos de ninguna empresa.' },
 ];
 
