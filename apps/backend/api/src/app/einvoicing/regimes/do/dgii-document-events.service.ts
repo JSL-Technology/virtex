@@ -150,7 +150,7 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
       await this.messageRepo.save(message);
 
       const token = await this.auth.getToken(organizationId, loaded);
-      const result = await this.transport.sendCommercialApproval(organizationId, token, signedXml, request.documentNumber);
+      const result = await this.transport.sendCommercialApproval(organizationId, token, signedXml, taxId.replace(/\D/g, ''), request.documentNumber);
 
       return this.recordResult(message, result);
     } catch (error) {

@@ -148,6 +148,8 @@ const UNIT_CODES: Readonly<Record<string, string>> = Object.freeze({
   G: '17',
   GR: '17',
   GRAMO: '17',
+  GRAN: '18',
+  GRANEL: '18',
   HR: '19',
   H: '19',
   HORA: '19',

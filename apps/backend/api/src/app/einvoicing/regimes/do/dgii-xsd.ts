@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { withoutComments } from './xml-scan';
 
 /**
@@ -90,12 +90,20 @@ export function loadDgiiSchema(name: DgiiSchemaName): string {
   return text;
 }
 
+/**
+ * Where the schemas can be: beside the bundle (webpack copies them to `dgii-xsd`), or in the
+ * repository's `docs/`. The repository's copy is found from this file's own location, walking up,
+ * and not only from the working directory: `nx test api` runs Jest from `apps/backend/api`, where a
+ * path relative to the working directory found nothing and every schema test failed in CI.
+ */
 function schemaDirectories(): string[] {
-  return [
-    join(__dirname, 'dgii-xsd'),
-    join(__dirname, '..', 'dgii-xsd'),
-    join(process.cwd(), 'docs', 'fiscal', 'do-republica-dominicana', '05-xsd'),
-  ];
+  const inDocs = (root: string) => join(root, 'docs', 'fiscal', 'do-republica-dominicana', '05-xsd');
+  const ancestors: string[] = [];
+  for (let dir = __dirname; ; dir = dirname(dir)) {
+    ancestors.push(inDocs(dir));
+    if (dirname(dir) === dir) break;
+  }
+  return [...new Set([join(__dirname, 'dgii-xsd'), join(__dirname, '..', 'dgii-xsd'), inDocs(process.cwd()), ...ancestors])];
 }
 
 // ── Element order, read from the schema ─────────────────────────────────────────

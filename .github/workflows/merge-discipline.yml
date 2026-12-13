@@ -1,0 +1,53 @@
+name: Merge discipline
+
+# Every change that reaches `main` arrives through a pull request whose «CI required» check was green
+# on the commit merged (audit 2026-12-12, N-04). The ruleset in .github/rulesets/main.json enforces
+# it where an owner has applied it (tools/ci/apply-branch-ruleset.sh); this workflow is the witness
+# either way: three merges were made with CI running or red (PR #197, PR #199, internal audit of
+# 7 Nov) and nobody was told. A merge that breaks the rule fails here and opens an issue naming it.
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  issues: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: The merged pull request had a green «CI required»
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          pr="$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0] // empty')"
+          if [ -z "$pr" ]; then
+            problem="$SHA reached main without a merged pull request (direct push)."
+          else
+            number="$(echo "$pr" | jq -r .number)"
+            head="$(echo "$pr" | jq -r .head.sha)"
+            conclusion="$(gh api "repos/$REPO/commits/$head/check-runs?check_name=CI%20required&per_page=100" \
+              --jq '[.check_runs[] | select(.status == "completed")] | sort_by(.completed_at) | last | .conclusion // "none"')"
+            echo "PR #$number, head $head: CI required = $conclusion"
+            if [ "$conclusion" = "success" ]; then exit 0; fi
+            problem="PR #$number was merged with «CI required» = $conclusion on its head commit $head."
+          fi
+          echo "::error::$problem"
+          title="Fusión sin CI verde: ${SHA:0:8}"
+          if ! gh api "repos/$REPO/issues?state=open&labels=merge-discipline&per_page=100" --jq '.[].title' | grep -qxF "$title"; then
+            gh api -X POST "repos/$REPO/issues" \
+              -f title="$title" \
+              -f body="$problem
+
+          La regla (auditoría 2026-12-12, N-04): \`main\` solo recibe pull requests con «CI required» en verde sobre el commit fusionado. Revisa el CI de \`$SHA\` en main y corrige o revierte. Para hacer cumplir la regla: \`tools/ci/apply-branch-ruleset.sh\` (requiere permisos de administración)." \
+              -f "labels[]=merge-discipline" >/dev/null || echo "::warning::Could not open the issue."
+          fi
+          exit 1

@@ -59,7 +59,7 @@ function baseContext(): EcfBuildContext {
     fechaEmision: '31-08-2026',
     fechaHoraFirma: '31-08-2026 10:15:00',
     emisor: {
-      rnc: '131190317',
+      rnc: '131190316',
       razonSocial: 'Sonda Comercial SRL',
       nombreComercial: 'Sonda',
       direccion: 'Av. Winston Churchill 1099',

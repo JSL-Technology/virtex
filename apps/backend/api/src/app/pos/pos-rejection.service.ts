@@ -1,0 +1,169 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
+import { PosSale } from './entities/pos-sale.entity';
+import { PosSaleReturn } from './entities/pos-sale-return.entity';
+import { FiscalRejectionService, RejectedDocumentRef, VisibleRejection } from '../einvoicing/services/fiscal-rejection.service';
+import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { NotFoundError } from '../i18n/localized.exception';
+import { runAsTenantJob } from '../shared/tenancy/tenant-job';
+import { ReissueRejectedPosDto } from './dto/pos-rejection.dto';
+
+/** What the till's screens offer for a document the authority rejected. */
+export interface PosRejectionState {
+  rejected: boolean;
+  numberReusable: boolean;
+  messages: string[];
+  history: VisibleRejection[];
+}
+
+/** A till document whose number the reissue keeps or replaces. */
+type NumberedTillDocument = Pick<PosSale, 'fiscalNumber' | 'fiscalDocumentType' | 'fiscalSequence' | 'fiscalSeries'>;
+
+/**
+ * A till sale or return its authority rejected, sent again corrected (audit 2026-12-12, N-02).
+ *
+ * The sale happened at the counter — the goods left, the drawer holds the money — so what was wrong
+ * is the document: it goes to the authority again, as a new e-CF, under the same e-NCF where the
+ * DGII said it did not consume it, under a new one of the same type otherwise. A sale whose amounts
+ * were wrong is voided while its shift is open (`PosService.voidSale`, which also gives an unspent
+ * number back); a return is never annulled: its refund was handed over, and its credit note is
+ * reissued instead.
+ */
+@Injectable()
+export class PosRejectionService {
+  private readonly logger = new Logger(PosRejectionService.name);
+
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly rejections: FiscalRejectionService,
+    private readonly fiscalSubmissions: FiscalSubmissionService,
+  ) {}
+
+  async state(organizationId: string, ref: { posSaleId: string } | { posSaleReturnId: string }): Promise<PosRejectionState> {
+    const manager = this.dataSource.manager;
+    const submission = await manager.findOne(FiscalSubmission, { where: { organizationId, ...ref } });
+    const history = await this.rejections.history(organizationId, ref, manager);
+    if (submission?.status !== FiscalSubmissionStatus.REJECTED) return { rejected: false, numberReusable: false, messages: [], history };
+    const document = await this.documentOf(manager, organizationId, ref);
+    const expiry = await this.rejections.expiryOfNumber(manager, organizationId, {
+      countryCode: submission.countryCode,
+      documentType: document.fiscalDocumentType,
+      series: document.fiscalSeries,
+      sequence: document.fiscalSequence,
+    });
+    return {
+      rejected: true,
+      numberReusable: this.rejections.mayReuseNumber(submission, expiry, await organizationToday(manager, organizationId)),
+      messages: submission.messages ?? [],
+      history,
+    };
+  }
+
+  /** A rejected till sale, corrected (the buyer it names) and sent again. */
+  async reissueSale(organizationId: string, saleId: string, dto: ReissueRejectedPosDto, actorUserId: string | null): Promise<PosSale> {
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const sale = await this.lock(manager, PosSale, organizationId, saleId);
+      if (dto.customerTaxId !== undefined) sale.customerTaxId = dto.customerTaxId?.replace(/[\s-]+/g, '') || null;
+      if (dto.customerName !== undefined) sale.customerName = dto.customerName?.trim() || null;
+      await this.renumber(manager, organizationId, { posSaleId: saleId }, sale, sale.customerTaxId, actorUserId, dto.reason);
+      return manager.save(PosSale, sale);
+    });
+    this.transmit(organizationId, `POS sale ${saved.id}`, () => this.fiscalSubmissions.processPosSale(saved.id, organizationId));
+    return saved;
+  }
+
+  /** A rejected till return's credit note, sent again. */
+  async reissueReturn(organizationId: string, returnId: string, dto: ReissueRejectedPosDto, actorUserId: string | null): Promise<PosSaleReturn> {
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const saleReturn = await this.lock(manager, PosSaleReturn, organizationId, returnId);
+      // The note names the buyer of the sale it credits; it is not corrected on its own.
+      const [sale] = await manager.query(`SELECT "customer_tax_id" FROM "pos_sales" WHERE "id" = $1 AND "organization_id" = $2`, [
+        saleReturn.posSaleId,
+        organizationId,
+      ]);
+      await this.renumber(manager, organizationId, { posSaleReturnId: returnId }, saleReturn, sale?.customer_tax_id ?? null, actorUserId, dto.reason);
+      return manager.save(PosSaleReturn, saleReturn);
+    });
+    this.transmit(organizationId, `POS return ${saved.id}`, () => this.fiscalSubmissions.processPosReturn(saved.id, organizationId));
+    return saved;
+  }
+
+  /** Archive the rejection, keep or replace the number, and hand the submission the corrected document. */
+  private async renumber(
+    manager: EntityManager,
+    organizationId: string,
+    ref: RejectedDocumentRef,
+    document: NumberedTillDocument,
+    buyerTaxId: string | null,
+    actorUserId: string | null,
+    reason: string,
+  ): Promise<void> {
+    const submission = await this.rejections.lockRejected(manager, organizationId, ref);
+    const today = await organizationToday(manager, organizationId);
+    const rejection = await this.rejections.archive(manager, submission);
+    const number = {
+      countryCode: submission.countryCode,
+      documentType: document.fiscalDocumentType,
+      series: document.fiscalSeries,
+      sequence: document.fiscalSequence,
+    };
+    const expiry = await this.rejections.expiryOfNumber(manager, organizationId, number);
+    this.rejections.assertBuyerQualifies(submission.countryCode, document.fiscalDocumentType, buyerTaxId);
+    if (!this.rejections.mayReuseNumber(submission, expiry, today)) {
+      const next = await this.rejections.redraw(
+        manager,
+        organizationId,
+        submission.countryCode,
+        document.fiscalDocumentType as string,
+        document.fiscalSeries ?? null,
+        today,
+      );
+      document.fiscalNumber = next.fiscalNumber;
+      document.fiscalDocumentType = next.documentType;
+      document.fiscalSequence = next.sequence;
+      document.fiscalSeries = next.series;
+    }
+    await this.rejections.reissue(manager, submission, rejection, {
+      fiscalNumber: document.fiscalNumber,
+      documentType: document.fiscalDocumentType,
+      actorUserId,
+      reason,
+    });
+  }
+
+  private async lock<T extends PosSale | PosSaleReturn>(
+    manager: EntityManager,
+    entity: new () => T,
+    organizationId: string,
+    id: string,
+  ): Promise<T> {
+    const found = await manager
+      .createQueryBuilder(entity, 'document')
+      .where('document.organizationId = :organizationId AND document.id = :id', { organizationId, id })
+      .setLock('pessimistic_write')
+      .getOne();
+    if (!found) throw new NotFoundError(entity === (PosSale as unknown) ? 'pos.sale_not_found' : 'pos.return_not_found');
+    return found;
+  }
+
+  private async documentOf(
+    manager: EntityManager,
+    organizationId: string,
+    ref: { posSaleId: string } | { posSaleReturnId: string },
+  ): Promise<NumberedTillDocument> {
+    const found =
+      'posSaleId' in ref
+        ? await manager.findOne(PosSale, { where: { id: ref.posSaleId, organizationId } })
+        : await manager.findOne(PosSaleReturn, { where: { id: ref.posSaleReturnId, organizationId } });
+    if (!found) throw new NotFoundError('pos.sale_not_found');
+    return found;
+  }
+
+  private transmit(organizationId: string, label: string, run: () => Promise<unknown>): void {
+    runAsTenantJob(this.dataSource, organizationId, run).catch((error) =>
+      this.logger.error(`Fiscal transmission for ${label} failed: ${(error as Error).message}`),
+    );
+  }
+}

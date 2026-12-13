@@ -239,6 +239,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:cron-exclusive
 
+      # The signing trust store is built from the authority's signed Trusted List: an unsigned,
+      # altered, stale or wrongly-signed list is refused (tools/trust/build-ca-bundle.mjs, N-05).
+      - name: npm run verify:trust-store
+        if: ${{ !cancelled() }}
+        run: npm run verify:trust-store
+
       # Proves no account name reaches a template as a raw translation map. `accounts.name` is
       # stored as `{ es, en }`, and printing it unguarded renders `[object Object]` — which is not
       # a type error, not a compile error and not a failed render. It is how the manual journal
@@ -775,3 +781,25 @@ jobs:
       - name: Web container log
         if: failure()
         run: docker logs web || true
+
+  # The one check a protected `main` requires (audit 2026-12-12, N-04). Three merges were made with
+  # CI still running or red (PR #197, PR #199 and the internal audit of 7 Nov): requiring each job by
+  # name breaks the day a job is renamed, so the rule names this one, and this one is green only
+  # when every job above is. `cancelled` and `skipped` count as not green: a run cancelled by a newer
+  # push proves nothing about the commit being merged.
+  ci-required:
+    name: CI required
+    if: ${{ always() }}
+    needs: [main, images]
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")')
+          if [ -n "$failed" ]; then
+            echo "::error::Not green: $failed. Do not merge until CI required passes."
+            exit 1
+          fi

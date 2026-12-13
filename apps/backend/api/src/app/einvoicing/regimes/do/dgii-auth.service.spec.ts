@@ -1,4 +1,6 @@
-import axios from 'axios';
+import axios, { AxiosError, AxiosHeaders } from 'axios';
+import { DgiiCredentialsRefusedError } from './dgii-error-message';
+import { ServiceUnavailableError } from '../../../i18n/localized.exception';
 import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiTransportService } from './dgii-transport.service';
 import type { DgiiConfigService } from './dgii-config.service';
@@ -57,6 +59,25 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
       handshakes += 1;
       return { data: { token: `token-${handshakes}`, expira: new Date(Date.now() + 60 * 60_000).toISOString() } };
     });
+  });
+
+  const refusal = (status: number, data: unknown) => {
+    const error = new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_REQUEST');
+    error.response = { status, statusText: '', data, headers: {}, config: { headers: new AxiosHeaders() } } as never;
+    return error;
+  };
+
+  it('reports a certificate the DGII says is not delegated as a configuration to fix, with its words', async () => {
+    const said = 'El RNC 131190316 del certificado no está delegado para realizar transacciones.';
+    mockedAxios.post.mockRejectedValueOnce(refusal(400, said));
+    const failure = instance(sharedStore()).getToken('org-1', certificate);
+    await expect(failure).rejects.toBeInstanceOf(DgiiCredentialsRefusedError);
+    await expect(failure).rejects.toMatchObject({ dgiiMessages: [said] });
+  });
+
+  it('still treats a DGII that cannot answer as an outage, to be retried', async () => {
+    mockedAxios.post.mockRejectedValueOnce(refusal(503, '<html><title>Service Unavailable</title></html>'));
+    await expect(instance(sharedStore()).getToken('org-1', certificate)).rejects.toBeInstanceOf(ServiceUnavailableError);
   });
 
   it('a second instance reuses the token the first stored, without a handshake of its own', async () => {
@@ -130,7 +151,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
       const auth = { invalidate: jest.fn(async () => undefined) } as unknown as DgiiAuthService;
       const transport = new DgiiTransportService(config, auth);
       mockedAxios.post.mockRejectedValueOnce({ response: { status: 401, data: {} } });
-      await expect(transport.sendEcf('org-1', 'old-token', '<ECF/>', '131190317', 'E310000000001')).rejects.toMatchObject({
+      await expect(transport.sendEcf('org-1', 'old-token', '<ECF/>', '131190316', 'E310000000001')).rejects.toMatchObject({
         messageKey: 'einvoicing.transport.authority_token_rejected',
       });
       expect(auth.invalidate).toHaveBeenCalledWith('org-1');
@@ -140,7 +161,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
       const auth = { invalidate: jest.fn(async () => undefined) } as unknown as DgiiAuthService;
       const transport = new DgiiTransportService(config, auth);
       mockedAxios.post.mockRejectedValueOnce({ response: { status: 400, data: { mensajes: ['XML inválido'] } } });
-      const result = await transport.sendEcf('org-1', 'token', '<ECF/>', '131190317', 'E310000000001');
+      const result = await transport.sendEcf('org-1', 'token', '<ECF/>', '131190316', 'E310000000001');
       expect(result.estado).toBe('Rechazado');
       expect(auth.invalidate).not.toHaveBeenCalled();
     });

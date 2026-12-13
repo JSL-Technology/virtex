@@ -21,6 +21,10 @@ export enum TaxTreatment {
 
 @Entity({ name: 'invoice_line_item' })
 @Check('CHK_invoice_line_item_excise_unit_amount', '"excise_unit_amount" >= 0')
+@Check(
+  'CHK_invoice_line_item_excise_details',
+  `"excise_details" IS NULL OR (jsonb_typeof("excise_details") = 'object' AND jsonb_typeof("excise_details" -> 'excises') = 'array')`,
+)
 @Index('IDX_invoice_line_item_invoice', ['invoiceId'])
 export class InvoiceLineItem {
   @PrimaryGeneratedColumn('uuid')
@@ -214,6 +218,14 @@ export class InvoiceLineItem {
   exciseUnitAmount: number;
 
   /**
+   * The line's excises by the authority's code, where the market computes them (the Dominican ISC
+   * of Table I: audit 2026-12-12, N-03), and the item fields the e-invoice states for the authority
+   * to recompute them. A snapshot of the sale. Null where the excise is the tenant's own.
+   */
+  @Column({ name: 'excise_details', type: 'jsonb', nullable: true })
+  exciseDetails?: LineExciseDetails | null;
+
+  /**
    * The catalogue values the line was issued with, copied from the product at that moment.
    *
    * A snapshot, like `taxRate` beside it and for the same reason: a document is a record of what
@@ -246,4 +258,21 @@ export class InvoiceLineItem {
   /** On a credit-note line: the invoice line it credits. */
   @Column({ name: 'source_line_id', type: 'uuid', nullable: true })
   sourceLineId?: string | null;
+}
+
+/** One excise of a line, by the authority's code, as it was charged. */
+export interface LineExcise {
+  code: string;
+  /** As the authority prints it: a percentage, or the amount in force of a specific excise. */
+  printedRate: number;
+  /** In the document's currency. */
+  amount: number;
+  /** True when the consumption tax was charged on it. */
+  inConsumptionTaxBase: boolean;
+}
+
+export interface LineExciseDetails {
+  excises: LineExcise[];
+  /** The item fields the e-invoice states (degrees of alcohol, reference quantity, retail price…). */
+  attributes: Record<string, string | number>;
 }

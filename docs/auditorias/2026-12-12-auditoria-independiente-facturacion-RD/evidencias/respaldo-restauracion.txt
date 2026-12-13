@@ -1,0 +1,9 @@
+virtex_ci-20261212T135730Z.dump: OK
+restore-test: /var/tmp/bk/virtex_ci-20261212T135730Z.dump → virtex_ci_restore_test_3444
+  ✓ migrations: 252
+  ✓ invoices with a fiscal number: 12
+  ✓ fiscal submissions: 7
+  ✓ journal entries: 95
+  ✓ tables under row-level security: 194
+  ✓ fiscal-retention guards: 9
+restore-test: OK

@@ -10,6 +10,8 @@ import type { LoadedCertificate } from '../../services/certificate-vault.service
 import { ExternalEffectDisabledError } from '../../../config/external-effects';
 import { AtomicCacheService } from '../../../cache/atomic-cache.service';
 import { CryptoUtil } from '../../../shared/utils/crypto.util';
+import { DgiiCredentialsRefusedError, dgiiMessages, isHtmlBody } from './dgii-error-message';
+import { DGII_HTTPS_AGENT } from './dgii-http';
 
 interface CachedToken {
   token: string;
@@ -182,6 +184,7 @@ export class DgiiAuthService {
     try {
       const { data } = await axios.get((await this.config.transmissionEndpointsFor(organizationId)).seed, {
         timeout: this.config.httpTimeoutMs,
+        httpsAgent: DGII_HTTPS_AGENT,
         responseType: 'text',
         headers: { Accept: 'application/xml' },
       });
@@ -207,7 +210,8 @@ export class DgiiAuthService {
     try {
       const { data } = await axios.post((await this.config.transmissionEndpointsFor(organizationId)).validateSeed, form, {
         timeout: this.config.httpTimeoutMs,
-        headers: form.getHeaders(),
+        httpsAgent: DGII_HTTPS_AGENT,
+        headers: { ...form.getHeaders(), Accept: 'application/json' },
       });
 
       const token: string | undefined = data?.token ?? data?.Token;
@@ -219,11 +223,21 @@ export class DgiiAuthService {
       const expiresAt = Number.isFinite(parsedExpiry) ? parsedExpiry : this.now() + 30 * 60_000;
       return { token, expiresAt };
     } catch (err) {
-      throw this.transportError('validar la semilla firmada', err);
+      throw this.transportError('validar la semilla firmada', err, { refusalIsFinal: true });
     }
   }
 
-  private transportError(action: string, err: unknown): ServiceUnavailableError {
+  /**
+   * @param refusalIsFinal for `validarsemilla`: a 4xx carrying the DGII's own words there is a
+   *   refusal of the credentials — «El RNC … del certificado no está delegado para realizar
+   *   transacciones», a signature it cannot verify — which no retry changes. Treated as an outage it
+   *   sent every comprobante into contingency, retried for a day, and never told the tenant why.
+   */
+  private transportError(
+    action: string,
+    err: unknown,
+    { refusalIsFinal = false }: { refusalIsFinal?: boolean } = {},
+  ): ServiceUnavailableError | DgiiCredentialsRefusedError {
     // Refused by the external-effects switch: nothing left this process. It surfaces as "not
     // transmitted, retry later" — the same state as an outage — never as a DGII verdict.
     if (err instanceof ExternalEffectDisabledError) {
@@ -231,8 +245,14 @@ export class DgiiAuthService {
       return new ServiceUnavailableError('einvoicing.transport.authority_not_contacted');
     }
     const ax = err as AxiosError;
+    const status = ax?.response?.status;
+    const said = ax?.response ? dgiiMessages(ax.response.data) : [];
+    if (refusalIsFinal && status && status >= 400 && status < 500 && status !== 408 && status !== 429 && said.length > 0 && !isHtmlBody(ax.response?.data)) {
+      this.logger.warn({ event: 'dgii_credentials_refused' }, `La DGII rechazó las credenciales al ${action}: ${said.join(' · ')}`);
+      return new DgiiCredentialsRefusedError(said);
+    }
     const detail = ax?.response
-      ? `HTTP ${ax.response.status}`
+      ? `HTTP ${status}${said.length ? ` — ${said.join(' · ')}` : ''}`
       : ax?.code || (err as Error)?.message || 'error desconocido';
     // The detail is for whoever reads the log. What the reader is told is that the authority could
     // not be reached, which is the only part of this they can act on: the outbox retries it.

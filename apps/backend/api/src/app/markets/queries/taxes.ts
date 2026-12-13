@@ -1,4 +1,4 @@
-import type { MarketTaxScheme, MarketWithholdingRegime, WithholdingKind, WithholdingPartyType, WithholdingScope } from '../contracts';
+import type { MarketExcise, MarketTaxScheme, MarketWithholdingRegime, WithholdingKind, WithholdingPartyType, WithholdingScope } from '../contracts';
 import { knownMarket, marketFor } from '../registry';
 
 /**
@@ -126,4 +126,12 @@ function registrationMatches(regime: MarketWithholdingRegime, registered: boolea
 /** True when the period contains the date. Open bounds are null. */
 export function inForceOn(period: { effectiveFrom: string | null; effectiveTo: string | null }, date: string): boolean {
   return (!period.effectiveFrom || period.effectiveFrom <= date) && (!period.effectiveTo || period.effectiveTo >= date);
+}
+
+/**
+ * The market's excises, where the product computes them by the authority's codes (the Dominican
+ * ISC of Table I). Undefined where a product's excise is the tenant's own rate and fixed amount.
+ */
+export function marketExcise(countryCode: string | null | undefined): MarketExcise | undefined {
+  return knownMarket(countryCode)?.taxes.excise;
 }

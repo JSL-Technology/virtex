@@ -45,6 +45,7 @@ export function publicCountryPack(countryCode: string | null | undefined): Tenan
       purchaseClassification: market.purchases.purchaseClassification,
     },
     purchases: { fiscalAttributes: market.purchases.fiscalAttributes.map(publicFiscalField) },
+    products: { fiscalAttributes: (market.taxes.excise?.productFields ?? []).map(publicFiscalField) },
     withholding: { applies: market.taxes.withholding.applies },
     taxes: { model: market.taxes.model, nameKey: market.taxes.nameKey, principalName: market.taxes.principalTaxName },
     paymentMethods: { catalogue: market.payments.catalogue, authority: market.payments.authority },

@@ -64,6 +64,14 @@ export class CountryPackService {
   );
 
   /**
+   * What the market asks of a product about its excises (the Dominican ISC by its Table I code),
+   * stored in the product's `fiscalCodes`. Empty while the pack loads and where there is none.
+   */
+  readonly productFiscalFields = computed<readonly CountryPackFiscalField[]>(
+    () => this.pack()?.products?.fiscalAttributes ?? [],
+  );
+
+  /**
    * What this market's electronic-invoicing regime is and what it asks of the company.
    *
    * The settings screen used to carry the list itself, keyed by country code — `EC: [...]`,

@@ -310,6 +310,20 @@ export class FiscalSubmissionService {
     );
   }
 
+  /**
+   * Whether the market's authority has said its services are down for this tenant's environment.
+   * Unknown counts as up: only an explicit announcement holds the queue back (L-11).
+   */
+  async authorityAnnouncedDown(organizationId: string, countryCode: string): Promise<boolean> {
+    const adapter = this.registry.forCountry(countryCode);
+    if (!adapter?.authorityAvailable) return false;
+    try {
+      return (await adapter.authorityAvailable(organizationId)) === false;
+    } catch {
+      return false;
+    }
+  }
+
   async findByInvoice(invoiceId: string, organizationId: string): Promise<FiscalSubmission | null> {
     return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { invoiceId, organizationId } });
   }
@@ -371,7 +385,17 @@ export class FiscalSubmissionService {
   private async documentContextFor(submission: FiscalSubmission): Promise<FiscalRegimeContext> {
     const manager = this.dataSource.manager;
     // `claim` has already counted this run, so `attempts` IS the number of this attempt.
-    const base = { organizationId: submission.organizationId, manager, attempt: submission.attempts };
+    const rejected: Array<{ tracking_id: string }> = await manager.query(
+      `SELECT "tracking_id" FROM "fiscal_submission_rejections"
+        WHERE "submission_id" = $1 AND "organization_id" = $2 AND "tracking_id" IS NOT NULL`,
+      [submission.id, submission.organizationId],
+    );
+    const base = {
+      organizationId: submission.organizationId,
+      manager,
+      attempt: submission.attempts,
+      rejectedTrackingIds: rejected.map((row) => row.tracking_id),
+    };
     if (submission.posSaleId || submission.posSaleReturnId) {
       const rows: Array<{ country: string | null; timezone: string | null }> = await manager.query(
         `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
@@ -465,6 +489,8 @@ export class FiscalSubmissionService {
       messages: [...(submission.messages ?? []), ...result.messages],
       response: result.raw ?? null,
       lastError: null,
+      // What the authority said of the number, kept until it says otherwise (audit 2026-12-12, N-02).
+      ...(typeof result.sequenceConsumed === 'boolean' ? { sequenceConsumed: result.sequenceConsumed } : {}),
     };
     switch (result.status) {
       case 'ACCEPTED':

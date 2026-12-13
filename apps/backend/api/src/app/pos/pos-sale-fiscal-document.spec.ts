@@ -63,7 +63,7 @@ describe('a till sale as its e-CF', () => {
     const organization = {
       id: 'org-1',
       legalName: 'Colmado La Esquina SRL',
-      taxId: '131190317',
+      taxId: '131190316',
       address: 'Calle Duarte 12',
       timezone: 'America/Santo_Domingo',
       country: 'DO',
@@ -115,7 +115,7 @@ describe('a till sale as its e-CF', () => {
     const organization = {
       id: 'org-1',
       legalName: 'Colmado La Esquina SRL',
-      taxId: '131190317',
+      taxId: '131190316',
       address: 'Calle Duarte 12',
       timezone: 'America/Santo_Domingo',
       country: 'DO',

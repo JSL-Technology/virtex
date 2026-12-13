@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { ecfSchemaName, EcfType } from './dgii-xsd';
 import { EcfBuildContext, EcfBuildError, EcfXmlBuilderService } from './ecf-xml-builder.service';
+import { EcfValidatorService } from './ecf-validator.service';
 
 /**
  * Every e-CF type, built by the real builder and validated by libxml2 against the DGII's own XSD.
@@ -15,6 +16,17 @@ import { EcfBuildContext, EcfBuildError, EcfXmlBuilderService } from './ecf-xml-
 describe('e-CF ↔ DGII XSD conformance', () => {
   const builder = new EcfXmlBuilderService();
   const schema = new DgiiSchemaValidatorService();
+  const validator = new EcfValidatorService();
+  /** The ITBIS rates in force on the fixtures' dates (statutory_tax_rates, DO, 2026). */
+  const RATES_IN_FORCE = [0, 0.16, 0.18];
+
+  /**
+   * A fixture is a document the PRODUCT would issue, so it must also pass the business rules the
+   * adapter applies before the schema (audit 2026-12-12, N-06). The schema alone accepted a
+   * comprobante whose payments did not add up to its total.
+   */
+  const expectIssuable = (ctx: EcfBuildContext) =>
+    expect(validator.validate(ctx, builder.montoTotal(ctx), RATES_IN_FORCE)).toEqual([]);
 
   const base = (overrides: Partial<EcfBuildContext> = {}): EcfBuildContext => ({
     tipoECF: '31',
@@ -26,7 +38,7 @@ describe('e-CF ↔ DGII XSD conformance', () => {
     fechaEmision: '31-08-2026',
     fechaHoraFirma: '31-08-2026 10:15:00',
     emisor: {
-      rnc: '131190317',
+      rnc: '131190316',
       razonSocial: 'Sonda Comercial SRL',
       nombreComercial: 'Sonda',
       direccion: 'Av. Winston Churchill 1099',
@@ -52,7 +64,7 @@ describe('e-CF ↔ DGII XSD conformance', () => {
     [
       '31 tasas mixtas, descuento por línea, cantidades fraccionarias',
       base({
-        formasPago: [{ forma: '03', monto: 2058.32 }],
+        formasPago: [{ forma: '03', monto: 1710 }],
         items: [
           { nombre: 'Bien 18 %', indicadorBienoServicio: '1', cantidad: 2.375, precioUnitario: 400, descuentoMonto: 50, itbisTasa: 0.18, unidadMedida: '21' },
           { nombre: 'Bien 16 %', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 300, itbisTasa: 0.16 },
@@ -81,10 +93,12 @@ describe('e-CF ↔ DGII XSD conformance', () => {
             cantidad: 1,
             precioUnitario: 1000,
             itbisTasa: 0.18,
-            impuestosAdicionales: [{ tipo: '006', tasa: 632.58, monto: 50 }],
+            // 1 × 5 % × 632.58 × 0.355 × 1 (Formato e-CF, field 107 c); inside the ITBIS base.
+            impuestosAdicionales: [{ tipo: '006', tasa: 632.58, monto: 11.23 }],
+            referencia: { cantidadReferencia: 1, unidadReferencia: '5', subcantidad: 0.355, codigoSubcantidad: '24', gradosAlcohol: 5 },
           },
         ],
-        formasPago: [{ forma: '01', monto: 1230 }],
+        formasPago: [{ forma: '01', monto: 1193.25 }],
       }),
     ],
     [
@@ -119,7 +133,7 @@ describe('e-CF ↔ DGII XSD conformance', () => {
       base({
         tipoECF: '41',
         eNCF: 'E410000000001',
-        comprador: { rnc: '00114567891', razonSocial: 'Proveedor Informal' },
+        comprador: { rnc: '00114567894', razonSocial: 'Proveedor Informal' },
         items: [
           { nombre: 'Servicio de reparación', indicadorBienoServicio: '2', cantidad: 1, precioUnitario: 1000, itbisTasa: 0.18 },
           { nombre: 'Material', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 500, itbisTasa: 0, exento: true },
@@ -176,7 +190,8 @@ describe('e-CF ↔ DGII XSD conformance', () => {
   /** Set to a directory to keep the documents, for an independent check with a native `xmllint`. */
   const dumpDir = process.env.ECF_XSD_DUMP_DIR;
 
-  it.each(cases)('%s validates against its XSD', async (label, ctx) => {
+  it.each(cases)('%s passes the business rules and validates against its XSD', async (label, ctx) => {
+    expectIssuable(ctx);
     const xml = builder.build(ctx);
     const violations = await schema.validateUnsigned(xml, ecfSchemaName(ctx.tipoECF as EcfType), 'ECF');
     expect(violations).toEqual([]);
@@ -186,6 +201,13 @@ describe('e-CF ↔ DGII XSD conformance', () => {
       // With an empty Signature in the slot every e-CF schema reserves for it.
       writeFileSync(join(dumpDir, name), xml.replace('</ECF>', '<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></ECF>'));
     }
+  });
+
+  it('a schema-valid document whose payments do not add up is still refused by the rules', () => {
+    const ctx = base({ formasPago: [{ forma: '01', monto: 2058.32 }] });
+    expect(validator.validate(ctx, builder.montoTotal(ctx), RATES_IN_FORCE).map((i) => i.messageKey)).toContain(
+      'einvoicing.do.payments_do_not_match_total',
+    );
   });
 
   it('covers all ten types', () => {
@@ -278,10 +300,11 @@ describe('e-CF ↔ DGII XSD conformance', () => {
       [
         'rfce tasas mixtas e ISC',
         consumo({
-          formasPago: [{ forma: '01', monto: 1666 }],
+          formasPago: [{ forma: '01', monto: 1641.25 }],
           items: [
             { nombre: 'Bien 18 %', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1000, itbisTasa: 0.18,
-              impuestosAdicionales: [{ tipo: '006', tasa: 632.58, monto: 50 }] },
+              impuestosAdicionales: [{ tipo: '006', tasa: 632.58, monto: 11.23 }],
+              referencia: { cantidadReferencia: 1, unidadReferencia: '5', subcantidad: 0.355, codigoSubcantidad: '24', gradosAlcohol: 5 }, },
             { nombre: 'Bien 16 %', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 300, itbisTasa: 0.16 },
             { nombre: 'Exento', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 100, itbisTasa: 0, exento: true },
           ],
@@ -289,7 +312,8 @@ describe('e-CF ↔ DGII XSD conformance', () => {
       ],
     ];
 
-    it.each(summaries)('%s validates against RFCE 32 v.1.0.xsd', async (label, ctx) => {
+    it.each(summaries)('%s passes the business rules and validates against RFCE 32 v.1.0.xsd', async (label, ctx) => {
+      expectIssuable(ctx);
       const xml = builder.buildRfce(ctx, 'AbC1+/');
       expect(await schema.validateUnsigned(xml, 'RFCE 32 v.1.0.xsd', 'RFCE')).toEqual([]);
       if (dumpDir) {
