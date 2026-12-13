@@ -129,6 +129,7 @@ Se mantiene global, sin RLS, por cuatro razones:
 
 - **Rendimiento:** sin pruebas de carga no hay cifras. El coste de los triggers es una comparación de columnas por fila actualizada, sin consultas adicionales salvo en las líneas (una lectura de la cabecera por PK). No está medido.
 - **`tar` (A-05):** queda abierto mientras Angular CLI y electron-builder no adopten tar 8.
+- **Dependabot vs. `npm audit`.** GitHub informó al hacer push «26 vulnerabilidades en la rama por defecto (17 altas)». `npm audit` en esta sesión da 1 paquete alto (`tar`) en `package-lock.json`, y 0 en `apps/desktop/package-lock.json`. La diferencia probable es que Dependabot cuenta una alerta por aviso y `tar` acumula 22 avisos. **No está confirmado:** esta sesión no tiene permiso para leer las alertas de Dependabot (HTTP 403). Revísalas en Security → Dependabot.
 - **Normativa:** RST, IR-1 e IR-18 están fuera del alcance técnico. Se refuerza un punto de la auditoría inicial: la homologación de la DGII y las pruebas de certificación reales no las sustituye ningún test local.
 - **Override fiscal:** el override sigue existiendo por diseño. Su uso queda en el registro de auditoría, pero un rol con acceso SQL directo puede activarlo.
 
