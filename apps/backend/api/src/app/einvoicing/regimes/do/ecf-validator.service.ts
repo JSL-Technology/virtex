@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { EcfBuildContext, EcfItemInput } from './ecf-xml-builder.service';
+import { EcfBuildContext, EcfDeclaredAmounts, EcfItemInput } from './ecf-xml-builder.service';
 import { roundAmount } from '../../../common/money';
 import { DGII_TERRITORIAL_CODE_SET } from './dgii-catalogues';
 import { knownMarket, validateTaxId } from '../../../markets';
@@ -73,8 +73,8 @@ export class EcfValidatorService {
   private static readonly CONSUMO_BUYER_THRESHOLD = 250_000;
 
   /** Throws {@link EcfValidationError} when the document cannot be accepted. */
-  assertValid(ctx: EcfBuildContext, montoTotal: number, itbisRatesInForce: readonly number[]): void {
-    const issues = this.validate(ctx, montoTotal, itbisRatesInForce);
+  assertValid(ctx: EcfBuildContext, declared: number | EcfDeclaredAmounts, itbisRatesInForce: readonly number[]): void {
+    const issues = this.validate(ctx, declared, itbisRatesInForce);
     if (issues.length > 0) throw new EcfValidationError(issues);
   }
 
@@ -82,9 +82,17 @@ export class EcfValidatorService {
    * @param itbisRatesInForce The ITBIS rates in force on the document's date, as fractions, from
    *   `statutory_tax_rates` (audit 2026-11-07, SP-03). They were the literal `[0, 0.16, 0.18]`, so a
    *   rate change by law would have needed a release and would have rewritten the past.
+   * @param declared What the comprobante declares (`EcfXmlBuilderService.declaredAmounts`), or
+   *   only its `MontoTotal` in pesos. The payments are checked against the total in the currency
+   *   they are stated in, which only the full amounts carry for a document in another currency.
    */
-  validate(ctx: EcfBuildContext, montoTotal: number, itbisRatesInForce: readonly number[]): EcfValidationIssue[] {
+  validate(
+    ctx: EcfBuildContext,
+    declared: number | EcfDeclaredAmounts,
+    itbisRatesInForce: readonly number[],
+  ): EcfValidationIssue[] {
     const issues: EcfValidationIssue[] = [];
+    const montoTotal = typeof declared === 'number' ? declared : declared.dop.montoTotal;
 
     // ── Identification ───────────────────────────────────────────────────────
     if (!/^E\d{12}$/.test(ctx.eNCF)) {
@@ -233,14 +241,22 @@ export class EcfValidatorService {
       });
     }
     if (ctx.formasPago) {
-      // Payments are stated in the document's currency; the total is in pesos.
-      const rate = ctx.otraMoneda?.tipoCambio ?? 1;
-      const declared = round2(ctx.formasPago.reduce((sum, p) => sum + p.monto, 0) * rate);
-      if (Math.abs(declared - round2(montoTotal)) > 0.05) {
+      // Payments are stated in the document's currency, so they are compared with the total in
+      // that currency. The peso total of a foreign-currency comprobante is the sum of its lines
+      // converted one by one (each rounded to the centavo, as the DGII recomputes them), not the
+      // dollar total × the rate: over many lines the two part by more than any fixed tolerance,
+      // and comparing them refused sound invoices (audit 2026-12-13, I-01). Only a caller that
+      // knows nothing but the peso total falls back to converting the payments.
+      const paid = ctx.formasPago.reduce((sum, p) => sum + p.monto, 0);
+      const inDocumentCurrency = typeof declared !== 'number';
+      const total = inDocumentCurrency ? declared.documentCurrency.montoTotal : montoTotal;
+      const stated = round2(inDocumentCurrency ? paid : paid * (ctx.otraMoneda?.tipoCambio ?? 1));
+      const currency = inDocumentCurrency ? (ctx.otraMoneda?.tipoMoneda ?? 'DOP') : 'DOP';
+      if (Math.abs(stated - round2(total)) > 0.05) {
         issues.push({
           field: 'TablaFormasPago',
           messageKey: 'einvoicing.do.payments_do_not_match_total',
-          params: { declared, total: montoTotal, currency: 'DOP' },
+          params: { declared: stated, total, currency },
         });
       }
       for (const pago of ctx.formasPago) {

@@ -223,8 +223,13 @@ describe('e-CF XML builder', () => {
       expect(value(xml, 'TipoCambio')).toBe('58.50');
       expect(value(xml, 'MontoTotalOtraMoneda')).toBe('20.17');
       expect(value(xml, 'MontoItemOtraMoneda')).toBe('17.09');
-      // 17.09 USD × 58.5 = 999.77 DOP; its 18 % ITBIS is 179.96.
-      expect(value(xml, 'MontoTotal')).toBe('1179.73');
+      // The sale is recorded in dollars: 17.09 + ITBIS 3.08 (17.09 × 0.18 = 3.0762, rounded on the
+      // line) = 20.17 USD. Each line is converted with the declared rate, so the pesos are
+      // 999.77 (17.09 × 58.5) + 180.18 (3.08 × 58.5) = 1179.95, which is exactly 20.17 × 58.5.
+      // Recomputing the ITBIS on the converted base (999.77 × 0.18 = 179.96) would declare
+      // 1179.73 pesos for a 20.17-dollar sale: the drift I-01 of the 2026-12-13 audit removed.
+      expect(value(xml, 'MontoTotal')).toBe('1179.95');
+      expect(value(xml, 'TotalITBISOtraMoneda')).toBe('3.08');
     });
   });
 

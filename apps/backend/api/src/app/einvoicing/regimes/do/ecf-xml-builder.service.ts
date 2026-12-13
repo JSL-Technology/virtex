@@ -89,6 +89,15 @@ export interface EcfItemInput {
   itbisTasa: number;
   /** True when the line is exempt (no right to deduct), as opposed to zero-rated. */
   exento?: boolean;
+  /**
+   * The ITBIS this line was charged, in the document's currency, as the sale recorded it.
+   *
+   * The comprobante declares what was charged: the ITBIS of a bucket is the sum of its lines'
+   * (audit 2026-12-13, I-01). Omitted, it is worked out by the same rule the sale uses —
+   * `round((MontoItem + ISC in its base) × tasa)` on each line — and, given, it is checked against
+   * that rule to the cent, so an amount that does not follow from the line is refused, not sent.
+   */
+  itbisMonto?: number;
   /** Taxes other than ITBIS (ISC, CDT…), each with its Table I code. At most two per line. */
   impuestosAdicionales?: EcfImpuestoAdicional[];
   /**
@@ -176,6 +185,16 @@ export interface EcfBuildContext {
   fechaHoraFirma?: string;
 }
 
+/** The amounts a comprobante declares, in pesos and in the currency the sale was recorded in. */
+/** How far a line's recorded ITBIS may sit from its base × rate: one cent (see `lineItbis`). */
+const LINE_ITBIS_TOLERANCE = 0.01 + 1e-9;
+
+export interface EcfDeclaredAmounts {
+  dop: { montoTotal: number; totalItbis: number };
+  /** Same as `dop` for a document in pesos. */
+  documentCurrency: { montoTotal: number; totalItbis: number };
+}
+
 /**
  * A document this builder refuses to produce, because no XML would describe it truthfully.
  *
@@ -205,7 +224,9 @@ interface PricedLine {
   precio: number;
   descuento: number;
   monto: number;
-  foreign: { precio: number; descuento: number; monto: number } | null;
+  /** The line's ITBIS in pesos: its own, rounded on the line, never re-derived from a bucket. */
+  itbis: number;
+  foreign: { precio: number; descuento: number; monto: number; itbis: number } | null;
   impuestos: Array<EcfImpuestoAdicional & { montoDop: number }>;
   itbisRetenido: number;
   isrRetenido: number;
@@ -365,8 +386,25 @@ export class EcfXmlBuilderService {
    * Exposed so the QR URL, the printed representation and the payment check quote ONE number.
    */
   montoTotal(ctx: EcfBuildContext): number {
+    return this.declaredAmounts(ctx).dop.montoTotal;
+  }
+
+  /**
+   * The total and the ITBIS the comprobante will declare, in pesos and — for a document in another
+   * currency — in that currency, the one the sale was recorded in.
+   *
+   * What the issuer checks against its own books before signing (audit 2026-12-13, I-01): a
+   * comprobante must declare what was charged, to the cent.
+   */
+  declaredAmounts(ctx: EcfBuildContext): EcfDeclaredAmounts {
     const tipo = this.tipoOf(ctx);
-    return this.totals(ctx, this.priceLines(ctx, tipo)).montoTotal;
+    const t = this.totals(ctx, this.priceLines(ctx, tipo));
+    return {
+      dop: { montoTotal: t.montoTotal, totalItbis: t.totalItbis },
+      documentCurrency: t.foreign
+        ? { montoTotal: t.foreign.montoTotal, totalItbis: t.foreign.totalItbis }
+        : { montoTotal: t.montoTotal, totalItbis: t.totalItbis },
+    };
   }
 
   // ── Lines and totals ───────────────────────────────────────────────────────
@@ -398,6 +436,8 @@ export class EcfXmlBuilderService {
         .filter((tax) => tax.monto > 0)
         .map((tax) => ({ ...tax, montoDop: dop(tax.monto) }));
 
+      const itbis = this.lineItbis(item, indicador, monto, impuestos, index + 1);
+
       return {
         input: item,
         indicador,
@@ -405,7 +445,8 @@ export class EcfXmlBuilderService {
         precio: rate === 1 ? precio : roundAmount(precio * rate, 4),
         descuento: dop(descuento),
         monto: dop(monto),
-        foreign: rate === 1 ? null : { precio, descuento, monto },
+        itbis: dop(itbis),
+        foreign: rate === 1 ? null : { precio, descuento, monto, itbis },
         impuestos,
         itbisRetenido: this.round(item.itbisRetenido ?? 0),
         isrRetenido: this.round(item.isrRetenido ?? 0),
@@ -415,6 +456,39 @@ export class EcfXmlBuilderService {
     this.applyPropina(ctx, lines, dop);
     this.apportionRetentions(ctx, lines);
     return lines;
+  }
+
+  /**
+   * The ITBIS of one line, in the document's currency: `round((MontoItem + ISC in its base) × tasa)`.
+   *
+   * The same rule the sale applies (`computeDocument`), so the comprobante declares, line by line,
+   * what the buyer was charged. The DGII recomputes each bucket as `MontoGravadoIn × tasa` and
+   * accepts a difference of up to one unit per line (*Informe Técnico e-CF* §12); summing lines
+   * rounded on their own stays inside that by construction (at most half a cent per line).
+   */
+  private lineItbis(
+    item: EcfItemInput,
+    indicador: Indicador,
+    monto: number,
+    impuestos: ReadonlyArray<EcfImpuestoAdicional>,
+    line: number,
+  ): number {
+    const rate = indicador === 1 || indicador === 2 ? ITBIS_RATE[indicador] : 0;
+    const iscInBase = this.round(impuestos.filter((tax) => isInItbisBase(tax.tipo)).reduce((s, tax) => s + tax.monto, 0));
+    const expected = this.round((monto + iscInBase) * rate);
+    if (item.itbisMonto === undefined || item.itbisMonto === null) return expected;
+    const recorded = this.round(item.itbisMonto);
+    // One cent either way is a rounding the line legitimately carries: the last partial return of
+    // a line refunds whatever ITBIS is left of it (pos-returns.service), which can be a cent off
+    // its own base × rate. Anything more is a line whose tax does not belong to it.
+    if (Math.abs(recorded - expected) > LINE_ITBIS_TOLERANCE) {
+      throw new EcfBuildError('TotalITBIS', 'einvoicing.do.line_itbis_does_not_follow_from_line', {
+        line,
+        recorded: recorded.toFixed(2),
+        expected: expected.toFixed(2),
+      });
+    }
+    return recorded;
   }
 
   /** 1 = gravado 18 %, 2 = gravado 16 %, 3 = gravado 0 % (tasa cero), 4 = exento. */
@@ -488,33 +562,31 @@ export class EcfXmlBuilderService {
       base[line.indicador] = this.round(base[line.indicador] + line.monto);
       if (line.foreign) foreignBase[line.indicador] = this.round(foreignBase[line.indicador] + line.foreign.monto);
     }
-    for (const discount of ctx.descuentosGlobales ?? []) {
-      const amount = this.round(discount.monto);
-      base[discount.indicadorFacturacion] = this.round(
-        base[discount.indicadorFacturacion] - (foreignRate ? this.round(amount * foreignRate) : amount),
-      );
-      foreignBase[discount.indicadorFacturacion] = this.round(foreignBase[discount.indicadorFacturacion] - amount);
-    }
+    // Each bucket's ITBIS is the sum of its lines' — what the buyer was charged (audit 2026-12-13,
+    // I-01). Recomputing it from the bucket's base rounds once instead of once per line, and the
+    // comprobante then declared a total a few cents off the sale it describes.
+    const itbisOfLines = (pick: (line: PricedLine) => number): Record<1 | 2 | 3, number> => {
+      const sum: Record<1 | 2 | 3, number> = { 1: 0, 2: 0, 3: 0 };
+      for (const line of lines) {
+        if (line.indicador === 1 || line.indicador === 2) sum[line.indicador] = this.round(sum[line.indicador] + pick(line));
+      }
+      return sum;
+    };
+    const itbis = itbisOfLines((line) => line.itbis);
+    const foreignItbis = itbisOfLines((line) => line.foreign?.itbis ?? 0);
 
-    // The ISC of codes 006–039 on the taxed lines, by rate: part of the ITBIS base (field 101).
-    const isc = zero();
-    const foreignIsc = zero();
-    for (const line of lines) {
-      for (const tax of line.impuestos) {
-        if (!isInItbisBase(tax.tipo)) continue;
-        isc[line.indicador] = this.round(isc[line.indicador] + tax.montoDop);
-        foreignIsc[line.indicador] = this.round(foreignIsc[line.indicador] + tax.monto);
+    // A discount on the whole document reduces its bucket's base and, by the bucket's rate, its tax.
+    for (const discount of ctx.descuentosGlobales ?? []) {
+      const ind = discount.indicadorFacturacion;
+      const amount = this.round(discount.monto);
+      const amountDop = foreignRate ? this.round(amount * foreignRate) : amount;
+      base[ind] = this.round(base[ind] - amountDop);
+      foreignBase[ind] = this.round(foreignBase[ind] - amount);
+      if (ind === 1 || ind === 2) {
+        itbis[ind] = this.round(itbis[ind] - this.round(amountDop * ITBIS_RATE[ind]));
+        foreignItbis[ind] = this.round(foreignItbis[ind] - this.round(amount * ITBIS_RATE[ind]));
       }
     }
-
-    // The DGII recomputes TotalITBISn as (MontoGravadoIn + ISC in its base) × tasa n, so that is how
-    // it is computed here.
-    const itbisOf = (b: Record<Indicador, number>, inBase: Record<Indicador, number>) => ({
-      1: this.round((b[1] + inBase[1]) * ITBIS_RATE[1]),
-      2: this.round((b[2] + inBase[2]) * ITBIS_RATE[2]),
-      3: 0,
-    });
-    const itbis = itbisOf(base, isc);
     const gravadoTotal = this.round(base[1] + base[2] + base[3]);
     const totalItbis = this.round(itbis[1] + itbis[2] + itbis[3]);
 
@@ -532,7 +604,7 @@ export class EcfXmlBuilderService {
 
     let foreign: Totals['foreign'] = null;
     if (foreignRate) {
-      const fItbis = itbisOf(foreignBase, foreignIsc);
+      const fItbis = foreignItbis;
       const fGravado = this.round(foreignBase[1] + foreignBase[2] + foreignBase[3]);
       const fTotalItbis = this.round(fItbis[1] + fItbis[2] + fItbis[3]);
       const fAdicional = this.round([...adicionales.values()].reduce((s, t) => s + t.foreign, 0));

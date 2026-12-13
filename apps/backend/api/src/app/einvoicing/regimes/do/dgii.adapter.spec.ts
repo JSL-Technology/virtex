@@ -59,6 +59,7 @@ describe('the DGII regime, as an adapter', () => {
       currencyCode: 'DOP',
       paymentMethod: PaymentMethod.CASH,
       type: InvoiceType.INVOICE,
+      tax: 180,
       total: 1180,
       lineItems: [],
       // What the comprobante declared when it was issued (F-06).
@@ -98,6 +99,7 @@ describe('the DGII regime, as an adapter', () => {
     validate?: jest.Mock;
     schema?: jest.Mock;
     montoTotal?: jest.Mock;
+    declaredAmounts?: jest.Mock;
     certificate?: Partial<SigningCertificate> | null;
     attempt?: number;
   } = {}) {
@@ -110,6 +112,13 @@ describe('the DGII regime, as an adapter', () => {
     };
     const builder = {
       montoTotal: options.montoTotal ?? jest.fn(() => 1180),
+      // What the comprobante would declare: the invoice's own 1180 with its 180 of ITBIS (I-01).
+      declaredAmounts:
+        options.declaredAmounts ??
+        jest.fn(() => ({
+          dop: { montoTotal: 1180, totalItbis: 180 },
+          documentCurrency: { montoTotal: 1180, totalItbis: 180 },
+        })),
       buildRfce: jest.fn((_ctx: unknown, code: string) =>
         `<RFCE><Encabezado><Totales><MontoTotal>1180.00</MontoTotal></Totales><CodigoSeguridadeCF>${code}</CodigoSeguridadeCF></Encabezado></RFCE>`,
       ),
@@ -189,6 +198,41 @@ describe('the DGII regime, as an adapter', () => {
     const { adapter, context, calls } = build();
     await adapter.build(context);
     expect(calls).toEqual(['validate', 'build', 'schema']);
+  });
+
+  describe('the comprobante declares the sale as it was recorded (audit 2026-12-13, I-01)', () => {
+    it('hands the builder the ITBIS each line was charged', async () => {
+      const { adapter, context, builder } = build();
+      const line = { description: 'Mercancía', quantity: 40, price: 12.25, taxRate: 0.18, taxTreatment: 'TAXED', taxAmount: 2.21 };
+      await adapter.build({ ...context, invoice: invoice({ lineItems: [line] as never }) });
+      const ctx = (builder.build.mock.calls as unknown[][])[0][0] as EcfBuildContext;
+      expect(ctx.items[0].itbisMonto).toBe(2.21);
+    });
+
+    it('refuses, before anything is signed, a comprobante whose total is not the sale’s', async () => {
+      const { adapter, context, signer } = build({
+        declaredAmounts: jest.fn(() => ({
+          dop: { montoTotal: 1179.8, totalItbis: 179.8 },
+          documentCurrency: { montoTotal: 1179.8, totalItbis: 179.8 },
+        })),
+      });
+      await expect(adapter.build(context)).rejects.toMatchObject({
+        issues: [expect.objectContaining({ messageKey: 'einvoicing.do.declared_amounts_differ_from_sale' })],
+      });
+      expect(signer.sign).not.toHaveBeenCalled();
+    });
+
+    it('compares in the document’s own currency, not in pesos', async () => {
+      const { adapter, context } = build({
+        declaredAmounts: jest.fn(() => ({
+          dop: { montoTotal: 1179.95, totalItbis: 180.18 },
+          documentCurrency: { montoTotal: 20.17, totalItbis: 3.08 },
+        })),
+      });
+      await expect(
+        adapter.build({ ...context, invoice: invoice({ currencyCode: 'USD', total: 20.17, tax: 3.08 } as Partial<Invoice>) }),
+      ).resolves.toBeDefined();
+    });
   });
 
   describe('delivery free of charge (F-07)', () => {

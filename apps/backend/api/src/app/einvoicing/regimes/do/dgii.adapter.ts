@@ -18,6 +18,7 @@ import { EcfValidationError, EcfValidatorService } from './ecf-validator.service
 import {
   EcfBuildContext,
   EcfBuildError,
+  EcfDeclaredAmounts,
   EcfFormaPago,
   EcfItemInput,
   EcfXmlBuilderService,
@@ -34,6 +35,7 @@ import {
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { BadRequestError } from '../../../i18n/localized.exception';
+import { roundAmount } from '../../../common/money';
 import {
   FiscalRegimeAdapter,
   FiscalRegimeContext,
@@ -121,11 +123,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
     let payload: string;
     try {
-      const montoTotal = this.builder.montoTotal(ctx);
+      const declared = this.builder.declaredAmounts(ctx);
       // The ITBIS rates are the ones in force on the document's own date (SP-03).
       const [day, month, year] = ctx.fechaEmision.split('-');
       const rates = (await statutoryTaxRatesOn(context.manager, 'DO', `${year}-${month}-${day}`)) ?? [];
-      this.validator.assertValid(ctx, montoTotal, rates);
+      this.validator.assertValid(ctx, declared, rates);
+      assertDeclaresTheSale(declared, context.invoice);
       payload = this.builder.build(ctx);
     } catch (error) {
       // A document the builder cannot express is refused the same way as a rule failure: as a named
@@ -535,6 +538,9 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         descuentoMonto: (Number(line.discountAmount) || 0) + (Number(line.documentDiscountAmount) || 0),
         itbisTasa: Number(line.taxRate) || 0,
         exento: line.taxTreatment === TaxTreatment.EXEMPT,
+        // What the line was charged, as the sale recorded it: the comprobante declares it, it does
+        // not work it out again (audit 2026-12-13, I-01).
+        itbisMonto: Number(line.taxAmount) || 0,
         ...exciseOf(line, index + 1),
       }));
 
@@ -710,6 +716,33 @@ export function exciseOf(
           }
         : undefined,
   };
+}
+
+/**
+ * The comprobante declares what the sale charged, to the cent (audit 2026-12-13, I-01).
+ *
+ * The total and the ITBIS the XML will carry are compared, in the currency the sale was recorded
+ * in, with the invoice's own `total` and `tax` — the figures its journal entry, its receivable, its
+ * printed copy and the 606/607 all quote. A difference is a defect upstream, never the buyer's or
+ * the DGII's to absorb, so the document is refused before it is signed instead of declared wrong.
+ */
+export function assertDeclaresTheSale(declared: EcfDeclaredAmounts, invoice: Pick<Invoice, 'total' | 'tax'>): void {
+  const recordedTotal = roundAmount(Number(invoice.total) || 0);
+  const recordedTax = roundAmount(Number(invoice.tax) || 0);
+  const { montoTotal, totalItbis } = declared.documentCurrency;
+  if (Math.abs(montoTotal - recordedTotal) < 0.005 && Math.abs(totalItbis - recordedTax) < 0.005) return;
+  throw new EcfValidationError([
+    {
+      field: 'MontoTotal',
+      messageKey: 'einvoicing.do.declared_amounts_differ_from_sale',
+      params: {
+        declaredTotal: montoTotal.toFixed(2),
+        declaredTax: totalItbis.toFixed(2),
+        recordedTotal: recordedTotal.toFixed(2),
+        recordedTax: recordedTax.toFixed(2),
+      },
+    },
+  ]);
 }
 
 /** How the document was settled, as the DGII's `TablaFormasPago` expects it. */
