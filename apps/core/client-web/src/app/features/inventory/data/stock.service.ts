@@ -14,7 +14,9 @@ export type StockMovementType =
   | 'ADJUSTMENT'
   | 'REVALUATION'
   | 'TRANSFER_OUT'
-  | 'TRANSFER_IN';
+  | 'TRANSFER_IN'
+  | 'PRODUCTION_ISSUE'
+  | 'PRODUCTION_RECEIPT';
 
 export const STOCK_MOVEMENT_TYPES: readonly StockMovementType[] = [
   'OPENING',
@@ -26,6 +28,8 @@ export const STOCK_MOVEMENT_TYPES: readonly StockMovementType[] = [
   'REVALUATION',
   'TRANSFER_OUT',
   'TRANSFER_IN',
+  'PRODUCTION_ISSUE',
+  'PRODUCTION_RECEIPT',
 ];
 
 export interface Paged<T> {

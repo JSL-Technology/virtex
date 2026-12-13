@@ -126,12 +126,15 @@ export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCa
     status: 'available',
     evidence: [`${API}/supply-chain`],
   },
-  // Bills of materials and the order's life; an order neither consumes stock nor posts its cost.
+  // Bills of materials and orders that are released, report output, complete or cancel; each
+  // report issues the components and receives the finished good at their cost, with its entry
+  // (audit 2026-11-07, INV-20). No screen yet, no work in process or materials issued ahead of
+  // output, no routing or labour cost, no unit conversions (INV-14), no consumption at sale (V15).
   'bills-of-materials': {
     code: 'bills-of-materials',
     owner: 'inventario',
     status: 'partial',
-    evidence: [`${API}/manufacturing`],
+    evidence: [`${API}/manufacturing`, `${API}/inventory/production-stock.service.ts`],
   },
   'production-planning': { code: 'production-planning', owner: 'inventario', status: 'missing', evidence: [] },
   'quality-control': { code: 'quality-control', owner: 'inventario', status: 'missing', evidence: [] },

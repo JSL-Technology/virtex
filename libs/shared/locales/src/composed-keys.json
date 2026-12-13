@@ -838,7 +838,9 @@
       "SALE_RETURN",
       "ADJUSTMENT",
       "TRANSFER_OUT",
-      "TRANSFER_IN"
+      "TRANSFER_IN",
+      "PRODUCTION_ISSUE",
+      "PRODUCTION_RECEIPT"
     ],
     "invoices.adjustment_reason": [
       "ANNULMENT",

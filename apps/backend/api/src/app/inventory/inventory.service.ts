@@ -29,7 +29,11 @@ const PRODUCT_DEPENDENTS: readonly DependentReference[] = [
   { table: 'inventory_adjustment_lines', column: 'product_id', label: 'common.dependents.stock_movements' },
   { table: 'stock_transfer_lines', column: 'product_id', label: 'common.dependents.stock_movements' },
   { table: 'bill_of_materials', column: 'product_id', label: 'common.dependents.boms' },
+  // As a component, too: a bill that lists it, an order released with it (INV-20). Deleting the
+  // product would leave the bill naming nothing and the order unable to report its output.
+  { table: 'bill_of_material_items', column: 'component_product_id', label: 'common.dependents.boms' },
   { table: 'production_orders', column: 'product_id', label: 'common.dependents.production_orders' },
+  { table: 'production_order_components', column: 'component_product_id', label: 'common.dependents.production_orders' },
 ];
 
 /** Where and why stock moves, from the document that moves it. */

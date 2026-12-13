@@ -19,11 +19,14 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { CreateProductionOrderDto } from './dto/create-production-order.dto';
 import { UpdateProductionOrderDto } from './dto/update-production-order.dto';
+import { ReportProductionDto } from './dto/report-production.dto';
+import { CancelProductionOrderDto } from './dto/cancel-production-order.dto';
 import { CreateWorkCenterDto } from './dto/create-work-center.dto';
 import { UpdateWorkCenterDto } from './dto/update-work-center.dto';
 import { CreateBillOfMaterialDto } from './dto/create-bill-of-material.dto';
 import { UpdateBillOfMaterialDto } from './dto/update-bill-of-material.dto';
 import { InModule } from '../shared/product-scope/product-scope';
+import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 
 /**
  * Every handler resolves the tenant from the authenticated principal (`user.organizationId`) and
@@ -73,6 +76,55 @@ export class ManufacturingController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.manufacturingService.updateOrder(id, dto, user.organizationId);
+  }
+
+  /**
+   * The order's transitions (audit 2026-11-07, INV-20). Each one is retried safely: reporting output
+   * moves stock and books an entry, so a double click or a dropped response must not do it twice.
+   */
+  @Post('orders/:id/release')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  @HasPermission(PERMISSIONS.MANUFACTURING_MANAGE)
+  releaseOrder(
+    @Param('id', UuidParamPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.manufacturingService.releaseOrder(id, user.organizationId);
+  }
+
+  @Post('orders/:id/output')
+  @Idempotent()
+  @HasPermission(PERMISSIONS.MANUFACTURING_MANAGE)
+  reportOutput(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReportProductionDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.manufacturingService.reportOutput(id, dto, user.organizationId, user.id);
+  }
+
+  @Post('orders/:id/complete')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  @HasPermission(PERMISSIONS.MANUFACTURING_MANAGE)
+  completeOrder(
+    @Param('id', UuidParamPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.manufacturingService.completeOrder(id, user.organizationId);
+  }
+
+  @Post('orders/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  @HasPermission(PERMISSIONS.MANUFACTURING_MANAGE)
+  cancelOrder(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: CancelProductionOrderDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.manufacturingService.cancelOrder(id, dto, user.organizationId);
   }
 
   @Delete('orders/:id')

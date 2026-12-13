@@ -24,6 +24,8 @@ import { AuthModule } from '../auth/auth.module';
 import { InventoryPostingService } from './inventory-posting.service';
 import { StockLedgerService } from './stock-ledger.service';
 import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
+import { ProductionStockPort } from './contracts/production-stock.contract';
+import { ProductionStockService } from './production-stock.service';
 import { GoodsReceiptPort } from './contracts/goods-receipt.contract';
 import { ProductImage } from './entities/product-image.entity';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
@@ -66,12 +68,15 @@ import { ProductsSearchSource } from './products-search.source';
     ProductCategoriesService,
     // Purchasing brings goods into stock through the port, not through the service.
     { provide: GoodsReceiptPort, useExisting: InventoryService },
+    // Manufacturing turns components into a finished good through the port (INV-20).
+    ProductionStockService,
+    { provide: ProductionStockPort, useExisting: ProductionStockService },
     ProductImagesService,
     // Photo-assisted entry asks the catalogue through the port, not through the service.
     { provide: ProductCatalogPort, useExisting: ProductImagesService },
     // What a product shows as its picture: the till and every product read ask the same place.
     { provide: ProductPicturesPort, useExisting: ProductImagesService },
   ],
-  exports: [InventoryService, ProductCategoriesService, GoodsReceiptPort, StockLedgerService, ProductCatalogPort, ProductPicturesPort],
+  exports: [InventoryService, ProductCategoriesService, GoodsReceiptPort, ProductionStockPort, StockLedgerService, ProductCatalogPort, ProductPicturesPort],
 })
 export class InventoryModule {}

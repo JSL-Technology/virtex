@@ -33,6 +33,7 @@ import { InventoryService } from './inventory.service';
 import { StockLedgerService } from './stock-ledger.service';
 import { InventoryAdjustmentsService } from './inventory-adjustments.service';
 import { InventoryPostingService } from './inventory-posting.service';
+import { PRODUCTION_REPORT_SOURCE, ProductionStockService } from './production-stock.service';
 import { ProductCategoriesService } from './product-categories.service';
 import { ProductCategory } from './entities/product-category.entity';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
@@ -676,6 +677,167 @@ describeWithDb('inventory posting', () => {
       // Nothing moved: the refusal rolled the whole void back.
       expect(Number((await dataSource.getRepository(Product).findOneByOrFail({ id: product.id })).stock)).toBe(0);
       expect(await signedBalance('grni')).toBe(-100);
+    });
+  });
+
+  /**
+   * A production run moves value between products and the books follow it (audit 2026-11-07,
+   * INV-20): the components leave at their cost, the finished good enters carrying that value,
+   * and one entry — Dr Inventory for the output, Cr Inventory for each component — says so.
+   */
+  describe('a production run', () => {
+    const production = () =>
+      new ProductionStockService(
+        ledger,
+        new InventoryPostingService(
+          entries,
+          narrative,
+          new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+          new JournalLookupService(dataSource.getRepository(Journal)),
+        ),
+      );
+    const run = (finishedProductId: string, quantity: number, components: Array<{ productId: string; quantity: number }>, sourceId: string) =>
+      dataSource.transaction((manager) =>
+        production().recordProduction(
+          manager,
+          organizationId,
+          { reference: 'QA-OP-1/1', sourceId, date: companyToday(), finishedProductId, quantity, components },
+          ACTOR,
+        ),
+      );
+    const stockOf = async (id: string) => Number((await dataSource.getRepository(Product).findOneByOrFail({ id })).stock);
+
+    it('issues the components at their cost, receives the finished good at that value and books it', async () => {
+      const board = await inventory.create(newProduct({ name: 'QA Tablero', stock: 10, cost: 50 }) as never, organizationId, ACTOR);
+      const screw = await inventory.create(newProduct({ name: 'QA Tornillo', stock: 100, cost: 2 }) as never, organizationId, ACTOR);
+      const table = await inventory.create(newProduct({ name: 'QA Mesa', stock: 0, cost: 0 }) as never, organizationId, ACTOR);
+      const before = await signedBalance('inventory');
+      const sourceId = '12121212-1212-4121-8121-121212121212';
+
+      const result = await run(table.id, 2, [{ productId: board.id, quantity: 4 }, { productId: screw.id, quantity: 16 }], sourceId);
+
+      // 4 × 50 + 16 × 2 = 232, carried into 2 tables at 116 each.
+      expect(result.materialValue).toBe(232);
+      expect(result.unitCost).toBe(116);
+      expect(await stockOf(board.id)).toBe(6);
+      expect(await stockOf(screw.id)).toBe(84);
+      expect(await stockOf(table.id)).toBe(2);
+      expect(Number((await dataSource.getRepository(Product).findOneByOrFail({ id: table.id })).cost)).toBe(116);
+
+      // The kardex: two issues and a receipt, all pointing back at the report, at the same values.
+      const kardex: Array<{ type: string; quantity: string; value: string }> = await dataSource.query(
+        `SELECT "type", "quantity", "value" FROM "stock_movements"
+          WHERE "organization_id" = $1 AND "source_type" = $2 AND "source_id" = $3 ORDER BY "type", "quantity"`,
+        [organizationId, PRODUCTION_REPORT_SOURCE, sourceId],
+      );
+      expect(kardex.map((row) => [row.type, Number(row.quantity), Number(row.value)])).toEqual([
+        ['PRODUCTION_ISSUE', -16, -32],
+        ['PRODUCTION_ISSUE', -4, -200],
+        ['PRODUCTION_RECEIPT', 2, 232],
+      ]);
+
+      // The entry: balanced, a line per product, narrated in the books language.
+      const entry = await dataSource.getRepository(JournalEntry).findOneByOrFail({ id: result.journalEntryId as string });
+      expect(entry.description).toBe('Producción QA-OP-1/1');
+      const lines: Array<{ debit: string; credit: string; account_id: string; description: string }> = await dataSource.query(
+        `SELECT "debit", "credit", "account_id", "description" FROM "journal_entry_lines" WHERE "journal_entry_id" = $1`,
+        [entry.id],
+      );
+      expect(lines.map((line) => [Number(line.debit), Number(line.credit), line.description]).sort()).toEqual(
+        [
+          [0, 200, 'Consumo en producción: QA Tablero'],
+          [0, 32, 'Consumo en producción: QA Tornillo'],
+          [232, 0, 'Entrada de producto terminado: QA Mesa'],
+        ].sort(),
+      );
+      expect(new Set(lines.map((line) => line.account_id))).toEqual(new Set([account['inventory']]));
+      // Value moved between products, none created: the inventory account holds what it held.
+      expect(await signedBalance('inventory')).toBe(before);
+    });
+
+    it('re-averages the cost of a finished good already in stock, as a receipt does', async () => {
+      const board = await inventory.create(newProduct({ stock: 10, cost: 50 }) as never, organizationId, ACTOR);
+      const table = await inventory.create(newProduct({ stock: 2, cost: 80 }) as never, organizationId, ACTOR);
+
+      await run(table.id, 2, [{ productId: board.id, quantity: 4 }], '13131313-1313-4131-8131-131313131313');
+
+      // (2 × 80 + 200) / 4 = 90.
+      expect(Number((await dataSource.getRepository(Product).findOneByOrFail({ id: table.id })).cost)).toBe(90);
+      expect(await stockOf(table.id)).toBe(4);
+    });
+
+    it('refuses a run the warehouse cannot cover, and moves nothing', async () => {
+      const board = await inventory.create(newProduct({ stock: 3, cost: 50 }) as never, organizationId, ACTOR);
+      const table = await inventory.create(newProduct({ stock: 0, cost: 0 }) as never, organizationId, ACTOR);
+      const before = await signedBalance('inventory');
+
+      await expect(
+        run(table.id, 2, [{ productId: board.id, quantity: 4 }], '14141414-1414-4141-8141-141414141414'),
+      ).rejects.toMatchObject({ messageKey: 'inventory.not_enough_stock_in_warehouse' });
+
+      expect(await stockOf(board.id)).toBe(3);
+      expect(await stockOf(table.id)).toBe(0);
+      expect(await signedBalance('inventory')).toBe(before);
+    });
+
+    it('refuses to produce without an inventory account to book it, and moves nothing', async () => {
+      const board = await inventory.create(newProduct({ stock: 10, cost: 50 }) as never, organizationId, ACTOR);
+      const table = await inventory.create(newProduct({ stock: 0, cost: 0 }) as never, organizationId, ACTOR);
+      await dataSource.getRepository(OrganizationSettings).update({ organizationId }, { defaultInventoryId: null as never });
+
+      await expect(
+        run(table.id, 1, [{ productId: board.id, quantity: 2 }], '15151515-1515-4151-8151-151515151515'),
+      ).rejects.toMatchObject({ messageKey: 'inventory.production_inventory_account_missing' });
+
+      expect(await stockOf(board.id)).toBe(10);
+      expect(await stockOf(table.id)).toBe(0);
+    });
+
+    it('refuses a service as the output, and a component that is the output itself', async () => {
+      const board = await inventory.create(newProduct({ stock: 10, cost: 50 }) as never, organizationId, ACTOR);
+      const service = await inventory.create(
+        newProduct({ stock: 0, cost: 0, kind: ProductKind.SERVICE }) as never,
+        organizationId,
+        ACTOR,
+      );
+
+      await expect(
+        run(service.id, 1, [{ productId: board.id, quantity: 1 }], '16161616-1616-4161-8161-161616161616'),
+      ).rejects.toMatchObject({ messageKey: 'inventory.service_holds_no_stock' });
+      await expect(
+        run(board.id, 1, [{ productId: board.id, quantity: 1 }], '17171717-1717-4171-8171-171717171717'),
+      ).rejects.toMatchObject({ messageKey: 'inventory.production_consumes_its_own_output' });
+      expect(await stockOf(board.id)).toBe(10);
+    });
+
+    it('books one report once, however often its entry is retried', async () => {
+      const posting = new InventoryPostingService(
+        entries,
+        narrative,
+        new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+        new JournalLookupService(dataSource.getRepository(Journal)),
+      );
+      const book = () =>
+        dataSource.transaction((manager) =>
+          posting.postProduction(
+            manager,
+            organizationId,
+            {
+              reference: 'QA-OP-2/1',
+              sourceId: '18181818-1818-4181-8181-181818181818',
+              date: companyToday(),
+              finished: { product: 'QA Mesa', amount: 100 },
+              components: [{ product: 'QA Tablero', amount: 100 }],
+            },
+            ACTOR,
+          ),
+        );
+
+      const first = await book();
+      const second = await book();
+
+      expect(second).toBe(first);
+      expect(await dataSource.getRepository(JournalEntry).countBy({ organizationId, systemReason: 'production-report' })).toBe(1);
     });
   });
 });

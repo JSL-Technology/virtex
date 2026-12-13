@@ -680,6 +680,22 @@ jobs:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
 
+      # Production orders (INV-20, INV-OP-1), over the HTTP API of a Dominican QA company: the audit's
+      # PATCH to COMPLETED refused by name; release copies the bill onto the order; reporting output
+      # issues the components in proportion at their cost, receives the finished good carrying that
+      # value and books it, with its kardex lines, once however often it is retried; output the
+      # warehouse cannot cover refused with nothing moved; complete and cancel by what the order did
+      # — and again as `virtex_app`.
+      - name: npm run verify:manufacturing
+        if: ${{ !cancelled() }}
+        run: npm run verify:manufacturing
+      - name: npm run verify:manufacturing (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:manufacturing
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
       # Pictures kept as keys and shown through signed links (PLT-STO-01..04), over the HTTP API of a
       # QA company with the local driver in a folder of its own: no static server, a photo, a logo and
       # a product photo each a link that opens without a session and is served inert, a forged link a

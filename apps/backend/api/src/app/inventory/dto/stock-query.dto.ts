@@ -48,6 +48,8 @@ export const MOVEMENT_TYPES = [
   'REVALUATION',
   'TRANSFER_OUT',
   'TRANSFER_IN',
+  'PRODUCTION_ISSUE',
+  'PRODUCTION_RECEIPT',
 ] as const;
 
 /** The kardex columns that sort (QA R3-B02). */

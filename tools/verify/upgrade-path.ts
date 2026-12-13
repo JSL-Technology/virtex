@@ -105,6 +105,71 @@ async function insertTenant(ds: DataSource): Promise<void> {
   );
 }
 
+/**
+ * Rows a migration has to carry across, beyond the tenant: what a company that used manufacturing
+ * before INV-20 holds — products, a bill of materials with lines, and orders naming it in every
+ * status; one of them planned for zero (the body was saved verbatim before MFG-02), and one line
+ * whose component was deleted (a component was not among a product's dependents before INV-20).
+ *
+ * `ProductionReporting1790150000000` failed on exactly such a base and passed on an empty one: its
+ * backfill updated the same orders twice, the second update of a row this transaction already
+ * wrote queued the deferred bill-of-materials key, and the ALTER TABLE after it was refused with
+ * pending trigger events. The zero order and the orphan line are what its quantities CHECK and its
+ * product keys must not stop a deploy on.
+ *
+ * Inserted with the columns the tables have had since the baseline, as soon as they all exist, so
+ * every later migration runs over them.
+ */
+const DOMAIN_ROWS: ReadonlyArray<{ name: string; tables: readonly string[]; insert: (ds: DataSource) => Promise<void> }> = [
+  {
+    name: 'fabricación',
+    tables: ['products', 'bill_of_materials', 'bill_of_material_items', 'production_orders'],
+    insert: async (ds) => {
+      const product = async (name: string): Promise<string> => {
+        const [row] = await ds.query(`INSERT INTO "products" ("organization_id", "name") VALUES ($1, $2) RETURNING "id"`, [
+          ORG_ID,
+          name,
+        ]);
+        return row.id;
+      };
+      const finished = await product('upgrade-probe finished good');
+      const [bom] = await ds.query(
+        `INSERT INTO "bill_of_materials" ("organization_id", "name", "product_id") VALUES ($1, 'upgrade-probe', $2) RETURNING "id"`,
+        [ORG_ID, finished],
+      );
+      for (const [name, quantity] of [
+        ['upgrade-probe component A', 2],
+        ['upgrade-probe component B', 0.5],
+        ['upgrade-probe component deleted', 1],
+      ] as const) {
+        await ds.query(
+          `INSERT INTO "bill_of_material_items" ("organization_id", "bill_of_material_id", "component_product_id", "quantity")
+           VALUES ($1, $2, $3, $4)`,
+          [ORG_ID, bom.id, await product(name), quantity],
+        );
+      }
+      await ds.query(`DELETE FROM "products" WHERE "organization_id" = $1 AND "name" = 'upgrade-probe component deleted'`, [
+        ORG_ID,
+      ]);
+      for (const [label, status, planned, produced] of [
+        ['PLANNED', 'PLANNED', 3, 0],
+        ['RELEASED', 'RELEASED', 3, 0],
+        ['IN_PROGRESS', 'IN_PROGRESS', 3, 1],
+        ['COMPLETED', 'COMPLETED', 3, 3],
+        ['CANCELLED', 'CANCELLED', 3, 0],
+        ['ZERO', 'PLANNED', 0, 0],
+      ] as const) {
+        await ds.query(
+          `INSERT INTO "production_orders"
+             ("organization_id", "orderNumber", "product_id", "bill_of_material_id", "quantityPlanned", "quantityProduced", "status")
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [ORG_ID, `UPGRADE-PROBE-${label}`, finished, bom.id, planned, produced, status],
+        );
+      }
+    },
+  },
+];
+
 async function main() {
   const a = admin();
   await a.connect();
@@ -117,6 +182,7 @@ async function main() {
 
   let applied = 0;
   let tenantInserted = false;
+  const seeded = new Set<string>();
   const failures: string[] = [];
 
   // TypeORM crea esta tabla dentro de `runMigrations()`, y aquí las migraciones se aplican una a
@@ -186,6 +252,19 @@ async function main() {
           await insertTenant(ds);
           tenantInserted = true;
           console.log(`  · inquilino sintético insertado tras ${name}`);
+        }
+      }
+      if (tenantInserted) {
+        for (const rows of DOMAIN_ROWS) {
+          if (seeded.has(rows.name)) continue;
+          const [{ n }] = await ds.query(
+            `SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ANY($1)`,
+            [rows.tables],
+          );
+          if (Number(n) < rows.tables.length) continue;
+          await rows.insert(ds);
+          seeded.add(rows.name);
+          console.log(`  · filas de ${rows.name} insertadas tras ${name}`);
         }
       }
     }

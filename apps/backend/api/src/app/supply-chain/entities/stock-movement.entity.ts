@@ -21,7 +21,11 @@ export type StockMovementType =
    */
   | 'REVALUATION'
   | 'TRANSFER_OUT'
-  | 'TRANSFER_IN';
+  | 'TRANSFER_IN'
+  /** A component consumed by a production report (`source_type = 'production_report'`). */
+  | 'PRODUCTION_ISSUE'
+  /** The finished good a production report brought in, carrying its components' value. */
+  | 'PRODUCTION_RECEIPT';
 
 /**
  * Audit trail of every quantity change for a product — the stock ledger (kardex).

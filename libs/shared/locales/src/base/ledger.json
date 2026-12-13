@@ -474,6 +474,21 @@
     "en": "Opening quantity of {{product}}",
     "pt": "Existência inicial de {{product}}"
   },
+  "ledger.inventory.production_component": {
+    "es": "Consumo en producción: {{product}}",
+    "en": "Issued to production: {{product}}",
+    "pt": "Consumo na produção: {{product}}"
+  },
+  "ledger.inventory.production_entry": {
+    "es": "Producción {{reference}}",
+    "en": "Production {{reference}}",
+    "pt": "Produção {{reference}}"
+  },
+  "ledger.inventory.production_output": {
+    "es": "Entrada de producto terminado: {{product}}",
+    "en": "Finished good received: {{product}}",
+    "pt": "Entrada de produto acabado: {{product}}"
+  },
   "ledger.opening_balances.entry": {
     "es": "Asiento de apertura: saldos iniciales importados",
     "en": "Opening entry: imported opening balances",

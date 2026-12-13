@@ -100,7 +100,7 @@ guarda y solo lo lee el SII de Chile. Tampoco es una copia del núcleo con otro 
 | Terceros con rol | Paciente, huésped, inquilino, conductor: un tercero con su rol y sus datos propios | Clientes, proveedores y empleados por separado | El modelo de tercero con roles |
 | Lotes, series y caducidad | Saldos y movimientos por lote o serie, FEFO, retiro de lotes, trazabilidad hacia atrás y hacia adelante | `products.tracking_method` dice LOT o SERIAL_NUMBER, y ningún saldo ni movimiento los registra | Todo el modelo |
 | Almacenes y ubicaciones | Almacenes, ubicaciones, movimientos y costo de importación | `supply-chain` | — |
-| Listas de materiales | Listas de materiales y órdenes de producción | `manufacturing`: listas, órdenes y centros de trabajo | Que la orden consuma existencias y contabilice su costo |
+| Listas de materiales | Listas de materiales y órdenes de producción | `manufacturing`: listas con sus líneas en orden, centros de trabajo y órdenes que se liberan (copian la lista en la unidad de existencias de cada componente), reportan producción, se completan o se cancelan; cada reporte saca los componentes y entra el producto terminado a su costo, con su asiento (`production-stock.service.ts`, INV-20) | La pantalla; la producción en proceso y la entrega de materiales antes de reportar; el costo de ruta y de mano de obra; las conversiones de unidad (INV-14); el consumo al vender (V15) |
 | Planificación (MRP) | Necesidades de materiales y capacidad | — | Todo |
 | Control de calidad | Inspecciones, muestras, no conformidades y cuarentena | — | Todo |
 | Agenda y reservas | Citas y reservas de recursos con capacidad y calendario (un médico, una habitación, una bahía de taller, una mesa) | — | Todo |
