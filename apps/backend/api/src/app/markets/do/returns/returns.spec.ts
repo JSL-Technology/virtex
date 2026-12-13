@@ -310,6 +310,43 @@ describe('DGII periodic returns', () => {
     });
   });
 
+  describe('607 y 608 — dispensa a quien emite el 100 % en e-CF (F-08)', () => {
+    const facts = (emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null, sales?: ReturnSalesRecord[]) => ({ emissionMode, sales });
+
+    it('dispenses both when every comprobante of the period is an e-NCF, citing the rule', () => {
+      const period = [sale(), sale({ fiscalNumber: 'E320000000002' })];
+      for (const filing of [sales607, annulled608]) {
+        expect(filing.dispensation?.(facts('BOTH', period))).toEqual({
+          messageKey: 'returns.do.dispensed_electronic_issuer',
+          params: { code: filing.code, basis: expect.stringContaining('Norma General 01-20') },
+          basis: expect.stringContaining('Norma General 01-20'),
+        });
+      }
+    });
+
+    it('owes both for a month with a serie B comprobante, whatever the company is set up as', () => {
+      const period = [sale(), sale({ fiscalNumber: 'B0100000001' })];
+      expect(sales607.dispensation?.(facts('ELECTRONIC', period))).toBeNull();
+      expect(annulled608.dispensation?.(facts('ELECTRONIC', period))).toBeNull();
+    });
+
+    it('a month with nothing issued is dispensed only for a company that issues electronically only', () => {
+      expect(sales607.dispensation?.(facts('ELECTRONIC', []))).not.toBeNull();
+      expect(sales607.dispensation?.(facts('BOTH', []))).toBeNull();
+      expect(sales607.dispensation?.(facts(null, []))).toBeNull();
+    });
+
+    it('without a period built, answers from the emission mode alone', () => {
+      expect(sales607.dispensation?.(facts('ELECTRONIC'))).not.toBeNull();
+      expect(sales607.dispensation?.(facts('BOTH'))).toBeNull();
+      expect(sales607.dispensation?.(facts('TRADITIONAL'))).toBeNull();
+    });
+
+    it('never dispenses the 606: what the company buys is still owed', () => {
+      expect(purchases606.dispensation).toBeUndefined();
+    });
+  });
+
   describe('607-FC — resumen de facturas de consumo', () => {
     it('totals every factura de consumo of the period, including those also in the TXT, and none annulled', async () => {
       const consumer = (overrides: Partial<ReturnSalesRecord>) =>

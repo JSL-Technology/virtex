@@ -379,6 +379,31 @@ export interface ReturnRefusal {
   params?: Readonly<Record<string, string | number>>;
 }
 
+/**
+ * Why the authority does not ask this company for a filing this period, in the market's words and
+ * with the rule it rests on.
+ *
+ * Not a refusal: the file can still be produced — to check it, or because the authority asks for it
+ * anyway — but the calendar does not show the month as owed, and whoever files is told why.
+ */
+export interface ReturnDispensation {
+  /** Catalogue key of the explanation. */
+  messageKey: string;
+  params?: Readonly<Record<string, string | number>>;
+  /** The rule, by its official name: what a person would cite if the authority asked. */
+  basis: string;
+}
+
+/**
+ * What a market decides a dispensation from. `sales` is present when a period was built; without
+ * it the answer is about the company as it is set up (the calendar's view of a month not yet built).
+ */
+export interface ReturnDispensationFacts {
+  /** Which comprobantes the company issues, where its market has two kinds; null if not set. */
+  emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null;
+  sales?: readonly ReturnSalesRecord[];
+}
+
 /** What a generator produces: the file and how many records it declares, or why it cannot. */
 export type MarketReturnResult =
   | { readonly file: string; readonly records: number; readonly refusal?: undefined }
@@ -418,6 +443,8 @@ export interface MarketReturnFiling {
    * Named by the product's own permission key, as `prepareWith` names its routes.
    */
   permission?: string;
+  /** When the authority does not ask for this filing; absent for a filing that is always owed. */
+  dispensation?(facts: ReturnDispensationFacts): ReturnDispensation | null;
   /** The file itself, from the period's facts. */
   build(
     dataset: ReturnDataset,

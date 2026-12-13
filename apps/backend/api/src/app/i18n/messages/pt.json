@@ -8622,6 +8622,7 @@
   "returns.do.609": "609 · Pagamentos ao exterior",
   "returns.do.623": "623 · Retenções do Estado",
   "returns.do.anticipo_isr": "Antecipação do ISR (rascunho)",
+  "returns.do.dispensed_electronic_issuer": "Você não precisa apresentar o {{code}} deste período: todos os seus comprovantes foram eletrônicos (e-CF) e a DGII já os recebeu. Você pode gerá-lo para revisá-lo. Fundamento: {{basis}}.",
   "returns.do.ir17": "IR-17 · Outras retenções (rascunho)",
   "returns.do.ir2": "IR-2 · Declaração anual de sociedades (rascunho)",
   "returns.do.ir2_chart_unclassified": "Seu plano de contas não indica o tipo de cada conta (ativo, passivo, patrimônio, receita ou despesa): sem isso não é possível preparar o IR-2.",

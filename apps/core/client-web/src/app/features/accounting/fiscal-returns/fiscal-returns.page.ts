@@ -19,6 +19,7 @@ import {
   FiscalReturnsService,
   ReturnFiling,
   ReturnFilingOption,
+  ReturnDispensation,
 } from '../data/fiscal-returns.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
@@ -26,7 +27,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
  * Where one month's return stands, as the calendar colours it. `not_applicable` is a month before
  * the company had anything to report (QA A-15).
  */
-export type CellState = 'missing' | 'overdue' | 'generated' | 'submitted' | 'changed' | 'not_applicable';
+export type CellState = 'missing' | 'overdue' | 'generated' | 'submitted' | 'changed' | 'not_applicable' | 'dispensed';
 
 const STATE_TONE: Record<CellState, VxTone> = {
   missing: 'neutral',
@@ -35,6 +36,7 @@ const STATE_TONE: Record<CellState, VxTone> = {
   submitted: 'ok',
   changed: 'warning',
   not_applicable: 'neutral',
+  dispensed: 'neutral',
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -232,8 +234,20 @@ export class FiscalReturnsPage implements OnInit {
     if (filing?.status === 'SUBMITTED') return filing.changedSinceSubmission ? 'changed' : 'submitted';
     // Nothing to file for a month the company had not started — neutral, never «Overdue» (QA A-15).
     if (!filing && this.beforeActivity(month)) return 'not_applicable';
+    // Not owed (F-08): never «Overdue» for a filing the authority does not ask this company for.
+    if (this.dispensationOf(kind, month)) return 'dispensed';
     if (this.dueDay() !== null && this.isPastDue(month)) return 'overdue';
     return filing ? 'generated' : 'missing';
+  }
+
+  /**
+   * Why the month's filing is not owed: as its last generation decided from the month's own
+   * comprobantes, or — for a month not generated — as the company is set up today.
+   */
+  dispensationOf(kind: string, month: number): ReturnDispensation | null {
+    const filing = this.filingOf(kind, month);
+    if (filing) return filing.dispensation ?? null;
+    return this.available().find((option) => option.code === kind)?.dispensation ?? null;
   }
 
   /** The month ended before the company's first day with anything to report. */

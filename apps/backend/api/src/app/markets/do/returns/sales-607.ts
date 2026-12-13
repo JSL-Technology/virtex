@@ -1,4 +1,5 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnSalesRecord } from '../../contracts';
+import { electronicIssuerDispensation } from './electronic-issuer-dispensation';
 import { compactDate, digitsOnly, dgiiPeriod, fileName, fileOf, identificationType, LINE_BREAK, money, round2 } from './formats';
 
 /**
@@ -66,6 +67,7 @@ export const sales607: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: true,
+  dispensation: (facts) => electronicIssuerDispensation('607', facts),
   async build(dataset: ReturnDataset) {
     // Each line states the income type its document declared (`TipoIngresos`), frozen on it when it
     // was issued (audit 2026-12-13, F-06): never the company's profile as it stands today, which

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { MarketReturnFiling, ReturnPeriod } from '../../markets/contracts';
+import type { MarketReturnFiling, ReturnDispensation, ReturnDispensationFacts, ReturnPeriod } from '../../markets/contracts';
+import { organizationEmissionMode } from '../../organizations/contracts/fiscal-emission-mode.contract';
 import { returnFilingFor, returnFilingsOf } from '../../markets';
 import { Organization } from '../../organizations/entities/organization.entity';
 import {
@@ -11,6 +12,7 @@ import {
   UnprocessableEntityError,
 } from '../../i18n/localized.exception';
 import { ReturnDatasetFactory } from './return-dataset';
+import { addNotice } from '../../i18n/request-notices';
 
 /** One of a market's filings, as the client lists them. */
 export interface ReturnFilingView {
@@ -24,6 +26,11 @@ export interface ReturnFilingView {
   tracked: boolean;
   /** A permission the reader needs beyond the right to read returns, where the filing names one. */
   permission: string | null;
+  /**
+   * Why the authority does not ask this company for it, as the company is set up today; null when
+   * it is owed. A period that is built is decided again from its own comprobantes.
+   */
+  dispensation: ReturnDispensation | null;
   options: readonly { name: string; labelKey: string; kind: string; values?: readonly string[]; required: boolean }[];
 }
 
@@ -35,6 +42,8 @@ export interface GeneratedReturn {
   body: string;
   records: number;
   tracked: boolean;
+  /** Why this period's filing is not owed, decided from its own comprobantes; null when it is. */
+  dispensation: ReturnDispensation | null;
 }
 
 /**
@@ -57,6 +66,7 @@ export class ReturnsService {
   /** What this company's market files, for the screen that offers them. */
   async available(organizationId: string): Promise<ReturnFilingView[]> {
     const organization = await this.require(organizationId);
+    const facts: ReturnDispensationFacts = { emissionMode: await organizationEmissionMode(this.organizations.manager, organizationId) };
     return returnFilingsOf(organization.country).map((filing) => ({
       code: filing.code,
       labelKey: filing.labelKey,
@@ -66,6 +76,7 @@ export class ReturnsService {
       extension: filing.extension,
       tracked: filing.tracked,
       permission: filing.permission ?? null,
+      dispensation: filing.dispensation?.(facts) ?? null,
       options: (filing.options ?? []).map((option) => ({
         name: option.name,
         labelKey: option.labelKey,
@@ -129,6 +140,20 @@ export class ReturnsService {
     if (result.refusal) {
       throw new UnprocessableEntityError(result.refusal.messageKey, result.refusal.params);
     }
+    const dispensation = filing.dispensation
+      ? filing.dispensation({
+          emissionMode: await organizationEmissionMode(this.organizations.manager, organizationId),
+          sales: await dataset.sales(),
+        })
+      : null;
+    // Whoever downloads it is told, beside the file: produced for review, not owed.
+    if (dispensation) {
+      addNotice({
+        code: 'RETURN_DISPENSED',
+        messageKey: dispensation.messageKey,
+        messageParams: { ...dispensation.params },
+      });
+    }
 
     return {
       code: filing.code,
@@ -137,6 +162,7 @@ export class ReturnsService {
       body: result.file,
       records: result.records,
       tracked: filing.tracked,
+      dispensation,
     };
   }
 
