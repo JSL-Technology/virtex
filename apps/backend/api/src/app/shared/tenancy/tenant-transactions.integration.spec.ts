@@ -168,6 +168,34 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
     expect(Date.now() - started).toBeLessThan(10_000);
   });
 
+  it("never hands a unit of work's connection to another data source", async () => {
+    // Inside the application's unit of work, the administrator's repository, transaction and runner
+    // keep their own pool and role: given the tenant connection they would run as virtex_app (or
+    // against another database) with no error.
+    const marker = `foreign-${await newId(admin)}`;
+    await inRequest(async () => {
+      const [{ role: viaApp }] = await app.query(`SELECT current_user AS role`);
+      expect(viaApp).toBe(APPLICATION_ROLE);
+      expect(admin.getRepository(Dimension).manager.connection).toBe(admin);
+      expect(admin.getRepository(Dimension).manager.queryRunner).toBeUndefined();
+      await admin.transaction(async (manager) => {
+        const [{ role }] = await manager.query(`SELECT current_user AS role`);
+        expect(role).not.toBe(APPLICATION_ROLE);
+        await manager.getRepository(Dimension).save({ name: marker, description: marker, organizationId });
+      });
+      const runner = admin.createQueryRunner();
+      try {
+        const [{ org }] = await runner.query(`SELECT NULLIF(current_setting('app.current_organization', true), '') AS org`);
+        expect(org).toBeNull();
+      } finally {
+        await runner.release();
+      }
+      // The application's own repository is still the unit of work's.
+      expect(app.getRepository(Dimension).manager.queryRunner).toBeDefined();
+    });
+    expect(await countMarked(marker)).toBe(1);
+  });
+
   it('returns every connection to the pool clean: no tenant, no open transaction', async () => {
     await inRequest(async () => {
       const runner = app.createQueryRunner();

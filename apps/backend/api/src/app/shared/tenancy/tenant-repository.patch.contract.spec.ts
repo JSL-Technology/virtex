@@ -19,11 +19,14 @@ import { patchabilityProblems, patchDataAccessForTenancy, TYPEORM_VERIFIED_RANGE
 describe('tenancy patch contract', () => {
   beforeAll(() => patchDataAccessForTenancy());
 
-  const fakeManager = (label: string) =>
+  // A unit of work's manager belongs to a data source; the patch only hands it to that one's
+  // repositories, transactions and runners.
+  const fakeConnection = () => ({ getMetadata: (target: unknown) => ({ target, targetName: 'Thing' }) });
+  const fakeManager = (label: string, connection: unknown = fakeConnection()) =>
     ({
       label,
       // What `Repository.metadata` reads through `this.manager` before delegating.
-      connection: { getMetadata: (target: unknown) => ({ target, targetName: 'Thing' }) },
+      connection,
       create: jest.fn(() => ({ from: label })),
       transaction: jest.fn(async (work: (m: unknown) => unknown) => work(label)),
       getRepository: jest.fn(() => ({ from: label })),
@@ -43,8 +46,9 @@ describe('tenancy patch contract', () => {
   });
 
   it("a repository built by TypeORM's own constructor answers with the request's manager inside a tenant context", () => {
-    const pooled = fakeManager('pooled');
-    const tenant = fakeManager('tenant');
+    const connection = fakeConnection();
+    const pooled = fakeManager('pooled', connection);
+    const tenant = fakeManager('tenant', connection);
     const repository = new Repository(class Thing {}, pooled);
 
     expect(repository.manager).toBe(pooled);
@@ -58,14 +62,32 @@ describe('tenancy patch contract', () => {
     expect(repository.manager).toBe(pooled);
   });
 
+  it("a repository of another data source keeps its own manager inside a tenant context", () => {
+    const foreign = fakeManager('foreign');
+    const repository = new Repository(class Thing {}, foreign);
+    runInTenantContext({ organizationId: 'org-1', manager: fakeManager('tenant') }, () => {
+      expect(repository.manager).toBe(foreign);
+    });
+  });
+
   it("DataSource.transaction opens the transaction on the request's manager", async () => {
-    const tenant = fakeManager('tenant');
     const dataSource = new DataSource({ type: 'postgres' });
+    const tenant = fakeManager('tenant', dataSource);
     const result = await runInTenantContext({ organizationId: 'org-1', manager: tenant }, () =>
       dataSource.transaction(async (manager) => manager),
     );
     expect(tenant.transaction).toHaveBeenCalledTimes(1);
     expect(result).toBe('tenant');
+
+    // Another data source's transaction is not opened on this unit of work's connection.
+    const other = new DataSource({ type: 'postgres' });
+    const ownTransaction = jest.spyOn(other.manager, 'transaction').mockResolvedValue('own' as never);
+    const otherResult = await runInTenantContext({ organizationId: 'org-1', manager: tenant }, () =>
+      other.transaction(async (manager) => manager),
+    );
+    expect(otherResult).toBe('own');
+    expect(ownTransaction).toHaveBeenCalledTimes(1);
+    expect(tenant.transaction).toHaveBeenCalledTimes(1);
   });
 
   it('a query runner opened inside a tenant context carries the tenant from connect to release', async () => {
@@ -78,7 +100,7 @@ describe('tenancy patch contract', () => {
     const release = jest.spyOn(PostgresQueryRunner.prototype, 'release').mockResolvedValue(undefined);
     try {
       const dataSource = new DataSource({ type: 'postgres' });
-      const runner = runInTenantContext({ organizationId: 'org-1', manager: fakeManager('tenant') }, () =>
+      const runner = runInTenantContext({ organizationId: 'org-1', manager: fakeManager('tenant', dataSource) }, () =>
         dataSource.createQueryRunner(),
       );
       await runner.connect();
@@ -97,6 +119,14 @@ describe('tenancy patch contract', () => {
       const plain = dataSource.createQueryRunner();
       await plain.connect();
       await plain.release();
+      expect(sql).toEqual([]);
+
+      // Nor is it stamped with this tenant when it belongs to another data source.
+      const foreign = runInTenantContext({ organizationId: 'org-1', manager: fakeManager('tenant', dataSource) }, () =>
+        new DataSource({ type: 'postgres' }).createQueryRunner(),
+      );
+      await foreign.connect();
+      await foreign.release();
       expect(sql).toEqual([]);
     } finally {
       connect.mockRestore();

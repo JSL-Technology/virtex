@@ -105,7 +105,7 @@ export function patchDataAccessForTenancy(): void {
   installedAccessor = function tenantManager(this: Record<symbol, unknown>): EntityManager {
     const own = this[MANAGER_FIELD] as EntityManager | undefined;
     if (own?.queryRunner) return own;
-    const store = currentTenantStore();
+    const store = own ? storeOf(own.connection) : undefined;
     return (store?.manager ?? own) as EntityManager;
   };
   Object.defineProperty(Repository.prototype, 'manager', {
@@ -131,7 +131,7 @@ export function patchDataAccessForTenancy(): void {
     this: DataSource,
     ...args: unknown[]
   ) {
-    const store = currentTenantStore();
+    const store = storeOf(this);
     if (!store) {
       return (originalTransaction as (...a: unknown[]) => unknown).apply(this, args);
     }
@@ -146,11 +146,24 @@ export function patchDataAccessForTenancy(): void {
     ...args: Parameters<DataSource['createQueryRunner']>
   ) {
     const runner = originalCreateQueryRunner.apply(this, args);
-    const store = currentTenantStore();
+    const store = storeOf(this);
     if (!store) return runner;
     bindRunnerToTenant(runner, store.organizationId);
     return runner;
   } as typeof DataSource.prototype.createQueryRunner;
+}
+
+/**
+ * The unit of work of the current request or job, if it belongs to THIS data source.
+ *
+ * The store holds a connection of one pool. A repository, a transaction or a runner of another
+ * data source (a second database, the test harness's administrator) must not be handed that
+ * connection: its statements would run against the wrong database or under the wrong role, with
+ * no error. It keeps its own pool and, with no tenant stamped there, RLS shows it nothing.
+ */
+function storeOf(dataSource: DataSource): ReturnType<typeof currentTenantStore> {
+  const store = currentTenantStore();
+  return store && store.manager.connection === dataSource ? store : undefined;
 }
 
 /**
