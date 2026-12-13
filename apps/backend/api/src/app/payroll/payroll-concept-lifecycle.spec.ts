@@ -1,12 +1,12 @@
-import { DataSource } from 'typeorm';
 import { PayrollConceptService } from './services/payroll-concept.service';
 import { PayrollConcept } from './entities/payroll-concept.entity';
 import {
+  AppRoleHarness,
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
   newId,
-  openTestDataSource,
+  openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 
 /**
@@ -19,37 +19,40 @@ import {
 describeWithDb('payroll concept lifecycle', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let organizationId: string;
 
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
-    organizationId = await createTestOrganization(dataSource, 'payroll concept lifecycle');
+    db = await openAppRoleHarness();
+    organizationId = await createTestOrganization(db.admin, 'payroll concept lifecycle');
   });
 
-  afterAll(() => dropTestOrganization(dataSource, organizationId));
+  afterAll(async () => {
+    await db?.close();
+    await dropTestOrganization(db?.admin, organizationId);
+  });
 
   it('a payroll concept that has been used stays, deactivated', async () => {
-    const concepts = new PayrollConceptService(dataSource.getRepository(PayrollConcept));
-    const [concept, run, employee] = [await newId(dataSource), await newId(dataSource), await newId(dataSource)];
-    await dataSource.query(
+    const concepts = new PayrollConceptService(db.app.getRepository(PayrollConcept));
+    const [concept, run, employee] = [await newId(db.admin), await newId(db.admin), await newId(db.admin)];
+    await db.admin.query(
       `INSERT INTO payroll_concepts (id, organization_id, code, name, type) VALUES ($1, $2, 'BONO', 'Bono', 'EARNING')`,
       [concept, organizationId],
     );
-    await dataSource.query(
+    await db.admin.query(
       `INSERT INTO employees (id, organization_id, first_name, last_name, email) VALUES ($1, $2, 'Ana', 'Pérez', $3)`,
       [employee, organizationId, `ana-${employee}@ejemplo.test`],
     );
-    await dataSource.query(
+    await db.admin.query(
       `INSERT INTO payroll_runs (id, organization_id, name, country_code, period_year, period_month, period_start, period_end, pay_date)
        VALUES ($1, $2, 'Septiembre', 'DO', 2026, 9, '2026-09-01', '2026-09-30', '2026-09-30')`,
       [run, organizationId],
     );
-    await dataSource.query(
+    await db.admin.query(
       `INSERT INTO payroll_inputs (organization_id, run_id, employee_id, concept_code) VALUES ($1, $2, $3, 'BONO')`,
       [organizationId, run, employee],
     );
-    await expect(concepts.remove(concept, organizationId)).rejects.toMatchObject({
+    await expect(db.asTenant(organizationId, () => concepts.remove(concept, organizationId))).rejects.toMatchObject({
       messageKey: 'payroll.concept_in_use_deactivate_instead',
     });
   });

@@ -1,14 +1,14 @@
-import { DataSource } from 'typeorm';
 import { SupplyChainService } from './supply-chain.service';
 import { Warehouse } from './entities/warehouse.entity';
 import { BinLocation } from './entities/bin-location.entity';
 import { LandedCost } from './entities/landed-cost.entity';
 import {
+  AppRoleHarness,
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
   newId,
-  openTestDataSource,
+  openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 
 /**
@@ -21,32 +21,37 @@ import {
 describeWithDb('warehouse lifecycle', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  // The service runs as the application, RLS on, in the company's unit of work; the fixtures are
+  // written by the administrator (AUDIT-005).
+  let db: AppRoleHarness;
   let organizationId: string;
 
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
-    organizationId = await createTestOrganization(dataSource, 'warehouse lifecycle');
+    db = await openAppRoleHarness();
+    organizationId = await createTestOrganization(db.admin, 'warehouse lifecycle');
   });
 
-  afterAll(() => dropTestOrganization(dataSource, organizationId));
+  afterAll(async () => {
+    await db?.close();
+    await dropTestOrganization(db?.admin, organizationId);
+  });
 
   it('a warehouse with locations is deactivated, not deleted', async () => {
     const supply = new SupplyChainService(
-      dataSource.getRepository(Warehouse),
-      dataSource.getRepository(BinLocation),
-      dataSource.getRepository(LandedCost),
+      db.app.getRepository(Warehouse),
+      db.app.getRepository(BinLocation),
+      db.app.getRepository(LandedCost),
     );
-    const warehouse = await newId(dataSource);
-    await dataSource.query(`INSERT INTO warehouses (id, organization_id, name) VALUES ($1, $2, 'Central')`, [
+    const warehouse = await newId(db.admin);
+    await db.admin.query(`INSERT INTO warehouses (id, organization_id, name) VALUES ($1, $2, 'Central')`, [
       warehouse,
       organizationId,
     ]);
-    await dataSource.query(
+    await db.admin.query(
       `INSERT INTO bin_locations (organization_id, warehouse_id, code) VALUES ($1, $2, 'A-01')`,
       [organizationId, warehouse],
     );
-    await expect(supply.removeWarehouse(warehouse, organizationId)).rejects.toMatchObject({
+    await expect(db.asTenant(organizationId, () => supply.removeWarehouse(warehouse, organizationId))).rejects.toMatchObject({
       messageKey: 'supply_chain.warehouse_in_use_deactivate_instead',
     });
   });

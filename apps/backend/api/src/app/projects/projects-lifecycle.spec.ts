@@ -1,14 +1,14 @@
-import { DataSource } from 'typeorm';
 import { ProjectsService } from './projects.service';
 import { Project } from './entities/project.entity';
 import { ProjectTask } from './entities/project-task.entity';
 import { Timesheet } from './entities/timesheet.entity';
 import {
+  AppRoleHarness,
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
   newId,
-  openTestDataSource,
+  openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 
 /**
@@ -21,39 +21,42 @@ import {
 describeWithDb('project lifecycle', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let organizationId: string;
 
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
-    organizationId = await createTestOrganization(dataSource, 'project lifecycle');
+    db = await openAppRoleHarness();
+    organizationId = await createTestOrganization(db.admin, 'project lifecycle');
   });
 
-  afterAll(() => dropTestOrganization(dataSource, organizationId));
+  afterAll(async () => {
+    await db?.close();
+    await dropTestOrganization(db?.admin, organizationId);
+  });
 
   it('a project with booked hours is closed, not deleted', async () => {
     const projects = new ProjectsService(
-      dataSource.getRepository(Project),
-      dataSource.getRepository(ProjectTask),
-      dataSource.getRepository(Timesheet),
+      db.app.getRepository(Project),
+      db.app.getRepository(ProjectTask),
+      db.app.getRepository(Timesheet),
     );
-    const [used, unused] = [await newId(dataSource), await newId(dataSource)];
+    const [used, unused] = [await newId(db.admin), await newId(db.admin)];
     for (const id of [used, unused]) {
-      await dataSource.query(`INSERT INTO projects (id, organization_id, name) VALUES ($1, $2, 'Implantación')`, [
+      await db.admin.query(`INSERT INTO projects (id, organization_id, name) VALUES ($1, $2, 'Implantación')`, [
         id,
         organizationId,
       ]);
     }
-    await dataSource.query(
+    await db.admin.query(
       `INSERT INTO timesheets (organization_id, project_id, user_id, date, hours) VALUES ($1, $2, $3, '2026-09-01', 6)`,
-      [organizationId, used, await newId(dataSource)],
+      [organizationId, used, await newId(db.admin)],
     );
 
-    await expect(projects.removeProject(used, organizationId)).rejects.toMatchObject({
+    await expect(db.asTenant(organizationId, () => projects.removeProject(used, organizationId))).rejects.toMatchObject({
       code: 'DELETE_BLOCKED',
       messageKey: 'projects.project_in_use_close_instead',
       params: { dependents: [{ label: 'common.dependents.timesheets', count: 1 }] },
     });
-    await expect(projects.removeProject(unused, organizationId)).resolves.toBeUndefined();
+    await expect(db.asTenant(organizationId, () => projects.removeProject(unused, organizationId))).resolves.toBeUndefined();
   });
 });

@@ -77,6 +77,7 @@
     "verify:purchasing": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/purchasing-lifecycle.ts",
     "verify:required-markers": "node tools/verify/required-markers.mjs",
     "verify:rls": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/rls-isolation.ts",
+    "verify:app-role-suites": "node tools/verify/app-role-suites.mjs",
     "verify:function-bodies": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node tools/verify/function-bodies.ts",
     "verify:rls-runtime": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/rls-runtime.ts",
     "verify:role-assignment": "node tools/verify/role-assignment.mjs",

@@ -105,3 +105,44 @@ export async function dropTestOrganization(dataSource: DataSource | undefined, i
   if (id) await dataSource.query(`DELETE FROM organizations WHERE id = $1`, [id]);
   await dataSource.destroy();
 }
+
+/**
+ * The two connections a suite that runs as the application needs (AUDIT-005).
+ *
+ *  - `admin`: the administrator that migrated the database. Only for fixtures that are not the
+ *    code under test — creating the companies themselves, cleaning up — and for reading back what
+ *    happened across tenants. RLS does not apply to it, so nothing proven through it is about
+ *    isolation.
+ *  - `app`: the application role, RLS on. The code under test is built on it and runs inside
+ *    `asTenant(organizationId, work)` — the same unit of work a job gets in production
+ *    (`runAsTenantJob`): one stamped connection, every repository routed to it.
+ *
+ * A suite migrated to this harness is what `verify:app-role-suites` counts as running as the
+ * application; the rest are on its list of exceptions, which can only shrink.
+ */
+export interface AppRoleHarness {
+  admin: DataSource;
+  app: DataSource;
+  asTenant<T>(organizationId: string, work: () => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+export async function openAppRoleHarness(options: Omit<TestDataSourceOptions, 'asRole'> = {}): Promise<AppRoleHarness> {
+  // The patch is what routes injected repositories to the unit of work's connection; the
+  // application installs it when the tenancy module loads, a suite has to ask for it.
+  const { patchDataAccessForTenancy } = await import('../../../shared/tenancy/tenant-repository.patch');
+  const { runAsTenantJob } = await import('../../../shared/tenancy/tenant-job');
+  patchDataAccessForTenancy();
+  const admin = await openTestDataSource();
+  const app = await openTestDataSource({ ...options, asRole: APPLICATION_ROLE });
+  return {
+    admin,
+    app,
+    asTenant: (organizationId, work) => runAsTenantJob(app, organizationId, work),
+    // Both pools, in any order, any number of times: a suite whose afterAll forgets one leaves a
+    // socket open and its worker has to be killed.
+    close: async () => {
+      for (const ds of [app, admin]) if (ds.isInitialized) await ds.destroy();
+    },
+  };
+}

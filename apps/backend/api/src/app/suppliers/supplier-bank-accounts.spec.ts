@@ -1,9 +1,9 @@
-import { DataSource } from 'typeorm';
 import {
+  AppRoleHarness,
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
-  openTestDataSource,
+  openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { SupplierBankAccountsService } from './supplier-bank-accounts.service';
 
@@ -12,33 +12,34 @@ import { SupplierBankAccountsService } from './supplier-bank-accounts.service';
  * one default per supplier, and reachable only inside the tenant.
  */
 describeWithDb('SupplierBankAccountsService', () => {
-  let ds: DataSource;
+  let db: AppRoleHarness;
   let org: string;
   let other: string;
   let supplierId: string;
   let service: SupplierBankAccountsService;
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
-    service = new SupplierBankAccountsService(ds);
-    org = await createTestOrganization(ds, 'QA-cmp17');
-    other = await createTestOrganization(ds, 'QA-cmp17-other');
-    [{ id: supplierId }] = await ds.query(`INSERT INTO suppliers (organization_id, name) VALUES ($1, 'QA Banco') RETURNING id`, [org]);
+    db = await openAppRoleHarness();
+    service = new SupplierBankAccountsService(db.app);
+    org = await createTestOrganization(db.admin, 'QA-cmp17');
+    other = await createTestOrganization(db.admin, 'QA-cmp17-other');
+    [{ id: supplierId }] = await db.admin.query(`INSERT INTO suppliers (organization_id, name) VALUES ($1, 'QA Banco') RETURNING id`, [org]);
   });
   afterAll(async () => {
-    await ds.query(`DELETE FROM organizations WHERE id = $1`, [other]);
-    await dropTestOrganization(ds, org);
+    await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [other]);
+    await dropTestOrganization(db.admin, org);
+    await db?.close();
   });
 
   it('stores the number encrypted, returns only its last four, and keeps one default', async () => {
-    const first = await service.create(supplierId, { bankName: 'QA Banco Popular', accountNumber: '7654-321-098' }, org);
+    const first = await db.asTenant(org, () => service.create(supplierId, { bankName: 'QA Banco Popular', accountNumber: '7654-321-098' }, org));
     expect(first).toMatchObject({ accountLast4: '1098', isDefault: true });
     expect((first as unknown as Record<string, unknown>)['accountNumber']).toBeUndefined();
-    const [raw] = await ds.query(`SELECT account_number FROM supplier_bank_accounts WHERE id = $1`, [first.id]);
+    const [raw] = await db.admin.query(`SELECT account_number FROM supplier_bank_accounts WHERE id = $1`, [first.id]);
     expect(raw.account_number).not.toContain('7654321098');
 
-    const second = await service.create(supplierId, { bankName: 'QA BHD', accountNumber: '111122223333', isDefault: true }, org);
-    const listed = await service.list(supplierId, org);
+    const second = await db.asTenant(org, () => service.create(supplierId, { bankName: 'QA BHD', accountNumber: '111122223333', isDefault: true }, org));
+    const listed = await db.asTenant(org, () => service.list(supplierId, org));
     expect(listed.map((a) => [a.id, a.isDefault])).toEqual([
       [second.id, true],
       [first.id, false],
@@ -46,7 +47,7 @@ describeWithDb('SupplierBankAccountsService', () => {
   });
 
   it("does not reach another tenant's supplier", async () => {
-    await expect(service.create(supplierId, { bankName: 'QA', accountNumber: '99998888' }, other)).rejects.toMatchObject({
+    await expect(db.asTenant(other, () => service.create(supplierId, { bankName: 'QA', accountNumber: '99998888' }, other))).rejects.toMatchObject({
       messageKey: 'masters.supplier_bank.supplier_not_found',
     });
   });

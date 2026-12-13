@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+/**
+ * Every integration suite runs the code under test as the application role — or is on the list of
+ * exceptions, which can only shrink (AUDIT-005).
+ *
+ * As the administrator, RLS does not exist: a suite that passes that way says nothing about whether
+ * the application works with the role and the tenant context it has in production. The failures of
+ * AUDIT-001/002/003 were all of that kind, and the suites were green.
+ *
+ * A suite "runs as the application" when it opens `openAppRoleHarness()` or a data source with
+ * `asRole: APPLICATION_ROLE`. The baseline (`app-role-suites.baseline.json`) lists the ones that do
+ * not yet. This fails when:
+ *   - a suite with a database is neither migrated nor on the list (a new suite starts migrated);
+ *   - a suite on the list is migrated or gone (take it off: the list only shrinks);
+ *   - a suite opens the harness and never closes it (its pools stay open and jest has to kill the
+ *     worker, which hides the next leak).
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const ROOT = 'apps/backend/api/src/app';
+const BASELINE = 'tools/verify/app-role-suites.baseline.json';
+const files = [];
+(function walk(dir) {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) walk(path);
+    else if (path.endsWith('.spec.ts')) files.push(path);
+  }
+})(ROOT);
+
+const dbSuites = files.filter((f) => /describeWithDb|DB_AVAILABLE/.test(readFileSync(f, 'utf8')));
+const migrated = new Set(
+  dbSuites.filter((f) => /openAppRoleHarness\(|asRole:\s*APPLICATION_ROLE/.test(readFileSync(f, 'utf8'))),
+);
+const baseline = new Set(JSON.parse(readFileSync(BASELINE, 'utf8')).exceptions);
+const rel = (f) => relative(ROOT, f);
+
+const problems = [];
+for (const f of dbSuites) {
+  if (!migrated.has(f) && !baseline.has(rel(f))) problems.push(`new suite not running as the application role: ${rel(f)}`);
+}
+for (const f of migrated) {
+  const text = readFileSync(f, 'utf8');
+  if (/openAppRoleHarness\(/.test(text) && !/\.close\(\)/.test(text)) problems.push(`opens the harness and never closes it: ${rel(f)}`);
+}
+const present = new Set(dbSuites.map(rel));
+for (const entry of baseline) {
+  if (!present.has(entry)) problems.push(`on the list but no longer a database suite (remove it): ${entry}`);
+  else if (migrated.has(join(ROOT, entry))) problems.push(`migrated but still on the list (remove it): ${entry}`);
+}
+
+if (problems.length) {
+  console.error('✗ app-role-suites:\n');
+  for (const p of problems) console.error(`  ${p}`);
+  process.exit(1);
+}
+console.log(
+  `✓ app-role-suites: ${migrated.size} of ${dbSuites.length} database suites run as the application role; ` +
+    `${baseline.size} on the list of exceptions.`,
+);

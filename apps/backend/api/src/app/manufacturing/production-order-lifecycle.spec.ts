@@ -1,15 +1,15 @@
-import { DataSource } from 'typeorm';
 import { ManufacturingService } from './manufacturing.service';
 import { ProductionOrder } from './entities/production-order.entity';
 import { BillOfMaterial } from './entities/bill-of-material.entity';
 import { BillOfMaterialItem } from './entities/bill-of-material-item.entity';
 import { WorkCenter } from './entities/work-center.entity';
 import {
+  AppRoleHarness,
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
   newId,
-  openTestDataSource,
+  openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 
 /**
@@ -22,43 +22,46 @@ import {
 describeWithDb('production order lifecycle', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let organizationId: string;
 
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
-    organizationId = await createTestOrganization(dataSource, 'production order lifecycle');
+    db = await openAppRoleHarness();
+    organizationId = await createTestOrganization(db.admin, 'production order lifecycle');
   });
 
-  afterAll(() => dropTestOrganization(dataSource, organizationId));
+  afterAll(async () => {
+    await db?.close();
+    await dropTestOrganization(db?.admin, organizationId);
+  });
 
   it('a production order is deleted only while it is a plan', async () => {
     const manufacturing = new ManufacturingService(
-      dataSource.getRepository(ProductionOrder),
-      dataSource.getRepository(BillOfMaterial),
-      dataSource.getRepository(BillOfMaterialItem),
-      dataSource.getRepository(WorkCenter),
+      db.app.getRepository(ProductionOrder),
+      db.app.getRepository(BillOfMaterial),
+      db.app.getRepository(BillOfMaterialItem),
+      db.app.getRepository(WorkCenter),
     );
-    const product = await newId(dataSource);
-    await dataSource.query(`INSERT INTO products (id, organization_id, name) VALUES ($1, $2, 'Mesa')`, [
+    const product = await newId(db.admin);
+    await db.admin.query(`INSERT INTO products (id, organization_id, name) VALUES ($1, $2, 'Mesa')`, [
       product,
       organizationId,
     ]);
-    const [planned, released] = [await newId(dataSource), await newId(dataSource)];
+    const [planned, released] = [await newId(db.admin), await newId(db.admin)];
     for (const [id, status] of [
       [planned, 'PLANNED'],
       [released, 'RELEASED'],
     ]) {
-      await dataSource.query(
+      await db.admin.query(
         `INSERT INTO production_orders (id, organization_id, "orderNumber", "quantityPlanned", product_id, status)
          VALUES ($1, $2, $3, 10, $4, $5)`,
         [id, organizationId, `OP-${id.slice(0, 8)}`, product, status],
       );
     }
 
-    await expect(manufacturing.removeOrder(released, organizationId)).rejects.toMatchObject({
+    await expect(db.asTenant(organizationId, () => manufacturing.removeOrder(released, organizationId))).rejects.toMatchObject({
       messageKey: 'manufacturing.order_started_cancel_instead',
     });
-    await expect(manufacturing.removeOrder(planned, organizationId)).resolves.toBeUndefined();
+    await expect(db.asTenant(organizationId, () => manufacturing.removeOrder(planned, organizationId))).resolves.toBeUndefined();
   });
 });
