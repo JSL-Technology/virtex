@@ -1,0 +1,22 @@
+Ambiente TesteCF — 2026-12-13T22:25:29.249Z
+## 1. Respuesta CRUDA de validarsemilla a una semilla firmada con certificado no acreditado
+semilla obtenida (661 ms), firmada; verify local=true
+HTTP 400 content-type=application/json; charset=utf-8
+cuerpo="Tipo de certificado no admitido"
+dgiiMessages=["Tipo de certificado no admitido"] isCredentialRefusal=false
+
+## 2. DgiiAuthService.getToken (código del producto, de punta a punta)
+rechazo en 998 ms -> DgiiCredentialsRefusedError: einvoicing.do.authority_refused_credentials | response={"message":"einvoicing.do.authority_refused_credentials","error":"Bad Request","statusCode":400}
+
+## 3. Segundo intento: ¿se responde de memoria sin volver a la DGII? (F-02)
+segundo rechazo en 0 ms, peticiones HTTP=0 -> DgiiCredentialsRefusedError; misma clase=true
+
+## 4. DgiiTransportService con un token que la DGII no reconoce
+sendEcf: ServiceUnavailableError: einvoicing.transport.authority_token_rejected | response={"message":"einvoicing.transport.authority_token_rejected","error":"Service Unavailable","statusCode":503} (577 ms) invalidate()=1
+queryStatus: ServiceUnavailableError: einvoicing.transport.authority_token_rejected | response={"message":"einvoicing.transport.authority_token_rejected","error":"Service Unavailable","statusCode":503} (534 ms) invalidate()=1
+queryTrackIds: ServiceUnavailableError: einvoicing.transport.authority_token_rejected | response={"message":"einvoicing.transport.authority_token_rejected","error":"Service Unavailable","statusCode":503} (324 ms) invalidate()=1
+queryEcfValidity: ServiceUnavailableError: einvoicing.transport.authority_token_rejected | response={"message":"einvoicing.transport.authority_token_rejected","error":"Service Unavailable","statusCode":503} (309 ms) invalidate()=1
+sendConsumoSummary: ServiceUnavailableError: einvoicing.transport.authority_token_rejected | response={"message":"einvoicing.transport.authority_token_rejected","error":"Service Unavailable","statusCode":503} (427 ms) invalidate()=1
+queryConsumoSummary: ServiceUnavailableError: einvoicing.transport.authority_token_rejected | response={"message":"einvoicing.transport.authority_token_rejected","error":"Service Unavailable","statusCode":503} (349 ms) invalidate()=1
+sendCommercialApproval: ServiceUnavailableError: einvoicing.transport.authority_token_rejected | response={"message":"einvoicing.transport.authority_token_rejected","error":"Service Unavailable","statusCode":503} (354 ms) invalidate()=1
+voidSequenceRange: ServiceUnavailableError: einvoicing.transport.authority_token_rejected | response={"message":"einvoicing.transport.authority_token_rejected","error":"Service Unavailable","statusCode":503} (418 ms) invalidate()=1
