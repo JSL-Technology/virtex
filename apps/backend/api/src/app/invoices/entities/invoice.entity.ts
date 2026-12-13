@@ -616,6 +616,24 @@ export class Invoice {
   @VersionColumn()
   version: number;
 
+  /**
+   * The transaction that took the document out of draft. Written only by the database
+   * (`trg_invoices_snapshot_immutable`): once it commits, the amounts and lines of the document are
+   * frozen there, whatever code path writes (IssuedInvoiceSnapshotImmutable1790131200000). Never
+   * read or written by the application; mapped so the schema and the entities describe one table.
+   */
+  @Column({
+    type: 'bigint',
+    name: 'sealed_by_transaction',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+    comment:
+      'Transaction that took the document out of draft (pg_current_xact_id). Written only by trg_invoices_snapshot_immutable; NULL on a draft and on documents issued before the guard existed.',
+  })
+  readonly sealedByTransaction?: string | null;
+
   /** Amount still creditable by a credit note, in transaction currency. */
   get creditableRemaining(): number {
     return roundToCurrency(this.total - this.creditedTotal, this.currencyCode);

@@ -116,39 +116,43 @@ describeWithDb('profitability', () => {
     currencyCode?: string;
   }): Promise<Invoice> {
     invoiceCounter += 1;
-    const invoice = await dataSource.getRepository(Invoice).save(
-      dataSource.getRepository(Invoice).create({
-        organizationId,
-        invoiceNumber: `F-${Date.now()}-${invoiceCounter}`,
-        customerId: options.customer ?? customerId,
-        customerName: options.customer === otherCustomerId ? 'Cliente B' : 'Cliente A',
-        issueDate: options.issueDate,
-        dueDate: options.issueDate,
-        subtotal: options.lineSubtotal,
-        tax: 0,
-        total: options.lineSubtotal,
-        balance: 0,
-        status: options.status ?? InvoiceStatus.PENDING,
-        type: options.type ?? InvoiceType.INVOICE,
-        currencyCode: options.currencyCode ?? 'DOP',
-        exchangeRate: options.exchangeRate ?? 1,
-        totalInBaseCurrency: options.lineSubtotal * (options.exchangeRate ?? 1),
-      }),
-    );
+    // The document and its line in one transaction, as the application issues them: the database
+    // refuses a line added to an issued document afterwards (IssuedInvoiceSnapshotImmutable).
+    return dataSource.transaction(async (manager) => {
+      const invoice = await manager.getRepository(Invoice).save(
+        manager.getRepository(Invoice).create({
+          organizationId,
+          invoiceNumber: `F-${Date.now()}-${invoiceCounter}`,
+          customerId: options.customer ?? customerId,
+          customerName: options.customer === otherCustomerId ? 'Cliente B' : 'Cliente A',
+          issueDate: options.issueDate,
+          dueDate: options.issueDate,
+          subtotal: options.lineSubtotal,
+          tax: 0,
+          total: options.lineSubtotal,
+          balance: 0,
+          status: options.status ?? InvoiceStatus.PENDING,
+          type: options.type ?? InvoiceType.INVOICE,
+          currencyCode: options.currencyCode ?? 'DOP',
+          exchangeRate: options.exchangeRate ?? 1,
+          totalInBaseCurrency: options.lineSubtotal * (options.exchangeRate ?? 1),
+        }),
+      );
 
-    const line = new InvoiceLineItem();
-    line.invoice = invoice;
-    line.productId = options.product === null ? null : (options.product ?? productId);
-    line.description = 'Servidor de aplicaciones';
-    line.quantity = options.quantity;
-    line.price = options.lineSubtotal / options.quantity;
-    line.lineSubtotal = options.lineSubtotal;
-    // `unitCost` is declared non-nullable on the entity but the column is nullable: a line sold
-    // before its product had a cost genuinely has none, and that is what the report reports.
-    line.unitCost = options.unitCost as number;
-    await dataSource.getRepository(InvoiceLineItem).save(line);
+      const line = new InvoiceLineItem();
+      line.invoice = invoice;
+      line.productId = options.product === null ? null : (options.product ?? productId);
+      line.description = 'Servidor de aplicaciones';
+      line.quantity = options.quantity;
+      line.price = options.lineSubtotal / options.quantity;
+      line.lineSubtotal = options.lineSubtotal;
+      // `unitCost` is declared non-nullable on the entity but the column is nullable: a line sold
+      // before its product had a cost genuinely has none, and that is what the report reports.
+      line.unitCost = options.unitCost as number;
+      await manager.getRepository(InvoiceLineItem).save(line);
 
-    return invoice;
+      return invoice;
+    });
   }
 
   const RANGE = { startDate: '2026-01-01', endDate: '2026-12-31' };

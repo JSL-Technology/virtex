@@ -140,9 +140,14 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
   describe('IT-1 draft: the lines and the thirty-day rule, as the invoices store them (audit 2026-12-10)', () => {
     beforeAll(async () => {
       const org = organizationId;
-      const document = async (number: string, ncf: string, type: string, issueDate: string, original: string | null, subtotal: number, tax: number) =>
-        (
-          await ds.query(
+      // Each document is written with its lines in ONE transaction, as the application issues it: a
+      // line added to an issued document afterwards is refused by the database
+      // (IssuedInvoiceSnapshotImmutable1790131200000).
+      type Line = [base: number, rate: number, treatment: string];
+      const document = (number: string, ncf: string, type: string, issueDate: string, original: string | null, subtotal: number, tax: number, lines: Line[]) =>
+        ds.transaction(async (manager) => {
+          const id = (
+          await manager.query(
             `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
                                    total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_id, currency_code)
              VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA Cliente Fiscal', $4, $4, $5::numeric, $6::numeric, $5::numeric + $6::numeric, $5::numeric + $6::numeric, 1,
@@ -150,23 +155,22 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
                      $7::invoices_type_enum, $8, $9, (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1), 'DOP') RETURNING id`,
             [org, number, ncf, issueDate, subtotal, tax, type, original, CUSTOMER_RNC],
           )
-        )[0].id as string;
-      const line = (invoiceId: string, base: number, rate: number, treatment: string) =>
-        ds.query(
-          `INSERT INTO invoice_line_item ("invoiceId", description, quantity, price, "taxRate", "taxAmount", line_subtotal, taxable_base, tax_treatment)
-           VALUES ($1, 'QA', 1, $2::numeric, $3::numeric, round($2::numeric * $3::numeric, 2), $2::numeric, $2::numeric, $4::invoice_line_item_tax_treatment_enum)`,
-          [invoiceId, base, rate, treatment],
-        );
+          )[0].id as string;
+          for (const [base, rate, treatment] of lines) {
+            await manager.query(
+              `INSERT INTO invoice_line_item ("invoiceId", description, quantity, price, "taxRate", "taxAmount", line_subtotal, taxable_base, tax_treatment)
+               VALUES ($1, 'QA', 1, $2::numeric, $3::numeric, round($2::numeric * $3::numeric, 2), $2::numeric, $2::numeric, $4::invoice_line_item_tax_treatment_enum)`,
+              [id, base, rate, treatment],
+            );
+          }
+          return id;
+        });
       // September's sale; its note sixty-six days later gives the price back without the ITBIS.
-      const september = await document('FAC-L1', 'B0100000021', 'INVOICE', '2026-09-15', null, 300, 54);
-      await line(september, 300, 0.18, 'TAXED');
-      const late = await document('NC-L1', 'B0400000021', 'CREDIT_NOTE', '2026-11-20', september, 100, 0);
-      await line(late, 100, 0, 'EXEMPT');
+      const september = await document('FAC-L1', 'B0100000021', 'INVOICE', '2026-09-15', null, 300, 54, [[300, 0.18, 'TAXED']]);
+      await document('NC-L1', 'B0400000021', 'CREDIT_NOTE', '2026-11-20', september, 100, 0, [[100, 0, 'EXEMPT']]);
       // November's sale and a note on it ten days later, which does give the ITBIS back.
-      const november = await document('FAC-L2', 'B0100000022', 'INVOICE', '2026-11-02', null, 1000, 180);
-      await line(november, 1000, 0.18, 'TAXED');
-      const timely = await document('NC-L2', 'B0400000022', 'CREDIT_NOTE', '2026-11-12', november, 200, 36);
-      await line(timely, 200, 0.18, 'TAXED');
+      const november = await document('FAC-L2', 'B0100000022', 'INVOICE', '2026-11-02', null, 1000, 180, [[1000, 0.18, 'TAXED']]);
+      await document('NC-L2', 'B0400000022', 'CREDIT_NOTE', '2026-11-12', november, 200, 36, [[200, 0.18, 'TAXED']]);
     });
 
     it('counts the late note as a note, adds it back, and reduces the 18 % by the timely one only', async () => {
