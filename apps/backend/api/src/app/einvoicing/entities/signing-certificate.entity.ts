@@ -4,8 +4,8 @@ import { Organization } from '../../organizations/entities/organization.entity';
 /**
  * The DGII digital certificate a tenant signs its e-CF with, stored encrypted at rest.
  *
- * The raw PKCS#12 (.p12/.pfx) bytes and its import password are AES-256-GCM encrypted with a
- * key derived from `SIGNING_CERT_ENCRYPTION_KEY` before they ever touch the database — the columns
+ * The raw PKCS#12 (.p12/.pfx) bytes and its import password are AES-256-GCM encrypted under the
+ * signing keyring's active key (`signing-keyring.ts`) before they ever touch the database — the columns
  * hold ciphertext, never the private key in the clear. `CertificateVaultService` is the only place
  * that decrypts them, and only in memory, at signing time.
  */
@@ -52,13 +52,21 @@ export class SigningCertificate {
   @Column()
   alias: string;
 
-  /** AES-256-GCM ciphertext (base64) of the PKCS#12 bytes: `iv:authTag:ciphertext`. */
+  /** The PKCS#12 bytes, sealed by `CertificateVaultService` (`v3:<keyId>:…`). */
   @Column({ name: 'encrypted_pfx', type: 'text' })
   encryptedPfx: string;
 
-  /** AES-256-GCM ciphertext (base64) of the PKCS#12 import password. */
+  /** The PKCS#12 import password, sealed with the same key as `encryptedPfx`. */
   @Column({ name: 'encrypted_password', type: 'text' })
   encryptedPassword: string;
+
+  /**
+   * The signing-keyring key both envelopes were sealed with (audit 2026-12-13, A-06). Null for a
+   * certificate sealed before the keyring (`v2`). The rotation re-seals every row whose key is not
+   * the active one; once none is left, the old key can leave the configuration.
+   */
+  @Column({ name: 'encryption_key_id', type: 'varchar', length: 40, nullable: true })
+  encryptionKeyId?: string | null;
 
   /** Certificate metadata, extracted at upload for display and pre-flight expiry checks. */
   @Column({ name: 'subject_common_name', nullable: true })

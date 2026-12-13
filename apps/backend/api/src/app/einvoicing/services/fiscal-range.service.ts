@@ -128,7 +128,7 @@ export class FiscalRangeService {
         documentType: range.documentType,
         validUntil: range.validUntil ?? null,
         authorizationCode: range.authorizationCode ?? null,
-        secret: criteria.withSecret ? this.secretOf(range) : null,
+        secret: criteria.withSecret ? await this.secretOf(range) : null,
         secretKind: range.secretKind ?? null,
       };
     }
@@ -167,7 +167,7 @@ export class FiscalRangeService {
       documentType: range.documentType,
       validUntil: range.validUntil ?? null,
       authorizationCode: range.authorizationCode ?? null,
-      secret: criteria.withSecret ? this.secretOf(range) : null,
+      secret: criteria.withSecret ? await this.secretOf(range) : null,
       secretKind: range.secretKind ?? null,
     };
   }
@@ -363,7 +363,7 @@ export class FiscalRangeService {
   }
 
   /** The decrypted secret of a range, for a caller that already holds the row. */
-  secretOfRange(range: FiscalDocumentRange): string {
+  secretOfRange(range: FiscalDocumentRange): Promise<string> {
     return this.secretOf(range);
   }
 
@@ -465,6 +465,7 @@ export class FiscalRangeService {
     // an inspector asking which authorisation covered a document from March needs the row to exist.
     await repo.update({ organizationId, countryCode, documentType: type.code, series, isActive: true }, { isActive: false });
 
+    const encryptedSecret = input.secret ? await this.vault.encrypt(input.secret) : null;
     const range = repo.create({
       organizationId,
       countryCode,
@@ -478,7 +479,8 @@ export class FiscalRangeService {
       validUntil,
       authorizationCode: input.authorizationCode?.trim() || null,
       secretKind: input.secretKind ?? null,
-      encryptedSecret: input.secret ? this.vault.encrypt(input.secret) : null,
+      encryptedSecret,
+      encryptionKeyId: encryptedSecret ? CertificateVaultService.keyIdOf(encryptedSecret) : null,
     });
     const saved = await repo.save(range);
     this.logger.log(`Rango ${countryCode}/${type.code}${series ? ` ${series}` : ''} ${startsAt}–${endsAt} registrado para la organización ${organizationId}.`);
@@ -550,12 +552,12 @@ export class FiscalRangeService {
    * Read only when a caller needs it — the Chilean TED needs the CAF's private key, the Colombian
    * CUFE needs the technical key — so it is not materialised on every draw.
    */
-  private secretOf(range: FiscalDocumentRange): string {
+  private async secretOf(range: FiscalDocumentRange): Promise<string> {
     if (!range.encryptedSecret) {
       throw new BadRequestError('einvoicing.range_type_type_has_no_record', {
         type: range.documentType,
       });
     }
-    return this.vault.decrypt(range.encryptedSecret).toString('utf8');
+    return (await this.vault.decrypt(range.encryptedSecret)).toString('utf8');
   }
 }

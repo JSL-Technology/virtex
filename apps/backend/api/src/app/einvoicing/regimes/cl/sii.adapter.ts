@@ -82,7 +82,7 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
       throw new RegimeNotConfigured(this.regime, 'el archivo CAF que autoriza este folio');
     }
 
-    const cafXml = this.ranges.secretOfRange(range);
+    const cafXml = await this.ranges.secretOfRange(range);
     const { xml } = this.builder.build({
       invoice: context.invoice,
       organization,

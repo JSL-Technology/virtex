@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import * as forge from 'node-forge';
@@ -6,6 +6,8 @@ import { SigningCertificate } from '../entities/signing-certificate.entity';
 import { BadRequestError, InternalServerError } from '../../i18n/localized.exception';
 import { isDevLikeEnvironment } from '../../config/environment';
 import { CertificateFacts, inspectCertificate } from './certificate-inspector';
+import { SigningKey, SigningKeyring, SigningKeyringError, signingKeyringFrom } from './signing-keyring';
+import { SIGNING_DATA_KEYS, SigningDataKeys } from './signing-data-keys';
 
 export interface LoadedCertificate {
   privateKeyPem: string;
@@ -25,56 +27,109 @@ export type InspectedCertificate = LoadedCertificate & {
 };
 
 /**
- * Encrypts signing certificates at rest and materializes their private key / X.509 in memory
- * only at signing time. Encryption is AES-256-GCM with a key derived (scrypt) from the configured
- * `SIGNING_CERT_ENCRYPTION_KEY`, so the database never stores the PKCS#12 bytes or its password in
- * the clear. This replaces the previous stub that hardcoded a fake `'---BEGIN PRIVATE KEY---...'`.
+ * Encrypts signing certificates (and the secrets of number ranges) at rest, and materializes their
+ * private key / X.509 in memory only at signing time. AES-256-GCM, under the keys of the signing
+ * keyring (`signing-keyring.ts`), so the database never stores the PKCS#12 bytes or its password in
+ * the clear.
  *
- * ## The stored shape, and why it carries a version
+ * ## The stored shape
  *
- * `v2:salt:iv:tag:data`, each part base64 — the same idiom as the payroll column transformer, which
- * puts a version in front of the ciphertext so the derivation can change without making every
- * stored value unreadable. The salt is RANDOM PER RECORD: scrypt's salt is what stops one derived
- * key covering the whole deployment, and the single constant this replaced gave exactly that.
+ * `v3:<keyId>:<keyMaterial>:<iv>:<tag>:<data>`, the binary parts base64:
  *
- * There is no legacy branch. The one-constant form (`iv:tag:data`) was derived from a salt that
+ * - `keyId` names the key of the ring that sealed it, so a key can be replaced without orphaning
+ *   what it sealed (audit 2026-12-13, A-06), and the rotation knows what is left to re-seal.
+ * - `keyMaterial` is what turns that key into this record's AES key: a random salt for scrypt under
+ *   a local secret, or the record's own data key wrapped by KMS under a `kms` key.
+ * - `v3:<keyId>` is the GCM additional data: a record cannot be relabelled as another key's.
+ *
+ * `v2:<salt>:<iv>:<tag>:<data>` is what the vault wrote before the ring: no key id, a random salt per
+ * record, sealed with the one secret there was. It is still read — by trying the ring's local
+ * secrets, which GCM tells apart by authentication — until the rotation has re-sealed it as `v3`.
+ *
+ * There is no branch for the shape before that (`iv:tag:data`): it was derived from a salt that
  * carried the product's old, misspelled name, and a certificate stored under it is refused with a
- * message that says what to do: upload the PKCS#12 again. A compatibility path kept for ciphertext
- * nobody can decrypt without the old string would be a worse answer than an honest refusal — and
- * the string itself is exactly the kind of thing that must not survive a rename.
+ * message that says what to do — upload the PKCS#12 again.
  */
 @Injectable()
-export class CertificateVaultService {
+export class CertificateVaultService implements OnModuleInit {
   private readonly logger = new Logger(CertificateVaultService.name);
-  private static readonly VERSION = 'v2';
+  private static readonly VERSION = 'v3';
+  private static readonly PRE_KEYRING_VERSION = 'v2';
   private static readonly SALT_BYTES = 16;
   private static readonly IV_BYTES = 12;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    @Optional() @Inject(SIGNING_DATA_KEYS) private readonly dataKeys?: SigningDataKeys,
+  ) {}
 
-  private secret(): string {
-    const secret = this.config.get<string>('SIGNING_CERT_ENCRYPTION_KEY');
-    if (!secret || secret.length < 16) {
-      throw new InternalServerError('einvoicing.signing_cert_encryption_key_not_configured');
+  /** A keyring the configuration got wrong stops the boot, not the first signature hours later. */
+  onModuleInit(): void {
+    const ring = this.keyring();
+    if (ring) {
+      this.logger.log(
+        `Llavero de firma: activa «${ring.active.id}» (${ring.active.kind}), ${ring.keys.size - 1} solo para abrir.`,
+      );
     }
-    return secret;
   }
 
-  private key(salt: Buffer | string): Buffer {
-    return crypto.scryptSync(this.secret(), salt, 32);
+  private ring: SigningKeyring | null | undefined;
+
+  /** The ring, read from configuration once. Null: no key at all. */
+  private keyring(): SigningKeyring | null {
+    if (this.ring !== undefined) return this.ring;
+    try {
+      this.ring = signingKeyringFrom((name) => this.config.get<string>(name));
+    } catch (error) {
+      if (error instanceof SigningKeyringError) {
+        this.logger.error(error.message);
+        throw new InternalServerError('einvoicing.signing_keyring_invalid');
+      }
+      throw error;
+    }
+    return this.ring;
+  }
+
+  private requireKeyring(): SigningKeyring {
+    const ring = this.keyring();
+    if (!ring) throw new InternalServerError('einvoicing.signing_cert_encryption_key_not_configured');
+    return ring;
+  }
+
+  /** The id new material is sealed with: what the rotation compares stored records against. */
+  activeKeyId(): string {
+    return this.requireKeyring().active.id;
+  }
+
+  /** The key id a stored envelope names; null for one sealed before the ring (`v2`). */
+  static keyIdOf(payload: string): string | null {
+    const [version, keyId] = payload.split(':');
+    return version === CertificateVaultService.VERSION && keyId ? keyId : null;
   }
 
   /**
-   * The key for a stored salt, derived once per process: each record has its own salt, so this
-   * holds one 32-byte key per stored value read, bounded like the certificate cache. A key derived
-   * from another secret is never reused — the secret is part of the cache key's digest.
+   * The AES key a local secret gives for a salt, derived once per process: each record has its own
+   * salt, so this holds one 32-byte key per stored value read, bounded like the certificate cache.
+   * The secret is part of the cache key's digest: a key derived from another secret is never reused.
    */
-  private keyFor(salt: Buffer): Buffer {
-    const secret = this.secret();
-    const id = crypto.createHash('sha256').update(secret).update(salt).digest('base64');
+  private localKey(secret: string, salt: Buffer): Buffer {
+    const id = crypto.createHash('sha256').update(secret).update('\u0000').update(salt).digest('base64');
+    return this.remember(id, () => crypto.scryptSync(secret, salt, 32));
+  }
+
+  /** A KMS-wrapped data key, unwrapped once per process: KMS is asked once per record, not per read. */
+  private async kmsKey(keyArn: string, wrapped: Buffer): Promise<Buffer> {
+    const id = crypto.createHash('sha256').update(keyArn).update('\u0000').update(wrapped).digest('base64');
     const known = this.derived.get(id);
     if (known) return known;
-    const derived = this.key(salt);
+    const plaintext = await this.kms().unwrap(keyArn, wrapped);
+    return this.remember(id, () => plaintext);
+  }
+
+  private remember(id: string, derive: () => Buffer): Buffer {
+    const known = this.derived.get(id);
+    if (known) return known;
+    const derived = derive();
     this.derived.set(id, derived);
     if (this.derived.size > CertificateVaultService.CACHE_MAX * 2) {
       const oldest = this.derived.keys().next().value;
@@ -85,44 +140,94 @@ export class CertificateVaultService {
 
   private readonly derived = new Map<string, Buffer>();
 
-  encrypt(plaintext: Buffer | string): string {
-    const salt = crypto.randomBytes(CertificateVaultService.SALT_BYTES);
+  private kms(): SigningDataKeys {
+    if (!this.dataKeys) throw new InternalServerError('einvoicing.signing_keyring_invalid');
+    return this.dataKeys;
+  }
+
+  /** Seals with the active key of the ring. */
+  async encrypt(plaintext: Buffer | string): Promise<string> {
+    const key = this.requireKeyring().active;
+    let aesKey: Buffer;
+    let keyMaterial: Buffer;
+    if (key.kind === 'local') {
+      keyMaterial = crypto.randomBytes(CertificateVaultService.SALT_BYTES);
+      aesKey = crypto.scryptSync(key.secret, keyMaterial, 32);
+    } else {
+      const dataKey = await this.kms().generate(key.keyArn);
+      keyMaterial = dataKey.wrapped;
+      aesKey = dataKey.plaintext;
+    }
     const iv = crypto.randomBytes(CertificateVaultService.IV_BYTES);
-    const cipher = crypto.createCipheriv('aes-256-gcm', this.key(salt), iv);
+    const cipher = crypto.createCipheriv('aes-256-gcm', aesKey, iv);
+    cipher.setAAD(CertificateVaultService.additionalData(key.id));
     const data = Buffer.concat([
       cipher.update(typeof plaintext === 'string' ? Buffer.from(plaintext, 'utf8') : plaintext),
       cipher.final(),
     ]);
-    const authTag = cipher.getAuthTag();
+    if (key.kind === 'kms') aesKey.fill(0);
     return [
       CertificateVaultService.VERSION,
-      salt.toString('base64'),
+      key.id,
+      keyMaterial.toString('base64'),
       iv.toString('base64'),
-      authTag.toString('base64'),
+      cipher.getAuthTag().toString('base64'),
       data.toString('base64'),
     ].join(':');
   }
 
-  decrypt(payload: string): Buffer {
+  async decrypt(payload: string): Promise<Buffer> {
     const parts = payload.split(':');
     if (parts.length === 3) {
       // The shape written before the envelope was versioned. Its key came from a global constant
       // that no longer exists, so this is a dead record, not a decryption failure.
       throw new BadRequestError('einvoicing.certificate.stored_in_a_retired_format');
     }
-    const [version, saltB64, ivB64, tagB64, dataB64] = parts;
-    if (parts.length !== 5 || version !== CertificateVaultService.VERSION || !saltB64 || !ivB64 || !tagB64 || !dataB64) {
+    const ring = this.requireKeyring();
+    if (parts[0] === CertificateVaultService.PRE_KEYRING_VERSION && parts.length === 5 && parts.slice(1).every(Boolean)) {
+      return this.openPreKeyring(ring, parts);
+    }
+    const [version, keyId, materialB64, ivB64, tagB64, dataB64] = parts;
+    if (parts.length !== 6 || version !== CertificateVaultService.VERSION || !keyId || !materialB64 || !ivB64 || !tagB64 || !dataB64) {
       throw new InternalServerError('einvoicing.certificate_encrypted_data_format_invalid');
     }
-    const salt = Buffer.from(saltB64, 'base64');
-    const decipher = crypto.createDecipheriv('aes-256-gcm', this.keyFor(salt), Buffer.from(ivB64, 'base64'));
+    const key = ring.keys.get(keyId);
+    if (!key) throw new InternalServerError('einvoicing.certificate.sealed_with_unknown_key', { keyId });
+    const material = Buffer.from(materialB64, 'base64');
+    const aesKey = key.kind === 'local' ? this.localKey(key.secret, material) : await this.kmsKey(key.keyArn, material);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', aesKey, Buffer.from(ivB64, 'base64'));
+    decipher.setAAD(CertificateVaultService.additionalData(keyId));
     decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
     return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]);
   }
 
+  /** A `v2` envelope: whichever local secret of the ring sealed it, told apart by GCM's tag. */
+  private openPreKeyring(ring: SigningKeyring, parts: string[]): Buffer {
+    const [, saltB64, ivB64, tagB64, dataB64] = parts;
+    const salt = Buffer.from(saltB64, 'base64');
+    const locals = [ring.active, ...ring.keys.values()].filter(
+      (key, index, all): key is Extract<SigningKey, { kind: 'local' }> =>
+        key.kind === 'local' && all.findIndex((other) => other.id === key.id) === index,
+    );
+    for (const key of locals) {
+      try {
+        const decipher = crypto.createDecipheriv('aes-256-gcm', this.localKey(key.secret, salt), Buffer.from(ivB64, 'base64'));
+        decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
+        return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]);
+      } catch {
+        // Not this secret: GCM refuses to authenticate under any other.
+      }
+    }
+    throw new InternalServerError('einvoicing.certificate.sealed_with_unknown_key', { keyId: CertificateVaultService.PRE_KEYRING_VERSION });
+  }
+
+  private static additionalData(keyId: string): Buffer {
+    return Buffer.from(`${CertificateVaultService.VERSION}:${keyId}`, 'utf8');
+  }
+
   /**
    * Parses a PKCS#12 (.p12/.pfx) with its password, validating it up front and returning the PEM
-   * material plus certificate metadata. Throws a `BadRequestException` (not 500) on a bad password
+   * material plus certificate metadata. Throws a `BadRequestError` (not 500) on a bad password
    * or malformed file, because that is user-correctable input.
    */
   parsePkcs12(pfx: Buffer, password: string): InspectedCertificate {
@@ -185,7 +290,7 @@ export class CertificateVaultService {
    * (default 900; 0 turns the cache off). The private key already lives in this process while it
    * signs; the cache lengthens that, never widens who can read it.
    */
-  load(certificate: SigningCertificate): LoadedCertificate {
+  async load(certificate: Pick<SigningCertificate, 'encryptedPfx' | 'encryptedPassword'>): Promise<LoadedCertificate> {
     const ttlMs = this.cacheTtlMs();
     const key = ttlMs > 0 ? this.cacheKey(certificate) : null;
     if (key) {
@@ -198,8 +303,8 @@ export class CertificateVaultService {
       }
       if (hit) this.cache.delete(key);
     }
-    const pfx = this.decrypt(certificate.encryptedPfx);
-    const password = this.decrypt(certificate.encryptedPassword).toString('utf8');
+    const pfx = await this.decrypt(certificate.encryptedPfx);
+    const password = (await this.decrypt(certificate.encryptedPassword)).toString('utf8');
     const value = this.parsePkcs12(pfx, password);
     if (key) {
       this.cache.set(key, { value, expiresAt: Date.now() + ttlMs });
@@ -226,7 +331,7 @@ export class CertificateVaultService {
     return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
   }
 
-  private cacheKey(certificate: SigningCertificate): string | null {
+  private cacheKey(certificate: Pick<SigningCertificate, 'encryptedPfx' | 'encryptedPassword'>): string | null {
     if (!certificate.encryptedPfx || !certificate.encryptedPassword) return null;
     return crypto
       .createHash('sha256')

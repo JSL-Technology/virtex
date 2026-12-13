@@ -88,8 +88,8 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       organizationId,
       regime: 'DGII',
       alias: 'Receptor de prueba',
-      encryptedPfx: vault.encrypt(pfx(RECEPTOR)),
-      encryptedPassword: vault.encrypt(PASSWORD),
+      encryptedPfx: await vault.encrypt(pfx(RECEPTOR)),
+      encryptedPassword: await vault.encrypt(PASSWORD),
       isActive: true,
       notAfter: new Date(Date.now() + 86_400_000),
     } as Partial<SigningCertificate>);

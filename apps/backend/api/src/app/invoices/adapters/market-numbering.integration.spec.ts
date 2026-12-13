@@ -154,7 +154,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       // A database dump with a CAF in the clear lets whoever reads it stamp documents in the taxpayer's name.
       expect(stored.encryptedSecret).toBeTruthy();
       expect(stored.encryptedSecret).not.toContain('clave-privada-del-caf');
-      expect(vault.decrypt(stored.encryptedSecret as string).toString('utf8')).toBe(cafXml);
+      expect((await vault.decrypt(stored.encryptedSecret as string)).toString('utf8')).toBe(cafXml);
 
       const drawn = await dataSource.transaction((manager) =>
         ranges.drawNext(manager, { organizationId, countryCode: 'CL', documentType: '33', today: TODAY, withSecret: true }),
