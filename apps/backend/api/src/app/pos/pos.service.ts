@@ -48,6 +48,7 @@ import { fiscalDate } from '../shared/fiscal-clock';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 // Payment methods that put money in the drawer, and the tender methods a report breaks takings down by.
 import { CASH_METHODS, TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
+import { bpsAsPercent, exceedsCashierDiscountLimit } from './till-discounts';
 
 
 /**
@@ -107,6 +108,12 @@ export interface PosContext {
   buyerTaxIdAccepted: boolean;
   /** Whether a sale can carry the receipt the market requires, and if not, why. */
   fiscalReceipt: PosFiscalReceipt;
+  /**
+   * The largest discount a cashier grants on a line without a supervisor, in basis points of the
+   * line's amount before it (audit 2026-11-07, INV-04). The till offers what is within it and asks
+   * for a supervisor past it; the server decides.
+   */
+  cashierDiscountLimitBps: number;
 }
 
 /**
@@ -128,6 +135,9 @@ export interface PosShiftReport {
   averageTicket: number;
   voidedCount: number;
   voidedTotal: number;
+  /** Sales that carried a discount, and the discounts on them, already off the takings (INV-04). */
+  discountsCount: number;
+  discountsTotal: number;
   /** Returns refunded on this shift (credit notes of till sales), and the part paid in cash. */
   refundsCount: number;
   refundsTotal: number;
@@ -335,11 +345,20 @@ export class PosService {
       // The sale's id is chosen before its stock moves, so the kardex can point at the sale.
       const saleId = randomUUID();
       const lines: PosSaleItem[] = [];
-      // What the books need beyond the ticket: revenue split by goods and services, and the cost
-      // of the goods at the unit cost the kardex used (QA R3-C02).
+      // What the books need beyond the ticket: revenue split by goods and services, net of the
+      // discounts, the discounts on each, and the cost of the goods at the unit cost the kardex
+      // used (QA R3-C02, INV-04).
       let goodsRevenue = 0;
       let servicesRevenue = 0;
+      let goodsDiscount = 0;
+      let servicesDiscount = 0;
       let costOfSale = 0;
+      // A discount beyond the company's limit is a supervisor's to grant (INV-04). Offline, the
+      // till enforced the limit it last read; a sale it rang past a limit changed since is already
+      // paid and printed, so it is taken and reported rather than refused.
+      const supervisor = hasPermission(cashier.permissions ?? [], [PERMISSIONS.POS_MANAGE_SHIFTS]);
+      const { cashierDiscountLimitBps } = await organizationTillPolicy(manager, organizationId);
+      const discountsPastLimit: number[] = [];
       // A till sale has no customer account, so it is priced at the default list for the base
       // currency, on the organization's date — the same lookup the catalogue made (FAC-PL-01).
       const listPrices = await this.prices.resolve(
@@ -370,11 +389,28 @@ export class PosService {
         }
 
         const taxRate = product.taxRate;
-        const lineSubtotal = roundAmount(price * item.quantity);
+        // The discount comes off the line's amount, and the tax is charged on what is left: the
+        // tax base is what the customer pays before tax (INV-04).
+        const gross = roundAmount(price * item.quantity);
+        const discountAmount = roundAmount(item.discountAmount ?? 0);
+        if (discountAmount > gross) {
+          throw new BadRequestError('pos.discount_exceeds_line', { product: product.name });
+        }
+        if (!supervisor && exceedsCashierDiscountLimit(discountAmount, gross, cashierDiscountLimitBps)) {
+          if (!offline) {
+            // A company that gives its cashiers no discount of their own says so, rather than «0 %».
+            throw cashierDiscountLimitBps > 0
+              ? new ForbiddenError('pos.discount_needs_supervisor', { product: product.name, limit: bpsAsPercent(cashierDiscountLimitBps) })
+              : new ForbiddenError('pos.discount_supervisor_only', { product: product.name });
+          }
+          discountsPastLimit.push(itemIndex + 1);
+        }
+        const lineSubtotal = roundAmount(gross - discountAmount);
         const lineTax = roundAmount(lineSubtotal * taxRate);
 
         if (product.stocked) {
           goodsRevenue += lineSubtotal;
+          goodsDiscount += discountAmount;
           const { unitCost } = await this.inventory.decreaseStock(product.id, item.quantity, manager, organizationId, {
             // The till's shift belongs to a branch; its warehouse is where the goods leave from.
             place: { branchId: shift.branchId },
@@ -386,6 +422,7 @@ export class PosService {
           costOfSale += unitCost * item.quantity;
         } else {
           servicesRevenue += lineSubtotal;
+          servicesDiscount += discountAmount;
         }
 
         lines.push({
@@ -395,6 +432,8 @@ export class PosService {
           priceListId: offline ? null : (listed?.priceListId ?? null),
           quantity: item.quantity,
           taxRate,
+          // Only on a line that has one: a line without stays as every line was before INV-04.
+          ...(discountAmount > 0 ? { discountAmount } : {}),
           lineSubtotal,
           lineTax,
           isService: !product.stocked,
@@ -402,6 +441,7 @@ export class PosService {
       }
 
       const subtotal = sumAmounts(lines.map((line) => line.lineSubtotal));
+      const discountTotal = sumAmounts(lines.map((line) => line.discountAmount ?? 0));
       const tax = sumAmounts(lines.map((line) => line.lineTax));
       const total = sumAmounts([subtotal, tax]);
 
@@ -431,6 +471,7 @@ export class PosService {
         cashierId: cashier.id,
         items: lines,
         subtotal,
+        discountTotal,
         tax,
         total,
         paymentMethod,
@@ -504,6 +545,8 @@ export class PosService {
           nonCash: roundAmount(total - cashKeptForBooks),
           goodsRevenue: roundAmount(goodsRevenue),
           servicesRevenue: roundAmount(servicesRevenue),
+          goodsDiscount: roundAmount(goodsDiscount),
+          servicesDiscount: roundAmount(servicesDiscount),
           tax,
           costOfSale,
         },
@@ -534,6 +577,25 @@ export class PosService {
       await manager.save(PosShift, shift);
 
       this.logger.log(`POS sale ${saved.id} on terminal ${dto.terminalId} (${total})`);
+      // A discount is money the company gives away at the counter: who granted it, and whether a
+      // supervisor did, is on record (INV-04). One an offline till granted past the limit is
+      // reported for the supervisor to review, since it could not be refused.
+      if (discountTotal > 0) {
+        const event = {
+          event: discountsPastLimit.length ? 'pos_sale_discount_past_limit' : 'pos_sale_discounted',
+          organizationId,
+          saleId: saved.id,
+          shiftId: shift.id,
+          terminalId: dto.terminalId,
+          cashierId: cashier.id,
+          bySupervisor: supervisor,
+          discountTotal,
+          limitBps: cashierDiscountLimitBps,
+          ...(discountsPastLimit.length ? { lines: discountsPastLimit } : {}),
+        };
+        if (discountsPastLimit.length) this.logger.warn(event, 'POS sale rung offline with a discount past the cashier limit');
+        else this.logger.log(event, 'POS sale discounted');
+      }
       return saved;
     });
     if (owed) {
@@ -701,6 +763,7 @@ export class PosService {
       creditNoteTaxRefundWindowDays: marketFor(country).taxes.creditNoteTaxRefundWindowDays?.days ?? null,
       buyerTaxIdAccepted: tillReceiptPolicyOf(country).taxpayerTypes.length > 0,
       fiscalReceipt: await this.fiscalReceiptReadiness(manager, organizationId, identity),
+      cashierDiscountLimitBps: (await organizationTillPolicy(manager, organizationId)).cashierDiscountLimitBps,
     };
   }
 
@@ -751,6 +814,7 @@ export class PosService {
     }
 
     const total = sumAmounts(standing.map((sale) => Number(sale.total)));
+    const discounted = standing.filter((sale) => Number(sale.discountTotal ?? 0) > 0);
     return {
       shift,
       salesCount: standing.length,
@@ -762,6 +826,8 @@ export class PosService {
       averageTicket: standing.length ? roundAmount(total / standing.length) : 0,
       voidedCount: voided.length,
       voidedTotal: sumAmounts(voided.map((sale) => Number(sale.total))),
+      discountsCount: discounted.length,
+      discountsTotal: sumAmounts(discounted.map((sale) => Number(sale.discountTotal))),
       refundsCount: shift.refundsCount ?? 0,
       refundsTotal: Number(shift.refundsTotal ?? 0),
       cashRefunds: Number(shift.cashRefundsTotal ?? 0),

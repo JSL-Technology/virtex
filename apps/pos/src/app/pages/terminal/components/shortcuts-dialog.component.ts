@@ -6,6 +6,8 @@ import { DialogComponent } from './dialog.component';
 export const SHORTCUTS: ReadonlyArray<{ keys: string; labelKey: string }> = [
   { keys: 'F1', labelKey: 'pos.shortcuts.help' },
   { keys: 'F2', labelKey: 'pos.shortcuts.search' },
+  { keys: 'F3', labelKey: 'pos.shortcuts.line_discount' },
+  { keys: '⇧ F3', labelKey: 'pos.shortcuts.ticket_discount' },
   { keys: 'F4', labelKey: 'pos.shortcuts.customer' },
   { keys: 'F6', labelKey: 'pos.shortcuts.journal' },
   { keys: 'F7', labelKey: 'pos.shortcuts.shift' },

@@ -1,10 +1,20 @@
 import type { CatalogueItem } from '../core/pos-api.service';
 import {
+  CartLine,
   addToCart,
   cartTotals,
+  discountOff,
+  exceedsDiscountLimit,
   filterCatalogue,
   findByCode,
+  firstPastDiscountLimit,
   isOutOfStock,
+  lineDiscount,
+  lineSubtotal,
+  lineTax,
+  lineTotal,
+  normalizeDiscount,
+  priceLines,
   repriceCart,
   setQuantity,
   unitPriceAt,
@@ -130,6 +140,115 @@ describe('cart', () => {
 
     it('an item an older server sent without breaks keeps its single price', () => {
       expect(addToCart([], item({ price: 385 }), 2).lines[0].price).toBe(385);
+    });
+  });
+  describe('discounts (audit 2026-11-07, INV-04)', () => {
+    const line = (over: Partial<CartLine> = {}): CartLine => ({
+      productId: 'p1',
+      name: 'Café 454 g',
+      sku: 'CAF-454',
+      price: 150,
+      quantity: 2,
+      taxRate: 0.18,
+      kind: 'GOOD',
+      stock: 10,
+      ...over,
+    });
+
+    it('a line’s discount comes off its amount before tax, and the tax is on what is left', () => {
+      const discounted = line({ discount: { kind: 'percent', value: 10 } });
+      expect(lineDiscount(discounted)).toBe(30);
+      expect(lineSubtotal(discounted)).toBe(270);
+      expect(lineTax(discounted)).toBe(48.6);
+      expect(lineTotal(discounted)).toBe(318.6);
+      // An amount off is never more than the line: a free line, not a negative one.
+      expect(lineSubtotal(line({ discount: { kind: 'amount', value: 500 } }))).toBe(0);
+    });
+
+    it('keeps only what is a discount: positive, a percentage of at most 100, to the cent', () => {
+      expect(normalizeDiscount(null)).toBeNull();
+      expect(normalizeDiscount({ kind: 'percent', value: 0 })).toBeNull();
+      expect(normalizeDiscount({ kind: 'amount', value: -5 })).toBeNull();
+      expect(normalizeDiscount({ kind: 'amount', value: Number.NaN })).toBeNull();
+      expect(normalizeDiscount({ kind: 'amount', value: 0.004 })).toBeNull();
+      expect(normalizeDiscount({ kind: 'bogus', value: 5 } as never)).toBeNull();
+      expect(normalizeDiscount({ kind: 'percent', value: 150 })).toEqual({ kind: 'percent', value: 100 });
+      expect(normalizeDiscount({ kind: 'percent', value: 12.345 })).toEqual({ kind: 'percent', value: 12.35 });
+      expect(normalizeDiscount({ kind: 'amount', value: 10.006 })).toEqual({ kind: 'amount', value: 10.01 });
+      expect(discountOff({ kind: 'percent', value: 10 }, 0)).toBe(0);
+    });
+
+    it('a ticket’s percentage comes off every line after its own discount', () => {
+      const priced = priceLines(
+        [line({ discount: { kind: 'amount', value: 20 } }), line({ productId: 'p2', price: 50, quantity: 1 })],
+        { kind: 'percent', value: 10 },
+      );
+      // 300 − 20 = 280, then 10 %: 28 more. 50, then 10 %: 5.
+      expect(priced.map((p) => [p.gross, p.discount, p.subtotal, p.tax])).toEqual([
+        [300, 48, 252, 45.36],
+        [50, 5, 45, 8.1],
+      ]);
+    });
+
+    it('a ticket’s amount is spread by largest remainder: the shares add up to it, to the cent', () => {
+      const lines = [line({ price: 100, quantity: 1 }), line({ productId: 'p2', price: 100, quantity: 1 }), line({ productId: 'p3', price: 100, quantity: 1 })];
+      const priced = priceLines(lines, { kind: 'amount', value: 10 });
+      expect(priced.map((p) => p.discount)).toEqual([3.34, 3.33, 3.33]);
+      expect(cartTotals(lines, 0.18, { kind: 'amount', value: 10 })).toMatchObject({
+        gross: 300,
+        discount: 10,
+        subtotal: 290,
+        tax: 52.2,
+        total: 342.2,
+      });
+      // More than the ticket comes to: the whole ticket, never more.
+      expect(priceLines(lines, { kind: 'amount', value: 1000 }).map((p) => p.subtotal)).toEqual([0, 0, 0]);
+    });
+
+    it('the totals add up: before the discounts, less them, plus tax', () => {
+      const totals = cartTotals(
+        [line({ discount: { kind: 'percent', value: 15 } }), line({ productId: 'p2', price: 0.335, quantity: 3 })],
+        0.18,
+        { kind: 'amount', value: 7.77 },
+      );
+      expect(Math.round((totals.gross - totals.discount) * 100) / 100).toBe(totals.subtotal);
+      expect(Math.round((totals.subtotal + totals.tax) * 100) / 100).toBe(totals.total);
+    });
+
+    it('a discount is kept as granted when the quantity or the price changes', () => {
+      const lines = addToCart([], item(), 1).lines.map((l) => ({ ...l, discount: { kind: 'percent' as const, value: 10 } }));
+      const more = setQuantity(lines, 'p1', 2).lines;
+      expect(more[0].discount).toEqual({ kind: 'percent', value: 10 });
+      expect(lineDiscount(more[0])).toBe(77);
+      expect(repriceCart(more, [item({ price: 400 })])[0].discount).toEqual({ kind: 'percent', value: 10 });
+    });
+
+    it('the cashier’s limit: the server’s rule, the allowance rounded up to the cent', () => {
+      // 10 % of 20.00 is 2.00.
+      expect(exceedsDiscountLimit(2, 20, 1000)).toBe(false);
+      expect(exceedsDiscountLimit(2.01, 20, 1000)).toBe(true);
+      // 10 % of 0.15 is 1.5 cents: two cents are within it.
+      expect(exceedsDiscountLimit(0.02, 0.15, 1000)).toBe(false);
+      // No limit granted: any discount is past it; no discount never is.
+      expect(exceedsDiscountLimit(0.01, 100, 0)).toBe(true);
+      expect(exceedsDiscountLimit(0, 100, 0)).toBe(false);
+      // The whole line, at 100 %.
+      expect(exceedsDiscountLimit(100, 100, 10_000)).toBe(false);
+    });
+
+    it('a ticket discount within the limit never takes a line past it, however it is spread', () => {
+      const lines = [
+        line({ price: 0.15, quantity: 1 }),
+        line({ productId: 'p2', price: 99.85, quantity: 1 }),
+        line({ productId: 'p3', price: 33.33, quantity: 3 }),
+      ];
+      for (const value of [10, 9.99, 0.01, 19.99]) {
+        expect(firstPastDiscountLimit(lines, { kind: 'amount', value }, 1000)).toBeNull();
+      }
+      expect(firstPastDiscountLimit(lines, { kind: 'percent', value: 10 }, 1000)).toBeNull();
+      // 10.01 % rounds to within the limit on the first two lines (0.02 of 0.15; 9.99 of 99.85), and
+      // past it on the third (10.01 of 99.99, where 10 % allows 10.00): that line is named.
+      expect(firstPastDiscountLimit(lines, { kind: 'percent', value: 10.01 }, 1000)?.line.productId).toBe('p3');
     });
   });
 });

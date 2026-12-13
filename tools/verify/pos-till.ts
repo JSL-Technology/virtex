@@ -1,6 +1,7 @@
 /**
- * Executable proof that the till sells only with the receipt the market requires, and that cashing
- * up reaches the books (audit 2026-11-07, INV-02 and INV-03), over the real HTTP API of a freshly
+ * Executable proof that the till sells only with the receipt the market requires, that cashing up
+ * reaches the books, and that a discount is granted by whom the company says and posted where it
+ * belongs (audit 2026-11-07, INV-02, INV-03 and INV-04), over the real HTTP API of a freshly
  * provisioned Dominican QA company. Run it as `virtex_app` too: every write meets row-level security.
  *
  * ## What this exists to stop from happening again
@@ -14,6 +15,10 @@
  *    the drawer did not have. Now the close posts it against «Faltantes y Sobrantes de Caja» (5160)
  *    in the same transaction, a shortage and an overage each to its side, a balanced drawer nothing;
  *    above the company's threshold a cashier is refused and a supervisor closes it.
+ *  - INV-04: the till took no discount at all. Now a line carries one, priced net of it; a cashier
+ *    grants up to the company's limit (none, by default) and a supervisor any; the sale posts the
+ *    revenue gross and the discount to «Descuentos sobre ventas» (4300); a return gives back the
+ *    goods less their share of the discount, and the shift's report counts the discounted sales.
  *
  * The float a shift opens with is not posted, by design: it is money already in the same cash
  * account, and a float brought from the bank is a treasury transfer between the company's own
@@ -254,12 +259,191 @@ async function main(): Promise<void> {
     JSON.stringify(entries),
   );
 
+  // ── INV-04: discounts at the till ────────────────────────────────────────────────────────────────
+  await discounts(app, company, cashier, terminal, productId, stockOf);
+
   await app.close();
   if (failures.length) {
     console.error(`\n${failures.length} comprobación(es) fallaron.`);
     process.exit(1);
   }
   console.log('\nCaja: todas las comprobaciones pasaron.');
+}
+
+type Session = Awaited<ReturnType<typeof qaCompanySession>>;
+type Member = Awaited<ReturnType<typeof qaMemberSession>>;
+interface DiscountedSale extends Sale {
+  subtotal: number | string;
+  discountTotal: number | string;
+  tax: number | string;
+  total: number | string;
+  items: Array<{ discountAmount?: number; lineSubtotal: number; lineTax: number }>;
+}
+
+/**
+ * INV-04 over HTTP: who grants a discount, what the sale and its return post, and what the shift's
+ * report says. The cashier rings on a till of their own; the owner — a supervisor — at that same
+ * till, as a supervisor called to the counter does.
+ */
+async function discounts(
+  app: Parameters<typeof qaMemberSession>[0],
+  company: Session,
+  cashier: Member,
+  terminal: string,
+  productId: string,
+  stockOf: () => Promise<number>,
+): Promise<void> {
+  const { call } = company;
+  const posSettings = (await call('GET', '/api/v1/organizations/settings/pos')).json<{ fields: Record<string, unknown> }>();
+  const [discountAccount] = await company.query<{ code: string }>(
+    `SELECT a.code FROM organization_settings s JOIN accounts a ON a.id = s.default_sales_discounts_id WHERE s.organization_id = $1`,
+    [company.organizationId],
+  );
+  check(
+    'a new company grants its cashiers no discount, and posts discounts to «Descuentos sobre ventas» (4300)',
+    posSettings.fields['posCashierDiscountLimitBps'] === 0 && discountAccount?.code === '4300',
+    JSON.stringify({ limit: posSettings.fields['posCashierDiscountLimitBps'], account: discountAccount?.code }),
+  );
+  const tooHigh = await call('PATCH', '/api/v1/organizations/settings/pos', { fields: { posCashierDiscountLimitBps: 10_001 } });
+  check('a limit above 100 % is refused', tooHigh.statusCode === 400, `HTTP ${tooHigh.statusCode}`);
+
+  const till = `${terminal}-4`;
+  const shift = (await cashier.call('POST', '/api/v1/pos/shifts', { terminalId: till, openingBalance: 500 })).json<Shift>();
+  const context = async () => (await cashier.call('GET', '/api/v1/pos/context')).json<{ cashierDiscountLimitBps?: number }>();
+  check('the cashier’s till reads that it grants no discount', (await context()).cashierDiscountLimitBps === 0);
+  const salesBefore = Number((await company.query<{ n: string }>(`SELECT count(*) AS n FROM pos_sales WHERE organization_id = $1`, [company.organizationId]))[0].n);
+  const stockBefore = await stockOf();
+
+  const oneUnit = (discountAmount: number) => {
+    const subtotal = Math.round((100 - discountAmount) * 100) / 100;
+    const tax = Math.round(subtotal * 0.18 * 100) / 100;
+    const total = Math.round((subtotal + tax) * 100) / 100;
+    return {
+      terminalId: till,
+      items: [{ productId, price: 100, quantity: 1, discountAmount }],
+      subtotal,
+      tax,
+      total,
+      payments: [{ method: 'cash', amount: total }],
+    };
+  };
+  const supervisorOnly = await cashier.call('POST', '/api/v1/pos/sales', oneUnit(1), freshKey());
+  check(
+    'with no limit granted, a cashier’s 1.00 off is refused: a supervisor grants it',
+    supervisorOnly.statusCode === 403 && supervisorOnly.json<Refusal>().messageKey === 'pos.discount_supervisor_only',
+    `HTTP ${supervisorOnly.statusCode} ${supervisorOnly.body.slice(0, 200)}`,
+  );
+
+  const limit = await call('PATCH', '/api/v1/organizations/settings/pos', { fields: { posCashierDiscountLimitBps: 500 } });
+  check('the company lets a cashier grant up to 5 % of a line', limit.statusCode === 200 && (await context()).cashierDiscountLimitBps === 500);
+  const past = await cashier.call('POST', '/api/v1/pos/sales', oneUnit(5.01), freshKey());
+  const pastRefusal = past.json<Refusal>();
+  check(
+    'a cashier’s 5.01 off 100.00 is refused, naming the product and the 5 %',
+    past.statusCode === 403 &&
+      pastRefusal.messageKey === 'pos.discount_needs_supervisor' &&
+      pastRefusal.params?.['limit'] === 5 &&
+      pastRefusal.params?.['product'] === 'QA Café molido 1 lb',
+    `HTTP ${past.statusCode} ${past.body.slice(0, 200)}`,
+  );
+  const tooMuch = await cashier.call('POST', '/api/v1/pos/sales', { ...oneUnit(5), items: [{ productId, price: 100, quantity: 1, discountAmount: 100.01 }] }, freshKey());
+  check('a discount larger than its line is refused', tooMuch.statusCode === 400 && tooMuch.json<Refusal>().messageKey === 'pos.discount_exceeds_line', `HTTP ${tooMuch.statusCode}`);
+  const [refusedKept] = await company.query<{ n: string }>(`SELECT count(*) AS n FROM pos_sales WHERE organization_id = $1`, [company.organizationId]);
+  check(
+    'nothing of the refused sales is kept: no sale, no stock moved',
+    Number(refusedKept.n) === salesBefore && (await stockOf()) === stockBefore,
+    JSON.stringify({ sales: Number(refusedKept.n) - salesBefore, stock: await stockOf() }),
+  );
+
+  // 3 × 100.00 with 15.00 off — 5 %, within the limit: 285.00 and 51.30 of ITBIS.
+  const within = await cashier.call(
+    'POST',
+    '/api/v1/pos/sales',
+    {
+      terminalId: till,
+      items: [{ productId, price: 100, quantity: 3, discountAmount: 15 }],
+      subtotal: 285,
+      tax: 51.3,
+      total: 336.3,
+      payments: [{ method: 'cash', amount: 336.3 }],
+    },
+    freshKey(),
+  );
+  const discounted = within.json<DiscountedSale>();
+  check(
+    'within it, the cashier’s sale is priced net of the discount: 285.00 + 51.30 of ITBIS = 336.30',
+    within.statusCode === 201 &&
+      Number(discounted.subtotal) === 285 &&
+      Number(discounted.discountTotal) === 15 &&
+      Number(discounted.tax) === 51.3 &&
+      Number(discounted.total) === 336.3 &&
+      Number(discounted.items[0]?.discountAmount) === 15,
+    within.statusCode !== 201 ? within.body.slice(0, 300) : JSON.stringify({ subtotal: discounted.subtotal, discountTotal: discounted.discountTotal, tax: discounted.tax, total: discounted.total }),
+  );
+  const saleLines = await linesOf(company.query, discounted.journalEntryId);
+  const debit = saleLines.reduce((sum, [, d]) => sum + d, 0);
+  const credit = saleLines.reduce((sum, [, , c]) => sum + c, 0);
+  check(
+    'its entry posts the revenue gross and the discount apart: Dr cash 336.30, Dr 4300 15.00, Cr revenue 300.00, Cr ITBIS 51.30',
+    saleLines.some(([code, d]) => code === '4300' && d === 15) &&
+      saleLines.some(([, d]) => d === 336.3) &&
+      saleLines.some(([, , c]) => c === 300) &&
+      saleLines.some(([, , c]) => c === 51.3) &&
+      Math.abs(debit - credit) < 0.005,
+    JSON.stringify(saleLines),
+  );
+
+  // A supervisor called to the cashier's till grants 20 % on their own session.
+  const bySupervisor = await call('POST', '/api/v1/pos/sales', oneUnit(20), freshKey());
+  const supervisorSale = bySupervisor.json<DiscountedSale>();
+  const [onShift] = await company.query<{ shift_id: string }>(`SELECT "shiftId" AS shift_id FROM pos_sales WHERE id = $1`, [supervisorSale.id]);
+  check(
+    'a supervisor at the cashier’s till grants 20.00 off, on the cashier’s shift',
+    bySupervisor.statusCode === 201 && Number(supervisorSale.discountTotal) === 20 && Number(supervisorSale.total) === 94.4 && onShift?.shift_id === shift.id,
+    bySupervisor.statusCode !== 201 ? bySupervisor.body.slice(0, 300) : JSON.stringify({ total: supervisorSale.total, shift: onShift?.shift_id }),
+  );
+
+  // A return of one of the three: the price less its share of the discount, and that share back.
+  const creditNotes = await call('POST', '/api/v1/einvoicing/regime/ranges', {
+    documentType: 'B04',
+    startsAt: 1,
+    endsAt: 100,
+    validUntil: `${new Date().getUTCFullYear() + 1}-12-31`,
+  });
+  check('the B04 range for credit notes is registered', creditNotes.statusCode === 201, creditNotes.statusCode !== 201 ? creditNotes.body.slice(0, 300) : '');
+  const returned = await call(
+    'POST',
+    `/api/v1/pos/sales/${discounted.id}/returns`,
+    { terminalId: till, lines: [{ lineIndex: 0, quantity: 1 }], refundMethod: 'cash', reason: 'QA: devolución de una unidad con descuento' },
+    freshKey(),
+  );
+  const saleReturn = returned.json<DiscountedSale & { journalEntryId: string | null; fiscalNumber: string | null }>();
+  check(
+    'returning one unit refunds 95.00 + 17.10 = 112.10: its share of the 15.00 stays off',
+    returned.statusCode === 201 &&
+      Number(saleReturn.subtotal) === 95 &&
+      Number(saleReturn.tax) === 17.1 &&
+      Number(saleReturn.total) === 112.1 &&
+      Number(saleReturn.items[0]?.discountAmount) === 5,
+    returned.statusCode !== 201 ? returned.body.slice(0, 300) : JSON.stringify({ subtotal: saleReturn.subtotal, tax: saleReturn.tax, total: saleReturn.total, fiscalNumber: saleReturn.fiscalNumber }),
+  );
+  const returnLines = await linesOf(company.query, saleReturn.journalEntryId);
+  check(
+    'and its entry turns the sale’s around: Dr revenue 100.00, Dr ITBIS 17.10, Cr 4300 5.00, Cr cash 112.10',
+    returnLines.some(([code, , c]) => code === '4300' && c === 5) &&
+      returnLines.some(([, d]) => d === 100) &&
+      returnLines.some(([, d]) => d === 17.1) &&
+      returnLines.some(([, , c]) => c === 112.1),
+    JSON.stringify(returnLines),
+  );
+  check('the returned unit is back in stock', (await stockOf()) === stockBefore - 3 - 1 + 1, String(await stockOf()));
+
+  const report = (await cashier.call('GET', `/api/v1/pos/shifts/${shift.id}/report`)).json<{ discountsCount?: number; discountsTotal?: number }>();
+  check(
+    'the shift’s report counts the two discounted sales and what they were discounted: 35.00',
+    report.discountsCount === 2 && Number(report.discountsTotal) === 35,
+    JSON.stringify(report),
+  );
 }
 
 /** An entry's lines as `[code, debit, credit]`, debits first. */

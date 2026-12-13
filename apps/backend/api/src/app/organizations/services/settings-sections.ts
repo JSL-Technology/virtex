@@ -176,9 +176,13 @@ export const SETTINGS_SECTIONS = {
   },
   // The till: where a drawer counted over or short is recognised, and the largest difference a
   // cashier closes without a supervisor (INV-03). Either side of the P&L may hold the difference.
+  // And the largest discount a cashier grants on a line without one, in basis points (INV-04).
   pos: {
     accounts: { defaultCashOverShortAccountId: null },
-    fields: { posCashVarianceApprovalThreshold: optionalIntField(0, 1_000_000_000) },
+    fields: {
+      posCashVarianceApprovalThreshold: optionalIntField(0, 1_000_000_000),
+      posCashierDiscountLimitBps: intField(0, 10_000),
+    },
   },
   inventory: {
     accounts: {

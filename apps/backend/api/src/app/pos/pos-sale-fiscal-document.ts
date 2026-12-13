@@ -68,6 +68,9 @@ export function settlementOf(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 
  *   day it was made.
  * - Prices are net of ITBIS, as on the ticket; a line at 0 % is exempt, the Dominican catalogue's
  *   «ITBIS Exento 0%».
+ * - A line's discount travels as the line's discount (DO: `DescuentoMonto` and its
+ *   `TablaSubDescuento`), so the item's amount, and the ITBIS the DGII recomputes from it, are what
+ *   the ticket charged (audit 2026-11-07, INV-04).
  */
 export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
   const issueDate = fiscalDate(timeZone, sale.createdAt);
@@ -111,7 +114,7 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
       isService: item.isService === true,
       quantity: Number(item.quantity),
       price: Number(item.price),
-      discountAmount: 0,
+      discountAmount: Number(item.discountAmount ?? 0),
       documentDiscountAmount: 0,
       taxRate: Number(item.taxRate) || 0,
       taxTreatment: Number(item.taxRate) > 0 ? TaxTreatment.TAXED : TaxTreatment.EXEMPT,
@@ -135,6 +138,8 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
  *   (Reglamento 293-11, arts. 8 and 28; *Informe Técnico e-CF* §10): its lines carry no tax, and
  *   the e-CF's `IndicadorNotaCredito` says the note does not reduce the ITBIS.
  *   *Verificar en certificación* that the DGII accepts those lines with `IndicadorFacturacion` 4.
+ * - A line of a discounted sale carries the part of the discount that goes back with it, so the
+ *   note credits what the customer paid (INV-04).
  */
 export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, timeZone: string): Invoice {
   const issueDate = fiscalDate(timeZone, saleReturn.createdAt);
@@ -178,7 +183,7 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
       isService: item.isService === true,
       quantity: Number(item.quantity),
       price: Number(item.price),
-      discountAmount: 0,
+      discountAmount: Number(item.discountAmount ?? 0),
       documentDiscountAmount: 0,
       taxRate: taxed ? Number(item.taxRate) : 0,
       taxTreatment: taxed ? TaxTreatment.TAXED : TaxTreatment.EXEMPT,

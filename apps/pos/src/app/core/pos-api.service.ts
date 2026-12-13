@@ -55,6 +55,12 @@ export interface PosContext {
     types: string[];
     blocker: 'issuer_tax_id' | 'no_range' | null;
   };
+  /**
+   * The largest discount a cashier grants on a line without a supervisor, in basis points of the
+   * line's amount (1000 = 10 %; 0: every discount is a supervisor's). Absent: a server that takes
+   * no discounts, and the till offers none (audit 2026-11-07, INV-04).
+   */
+  cashierDiscountLimitBps?: number;
 }
 
 export interface MyBranches {
@@ -107,6 +113,8 @@ export interface PosSaleItemPayload {
   productName: string;
   price: number;
   quantity: number;
+  /** The line's discount with its share of the ticket's, off `price × quantity`; absent: none. */
+  discountAmount?: number;
 }
 
 export interface ProcessSalePayload {
@@ -130,6 +138,9 @@ export interface PosSaleLine {
   price: number;
   quantity: number;
   taxRate: number;
+  /** The discount on the line, off `price × quantity`; absent: none. */
+  discountAmount?: number;
+  /** What the line is charged before tax, after its discount. */
   lineSubtotal: number;
   lineTax: number;
 }
@@ -141,7 +152,10 @@ export interface PosSale {
   branchId?: string | null;
   cashierId: string | null;
   items: PosSaleLine[];
+  /** After the discounts, before tax. */
   subtotal: number;
+  /** The discounts on the lines, already off `subtotal` (absent: older server, or none). */
+  discountTotal?: number;
   tax: number;
   total: number;
   paymentMethod: string | null;
@@ -191,6 +205,8 @@ export interface PosSaleReturnLine {
   price: number;
   quantity: number;
   taxRate: number;
+  /** The part of the sale line's discount that goes back with these units; absent: none. */
+  discountAmount?: number;
   lineSubtotal: number;
   lineTax: number;
 }
@@ -237,6 +253,9 @@ export interface ShiftReport {
   averageTicket: number;
   voidedCount: number;
   voidedTotal: number;
+  /** Sales with a discount, and the discounts on them (absent from an older server). */
+  discountsCount?: number;
+  discountsTotal?: number;
   /** Returns refunded on the shift (absent from an older server). */
   refundsCount?: number;
   refundsTotal?: number;

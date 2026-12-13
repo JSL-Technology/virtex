@@ -589,6 +589,16 @@
     "en": "Cost of point-of-sale sale {{ticket}}",
     "pt": "Custo da venda de ponto de venda {{ticket}}"
   },
+  "ledger.pos.discount": {
+    "es": "Descuentos concedidos en caja, venta {{ticket}}",
+    "en": "Discounts granted at the till, sale {{ticket}}",
+    "pt": "Descontos concedidos no caixa, venda {{ticket}}"
+  },
+  "ledger.pos.discount_returned": {
+    "es": "Descuento que vuelve con la devolución de la venta {{ticket}}",
+    "en": "Discount given back with the return of sale {{ticket}}",
+    "pt": "Desconto estornado com a devolução da venda {{ticket}}"
+  },
   "ledger.pos.non_cash_in": {
     "es": "Cobro con tarjeta o transferencia",
     "en": "Card or transfer collected",

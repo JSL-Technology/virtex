@@ -39,6 +39,16 @@ export class PosSaleItemDto {
   @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
   @Max(100_000, { message: 'validation.constraints.max|{"max":100000}' })
   quantity: number;
+
+  /**
+   * The discount the till granted on the line, in the currency, off its amount before tax (price ×
+   * quantity) (audit 2026-11-07, INV-04). A discount on the whole ticket arrives spread over its
+   * lines. The server checks it against the line, and against the cashier's limit.
+   */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  discountAmount?: number;
 }
 
 /** One tender: how part (or all) of the sale was paid. */

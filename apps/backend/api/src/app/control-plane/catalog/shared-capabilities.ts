@@ -70,12 +70,14 @@ export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCa
     status: 'available',
     evidence: [`${API}/pos/pos.service.ts`, `${API}/pos/pos-posting.service.ts`, 'apps/pos/src/app/pages/terminal'],
   },
-  // The drawer is counted and a difference explained; the difference is not posted to the books.
+  // The drawer is counted, a difference explained and posted to cash over and short in the close's
+  // own transaction, a supervisor's past the company's threshold (audit 2026-11-07, INV-03). Not
+  // yet counted by denomination.
   'cash-sessions': {
     code: 'cash-sessions',
     owner: 'ventas',
     status: 'partial',
-    evidence: [`${API}/pos/entities/pos-shift.entity.ts`],
+    evidence: [`${API}/pos/entities/pos-shift.entity.ts`, `${API}/pos/pos-posting.service.ts`],
   },
   // The till shows whether it is online; it cannot sell when it is not.
   'offline-sales': { code: 'offline-sales', owner: 'ventas', status: 'missing', evidence: [] },
@@ -86,7 +88,16 @@ export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCa
     status: 'partial',
     evidence: ['apps/pos/src/app/core/printer.service.ts', 'apps/desktop'],
   },
-  promotions: { code: 'promotions', owner: 'ventas', status: 'missing', evidence: [] },
+  // A discount granted by hand at the till, on a line or on the ticket, within the cashier's limit
+  // or by a supervisor, booked to sales discounts and carried by the receipt, the credit note and
+  // the e-CF (audit 2026-11-07, INV-04). No rules engine yet: validity, priority, exclusivity,
+  // bundles, coupons and volume prices.
+  promotions: {
+    code: 'promotions',
+    owner: 'ventas',
+    status: 'partial',
+    evidence: [`${API}/pos/till-discounts.ts`, `${API}/pos/pos-posting.service.ts`, 'apps/pos/src/app/domain/cart.ts'],
+  },
   'price-lists': { code: 'price-lists', owner: 'ventas', status: 'available', evidence: [`${API}/price-lists`] },
   // Built for every market package that has a regime; its transmission is a market's credential,
   // and its certification an authority's (docs/arquitectura/07).

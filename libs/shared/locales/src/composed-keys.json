@@ -1066,6 +1066,10 @@
     ],
     "permissions.actions": [],
     "permissions.groups": [],
+    "pos.discount.kind": [
+      "percent",
+      "amount"
+    ],
     "pos.pay.method": [
       "cash",
       "card",

@@ -5717,5 +5717,15 @@
     "es": "En unidades de la moneda base. Por encima de este monto, el turno lo cierra un supervisor. Vacío: el cajero cierra cualquier diferencia que explique.",
     "en": "In units of the base currency. Above this amount, a supervisor closes the shift. Empty: the cashier closes any difference they explain.",
     "pt": "Em unidades da moeda base. Acima deste valor, o turno é fechado por um supervisor. Vazio: o operador fecha qualquer diferença que explique."
+  },
+  "settings.sections.fields.cashier_discount_limit": {
+    "es": "Descuento máximo que concede un cajero",
+    "en": "Largest discount a cashier grants",
+    "pt": "Desconto máximo que um operador concede"
+  },
+  "settings.sections.fields.cashier_discount_limit_help": {
+    "es": "Por línea, como porcentaje de su importe antes del descuento. Por encima, el descuento lo concede un supervisor. 0: todo descuento lo concede un supervisor.",
+    "en": "Per line, as a share of its amount before the discount. Above it, a supervisor grants the discount. 0: every discount is granted by a supervisor.",
+    "pt": "Por linha, como porcentagem do seu valor antes do desconto. Acima disso, quem concede o desconto é um supervisor. 0: todo desconto é concedido por um supervisor."
   }
 }

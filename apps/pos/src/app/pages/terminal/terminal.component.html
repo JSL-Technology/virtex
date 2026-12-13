@@ -186,6 +186,7 @@
       class="ticket"
       (chargeRequested)="open('payment')"
       (recallRequested)="open('parked')"
+      (discountRequested)="openDiscount($event)"
     />
   </main>
 </div>
@@ -216,6 +217,9 @@
   }
   @case ('parked') {
     <pos-parked-dialog (closed)="closeDialog()" />
+  }
+  @case ('discount') {
+    <pos-discount-dialog [target]="discountTarget()" (closed)="closeDialog()" />
   }
 }
 

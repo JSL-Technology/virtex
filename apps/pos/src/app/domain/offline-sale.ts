@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { PosPayment, PosSale, ProcessSalePayload } from '../core/pos-api.service';
-import { CartLine, lineSubtotal, lineTax } from './cart';
+import type { PricedLine } from './cart';
 
 /** A comprobante the server reserved for this terminal, to print on a sale rung offline. */
 export interface OfflineNumber {
@@ -89,8 +89,9 @@ export function offlineTicket(input: {
   terminalId: string;
   shiftId: string;
   cashierId: string | null;
-  lines: readonly CartLine[];
-  totals: { subtotal: number; tax: number; total: number };
+  /** The ticket's lines as they were charged, discounts included (`priceLines`). */
+  lines: readonly PricedLine[];
+  totals: { subtotal: number; tax: number; total: number; discount?: number };
   payments: PosPayment[];
   customerName: string | null;
   number: OfflineNumber;
@@ -102,16 +103,18 @@ export function offlineTicket(input: {
     terminalId: input.terminalId,
     shiftId: input.shiftId,
     cashierId: input.cashierId,
-    items: input.lines.map((line) => ({
+    items: input.lines.map(({ line, discount, subtotal, tax }) => ({
       productId: line.productId,
       productName: line.name,
       price: line.price,
       quantity: line.quantity,
       taxRate: line.taxRate,
-      lineSubtotal: lineSubtotal(line),
-      lineTax: lineTax(line),
+      ...(discount > 0 ? { discountAmount: discount } : {}),
+      lineSubtotal: subtotal,
+      lineTax: tax,
     })),
     subtotal: input.totals.subtotal,
+    discountTotal: input.totals.discount ?? 0,
     tax: input.totals.tax,
     total: input.totals.total,
     paymentMethod: input.payments.length === 1 ? input.payments[0].method : input.payments.length ? 'mixed' : null,

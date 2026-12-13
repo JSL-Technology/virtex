@@ -9,15 +9,36 @@ import { BadRequestError } from '../i18n/localized.exception';
 import { roundAmount, sumAmounts } from '../common/money';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 
+/** What a till return gives back, split the way its entry needs it. */
+export interface PosReturnPosting {
+  /** Refunded from the drawer. */
+  cash: number;
+  /** Refunded by card or transfer. */
+  nonCash: number;
+  /** The goods' and the services' price refunded, before tax and net of their part of the discount. */
+  goodsRevenue: number;
+  servicesRevenue: number;
+  /** The part of the sale's discounts that goes back with them (INV-04). */
+  goodsDiscount: number;
+  servicesDiscount: number;
+  /** The tax refunded; none on a late return. */
+  tax: number;
+  /** What the goods are worth back on the shelf. */
+  cost: number;
+}
+
 /** What one till sale contributes to the books, split the way the entry needs it. */
 export interface PosSalePosting {
   /** Cash that stayed in the drawer (tendered minus change). */
   cash: number;
   /** Card and transfer tenders: money that reaches the bank, not the drawer. */
   nonCash: number;
-  /** Revenue from goods and from services, before tax. */
+  /** Revenue from goods and from services, before tax and net of their discounts. */
   goodsRevenue: number;
   servicesRevenue: number;
+  /** The discounts granted on the goods and on the services (INV-04); zero on a sale without. */
+  goodsDiscount: number;
+  servicesDiscount: number;
   tax: number;
   /** What the stocked goods cost when they left the warehouse. */
   costOfSale: number;
@@ -35,10 +56,15 @@ export interface PosSalePosting {
  * ```
  *   Dr  Cash                 cash kept in the drawer
  *   Dr  Bank                 card and transfer tenders
- *       Cr  Sales revenue            goods
- *       Cr  Service revenue          services
+ *   Dr  Sales discounts      discounts granted on the lines
+ *       Cr  Sales revenue            goods, before their discounts
+ *       Cr  Service revenue          services, before their discounts
  *       Cr  Output tax               tax charged
  * ```
+ * Revenue is credited gross and the discount debited to its contra account, as an invoice posts its
+ * document discount, so the income statement shows what the tills sold at list and what they gave
+ * away apart (audit 2026-11-07, INV-04). Without a discounts account the discount is debited to
+ * revenue itself, and revenue nets to the same.
  * **Cost** (`GENERAL` journal), when stocked goods left
  * ```
  *   Dr  Cost of goods sold   /   Cr  Inventory
@@ -84,6 +110,7 @@ export class PosPostingService {
       },
       cash: { key: 'ledger.pos.cash_in' },
       nonCash: { key: 'ledger.pos.non_cash_in' },
+      discount: { key: 'ledger.pos.discount', params: { ticket } },
       cost: { key: 'ledger.sales.cost_of_sales' },
       stock: { key: 'ledger.sales.stock_released' },
       costHeader: { key: 'ledger.pos.cost_of', params: { ticket } },
@@ -96,8 +123,14 @@ export class PosPostingService {
     };
     add(cashAccountId, amounts.cash, 0, words.cash);
     add(bankAccountId, amounts.nonCash, 0, words.nonCash);
-    add(settings.salesRevenueId, 0, amounts.goodsRevenue, words.header);
-    add(settings.serviceRevenueId ?? settings.salesRevenueId, 0, amounts.servicesRevenue, words.header);
+    add(settings.salesDiscountsId ?? settings.salesRevenueId, sumAmounts([amounts.goodsDiscount, amounts.servicesDiscount]), 0, words.discount);
+    add(settings.salesRevenueId, 0, sumAmounts([amounts.goodsRevenue, amounts.goodsDiscount]), words.header);
+    add(
+      settings.serviceRevenueId ?? settings.salesRevenueId,
+      0,
+      sumAmounts([amounts.servicesRevenue, amounts.servicesDiscount]),
+      words.header,
+    );
     add(settings.salesTaxId, 0, amounts.tax, words.header);
 
     const debit = sumAmounts(lines.map((l) => l.debit));
@@ -150,8 +183,9 @@ export class PosPostingService {
    *
    * **Revenue** (`VENTAS` journal), the sale's entry the other way round for what came back
    * ```
-   *   Dr  Sales revenue / Service revenue     the price refunded
+   *   Dr  Sales revenue / Service revenue     the price, before its part of the discount
    *   Dr  Output tax                           the ITBIS refunded (none on a late return)
+   *       Cr  Sales discounts         the part of the discount that comes back with it
    *       Cr  Cash                    refunded from the drawer
    *       Cr  Bank                    refunded by card or transfer
    * ```
@@ -163,7 +197,7 @@ export class PosPostingService {
   async postReturn(
     manager: EntityManager,
     saleReturn: PosSaleReturn,
-    amounts: { cash: number; nonCash: number; goodsRevenue: number; servicesRevenue: number; tax: number; cost: number },
+    amounts: PosReturnPosting,
     sale: Pick<PosSale, 'id' | 'fiscalNumber'>,
     date: string,
     actorUserId: string,
@@ -193,6 +227,7 @@ export class PosPostingService {
       },
       cash: { key: 'ledger.pos.cash_out' },
       nonCash: { key: 'ledger.pos.non_cash_out' },
+      discount: { key: 'ledger.pos.discount_returned', params: { ticket } },
       cost: { key: 'ledger.sales.cost_of_sales' },
       stock: { key: 'ledger.pos.stock_returned' },
       costHeader: { key: 'ledger.pos.return_cost_of', params: { ticket } },
@@ -203,9 +238,15 @@ export class PosPostingService {
       if (!accountId || roundAmount(debit) + roundAmount(credit) === 0) return;
       lines.push({ accountId, debit: roundAmount(debit), credit: roundAmount(credit), ...described(description) });
     };
-    add(settings.salesRevenueId, amounts.goodsRevenue, 0, words.header);
-    add(settings.serviceRevenueId ?? settings.salesRevenueId, amounts.servicesRevenue, 0, words.header);
+    add(settings.salesRevenueId, sumAmounts([amounts.goodsRevenue, amounts.goodsDiscount]), 0, words.header);
+    add(
+      settings.serviceRevenueId ?? settings.salesRevenueId,
+      sumAmounts([amounts.servicesRevenue, amounts.servicesDiscount]),
+      0,
+      words.header,
+    );
     add(settings.salesTaxId, amounts.tax, 0, words.header);
+    add(settings.salesDiscountsId ?? settings.salesRevenueId, 0, sumAmounts([amounts.goodsDiscount, amounts.servicesDiscount]), words.discount);
     add(cashAccountId, 0, amounts.cash, words.cash);
     add(bankAccountId, 0, amounts.nonCash, words.nonCash);
 

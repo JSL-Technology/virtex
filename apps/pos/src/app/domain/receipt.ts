@@ -167,19 +167,52 @@ function document(title: string, lang: string, body: string): string {
   return `<!doctype html><html lang="${escapeHtml(lang)}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body>${body}</body></html>`;
 }
 
+const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+/**
+ * A line on paper: what it is, quantity × price and its amount before any discount; beneath, the
+ * discount it carries (audit 2026-11-07, INV-04). The lines and the discounts then add up to the
+ * subtotal and the discount printed under them.
+ */
+function lineRowsHtml(
+  line: { productName: string; quantity: number; price: number; lineSubtotal?: number | null; discountAmount?: number | null },
+  f: PrintFormat,
+): string {
+  const discount = Number(line.discountAmount ?? 0);
+  const net = Number(line.lineSubtotal ?? line.price * line.quantity);
+  return (
+    `<tr><td>${escapeHtml(line.productName)}<br><span class="muted">${escapeHtml(line.quantity)} × ${escapeHtml(f.money(line.price))}</span></td>` +
+    `<td class="r">${escapeHtml(f.money(cents(net + discount)))}</td></tr>` +
+    (discount > 0
+      ? `<tr><td class="muted">${escapeHtml(f.t('pos.discount.printed_line'))}</td><td class="r">${escapeHtml(f.money(-discount))}</td></tr>`
+      : '')
+  );
+}
+
+/**
+ * The subtotal block: before the discounts and the discounts when there are any, so the paper adds
+ * up (subtotal − discounts + taxes = total); the subtotal alone, as always, when there are none.
+ */
+function subtotalRowsHtml(subtotal: number, discount: number, f: PrintFormat): string {
+  if (!(discount > 0)) {
+    return `<tr><td>${escapeHtml(f.t('pos.subtotal'))}</td><td class="r">${escapeHtml(f.money(subtotal))}</td></tr>`;
+  }
+  return (
+    `<tr><td>${escapeHtml(f.t('pos.subtotal'))}</td><td class="r">${escapeHtml(f.money(cents(subtotal + discount)))}</td></tr>` +
+    `<tr><td>${escapeHtml(f.t('pos.discount.total'))}</td><td class="r">${escapeHtml(f.money(-discount))}</td></tr>`
+  );
+}
+
 /** A sale's ticket. A voided sale prints with the void stamped across it and its reason. */
 export function receiptHtml(
   sale: PosSale,
   header: ReceiptHeader,
   f: PrintFormat,
 ): string {
-  const rows = (sale.items ?? [])
-    .map(
-      (line) =>
-        `<tr><td>${escapeHtml(line.productName)}<br><span class="muted">${escapeHtml(line.quantity)} × ${escapeHtml(f.money(line.price))}</span></td>` +
-        `<td class="r">${escapeHtml(f.money(line.lineSubtotal ?? line.price * line.quantity))}</td></tr>`,
-    )
-    .join('');
+  const rows = (sale.items ?? []).map((line) => lineRowsHtml(line, f)).join('');
+  const discount = Number(
+    sale.discountTotal ?? cents((sale.items ?? []).reduce((total, line) => total + Number(line.discountAmount ?? 0), 0)),
+  );
   const tenders = (sale.payments ?? [])
     .map(
       (payment) =>
@@ -201,7 +234,7 @@ export function receiptHtml(
       : '',
     `<hr><table>${rows}</table><hr>`,
     `<table>`,
-    `<tr><td>${escapeHtml(f.t('pos.subtotal'))}</td><td class="r">${escapeHtml(f.money(sale.subtotal))}</td></tr>`,
+    subtotalRowsHtml(Number(sale.subtotal), discount, f),
     `<tr><td>${escapeHtml(f.t('pos.taxes'))}</td><td class="r">${escapeHtml(f.money(sale.tax))}</td></tr>`,
     `<tr class="big"><td>${escapeHtml(f.t('pos.total'))}</td><td class="r">${escapeHtml(f.money(sale.total))}</td></tr>`,
     `</table><hr><table>${tenders}`,
@@ -228,13 +261,9 @@ export function returnReceiptHtml(
   f: PrintFormat,
 ): string {
   const label = fiscalDocumentLabel(saleReturn, header.context?.organization?.country);
-  const rows = (saleReturn.items ?? [])
-    .map(
-      (line) =>
-        `<tr><td>${escapeHtml(line.productName)}<br><span class="muted">${escapeHtml(line.quantity)} × ${escapeHtml(f.money(line.price))}</span></td>` +
-        `<td class="r">${escapeHtml(f.money(line.lineSubtotal))}</td></tr>`,
-    )
-    .join('');
+  const rows = (saleReturn.items ?? []).map((line) => lineRowsHtml(line, f)).join('');
+  // The share of the sale's discounts this return gives back: the customer is refunded what they paid.
+  const discount = cents((saleReturn.items ?? []).reduce((total, line) => total + Number(line.discountAmount ?? 0), 0));
   // Titled as the credit note it is where the market names its types; a plain slip otherwise.
   const documentBlock =
     `<p class="doc">${escapeHtml(f.t(label?.titleKey ?? 'pos.return.slip_title'))}</p>` +
@@ -254,7 +283,7 @@ export function returnReceiptHtml(
     `<p>${escapeHtml(f.t('pos.return.reason_label'))}: ${escapeHtml(saleReturn.reason)}</p>`,
     `<hr><table>${rows}</table><hr>`,
     `<table>`,
-    `<tr><td>${escapeHtml(f.t('pos.subtotal'))}</td><td class="r">${escapeHtml(f.money(saleReturn.subtotal))}</td></tr>`,
+    subtotalRowsHtml(Number(saleReturn.subtotal), discount, f),
     `<tr><td>${escapeHtml(f.t('pos.taxes'))}</td><td class="r">${escapeHtml(f.money(saleReturn.tax))}</td></tr>`,
     `<tr class="big"><td>${escapeHtml(f.t('pos.return.refunded'))}</td><td class="r">${escapeHtml(f.money(saleReturn.total))}</td></tr>`,
     `<tr><td>${escapeHtml(f.t('pos.return.refund_method'))}</td><td class="r">${escapeHtml(f.t('pos.pay.method.' + saleReturn.refundMethod))}</td></tr>`,
@@ -308,6 +337,9 @@ export function shiftReportHtml(
     ),
     report.refundsCount
       ? row(f.t('pos.report.refunds', { count: report.refundsCount }), f.money(report.refundsTotal ?? 0))
+      : '',
+    report.discountsCount
+      ? row(f.t('pos.report.discounts', { count: report.discountsCount }), f.money(-Number(report.discountsTotal ?? 0)))
       : '',
     row(f.t('pos.report.opening_float'), f.money(shift.openingBalance)),
     report.cashRefunds

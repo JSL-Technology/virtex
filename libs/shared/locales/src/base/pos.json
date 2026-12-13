@@ -159,6 +159,146 @@
     "en": "Remove one {{name}}",
     "pt": "Diminuir uma unidade de {{name}}"
   },
+  "pos.discount.amount": {
+    "es": "Importe del descuento",
+    "en": "Discount amount",
+    "pt": "Valor do desconto"
+  },
+  "pos.discount.amount_too_high": {
+    "es": "El descuento supera el importe ({{amount}}).",
+    "en": "The discount is more than the amount ({{amount}}).",
+    "pt": "O desconto passa do valor ({{amount}})."
+  },
+  "pos.discount.apply": {
+    "es": "Aplicar descuento",
+    "en": "Apply discount",
+    "pt": "Aplicar desconto"
+  },
+  "pos.discount.cashier_limit": {
+    "es": "Un cajero concede hasta el {{limit}} % de cada línea; por encima, lo concede un supervisor.",
+    "en": "A cashier grants up to {{limit}}% of each line; above that, a supervisor grants it.",
+    "pt": "Um operador concede até {{limit}} % de cada linha; acima disso, quem concede é um supervisor."
+  },
+  "pos.discount.invalid": {
+    "es": "Escribe un descuento válido.",
+    "en": "Enter a valid discount.",
+    "pt": "Digite um desconto válido."
+  },
+  "pos.discount.kind.amount": {
+    "es": "Importe",
+    "en": "Amount",
+    "pt": "Valor"
+  },
+  "pos.discount.kind.percent": {
+    "es": "Porcentaje",
+    "en": "Percentage",
+    "pt": "Percentual"
+  },
+  "pos.discount.kind_label": {
+    "es": "Tipo de descuento",
+    "en": "Discount type",
+    "pt": "Tipo de desconto"
+  },
+  "pos.discount.leaves": {
+    "es": "Queda (antes de impuestos)",
+    "en": "Leaves (before tax)",
+    "pt": "Resta (antes dos impostos)"
+  },
+  "pos.discount.line_action": {
+    "es": "Descuento en {{name}}",
+    "en": "Discount on {{name}}",
+    "pt": "Desconto em {{name}}"
+  },
+  "pos.discount.line_off": {
+    "es": "Descuento −{{amount}}",
+    "en": "Discount −{{amount}}",
+    "pt": "Desconto −{{amount}}"
+  },
+  "pos.discount.off": {
+    "es": "Descuento",
+    "en": "Discount",
+    "pt": "Desconto"
+  },
+  "pos.discount.on_line": {
+    "es": "Línea: {{name}}",
+    "en": "Line: {{name}}",
+    "pt": "Linha: {{name}}"
+  },
+  "pos.discount.on_ticket": {
+    "es": "Todo el ticket",
+    "en": "Whole ticket",
+    "pt": "Cupom inteiro"
+  },
+  "pos.discount.percent": {
+    "es": "Porcentaje de descuento (%)",
+    "en": "Discount percentage (%)",
+    "pt": "Percentual de desconto (%)"
+  },
+  "pos.discount.percent_too_high": {
+    "es": "Un descuento no pasa del 100 %.",
+    "en": "A discount cannot be more than 100%.",
+    "pt": "Um desconto não passa de 100 %."
+  },
+  "pos.discount.printed_line": {
+    "es": "Descuento",
+    "en": "Discount",
+    "pt": "Desconto"
+  },
+  "pos.discount.quick": {
+    "es": "Porcentajes frecuentes",
+    "en": "Common percentages",
+    "pt": "Percentuais frequentes"
+  },
+  "pos.discount.remove": {
+    "es": "Quitar descuento",
+    "en": "Remove discount",
+    "pt": "Remover desconto"
+  },
+  "pos.discount.supervisor_grants": {
+    "es": "Supera el {{limit}} % que concede un cajero: lo concedes como supervisor y la venta queda registrada a tu nombre.",
+    "en": "It is more than the {{limit}}% a cashier grants: you grant it as a supervisor and the sale is recorded under your name.",
+    "pt": "Passa dos {{limit}} % que um operador concede: você o concede como supervisor e a venda fica registrada em seu nome."
+  },
+  "pos.discount.supervisor_only_hint": {
+    "es": "En esta empresa los descuentos los concede un supervisor.",
+    "en": "In this company, discounts are granted by a supervisor.",
+    "pt": "Nesta empresa, os descontos são concedidos por um supervisor."
+  },
+  "pos.discount.ticket_action": {
+    "es": "Descuento al ticket",
+    "en": "Ticket discount",
+    "pt": "Desconto no cupom"
+  },
+  "pos.discount.ticket_set": {
+    "es": "Descuento al ticket: {{value}}",
+    "en": "Ticket discount: {{value}}",
+    "pt": "Desconto no cupom: {{value}}"
+  },
+  "pos.discount.title": {
+    "es": "Descuento",
+    "en": "Discount",
+    "pt": "Desconto"
+  },
+  "pos.discount.total": {
+    "es": "Descuentos",
+    "en": "Discounts",
+    "pt": "Descontos"
+  },
+  "pos.discount_exceeds_line": {
+    "es": "El descuento de {{product}} supera el importe de la línea.",
+    "en": "The discount on {{product}} is more than the line's amount.",
+    "pt": "O desconto de {{product}} supera o valor da linha."
+  },
+  "pos.discount_needs_supervisor": {
+    "es": "El descuento de {{product}} supera el {{limit}} % que concede un cajero: lo concede un supervisor.",
+    "en": "The discount on {{product}} is more than the {{limit}}% a cashier grants: a supervisor grants it.",
+    "pt": "O desconto de {{product}} passa dos {{limit}} % que um operador concede: quem o concede é um supervisor."
+  },
+  "pos.discount_supervisor_only": {
+    "es": "En esta empresa los descuentos los concede un supervisor (descuento de {{product}}).",
+    "en": "At this company, discounts are granted by a supervisor (discount on {{product}}).",
+    "pt": "Nesta empresa, os descontos são concedidos por um supervisor (desconto de {{product}})."
+  },
   "pos.electronic_sale_needs_credit_note": {
     "es": "La venta tiene el comprobante electrónico {{fiscalNumber}}, que ya se debe a la autoridad fiscal y no se puede anular desde la caja. Regístrala como devolución: se emite la nota de crédito electrónica que lo referencia.",
     "en": "The sale carries the electronic fiscal document {{fiscalNumber}}, which is already owed to the tax authority and cannot be voided from the till. Record it as a return: the electronic credit note that references it is issued.",
@@ -724,6 +864,11 @@
     "en": "Closed: {{when}}",
     "pt": "Fechado: {{when}}"
   },
+  "pos.report.discounts": {
+    "es": "Descuentos ({{count}})",
+    "en": "Discounts ({{count}})",
+    "pt": "Descontos ({{count}})"
+  },
   "pos.report.done": {
     "es": "Listo",
     "en": "Done",
@@ -1194,6 +1339,11 @@
     "en": "Shift sales",
     "pt": "Vendas do turno"
   },
+  "pos.shortcuts.line_discount": {
+    "es": "Descuento en la línea seleccionada",
+    "en": "Discount on the selected line",
+    "pt": "Desconto na linha selecionada"
+  },
   "pos.shortcuts.park": {
     "es": "Aparcar ticket",
     "en": "Park ticket",
@@ -1218,6 +1368,11 @@
     "es": "Turno y arqueo",
     "en": "Shift and cash-up",
     "pt": "Turno e fecho"
+  },
+  "pos.shortcuts.ticket_discount": {
+    "es": "Descuento al ticket",
+    "en": "Ticket discount",
+    "pt": "Desconto no cupom"
   },
   "pos.shortcuts.title": {
     "es": "Atajos de teclado",
