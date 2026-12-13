@@ -1,3 +1,4 @@
+import type { FiscalFieldSpec } from './country.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -74,6 +75,8 @@ export interface InvoiceLineItem {
 export interface Invoice {
   id: string;
   invoiceNumber: string;
+  /** What the document declares to its authority beyond its figures (the Dominican «Tipo de ingreso»). */
+  fiscalAttributes?: Record<string, string>;
   fiscalNumber?: string | null;
   fiscalDocumentType?: string | null;
   fiscalNumberExpiresAt?: string | null;
@@ -172,6 +175,8 @@ export interface InvoicePreview {
 
 export interface CreateInvoiceDto {
   customerId: string;
+  /** What the document states of `InvoicingContext.documentFiscalFields`; a field left out declares the company's answer. */
+  fiscalAttributes?: Record<string, string | string[]>;
   issueDate: string;
   dueDate: string;
   notes?: string;
@@ -325,6 +330,11 @@ export interface InvoicingContext {
   /** With no jurisdiction registered: issued untaxed (US) or refused until the tax is configured. */
   untaxedWithoutRegistration?: boolean;
   fiscalDocumentTypes: FiscalDocumentTypeOption[];
+  /**
+   * What the market's authority asks of each document (the Dominican «Tipo de ingreso»), each with
+   * the company's own answer — what a document declares when it states none.
+   */
+  documentFiscalFields?: Array<FiscalFieldSpec & { companyAnswer: string | null }>;
   /** Which documents the company issues: traditional, electronic, or both. */
   emissionMode?: FiscalEmissionMode;
   /** The kind an invoice with no type chosen is issued as, in a market with both; otherwise null. */

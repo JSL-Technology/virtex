@@ -1,5 +1,6 @@
 import { PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { DGII_TERRITORIAL_CODES } from './dgii-territorial-codes';
+import { validateDocumentFiscalAttributes } from '../../../markets';
 
 /**
  * The DGII's coded catalogues, as the e-CF schema requires them.
@@ -216,18 +217,15 @@ export function unitOfMeasureCode(unit: string | null | undefined): string | nul
 
 // ── Income types ─────────────────────────────────────────────────────────────
 
-export const INCOME_TYPES: Readonly<Record<string, string>> = Object.freeze({
-  '01': 'Ingresos por operaciones (no financieros)',
-  '02': 'Ingresos financieros',
-  '03': 'Ingresos extraordinarios',
-  '04': 'Ingresos por arrendamientos',
-  '05': 'Ingresos por venta de activo depreciable',
-  '06': 'Otros ingresos',
-});
-
-export function incomeTypeCode(value: string | null | undefined): string {
-  const raw = (value ?? '').trim();
-  return INCOME_TYPES[raw] ? raw : '01';
+/**
+ * The `TipoIngresos` a document declares: the one frozen on it when it was issued
+ * (`fiscal_attributes.tipoIngreso`, audit 2026-12-13, F-06), and only if it is one of the codes the
+ * market publishes (`markets/do/identity.ts`, the one catalogue). Null otherwise: the builder then
+ * refuses the document, because a code put in its place would be a declaration nobody made.
+ */
+export function declaredIncomeType(attributes: Readonly<Record<string, string>> | null | undefined): string | null {
+  const raw = (attributes?.['tipoIngreso'] ?? '').trim();
+  return validateDocumentFiscalAttributes('DO', { tipoIngreso: raw }).length === 0 && raw ? raw : null;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

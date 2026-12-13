@@ -14,6 +14,9 @@ export const einvoicing: MarketEInvoicing = {
   // environments (*Descripción Técnica Servicios DGII*, «Descripción de Ambientes»; *Proceso de
   // Certificación para ser Emisor Electrónico*: tests in pre-certification before applying).
   environments: ['TEST', 'CERTIFICATION', 'PRODUCTION'],
+  // *Descripción Técnica Servicios DGII*: «se utilizará la versión 8 de código QR para la
+  // representación impresa», for ConsultaTimbre and ConsultaTimbreFC alike (audit 2026-12-13, F-05).
+  printedQrVersion: 8,
   coverage: needsCredentials(
       'DGII e-CF',
       'tu certificado digital de la DGII',

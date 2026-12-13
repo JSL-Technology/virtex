@@ -26,7 +26,7 @@ import {
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { ecfSchemaName, isEcfType } from './dgii-xsd';
 import {
-  incomeTypeCode,
+  declaredIncomeType,
   municipalityCode,
   paymentFormCode,
   provinceCode,
@@ -198,17 +198,16 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    * The e-CF as it was signed on an earlier attempt (audit 2026-12-13, F-10). The signed XML IS the
    * comprobante: its código de seguridad and `FechaHoraFirma` were printed for the buyer when it
    * was signed, so a retry — after a contingency above all (Decreto 587-24, art. 40.1) — transmits
-   * that document, not a new signature of it. Refused (null) when the stored document is not a
-   * complete signed e-CF, which is then signed again.
+   * that document, not a new signature of it. The outbox calls this only for a payload it recorded
+   * as sealed (`sealed_at`), together with the security code and signing time sealing returned.
    */
-  restoreSealed(stored: StoredSeal): SealedFiscalDocument | null {
-    if (!/<(?:[\w-]+:)?Signature\b/.test(stored.payload) || !stored.documentKey) return null;
+  restoreSealed(stored: StoredSeal): SealedFiscalDocument {
     return {
       payload: stored.payload,
       contentType: 'application/xml',
       documentKey: stored.documentKey,
       verificationUrl: stored.verificationUrl,
-      signedAt: stored.signedAt ?? tagOf(stored.payload, 'FechaHoraFirma'),
+      signedAt: stored.signedAt,
     };
   }
 
@@ -450,8 +449,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     // The DGII refused the taxpayer's credentials: not an outage to wait out, a configuration to fix.
     // Reported as such, with the DGII's own words, so the tenant reads what to correct.
     if (error instanceof DgiiCredentialsRefusedError) {
-      this.logger.warn(`e-CF ${eNcf}: la DGII rechazó las credenciales — ${error.dgiiMessages.join(' · ')}`);
-      return { status: 'NOT_CONFIGURED', messages: error.dgiiMessages, raw: null, credentialsRefused: true };
+      this.logger.warn(`e-CF ${eNcf}: la DGII rechazó las credenciales — ${error.authorityMessages.join(' · ')}`);
+      return { status: 'NOT_CONFIGURED', messages: [...error.authorityMessages], raw: null, credentialsRefused: true };
     }
     const message = error instanceof ServiceUnavailableException ? error.message : (error as Error)?.message ?? String(error);
     this.logger.warn(`e-CF ${eNcf} en contingencia: ${message}`);
@@ -543,7 +542,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       tipoECF,
       eNCF: invoice.fiscalNumber as string,
       fechaVencimientoSecuencia: invoice.fiscalNumberExpiresAt ? toDgiiDate(invoice.fiscalNumberExpiresAt) : undefined,
-      tipoIngresos: incomeTypeCode(org.fiscalProfile?.['tipoIngreso']),
+      tipoIngresos: incomeTypeOf(invoice),
       tipoPago: isCredit ? '2' : '1',
       // A till sale paid partly in cash and partly by card declares each form with its own amount.
       formasPago: isCredit
@@ -657,6 +656,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
  * An excise recorded without its code (a rate or fixed amount of the tenant's own) has no valid
  * place in any e-CF, and is refused here with a reason instead of being transmitted wrong.
  */
+export /**
+ * The `TipoIngresos` the document was issued with (audit 2026-12-13, F-06). A document without one
+ * is refused before it is signed: putting «01» in its place was a declaration nobody made.
+ */
+function incomeTypeOf(invoice: Invoice): string {
+  const declared = declaredIncomeType(invoice.fiscalAttributes);
+  if (declared) return declared;
+  throw new EcfValidationError([
+    { field: 'TipoIngresos', messageKey: 'einvoicing.do.document_has_no_income_type', params: { document: invoice.fiscalNumber ?? invoice.invoiceNumber } },
+  ]);
+}
+
 export function exciseOf(
   line: InvoiceLineItem,
   index: number,

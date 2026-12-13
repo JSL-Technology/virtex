@@ -72,7 +72,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
     mockedAxios.post.mockRejectedValueOnce(refusal(400, said));
     const failure = instance(sharedStore()).getToken('org-1', certificate);
     await expect(failure).rejects.toBeInstanceOf(DgiiCredentialsRefusedError);
-    await expect(failure).rejects.toMatchObject({ dgiiMessages: [said] });
+    await expect(failure).rejects.toMatchObject({ authorityMessages: [said] });
   });
 
   it('remembers refused credentials per certificate, on every instance, until told they were fixed (F-02)', async () => {
@@ -84,7 +84,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
     const seedsAfterRefusal = mockedAxios.get.mock.calls.length;
 
     // Another instance, same certificate: answered from memory, nothing sent to the DGII.
-    await expect(instance(store).getToken('org-1', refused)).rejects.toMatchObject({ dgiiMessages: [said] });
+    await expect(instance(store).getToken('org-1', refused)).rejects.toMatchObject({ authorityMessages: [said] });
     expect(mockedAxios.get.mock.calls.length).toBe(seedsAfterRefusal);
 
     // Another certificate is tried afresh.

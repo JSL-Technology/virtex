@@ -155,6 +155,7 @@ export class FiscalRejectionService {
         signatureTime: null,
         authorization: null,
         payload: null,
+        sealedAt: null,
         response: () => 'NULL',
         messages: [],
         attempts: 0,

@@ -8,6 +8,7 @@ import {
   statusPollMinutes,
   statusPollingExhausted,
 } from './fiscal-submission.service';
+import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
@@ -123,6 +124,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
       // The channel: this market's regime has no say of its own, so the tenant's saved endpoint is
       // what there is, and this suite's tenant has one.
       { isConfigured: async () => true } as never,
+      new AuthorityConductService(ds),
     );
   });
 
@@ -310,6 +312,8 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
       next = async () => ({ status: 'CONTINGENCY', messages: ['caída'] });
       await service.process(id, organizationId);
       expect(calls).toEqual(['build', 'certificate', 'seal', 'transmit']);
+      // The outbox records that it sealed the document, in the same update as the document.
+      expect((await ds.query(`SELECT sealed_at FROM fiscal_submissions WHERE invoice_id = $1`, [id]))[0].sealed_at).toBeInstanceOf(Date);
 
       // The retry: nothing is built or signed again, and the signing time printed stays.
       calls = [];
@@ -334,6 +338,13 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
     await service.process(id, organizationId);
     expect(calls).toEqual(['build', 'certificate', 'seal', 'transmit']);
+  });
+
+  it('F-10: a stored payload is a sealed one by construction', async () => {
+    const id = await invoice();
+    await expect(
+      ds.query(`UPDATE fiscal_submissions SET payload = '<ECF/>', sealed_at = NULL WHERE invoice_id = $1`, [id]),
+    ).rejects.toThrow(/CHK_fiscal_submissions_sealed/);
   });
 
   it('F-01: a document is pinned to the environment it was first sent to, and never sent to another', async () => {

@@ -34,9 +34,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     );
     const invoice = (number: string, ncf: string | null, status: string, type: string, issueDate: string, original: string | null, extra: { voidReason?: string } = {}) =>
       one(
-        `INSERT INTO invoices (organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
+        `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
                                total_in_base_currency, version, customer_id, status, type, original_invoice_id, customer_tax_id, void_reason, voided_at)
-         VALUES ($1, $2, $3, 'QA Cliente Fiscal', $4, $4, 1000, 180, 1180, 1180, 1, $5, $6::invoices_status_enum, $7::invoices_type_enum, $8, $9,
+         VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA Cliente Fiscal', $4, $4, 1000, 180, 1180, 1180, 1, $5, $6::invoices_status_enum, $7::invoices_type_enum, $8, $9,
                  $10, CASE WHEN $6::text = 'Void' THEN now() END) RETURNING id`,
         [org, number, ncf, issueDate, customer, status, type, original, CUSTOMER_RNC, extra.voidReason ?? null],
       );
@@ -124,9 +124,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       // A Dominican code means nothing to a company in the United States.
       await expect(
         ds.query(
-          `INSERT INTO invoices (organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total,
+          `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total,
                                  total_in_base_currency, version, customer_id, status, cancellation_reason_code)
-           VALUES ($1, 'INV-1', 'QA US', '2026-10-01', '2026-10-01', 1, 0, 1, 1, 1, $2, 'Void', '04')`,
+           VALUES ('{"tipoIngreso": "01"}', $1, 'INV-1', 'QA US', '2026-10-01', '2026-10-01', 1, 0, 1, 1, 1, $2, 'Void', '04')`,
           [elsewhere, customer.id],
         ),
       ).rejects.toMatchObject({ constraint: 'CHK_invoices_cancellation_reason_code' });
@@ -143,9 +143,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       const document = async (number: string, ncf: string, type: string, issueDate: string, original: string | null, subtotal: number, tax: number) =>
         (
           await ds.query(
-            `INSERT INTO invoices (organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
+            `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
                                    total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_id)
-             VALUES ($1, $2, $3, 'QA Cliente Fiscal', $4, $4, $5::numeric, $6::numeric, $5::numeric + $6::numeric, $5::numeric + $6::numeric, 1,
+             VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA Cliente Fiscal', $4, $4, $5::numeric, $6::numeric, $5::numeric + $6::numeric, $5::numeric + $6::numeric, 1,
                      (CASE WHEN $7::text = 'CREDIT_NOTE' THEN 'Credit Note' ELSE 'Pending' END)::invoices_status_enum,
                      $7::invoices_type_enum, $8, $9, (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1)) RETURNING id`,
             [org, number, ncf, issueDate, subtotal, tax, type, original, CUSTOMER_RNC],
@@ -200,9 +200,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
         [org, STATE_RNC],
       );
       const invoice = await one(
-        `INSERT INTO invoices (organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
+        `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
                                total_in_base_currency, version, customer_id, status, type, customer_tax_id)
-         VALUES ($1, 'FAC-G1', 'B1500000001', 'QA Ministerio', '2026-11-20', '2026-11-20', 10000, 1800, 11800, 11800, 1, $2,
+         VALUES ('{"tipoIngreso": "01"}', $1, 'FAC-G1', 'B1500000001', 'QA Ministerio', '2026-11-20', '2026-11-20', 10000, 1800, 11800, 11800, 1, $2,
                  'Paid'::invoices_status_enum, 'INVOICE'::invoices_type_enum, $3) RETURNING id`,
         [org, ministry, STATE_RNC],
       );

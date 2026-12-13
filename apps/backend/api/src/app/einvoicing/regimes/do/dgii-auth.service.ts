@@ -204,7 +204,7 @@ export class DgiiAuthService {
     try {
       token = await this.validateSeed(organizationId, signedSeed);
     } catch (error) {
-      if (error instanceof DgiiCredentialsRefusedError) await this.rememberRefusal(key, cert, error.dgiiMessages);
+      if (error instanceof DgiiCredentialsRefusedError) await this.rememberRefusal(key, cert, [...error.authorityMessages]);
       throw error;
     }
     this.cache.set(key, token);

@@ -236,7 +236,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
     const house = normaliseRegionalFormat(context.regionalFormat);
 
     const [qrDataUri, logoDataUri] = await Promise.all([
-      submission?.verificationUrl ? this.qrDataUri(submission.verificationUrl) : Promise.resolve(null),
+      submission?.verificationUrl ? this.qrDataUri(submission.verificationUrl, organization.country) : Promise.resolve(null),
       this.logoDataUri(organization),
     ]);
     const decimals = minorUnitsFor(invoice.currencyCode);
@@ -486,9 +486,9 @@ export class InvoiceRendererService implements OnModuleDestroy {
     }
   }
 
-  private async qrDataUri(url: string): Promise<string | null> {
+  private async qrDataUri(url: string, countryCode: string | null | undefined): Promise<string | null> {
     try {
-      return await fiscalQrDataUri(url, { width: 240, errorCorrectionLevel: 'M' });
+      return await fiscalQrDataUri(url, { width: 240, errorCorrectionLevel: 'M', version: knownMarket(countryCode)?.einvoicing.printedQrVersion });
     } catch (error) {
       // A missing QR must not stop the document from printing; the URL is still shown as text.
       this.logger.warn(`No se pudo generar el código QR del comprobante: ${(error as Error).message}`);

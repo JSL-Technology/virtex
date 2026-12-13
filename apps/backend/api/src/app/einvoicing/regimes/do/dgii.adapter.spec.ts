@@ -3,7 +3,7 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
-import { FiscalRegimeContext } from '../fiscal-regime.types';
+import { FiscalCredentialsRefusedError, FiscalRegimeContext } from '../fiscal-regime.types';
 import { DgiiRegimeAdapter } from './dgii.adapter';
 
 /**
@@ -60,6 +60,8 @@ describe('the DGII regime, as an adapter', () => {
       type: InvoiceType.INVOICE,
       total: 1180,
       lineItems: [],
+      // What the comprobante declared when it was issued (F-06).
+      fiscalAttributes: { tipoIngreso: '01' },
       ...overrides,
     }) as unknown as Invoice;
 
@@ -270,13 +272,14 @@ describe('the DGII regime, as an adapter', () => {
     expect(result.messages).toEqual([said]);
     // The outbox suspends the exchange on it instead of authenticating again per document (F-02).
     expect(result.credentialsRefused).toBe(true);
-    expect(new DgiiCredentialsRefusedError([said]).refusedCredentials).toBe(true);
+    expect(new DgiiCredentialsRefusedError([said])).toBeInstanceOf(FiscalCredentialsRefusedError);
+    expect(new DgiiCredentialsRefusedError([said]).authorityMessages).toEqual([said]);
   });
 
   it('restores the e-CF signed on an earlier attempt as it was signed (F-10)', () => {
     const { adapter, signer } = build();
     const signed = '<ECF><FechaHoraFirma>08-11-2026 10:15:42</FechaHoraFirma><ds:Signature>x</ds:Signature></ECF>';
-    const restored = adapter.restoreSealed({ payload: signed, documentKey: 'A1B2C3', verificationUrl: 'https://qr', signedAt: null });
+    const restored = adapter.restoreSealed({ payload: signed, documentKey: 'A1B2C3', verificationUrl: 'https://qr', signedAt: '08-11-2026 10:15:42' });
     expect(restored).toEqual({
       payload: signed,
       contentType: 'application/xml',
@@ -285,9 +288,6 @@ describe('the DGII regime, as an adapter', () => {
       signedAt: '08-11-2026 10:15:42',
     });
     expect(signer.sign).not.toHaveBeenCalled();
-    // Not a signed e-CF, or no código de seguridad: it is signed again.
-    expect(adapter.restoreSealed({ payload: '<ECF/>', documentKey: 'A1B2C3', verificationUrl: null, signedAt: null })).toBeNull();
-    expect(adapter.restoreSealed({ payload: signed, documentKey: null, verificationUrl: null, signedAt: null })).toBeNull();
   });
 
   it('adopts the accepted submission of an e-NCF sent twice, whatever order the DGII lists them in', async () => {

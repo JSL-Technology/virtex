@@ -2453,5 +2453,20 @@
     "es": "Pediste el tipo {{requested}} y este documento corresponde al tipo {{resolved}}. El tipo lo determina el documento, no la solicitud.",
     "en": "You asked for type {{requested}} and this document is type {{resolved}}. The document determines the type, not the request.",
     "pt": "Você pediu o tipo {{requested}} e este documento corresponde ao tipo {{resolved}}. O tipo é determinado pelo documento, não pela solicitação."
+  },
+  "invoices.document_fiscal_attributes_missing": {
+    "es": "{{authority}} pide en cada comprobante estos datos y la empresa no los tiene definidos: {{fields}}. Defínelos en Ajustes › Perfil de la empresa › Datos fiscales, o indícalos en el documento.",
+    "en": "{{authority}} asks for these details on every document and the company has not set them: {{fields}}. Set them in Settings › Company profile › Tax details, or state them on the document.",
+    "pt": "{{authority}} pede estes dados em cada comprovante e a empresa não os definiu: {{fields}}. Defina-os em Configurações › Perfil da empresa › Dados fiscais, ou informe-os no documento."
+  },
+  "invoices.document_fiscal_attributes_refused": {
+    "es": "{{authority}} no acepta estos datos del documento: {{fields}}. Elige un valor de su catálogo.",
+    "en": "{{authority}} does not accept these details of the document: {{fields}}. Choose a value from its catalogue.",
+    "pt": "{{authority}} não aceita estes dados do documento: {{fields}}. Escolha um valor do seu catálogo."
+  },
+  "invoices.gaps.document_fiscal_attributes": {
+    "es": "los datos fiscales que la autoridad pide en cada comprobante (Ajustes › Perfil de la empresa › Datos fiscales)",
+    "en": "the tax details the authority asks for on every document (Settings › Company profile › Tax details)",
+    "pt": "os dados fiscais que a autoridade pede em cada comprovante (Configurações › Perfil da empresa › Dados fiscais)"
   }
 }

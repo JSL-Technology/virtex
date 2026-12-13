@@ -20,7 +20,7 @@ import {
 } from '../inventory/contracts/sellable-product.contract';
 import { ProductPicturesPort } from '../inventory/contracts/product-pictures.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
-import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
+import { issuedDocumentFiscalAttributes, organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import { marketFor } from '../markets';
 import { OpenShiftDto } from './dto/open-shift.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
@@ -448,6 +448,8 @@ export class PosService {
       sale.fiscalDocumentType = fiscal?.documentType ?? null;
       sale.fiscalSequence = fiscal?.sequence ?? null;
       sale.fiscalSeries = fiscal?.series ?? null;
+      // What the receipt declares to the authority, frozen as it is rung (audit 2026-12-13, F-06).
+      sale.fiscalAttributes = fiscal ? await issuedDocumentFiscalAttributes(manager, organizationId, {}) : {};
       // An electronic receipt that cannot be signed and sent must not be handed out: its number
       // would be spent on a document the authority never receives. The same rule as an invoice's.
       const country = fiscal ? await this.electronicCountry(manager, organizationId, fiscal.documentType) : null;

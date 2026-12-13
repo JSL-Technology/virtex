@@ -52,6 +52,13 @@ export interface MarketEInvoicing {
    * the two (`CERTIFICATION`, `PRODUCTION`).
    */
   environments?: readonly MarketFiscalEnvironment[];
+  /**
+   * The QR version the authority prescribes for the printed representation of a document, where it
+   * prescribes one (the DGII: «se utilizará la versión 8 de código QR», *Descripción Técnica
+   * Servicios*). Omitted: the smallest version that holds the verification URL. A URL that does not
+   * fit the prescribed version is drawn at the smallest that holds it, never truncated (`fiscal-qr`).
+   */
+  printedQrVersion?: number;
   /** What the product does with the regime. */
   coverage: CoverageLine;
 }

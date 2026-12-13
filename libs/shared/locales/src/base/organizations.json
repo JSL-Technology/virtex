@@ -338,5 +338,10 @@
     "es": "Cerrar sesión",
     "en": "Sign out",
     "pt": "Sair"
+  },
+  "organizations.fiscal_profile_refused": {
+    "es": "{{authority}} no acepta estos datos fiscales de la empresa: {{fields}}. Revísalos y vuelve a guardar.",
+    "en": "{{authority}} does not accept these tax details of the company: {{fields}}. Check them and save again.",
+    "pt": "{{authority}} não aceita estes dados fiscais da empresa: {{fields}}. Revise-os e salve novamente."
   }
 }

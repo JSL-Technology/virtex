@@ -162,6 +162,7 @@ export class ReturnDatasetFactory {
         annulmentCode: document.cancellationReasonCode ?? null,
         annulmentReason: document.voidReason ?? null,
         origin: 'DOCUMENT',
+        fiscalAttributes: document.fiscalAttributes ?? {},
         // `lineItems` is an eager relation: `find` loaded it with the document. A document stored
         // without lines has none to give, which is not the same as having lines that sum to zero.
         lines: document.lineItems?.length ? document.lineItems.map(invoiceLine) : undefined,
@@ -207,6 +208,7 @@ export class ReturnDatasetFactory {
       payment_method: string | null;
       status: string;
       void_reason: string | null;
+      fiscal_attributes: Record<string, string> | null;
     }> = await this.dataSource.query(
       // pos_sales mixes naming conventions: "createdAt" and "paymentMethod" are camelCase columns.
       // Written as snake_case they made this query fail, so the Dominican returns answered 500 for
@@ -215,7 +217,7 @@ export class ReturnDatasetFactory {
       `SELECT fiscal_number, fiscal_document_type,
               to_char("createdAt" AT TIME ZONE $2, 'YYYY-MM-DD') AS sale_date, items, tax, total,
               customer_tax_id, "customerName" AS customer_name,
-              change_due, payments, "paymentMethod" AS payment_method, status, void_reason
+              change_due, payments, "paymentMethod" AS payment_method, status, void_reason, fiscal_attributes
          FROM pos_sales
         WHERE organization_id = $1 AND fiscal_number IS NOT NULL
           AND ("createdAt" AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
@@ -262,6 +264,7 @@ export class ReturnDatasetFactory {
         annulmentCode: null,
         annulmentReason: row.void_reason,
         origin: 'TILL',
+        fiscalAttributes: row.fiscal_attributes ?? {},
         lines: tillLines(items),
         lateCreditNote: false,
       };
@@ -289,10 +292,11 @@ export class ReturnDatasetFactory {
       customer_name: string | null;
       items: TillItem[];
       late: boolean;
+      fiscal_attributes: Record<string, string> | null;
     }> = await this.dataSource.query(
       `SELECT r.fiscal_number, r.fiscal_document_type,
               to_char(r.created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS return_date,
-              r.subtotal, r.tax, r.total, r.refund_method, r.reason, r.items, r.late,
+              r.subtotal, r.tax, r.total, r.refund_method, r.reason, r.items, r.late, r.fiscal_attributes,
               s.fiscal_number AS modified_fiscal_number, s.customer_tax_id, s."customerName" AS customer_name
          FROM pos_sale_returns r
          JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
@@ -326,6 +330,7 @@ export class ReturnDatasetFactory {
         annulmentCode: null,
         annulmentReason: null,
         origin: 'TILL',
+        fiscalAttributes: row.fiscal_attributes ?? {},
         // The till decided it when the return was made, and stored it. A late return's lines bear no
         // tax, as an invoice's late credit note is issued exempt.
         lines: row.late

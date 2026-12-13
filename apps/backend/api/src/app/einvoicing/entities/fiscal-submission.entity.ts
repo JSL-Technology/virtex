@@ -61,6 +61,7 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
   'CHK_fiscal_submissions_environment',
   `"environment" IS NULL OR "environment" IN ('TEST', 'CERTIFICATION', 'PRODUCTION')`,
 )
+@Check('CHK_fiscal_submissions_sealed', `("sealed_at" IS NULL) = ("payload" IS NULL)`)
 @Index('IDX_fiscal_submissions_review', ['organizationId', 'reviewRequiredAt'], { where: '"review_required_at" IS NOT NULL' })
 @Check(
   'CHK_fiscal_submissions_replacement',
@@ -165,6 +166,15 @@ export class FiscalSubmission {
   /** The sealed document as sent: the evidence of what was declared. */
   @Column({ type: 'text', nullable: true })
   payload?: string | null;
+
+  /**
+   * When `payload` was sealed. Written in the same update as the sealed document and cleared with
+   * it, so a stored payload is a sealed one by construction (`CHK_fiscal_submissions_sealed`): a
+   * retry sends this document again instead of sealing a new one, which would change what the buyer
+   * already holds printed (audit 2026-12-13, F-10).
+   */
+  @Column({ name: 'sealed_at', type: 'timestamptz', nullable: true })
+  sealedAt?: Date | null;
 
   /** Every message the authority sent, verbatim, accumulated across attempts. */
   @Column({ type: 'jsonb', default: () => `'[]'` })

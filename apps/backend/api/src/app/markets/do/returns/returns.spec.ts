@@ -57,6 +57,8 @@ describe('DGII periodic returns', () => {
   });
 
   const sale = (overrides: Partial<ReturnSalesRecord> = {}): ReturnSalesRecord => ({
+    // What the comprobante declared when it was issued (F-06): an ordinary operations sale.
+    fiscalAttributes: { tipoIngreso: '01' },
     fiscalNumber: 'E310000000001',
     documentType: 'E31',
     issueDate: '2026-08-15',
@@ -267,13 +269,22 @@ describe('DGII periodic returns', () => {
       });
     });
 
-    it('writes the income type as one digit; unstated or unknown, the 01 every e-CF declared', async () => {
-      const row = (await fileOf(sales607, dataset({ sales: [sale()], fiscalProfile: { tipoIngreso: '04' } }))).split('\r\n')[1];
-      expect(row.split('|')[4]).toBe('4');
-      for (const fiscalProfile of [{}, { tipoIngreso: '99' }] as Array<Record<string, string>>) {
-        const unstated = (await fileOf(sales607, dataset({ sales: [sale()], fiscalProfile }))).split('\r\n')[1];
-        // The e-CF builder's own default (`incomeTypeCode`): the two never disagree.
-        expect(unstated.split('|')[4]).toBe('1');
+    it('writes the income type each comprobante declared, whatever the company declares now (F-06)', async () => {
+      const lease = sale({ fiscalNumber: 'E310000000002', fiscalAttributes: { tipoIngreso: '04' } });
+      // The company's profile today says «financial»: it is not what either document declared.
+      const body = await fileOf(sales607, dataset({ sales: [sale(), lease], fiscalProfile: { tipoIngreso: '02' } }));
+      const [, first, second] = body.split('\r\n');
+      expect(first.split('|')[4]).toBe('1');
+      expect(second.split('|')[4]).toBe('4');
+    });
+
+    it('refuses a comprobante that does not record the income type it declared: none is assumed (F-06)', async () => {
+      for (const fiscalAttributes of [{}, { tipoIngreso: '99' }] as Array<Record<string, string>>) {
+        const result = await sales607.build(dataset({ sales: [sale({ fiscalAttributes })], fiscalProfile: { tipoIngreso: '01' } }), {});
+        expect(result.refusal).toMatchObject({
+          messageKey: 'compliance.report_607_record_incomplete',
+          params: { count: 1, documents: 'E310000000001 (5)' },
+        });
       }
     });
 

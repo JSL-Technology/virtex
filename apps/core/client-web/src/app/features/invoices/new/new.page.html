@@ -380,6 +380,15 @@
               </p>
             }
 
+            <!-- What the authority asks of this document (the Dominican «Tipo de ingreso»): empty
+                 declares the company's own answer, named in the option; a lease invoiced by a
+                 company whose income is otherwise operations states its own. -->
+            @if (documentFiscalFields().length) {
+              <vx-fiscal-fields [group]="fiscalAttributesGroup" [fields]="documentFiscalFields()"
+                                [optional]="true" emptyOption="fiscal.fields.as_company"
+                                [defaults]="documentFiscalDefaults()" idPrefix="document-fiscal-" />
+            }
+
             <div class="form-group">
               <label class="form-label" for="paymentMethod">{{ 'invoices.new.payment_method' | translate }}</label>
               @if (usesOwnPaymentMethods()) {

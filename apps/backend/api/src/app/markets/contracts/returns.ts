@@ -116,6 +116,13 @@ export interface ReturnSalesRecord {
   /** Where it was issued: a document screen or a till. */
   origin: 'DOCUMENT' | 'TILL';
   /**
+   * What the document declared to its authority beyond its figures, frozen when it was issued
+   * (`FiscalFieldSpec.documentLevel`): the Dominican `tipoIngreso`. A return reads it from here,
+   * never from the company's profile as it stands when the return is generated (audit 2026-12-13,
+   * F-06). Empty where the market asks nothing of a document.
+   */
+  fiscalAttributes: Readonly<Record<string, string>>;
+  /**
    * Its lines as the tax engine stored them, for a return that splits the period's sales by rate,
    * by treatment or between goods and services (the Dominican IT-1). Absent where the origin keeps
    * no lines; a generator that needs them refuses rather than infer a split from the totals.

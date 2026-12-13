@@ -91,8 +91,8 @@ describeWithDb('delivery of an accepted e-CF to the buyer, against the real sche
       [invoiceId, organizationId, `F-${eNcf}`, customerId],
     );
     const [row] = await ds.query(
-      `INSERT INTO fiscal_submissions (organization_id, invoice_id, country_code, regime, fiscal_number, document_type, status, payload, responded_at)
-       VALUES ($1, $2, 'DO', 'DGII e-CF', $3, $4, $5, $6, now()) RETURNING id`,
+      `INSERT INTO fiscal_submissions (organization_id, invoice_id, country_code, regime, fiscal_number, document_type, status, payload, sealed_at, responded_at)
+       VALUES ($1, $2, 'DO', 'DGII e-CF', $3, $4, $5, $6, now(), now()) RETURNING id`,
       [organizationId, invoiceId, eNcf, type, status, ecf(eNcf, buyer)],
     );
     submissions.push(row.id);

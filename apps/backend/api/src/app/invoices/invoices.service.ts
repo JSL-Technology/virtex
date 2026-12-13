@@ -28,6 +28,10 @@ import {
   marketFor,
   type CancellationRoute,
   type MarketExcise,
+  validateDocumentFiscalAttributes,
+  documentFiscalFieldsFor,
+  resolveDocumentFiscalAttributes,
+  type FiscalFieldSpec,
 } from '../markets';
 import { fiscalReasonsOn, type FiscalReason } from '../localization/contracts/fiscal-reasons.contract';
 import { CustomersService } from '../customers/customers.service';
@@ -111,9 +115,11 @@ import {
   LedgerEffectLine,
 } from '../shared/transitions/transition-preview';
 import { REMEDIES } from '../shared/transitions/remedies';
+import { issuedDocumentFiscalAttributes } from '../organizations/contracts/fiscal-identity.contract';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { I18nService } from '../i18n/i18n.service';
 import { currentLanguage } from '../i18n/request-locale';
+import { localizedFiscalField } from '../localization/contracts/localized-fiscal-field.contract';
 import { isLocalizedError } from '../i18n/localized.exception';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
@@ -192,6 +198,12 @@ export interface InvoicingContext {
   untaxedWithoutRegistration: boolean;
   /** The types the company may offer on an invoice, each with what stands in its way. */
   fiscalDocumentTypes: IssuableTypeOption[];
+  /**
+   * What the market's authority asks of each document (`FiscalFieldSpec.documentLevel`), in the
+   * reader's language, each with the company's own answer — the one a document declares when it
+   * states none (audit 2026-12-13, F-06). Empty where the market asks nothing of a document.
+   */
+  documentFiscalFields: Array<FiscalFieldSpec & { companyAnswer: string | null }>;
   /** Traditional, electronic, or both (`OrganizationSettings.fiscalEmissionMode`). */
   emissionMode: FiscalEmissionMode;
   /** The kind an invoice with no type chosen is issued as, or null where there is no choice. */
@@ -534,6 +546,7 @@ export class InvoicesService {
     invoice.fiscalNumberExpiresAt = assignment.expiresAt;
     invoice.fiscalSequence = assignment.sequence;
     invoice.fiscalSeries = assignment.series;
+    invoice.fiscalAttributes = await this.issuedFiscalAttributes(invoice, organizationId, manager);
 
     // An electronic document that cannot be signed must not be issued: its number would be
     // consumed and the authority would never receive it. Checked before anything is written, so
@@ -1022,6 +1035,7 @@ export class InvoicesService {
     return manager.create(Invoice, {
       organizationId,
       invoiceNumber,
+      fiscalAttributes: this.statedFiscalAttributes(organization?.country ?? null, dto.fiscalAttributes),
       customerId: customer.id,
       customerName: customer.companyName,
       customerAddress: customer.address ?? null,
@@ -1541,6 +1555,7 @@ export class InvoicesService {
         exchangeRate: rebuilt.exchangeRate,
         totalInBaseCurrency: rebuilt.totalInBaseCurrency,
         costOfSale: rebuilt.costOfSale,
+        fiscalAttributes: rebuilt.fiscalAttributes,
         branchId: await reassignDocumentBranch(manager, organizationId, actorUserId, existing.branchId, dto.branchId),
       });
 
@@ -2146,6 +2161,45 @@ export class InvoicesService {
     });
   }
 
+  /**
+   * What a document says it is to the authority (`fiscalAttributes`), as it will stay: what was
+   * stated for it, else what the document it modifies declared, else the company's own answer
+   * (audit 2026-12-13, F-06). A required answer none of them gives refuses the issue — the
+   * authority's code is never invented — and names the fields the company has to answer.
+   */
+  private async issuedFiscalAttributes(invoice: Invoice, organizationId: string, manager: EntityManager): Promise<Record<string, string>> {
+    const original = invoice.originalInvoiceId
+      ? await manager.getRepository(Invoice).findOne({
+          where: { id: invoice.originalInvoiceId, organizationId },
+          select: ['id', 'fiscalAttributes'],
+        })
+      : null;
+    return issuedDocumentFiscalAttributes(manager, organizationId, {
+      stated: invoice.fiscalAttributes,
+      inherited: original?.fiscalAttributes,
+    });
+  }
+
+  /**
+   * What a draft STATES of its fiscal attributes, checked against its market's catalogue and kept
+   * to the keys the market asks of a document; nothing arbitrary reaches the column.
+   */
+  private statedFiscalAttributes(countryCode: string | null, values: Record<string, unknown> | undefined): Record<string, string> {
+    const stated = values ?? {};
+    const errors = validateDocumentFiscalAttributes(countryCode, stated);
+    if (errors.length > 0) {
+      throw new BadRequestError('invoices.document_fiscal_attributes_refused', {
+        authority: fiscalAuthorityOf(countryCode),
+        fields: errors.map((error) => error.label).join(', '),
+      });
+    }
+    const kept: Record<string, string> = {};
+    for (const [key, raw] of Object.entries(stated)) {
+      if (typeof raw === 'string' && raw.trim()) kept[key] = raw.trim();
+    }
+    return kept;
+  }
+
   private async requireOriginal(
     invoice: Invoice,
     organizationId: string,
@@ -2500,12 +2554,23 @@ export class InvoicesService {
       this.bookkeeping.invoicingGaps(organizationId, this.dataSource.manager),
       this.dataSource.getRepository(Organization).findOne({
         where: { id: organizationId },
-        select: ['id', 'country', 'taxId'],
+        select: ['id', 'country', 'taxId', 'fiscalProfile'],
       }),
       this.orgSettings.getForOrg(organizationId),
     ]);
 
     const countryCode = organization?.country ?? null;
+    // What each document will declare when it states nothing: the company's answer, where it is
+    // one the authority publishes. A required one the company has not given blocks issuing, and
+    // the screen says so before the person tries (the server refuses it at issue as well).
+    const { attributes: companyAnswers, missing: unansweredDocumentFields } = resolveDocumentFiscalAttributes(countryCode, {
+      taxpayer: organization?.fiscalProfile ?? null,
+    });
+    const language = currentLanguage();
+    const documentFiscalFields = documentFiscalFieldsFor(countryCode).map((field) => ({
+      ...localizedFiscalField(field, (key) => this.i18n.translate(key, language)),
+      companyAnswer: companyAnswers[field.key] ?? null,
+    }));
     const market = marketFor(countryCode);
     // The rates a new document may carry are the ones in force today in the tenant's time zone.
     const ratesToday = await this.taxRatesOn(organizationId, countryCode, await this.fiscalToday(organizationId), this.dataSource.manager);
@@ -2555,6 +2620,9 @@ export class InvoicesService {
       gaps.push('invoices.gaps.issuer_tax_id');
       for (const option of issuable.options) option.issuable = false;
     }
+    if (issuable.options.length > 0 && unansweredDocumentFields.length > 0) {
+      gaps.push('invoices.gaps.document_fiscal_attributes');
+    }
 
     return {
       ready: gaps.length === 0,
@@ -2583,6 +2651,7 @@ export class InvoicesService {
       registeredJurisdictions: jurisdictions,
       untaxedWithoutRegistration: market.taxes.scheme.noRegistrationMeansNoTax === true,
       fiscalDocumentTypes: issuable.options,
+      documentFiscalFields,
       emissionMode: issuable.mode,
       automaticKind: issuable.automaticKind,
       emissionModeApplies: issuable.bothKinds,

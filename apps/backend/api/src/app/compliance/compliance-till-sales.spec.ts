@@ -20,9 +20,9 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '131246753', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`, [organizationId]);
     const sale = (ncf: string, status: string, voidReason: string | null) =>
       ds.query(
-        `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
+        `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
                                 payments, amount_tendered, change_due, fiscal_number, fiscal_document_type, void_reason, voided_at)
-         VALUES ($1, 'QA-T1', $2, 100, 18, 118, 'cash', $3::pos_sales_status_enum, '2026-10-15T15:00:00Z', $4, 120, 2, $5, 'B02', $6,
+         VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', $2, 100, 18, 118, 'cash', $3::pos_sales_status_enum, '2026-10-15T15:00:00Z', $4, 120, 2, $5, 'B02', $6,
                  CASE WHEN $3::text = 'CANCELLED' THEN '2026-10-15T16:00:00Z'::timestamptz END)`,
         [
           organizationId,
@@ -37,9 +37,9 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     await sale('B0200000102', 'CANCELLED', 'QA error de digitación');
     // A large factura de consumo: a 607 line of its own (Norma General 10-18).
     await ds.query(
-      `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
+      `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
                               payments, amount_tendered, change_due, fiscal_number, fiscal_document_type)
-       VALUES ($1, 'QA-T1', $2, 300000, 54000, 354000, 'cash', 'PAID', '2026-10-16T15:00:00Z', $3, 354000, 0, 'B0200000103', 'B02')`,
+       VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', $2, 300000, 54000, 354000, 'cash', 'PAID', '2026-10-16T15:00:00Z', $3, 354000, 0, 'B0200000103', 'B02')`,
       [organizationId, JSON.stringify([{ lineSubtotal: 300000, isService: false }]), JSON.stringify([{ method: 'cash', amount: 354000 }])],
     );
 
@@ -93,9 +93,9 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
   describe('a sale to a buyer who gave an RNC at the till (crédito fiscal)', () => {
     beforeAll(async () => {
       await ds.query(
-        `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
+        `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
                                 payments, amount_tendered, change_due, fiscal_number, fiscal_document_type, "customerName", customer_tax_id)
-         VALUES ($1, 'QA-T1', $2, 100, 18, 118, 'cash', 'PAID', '2026-09-10T15:00:00Z', $3, 118, 0, 'B0100000001', 'B01',
+         VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', $2, 100, 18, 118, 'cash', 'PAID', '2026-09-10T15:00:00Z', $3, 118, 0, 'B0100000001', 'B01',
                  'Comprador SRL', '101234563')`,
         [organizationId, JSON.stringify([{ lineSubtotal: 100, isService: false }]), JSON.stringify([{ method: 'cash', amount: 118 }])],
       );
@@ -110,9 +110,9 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     it('the table refuses a tax ID with no buyer named', async () => {
       await expect(
         ds.query(
-          `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, payments,
+          `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, payments,
                                   amount_tendered, change_due, customer_tax_id)
-           VALUES ($1, 'QA-T1', '[]', 0, 0, 0, 'cash', 'PAID', '[]', 0, 0, '101234563')`,
+           VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', '[]', 0, 0, 0, 'cash', 'PAID', '[]', 0, 0, '101234563')`,
           [organizationId],
         ),
       ).rejects.toThrow(/CHK_pos_sales_buyer_named/);
@@ -124,9 +124,9 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     let shiftId: string;
     beforeAll(async () => {
       [{ id: saleId }] = await ds.query(
-        `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
+        `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
                                 payments, amount_tendered, change_due, fiscal_number, fiscal_document_type)
-         VALUES ($1, 'QA-T1', $2, 200, 36, 236, 'cash', 'PAID', '2026-11-02T15:00:00Z', $3, 236, 0, 'B0200000201', 'B02') RETURNING id`,
+         VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', $2, 200, 36, 236, 'cash', 'PAID', '2026-11-02T15:00:00Z', $3, 236, 0, 'B0200000201', 'B02') RETURNING id`,
         [organizationId, JSON.stringify([{ lineSubtotal: 200, isService: false }]), JSON.stringify([{ method: 'cash', amount: 236 }])],
       );
       [{ id: shiftId }] = await ds.query(
@@ -134,10 +134,10 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
         [organizationId],
       );
       await ds.query(
-        `INSERT INTO pos_sale_returns (organization_id, pos_sale_id, shift_id, terminal_id, items, subtotal, tax, total, refund_method,
+        `INSERT INTO pos_sale_returns (fiscal_attributes, organization_id, pos_sale_id, shift_id, terminal_id, items, subtotal, tax, total, refund_method,
                                        full_return, reason, fiscal_number, fiscal_document_type, fiscal_sequence, fiscal_series,
                                        returned_by, created_at)
-         VALUES ($1, $2, $3, 'QA-T1', $4, 100, 18, 118, 'cash', false, 'Defectuoso', 'B0400000001', 'B04', 1, '', gen_random_uuid(),
+         VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA-T1', $4, 100, 18, 118, 'cash', false, 'Defectuoso', 'B0400000001', 'B04', 1, '', gen_random_uuid(),
                  '2026-11-05T15:00:00Z')`,
         [organizationId, saleId, shiftId, JSON.stringify([{ lineIndex: 0, quantity: 1, lineSubtotal: 100, lineTax: 18 }])],
       );
@@ -159,9 +159,9 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
 
     it('the IT-1 draft reads a timely return as less 18 % and a late one as box 9 (Reglamento 293-11, art. 8)', async () => {
       const [{ id: december }] = await ds.query(
-        `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
+        `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
                                 payments, amount_tendered, change_due, fiscal_number, fiscal_document_type)
-         VALUES ($1, 'QA-T1', $2, 300, 54, 354, 'cash', 'PAID', '2026-12-02T15:00:00Z', $3, 354, 0, 'B0200000301', 'B02') RETURNING id`,
+         VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', $2, 300, 54, 354, 'cash', 'PAID', '2026-12-02T15:00:00Z', $3, 354, 0, 'B0200000301', 'B02') RETURNING id`,
         [
           organizationId,
           JSON.stringify([{ lineSubtotal: 300, lineTax: 54, taxRate: 0.18, isService: false }]),
@@ -170,10 +170,10 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
       );
       const refund = (ncf: string, subtotal: number, tax: number, late: boolean, sequence: number) =>
         ds.query(
-          `INSERT INTO pos_sale_returns (organization_id, pos_sale_id, shift_id, terminal_id, items, subtotal, tax, total, refund_method,
+          `INSERT INTO pos_sale_returns (fiscal_attributes, organization_id, pos_sale_id, shift_id, terminal_id, items, subtotal, tax, total, refund_method,
                                          full_return, late, reason, fiscal_number, fiscal_document_type, fiscal_sequence, fiscal_series,
                                          returned_by, created_at)
-           VALUES ($1, $2, $3, 'QA-T1', $4, $5::numeric, $6::numeric, $5::numeric + $6::numeric, 'cash', false, $7, 'Defectuoso', $8, 'B04', $9, '',
+           VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA-T1', $4, $5::numeric, $6::numeric, $5::numeric + $6::numeric, 'cash', false, $7, 'Defectuoso', $8, 'B04', $9, '',
                    gen_random_uuid(), '2026-12-10T15:00:00Z')`,
           [
             organizationId,
@@ -204,9 +204,9 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     it('the table keeps its arithmetic: no late return with ITBIS, no total that is not subtotal plus tax', async () => {
       const insert = (subtotal: number, tax: number, total: number, late: boolean) =>
         ds.query(
-          `INSERT INTO pos_sale_returns (organization_id, pos_sale_id, shift_id, terminal_id, items, subtotal, tax, total, refund_method,
+          `INSERT INTO pos_sale_returns (fiscal_attributes, organization_id, pos_sale_id, shift_id, terminal_id, items, subtotal, tax, total, refund_method,
                                          full_return, late, reason, returned_by)
-           VALUES ($1, $2, $3, 'QA-T1', '[{"lineIndex":0}]', $4, $5, $6, 'cash', false, $7, 'Defectuoso', gen_random_uuid())`,
+           VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA-T1', '[{"lineIndex":0}]', $4, $5, $6, 'cash', false, $7, 'Defectuoso', gen_random_uuid())`,
           [organizationId, saleId, shiftId, subtotal, tax, total, late],
         );
       await expect(insert(100, 18, 118, true)).rejects.toThrow(/CHK_pos_sale_returns_late_has_no_tax/);

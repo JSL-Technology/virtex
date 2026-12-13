@@ -1,5 +1,5 @@
 import { fiscalQrDataUri } from '../fiscal-qr';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../entities/fiscal-submission.entity';
 import { Invoice } from '../../invoices/entities/invoice.entity';
@@ -11,7 +11,7 @@ import {
   FiscalTransmissionResult,
   RegimeNotConfigured,
   SealedFiscalDocument,
-  refusesCredentials,
+  FiscalCredentialsRefusedError,
 } from '../regimes/fiscal-regime.types';
 import { NotFoundError, ConflictError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
@@ -118,17 +118,14 @@ const FINAL = [
 @Injectable()
 export class FiscalSubmissionService {
   private readonly logger = new Logger(FiscalSubmissionService.name);
-  private readonly conduct: AuthorityConductService;
 
   constructor(
     private readonly dataSource: DataSource,
     private readonly registry: FiscalRegimeRegistry,
     private readonly i18n: I18nService,
     private readonly transmission: TransmissionConfigService,
-    @Optional() conduct?: AuthorityConductService,
-  ) {
-    this.conduct = conduct ?? new AuthorityConductService(dataSource);
-  }
+    private readonly conduct: AuthorityConductService,
+  ) {}
 
   /** Whether a market's documents go through this pipeline: every market with a regime. */
   handles(countryCode: string | null | undefined): boolean {
@@ -298,7 +295,7 @@ export class FiscalSubmissionService {
    * — AFIP asks for the next number inside the request — seals each attempt.
    */
   private async storedSeal(claimed: FiscalSubmission, adapter: FiscalRegimeAdapter): Promise<SealedFiscalDocument | null> {
-    if (!claimed.payload || !adapter.restoreSealed) return null;
+    if (!claimed.sealedAt || !claimed.payload || !adapter.restoreSealed) return null;
     return adapter.restoreSealed({
       payload: claimed.payload,
       documentKey: claimed.documentKey ?? null,
@@ -322,6 +319,7 @@ export class FiscalSubmissionService {
       documentKey: sealed.documentKey,
       verificationUrl: sealed.verificationUrl ?? null,
       signatureTime: sealed.signedAt ?? null,
+      sealedAt: new Date(),
     });
     return sealed;
   }
@@ -386,7 +384,7 @@ export class FiscalSubmissionService {
       });
     if (!submission) return null;
     const legendKey = knownMarket(submission.countryCode)?.documents.contingency?.offlineLegendKey ?? null;
-    const qrDataUri = submission.verificationUrl ? await this.qrDataUri(submission.verificationUrl) : null;
+    const qrDataUri = submission.verificationUrl ? await this.qrDataUri(submission.verificationUrl, submission.countryCode) : null;
     return {
       documentType: submission.documentType ?? null,
       status: submission.status,
@@ -402,10 +400,10 @@ export class FiscalSubmissionService {
   }
 
   /** The QR as an image the ticket embeds, so printing needs no network. */
-  private async qrDataUri(url: string): Promise<string | null> {
+  private async qrDataUri(url: string, countryCode: string): Promise<string | null> {
     try {
       // Error correction Q: a thermal print is often smudged or folded where the buyer scans it.
-      return await fiscalQrDataUri(url, { width: 264, errorCorrectionLevel: 'Q' });
+      return await fiscalQrDataUri(url, { width: 264, errorCorrectionLevel: 'Q', version: knownMarket(countryCode)?.einvoicing.printedQrVersion });
     } catch (error) {
       // A missing QR must not stop the ticket from printing; the security code is still on it.
       this.logger.warn(`QR not drawn for a till receipt: ${(error as Error).message}`);
@@ -734,9 +732,9 @@ export class FiscalSubmissionService {
     adapter: FiscalRegimeAdapter,
     keep?: FiscalSubmissionStatus,
   ): Promise<FiscalSubmission> {
-    if (refusesCredentials(error)) {
-      const message = (error as { messageKey?: string; message?: string })?.messageKey ?? (error as Error).message;
-      const detail = (error as { authorityMessages?: string[] }).authorityMessages ?? [];
+    if (error instanceof FiscalCredentialsRefusedError) {
+      const message = error.messageKey;
+      const detail = [...error.authorityMessages];
       await this.conduct.suspend(submission.organizationId, submission.countryCode, detail.join(' · ') || message);
       return this.finish(submission, {
         status: keep ?? FiscalSubmissionStatus.NOT_CONFIGURED,

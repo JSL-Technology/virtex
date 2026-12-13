@@ -355,6 +355,58 @@ export function validateFiscalValues(
   return errors;
 }
 
+// ── What the authority asks of each issued document ───────────────────────────────────────────
+
+/** The fiscal fields a market asks of every document it issues (`FiscalFieldSpec.documentLevel`). */
+export function documentFiscalFieldsFor(countryCode: string | null | undefined): readonly FiscalFieldSpec[] {
+  return (knownMarket(countryCode)?.identity.fiscalFields ?? []).filter((field) => field.documentLevel === true);
+}
+
+/**
+ * Check what a document STATES of its fiscal fields: only keys its market asks of a document, only
+ * the authority's published codes. A field left unstated is not an error here: the document then
+ * takes the answer {@link resolveDocumentFiscalAttributes} gives it when it is issued.
+ */
+export function validateDocumentFiscalAttributes(
+  countryCode: string | null | undefined,
+  values: Readonly<Record<string, unknown>> = {},
+): FiscalFieldError[] {
+  return validateFiscalValues(documentFiscalFieldsFor(countryCode), undefined, values).filter((error) => error.reason !== 'required');
+}
+
+/** Where a document's fiscal answers come from, in the order they win. */
+export interface DocumentFiscalAttributeSources {
+  /** What whoever issued the document chose for it, already validated. */
+  stated?: Readonly<Record<string, unknown>> | null;
+  /** What the document it modifies was issued with: a note declares what its original declared. */
+  inherited?: Readonly<Record<string, unknown>> | null;
+  /** The taxpayer's own answer (`organizations.fiscal_profile`), the default a document starts with. */
+  taxpayer?: Readonly<Record<string, unknown>> | null;
+}
+
+/**
+ * The answers a document is issued with, frozen on it: what was stated for it, else what the
+ * document it modifies declared, else the taxpayer's own answer. A value that is not one of the
+ * authority's codes is never taken from any source, and a required field none of them answers is
+ * returned in `missing`, for the caller to refuse the issue: a code is never invented for it.
+ */
+export function resolveDocumentFiscalAttributes(
+  countryCode: string | null | undefined,
+  sources: DocumentFiscalAttributeSources,
+): { attributes: Record<string, string>; missing: FiscalFieldSpec[] } {
+  const attributes: Record<string, string> = {};
+  const missing: FiscalFieldSpec[] = [];
+  for (const field of documentFiscalFieldsFor(countryCode)) {
+    const value = [sources.stated, sources.inherited, sources.taxpayer]
+      .map((source) => source?.[field.key])
+      .map((raw) => (typeof raw === 'string' ? raw.trim() : ''))
+      .find((candidate) => candidate && validateFiscalValues([field], undefined, { [field.key]: candidate }).length === 0);
+    if (value) attributes[field.key] = value;
+    else if (field.required) missing.push(field);
+  }
+  return { attributes, missing };
+}
+
 /** Keep only the answers the country actually asks for, trimmed. Never store what was not asked. */
 export function normalizeFiscalFields(
   countryCode: string,

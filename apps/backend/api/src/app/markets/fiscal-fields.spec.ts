@@ -1,4 +1,7 @@
 import {
+  documentFiscalFieldsFor,
+  resolveDocumentFiscalAttributes,
+  validateDocumentFiscalAttributes,
   fiscalFieldsFor,
   isSupportedFiscalCountry,
   normalizeFiscalFields,
@@ -177,6 +180,39 @@ describe('country fiscal fields', () => {
       for (const country of ['CO', 'CL', 'UY', 'PY', 'GT', 'PA', 'BO', 'SV', 'HN', 'NI']) {
         expect(taxpayerKindAffectsValidation(country)).toBe(false);
       }
+    });
+  });
+
+  /**
+   * What the authority asks of each DOCUMENT (audit 2026-12-13, F-06): the Dominican TipoIngresos
+   * is an element of every e-CF and a field of every 607 line, not a property of the company.
+   */
+  describe('fields asked of every document', () => {
+    it('the Dominican income type is one, and a market that asks nothing of a document has none', () => {
+      expect(documentFiscalFieldsFor('DO').map((field) => field.key)).toEqual(['tipoIngreso']);
+      expect(documentFiscalFieldsFor('US')).toEqual([]);
+      expect(documentFiscalFieldsFor(null)).toEqual([]);
+    });
+
+    it('accepts a published code, leaves an unstated one to issuance, and refuses anything else', () => {
+      expect(validateDocumentFiscalAttributes('DO', { tipoIngreso: '04' })).toEqual([]);
+      expect(validateDocumentFiscalAttributes('DO', {})).toEqual([]);
+      expect(validateDocumentFiscalAttributes('DO', { tipoIngreso: '99' }).map((error) => error.reason)).toEqual(['unknown_option']);
+      // A company-level field is not something a document states.
+      expect(validateDocumentFiscalAttributes('MX', { regimenFiscal: '601' }).map((error) => error.reason)).toEqual(['unexpected']);
+    });
+
+    it('declares what was stated, else what the modified document declared, else the company’s answer', () => {
+      const resolve = (sources: Parameters<typeof resolveDocumentFiscalAttributes>[1]) => resolveDocumentFiscalAttributes('DO', sources);
+      expect(resolve({ stated: { tipoIngreso: '04' }, inherited: { tipoIngreso: '02' }, taxpayer: { tipoIngreso: '01' } }).attributes).toEqual({ tipoIngreso: '04' });
+      expect(resolve({ inherited: { tipoIngreso: '02' }, taxpayer: { tipoIngreso: '01' } }).attributes).toEqual({ tipoIngreso: '02' });
+      expect(resolve({ taxpayer: { tipoIngreso: '01' } }).attributes).toEqual({ tipoIngreso: '01' });
+    });
+
+    it('never takes a code the authority does not publish, and never invents one', () => {
+      const { attributes, missing } = resolveDocumentFiscalAttributes('DO', { stated: { tipoIngreso: '99' }, taxpayer: { tipoIngreso: 'x' } });
+      expect(attributes).toEqual({});
+      expect(missing.map((field) => field.key)).toEqual(['tipoIngreso']);
     });
   });
 });

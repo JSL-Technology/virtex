@@ -73,6 +73,7 @@ export enum PaymentMethod {
 
 @Index('IDX_invoices_org_branch', ['organizationId', 'branchId'])
 @Entity({ name: 'invoices' })
+@Check('CHK_invoices_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Check(
   'CHK_invoices_adjustment_reason',
   `"adjustment_reason" IS NULL OR "adjustment_reason" IN (${ADJUSTMENT_REASONS.map((reason) => `'${reason}'`).join(', ')})`,
@@ -155,6 +156,18 @@ export class Invoice {
 
   @Column({ name: 'fiscal_series', type: 'varchar', length: 16, nullable: true })
   fiscalSeries?: string | null;
+
+  /**
+   * What the market's authority asks of THIS document beyond its figures, by the keys the market
+   * declares document-level (`FiscalFieldSpec.documentLevel`): the Dominican `TipoIngresos`.
+   *
+   * A draft holds only what was stated for it. Issuing freezes every answer the document declares —
+   * the stated one, else the one of the document it modifies, else the company's — so the e-CF and
+   * every return that lists the document read one value, whatever the company's profile says later
+   * (audit 2026-12-13, F-06). Validated against the market's catalogue before it is written.
+   */
+  @Column({ name: 'fiscal_attributes', type: 'jsonb', default: () => `'{}'` })
+  fiscalAttributes!: Record<string, string>;
 
   /**
    * One customer column, with a foreign key.

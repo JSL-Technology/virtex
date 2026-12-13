@@ -1123,5 +1123,10 @@
     "es": "La autoridad no ha dado un veredicto tras {{polls}} consultas. Ya no se consulta automáticamente: revísalo en el portal de la autoridad o pide otra consulta.",
     "en": "The authority has given no verdict after {{polls}} queries. It is no longer queried automatically: check it on the authority's portal or ask for another query.",
     "pt": "A autoridade não deu um veredito após {{polls}} consultas. Ele não é mais consultado automaticamente: verifique-o no portal da autoridade ou peça outra consulta."
+  },
+  "einvoicing.do.document_has_no_income_type": {
+    "es": "El comprobante {{document}} no registra el tipo de ingreso que declara (TipoIngresos), y no se firma un e-CF con un tipo que nadie declaró.",
+    "en": "Document {{document}} does not record the income type it declares (TipoIngresos), and an e-CF is not signed with a type nobody declared.",
+    "pt": "O comprovante {{document}} não registra o tipo de receita que declara (TipoIngresos), e não se assina um e-CF com um tipo que ninguém declarou."
   }
 }

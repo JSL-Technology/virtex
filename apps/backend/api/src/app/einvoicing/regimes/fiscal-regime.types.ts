@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import { BadRequestError } from '../../i18n/localized.exception';
 import { Invoice, PaymentMethod } from '../../invoices/entities/invoice.entity';
 import { LoadedCertificate } from '../services/certificate-vault.service';
 import type { FiscalDocumentEventsPort } from './fiscal-document-events.port';
@@ -120,20 +121,12 @@ export interface FiscalTransmissionResult {
   credentialsRefused?: boolean;
 }
 
-/** What the outbox stored of a sealed document, to send it again as it was sealed. */
+/** What the outbox stored of a sealed document (`sealed_at` set), to send it again as it was sealed. */
 export interface StoredSeal {
   payload: string;
   documentKey: string | null;
   verificationUrl: string | null;
   signedAt: string | null;
-}
-
-/**
- * Whether an error is the authority refusing the company's credentials (F-02). Duck-typed on
- * `refusedCredentials`, so a regime's own error class says it without the outbox importing it.
- */
-export function refusesCredentials(error: unknown): boolean {
-  return Boolean(error && typeof error === 'object' && (error as { refusedCredentials?: unknown }).refusedCredentials === true);
 }
 
 export interface FiscalRegimeContext {
@@ -290,9 +283,9 @@ export interface FiscalRegimeAdapter {
    * e-CF, whose security code and signing time are printed for the buyer the moment it is sealed —
    * so a retry sends what the buyer holds instead of sealing a different document. A regime whose
    * request depends on the exchange itself (AFIP's next number) leaves it out and seals each
-   * attempt. Null: the stored document cannot be reused, and it is sealed again.
+   * attempt. Called only for a payload the outbox recorded as sealed (`sealed_at`).
    */
-  restoreSealed?(stored: StoredSeal): SealedFiscalDocument | null;
+  restoreSealed?(stored: StoredSeal): SealedFiscalDocument;
 
   /**
    * A person says the credentials the authority refused were fixed outside the product (F-02): a
@@ -303,6 +296,23 @@ export interface FiscalRegimeAdapter {
 }
 
 /** Thrown by a regime when the tenant has not configured what it needs. Never a 500. */
+/**
+ * The authority refused the company's CREDENTIALS, not a document: a certificate not delegated for
+ * the taxpayer, not valid for it, a taxpayer not authorised as an electronic issuer (audit
+ * 2026-12-13, F-02). Nothing about a document fixes it and retrying will not either, so the outbox
+ * suspends the exchange for the company and environment instead of authenticating again for every
+ * document. Each regime throws its own subclass, with the authority's words verbatim.
+ */
+export abstract class FiscalCredentialsRefusedError extends BadRequestError {
+  protected constructor(
+    messageKey: string,
+    /** What the authority said, verbatim, as the outbox records it. */
+    readonly authorityMessages: readonly string[],
+  ) {
+    super(messageKey, { detail: authorityMessages.join(' · ') });
+  }
+}
+
 export class RegimeNotConfigured extends Error {
   constructor(
     readonly regime: string,

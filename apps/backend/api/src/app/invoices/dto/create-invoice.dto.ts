@@ -14,6 +14,7 @@ import {
   ArrayMinSize,
   MaxLength,
   Matches,
+  IsObject,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { TaxTreatment } from '../entities/invoice-line-item.entity';
@@ -207,4 +208,15 @@ export class CreateInvoiceDto {
   @IsBoolean()
   @IsOptional()
   issue?: boolean;
+
+  /**
+   * What the market's authority asks of this document, by the keys the market declares
+   * document-level (`FiscalFieldSpec.documentLevel`): the Dominican `tipoIngreso` of a lease
+   * invoiced by a company whose income is otherwise operations. Checked against the market's
+   * catalogue in the service; a key the market does not ask of a document is refused. A field left
+   * out takes the company's answer when the document is issued.
+   */
+  @IsObject()
+  @IsOptional()
+  fiscalAttributes?: Record<string, unknown>;
 }

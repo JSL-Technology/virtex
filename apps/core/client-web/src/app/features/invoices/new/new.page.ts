@@ -46,6 +46,7 @@ import { VxDateFieldComponent, dateOrder } from '../../../shared/components/date
 import { PercentInputDirective } from '../../../shared/directives/percent-input.directive';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payment-methods.service';
+import { VxFiscalFieldsComponent, answeredFiscalFields, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 
 /**
  * Issuing a sales document.
@@ -65,7 +66,7 @@ import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payme
 @Component({
   selector: 'app-new-invoice-page',
   standalone: true,
-  imports: [VxNumberInputDirective, PercentInputDirective, 
+  imports: [VxNumberInputDirective, PercentInputDirective, VxFiscalFieldsComponent,
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
@@ -191,6 +192,16 @@ export class NewInvoicePage implements OnInit {
    */
   fiscalTypes = computed(() => this.context()?.fiscalDocumentTypes ?? []);
 
+  /** What the market's authority asks of each document, with the company's own answer. */
+  readonly documentFiscalFields = computed(() => this.context()?.documentFiscalFields ?? []);
+  readonly documentFiscalDefaults = computed(() =>
+    Object.fromEntries(this.documentFiscalFields().map((field) => [field.key, field.companyAnswer])),
+  );
+
+  get fiscalAttributesGroup(): FormGroup {
+    return this.invoiceForm.get('fiscalAttributes') as FormGroup;
+  }
+
   /**
    * The types, grouped where the market has two kinds — electronic (e-CF) and traditional (NCF) —
    * and within each group the ones the company can issue now first. The rest stay visible but
@@ -258,6 +269,9 @@ export class NewInvoicePage implements OnInit {
       // Proposed by the picker (the person's default branch); absent for a company without branches.
       branchId: [null as string | null],
       fiscalDocumentType: [''],
+      // What the authority asks of this document (`InvoicingContext.documentFiscalFields`); an
+      // empty answer declares the company's (audit 2026-12-13, F-06).
+      fiscalAttributes: this.fb.group({}),
       paymentMethod: ['CASH'],
       // The company's own method, by code, in a market where it keeps its own list.
       paymentMethodCode: [''],
@@ -384,6 +398,7 @@ export class NewInvoicePage implements OnInit {
     this.invoicesService.context().subscribe({
       next: (context) => {
         this.context.set(context);
+        syncFiscalFieldControls(this.fiscalAttributesGroup, context.documentFiscalFields ?? [], this.fb, { required: false });
         // The tenant's today, not the browser's: see `InvoicingContext.today`. A date the person
         // already picked is left alone.
         const issueDate = this.invoiceForm.get('issueDate');
@@ -617,6 +632,14 @@ export class NewInvoicePage implements OnInit {
         paymentMethodCode: invoice.paymentMethodCode ?? '',
         notes: `${note} ${invoice.notes ?? ''}`.trim(),
       });
+      // What the copied document declared, where it differs from what the company declares now:
+      // a lease copied is a lease again. The same answer as the company's is left empty, so the
+      // copy follows the company if its answer changes before this one is issued.
+      for (const field of this.documentFiscalFields()) {
+        const declared = invoice.fiscalAttributes?.[field.key];
+        const control = this.fiscalAttributesGroup.get(field.key);
+        if (control && declared && declared !== field.companyAnswer) control.setValue(declared);
+      }
 
       this.lineItems.clear();
       for (const item of invoice.lineItems) {
@@ -839,6 +862,7 @@ export class NewInvoicePage implements OnInit {
       paymentMethodCode: (this.usesOwnPaymentMethods() && value.paymentMethodCode) || undefined,
       // A market with no authority numbering has no document type to choose.
       fiscalDocumentType: (!this.numberedInternally() && value.fiscalDocumentType) || undefined,
+      fiscalAttributes: nonEmpty(answeredFiscalFields(value.fiscalAttributes)),
       documentDiscountRate: numberOrUndefined(value.documentDiscountRate),
       serviceChargeRate: numberOrUndefined(value.serviceChargeRate),
       // Nothing is stated where the market has no withholding at source: the server refuses a rate
@@ -962,3 +986,8 @@ const INVOICE_FIELD_LABELS: Record<string, string> = {
   taxWithholdingRate: 'invoices.new.tax_withheld_fraction_tax',
   incomeTaxWithholdingRate: 'invoices.new.income_tax_withheld_fraction_base',
 };
+
+/** An object with nothing in it is not sent: the server then applies the company's answers. */
+function nonEmpty<T extends Record<string, unknown>>(value: T): T | undefined {
+  return Object.keys(value).length ? value : undefined;
+}

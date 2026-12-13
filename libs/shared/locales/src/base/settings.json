@@ -5797,5 +5797,15 @@
     "es": "No se pudo reintentar el documento.",
     "en": "The document could not be retried.",
     "pt": "Não foi possível tentar novamente o documento."
+  },
+  "settings.company_profile.fiscal_details": {
+    "es": "Datos fiscales",
+    "en": "Tax details",
+    "pt": "Dados fiscais"
+  },
+  "settings.company_profile.fiscal_details_hint": {
+    "es": "Lo que {{authority}} pide de la empresa. Cada comprobante declara estos datos cuando se emite: un cambio aplica a los que emitas después, no a los ya emitidos.",
+    "en": "What {{authority}} requires of the company. Each document declares these details when it is issued: a change applies to the documents you issue afterwards, not to those already issued.",
+    "pt": "O que {{authority}} exige da empresa. Cada comprovante declara estes dados quando é emitido: uma alteração vale para os que você emitir depois, não para os já emitidos."
   }
 }

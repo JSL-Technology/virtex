@@ -4,6 +4,7 @@ import { createTestOrganization, describeWithDb, newId, openTestDataSource, purg
 import { CertificateVaultService } from './certificate-vault.service';
 import { FiscalRangeService } from './fiscal-range.service';
 import { FiscalSubmissionService } from './fiscal-submission.service';
+import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalContingencyService } from './fiscal-contingency.service';
 import { FiscalContingencyScope } from '../entities/fiscal-contingency.entity';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
@@ -77,9 +78,13 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
     new PosIssuedFiscalNumbers(issued).onModuleInit();
     ranges = new FiscalRangeService(vault, issued);
-    const submissions = new FiscalSubmissionService(ds, registry as never, { t: (key: string) => key } as never, {
-      isConfigured: async () => true,
-    } as never);
+    const submissions = new FiscalSubmissionService(
+      ds,
+      registry as never,
+      { t: (key: string) => key } as never,
+      { isConfigured: async () => true } as never,
+      new AuthorityConductService(ds),
+    );
     contingencies = new FiscalContingencyService(ds, ranges, submissions, registry as never);
   });
 
