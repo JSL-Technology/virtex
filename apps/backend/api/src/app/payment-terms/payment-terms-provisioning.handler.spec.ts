@@ -1,5 +1,10 @@
-import { DataSource } from 'typeorm';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  describeWithDb,
+  dropTestOrganization,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 import { I18nService } from '../i18n/i18n.service';
 import { PaymentTermsProvisioningHandler } from './payment-terms-provisioning.handler';
 import { PaymentTermsService } from './payment-terms.service';
@@ -14,18 +19,18 @@ import { paymentTermsFor } from './contracts/payment-terms.testing';
 describeWithDb('PaymentTermsProvisioningHandler', () => {
   jest.setTimeout(120_000);
 
-  let ds: DataSource;
+  let db: AppRoleHarness;
   let handler: PaymentTermsProvisioningHandler;
   const orgs: string[] = [];
 
   const company = async (country: string, booksLanguage: string | null) => {
-    const id = await createTestOrganization(ds, 'QA-arq11-provision');
-    await ds.query(`UPDATE organizations SET country = $2, books_language = $3 WHERE id = $1`, [id, country, booksLanguage]);
+    const id = await createTestOrganization(db.admin, 'QA-arq11-provision');
+    await db.admin.query(`UPDATE organizations SET country = $2, books_language = $3 WHERE id = $1`, [id, country, booksLanguage]);
     orgs.push(id);
     return id;
   };
   const termsOf = (organizationId: string) =>
-    ds.query(
+    db.admin.query(
       `SELECT p.code, p.name, p.name_translations AS translations, p.is_default AS "isDefault",
               array_agg(i.percentage::float || '@' || i.due_days ORDER BY i.sequence) AS parts
          FROM payment_terms p JOIN payment_term_installments i ON i.payment_term_id = p.id
@@ -34,13 +39,15 @@ describeWithDb('PaymentTermsProvisioningHandler', () => {
     );
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
-    handler = new PaymentTermsProvisioningHandler(paymentTermsFor(ds) as PaymentTermsService, new I18nService(), ds);
+    db = await openAppRoleHarness();
+    handler = new PaymentTermsProvisioningHandler(paymentTermsFor(db.app) as PaymentTermsService, new I18nService(), db.app);
   });
   afterAll(async () => {
-    for (const id of orgs.slice(1)) await ds.query(`DELETE FROM organizations WHERE id = $1`, [id]);
-    await dropTestOrganization(ds, orgs[0]);
+    for (const id of orgs.slice(1)) await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [id]);
+    await dropTestOrganization(db.admin, orgs[0]);
   });
+
+  afterAll(() => db?.close());
 
   it('gives a new company the standard terms, receipt as its default, in its books language', async () => {
     const id = await company('US', 'en');
@@ -65,9 +72,9 @@ describeWithDb('PaymentTermsProvisioningHandler', () => {
   it('adds none the second time, and keeps the name and default the company chose', async () => {
     const id = await company('DO', 'es');
     await handler.provision(id);
-    await ds.query(`UPDATE payment_terms SET is_default = false WHERE organization_id = $1`, [id]);
-    await ds.query(`UPDATE payment_terms SET name = 'Treinta', is_default = true WHERE organization_id = $1 AND code = 'NET30'`, [id]);
-    await ds.query(`DELETE FROM payment_terms WHERE organization_id = $1 AND code = 'NET60'`, [id]);
+    await db.admin.query(`UPDATE payment_terms SET is_default = false WHERE organization_id = $1`, [id]);
+    await db.admin.query(`UPDATE payment_terms SET name = 'Treinta', is_default = true WHERE organization_id = $1 AND code = 'NET30'`, [id]);
+    await db.admin.query(`DELETE FROM payment_terms WHERE organization_id = $1 AND code = 'NET60'`, [id]);
 
     await expect(handler.provision(id)).resolves.toBe(1); // only the one deleted comes back
     const terms = await termsOf(id);

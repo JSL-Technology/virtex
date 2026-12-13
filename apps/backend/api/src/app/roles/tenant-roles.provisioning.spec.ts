@@ -5,37 +5,29 @@ import { Role } from './entities/role.entity';
 import { RoleEnum } from './enums/role.enum';
 import { DEFAULT_ROLES } from './roles.config';
 import { provisionTenantRoles } from './tenant-roles.provisioning';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
 
 /**
  * A subsidiary used to be created with no roles, so its creator could switch into it and do
  * nothing there. Every new tenant is provisioned through the same function now.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
 describeWithDb('provisionTenantRoles', () => {
   jest.setTimeout(60_000);
+  // Fixtures through the administrator (`ds`); the provisioning runs as the application, in the
+  // unit of work of the company the subsidiary is created from — as `createSubsidiary` runs it.
+  let db: AppRoleHarness;
   let ds: DataSource;
   const orgs: string[] = [];
 
   beforeAll(async () => {
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../**/*.entity.{js,ts}`],
-    });
-    await ds.initialize();
+    db = await openAppRoleHarness();
+    ds = db.admin;
   });
 
   afterAll(async () => {
     if (orgs.length) await ds.getRepository(Organization).delete(orgs);
-    await ds?.destroy();
+    await db?.close();
   });
 
   const roleNamesOf = async (userId: string, organizationId: string): Promise<string[]> => {
@@ -67,8 +59,8 @@ describeWithDb('provisionTenantRoles', () => {
       roles: [homeRole],
     } as unknown as User);
 
-    const { roles, administrator } = await ds.transaction((manager) =>
-      provisionTenantRoles(manager, created.id, owner.id),
+    const { roles, administrator } = await db.asTenant(home.id, (manager) =>
+      manager.transaction((tx) => provisionTenantRoles(tx, created.id, owner.id)),
     );
 
     expect(roles.map((role) => role.name).sort()).toEqual(DEFAULT_ROLES.map((role) => role.name).sort());
