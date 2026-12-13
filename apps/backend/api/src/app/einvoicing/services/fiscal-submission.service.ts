@@ -1,3 +1,4 @@
+import { fiscalQrDataUri } from '../fiscal-qr';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../entities/fiscal-submission.entity';
@@ -15,7 +16,6 @@ import {
 import { NotFoundError, ConflictError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
 import { currentLanguage } from '../../i18n/request-locale';
-import * as QRCode from 'qrcode';
 import { TransmissionConfigService } from './transmission-config.service';
 import { PosSale } from '../../pos/entities/pos-sale.entity';
 import { posReturnAsInvoice, posSaleAsInvoice, settlementOf } from '../../pos/pos-sale-fiscal-document';
@@ -405,7 +405,7 @@ export class FiscalSubmissionService {
   private async qrDataUri(url: string): Promise<string | null> {
     try {
       // Error correction Q: a thermal print is often smudged or folded where the buyer scans it.
-      return await QRCode.toDataURL(url, { margin: 0, width: 264, errorCorrectionLevel: 'Q' });
+      return await fiscalQrDataUri(url, { width: 264, errorCorrectionLevel: 'Q' });
     } catch (error) {
       // A missing QR must not stop the ticket from printing; the security code is still on it.
       this.logger.warn(`QR not drawn for a till receipt: ${(error as Error).message}`);

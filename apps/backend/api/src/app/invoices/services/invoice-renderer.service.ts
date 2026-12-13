@@ -1,9 +1,9 @@
+import { fiscalQrDataUri } from '../../einvoicing/fiscal-qr';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as handlebars from 'handlebars';
 import * as puppeteer from 'puppeteer';
-import * as QRCode from 'qrcode';
 import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../../einvoicing/entities/fiscal-submission.entity';
@@ -488,7 +488,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
 
   private async qrDataUri(url: string): Promise<string | null> {
     try {
-      return await QRCode.toDataURL(url, { margin: 0, width: 240, errorCorrectionLevel: 'M' });
+      return await fiscalQrDataUri(url, { width: 240, errorCorrectionLevel: 'M' });
     } catch (error) {
       // A missing QR must not stop the document from printing; the URL is still shown as text.
       this.logger.warn(`No se pudo generar el código QR del comprobante: ${(error as Error).message}`);
