@@ -72,6 +72,15 @@ describe('e-CF XML builder', () => {
       expect(value(xml, 'FechaLimitePago')).toBe('30-09-2026');
     });
 
+    it('declares a delivery free of charge as TipoPago 3, with no payment table and no deadline (F-07)', () => {
+      const xml = builder.build(
+        context({ tipoECF: '32', eNCF: 'E320000000001', fechaVencimientoSecuencia: undefined, tipoPago: '3', formasPago: undefined }),
+      );
+      expect(value(xml, 'TipoPago')).toBe('3');
+      expect(xml).not.toContain('<TablaFormasPago>');
+      expect(xml).not.toContain('<FechaLimitePago>');
+    });
+
     it('numbers the lines from one, and leaves pagination to multi-page printouts', () => {
       const xml = builder.build(
         context({
@@ -289,6 +298,25 @@ describe('e-CF XML builder', () => {
       const consumo = context({ tipoECF: '32', eNCF: 'E320000000001', comprador: undefined });
       expect(validator.validate(consumo, 100_000, DO_ITBIS_2026).map((i) => i.field)).not.toContain('RNCComprador');
       expect(validator.validate(consumo, 300_000, DO_ITBIS_2026).map((i) => i.field)).toContain('RNCComprador');
+    });
+
+    describe('a delivery free of charge (TipoPago 3, F-07)', () => {
+      const gift = (overrides: Partial<EcfBuildContext> = {}) =>
+        context({ tipoECF: '32', eNCF: 'E320000000001', fechaVencimientoSecuencia: undefined, tipoPago: '3', formasPago: undefined, ...overrides });
+
+      it('passes on a factura de consumo with no form of payment', () => {
+        expect(validator.validate(gift(), 1180, DO_ITBIS_2026)).toEqual([]);
+      });
+
+      it('is refused on a crédito fiscal: it is not valid for one', () => {
+        const issues = validator.validate(gift({ tipoECF: '31', eNCF: 'E310000000001', fechaVencimientoSecuencia: '31-12-2027' }), 1180, DO_ITBIS_2026);
+        expect(issues).toContainEqual({ field: 'TipoPago', messageKey: 'einvoicing.do.gratuitous_not_fiscal_credit' });
+      });
+
+      it('is refused with a form of payment nobody made', () => {
+        const issues = validator.validate(gift({ formasPago: [{ forma: '01', monto: 1180 }] }), 1180, DO_ITBIS_2026);
+        expect(issues).toContainEqual({ field: 'TablaFormasPago', messageKey: 'einvoicing.do.gratuitous_declares_no_payment' });
+      });
     });
 
     it('rejects a payment breakdown that does not add up to the total', () => {

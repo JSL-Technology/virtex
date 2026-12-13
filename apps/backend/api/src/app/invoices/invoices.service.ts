@@ -13,21 +13,36 @@ import {
   PaymentMethod,
 } from './entities/invoice.entity';
 import { InvoiceLineItem, LineExciseDetails, TaxTreatment } from './entities/invoice-line-item.entity';
-import { CreateInvoiceDto, InvoiceLineDto } from './dto/create-invoice.dto';
+import { CreateInvoiceDto, InvoiceLineDto, UpdateInvoiceDraftDto } from './dto/create-invoice.dto';
 import { CreateCreditNoteDto } from './dto/create-credit-note.dto';
 import { CancelInvoiceBodyDto, DebitNoteBodyDto } from './dto/debit-note.dto';
 import {
+  adjustmentCodeFor,
   cancellationRouteFor,
   fiscalAuthorityOf,
   fiscalDocumentTypesFor,
   fiscalIdentifierLabel,
   creditNoteRefundsTax,
+  gratuitousTransferOf,
+  isElectronicDocumentType,
   knownMarket,
   marketExcise,
   marketFor,
+  type MarketGratuitousTransfer,
   type CancellationRoute,
   type MarketExcise,
+  validateDocumentFiscalAttributes,
+  documentFiscalFieldsFor,
+  resolveDocumentFiscalAttributes,
+  type FiscalFieldSpec,
 } from '../markets';
+import {
+  assertGratuitousDocumentType,
+  assertGratuitousRequest,
+  assertGratuitousValueFloor,
+  gratuitousTermsFor,
+  NO_WITHHOLDING,
+} from './gratuitous-transfer';
 import { fiscalReasonsOn, type FiscalReason } from '../localization/contracts/fiscal-reasons.contract';
 import { CustomersService } from '../customers/customers.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -51,7 +66,7 @@ import { roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
-import { InvoiceRenderContext } from './services/invoice-renderer.service';
+import { InvoiceRenderContext, PrintedReference } from './services/invoice-renderer.service';
 import { EmissionKind, FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/fiscal-adapter.interface';
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
 import type { FiscalEmissionMode } from '../organizations/contracts/fiscal-emission-mode.contract';
@@ -110,13 +125,16 @@ import {
   LedgerEffectLine,
 } from '../shared/transitions/transition-preview';
 import { REMEDIES } from '../shared/transitions/remedies';
+import { issuedDocumentFiscalAttributes } from '../organizations/contracts/fiscal-identity.contract';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { I18nService } from '../i18n/i18n.service';
 import { currentLanguage } from '../i18n/request-locale';
+import { localizedFiscalField } from '../localization/contracts/localized-fiscal-field.contract';
 import { isLocalizedError } from '../i18n/localized.exception';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 export interface InvoiceListQuery {
   page?: number;
@@ -156,7 +174,7 @@ export interface InvoicingContext {
   ready: boolean;
   missing: string[];
   countryCode: string | null;
-  baseCurrency: string;
+  baseCurrency: string | null;
   taxRates: number[];
   /**
    * The fixed taxes of the tenant's catalogue in force today (FAC-TX-01), with their amount per
@@ -168,6 +186,12 @@ export interface InvoicingContext {
    * screen offers one only where the server would issue it.
    */
   debitNotes: boolean;
+  /**
+   * Whether the market offers a delivery free of charge (F-07), on which of the company's types,
+   * and whether its chart has the account it is charged to: the form offers one only where the
+   * server would issue it.
+   */
+  gratuitousTransfer: { documentTypes: string[]; accountConfigured: boolean } | null;
   taxRequiresConfiguration: boolean;
   /**
    * How the market's tax is set (`markets/<cc>/taxes.ts`). `BY_JURISDICTION` (the United States) means
@@ -191,6 +215,12 @@ export interface InvoicingContext {
   untaxedWithoutRegistration: boolean;
   /** The types the company may offer on an invoice, each with what stands in its way. */
   fiscalDocumentTypes: IssuableTypeOption[];
+  /**
+   * What the market's authority asks of each document (`FiscalFieldSpec.documentLevel`), in the
+   * reader's language, each with the company's own answer — the one a document declares when it
+   * states none (audit 2026-12-13, F-06). Empty where the market asks nothing of a document.
+   */
+  documentFiscalFields: Array<FiscalFieldSpec & { companyAnswer: string | null }>;
   /** Traditional, electronic, or both (`OrganizationSettings.fiscalEmissionMode`). */
   emissionMode: FiscalEmissionMode;
   /** The kind an invoice with no type chosen is issued as, or null where there is no choice. */
@@ -533,6 +563,7 @@ export class InvoicesService {
     invoice.fiscalNumberExpiresAt = assignment.expiresAt;
     invoice.fiscalSequence = assignment.sequence;
     invoice.fiscalSeries = assignment.series;
+    invoice.fiscalAttributes = await this.issuedFiscalAttributes(invoice, organizationId, manager);
 
     // An electronic document that cannot be signed must not be issued: its number would be
     // consumed and the authority would never receive it. Checked before anything is written, so
@@ -552,10 +583,33 @@ export class InvoicesService {
 
     invoice.issuedAt = new Date();
     invoice.status =
-      invoice.type === InvoiceType.CREDIT_NOTE ? InvoiceStatus.CREDIT_NOTE : InvoiceStatus.PENDING;
+      invoice.type === InvoiceType.CREDIT_NOTE
+        ? InvoiceStatus.CREDIT_NOTE
+        : // Nothing is owed on a delivery free of charge, so nothing is pending: it is settled the
+          // moment it exists, and no collection, reminder or aging ever reads it as a debt.
+          invoice.consideration === 'GRATUITOUS'
+          ? InvoiceStatus.PAID
+          : InvoiceStatus.PENDING;
 
     if (invoice.type === InvoiceType.INVOICE) {
       await this.moveStockForIssue(invoice, manager);
+      const gratuitous = gratuitousTermsFor(invoice.consideration, countryCode);
+      if (gratuitous) {
+        // Against the cost the stock ledger has just relieved, not the one copied into the draft.
+        assertGratuitousValueFloor(
+          gratuitous,
+          (invoice.lineItems ?? [])
+            .filter((line) => line.productId && !line.isService)
+            .map((line) => ({
+              description: line.description ?? '',
+              quantity: Number(line.quantity),
+              taxableBase: Number(line.taxableBase),
+              unitCost: Number(line.unitCost),
+            })),
+          Number(invoice.exchangeRate) || 1,
+          await organizationBaseCurrency(manager, organizationId),
+        );
+      }
     }
 
     await this.posting.post(invoice, manager);
@@ -597,6 +651,9 @@ export class InvoicesService {
       .findOne({ where: { id: organizationId }, select: ['id', 'country', 'taxId'] });
     const countryCode = organization?.country ?? null;
     let emissionKind: EmissionKind | null = null;
+    // A delivery free of charge travels only on the types its market names (F-07): the one asked
+    // for must be one of them, and with none asked for it is the one the company issues now.
+    const gratuitous = invoice.type === InvoiceType.INVOICE ? gratuitousTermsFor(invoice.consideration, countryCode) : null;
     if (invoice.type === InvoiceType.INVOICE) {
       const issuable = await this.issuableTypes(
         organizationId,
@@ -605,7 +662,15 @@ export class InvoicesService {
         manager,
         invoice.branchId ?? null,
       );
-      if (requestedType && issuable.options.length && !issuable.options.some((o) => o.code === requestedType.toUpperCase())) {
+      if (gratuitous) {
+        if (requestedType) {
+          assertGratuitousDocumentType(gratuitous, requestedType.toUpperCase());
+        } else {
+          requestedType = this.gratuitousTypeToIssue(gratuitous, countryCode, issuable);
+        }
+      }
+      const asked = requestedType;
+      if (asked && issuable.options.length && !issuable.options.some((o) => o.code === asked.toUpperCase())) {
         throw new BadRequestError('invoices.document_type_not_allowed_by_emission_mode', {
           type: requestedType,
         });
@@ -657,6 +722,7 @@ export class InvoicesService {
     } else {
       assignment = await adapter.assignSalesNumber({ invoice, organizationId, manager, requestedType, emissionKind });
     }
+    if (gratuitous) assertGratuitousDocumentType(gratuitous, assignment.documentType);
 
     // A pre-printed number of an electronic issuer, outside a declared contingency or past its
     // term, is refused here — inside the issuing transaction, so the number drawn is given back.
@@ -666,6 +732,30 @@ export class InvoicesService {
     }
 
     return { assignment, countryCode };
+  }
+
+  /**
+   * The type a delivery free of charge is issued as when nobody chose one: the first its market
+   * allows that the company issues today, electronic or on paper as its emission mode decides.
+   * Refused, naming the types allowed, when the company issues none of them.
+   */
+  private gratuitousTypeToIssue(
+    terms: MarketGratuitousTransfer,
+    countryCode: string | null,
+    issuable: { options: Array<{ code: string }>; automaticKind: EmissionKind | null },
+  ): string {
+    const candidates = terms.documentTypes.filter((type) => issuable.options.some((option) => option.code === type));
+    const chosen =
+      candidates.find(
+        (type) => !issuable.automaticKind || isElectronicDocumentType(countryCode, type) === (issuable.automaticKind === 'ELECTRONIC'),
+      ) ?? candidates[0];
+    if (!chosen) {
+      throw new BadRequestError('invoices.gratuitous.document_type_not_allowed', {
+        type: '',
+        allowed: terms.documentTypes.join(', '),
+      });
+    }
+    return chosen;
   }
 
   /**
@@ -784,6 +874,8 @@ export class InvoicesService {
       select: ['id', 'country', 'state', 'city', 'postalCode'],
     });
     const customer = await this.customersService.findOne(dto.customerId, organizationId);
+    const gratuitous = gratuitousTermsFor(dto.consideration, organization?.country ?? null);
+    if (gratuitous) assertGratuitousRequest(dto);
     const { currencyCode, exchangeRate, baseCurrency } = await this.resolveCurrency(
       organizationId,
       dto.currencyCode,
@@ -815,18 +907,21 @@ export class InvoicesService {
       const line = this.resolveLine(lineDto, products, index, determined?.rate, standardRate, {
         listPrice: listPrices[index],
         catalogueApplies: currencyCode === baseCurrency,
-        exciseUnitAmount: fixedTaxPerUnit.perUnit(lineDto.productId),
+        // A line whose excise the market computes takes no per-unit amount of the tenant's own.
+        exciseUnitAmount: this.marketComputesExcise(excise, products, lineDto.productId) ? 0 : fixedTaxPerUnit.perUnit(lineDto.productId),
       });
       this.applyMarketExcise(line, index, excise, {
         electronic,
         exchangeRate,
-        specificRate: fixedTaxPerUnit.inBooks(lineDto.productId),
+        specificRate: () => fixedTaxPerUnit.inBooks(lineDto.productId),
+        date: toIsoDate(dto.issueDate),
       });
       resolved.push(line);
       taxInputs.push(this.taxInputOf(line));
     }
 
-    const withholding = await this.withholdingResolver.resolve(
+    // A delivery free of charge has no payment to withhold from: no regime is asked.
+    const withholding = gratuitous ? NO_WITHHOLDING : await this.withholdingResolver.resolve(
       manager,
       organizationId,
       customer,
@@ -854,6 +949,8 @@ export class InvoicesService {
     });
     return {
       ...computed,
+      // Nobody owes a delivery free of charge.
+      netReceivable: gratuitous ? 0 : computed.netReceivable,
       pricing: resolved.map((line) => ({
         unitPrice: line.unitPrice,
         priceListId: line.priceListId,
@@ -884,6 +981,10 @@ export class InvoicesService {
       select: ['id', 'country', 'state', 'city', 'postalCode'],
     });
     const customer = await this.customersService.findOne(dto.customerId, organizationId);
+    // A delivery free of charge, where the market offers one: refused here, before anything is
+    // computed, when the request carries terms of a payment there is none of (F-07).
+    const gratuitous = gratuitousTermsFor(dto.consideration, organization?.country ?? null);
+    if (gratuitous) assertGratuitousRequest(dto);
 
     if (new Date(dto.dueDate) < new Date(dto.issueDate)) {
       throw new BadRequestError('invoices.due_date_cannot_earlier_than_issue');
@@ -922,12 +1023,14 @@ export class InvoicesService {
       const line = this.resolveLine(lineDto, products, index, determined?.rate, standardRate, {
         listPrice: listPrices[index],
         catalogueApplies: currencyCode === baseCurrency,
-        exciseUnitAmount: fixedTaxPerUnit.perUnit(lineDto.productId),
+        // A line whose excise the market computes takes no per-unit amount of the tenant's own.
+        exciseUnitAmount: this.marketComputesExcise(excise, products, lineDto.productId) ? 0 : fixedTaxPerUnit.perUnit(lineDto.productId),
       });
       this.applyMarketExcise(line, index, excise, {
         electronic,
         exchangeRate,
-        specificRate: fixedTaxPerUnit.inBooks(lineDto.productId),
+        specificRate: () => fixedTaxPerUnit.inBooks(lineDto.productId),
+        date: toIsoDate(dto.issueDate),
       });
       resolved.push(line);
       taxInputs.push(this.taxInputOf(line));
@@ -941,7 +1044,8 @@ export class InvoicesService {
     // seller's behalf, and which the seller then claims as a credit, was whatever the client sent.
     // A rate that differs from the regime is still accepted, but only with a stated reason, and it
     // is recorded on the document as an exception rather than passing as the rule.
-    const withholding = await this.withholdingResolver.resolve(
+    // A delivery free of charge has no payment to withhold from: no regime is asked.
+    const withholding = gratuitous ? NO_WITHHOLDING : await this.withholdingResolver.resolve(
       manager,
       organizationId,
       customer,
@@ -1016,11 +1120,18 @@ export class InvoicesService {
       currencyCode,
     );
 
-    const payment = await this.resolvePaymentMethod(dto, organizationId, manager);
+    // A delivery free of charge is paid by no method: its form of payment, wherever a market states
+    // one, is the consideration itself (`Invoice.consideration`), never a method nobody used.
+    const payment = gratuitous
+      ? { kind: PaymentMethod.OTHER, code: null }
+      : await this.resolvePaymentMethod(dto, organizationId, manager);
+    // Owed by nobody: the database refuses a gratuitous document with a receivable at all.
+    const netReceivable = gratuitous ? 0 : computed.netReceivable;
 
     return manager.create(Invoice, {
       organizationId,
       invoiceNumber,
+      fiscalAttributes: this.statedFiscalAttributes(organization?.country ?? null, dto.fiscalAttributes),
       customerId: customer.id,
       customerName: customer.companyName,
       customerAddress: customer.address ?? null,
@@ -1046,6 +1157,11 @@ export class InvoicesService {
       // recorded which regime, if any, it was supposed to come from.
       withholdingRegimeCodes: withholding.regimeCodes,
       withholdingOverrideReason: withholding.override?.reason ?? null,
+      // What was stated, so a draft edited later is rebuilt from the same terms (see the columns).
+      withholdingOverrideTaxRate: withholding.override ? withholding.taxWithholdingRate : null,
+      withholdingOverrideIncomeTaxRate: withholding.override ? withholding.incomeTaxWithholdingRate : null,
+      documentDiscountRate: dto.documentDiscountRate ?? 0,
+      serviceChargeRate: dto.serviceChargeRate ?? 0,
       // Which jurisdictions produced the rate, so a return can be filed per jurisdiction and a
       // sale correctly left untaxed for want of nexus is distinguishable from one nobody taxed.
       taxDetermination: determined
@@ -1058,11 +1174,12 @@ export class InvoicesService {
           }
         : null,
       total: computed.total,
-      netReceivable: computed.netReceivable,
-      balance: computed.netReceivable,
+      netReceivable,
+      balance: netReceivable,
       creditedTotal: 0,
       status: InvoiceStatus.DRAFT,
       type: InvoiceType.INVOICE,
+      consideration: gratuitous ? 'GRATUITOUS' : 'ONEROUS',
       paymentMethod: payment.kind,
       paymentMethodCode: payment.code,
       notes: dto.notes,
@@ -1154,6 +1271,7 @@ export class InvoicesService {
     const ids = [...new Set([...products.values()].map((p) => p.exciseTaxId).filter((id): id is string => Boolean(id)))];
     const amounts = new Map<string, number>();
     const booked = new Map<string, number>();
+    const outOfForce = new Map<string, string>();
     if (ids.length > 0) {
       const taxes = await manager.getRepository(Tax).find({ where: { id: In(ids), organizationId } });
       for (const tax of taxes) {
@@ -1161,7 +1279,9 @@ export class InvoicesService {
           throw new BadRequestError('invoices.fixed_tax_not_fixed', { tax: tax.name });
         }
         if ((tax.effectiveFrom && tax.effectiveFrom > date) || (tax.effectiveTo && tax.effectiveTo < date)) {
-          throw new BadRequestError('invoices.fixed_tax_not_in_force', { tax: tax.name, date });
+          // Refused when it is used, not when it is merely named: the market's official catalogue
+          // may be what prices the line on this date.
+          outOfForce.set(tax.id, tax.name);
         }
         amounts.set(tax.id, Number(tax.rate) / (exchangeRate > 0 ? exchangeRate : 1));
         booked.set(tax.id, Number(tax.rate));
@@ -1169,7 +1289,12 @@ export class InvoicesService {
       const missing = ids.filter((id) => !amounts.has(id));
       if (missing.length > 0) throw new BadRequestError('invoices.fixed_tax_not_found');
     }
-    const taxOf = (productId: string | null | undefined) => (productId ? products.get(productId)?.exciseTaxId : null);
+    const taxOf = (productId: string | null | undefined) => {
+      const taxId = productId ? products.get(productId)?.exciseTaxId : null;
+      const stale = taxId ? outOfForce.get(taxId) : undefined;
+      if (stale !== undefined) throw new BadRequestError('invoices.fixed_tax_not_in_force', { tax: stale, date });
+      return taxId;
+    };
     return {
       perUnit: (productId) => {
         const taxId = taxOf(productId);
@@ -1196,7 +1321,7 @@ export class InvoicesService {
     line: ResolvedLine,
     index: number,
     excise: MarketExcise | undefined,
-    context: { electronic: boolean; exchangeRate: number; specificRate: number | null },
+    context: { electronic: boolean; exchangeRate: number; specificRate: () => number | null; date: string },
   ): void {
     if (!excise) return;
     const attributes = line.fiscalCodes ?? {};
@@ -1211,7 +1336,10 @@ export class InvoicesService {
       quantity: line.quantity,
       unitPrice: line.unitPrice,
       unitOfMeasure: line.unitOfMeasure,
-      specificRate: context.specificRate,
+      // The tenant's fixed tax is read (and held to its validity) only for a date the market's
+      // official catalogue of specific amounts does not cover (audit 2026-12-13, R-07).
+      specificRate: this.officialCatalogueCovers(excise, context.date) ? null : context.specificRate(),
+      date: context.date,
       exchangeRate: context.exchangeRate > 0 ? context.exchangeRate : 1,
       line: index + 1,
     });
@@ -1222,6 +1350,18 @@ export class InvoicesService {
     line.exciseUnitAmount = 0;
     line.exciseComponents = result.components;
     line.exciseAttributes = result.attributes;
+  }
+
+  /** Whether the market computes this product's excise by the authority's codes. */
+  private marketComputesExcise(excise: MarketExcise | undefined, products: Map<string, Product>, productId: string | null | undefined): boolean {
+    if (!excise || !productId) return false;
+    return excise.appliesTo(this.fiscalCodesOf(products.get(productId)) ?? {});
+  }
+
+  /** Whether the market's official catalogue of specific excise amounts covers this date. */
+  private officialCatalogueCovers(excise: MarketExcise, date: string): boolean {
+    const coverage = excise.specificCoverage?.();
+    return Boolean(coverage && coverage.from <= date && date <= coverage.to);
   }
 
   private taxInputOf(line: ResolvedLine): TaxableLineInput {
@@ -1398,8 +1538,7 @@ export class InvoicesService {
     requested: string | undefined,
     issueDate: string,
   ): Promise<{ currencyCode: string; exchangeRate: number; baseCurrency: string }> {
-    const settings = await this.orgSettings.getForOrg(organizationId);
-    const baseCurrency = settings?.baseCurrency || 'USD';
+    const baseCurrency = await organizationBaseCurrency(this.dataSource.manager, organizationId);
     const currencyCode = (requested || baseCurrency).toUpperCase();
 
     if (currencyCode === baseCurrency) {
@@ -1492,12 +1631,19 @@ export class InvoicesService {
   /** Replace the contents of a draft. Issued documents are immutable by law and by design. */
   async updateDraft(
     invoiceId: string,
-    dto: CreateInvoiceDto,
+    dto: UpdateInvoiceDraftDto,
     organizationId: string,
     actorUserId: string | null = null,
   ): Promise<Invoice> {
     return this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
+      // Locked before its status is read, as `issue` does. Without it an edit and an issue of the
+      // same draft raced: the edit read DRAFT, the issue committed, and the edit then replaced the
+      // lines and totals of a document that already carried a fiscal number and a posted entry.
+      await manager.query(
+        `SELECT "id" FROM "invoices" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`,
+        [invoiceId, organizationId],
+      );
       const existing = await repo.findOne({
         where: { id: invoiceId, organizationId },
         relations: ['lineItems'],
@@ -1533,6 +1679,7 @@ export class InvoicesService {
         total: rebuilt.total,
         netReceivable: rebuilt.netReceivable,
         balance: rebuilt.netReceivable,
+        consideration: rebuilt.consideration,
         paymentMethod: rebuilt.paymentMethod,
         paymentMethodCode: rebuilt.paymentMethodCode,
         notes: rebuilt.notes,
@@ -1540,6 +1687,14 @@ export class InvoicesService {
         exchangeRate: rebuilt.exchangeRate,
         totalInBaseCurrency: rebuilt.totalInBaseCurrency,
         costOfSale: rebuilt.costOfSale,
+        fiscalAttributes: rebuilt.fiscalAttributes,
+        withholdingRegimeCodes: rebuilt.withholdingRegimeCodes,
+        withholdingOverrideReason: rebuilt.withholdingOverrideReason,
+        withholdingOverrideTaxRate: rebuilt.withholdingOverrideTaxRate,
+        withholdingOverrideIncomeTaxRate: rebuilt.withholdingOverrideIncomeTaxRate,
+        taxDetermination: rebuilt.taxDetermination,
+        documentDiscountRate: rebuilt.documentDiscountRate,
+        serviceChargeRate: rebuilt.serviceChargeRate,
         branchId: await reassignDocumentBranch(manager, organizationId, actorUserId, existing.branchId, dto.branchId),
       });
 
@@ -1609,8 +1764,7 @@ export class InvoicesService {
 
       const selections = this.resolveCreditSelections(original, dto);
       const isFullCredit = this.isFullCredit(original, selections);
-      const baseCurrency =
-        (await this.orgSettings.getForOrg(organizationId, manager))?.baseCurrency ?? 'USD';
+      const baseCurrency = await organizationBaseCurrency(manager, organizationId);
 
       const creditCountry = (
         await manager
@@ -1727,6 +1881,9 @@ export class InvoicesService {
         adjustmentReason: dto.adjustmentReason ?? (isFullCredit ? (refundsTax ? 'ANNULMENT' : 'GOODS_RETURN') : 'OTHER'),
         status: InvoiceStatus.DRAFT,
         type: InvoiceType.CREDIT_NOTE,
+        // A note on a delivery free of charge corrects a delivery free of charge: it gives back
+        // the tax the company bore, never money to a customer who paid none.
+        consideration: original.consideration,
         // Issued where the invoice it corrects was issued.
         branchId: original.branchId,
         customerId: original.customerId,
@@ -1752,7 +1909,7 @@ export class InvoicesService {
         taxWithheld: computed.taxWithheld,
         incomeTaxWithheld: computed.incomeTaxWithheld,
         total: computed.total,
-        netReceivable: computed.netReceivable,
+        netReceivable: original.consideration === 'GRATUITOUS' ? 0 : computed.netReceivable,
         balance: 0,
         creditedTotal: 0,
         totalInBaseCurrency: roundToCurrency(
@@ -1800,7 +1957,7 @@ export class InvoicesService {
         original.currencyCode,
       );
       original.balance = roundToCurrency(
-        Math.max(0, original.balance - computed.netReceivable),
+        Math.max(0, original.balance - issuedNote.netReceivable),
         original.currencyCode,
       );
       // A late note credits the price only: the invoice keeps the tax it bore and is not annulled,
@@ -1861,6 +2018,9 @@ export class InvoicesService {
       if (original.type !== InvoiceType.INVOICE) throw new BadRequestError('invoices.only_invoice_can_be_debited');
       if (original.status === InvoiceStatus.DRAFT) throw new BadRequestError('invoices.draft_cannot_be_debited');
       if (original.status === InvoiceStatus.VOID) throw new ConflictError('invoices.invoice_has_already_voided_full');
+      // A debit note adds a charge the customer owes, and nobody owes a delivery free of charge.
+      // A value stated too low is corrected by crediting the delivery and issuing it again.
+      if (original.consideration === 'GRATUITOUS') throw new BadRequestError('invoices.gratuitous.no_debit_note');
 
       const country = (await manager.getRepository(Organization).findOne({ where: { id: organizationId }, select: ['id', 'country'] }))?.country ?? null;
       const adapter = await this.fiscalAdapterFactory.getAdapter(organizationId, manager);
@@ -2145,6 +2305,45 @@ export class InvoicesService {
     });
   }
 
+  /**
+   * What a document says it is to the authority (`fiscalAttributes`), as it will stay: what was
+   * stated for it, else what the document it modifies declared, else the company's own answer
+   * (audit 2026-12-13, F-06). A required answer none of them gives refuses the issue — the
+   * authority's code is never invented — and names the fields the company has to answer.
+   */
+  private async issuedFiscalAttributes(invoice: Invoice, organizationId: string, manager: EntityManager): Promise<Record<string, string>> {
+    const original = invoice.originalInvoiceId
+      ? await manager.getRepository(Invoice).findOne({
+          where: { id: invoice.originalInvoiceId, organizationId },
+          select: ['id', 'fiscalAttributes'],
+        })
+      : null;
+    return issuedDocumentFiscalAttributes(manager, organizationId, {
+      stated: invoice.fiscalAttributes,
+      inherited: original?.fiscalAttributes,
+    });
+  }
+
+  /**
+   * What a draft STATES of its fiscal attributes, checked against its market's catalogue and kept
+   * to the keys the market asks of a document; nothing arbitrary reaches the column.
+   */
+  private statedFiscalAttributes(countryCode: string | null, values: Record<string, unknown> | undefined): Record<string, string> {
+    const stated = values ?? {};
+    const errors = validateDocumentFiscalAttributes(countryCode, stated);
+    if (errors.length > 0) {
+      throw new BadRequestError('invoices.document_fiscal_attributes_refused', {
+        authority: fiscalAuthorityOf(countryCode),
+        fields: errors.map((error) => error.label).join(', '),
+      });
+    }
+    const kept: Record<string, string> = {};
+    for (const [key, raw] of Object.entries(stated)) {
+      if (typeof raw === 'string' && raw.trim()) kept[key] = raw.trim();
+    }
+    return kept;
+  }
+
   private async requireOriginal(
     invoice: Invoice,
     organizationId: string,
@@ -2259,7 +2458,32 @@ export class InvoicesService {
     // The issuer's house style for the numbers and dates it sends (`regional_format`).
     const regionalFormat = (await this.orgSettings.getForOrg(organizationId))?.regionalFormat ?? null;
 
-    return { invoice, context: { invoice, organization, submission, regionalFormat } };
+    return { invoice, context: { invoice, organization, submission, regionalFormat, modifies: await this.printedReferenceOf(invoice, organization) } };
+  }
+
+  /**
+   * What a note prints of the document it modifies (audit 2026-12-13, A-01): its fiscal number, its
+   * date and the reason, with the market's code for it. Read from the original itself, never from
+   * what the note's XML said, so a note printed before it was sealed says the same.
+   */
+  private async printedReferenceOf(invoice: Invoice, organization: Organization): Promise<PrintedReference | null> {
+    if (invoice.type === InvoiceType.INVOICE || !invoice.originalInvoiceId) return null;
+    const original = await this.dataSource.getRepository(Invoice).findOne({
+      where: { id: invoice.originalInvoiceId, organizationId: invoice.organizationId },
+      select: ['id', 'fiscalNumber', 'invoiceNumber', 'issueDate'],
+    });
+    if (!original) return null;
+    const reason = invoice.adjustmentReason ?? null;
+    return {
+      fiscalNumber: original.fiscalNumber ?? null,
+      documentNumber: original.invoiceNumber,
+      issueDate: String(original.issueDate).split('T')[0],
+      reason,
+      reasonText: invoice.notes?.trim() || null,
+      reasonCode: reason
+        ? adjustmentCodeFor(organization.country ?? '', reason, invoice.type === InvoiceType.DEBIT_NOTE ? 'DEBIT_NOTE' : 'CREDIT_NOTE')
+        : null,
+    };
   }
 
   /**
@@ -2474,12 +2698,23 @@ export class InvoicesService {
       this.bookkeeping.invoicingGaps(organizationId, this.dataSource.manager),
       this.dataSource.getRepository(Organization).findOne({
         where: { id: organizationId },
-        select: ['id', 'country', 'taxId'],
+        select: ['id', 'country', 'taxId', 'fiscalProfile'],
       }),
       this.orgSettings.getForOrg(organizationId),
     ]);
 
     const countryCode = organization?.country ?? null;
+    // What each document will declare when it states nothing: the company's answer, where it is
+    // one the authority publishes. A required one the company has not given blocks issuing, and
+    // the screen says so before the person tries (the server refuses it at issue as well).
+    const { attributes: companyAnswers, missing: unansweredDocumentFields } = resolveDocumentFiscalAttributes(countryCode, {
+      taxpayer: organization?.fiscalProfile ?? null,
+    });
+    const language = currentLanguage();
+    const documentFiscalFields = documentFiscalFieldsFor(countryCode).map((field) => ({
+      ...localizedFiscalField(field, (key) => this.i18n.translate(key, language)),
+      companyAnswer: companyAnswers[field.key] ?? null,
+    }));
     const market = marketFor(countryCode);
     // The rates a new document may carry are the ones in force today in the tenant's time zone.
     const ratesToday = await this.taxRatesOn(organizationId, countryCode, await this.fiscalToday(organizationId), this.dataSource.manager);
@@ -2529,12 +2764,24 @@ export class InvoicesService {
       gaps.push('invoices.gaps.issuer_tax_id');
       for (const option of issuable.options) option.issuable = false;
     }
+    if (issuable.options.length > 0 && unansweredDocumentFields.length > 0) {
+      gaps.push('invoices.gaps.document_fiscal_attributes');
+    }
+    const gratuitousOffer = gratuitousTransferOf(countryCode);
 
     return {
       ready: gaps.length === 0,
       missing: gaps,
       countryCode,
-      baseCurrency: settings?.baseCurrency ?? 'USD',
+      // Null until the company's settings exist, which `missing` then lists as a gap: the screen
+      // offers no currency rather than one the company does not keep its books in.
+      baseCurrency: settings?.baseCurrency ?? null,
+      gratuitousTransfer: gratuitousOffer
+        ? {
+            documentTypes: gratuitousOffer.documentTypes.filter((type) => issuable.options.some((option) => option.code === type)),
+            accountConfigured: Boolean(settings?.defaultGiveawayExpenseAccountId),
+          }
+        : null,
       /**
        * The rates the line selector offers, as fractions, highest first: the standard rate leads.
        *
@@ -2557,6 +2804,7 @@ export class InvoicesService {
       registeredJurisdictions: jurisdictions,
       untaxedWithoutRegistration: market.taxes.scheme.noRegistrationMeansNoTax === true,
       fiscalDocumentTypes: issuable.options,
+      documentFiscalFields,
       emissionMode: issuable.mode,
       automaticKind: issuable.automaticKind,
       emissionModeApplies: issuable.bothKinds,

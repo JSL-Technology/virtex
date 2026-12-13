@@ -1,4 +1,4 @@
-import { Entity, Column, Index, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
+import { Entity, Column, Index, ManyToOne, JoinColumn, OneToMany, Check } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { PayrollRun } from './payroll-run.entity';
@@ -37,6 +37,7 @@ export interface PayslipContribution {
  * `workedDays`/`baseDays` capture the proration: an employee hired or terminated mid-period earns
  * and contributes on the days actually worked, not a whole month and not zero.
  */
+@Check('CHK_payslips_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity('payslips')
 @Index('IDX_payslip_run_employee', ['runId', 'employeeId'], { unique: true })
 export class Payslip extends BaseEntity {
@@ -128,7 +129,8 @@ export class Payslip extends BaseEntity {
   @Column({ name: 'net_pay', type: 'numeric', precision: 14, scale: 2, default: 0, transformer: numericTransformerNotNull })
   netPay: number;
 
-  @Column({ name: 'currency_code', length: 3, default: 'DOP' })
+  // Stated by every writer, never assumed (migration DocumentCurrencyWithoutDefault).
+  @Column({ name: 'currency_code', length: 3 })
   currencyCode: string;
 
   @OneToMany(() => PayslipLine, (l) => l.payslip)

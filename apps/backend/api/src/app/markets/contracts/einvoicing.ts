@@ -43,6 +43,52 @@ export interface MarketEInvoicing {
    * Null where nothing is signed with a certificate.
    */
   signing: { regime: string; representativeAllowed: boolean } | null;
+  /**
+   * The authority environments a company of this market may transmit to, from the safest.
+   *
+   * Every regime has certification and production. Some also run a PRE-certification environment
+   * apart from them, where a taxpayer tests its integration freely before applying and whenever
+   * its certificate or its software changes (`TEST`: the DGII's TesteCF). Omitted, the market has
+   * the two (`CERTIFICATION`, `PRODUCTION`).
+   */
+  environments?: readonly MarketFiscalEnvironment[];
+  /**
+   * What an environment does not exercise, by translation key, where the authority does not
+   * publish there a service the product uses — so a company testing there learns it from the
+   * screen, not from a delivery that silently never happens. The DGII publishes no receptor
+   * directory in CerteCF, so no e-CF reaches its buyer there (audit 2026-12-13, A-04).
+   */
+  environmentLimitations?: Partial<Record<MarketFiscalEnvironment, readonly string[]>>;
+  /**
+   * The QR version the authority prescribes for the printed representation of a document, where it
+   * prescribes one (the DGII: «se utilizará la versión 8 de código QR», *Descripción Técnica
+   * Servicios*). Omitted: the smallest version that holds the verification URL. A URL that does not
+   * fit the prescribed version is drawn at the smallest that holds it, never truncated (`fiscal-qr`).
+   */
+  printedQrVersion?: number;
   /** What the product does with the regime. */
   coverage: CoverageLine;
+}
+
+/** An authority environment, as `fiscal_regime_settings.environment` stores it. */
+export type MarketFiscalEnvironment = 'TEST' | 'CERTIFICATION' | 'PRODUCTION';
+
+/** The environments a market offers: its own list, or certification and production. */
+export function marketEnvironments(
+  einvoicing: Pick<MarketEInvoicing, 'environments' | 'channel'> | null | undefined,
+): readonly MarketFiscalEnvironment[] {
+  // A market whose regime the product does not operate sends nothing anywhere: no environment.
+  if (!einvoicing?.channel) return [];
+  return einvoicing.environments?.length ? einvoicing.environments : ['CERTIFICATION', 'PRODUCTION'];
+}
+
+/** What each offered environment does not exercise, by translation key; an empty list for none. */
+export function marketEnvironmentLimitations(
+  einvoicing: Pick<MarketEInvoicing, 'environments' | 'channel' | 'environmentLimitations'> | null | undefined,
+): Partial<Record<MarketFiscalEnvironment, readonly string[]>> {
+  const limitations: Partial<Record<MarketFiscalEnvironment, readonly string[]>> = {};
+  for (const environment of marketEnvironments(einvoicing)) {
+    limitations[environment] = einvoicing?.environmentLimitations?.[environment] ?? [];
+  }
+  return limitations;
 }

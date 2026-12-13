@@ -258,8 +258,12 @@ export interface LocaleContextContract {
   direction: 'ltr' | 'rtl';
   /** ISO 3166-1 alpha-2 of the tenant. */
   countryCode: string;
-  /** ISO 4217 of the tenant's functional currency — the default for amounts with no own code. */
-  currency: string;
+  /**
+   * ISO 4217 of the tenant's functional currency — the default for amounts with no own code. Null
+   * while there is none to state: no company yet, or one whose settings are not written. An amount
+   * is then shown as the bare figure, never in a currency the company does not keep its books in.
+   */
+  currency: string | null;
   /** IANA timezone of the tenant. Accounting dates are rendered in this, never in the browser's. */
   timezone: string;
   /** The tenant's statutory language — see {@link LanguageAxis.Books}. */

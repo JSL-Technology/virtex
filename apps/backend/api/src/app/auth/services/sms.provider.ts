@@ -7,6 +7,7 @@ import { AuthConfig } from '../auth.config';
 import { AbstractSmsProvider } from './abstract-sms.provider';
 import { BadRequestError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import { isDevLikeEnvironment } from '../../config/environment';
+import { canonicalE164 } from '../../common/phone/e164';
 
 /**
  * Tidy an E.164 number for the provider, without guessing a country.
@@ -22,11 +23,11 @@ import { isDevLikeEnvironment } from '../../config/environment';
  * formatting a human types and rejects anything that is still not E.164.
  */
 export function normalizeToE164(phone: string): string {
-  const stripped = phone.replace(/[\s\-().]/g, '');
-  if (!/^\+[1-9]\d{6,14}$/.test(stripped)) {
+  const canonical = canonicalE164(phone);
+  if (!canonical) {
     throw new BadRequestError('auth.number_must_international_164_format_including');
   }
-  return stripped;
+  return canonical;
 }
 
 /** Country code plus a short digest: correlatable, not identifying. */

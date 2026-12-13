@@ -85,6 +85,7 @@ export class ComplianceController {
         generated.body,
         generated.records,
         user.id,
+        generated.dispensation,
       );
     }
     // Returned, not sent: the access audit (`@AuditAccess`) is written before the file goes out.
@@ -124,7 +125,7 @@ export class ComplianceController {
   ) {
     const period = await this.filingPeriod(kind, year, month, user);
     const generated = await this.returns.generate(user.organizationId, kind, { year, month }, {}, user.permissions ?? []);
-    return this.filings.recordGeneration(period, generated.body, generated.records, user.id);
+    return this.filings.recordGeneration(period, generated.body, generated.records, user.id, generated.dispensation);
   }
 
   /**

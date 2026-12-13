@@ -19,7 +19,7 @@ import {
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { InvoicesService, InvoiceListQuery } from './invoices.service';
 import { InvoiceRendererService } from './services/invoice-renderer.service';
-import { CreateInvoiceDto } from './dto/create-invoice.dto';
+import { CreateInvoiceDto, UpdateInvoiceDraftDto } from './dto/create-invoice.dto';
 import { CreditNoteBodyDto } from './dto/create-credit-note.dto';
 import { CancelInvoiceBodyDto, DebitNoteBodyDto } from './dto/debit-note.dto';
 import { IssueInvoiceDto } from './dto/issue-invoice.dto';
@@ -143,7 +143,7 @@ export class InvoicesController {
   @HasPermission(PERMISSIONS.INVOICES_EDIT)
   updateDraft(
     @Param('id', UuidParamPipe) id: string,
-    @Body() dto: CreateInvoiceDto,
+    @Body() dto: UpdateInvoiceDraftDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.invoicesService.updateDraft(id, dto, user.organizationId, user.id);

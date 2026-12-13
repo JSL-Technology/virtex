@@ -1,5 +1,14 @@
 import { DataSource } from 'typeorm';
-import { FiscalSubmissionService, backoffMinutes, contingencyRetryMinutes, foundAuthorityUnreachable } from './fiscal-submission.service';
+import {
+  FiscalSubmissionService,
+  MAX_STATUS_POLLS,
+  backoffMinutes,
+  contingencyRetryMinutes,
+  foundAuthorityUnreachable,
+  statusPollMinutes,
+  statusPollingExhausted,
+} from './fiscal-submission.service';
+import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
@@ -14,6 +23,22 @@ describe('backoffMinutes', () => {
   it('doubles from two minutes and stops at six hours', () => {
     expect([1, 2, 3, 4].map(backoffMinutes)).toEqual([2, 4, 8, 16]);
     expect(backoffMinutes(40)).toBe(360);
+  });
+});
+
+describe('status queries (audit 2026-12-13, F-03; Estándares de Comportamiento, consultas de estado)', () => {
+  it('wait longer after each query without a verdict, up to four hours', () => {
+    expect([0, 1, 2, 3, 4].map(statusPollMinutes)).toEqual([2, 4, 8, 16, 32]);
+    expect(statusPollMinutes(7)).toBe(240);
+    expect(statusPollMinutes(500)).toBe(240);
+  });
+
+  it('stop after a maximum number of queries or 72 hours since the document was sent', () => {
+    const now = Date.now();
+    expect(statusPollingExhausted(MAX_STATUS_POLLS - 1, new Date(now), now)).toBe(false);
+    expect(statusPollingExhausted(MAX_STATUS_POLLS, new Date(now), now)).toBe(true);
+    expect(statusPollingExhausted(1, new Date(now - 72 * 3600_000), now)).toBe(true);
+    expect(statusPollingExhausted(1, null, now)).toBe(false);
   });
 });
 
@@ -75,8 +100,8 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     const id = await newId(ds);
     await ds.query(
       `INSERT INTO invoices (id, organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                             total_in_base_currency, version, customer_id, status, fiscal_number)
-       VALUES ($1, $2, $3, 'QA Cliente', '2026-11-08', '2026-11-08', 100, 16, 116, 116, 1, $4, 'Pending', $5)`,
+                             total_in_base_currency, version, customer_id, status, fiscal_number, currency_code)
+       VALUES ($1, $2, $3, 'QA Cliente', '2026-11-08', '2026-11-08', 100, 16, 116, 116, 1, $4, 'Pending', $5, 'MXN')`,
       [id, organizationId, `QA-EINV-${id.slice(0, 8)}`, customerId, `A-${id.slice(0, 6)}`],
     );
     await ds.transaction((manager) =>
@@ -99,6 +124,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
       // The channel: this market's regime has no say of its own, so the tenant's saved endpoint is
       // what there is, and this suite's tenant has one.
       { isConfigured: async () => true } as never,
+      new AuthorityConductService(ds),
     );
   });
 
@@ -194,6 +220,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     const id = await invoice();
     const original = adapter.build;
     adapter.build = async () => {
+      calls.push('build');
       throw new Error('falta la clave del producto SAT');
     };
     try {
@@ -259,5 +286,179 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     expect(stored.status).toBe('ERROR');
     expect(stored.next_attempt_at).not.toBeNull();
     expect(foundAuthorityUnreachable(after)).toBe(true);
+  });
+
+  // ── audit 2026-12-13 ──────────────────────────────────────────────────────────────────────────
+
+  const submissionOf = async (invoiceId: string): Promise<string> =>
+    (await ds.query(`SELECT id FROM fiscal_submissions WHERE invoice_id = $1`, [invoiceId]))[0].id;
+  const setEnvironment = (environment: string) =>
+    ds.query(
+      `INSERT INTO fiscal_regime_settings (organization_id, country_code, environment) VALUES ($1, 'MX', $2)
+       ON CONFLICT (organization_id, country_code) DO UPDATE SET environment = $2`,
+      [organizationId, environment],
+    );
+  const settings = async () =>
+    (await ds.query(`SELECT * FROM fiscal_regime_settings WHERE organization_id = $1 AND country_code = 'MX'`, [organizationId]))[0];
+
+  it('F-10: a retry sends the document as it was first sealed, where the regime can restore it', async () => {
+    const id = await invoice();
+    adapter.restoreSealed = (stored) => {
+      calls.push('restore');
+      return { payload: stored.payload, contentType: 'application/xml', documentKey: stored.documentKey, signedAt: stored.signedAt };
+    };
+    try {
+      signedAt = '08-11-2026 10:15:42';
+      next = async () => ({ status: 'CONTINGENCY', messages: ['caída'] });
+      await service.process(id, organizationId);
+      expect(calls).toEqual(['build', 'certificate', 'seal', 'transmit']);
+      // The outbox records that it sealed the document, in the same update as the document.
+      expect((await ds.query(`SELECT sealed_at FROM fiscal_submissions WHERE invoice_id = $1`, [id]))[0].sealed_at).toBeInstanceOf(Date);
+
+      // The retry: nothing is built or signed again, and the signing time printed stays.
+      calls = [];
+      signedAt = '09-11-2026 08:00:00';
+      await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
+      next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-R', messages: [] });
+      await service.process(id, organizationId);
+      expect(calls).toEqual(['restore', 'transmit']);
+      expect((await ds.query(`SELECT signature_time FROM fiscal_submissions WHERE invoice_id = $1`, [id]))[0].signature_time).toBe(
+        '08-11-2026 10:15:42',
+      );
+    } finally {
+      delete adapter.restoreSealed;
+    }
+  });
+
+  it('F-10: a regime that cannot restore its seal seals each attempt', async () => {
+    const id = await invoice();
+    next = async () => ({ status: 'CONTINGENCY', messages: ['caída'] });
+    await service.process(id, organizationId);
+    calls = [];
+    await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
+    await service.process(id, organizationId);
+    expect(calls).toEqual(['build', 'certificate', 'seal', 'transmit']);
+  });
+
+  it('F-10: a stored payload is a sealed one by construction', async () => {
+    const id = await invoice();
+    await expect(
+      ds.query(`UPDATE fiscal_submissions SET payload = '<ECF/>', sealed_at = NULL WHERE invoice_id = $1`, [id]),
+    ).rejects.toThrow(/CHK_fiscal_submissions_sealed/);
+  });
+
+  it('F-01: a document is pinned to the environment it was first sent to, and never sent to another', async () => {
+    await setEnvironment('TEST');
+    try {
+      const id = await invoice();
+      next = async () => ({ status: 'CONTINGENCY', messages: ['caída'] });
+      await service.process(id, organizationId);
+      expect((await ds.query(`SELECT environment FROM fiscal_submissions WHERE invoice_id = $1`, [id]))[0].environment).toBe('TEST');
+
+      await setEnvironment('PRODUCTION');
+      await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
+      calls = [];
+      const after = await service.process(id, organizationId);
+      expect(calls).toEqual([]);
+      expect(after?.status).toBe(FiscalSubmissionStatus.ERROR);
+      expect(after?.lastError).toBe('einvoicing.submission_environment_changed');
+      expect(after?.reviewRequiredAt).toBeInstanceOf(Date);
+      // Left for a person: not due, not claimable.
+      expect((await service.findDue(organizationId)).some((due) => due.invoiceId === id)).toBe(false);
+      expect((await service.findNeedingReview(organizationId)).some((row) => row.invoiceId === id)).toBe(true);
+    } finally {
+      await setEnvironment('CERTIFICATION');
+    }
+  });
+
+  it('F-02: refused credentials suspend the exchange for the company until it is resumed', async () => {
+    const first = await invoice();
+    const second = await invoice();
+    next = async () => ({ status: 'NOT_CONFIGURED', messages: ['Certificado no delegado para el RNC'], credentialsRefused: true });
+    await service.process(first, organizationId);
+    const suspended = await settings();
+    expect(suspended.authority_suspended_at).not.toBeNull();
+    expect(suspended.authority_suspended_environment).toBe('CERTIFICATION');
+    expect(suspended.authority_suspension_reason).toBe('Certificado no delegado para el RNC');
+    expect(await service.authoritySuspension(organizationId, 'MX')).toMatchObject({ environment: 'CERTIFICATION' });
+
+    // The next document is not even built: the authority would refuse the same credentials.
+    calls = [];
+    const after = await service.process(second, organizationId);
+    expect(calls).toEqual([]);
+    expect(after?.status).toBe(FiscalSubmissionStatus.NOT_CONFIGURED);
+    expect(after?.lastError).toBe('einvoicing.authority_exchange_suspended');
+
+    // A person fixed it and resumes: the suspension is lifted and what waited is due now.
+    expect(await service.resumeAuthority(organizationId, 'MX')).toBeGreaterThanOrEqual(2);
+    expect(await service.authoritySuspension(organizationId, 'MX')).toBeNull();
+    expect((await row(second)).next_attempt_at).toBeNull();
+    next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-F02', messages: [] });
+    await service.process(second, organizationId);
+    expect((await row(second)).status).toBe('ACCEPTED');
+  });
+
+  it('F-02: a suspension belongs to its environment, and moving to another lifts it', async () => {
+    const id = await invoice();
+    next = async () => ({ status: 'NOT_CONFIGURED', messages: ['RNC no autorizado'], credentialsRefused: true });
+    await service.process(id, organizationId);
+    expect(await service.authoritySuspension(organizationId, 'MX')).not.toBeNull();
+    await setEnvironment('TEST');
+    try {
+      expect(await service.authoritySuspension(organizationId, 'MX')).toBeNull();
+      expect((await settings()).authority_suspended_at).toBeNull();
+    } finally {
+      await setEnvironment('CERTIFICATION');
+    }
+  });
+
+  it('F-03: status queries back off, and stop for review once the budget is spent', async () => {
+    const id = await invoice();
+    next = async () => ({ status: 'PENDING', trackingId: 'TRACK-F03', messages: [] });
+    await service.process(id, organizationId);
+    const sent = await row(id);
+    expect(sent.status).toBe('SENT');
+    const firstWait = new Date(sent.next_attempt_at).getTime() - Date.now();
+    expect(firstWait).toBeLessThanOrEqual(2 * 60_000 + 1_000);
+
+    const submissionId = await submissionOf(id);
+    await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE id = $1`, [submissionId]);
+    await service.poll(submissionId, organizationId);
+    const secondWait = new Date((await row(id)).next_attempt_at).getTime() - Date.now();
+    expect(secondWait).toBeGreaterThan(3 * 60_000);
+
+    // The last query of the budget: no verdict, so it is left for a person and asked no more.
+    await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL, status_polls = $2 WHERE id = $1`, [submissionId, MAX_STATUS_POLLS - 1]);
+    const exhausted = await service.poll(submissionId, organizationId);
+    expect(exhausted?.status).toBe(FiscalSubmissionStatus.SENT);
+    expect(exhausted?.reviewRequiredAt).toBeInstanceOf(Date);
+    expect(exhausted?.nextAttemptAt).toBeNull();
+    expect((await service.findDue(organizationId)).some((due) => due.id === submissionId)).toBe(false);
+    calls = [];
+    expect(await service.poll(submissionId, organizationId)).toBeNull();
+    expect(calls).toEqual([]);
+
+    // A person asks again: the budget starts over.
+    next = async () => ({ status: 'ACCEPTED', trackingId: 'TRACK-F03', messages: [] });
+    const retried = await service.retryNow(submissionId, organizationId);
+    expect(retried.status).toBe(FiscalSubmissionStatus.ACCEPTED);
+    const [after] = await ds.query(`SELECT status_polls, review_required_at FROM fiscal_submissions WHERE id = $1`, [submissionId]);
+    expect(after).toEqual({ status_polls: 1, review_required_at: null });
+  });
+
+  it('F-03: failures on our side stop for review once the retries are spent', async () => {
+    const id = await invoice();
+    const original = adapter.build;
+    adapter.build = async () => {
+      throw new Error('falla persistente');
+    };
+    try {
+      await ds.query(`UPDATE fiscal_submissions SET attempts = 11 WHERE invoice_id = $1`, [id]);
+      const after = await service.process(id, organizationId);
+      expect(after?.status).toBe(FiscalSubmissionStatus.ERROR);
+      expect(after?.reviewRequiredAt).toBeInstanceOf(Date);
+    } finally {
+      adapter.build = original;
+    }
   });
 });

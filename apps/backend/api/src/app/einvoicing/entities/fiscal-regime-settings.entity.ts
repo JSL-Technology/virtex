@@ -14,9 +14,24 @@ import { Organization } from '../../organizations/entities/organization.entity';
 export enum FiscalEnvironment {
   /** Real documents with legal effect. */
   PRODUCTION = 'PRODUCTION',
-  /** The authority's test environment. Documents here have no fiscal effect. */
+  /** The authority's certification environment: the formal test set. No fiscal effect. */
   CERTIFICATION = 'CERTIFICATION',
+  /**
+   * The authority's PRE-certification environment, where it runs one apart from certification
+   * (the DGII's TesteCF): integration, load and certificate-change tests, before applying and
+   * whenever something changes. No fiscal effect. Offered only where the market declares it
+   * (`MarketEInvoicing.environments`); the DGII forbids testing in production and mixing
+   * environments (*Estándares de Comportamiento Esperado en la Integración*, «Ambientes FE»).
+   */
+  TEST = 'TEST',
 }
+
+/** Every environment value the column may hold. */
+export const FISCAL_ENVIRONMENTS: readonly FiscalEnvironment[] = [
+  FiscalEnvironment.TEST,
+  FiscalEnvironment.CERTIFICATION,
+  FiscalEnvironment.PRODUCTION,
+];
 
 /**
  * The per-tenant configuration an e-invoicing regime needs and the signup does not collect.
@@ -38,6 +53,11 @@ export enum FiscalEnvironment {
  * resolution does.
  */
 @Entity({ name: 'fiscal_regime_settings' })
+@Check('CHK_fiscal_regime_settings_environment', `"environment" IN ('TEST', 'CERTIFICATION', 'PRODUCTION')`)
+@Check(
+  'CHK_fiscal_regime_settings_suspension',
+  `("authority_suspended_at" IS NULL) = ("authority_suspended_environment" IS NULL)`,
+)
 @Check('CHK_fiscal_regime_settings_credential_scheme', `"credential_scheme" IS NULL OR "credential_scheme" IN ('BEARER', 'BASIC')`)
 @Check('CHK_fiscal_regime_settings_endpoint_https', `"transmission_endpoint" IS NULL OR "transmission_endpoint" LIKE 'https://%'`)
 @Check('CHK_fiscal_regime_settings_status_endpoint_https', `"status_endpoint" IS NULL OR "status_endpoint" LIKE 'https://%'`)
@@ -150,4 +170,29 @@ export class FiscalRegimeSettings {
    */
   @Column({ name: 'inbound_authentication', type: 'boolean', default: false })
   inboundAuthentication!: boolean;
+
+  // ── Conduct towards the authority (audit 2026-12-13, F-02) ──────────────────────────────────
+  //
+  // The authority refused the company's credentials — a certificate not delegated, revoked or of
+  // another RNC. That is a configuration to correct, not an outage to wait out: the DGII asks the
+  // integrator to stop and escalate, and forbids retrying configuration errors or authenticating
+  // in a loop (*Estándares de Comportamiento*, «Token de acceso» and «Errores de configuración»).
+  // While set, nothing of this company is sent to the authority in that environment. It is lifted
+  // by a new active certificate, a change of environment, or a person who says it was corrected.
+
+  /** When the authority refused the credentials; null while the company may transmit. */
+  @Column({ name: 'authority_suspended_at', type: 'timestamptz', nullable: true })
+  authoritySuspendedAt?: Date | null;
+
+  /** The environment the refusal was given in: a refusal in TesteCF says nothing of production. */
+  @Column({ name: 'authority_suspended_environment', type: 'varchar', length: 16, nullable: true })
+  authoritySuspendedEnvironment?: FiscalEnvironment | null;
+
+  /** The certificate that was refused: a different active one lifts the suspension by itself. */
+  @Column({ name: 'authority_suspended_certificate_id', type: 'uuid', nullable: true })
+  authoritySuspendedCertificateId?: string | null;
+
+  /** The authority's own words, for the person who must correct it. */
+  @Column({ name: 'authority_suspension_reason', type: 'text', nullable: true })
+  authoritySuspensionReason?: string | null;
 }

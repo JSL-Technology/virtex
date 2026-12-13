@@ -1,0 +1,71 @@
+import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FiscalFieldOption, FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
+
+/** The fields that apply to one kind of taxpayer. With no kind, every field. */
+export function fiscalFieldsFor(fields: readonly FiscalFieldSpec[], kind?: TaxpayerKind | null): FiscalFieldSpec[] {
+  return fields.filter((field) => !field.appliesTo || !kind || field.appliesTo.includes(kind));
+}
+
+/** The options of a select field that apply to one kind of taxpayer. */
+export function fiscalOptionsFor(field: FiscalFieldSpec, kind?: TaxpayerKind | null): FiscalFieldOption[] {
+  return (field.options ?? []).filter((option) => !option.appliesTo || !kind || option.appliesTo.includes(kind));
+}
+
+/**
+ * Give a form group exactly one control per fiscal field, with the field's validators — the one
+ * place every screen that answers a market's fiscal fields builds its controls (signup, the company
+ * profile, a document).
+ *
+ * A field that no longer applies loses its control; one that survives keeps its answer, unless the
+ * answer is a code its list no longer offers. `required: false` builds every control optional: a
+ * document's fields, where an empty answer means «the company's».
+ */
+export function syncFiscalFieldControls(
+  group: FormGroup,
+  specs: readonly FiscalFieldSpec[],
+  fb: FormBuilder,
+  options: { kind?: TaxpayerKind | null; required?: boolean } = {},
+): void {
+  const wanted = new Set(specs.map((field) => field.key));
+  for (const existing of Object.keys(group.controls)) {
+    if (!wanted.has(existing)) group.removeControl(existing, { emitEvent: false });
+  }
+
+  for (const field of specs) {
+    const validators = field.required && options.required !== false ? [Validators.required] : [];
+    if (field.type === 'text' && field.pattern) validators.push(Validators.pattern(field.pattern));
+    const current = group.get(field.key);
+    if (!current) {
+      // A multi-valued field holds an array from the start: initialised with `''`, a control whose
+      // template pushes strings in passes `Validators.required` for `['']`.
+      group.addControl(field.key, fb.control(field.multiple ? [] : '', validators), { emitEvent: false });
+      continue;
+    }
+    if (field.type === 'select' && current.value) {
+      const allowed = fiscalOptionsFor(field, options.kind);
+      if (field.multiple) {
+        // Drop only the entries no longer offered, keeping the rest of the choice.
+        const kept = (current.value as string[]).filter((code) => allowed.some((option) => option.code === code));
+        if (kept.length !== (current.value as string[]).length) current.setValue(kept, { emitEvent: false });
+      } else if (!allowed.some((option) => option.code === current.value)) {
+        current.setValue('', { emitEvent: false });
+      }
+    }
+    current.setValidators(validators);
+    current.updateValueAndValidity({ emitEvent: false });
+  }
+}
+
+/** The answers worth sending: trimmed, without the ones left empty. */
+export function answeredFiscalFields(values: Record<string, unknown> | null | undefined): Record<string, string | string[]> {
+  const answered: Record<string, string | string[]> = {};
+  for (const [key, raw] of Object.entries(values ?? {})) {
+    if (Array.isArray(raw)) {
+      const codes = raw.filter((code): code is string => typeof code === 'string' && code.trim() !== '');
+      if (codes.length) answered[key] = codes;
+    } else if (typeof raw === 'string' && raw.trim()) {
+      answered[key] = raw.trim();
+    }
+  }
+  return answered;
+}

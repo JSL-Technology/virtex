@@ -57,6 +57,8 @@ describe('DGII periodic returns', () => {
   });
 
   const sale = (overrides: Partial<ReturnSalesRecord> = {}): ReturnSalesRecord => ({
+    // What the comprobante declared when it was issued (F-06): an ordinary operations sale.
+    fiscalAttributes: { tipoIngreso: '01' },
     fiscalNumber: 'E310000000001',
     documentType: 'E31',
     issueDate: '2026-08-15',
@@ -267,13 +269,22 @@ describe('DGII periodic returns', () => {
       });
     });
 
-    it('writes the income type as one digit; unstated or unknown, the 01 every e-CF declared', async () => {
-      const row = (await fileOf(sales607, dataset({ sales: [sale()], fiscalProfile: { tipoIngreso: '04' } }))).split('\r\n')[1];
-      expect(row.split('|')[4]).toBe('4');
-      for (const fiscalProfile of [{}, { tipoIngreso: '99' }] as Array<Record<string, string>>) {
-        const unstated = (await fileOf(sales607, dataset({ sales: [sale()], fiscalProfile }))).split('\r\n')[1];
-        // The e-CF builder's own default (`incomeTypeCode`): the two never disagree.
-        expect(unstated.split('|')[4]).toBe('1');
+    it('writes the income type each comprobante declared, whatever the company declares now (F-06)', async () => {
+      const lease = sale({ fiscalNumber: 'E310000000002', fiscalAttributes: { tipoIngreso: '04' } });
+      // The company's profile today says «financial»: it is not what either document declared.
+      const body = await fileOf(sales607, dataset({ sales: [sale(), lease], fiscalProfile: { tipoIngreso: '02' } }));
+      const [, first, second] = body.split('\r\n');
+      expect(first.split('|')[4]).toBe('1');
+      expect(second.split('|')[4]).toBe('4');
+    });
+
+    it('refuses a comprobante that does not record the income type it declared: none is assumed (F-06)', async () => {
+      for (const fiscalAttributes of [{}, { tipoIngreso: '99' }] as Array<Record<string, string>>) {
+        const result = await sales607.build(dataset({ sales: [sale({ fiscalAttributes })], fiscalProfile: { tipoIngreso: '01' } }), {});
+        expect(result.refusal).toMatchObject({
+          messageKey: 'compliance.report_607_record_incomplete',
+          params: { count: 1, documents: 'E310000000001 (5)' },
+        });
       }
     });
 
@@ -296,6 +307,43 @@ describe('DGII periodic returns', () => {
       expect(body.match(/\r\n/g)).toHaveLength(2);
       expect(body.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
       expect(body.endsWith('\r\n')).toBe(false);
+    });
+  });
+
+  describe('607 y 608 — dispensa a quien emite el 100 % en e-CF (F-08)', () => {
+    const facts = (emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null, sales?: ReturnSalesRecord[]) => ({ emissionMode, sales });
+
+    it('dispenses both when every comprobante of the period is an e-NCF, citing the rule', () => {
+      const period = [sale(), sale({ fiscalNumber: 'E320000000002' })];
+      for (const filing of [sales607, annulled608]) {
+        expect(filing.dispensation?.(facts('BOTH', period))).toEqual({
+          messageKey: 'returns.do.dispensed_electronic_issuer',
+          params: { code: filing.code, basis: expect.stringContaining('Norma General 01-20') },
+          basis: expect.stringContaining('Norma General 01-20'),
+        });
+      }
+    });
+
+    it('owes both for a month with a serie B comprobante, whatever the company is set up as', () => {
+      const period = [sale(), sale({ fiscalNumber: 'B0100000001' })];
+      expect(sales607.dispensation?.(facts('ELECTRONIC', period))).toBeNull();
+      expect(annulled608.dispensation?.(facts('ELECTRONIC', period))).toBeNull();
+    });
+
+    it('a month with nothing issued is dispensed only for a company that issues electronically only', () => {
+      expect(sales607.dispensation?.(facts('ELECTRONIC', []))).not.toBeNull();
+      expect(sales607.dispensation?.(facts('BOTH', []))).toBeNull();
+      expect(sales607.dispensation?.(facts(null, []))).toBeNull();
+    });
+
+    it('without a period built, answers from the emission mode alone', () => {
+      expect(sales607.dispensation?.(facts('ELECTRONIC'))).not.toBeNull();
+      expect(sales607.dispensation?.(facts('BOTH'))).toBeNull();
+      expect(sales607.dispensation?.(facts('TRADITIONAL'))).toBeNull();
+    });
+
+    it('never dispenses the 606: what the company buys is still owed', () => {
+      expect(purchases606.dispensation).toBeUndefined();
     });
   });
 

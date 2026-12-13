@@ -53,6 +53,7 @@ export interface PosPayment {
  */
 @Index('IDX_pos_sales_org_branch', ['organizationId', 'branchId'])
 @Entity({ name: 'pos_sales' })
+@Check('CHK_pos_sales_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Check('CHK_pos_sales_buyer_named', `"customer_tax_id" IS NULL OR "customerName" IS NOT NULL`)
 @Index('IDX_pos_sales_org_created', ['organizationId', 'createdAt'])
 @Index('IDX_pos_sales_org_shift', ['organizationId', 'shiftId'])
@@ -191,6 +192,10 @@ export class PosSale {
 
   @Column({ name: 'fiscal_series', type: 'varchar', length: 16, nullable: true })
   fiscalSeries: string | null;
+
+  /** What the authority asks of this receipt, frozen when it was rung — see `Invoice.fiscalAttributes`. */
+  @Column({ name: 'fiscal_attributes', type: 'jsonb', default: () => `'{}'` })
+  fiscalAttributes!: Record<string, string>;
 
   /** When the till rang it: for a sale rung offline, the till's moment, not the server's. */
   @CreateDateColumn({ type: 'timestamptz' })

@@ -21,6 +21,12 @@ import { FiscalRangeSecretKind } from '../entities/fiscal-document-range.entity'
  * downstream: each adapter names exactly what it is missing when it cannot build, rather than
  * emitting a document with a blank where a mandatory element goes.
  */
+/** The environment a company moves to (audit 2026-12-13, F-01). */
+export class SetFiscalEnvironmentDto {
+  @IsEnum(FiscalEnvironment)
+  environment!: FiscalEnvironment;
+}
+
 export class UpsertFiscalRegimeSettingsDto {
   /**
    * Production or the authority's certification environment.

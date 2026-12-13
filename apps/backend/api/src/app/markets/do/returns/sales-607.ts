@@ -1,4 +1,5 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnSalesRecord } from '../../contracts';
+import { electronicIssuerDispensation } from './electronic-issuer-dispensation';
 import { compactDate, digitsOnly, dgiiPeriod, fileName, fileOf, identificationType, LINE_BREAK, money, round2 } from './formats';
 
 /**
@@ -66,11 +67,11 @@ export const sales607: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: true,
+  dispensation: (facts) => electronicIssuerDispensation('607', facts),
   async build(dataset: ReturnDataset) {
-    // The 607 states the income type each e-CF already declared to the DGII (`TipoIngresos`): the
-    // company's, or «01 Ingresos por operaciones» when it stated none or an unknown one, exactly as
-    // the e-CF builder fills it. A different value here would contradict the documents themselves.
-    const incomeType = incomeTypeDigit(dataset.filer.fiscalProfile['tipoIngreso']) ?? DEFAULT_INCOME_TYPE_DIGIT;
+    // Each line states the income type its document declared (`TipoIngresos`), frozen on it when it
+    // was issued (audit 2026-12-13, F-06): never the company's profile as it stands today, which
+    // would contradict documents the DGII already received.
     const sales = (await dataset.sales()).filter((sale) => !sale.annulled);
     const types = new Map(sales.map((sale) => [sale.fiscalNumber, typeOf(sale.fiscalNumber, sale.documentType)]));
     const lines = sales.filter((sale) => !isSummarised(sale, types));
@@ -84,7 +85,7 @@ export const sales607: MarketReturnFiling = {
         documents: incomplete.slice(0, 10).map(({ sale, fields }) => `${sale.fiscalNumber} (${fields.join(', ')})`).join('; '),
       });
     }
-    return fileOf('607', dataset.filer.taxId, dataset.period, lines.map((sale) => record607(sale, incomeType)));
+    return fileOf('607', dataset.filer.taxId, dataset.period, lines.map(record607));
   },
   fileName: (period) => fileName('607', period),
 };
@@ -133,9 +134,7 @@ export const consumerInvoices607: MarketReturnFiling = {
 };
 
 /** «01 Ingresos por operaciones (no financieros)»: what an ordinary sale is, and the e-CF's default. */
-const DEFAULT_INCOME_TYPE_DIGIT = '1';
-
-/** `01`…`06` from the company's fiscal profile, as the one digit the 607 carries; null otherwise. */
+/** `01`…`06`, as the one digit the 607 carries; null for anything else. */
 export function incomeTypeDigit(code: string | undefined): string | null {
   const match = /^0?([1-6])$/.exec((code ?? '').trim());
   return match ? match[1] : null;
@@ -162,6 +161,7 @@ function missingFields(sale: ReturnSalesRecord, types: ReadonlyMap<string, strin
   const taxId = digitsOnly(sale.counterpartyTaxId);
   if (!identificationWaived && (!taxId || taxId === '00000000000')) fields.push(1);
   if (NOTE_TYPES.has(type) && !sale.modifiedFiscalNumber) fields.push(4);
+  if (!incomeTypeDigit(sale.fiscalAttributes['tipoIngreso'])) fields.push(5);
   if (round2(sale.netAmount) < round2(sale.taxAmount)) fields.push(8);
   const settled = Object.values(sale.settlement).reduce((total, amount) => total + amount, 0);
   if (!CREDIT_NOTE_TYPES.has(type) && round2(settled) <= 0) fields.push(17);
@@ -169,7 +169,10 @@ function missingFields(sale: ReturnSalesRecord, types: ReadonlyMap<string, strin
 }
 
 /** One 607 record: refuses to write a line that is not exactly the published twenty-three boxes. */
-function record607(sale: ReturnSalesRecord, incomeType: string): string {
+function record607(sale: ReturnSalesRecord): string {
+  // `missingFields` refused the file for a record without one; reaching here without it is a bug.
+  const incomeType = incomeTypeDigit(sale.fiscalAttributes['tipoIngreso']);
+  if (!incomeType) throw new Error(`607: ${sale.fiscalNumber} reached the file without an income type`);
   const taxId = digitsOnly(sale.counterpartyTaxId);
   const withheld = sale.taxWithheld > 0 || sale.incomeTaxWithheld > 0;
   const boxes = [

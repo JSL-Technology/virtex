@@ -15,16 +15,16 @@
  * to fix — into an empty list and a log line that said `HTTP 400`.
  */
 
-import { BadRequestError } from '../../../i18n/localized.exception';
+import { FiscalCredentialsRefusedError } from '../fiscal-regime.types';
 
 /**
  * The DGII refused the taxpayer's credentials — a certificate not delegated for the RNC, not valid
  * for it, an RNC not authorized as an electronic issuer. A configuration to fix, never an outage to
  * wait out and never a verdict on a document: the outbox shows it to the tenant as configuration.
  */
-export class DgiiCredentialsRefusedError extends BadRequestError {
-  constructor(readonly dgiiMessages: string[]) {
-    super('einvoicing.do.authority_refused_credentials', { detail: dgiiMessages.join(' · ') });
+export class DgiiCredentialsRefusedError extends FiscalCredentialsRefusedError {
+  constructor(messages: readonly string[]) {
+    super('einvoicing.do.authority_refused_credentials', messages);
   }
 }
 

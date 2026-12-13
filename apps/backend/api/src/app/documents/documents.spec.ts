@@ -6,6 +6,7 @@ import { inspectedFile } from '../common/uploads/testing/inspected-file';
 import { sampleDocx } from '../common/uploads/testing/sample-files';
 import { DocumentNode, DocumentNodeKind } from './entities/document-node.entity';
 import { DocumentsService } from './documents.service';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 
 /**
  * The document repository.
@@ -71,6 +72,7 @@ describeWithDb('document repository', () => {
     documents = new DocumentsService(
       dataSource.getRepository(DocumentNode),
       storage,
+      new StorageReclaimer(storage, dataSource),
       dataSource,
     );
   });

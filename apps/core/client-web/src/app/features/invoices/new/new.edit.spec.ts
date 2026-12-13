@@ -1,0 +1,197 @@
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { provideTranslateService } from '@ngx-translate/core';
+import { Subject, of, throwError } from 'rxjs';
+import { NewInvoicePage } from './new.page';
+import { Invoice, InvoicesService, InvoicingContext } from '../../../core/services/invoices';
+import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
+import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
+import { provideTestBranches } from '../../../core/tenancy/branches.service.testing';
+import { CustomersService } from '../../../core/api/customers.service';
+import { InventoryService } from '../../../core/api/inventory.service';
+import { CurrenciesService } from '../../../core/api/currencies.service';
+import { PriceListsService } from '../../masters/data/price-lists.service';
+import { NotificationService } from '../../../core/services/notification';
+
+/**
+ * Editing a draft (`/invoices/:id/edit`).
+ *
+ * The server replaced a draft's contents and no screen called it: a draft could be issued as it
+ * stood or discarded. The edit screen is the composing screen, filled with exactly what the draft
+ * states — including the document discount and the service charge, which the invoice did not keep
+ * until now — and it saves with `PUT`, issuing as a separate request.
+ */
+const context: InvoicingContext = {
+  ready: true,
+  missing: [],
+  countryCode: 'DO',
+  baseCurrency: 'DOP',
+  taxRates: [0.18, 0.16, 0],
+  taxRequiresConfiguration: false,
+  fiscalDocumentTypes: [{ code: 'E31', labelKey: 'fiscal.do.e31', requiresBuyerTaxId: true }],
+  serviceChargeRate: 0.1,
+  defaultPaymentTermDays: 0,
+  today: '2026-10-10',
+} as InvoicingContext;
+
+const draft = {
+  id: 'inv-9',
+  invoiceNumber: 'FAC-9',
+  status: 'Draft',
+  type: 'INVOICE',
+  customerId: 'c-30',
+  customerName: 'Constructora del Este',
+  issueDate: '2026-09-01',
+  dueDate: '2026-10-15',
+  currencyCode: 'USD',
+  paymentMethod: 'CREDIT',
+  paymentMethodCode: null,
+  consideration: 'ONEROUS',
+  documentDiscountRate: 0.1,
+  serviceChargeRate: 0.1,
+  withholdingOverrideReason: null,
+  withholdingOverrideTaxRate: null,
+  withholdingOverrideIncomeTaxRate: null,
+  notes: 'Entrega en obra',
+  lineItems: [
+    { productId: 'p-2', description: 'Mercancía', quantity: 3, price: 95, discountRate: 0.05, taxTreatment: 'TAXED', taxRate: 0.18 },
+  ],
+} as unknown as Invoice;
+
+describe('NewInvoicePage, editing a draft', () => {
+  let fixture: ComponentFixture<NewInvoicePage>;
+  let component: NewInvoicePage;
+  let invoices: Record<string, jest.Mock>;
+  let notifications: Record<string, jest.Mock>;
+  let navigate: jest.SpyInstance;
+  let contextAnswer: Subject<InvoicingContext>;
+
+  async function build(loaded: Invoice | Error = draft): Promise<void> {
+    contextAnswer = new Subject<InvoicingContext>();
+    invoices = {
+      context: jest.fn(() => contextAnswer),
+      getInvoiceById: jest.fn(() => (loaded instanceof Error ? throwError(() => loaded) : of(loaded))),
+      preview: jest.fn(() => of({ subtotal: 0, discountTotal: 0, taxedTotal: 0, exemptTotal: 0, goodsTotal: 0, servicesTotal: 0, tax: 0, excise: 0, serviceCharge: 0, taxWithheld: 0, incomeTaxWithheld: 0, total: 0, netReceivable: 0, lines: [] })),
+      createInvoice: jest.fn(),
+      updateDraft: jest.fn(() => of({ ...draft })),
+      issue: jest.fn(() => of({ ...draft, status: 'Pending', fiscalNumber: 'E310000000009' })),
+    };
+    notifications = { showError: jest.fn(), showSuccess: jest.fn(), showInfo: jest.fn(), showHttpError: jest.fn() };
+
+    await TestBed.resetTestingModule()
+      .configureTestingModule({
+        imports: [NewInvoicePage, NoopAnimationsModule],
+        providers: [
+          provideTranslateService(),
+          provideTestCountryPack(),
+          provideTestBranches(),
+          provideRouter([]),
+          {
+            provide: ActivatedRoute,
+            useValue: { snapshot: { paramMap: convertToParamMap({ id: 'inv-9' }), queryParamMap: convertToParamMap({}) } },
+          },
+          { provide: PaymentMethodsService, useValue: { active: () => of([]), list: () => of([]) } },
+          { provide: InvoicesService, useValue: invoices },
+          {
+            provide: CustomersService,
+            useValue: {
+              searchCustomers: () => of([]),
+              getCustomerById: () => of({ id: 'c-30', companyName: 'Constructora del Este', paymentTermDays: 30 }),
+              createCustomer: jest.fn(),
+            },
+          },
+          {
+            provide: InventoryService,
+            useValue: {
+              searchProducts: () => of([]),
+              getProductById: () => of({ id: 'p-2', name: 'Mercancía', price: 100, stock: 3, taxTreatment: 'TAXED', taxRate: 0.18 }),
+            },
+          },
+          { provide: CurrenciesService, useValue: { getCurrencies: () => of([]) } },
+          { provide: PriceListsService, useValue: { resolvePrices: jest.fn(() => of([])) } },
+          { provide: NotificationService, useValue: notifications },
+        ],
+      })
+      .compileComponents();
+
+    navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(NewInvoicePage);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  it('fills the form with what the draft states, after the context defaults and not under them', async () => {
+    await build();
+    // The draft arrived first; the context's defaults (DOP, service charge off, today) come later.
+    contextAnswer.next(context);
+    const value = component.invoiceForm.getRawValue();
+    expect(value).toMatchObject({
+      customerId: 'c-30',
+      issueDate: '2026-09-01',
+      dueDate: '2026-10-15',
+      currencyCode: 'USD',
+      paymentMethod: 'CREDIT',
+      documentDiscountRate: 0.1,
+      serviceChargeRate: 0.1,
+      notes: 'Entrega en obra',
+    });
+    expect(value.lineItems).toEqual([
+      expect.objectContaining({ productId: 'p-2', quantity: 3, unitPrice: 95, discountRate: 0.05, autoPrice: false }),
+    ]);
+    expect(component.invoiceForm.dirty).toBe(false);
+  });
+
+  it('saves with PUT, without the issue flag, and does not create a second document', async () => {
+    await build();
+    contextAnswer.next(context);
+    component.saveDraft();
+    expect(invoices['createInvoice']).not.toHaveBeenCalled();
+    expect(invoices['updateDraft']).toHaveBeenCalledWith('inv-9', expect.not.objectContaining({ issue: expect.anything() }));
+    const [, body] = invoices['updateDraft'].mock.calls[0];
+    expect(body).toMatchObject({ documentDiscountRate: 0.1, serviceChargeRate: 0.1, currencyCode: 'USD' });
+    expect(invoices['issue']).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/invoices', 'inv-9']);
+  });
+
+  it('issues as a second request once the edit is saved', async () => {
+    await build();
+    contextAnswer.next(context);
+    component.issue();
+    expect(invoices['updateDraft']).toHaveBeenCalled();
+    expect(invoices['issue']).toHaveBeenCalledWith('inv-9', undefined);
+  });
+
+  it('keeps the saved edit and says so when the issue is refused', async () => {
+    await build();
+    contextAnswer.next(context);
+    invoices['issue'].mockReturnValue(throwError(() => new Error('range exhausted')));
+    component.issue();
+    expect(notifications['showHttpError']).toHaveBeenCalledWith(expect.any(Error), 'invoices.new.draft_saved_not_issued');
+    expect(component.isSaving()).toBe(false);
+    expect(navigate).not.toHaveBeenCalledWith(['/invoices', 'inv-9']);
+  });
+
+  it('restores a withholding stated against the regime, with its reason', async () => {
+    await build({
+      ...draft,
+      withholdingOverrideReason: 'Designación de agente de retención de esta semana',
+      withholdingOverrideTaxRate: 0.3,
+      withholdingOverrideIncomeTaxRate: 0.02,
+    } as Invoice);
+    contextAnswer.next(context);
+    component.saveDraft();
+    const [, body] = invoices['updateDraft'].mock.calls[0];
+    expect(body).toMatchObject({
+      taxWithholdingRate: 0.3,
+      incomeTaxWithholdingRate: 0.02,
+      withholdingOverrideReason: 'Designación de agente de retención de esta semana',
+    });
+  });
+
+  it('sends an issued document back to its page: it is corrected by note, not edited', async () => {
+    await build({ ...draft, status: 'Pending' } as Invoice);
+    expect(notifications['showError']).toHaveBeenCalledWith('invoices.new.only_drafts_can_be_edited');
+    expect(navigate).toHaveBeenCalledWith(['/invoices', 'inv-9']);
+  });
+});

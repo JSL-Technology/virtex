@@ -44,6 +44,7 @@ export enum PaymentMethod {
  * be applied, to the cent, against invoices that already existed.
  */
 @Index('IDX_customer_payments_org_branch', ['organizationId', 'branchId'])
+@Check('CHK_customer_payments_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'customer_payments' })
 @Index('IDX_customer_payments_org_date', ['organizationId', 'paymentDate'])
 @Index('IDX_customer_payments_customer', ['customerId'])
@@ -125,7 +126,8 @@ export class CustomerPayment {
   })
   paymentMethod: PaymentMethod;
 
-  @Column({ name: 'currency_code', length: 3, default: 'USD' })
+  // Stated by every writer, never assumed (migration DocumentCurrencyWithoutDefault).
+  @Column({ name: 'currency_code', length: 3 })
   currencyCode: string;
 
   /** Units of the books' currency per unit of `currencyCode`, on the day of the receipt. */

@@ -53,6 +53,30 @@ describe('forEachTenant', () => {
     expect(errors).toEqual([]);
   });
 
+  it('works on several companies at once when asked, never more than the bound, each exactly once', async () => {
+    const ids = Array.from({ length: 9 }, (_, i) => `c${i}`);
+    const { dataSource } = fakeDataSource(ids.map((id) => placed(id)));
+    const seen: string[] = [];
+    let running = 0;
+    let peak = 0;
+    await forEachTenant(
+      dataSource,
+      async (organizationId) => {
+        running += 1;
+        peak = Math.max(peak, running);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        seen.push(organizationId);
+        running -= 1;
+      },
+      undefined,
+      undefined,
+      () => undefined,
+      { concurrency: 3 },
+    );
+    expect([...seen].sort()).toEqual([...ids].sort());
+    expect(peak).toBe(3);
+  });
+
   it('leaves out a suspended, closed or moving tenant and a suspended customer, and says so once', async () => {
     const { dataSource } = fakeDataSource([
       placed('served'),

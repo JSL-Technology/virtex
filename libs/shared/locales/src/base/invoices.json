@@ -494,6 +494,11 @@
     "en": "Due",
     "pt": "Vencimento"
   },
+  "invoices.detail.edit_draft": {
+    "es": "Editar borrador",
+    "en": "Edit draft",
+    "pt": "Editar rascunho"
+  },
   "invoices.detail.email_failed": {
     "es": "No se pudo enviar la factura.",
     "en": "The invoice could not be sent.",
@@ -1199,9 +1204,9 @@
     "pt": "Preço ao consumidor de uma unidade de referência, com ITBIS: a base do imposto ad valorem."
   },
   "invoices.excise.do.help.specific_code": {
-    "es": "Alcohol (006–018) o cigarrillos (019–022). El monto vigente es el impuesto fijo que el producto nombra.",
-    "en": "Alcohol (006–018) or cigarettes (019–022). The amount in force is the fixed tax the product names.",
-    "pt": "Álcool (006–018) ou cigarros (019–022). O valor vigente é o imposto fixo que o produto indica."
+    "es": "Alcohol (006–018) o cigarrillos (019–022). Se cobra el monto que publica la DGII para la fecha del documento; el impuesto fijo del producto solo se usa en fechas que ese catálogo todavía no cubre.",
+    "en": "Alcohol (006–018) or cigarettes (019–022). The amount the DGII publishes for the document's date is charged; the product's fixed tax is used only for dates that catalogue does not cover yet.",
+    "pt": "Álcool (006–018) ou cigarros (019–022). Cobra-se o valor que a DGII publica para a data do documento; o imposto fixo do produto só é usado em datas que esse catálogo ainda não cobre."
   },
   "invoices.excise.do.help.subquantity": {
     "es": "Alcohol: litros de volumen de cada unidad de referencia (0.355). Cigarrillos: unidades por cajetilla.",
@@ -1214,9 +1219,9 @@
     "pt": "Linha {{line}}: o preço de referência não deixa base para o imposto ad valorem {{code}} depois do específico."
   },
   "invoices.excise.do.specific_rate_missing": {
-    "es": "Línea {{line}}: el ISC específico {{code}} necesita el monto vigente. Asigne al producto el impuesto fijo con la tasa del trimestre.",
-    "en": "Line {{line}}: specific excise {{code}} needs the amount in force. Assign the product the fixed tax with the quarter's rate.",
-    "pt": "Linha {{line}}: o imposto específico {{code}} precisa do valor vigente. Atribua ao produto o imposto fixo com a taxa do trimestre."
+    "es": "Línea {{line}}: el catálogo de montos que publica la DGII todavía no cubre la fecha del documento para el ISC específico {{code}}. Asigna al producto el impuesto fijo con el monto vigente.",
+    "en": "Line {{line}}: the catalogue of amounts the DGII publishes does not cover the document's date yet for specific excise {{code}}. Give the product the fixed tax with the amount in force.",
+    "pt": "Linha {{line}}: o catálogo de valores que a DGII publica ainda não cobre a data do documento para o ISC específico {{code}}. Atribua ao produto o imposto fixo com o valor vigente."
   },
   "invoices.excise.do.too_many_taxes": {
     "es": "Línea {{line}}: el e-CF admite dos impuestos adicionales por ítem.",
@@ -1902,15 +1907,30 @@
     "en": "Document type",
     "pt": "Tipo de documento"
   },
+  "invoices.new.draft_could_not_be_loaded": {
+    "es": "No se pudo cargar el borrador.",
+    "en": "The draft could not be loaded.",
+    "pt": "Não foi possível carregar o rascunho."
+  },
   "invoices.new.draft_number_saved": {
     "es": "Borrador {{number}} guardado.",
     "en": "Draft {{number}} saved.",
     "pt": "Rascunho {{number}} salvo."
   },
+  "invoices.new.draft_saved_not_issued": {
+    "es": "Se guardaron los cambios del borrador, pero no se pudo emitir.",
+    "en": "The draft's changes were saved, but it could not be issued.",
+    "pt": "As alterações do rascunho foram salvas, mas não foi possível emiti-lo."
+  },
   "invoices.new.due_date": {
     "es": "Fecha de vencimiento",
     "en": "Due date",
     "pt": "Data de vencimento"
+  },
+  "invoices.new.edit_draft": {
+    "es": "Editar borrador de factura",
+    "en": "Edit draft invoice",
+    "pt": "Editar rascunho de fatura"
   },
   "invoices.new.excise_duty": {
     "es": "Impuesto selectivo",
@@ -2021,6 +2041,11 @@
     "es": "En tu país la factura de venta no lleva número ni sello de la autoridad tributaria: se numera internamente y queda completa así.",
     "en": "In your country a sales invoice carries no tax authority number or stamp: it is numbered internally, and that is complete.",
     "pt": "No seu país a fatura de venda não leva número nem selo da autoridade tributária: é numerada internamente e isso basta."
+  },
+  "invoices.new.only_drafts_can_be_edited": {
+    "es": "Solo se puede editar un borrador. Un documento emitido se corrige con una nota de crédito.",
+    "en": "Only a draft can be edited. An issued document is corrected with a credit note.",
+    "pt": "Só um rascunho pode ser editado. Um documento emitido é corrigido com uma nota de crédito."
   },
   "invoices.new.other": {
     "es": "Otra",
@@ -2153,6 +2178,16 @@
     "es": "Lo que el comprador retiene y remite por cuenta del vendedor. Reduce el importe a\n              cobrar, no el valor del comprobante.",
     "en": "What the buyer withholds and remits on the seller's behalf. It reduces the amount to collect, not the value of the document.",
     "pt": "O que o comprador retém e recolhe por conta do vendedor. Reduz o valor a receber, não o valor do documento."
+  },
+  "invoices.new.withholding_override_reason": {
+    "es": "Motivo de la retención distinta",
+    "en": "Reason for the different withholding",
+    "pt": "Motivo da retenção diferente"
+  },
+  "invoices.new.withholding_override_reason_hint": {
+    "es": "Obligatorio si las tasas no coinciden con el régimen del comprador. Queda guardado en el documento.",
+    "en": "Required when the rates differ from the buyer's regime. It is kept on the document.",
+    "pt": "Obrigatório quando as taxas diferem do regime do comprador. Fica registrado no documento."
   },
   "invoices.new.withholding_source": {
     "es": "Retenciones en la fuente",
@@ -2453,5 +2488,85 @@
     "es": "Pediste el tipo {{requested}} y este documento corresponde al tipo {{resolved}}. El tipo lo determina el documento, no la solicitud.",
     "en": "You asked for type {{requested}} and this document is type {{resolved}}. The document determines the type, not the request.",
     "pt": "Você pediu o tipo {{requested}} e este documento corresponde ao tipo {{resolved}}. O tipo é determinado pelo documento, não pela solicitação."
+  },
+  "invoices.document_fiscal_attributes_missing": {
+    "es": "{{authority}} pide en cada comprobante estos datos y la empresa no los tiene definidos: {{fields}}. Defínelos en Ajustes › Perfil de la empresa › Datos fiscales, o indícalos en el documento.",
+    "en": "{{authority}} asks for these details on every document and the company has not set them: {{fields}}. Set them in Settings › Company profile › Tax details, or state them on the document.",
+    "pt": "{{authority}} pede estes dados em cada comprovante e a empresa não os definiu: {{fields}}. Defina-os em Configurações › Perfil da empresa › Dados fiscais, ou informe-os no documento."
+  },
+  "invoices.document_fiscal_attributes_refused": {
+    "es": "{{authority}} no acepta estos datos del documento: {{fields}}. Elige un valor de su catálogo.",
+    "en": "{{authority}} does not accept these details of the document: {{fields}}. Choose a value from its catalogue.",
+    "pt": "{{authority}} não aceita estes dados do documento: {{fields}}. Escolha um valor do seu catálogo."
+  },
+  "invoices.gaps.document_fiscal_attributes": {
+    "es": "los datos fiscales que la autoridad pide en cada comprobante (Ajustes › Perfil de la empresa › Datos fiscales)",
+    "en": "the tax details the authority asks for on every document (Settings › Company profile › Tax details)",
+    "pt": "os dados fiscais que a autoridade pede em cada comprovante (Configurações › Perfil da empresa › Dados fiscais)"
+  },
+  "invoices.gratuitous.not_offered": {
+    "es": "La entrega gratuita no está definida para el país de tu empresa ({{country}}): emite el documento como una venta.",
+    "en": "A free-of-charge delivery is not defined for your company's country ({{country}}): issue the document as a sale.",
+    "pt": "A entrega gratuita não está definida para o país da sua empresa ({{country}}): emita o documento como uma venda."
+  },
+  "invoices.gratuitous.carries_withholding": {
+    "es": "Una entrega gratuita no lleva retención: no hay ningún pago del que retener.",
+    "en": "A free-of-charge delivery carries no withholding: there is no payment to withhold from.",
+    "pt": "Uma entrega gratuita não leva retenção: não há pagamento do qual reter."
+  },
+  "invoices.gratuitous.carries_service_charge": {
+    "es": "Una entrega gratuita no lleva cargo por servicio: no se le cobra nada al cliente.",
+    "en": "A free-of-charge delivery carries no service charge: nothing is charged to the customer.",
+    "pt": "Uma entrega gratuita não leva taxa de serviço: nada é cobrado do cliente."
+  },
+  "invoices.gratuitous.carries_discount": {
+    "es": "Una entrega gratuita no lleva descuentos: indica el valor de los bienes tal cual.",
+    "en": "A free-of-charge delivery carries no discounts: state the value of the goods as it is.",
+    "pt": "Uma entrega gratuita não leva descontos: informe o valor dos bens como ele é."
+  },
+  "invoices.gratuitous.carries_payment_method": {
+    "es": "Una entrega gratuita no lleva forma de pago: nadie la paga.",
+    "en": "A free-of-charge delivery has no payment method: nobody pays for it.",
+    "pt": "Uma entrega gratuita não tem forma de pagamento: ninguém a paga."
+  },
+  "invoices.gratuitous.document_type_not_allowed": {
+    "es": "El tipo de comprobante «{{type}}» no admite una entrega gratuita. Tipos que la admiten: {{allowed}}.",
+    "en": "Document type «{{type}}» cannot carry a free-of-charge delivery. Types that can: {{allowed}}.",
+    "pt": "O tipo de documento «{{type}}» não admite uma entrega gratuita. Tipos que a admitem: {{allowed}}."
+  },
+  "invoices.gratuitous.value_below_cost": {
+    "es": "«{{line}}»: el valor indicado ({{value}} {{currency}}) es inferior a su costo ({{cost}} {{currency}}), y la ley no admite un valor menor. Base legal: {{basis}}.",
+    "en": "«{{line}}»: the stated value ({{value}} {{currency}}) is below its cost ({{cost}} {{currency}}), and the law allows no lower value. Legal basis: {{basis}}.",
+    "pt": "«{{line}}»: o valor informado ({{value}} {{currency}}) é inferior ao seu custo ({{cost}} {{currency}}), e a lei não admite um valor menor. Base legal: {{basis}}."
+  },
+  "invoices.gratuitous.no_debit_note": {
+    "es": "Una entrega gratuita no admite nota de débito: nadie debe nada. Si el valor quedó corto, acredítala y emítela de nuevo.",
+    "en": "A free-of-charge delivery takes no debit note: nobody owes anything. If its value was stated too low, credit it and issue it again.",
+    "pt": "Uma entrega gratuita não admite nota de débito: ninguém deve nada. Se o valor ficou baixo, credite-a e emita-a novamente."
+  },
+  "invoices.gratuitous.no_giveaway_account": {
+    "es": "Configura la cuenta de obsequios y muestras entregados en Ajustes › Finanzas antes de emitir una entrega gratuita.",
+    "en": "Set up the gifts and samples account in Settings › Finance before issuing a free-of-charge delivery.",
+    "pt": "Configure a conta de brindes e amostras em Configurações › Finanças antes de emitir uma entrega gratuita."
+  },
+  "invoices.new.gratuitous": {
+    "es": "Entrega gratuita (muestra u obsequio)",
+    "en": "Free-of-charge delivery (sample or gift)",
+    "pt": "Entrega gratuita (amostra ou brinde)"
+  },
+  "invoices.new.gratuitous_help": {
+    "es": "Indica el valor de los bienes: el impuesto sobre ese valor lo asume tu empresa y el cliente no debe nada.",
+    "en": "State the value of the goods: your company bears the tax on that value and the customer owes nothing.",
+    "pt": "Informe o valor dos bens: sua empresa assume o imposto sobre esse valor e o cliente não deve nada."
+  },
+  "invoices.new.gratuitous_account_missing": {
+    "es": "Antes de emitirla, configura la cuenta de obsequios y muestras en Ajustes › Finanzas.",
+    "en": "Before issuing it, set up the gifts and samples account in Settings › Finance.",
+    "pt": "Antes de emiti-la, configure a conta de brindes e amostras em Configurações › Finanças."
+  },
+  "invoices.detail.gratuitous": {
+    "es": "Entrega gratuita",
+    "en": "Free-of-charge delivery",
+    "pt": "Entrega gratuita"
   }
 }

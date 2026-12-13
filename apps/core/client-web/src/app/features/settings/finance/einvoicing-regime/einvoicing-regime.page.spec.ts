@@ -114,7 +114,13 @@ describe('EinvoicingRegimePage', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => httpMock.verify());
+  afterEach(() => {
+    // The authority card's own reads (environment, suspension, documents to review).
+    for (const request of httpMock.match((r) => /\/einvoicing\/regime\/(environment|authority\/suspension|submissions\/review)$/.test(r.url))) {
+      if (!request.cancelled) request.flush(request.request.url.endsWith('review') ? [] : request.request.url.endsWith('suspension') ? { suspension: null } : { environment: 'CERTIFICATION', offered: ['CERTIFICATION', 'PRODUCTION'] });
+    }
+    httpMock.verify();
+  });
 
   const flush = (
     countryCode: string,
@@ -188,7 +194,6 @@ describe('EinvoicingRegimePage', () => {
     flush('CL');
 
     component.settingsForm.patchValue({
-      environment: 'PRODUCTION',
       activityCode: '620200',
       originComuna: 'Providencia',
       originCity: 'Santiago',
@@ -200,8 +205,8 @@ describe('EinvoicingRegimePage', () => {
     component.saveSettings();
 
     const saved = httpMock.expectOne((r) => r.url === `${regime}/settings` && r.method === 'PUT');
+    // Never the environment: it changes through its own, re-authenticated control (F-01).
     expect(saved.request.body).toEqual({
-      environment: 'PRODUCTION',
       activityCode: '620200',
       originComuna: 'Providencia',
       originCity: 'Santiago',

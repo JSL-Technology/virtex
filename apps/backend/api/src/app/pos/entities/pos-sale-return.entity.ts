@@ -29,6 +29,7 @@ export interface PosSaleReturnItem {
  * `PosSaleReturns1790010000000` for the rules it records.
  */
 @Entity({ name: 'pos_sale_returns' })
+@Check('CHK_pos_sale_returns_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Index('IDX_pos_sale_returns_sale', ['organizationId', 'posSaleId'])
 @Index('IDX_pos_sale_returns_shift', ['organizationId', 'shiftId'])
 @Index('IDX_pos_sale_returns_created', ['organizationId', 'createdAt'])
@@ -115,6 +116,13 @@ export class PosSaleReturn {
 
   @Column({ name: 'fiscal_series', type: 'varchar', length: 16, nullable: true })
   fiscalSeries: string | null;
+
+  /**
+   * What the authority asks of this note, frozen when it was issued: the sale's own answers, which a
+   * note declares again — see `Invoice.fiscalAttributes`.
+   */
+  @Column({ name: 'fiscal_attributes', type: 'jsonb', default: () => `'{}'` })
+  fiscalAttributes!: Record<string, string>;
 
   @Column({ name: 'journal_entry_id', type: 'uuid', nullable: true })
   journalEntryId: string | null;

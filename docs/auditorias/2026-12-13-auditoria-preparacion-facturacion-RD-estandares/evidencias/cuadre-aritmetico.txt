@@ -1,0 +1,29 @@
+31-con-descuento-global.xml: tipo=31 items=1 MontoTotal=1062.00 pagos=1062.00 -> OBS: MontoGravadoI1=900.00 vs suma items 1000.00
+31-con-isc-especifico.xml: tipo=31 items=1 MontoTotal=1193.25 pagos=1193.25 -> OBS: TotalITBIS1=182.02 vs 180.00
+31-con-propina-legal.xml: tipo=31 items=1 MontoTotal=1280.00 pagos=1280.00 -> OK
+31-con-retenciones-de-itbis-e-isr.xml: tipo=31 items=1 MontoTotal=1180.00 pagos=1180.00 -> OK
+31-contado.xml: tipo=31 items=1 MontoTotal=1180.00 pagos=1180.00 -> OK
+31-credito.xml: tipo=31 items=1 MontoTotal=1180.00 pagos=- -> OK
+31-en-dolares.xml: tipo=31 items=1 MontoTotal=69030.00 pagos=69030.00 -> OK
+31-reemplazo-de-un-b01-emitido-en-contingencia.xml: tipo=31 items=1 MontoTotal=1180.00 pagos=1180.00 -> OK
+31-tasas-mixtas-descuento-por-linea-cantidades-fraccionarias.xml: tipo=31 items=4 MontoTotal=1710.00 pagos=1710.00 -> OK
+32-con-comprador.xml: tipo=32 items=1 MontoTotal=1180.00 pagos=1180.00 -> OK
+32-consumidor-anonimo.xml: tipo=32 items=1 MontoTotal=1180.00 pagos=1180.00 -> OK
+32-reemplazo-de-un-b02-emitido-en-contingencia.xml: tipo=32 items=1 MontoTotal=1180.00 pagos=1180.00 -> OK
+33-nota-de-debito.xml: tipo=33 items=1 MontoTotal=1180.00 pagos=1180.00 -> OK
+34-nota-de-credito.xml: tipo=34 items=1 MontoTotal=1180.00 pagos=- -> OK
+41-compras-con-retencion.xml: tipo=41 items=2 MontoTotal=1680.00 pagos=1680.00 -> OK
+43-gastos-menores.xml: tipo=43 items=1 MontoTotal=100.00 pagos=- -> OK
+44-regimenes-especiales.xml: tipo=44 items=1 MontoTotal=1000.00 pagos=1000.00 -> OK
+45-gubernamental.xml: tipo=45 items=1 MontoTotal=1180.00 pagos=1180.00 -> OK
+46-exportacion.xml: tipo=46 items=1 MontoTotal=20475.00 pagos=20475.00 -> OK
+47-pagos-al-exterior.xml: tipo=47 items=1 MontoTotal=1000.00 pagos=1000.00 -> OK
+rfce-con-comprador.xml: RFCE (resumen) MontoTotal=1180.00
+rfce-consumidor-anonimo.xml: RFCE (resumen) MontoTotal=1180.00
+rfce-tasas-mixtas-e-isc.xml: RFCE (resumen) MontoTotal=1641.25
+
+# Nota del auditor: las dos «OBS» son esperadas y correctas según el Formato e-CF:
+# - 31-con-descuento-global: el descuento global (DescuentosORecargos) reduce la base gravada I1 (1000 - 100 = 900).
+# - 31-con-isc-especifico: el ISC (códigos 006-039) forma parte de la base del ITBIS (campo 101), por eso
+#   TotalITBIS1 = 18 % de (MontoGravadoI1 + ISC) y no de MontoGravadoI1 solo.
+# Script: cuadre.py (cotejo independiente del producto; tolerancia ±1 por línea, Informe Técnico §12).

@@ -141,7 +141,7 @@ export class CustomerPaymentsService {
           'customers.default_receivable_account_not_configured_organization',
         );
       }
-      const baseCurrency = settings.baseCurrency ?? 'USD';
+      const baseCurrency = settings.baseCurrency;
       const currencyCode = (dto.currencyCode ?? baseCurrency).toUpperCase();
 
       const customer = await manager.findOneBy(Customer, {
@@ -723,10 +723,9 @@ export class CustomerPaymentsService {
     // A slice by branch is a view of the same report; the whole-company figure is still the one
     // that ties to the control account. A person limited to some branches only ever sees theirs.
     const branchFilter = await this.agingBranchFilter(organizationId, options);
-    const settings = await this.dataSource.manager.findOneBy(OrganizationSettings, {
-      organizationId,
-    });
-    const baseCurrency = settings?.baseCurrency ?? 'USD';
+    const settings = await this.dataSource.manager.findOneBy(OrganizationSettings, { organizationId });
+    if (!settings) throw new BadRequestError('shared.organization_settings_not_found');
+    const baseCurrency = settings.baseCurrency;
 
     const invoices = await this.dataSource.getRepository(Invoice).find({
       where: {

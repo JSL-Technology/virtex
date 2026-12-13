@@ -13,7 +13,17 @@ import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { LocalizationProvisioningPort } from '../localization/localization-provisioning.port';
 import { MembershipService } from './services/membership.service';
-import { TaxpayerKind, canonicalizeTaxId, coaSegmentsFor, fiscalIdentifierLabel, knownMarket, validateTaxId } from '../markets';
+import {
+  TaxpayerKind,
+  canonicalizeTaxId,
+  coaSegmentsFor,
+  fiscalAuthorityOf,
+  fiscalIdentifierLabel,
+  knownMarket,
+  normalizeFiscalFields,
+  validateFiscalFields,
+  validateTaxId,
+} from '../markets';
 import {
   nextFreeSlug,
   slugifyOrganizationName,
@@ -88,7 +98,8 @@ export class OrganizationsService {
     const identityTouched =
       updateOrganizationDto.taxId !== undefined || updateOrganizationDto.country !== undefined;
 
-    Object.assign(organization, updateOrganizationDto);
+    const { fiscalProfile, ...changes } = updateOrganizationDto;
+    Object.assign(organization, changes);
 
     if (identityTouched) {
       const country = (organization.country ?? '').trim().toUpperCase();
@@ -125,7 +136,32 @@ export class OrganizationsService {
       organization.taxIdVerifiedAt = new Date();
     }
 
+    if (fiscalProfile !== undefined) {
+      organization.fiscalProfile = this.checkedFiscalProfile(organization, fiscalProfile);
+    }
+
     return this.organizationRepository.save(organization);
+  }
+
+  /**
+   * The company's answers to what its authority requires, as they will be stored: checked against
+   * the market's schema exactly as at registration — the same validator, the same kind of taxpayer
+   * — and kept to the keys the market asks for.
+   */
+  private checkedFiscalProfile(organization: Organization, values: Record<string, unknown>): Record<string, string> {
+    const country = (organization.country ?? '').trim().toUpperCase();
+    const kind =
+      organization.taxpayerKind === TaxpayerKind.COMPANY || organization.taxpayerKind === TaxpayerKind.INDIVIDUAL
+        ? organization.taxpayerKind
+        : undefined;
+    const errors = validateFiscalFields(country, kind, values);
+    if (errors.length > 0) {
+      throw new BadRequestError('organizations.fiscal_profile_refused', {
+        authority: fiscalAuthorityOf(country),
+        fields: errors.map((error) => error.label).join(', '),
+      });
+    }
+    return normalizeFiscalFields(country, kind, values);
   }
 
   async getSubsidiaries(organizationId: string): Promise<OrganizationSubsidiary[]> {

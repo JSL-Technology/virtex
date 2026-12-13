@@ -7,6 +7,7 @@ import { BadRequestError } from '../i18n/localized.exception';
 import { daysBetween, IsoDate, toIsoDate } from '../common/dates';
 import { roundAmount, sumAmounts } from '../common/money';
 import { applyBranchScope, loadBranchScope } from '../organizations/contracts/branch.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** One product or one customer, with what it sold and what it cost. */
 export interface ProfitabilityRow {
@@ -123,7 +124,10 @@ export class ProfitabilityService {
       // Issued documents only. A draft is a proposal; a void invoice was withdrawn.
       .andWhere('invoice.status NOT IN (:...excluded)', {
         excluded: [InvoiceStatus.DRAFT, InvoiceStatus.VOID],
-      });
+      })
+      // Sales only: a delivery free of charge, and a note on one, earned nothing, and its cost is
+      // the giveaway expense, not a margin on what was sold (F-07).
+      .andWhere("invoice.consideration = 'ONEROUS'");
     if (actorUserId || range.branchId) {
       const scope = await loadBranchScope(this.lineRepository.manager, organizationId, actorUserId ?? null);
       applyBranchScope(query, 'invoice', scope, range.branchId);
@@ -230,10 +234,6 @@ export class ProfitabilityService {
 
   /** The currency every figure in the report is stated in. */
   private async baseCurrencyOf(organizationId: string): Promise<string> {
-    const row = await this.invoiceRepository.manager.query<{ base_currency: string }[]>(
-      `SELECT "base_currency" FROM "organization_settings" WHERE "organization_id" = $1 LIMIT 1`,
-      [organizationId],
-    );
-    return row[0]?.base_currency ?? 'USD';
+    return organizationBaseCurrency(this.invoiceRepository.manager, organizationId);
   }
 }

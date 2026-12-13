@@ -5,6 +5,9 @@ import { LocalStorageStrategy } from './strategies/local-storage.strategy';
 import { S3StorageStrategy } from './strategies/s3-storage.strategy';
 import { StorageLinks } from './storage-links';
 import { StorageObjectsController } from './storage-objects.controller';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { StoragePendingDeletion } from './entities/storage-pending-deletion.entity';
+import { StorageReclaimer } from './storage-reclaimer.service';
 
 /**
  * One driver, chosen from the validated configuration.
@@ -18,7 +21,7 @@ import { StorageObjectsController } from './storage-objects.controller';
  */
 @Global()
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, TypeOrmModule.forFeature([StoragePendingDeletion])],
   controllers: [StorageObjectsController],
   providers: [
     {
@@ -28,7 +31,8 @@ import { StorageObjectsController } from './storage-objects.controller';
         config.get<string>('STORAGE_DRIVER') === 's3' ? new S3StorageStrategy(config) : new LocalStorageStrategy(config),
     },
     StorageLinks,
+    StorageReclaimer,
   ],
-  exports: [StorageService, StorageLinks],
+  exports: [StorageService, StorageLinks, StorageReclaimer],
 })
 export class StorageModule {}

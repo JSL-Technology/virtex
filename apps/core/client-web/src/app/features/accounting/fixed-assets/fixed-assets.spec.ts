@@ -287,6 +287,8 @@ describe('fixed assets', () => {
       useValue: { getCurrencies: () => of([{ id: 'c1', code: 'QQD', name: 'QA Dólar', symbol: 'Q$' }, { id: 'c2', code: TestBed.inject(LocaleStore).currency(), name: 'Libros', symbol: '$' }]) },
     });
     TestBed.overrideComponent(FixedAssetFormPage, { set: { template: '' } });
+    // The books' currency the screen tells a foreign purchase apart from.
+    TestBed.inject(LocaleStore).setTenantContext({ countryCode: 'DO', currency: 'DOP' } as never);
     const page = TestBed.createComponent(FixedAssetFormPage).componentInstance;
     page.ngOnInit();
     // The books' own currency is not a foreign one.
@@ -314,6 +316,8 @@ describe('fixed assets', () => {
   it('an asset bought in another currency opens on it, and edited back to the books\' currency clears it', () => {
     api['get'].mockReturnValue(of(asset({ cost: 60_000, transactionCurrency: 'QQD', transactionAmount: 1_000, transactionRate: 60 })));
     TestBed.overrideComponent(FixedAssetFormPage, { set: { template: '' } });
+    // The books' currency the screen tells a foreign purchase apart from.
+    TestBed.inject(LocaleStore).setTenantContext({ countryCode: 'DO', currency: 'DOP' } as never);
     const fixture = TestBed.createComponent(FixedAssetFormPage);
     fixture.componentRef.setInput('id', 'fa-1');
     const page = fixture.componentInstance;

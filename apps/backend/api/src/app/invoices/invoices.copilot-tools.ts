@@ -44,7 +44,8 @@ export class InvoicesCopilotTools implements OnModuleInit {
         externalText: true,
         description:
           'Sales invoices, newest first, filtered by status, customer, issue-date range or a number/name fragment. ' +
-          "Returns number, fiscal number (the authority's number where the market has one, e.g. NCF, CFDI folio), customer, dates, total, balance and status.",
+          "Returns number, fiscal number (the authority's number where the market has one, e.g. NCF, CFDI folio), customer, dates, total, balance, status and consideration " +
+          "(GRATUITOUS: a delivery free of charge — a sample or gift — whose total is its stated value, owed by nobody and never revenue).",
         permissions: [PERMISSIONS.INVOICES_VIEW],
         inputSchema: s.object({
           status: s.nullable(s.enum(Object.values(InvoiceStatus))),
@@ -77,6 +78,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
               total: Number(invoice.total),
               balance: Number(invoice.balance),
               status: invoice.status,
+              consideration: invoice.consideration,
             })),
           };
         },
@@ -87,7 +89,9 @@ export class InvoicesCopilotTools implements OnModuleInit {
         branchScope: 'applied',
         records: 'invoice',
         externalText: true,
-        description: 'One sales invoice with its lines, taxes and payments status.',
+        description:
+          'One sales invoice with its lines, taxes and payments status, and its consideration ' +
+          '(GRATUITOUS: a delivery free of charge, owed by nobody and never revenue).',
         permissions: [PERMISSIONS.INVOICES_VIEW],
         inputSchema: s.object({ id: s.string('Invoice id from list_invoices') }),
         run: async (ctx, input) => {
@@ -105,6 +109,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
             total: Number(invoice.total),
             balance: Number(invoice.balance),
             status: invoice.status,
+            consideration: invoice.consideration,
             lines: (invoice.lineItems ?? []).map((line) => ({
               description: line.description,
               quantity: Number(line.quantity),

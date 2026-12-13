@@ -72,7 +72,7 @@ export class DianRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
       customer,
       // On a nota crédito/débito: the document it corrects, with the DIAN's concepto for why.
       modifies: await modifiedDocumentOf(context.manager, context.invoice, 'CO'),
-      technicalKey: this.ranges.secretOfRange(range),
+      technicalKey: await this.ranges.secretOfRange(range),
       // The DIAN's own coding: `1` producción, `2` pruebas. The CUFE differs between the two
       // deliberately, so a document built for one environment cannot be filed into the other.
       environment: this.environmentCode(settings, { production: '1', certification: '2' }) as

@@ -65,6 +65,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
       ds.getRepository(JournalEntryAttachment),
       ds,
       {} as never,
+      {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,

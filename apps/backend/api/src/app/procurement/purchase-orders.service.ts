@@ -5,7 +5,6 @@ import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.en
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import {
   CreatePurchaseOrderDto,
   PurchaseOrderLineDto,
@@ -30,6 +29,7 @@ import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.co
 import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from '../workflows/events/approval.events';
 import { PERMISSIONS } from '../shared/permissions';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
 const QUANTITY_EPSILON = 0.000001;
@@ -701,8 +701,7 @@ export class PurchaseOrdersService {
   }
 
   private async baseCurrency(manager: EntityManager, organizationId: string): Promise<string> {
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    return settings?.baseCurrency ?? 'USD';
+    return organizationBaseCurrency(manager, organizationId);
   }
 
   private nextNumber(

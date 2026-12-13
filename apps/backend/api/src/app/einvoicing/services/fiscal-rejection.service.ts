@@ -155,6 +155,7 @@ export class FiscalRejectionService {
         signatureTime: null,
         authorization: null,
         payload: null,
+        sealedAt: null,
         response: () => 'NULL',
         messages: [],
         attempts: 0,
@@ -163,6 +164,11 @@ export class FiscalRejectionService {
         sequenceConsumed: null,
         sentAt: null,
         respondedAt: null,
+        // A corrected document is a new document: it is pinned to the environment it is sent to
+        // now, and its status queries start a new budget (audit 2026-12-13, F-01 and F-03).
+        environment: null,
+        statusPolls: 0,
+        reviewRequiredAt: null,
       },
     );
     this.logger.log(

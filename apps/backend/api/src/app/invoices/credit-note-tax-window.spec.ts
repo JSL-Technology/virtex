@@ -68,6 +68,8 @@ describe('credit note: the tax-refund window of the market', () => {
               findOne: async () => original,
             }
           : { findOne: async () => ({ id: 'org-1', country }) },
+      // The books' currency (`organizationBaseCurrency`).
+      findOne: async () => ({ organizationId: 'org-1', baseCurrency: 'DOP' }),
       create: (_entity: unknown, values: object) => ({ ...values }),
       save: async (value: unknown) => {
         saved.push(value);
@@ -77,7 +79,6 @@ describe('credit note: the tax-refund window of the market', () => {
     const service = Object.create(InvoicesService.prototype) as InvoicesService;
     Object.assign(service, {
       dataSource: { transaction: async (work: (m: unknown) => unknown) => work(manager) },
-      orgSettings: { getForOrg: async () => ({ baseCurrency: 'DOP' }) },
       taxRatesOn: async () => ({}),
       documentSequencesService: { getNextNumber: async () => 'NC-1' },
       fiscalToday: async () => today,

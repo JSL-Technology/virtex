@@ -218,6 +218,14 @@ export class EcfValidatorService {
     if (!['1', '2', '3'].includes(ctx.tipoPago)) {
       issues.push({ field: 'TipoPago', messageKey: 'einvoicing.do.payment_type_must_cash_credit' });
     }
+    // «Las facturas por entrega gratuita (código 3), no son válidas para crédito fiscal» (Formato
+    // e-CF v1.0): a 31 never carries it, and a delivery nobody pays declares no form of payment.
+    if (ctx.tipoPago === '3' && ctx.tipoECF === '31') {
+      issues.push({ field: 'TipoPago', messageKey: 'einvoicing.do.gratuitous_not_fiscal_credit' });
+    }
+    if (ctx.tipoPago === '3' && ctx.formasPago && ctx.formasPago.length > 0) {
+      issues.push({ field: 'TablaFormasPago', messageKey: 'einvoicing.do.gratuitous_declares_no_payment' });
+    }
     if (ctx.tipoPago === '1' && (!ctx.formasPago || ctx.formasPago.length === 0)) {
       issues.push({
         field: 'TablaFormasPago',

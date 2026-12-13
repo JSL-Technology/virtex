@@ -160,7 +160,7 @@ export class FixedAssetEventPage implements OnInit {
   readonly revalued = computed(() => !!this.asset()?.revaluedOn);
   /** The currencies an addition may have been bought in: the company's, but not its books' own. */
   readonly currencies = signal<Currency[]>([]);
-  readonly foreignCurrencies = computed(() => this.currencies().filter((currency) => currency.code.toUpperCase() !== this.locale.currency().toUpperCase()));
+  readonly foreignCurrencies = computed(() => this.currencies().filter((currency) => currency.code.toUpperCase() !== this.locale.currency()?.toUpperCase()));
   /** Whether the addition was bought in another currency: its fields take the amount's place. */
   boughtInForeign(): boolean {
     return this.form.controls.boughtInForeign.value === true;

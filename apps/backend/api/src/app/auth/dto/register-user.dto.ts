@@ -7,7 +7,7 @@ import {
     IsTaxIdValidForCountry,
 } from '../../common/validators/fiscal-profile.validator';
 import { TaxpayerKind } from '../../markets';
-import { IsE164PhoneNumber } from '../../common/validators/is-e164-phone-number.validator';
+import { IsE164PhoneNumber, NormalizePhone } from '../../common/validators/is-e164-phone-number.validator';
 import {
     IsString,
     IsNotEmpty,
@@ -197,6 +197,7 @@ export class RegisterUserDto {
     @ApiProperty({ example: '+18090000000', description: 'User phone in E.164 format', required: false })
     @IsOptional()
     @IsString()
+    @NormalizePhone()
     @IsE164PhoneNumber({ message: 'validation.register_user.phone_must_international_164_format_example' })
     phone?: string;
 

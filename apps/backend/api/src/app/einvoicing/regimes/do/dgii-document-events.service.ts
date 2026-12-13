@@ -324,7 +324,7 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
         expiredOn: cert.notAfter.toISOString().split('T')[0],
       });
     }
-    return { loaded: this.vault.load(cert), taxId: digitsOf(org.taxId as string) };
+    return { loaded: await this.vault.load(cert), taxId: digitsOf(org.taxId as string) };
   }
 
   private async recordResult(

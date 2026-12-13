@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { TenantBookkeepingProvisioner } from '../provisioning/tenant-bookkeeping.provisioner';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { knownMarket } from '../../markets';
+import { baseCurrencyOf } from '../../markets';
 
 /** Payload emitted by OrganizationsService when an organization is created. */
 export interface OrganizationCreatedEvent {
@@ -55,7 +55,8 @@ export class OrganizationProvisioningHandler {
         await this.dataSource.transaction(async (manager) => {
           const org = await manager.findOneBy(Organization, { id: event.organizationId });
           if (!org) return;
-          const baseCurrency = knownMarket(event.country)?.profile.currency ?? 'USD';
+          // The market's currency, by the one rule signup and reprovisioning share.
+          const baseCurrency = baseCurrencyOf(event.country);
           await this.bookkeeping.provision(org, baseCurrency, manager);
         });
       });

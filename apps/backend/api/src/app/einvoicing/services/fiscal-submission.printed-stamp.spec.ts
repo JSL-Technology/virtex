@@ -14,6 +14,8 @@ describe('FiscalSubmissionService.printedStamp', () => {
       {} as never,
       { translate: (key: string) => (key === LEGEND_KEY ? 'e-CF emitido en modalidad de Contingencia…' : key) } as never,
       {} as never,
+      // Printing a stamp never asks about the exchange with the authority.
+      {} as never,
     );
     return { service, findOne };
   };

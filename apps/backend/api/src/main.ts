@@ -7,6 +7,7 @@ import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { useContainer } from 'class-validator';
 import fastifyCookie from '@fastify/cookie';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import fastifyHelmet from '@fastify/helmet';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
@@ -269,10 +270,10 @@ async function bootstrap() {
     // Set SWAGGER_USER and SWAGGER_PASSWORD env vars; if password is unset, docs are inaccessible.
     const swaggerUser = configService.get<string>('SWAGGER_USER', 'admin');
     const swaggerPassword = configService.get<string>('SWAGGER_PASSWORD', '');
-    const fastifyInstance = app.getHttpAdapter().getInstance() as any;
-    fastifyInstance.addHook('onRequest', async (request: any, reply: any) => {
+    const fastifyInstance = app.getHttpAdapter().getInstance();
+    fastifyInstance.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
       if (!request.url?.startsWith('/api/docs')) return;
-      const authHeader: string | undefined = request.headers['authorization'];
+      const authHeader = request.headers.authorization;
       if (!authHeader?.startsWith('Basic ') || !swaggerPassword) {
         reply
           .header('WWW-Authenticate', 'Basic realm="Swagger Docs"')

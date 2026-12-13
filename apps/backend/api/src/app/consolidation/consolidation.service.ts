@@ -1067,6 +1067,9 @@ export class ConsolidationService {
                     FILTER (WHERE i."issueDate" <= $4 AND i.type <> 'CREDIT_NOTE' AND i.balance > 0), 0) AS receivable
              FROM invoices i JOIN customers c ON c.id = i.customer_id
             WHERE i.organization_id = $1 AND i.status NOT IN ('Draft', 'Void')
+              -- A delivery free of charge posts no revenue and no receivable (F-07): there is
+              -- nothing of it to eliminate.
+              AND i.consideration = 'ONEROUS'
               AND regexp_replace(upper(coalesce(c."taxId", '')), '[^A-Z0-9]', '', 'g') = $2`,
           [seller.organizationId, buyerTax, from, asOfDate],
         ));

@@ -154,7 +154,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       // A database dump with a CAF in the clear lets whoever reads it stamp documents in the taxpayer's name.
       expect(stored.encryptedSecret).toBeTruthy();
       expect(stored.encryptedSecret).not.toContain('clave-privada-del-caf');
-      expect(vault.decrypt(stored.encryptedSecret as string).toString('utf8')).toBe(cafXml);
+      expect((await vault.decrypt(stored.encryptedSecret as string)).toString('utf8')).toBe(cafXml);
 
       const drawn = await dataSource.transaction((manager) =>
         ranges.drawNext(manager, { organizationId, countryCode: 'CL', documentType: '33', today: TODAY, withSecret: true }),
@@ -383,8 +383,8 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
     it('refuses a range whose numbers are already on invoices or till receipts', async () => {
       await dataSource.query(
         `INSERT INTO "invoices" ("organization_id", "invoiceNumber", "customerName", "issueDate", "dueDate", "subtotal", "tax", "total",
-                                 "total_in_base_currency", "version", "customer_id", "fiscal_number", "fiscal_document_type", "fiscal_sequence", "fiscal_series")
-         VALUES ($1, 'QA-1', 'c', $2, $2, 1, 0, 1, 1, 1, $3, '777', '33', 777, '')`,
+                                 "total_in_base_currency", "version", "customer_id", "fiscal_number", "fiscal_document_type", "fiscal_sequence", "fiscal_series", currency_code)
+         VALUES ($1, 'QA-1', 'c', $2, $2, 1, 0, 1, 1, 1, $3, '777', '33', 777, '', 'CLP')`,
         [organizationId, TODAY, customerId],
       );
       await expect(register({ countryCode: 'CL', documentType: '33', startsAt: 700, endsAt: 800 })).rejects.toMatchObject({

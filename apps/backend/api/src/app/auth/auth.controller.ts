@@ -40,8 +40,7 @@ import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
 import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
-import { TwoFactorRequiredResponseDto } from './dto/login-response.dto';
-import { UnauthorizedError } from '../i18n/localized.exception';
+import { InternalServerError, UnauthorizedError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { AllowWithoutMfaEnrolment } from './decorators/allow-without-mfa-enrolment.decorator';
 import { InModule } from '../shared/product-scope/product-scope';
@@ -104,9 +103,16 @@ export class AuthController {
     // Check if 2FA is required
     if ('require2fa' in result && result.require2fa) {
         // H-03 FIX: Deliver pendingId exclusively via httpOnly cookie — never in response body.
-        this.cookieService.set2faPendingCookie(res, (result as TwoFactorRequiredResponseDto).pendingId as string);
+        //
+        // The second step cannot be completed without it, so a result that lacks one is a fault,
+        // not a 2FA prompt the user could never answer.
+        if (!result.pendingId) throw new InternalServerError('auth.two_factor_session_not_started');
+        this.cookieService.set2faPendingCookie(res, result.pendingId);
         this.cookieService.setCsrfCookie(res);
-        return { require2fa: true, message: (result as any).message };
+        // The service states the prompt as a catalogue key; `LocaleInterceptor` turns it into
+        // `message` in the caller's language. It used to read `(result as any).message`, a field
+        // the result has never had, so the 2FA prompt always reached the client with no text.
+        return { require2fa: true, messageKey: result.messageKey };
     }
 
     // Narrowing type

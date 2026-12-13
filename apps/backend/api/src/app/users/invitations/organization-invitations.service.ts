@@ -190,7 +190,7 @@ export class OrganizationInvitationsService {
   async accept(invitationId: string, userId: string): Promise<{ organizationId: string }> {
     const invitation = await this.findAnswerable(invitationId, userId);
 
-    await runAsTenantJob(this.dataSource, invitation.organizationId, () =>
+    const member = await runAsTenantJob(this.dataSource, invitation.organizationId, () =>
       this.dataSource.transaction(async (manager) => {
         const role = await manager.getRepository(Role).findOne({
           where: { id: invitation.roleId, organizationId: invitation.organizationId },
@@ -218,19 +218,25 @@ export class OrganizationInvitationsService {
           // Answered concurrently; roll the grant back rather than apply it twice.
           throw new NotFoundError('users.invitation_not_found_or_expired');
         }
+
+        // Who joined, read in the same transaction as the grant: the notice names the person the
+        // grant was made to. It used to be read afterwards with its error swallowed, so a failed
+        // read announced a member with no name and no address.
+        const [row] = await manager.query<Array<{ firstName: string | null; lastName: string | null; email: string }>>(
+          `SELECT "firstName", "lastName", email FROM users WHERE id = $1`,
+          [userId],
+        );
+        if (!row) throw new NotFoundError('users.invitation_not_found_or_expired');
+        return row;
       }),
     );
 
     await this.userCacheService.clearUserSession(userId);
-    const member = await this.dataSource.query(
-      `SELECT "firstName", "lastName", email FROM users WHERE id = $1`,
-      [userId],
-    ).catch(() => []);
     const joined: MemberJoinedEvent = {
       organizationId: invitation.organizationId,
       userId,
-      name: [member[0]?.firstName, member[0]?.lastName].filter(Boolean).join(' '),
-      email: member[0]?.email ?? '',
+      name: [member.firstName, member.lastName].filter(Boolean).join(' '),
+      email: member.email,
       invitedById: invitation.invitedById ?? null,
     };
     this.events?.emit(MEMBER_JOINED, joined);

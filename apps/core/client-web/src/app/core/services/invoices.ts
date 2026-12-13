@@ -1,3 +1,4 @@
+import type { FiscalFieldSpec } from './country.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -36,6 +37,9 @@ export type InvoiceStatus =
  * market's adapter owns, and the label travels as a translation key so the client carries no
  * country's vocabulary of its own.
  */
+/** What the customer gives for what the document delivers: a sale, or nothing at all. */
+export type InvoiceConsideration = 'ONEROUS' | 'GRATUITOUS';
+
 export interface FiscalDocumentTypeOption {
   /** The authority's own code, written verbatim into the document. */
   code: string;
@@ -74,6 +78,8 @@ export interface InvoiceLineItem {
 export interface Invoice {
   id: string;
   invoiceNumber: string;
+  /** What the document declares to its authority beyond its figures (the Dominican «Tipo de ingreso»). */
+  fiscalAttributes?: Record<string, string>;
   fiscalNumber?: string | null;
   fiscalDocumentType?: string | null;
   fiscalNumberExpiresAt?: string | null;
@@ -112,11 +118,22 @@ export interface Invoice {
   paymentMethod: PaymentMethod;
   /** Which of the company's payment methods (`ZELLE`), where it named one. */
   paymentMethodCode?: string | null;
+  /** `GRATUITOUS`: a delivery free of charge — its value and tax stated, nothing owed. */
+  consideration?: InvoiceConsideration;
   lineItems: InvoiceLineItem[];
   notes?: string;
   originalInvoiceId?: string | null;
   /** Where it was issued; null for a company without branches. */
   branchId?: string | null;
+  /** The document discount as stated, a fraction; `discountTotal` is what it came to. */
+  documentDiscountRate?: number;
+  /** The statutory service charge as stated, a fraction; `serviceCharge` is what it came to. */
+  serviceChargeRate?: number;
+  /** Why the withholding differs from the buyer's regime; null when it follows the regime. */
+  withholdingOverrideReason?: string | null;
+  /** The withholding rates stated against the regime, with the reason above; null otherwise. */
+  withholdingOverrideTaxRate?: number | null;
+  withholdingOverrideIncomeTaxRate?: number | null;
 }
 
 /** The server derives every amount; the request carries intent, never totals. */
@@ -172,6 +189,8 @@ export interface InvoicePreview {
 
 export interface CreateInvoiceDto {
   customerId: string;
+  /** What the document states of `InvoicingContext.documentFiscalFields`; a field left out declares the company's answer. */
+  fiscalAttributes?: Record<string, string | string[]>;
   issueDate: string;
   dueDate: string;
   notes?: string;
@@ -180,9 +199,13 @@ export interface CreateInvoiceDto {
   serviceChargeRate?: number;
   taxWithholdingRate?: number;
   incomeTaxWithholdingRate?: number;
+  /** Required by the server when the stated withholding rates differ from the buyer's regime. */
+  withholdingOverrideReason?: string;
   paymentMethod?: PaymentMethod;
   /** One of the company's payment methods by code (`ACH`), where the market lets it keep its own. */
   paymentMethodCode?: string;
+  /** A delivery free of charge, where the market offers one (`InvoicingContext.gratuitousTransfer`). */
+  consideration?: InvoiceConsideration;
   fiscalDocumentType?: string;
   /** The issuing branch. Omitted: the person's default branch, else the headquarters. */
   branchId?: string;
@@ -190,6 +213,12 @@ export interface CreateInvoiceDto {
   issue?: boolean;
   lineItems: CreateInvoiceLine[];
 }
+
+/**
+ * A draft's new contents (`PUT /invoices/:id`). Issuing is its own request — `issue()` — so the
+ * flag is not part of it, and the server refuses a body that carries it.
+ */
+export type UpdateInvoiceDraftDto = Omit<CreateInvoiceDto, 'issue'>;
 
 /**
  * Why a note modifies the document it names, in the product's own terms. No authority code travels
@@ -305,13 +334,19 @@ export interface InvoicingContext {
   ready: boolean;
   missing: string[];
   countryCode: string | null;
-  baseCurrency: string;
+  /** Null until the company's settings exist (the context then lists them as missing). */
+  baseCurrency: string | null;
   /** Rates the market levies, as fractions, standard rate first. */
   taxRates: number[];
   /** Fixed taxes in force, with their amount per unit in the books' currency (FAC-TX-01). */
   fixedTaxes?: Array<{ id: string; name: string; amount: number }>;
   /** Whether the market's regime issues sales debit notes through the product (FAC-INV-05). */
   debitNotes?: boolean;
+  /**
+   * Where the market offers a delivery free of charge: the company's types that may carry one, and
+   * whether its chart has the account it is charged to. Null: not offered.
+   */
+  gratuitousTransfer?: { documentTypes: string[]; accountConfigured: boolean } | null;
   /** True where the tax base is sub-national and the tenant must configure it (US, Brazil). */
   taxRequiresConfiguration: boolean;
   /**
@@ -325,6 +360,11 @@ export interface InvoicingContext {
   /** With no jurisdiction registered: issued untaxed (US) or refused until the tax is configured. */
   untaxedWithoutRegistration?: boolean;
   fiscalDocumentTypes: FiscalDocumentTypeOption[];
+  /**
+   * What the market's authority asks of each document (the Dominican «Tipo de ingreso»), each with
+   * the company's own answer — what a document declares when it states none.
+   */
+  documentFiscalFields?: Array<FiscalFieldSpec & { companyAnswer: string | null }>;
   /** Which documents the company issues: traditional, electronic, or both. */
   emissionMode?: FiscalEmissionMode;
   /** The kind an invoice with no type chosen is issued as, in a market with both; otherwise null. */
@@ -407,7 +447,7 @@ export class InvoicesService {
     return this.http.post<InvoicePreview>(`${this.apiUrl}/preview`, invoice);
   }
 
-  updateDraft(id: string, invoice: CreateInvoiceDto): Observable<Invoice> {
+  updateDraft(id: string, invoice: UpdateInvoiceDraftDto): Observable<Invoice> {
     return this.http.put<Invoice>(`${this.apiUrl}/${id}`, invoice);
   }
 

@@ -6,6 +6,7 @@ import { Queue } from 'bullmq';
 import { randomBytes, randomUUID } from 'crypto';
 import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import { StorageService } from '../storage/storage.service';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 import { UploadInspector } from '../common/uploads/upload-inspector';
 import { withTenant } from '../shared/tenancy/tenant-job';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
@@ -56,6 +57,7 @@ export class InboundMailService {
     @InjectRepository(InboundMessage) private readonly messages: Repository<InboundMessage>,
     private readonly dataSource: DataSource,
     private readonly storage: StorageService,
+    private readonly reclaimer: StorageReclaimer,
     private readonly inspector: UploadInspector,
     private readonly handlers: InboundMailHandlerRegistry,
     private readonly config: ConfigService,
@@ -216,11 +218,12 @@ export class InboundMailService {
     return { attachments, skipped: [...skipped, ...mail.skipped] };
   }
 
-  /** Removes stored attachments nothing refers to. A removal that fails leaves an object, never an error. */
+  /** Removes stored attachments nothing refers to; one the store refuses now is deleted later. */
   private async discard(attachments: StoredInboundAttachment[]): Promise<void> {
-    const removals = await Promise.allSettled(attachments.map((attachment) => this.storage.delete(attachment.storageKey)));
-    const failed = removals.filter((removal) => removal.status === 'rejected').length;
-    if (failed) this.logger.warn(`Could not remove ${failed} attachment(s) of a message that was not received.`);
+    await this.reclaimer.release(
+      attachments.map((attachment) => attachment.storageKey),
+      'inbound_mail.message_not_received',
+    );
   }
 
   private async enqueue(message: Pick<InboundMessage, 'id' | 'organizationId'>): Promise<void> {

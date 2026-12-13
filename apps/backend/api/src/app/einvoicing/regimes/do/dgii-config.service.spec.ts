@@ -1,4 +1,4 @@
-import { DgiiConfigService } from './dgii-config.service';
+import { DgiiConfigService, dgiiEnvironmentOf } from './dgii-config.service';
 import { FiscalEnvironment } from '../../entities/fiscal-regime-settings.entity';
 
 /**
@@ -142,5 +142,16 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
     expect((await dev.endpointsFor('any')).directory).toBe(
       'https://ecf.dgii.gov.do/testecf/consultadirectorio/api/consultas/obtenerdirectorioporrnc',
     );
+  });
+});
+
+describe('dgiiEnvironmentOf (audit 2026-12-13, F-01)', () => {
+  it('maps the company environment onto the DGII’s three', () => {
+    expect(dgiiEnvironmentOf(FiscalEnvironment.TEST)).toBe('TesteCF');
+    expect(dgiiEnvironmentOf(FiscalEnvironment.CERTIFICATION)).toBe('CerteCF');
+    expect(dgiiEnvironmentOf(FiscalEnvironment.PRODUCTION)).toBe('Produccion');
+    // Anything unknown is never production.
+    expect(dgiiEnvironmentOf('bogus' as FiscalEnvironment)).toBe('CerteCF');
+    expect(dgiiEnvironmentOf(undefined)).toBe('CerteCF');
   });
 });

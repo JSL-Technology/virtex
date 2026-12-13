@@ -19,6 +19,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/locali
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
 import { fiscalDate } from '../../shared/fiscal-clock';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../../organizations/contracts/branch.contract';
+import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
 
 /** A quote as read: the row plus whether its validity has run out. */
 export type QuoteView = Quote & { expired: boolean };
@@ -291,6 +292,8 @@ export class QuotesService {
           issueDate,
           dueDate,
           currencyCode: quote.currencyCode,
+          // A quote offers a price: what it becomes is a sale, never a delivery free of charge (F-07).
+          consideration: 'ONEROUS',
           documentDiscountRate: Number(quote.documentDiscountRate) || undefined,
           notes: quote.notes ?? undefined,
           issue: options.issue === true,
@@ -374,8 +377,7 @@ export class QuotesService {
     organizationId: string,
     manager: EntityManager,
   ): Promise<{ currencyCode: string; exchangeRate: number }> {
-    const orgSettings = await manager.findOne(OrganizationSettings, { where: { organizationId } });
-    const baseCurrency = orgSettings?.baseCurrency || 'USD';
+    const baseCurrency = await organizationBaseCurrency(manager, organizationId);
     const currencyCode = dto.currencyCode || baseCurrency;
     if (currencyCode === baseCurrency) return { currencyCode, exchangeRate: 1 };
     // Through the resolver: direct, inverted, or crossed through the dollar, in the direction the

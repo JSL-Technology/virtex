@@ -1,4 +1,5 @@
 import type { MarketReturnFiling, ReturnDataset } from '../../contracts';
+import { electronicIssuerDispensation } from './electronic-issuer-dispensation';
 import { compactDate, fileName, fileOf } from './formats';
 
 /**
@@ -18,6 +19,7 @@ export const annulled608: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: true,
+  dispensation: (facts) => electronicIssuerDispensation('608', facts),
   options: [
     // For a comprobante voided before the product recorded the DGII's code, whose reason does not
     // name one of the ten: the person filing states it, the product does not guess it.

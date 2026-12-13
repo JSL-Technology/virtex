@@ -41,8 +41,11 @@ export const MAX_DELIVERY_ATTEMPTS = 10;
 /** How long one attempt holds a delivery: a replica that died mid-attempt frees it after this. */
 const LEASE_MINUTES = 10;
 
-/** Accepted filings older than this are not swept into the outbox: the feature does not reach back. */
-const SWEEP_WINDOW_DAYS = 30;
+/**
+ * How many accepted filings one pass looks at, per company. A backlog — a company back from a long
+ * stop — drains over the next passes instead of in one statement.
+ */
+const SWEEP_BATCH = 500;
 
 /** What a person sees of a delivery: no payload, the acknowledgement's verdict rather than its bytes. */
 export interface VisibleDelivery {
@@ -90,6 +93,17 @@ export interface DeliveryOutcome {
  *
  * Failures are retried with a growing interval and surfaced as `FAILED` after
  * {@link MAX_DELIVERY_ATTEMPTS}; a person can ask for another attempt at any time.
+ *
+ * ## When: once the DGII has accepted the e-CF, not at its Track ID (audit 2026-12-13, F-04 / A-07)
+ *
+ * The *Informe Técnico e-CF* (§8, figure I) places step 3 «luego» of step 1, the Track ID; it does
+ * not require the delivery to happen before the DGII's verdict, and its note 10 says the buyer's
+ * commercial approval is received only «de e-CF previamente aceptados». Delivering at the Track ID
+ * would hand the buyer an e-CF the DGII may still reject — one that «no se considerará válido» (§4)
+ * and that the buyer may already have recorded as a purchase with its ITBIS as a credit — and the
+ * approval it then sent would be refused by the DGII. Waiting for the verdict delivers only valid
+ * documents and lets the buyer approve them at once; both orders are within step 3. The cost is
+ * the time the DGII keeps a document «en proceso», which the status queries bound (F-03).
  */
 @Injectable()
 export class DgiiCounterpartyDeliveryService {
@@ -106,38 +120,65 @@ export class DgiiCounterpartyDeliveryService {
     private readonly config: ConfigService,
   ) {}
 
-  /** Put this tenant's accepted, deliverable e-CF in the outbox. Returns how many were added. */
-  async enqueue(organizationId: string): Promise<number> {
-    const rows: unknown[] = await this.dataSource.query(
-      `INSERT INTO fiscal_counterparty_deliveries
-              (organization_id, submission_id, country_code, fiscal_number, document_type, status, next_attempt_at)
-       SELECT s.organization_id, s.id, s.country_code, s.fiscal_number, s.document_type, 'PENDING', now()
-         FROM fiscal_submissions s
-        WHERE s.organization_id = $1
-          AND s.country_code = $2
-          AND s.status IN ($3, $4)
-          AND s.document_type = ANY($5)
-          AND s.fiscal_number IS NOT NULL
-          AND s.payload IS NOT NULL
-          -- An e-CF that replaces a paper comprobante of a contingency goes to the DGII only: the
-          -- buyer already holds the comprobante it replaces (Estándares de Comportamiento, §6.2).
-          AND s.replaces_fiscal_number IS NULL
-          AND coalesce(s.responded_at, s.updated_at) > now() - make_interval(days => $6)
-          AND NOT EXISTS (
-                SELECT 1 FROM fiscal_counterparty_deliveries d
-                 WHERE d.organization_id = s.organization_id AND d.submission_id = s.id)
-       ON CONFLICT DO NOTHING
-       RETURNING id`,
+  /**
+   * Look at this tenant's accepted filings the sweep has not seen yet, once each, and put the
+   * deliverable ones in the outbox. Returns how many deliveries were added.
+   *
+   * There is no window (audit 2026-12-13, F-04): a filing is looked at however long after its
+   * acceptance, and marked (`counterparty_swept_at`) whether it was queued or is not a document a
+   * buyer receives, so the next pass reads only what is new — through a partial index, not the
+   * company's whole history. Rows are taken with `SKIP LOCKED`, so two replicas never look at the
+   * same one, and the unique index on the outbox keeps a delivery single whatever happens.
+   *
+   * `submissionId` looks at that one filing alone, for a person asking for it by name.
+   */
+  async enqueue(organizationId: string, options: { submissionId?: string } = {}): Promise<number> {
+    const [row]: Array<{ added: number }> = await this.dataSource.query(
+      `WITH candidates AS (
+         SELECT s.id
+           FROM fiscal_submissions s
+          WHERE s.organization_id = $1
+            AND s.country_code = $2
+            AND s.status IN ($3, $4)
+            AND s.counterparty_swept_at IS NULL
+            AND ($7::uuid IS NULL OR s.id = $7::uuid)
+          ORDER BY s.responded_at NULLS LAST, s.id
+          LIMIT $6
+          FOR UPDATE OF s SKIP LOCKED
+       ),
+       swept AS (
+         UPDATE fiscal_submissions s
+            SET counterparty_swept_at = now()
+           FROM candidates c
+          WHERE s.id = c.id
+         RETURNING s.id, s.organization_id, s.country_code, s.fiscal_number, s.document_type, s.payload, s.replaces_fiscal_number
+       ),
+       queued AS (
+         INSERT INTO fiscal_counterparty_deliveries
+                (organization_id, submission_id, country_code, fiscal_number, document_type, status, next_attempt_at)
+         SELECT w.organization_id, w.id, w.country_code, w.fiscal_number, w.document_type, 'PENDING', now()
+           FROM swept w
+          WHERE w.document_type = ANY($5)
+            AND w.fiscal_number IS NOT NULL
+            AND w.payload IS NOT NULL
+            -- An e-CF that replaces a paper comprobante of a contingency goes to the DGII only: the
+            -- buyer already holds the comprobante it replaces (Estándares de Comportamiento, §6.2).
+            AND w.replaces_fiscal_number IS NULL
+         ON CONFLICT DO NOTHING
+         RETURNING id
+       )
+       SELECT count(*)::int AS added FROM queued`,
       [
         organizationId,
         COUNTRY,
         FiscalSubmissionStatus.ACCEPTED,
         FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
         [...DELIVERABLE_TYPES],
-        SWEEP_WINDOW_DAYS,
+        SWEEP_BATCH,
+        options.submissionId ?? null,
       ],
     );
-    return rows.length;
+    return row?.added ?? 0;
   }
 
   /** The deliveries due now, oldest first. */
@@ -168,8 +209,8 @@ export class DgiiCounterpartyDeliveryService {
   async retryNow(organizationId: string, submissionId: string): Promise<VisibleDelivery> {
     const existing = await this.repository().findOne({ where: { organizationId, submissionId } });
     if (!existing) {
-      // Not swept yet: sweep this tenant, then look again.
-      await this.enqueue(organizationId);
+      // Not swept yet: look at this one filing now, then look again.
+      await this.enqueue(organizationId, { submissionId });
     }
     const delivery = existing ?? (await this.repository().findOne({ where: { organizationId, submissionId } }));
     if (!delivery) throw new NotFoundError('einvoicing.delivery.not_found');

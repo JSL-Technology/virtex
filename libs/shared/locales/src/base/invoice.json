@@ -216,5 +216,40 @@
     "es": "Válido hasta: {{date}}",
     "en": "Valid until: {{date}}",
     "pt": "Válido até: {{date}}"
+  },
+  "invoice.pdf.reference_title": {
+    "es": "Documento modificado",
+    "en": "Modified document",
+    "pt": "Documento modificado"
+  },
+  "invoice.pdf.reference_document": {
+    "es": "Comprobante que modifica:",
+    "en": "Document it modifies:",
+    "pt": "Documento que modifica:"
+  },
+  "invoice.pdf.reference_issue_date": {
+    "es": "Fecha del comprobante modificado:",
+    "en": "Date of the modified document:",
+    "pt": "Data do documento modificado:"
+  },
+  "invoice.pdf.reference_reason": {
+    "es": "Motivo:",
+    "en": "Reason:",
+    "pt": "Motivo:"
+  },
+  "invoice.pdf.excise_total": {
+    "es": "Impuestos selectivos",
+    "en": "Excise taxes",
+    "pt": "Impostos seletivos"
+  },
+  "invoice.pdf.excise_detail": {
+    "es": "Detalle de impuestos selectivos por código",
+    "en": "Excise taxes by code",
+    "pt": "Impostos seletivos por código"
+  },
+  "invoice.pdf.gratuitous_legend": {
+    "es": "ENTREGA GRATUITA — sin cargo para el cliente. Los impuestos indicados los asume el emisor.",
+    "en": "FREE-OF-CHARGE DELIVERY — no charge to the customer. The taxes shown are borne by the issuer.",
+    "pt": "ENTREGA GRATUITA — sem custo para o cliente. Os impostos indicados são assumidos pelo emitente."
   }
 }

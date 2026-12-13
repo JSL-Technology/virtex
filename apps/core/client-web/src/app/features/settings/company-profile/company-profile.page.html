@@ -160,6 +160,21 @@
             </div>
         </div>
 
+        <!-- What the company's tax authority requires of it, drawn from what the market publishes:
+             a market that asks nothing shows nothing. Documents already issued keep what they
+             declared; a change applies to the ones issued after it. -->
+        @if (fiscalFields().length) {
+            <div class="form-card">
+                <div class="form-card__header">
+                    <h2 class="form-card__title">{{ 'settings.company_profile.fiscal_details' | translate }}</h2>
+                    <p class="form-card__subtitle">{{ 'settings.company_profile.fiscal_details_hint' | translate: { authority: config()?.fiscalAuthority ?? '' } }}</p>
+                </div>
+                <div class="form-card__body">
+                    <vx-fiscal-fields [group]="fiscalProfileGroup" [fields]="fiscalFields()" [kind]="taxpayerKind()" />
+                </div>
+            </div>
+        }
+
     </form>
 
     @if (canEdit()) {

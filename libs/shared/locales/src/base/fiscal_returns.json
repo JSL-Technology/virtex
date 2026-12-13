@@ -273,5 +273,10 @@
     "es": "Año",
     "en": "Year",
     "pt": "Ano"
+  },
+  "fiscal_returns.states.dispensed": {
+    "es": "No requerida",
+    "en": "Not required",
+    "pt": "Não exigida"
   }
 }

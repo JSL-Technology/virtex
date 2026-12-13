@@ -188,7 +188,7 @@ async function main(): Promise<void> {
       get: (key: string) => (key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-prueba-para-certificados' : undefined),
     } as never);
 
-    check('el certificado sobrevive el cifrado en reposo', vault.decrypt(vault.encrypt(pfx)).equals(pfx));
+    check('el certificado sobrevive el cifrado en reposo', (await vault.decrypt(await vault.encrypt(pfx))).equals(pfx));
 
     const loaded = vault.parsePkcs12(pfx, password);
     const signed = signer.sign(xml, loaded, 'ECF');

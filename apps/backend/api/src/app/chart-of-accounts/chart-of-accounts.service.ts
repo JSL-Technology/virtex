@@ -99,6 +99,16 @@ export class ChartOfAccountsService {
    * summed into the balance sheet while it behaves as an expense. Checked on the API paths
    * (create, update); provisioning builds charts from reviewed templates.
    */
+  /**
+   * The account's own fields, as its change history records them: a copy without the `children`
+   * relation, which is the tree around the account and not a property of it.
+   */
+  static historySnapshot(account: Account): Partial<Account> {
+    const own: Partial<Account> = { ...account };
+    delete own.children;
+    return own;
+  }
+
   static assertCategoryFitsType(type: string | undefined, category: string | undefined): void {
     if (!type || !category) return;
     if (!isCategoryAllowedForType(type, category)) {
@@ -714,8 +724,8 @@ export class ChartOfAccountsService {
         await hierarchyRepo.save(hierarchyVersion);
       }
 
-      const previousValue = { ...account };
-      delete (previousValue as any).children;
+      // The history keeps the account's own fields; the loaded `children` relation is not part of it.
+      const previousValue = ChartOfAccountsService.historySnapshot(account);
 
       const updatedAccountEntity = accountRepo.merge(account, updatePayload);
 
@@ -724,8 +734,7 @@ export class ChartOfAccountsService {
 
       }
 
-      const newValue = { ...updatedAccountEntity };
-      delete (newValue as any).children;
+      const newValue = ChartOfAccountsService.historySnapshot(updatedAccountEntity);
 
       const historyEntry = historyRepo.create({
         accountId: id,

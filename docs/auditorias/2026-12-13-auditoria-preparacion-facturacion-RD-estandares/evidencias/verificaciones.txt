@@ -1,0 +1,31 @@
+# Verificaciones con PostgreSQL 16 + Redis reales, commit e1bec785, 2026-12-13
+=== check:schema-drift
+RC check:schema-drift 0
+=== verify:ecf
+RC verify:ecf 0
+=== verify:invoicing
+RC verify:invoicing 0
+=== verify:purchasing
+RC verify:purchasing 0
+=== verify:collections
+RC verify:collections 0
+=== verify:ledger
+RC verify:ledger 0
+=== verify:markets
+RC verify:markets 0
+=== verify:fiscal-identity
+RC verify:fiscal-identity 0
+=== verify:rls
+RC verify:rls 0
+=== verify:tenancy
+RC verify:tenancy 0
+=== verify:trust-store
+RC verify:trust-store 0
+=== verify:provisioning
+RC verify:provisioning 0
+
+# Jest módulos fiscales (einvoicing, markets, invoices, pos, accounts-payable, compliance)
+Test Suites: 103 passed, 103 total
+Tests:       1749 passed, 1749 total
+
+# Migraciones aplicadas desde cero: 255

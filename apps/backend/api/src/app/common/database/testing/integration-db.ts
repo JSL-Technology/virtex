@@ -78,3 +78,16 @@ export async function purgeFiscalRecords(dataSource: DataSource, statements: Arr
   });
 }
 
+
+/**
+ * The settings row signup writes, with the currency the company keeps its books in. A company
+ * without it is one provisioning never reached, which the services refuse to state anything for
+ * (`organizationBaseCurrency`); a suite that only creates the organization adds this. Leaves an
+ * existing row as it is.
+ */
+export async function stateTestBooksCurrency(dataSource: DataSource, organizationId: string, currency = 'USD'): Promise<void> {
+  await dataSource.query(
+    `INSERT INTO "organization_settings" ("organization_id", "base_currency") VALUES ($1, $2) ON CONFLICT ("organization_id") DO NOTHING`,
+    [organizationId, currency],
+  );
+}

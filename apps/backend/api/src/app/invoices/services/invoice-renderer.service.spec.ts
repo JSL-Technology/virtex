@@ -102,6 +102,70 @@ describe('InvoiceRendererService', () => {
     expect(html).not.toMatch(/\{\{[^}]*\}\}/);
   });
 
+  describe('audit 2026-12-13: what the printed representation must state', () => {
+    it('A-01: a credit note prints the e-NCF it modifies, that document’s date and the reason', async () => {
+      const renderer = new InvoiceRendererService(new I18nService(), noStorage);
+      const note = { ...invoice, type: 'CREDIT_NOTE', fiscalNumber: 'E340000000003', fiscalDocumentType: 'E34' } as unknown as Invoice;
+      const html = await renderer.renderHtml({
+        invoice: note,
+        organization,
+        language: 'es',
+        locale: 'es-DO',
+        modifies: {
+          fiscalNumber: 'E310000000001',
+          documentNumber: 'FAC-00000001',
+          issueDate: '2026-10-10',
+          reason: 'GOODS_RETURN',
+          reasonText: 'Devolución de 2 sacos dañados',
+          reasonCode: '3',
+        },
+      });
+      expect(html).toContain('Documento modificado');
+      expect(html).toContain('E310000000001');
+      expect(html).toContain('10/10/2026');
+      expect(html).toMatch(/Motivo:\s*3 — /);
+      expect(html).toContain('Devolución de 2 sacos dañados');
+      expect(html).not.toMatch(/\{\{[^}]*\}\}/);
+    });
+
+    it('A-01: an invoice prints no reference block', async () => {
+      const renderer = new InvoiceRendererService(new I18nService(), noStorage);
+      const html = await renderer.renderHtml({ invoice, organization, language: 'es', locale: 'es-DO' });
+      expect(html).not.toContain('Documento modificado');
+    });
+
+    it('A-02: the excise the total contains is printed, and detailed by the DGII code', async () => {
+      const renderer = new InvoiceRendererService(new I18nService(), noStorage);
+      const withExcise = {
+        ...invoice,
+        excise: 150,
+        total: 7230,
+        lineItems: [
+          {
+            ...invoice.lineItems[0],
+            exciseDetails: { attributes: {}, excises: [{ code: '004', printedRate: 10, amount: 100, inConsumptionTaxBase: false }] },
+          },
+          {
+            ...invoice.lineItems[1],
+            exciseDetails: { attributes: {}, excises: [{ code: '004', printedRate: 10, amount: 50, inConsumptionTaxBase: false }] },
+          },
+        ],
+      } as unknown as Invoice;
+      const html = await renderer.renderHtml({ invoice: withExcise, organization, language: 'es', locale: 'es-DO' });
+      expect(html).toContain('Impuestos selectivos');
+      expect(html).toContain('ISC — servicios de telecomunicaciones');
+      expect(html).toContain('10%');
+      expect(html).toContain('150.00');
+      expect(html).toContain('7,230.00');
+    });
+
+    it('A-02: a document without excise prints no excise row', async () => {
+      const renderer = new InvoiceRendererService(new I18nService(), noStorage);
+      const html = await renderer.renderHtml({ invoice, organization, language: 'es', locale: 'es-DO' });
+      expect(html).not.toContain('Impuestos selectivos');
+    });
+  });
+
   it('prints the province by name, not by the code the address stores (QA D01)', async () => {
     const renderer = new InvoiceRendererService(new I18nService(), noStorage);
     const html = await renderer.renderHtml({

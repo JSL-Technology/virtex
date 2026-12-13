@@ -14,6 +14,7 @@ import {
   UpdateDocumentDto,
 } from './dto/documents.dto';
 import { StorageService, StoredFileStream } from '../storage/storage.service';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { Page, resolvePaging, toPage } from '../common/pagination';
@@ -50,6 +51,7 @@ export class DocumentsService {
     @InjectRepository(DocumentNode)
     private readonly nodes: Repository<DocumentNode>,
     private readonly storage: StorageService,
+    private readonly reclaimer: StorageReclaimer,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -180,7 +182,7 @@ export class DocumentsService {
         }),
       );
     } catch (error) {
-      await this.storage.delete(stored.storageKey).catch(() => undefined);
+      await this.reclaimer.release([stored.storageKey], 'documents.file_not_recorded');
       throw error;
     }
   }
@@ -253,13 +255,9 @@ export class DocumentsService {
 
     await this.nodes.delete({ id: node.id, organizationId });
 
-    for (const key of keys) {
-      // A failure here leaves an object behind but the tree correct, which is the better of the
-      // two failures: the alternative is a row pointing at bytes that are already gone.
-      await this.storage.delete(key).catch((error: Error) => {
-        this.logger.warn(`No se pudo borrar el objeto ${key}: ${error.message}`);
-      });
-    }
+    // The rows first, then the bytes: a row never points at bytes already gone, and bytes the
+    // store will not delete now are deleted by the reclaimer's sweep.
+    await this.reclaimer.release(keys, 'documents.node_removed');
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
