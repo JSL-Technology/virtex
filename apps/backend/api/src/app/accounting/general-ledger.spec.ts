@@ -79,6 +79,7 @@ describeWithDb('general ledger and daybook', () => {
       dataSource.getRepository(JournalEntryAttachment),
       dataSource,
       {} as never,
+      {} as never,
       // An entry created through this route either posts or goes to approval; there is no draft
       // flag. Routing one through approval is how the suite obtains an unposted entry, which is
       // also the state a real tenant with an approval workflow has entries sitting in.

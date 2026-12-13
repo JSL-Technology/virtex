@@ -124,7 +124,10 @@ export class FormatService {
   ): string {
     const parsed = this.toNumber(value);
     if (parsed === null) return '';
-    const currency = (currencyCode || this.store.currency()).toUpperCase();
+    const code = currencyCode || this.store.currency();
+    // No currency to state — the figure, with the locale's marks, rather than one guessed.
+    if (!code) return this.formatNumber(this.numberFormatter(this.digitOptions(options.digits ?? '1.2-2')), parsed);
+    const currency = code.toUpperCase();
     return this.formatNumber(
       this.numberFormatter({
         style: 'currency',

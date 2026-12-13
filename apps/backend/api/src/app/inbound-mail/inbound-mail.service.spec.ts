@@ -9,6 +9,7 @@ import { patchDataAccessForTenancy } from '../shared/tenancy/tenant-repository.p
 import { withTenant } from '../shared/tenancy/tenant-job';
 import { InspectedFile, UploadInspector } from '../common/uploads/upload-inspector';
 import { sampleDocm, sampleExe, sampleHtml, samplePdf } from '../common/uploads/testing/sample-files';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 
 // What TenancyModule installs in the application: repositories follow the tenant's connection.
 patchDataAccessForTenancy();
@@ -61,6 +62,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       app.getRepository(InboundMessage),
       app,
       storage as never,
+      new StorageReclaimer(storage as never, app),
       new UploadInspector(),
       registry,
       { get: (key: string) => ({ INBOUND_MAIL_DOMAIN: 'in.virtex.test', INBOUND_MAIL_WEBHOOK_SECRET: 'x'.repeat(40) })[key] } as never,

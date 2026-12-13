@@ -6,6 +6,7 @@ import { Product } from '../inventory/entities/product.entity';
 import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
 import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import { ProfitabilityService } from './profitability.service';
+import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 
 /**
  * Gross margin by product and by customer.
@@ -356,6 +357,7 @@ describeWithDb('profitability', () => {
         timezone: 'America/Santo_Domingo',
       }),
     );
+    await stateTestBooksCurrency(dataSource, other.id, 'DOP');
     try {
       const report = await profitability.byProduct(other.id, RANGE);
       expect(report.rows).toHaveLength(0);

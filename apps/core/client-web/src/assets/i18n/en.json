@@ -7329,6 +7329,7 @@
   "payroll.payslip.isr": "Income tax",
   "payroll.payslip.net": "Net",
   "payroll.period_month_invalid_p1": "The period month is invalid: {{p1}}.",
+  "payroll.reference_currency_required": "State the amount's currency: {{country}} is not a payroll market and has no currency of its own.",
   "payroll.run_already_exists_p1": "A run already exists for {{p1}}.",
   "payroll.run_approved_immutable_use_adjustment_run": "The run is approved and immutable; use an adjustment run.",
   "payroll.run_cancelled_cannot_edited": "The run is cancelled and cannot be edited.",

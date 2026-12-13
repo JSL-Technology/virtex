@@ -5,7 +5,7 @@ import { toIsoDate } from '../../common/dates';
 import { StatutoryContribution } from '../entities/statutory-contribution.entity';
 import { IncomeTaxBracket } from '../entities/income-tax-bracket.entity';
 import { StatutoryReference } from '../entities/statutory-reference.entity';
-import { computesPayroll, payrollEngineFor } from '../../markets';
+import { computesPayroll, knownMarket, payrollEngineFor } from '../../markets';
 import { BadRequestError } from '../../i18n/localized.exception';
 import {
   ReplaceTaxScaleDto,
@@ -110,6 +110,10 @@ export class PayrollParametersAdminService {
   async upsertReference(dto: UpsertReferenceDto): Promise<StatutoryReference> {
     const country = dto.countryCode.toUpperCase();
     const effectiveFrom = toIsoDate(dto.effectiveFrom);
+    // An amount the law states is in that country's currency. It used to default to DOP for
+    // every country, so a Guatemalan minimum wage entered without a code was stored in pesos.
+    const currencyCode = (dto.currencyCode ?? knownMarket(country)?.profile.currency)?.toUpperCase();
+    if (!currencyCode) throw new BadRequestError('payroll.reference_currency_required', { country });
     const existing = await this.references.findOne({
       where: { countryCode: country, key: dto.key, effectiveFrom },
     });
@@ -119,7 +123,7 @@ export class PayrollParametersAdminService {
       effectiveFrom,
       effectiveTo: dto.effectiveTo ? toIsoDate(dto.effectiveTo) : null,
       value: dto.value,
-      currencyCode: dto.currencyCode ?? 'DOP',
+      currencyCode,
       legalBasis: dto.legalBasis,
       publishedOn: dto.publishedOn ?? null,
     });

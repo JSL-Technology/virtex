@@ -29,6 +29,7 @@ import {
   ReverseJournalEntryDto,
 } from './dto/journal-entry-actions.dto';
 import { StorageService } from '../storage/storage.service';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 import { JournalEntryAttachment } from './entities/journal-entry-attachment.entity';
 import { ModuleSlug } from './accounting-posting.port';
 import { resolvePostingPeriod } from '../accounting/period-status';
@@ -84,6 +85,7 @@ export class JournalEntriesService {
     private readonly attachmentRepository: Repository<JournalEntryAttachment>,
     private readonly dataSource: DataSource,
     private readonly storageService: StorageService,
+    private readonly reclaimer: StorageReclaimer,
     private readonly workflowsService: WorkflowsService,
     private readonly eventEmitter: EventEmitter2,
     private readonly saasService: SaasService,
@@ -470,7 +472,8 @@ export class JournalEntriesService {
     // TRM, BNA) that is also a filing defect. A caller-supplied rate is now only accepted inside a
     // tolerance band around the resolved one, and what it was resolved from is recorded.
     const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    const baseCurrency = settings?.baseCurrency || defaultLedger.currency || 'USD';
+    if (!settings) throw new BadRequestError('shared.organization_settings_not_found');
+    const baseCurrency = settings.baseCurrency;
     const isForeignCurrency = Boolean(currencyCode && currencyCode !== baseCurrency);
     let rate = 1;
     let resolvedRate: ResolvedRate | null = null;
@@ -612,7 +615,7 @@ export class JournalEntriesService {
     // document currency balanced exactly. That difference is real and has to be booked, not
     // ignored: absorbing it silently is how a multicurrency ledger drifts.
     if (convertedDebitCents !== convertedCreditCents) {
-      const roundingAccountId = settings?.defaultForexGainLossAccountId;
+      const roundingAccountId = settings.defaultForexGainLossAccountId;
       if (!roundingAccountId) {
         throw new BadRequestError(
           'journal_entries.currency_conversion_left_rounding_difference_no',
@@ -1651,9 +1654,7 @@ export class JournalEntriesService {
     // The row first, then the bytes. The other order left a row pointing at a file that was already
     // gone whenever the delete of the row failed; this one, at worst, leaves an orphaned object.
     await this.attachmentRepository.remove(attachment);
-    await this.storageService.delete(attachment.storageKey).catch((error: Error) => {
-      this.logger.warn(`No se pudo borrar el objeto ${attachment.storageKey}: ${error.message}`);
-    });
+    await this.reclaimer.release([attachment.storageKey], 'journal_entries.attachment_removed');
   }
 }
 

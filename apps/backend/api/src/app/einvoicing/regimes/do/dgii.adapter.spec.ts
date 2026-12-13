@@ -421,6 +421,16 @@ describe('the DGII regime, as an adapter', () => {
       expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
     });
 
+    it('on a retry, does not resend a summary when the DGII cannot be asked whether it holds it', async () => {
+      const { adapter, context, transport } = build({ attempt: 2 });
+      const outage = new Error('DGII no responde');
+      transport.queryConsumoSummary.mockRejectedValueOnce(outage);
+      await expect(
+        adapter.transmit({ payload: E32_SIGNED('1180.00'), contentType: 'application/xml', documentKey: 'A1B2C3' }, consumer(context)),
+      ).rejects.toBe(outage);
+      expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
+    });
+
     it('asks consultarfce, by the código de seguridad, for the verdict on a summary', async () => {
       const { adapter, context, transport } = build();
       await expect(adapter.checkStatus('A1B2C3', consumer(context))).resolves.toMatchObject({

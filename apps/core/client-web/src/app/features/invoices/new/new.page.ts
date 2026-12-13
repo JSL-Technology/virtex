@@ -408,7 +408,7 @@ export class NewInvoicePage implements OnInit {
         }
         this.invoiceForm.patchValue(
           {
-            currencyCode: context.baseCurrency,
+            currencyCode: context.baseCurrency ?? '',
             fiscalDocumentType: '',
             // The legal service charge is opt-in per document; it defaults to off, and the market's
             // rate is offered rather than a number the client invented.

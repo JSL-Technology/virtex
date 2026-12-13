@@ -10,6 +10,7 @@ import { PurchaseAgreementsService } from './purchase-agreements.service';
 import { RfqStatus } from './entities/purchase-rfq.entity';
 import { SupplierQuoteStatus } from './entities/supplier-quote.entity';
 import { PurchaseAgreementStatus } from './entities/purchase-agreement.entity';
+import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 
 /**
  * Requests for quotation and purchase agreements (audit 2026-11-07, CMP-15), against PostgreSQL.
@@ -72,6 +73,7 @@ describeWithDb('quotations and agreements', () => {
       dataSource.getRepository(Organization).create({ legalName: `CQ ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timezone: 'America/Santo_Domingo' }),
     );
     organizationId = org.id;
+    await stateTestBooksCurrency(dataSource, organizationId);
     const make = async (name: string) =>
       (await dataSource.getRepository(Supplier).save(dataSource.getRepository(Supplier).create({ organizationId, name }))).id;
     supplierA = await make('Papelera Norte');

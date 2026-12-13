@@ -1238,5 +1238,10 @@
     "es": "Quien aprueba la nómina no puede ser quien la calculó (segregación de funciones).",
     "en": "Whoever approves the payroll cannot be whoever calculated it (segregation of duties).",
     "pt": "Quem aprova a folha não pode ser quem a calculou (segregação de funções)."
+  },
+  "payroll.reference_currency_required": {
+    "es": "Indica la moneda del valor: {{country}} no es un mercado con nómina y no tiene una moneda propia.",
+    "en": "State the amount's currency: {{country}} is not a payroll market and has no currency of its own.",
+    "pt": "Informe a moeda do valor: {{country}} não é um mercado com folha de pagamento e não tem moeda própria."
   }
 }

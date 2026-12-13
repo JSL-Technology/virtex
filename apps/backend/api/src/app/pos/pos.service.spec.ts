@@ -72,8 +72,11 @@ describe('PosService', () => {
     const manager: any = {
       create: jest.fn((_e, v) => ({ id: 'sale-1', ...v })),
       save: jest.fn(async (_e, v) => v),
-      findOne: jest.fn(async (_e, options: { where: { id: string } }) =>
-        options.where.id === 'org-1' ? (overrides.organization ?? null) : (catalogue[options.where.id] ?? null)),
+      findOne: jest.fn(async (entity: { name: string }, options: { where: { id: string } }) =>
+        // The books' currency, which every sale is stated in.
+        entity.name === 'OrganizationSettings'
+          ? { organizationId: 'org-1', baseCurrency: 'DOP' }
+          : options.where.id === 'org-1' ? (overrides.organization ?? null) : (catalogue[options.where.id] ?? null)),
       createQueryBuilder: jest.fn(() => lockedQuery),
       // The tenant's standard rate, for a product marked taxed with no rate of its own (QA C-08).
       query: jest.fn(async () => [{ rate: 18 }]),

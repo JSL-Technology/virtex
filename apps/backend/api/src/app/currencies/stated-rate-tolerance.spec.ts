@@ -44,8 +44,9 @@ describeWithDb('stated rate tolerance, against PostgreSQL', () => {
 
   it('a settings row created without a tolerance gets the 2 % of the schema', async () => {
     // By entity name: the class is the organizations module's (verify:boundaries).
-    const repo = ds.getRepository<{ id: string; organizationId: string }>('OrganizationSettings');
-    const saved = await repo.save(repo.create({ organizationId }));
+    const repo = ds.getRepository<{ id: string; organizationId: string; baseCurrency: string }>('OrganizationSettings');
+    // The books' currency is always stated; only the tolerance is left to the schema.
+    const saved = await repo.save(repo.create({ organizationId, baseCurrency: 'DOP' }));
     const [row] = await ds.query(`SELECT fx_rate_tolerance FROM organization_settings WHERE id = $1`, [saved.id]);
     expect(Number(row.fx_rate_tolerance)).toBe(0.02);
   });

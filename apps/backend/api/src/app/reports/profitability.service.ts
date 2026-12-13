@@ -7,6 +7,7 @@ import { BadRequestError } from '../i18n/localized.exception';
 import { daysBetween, IsoDate, toIsoDate } from '../common/dates';
 import { roundAmount, sumAmounts } from '../common/money';
 import { applyBranchScope, loadBranchScope } from '../organizations/contracts/branch.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** One product or one customer, with what it sold and what it cost. */
 export interface ProfitabilityRow {
@@ -230,10 +231,6 @@ export class ProfitabilityService {
 
   /** The currency every figure in the report is stated in. */
   private async baseCurrencyOf(organizationId: string): Promise<string> {
-    const row = await this.invoiceRepository.manager.query<{ base_currency: string }[]>(
-      `SELECT "base_currency" FROM "organization_settings" WHERE "organization_id" = $1 LIMIT 1`,
-      [organizationId],
-    );
-    return row[0]?.base_currency ?? 'USD';
+    return organizationBaseCurrency(this.invoiceRepository.manager, organizationId);
   }
 }

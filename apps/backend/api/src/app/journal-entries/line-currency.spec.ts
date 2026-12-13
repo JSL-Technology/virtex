@@ -63,6 +63,7 @@ describeWithDb('journal entry lines in their own currency', () => {
       dataSource.getRepository(JournalEntryAttachment),
       dataSource,
       {} as never,
+      {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,

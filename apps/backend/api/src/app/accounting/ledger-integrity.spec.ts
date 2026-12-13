@@ -108,6 +108,7 @@ describeWithDb('the accounting core', () => {
       dataSource.getRepository(JournalEntryAttachment),
       dataSource,
       {} as never,
+      {} as never,
       workflows as never,
       new EventEmitter2(),
       saas as never,

@@ -203,7 +203,7 @@ export class FixedAssetFormPage implements OnInit {
 
   /** The currencies it may have been bought in: the company's, but not its books' own. */
   readonly currencies = signal<Currency[]>([]);
-  readonly foreignCurrencies = computed(() => this.currencies().filter((currency) => currency.code.toUpperCase() !== this.locale.currency().toUpperCase()));
+  readonly foreignCurrencies = computed(() => this.currencies().filter((currency) => currency.code.toUpperCase() !== this.locale.currency()?.toUpperCase()));
   private readonly foreign = toSignal(
     this.form.controls.boughtInForeign.valueChanges.pipe(startWith(this.form.controls.boughtInForeign.value)),
     { initialValue: false },

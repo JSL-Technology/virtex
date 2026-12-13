@@ -310,7 +310,8 @@ export interface InvoicingContext {
   ready: boolean;
   missing: string[];
   countryCode: string | null;
-  baseCurrency: string;
+  /** Null until the company's settings exist (the context then lists them as missing). */
+  baseCurrency: string | null;
   /** Rates the market levies, as fractions, standard rate first. */
   taxRates: number[];
   /** Fixed taxes in force, with their amount per unit in the books' currency (FAC-TX-01). */

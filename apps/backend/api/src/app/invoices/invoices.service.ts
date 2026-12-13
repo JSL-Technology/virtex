@@ -124,6 +124,7 @@ import { isLocalizedError } from '../i18n/localized.exception';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 export interface InvoiceListQuery {
   page?: number;
@@ -163,7 +164,7 @@ export interface InvoicingContext {
   ready: boolean;
   missing: string[];
   countryCode: string | null;
-  baseCurrency: string;
+  baseCurrency: string | null;
   taxRates: number[];
   /**
    * The fixed taxes of the tenant's catalogue in force today (FAC-TX-01), with their amount per
@@ -1413,8 +1414,7 @@ export class InvoicesService {
     requested: string | undefined,
     issueDate: string,
   ): Promise<{ currencyCode: string; exchangeRate: number; baseCurrency: string }> {
-    const settings = await this.orgSettings.getForOrg(organizationId);
-    const baseCurrency = settings?.baseCurrency || 'USD';
+    const baseCurrency = await organizationBaseCurrency(this.dataSource.manager, organizationId);
     const currencyCode = (requested || baseCurrency).toUpperCase();
 
     if (currencyCode === baseCurrency) {
@@ -1625,8 +1625,7 @@ export class InvoicesService {
 
       const selections = this.resolveCreditSelections(original, dto);
       const isFullCredit = this.isFullCredit(original, selections);
-      const baseCurrency =
-        (await this.orgSettings.getForOrg(organizationId, manager))?.baseCurrency ?? 'USD';
+      const baseCurrency = await organizationBaseCurrency(manager, organizationId);
 
       const creditCountry = (
         await manager
@@ -2628,7 +2627,9 @@ export class InvoicesService {
       ready: gaps.length === 0,
       missing: gaps,
       countryCode,
-      baseCurrency: settings?.baseCurrency ?? 'USD',
+      // Null until the company's settings exist, which `missing` then lists as a gap: the screen
+      // offers no currency rather than one the company does not keep its books in.
+      baseCurrency: settings?.baseCurrency ?? null,
       /**
        * The rates the line selector offers, as fractions, highest first: the standard rate leads.
        *

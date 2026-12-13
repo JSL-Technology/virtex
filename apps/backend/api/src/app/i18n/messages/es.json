@@ -7308,6 +7308,7 @@
   "payroll.payslip.isr": "Impuesto sobre la renta",
   "payroll.payslip.net": "Neto",
   "payroll.period_month_invalid_p1": "El mes del período es inválido: {{p1}}.",
+  "payroll.reference_currency_required": "Indica la moneda del valor: {{country}} no es un mercado con nómina y no tiene una moneda propia.",
   "payroll.run_already_exists_p1": "Ya existe una corrida para {{p1}}.",
   "payroll.run_approved_immutable_use_adjustment_run": "La corrida está aprobada y es inmutable; usa una corrida de ajuste.",
   "payroll.run_cancelled_cannot_edited": "La corrida está cancelada y no puede editarse.",

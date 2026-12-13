@@ -33,6 +33,7 @@ import { BankTransaction, TransactionStatus } from './entities/bank-transaction.
 import { ReconciliationMatch } from './entities/reconciliation-match.entity';
 import { ReconciliationRule, RuleAction, RuleConditionField, RuleConditionOperator, RuleDirection } from './entities/reconciliation-rule.entity';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
+import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 
 /**
  * Bank reconciliation.
@@ -82,6 +83,7 @@ describeWithDb('bank reconciliation', () => {
       dataSource.getRepository(JournalEntryAttachment),
       dataSource,
       {} as never,
+      {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
@@ -117,6 +119,7 @@ describeWithDb('bank reconciliation', () => {
       }),
     );
     organizationId = org.id;
+    await stateTestBooksCurrency(dataSource, organizationId, 'DOP');
 
     const ledger = await dataSource.getRepository(Ledger).save(
       dataSource.getRepository(Ledger).create({
@@ -311,6 +314,7 @@ describeWithDb('bank reconciliation', () => {
           timezone: 'America/Santo_Domingo',
         }),
       );
+      await stateTestBooksCurrency(dataSource, other.id, 'DOP');
       await expect(
         reconciliation.importStatement(
           await inspectedFile('statementImport', 'ajeno.csv', CSV_ONE_DEPOSIT),
@@ -493,6 +497,7 @@ describeWithDb('bank reconciliation', () => {
           timezone: 'America/Santo_Domingo',
         }),
       );
+      await stateTestBooksCurrency(dataSource, other.id, 'DOP');
       const foreign = await dataSource.getRepository(Account).save(
         dataSource.getRepository(Account).create({
           organizationId: other.id,
@@ -589,6 +594,7 @@ describeWithDb('bank reconciliation', () => {
           timezone: 'America/Santo_Domingo',
         }),
       );
+      await stateTestBooksCurrency(dataSource, other.id, 'DOP');
       const otherLedger = await dataSource.getRepository(Ledger).save(
         dataSource.getRepository(Ledger).create({
           organizationId: other.id,

@@ -26,6 +26,7 @@ import { taxSchemeFor } from '../../markets';
 import { roundAmount, sumAmounts } from '../../common/money';
 import { addDaysIso, toIsoDate } from '../../common/dates';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
+import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
 
 /** How long a resolved value is reused. Long enough to serve one recalculation of a large sheet. */
 const CACHE_TTL_MS = 60_000;
@@ -570,8 +571,7 @@ export class DatasheetVariablesService {
   }
 
   private async baseCurrency(organizationId: string): Promise<string> {
-    const settings = await this.settings.findOne({ where: { organizationId } });
-    return settings?.baseCurrency ?? 'USD';
+    return organizationBaseCurrency(this.settings.manager, organizationId);
   }
 }
 

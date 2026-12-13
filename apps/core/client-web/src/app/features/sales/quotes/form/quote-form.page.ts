@@ -144,7 +144,7 @@ export class QuoteFormPage implements OnInit {
   });
 
   readonly currencyOptions = computed(() => {
-    const codes = new Set([this.locale.currency(), ...this.currencyCodes()]);
+    const codes = new Set([this.locale.currency(), ...this.currencyCodes()].filter((code): code is string => !!code));
     const own = this.current()?.currencyCode;
     if (own) codes.add(own);
     return [...codes];
@@ -170,7 +170,7 @@ export class QuoteFormPage implements OnInit {
     this.form = this.fb.group(
       {
         customerId: ['', [Validators.required]],
-        currencyCode: [this.locale.currency(), [Validators.required]],
+        currencyCode: [this.locale.currency() ?? '', [Validators.required]],
         branchId: [null as string | null],
         issueDate: [today, [Validators.required]],
         expiryDate: [addDays(today, DEFAULT_VALIDITY_DAYS), [Validators.required]],
@@ -181,7 +181,7 @@ export class QuoteFormPage implements OnInit {
       { validators: dateOrder('issueDate', 'expiryDate') },
     );
     if (!this.id && this.customerId) this.form.patchValue({ customerId: this.customerId });
-    this.currencyCode.set(this.locale.currency());
+    this.currencyCode.set(this.locale.currency() ?? '');
     this.form.get('currencyCode')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((code: string) => this.currencyCode.set(code));
 
     this.currencies.getCurrencies().subscribe({

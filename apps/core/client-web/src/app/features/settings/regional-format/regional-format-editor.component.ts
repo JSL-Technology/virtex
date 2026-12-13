@@ -231,7 +231,11 @@ export class RegionalFormatEditorComponent {
 
   /** An amount in the company's currency, laid out by the locale, with the marks selected. */
   private sampleMoney(symbols: { group: string; decimal: string }, custom: boolean): string {
-    const formatter = new Intl.NumberFormat(this.locale(), { style: 'currency', currency: this.store.currency() });
+    const currency = this.store.currency();
+    const formatter = new Intl.NumberFormat(
+      this.locale(),
+      currency ? { style: 'currency', currency } : { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+    );
     if (!custom) return formatter.format(SAMPLE_NUMBER);
     return formatter
       .formatToParts(SAMPLE_NUMBER)

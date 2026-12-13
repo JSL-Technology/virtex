@@ -168,7 +168,9 @@ describe('PosReturnsService.returnSale', () => {
           ? { id: 'org-1', country: 'DO', taxId: '131190316', timezone: 'America/Santo_Domingo', fiscalProfile: { tipoIngreso: '01' } }
           : entity.name === 'Product'
             ? { id: 'p1', kind: 'GOOD' }
-            : null,
+            : entity.name === 'OrganizationSettings'
+              ? { organizationId: 'org-1', baseCurrency: 'DOP' }
+              : null,
       ),
       find: jest.fn(async () => options.previous ?? []),
       create: jest.fn((_entity: unknown, value: object) => ({ ...value })),

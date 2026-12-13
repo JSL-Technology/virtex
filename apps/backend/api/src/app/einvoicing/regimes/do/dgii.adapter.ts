@@ -6,7 +6,6 @@ import { adjustmentCodeFor } from '../../../markets';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { OrganizationSettings } from '../../../organizations/entities/organization-settings.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { DgiiAuthService } from './dgii-auth.service';
@@ -46,6 +45,7 @@ import {
   StoredSeal,
 } from '../fiscal-regime.types';
 import { dgiiVerdict } from './dgii-estado';
+import { organizationBaseCurrency } from '../../../organizations/contracts/base-currency.contract';
 
 /**
  * Dominican Republic — DGII e-CF.
@@ -278,8 +278,13 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
   ): Promise<FiscalTransmissionResult> {
     const securityCode = document.documentKey ?? this.signer.securityCode(document.payload);
     if (context.attempt > 1) {
-      const known = await this.consumoSummaryVerdict(context, token, rncEmisor, eNcf, securityCode).catch(() => null);
-      if (known && known.status !== 'PENDING') return known;
+      // A retry asks first whether the DGII already holds the summary. If it cannot be asked — an
+      // outage, a refused token — the summary is not sent blind: the lookup's own error goes back
+      // to the outbox, which retries later or stops on refused credentials. It used to be swallowed
+      // and the summary resent, so a lookup that timed out while the first send had landed filed a
+      // second RFCE for the same e-NCF.
+      const known = await this.consumoSummaryVerdict(context, token, rncEmisor, eNcf, securityCode);
+      if (known.status !== 'PENDING') return known;
     }
 
     let rfce: string;
@@ -535,8 +540,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
     const tipoECF = this.typeOf(invoice);
     const isCredit = invoice.paymentMethod === PaymentMethod.CREDIT;
-    const settings = await manager.findOne(OrganizationSettings, { where: { organizationId: invoice.organizationId } });
-    const baseCurrency = settings?.baseCurrency ?? 'DOP';
+    const baseCurrency = await organizationBaseCurrency(manager, invoice.organizationId);
 
     const ctx: EcfBuildContext = {
       tipoECF,
