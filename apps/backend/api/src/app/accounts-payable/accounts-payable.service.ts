@@ -67,7 +67,7 @@ import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** Quantities carry six decimals, like the order lines they are matched against. */
-const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
+const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /**
  * Supplier invoices: recording them, approving them, paying them, and ageing what is left.

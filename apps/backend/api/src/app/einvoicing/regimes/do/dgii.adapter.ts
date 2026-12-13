@@ -35,7 +35,7 @@ import {
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { BadRequestError } from '../../../i18n/localized.exception';
-import { roundAmount } from '../../../common/money';
+import { roundAmount, toCents } from '../../../common/money';
 import {
   FiscalRegimeAdapter,
   FiscalRegimeContext,
@@ -736,7 +736,8 @@ export function assertDeclaresTheSale(declared: EcfDeclaredAmounts, invoice: Pic
   const recordedTotal = roundAmount(Number(invoice.total) || 0);
   const recordedTax = roundAmount(Number(invoice.tax) || 0);
   const { montoTotal, totalItbis } = declared.documentCurrency;
-  if (Math.abs(montoTotal - recordedTotal) < 0.005 && Math.abs(totalItbis - recordedTax) < 0.005) return;
+  // In whole centavos: equal or not, with no tolerance for a difference to hide in.
+  if (toCents(montoTotal) === toCents(recordedTotal) && toCents(totalItbis) === toCents(recordedTax)) return;
   throw new EcfValidationError([
     {
       field: 'MontoTotal',

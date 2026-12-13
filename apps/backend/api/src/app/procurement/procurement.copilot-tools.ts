@@ -5,6 +5,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { CreatePurchaseOrderDto } from './dto/purchase-order.dto';
 import { PurchaseOrderStatus } from './entities/purchase-order.entity';
+import { roundAmount } from '../common/money';
 
 /**
  * Purchase orders, as copilot tools: listing them, and proposing a DRAFT order. Submitting it for
@@ -93,12 +94,12 @@ export class ProcurementCopilotTools implements OnModuleInit {
                 unit_price: line.unitPrice ?? null,
               })),
             },
-            summary: `Draft purchase order to ${supplier} · ${dto.lines.length} line(s) · subtotal ${Math.round(subtotal * 100) / 100}`,
+            summary: `Draft purchase order to ${supplier} · ${dto.lines.length} line(s) · subtotal ${roundAmount(subtotal)}`,
             preview: {
               supplierId: dto.supplierId,
               supplierName: supplier,
               expectedDate: dto.expectedDate ?? null,
-              subtotal: Math.round(subtotal * 100) / 100,
+              subtotal: roundAmount(subtotal),
               lines: dto.lines.map((line) => ({ description: line.description, quantity: line.quantity, unitPrice: line.unitPrice })),
             },
           };

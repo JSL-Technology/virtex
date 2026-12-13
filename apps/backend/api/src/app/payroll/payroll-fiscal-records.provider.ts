@@ -15,6 +15,7 @@ import { PayrollRun, PayrollRunStatus, PayrollRunType } from './entities/payroll
 import { Payslip } from './entities/payslip.entity';
 import { PayslipLineKind } from './entities/payslip-line.entity';
 import { PayrollConcept } from './entities/payroll-concept.entity';
+import { roundAmount } from '../common/money';
 
 /** Only what was approved is declared: a run still being calculated is not what anybody was paid. */
 const DECLARABLE = [PayrollRunStatus.APPROVED, PayrollRunStatus.PAID];
@@ -186,7 +187,7 @@ function workerOf(employee: Employee): PayrollFiscalWorker {
 }
 
 function round2(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  return roundAmount(value);
 }
 
 function fullName(employee: Pick<Employee, 'firstName' | 'lastName'>): string {

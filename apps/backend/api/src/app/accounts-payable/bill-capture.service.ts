@@ -20,6 +20,7 @@ import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-id
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { SuppliersService } from '../suppliers/suppliers.service';
 import { withTenant } from '../shared/tenancy/tenant-job';
+import { roundAmount, toCents } from '../common/money';
 
 /**
  * A supplier's document, as `UploadInspector` judged it for the `vendorBill` purpose: a PDF, an
@@ -527,7 +528,7 @@ function lineKey(text: string | null | undefined): string {
 }
 
 function round2(value: number): number {
-  return Math.round(value * 100) / 100;
+  return roundAmount(value);
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -600,7 +601,7 @@ export function arithmeticIssues(
   read: Pick<ExtractedBill, 'subtotal' | 'taxAmount' | 'serviceCharge' | 'exciseAmount' | 'otherTaxes' | 'total'>,
   lines: Array<{ total: number }>): ArithmeticIssue[] {
   const issues: ArithmeticIssue[] = [];
-  const cents = (value: number) => Math.round(value * 100);
+  const cents = (value: number) => toCents(value);
   // A cent per line of tolerance: documents round each line, and the sum of rounded lines drifts.
   const tolerance = Math.max(1, lines.length);
   const linesTotal = round2(lines.reduce((sum, line) => sum + line.total, 0));

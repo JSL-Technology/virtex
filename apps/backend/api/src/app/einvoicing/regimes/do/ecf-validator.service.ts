@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EcfBuildContext, EcfDeclaredAmounts, EcfItemInput } from './ecf-xml-builder.service';
-import { roundAmount } from '../../../common/money';
+import { roundAmount, toCents } from '../../../common/money';
 import { DGII_TERRITORIAL_CODE_SET } from './dgii-catalogues';
 import { knownMarket, validateTaxId } from '../../../markets';
 
@@ -252,7 +252,11 @@ export class EcfValidatorService {
       const total = inDocumentCurrency ? declared.documentCurrency.montoTotal : montoTotal;
       const stated = round2(inDocumentCurrency ? paid : paid * (ctx.otraMoneda?.tipoCambio ?? 1));
       const currency = inDocumentCurrency ? (ctx.otraMoneda?.tipoMoneda ?? 'DOP') : 'DOP';
-      if (Math.abs(stated - round2(total)) > 0.05) {
+      // In the document's currency the payments are the sale's own figures (its total, or the till's
+      // tenders net of change): they must match to the centavo. Only the conversion fallback, where
+      // each converted payment rounds on its own, is allowed five.
+      const toleranceCents = inDocumentCurrency ? 0 : 5;
+      if (Math.abs(toCents(stated) - toCents(round2(total))) > toleranceCents) {
         issues.push({
           field: 'TablaFormasPago',
           messageKey: 'einvoicing.do.payments_do_not_match_total',

@@ -35,6 +35,7 @@
     "verify:country-neutrality": "node tools/verify/country-neutrality.mjs",
     "verify:cron-exclusive": "node tools/verify/cron-exclusive.mjs",
     "verify:crypto": "node tools/verify/crypto-single-derivation.mjs",
+    "verify:money-rounding": "node tools/verify/money-rounding.mjs",
     "verify:date-columns": "node tools/verify/date-columns.mjs",
     "verify:dependency-advisories": "node --use-env-proxy tools/supply-chain/advisory-gate.mjs",
     "verify:desktop-policy": "node --test apps/desktop/src/security-policy.test.js apps/desktop/src/release-verification.test.js apps/desktop/src/app-config.test.js apps/desktop/src/updater.test.js apps/desktop/src/logger.test.js apps/desktop/build-config.test.js apps/desktop/supply-chain-policy.test.js apps/desktop/release-tooling.test.js",

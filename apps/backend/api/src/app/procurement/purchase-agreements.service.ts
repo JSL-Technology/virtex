@@ -12,7 +12,7 @@ import { PurchaseOrder } from './entities/purchase-order.entity';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 const QUANTITY_EPSILON = 0.000001;
-const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
+const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** An agreement line and what has been drawn on it. */
 export interface AgreementLineUsage {

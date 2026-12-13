@@ -966,7 +966,7 @@ export class FixedAssetEventsService {
     } else {
       fraction = Number(request.fraction);
     }
-    fraction = Math.round(fraction * 1e8) / 1e8;
+    fraction = roundAmount(fraction, 8);
     if (!(fraction > 0 && fraction < 1)) throw new BadRequestError('fixed_assets.partial_disposal_fraction_invalid');
     const share = (value: number) => roundAmount(value * fraction);
     costPart = costPart ?? share(cost);
@@ -1548,5 +1548,5 @@ function publicAssessment(assessed: Assessed): EventAssessment {
 
 /** Units as the register keeps them: four decimals. */
 function roundQuantity(value: number): number {
-  return Math.round(Number(value) * 10_000) / 10_000;
+  return roundAmount(Number(value), 4);
 }

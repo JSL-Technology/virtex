@@ -1,4 +1,5 @@
 import type { ReceivedDocumentReading } from '../../contracts';
+import { roundAmount } from '../../kit/money';
 
 /**
  * A supplier's e-CF, as the company's electronic receptor received it, read field by field
@@ -212,5 +213,5 @@ function isoDate(value: string | null): string | null {
 }
 
 function round2(value: number): number {
-  return Math.round(value * 100) / 100;
+  return roundAmount(value);
 }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as xmlbuilder from 'xmlbuilder';
-import { roundAmount } from '../../../common/money';
+import { roundAmount, toCents } from '../../../common/money';
 import { EcfType, SchemaLayout, ecfSchemaName, isEcfType, schemaLayout } from './dgii-xsd';
 
 /**
@@ -186,8 +186,11 @@ export interface EcfBuildContext {
 }
 
 /** The amounts a comprobante declares, in pesos and in the currency the sale was recorded in. */
-/** How far a line's recorded ITBIS may sit from its base × rate: one cent (see `lineItbis`). */
-const LINE_ITBIS_TOLERANCE = 0.01 + 1e-9;
+/**
+ * How far a line's recorded ITBIS may sit from its base × rate, in centavos: one (see `lineItbis`).
+ * Compared as integers, so no binary residue decides which side of the limit a cent falls on.
+ */
+const LINE_ITBIS_TOLERANCE_CENTS = 1;
 
 export interface EcfDeclaredAmounts {
   dop: { montoTotal: number; totalItbis: number };
@@ -481,7 +484,7 @@ export class EcfXmlBuilderService {
     // One cent either way is a rounding the line legitimately carries: the last partial return of
     // a line refunds whatever ITBIS is left of it (pos-returns.service), which can be a cent off
     // its own base × rate. Anything more is a line whose tax does not belong to it.
-    if (Math.abs(recorded - expected) > LINE_ITBIS_TOLERANCE) {
+    if (Math.abs(toCents(recorded) - toCents(expected)) > LINE_ITBIS_TOLERANCE_CENTS) {
       throw new EcfBuildError('TotalITBIS', 'einvoicing.do.line_itbis_does_not_follow_from_line', {
         line,
         recorded: recorded.toFixed(2),
@@ -682,7 +685,7 @@ export class EcfXmlBuilderService {
     const converted = pagos.map((pago) => ({ forma: pago.forma, monto: this.round(pago.monto * rate) }));
     // Each conversion rounds on its own; the difference to the converted total lands on the largest.
     const declaredForeign = this.round(pagos.reduce((s, p) => s + p.monto, 0));
-    if (totals.foreign && Math.abs(declaredForeign - totals.foreign.montoTotal) < 0.005 && converted.length > 0) {
+    if (totals.foreign && toCents(declaredForeign) === toCents(totals.foreign.montoTotal) && converted.length > 0) {
       const drift = this.round(totals.montoTotal - converted.reduce((s, p) => s + p.monto, 0));
       const largest = converted.reduce((best, p, i, all) => (p.monto > all[best].monto ? i : best), 0);
       converted[largest].monto = this.round(converted[largest].monto + drift);
