@@ -1,9 +1,14 @@
-import { DataSource } from 'typeorm';
 import { VendorBill } from './entities/vendor-bill.entity';
 import { VendorDebitNote } from './entities/vendor-debit-note.entity';
 import { PurchaseFiscalRecordsProvider } from './purchase-fiscal-records.provider';
 import { PurchaseFiscalRecordsRegistry } from '../contracts/fiscal-records/purchase-fiscal-records.registry';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  describeWithDb,
+  dropTestOrganization,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * The rows behind the purchases returns (DGII 606 and 609), read from the migrated schema (audit
@@ -12,16 +17,16 @@ import { createTestOrganization, describeWithDb, dropTestOrganization, openTestD
  * how a note is paired with the bill it modifies. The record layout is `dr-reports.spec.ts`'s.
  */
 describeWithDb('purchases fiscal records against the real schema', () => {
-  let ds: DataSource;
+  let db: AppRoleHarness;
   let organizationId: string;
   let provider: PurchaseFiscalRecordsProvider;
   const period = { from: '2026-10-01', to: '2026-10-31' };
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
-    organizationId = await createTestOrganization(ds, 'purchase-records');
+    db = await openAppRoleHarness();
+    organizationId = await createTestOrganization(db.admin, 'purchase-records');
     const org = organizationId;
-    const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
+    const one = async (sql: string, params: unknown[]) => (await db.admin.query(sql, params))[0].id as string;
     const supplier = (name: string, taxId: string | null, country: string | null) =>
       one(`INSERT INTO suppliers (organization_id, name, "taxId", country) VALUES ($1, $2, $3, $4) RETURNING id`, [org, name, taxId, country]);
     const local = await supplier('QA Suplidor Local', '101010632', 'DO');
@@ -29,7 +34,7 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     const unknownCountry = await supplier('QA Suplidor Sin País', '130862346', null);
     // How the purchase was paid is the company's own payment method; what the authority calls that
     // method is the method's own (`payment_methods.fiscal_code`), not a column of every purchase.
-    await ds.query(
+    await db.admin.query(
       `INSERT INTO payment_methods (organization_id, code, name, kind, fiscal_code) VALUES ($1, 'TRANSFER', 'Transferencia', 'BANK_TRANSFER', '04')`,
       [org],
     );
@@ -48,7 +53,7 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     await bill(foreign, null, 'OPEN', '2026-10-12');
     await bill(unknownCountry, 'B0100000505', 'OPEN', '2026-10-14');
     const note = (number: string, document: string | null, status: string, date: string) =>
-      ds.query(
+      db.admin.query(
         `INSERT INTO vendor_debit_note (organization_id, vendor_bill_id, reason, amount, date, status, number,
                                         supplier_fiscal_number, tax_amount)
          VALUES ($1, $2, 'Devolución parcial', 118, $3, $4, $5, $6, 18)`,
@@ -58,42 +63,46 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     await note('ND-2026-000002', 'B0400000078', 'VOID', '2026-10-29');
 
     const registry = new PurchaseFiscalRecordsRegistry();
-    provider = new PurchaseFiscalRecordsProvider(ds.getRepository(VendorBill), ds.getRepository(VendorDebitNote), registry);
+    provider = new PurchaseFiscalRecordsProvider(db.app.getRepository(VendorBill), db.app.getRepository(VendorDebitNote), registry);
   });
 
-  afterAll(() => dropTestOrganization(ds, organizationId));
+  afterAll(() => dropTestOrganization(db.admin, organizationId));
 
-  it('606: the issued bills with a document number of the month, then the posted supplier credit note paired with its bill', async () => {
-    const documents = await provider.fiscalDocuments({ organizationId, ...period });
-    // Not the draft, not the voided bill, not September's, not the unnumbered one, not the voided note.
-    expect(documents.map((d) => [d.kind, d.fiscalNumber])).toEqual([
-      ['bill', 'B0100000501'],
-      ['bill', 'B0100000505'],
-      ['credit_note', 'B0400000077'],
-    ]);
-    expect(documents[0]).toMatchObject({
-      supplierTaxId: '101010632',
-      goodsAmount: 1000,
-      taxAmount: 180,
-      // What the market's authority asked about the purchase, by the keys that market declares.
-      fiscalAttributes: { purchaseCategory: '02' },
-      // Read from the method that settled it, not from a code stored on the purchase.
-      paymentFiscalCode: '04',
-    });
-    expect(documents[2]).toMatchObject({
-      modifiedFiscalNumber: 'B0100000501',
-      supplierTaxId: '101010632',
-      taxAmount: 18,
-      // A note is classified as the purchase it corrects; how that purchase was paid is not what
-      // the note says, so a return that codes that column codes it itself.
-      fiscalAttributes: { purchaseCategory: '02' },
-      paymentFiscalCode: null,
-    });
-  });
+  afterAll(() => db?.close());
 
-  it('609: purchases from a supplier abroad only; a supplier with no country is taken as local', async () => {
-    const documents = await provider.foreignPurchases({ organizationId, ...period }, 'DO');
-    expect(documents.map((d) => d.supplierName)).toEqual(['QA Supplier Inc']);
-    expect(documents[0]).toMatchObject({ supplierCountry: 'US', total: 1180 });
-  });
+  it('606: the issued bills with a document number of the month, then the posted supplier credit note paired with its bill', () =>
+    db.asTenant(organizationId, async () => {
+      const documents = await provider.fiscalDocuments({ organizationId, ...period });
+      // Not the draft, not the voided bill, not September's, not the unnumbered one, not the voided note.
+      expect(documents.map((d) => [d.kind, d.fiscalNumber])).toEqual([
+        ['bill', 'B0100000501'],
+        ['bill', 'B0100000505'],
+        ['credit_note', 'B0400000077'],
+      ]);
+      expect(documents[0]).toMatchObject({
+        supplierTaxId: '101010632',
+        goodsAmount: 1000,
+        taxAmount: 180,
+        // What the market's authority asked about the purchase, by the keys that market declares.
+        fiscalAttributes: { purchaseCategory: '02' },
+        // Read from the method that settled it, not from a code stored on the purchase.
+        paymentFiscalCode: '04',
+      });
+      expect(documents[2]).toMatchObject({
+        modifiedFiscalNumber: 'B0100000501',
+        supplierTaxId: '101010632',
+        taxAmount: 18,
+        // A note is classified as the purchase it corrects; how that purchase was paid is not what
+        // the note says, so a return that codes that column codes it itself.
+        fiscalAttributes: { purchaseCategory: '02' },
+        paymentFiscalCode: null,
+      });
+    }));
+
+  it('609: purchases from a supplier abroad only; a supplier with no country is taken as local', () =>
+    db.asTenant(organizationId, async () => {
+      const documents = await provider.foreignPurchases({ organizationId, ...period }, 'DO');
+      expect(documents.map((d) => d.supplierName)).toEqual(['QA Supplier Inc']);
+      expect(documents[0]).toMatchObject({ supplierCountry: 'US', total: 1180 });
+    }));
 });
