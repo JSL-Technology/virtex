@@ -47,6 +47,14 @@
         </fieldset>
       }
 
+      @if (currentLimitations().length) {
+        <div class="authority-note" role="note">
+          @for (key of currentLimitations(); track key) {
+            <p>{{ key | translate }}</p>
+          }
+        </div>
+      }
+
       @if (review().length) {
         <div class="authority-review">
           <h3 class="authority-review__title">

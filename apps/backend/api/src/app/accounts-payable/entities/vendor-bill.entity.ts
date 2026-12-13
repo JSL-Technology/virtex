@@ -8,7 +8,7 @@ import {
   JoinColumn,
   VersionColumn,
   CreateDateColumn,
-  UpdateDateColumn, Index } from 'typeorm';
+  UpdateDateColumn, Index, Check } from 'typeorm';
 import { VendorBillLine } from './vendor-bill-line.entity';
 import { Supplier } from '../../suppliers/entities/supplier.entity';
 import { Currency } from '../../currencies/entities/currency.entity';
@@ -58,6 +58,7 @@ export interface MatchException {
   unique: true,
   where: `"issuer_tax_key" IS NOT NULL AND "supplier_fiscal_key" IS NOT NULL AND "status" NOT IN ('VOID', 'REJECTED')`,
 })
+@Check('CHK_vendor_bills_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'vendor_bills' })
 export class VendorBill {
   @PrimaryGeneratedColumn('uuid')
@@ -389,7 +390,8 @@ export class VendorBill {
   voidedByUserId: string | null;
 
 
-  @Column({ length: 3, default: 'USD', name: 'currency_code' })
+  // Stated by every writer, never assumed (migration DocumentCurrencyWithoutDefault).
+  @Column({ length: 3, name: 'currency_code' })
   currencyCode: string;
 
   @ManyToOne(() => Currency)

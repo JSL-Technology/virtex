@@ -4,6 +4,7 @@ import { DatePipe } from '@angular/common';
 
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import {
+  AuthorityEnvironment,
   AuthoritySuspension,
   FiscalEnvironment,
   FiscalSettingsService,
@@ -28,6 +29,9 @@ const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
  * - **A suspended exchange** (F-02): the authority refused the company's credentials, so nothing
  *   is sent until they are fixed. The card says what the authority said and offers to resume once
  *   the cause was fixed (a new certificate lifts it on its own).
+ * - **What the environment cannot do** (A-04): an environment that leaves out part of the exchange
+ *   (the DGII's certification environment publishes no receiver directory) says so, so a company
+ *   testing there does not read a missing delivery as a fault.
  * - **Documents to review** (F-01, F-03): no longer retried or asked about automatically — no
  *   verdict within the polling budget, an environment changed under them — with a retry per row.
  */
@@ -49,12 +53,19 @@ export class AuthorityConductCardComponent implements OnInit {
 
   readonly environment = signal<FiscalEnvironment | null>(null);
   readonly offered = signal<FiscalEnvironment[]>([]);
+  readonly limitations = signal<Partial<Record<FiscalEnvironment, string[]>>>({});
   readonly suspension = signal<AuthoritySuspension | null>(null);
   readonly review = signal<SubmissionForReview[]>([]);
   readonly busy = signal(false);
 
   /** Nothing to choose where the market offers a single environment, or none. */
   readonly canChoose = computed(() => this.offered().length > 1);
+
+  /** What the environment the company is in cannot do (A-04). */
+  readonly currentLimitations = computed(() => {
+    const environment = this.environment();
+    return environment ? (this.limitations()[environment] ?? []) : [];
+  });
 
   ngOnInit(): void {
     this.load();
@@ -69,11 +80,11 @@ export class AuthorityConductCardComponent implements OnInit {
       .authorityEnvironment()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (view) => {
-          this.environment.set(view.environment);
-          this.offered.set(view.offered);
+        next: (view) => this.show(view),
+        error: () => {
+          this.offered.set([]);
+          this.limitations.set({});
         },
-        error: () => this.offered.set([]),
       });
     this.api
       .authoritySuspension()
@@ -83,6 +94,12 @@ export class AuthorityConductCardComponent implements OnInit {
       .submissionsForReview()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ next: (rows) => this.review.set(rows), error: () => this.review.set([]) });
+  }
+
+  private show(view: AuthorityEnvironment): void {
+    this.environment.set(view.environment);
+    this.offered.set(view.offered);
+    this.limitations.set(view.limitations ?? {});
   }
 
   async choose(next: FiscalEnvironment): Promise<void> {
@@ -102,8 +119,7 @@ export class AuthorityConductCardComponent implements OnInit {
       .subscribe({
         next: (view) => {
           this.busy.set(false);
-          this.environment.set(view.environment);
-          this.offered.set(view.offered);
+          this.show(view);
           this.notifications.showSuccess('settings.fiscal.authority.changed');
           this.load();
         },

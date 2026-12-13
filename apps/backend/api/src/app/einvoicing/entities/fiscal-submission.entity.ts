@@ -72,6 +72,10 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
   where: '"replaces_fiscal_number" IS NOT NULL',
 })
 @Index('IDX_fiscal_submissions_contingency_id', ['contingencyId'], { where: '"contingency_id" IS NOT NULL' })
+// What the sweep to the buyer's receptor has yet to look at: small, whatever the history's size.
+@Index('IDX_fiscal_submissions_counterparty_unswept', ['organizationId', 'countryCode'], {
+  where: `"counterparty_swept_at" IS NULL AND "status" IN ('ACCEPTED', 'ACCEPTED_WITH_OBSERVATIONS')`,
+})
 export class FiscalSubmission {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -264,6 +268,16 @@ export class FiscalSubmission {
 
   @Column({ name: 'responded_at', type: 'timestamptz', nullable: true })
   respondedAt?: Date | null;
+
+  /**
+   * When the sweep to the buyer's receptor looked at this accepted filing — and put it in the
+   * delivery outbox, or found it is not a document a buyer receives (audit 2026-12-13, F-04). Each
+   * accepted filing is looked at exactly once, however long after its acceptance: the sweep used to
+   * read only the last thirty days, so an e-CF accepted while the sweep was not running was never
+   * delivered at all.
+   */
+  @Column({ name: 'counterparty_swept_at', type: 'timestamptz', nullable: true })
+  counterpartySweptAt?: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

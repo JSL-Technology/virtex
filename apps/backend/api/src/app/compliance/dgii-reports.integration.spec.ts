@@ -35,9 +35,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     const invoice = (number: string, ncf: string | null, status: string, type: string, issueDate: string, original: string | null, extra: { voidReason?: string } = {}) =>
       one(
         `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                               total_in_base_currency, version, customer_id, status, type, original_invoice_id, customer_tax_id, void_reason, voided_at)
+                               total_in_base_currency, version, customer_id, status, type, original_invoice_id, customer_tax_id, void_reason, voided_at, currency_code)
          VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA Cliente Fiscal', $4, $4, 1000, 180, 1180, 1180, 1, $5, $6::invoices_status_enum, $7::invoices_type_enum, $8, $9,
-                 $10, CASE WHEN $6::text = 'Void' THEN now() END) RETURNING id`,
+                 $10, CASE WHEN $6::text = 'Void' THEN now() END, 'DOP') RETURNING id`,
         [org, number, ncf, issueDate, customer, status, type, original, CUSTOMER_RNC, extra.voidReason ?? null],
       );
     const issued = await invoice('FAC-1', 'B0100000011', 'Pending', 'INVOICE', '2026-10-05', null);
@@ -61,7 +61,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     );
     const bank = await one(`INSERT INTO bank_accounts (organization_id, name, currency_code, gl_account_id) VALUES ($1, 'QA Banco', 'DOP', $2) RETURNING id`, [org, account]);
     const payment = await one(
-      `INSERT INTO customer_payments (organization_id, customer_id, payment_date, bank_account_id, total_amount) VALUES ($1, $2, '2026-10-25', $3, 1026) RETURNING id`,
+      `INSERT INTO customer_payments (organization_id, customer_id, payment_date, bank_account_id, total_amount, currency_code) VALUES ($1, $2, '2026-10-25', $3, 1026, 'DOP') RETURNING id`,
       [org, customer, bank],
     );
     await ds.query(
@@ -125,8 +125,8 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       await expect(
         ds.query(
           `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                                 total_in_base_currency, version, customer_id, status, cancellation_reason_code)
-           VALUES ('{"tipoIngreso": "01"}', $1, 'INV-1', 'QA US', '2026-10-01', '2026-10-01', 1, 0, 1, 1, 1, $2, 'Void', '04')`,
+                                 total_in_base_currency, version, customer_id, status, cancellation_reason_code, currency_code)
+           VALUES ('{"tipoIngreso": "01"}', $1, 'INV-1', 'QA US', '2026-10-01', '2026-10-01', 1, 0, 1, 1, 1, $2, 'Void', '04', 'USD')`,
           [elsewhere, customer.id],
         ),
       ).rejects.toMatchObject({ constraint: 'CHK_invoices_cancellation_reason_code' });
@@ -144,10 +144,10 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
         (
           await ds.query(
             `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                                   total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_id)
+                                   total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_id, currency_code)
              VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA Cliente Fiscal', $4, $4, $5::numeric, $6::numeric, $5::numeric + $6::numeric, $5::numeric + $6::numeric, 1,
                      (CASE WHEN $7::text = 'CREDIT_NOTE' THEN 'Credit Note' ELSE 'Pending' END)::invoices_status_enum,
-                     $7::invoices_type_enum, $8, $9, (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1)) RETURNING id`,
+                     $7::invoices_type_enum, $8, $9, (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1), 'DOP') RETURNING id`,
             [org, number, ncf, issueDate, subtotal, tax, type, original, CUSTOMER_RNC],
           )
         )[0].id as string;
@@ -201,9 +201,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       );
       const invoice = await one(
         `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                               total_in_base_currency, version, customer_id, status, type, customer_tax_id)
+                               total_in_base_currency, version, customer_id, status, type, customer_tax_id, currency_code)
          VALUES ('{"tipoIngreso": "01"}', $1, 'FAC-G1', 'B1500000001', 'QA Ministerio', '2026-11-20', '2026-11-20', 10000, 1800, 11800, 11800, 1, $2,
-                 'Paid'::invoices_status_enum, 'INVOICE'::invoices_type_enum, $3) RETURNING id`,
+                 'Paid'::invoices_status_enum, 'INVOICE'::invoices_type_enum, $3, 'DOP') RETURNING id`,
         [org, ministry, STATE_RNC],
       );
       const [{ gl }] = await ds.query(`SELECT gl_account_id AS gl FROM bank_accounts WHERE organization_id = $1 LIMIT 1`, [org]);
@@ -214,8 +214,8 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       );
       const receipt = (date: string, status: string) =>
         one(
-          `INSERT INTO customer_payments (organization_id, customer_id, payment_date, bank_account_id, total_amount, payment_method, reference, status)
-           VALUES ($1, $2, $3, $4, 10760, 'BANK_TRANSFER', 'TRF-778899', $5::customer_payments_status_enum) RETURNING id`,
+          `INSERT INTO customer_payments (organization_id, customer_id, payment_date, bank_account_id, total_amount, payment_method, reference, status, currency_code)
+           VALUES ($1, $2, $3, $4, 10760, 'BANK_TRANSFER', 'TRF-778899', $5::customer_payments_status_enum, 'DOP') RETURNING id`,
           [org, ministry, date, bank, status],
         );
       for (const [date, status] of [['2026-12-02', 'POSTED'], ['2026-12-03', 'VOID']] as const) {

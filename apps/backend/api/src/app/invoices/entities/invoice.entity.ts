@@ -84,6 +84,7 @@ export enum PaymentMethod {
 }
 
 @Index('IDX_invoices_org_branch', ['organizationId', 'branchId'])
+@Check('CHK_invoices_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'invoices' })
 @Check('CHK_invoices_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Check(
@@ -537,7 +538,8 @@ export class Invoice {
   @Column({ name: 'cancellation_cost_journal_entry_id', type: 'uuid', nullable: true })
   cancellationCostJournalEntryId?: string | null;
 
-  @Column({ length: 3, default: 'USD', name: 'currency_code' })
+  // Stated by every writer, never assumed (migration DocumentCurrencyWithoutDefault).
+  @Column({ length: 3, name: 'currency_code' })
   currencyCode: string;
 
   @ManyToOne(() => Currency)

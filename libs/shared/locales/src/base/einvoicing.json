@@ -399,6 +399,11 @@
     "en": "The e-CF document could not be signed: {{p1}}",
     "pt": "Não foi possível assinar o documento e-CF: {{p1}}"
   },
+  "einvoicing.do.certification_no_directory": {
+    "es": "En certificación (CerteCF) la DGII no publica el directorio de receptores: tus e-CF no se entregan a tus compradores en este ambiente. Prueba la entrega en pre-certificación (TesteCF) o en producción.",
+    "en": "In certification (CerteCF) the DGII publishes no receiver directory: your e-CF are not delivered to your buyers in this environment. Test delivery in pre-certification (TesteCF) or in production.",
+    "pt": "Na certificação (CerteCF) a DGII não publica o diretório de receptores: seus e-CF não são entregues aos seus compradores neste ambiente. Teste a entrega na pré-certificação (TesteCF) ou em produção."
+  },
   "einvoicing.do.commercial_approval_not_for_this_issuer": {
     "es": "la aprobación comercial se refiere a un comprobante de otro emisor",
     "en": "the commercial approval refers to a document of another issuer",

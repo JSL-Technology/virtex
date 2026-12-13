@@ -98,6 +98,11 @@ export type FiscalEnvironment = 'PRODUCTION' | 'CERTIFICATION' | 'TEST';
 export interface AuthorityEnvironment {
   environment: FiscalEnvironment;
   offered: FiscalEnvironment[];
+  /**
+   * What each offered environment cannot do, as message keys (audit 2026-12-13, A-04): the DGII's
+   * certification environment publishes no receiver directory, so nothing is delivered there.
+   */
+  limitations?: Partial<Record<FiscalEnvironment, string[]>>;
 }
 
 /**

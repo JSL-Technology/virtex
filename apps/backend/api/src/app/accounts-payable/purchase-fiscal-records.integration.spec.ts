@@ -36,8 +36,8 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     const bill = (vendor: string, document: string | null, status: string, date: string) =>
       one(
         `INSERT INTO vendor_bills (organization_id, vendor_id, supplier_fiscal_number, date, "dueDate", total, total_in_base_currency,
-                                   version, status, services_amount, goods_amount, tax_amount, fiscal_attributes, payment_method_code)
-         VALUES ($1, $2, $3, $4, $4, 1180, 1180, 1, $5, 0, 1000, 180, '{"purchaseCategory": "02"}'::jsonb, 'TRANSFER') RETURNING id`,
+                                   version, status, services_amount, goods_amount, tax_amount, fiscal_attributes, payment_method_code, currency_code)
+         VALUES ($1, $2, $3, $4, $4, 1180, 1180, 1, $5, 0, 1000, 180, '{"purchaseCategory": "02"}'::jsonb, 'TRANSFER', 'DOP') RETURNING id`,
         [org, vendor, document, date, status],
       );
     const localBill = await bill(local, 'B0100000501', 'OPEN', '2026-10-10');

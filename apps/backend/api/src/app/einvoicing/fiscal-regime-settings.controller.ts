@@ -14,7 +14,6 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import { FiscalRegimeSettingsService } from './services/fiscal-regime-settings.service';
-import { FiscalEnvironment } from './entities/fiscal-regime-settings.entity';
 import {
   RegisterFiscalRangeDto,
   SetFiscalEnvironmentDto,
@@ -118,11 +117,7 @@ export class FiscalRegimeSettingsController {
   @HasPermission(PERMISSIONS.TAXES_VIEW)
   @ApiOperation({ summary: 'Los ambientes de la autoridad que ofrece el mercado y el actual.' })
   async environment(@CurrentUser() user: AuthenticatedUser) {
-    const [offered, settings] = await Promise.all([
-      this.settings.environmentsFor(user.organizationId),
-      this.settings.find(user.organizationId),
-    ]);
-    return { environment: settings?.environment ?? FiscalEnvironment.CERTIFICATION, offered };
+    return this.settings.environmentView(user.organizationId);
   }
 
   /**
@@ -140,7 +135,8 @@ export class FiscalRegimeSettingsController {
     if ((await this.submissions.authoritySuspension(user.organizationId, country)) === null) {
       await this.submissions.requeueNotConfigured(user.organizationId, country);
     }
-    return { environment: saved.environment, offered: await this.settings.environmentsFor(user.organizationId) };
+    const view = await this.settings.environmentView(user.organizationId);
+    return { ...view, environment: saved.environment };
   }
 
   /**

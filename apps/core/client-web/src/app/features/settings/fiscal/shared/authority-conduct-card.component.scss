@@ -4,6 +4,20 @@
   display: block;
 }
 
+.authority-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  background: var(--warning-surface);
+
+  p {
+    margin: 0;
+  }
+}
+
 .authority-alert {
   display: flex;
   flex-direction: column;

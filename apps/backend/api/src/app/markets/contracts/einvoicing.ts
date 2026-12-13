@@ -53,6 +53,13 @@ export interface MarketEInvoicing {
    */
   environments?: readonly MarketFiscalEnvironment[];
   /**
+   * What an environment does not exercise, by translation key, where the authority does not
+   * publish there a service the product uses — so a company testing there learns it from the
+   * screen, not from a delivery that silently never happens. The DGII publishes no receptor
+   * directory in CerteCF, so no e-CF reaches its buyer there (audit 2026-12-13, A-04).
+   */
+  environmentLimitations?: Partial<Record<MarketFiscalEnvironment, readonly string[]>>;
+  /**
    * The QR version the authority prescribes for the printed representation of a document, where it
    * prescribes one (the DGII: «se utilizará la versión 8 de código QR», *Descripción Técnica
    * Servicios*). Omitted: the smallest version that holds the verification URL. A URL that does not
@@ -73,4 +80,15 @@ export function marketEnvironments(
   // A market whose regime the product does not operate sends nothing anywhere: no environment.
   if (!einvoicing?.channel) return [];
   return einvoicing.environments?.length ? einvoicing.environments : ['CERTIFICATION', 'PRODUCTION'];
+}
+
+/** What each offered environment does not exercise, by translation key; an empty list for none. */
+export function marketEnvironmentLimitations(
+  einvoicing: Pick<MarketEInvoicing, 'environments' | 'channel' | 'environmentLimitations'> | null | undefined,
+): Partial<Record<MarketFiscalEnvironment, readonly string[]>> {
+  const limitations: Partial<Record<MarketFiscalEnvironment, readonly string[]>> = {};
+  for (const environment of marketEnvironments(einvoicing)) {
+    limitations[environment] = einvoicing?.environmentLimitations?.[environment] ?? [];
+  }
+  return limitations;
 }

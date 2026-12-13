@@ -10,7 +10,7 @@ import {
   UpsertFiscalRegimeSettingsDto,
 } from '../dto/fiscal-regime-settings.dto';
 import { BadRequestError, ConflictError } from '../../i18n/localized.exception';
-import { knownMarket, marketEnvironments } from '../../markets';
+import { knownMarket, marketEnvironmentLimitations, marketEnvironments } from '../../markets';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 
 /** A range as it is safe to show: everything except the secret. */
@@ -97,6 +97,26 @@ export class FiscalRegimeSettingsService {
   async environmentsFor(organizationId: string): Promise<readonly FiscalEnvironment[]> {
     const countryCode = await this.countryOf(organizationId);
     return marketEnvironments(knownMarket(countryCode)?.einvoicing) as readonly FiscalEnvironment[];
+  }
+
+  /**
+   * The environments the company's market offers, the one it is in, and what each does not
+   * exercise (audit 2026-12-13, A-04): the screen says it rather than leave a company certifying
+   * to find a step that silently never happens.
+   */
+  async environmentView(organizationId: string): Promise<{
+    environment: FiscalEnvironment;
+    offered: readonly FiscalEnvironment[];
+    limitations: Partial<Record<FiscalEnvironment, readonly string[]>>;
+  }> {
+    const countryCode = await this.countryOf(organizationId);
+    const einvoicing = knownMarket(countryCode)?.einvoicing;
+    const settings = await this.find(organizationId);
+    return {
+      environment: settings?.environment ?? FiscalEnvironment.CERTIFICATION,
+      offered: marketEnvironments(einvoicing) as readonly FiscalEnvironment[],
+      limitations: marketEnvironmentLimitations(einvoicing) as Partial<Record<FiscalEnvironment, readonly string[]>>,
+    };
   }
 
   /**

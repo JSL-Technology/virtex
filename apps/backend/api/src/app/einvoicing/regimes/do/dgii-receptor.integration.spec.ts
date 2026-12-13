@@ -289,8 +289,8 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       );
       await dataSource.query(
         `INSERT INTO invoices (organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                               total_in_base_currency, version, customer_id, status, fiscal_number, fiscal_document_type, issued_at)
-         VALUES ($1, 'QA-ACECF-1', 'Comprador QA', '2026-11-09', '2026-11-09', 1000, 180, 1180, 1180, 1, $2, 'Pending', $3, 'E31', now())`,
+                               total_in_base_currency, version, customer_id, status, fiscal_number, fiscal_document_type, issued_at, currency_code)
+         VALUES ($1, 'QA-ACECF-1', 'Comprador QA', '2026-11-09', '2026-11-09', 1000, 180, 1180, 1180, 1, $2, 'Pending', $3, 'E31', now(), 'DOP')`,
         [organizationId, customerId, eNCF],
       );
       const verdict = (estado: '1' | '2', key: Parameters<typeof signer.sign>[1]) =>

@@ -1,4 +1,4 @@
-import { Entity, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn, Index, Check } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { Employee } from './employee.entity';
@@ -26,6 +26,7 @@ export enum PayFrequency {
  * The amount is stored in the compensation currency at cents precision (via the numeric
  * transformer), never as a float.
  */
+@Check('CHK_employee_compensations_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity('employee_compensations')
 @Index('IDX_employee_comp_employee_effective', ['employeeId', 'effectiveFrom'], { unique: true })
 export class EmployeeCompensation extends BaseEntity {
@@ -53,7 +54,8 @@ export class EmployeeCompensation extends BaseEntity {
   @Column({ name: 'pay_frequency', type: 'enum', enum: PayFrequency, default: PayFrequency.MONTHLY })
   payFrequency: PayFrequency;
 
-  @Column({ name: 'currency_code', length: 3, default: 'DOP' })
+  // Stated by every writer, never assumed (migration DocumentCurrencyWithoutDefault).
+  @Column({ name: 'currency_code', length: 3 })
   currencyCode: string;
 
   // Tenant-owned: deleting the tenant deletes this row (see TenantOwned).

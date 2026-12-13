@@ -100,8 +100,8 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     const id = await newId(ds);
     await ds.query(
       `INSERT INTO invoices (id, organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                             total_in_base_currency, version, customer_id, status, fiscal_number)
-       VALUES ($1, $2, $3, 'QA Cliente', '2026-11-08', '2026-11-08', 100, 16, 116, 116, 1, $4, 'Pending', $5)`,
+                             total_in_base_currency, version, customer_id, status, fiscal_number, currency_code)
+       VALUES ($1, $2, $3, 'QA Cliente', '2026-11-08', '2026-11-08', 100, 16, 116, 116, 1, $4, 'Pending', $5, 'MXN')`,
       [id, organizationId, `QA-EINV-${id.slice(0, 8)}`, customerId, `A-${id.slice(0, 6)}`],
     );
     await ds.transaction((manager) =>
