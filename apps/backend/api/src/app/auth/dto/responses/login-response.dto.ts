@@ -14,6 +14,10 @@ export class LoginResponseDto {
   session?: SessionPolicyDto;
 
   // H-03 FIX: tempToken removed — pending session delivered via httpOnly cookie only.
+  /** The prompt, in the caller's language: `LocaleInterceptor` resolves `messageKey` into it. */
   @ApiProperty({ required: false })
   message?: string;
+
+  /** Catalogue key of `message`; replaced by `message` on the way out, never serialised. */
+  messageKey?: string;
 }

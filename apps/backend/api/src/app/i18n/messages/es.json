@@ -2073,6 +2073,7 @@
   "auth.too_many_attempts_please_request_new_code": "Demasiados intentos. Solicita un código nuevo.",
   "auth.too_many_verification_attempts_wait_minutes": "Demasiados intentos de verificación. Espera 5 minutos e inténtalo de nuevo.",
   "auth.two_factor_required": "Se requiere la verificación en dos pasos.",
+  "auth.two_factor_session_not_started": "No se pudo iniciar la verificación en dos pasos. Inicia sesión de nuevo.",
   "auth.two_step_verification_already_turn_off": "La verificación en dos pasos ya está activa. Desactívala antes de registrar un nuevo dispositivo.",
   "auth.two_step_verification_setup_has_not": "La configuración de la verificación en dos pasos no se ha iniciado. Genera primero el secreto.",
   "auth.txt_record_found_but_value_does_not": "El registro TXT existe pero su valor no coincide. Revísalo.",

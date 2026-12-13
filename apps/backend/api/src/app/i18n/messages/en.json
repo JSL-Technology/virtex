@@ -2073,6 +2073,7 @@
   "auth.too_many_attempts_please_request_new_code": "Too many attempts. Request a new code.",
   "auth.too_many_verification_attempts_wait_minutes": "Too many verification attempts. Wait 5 minutes and try again.",
   "auth.two_factor_required": "Two-step verification is required.",
+  "auth.two_factor_session_not_started": "Two-step verification could not be started. Sign in again.",
   "auth.two_step_verification_already_turn_off": "Two-step verification is already on. Turn it off before registering a new device.",
   "auth.two_step_verification_setup_has_not": "Two-step verification setup has not started. Generate the secret first.",
   "auth.txt_record_found_but_value_does_not": "The TXT record exists but its value does not match. Check it.",
