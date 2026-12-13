@@ -2568,5 +2568,80 @@
     "es": "Entrega gratuita",
     "en": "Free-of-charge delivery",
     "pt": "Entrega gratuita"
+  },
+  "invoices.detail.regime.status.unknown": {
+    "es": "Resultado desconocido",
+    "en": "Outcome unknown",
+    "pt": "Resultado desconhecido"
+  },
+  "invoices.detail.regime.hint.unknown": {
+    "es": "Puede que la autoridad lo haya recibido, pero no respondió a tiempo. No se reenvía a ciegas: se le consulta primero; si no se le puede consultar, una persona debe conciliarlo.",
+    "en": "The authority may have received it, but did not answer in time. It is not resent blind: the authority is asked first; where it cannot be asked, a person must reconcile it.",
+    "pt": "A autoridade pode tê-lo recebido, mas não respondeu a tempo. Não é reenviado às cegas: a autoridade é consultada primeiro; se não puder ser consultada, uma pessoa deve conciliá-lo."
+  },
+  "invoices.detail.reconcile.ask_again": {
+    "es": "Consultar de nuevo a {{authority}}",
+    "en": "Ask {{authority}} again",
+    "pt": "Consultar novamente {{authority}}"
+  },
+  "invoices.detail.reconcile.authorize": {
+    "es": "Autorizar reenvío",
+    "en": "Authorize resend",
+    "pt": "Autorizar reenvio"
+  },
+  "invoices.detail.reconcile.authorize_title": {
+    "es": "Autorizar el reenvío",
+    "en": "Authorize resending",
+    "pt": "Autorizar o reenvio"
+  },
+  "invoices.detail.reconcile.authorize_message": {
+    "es": "Solo si comprobaste en el portal de {{authority}} que este documento NO consta recibido. Si ya lo tenía, el reenvío quedaría como duplicado. Indica qué comprobaste: queda registrado con tu nombre.",
+    "en": "Only if you checked {{authority}}'s portal and this document is NOT on record as received. If it was, the resend would be a duplicate. Say what you checked: it is recorded under your name.",
+    "pt": "Somente se verificou no portal de {{authority}} que este documento NÃO consta como recebido. Se já o tinha, o reenvio ficaria como duplicado. Indique o que verificou: fica registrado com o seu nome."
+  },
+  "invoices.detail.reconcile.handle_title": {
+    "es": "Registrar el identificador de la autoridad",
+    "en": "Record the authority's handle",
+    "pt": "Registrar o identificador da autoridade"
+  },
+  "invoices.detail.reconcile.handle_message": {
+    "es": "El identificador (Track ID) que el portal de {{authority}} muestra para este documento. Se confirmará con la autoridad antes de darlo por bueno.",
+    "en": "The handle (Track ID) {{authority}}'s portal shows for this document. It is confirmed with the authority before it is relied on.",
+    "pt": "O identificador (Track ID) que o portal de {{authority}} mostra para este documento. Será confirmado com a autoridade antes de ser considerado válido."
+  },
+  "invoices.detail.reconcile.handle_placeholder": {
+    "es": "p. ej. 1c6a7f3e-…",
+    "en": "e.g. 1c6a7f3e-…",
+    "pt": "ex. 1c6a7f3e-…"
+  },
+  "invoices.detail.reconcile.handle_reason_message": {
+    "es": "¿Dónde encontraste {{trackingId}}? Queda registrado con tu nombre.",
+    "en": "Where did you find {{trackingId}}? It is recorded under your name.",
+    "pt": "Onde encontrou {{trackingId}}? Fica registrado com o seu nome."
+  },
+  "invoices.detail.reconcile.record_handle": {
+    "es": "Registrar Track ID",
+    "en": "Record Track ID",
+    "pt": "Registrar Track ID"
+  },
+  "invoices.detail.reconcile.reason_placeholder": {
+    "es": "Qué comprobaste y dónde",
+    "en": "What you checked, and where",
+    "pt": "O que verificou e onde"
+  },
+  "invoices.detail.reconcile.reason_too_short": {
+    "es": "Explica la decisión en al menos 10 caracteres.",
+    "en": "Explain the decision in at least 10 characters.",
+    "pt": "Explique a decisão em pelo menos 10 caracteres."
+  },
+  "invoices.detail.reconcile.done": {
+    "es": "Conciliación registrada.",
+    "en": "Reconciliation recorded.",
+    "pt": "Conciliação registrada."
+  },
+  "invoices.detail.reconcile.failed": {
+    "es": "No se pudo registrar la conciliación.",
+    "en": "The reconciliation could not be recorded.",
+    "pt": "Não foi possível registrar a conciliação."
   }
 }

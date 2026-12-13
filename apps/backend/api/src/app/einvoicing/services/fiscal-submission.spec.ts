@@ -382,10 +382,13 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     expect(suspended.authority_suspension_reason).toBe('Certificado no delegado para el RNC');
     expect(await service.authoritySuspension(organizationId, 'MX')).toMatchObject({ environment: 'CERTIFICATION' });
 
-    // The next document is not even built: the authority would refuse the same credentials.
+    // The next document is sealed — the comprobante exists, with its QR, for the customer (audit
+    // 2026-12-13, T-01) — but never transmitted: the authority would refuse the same credentials.
     calls = [];
     const after = await service.process(second, organizationId);
-    expect(calls).toEqual([]);
+    expect(calls).not.toContain('transmit');
+    expect(calls).toContain('seal');
+    expect(after?.payload).toBeTruthy();
     expect(after?.status).toBe(FiscalSubmissionStatus.NOT_CONFIGURED);
     expect(after?.lastError).toBe('einvoicing.authority_exchange_suspended');
 

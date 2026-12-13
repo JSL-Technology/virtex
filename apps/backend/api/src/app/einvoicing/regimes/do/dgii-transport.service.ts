@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ServiceUnavailableError } from '../../../i18n/localized.exception';
 import axios, { AxiosError } from 'axios';
 import FormData from 'form-data';
 import { DgiiConfigService } from './dgii-config.service';
@@ -7,6 +6,17 @@ import { DgiiAuthService } from './dgii-auth.service';
 import { ExternalEffectDisabledError } from '../../../config/external-effects';
 import { DgiiCredentialsRefusedError, dgiiMessages, isCredentialRefusal, isHtmlBody } from './dgii-error-message';
 import { DGII_HTTPS_AGENT } from './dgii-http';
+import { DgiiTransportError, deliveryOf } from './dgii-delivery';
+import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
+
+/** The DGII's «no encontrado», in the wordings its lookups use. */
+const NOT_FOUND = /no\s+(?:fue\s+)?encontrad/i;
+
+/**
+ * The verdict `queryConsumoSummary` returns when the DGII answered that it holds no summary for the
+ * e-NCF and security code: a conclusive «nothing», unlike an answer without a verdict.
+ */
+export const CONSUMO_SUMMARY_NOT_FOUND = 'NoEncontrado';
 
 export interface DgiiReceptionResult {
   trackId?: string;
@@ -157,6 +167,12 @@ export class DgiiTransportService {
         raw: data,
       };
     } catch (err) {
+      // «Not found» is an answer — the DGII holds no summary for this e-NCF and code — not a failure
+      // of the service (the same shape as `queryTrackIds`).
+      const ax = err as AxiosError;
+      if ((ax?.response?.status === 400 || ax?.response?.status === 404) && dgiiMessages(ax.response.data).some((m) => NOT_FOUND.test(m))) {
+        return { estado: CONSUMO_SUMMARY_NOT_FOUND, secuenciaUtilizada: null, mensajes: dgiiMessages(ax.response.data), raw: ax.response.data };
+      }
       throw this.transportError(organizationId, 'consultar el resumen de factura de consumo', err);
     }
   }
@@ -301,7 +317,7 @@ export class DgiiTransportService {
       // `{ codigo: 0, estado: 'TrackId no encontrado.' }`, not with an empty list. That is an
       // answer — nothing received — not a failure of the service.
       const ax = err as AxiosError;
-      if (ax?.response?.status === 400 && dgiiMessages(ax.response.data).some((m) => /no\s+encontrad/i.test(m))) return [];
+      if (ax?.response?.status === 400 && dgiiMessages(ax.response.data).some((m) => NOT_FOUND.test(m))) return [];
       throw this.transportError(organizationId, 'consultar los trackIds del e-NCF', err);
     }
   }
@@ -378,32 +394,39 @@ export class DgiiTransportService {
     return dgiiMessages(data);
   }
 
-  private transportError(organizationId: string, action: string, err: unknown): ServiceUnavailableError | DgiiCredentialsRefusedError {
+  /**
+   * What a failed exchange becomes. Every failure carries what is known of its delivery
+   * (`deliveryOf`): whether the request may have reached the DGII is what decides, upstream, between
+   * sending again and reconciling first (audit 2026-12-13, H-02).
+   */
+  private transportError(organizationId: string, action: string, err: unknown): DgiiTransportError | DgiiCredentialsRefusedError {
+    const ax = err as AxiosError;
+    const status = ax?.response?.status ?? null;
     // Refused by the external-effects switch: nothing left this process. It surfaces as "not
     // transmitted, retry later" — the same state as an outage — never as a DGII verdict.
     if (err instanceof ExternalEffectDisabledError) {
       this.logger.warn(`No se intentó ${action}: la comunicación con autoridades fiscales está desactivada en este proceso (EXTERNAL_EFFECTS).`);
-      return new ServiceUnavailableError('einvoicing.transport.authority_not_contacted');
+      return new DgiiTransportError('einvoicing.transport.authority_not_contacted', FiscalDelivery.NOT_DELIVERED, null, 'external effects disabled');
     }
-    const ax = err as AxiosError;
-    if (ax?.response?.status === 401) {
+    if (status === 401) {
       // The DGII refused the bearer token. Dropped here and everywhere it is shared, so the retry
       // the outbox schedules shakes hands again instead of presenting it until it expires.
       this.logger.warn({ event: 'dgii_token_rejected', organizationId }, `La DGII rechazó el token al ${action}; se renovará en el próximo intento.`);
       void this.auth.invalidate(organizationId).catch(() => undefined);
-      return new ServiceUnavailableError('einvoicing.transport.authority_token_rejected');
+      return new DgiiTransportError('einvoicing.transport.authority_token_rejected', FiscalDelivery.NOT_DELIVERED, 401, 'HTTP 401');
     }
     const said = ax?.response ? this.extractMessages(ax.response.data) : [];
-    if (ax?.response && ax.response.status >= 400 && ax.response.status < 500 && isCredentialRefusal(said)) {
+    if (ax?.response && status !== null && status >= 400 && status < 500 && isCredentialRefusal(said)) {
       this.logger.warn({ event: 'dgii_credentials_refused', organizationId }, `La DGII rechazó las credenciales al ${action}: ${said.join(' · ')}`);
       return new DgiiCredentialsRefusedError(said);
     }
     const detail = ax?.response
-      ? `HTTP ${ax.response.status}${said.length ? ` — ${said.join(' · ')}` : ''}`
+      ? `HTTP ${status}${said.length ? ` — ${said.join(' · ')}` : ''}`
       : ax?.code || (err as Error)?.message || 'error';
+    const delivery = deliveryOf(err);
     // The detail is for whoever reads the log. What the reader is told is that the authority could
     // not be reached, which is the only part of this they can act on: the outbox retries it.
-    this.logger.error(`Fallo al ${action} ante la DGII: ${detail}`);
-    return new ServiceUnavailableError('einvoicing.transport.authority_unreachable');
+    this.logger.error({ event: 'dgii_exchange_failed', organizationId, delivery, httpStatus: status }, `Fallo al ${action} ante la DGII: ${detail}`);
+    return new DgiiTransportError('einvoicing.transport.authority_unreachable', delivery, status, detail);
   }
 }

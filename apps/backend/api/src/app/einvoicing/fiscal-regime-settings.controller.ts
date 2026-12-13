@@ -22,6 +22,7 @@ import {
   UpsertTransmissionSettingsDto,
 } from './dto/fiscal-regime-settings.dto';
 import { TransmissionConfigService } from './services/transmission-config.service';
+import { ReconcileSubmissionDto } from './dto/reconcile-submission.dto';
 import { FiscalSubmissionService, visibleSubmission } from './services/fiscal-submission.service';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
 import { InModule } from '../shared/product-scope/product-scope';
@@ -93,6 +94,51 @@ export class FiscalRegimeSettingsController {
   @ApiOperation({ summary: 'Reintentar ahora la transmisión o la consulta del veredicto.' })
   async retrySubmission(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
     return visibleSubmission(await this.submissions.retryNow(id, user.organizationId));
+  }
+
+  /**
+   * Every exchange with the authority and every change of state of one document: the evidence a
+   * person reconciling it, or an auditor, reads (audit 2026-12-13, H-02).
+   */
+  @Get('submissions/:id/history')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  @ApiOperation({ summary: 'Los intercambios con la autoridad y los cambios de estado de un documento.' })
+  async submissionHistory(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
+    return this.submissions.history(id, user.organizationId);
+  }
+
+  /**
+   * Authorize sending again a document whose fate at the authority could not be established, where
+   * the authority offers nothing to ask. Re-authentication is required, and who and why are kept.
+   */
+  @Post('submissions/:id/authorize-retransmission')
+  @HasPermission(PERMISSIONS.TAXES_EDIT)
+  @RequireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT)
+  @ApiOperation({ summary: 'Autorizar el reenvío de un documento cuyo resultado ante la autoridad es desconocido.' })
+  async authorizeRetransmission(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReconcileSubmissionDto,
+  ) {
+    return visibleSubmission(await this.submissions.authorizeRetransmission(id, user.organizationId, actorOf(user), dto.reason));
+  }
+
+  /**
+   * Record the handle the authority gave the document, as found at its portal. It is confirmed with
+   * the authority at once; a handle the authority does not know comes back for review.
+   */
+  @Post('submissions/:id/authority-handle')
+  @HasPermission(PERMISSIONS.TAXES_EDIT)
+  @RequireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT)
+  @ApiOperation({ summary: 'Registrar el Track ID que la autoridad dio al documento, consultado en su portal.' })
+  async recordAuthorityHandle(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReconcileSubmissionDto,
+  ) {
+    return visibleSubmission(
+      await this.submissions.recordAuthorityHandle(id, user.organizationId, actorOf(user), dto.trackingId ?? '', dto.reason),
+    );
   }
 
   @Get('settings')
@@ -211,4 +257,9 @@ export class FiscalRegimeSettingsController {
   ) {
     return this.settings.setRangeActive(user.organizationId, id, dto.isActive);
   }
+}
+
+/** Who decides, for the record: the operator behind an impersonated session, never the impersonated user. */
+function actorOf(user: AuthenticatedUser): string {
+  return user.isImpersonating && user.originalUserId ? user.originalUserId : user.id;
 }

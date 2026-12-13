@@ -45,7 +45,23 @@ export function dgiiMessages(body: unknown): string[] {
  */
 export function isCredentialRefusal(messages: readonly string[]): boolean {
   return messages.some((message) =>
-    /no\s+est[aá]\s+delegado|certificado\s+(?:no\s+(?:es\s+)?v[aá]lido|vencido|revocado|no\s+corresponde)|no\s+(?:est[aá]\s+)?autorizado\s+(?:como|a\s+(?:emitir|realizar))|no\s+es\s+(?:un\s+)?(?:emisor|contribuyente)\s+electr[oó]nico/i.test(
+    /no\s+est[aá]\s+delegado|certificado\s+(?:no\s+(?:es\s+)?v[aá]lido|vencido|revocado|no\s+corresponde|no\s+admitido)|no\s+(?:est[aá]\s+)?autorizado\s+(?:como|a\s+(?:emitir|realizar))|no\s+es\s+(?:un\s+)?(?:emisor|contribuyente)\s+electr[oó]nico/i.test(
+      message,
+    ),
+  );
+}
+
+/**
+ * True when the DGII refused a document because it already holds one for the same e-NCF — «envío
+ * duplicado», «ya fue recibido», «secuencia ya utilizada» (audit 2026-12-13, H-02).
+ *
+ * Such an answer says nothing about the FIRST document: it may have been accepted, rejected or still
+ * be in process, and it may be this very document sent before a timeout. Recorded as a rejection it
+ * invited the tenant to reissue a sale the DGII holds as valid; it is reconciled instead.
+ */
+export function isDuplicateSubmission(messages: readonly string[]): boolean {
+  return messages.some((message) =>
+    /duplicad|ya\s+(?:fue|ha\s+sido|hab[ií]a\s+sido|se\s+encuentra)\s+(?:recibid|registrad|enviad|utilizad|aceptad|presentad)|ya\s+existe|previamente\s+(?:recibid|registrad|enviad)|secuencia\s+ya\s+(?:fue\s+)?utilizada/i.test(
       message,
     ),
   );

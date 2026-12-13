@@ -123,6 +123,13 @@ export enum StepUpScope {
    * company's name, so it is single-use (FAC-EINV-04).
    */
   MANAGE_FISCAL_CREDENTIALS = 'manage_fiscal_credentials',
+  /**
+   * Settling by hand the fate of a fiscal document the authority could not be asked about
+   * (audit 2026-12-13, H-02): authorizing it to be sent again, or recording the handle found at the
+   * authority's portal. Either files — or claims filed — a document with legal effect, and a wrong
+   * one leaves a sale with two comprobantes; single-use.
+   */
+  RECONCILE_FISCAL_DOCUMENT = 'reconcile_fiscal_document',
 }
 
 /**
@@ -155,6 +162,7 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.MOVE_FUNDS,
   StepUpScope.MANAGE_BANK_ACCOUNTS,
   StepUpScope.MANAGE_FISCAL_CREDENTIALS,
+  StepUpScope.RECONCILE_FISCAL_DOCUMENT,
 ]);
 
 /**
