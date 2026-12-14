@@ -1,0 +1,28 @@
+# Changelog
+
+Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado: [SemVer](https://semver.org/lang/es/); política en `docs/operacion/releases-y-reversion.md`.
+
+No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
+
+## [Sin publicar]
+
+### Añadido
+- Facturación electrónica:
+  - estado `UNKNOWN` para un envío cuyo resultado no se conoce;
+  - registro de intentos de envío (`fiscal_submission_attempts`) e historial de transiciones (`fiscal_submission_transitions`), solo de inserción;
+  - conciliación manual con verificación reforzada: registrar el Track ID, autorizar el reenvío.
+- Métrica `fiscal_submission_attempts_stale_open`; alertas `FiscalOutcomeUnknown`, `FiscalOutcomeUnknownBacklog` y `FiscalAttemptsLeftOpen`; runbook `docs/operacion/conciliacion-fiscal-unknown.md`.
+- Protocolo de certificación e-CF ejecutable por el titular: `tools/dgii/protocolo-certificacion.ts`.
+- Verificador de las reglas de `main`: `npm run verify:governance` y el workflow `governance.yml`.
+- Prueba de carga y concurrencia de POS y asientos: `tools/verify/load-pos-ledger.ts`.
+
+### Corregido
+- Un envío a la DGII ya no se repite a ciegas cuando se perdió la respuesta: primero se consulta a la DGII.
+- Una venta POS cuya respuesta se perdió ya no queda bloqueada ni se duplica al reintentarla (P-01).
+- Bajo carga, las ventas POS, las devoluciones y la emisión de facturas consultaban la contingencia por una segunda conexión del pool mientras tenían el turno bloqueado. Con tantas ventas simultáneas como conexiones, se bloqueaban 120 s y fallaban (P-02).
+
+### Migraciones
+- `1790131400000-FiscalSubmissionUnknownStatus`.
+- `1790131500000-FiscalSubmissionDeliveryLedger`: su `down()` se niega a revertir si ya hay registros.
+- `1790131600000-PosSaleIdempotencyKey`.
+- La imagen anterior funciona sobre este esquema: ver la tabla de compatibilidad en `docs/operacion/releases-y-reversion.md`.

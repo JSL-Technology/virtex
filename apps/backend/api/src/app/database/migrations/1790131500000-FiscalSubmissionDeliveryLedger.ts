@@ -223,6 +223,18 @@ export class FiscalSubmissionDeliveryLedger1790131500000 implements MigrationInt
   }
 
   public async down(q: QueryRunner): Promise<void> {
+    // The attempts and transitions are the evidence of what was sent to the authority, and when. A
+    // revert would drop them with their tables; once any exist, the way back is the previous image
+    // over this schema (`docs/operacion/releases-y-reversion.md`), never this.
+    const [kept] = await q.query(`
+      SELECT (SELECT count(*) FROM "fiscal_submission_attempts")::int
+           + (SELECT count(*) FROM "fiscal_submission_transitions")::int AS n`);
+    if (Number(kept?.n ?? 0) > 0) {
+      throw new Error(
+        `FiscalSubmissionDeliveryLedger: ${kept.n} delivery record(s) exist; reverting would destroy the evidence ` +
+          'of what was sent to the fiscal authority. Not reverted.',
+      );
+    }
     await q.query(`DROP TRIGGER IF EXISTS "trg_fiscal_submissions_transition" ON "fiscal_submissions"`);
     await q.query(`DROP TRIGGER IF EXISTS "trg_fiscal_submissions_seal" ON "fiscal_submissions"`);
     await q.query(`DROP FUNCTION IF EXISTS "virtex_record_fiscal_submission_transition"()`);
