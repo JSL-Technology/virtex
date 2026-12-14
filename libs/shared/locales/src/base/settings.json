@@ -5853,6 +5853,36 @@
     "en": "The history could not be loaded.",
     "pt": "Não foi possível carregar o histórico."
   },
+  "settings.fiscal.authority.attempt_transmit": {
+    "es": "Envío",
+    "en": "Submission",
+    "pt": "Envio"
+  },
+  "settings.fiscal.authority.attempt_status": {
+    "es": "Consulta de estado",
+    "en": "Status query",
+    "pt": "Consulta de status"
+  },
+  "settings.fiscal.authority.delivery_delivered": {
+    "es": "Respondido por {{authority}}",
+    "en": "Answered by {{authority}}",
+    "pt": "Respondido por {{authority}}"
+  },
+  "settings.fiscal.authority.delivery_not_delivered": {
+    "es": "No llegó a {{authority}}",
+    "en": "Did not reach {{authority}}",
+    "pt": "Não chegou a {{authority}}"
+  },
+  "settings.fiscal.authority.delivery_unknown": {
+    "es": "Pudo llegar a {{authority}} (sin respuesta)",
+    "en": "May have reached {{authority}} (no answer)",
+    "pt": "Pode ter chegado a {{authority}} (sem resposta)"
+  },
+  "settings.fiscal.authority.delivery_open": {
+    "es": "Sin cerrar",
+    "en": "Not closed",
+    "pt": "Não encerrado"
+  },
   "settings.company_profile.fiscal_details": {
     "es": "Datos fiscales",
     "en": "Tax details",

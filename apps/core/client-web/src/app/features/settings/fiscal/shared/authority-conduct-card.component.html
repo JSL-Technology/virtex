@@ -14,7 +14,7 @@
         <div class="authority-alert" role="alert">
           <strong>{{ 'settings.fiscal.authority.suspended_title' | translate }}</strong>
           <p>
-            {{ 'settings.fiscal.authority.suspended_since' | translate: { since: (stopped.since | date: 'medium'), environment: (labelOf(stopped.environment) | translate) } }}
+            {{ 'settings.fiscal.authority.suspended_since' | translate: { since: (stopped.since | vxDate: 'dateTime'), environment: (labelOf(stopped.environment) | translate) } }}
           </p>
           @if (stopped.reason) {
             <blockquote class="authority-alert__reason">{{ stopped.reason }}</blockquote>
@@ -69,7 +69,9 @@
                 @if (row.status === 'UNKNOWN') {
                   <vx-badge tone="warning" size="sm">{{ 'settings.fiscal.authority.status_unknown' | translate }}</vx-badge>
                 }
-                <span class="authority-review__reason">{{ row.messages[row.messages.length - 1] ?? row.lastError }}</span>
+                <span class="authority-review__reason">{{
+                  row.status === 'UNKNOWN' && row.lastError ? (row.lastError | translate) : (row.messages[row.messages.length - 1] ?? row.lastError)
+                }}</span>
                 <span class="authority-review__actions">
                   <button type="button" class="link-button" [attr.aria-expanded]="historyOf() === row.id" (click)="toggleHistory(row)">
                     {{ (historyOf() === row.id ? 'settings.fiscal.authority.history_hide' : 'settings.fiscal.authority.history') | translate }}
@@ -102,7 +104,10 @@
                         <ol class="authority-history__list">
                           @for (a of h.attempts; track a.id) {
                             <li class="authority-history__attempt">
-                              #{{ a.attempt }} · {{ a.kind }} · {{ a.startedAt | date: 'short' }} · {{ a.delivery ?? '—' }} · {{ a.outcome ?? '—' }}
+                              #{{ a.attempt }} · {{ attemptKindLabel(a.kind) | translate }} · {{ a.startedAt | vxDate: 'dateTime' }} · {{ deliveryLabel(a.delivery) | translate: { authority: fiscalAuthority() } }}
+                              @if (a.outcome) {
+                                · {{ statusLabel(a.outcome) | translate }}
+                              }
                               @if (a.httpStatus) {
                                 · HTTP {{ a.httpStatus }}
                               }
@@ -118,9 +123,9 @@
                         <ol class="authority-history__list">
                           @for (t of h.transitions; track t.id) {
                             <li class="authority-history__transition">
-                              {{ t.createdAt | date: 'short' }} · {{ t.fromStatus ?? '—' }} → {{ t.toStatus }}
+                              {{ t.createdAt | vxDate: 'dateTime' }} · {{ t.fromStatus ? (statusLabel(t.fromStatus) | translate) : '—' }} → {{ statusLabel(t.toStatus) | translate }}
                               @if (t.reason) {
-                                · {{ t.reason }}
+                                · {{ t.reason | translate }}
                               }
                             </li>
                           }

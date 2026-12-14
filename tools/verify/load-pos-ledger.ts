@@ -18,6 +18,9 @@
  *  - **Several tills at once**: `LOAD_TERMINALS` shifts ring sales in parallel. Each shift's
  *    running totals must equal the sales recorded on it, no fiscal number may be shared between
  *    tills, and simultaneous openings of one till leave a single open shift.
+ *  - **A crash between the commit and the record of completion** (P-01), simulated on the
+ *    idempotency record: the retry of a sale and of a journal entry gets what the first attempt
+ *    produced, and produces nothing new.
  *  - **One sale per key** (P-01): a burst of requests carrying the same `Idempotency-Key` rings
  *    one sale, however many arrive together.
  *
@@ -287,6 +290,43 @@ async function main() {
     [company.organizationId],
   );
   check('no entry number is repeated within a journal', duplicated.length === 0, duplicated.map((d) => d.entry_number).join(', '));
+
+  // ── E. A crash between the commit and the record of completion (P-01) ────────────────────
+  // Simulated on the database: the effect committed, the idempotency record was left «in
+  // progress» and is now older than any request. A retry with the same key and body must answer
+  // with what the first attempt produced, and produce nothing new.
+  const ageClaim = (key: string) =>
+    company.query(
+      `UPDATE idempotency_records SET status = 'in_progress', response_status = NULL, response_body = NULL, completed_at = NULL,
+              created_at = now() - interval '10 minutes'
+        WHERE organization_id = $1 AND key = $2`,
+      [company.organizationId, key],
+    );
+  const crashKeySale = `load-crash-sale-${Date.now()}`;
+  const firstSale = await company.call('POST', '/api/v1/pos/sales', sale, { 'idempotency-key': crashKeySale });
+  await ageClaim(crashKeySale);
+  const retriedSale = await company.call('POST', '/api/v1/pos/sales', sale, { 'idempotency-key': crashKeySale });
+  const [{ crashSales }] = await company.query<{ crashSales: string }>(`SELECT COUNT(*) AS "crashSales" FROM pos_sales WHERE idempotency_key = $1`, [crashKeySale]);
+  check(
+    'after a crash, the till\'s retry gets the sale it rang, and rings no other',
+    firstSale.statusCode === 201 && retriedSale.statusCode < 300 && retriedSale.json<{ id: string }>().id === firstSale.json<{ id: string }>().id && Number(crashSales) === 1,
+    `first=${firstSale.statusCode} retry=${retriedSale.statusCode} rows=${crashSales}`,
+  );
+
+  const crashKeyEntry = `load-crash-entry-${Date.now()}`;
+  const firstEntry = await company.call('POST', '/api/v1/journal-entries', entry, { 'idempotency-key': crashKeyEntry });
+  await ageClaim(crashKeyEntry);
+  const retriedEntry = await company.call('POST', '/api/v1/journal-entries', entry, { 'idempotency-key': crashKeyEntry });
+  const [{ crashEntries }] = await company.query<{ crashEntries: string }>(
+    `SELECT COUNT(*) AS "crashEntries" FROM journal_entries WHERE organization_id = $1 AND idempotency_key = $2`,
+    [company.organizationId, `http:${crashKeyEntry}`],
+  );
+  check(
+    'after a crash, a journal entry\'s retry gets the entry it posted, and posts no other',
+    firstEntry.statusCode === 201 && retriedEntry.statusCode < 300 && retriedEntry.json<{ id: string }>().id === firstEntry.json<{ id: string }>().id && Number(crashEntries) === 1,
+    `first=${firstEntry.statusCode} retry=${retriedEntry.statusCode} rows=${crashEntries} ${retriedEntry.body.slice(0, 200)}`,
+  );
+  results.crashRecovery = { posSale: retriedSale.statusCode, journalEntry: retriedEntry.statusCode };
 
   results.failures = failures;
   if (OUT_DIR) {

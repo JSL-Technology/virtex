@@ -24,7 +24,7 @@
     />
 
     <!-- The authority's environment, a suspended exchange and documents to review (audit 2026-12-13). -->
-    <vx-authority-conduct-card />
+    <vx-authority-conduct-card [context]="invoicing()" />
 
     <section class="card e-settings">
       <h2>{{ 'settings.pages.einvoicing.settings_title' | translate }}</h2>

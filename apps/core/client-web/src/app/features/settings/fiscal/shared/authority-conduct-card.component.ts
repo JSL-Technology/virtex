@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRef, computed, inject, input, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
 
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { TranslateModule, VxDatePipe } from '@virtex/shared/ui-i18n';
 import {
   AuthorityEnvironment,
   AuthoritySuspension,
@@ -13,6 +12,7 @@ import {
   SubmissionHistory,
 } from '../../data/fiscal-settings.service';
 import { CountryService } from '../../../../core/services/country.service';
+import { InvoicingContext } from '../../../../core/services/invoices';
 import { StepUpScope, StepUpService } from '../../../../core/services/step-up.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
@@ -42,10 +42,15 @@ const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
  *   of unknown fate (H-02) the row offers what the invoice page offers — record the authority's
  *   Track ID, or authorize resending it — and any row shows its exchanges and changes of state.
  */
+/** The statuses a submission can hold, each with its words in `invoices.detail.regime.status.*`. */
+const SUBMISSION_STATUSES = new Set([
+  'PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ACCEPTED', 'ACCEPTED_WITH_OBSERVATIONS', 'REJECTED', 'ERROR', 'UNKNOWN',
+]);
+
 @Component({
   selector: 'vx-authority-conduct-card',
   standalone: true,
-  imports: [TranslateModule, VxBadgeComponent, DatePipe],
+  imports: [TranslateModule, VxBadgeComponent, VxDatePipe],
   templateUrl: './authority-conduct-card.component.html',
   styleUrls: ['./authority-conduct-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,6 +65,8 @@ export class AuthorityConductCardComponent implements OnInit {
   private readonly countries = inject(CountryService);
 
   readonly readonly = input(false);
+  /** What the page already knows of the company's market: the authority is named from it. */
+  readonly context = input<InvoicingContext | null>(null);
 
   readonly environment = signal<FiscalEnvironment | null>(null);
   readonly offered = signal<FiscalEnvironment[]>([]);
@@ -70,7 +77,9 @@ export class AuthorityConductCardComponent implements OnInit {
   /** The row whose history is open, and that history once loaded. */
   readonly historyOf = signal<string | null>(null);
   readonly history = signal<SubmissionHistory | null>(null);
-  readonly fiscalAuthority = computed(() => this.countries.currentCountry()?.fiscalAuthority ?? '—');
+  readonly fiscalAuthority = computed(
+    () => this.context()?.fiscalAuthority || this.countries.currentCountry()?.fiscalAuthority || '—',
+  );
 
   /** Nothing to choose where the market offers a single environment, or none. */
   readonly canChoose = computed(() => this.offered().length > 1);
@@ -174,6 +183,30 @@ export class AuthorityConductCardComponent implements OnInit {
     if (row.posSaleId) return 'settings.fiscal.authority.kind_pos_sale';
     if (row.posSaleReturnId) return 'settings.fiscal.authority.kind_pos_return';
     return 'settings.fiscal.authority.kind_invoice';
+  }
+
+  /** A submission status, or what an exchange came to, in words: the codes stay out of sight. */
+  statusLabel(status: string | null | undefined): string {
+    return status && SUBMISSION_STATUSES.has(status) ? `invoices.detail.regime.status.${status.toLowerCase()}` : (status ?? '—');
+  }
+
+  /** What an exchange was: the document sent, or a question about it. */
+  attemptKindLabel(kind: string): string {
+    return kind === 'STATUS' ? 'settings.fiscal.authority.attempt_status' : 'settings.fiscal.authority.attempt_transmit';
+  }
+
+  /** Whether the request reached the authority, as far as anyone can know. */
+  deliveryLabel(delivery: string | null): string {
+    switch (delivery) {
+      case 'DELIVERED':
+        return 'settings.fiscal.authority.delivery_delivered';
+      case 'NOT_DELIVERED':
+        return 'settings.fiscal.authority.delivery_not_delivered';
+      case 'UNKNOWN':
+        return 'settings.fiscal.authority.delivery_unknown';
+      default:
+        return 'settings.fiscal.authority.delivery_open';
+    }
   }
 
   toggleHistory(row: SubmissionForReview): void {

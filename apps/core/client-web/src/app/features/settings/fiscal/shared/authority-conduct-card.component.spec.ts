@@ -30,9 +30,11 @@ describe('AuthorityConductCardComponent', () => {
     suspension: AuthoritySuspension | null = null,
     review: SubmissionForReview[] = [],
     readonly = false,
+    context: { fiscalAuthority: string | null } | null = null,
   ) => {
     fixture = TestBed.createComponent(AuthorityConductCardComponent);
     fixture.componentRef.setInput('readonly', readonly);
+    fixture.componentRef.setInput('context', context);
     fixture.detectChanges();
     httpMock.expectOne(`${regime}/environment`).flush(view);
     httpMock.expectOne(`${regime}/authority/suspension`).flush({ suspension });
@@ -187,16 +189,39 @@ describe('AuthorityConductCardComponent', () => {
       create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale]);
       fixture.componentInstance.toggleHistory(unknownSale);
       httpMock.expectOne(`${regime}/submissions/s-9/history`).flush({
-        attempts: [{ id: 'a-1', attempt: 1, kind: 'TRANSMIT', environment: 'PRODUCTION', startedAt: '2026-12-14T09:00:00Z', finishedAt: '2026-12-14T09:00:30Z', delivery: 'UNKNOWN', outcome: 'TIMEOUT', httpStatus: null, trackingId: null, authorizedBy: null }],
+        attempts: [{ id: 'a-1', attempt: 1, kind: 'TRANSMIT', environment: 'PRODUCTION', startedAt: '2026-12-14T09:00:00Z', finishedAt: '2026-12-14T09:00:30Z', delivery: 'UNKNOWN', outcome: 'UNKNOWN', httpStatus: null, trackingId: null, authorizedBy: null }],
         transitions: [{ id: 't-1', attempt: 1, fromStatus: 'PENDING', toStatus: 'UNKNOWN', trackingId: null, reason: 'einvoicing.do.send_outcome_unknown', actorId: null, reviewRequired: true, createdAt: '2026-12-14T09:00:30Z' }],
       });
       fixture.detectChanges();
       const region = fixture.nativeElement.querySelector('.authority-history') as HTMLElement;
-      expect(region.textContent).toContain('TIMEOUT');
-      expect(region.textContent).toContain('PENDING → UNKNOWN');
+      // In words, not codes: what the exchange was, whether it arrived, what came of it.
+      expect(region.textContent).toContain('settings.fiscal.authority.attempt_transmit');
+      expect(region.textContent).toContain('settings.fiscal.authority.delivery_unknown');
+      expect(region.textContent).toContain('invoices.detail.regime.status.unknown');
+      expect(region.textContent).toContain('invoices.detail.regime.status.pending → invoices.detail.regime.status.unknown');
+      expect(region.textContent).toContain('einvoicing.do.send_outcome_unknown');
+      expect(region.textContent).not.toMatch(/TRANSMIT|PENDING/);
       fixture.componentInstance.toggleHistory(unknownSale);
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('.authority-history')).toBeNull();
+    });
+
+    it("gives the current reason of a sale of unknown fate, not an earlier message", () => {
+      const once = { ...unknownSale, messages: ['La autoridad no estaba disponible: quedó en contingencia.'] } as SubmissionForReview;
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [once]);
+      const reason = fixture.nativeElement.querySelector('.authority-review__reason') as HTMLElement;
+      expect(reason.textContent).toContain('einvoicing.do.send_outcome_unknown');
+      expect(reason.textContent).not.toContain('contingencia');
+    });
+
+    it("names the authority from the company's invoicing context, before any country is loaded", () => {
+      countries.currentCountry.set(null as never);
+      try {
+        create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale], false, { fiscalAuthority: 'DGII' });
+        expect(fixture.componentInstance.fiscalAuthority()).toBe('DGII');
+      } finally {
+        countries.currentCountry.set({ fiscalAuthority: 'DGII' });
+      }
     });
 
     it('offers no reconciliation without the edit permission, but still the history', () => {

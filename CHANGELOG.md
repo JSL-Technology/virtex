@@ -20,6 +20,8 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 ### Corregido
 - Un envío a la DGII ya no se repite a ciegas cuando se perdió la respuesta: primero se consulta a la DGII.
 - Una venta POS cuya respuesta se perdió ya no queda bloqueada ni se duplica al reintentarla (P-01).
+- Un asiento contable cuya respuesta se perdió tampoco queda bloqueado ni se duplica al reintentarlo (P-01).
+- Tarjeta «Autoridad fiscal»: nombra la autoridad (antes «—»), el historial se lee en palabras y con el formato de fecha de la empresa, y una venta de resultado desconocido muestra su motivo vigente.
 - Bajo carga, las ventas POS, las devoluciones y la emisión de facturas consultaban la contingencia por una segunda conexión del pool mientras tenían el turno bloqueado. Con tantas ventas simultáneas como conexiones, se bloqueaban 120 s y fallaban (P-02).
 - El mismo patrón se corrigió en la lectura de clientes (cotizaciones, facturas, notas de débito, retenciones) y en el conteo de movimientos del plan de cuentas.
 - Con tantas ventas POS electrónicas simultáneas como conexiones tiene el pool, la API dejaba de responder a todas las empresas: cada tarea de sellado retenía una conexión y esperaba otra (P-03). Dentro de una tarea en segundo plano, `dataSource.query`, `dataSource.manager` y `dataSource.createQueryBuilder()` usan ahora la conexión de la tarea.
