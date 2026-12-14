@@ -1,0 +1,333 @@
+# Informe final: misión de robustecimiento empresarial y preparación para producción
+
+| | |
+|---|---|
+| Fecha | 2026-12-14 |
+| Rama | `claude/eager-keller-hrzy9b` (PR #207, borrador) |
+| Base de la misión | `d247472c`. El primer arreglo de H-02, `1a61a44f`, es anterior. |
+| Alcance pedido | H-02, H-01, H-03, contingencia e integridad del POS, H-04, H-05, observabilidad, rendimiento, releases, seguridad |
+| Fuera de alcance, por decisión del usuario | **H-05 (pagos con pasarelas locales)** y el simulador de la DGII |
+
+## Etiquetas de estado
+
+Se usan en todo el informe:
+
+- **Implementado**: el código existe.
+- **Probado localmente**: tests unitarios en este repositorio.
+- **Probado en integración**: contra PostgreSQL real, o la API real en proceso.
+- **Probado en TesteCF**: aceptado por el ambiente de pruebas de la DGII.
+- **Verificado en producción**: nada de este informe lo está.
+- **Pendiente de certificación**.
+- **Pendiente de autorización**: requiere una decisión o un permiso que no se tomó aquí.
+
+---
+
+## 1. Auditoría inicial
+
+La misión parte de dos documentos.
+
+**Auditoría integral** (`docs/auditorias/2026-12-13-auditoria-integral-RD-d191d34d/INFORME.md`):
+
+| ID | Severidad | Hallazgo |
+|---|---|---|
+| H-01 | ALTO (proceso) | `main` sin protección; se fusionó sin CI en verde |
+| H-02 | MEDIO | Retransmisión a ciegas de e-CF cuando la consulta previa fallaba |
+| H-03 | ALTO (madurez) | Cero transmisiones reales y cero versiones publicadas |
+| H-04 | MEDIO | Faltan IR-1, IR-18, RST y percepción de ITBIS; formatos no pasados por la herramienta de la DGII |
+| H-05 | MEDIO (comercial) | Sin cobro con pasarelas locales |
+
+**Prueba contra TesteCF** (`docs/auditorias/2026-12-13-prueba-testecf/INFORME.md`):
+
+| ID | Severidad | Hallazgo |
+|---|---|---|
+| T-01 | MEDIA (diseño) | Con el intercambio suspendido, los documentos no se sellan |
+| T-02 | BAJA | Se registraba un ambiente distinto del usado realmente |
+| T-03 | BAJA | No se reconocía «Tipo de certificado no admitido» como rechazo de credenciales |
+| T-04 | INFORMATIVA | El host de consumo de la DGII responde 500 de forma intermitente |
+
+## 2. Hallazgos nuevos
+
+| ID | Severidad | Hallazgo | Cómo se encontró |
+|---|---|---|---|
+| **H-02a** | ALTA | `outcome_unknown_since` no se limpiaba al decidirse un documento. Efecto: falsas alertas de «resultado desconocido». | Pruebas nuevas de conciliación sobre PostgreSQL |
+| **H-02b** | MEDIA | Un REJECTED no guardaba su trackId. Efecto: el archivo del rechazo quedaba sin la referencia de la DGII. | Ídem |
+| **H-02c** | MEDIA | El valor devuelto tras sellar no incluía el sello. Efecto: el llamador trabajaba con un documento sin sellar. | Ídem |
+| **P-01** | ALTA | Si una venta POS hacía commit y la API caía antes de marcar la clave de idempotencia como completada, cada reintento del TPV recibía 409 para siempre. La venta existía, pero la caja no podía saberlo. | Revisión del interceptor de idempotencia |
+| **P-02** | **ALTA** | Dentro de la transacción que bloquea el turno, la venta POS consultaba la contingencia por **otra conexión del pool**. Con 20 ventas simultáneas (el tamaño del pool), todas esperaban el bloqueo y la que lo tenía esperaba una conexión libre. Resultado: 120 s de espera y error 500. Afectaba también a devoluciones POS y a la emisión de facturas. | **Prueba de carga** (`verify:load`) |
+| **REL-01** | MEDIA | El `down()` de la migración del registro de entregas borraba la evidencia de lo enviado a la DGII | Auditoría de reversión |
+| **REL-02** | MEDIA | Sin etiquetas, sin changelog y sin procedimiento de reversión: el flujo de release nunca se ha ejecutado | Auditoría de releases |
+| **H-04 (corrección)** | — | La auditoría anterior listaba la percepción del art. 354-1 como algo que el producto debía hacer. **No es así**: la cobra la DGA en aduana a importadores **no inscritos**. Al producto solo le corresponde acreditarla en la casilla 32 del IT-1. | Lectura de la Ley 30-26 archivada |
+
+## 3. Causas raíz
+
+| Hallazgo | Causa raíz |
+|---|---|
+| H-02 | El reintento no distinguía entre «no se entregó» y «no sé si se entregó». No había registro de entregas, así que el único dato disponible era el estado del documento, y un fallo de consulta se trataba como «no enviado». |
+| H-02a–c | Ninguna prueba ejercía los caminos de salida de cada estado contra una base real. |
+| P-01 | El interceptor de idempotencia guarda la clave en una tabla aparte de la venta. Las dos escrituras no son atómicas, y una clave `in_progress` no tenía forma de recuperarse. |
+| P-02 | `FiscalContingencyService` decidió a propósito leer «fuera de la transacción del llamador». No es incorrecto en semántica, pero es incompatible con un llamador que mantiene un bloqueo y una conexión. Ninguna prueba ejercía concurrencia igual o mayor que el pool. |
+| REL-01 | Los `down()` se escriben pensando en el esquema, no en los datos que el esquema guarda. |
+| H-01, H-03, REL-02 | Dependen de acciones de administración y de un titular con certificado que no se han realizado. No es un defecto de código. |
+
+## 4. Cambios arquitectónicos
+
+1. **Máquina de estados fiscal con estado `UNKNOWN`**: un resultado desconocido es un estado propio, no un error ni un rechazo.
+2. **Registro de entregas** (`fiscal_submission_attempts`), con entrega NOT_DELIVERED, DELIVERED o UNKNOWN.
+   - Reenviar exige leer el registro y **conciliar con la DGII antes**: `consultatrackids`, o `consultarfce` para el E32 resumido.
+   - Sin conciliación, solo una persona con verificación reforzada puede autorizar el reenvío.
+3. **Historial de transiciones** (`fiscal_submission_transitions`): lo escribe un trigger, es solo de inserción, y existe aunque el código de aplicación cambie.
+4. **Sellado inmutable**: un trigger calcula `payload_sha256` y rechaza la reescritura de un payload sellado.
+5. **Fencing**: cada escritura de un trabajador comprueba que sigue siendo dueño del envío (`attempts`); si no, `LeaseLostError`.
+6. **Idempotencia recuperable** (`@Idempotent({ resumable: true })`):
+   - una clave `in_progress` abandonada se toma con un compare-and-set tras 120 s;
+   - la venta guarda su propia clave (índice único parcial), así que la reanudación encuentra la venta en vez de duplicarla.
+7. **Lecturas dentro de la transacción del llamador** en la consulta de contingencia (P-02).
+8. **Reversión por imagen, no por esquema**, con `down()` que se niegan a destruir evidencia fiscal.
+
+## 5. Cambios de código, por hallazgo
+
+| ID | Severidad | Estado anterior | Solución aplicada | Evidencia | Pruebas | Commit | Riesgo residual |
+|---|---|---|---|---|---|---|---|
+| H-02 | MEDIO | Reenvío a ciegas si la consulta fallaba | Estado UNKNOWN, registro de entregas, conciliación previa, fencing, conciliación manual con verificación reforzada | `fiscal-submission-reconciliation.spec.ts` | 15 escenarios sobre PostgreSQL, 49+ casos del adaptador, 4 mutaciones detectadas | `1a61a44f`, `5f300208`, `5a7f44c3`, `793f26a5`, `434195a8` | Sin prueba contra la DGII real. La UI de conciliación solo existe en el detalle de factura, no en ventas POS. |
+| H-02a–c | ALTA/MEDIA | Ver §2 | Corregidos en el servicio | Ídem | Ídem | `5a7f44c3` | — |
+| H-01 | ALTO | `main` sin protección | Ruleset versionado, verificador local y en vivo con 18 pruebas negativas, workflow diario que abre una issue, procedimiento de excepción | `docs/operacion/gobierno-de-main.md` | `verify-governance.test.mjs` | `28fbab25` | **`main` sigue sin protección** (verificado por la API de GitHub). Pendiente de autorización. |
+| H-03 | ALTO | Sin protocolo ni transmisiones | Protocolo de 16 pasos ejecutable por el titular, con evidencia saneada y SHA-256 | `evidencias/protocolo-testecf/` | Ejecutado contra TesteCF real: pasos 1–3 PASS, paso 4 FAIL (esperado, certificado de prueba), 5–15 BLOQUEADOS | `1eaa2e61` | Pendiente de certificación |
+| T-02 | BAJA | Ambiente registrado erróneo | El ambiente se deriva del que se usó | `dgii-config.service.spec.ts` | Sí | `5a7f44c3` | — |
+| T-03 | BAJA | Texto no reconocido | Patrón ampliado; caso literal fijado en test | `dgii-error-message.spec.ts` | Sí | `5a7f44c3`, `a4814975` | — |
+| T-01 | MEDIA (diseño) | Sin sello durante la suspensión | **No abordado** | — | — | — | El ticket sale sin código de seguridad mientras dure la suspensión |
+| P-01 | ALTA | 409 permanente tras una caída | Clave guardada en la venta + toma de la clave abandonada | `idempotency.interceptor.spec.ts`, `pos.service.spec.ts` | 3 + 2 casos nuevos; ráfaga de 25 peticiones con la misma clave → 1 venta | `93309a8e` | Las otras ~59 rutas `@Idempotent` no reanudables siguen respondiendo 409 tras una caída. Es seguro (no duplica), pero exige intervención. |
+| P-02 | ALTA | Bloqueo de 120 s y 500 bajo concurrencia ≥ pool | Lectura con el `manager` del llamador en ventas POS, devoluciones y facturas | `evidencias/carga/antes-de-la-correccion.txt` (38 respuestas 500) y `evidencias/carga/carga.json` (300/300) | Integración nueva que falla si se lee fuera de la transacción; mutación detectada | `9dbd4ae3` | Otros servicios podrían tener el mismo patrón. No se hizo un barrido exhaustivo. |
+| REL-01 | MEDIA | `down()` destruía evidencia | `down()` se niega si hay registros | `1790131500000-…ts` | No ejecutado: revertir la BD de desarrollo habría revertido otras migraciones | `983e68f5` | — |
+| REL-02 | MEDIA | Sin changelog ni reversión | `CHANGELOG.md`, `docs/operacion/releases-y-reversion.md` | — | — | `983e68f5` | Sin etiquetas: el flujo de release nunca se ha probado |
+| H-04 | MEDIO | Matriz inexistente | `MATRIZ-CUMPLIMIENTO-RD.md` | 154 pruebas de formato existentes, ejecutadas | — | `120ad738` | IR-1, IR-18 y RST como emisor siguen sin implementar. Nada se ha pasado por la pre-validación de la DGII. |
+| H-05 | MEDIO | Sin pasarelas | **Omitido por el usuario** | — | — | — | Sin cambios |
+
+## 6. Archivos modificados
+
+69 archivos desde `d247472c` (+4544 / −159), más este informe. Por área:
+
+- **Facturación electrónica:**
+  - `einvoicing/entities/*` (intento, transición, envío);
+  - `regimes/do/dgii-delivery.ts`, `dgii.adapter.ts`, `dgii-transport.service.ts`, `dgii-error-message.ts`, `dgii-config.service.ts`;
+  - `services/fiscal-submission.service.ts`, `fiscal-submission.reconciler.ts`, `fiscal-metrics.ts`, `fiscal-contingency.service.ts`;
+  - `fiscal-regime-settings.controller.ts`, `dto/reconcile-submission.dto.ts`.
+- **POS:** `pos.service.ts`, `pos.controller.ts`, `pos-returns.service.ts`, `entities/pos-sale.entity.ts`.
+- **Facturas:** `invoices.service.ts`.
+- **Idempotencia:** `shared/idempotency/*`.
+- **Cliente web:** `core/services/einvoicing.ts`, `step-up.service.ts`, `features/invoices/detail/*`, catálogos i18n.
+- **CI y gobernanza:** `.github/rulesets/main.json`, `.github/workflows/ci.yml`, `.github/workflows/governance.yml`, `tools/ci/*`.
+- **Herramientas:** `tools/dgii/protocolo-certificacion.ts`, `tools/verify/load-pos-ledger.ts`, `tools/verify/invoicing-lifecycle.ts`.
+- **Observabilidad:** `deploy/monitoring/fiscal-alerts.yml`.
+- **Documentación:**
+  - `docs/operacion/` (conciliación UNKNOWN, gobierno de `main`, protocolo de certificación, releases y reversión);
+  - `CHANGELOG.md`;
+  - esta carpeta.
+
+## 7. Migraciones
+
+| Migración | Qué hace | ¿Reversible? | ¿Funciona la imagen anterior encima? |
+|---|---|---|---|
+| `1790131400000-FiscalSubmissionUnknownStatus` | Añade el valor `UNKNOWN` al enum | No: PostgreSQL no elimina valores de un enum, y hacerlo falsearía hechos | Sí |
+| `1790131500000-FiscalSubmissionDeliveryLedger` | Tablas de intentos y transiciones, triggers de sellado e historial, columnas de autorización, FKs `ON DELETE CASCADE` | Solo si no hay registros | Sí. El trigger de sellado rechaza un payload reescrito, que es lo deseado. |
+| `1790131600000-PosSaleIdempotencyKey` | `pos_sales.idempotency_key` + índice único parcial por empresa | Sí | Sí |
+
+`check:schema-drift` y `verify:migration-identities` pasan.
+
+## 8. Nuevas pruebas
+
+| Prueba | Tipo | Qué detecta |
+|---|---|---|
+| `fiscal-submission-reconciliation.spec.ts` (15 escenarios) | Integración (PostgreSQL) | Respuesta perdida, excepción → UNKNOWN, revisión tras 24 h, rechazo concluyente, credenciales rechazadas, fallo de BD tras la respuesta, dos trabajadores con fencing, unicidad de intentos, caída larga, reinicio, autorización y registro manual, inmutabilidad del payload, transiciones solo de inserción |
+| `dgii.adapter.spec.ts` (49+ casos) | Unitaria | Clasificación de entrega, duplicados, fallos de consulta, CerteCF, autorización, `priorDelivery`, `isAuthorityHandle` |
+| `idempotency.interceptor.spec.ts` (+3), `pos.service.spec.ts` (+2) | Unitaria | Toma de una clave abandonada solo en rutas reanudables; la venta con clave se devuelve en lugar de duplicarse |
+| `fiscal-contingency.integration.spec.ts` (+1) | Integración | Toda lectura de contingencia pasa por la transacción del llamador (P-02) |
+| `dgii-error-message.spec.ts` (+1) | Unitaria | Texto literal de TesteCF (T-03) |
+| `verify-governance.test.mjs` (18) | Unitaria | Cada debilitamiento del ruleset y del CI requerido |
+| `tools/verify/load-pos-ledger.ts` (`npm run verify:load`) | Carga e integración (API en proceso + PostgreSQL) | Ventas duplicadas o perdidas, stock inexacto, números fiscales repetidos, asientos descuadrados, numeración repetida, idempotencia bajo ráfaga |
+
+**Pruebas de las pruebas (mutaciones).** Se introdujo cada defecto, se ejecutó la suite y se restauró el código:
+
+| Defecto introducido | Tests que fallan |
+|---|---|
+| `priorDelivery` siempre NONE | 5 |
+| Sin fencing | 1 |
+| Todo fallo clasificado como NOT_DELIVERED | 3 |
+| UNKNOWN registrado como REJECTED | 7 |
+| Contingencia leída fuera de la transacción (P-02) | 1 |
+
+## 9. Resultados de pruebas
+
+| Suite o verificador | Resultado |
+|---|---|
+| Jest de facturación electrónica | 610/610 |
+| Jest de POS y shared | 294/294 |
+| Jest de contingencia, POS y facturas tras P-02 | 323/323 |
+| Jest de `markets/do` (formatos y declaraciones) | 154/154 |
+| Cliente web (detalle de factura, verificación reforzada) | 19/19 |
+| `tsc` de la API | Sin errores |
+| `verify:*` en verde | `ecf`, `invoicing`, `boundaries`, `rls`, `tenancy`, `tenant-scope`, `i18n`, `localized-errors`, `message-params`, `step-up-coverage`, `body-dto`, `auth-contract`, `migration-identities`, `date-columns`, `typescript-prose`, `required-markers`, `country-neutrality`, `upgrade-path`, `tenancy-migration`, `rls-runtime` (como `virtex_app`), `ledger` (28), `money-rounding`, `numeric-transformers`, `purchasing` (42), `journal-api` (9), `governance`, `load` |
+| `verify:desktop-policy` | **4 fallos**, también en la base de la misión (comprobado en un worktree): preexistentes y ajenos |
+| ESLint | Solo advertencias |
+
+## 10. Evidencias de DGII
+
+- `evidencias/protocolo-testecf/`: ejecución real contra TesteCF con el certificado de prueba autofirmado.
+  - Contiene `protocolo.json`, `http-dgii.json`, los XML y `SHA256SUMS.txt`.
+  - Se revisó con grep que no contiene contraseña, clave privada ni token.
+- Resultado:
+  - semilla obtenida y firmada, válida contra el XSD;
+  - `validarsemilla` responde HTTP 400 «Tipo de certificado no admitido»;
+  - el producto lo interpreta como rechazo de credenciales y suspende el intercambio.
+- **No hay ningún comprobante aceptado por la DGII.**
+
+## 11. Estado de certificación
+
+**Pendiente de certificación.** Para avanzar hace falta un certificado de persona jurídica emitido por una entidad acreditada por INDOTEL y la autorización del titular del RNC en la Oficina Virtual. El titular ejecuta `tools/dgii/protocolo-certificacion.ts` siguiendo `docs/operacion/protocolo-certificacion-ecf.md`. Ningún test local sustituye esa certificación.
+
+## 12. Estado de CI
+
+- `434195a8`: todo verde.
+- `793f26a5`, `28fbab25` y `1eaa2e61`: «CI required» figura en fallo porque cada ejecución fue **cancelada** por el push siguiente, no por una prueba fallida.
+- Los commits posteriores se verifican en el PR. El estado de la última ejecución se indica en la descripción del PR #207 al actualizarla.
+- El workflow `governance.yml` corre en `main`. Cuando se fusione, abrirá una issue mientras `main` siga sin protección.
+
+## 13. Estado de seguridad
+
+- **Dependencias de producción** (`npm audit --omit=dev`): 0 críticas, 0 altas, 49 moderadas. No se analizaron una por una.
+- **Superficie nueva:** las rutas de conciliación manual exigen el permiso y la verificación reforzada `RECONCILE_FISCAL_DOCUMENT` (cubiertas por `verify:step-up-coverage`). El Track ID se valida con el hook del adaptador.
+- **Secretos:**
+  - ningún certificado, contraseña ni token en Git;
+  - el protocolo de certificación lee la contraseña de un archivo o de un prompt oculto, y sanea toda la evidencia;
+  - la prueba de carga omite cookies y tokens en su evidencia.
+- **Integridad:**
+  - el payload sellado y el historial de transiciones son inmutables en la BD;
+  - RLS verificado en ejecución como `virtex_app`.
+- **No realizado:** pruebas de intrusión y análisis de las 49 vulnerabilidades moderadas.
+
+## 14. Estado de pagos
+
+**Omitido por decisión del usuario.** H-05 sigue igual que en la auditoría: el POS registra pagos con tarjeta pero no los procesa, y no hay pasarelas locales.
+
+## 15. Estado normativo
+
+Ver `MATRIZ-CUMPLIMIENTO-RD.md`. En resumen:
+
+- **Formatos 606/607/608/609/623:** implementados y probados localmente (154 pruebas de formato), pero **ninguno pasado por la pre-validación de la DGII**.
+- **IT-1, IR-17, IR-3, IR-2 y anticipos:** borradores casilla a casilla, que se digitan en la Oficina Virtual.
+- **No implementado:**
+  - IR-1;
+  - IR-18 (sin fuente oficial archivada, así que no se describe);
+  - RST para quien está acogido (falta el reglamento).
+- **Percepción del art. 354-1:** no aplica a un contribuyente inscrito. Solo queda la casilla 32 del IT-1, que se digita a mano.
+
+## 16. Pruebas de rendimiento
+
+`npm run verify:load`, con 300 peticiones por escenario y concurrencia 20.
+
+**Entorno:**
+- máquina de 4 CPU y 15 GB;
+- PostgreSQL 16 local;
+- pool de 20 conexiones;
+- Node 22;
+- transporte `fastify.inject` en proceso, sin red ni TLS;
+- una sola réplica.
+
+| Escenario | Rendimiento | p50 | p95 | p99 | Resultado |
+|---|---|---|---|---|---|
+| `POST /pos/sales`, un terminal, antes de P-02 | — | — | — | — | **38 respuestas 500** tras 120 s de espera cada una; ejecución detenida |
+| `POST /pos/sales`, un terminal, después de P-02 | 12,1 ventas/s | 1557 ms | 2641 ms | 4260 ms | 300/300 aceptadas |
+| 25 peticiones simultáneas con la misma clave | — | 39 ms | 47 ms | 90 ms | 1 venta (201) y 24 «en curso» (409) |
+| `POST /journal-entries` | 27 asientos/s | 591 ms | 1627 ms | 2153 ms | 300/300 |
+
+Comprobado en la BD después de la carga:
+- 300 ventas, cada una exactamente una vez;
+- el stock bajó exactamente 300;
+- ningún número fiscal repetido;
+- todos los asientos cuadran;
+- ninguna numeración repetida.
+
+**Cómo leer estas cifras.**
+- Las ventas de un mismo terminal se serializan **a propósito**: bloquean el turno para que sus totales no se pisen. Con 20 en cola, cada una espera a las demás, así que la latencia p50 es la cola, no el coste de una venta (≈ 80 ms en serie).
+- 12 ventas por segundo y terminal está muy por encima del ritmo de un cajero.
+- **No medido:**
+  - varios terminales a la vez;
+  - varias réplicas de la API;
+  - red y TLS;
+  - una base de datos con volumen de producción;
+  - la transmisión a la DGII bajo carga.
+- Son cifras de referencia para comparar versiones, no de capacidad.
+
+## 17. Riesgos residuales
+
+| Riesgo | Severidad | Mitigación actual |
+|---|---|---|
+| Ningún e-CF aceptado por la DGII | ALTA | Protocolo listo; depende del titular |
+| `main` sin protección | ALTA | Verificador diario, CI requerido en el ruleset versionado. **Pendiente de autorización.** |
+| El patrón de P-02 (segunda conexión dentro de una transacción con bloqueo) podría existir en otros servicios | MEDIA | Corregido donde se encontró. No hubo barrido exhaustivo. |
+| ~59 rutas `@Idempotent` no reanudables responden 409 tras una caída | BAJA | Seguro (sin duplicados); requiere esperar o intervenir |
+| T-01: sin sello durante la suspensión | MEDIA | La alerta `FiscalAuthoritySuspended` lo hace visible |
+| La UI de conciliación no existe para ventas POS ni para el historial de envíos | MEDIA | Endpoint disponible; runbook |
+| Las reglas de alerta no se han validado con `promtool` ni con un Prometheus real | BAJA | El YAML carga y contiene las 12 reglas |
+
+## 18. Deuda técnica
+
+- Barrido de servicios que lean con `dataSource.manager` desde dentro de transacciones del llamador.
+- Hacer reanudables las rutas `@Idempotent` cuyo efecto pueda guardar su propia clave, como se hizo con las ventas.
+- UI de conciliación e historial de envíos fiscales en el POS.
+- Escenarios de carga con varios terminales y varias réplicas, y en CI con umbrales.
+- IR-1, RST como emisor; confirmar IR-18 con fuente oficial.
+- 4 fallos preexistentes de `verify:desktop-policy`.
+- 49 vulnerabilidades moderadas de dependencias.
+
+## 19. Commits
+
+| Commit | Descripción |
+|---|---|
+| `1a61a44f` | fix(einvoicing): un reintento no retransmite a ciegas si no se pudo consultar a la DGII (H-02) |
+| `5f300208` | feat(einvoicing): registro de intentos, historial de transiciones y estado UNKNOWN (H-02) |
+| `5a7f44c3` | fix(einvoicing): conciliación antes de reenviar, fencing y conciliación manual (H-02) |
+| `793f26a5` | feat(client-web): estado UNKNOWN y conciliación manual en el detalle de factura (H-02) |
+| `434195a8` | feat(observabilidad): alertas y runbook de comprobantes con resultado desconocido (H-02) |
+| `28fbab25` | ci(gobernanza): verificador de las reglas de main y procedimiento de excepción (H-01) |
+| `1eaa2e61` | feat(dgii): protocolo de certificación e-CF ejecutable por el titular (H-03) |
+| `93309a8e` | fix(pos): una venta cuya respuesta se perdió no queda bloqueada ni se duplica (P-01) |
+| `120ad738` | docs(fiscal): matriz de cumplimiento regulatorio RD (H-04) |
+| `9dbd4ae3` | fix(pos): la consulta de contingencia usa la transacción del llamador (P-02) |
+| `983e68f5` | docs(releases): política SemVer, changelog y reversión por imagen |
+| `ec856a40` | test(carga): prueba de carga y concurrencia de ventas POS y asientos |
+| `a4814975` | test(dgii): fija el texto literal de TesteCF como rechazo de credenciales (T-03) |
+
+## 20. Estado del PR
+
+PR #207, **borrador**, rama `claude/eager-keller-hrzy9b`. No se ha fusionado ni aprobado, ni se hará desde aquí.
+
+## 21. Acciones pendientes de autorización
+
+| Acción | Quién | Cómo |
+|---|---|---|
+| Aplicar la protección de `main` | Administrador del repositorio | `tools/ci/apply-branch-ruleset.sh`. El token de esta sesión tiene permiso de administración, pero **no se aplicó sin la autorización explícita del usuario**. Está pedida y sin respuesta. |
+| Revisores obligatorios en el entorno `production-release` y protección de etiquetas `v*` | Administrador | `docs/operacion/releases-y-reversion.md` |
+| Certificación e-CF | Titular del RNC con certificado acreditado | `docs/operacion/protocolo-certificacion-ecf.md` |
+| Pre-validación de 606/607 en la herramienta de la DGII | Contador, con Excel en Windows | `MATRIZ-CUMPLIMIENTO-RD.md` §8 |
+| Publicar la primera versión (`v0.1.0` o la que se decida) | Mantenedor | `docs/operacion/releases-y-reversion.md` |
+| Revisión contable de I-05, I-06 y D-04 | Contador local | Matriz §2 y §4 |
+| Fusión del PR #207 | Revisor humano | Tras CI en verde |
+
+## Calificaciones (0–10)
+
+No se otorga un 10 a ninguna dimensión: a todas les falta evidencia de TesteCF o de producción.
+
+| Dimensión | Nota | Por qué no es más alta |
+|---|---|---|
+| Integración fiscal: trazabilidad, idempotencia, recuperación | **8** | Probada en integración con mutaciones; sin aceptación de la DGII |
+| Certificación DGII | **3** | Protocolo ejecutable y probado hasta la autenticación; ningún comprobante aceptado |
+| Integridad del POS (idempotencia, contingencia, concurrencia) | **8** | P-01 y P-02 corregidos y probados bajo carga; T-01 abierto; sin varios terminales |
+| Integridad contable | **8** | Invariantes en la BD, asientos cuadrados bajo carga; sin carga de volumen real |
+| Rendimiento y concurrencia | **6** | Una prueba en proceso, una réplica, sin red; encontró un defecto real |
+| Gobernanza del CI | **5** | Reglas versionadas y verificadas, pero `main` sigue sin protección |
+| Releases y reversión | **4** | Pipeline firmado y procedimiento escrito; nunca ejecutado, sin etiquetas |
+| Observabilidad | **7** | Métricas, alertas y runbook; reglas no validadas en Prometheus |
+| Cumplimiento normativo RD | **6** | Formatos y borradores probados localmente; IR-1 y RST pendientes; nada validado por la DGII |
+| Seguridad | **7** | Verificación reforzada, RLS en ejecución, 0 vulnerabilidades altas; sin pentest |
+| Pagos | **sin nota** | Omitido por decisión del usuario |
+| Documentación operativa | **8** | Runbooks de conciliación, certificación, gobierno y reversión; falta probarlos en un simulacro |
