@@ -15,6 +15,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Protocolo de certificación e-CF ejecutable por el titular: `tools/dgii/protocolo-certificacion.ts`.
 - Verificador de las reglas de `main`: `npm run verify:governance` y el workflow `governance.yml`.
 - Prueba de carga y concurrencia de POS y asientos: `tools/verify/load-pos-ledger.ts`.
+- Borrador del IR-1 (personas físicas), ejercicios 2017 a 2026, con la aritmética de la plantilla oficial IR-1 Versión 2018. Formularios IR-1 2018 e IR-2 2018 archivados con su vigencia en `docs/fiscal/do-republica-dominicana/12-declaraciones/`.
 
 ### Corregido
 - Un envío a la DGII ya no se repite a ciegas cuando se perdió la respuesta: primero se consulta a la DGII.

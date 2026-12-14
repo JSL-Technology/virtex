@@ -24,7 +24,7 @@ Fecha: 2026-12-14 · Rama: `claude/eager-keller-hrzy9b` · Alcance: lo que exige
 | Comprobantes (e-CF, NCF, notas, anulaciones) | 6 | 5 | 1 | 0 |
 | Impuestos (ITBIS, ISC, propina, retenciones, exenciones) | 6 | 5 | 1 | 0 |
 | Formatos de envío (606, 607, 608, 609, 623) | 6 | 6 | 0 | 0 |
-| Declaraciones juradas | 8 | 5 (borradores) | 1 | 2 |
+| Declaraciones juradas | 8 | 6 (borradores) | 1 | 1 |
 | Regímenes especiales (RST, percepción) | 3 | 0 | 2 | 1 |
 | Seguridad social (TSS) | 1 | 1 | 0 | 0 |
 
@@ -74,7 +74,7 @@ Virtex no presenta declaraciones: prepara **borradores casilla a casilla** que l
 | D-03 | IR-3 (retenciones de asalariados) | Instructivo IR-3 2026 | Empleador | Borrador para conciliar con el que genera la SUIR | implementado (borrador); probado localmente | — | — | `payroll-ir3.spec.ts` |
 | D-04 | IR-2 (renta de sociedades) y activos | Ley 11-92; formulario IR-2 2026 | Personas jurídicas | Borrador | implementado (borrador); probado localmente; parcial | Ajustes fiscales y anexos complejos a mano | P1 | `income-tax-ir2.spec.ts` |
 | D-05 | Anticipos | art. 314 | Personas jurídicas | Calendario y montos | implementado; probado localmente | Ver I-06 | P1 | `income-tax-advances.spec.ts` |
-| D-06 | **IR-1** (renta de personas físicas) | Ley 11-92 Título II | Personas físicas con negocio | — | **no implementado** | Un profesional independiente o comerciante persona física no obtiene borrador anual | P2 | No hay formulario ni instructivo IR-1 archivado en `12-declaraciones/` |
+| D-06 | **IR-1** (renta de personas físicas) | Ley 11-92 arts. 296 y 299; plantilla IR-1 Versión 2018 y su instructivo (DEC-09, DEC-09a, DEC-09b, aportados el 14/12/2026) | Personas físicas con negocio (RNC = cédula) | Borrador casilla a casilla con la aritmética de la propia plantilla: exención de RD$416,220 solo sin costos ni gastos, dos escalas para la casilla 11, Anexo A de retenciones y anticipos 50/30/20 | implementado (borrador); probado localmente | Cubre los ejercicios 2017 a 2026. Desde 2027 rige la escala de la Ley 30-26 (art. 10), y el borrador se niega hasta que la DGII publique la plantilla correspondiente. No modela los Anexos RD y RG, el patrimonio del Anexo A ni los recargos. La versión 2018 se considera vigente porque no se encontró otra, pero no se pudo confirmar en línea (dgii.gov.do responde 403 a este entorno). | P2 | `income-tax-ir1.spec.ts` (11 tests; 2 mutaciones detectadas) |
 | D-07 | **IR-18** | — | — | — | **no implementado** | **No hay fuente oficial archivada.** Esta revisión no puede confirmar el alcance del formulario y no lo describe para no inventarlo. Antes de priorizarlo hay que descargar el formulario y su instructivo de dgii.gov.do. | P3 hasta confirmar | Ninguna |
 | D-08 | Declaración informativa sin operaciones (606/607/608 vacíos) | Instructivo 606: «En aquellos casos en que no se tengan operaciones, deberán remitirse los Formatos 606, 607 y 608 de manera informativa» | Todos | Un período vacío produce la cabecera con 0 registros | implementado; probado localmente | La presentación informativa se hace en la Oficina Virtual, no con el archivo | — | `returns.spec.ts` («counts no records when the period is empty») |
 
@@ -102,6 +102,13 @@ Test Suites: 11 passed, 11 total
 Tests:       154 passed, 154 total
 ```
 
+Tras añadir el IR-1 (14/12/2026):
+
+```
+Test Suites: 12 passed, 12 total
+Tests:       165 passed, 165 total
+```
+
 | Archivo de test | Tests | Qué fija |
 |---|---|---|
 | `returns/returns.spec.ts` | 57 | 606, 607, 607-FC, 608, 609, dispensa y TSS: diseño de registro byte a byte, validaciones de rechazo y CRLF |
@@ -110,10 +117,11 @@ Tests:       154 passed, 154 total
 | `returns/income-tax-advances.spec.ts` | 8 | Anticipos antes y después de la Ley 30-26 |
 | `returns/state-withholdings-623.spec.ts` | 8 | 623 posicional |
 | `returns/income-tax-ir2.spec.ts` | 6 | IR-2 |
+| `returns/income-tax-ir1.spec.ts` | 11 | IR-1: casillas, escalas de la plantilla contrastadas con el art. 296, anticipos, topes y rechazos |
 | `returns/payroll-ir3.spec.ts` | 5 | IR-3 |
 | `purchases.spec.ts` | 4 | NCF recibido |
 
-No se añadieron tests de formato nuevos. La brecha que queda no la cierra un test local: es pasar los archivos por la herramienta de pre-validación de la DGII.
+Los tests de formato de los archivos de envío no cambiaron; el IR-1 trae los suyos. La brecha que queda no la cierra un test local: es pasar los archivos por la herramienta de pre-validación de la DGII.
 
 ## 8. Acciones pendientes, por responsable
 
@@ -121,5 +129,19 @@ No se añadieron tests de formato nuevos. La brecha que queda no la cierra un te
 |---|---|---|
 | Cargar un 606 y un 607 reales en la herramienta de pre-validación de la DGII y archivar el resultado | Contador o usuario con Excel en Windows | Macro de Excel; no ejecutable en este entorno |
 | Certificación e-CF en TesteCF con certificado real de persona jurídica | Titular del RNC (ver `protocolo-certificacion-ecf.md`) | Requiere certificado y credenciales del titular |
-| Descargar y archivar el formulario IR-1, el formulario IR-18, el reglamento del RST para ITBIS y las normas DGII-DGA del art. 354-1 | Equipo fiscal | Sin fuente oficial archivada; no se infiere su contenido |
+| Descargar y archivar el formulario IR-18, el reglamento del RST para ITBIS y las normas DGII-DGA del art. 354-1. Confirmar en dgii.gov.do que el IR-1 Versión 2018 sigue siendo la plantilla vigente. | Equipo fiscal | Sin fuente oficial archivada; no se infiere su contenido. El IR-1 y el IR-2 2018 se archivaron el 14/12/2026 (DEC-09, DEC-10). |
 | Revisión de un contador de I-05 (tasa del 30 %), I-06 y D-04 | Contador local | Criterio profesional |
+
+## 9. Fuentes aportadas el 14/12/2026 y su vigencia
+
+| Archivo | Resultado de la verificación | Uso |
+|---|---|---|
+| `IR-1-2018.zip`: formulario IR-1 Versión 2018 e instructivo (PDF de febrero de 2021) | ZIP íntegro. Archivado como DEC-09, DEC-09a y DEC-09b, con SHA-256 y volcado de texto. **Vigente para los ejercicios 2017 a 2026**, por dos razones: su escala, con exención de RD$416,220, es la del art. 296 hasta el ejercicio 2026, y la Ley 30-26 (art. 10) la cambia «a partir del ejercicio fiscal 2027». No se encontró una versión posterior del formulario, pero no se pudo confirmar en dgii.gov.do porque responde 403 a este entorno. | Base del borrador IR-1. La aritmética sale de las fórmulas de la plantilla (celdas V22, AC26 y AC28, y la hoja «Anticipos»). |
+| `IR-2-2026_1.zip` | **Idéntico byte a byte** al `IR-2-2026.zip` ya archivado (DEC-08). No se duplicó. | El borrador IR-2 ya lo usa. |
+| `IR-2-2018.zip`: formulario IR-2 Versión 2018 e instructivo de marzo de 2022 | Archivado como DEC-10, DEC-10a y DEC-10b. El **formulario está sustituido** por la Versión 2026, así que es histórico. El **instructivo sigue siendo útil para entender las casillas**, pero su «tasa aplicable es de un 27 %» ya no es completa: la Ley 30-26 (art. 15) fija 30 % desde 2026 para ingresos de RD$1,000 millones o más, como ya aplica el borrador IR-2. | Solo referencia. |
+
+**Defecto en la plantilla oficial del IR-1.** El tope de la casilla 7 (gastos educativos) es `AC23*0.25`, una celda vacía, así que la plantilla siempre deja la casilla en 0. El borrador aplica el tope que dicen la etiqueta de la casilla y el instructivo: 10 % de las casillas 5 − 6 y 25 % de la exención contributiva. *Verificar con contador local.*
+
+**Diferencia de centavos con la ley.** La plantilla usa acumulados de 31,216.35, 79,775.15, 93,649.35 y 142,208.15, donde la tabla del art. 296 dice 31,216 y 79,776. El borrador sigue la plantilla, que es lo que se presenta. La diferencia con la ley es menor de RD$1 y está cubierta por un test.
+
+**Confirmación de la escala de 2027.** La escala de la Ley 30-26 que el producto ya tenía en la base de datos (migración `1789950000000`, marcada «por verificar») coincide con el texto oficial archivado de la ley, art. 10: 480,000 / 685,000 / 910,000 / 4,800,000, con acumulados de 30,750 / 75,750 / 1,048,250.
