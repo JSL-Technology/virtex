@@ -1,0 +1,23 @@
+# Ejecución ANTES de la corrección P-02 (código en 120ad738): 300 ventas, concurrencia 20, pool de 20 conexiones
+# Extracto: comprobaciones, resumen de errores y una traza. Cookies y tokens del registro HTTP omitidos.
+# La ejecución se detuvo a mano tras varios minutos: cada tanda de ventas esperaba 120 s (statement_timeout) y la prueba no iba a terminar en un tiempo útil. Las 38 respuestas 500 son las registradas hasta ese momento.
+✓ a company is provisioned and its owner signs in — c95899d8-52cb-4f16-ad2a-dbf47f786740
+✓ a product is created with stock — 201 {"id":"9fcdb077-9998-4ed1-aee2-d6b01dc381a8","name":"Producto de carga","sku":"LOAD-1797215166099","description":null,"barcode":null,"brand":null,"attribute
+✓ a shift is opened — 201 {"organizationId":"c95899d8-52cb-4f16-ad2a-dbf47f786740","branchId":null,"terminalId":"load","userId":"49f7c520-2ce1-4689-b50a-c8d77cd889bc","openingBalance":0,"status":"
+✓ a single sale goes through before the load — 201 {"id":"7151e619-ef9f-46fc-80fd-a0cbbab8b2ef","organizationId":"c95899d8-52cb-4f16-ad2a-dbf47f786740","branchId":null,"terminalId":"load","shiftId
+
+Respuestas 500 registradas: 38
+Tiempos de respuesta de las 500 (ms):       3 responseTime: 120129;      2 responseTime: 120166;      2 responseTime: 120123;
+
+[Nest] 3358  - 12/14/2026, 2:28:06 AM   ERROR [I18nExceptionFilter] POST /api/v1/pos/sales -> 500 INTERNAL_ERROR
+QueryFailedError: canceling statement due to statement timeout
+    at PostgresQueryRunner.query (/home/user/virtex/node_modules/typeorm/src/driver/postgres/PostgresQueryRunner.ts:325:19)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SelectQueryBuilder.loadRawResults (/home/user/virtex/node_modules/src/query-builder/SelectQueryBuilder.ts:3818:25)
+    at async SelectQueryBuilder.executeEntitiesAndRawResults (/home/user/virtex/node_modules/src/query-builder/SelectQueryBuilder.ts:3564:26)
+    at async SelectQueryBuilder.getRawAndEntities (/home/user/virtex/node_modules/src/query-builder/SelectQueryBuilder.ts:1617:29)
+    at async SelectQueryBuilder.getOne (/home/user/virtex/node_modules/src/query-builder/SelectQueryBuilder.ts:1644:25)
+    at async /home/user/virtex/apps/backend/api/src/app/pos/pos.service.ts:301:21
+    at async EntityManager.transaction (/home/user/virtex/node_modules/src/entity-manager/EntityManager.ts:157:28)
+    at async PosService.processSale (/home/user/virtex/apps/backend/api/src/app/pos/pos.service.ts:300:19)
+    at async PosController.processSale (/home/user/virtex/apps/backend/api/src/app/pos/pos.controller.ts:128:18)

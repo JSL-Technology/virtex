@@ -31,7 +31,8 @@ if $check; then
     exit 1
   fi
   echo "✓ $repo: «$name» active, requires CI required."
-  exit 0
+  # The full comparison with the file: review, conversations, strict, integration, bypass (H-01).
+  exec node "$here/tools/ci/verify-governance.mjs" --live "$repo"
 fi
 
 if [ -n "$existing" ]; then

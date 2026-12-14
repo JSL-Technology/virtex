@@ -48,6 +48,31 @@ groups:
         labels: { severity: warn }
         annotations:
           summary: "Comprobantes que requieren revisión manual ({{ $labels.country }})"
+      - alert: FiscalOutcomeUnknown
+        # Documents that may be at the authority and whose fate is unknown (audit 2026-12-13, H-02):
+        # never resent blind; asked about on a backoff, and surfaced for review after 24 h. Sustained,
+        # it means the authority is not answering lookups either.
+        expr: sum by (country) (fiscal_submissions_backlog{status="UNKNOWN"}) > 0
+        for: 30m
+        labels: { severity: warn }
+        annotations:
+          summary: "Comprobantes con resultado desconocido ante la autoridad ({{ $labels.country }})"
+          runbook: "docs/operacion/conciliacion-fiscal-unknown.md"
+      - alert: FiscalOutcomeUnknownBacklog
+        expr: sum by (country) (fiscal_submissions_backlog{status="UNKNOWN"}) > 20
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: "Más de 20 comprobantes con resultado desconocido ({{ $labels.country }}): la autoridad no responde"
+          runbook: "docs/operacion/conciliacion-fiscal-unknown.md"
+      - alert: FiscalAttemptsLeftOpen
+        # An exchange opened and never closed: a worker died or its write failed after sending (H-02).
+        expr: sum by (country) (fiscal_submission_attempts_stale_open) > 0
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "Intercambios con la autoridad sin cerrar tras una caída ({{ $labels.country }})"
+          runbook: "docs/operacion/conciliacion-fiscal-unknown.md"
       - alert: CounterpartyDeliveryFailed
         # The e-CF was filed but the buyer's receptor never acknowledged it (N-01): someone has to look.
         expr: sum by (country) (fiscal_counterparty_deliveries_open{status=~"FAILED|NOT_RECEIVED"}) > 0

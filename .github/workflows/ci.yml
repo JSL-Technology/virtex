@@ -143,6 +143,11 @@ jobs:
       - run: npm run verify:package-families
 
       - run: npm ci
+      # Governance of main (audit 2026-12-13, H-01): the ruleset file asks for CI, review, resolved
+      # conversations and no force-push, and «CI required» is one job that gates every other. A pull
+      # request that weakens either fails here; the tests prove each weakening is caught.
+      - name: npm run verify:governance
+        run: npm run verify:governance
       # The desktop shell's installer runtime has its own manifest and lockfile (apps/desktop), so
       # nothing from the monorepo can be packaged into it. Its tests need that tree installed.
       - run: npm ci --prefix apps/desktop --ignore-scripts

@@ -376,9 +376,10 @@ export class JournalQueryService {
    * Used when deactivating multiple accounts at once: tells the caller which ones have
    * transactions (and therefore cannot be deactivated) vs. which can proceed.
    */
-  async countMovementsByAccountIds(accountIds: string[]): Promise<AccountMovementCount[]> {
+  /** `manager`: the caller's transaction, when it has one (never a second pooled connection, P-02). */
+  async countMovementsByAccountIds(accountIds: string[], manager: EntityManager = this.dataSource.manager): Promise<AccountMovementCount[]> {
     if (accountIds.length === 0) return [];
-    const rows = await this.dataSource.manager
+    const rows = await manager
       .getRepository(JournalEntryLine)
       .createQueryBuilder('line')
       .select('line.accountId', 'accountId')

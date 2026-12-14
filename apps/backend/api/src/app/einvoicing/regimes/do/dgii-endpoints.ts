@@ -28,8 +28,13 @@ export interface DgiiEndpoints {
   consumoSummaryStatus: string;
   /** GET — polls the final DGII verdict for a trackId. */
   status: string;
-  /** GET — lists trackIds for an e-NCF (reconciliation / idempotency checks). */
-  trackIds: string;
+  /**
+   * GET — lists trackIds for an e-NCF: the idempotency check before a retry is transmitted.
+   *
+   * Published for TesteCF and production only (*Descripción Técnica Servicios DGII*, «Consulta
+   * TrackIds»); certification has none, so it is `null` there unless a deployment pins one.
+   */
+  trackIds: string | null;
   /**
    * GET — «Consulta de estado e-CF»: whether a comprobante, by RNC emisor, e-NCF, RNC comprador and
    * código de seguridad, is Aceptado, Rechazado or unknown to the DGII. What a RECEPTOR asks before
@@ -105,7 +110,13 @@ export function resolveDgiiEndpoints(
     receptionConsumo: overrides.receptionConsumo ?? `${consumo}${CONSUMO_PATHS.receptionConsumo}`,
     consumoSummaryStatus: overrides.consumoSummaryStatus ?? `${consumo}${CONSUMO_PATHS.consumoSummaryStatus}`,
     status: overrides.status ?? `${base}${PATHS.status}`,
-    trackIds: overrides.trackIds ?? `${base}${PATHS.trackIds}`,
+    // Not published for certification, like the directory: asking there answered 404 every time.
+    trackIds:
+      overrides.trackIds !== undefined
+        ? overrides.trackIds
+        : environment === 'CerteCF' && !overrides.baseUrl
+          ? null
+          : `${base}${PATHS.trackIds}`,
     ecfValidity: overrides.ecfValidity ?? `${base}${PATHS.ecfValidity}`,
     commercialApproval: overrides.commercialApproval ?? `${base}${PATHS.commercialApproval}`,
     voidRange: overrides.voidRange ?? `${base}${PATHS.voidRange}`,

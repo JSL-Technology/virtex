@@ -1,6 +1,7 @@
 import { of, throwError, lastValueFrom, NEVER } from 'rxjs';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 import { IdempotencyRecord } from './idempotency-record.entity';
+import { IDEMPOTENT_KEY } from './idempotency.constants';
 
 /**
  * A retried transition must not post twice.
@@ -31,6 +32,21 @@ describe('IdempotencyInterceptor', () => {
     return {
       rows,
       createQueryBuilder: () => ({
+        // The takeover of a stale claim (P-01): compare-and-set on its age, as the SQL does.
+        update: () => ({
+          set: () => ({
+            where: (_sql: string, params: { id: string; stale: number }) => ({
+              returning: () => ({
+                execute: async () => {
+                  const row = rows.find((r) => r.id === params.id && r.status === 'in_progress' && Date.now() - r.createdAt.getTime() > params.stale);
+                  if (!row) return { raw: [] };
+                  row.createdAt = new Date();
+                  return { raw: [row] };
+                },
+              }),
+            }),
+          }),
+        }),
         insert: () => ({
           into: () => ({
             values: (v: Partial<IdempotencyRecord>) => ({
@@ -54,10 +70,13 @@ describe('IdempotencyInterceptor', () => {
     };
   }
 
-  function context(key: string | undefined, body: unknown, path = '/invoices/:id/issue') {
+  function context(key: string | undefined, body: unknown, path = '/invoices/:id/issue', meta: unknown = true) {
     const response = { statusCode: 201, status: jest.fn() };
+    const handlerFn = () => undefined;
+    Reflect.defineMetadata(IDEMPOTENT_KEY, meta, handlerFn);
     return {
       ctx: {
+        getHandler: () => handlerFn,
         switchToHttp: () => ({
           getRequest: () => ({
             headers: key === undefined ? {} : { 'idempotency-key': key },
@@ -243,5 +262,47 @@ describe('IdempotencyInterceptor', () => {
 
     expect(handler).toHaveBeenCalledTimes(2);
     expect(r.rows).toHaveLength(2);
+  });
+
+  describe('una clave que quedó «en curso» por una caída (auditoría 2026-12-14, P-01)', () => {
+    const stale = (r: ReturnType<typeof repo>, body: unknown) => {
+      const hash = require('crypto').createHash('sha256').update(JSON.stringify(body)).digest('hex');
+      r.rows.push({ id: 'rec-old', organizationId: ORG, key: 'k-crash', endpoint: 'POST /pos/sales', requestHash: hash, status: 'in_progress', createdAt: new Date(Date.now() - 3 * 60_000) } as IdempotencyRecord);
+    };
+
+    it('en una ruta reanudable, pasado el plazo, se retoma y el handler responde', async () => {
+      const r = repo();
+      const body = { items: [1] };
+      stale(r, body);
+      const interceptor = new IdempotencyInterceptor(r as never);
+      const handle = jest.fn(() => of({ id: 'sale-1' }));
+      const { ctx } = context('k-crash', body, '/pos/sales', { resumable: true });
+      await expect(lastValueFrom(await interceptor.intercept(ctx as never, { handle }))).resolves.toEqual({ id: 'sale-1' });
+      expect(handle).toHaveBeenCalledTimes(1);
+      expect(r.rows[0].status).toBe('completed');
+    });
+
+    it('en una ruta NO reanudable, sigue rechazándose: el handler podría actuar dos veces', async () => {
+      const r = repo();
+      const body = { items: [1] };
+      stale(r, body);
+      const interceptor = new IdempotencyInterceptor(r as never);
+      const handle = jest.fn(() => of({}));
+      const { ctx } = context('k-crash', body, '/pos/sales', true);
+      await expect(lastValueFrom(await interceptor.intercept(ctx as never, { handle }))).rejects.toMatchObject({ messageKey: 'common.idempotency_key_in_progress' });
+      expect(handle).not.toHaveBeenCalled();
+    });
+
+    it('una clave en curso reciente no se roba, aunque la ruta sea reanudable', async () => {
+      const r = repo();
+      const body = { items: [1] };
+      stale(r, body);
+      r.rows[0].createdAt = new Date();
+      const interceptor = new IdempotencyInterceptor(r as never);
+      const handle = jest.fn(() => of({}));
+      const { ctx } = context('k-crash', body, '/pos/sales', { resumable: true });
+      await expect(lastValueFrom(await interceptor.intercept(ctx as never, { handle }))).rejects.toMatchObject({ messageKey: 'common.idempotency_key_in_progress' });
+      expect(handle).not.toHaveBeenCalled();
+    });
   });
 });

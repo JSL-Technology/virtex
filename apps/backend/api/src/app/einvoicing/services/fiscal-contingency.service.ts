@@ -213,16 +213,20 @@ export class FiscalContingencyService {
    * Refuses a pre-printed document an electronic issuer may not issue now: one its market replaces
    * with an e-CF, issued with no declared contingency covering the branch, or past its term.
    *
-   * Read without the caller's transaction: what was declared is a fact about the company, not part
-   * of what the document writes.
+   * Read through the caller's `manager` when it has one. A caller inside a transaction holds a
+   * connection and, at the till, the shift's lock: reading here on a second pooled connection let a
+   * burst of sales as large as the pool take every connection while waiting on that lock, and the
+   * holder then waited forever for one more (load probe, 2026-12-14). The transaction writes no
+   * contingency, so reading through it sees exactly what was declared.
    */
   async assertPaperAllowed(
     organizationId: string,
     documentType: string | null | undefined,
     branchId: string | null | undefined,
     at: Date = new Date(),
+    manager: EntityManager = this.dataSource.manager,
   ): Promise<void> {
-    const verdict = await this.paperVerdict(organizationId, documentType, branchId, at);
+    const verdict = await this.paperVerdict(organizationId, documentType, branchId, at, manager);
     if (verdict.allowed) return;
     if (verdict.reason === 'EXCEEDED') {
       throw new BadRequestError('einvoicing.contingency_term_exceeded', {
@@ -246,8 +250,8 @@ export class FiscalContingencyService {
     organizationId: string,
     branchId: string | null | undefined,
     at: Date = new Date(),
+    manager: EntityManager = this.dataSource.manager,
   ): Promise<{ declarationRequired: boolean; covered: boolean; coveredUntil: Date | null }> {
-    const manager = this.dataSource.manager;
     const country = await this.countryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
     if (!policy || !(await this.issuesElectronically(manager, organizationId, country as string))) {
@@ -267,11 +271,11 @@ export class FiscalContingencyService {
     documentType: string | null | undefined,
     branchId: string | null | undefined,
     at: Date,
+    manager: EntityManager,
   ): Promise<
     | { allowed: true }
     | { allowed: false; reason: 'UNDECLARED' | 'EXCEEDED'; type: string; electronic: string; days: number; authority: string }
   > {
-    const manager = this.dataSource.manager;
     const type = (documentType ?? '').toUpperCase();
     if (!type) return { allowed: true };
     const country = await this.countryOf(manager, organizationId);

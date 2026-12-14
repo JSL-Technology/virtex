@@ -15,6 +15,7 @@ import {
   HttpCode,
   HttpStatus,
   Res,
+  Headers,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { storedFileResponse } from '../common/http/file-response';
@@ -37,6 +38,7 @@ import { ConfirmImportDto, PreviewImportRequestDto } from './dto/journal-entry-i
 import { TemporalValidityGuard } from '../financial-reporting/guards/temporal-validity.guard';
 import { AuthenticatedUser } from '../security/principal';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
+import { entryKeyOfRequest } from './entry-request-key';
 import { InModule } from '../shared/product-scope/product-scope';
 
 @InModule('contabilidad')
@@ -47,16 +49,22 @@ export class JournalEntriesController {
     private readonly importService: JournalEntryImportService,
   ) {}
 
-  // Idempotent: a double submit of a manual entry posted it twice.
+  // Idempotent: a double submit of a manual entry posted it twice. Resumable (P-01, extended): the
+  // entry carries the request's key, so a retry after a crash between the commit and the record of
+  // completion finds the entry it already posted instead of being refused for good.
   @Post()
-  @Idempotent()
+  @Idempotent({ resumable: true })
   @UseGuards(PeriodLockGuard, TemporalValidityGuard)
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
   async create(
     @Body() createJournalEntryDto: CreateJournalEntryDto,
     @CurrentUser() user: AuthenticatedUser,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    const entry = await this.journalEntriesService.create(createJournalEntryDto, user.organizationId, { actorUserId: user.id });
+    const entry = await this.journalEntriesService.create(createJournalEntryDto, user.organizationId, {
+      actorUserId: user.id,
+      idempotencyKey: entryKeyOfRequest(idempotencyKey),
+    });
     return this.asRead(entry.id, user);
   }
 

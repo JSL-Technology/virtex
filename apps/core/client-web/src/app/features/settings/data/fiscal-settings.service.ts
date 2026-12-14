@@ -133,6 +133,39 @@ export interface SubmissionForReview {
   sentAt: string | null;
 }
 
+/** One exchange with the authority, as the delivery ledger recorded it (audit 2026-12-13, H-02). */
+export interface SubmissionAttempt {
+  id: string;
+  attempt: number;
+  kind: string;
+  environment: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  delivery: string | null;
+  outcome: string | null;
+  httpStatus: number | null;
+  trackingId: string | null;
+  authorizedBy: string | null;
+}
+
+/** One change of state of a document, written by the database itself. */
+export interface SubmissionTransition {
+  id: string;
+  attempt: number;
+  fromStatus: string | null;
+  toStatus: string;
+  trackingId: string | null;
+  reason: string | null;
+  actorId: string | null;
+  reviewRequired: boolean;
+  createdAt: string;
+}
+
+export interface SubmissionHistory {
+  attempts: SubmissionAttempt[];
+  transitions: SubmissionTransition[];
+}
+
 /**
  * The tenant's operational configuration for their market's e-invoicing regime.
  *
@@ -305,6 +338,21 @@ export class FiscalSettingsService {
 
   submissionsForReview(): Observable<SubmissionForReview[]> {
     return this.http.get<SubmissionForReview[]>(`${this.einvoicing}/submissions/review`);
+  }
+
+  /** Every exchange with the authority and every change of state of one document (H-02). */
+  submissionHistory(id: string): Observable<SubmissionHistory> {
+    return this.http.get<SubmissionHistory>(`${this.einvoicing}/submissions/${id}/history`);
+  }
+
+  /** Re-authenticated on the server (`RECONCILE_FISCAL_DOCUMENT`): resend a document of unknown fate. */
+  authorizeRetransmission(id: string, reason: string): Observable<unknown> {
+    return this.http.post(`${this.einvoicing}/submissions/${id}/authorize-retransmission`, { reason });
+  }
+
+  /** Re-authenticated on the server: the handle the authority's portal shows, confirmed with it at once. */
+  recordAuthorityHandle(id: string, trackingId: string, reason: string): Observable<unknown> {
+    return this.http.post(`${this.einvoicing}/submissions/${id}/authority-handle`, { trackingId, reason });
   }
 
   retrySubmission(id: string): Observable<unknown> {

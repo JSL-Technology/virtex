@@ -40,7 +40,7 @@ import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities
 import { FiscalRejectionService } from '../einvoicing/services/fiscal-rejection.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
-import { transmitAndAwaitSeal } from './seal-wait';
+import { sealThenTransmit } from './seal-wait';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import type { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { fiscalDate } from '../shared/fiscal-clock';
@@ -279,7 +279,15 @@ export class PosService {
     organizationId: string,
     cashier: AuthenticatedUser,
     dto: ProcessSaleDto,
+    idempotencyKey?: string | null,
   ): Promise<PosSale> {
+    // The request already produced a sale (P-01): its record of completion may have been lost, the
+    // sale was not. Returning it is what the till's retry asked for.
+    const key = idempotencyKey?.trim() || null;
+    if (key) {
+      const rung = await this.sales.findOne({ where: { organizationId, idempotencyKey: key } });
+      if (rung) return rung;
+    }
     // A sale rung offline is handed over until the till hears back: a second delivery of the same
     // comprobante is the sale already received, not another one.
     if (dto.offline) {
@@ -289,6 +297,7 @@ export class PosService {
       if (received) return received;
     }
     let owed: string | null = null;
+    let owedCountry: string | null = null;
     const saved = await this.dataSource.transaction(async (manager) => {
       const shift = await this.lockShift(manager, organizationId, {
         terminalId: dto.terminalId,
@@ -411,6 +420,7 @@ export class PosService {
         changeDue: tender.changeDue,
         status: PosSaleStatus.PAID,
         costOfSale: roundAmount(costOfSale),
+        idempotencyKey: key,
       });
 
       // The authority's receipt for a consumer sale, in a market whose consumers receive one from
@@ -437,8 +447,8 @@ export class PosService {
       // covering the moment it was printed, for one rung offline; inside this transaction, so a
       // refused number is given back.
       if (fiscal) {
-        if (offline) await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null, offline.issuedAt);
-        else await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null);
+        if (offline) await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null, offline.issuedAt, manager);
+        else await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null, undefined, manager);
       }
       if (offline) {
         sale.createdAt = offline.issuedAt;
@@ -491,6 +501,7 @@ export class PosService {
       if (country) {
         await this.fiscalSubmissions.registerPendingPosSale(saved, country, manager);
         owed = saved.id;
+        owedCountry = country;
       }
 
       shift.salesTotal = sumAmounts([Number(shift.salesTotal), total]);
@@ -512,12 +523,13 @@ export class PosService {
     });
     if (owed) {
       const saleId = owed;
-      await transmitAndAwaitSeal(
+      await sealThenTransmit(
         this.dataSource,
         organizationId,
-        (onSealed) => this.fiscalSubmissions.processPosSale(saleId, organizationId, onSealed),
+        (sealOnly, onSealed) => this.fiscalSubmissions.processPosSale(saleId, organizationId, onSealed, { sealOnly }),
         this.logger,
         `POS sale ${saleId}`,
+        this.fiscalSubmissions.sealsAhead(owedCountry),
       );
     }
     return saved;
@@ -558,7 +570,7 @@ export class PosService {
     if (!adapter.assignTillReceiptNumber || !organization?.taxId?.trim()) return null;
     // Under a declared contingency the till cannot issue the electronic receipt: that is what was
     // declared. It hands the pre-printed one instead.
-    const paper = await this.contingencies.paperIssuing(organizationId, branchId);
+    const paper = await this.contingencies.paperIssuing(organizationId, branchId, undefined, manager);
     return adapter.assignTillReceiptNumber({
       organizationId,
       today: await organizationToday(manager, organizationId),

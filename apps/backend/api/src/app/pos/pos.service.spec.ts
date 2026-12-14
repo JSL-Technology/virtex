@@ -120,6 +120,23 @@ describe('PosService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  describe('the till’s Idempotency-Key is kept on the sale (audit 2026-12-14, P-01)', () => {
+    const online = { terminalId: 'main', items: [{ productId: WIDGET, price: 10, quantity: 1 }], subtotal: 10, tax: 1.8, total: 11.8 };
+
+    it('stores the key in the sale’s own transaction', async () => {
+      const { service } = makeService({ activeShift: openShift() });
+      const sale = await service.processSale('org-1', cashier, online, 'key-123');
+      expect(sale.idempotencyKey).toBe('key-123');
+    });
+
+    it('a retry whose first attempt already produced the sale gets that sale, and nothing moves again', async () => {
+      const rung = { id: 'sale-rung', idempotencyKey: 'key-123' };
+      const { service, inventory } = makeService({ activeShift: openShift(), received: rung });
+      await expect(service.processSale('org-1', cashier, online, 'key-123')).resolves.toBe(rung);
+      expect(inventory.decreaseStock).not.toHaveBeenCalled();
+    });
+  });
+
   it('refuses a sale when no shift is open', async () => {
     const { service } = makeService({ activeShift: null });
     await expect(
@@ -201,7 +218,7 @@ describe('PosService', () => {
       expect(sale.createdAt).toEqual(RUNG_AT);
       expect(sale.offlineSyncedAt).toBeInstanceOf(Date);
       // The contingency that must cover the pre-printed receipt is the one in force when it was printed.
-      expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null, RUNG_AT);
+      expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null, RUNG_AT, expect.objectContaining({ query: expect.any(Function) }));
       expect(held.claim).toHaveBeenCalledWith(expect.anything(), 'org-1', 'main', 'B0200000051', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
       expect(held.markSpent).toHaveBeenCalledWith(expect.anything(), reservedRow, sale.id);
       expect(posting.post.mock.calls[0][3]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -331,7 +348,8 @@ describe('PosService', () => {
         });
         const sale = await sell(service);
         expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ preferTraditional: true }));
-        expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null);
+        // Inside the sale's transaction, through its manager (load probe, 2026-12-14).
+        expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null, undefined, expect.objectContaining({ query: expect.any(Function) }));
         expect(sale).toMatchObject({ fiscalNumber: 'B0200000007', fiscalDocumentType: 'B02' });
       });
 
@@ -368,6 +386,7 @@ describe('PosService', () => {
         organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
         submissions: {
           handles: jest.fn(() => true),
+          sealsAhead: jest.fn(() => true),
           canTransmit: jest.fn(async () => true),
           registerPendingPosSale: jest.fn(async () => undefined),
           processPosSale: jest.fn(async () => null),
@@ -378,13 +397,40 @@ describe('PosService', () => {
 
     describe('the ticket waits for the e-CF to be sealed, and for nothing after it (Informe Técnico e-CF §18.2.3)', () => {
       it('returns once the e-CF is sealed, while the exchange with the DGII is still under way', async () => {
-        const processPosSale = jest.fn((_sale: string, _org: string, onSealed?: () => void) => {
-          onSealed?.();
-          return new Promise(() => undefined); // the DGII never answers
-        });
+        const processPosSale = jest.fn((_sale: string, _org: string, _onSealed?: () => void, options?: { sealOnly?: boolean }) =>
+          options?.sealOnly ? Promise.resolve(null) : new Promise(() => undefined), // the DGII never answers
+        );
         const { service } = electronic({ processPosSale });
         await expect(sell(service)).resolves.toMatchObject({ fiscalNumber: 'E320000000001' });
-        expect(processPosSale).toHaveBeenCalledWith(expect.any(String), 'org-1', expect.any(Function));
+        // Sealed first, on the request's connection; then the exchange, which nobody waits for (P-04).
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(processPosSale.mock.calls.map((call) => call[3])).toEqual([{ sealOnly: true }, { sealOnly: false }]);
+      });
+
+      it('a regime that cannot restore its seal runs one attempt, in its own job, as before', async () => {
+        const processPosSale = jest.fn((_sale: string, _org: string, onSealed?: () => void) => {
+          onSealed?.();
+          return new Promise(() => undefined);
+        });
+        const { service } = electronic({ processPosSale, sealsAhead: jest.fn(() => false) });
+        await expect(sell(service)).resolves.toMatchObject({ fiscalNumber: 'E320000000001' });
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(processPosSale).toHaveBeenCalledTimes(1);
+      });
+
+      it('the exchange starts only once the seal is stored', async () => {
+        let sealed!: () => void;
+        const processPosSale = jest.fn((_sale: string, _org: string, _onSealed?: () => void, options?: { sealOnly?: boolean }) =>
+          options?.sealOnly ? new Promise<null>((resolve) => (sealed = () => resolve(null))) : Promise.resolve(null),
+        );
+        const { service } = electronic({ processPosSale });
+        const sold = sell(service);
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(processPosSale).toHaveBeenCalledTimes(1);
+        sealed();
+        await sold;
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(processPosSale).toHaveBeenCalledTimes(2);
       });
 
       it('a signer that never finishes holds the till for five seconds at most', async () => {

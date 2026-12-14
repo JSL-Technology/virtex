@@ -48,6 +48,8 @@ import { AuthorityConductService } from './services/authority-conduct.service';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalRejectionService } from './services/fiscal-rejection.service';
 import { FiscalSubmissionRejection } from './entities/fiscal-submission-rejection.entity';
+import { FiscalSubmissionAttempt } from './entities/fiscal-submission-attempt.entity';
+import { FiscalSubmissionTransition } from './entities/fiscal-submission-transition.entity';
 import { FiscalReusableNumber } from './entities/fiscal-reusable-number.entity';
 import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconciler';
 import { FiscalContingency } from './entities/fiscal-contingency.entity';
@@ -93,6 +95,8 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
       ReceivedFiscalDocument,
       FiscalContingency,
       FiscalSubmissionRejection,
+      FiscalSubmissionAttempt,
+      FiscalSubmissionTransition,
       FiscalReusableNumber,
       FiscalCounterpartyDelivery,
     ]),
