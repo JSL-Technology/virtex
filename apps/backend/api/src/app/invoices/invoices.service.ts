@@ -688,7 +688,7 @@ export class InvoicesService {
     // (no declared contingency) modifies even a pre-printed NCF with an e-CF: the paper series is
     // closed to it, and an E34 may cite a B01 (*Formato e-CF*, nota 79).
     if (invoice.type !== InvoiceType.INVOICE) {
-      const paper = await this.contingencies.paperIssuing(organizationId, invoice.branchId ?? null);
+      const paper = await this.contingencies.paperIssuing(organizationId, invoice.branchId ?? null, undefined, manager);
       if (paper.declarationRequired && !paper.covered) emissionKind = 'ELECTRONIC';
     }
 
@@ -726,7 +726,7 @@ export class InvoicesService {
 
     // A pre-printed number of an electronic issuer, outside a declared contingency or past its
     // term, is refused here — inside the issuing transaction, so the number drawn is given back.
-    await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, invoice.branchId ?? null);
+    await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, invoice.branchId ?? null, undefined, manager);
     if (invoice.type === InvoiceType.INVOICE) {
       await this.assertWithholdingMatchesEmission(invoice, organizationId, countryCode, assignment.documentType, manager);
     }
@@ -2524,7 +2524,7 @@ export class InvoicesService {
     // one, a company that chose to issue electronically only is offered the pre-printed types too:
     // they are what the law has it issue until the contingency ends.
     const paper = all.some((option) => !option.electronic)
-      ? await this.contingencies.paperIssuing(organizationId, branchId)
+      ? await this.contingencies.paperIssuing(organizationId, branchId, undefined, manager)
       : { declarationRequired: false, covered: true };
     const underContingency = paper.declarationRequired && paper.covered;
     const offered = all.filter(

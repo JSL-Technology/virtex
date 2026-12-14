@@ -305,7 +305,7 @@ export class PosReturnsService {
     timeZone: string,
   ): Promise<FiscalNumberAssignment | null> {
     const adapter = this.numbering.forCountry(country);
-    const paper = await this.contingencies.paperIssuing(organizationId, saleReturn.branchId);
+    const paper = await this.contingencies.paperIssuing(organizationId, saleReturn.branchId, undefined, manager);
     const note = new Invoice();
     Object.assign(note, {
       organizationId,
@@ -329,7 +329,7 @@ export class PosReturnsService {
       originalInvoice: posSaleAsInvoice(sale, timeZone),
     });
     if (!assignment.fiscalNumber && !assignment.documentType) return null;
-    await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, saleReturn.branchId);
+    await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, saleReturn.branchId, undefined, manager);
     return assignment;
   }
 

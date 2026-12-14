@@ -446,8 +446,8 @@ export class PosService {
       // covering the moment it was printed, for one rung offline; inside this transaction, so a
       // refused number is given back.
       if (fiscal) {
-        if (offline) await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null, offline.issuedAt);
-        else await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null);
+        if (offline) await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null, offline.issuedAt, manager);
+        else await this.contingencies.assertPaperAllowed(organizationId, fiscal.documentType, sale.branchId ?? null, undefined, manager);
       }
       if (offline) {
         sale.createdAt = offline.issuedAt;
@@ -567,7 +567,7 @@ export class PosService {
     if (!adapter.assignTillReceiptNumber || !organization?.taxId?.trim()) return null;
     // Under a declared contingency the till cannot issue the electronic receipt: that is what was
     // declared. It hands the pre-printed one instead.
-    const paper = await this.contingencies.paperIssuing(organizationId, branchId);
+    const paper = await this.contingencies.paperIssuing(organizationId, branchId, undefined, manager);
     return adapter.assignTillReceiptNumber({
       organizationId,
       today: await organizationToday(manager, organizationId),

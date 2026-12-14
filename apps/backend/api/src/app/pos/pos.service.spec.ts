@@ -218,7 +218,7 @@ describe('PosService', () => {
       expect(sale.createdAt).toEqual(RUNG_AT);
       expect(sale.offlineSyncedAt).toBeInstanceOf(Date);
       // The contingency that must cover the pre-printed receipt is the one in force when it was printed.
-      expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null, RUNG_AT);
+      expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null, RUNG_AT, expect.objectContaining({ query: expect.any(Function) }));
       expect(held.claim).toHaveBeenCalledWith(expect.anything(), 'org-1', 'main', 'B0200000051', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
       expect(held.markSpent).toHaveBeenCalledWith(expect.anything(), reservedRow, sale.id);
       expect(posting.post.mock.calls[0][3]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -348,7 +348,8 @@ describe('PosService', () => {
         });
         const sale = await sell(service);
         expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ preferTraditional: true }));
-        expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null);
+        // Inside the sale's transaction, through its manager (load probe, 2026-12-14).
+        expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null, undefined, expect.objectContaining({ query: expect.any(Function) }));
         expect(sale).toMatchObject({ fiscalNumber: 'B0200000007', fiscalDocumentType: 'B02' });
       });
 

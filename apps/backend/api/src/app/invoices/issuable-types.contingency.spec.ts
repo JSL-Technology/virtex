@@ -35,7 +35,8 @@ describe('issuable types under the e-CF contingency rule (DO)', () => {
   it('without a declared contingency, a serie B is shown blocked for that reason, and e-CF comes first', async () => {
     const { service, paperIssuing } = serviceWith({ paper: { declarationRequired: true, covered: false } });
     const types = await service.issuableTypes('org-1', 'DO', '2026-12-10', undefined, 'branch-1');
-    expect(paperIssuing).toHaveBeenCalledWith('org-1', 'branch-1');
+    // Read through the caller's manager, never a second pooled connection (load probe, 2026-12-14).
+    expect(paperIssuing).toHaveBeenCalledWith('org-1', 'branch-1', undefined, expect.anything());
     expect(byCode(types)['B01']).toMatchObject({ available: true, issuable: false, blockedBy: 'invoices.type_blocked.no_contingency' });
     expect(byCode(types)['E31']).toMatchObject({ issuable: true, blockedBy: null });
     expect(types.automaticKind).toBe('ELECTRONIC');
