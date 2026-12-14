@@ -50,6 +50,8 @@ describe('dgiiMessages: what the DGII said, whatever shape it said it in', () =>
     expect(isCredentialRefusal([DELEGATION])).toBe(true);
     expect(isCredentialRefusal(['El certificado no es válido para el RNC'])).toBe(true);
     expect(isCredentialRefusal(['El contribuyente no está autorizado como emisor electrónico'])).toBe(true);
+    // The literal answer of TesteCF's `validarsemilla` to a certificate it does not accept (T-03).
+    expect(isCredentialRefusal(['Tipo de certificado no admitido'])).toBe(true);
     expect(isCredentialRefusal(['La firma del XML no es válida'])).toBe(false);
     expect(isCredentialRefusal(['El valor del campo MontoTotal no es correcto'])).toBe(false);
   });
