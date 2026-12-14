@@ -1,0 +1,58 @@
+{
+  "environment": {
+    "node": "v22.23.5",
+    "requests": 300,
+    "concurrency": 20,
+    "transport": "fastify.inject (in process)"
+  },
+  "posSales": {
+    "name": "POST /pos/sales",
+    "requests": 300,
+    "concurrency": 20,
+    "wallSeconds": 24.7,
+    "throughputPerSecond": 12.1,
+    "latencyMs": {
+      "p50": 1556.7,
+      "p95": 2641.3,
+      "p99": 4259.6,
+      "max": 5032.8
+    },
+    "statuses": {
+      "201": 300
+    }
+  },
+  "sameKeyBurst": {
+    "name": "POST /pos/sales ×25, one key",
+    "requests": 25,
+    "concurrency": 25,
+    "wallSeconds": 0.09,
+    "throughputPerSecond": 278.3,
+    "latencyMs": {
+      "p50": 39.2,
+      "p95": 47.4,
+      "p99": 89.7,
+      "max": 89.7
+    },
+    "statuses": {
+      "201": 1,
+      "409": 24
+    }
+  },
+  "journalEntries": {
+    "name": "POST /journal-entries",
+    "requests": 300,
+    "concurrency": 20,
+    "wallSeconds": 11.09,
+    "throughputPerSecond": 27,
+    "latencyMs": {
+      "p50": 591.3,
+      "p95": 1626.6,
+      "p99": 2153.3,
+      "max": 2967.4
+    },
+    "statuses": {
+      "201": 300
+    }
+  },
+  "failures": []
+}
