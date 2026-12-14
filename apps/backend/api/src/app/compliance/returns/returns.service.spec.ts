@@ -62,6 +62,7 @@ describe('ReturnsService — one door for every market', () => {
       'IR-3',
       'ANTICIPO-ISR',
       'IR-2',
+      'IR-1',
       '623',
       'novedades',
       'suir',

@@ -187,6 +187,11 @@
     "en": "Select every one listed on your RUT. They travel as a list in the electronic invoice's XML.",
     "pt": "Selecione todas as que constam no seu RUT. Elas seguem como lista no XML da nota eletrônica."
   },
+  "fiscal.help.do_economic_activity": {
+    "es": "La actividad registrada en el RNC. La DGII la recibe en cada e-CF.",
+    "en": "The activity registered in the RNC. The DGII receives it on every e-CF.",
+    "pt": "A atividade registrada no RNC. A DGII a recebe em cada e-CF."
+  },
   "fiscal.help.do_income_type": {
     "es": "La DGII lo requiere en el e-CF y en el reporte 607.",
     "en": "The DGII requires it on the e-CF and in the 607 report.",
@@ -211,6 +216,11 @@
     "es": "Departamento",
     "en": "Department",
     "pt": "Departamento"
+  },
+  "fiscal.labels.economic_activity": {
+    "es": "Actividad económica",
+    "en": "Economic activity",
+    "pt": "Atividade econômica"
   },
   "fiscal.labels.economic_activity_code": {
     "es": "Código de actividad económica",

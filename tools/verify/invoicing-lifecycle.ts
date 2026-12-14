@@ -676,7 +676,8 @@ async function main(): Promise<void> {
   //
   // A rejected e-CF «no se considerará válido» (*Informe Técnico e-CF*, §4). It used to stay
   // issued, posted and in the 607 under a number the DGII holds void, with nothing to be done.
-  // The probe has no DGII: the verdict is written where the outbox would have recorded it.
+  // The probe has no DGII: the verdict is written where the outbox would have recorded it. A
+  // document the outbox already sealed keeps its seal: the database refuses to rewrite one (H-02).
   const rejectionsService = app.get(InvoiceRejectionService, { strict: false });
   const settled = async (invoiceId: string) => {
     for (let i = 0; i < 50; i++) {
@@ -689,7 +690,7 @@ async function main(): Promise<void> {
     await settled(invoiceId);
     await ds.query(
       `UPDATE fiscal_submissions SET status = 'REJECTED', sequence_consumed = $2, tracking_id = $3,
-              payload = '<ECF>rechazado</ECF>', messages = '["Rechazado: RNC del comprador no válido"]'::jsonb,
+              payload = COALESCE(payload, '<ECF>rechazado</ECF>'), messages = '["Rechazado: RNC del comprador no válido"]'::jsonb,
               responded_at = now(), next_attempt_at = NULL
         WHERE invoice_id = $1`,
       [invoiceId, consumed, trackId],
@@ -716,12 +717,14 @@ async function main(): Promise<void> {
     'un e-CF rechazado sigue sin poder anularse por la vía comercial',
     (await refusalOf(() => invoices.cancel(toReject.id, { reason: 'Error' } as never, orgId))) === 'invoices.cancellation_credit_note_only',
   );
+  // What was sealed and rejected, as the archive must keep it.
+  const [{ payload: rejectedPayload }] = await ds.query(`SELECT payload FROM fiscal_submissions WHERE invoice_id = $1`, [toReject.id]);
   const reissued = await rejectionsService.reissue(toReject.id, { reason: 'Nombre del comprador corregido', customerName: 'Comprador Corregido SRL' }, orgId, null);
   const [afterReissue] = await ds.query(
     `SELECT s.status, s.fiscal_number, s.attempts, s.payload, s.tracking_id,
-            (SELECT count(*)::int FROM fiscal_submission_rejections r WHERE r.submission_id = s.id AND r.resolution = 'REISSUED' AND r.payload = '<ECF>rechazado</ECF>') AS archived
+            (SELECT count(*)::int FROM fiscal_submission_rejections r WHERE r.submission_id = s.id AND r.resolution = 'REISSUED' AND r.payload = $2) AS archived
        FROM fiscal_submissions s WHERE s.invoice_id = $1`,
-    [toReject.id],
+    [toReject.id, rejectedPayload],
   );
   check(
     'reemitido con el mismo e-NCF que la DGII no consumió, y el envío vuelve a empezar',

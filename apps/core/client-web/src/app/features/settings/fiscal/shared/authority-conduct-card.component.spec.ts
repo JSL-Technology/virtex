@@ -4,6 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { AuthorityConductCardComponent } from './authority-conduct-card.component';
 import { AuthorityEnvironment, AuthoritySuspension, SubmissionForReview } from '../../data/fiscal-settings.service';
 import { DialogService } from '../../../../core/services/dialog.service';
+import { StepUpScope, StepUpService } from '../../../../core/services/step-up.service';
+import { CountryService } from '../../../../core/services/country.service';
+import { signal } from '@angular/core';
 import { environment } from '../../../../../environments/environment';
 
 /**
@@ -16,16 +19,22 @@ describe('AuthorityConductCardComponent', () => {
   let httpMock: HttpTestingController;
   let confirmed = true;
   const regime = `${environment.apiUrl}/einvoicing/regime`;
-  const dialog = { confirm: jest.fn(async () => confirmed) };
+  const prompts: Array<string | null> = [];
+  const dialog = { confirm: jest.fn(async () => confirmed), prompt: jest.fn(async () => prompts.shift() ?? null) };
+  // The re-authentication itself is the step-up service's; here it passes and runs the action.
+  const stepUp = { requireStepUp: jest.fn((_scope: StepUpScope, _ref: unknown, action: () => unknown) => action()) };
+  const countries = { currentCountry: signal({ fiscalAuthority: 'DGII' }) };
 
   const create = (
     view: AuthorityEnvironment,
     suspension: AuthoritySuspension | null = null,
     review: SubmissionForReview[] = [],
     readonly = false,
+    context: { fiscalAuthority: string | null } | null = null,
   ) => {
     fixture = TestBed.createComponent(AuthorityConductCardComponent);
     fixture.componentRef.setInput('readonly', readonly);
+    fixture.componentRef.setInput('context', context);
     fixture.detectChanges();
     httpMock.expectOne(`${regime}/environment`).flush(view);
     httpMock.expectOne(`${regime}/authority/suspension`).flush({ suspension });
@@ -42,9 +51,18 @@ describe('AuthorityConductCardComponent', () => {
   beforeEach(async () => {
     confirmed = true;
     dialog.confirm.mockClear();
+    dialog.prompt.mockClear();
+    stepUp.requireStepUp.mockClear();
+    prompts.length = 0;
     await TestBed.configureTestingModule({
       imports: [AuthorityConductCardComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DialogService, useValue: dialog }],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: DialogService, useValue: dialog },
+        { provide: StepUpService, useValue: stepUp },
+        { provide: CountryService, useValue: countries },
+      ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -114,6 +132,104 @@ describe('AuthorityConductCardComponent', () => {
     fixture.componentInstance.retry(row);
     httpMock.expectOne((r) => r.url === `${regime}/submissions/s-1/retry` && r.method === 'POST').flush({});
     reload();
+  });
+
+  describe('a till sale of unknown fate (H-02, POS)', () => {
+    const unknownSale = {
+      id: 's-9', invoiceId: null, posSaleId: 'ps-1', posSaleReturnId: null, fiscalNumber: 'E320000000042', documentType: 'E32',
+      status: 'UNKNOWN', environment: 'PRODUCTION', lastError: 'einvoicing.do.send_outcome_unknown', messages: [],
+      statusPolls: 0, reviewRequiredAt: '2026-12-14T10:00:00Z', sentAt: '2026-12-14T09:00:00Z',
+    } as SubmissionForReview;
+
+    it('says it is a POS sale of unknown fate, and offers to ask again rather than to resend', () => {
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale]);
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('settings.fiscal.authority.kind_pos_sale');
+      expect(text).toContain('settings.fiscal.authority.status_unknown');
+      expect(text).toContain('invoices.detail.reconcile.ask_again');
+      expect(text).toContain('invoices.detail.reconcile.record_handle');
+      expect(text).toContain('invoices.detail.reconcile.authorize');
+    });
+
+    it('records the Track ID found at the portal, with a reason, behind a fresh re-authentication', async () => {
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale]);
+      prompts.push(' TRACK-123 ', 'Consultado en el portal de la DGII hoy');
+      await fixture.componentInstance.recordAuthorityHandle(unknownSale);
+      expect(stepUp.requireStepUp).toHaveBeenCalledWith(StepUpScope.RECONCILE_FISCAL_DOCUMENT, expect.anything(), expect.any(Function));
+      const sent = httpMock.expectOne((r) => r.url === `${regime}/submissions/s-9/authority-handle` && r.method === 'POST');
+      expect(sent.request.body).toEqual({ trackingId: 'TRACK-123', reason: 'Consultado en el portal de la DGII hoy' });
+      sent.flush({});
+      reload();
+    });
+
+    it('authorizes resending only with a reason, and sends nothing when it is cancelled', async () => {
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale]);
+      prompts.push(null);
+      await fixture.componentInstance.authorizeRetransmission(unknownSale);
+      httpMock.expectNone((r) => r.method === 'POST');
+      expect(stepUp.requireStepUp).not.toHaveBeenCalled();
+
+      prompts.push('No consta en el portal de la DGII');
+      await fixture.componentInstance.authorizeRetransmission(unknownSale);
+      const sent = httpMock.expectOne((r) => r.url === `${regime}/submissions/s-9/authorize-retransmission` && r.method === 'POST');
+      expect(sent.request.body).toEqual({ reason: 'No consta en el portal de la DGII' });
+      sent.flush({});
+      reload();
+    });
+
+    it('a document that is not of unknown fate offers no reconciliation', async () => {
+      const sent = { ...unknownSale, status: 'SENT' } as SubmissionForReview;
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [sent]);
+      expect(fixture.nativeElement.textContent).not.toContain('invoices.detail.reconcile.authorize');
+      await fixture.componentInstance.authorizeRetransmission(sent);
+      expect(dialog.prompt).not.toHaveBeenCalled();
+    });
+
+    it('shows its exchanges and changes of state', () => {
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale]);
+      fixture.componentInstance.toggleHistory(unknownSale);
+      httpMock.expectOne(`${regime}/submissions/s-9/history`).flush({
+        attempts: [{ id: 'a-1', attempt: 1, kind: 'TRANSMIT', environment: 'PRODUCTION', startedAt: '2026-12-14T09:00:00Z', finishedAt: '2026-12-14T09:00:30Z', delivery: 'UNKNOWN', outcome: 'UNKNOWN', httpStatus: null, trackingId: null, authorizedBy: null }],
+        transitions: [{ id: 't-1', attempt: 1, fromStatus: 'PENDING', toStatus: 'UNKNOWN', trackingId: null, reason: 'einvoicing.do.send_outcome_unknown', actorId: null, reviewRequired: true, createdAt: '2026-12-14T09:00:30Z' }],
+      });
+      fixture.detectChanges();
+      const region = fixture.nativeElement.querySelector('.authority-history') as HTMLElement;
+      // In words, not codes: what the exchange was, whether it arrived, what came of it.
+      expect(region.textContent).toContain('settings.fiscal.authority.attempt_transmit');
+      expect(region.textContent).toContain('settings.fiscal.authority.delivery_unknown');
+      expect(region.textContent).toContain('invoices.detail.regime.status.unknown');
+      expect(region.textContent).toContain('invoices.detail.regime.status.pending → invoices.detail.regime.status.unknown');
+      expect(region.textContent).toContain('einvoicing.do.send_outcome_unknown');
+      expect(region.textContent).not.toMatch(/TRANSMIT|PENDING/);
+      fixture.componentInstance.toggleHistory(unknownSale);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.authority-history')).toBeNull();
+    });
+
+    it("gives the current reason of a sale of unknown fate, not an earlier message", () => {
+      const once = { ...unknownSale, messages: ['La autoridad no estaba disponible: quedó en contingencia.'] } as SubmissionForReview;
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [once]);
+      const reason = fixture.nativeElement.querySelector('.authority-review__reason') as HTMLElement;
+      expect(reason.textContent).toContain('einvoicing.do.send_outcome_unknown');
+      expect(reason.textContent).not.toContain('contingencia');
+    });
+
+    it("names the authority from the company's invoicing context, before any country is loaded", () => {
+      countries.currentCountry.set(null as never);
+      try {
+        create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale], false, { fiscalAuthority: 'DGII' });
+        expect(fixture.componentInstance.fiscalAuthority()).toBe('DGII');
+      } finally {
+        countries.currentCountry.set({ fiscalAuthority: 'DGII' });
+      }
+    });
+
+    it('offers no reconciliation without the edit permission, but still the history', () => {
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale], true);
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).not.toContain('invoices.detail.reconcile.record_handle');
+      expect(text).toContain('settings.fiscal.authority.history');
+    });
   });
 
   it('cannot be changed without the edit permission', () => {

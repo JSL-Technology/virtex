@@ -63,6 +63,7 @@ export interface PosPayment {
 @Check('CHK_pos_sales_buyer_named', `"customer_tax_id" IS NULL OR "customerName" IS NOT NULL`)
 @Check('CHK_pos_sales_discount_total', '"discount_total" >= 0')
 @Index('IDX_pos_sales_org_created', ['organizationId', 'createdAt'])
+@Index('UQ_pos_sales_org_idempotency_key', ['organizationId', 'idempotencyKey'], { unique: true, where: '"idempotency_key" IS NOT NULL' })
 @Index('IDX_pos_sales_org_shift', ['organizationId', 'shiftId'])
 // A comprobante is issued once per company, whichever document carries it (PosSaleAccounting).
 // The receipts already drawn from a range, for registering a new range that must not overlap them.
@@ -222,4 +223,30 @@ export class PosSale {
    */
   @Column({ name: 'offline_synced_at', type: 'timestamptz', nullable: true })
   offlineSyncedAt?: Date | null;
+
+  /**
+   * The till's `Idempotency-Key` for the request that rang it, written in the sale's own
+   * transaction: the proof that a retried request already produced this sale (audit 2026-12-14,
+   * P-01). Migration `PosSaleIdempotencyKey1790131600000`.
+   */
+  @Column({ name: 'idempotency_key', type: 'varchar', length: 255, nullable: true })
+  idempotencyKey?: string | null;
+
+  /**
+   * The transaction that wrote the document. Written only by the database (its snapshot trigger):
+   * once it commits, what the document charged or refunded is frozen there, whatever code path
+   * writes (PosDocumentsSnapshotImmutable1790131300000, ADR-0030). Never read or written by the
+   * application; mapped so the schema and the entities describe one table.
+   */
+  @Column({
+    type: 'bigint',
+    name: 'sealed_by_transaction',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+    comment:
+      'Transaction that wrote the document (pg_current_xact_id). Written only by its snapshot trigger; NULL on documents written before the guard existed.',
+  })
+  readonly sealedByTransaction?: string | null;
 }

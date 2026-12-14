@@ -39,10 +39,35 @@
     "en": "You do not have to file the {{code}} for this period: all your comprobantes were electronic (e-CF) and the DGII already received them. You can still generate it to review it. Basis: {{basis}}.",
     "pt": "Você não precisa apresentar o {{code}} deste período: todos os seus comprovantes foram eletrônicos (e-CF) e a DGII já os recebeu. Você pode gerá-lo para revisá-lo. Fundamento: {{basis}}."
   },
+  "returns.do.ir1": {
+    "es": "IR-1 · Declaración anual de personas físicas (borrador)",
+    "en": "IR-1 · Annual individual income-tax return (draft)",
+    "pt": "IR-1 · Declaração anual de pessoas físicas (rascunho)"
+  },
   "returns.do.ir17": {
     "es": "IR-17 · Otras retenciones (borrador)",
     "en": "IR-17 · Other withholdings (draft)",
     "pt": "IR-17 · Outras retenções (rascunho)"
+  },
+  "returns.do.ir1_chart_unclassified": {
+    "es": "Tu catálogo de cuentas no indica el tipo de cada cuenta (activo, pasivo, patrimonio, ingreso o gasto): sin eso no se puede preparar el IR-1.",
+    "en": "Your chart of accounts does not give each account's type (asset, liability, equity, revenue or expense): the IR-1 cannot be prepared without it.",
+    "pt": "Seu plano de contas não indica o tipo de cada conta (ativo, passivo, patrimônio, receita ou despesa): sem isso não é possível preparar o IR-1."
+  },
+  "returns.do.ir1_filer_not_individual": {
+    "es": "El IR-1 es la declaración de una persona física: su RNC es su cédula de 11 dígitos, y {{taxId}} no lo es. Una sociedad presenta el IR-2.",
+    "en": "The IR-1 is an individual's return: their RNC is their 11-digit cédula, and {{taxId}} is not one. A company files the IR-2.",
+    "pt": "O IR-1 é a declaração de uma pessoa física: seu RNC é sua cédula de 11 dígitos, e {{taxId}} não é. Uma sociedade apresenta o IR-2."
+  },
+  "returns.do.ir1_no_books": {
+    "es": "No hay asientos contabilizados en el ejercicio: registra la contabilidad del año antes de preparar el IR-1.",
+    "en": "There are no posted entries in the fiscal year: record the year's accounting before preparing the IR-1.",
+    "pt": "Não há lançamentos contabilizados no exercício: registre a contabilidade do ano antes de preparar o IR-1."
+  },
+  "returns.do.ir1_year_not_covered": {
+    "es": "El borrador del IR-1 cubre los ejercicios 2017 a 2026, los de la plantilla IR-1 Versión 2018. Para {{year}} hace falta la plantilla que la DGII publique con la escala vigente ese año.",
+    "en": "The IR-1 draft covers fiscal years 2017 to 2026, those of the IR-1 Version 2018 template. {{year}} needs the template the DGII publishes with that year's scale.",
+    "pt": "O rascunho do IR-1 cobre os exercícios de 2017 a 2026, os do modelo IR-1 Versão 2018. Para {{year}} é preciso o modelo que a DGII publicar com a escala vigente nesse ano."
   },
   "returns.do.ir2": {
     "es": "IR-2 · Declaración anual de sociedades (borrador)",
@@ -133,6 +158,61 @@
     "es": "Ingresos brutos de la declaración anterior (IR-2)",
     "en": "Gross income in the previous return (IR-2)",
     "pt": "Receita bruta da declaração anterior (IR-2)"
+  },
+  "returns.do.option.ir1_advances_paid": {
+    "es": "Anticipos pagados en el ejercicio (casilla 12)",
+    "en": "Advance payments made in the year (box 12)",
+    "pt": "Antecipações pagas no exercício (casa 12)"
+  },
+  "returns.do.option.ir1_dividends": {
+    "es": "Ingresos por dividendos (casilla 4)",
+    "en": "Dividend income (box 4)",
+    "pt": "Receitas de dividendos (casa 4)"
+  },
+  "returns.do.option.ir1_education": {
+    "es": "Gastos educativos registrados en la Oficina Virtual (casilla 7)",
+    "en": "Education expenses registered in the Oficina Virtual (box 7)",
+    "pt": "Despesas de educação registradas na Oficina Virtual (casa 7)"
+  },
+  "returns.do.option.ir1_exempt_income": {
+    "es": "Ingresos exentos, con certificación (casilla 3)",
+    "en": "Exempt income, with certificate (box 3)",
+    "pt": "Receitas isentas, com certificação (casa 3)"
+  },
+  "returns.do.option.ir1_gain_property": {
+    "es": "Ganancia de capital por venta o aporte de inmuebles (casilla 9)",
+    "en": "Capital gain on the sale or contribution of real estate (box 9)",
+    "pt": "Ganho de capital na venda ou aporte de imóveis (casa 9)"
+  },
+  "returns.do.option.ir1_gain_shares": {
+    "es": "Ganancia de capital por venta de acciones (casilla 8)",
+    "en": "Capital gain on the sale of shares (box 8)",
+    "pt": "Ganho de capital na venda de ações (casa 8)"
+  },
+  "returns.do.option.ir1_non_deductible": {
+    "es": "Gastos no admitidos (casilla 2)",
+    "en": "Non-deductible expenses (box 2)",
+    "pt": "Despesas não dedutíveis (casa 2)"
+  },
+  "returns.do.option.ir1_other_payments": {
+    "es": "Otros pagos (casilla 14)",
+    "en": "Other payments (box 14)",
+    "pt": "Outros pagamentos (casa 14)"
+  },
+  "returns.do.option.ir1_other_withholdings": {
+    "es": "Otras retenciones no registradas en Virtex (Anexo A, casilla 27)",
+    "en": "Other withholdings not recorded in Virtex (Annex A, box 27)",
+    "pt": "Outras retenções não registradas no Virtex (Anexo A, casa 27)"
+  },
+  "returns.do.option.ir1_prior_credit": {
+    "es": "Saldo a favor del ejercicio anterior (casilla 15)",
+    "en": "Credit balance from the previous year (box 15)",
+    "pt": "Saldo a favor do exercício anterior (casa 15)"
+  },
+  "returns.do.option.ir1_salary_withholdings": {
+    "es": "Retenciones por salarios (Anexo A, casilla 23)",
+    "en": "Salary withholdings (Annex A, box 23)",
+    "pt": "Retenções sobre salários (Anexo A, casa 23)"
   },
   "returns.do.option.ir2_advances_paid": {
     "es": "Anticipos pagados en el ejercicio (casilla 13.0)",

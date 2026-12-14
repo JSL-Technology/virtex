@@ -62,7 +62,7 @@ import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submissio
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { ComputedDocument, ComputedLine, computeDocument, ExciseComponentInput, TaxableLineInput } from './sales-tax.engine';
 import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
-import { roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
+import { convertToCurrency, roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
@@ -688,7 +688,7 @@ export class InvoicesService {
     // (no declared contingency) modifies even a pre-printed NCF with an e-CF: the paper series is
     // closed to it, and an E34 may cite a B01 (*Formato e-CF*, nota 79).
     if (invoice.type !== InvoiceType.INVOICE) {
-      const paper = await this.contingencies.paperIssuing(organizationId, invoice.branchId ?? null);
+      const paper = await this.contingencies.paperIssuing(organizationId, invoice.branchId ?? null, undefined, manager);
       if (paper.declarationRequired && !paper.covered) emissionKind = 'ELECTRONIC';
     }
 
@@ -726,7 +726,7 @@ export class InvoicesService {
 
     // A pre-printed number of an electronic issuer, outside a declared contingency or past its
     // term, is refused here — inside the issuing transaction, so the number drawn is given back.
-    await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, invoice.branchId ?? null);
+    await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, invoice.branchId ?? null, undefined, manager);
     if (invoice.type === InvoiceType.INVOICE) {
       await this.assertWithholdingMatchesEmission(invoice, organizationId, countryCode, assignment.documentType, manager);
     }
@@ -980,7 +980,7 @@ export class InvoicesService {
       // intrastate sale at the seller's rate, not the buyer's.
       select: ['id', 'country', 'state', 'city', 'postalCode'],
     });
-    const customer = await this.customersService.findOne(dto.customerId, organizationId);
+    const customer = await this.customersService.findOne(dto.customerId, organizationId, manager);
     // A delivery free of charge, where the market offers one: refused here, before anything is
     // computed, when the request carries terms of a payment there is none of (F-07).
     const gratuitous = gratuitousTermsFor(dto.consideration, organization?.country ?? null);
@@ -1188,7 +1188,7 @@ export class InvoicesService {
       // Rounded to the BASE currency's minor unit, because that is the currency it is measured in.
       // Rounding it to the document's scale gives a USD invoice into Chilean books two decimals
       // CLP does not have, and a CLP invoice into dollar books a whole peso of lost precision.
-      totalInBaseCurrency: roundToCurrency(computed.total * exchangeRate, baseCurrency),
+      totalInBaseCurrency: convertToCurrency(computed.total, exchangeRate, baseCurrency),
       costOfSale,
     });
   }
@@ -1912,10 +1912,7 @@ export class InvoicesService {
         netReceivable: original.consideration === 'GRATUITOUS' ? 0 : computed.netReceivable,
         balance: 0,
         creditedTotal: 0,
-        totalInBaseCurrency: roundToCurrency(
-          computed.total * original.exchangeRate,
-          baseCurrency,
-        ),
+        totalInBaseCurrency: convertToCurrency(computed.total, original.exchangeRate, baseCurrency),
         costOfSale,
         notes: dto.reason || `Nota de crédito de la factura ${original.invoiceNumber}`,
       });
@@ -2039,7 +2036,7 @@ export class InvoicesService {
         taxRate: line.taxTreatment === TaxTreatment.TAXED ? (line.taxRate ?? standardRate ?? 0) : 0,
         isService: line.isService,
       }));
-      const customer = original.customer ?? (await this.customersService.findOne(original.customerId, organizationId));
+      const customer = original.customer ?? (await this.customersService.findOne(original.customerId, organizationId, manager));
       const withholding = await this.withholdingResolver.resolve(
         manager,
         organizationId,
@@ -2121,7 +2118,7 @@ export class InvoicesService {
         // Collected like an invoice: its own balance, owed by the customer.
         balance: computed.netReceivable,
         creditedTotal: 0,
-        totalInBaseCurrency: roundToCurrency(computed.total * original.exchangeRate, baseCurrency),
+        totalInBaseCurrency: convertToCurrency(computed.total, original.exchangeRate, baseCurrency),
         costOfSale: 0,
         notes: dto.description.trim(),
       });
@@ -2507,7 +2504,6 @@ export class InvoicesService {
     manager: EntityManager = this.dataSource.manager,
     branchId: string | null = null,
   ): Promise<IssuableTypes> {
-    // Read outside the caller's transaction: a setting, not part of what the document writes.
     const settings = await this.orgSettings.getForOrg(organizationId);
     const mode: FiscalEmissionMode = settings?.fiscalEmissionMode ?? 'BOTH';
     const adapter = this.fiscalAdapterFactory.forCountry(countryCode);
@@ -2527,7 +2523,7 @@ export class InvoicesService {
     // one, a company that chose to issue electronically only is offered the pre-printed types too:
     // they are what the law has it issue until the contingency ends.
     const paper = all.some((option) => !option.electronic)
-      ? await this.contingencies.paperIssuing(organizationId, branchId)
+      ? await this.contingencies.paperIssuing(organizationId, branchId, undefined, manager)
       : { declarationRequired: false, covered: true };
     const underContingency = paper.declarationRequired && paper.covered;
     const offered = all.filter(
@@ -2653,7 +2649,7 @@ export class InvoicesService {
     manager: EntityManager,
   ): Promise<void> {
     if (invoice.withholdingOverrideReason) return;
-    const customer = invoice.customer ?? (await this.customersService.findOne(invoice.customerId, organizationId));
+    const customer = invoice.customer ?? (await this.customersService.findOne(invoice.customerId, organizationId, manager));
     const actual = await this.withholdingResolver.resolve(
       manager,
       organizationId,

@@ -33,7 +33,7 @@ import { organizationBaseCurrency } from '../organizations/contracts/base-curren
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
 const QUANTITY_EPSILON = 0.000001;
-const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
+const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** Once an order has been sent to a supplier, its terms are not ours alone to change. */
 const EDITABLE = [PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.PENDING_APPROVAL];
@@ -488,7 +488,7 @@ export class PurchaseOrdersService {
         arriving.push({
           line,
           quantity: received.quantity,
-          unitCost: Math.round(line.unitPrice * rate * 1e6) / 1e6,
+          unitCost: roundAmount(line.unitPrice * rate, 6),
         });
       }
       if (arriving.length === 0) {

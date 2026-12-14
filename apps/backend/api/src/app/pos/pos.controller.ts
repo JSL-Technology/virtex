@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   ParseUUIDPipe,
+  Headers,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -115,10 +116,16 @@ export class PosController {
    * response must not be rung — and its stock moved — a second time.
    */
   @Post('sales')
-  @Idempotent()
+  // Resumable: the sale carries its key (P-01), so a key left «in progress» by a crash is taken over
+  // after a while and the retry finds the sale it already produced instead of being refused forever.
+  @Idempotent({ resumable: true })
   @HasPermission(PERMISSIONS.POS_OPERATE)
-  async processSale(@Body() dto: ProcessSaleDto, @CurrentUser() user: AuthenticatedUser) {
-    const sale = await this.pos.processSale(user.organizationId, user, dto);
+  async processSale(
+    @Body() dto: ProcessSaleDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    const sale = await this.pos.processSale(user.organizationId, user, dto, idempotencyKey);
     return this.pos.withFiscalStamp(user.organizationId, sale);
   }
 

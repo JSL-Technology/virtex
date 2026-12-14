@@ -138,6 +138,9 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
       'https://ecf.dgii.gov.do/ecf/consultadirectorio/api/consultas/obtenerdirectorioporrnc',
     );
     expect((await svc.endpointsFor('cert')).directory).toBeNull();
+    // Nor a trackId lookup (audit 2026-12-13, H-02): asking there answered 404 every time.
+    expect((await svc.endpointsFor('cert')).trackIds).toBeNull();
+    expect((await svc.endpointsFor('prod')).trackIds).toBe('https://ecf.dgii.gov.do/ecf/consultatrackids/api/trackids/consulta');
     const dev = service({ NODE_ENV: 'development', EINVOICE_DO_ENVIRONMENT: 'TesteCF' }, {});
     expect((await dev.endpointsFor('any')).directory).toBe(
       'https://ecf.dgii.gov.do/testecf/consultadirectorio/api/consultas/obtenerdirectorioporrnc',

@@ -11,6 +11,7 @@ import {
   fiscalBacklog,
   fiscalOldestPendingSeconds,
   fiscalReviewRequired,
+  fiscalStaleOpenAttempts,
   fiscalSuspendedCompanies,
   UNSETTLED_STATUSES,
 } from './fiscal-metrics';
@@ -58,7 +59,7 @@ export class FiscalSubmissionReconciler {
     // is down (Estándares de Comportamiento Esperado en la Integración, §4 and §5.2). What waits is
     // due again at its own next attempt.
     const unreachable = new Set<string>();
-    const tallies: Tallies = { backlog: new Map(), oldest: new Map(), suspended: new Map(), review: new Map() };
+    const tallies: Tallies = { backlog: new Map(), oldest: new Map(), suspended: new Map(), review: new Map(), staleAttempts: new Map() };
     const deadline = Date.now() + PASS_BUDGET_MS;
     await this.schedulerLock.runOnce('fiscal-submissions', slot(5), () =>
       forEachTenant(
@@ -151,6 +152,14 @@ export class FiscalSubmissionReconciler {
       [organizationId],
     );
     for (const row of review) tallies.review.set(row.country_code, (tallies.review.get(row.country_code) ?? 0) + row.n);
+    const stale: Array<{ country_code: string; n: number }> = await this.dataSource.query(
+      `SELECT s.country_code, count(*)::int AS n
+         FROM fiscal_submission_attempts a JOIN fiscal_submissions s ON s.id = a.submission_id
+        WHERE a.organization_id = $1 AND a.finished_at IS NULL AND a.started_at < now() - interval '15 minutes'
+        GROUP BY s.country_code`,
+      [organizationId],
+    );
+    for (const row of stale) tallies.staleAttempts.set(row.country_code, (tallies.staleAttempts.get(row.country_code) ?? 0) + row.n);
     const suspended: Array<{ country_code: string; environment: string }> = await this.dataSource.query(
       `SELECT country_code, authority_suspended_environment AS environment FROM fiscal_regime_settings
         WHERE organization_id = $1 AND authority_suspended_at IS NOT NULL`,
@@ -162,7 +171,9 @@ export class FiscalSubmissionReconciler {
     }
   }
 
-  private publish({ backlog, oldest, suspended, review }: Tallies): void {
+  private publish({ backlog, oldest, suspended, review, staleAttempts }: Tallies): void {
+    fiscalStaleOpenAttempts.reset();
+    for (const [country, n] of staleAttempts) fiscalStaleOpenAttempts.set({ country }, n);
     fiscalSuspendedCompanies.reset();
     for (const [key, n] of suspended) {
       const [country, environment] = key.split('|');
@@ -185,6 +196,7 @@ interface Tallies {
   oldest: Map<string, number>;
   suspended: Map<string, number>;
   review: Map<string, number>;
+  staleAttempts: Map<string, number>;
 }
 
 function slot(minutes: number): string {

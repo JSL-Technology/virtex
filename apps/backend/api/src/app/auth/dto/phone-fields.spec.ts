@@ -5,9 +5,9 @@ import { UpdateProfileDto } from '../../users/dto/update-profile.dto';
 import { normalizeToE164 } from '../services/sms.provider';
 
 /**
- * Identity's phone fields at the DTO boundary, canonicalised by the platform's E.164 rule
- * (`common/phone/e164`, whose own spec proves the rule): what a sign-in, a profile and the SMS
- * sender accept is that one form.
+ * The identity module's phone fields take the canonical E.164 form `common/phone/e164` defines.
+ * Asserted here, beside the DTOs, rather than in the platform's own spec: `common` may not reach
+ * into a business module, not even from a test (verify:boundaries).
  */
 describe('phone fields at the DTO boundary', () => {
   it('stores the canonical form of a formatted number', () => {

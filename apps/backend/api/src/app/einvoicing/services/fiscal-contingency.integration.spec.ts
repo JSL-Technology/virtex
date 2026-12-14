@@ -136,6 +136,30 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
       });
     });
 
+    it('reads through the caller’s transaction, never on a second connection of the pool', async () => {
+      // A till sale holds a connection and the shift's lock while it asks this. On a second pooled
+      // connection, a burst of sales as large as the pool waited forever (load probe, 2026-12-14).
+      await register('B01');
+      await register('E31');
+      await contingencies.declare(organizationId, null, { scope: FiscalContingencyScope.TOTAL, reason: 'Falla del sistema de facturación' });
+      // Any read outside the transaction fails the test: the service's own pool is taken away.
+      const isolated = new FiscalContingencyService(
+        new Proxy(ds, {
+          get: (target, property) => {
+            if (property === 'manager') throw new Error('read outside the caller’s transaction');
+            return Reflect.get(target, property);
+          },
+        }),
+        ranges,
+        {} as never,
+        registry as never,
+      );
+      await ds.transaction(async (manager) => {
+        await expect(isolated.paperIssuing(organizationId, null, undefined, manager)).resolves.toMatchObject({ declarationRequired: true, covered: true });
+        await expect(isolated.assertPaperAllowed(organizationId, 'B01', null, undefined, manager)).resolves.toBeUndefined();
+      });
+    });
+
     it('no longer covers anything past its fifteen calendar days', async () => {
       await register('E31');
       const declared = await contingencies.declare(organizationId, null, { scope: FiscalContingencyScope.TOTAL, reason: 'Caída del ERP' });

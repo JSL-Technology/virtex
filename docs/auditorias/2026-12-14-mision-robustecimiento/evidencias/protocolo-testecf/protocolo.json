@@ -1,0 +1,121 @@
+{
+  "protocolo": "tools/dgii/protocolo-certificacion.ts",
+  "ambiente": "TesteCF",
+  "ejecutado": "2026-12-14T02:12:33.081Z",
+  "advertencia": "Esta evidencia la produce el producto con respuestas reales de la DGII. No es la certificación: la otorga la DGII.",
+  "pasos": [
+    {
+      "n": 1,
+      "title": "Verificación previa",
+      "outcome": "PASS",
+      "detail": "ambiente TesteCF, efectos fiscales habilitados, evidencia en /tmp/claude-0/s/128019201602/scratchpad/proto/out"
+    },
+    {
+      "n": 2,
+      "title": "Inquilino del postulante y rangos e-NCF",
+      "outcome": "PASS",
+      "detail": "organización 9d925070-bef1-4563-b043-537b4589a6f7, ambiente TesteCF, rangos E31:1-50, E32:1-50, E34:1-20"
+    },
+    {
+      "n": 3,
+      "title": "Custodia del certificado (cadena, vigencia, RNC, cifrado en reposo)",
+      "outcome": "PASS",
+      "detail": "aceptado por el producto; la clave queda cifrada en la base, nunca en la evidencia",
+      "evidence": {
+        "pkcs12Sha256": "d372baaa60df5ba68fa2f98e1cde96b52dccf6debe9a5a83dd5335ed8ea17259",
+        "subject_common_name": "POSTULANTE PRUEBA",
+        "issuer_common_name": "POSTULANTE PRUEBA",
+        "serial_number": "64001049d8d744aea7927070b09358e39ba7a75c",
+        "holder_tax_id": "131246753",
+        "holder_kind": "company",
+        "is_test": true,
+        "not_before": {},
+        "not_after": {}
+      }
+    },
+    {
+      "n": 4,
+      "title": "Autenticación (semilla firmada, token)",
+      "outcome": "FAIL",
+      "detail": "einvoicing.do.authority_refused_credentials · Tipo de certificado no admitido",
+      "evidence": {
+        "authorityMessages": [
+          "Tipo de certificado no admitido"
+        ]
+      }
+    },
+    {
+      "n": 5,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    },
+    {
+      "n": 6,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    },
+    {
+      "n": 7,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    },
+    {
+      "n": 8,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    },
+    {
+      "n": 9,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    },
+    {
+      "n": 10,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    },
+    {
+      "n": 11,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    },
+    {
+      "n": 12,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    },
+    {
+      "n": 13,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    },
+    {
+      "n": 14,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    },
+    {
+      "n": 15,
+      "title": "(paso dependiente)",
+      "outcome": "BLOCKED",
+      "detail": "un paso anterior falló"
+    }
+  ],
+  "resumen": {
+    "PASS": 3,
+    "FAIL": 1,
+    "BLOCKED": 11,
+    "N/A": 0,
+    "MANUAL": 0
+  }
+}

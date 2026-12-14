@@ -1,10 +1,13 @@
 import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { ServiceUnavailableError } from '../../../i18n/localized.exception';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { FiscalCredentialsRefusedError, FiscalRegimeContext } from '../fiscal-regime.types';
 import { DgiiRegimeAdapter } from './dgii.adapter';
+import { DgiiTransportError } from './dgii-delivery';
+import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import type { EcfBuildContext } from './ecf-xml-builder.service';
 
 /**
@@ -59,6 +62,7 @@ describe('the DGII regime, as an adapter', () => {
       currencyCode: 'DOP',
       paymentMethod: PaymentMethod.CASH,
       type: InvoiceType.INVOICE,
+      tax: 180,
       total: 1180,
       lineItems: [],
       // What the comprobante declared when it was issued (F-06).
@@ -98,6 +102,7 @@ describe('the DGII regime, as an adapter', () => {
     validate?: jest.Mock;
     schema?: jest.Mock;
     montoTotal?: jest.Mock;
+    declaredAmounts?: jest.Mock;
     certificate?: Partial<SigningCertificate> | null;
     attempt?: number;
   } = {}) {
@@ -110,6 +115,13 @@ describe('the DGII regime, as an adapter', () => {
     };
     const builder = {
       montoTotal: options.montoTotal ?? jest.fn(() => 1180),
+      // What the comprobante would declare: the invoice's own 1180 with its 180 of ITBIS (I-01).
+      declaredAmounts:
+        options.declaredAmounts ??
+        jest.fn(() => ({
+          dop: { montoTotal: 1180, totalItbis: 180 },
+          documentCurrency: { montoTotal: 1180, totalItbis: 180 },
+        })),
       buildRfce: jest.fn((_ctx: unknown, code: string) =>
         `<RFCE><Encabezado><Totales><MontoTotal>1180.00</MontoTotal></Totales><CodigoSeguridadeCF>${code}</CodigoSeguridadeCF></Encabezado></RFCE>`,
       ),
@@ -189,6 +201,41 @@ describe('the DGII regime, as an adapter', () => {
     const { adapter, context, calls } = build();
     await adapter.build(context);
     expect(calls).toEqual(['validate', 'build', 'schema']);
+  });
+
+  describe('the comprobante declares the sale as it was recorded (audit 2026-12-13, I-01)', () => {
+    it('hands the builder the ITBIS each line was charged', async () => {
+      const { adapter, context, builder } = build();
+      const line = { description: 'Mercancía', quantity: 40, price: 12.25, taxRate: 0.18, taxTreatment: 'TAXED', taxAmount: 2.21 };
+      await adapter.build({ ...context, invoice: invoice({ lineItems: [line] as never }) });
+      const ctx = (builder.build.mock.calls as unknown[][])[0][0] as EcfBuildContext;
+      expect(ctx.items[0].itbisMonto).toBe(2.21);
+    });
+
+    it('refuses, before anything is signed, a comprobante whose total is not the sale’s', async () => {
+      const { adapter, context, signer } = build({
+        declaredAmounts: jest.fn(() => ({
+          dop: { montoTotal: 1179.8, totalItbis: 179.8 },
+          documentCurrency: { montoTotal: 1179.8, totalItbis: 179.8 },
+        })),
+      });
+      await expect(adapter.build(context)).rejects.toMatchObject({
+        issues: [expect.objectContaining({ messageKey: 'einvoicing.do.declared_amounts_differ_from_sale' })],
+      });
+      expect(signer.sign).not.toHaveBeenCalled();
+    });
+
+    it('compares in the document’s own currency, not in pesos', async () => {
+      const { adapter, context } = build({
+        declaredAmounts: jest.fn(() => ({
+          dop: { montoTotal: 1179.95, totalItbis: 180.18 },
+          documentCurrency: { montoTotal: 20.17, totalItbis: 3.08 },
+        })),
+      });
+      await expect(
+        adapter.build({ ...context, invoice: invoice({ currencyCode: 'USD', total: 20.17, tax: 3.08 } as Partial<Invoice>) }),
+      ).resolves.toBeDefined();
+    });
   });
 
   describe('delivery free of charge (F-07)', () => {
@@ -276,20 +323,81 @@ describe('the DGII regime, as an adapter', () => {
     }
   });
 
-  it('calls an outage a contingency: the comprobante is issued and owed, not rejected', async () => {
-    const { adapter, context } = build({
-      send: jest.fn(async () => {
-        throw new ServiceUnavailableException('DGII no disponible');
-      }),
+  describe('a failed send is classified by whether it may have reached the DGII (audit 2026-12-13, H-02)', () => {
+    const sendThrowing = (error: unknown) =>
+      build({
+        send: jest.fn(async () => {
+          throw error;
+        }),
+      });
+    const transmit = (built: ReturnType<typeof build>) =>
+      built.adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: 'A1B2C3' }, built.context);
+
+    it('calls an outage that never reached the DGII a contingency: the comprobante is issued and owed, not rejected', async () => {
+      const refused = Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:443'), { code: 'ECONNREFUSED' });
+      const result = await transmit(sendThrowing(new DgiiTransportError('einvoicing.transport.authority_unreachable', FiscalDelivery.NOT_DELIVERED, null, 'ECONNREFUSED')));
+      expect(result).toMatchObject({ status: 'CONTINGENCY', delivery: FiscalDelivery.NOT_DELIVERED });
+      expect((await transmit(sendThrowing(refused))).status).toBe('CONTINGENCY');
     });
 
-    const result = await adapter.transmit(
-      { payload: SIGNED_XML, contentType: 'application/xml', documentKey: 'A1B2C3' },
-      context,
-    );
+    it('a timeout is not a rejection, nor a contingency: the outcome is UNKNOWN and must be reconciled', async () => {
+      const timeout = Object.assign(new Error('timeout of 30000ms exceeded'), { code: 'ECONNABORTED' });
+      const result = await transmit(sendThrowing(timeout));
+      expect(result).toMatchObject({ status: 'UNKNOWN', delivery: FiscalDelivery.UNKNOWN });
+      expect(result.trackingId ?? null).toBeNull();
+      expect(result.status).not.toBe('REJECTED');
+      expect(result.messages).toContain('einvoicing.do.send_outcome_unknown');
+    });
 
-    expect(result.status).toBe('CONTINGENCY');
-    expect(result.messages[0]).toContain('DGII no disponible');
+    it('a disconnection mid-exchange is not a rejection: UNKNOWN', async () => {
+      const reset = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+      await expect(transmit(sendThrowing(reset))).resolves.toMatchObject({ status: 'UNKNOWN', delivery: FiscalDelivery.UNKNOWN });
+    });
+
+    it('a 5xx from the reception service is UNKNOWN: the gateway may have handed the request on', async () => {
+      const error = new DgiiTransportError('einvoicing.transport.authority_unreachable', FiscalDelivery.UNKNOWN, 502, 'HTTP 502');
+      await expect(transmit(sendThrowing(error))).resolves.toMatchObject({ status: 'UNKNOWN', httpStatus: 502 });
+    });
+
+    it('an unclassified outage is UNKNOWN, never assumed undelivered', async () => {
+      const result = await transmit(sendThrowing(new ServiceUnavailableException('DGII no disponible')));
+      expect(result.status).toBe('UNKNOWN');
+    });
+
+    it('never invents a trackId for a document whose fate is unknown', async () => {
+      const result = await transmit(sendThrowing(new Error('boom')));
+      expect(result.trackingId ?? null).toBeNull();
+    });
+  });
+
+  describe('a «duplicate» answer proves nothing about the original (audit 2026-12-13, H-02)', () => {
+    const DUPLICATE = { trackId: 'trk-dup', estado: 'Rechazado', mensajes: ['El e-NCF E310000000001 ya fue recibido previamente'], raw: {} };
+
+    it('adopts the original the DGII holds instead of recording the duplicate as a rejection', async () => {
+      const built = build({
+        send: jest.fn(async () => DUPLICATE),
+        trackIds: jest.fn(async () => [
+          { trackId: 'trk-dup', estado: 'Rechazado' },
+          { trackId: 'trk-original', estado: 'Aceptado' },
+        ]),
+      });
+      const result = await built.adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: null }, built.context);
+      expect(result).toMatchObject({ status: 'ACCEPTED', trackingId: 'trk-original' });
+    });
+
+    it('when the original cannot be found, the document is UNKNOWN for a person — never REJECTED', async () => {
+      const built = build({ send: jest.fn(async () => DUPLICATE), trackIds: jest.fn(async () => null) });
+      const result = await built.adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: null }, built.context);
+      expect(result).toMatchObject({ status: 'UNKNOWN', requiresReview: true });
+    });
+
+    it('a rejection that is not about a duplicate stays a rejection', async () => {
+      const built = build({
+        send: jest.fn(async () => ({ trackId: 'trk-r', estado: 'Rechazado', mensajes: ['El monto total no coincide'], raw: {} })),
+      });
+      const result = await built.adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: null }, built.context);
+      expect(result).toMatchObject({ status: 'REJECTED', trackingId: 'trk-r' });
+    });
   });
 
   it('reports credentials the DGII refused as configuration, with its words, not as an outage', async () => {
@@ -357,18 +465,141 @@ describe('the DGII regime, as an adapter', () => {
     expect(result.messages[0]).toContain('trk-prev');
   });
 
-  it('transmits anyway when the idempotency lookup itself fails, rather than not transmitting', async () => {
-    const { adapter, context, transport } = build({
-      attempt: 3,
-      trackIds: jest.fn(async () => {
-        throw new Error('timeout');
-      }),
+  describe('a retry when the DGII cannot be asked first (audit 2026-12-13, H-02)', () => {
+    const retry = (trackIds: jest.Mock) => {
+      const built = build({ attempt: 3, trackIds });
+      return {
+        ...built,
+        result: built.adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: null }, built.context),
+      };
+    };
+
+    it('does not transmit blind when the lookup fails: the comprobante stays owed, to be asked about again', async () => {
+      // The first attempt may have landed and been accepted; a resend would come back «Rechazado» as
+      // a duplicate and be recorded as a rejection of a valid comprobante.
+      const { result, transport } = retry(
+        jest.fn(async () => {
+          throw new ServiceUnavailableError('einvoicing.transport.authority_unreachable');
+        }),
+      );
+
+      // UNKNOWN, not CONTINGENCY (owed: send again) and never REJECTED.
+      await expect(result).resolves.toMatchObject({ status: 'UNKNOWN', messages: expect.arrayContaining(['einvoicing.do.lookup_failed']) });
+      expect(transport.sendEcf).not.toHaveBeenCalled();
     });
 
-    const result = await adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: null }, context);
+    it.each([
+      ['a 500', new DgiiTransportError('einvoicing.transport.authority_unreachable', FiscalDelivery.UNKNOWN, 500, 'HTTP 500')],
+      ['a timeout', Object.assign(new Error('timeout of 30000ms exceeded'), { code: 'ECONNABORTED' })],
+      ['a 404 of the lookup service itself', new DgiiTransportError('einvoicing.transport.authority_unreachable', FiscalDelivery.DELIVERED, 404, 'HTTP 404')],
+    ])('a failed lookup (%s) never classifies the document as rejected, and never resends it', async (_label, error) => {
+      const { result, transport } = retry(
+        jest.fn(async () => {
+          throw error;
+        }),
+      );
+      const settled = await result;
+      expect(settled.status).toBe('UNKNOWN');
+      expect(settled.status).not.toBe('REJECTED');
+      expect(transport.sendEcf).not.toHaveBeenCalled();
+    });
 
-    expect(transport.sendEcf).toHaveBeenCalledTimes(1);
-    expect(result.status).toBe('ACCEPTED');
+    it('adopts a later acceptance of a document whose first send was uncertain', async () => {
+      const { result, transport } = retry(jest.fn(async () => [{ trackId: 'trk-late', estado: 'Aceptado' }]));
+      await expect(result).resolves.toMatchObject({ status: 'ACCEPTED', trackingId: 'trk-late' });
+      expect(transport.sendEcf).not.toHaveBeenCalled();
+    });
+
+    it('adopts a conclusive rejection the DGII holds, without resending', async () => {
+      const { result, transport } = retry(jest.fn(async () => [{ trackId: 'trk-no', estado: 'Rechazado' }]));
+      await expect(result).resolves.toMatchObject({ status: 'REJECTED', trackingId: 'trk-no' });
+      expect(transport.sendEcf).not.toHaveBeenCalled();
+    });
+
+    it('stops on refused credentials met during the lookup, without transmitting', async () => {
+      const { result, transport } = retry(
+        jest.fn(async () => {
+          throw new DgiiCredentialsRefusedError(['El certificado no está autorizado']);
+        }),
+      );
+
+      await expect(result).resolves.toMatchObject({ status: 'NOT_CONFIGURED', credentialsRefused: true });
+      expect(transport.sendEcf).not.toHaveBeenCalled();
+    });
+
+    it('transmits when the DGII answers that it holds nothing for the e-NCF', async () => {
+      const { result, transport } = retry(jest.fn(async () => []));
+
+      await expect(result).resolves.toMatchObject({ status: 'ACCEPTED', trackingId: 'trk-1' });
+      expect(transport.sendEcf).toHaveBeenCalledTimes(1);
+    });
+
+    it('transmits when the DGII holds only attempts rejected before the document was corrected', async () => {
+      const built = build({ attempt: 2, trackIds: jest.fn(async () => [{ trackId: 'trk-old', estado: 'Rechazado' }]) });
+      const result = await built.adapter.transmit(
+        { payload: SIGNED_XML, contentType: 'application/xml', documentKey: null },
+        { ...built.context, rejectedTrackingIds: ['trk-old'] },
+      );
+
+      expect(result).toMatchObject({ status: 'ACCEPTED', trackingId: 'trk-1' });
+      expect(built.transport.sendEcf).toHaveBeenCalledTimes(1);
+    });
+
+    it('where the environment publishes no lookup at all (CerteCF), waits for a person instead of resending', async () => {
+      const { result, transport } = retry(jest.fn(async () => null));
+
+      await expect(result).resolves.toMatchObject({
+        status: 'UNKNOWN',
+        requiresReview: true,
+        messages: expect.arrayContaining(['einvoicing.do.cannot_reconcile_in_environment']),
+      });
+      expect(transport.sendEcf).not.toHaveBeenCalled();
+    });
+
+    it('where there is no lookup, resends only on a person’s recorded authorization', async () => {
+      const built = build({ attempt: 3, trackIds: jest.fn(async () => null) });
+      const result = await built.adapter.transmit(
+        { payload: SIGNED_XML, contentType: 'application/xml', documentKey: null },
+        { ...built.context, retransmissionAuthorized: true },
+      );
+      expect(result).toMatchObject({ status: 'ACCEPTED', evidence: expect.objectContaining({ retransmissionAuthorized: true }) });
+      expect(built.transport.sendEcf).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks first when the ledger says an earlier send may have landed, even on a first claim', async () => {
+      const built = build({ attempt: 1, trackIds: jest.fn(async () => [{ trackId: 'trk-prev', estado: 'Aceptado' }]) });
+      const result = await built.adapter.transmit(
+        { payload: SIGNED_XML, contentType: 'application/xml', documentKey: null },
+        { ...built.context, priorDelivery: 'POSSIBLY_DELIVERED' },
+      );
+      expect(result).toMatchObject({ status: 'ACCEPTED', trackingId: 'trk-prev' });
+      expect(built.transport.sendEcf).not.toHaveBeenCalled();
+    });
+
+    it('does not ask when the ledger proves every earlier send never left, even on a retry', async () => {
+      const trackIds = jest.fn(async () => []);
+      const built = build({ attempt: 4, trackIds });
+      await built.adapter.transmit(
+        { payload: SIGNED_XML, contentType: 'application/xml', documentKey: null },
+        { ...built.context, priorDelivery: 'NOT_DELIVERED' },
+      );
+      expect(trackIds).not.toHaveBeenCalled();
+      expect(built.transport.sendEcf).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('knows the DGII’s TrackId by its shape, a GUID', () => {
+    const { adapter } = build();
+    expect(adapter.isAuthorityHandle('abcdef01-2345-6789-abcd-ef0123456789')).toBe(true);
+    expect(adapter.isAuthorityHandle('trk-1')).toBe(false);
+    expect(adapter.isAuthorityHandle('')).toBe(false);
+  });
+
+  it('a trackId the DGII does not know is UNKNOWN for a person, not a rejection', async () => {
+    const { adapter, context } = build({
+      status: jest.fn(async () => ({ estado: 'No encontrado', mensajes: ['El TrackId no fue encontrado'], raw: {} })),
+    });
+    await expect(adapter.checkStatus('trk-x', context)).resolves.toMatchObject({ status: 'UNKNOWN', requiresReview: true });
   });
 
   it('asks the DGII again by trackId, and reports what it answers', async () => {
@@ -461,7 +692,7 @@ describe('the DGII regime, as an adapter', () => {
       transport.queryConsumoSummary.mockRejectedValueOnce(outage);
       await expect(
         adapter.transmit({ payload: E32_SIGNED('1180.00'), contentType: 'application/xml', documentKey: 'A1B2C3' }, consumer(context)),
-      ).rejects.toBe(outage);
+      ).resolves.toMatchObject({ status: 'UNKNOWN', messages: expect.arrayContaining(['einvoicing.do.lookup_failed']) });
       expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
     });
 

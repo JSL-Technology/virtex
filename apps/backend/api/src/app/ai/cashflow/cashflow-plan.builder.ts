@@ -7,8 +7,12 @@ import { AiReport } from '../entities/ai-report.entity';
 import { ReportBrief, ReportBuilder, ReportsService } from '../reports/reports.service';
 import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
 import { MemberAccess } from '../../roles/contracts/member-access.contract';
+import { roundAmount } from '../../common/money';
 
-const money = (value: unknown) => Math.round(Number(value ?? 0) * 100) / 100;
+const money = (value: unknown) => {
+  const amount = Number(value ?? 0);
+  return Number.isFinite(amount) ? roundAmount(amount) : 0;
+};
 const percent = (value: unknown) => Math.round(Number(value ?? 0) * 100);
 
 /**

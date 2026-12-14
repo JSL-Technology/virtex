@@ -17,6 +17,7 @@ import { likeTerm } from '../common/database/search-term';
 import { marketExcise } from '../markets';
 
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
+import { roundAmount } from '../common/money';
 
 /** Documents that name a product by id. A product on any of them is deactivated, not deleted. */
 const PRODUCT_DEPENDENTS: readonly DependentReference[] = [
@@ -456,7 +457,7 @@ export class InventoryService implements GoodsReceiptPort {
         const denominator = averagingBase + line.quantity;
         product.cost =
           denominator > 0
-            ? Math.round(((averagingBase * previousCost + line.quantity * line.unitCost) / denominator) * 1e6) / 1e6
+            ? roundAmount((averagingBase * previousCost + line.quantity * line.unitCost) / denominator, 6)
             : line.unitCost;
         await manager.save(Product, product);
       }
@@ -476,7 +477,7 @@ export class InventoryService implements GoodsReceiptPort {
       stocked.push(true);
       posted.push({
         description: product.name,
-        amount: Math.round(line.quantity * line.unitCost * 100) / 100,
+        amount: roundAmount(line.quantity * line.unitCost),
       });
     }
 
@@ -511,7 +512,7 @@ export class InventoryService implements GoodsReceiptPort {
       if (line.quantity <= 0) continue;
       const product = await this.lockProduct(line.productId, organizationId, manager);
       if (product.kind === ProductKind.SERVICE) continue;
-      returned.push({ description: product.name, amount: Math.round(line.quantity * line.unitCost * 100) / 100 });
+      returned.push({ description: product.name, amount: roundAmount(line.quantity * line.unitCost) });
       const warehouseId =
         request.warehouseId ?? (await this.ledger.resolveWarehouse(manager, organizationId, request.place ?? {}));
 
@@ -522,7 +523,7 @@ export class InventoryService implements GoodsReceiptPort {
         remaining > 0
       ) {
         const value = onHand * Number(product.cost) - line.quantity * line.unitCost;
-        product.cost = Math.max(0, Math.round((value / remaining) * 1e6) / 1e6);
+        product.cost = Math.max(0, roundAmount(value / remaining, 6));
         await manager.save(Product, product);
       }
 
@@ -569,14 +570,14 @@ export class InventoryService implements GoodsReceiptPort {
     if (onHand <= 0) return none;
     // Of the units this difference is about, at most what is still on the shelf can carry it.
     const units = Math.min(onHand, adjustment.quantity);
-    const absorbed = Math.round(((adjustment.amount * units) / adjustment.quantity) * 100) / 100;
+    const absorbed = roundAmount((adjustment.amount * units) / adjustment.quantity);
     if (absorbed === 0) return none;
     const value = onHand * Number(product.cost) + absorbed;
     // Never below zero: a give-back larger than the stock is worth is not absorbed at all.
     if (value < 0) return none;
-    product.cost = Math.round((value / onHand) * 1e6) / 1e6;
+    product.cost = roundAmount(value / onHand, 6);
     await manager.save(Product, product);
-    return { absorbed, units: Math.round(units * 1e6) / 1e6 };
+    return { absorbed, units: roundAmount(units, 6) };
   }
 
   private async lockProduct(

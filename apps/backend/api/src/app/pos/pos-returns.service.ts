@@ -7,7 +7,7 @@ import { PosSaleReturn, PosSaleReturnItem } from './entities/pos-sale-return.ent
 import { PosPostingService } from './pos-posting.service';
 import { posSaleAsInvoice } from './pos-sale-fiscal-document';
 import { ReturnSaleDto } from './dto/return-sale.dto';
-import { transmitAndAwaitSeal } from './seal-wait';
+import { sealThenTransmit } from './seal-wait';
 import { TillStockService } from './till-stock.service';
 import { isStockedProduct } from '../inventory/contracts/sellable-product.contract';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
@@ -277,12 +277,13 @@ export class PosReturnsService {
     });
 
     if (owedCountry) {
-      await transmitAndAwaitSeal(
+      await sealThenTransmit(
         this.dataSource,
         organizationId,
-        (onSealed) => this.fiscalSubmissions.processPosReturn(saved.id, organizationId, onSealed),
+        (sealOnly, onSealed) => this.fiscalSubmissions.processPosReturn(saved.id, organizationId, onSealed, { sealOnly }),
         this.logger,
         `POS return ${saved.id}`,
+        this.fiscalSubmissions.sealsAhead(owedCountry),
       );
     }
     return this.withFiscalStamp(organizationId, saved);
@@ -321,7 +322,7 @@ export class PosReturnsService {
     timeZone: string,
   ): Promise<FiscalNumberAssignment | null> {
     const adapter = this.numbering.forCountry(country);
-    const paper = await this.contingencies.paperIssuing(organizationId, saleReturn.branchId);
+    const paper = await this.contingencies.paperIssuing(organizationId, saleReturn.branchId, undefined, manager);
     const note = new Invoice();
     Object.assign(note, {
       organizationId,
@@ -345,7 +346,7 @@ export class PosReturnsService {
       originalInvoice: posSaleAsInvoice(sale, timeZone),
     });
     if (!assignment.fiscalNumber && !assignment.documentType) return null;
-    await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, saleReturn.branchId);
+    await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, saleReturn.branchId, undefined, manager);
     return assignment;
   }
 

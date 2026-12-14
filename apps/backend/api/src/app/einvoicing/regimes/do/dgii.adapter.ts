@@ -9,15 +9,18 @@ import { Organization } from '../../../organizations/entities/organization.entit
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { DgiiAuthService } from './dgii-auth.service';
-import { DgiiConfigService } from './dgii-config.service';
+import { DgiiConfigService, fiscalEnvironmentOf } from './dgii-config.service';
 import { DgiiDocumentEventsService } from './dgii-document-events.service';
-import { DgiiCredentialsRefusedError } from './dgii-error-message';
-import { DgiiTransportService } from './dgii-transport.service';
+import { DgiiCredentialsRefusedError, isDuplicateSubmission } from './dgii-error-message';
+import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService } from './dgii-transport.service';
+import { DgiiTransportError, deliveryOf } from './dgii-delivery';
+import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import { EcfSignerService } from './ecf-signer.service';
 import { EcfValidationError, EcfValidatorService } from './ecf-validator.service';
 import {
   EcfBuildContext,
   EcfBuildError,
+  EcfDeclaredAmounts,
   EcfFormaPago,
   EcfItemInput,
   EcfXmlBuilderService,
@@ -34,6 +37,7 @@ import {
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { BadRequestError } from '../../../i18n/localized.exception';
+import { roundAmount, toCents } from '../../../common/money';
 import {
   FiscalRegimeAdapter,
   FiscalRegimeContext,
@@ -101,6 +105,27 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     @Optional() private readonly serviceStatus?: DgiiServiceStatusService,
   ) {}
 
+  /** It asks the DGII what it holds before resending what may be there (audit 2026-12-13, H-02). */
+  readonly reconcilesBeforeResend = true;
+
+  /** The DGII's TrackId is a GUID. */
+  isAuthorityHandle(handle: string): boolean {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(handle);
+  }
+
+  /**
+   * The longest a transmission can take: the handshake (seed, validation and, at worst, the wait for
+   * another instance's handshake), the lookup, the send and the lookup after a «duplicate».
+   */
+  maxExchangeMs(): number {
+    return this.dgiiConfig.httpTimeoutMs * 5 + DgiiAuthService.HANDSHAKE_LOCK_MS;
+  }
+
+  /** Where this process actually sends the company's documents (audit 2026-12-13, T-02). */
+  async effectiveEnvironment(organizationId: string): Promise<string> {
+    return fiscalEnvironmentOf(await this.dgiiConfig.environmentFor(organizationId));
+  }
+
   /** What the DGII's status portal says of the tenant's environment; unknown without a key. */
   async authorityAvailable(organizationId: string): Promise<boolean | null> {
     return this.serviceStatus ? this.serviceStatus.available(organizationId) : null;
@@ -121,11 +146,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
     let payload: string;
     try {
-      const montoTotal = this.builder.montoTotal(ctx);
+      const declared = this.builder.declaredAmounts(ctx);
       // The ITBIS rates are the ones in force on the document's own date (SP-03).
       const [day, month, year] = ctx.fechaEmision.split('-');
       const rates = (await statutoryTaxRatesOn(context.manager, 'DO', `${year}-${month}-${day}`)) ?? [];
-      this.validator.assertValid(ctx, montoTotal, rates);
+      this.validator.assertValid(ctx, declared, rates);
+      assertDeclaresTheSale(declared, context.invoice);
       payload = this.builder.build(ctx);
     } catch (error) {
       // A document the builder cannot express is refused the same way as a rule failure: as a named
@@ -212,11 +238,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
   }
 
   /**
-   * Transmit it, and say what the DGII answered.
+   * Transmit it, and say what the DGII answered — or that nobody knows (audit 2026-12-13, H-02).
    *
-   * An outage is `CONTINGENCY`: the comprobante is issued and owed, not failed. A 4xx is the
-   * DGII's verdict about the document and the transport already surfaces it as `Rechazado`, so it
-   * is recorded as a rejection instead of being retried forever.
+   * The order is fixed, and each step only ever moves towards certainty:
+   *
+   *  1. A token. Failing to get one sends nothing (`NOT_DELIVERED`): the document is owed.
+   *  2. If an earlier transmission may have reached the DGII (`priorDelivery`), reconcile first:
+   *     adopt what the DGII holds for the e-NCF, send only on its conclusive «nothing», and answer
+   *     `UNKNOWN` when it cannot be asked — never send blind. Where the environment publishes no
+   *     lookup (certification), an uncertain document waits for a person unless one already
+   *     authorized resending it.
+   *  3. Send. A failure that certainly never reached the DGII is a contingency; any other failure is
+   *     `UNKNOWN`. A «duplicate» answer is reconciled, never recorded as a rejection.
    */
   async transmit(
     document: SealedFiscalDocument,
@@ -229,7 +262,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     try {
       token = await this.auth.getToken(context.organizationId, certificate);
     } catch (error) {
-      return this.contingency(error, eNcf);
+      // Nothing about the document left this process: it is owed, not uncertain.
+      return this.notSent(error, eNcf, { step: 'autenticacion' });
     }
 
     const rncEmisor = (organization.taxId ?? '').replace(/\D/g, '');
@@ -242,21 +276,33 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       return this.transmitConsumoSummary(document, context, organization, certificate, token, rncEmisor, eNcf);
     }
 
-    const adopted = await this.adoptExistingTrackId(context, token, rncEmisor, eNcf);
-    if (adopted) return adopted;
+    const reconciled = await this.reconcile(context, token, rncEmisor, eNcf);
+    if (reconciled.decided) return reconciled.decided;
 
+    let result: Awaited<ReturnType<DgiiTransportService['sendEcf']>>;
     try {
-      const result = await this.transport.sendEcf(context.organizationId, token, document.payload, rncEmisor, eNcf);
-      return {
-        status: dgiiVerdict(result.estado),
-        trackingId: result.trackId ?? null,
-        messages: result.mensajes ?? [],
-        sequenceConsumed: result.secuenciaUtilizada ?? null,
-        raw: result.raw,
-      };
+      result = await this.transport.sendEcf(context.organizationId, token, document.payload, rncEmisor, eNcf);
     } catch (error) {
-      return this.contingency(error, eNcf);
+      return this.sendFailed(error, eNcf, reconciled.evidence);
     }
+    const mensajes = result.mensajes ?? [];
+    if (dgiiVerdict(result.estado) === 'REJECTED' && isDuplicateSubmission(mensajes)) {
+      return this.afterDuplicate(context, token, rncEmisor, eNcf, mensajes, result.raw, reconciled.evidence);
+    }
+    return {
+      status: dgiiVerdict(result.estado),
+      trackingId: result.trackId ?? null,
+      messages: mensajes,
+      sequenceConsumed: result.secuenciaUtilizada ?? null,
+      raw: result.raw,
+      delivery: FiscalDelivery.DELIVERED,
+      evidence: { ...reconciled.evidence, send: { estado: result.estado ?? null, trackId: result.trackId ?? null } },
+    };
+  }
+
+  /** Whether an earlier transmission of this document may have reached the DGII. */
+  private possiblyDelivered(context: FiscalRegimeContext): boolean {
+    return context.priorDelivery ? context.priorDelivery === 'POSSIBLY_DELIVERED' : context.attempt > 1;
   }
 
   /**
@@ -266,6 +312,10 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    *
    * The summary is built from the same context the E32 was, and refused if the two disagree on the
    * total: what the DGII is told must be what the customer was given.
+   *
+   * Reconciled like a full e-CF: if an earlier summary may have landed, `consultarfce` is asked
+   * first, by e-NCF and security code — so what it finds IS this document — and the summary is sent
+   * again only on its conclusive «not found».
    */
   private async transmitConsumoSummary(
     document: SealedFiscalDocument,
@@ -277,14 +327,11 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     eNcf: string,
   ): Promise<FiscalTransmissionResult> {
     const securityCode = document.documentKey ?? this.signer.securityCode(document.payload);
-    if (context.attempt > 1) {
-      // A retry asks first whether the DGII already holds the summary. If it cannot be asked — an
-      // outage, a refused token — the summary is not sent blind: the lookup's own error goes back
-      // to the outbox, which retries later or stops on refused credentials. It used to be swallowed
-      // and the summary resent, so a lookup that timed out while the first send had landed filed a
-      // second RFCE for the same e-NCF.
-      const known = await this.consumoSummaryVerdict(context, token, rncEmisor, eNcf, securityCode);
-      if (known.status !== 'PENDING') return known;
+    let evidence: Record<string, unknown> = {};
+    if (this.possiblyDelivered(context)) {
+      const known = await this.askConsumoSummary(context, token, rncEmisor, eNcf, securityCode);
+      if (known.decided) return known.decided;
+      evidence = known.evidence;
     }
 
     let rfce: string;
@@ -304,18 +351,82 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     await this.schema.assertValidUnsigned(rfce, 'RFCE 32 v.1.0.xsd', 'RFCE');
     const signed = this.signer.sign(rfce, certificate, 'RFCE');
 
+    let result: Awaited<ReturnType<DgiiTransportService['sendConsumoSummary']>>;
     try {
-      const result = await this.transport.sendConsumoSummary(context.organizationId, token, signed, rncEmisor, eNcf);
-      return {
-        status: dgiiVerdict(result.estado),
-        trackingId: null,
-        messages: result.mensajes ?? [],
-        sequenceConsumed: result.secuenciaUtilizada ?? null,
-        raw: result.raw,
-      };
+      result = await this.transport.sendConsumoSummary(context.organizationId, token, signed, rncEmisor, eNcf);
     } catch (error) {
-      return this.contingency(error, eNcf);
+      return this.sendFailed(error, eNcf, evidence);
     }
+    const mensajes = result.mensajes ?? [];
+    if (dgiiVerdict(result.estado) === 'REJECTED' && isDuplicateSubmission(mensajes)) {
+      // The DGII holds a summary for this e-NCF already: ask it which, by this document's code.
+      const known = await this.askConsumoSummary(context, token, rncEmisor, eNcf, securityCode);
+      if (known.decided && known.decided.status !== 'UNKNOWN') return known.decided;
+      return this.unknown(eNcf, 'einvoicing.do.duplicate_without_original', {
+        requiresReview: true,
+        delivery: FiscalDelivery.DELIVERED,
+        messages: mensajes,
+        raw: result.raw,
+        evidence: { ...evidence, send: { estado: result.estado ?? null, duplicate: true }, lookup: known.evidence },
+      });
+    }
+    return {
+      status: dgiiVerdict(result.estado),
+      trackingId: null,
+      messages: mensajes,
+      sequenceConsumed: result.secuenciaUtilizada ?? null,
+      raw: result.raw,
+      delivery: FiscalDelivery.DELIVERED,
+      evidence: { ...evidence, send: { estado: result.estado ?? null } },
+    };
+  }
+
+  /**
+   * `consultarfce` for this summary. `decided` is set when the DGII settled it (a verdict, adopted)
+   * or when it could not be asked (`UNKNOWN`, or `NOT_CONFIGURED` for refused credentials); it is
+   * left unset only on the DGII's conclusive «not found», after which the summary may be sent.
+   */
+  private async askConsumoSummary(
+    context: FiscalRegimeContext,
+    token: string,
+    rncEmisor: string,
+    eNcf: string,
+    securityCode: string,
+  ): Promise<{ decided?: FiscalTransmissionResult; evidence: Record<string, unknown> }> {
+    let status: Awaited<ReturnType<DgiiTransportService['queryConsumoSummary']>>;
+    try {
+      status = await this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode);
+    } catch (error) {
+      if (error instanceof DgiiCredentialsRefusedError) return { decided: this.notSent(error, eNcf, { step: 'consultarfce' }), evidence: {} };
+      const evidence = { lookup: { service: 'consultarfce', answered: false, error: describeFailure(error) } };
+      this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya tiene el resumen; no se retransmite a ciegas.`);
+      return { decided: this.unknown(eNcf, 'einvoicing.do.lookup_failed', { evidence, delivery: FiscalDelivery.NOT_DELIVERED }), evidence };
+    }
+    const verdict = dgiiVerdict(status.estado);
+    const evidence = { lookup: { service: 'consultarfce', answered: true, estado: status.estado ?? null } };
+    if (verdict === 'ACCEPTED' || verdict === 'ACCEPTED_WITH_OBSERVATIONS' || verdict === 'REJECTED') {
+      this.logger.log(`e-CF ${eNcf}: la DGII ya tenía el resumen (${status.estado}); se adopta su veredicto.`);
+      return {
+        decided: {
+          status: verdict,
+          trackingId: null,
+          messages: [`La DGII ya había recibido el resumen de este e-NCF (${status.estado}); se adoptó en lugar de retransmitir.`, ...(status.mensajes ?? [])],
+          sequenceConsumed: status.secuenciaUtilizada ?? null,
+          raw: status.raw,
+          delivery: FiscalDelivery.NOT_DELIVERED,
+          evidence,
+        },
+        evidence,
+      };
+    }
+    const notFound =
+      status.estado === CONSUMO_SUMMARY_NOT_FOUND || NOT_FOUND_TEXT.test([status.estado ?? '', ...(status.mensajes ?? [])].join(' '));
+    if (notFound) return { evidence: { lookup: { ...evidence.lookup, notFound: true } } };
+    // An answer without a verdict and without «not found» decides nothing: asked again later.
+    return {
+      decided: this.unknown(eNcf, 'einvoicing.do.lookup_inconclusive', { evidence, delivery: FiscalDelivery.NOT_DELIVERED, raw: status.raw }),
+      evidence,
+    };
   }
 
   private async consumoSummaryVerdict(
@@ -375,6 +486,17 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       );
     }
     const status = await this.transport.queryStatus(context.organizationId, token, trackingId);
+    // A handle the DGII does not know is not a rejection of the document: it goes to a person, who
+    // may have recorded the wrong one (audit 2026-12-13, H-02).
+    if (dgiiVerdict(status.estado) === 'PENDING' && NOT_FOUND_TEXT.test([status.estado ?? '', ...(status.mensajes ?? [])].join(' '))) {
+      return this.unknown(context.invoice.fiscalNumber ?? trackingId, 'einvoicing.do.tracking_id_not_found', {
+        requiresReview: true,
+        delivery: FiscalDelivery.DELIVERED,
+        messages: status.mensajes ?? [],
+        raw: status.raw,
+        evidence: { status: { service: 'consultaresultado', trackId: trackingId, estado: status.estado ?? null } },
+      });
+    }
     return {
       status: dgiiVerdict(status.estado),
       trackingId,
@@ -412,54 +534,169 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
   // ── internals ────────────────────────────────────────────────────────────────────────────────
 
   /**
-   * Ask the DGII whether it already holds this e-NCF before sending it again.
+   * Before sending a document an earlier transmission may have delivered, ask the DGII what it holds
+   * for the e-NCF (`consultatrackids`). Every answer is kept as evidence.
    *
-   * Best-effort: if the lookup itself fails we proceed to send, because refusing to transmit is
-   * worse than a duplicate the DGII will refuse.
+   * - Nothing may have been delivered before: no question, send.
+   * - The DGII holds an attempt that is not one it rejected before the document was corrected: that
+   *   attempt is adopted (its verdict, or `SENT` to be asked about), nothing is sent.
+   * - The DGII answered that it holds nothing: conclusive, send.
+   * - The question could not be put (an outage, a refused token): `UNKNOWN`, asked again later; the
+   *   document is NOT sent blind. Refused credentials: `NOT_CONFIGURED`.
+   * - The environment publishes no such lookup (certification): nobody can be asked, so the document
+   *   waits for a person (`UNKNOWN`, for review) — unless a person already authorized resending it,
+   *   which is recorded. The DGII offers no other way to know there, and none is invented.
    */
-  private async adoptExistingTrackId(
+  private async reconcile(
     context: FiscalRegimeContext,
     token: string,
     taxId: string,
     eNcf: string,
-  ): Promise<FiscalTransmissionResult | null> {
-    if (context.attempt <= 1) return null;
+  ): Promise<{ decided?: FiscalTransmissionResult; evidence: Record<string, unknown> }> {
+    if (!this.possiblyDelivered(context)) return { evidence: { priorDelivery: context.priorDelivery ?? 'NONE' } };
+    let entries: Awaited<ReturnType<DgiiTransportService['queryTrackIds']>>;
     try {
-      const entries = await this.transport.queryTrackIds(
-        context.organizationId,
-        token,
-        taxId.replace(/\D/g, ''),
-        eNcf,
-      );
-      // An attempt the DGII rejected before this document was corrected is not this document.
-      const rejected = new Set(context.rejectedTrackingIds ?? []);
-      const existing = decisiveTrackId(entries.filter((entry) => !rejected.has(entry.trackId)));
-      if (!existing) return null;
-      this.logger.log(`e-CF ${eNcf}: trackId existente ${existing.trackId} adoptado.`);
+      entries = await this.transport.queryTrackIds(context.organizationId, token, taxId.replace(/\D/g, ''), eNcf);
+    } catch (error) {
+      if (error instanceof DgiiCredentialsRefusedError) return { decided: this.notSent(error, eNcf, { step: 'consultatrackids' }), evidence: {} };
+      this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya lo tiene; no se retransmite a ciegas.`);
+      const evidence = { lookup: { service: 'consultatrackids', answered: false, error: describeFailure(error) } };
+      return { decided: this.unknown(eNcf, 'einvoicing.do.lookup_failed', { evidence, delivery: FiscalDelivery.NOT_DELIVERED }), evidence };
+    }
+    if (entries === null) {
+      const evidence = { lookup: { service: 'consultatrackids', available: false } };
+      if (context.retransmissionAuthorized) {
+        this.logger.warn(`e-CF ${eNcf}: el ambiente no permite consultar si la DGII ya lo tiene; se retransmite por autorización expresa.`);
+        return { evidence: { ...evidence, retransmissionAuthorized: true } };
+      }
       return {
+        decided: this.unknown(eNcf, 'einvoicing.do.cannot_reconcile_in_environment', {
+          evidence,
+          requiresReview: true,
+          delivery: FiscalDelivery.NOT_DELIVERED,
+        }),
+        evidence,
+      };
+    }
+    // An attempt the DGII rejected before this document was corrected is not this document.
+    const rejected = new Set(context.rejectedTrackingIds ?? []);
+    const held = entries.filter((entry) => !rejected.has(entry.trackId));
+    const evidence = {
+      lookup: {
+        service: 'consultatrackids',
+        answered: true,
+        entries: entries.map((entry) => ({ trackId: entry.trackId, estado: entry.estado ?? null, ignored: rejected.has(entry.trackId) })),
+      },
+    };
+    const existing = decisiveTrackId(held);
+    if (!existing) return { evidence };
+    this.logger.log(`e-CF ${eNcf}: trackId existente ${existing.trackId} adoptado.`);
+    return {
+      decided: {
         status: dgiiVerdict(existing.estado),
         trackingId: existing.trackId,
-        messages: [
-          `La DGII ya había recibido este e-NCF (trackId ${existing.trackId}); se adoptó en lugar de retransmitir.`,
-        ],
+        messages: [`La DGII ya había recibido este e-NCF (trackId ${existing.trackId}); se adoptó en lugar de retransmitir.`],
         raw: existing,
-      };
-    } catch {
-      return null;
-    }
+        // Nothing was sent in this attempt: the handle is the DGII's own.
+        delivery: FiscalDelivery.NOT_DELIVERED,
+        evidence,
+      },
+      evidence,
+    };
   }
 
-  /** The DGII could not be reached: the comprobante is issued and owed, not failed. */
-  private contingency(error: unknown, eNcf: string): FiscalTransmissionResult {
-    // The DGII refused the taxpayer's credentials: not an outage to wait out, a configuration to fix.
-    // Reported as such, with the DGII's own words, so the tenant reads what to correct.
+  /**
+   * The DGII answered «duplicate»: it holds a document for this e-NCF. Which one, and its fate, is
+   * asked; adopted when the answer is decisive. Otherwise the document waits for a person — never a
+   * rejection, and never another send, which would only be answered «duplicate» again.
+   */
+  private async afterDuplicate(
+    context: FiscalRegimeContext,
+    token: string,
+    taxId: string,
+    eNcf: string,
+    mensajes: string[],
+    raw: unknown,
+    before: Record<string, unknown>,
+  ): Promise<FiscalTransmissionResult> {
+    this.logger.warn(`e-CF ${eNcf}: la DGII respondió «duplicado»; se concilia en lugar de registrar un rechazo.`);
+    const lookup = await this.reconcile({ ...context, priorDelivery: 'POSSIBLY_DELIVERED', retransmissionAuthorized: false }, token, taxId, eNcf);
+    if (lookup.decided && lookup.decided.status !== 'UNKNOWN') {
+      return { ...lookup.decided, messages: [...mensajes, ...lookup.decided.messages], delivery: FiscalDelivery.DELIVERED };
+    }
+    return this.unknown(eNcf, 'einvoicing.do.duplicate_without_original', {
+      requiresReview: true,
+      delivery: FiscalDelivery.DELIVERED,
+      messages: mensajes,
+      raw,
+      evidence: { ...before, send: { duplicate: true }, afterDuplicate: lookup.evidence },
+    });
+  }
+
+  /** The send itself failed: a contingency if it certainly never arrived, `UNKNOWN` otherwise. */
+  private sendFailed(error: unknown, eNcf: string, evidence: Record<string, unknown>): FiscalTransmissionResult {
+    if (error instanceof DgiiCredentialsRefusedError) return this.notSent(error, eNcf, { step: 'recepcion' });
+    const delivery = deliveryOf(error);
+    if (delivery === FiscalDelivery.NOT_DELIVERED) return this.notSent(error, eNcf, { ...evidence, step: 'recepcion' });
+    return this.unknown(eNcf, 'einvoicing.do.send_outcome_unknown', {
+      delivery: FiscalDelivery.UNKNOWN,
+      httpStatus: error instanceof DgiiTransportError ? error.httpStatus : null,
+      evidence: { ...evidence, send: { error: describeFailure(error) } },
+    });
+  }
+
+  /** The document's fate at the DGII is not known; see `FiscalTransmissionResult.status`. */
+  private unknown(
+    eNcf: string,
+    messageKey: string,
+    options: {
+      evidence: Record<string, unknown>;
+      delivery: FiscalDelivery;
+      requiresReview?: boolean;
+      messages?: string[];
+      raw?: unknown;
+      httpStatus?: number | null;
+    },
+  ): FiscalTransmissionResult {
+    this.logger.warn({ event: 'dgii_outcome_unknown', reason: messageKey }, `e-CF ${eNcf}: resultado desconocido (${messageKey}); no se retransmite a ciegas.`);
+    return {
+      status: 'UNKNOWN',
+      messages: [...(options.messages ?? []), messageKey],
+      raw: options.raw ?? null,
+      delivery: options.delivery,
+      httpStatus: options.httpStatus ?? null,
+      evidence: { ...options.evidence, reason: messageKey },
+      requiresReview: options.requiresReview ?? false,
+    };
+  }
+
+  /**
+   * Nothing about the document reached the DGII in this attempt: it is owed (`CONTINGENCY`), or the
+   * DGII refused the taxpayer's credentials — not an outage to wait out, a configuration to fix,
+   * reported with the DGII's own words so the tenant reads what to correct.
+   */
+  private notSent(error: unknown, eNcf: string, evidence: Record<string, unknown>): FiscalTransmissionResult {
     if (error instanceof DgiiCredentialsRefusedError) {
       this.logger.warn(`e-CF ${eNcf}: la DGII rechazó las credenciales — ${error.authorityMessages.join(' · ')}`);
-      return { status: 'NOT_CONFIGURED', messages: [...error.authorityMessages], raw: null, credentialsRefused: true };
+      return {
+        status: 'NOT_CONFIGURED',
+        messages: [...error.authorityMessages],
+        raw: null,
+        credentialsRefused: true,
+        delivery: FiscalDelivery.NOT_DELIVERED,
+        evidence,
+      };
     }
     const message = error instanceof ServiceUnavailableException ? error.message : (error as Error)?.message ?? String(error);
     this.logger.warn(`e-CF ${eNcf} en contingencia: ${message}`);
-    return { status: 'CONTINGENCY', messages: [message], raw: null };
+    return {
+      status: 'CONTINGENCY',
+      messages: [message],
+      raw: null,
+      delivery: FiscalDelivery.NOT_DELIVERED,
+      httpStatus: error instanceof DgiiTransportError ? error.httpStatus : null,
+      evidence: { ...evidence, error: describeFailure(error) },
+    };
   }
 
   /** The DGII's type code, as it was drawn (`invoices.fiscal_document_type`: `E31` → `31`). */
@@ -535,6 +772,9 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         descuentoMonto: (Number(line.discountAmount) || 0) + (Number(line.documentDiscountAmount) || 0),
         itbisTasa: Number(line.taxRate) || 0,
         exento: line.taxTreatment === TaxTreatment.EXEMPT,
+        // What the line was charged, as the sale recorded it: the comprobante declares it, it does
+        // not work it out again (audit 2026-12-13, I-01).
+        itbisMonto: Number(line.taxAmount) || 0,
         ...exciseOf(line, index + 1),
       }));
 
@@ -573,13 +813,19 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         telefono: org.phone || undefined,
         correo: org.email || undefined,
         webSite: org.website || undefined,
-        actividadEconomica: org.industry || undefined,
+        // The activity registered in the RNC, from the fiscal profile (I-05); never `industry`,
+        // which is the product's own category of the business.
+        actividadEconomica: org.fiscalProfile?.actividadEconomica?.trim() || undefined,
         numeroFacturaInterna: invoice.invoiceNumber,
       },
       comprador: {
         rnc: taxIdDigits(invoice.customerTaxId ?? invoice.customer?.taxId),
         razonSocial: invoice.customerName || invoice.customer?.companyName || undefined,
         direccion: invoice.customerAddress || undefined,
+        // Where the buyer receives the comprobante, and whom to reach about it (I-04). The builder
+        // drops an address that is not one, and the types whose schema has no such element.
+        correo: invoice.customer?.email?.trim() || undefined,
+        contacto: buyerContact(invoice.customer?.contactPerson, invoice.customer?.phone),
       },
       items,
       // No `descuentosGlobales`: the document discount is already inside each item's
@@ -712,6 +958,34 @@ export function exciseOf(
   };
 }
 
+/**
+ * The comprobante declares what the sale charged, to the cent (audit 2026-12-13, I-01).
+ *
+ * The total and the ITBIS the XML will carry are compared, in the currency the sale was recorded
+ * in, with the invoice's own `total` and `tax` — the figures its journal entry, its receivable, its
+ * printed copy and the 606/607 all quote. A difference is a defect upstream, never the buyer's or
+ * the DGII's to absorb, so the document is refused before it is signed instead of declared wrong.
+ */
+export function assertDeclaresTheSale(declared: EcfDeclaredAmounts, invoice: Pick<Invoice, 'total' | 'tax'>): void {
+  const recordedTotal = roundAmount(Number(invoice.total) || 0);
+  const recordedTax = roundAmount(Number(invoice.tax) || 0);
+  const { montoTotal, totalItbis } = declared.documentCurrency;
+  // In whole centavos: equal or not, with no tolerance for a difference to hide in.
+  if (toCents(montoTotal) === toCents(recordedTotal) && toCents(totalItbis) === toCents(recordedTax)) return;
+  throw new EcfValidationError([
+    {
+      field: 'MontoTotal',
+      messageKey: 'einvoicing.do.declared_amounts_differ_from_sale',
+      params: {
+        declaredTotal: montoTotal.toFixed(2),
+        declaredTax: totalItbis.toFixed(2),
+        recordedTotal: recordedTotal.toFixed(2),
+        recordedTax: recordedTax.toFixed(2),
+      },
+    },
+  ]);
+}
+
 /** How the document was settled, as the DGII's `TablaFormasPago` expects it. */
 function formasPago(invoice: Invoice): EcfFormaPago[] {
   return [{ forma: paymentFormCode(invoice.paymentMethod), monto: Number(invoice.total) || 0 }];
@@ -779,4 +1053,25 @@ export function decisiveTrackId<T extends { estado?: string }>(entries: readonly
     return 4;
   };
   return [...entries].sort((a, b) => rank(a.estado) - rank(b.estado))[0];
+}
+
+/**
+ * `ContactoComprador` (Formato e-CF v1.0): free text, «nombre y teléfono» of whom to reach at the
+ * buyer. Whichever of the two the customer has; nothing when neither.
+ */
+export function buyerContact(person: string | null | undefined, phone: string | null | undefined): string | undefined {
+  const parts = [person?.trim(), phone?.trim()].filter((part): part is string => !!part);
+  return parts.length > 0 ? parts.join(' / ') : undefined;
+}
+
+/** «Not found» in the words a DGII lookup answers it with. */
+const NOT_FOUND_TEXT = /no\s+(?:fue\s+)?encontrad/i;
+
+/** A failure, as evidence: what kind, the HTTP status and the DGII's words — never a credential. */
+function describeFailure(error: unknown): Record<string, unknown> {
+  if (error instanceof DgiiTransportError) {
+    return { kind: error.messageKey, delivery: error.delivery, httpStatus: error.httpStatus, detail: error.detail.slice(0, 300) };
+  }
+  const known = error as { messageKey?: string; message?: string; code?: string };
+  return { kind: known?.messageKey ?? known?.code ?? 'error', detail: String(known?.message ?? error).slice(0, 300) };
 }

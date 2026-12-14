@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import { roundAmount } from '../common/money';
+import { roundAmount, toCents } from '../common/money';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
@@ -221,7 +221,7 @@ function pick(line: { receiptId: string; productId: string; description: string;
 export function allocate(amount: number, weights: readonly number[]): number[] {
   const total = weights.reduce((sum, w) => sum + Math.max(0, w), 0);
   if (total <= 0) throw new BadRequestError('procurement.landed_cost.nothing_to_allocate_over');
-  const cents = Math.round(amount * 100);
+  const cents = toCents(amount);
   const raw = weights.map((w) => (Math.max(0, w) / total) * cents);
   const floors = raw.map(Math.floor);
   let left = cents - floors.reduce((a, b) => a + b, 0);

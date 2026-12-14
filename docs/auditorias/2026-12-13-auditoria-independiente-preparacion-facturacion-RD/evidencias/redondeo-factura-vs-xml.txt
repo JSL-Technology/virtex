@@ -1,0 +1,10 @@
+# Redondeo: factura (sales-tax.engine, por línea) vs XML (ecf-xml-builder, por tramo)
+3 líneas de 0.03: factura ITBIS=0.03 total=0.12 | XML total=0.11 | dif=0.01 | validador: OK
+ticket de colmado: 12 artículos de RD$ 27.50: factura ITBIS=59.4 total=389.4 | XML total=389.4 | dif=0.00 | validador: OK
+ferretería: 40 líneas de RD$ 12.25: factura ITBIS=88.4 total=578.4 | XML total=578.2 | dif=0.20 | validador: einvoicing.do.payments_do_not_match_total
+mixto: factura ITBIS=47.09 total=308.62 | XML total=308.61 | dif=0.01 | validador: OK
+
+# Simulación 2.000 cestas por tramo (semilla fija 42)
+1-5 líneas: total distinto 25.9% | emisión bloqueada (>0.05) 0.0%
+6-20 líneas: total distinto 56.6% | emisión bloqueada (>0.05) 0.0%
+21-60 líneas: total distinto 70.6% | emisión bloqueada (>0.05) 0.1%

@@ -18,7 +18,7 @@ import { currentTenantStore } from './tenant-context';
  *
  * ## What is patched, and why a prototype
  *
- * Two accessors, once, at startup:
+ * These accessors, once, at startup:
  *
  *  - `Repository.manager` — resolves to the request's manager when there is one. Almost every
  *    Repository method delegates to `this.manager`, so this covers find, save, remove and
@@ -92,6 +92,53 @@ export function patchDataAccessForTenancy(): void {
     bindRunnerToTenant(runner, store.organizationId);
     return runner;
   } as typeof DataSource.prototype.createQueryRunner;
+
+  // ── DataSource.manager and DataSource.query, inside a background job ───────
+  //
+  // Both reach the pool for a connection of their own. A request may do that (it pays one extra
+  // connection for a moment); a job may not: `runAsTenantJob` pins a connection for the job's whole
+  // life, and a job that asks for a second one waits on a pool its siblings are holding. Twenty
+  // electronic POS sales at once started twenty seal jobs, each pinned a slot after its
+  // `set_config`, each waited on `dataSource.query` for another, and the API stopped answering
+  // every tenant, for good (audit 2026-12-14, P-03). Inside a job both resolve to the job's own
+  // manager; everywhere else nothing changes.
+  // Work a job set off without awaiting can outlive it; once its connection is back in the pool
+  // that work falls back to the default behaviour rather than failing on a released runner.
+  const liveJob = () => {
+    const store = currentTenantStore();
+    return store?.job && !store.manager.queryRunner?.isReleased ? store : undefined;
+  };
+  const DATASOURCE_MANAGER = Symbol.for('virtex.dataSourceManager');
+  Object.defineProperty(DataSource.prototype, 'manager', {
+    configurable: true,
+    enumerable: true,
+    get(this: Record<symbol, unknown>): EntityManager {
+      return (liveJob()?.manager ?? this[DATASOURCE_MANAGER]) as EntityManager;
+    },
+    set(this: Record<symbol, unknown>, manager: EntityManager) {
+      this[DATASOURCE_MANAGER] = manager;
+    },
+  });
+
+  // `dataSource.createQueryBuilder()` with no runner of its own takes one from the pool when it
+  // executes; inside a job it is built on the job's manager, whose runner it then uses.
+  const originalCreateQueryBuilder = DataSource.prototype.createQueryBuilder;
+  DataSource.prototype.createQueryBuilder = function patchedCreateQueryBuilder(this: DataSource, ...args: unknown[]) {
+    const job = args.some(isQueryRunner) ? undefined : liveJob();
+    if (job) return (job.manager.createQueryBuilder as (...a: unknown[]) => unknown).apply(job.manager, args);
+    return (originalCreateQueryBuilder as (...a: unknown[]) => unknown).apply(this, args);
+  } as typeof DataSource.prototype.createQueryBuilder;
+
+  const originalQuery = DataSource.prototype.query;
+  DataSource.prototype.query = function patchedQuery(this: DataSource, query: string, parameters?: unknown[], queryRunner?: QueryRunner) {
+    const job = queryRunner ? undefined : liveJob();
+    if (job) return job.manager.query(query, parameters);
+    return originalQuery.call(this, query, parameters as never, queryRunner);
+  } as typeof DataSource.prototype.query;
+}
+
+function isQueryRunner(value: unknown): value is QueryRunner {
+  return typeof value === 'object' && value !== null && 'isReleased' in value && 'connect' in value;
 }
 
 /**

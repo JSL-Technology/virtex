@@ -13,7 +13,11 @@ import {
   SealedFiscalDocument,
   FiscalCredentialsRefusedError,
 } from '../regimes/fiscal-regime.types';
-import { NotFoundError, ConflictError } from '../../i18n/localized.exception';
+import { NotFoundError, ConflictError, BadRequestError } from '../../i18n/localized.exception';
+import { HttpException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { FiscalAttemptKind, FiscalDelivery, FiscalSubmissionAttempt } from '../entities/fiscal-submission-attempt.entity';
+import { FiscalSubmissionTransition } from '../entities/fiscal-submission-transition.entity';
 import { I18nService } from '../../i18n/i18n.service';
 import { currentLanguage } from '../../i18n/request-locale';
 import { TransmissionConfigService } from './transmission-config.service';
@@ -88,12 +92,48 @@ const RETRIABLE = [
   FiscalSubmissionStatus.ERROR,
   FiscalSubmissionStatus.NOT_CONFIGURED,
   FiscalSubmissionStatus.CONTINGENCY,
+  // Claimed to be reconciled, never to be resent blind: the regime asks the authority first.
+  FiscalSubmissionStatus.UNKNOWN,
 ];
+
+/**
+ * How long a document's fate may stay unknown before a person is asked to look, whatever the
+ * automatic lookups say: well inside the 72 hours Decreto 587-24 art. 40.1 gives to transmit.
+ */
+export const UNKNOWN_SURFACED_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/** The wait before reconciling an unknown outcome again: 2, 4, 8 … 60 minutes. */
+export function reconcileMinutes(attempts: number): number {
+  return Math.min(60, 2 ** Math.max(1, Math.min(attempts, 6)));
+}
+
+/** A DGII Track ID, as the DGII issues it: a GUID. */
+
+/**
+ * The claim on a submission was lost: another worker claimed it after this one's lease ran out.
+ * Whatever this worker was about to do is not done, and nothing it learnt is written over the other
+ * worker's (audit 2026-12-13, H-02).
+ */
+export class LeaseLostError extends Error {
+  constructor(readonly submissionId: string, readonly attempt: number) {
+    super(`fiscal submission ${submissionId}: claim ${attempt} was lost`);
+  }
+}
 const FINAL = [
   FiscalSubmissionStatus.ACCEPTED,
   FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
   FiscalSubmissionStatus.REJECTED,
 ];
+
+/** How far one claimed run goes. */
+export interface RunOptions {
+  /**
+   * Stop once the document is sealed and stored, and hand the claim back: what a till waits for.
+   * The exchange with the authority is left to a later run (audit 2026-12-14, P-04). Honoured only
+   * where the regime can restore a stored seal (`restoreSealed`); elsewhere the run goes on.
+   */
+  sealOnly?: boolean;
+}
 
 /**
  * The electronic documents of every regime, from the issued invoice to the authority's verdict
@@ -206,30 +246,38 @@ export class FiscalSubmissionService {
     );
   }
 
+  /**
+   * Whether a till may seal a document of this market on its own connection and leave the exchange
+   * to a later run (`RunOptions.sealOnly`): only where the regime can restore the stored seal.
+   */
+  sealsAhead(countryCode: string | null): boolean {
+    return Boolean(this.registry.forCountry(countryCode ?? '')?.restoreSealed);
+  }
+
   /** The same as `processPosSale`, for a till return's credit note. */
-  async processPosReturn(returnId: string, organizationId: string, onSealed?: () => void): Promise<FiscalSubmission | null> {
+  async processPosReturn(returnId: string, organizationId: string, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `pos_sale_return_id = $2`, returnId, RETRIABLE);
     if (!claimed) {
       return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleReturnId: returnId, organizationId } });
     }
-    return this.run(claimed, onSealed);
+    return this.run(claimed, onSealed, options);
   }
 
   /**
    * Build, seal and transmit one invoice's document, if it is due. Safe to call from several
    * places at once: only the caller that wins the claim does anything.
    */
-  async process(invoiceId: string, organizationId: string): Promise<FiscalSubmission | null> {
+  async process(invoiceId: string, organizationId: string, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `invoice_id = $2`, invoiceId, RETRIABLE);
     if (!claimed) return this.findByInvoice(invoiceId, organizationId);
-    return this.run(claimed);
+    return this.run(claimed, undefined, options);
   }
 
   /** The same, for a till sale's document. */
-  async processPosSale(saleId: string, organizationId: string, onSealed?: () => void): Promise<FiscalSubmission | null> {
+  async processPosSale(saleId: string, organizationId: string, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `pos_sale_id = $2`, saleId, RETRIABLE);
     if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleId: saleId, organizationId } });
-    return this.run(claimed, onSealed);
+    return this.run(claimed, onSealed, options);
   }
 
   /** The same, by the submission's own id, whichever document it carries. */
@@ -246,38 +294,253 @@ export class FiscalSubmissionService {
    * authority: what is printed for the buyer (the security code, the signing time, the QR) exists
    * from that moment, whatever the authority then answers, or however long it takes to.
    */
-  private async run(claimed: FiscalSubmission, onSealed?: () => void): Promise<FiscalSubmission | null> {
+  private async run(claimed: FiscalSubmission, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
+    try {
+      return await this.runClaimed(claimed, onSealed, options);
+    } catch (error) {
+      if (error instanceof LeaseLostError) {
+        // Another worker owns the document now: nothing this one learnt is written over it.
+        this.logger.warn({ event: 'fiscal_claim_lost', submissionId: claimed.id, attempt: claimed.attempts }, error.message);
+        return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: claimed.id, organizationId: claimed.organizationId } });
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * One claimed attempt, in an order that only ever moves towards certainty (audit 2026-12-13,
+   * H-02):
+   *
+   *  1. the environment the document belongs to (F-01), recorded as the one this process actually
+   *     talks to (T-02);
+   *  2. the document sealed — or the stored seal, checked against its digest — and `onSealed` told,
+   *     whatever follows: what the buyer holds printed exists from here on (T-01: even while the
+   *     exchange is suspended);
+   *  3. a suspended exchange stops here (F-02);
+   *  4. what is known of earlier transmissions, from the ledger, handed to the regime;
+   *  5. the attempt opened in the ledger BEFORE anything can leave, by a fenced write that also
+   *     extends the claim past the longest exchange — so no other worker can claim the document
+   *     while a request is in flight, and a crash leaves an open attempt behind;
+   *  6. the regime transmits (or reconciles), and the attempt is closed with what it learnt.
+   */
+  private async runClaimed(claimed: FiscalSubmission, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const organizationId = claimed.organizationId;
     const adapter = this.registry.forCountry(claimed.countryCode);
     if (!adapter) return this.finish(claimed, { status: FiscalSubmissionStatus.ERROR, lastError: `No regime for ${claimed.countryCode}` });
 
     // A document belongs to the environment it was first sent to (audit 2026-12-13, F-01): a test
     // document is never sent to production because the company moved there, nor the other way.
-    const environment = await this.conduct.environmentOf(organizationId, claimed.countryCode);
+    const environment = await this.environmentFor(adapter, organizationId, claimed.countryCode);
     if (claimed.environment && claimed.environment !== environment) {
       return this.needsReview(claimed, 'einvoicing.submission_environment_changed', {
         sentTo: claimed.environment,
         current: environment,
       });
     }
-    // The authority refused the company's credentials: nothing is sent until that is fixed (F-02).
-    if (await this.conduct.activeSuspension(organizationId, claimed.countryCode)) {
-      return this.suspended(claimed, environment);
-    }
     if (!claimed.environment) {
-      await this.patch(claimed.id, organizationId, { environment });
+      await this.fencedPatch(claimed, { environment });
       claimed = { ...claimed, environment } as FiscalSubmission;
     }
 
-    const context = await this.contextFor(claimed);
+    let context: FiscalRegimeContext;
+    let sealed: SealedFiscalDocument;
     try {
-      const sealed = (await this.storedSeal(claimed, adapter)) ?? (await this.sealAndStore(claimed, adapter, context));
-      onSealed?.();
-      const result = await adapter.transmit(sealed, context);
-      return this.record(claimed, result, sealed.documentKey, sealed.assignedNumber ?? null);
+      context = await this.contextFor(claimed);
+      const stored = await this.storedSeal(claimed, adapter);
+      if (stored && !this.sealIntact(claimed)) {
+        this.logger.error({ event: 'fiscal_sealed_payload_tampered', submissionId: claimed.id }, 'stored sealed document does not match its digest');
+        return this.needsReview(claimed, 'einvoicing.sealed_payload_tampered');
+      }
+      if (stored) {
+        sealed = stored;
+      } else {
+        const sealing = await this.sealAndStore(claimed, adapter, context);
+        sealed = sealing.sealed;
+        // What every later write returns is the row as it now stands, sealed.
+        claimed = { ...claimed, ...sealing.stored } as FiscalSubmission;
+      }
     } catch (error) {
+      if (error instanceof LeaseLostError) throw error;
       return this.failure(claimed, error, adapter);
     }
+    onSealed?.();
+
+    // Sealing only (P-04): the till has what it prints. The claim is handed back at once, so the
+    // background exchange claims the document anew and finds the stored seal. Only where the regime
+    // can restore that seal: one that cannot would seal again, and the document sent would not be
+    // the one printed — that regime's run goes on to the exchange here.
+    if (options.sealOnly && adapter.restoreSealed) {
+      await this.fencedPatch(claimed, { nextAttemptAt: null });
+      return { ...claimed, nextAttemptAt: null } as FiscalSubmission;
+    }
+
+    // The authority refused the company's credentials: nothing is SENT until that is fixed (F-02).
+    // The document is sealed all the same (T-01): it is what the buyer was given.
+    if (await this.conduct.activeSuspension(organizationId, claimed.countryCode)) {
+      return this.suspended(claimed, environment);
+    }
+
+    const prior = await this.priorDelivery(claimed);
+    const authorized = Boolean(claimed.retransmissionAuthorizedAt);
+    const opened = await this.openAttempt(claimed, adapter, FiscalAttemptKind.TRANSMIT, {
+      environment,
+      payloadSha256: digestOf(sealed.payload),
+      authorizedBy: authorized ? claimed.retransmissionAuthorizedBy ?? null : null,
+      evidence: { priorDelivery: prior },
+    });
+    const transmitContext: FiscalRegimeContext = { ...context, priorDelivery: prior, retransmissionAuthorized: authorized };
+    let result: FiscalTransmissionResult;
+    try {
+      result = await adapter.transmit(sealed, transmitContext);
+    } catch (error) {
+      if (error instanceof LeaseLostError) throw error;
+      return this.transmitThrew(claimed, opened, error, adapter, authorized);
+    }
+    await this.closeAttempt(opened, result);
+    const consumed = authorized ? { retransmissionAuthorizedAt: null, retransmissionAuthorizedBy: null, retransmissionAuthorizationReason: null } : {};
+    return this.record({ ...claimed, ...consumed } as FiscalSubmission, result, sealed.documentKey, sealed.assignedNumber ?? null, consumed);
+  }
+
+  /** The environment this process will reach for the company: the regime's say, where it has one (T-02). */
+  private async environmentFor(adapter: FiscalRegimeAdapter, organizationId: string, countryCode: string): Promise<string> {
+    return (await adapter.effectiveEnvironment?.(organizationId)) ?? (await this.conduct.environmentOf(organizationId, countryCode));
+  }
+
+  /** Whether the stored sealed payload is still the one the database fingerprinted when it was sealed. */
+  private sealIntact(claimed: FiscalSubmission): boolean {
+    if (!claimed.payload) return true;
+    // A row sealed before the digest existed has one since the migration that backfilled it.
+    return !claimed.payloadSha256 || claimed.payloadSha256 === digestOf(claimed.payload);
+  }
+
+  /**
+   * What the ledger says of the earlier transmissions of this document (`FiscalRegimeContext.priorDelivery`).
+   *
+   * A document from before the ledger existed (its history starts with the migration's marker) and
+   * claimed more than once is read as possibly delivered: nothing recorded whether its earlier
+   * attempts left, and the safe reading is the one that asks first.
+   */
+  private async priorDelivery(claimed: FiscalSubmission): Promise<'NONE' | 'NOT_DELIVERED' | 'POSSIBLY_DELIVERED'> {
+    const rows: Array<{ delivery: string | null; finished: boolean }> = await this.dataSource.query(
+      `SELECT "delivery", "finished_at" IS NOT NULL AS finished FROM "fiscal_submission_attempts"
+        WHERE "submission_id" = $1 AND "organization_id" = $2 AND "kind" = 'TRANSMIT' AND "attempt" < $3`,
+      [claimed.id, claimed.organizationId, claimed.attempts],
+    );
+    if (rows.some((row) => !row.finished || row.delivery === FiscalDelivery.UNKNOWN || row.delivery === FiscalDelivery.DELIVERED)) {
+      return 'POSSIBLY_DELIVERED';
+    }
+    if (rows.length > 0) return 'NOT_DELIVERED';
+    if (claimed.attempts > 1 || claimed.status === FiscalSubmissionStatus.UNKNOWN) {
+      const legacy: unknown[] = await this.dataSource.query(
+        `SELECT 1 FROM "fiscal_submission_transitions"
+          WHERE "submission_id" = $1 AND "organization_id" = $2 AND "reason" = 'migration.history_starts_here' AND "attempt" > 0 LIMIT 1`,
+        [claimed.id, claimed.organizationId],
+      );
+      if (legacy.length > 0 || claimed.status === FiscalSubmissionStatus.UNKNOWN) return 'POSSIBLY_DELIVERED';
+    }
+    return 'NONE';
+  }
+
+  /**
+   * Open an exchange in the ledger, fenced: only the worker still holding this claim can, and doing
+   * it extends the claim past the longest exchange the regime can make. Refused, the claim is lost
+   * and nothing is sent.
+   */
+  private async openAttempt(
+    claimed: FiscalSubmission,
+    adapter: FiscalRegimeAdapter,
+    kind: FiscalAttemptKind,
+    fields: { environment: string | null; payloadSha256: string | null; authorizedBy: string | null; evidence: Record<string, unknown> },
+  ): Promise<{ id: string; submission: FiscalSubmission }> {
+    const leaseMs = Math.max(LEASE_MINUTES * 60_000, (adapter.maxExchangeMs?.() ?? 0) + 60_000);
+    let rows: Array<{ id: string }>;
+    try {
+      rows = returnedRows(
+        await this.dataSource.query(
+          `WITH held AS (
+             UPDATE "fiscal_submissions"
+                SET "next_attempt_at" = now() + ($4::int * interval '1 millisecond'), "updated_at" = now()
+              WHERE "id" = $1 AND "organization_id" = $2 AND "attempts" = $3 AND "next_attempt_at" > now()
+              RETURNING "id")
+           INSERT INTO "fiscal_submission_attempts"
+             ("organization_id", "submission_id", "attempt", "kind", "environment", "payload_sha256", "authorized_by", "evidence")
+           SELECT $2, held."id", $3, $5, $6, $7, $8, $9::jsonb FROM held
+           RETURNING "id"`,
+          [
+            claimed.id,
+            claimed.organizationId,
+            claimed.attempts,
+            leaseMs,
+            kind,
+            fields.environment,
+            fields.payloadSha256,
+            fields.authorizedBy,
+            JSON.stringify(fields.evidence),
+          ],
+        ),
+      );
+    } catch (error) {
+      // The same claim opening the same kind twice: only a second worker on a stolen claim can.
+      if ((error as { code?: string })?.code === '23505') throw new LeaseLostError(claimed.id, claimed.attempts);
+      throw error;
+    }
+    if (!rows[0]?.id) throw new LeaseLostError(claimed.id, claimed.attempts);
+    return { id: rows[0].id, submission: claimed };
+  }
+
+  /** Close an exchange with what the regime learnt of it. */
+  private async closeAttempt(opened: { id: string; submission: FiscalSubmission }, result: FiscalTransmissionResult): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE "fiscal_submission_attempts"
+          SET "finished_at" = now(), "delivery" = $3, "outcome" = $4, "http_status" = $5, "tracking_id" = $6,
+              "evidence" = COALESCE("evidence", '{}'::jsonb) || $7::jsonb
+        WHERE "id" = $1 AND "organization_id" = $2 AND "finished_at" IS NULL`,
+      [
+        opened.id,
+        opened.submission.organizationId,
+        result.delivery ?? deliveryFor(result.status),
+        result.status,
+        result.httpStatus ?? null,
+        result.trackingId ?? null,
+        JSON.stringify(result.evidence ?? {}),
+      ],
+    );
+  }
+
+  /**
+   * The regime threw while an exchange was open. An error that says the request was refused before
+   * it could leave (a 4xx of ours: the document failed validation, the regime is not configured)
+   * certainly sent nothing. Anything else happened somewhere in the middle of the exchange: for a
+   * regime that reconciles, the document's fate is unknown and it is asked about before any resend.
+   */
+  private async transmitThrew(
+    claimed: FiscalSubmission,
+    opened: { id: string; submission: FiscalSubmission },
+    error: unknown,
+    adapter: FiscalRegimeAdapter,
+    authorized: boolean,
+  ): Promise<FiscalSubmission> {
+    const refusedBeforeSending = error instanceof RegimeNotConfigured || error instanceof FiscalCredentialsRefusedError ||
+      (error instanceof HttpException && error.getStatus() < 500);
+    const detail = { error: (error as { messageKey?: string })?.messageKey ?? (error as Error)?.message ?? String(error) };
+    if (refusedBeforeSending || !adapter.reconcilesBeforeResend) {
+      await this.closeAttempt(opened, {
+        status: 'CONTINGENCY',
+        messages: [],
+        delivery: refusedBeforeSending ? FiscalDelivery.NOT_DELIVERED : FiscalDelivery.UNKNOWN,
+        evidence: detail,
+      });
+      return this.failure(claimed, error, adapter);
+    }
+    const result: FiscalTransmissionResult = {
+      status: 'UNKNOWN',
+      messages: [String(detail.error)],
+      delivery: FiscalDelivery.UNKNOWN,
+      evidence: { ...detail, reason: 'transmit_threw' },
+    };
+    await this.closeAttempt(opened, result);
+    const consumed = authorized ? { retransmissionAuthorizedAt: null, retransmissionAuthorizedBy: null, retransmissionAuthorizationReason: null } : {};
+    return this.record({ ...claimed, ...consumed } as FiscalSubmission, result, claimed.documentKey ?? null, null, consumed);
   }
 
   /**
@@ -308,20 +571,21 @@ export class FiscalSubmissionService {
     claimed: FiscalSubmission,
     adapter: FiscalRegimeAdapter,
     context: FiscalRegimeContext,
-  ): Promise<SealedFiscalDocument> {
+  ): Promise<{ sealed: SealedFiscalDocument; stored: Partial<FiscalSubmission> }> {
     const built = await adapter.build(context);
     const certificate = await adapter.loadCertificate(context);
     const sealed = await adapter.seal(built, certificate, context);
     // The sealed document is stored before it is sent: it is the evidence of what was declared,
-    // whatever the exchange that follows does.
-    await this.patch(claimed.id, claimed.organizationId, {
+    // whatever the exchange that follows does. Fenced: a worker that lost its claim does not seal.
+    const stored: Partial<FiscalSubmission> = {
       payload: sealed.payload,
       documentKey: sealed.documentKey,
       verificationUrl: sealed.verificationUrl ?? null,
       signatureTime: sealed.signedAt ?? null,
       sealedAt: new Date(),
-    });
-    return sealed;
+    };
+    await this.fencedPatch(claimed, stored);
+    return { sealed, stored };
   }
 
   /**
@@ -431,12 +695,131 @@ export class FiscalSubmissionService {
     }
     const counted = { ...claimed, statusPolls: (claimed.statusPolls ?? 0) + 1 } as FiscalSubmission;
     await this.patch(claimed.id, organizationId, { statusPolls: counted.statusPolls });
+    let opened: { id: string; submission: FiscalSubmission };
+    try {
+      opened = await this.openAttempt(counted, adapter, FiscalAttemptKind.STATUS, {
+        environment: claimed.environment ?? null,
+        payloadSha256: claimed.payloadSha256 ?? null,
+        authorizedBy: null,
+        evidence: { handle },
+      });
+    } catch (error) {
+      if (error instanceof LeaseLostError) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: claimed.id, organizationId } });
+      throw error;
+    }
     try {
       const result = await adapter.checkStatus(handle, await this.contextFor(counted));
+      await this.closeAttempt(opened, { ...result, delivery: result.delivery ?? FiscalDelivery.DELIVERED });
       return this.record(counted, result, claimed.documentKey ?? null);
     } catch (error) {
+      // A question that went unanswered is not an answer: the document stays where it was.
+      await this.closeAttempt(opened, { status: 'PENDING', messages: [], delivery: FiscalDelivery.UNKNOWN, evidence: { error: (error as { messageKey?: string })?.messageKey ?? (error as Error)?.message } });
       return this.failure(counted, error, adapter, FiscalSubmissionStatus.SENT);
     }
+  }
+
+  // ── reconciliation by a person (audit 2026-12-13, H-02) ──────────────────────────────────────
+
+  /**
+   * A person authorizes sending again a document whose fate could not be established — the only way
+   * an `UNKNOWN` document is resent where the authority offers nothing to ask. Who and why are kept
+   * on the document, on the attempt that consumes the authorization and in the transition history.
+   */
+  async authorizeRetransmission(submissionId: string, organizationId: string, actorId: string, reason: string): Promise<FiscalSubmission> {
+    const why = this.reasonOf(reason);
+    const submission = await this.uncertain(submissionId, organizationId);
+    await this.asActor(organizationId, actorId, `einvoicing.submission_retransmission_authorized: ${why}`, (manager) =>
+      manager.getRepository(FiscalSubmission).update(
+        { id: submission.id, organizationId, status: FiscalSubmissionStatus.UNKNOWN },
+        {
+          retransmissionAuthorizedAt: new Date(),
+          retransmissionAuthorizedBy: actorId,
+          retransmissionAuthorizationReason: why,
+          reviewRequiredAt: null,
+          nextAttemptAt: null,
+          messages: appendOnce(submission.messages, this.i18n.t('einvoicing.submission_retransmission_authorized', { reason: why })),
+        },
+      ),
+    );
+    return (await this.processSubmission(submission.id, organizationId)) ?? submission;
+  }
+
+  /**
+   * A person records the handle the authority gave the document, found at its portal. Never taken on
+   * trust: the document becomes `SENT` with that handle and the authority is asked about it at once;
+   * a handle it does not know comes back `UNKNOWN`, for review.
+   */
+  async recordAuthorityHandle(
+    submissionId: string,
+    organizationId: string,
+    actorId: string,
+    trackingId: string,
+    reason: string,
+  ): Promise<FiscalSubmission> {
+    const why = this.reasonOf(reason);
+    const handle = (trackingId ?? '').trim();
+    const submission = await this.uncertain(submissionId, organizationId);
+    // The regime knows what its authority's handles look like; one that does not say takes any.
+    const adapter = this.registry.forCountry(submission.countryCode);
+    if (!handle || handle.length > 100 || (adapter?.isAuthorityHandle && !adapter.isAuthorityHandle(handle))) {
+      throw new BadRequestError('einvoicing.submission_tracking_id_invalid');
+    }
+    await this.asActor(organizationId, actorId, `einvoicing.submission_tracking_id_recorded: ${why}`, (manager) =>
+      manager.getRepository(FiscalSubmission).update(
+        { id: submission.id, organizationId, status: FiscalSubmissionStatus.UNKNOWN },
+        {
+          status: FiscalSubmissionStatus.SENT,
+          trackingId: handle,
+          sentAt: submission.sentAt ?? new Date(),
+          reviewRequiredAt: null,
+          nextAttemptAt: null,
+          statusPolls: 0,
+          messages: appendOnce(submission.messages, this.i18n.t('einvoicing.submission_tracking_id_recorded', { trackingId: handle, reason: why })),
+        },
+      ),
+    );
+    return (await this.poll(submission.id, organizationId)) ?? submission;
+  }
+
+  /** Every exchange with the authority and every change of state, oldest first: the document's evidence. */
+  async history(submissionId: string, organizationId: string): Promise<{ attempts: FiscalSubmissionAttempt[]; transitions: FiscalSubmissionTransition[] }> {
+    const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId }, select: ['id'] });
+    if (!submission) throw new NotFoundError('einvoicing.submission_not_found');
+    const [attempts, transitions] = await Promise.all([
+      this.dataSource.getRepository(FiscalSubmissionAttempt).find({ where: { submissionId, organizationId }, order: { startedAt: 'ASC' } }),
+      this.dataSource.getRepository(FiscalSubmissionTransition).find({ where: { submissionId, organizationId }, order: { createdAt: 'ASC' } }),
+    ]);
+    return { attempts, transitions };
+  }
+
+  private reasonOf(reason: string): string {
+    const why = (reason ?? '').trim();
+    if (why.length < 10) throw new BadRequestError('einvoicing.submission_reason_required');
+    return why.slice(0, 1000);
+  }
+
+  private async uncertain(submissionId: string, organizationId: string): Promise<FiscalSubmission> {
+    const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
+    if (!submission) throw new NotFoundError('einvoicing.submission_not_found');
+    if (submission.status !== FiscalSubmissionStatus.UNKNOWN) {
+      throw new ConflictError('einvoicing.submission_not_uncertain', { status: submission.status });
+    }
+    return submission;
+  }
+
+  /**
+   * Run a change as a person, so the transition the database writes for it names who and why
+   * (`virtex.fiscal_transition_actor` / `_reason`, local to the transaction).
+   */
+  private async asActor<T>(organizationId: string, actorId: string, reason: string, work: (manager: EntityManager) => Promise<T>): Promise<T> {
+    return this.dataSource.transaction(async (manager) => {
+      await manager.query(`SELECT set_config('app.current_organization', $1, true)`, [organizationId]);
+      await manager.query(`SELECT set_config('virtex.fiscal_transition_actor', $1, true), set_config('virtex.fiscal_transition_reason', $2, true)`, [
+        actorId,
+        reason.slice(0, 1000),
+      ]);
+      return work(manager);
+    });
   }
 
   /** What is due now in a tenant: to transmit, and to ask about. */
@@ -447,7 +830,7 @@ export class FiscalSubmissionService {
     return this.dataSource.query(
       `SELECT id, invoice_id AS "invoiceId", pos_sale_id AS "posSaleId", status, country_code AS "countryCode" FROM fiscal_submissions
         WHERE organization_id = $1
-          AND status IN ('PENDING', 'ERROR', 'NOT_CONFIGURED', 'CONTINGENCY', 'SENT')
+          AND status IN ('PENDING', 'ERROR', 'NOT_CONFIGURED', 'CONTINGENCY', 'SENT', 'UNKNOWN')
           AND review_required_at IS NULL
           AND (next_attempt_at IS NULL OR next_attempt_at <= now())
         ORDER BY next_attempt_at NULLS FIRST, created_at
@@ -592,7 +975,9 @@ export class FiscalSubmissionService {
     }
     const invoice = await manager.findOne(Invoice, {
       where: { id: submission.invoiceId as string, organizationId: submission.organizationId },
-      relations: ['lineItems'],
+      // The customer too: the comprobante names the buyer's e-mail and contact, which the invoice
+      // does not copy (audit 2026-12-13, I-04), and the RNC and name fall back to it.
+      relations: ['lineItems', 'customer'],
     });
     if (!invoice) throw new NotFoundError('einvoicing.invoice_not_found');
     return { ...base, invoice };
@@ -604,6 +989,7 @@ export class FiscalSubmissionService {
     result: FiscalTransmissionResult,
     documentKey: string | null,
     assigned: AuthorityAssignedNumber | null = null,
+    extra: Partial<FiscalSubmission> = {},
   ): Promise<FiscalSubmission> {
     // The number the authority settled, recorded only once it accepted: a number it refused is a
     // number it considers unused, and writing it on the document would claim an authorisation that
@@ -611,7 +997,7 @@ export class FiscalSubmissionService {
     if (assigned && (result.status === 'ACCEPTED' || result.status === 'ACCEPTED_WITH_OBSERVATIONS')) {
       await this.settleNumber(submission, assigned);
     }
-    return this.recorded(submission, result, documentKey, assigned);
+    return this.recorded(submission, result, documentKey, assigned, extra);
   }
 
   /**
@@ -643,9 +1029,14 @@ export class FiscalSubmissionService {
     result: FiscalTransmissionResult,
     documentKey: string | null,
     assigned: AuthorityAssignedNumber | null,
+    extra: Partial<FiscalSubmission> = {},
   ): Promise<FiscalSubmission> {
+    // A document whose fate is unknown stays so until the authority settles it: a later attempt that
+    // could not even reach the authority (a contingency) does not make it «just owed» again.
+    const stillUnknown = submission.status === FiscalSubmissionStatus.UNKNOWN;
     const base = {
-      messages: [...(submission.messages ?? []), ...result.messages],
+      ...extra,
+      messages: [...(submission.messages ?? []), ...result.messages.map((message) => this.readable(message))],
       response: result.raw ?? null,
       lastError: null,
       // What the authority said of the number, kept until it says otherwise (audit 2026-12-12, N-02).
@@ -668,11 +1059,13 @@ export class FiscalSubmissionService {
           sentAt: submission.sentAt ?? new Date(),
           respondedAt: new Date(),
           nextAttemptAt: null,
+          outcomeUnknownSince: null,
         });
       case 'CONTINGENCY': {
         // The document is issued and owed (Decreto 587-24, arts. 40.1 and 43): kept, retried with a
         // growing interval, and surfaced as an error once the outage has outlived a day.
         const since = submission.contingencySince ?? new Date();
+        if (stillUnknown) return this.unknownOutcome(submission, { ...result, status: 'UNKNOWN' }, base);
         return this.finish(submission, {
           ...base,
           contingencySince: since,
@@ -683,17 +1076,33 @@ export class FiscalSubmissionService {
           nextAttemptAt: minutesFromNow(contingencyRetryMinutes(submission.attempts)),
         });
       }
+      case 'UNKNOWN':
+        return this.unknownOutcome(submission, result, base);
       case 'REJECTED':
-        return this.finish(submission, { ...base, status: FiscalSubmissionStatus.REJECTED, sentAt: submission.sentAt ?? new Date(), respondedAt: new Date(), nextAttemptAt: null });
+        // The handle of the rejected submission is kept: it is how the rejection is archived when the
+        // document is corrected, and how a later reconciliation tells that old rejection from the
+        // corrected document's fate (`rejectedTrackingIds`).
+        return this.finish(submission, {
+          ...base,
+          status: FiscalSubmissionStatus.REJECTED,
+          trackingId: result.trackingId ?? submission.trackingId ?? null,
+          sentAt: submission.sentAt ?? new Date(),
+          respondedAt: new Date(),
+          nextAttemptAt: null,
+          outcomeUnknownSince: null,
+        });
       case 'NOT_CONFIGURED':
         // Refused credentials stop the exchange for the whole company, not just this document: the
         // next authentication would be refused the same way (F-02).
         if (result.credentialsRefused) {
           await this.conduct.suspend(submission.organizationId, submission.countryCode, result.messages.join(' · ') || 'credentials refused');
         }
+        // A document already received (SENT), or that may have been (UNKNOWN), keeps that status: the
+        // settings problem stops the exchange, it does not make the document merely owed.
         return this.finish(submission, {
           ...base,
-          status: submission.status === FiscalSubmissionStatus.SENT ? FiscalSubmissionStatus.SENT : FiscalSubmissionStatus.NOT_CONFIGURED,
+          status:
+            submission.status === FiscalSubmissionStatus.SENT || stillUnknown ? submission.status : FiscalSubmissionStatus.NOT_CONFIGURED,
           nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
         });
       case 'PENDING':
@@ -713,6 +1122,7 @@ export class FiscalSubmissionService {
             messages: appendOnce(base.messages, this.i18n.t('einvoicing.submission_verdict_overdue', { polls: submission.statusPolls ?? 0 })),
             reviewRequiredAt: new Date(),
             nextAttemptAt: null,
+            outcomeUnknownSince: null,
           });
         }
         return this.finish(submission, {
@@ -721,9 +1131,46 @@ export class FiscalSubmissionService {
           trackingId: result.trackingId ?? submission.trackingId ?? null,
           sentAt,
           nextAttemptAt: minutesFromNow(handle ? statusPollMinutes(submission.statusPolls ?? 0) : backoffMinutes(submission.attempts)),
+          // Received, with a handle to ask by: no longer of unknown fate.
+          ...(handle ? { outcomeUnknownSince: null } : {}),
         });
       }
     }
+  }
+
+  /**
+   * The document may be at the authority and nobody knows its fate (audit 2026-12-13, H-02). It is
+   * owed until settled — the 72-hour term of Decreto 587-24 art. 40.1 runs from the first moment it
+   * was not delivered for sure — and reconciled on a growing interval. It goes to a person when the
+   * regime cannot settle it automatically (nothing to ask in the environment, a «duplicate» it cannot
+   * trace), or once it has been unknown for a day.
+   */
+  private unknownOutcome(submission: FiscalSubmission, result: FiscalTransmissionResult, base: Partial<FiscalSubmission>): Promise<FiscalSubmission> {
+    const since = submission.outcomeUnknownSince && submission.status === FiscalSubmissionStatus.UNKNOWN ? new Date(submission.outcomeUnknownSince) : new Date();
+    const overdue = Date.now() - since.getTime() >= UNKNOWN_SURFACED_AFTER_MS;
+    const reason = typeof result.evidence?.['reason'] === 'string' ? (result.evidence['reason'] as string) : 'einvoicing.do.send_outcome_unknown';
+    const messages = overdue
+      ? appendOnce(base.messages, this.i18n.t('einvoicing.submission_outcome_unknown_overdue', { hours: Math.floor((Date.now() - since.getTime()) / 3_600_000) }))
+      : base.messages;
+    const review = Boolean(result.requiresReview) || overdue;
+    this.logger.warn(
+      { event: 'fiscal_outcome_unknown', submissionId: submission.id, country: submission.countryCode, reason, review },
+      `${submission.countryCode}: submission ${submission.id} outcome unknown (${reason})${review ? '; left for review' : ''}`,
+    );
+    return this.finish(submission, {
+      ...base,
+      messages,
+      status: FiscalSubmissionStatus.UNKNOWN,
+      lastError: reason,
+      outcomeUnknownSince: since,
+      contingencySince: submission.contingencySince ?? since,
+      ...(review ? { reviewRequiredAt: new Date(), nextAttemptAt: null } : { nextAttemptAt: minutesFromNow(reconcileMinutes(submission.attempts)) }),
+    });
+  }
+
+  /** A message the regime gave as a catalogue key, in the reader's words; the authority's own, verbatim. */
+  private readable(message: string): string {
+    return /^einvoicing\.[a-z_.]+$/.test(message) ? this.i18n.t(message) : message;
   }
 
   private async failure(
@@ -766,7 +1213,8 @@ export class FiscalSubmissionService {
         ? statusPollingExhausted(submission.statusPolls ?? 0, submission.sentAt)
         : !submission.contingencySince && submission.attempts >= MAX_ERROR_ATTEMPTS;
     return this.finish(submission, {
-      status: keep ?? FiscalSubmissionStatus.ERROR,
+      // A failure on our side after the fate became unknown leaves it unknown (H-02).
+      status: keep ?? (submission.status === FiscalSubmissionStatus.UNKNOWN ? FiscalSubmissionStatus.UNKNOWN : FiscalSubmissionStatus.ERROR),
       lastError: message,
       messages,
       ...(exhausted
@@ -779,9 +1227,37 @@ export class FiscalSubmissionService {
     });
   }
 
+  /**
+   * Write the outcome of a claimed attempt — fenced by the claim (`attempts`): a worker whose claim
+   * was taken over writes nothing over the worker that holds it now, and is answered with the row as
+   * that worker left it (audit 2026-12-13, H-02).
+   */
   private async finish(submission: FiscalSubmission, changes: Partial<FiscalSubmission>): Promise<FiscalSubmission> {
-    await this.patch(submission.id, submission.organizationId, changes);
+    const written = await this.writeFenced(submission, changes);
+    if (!written) {
+      this.logger.warn({ event: 'fiscal_claim_lost', submissionId: submission.id, attempt: submission.attempts }, 'outcome not written: the claim was lost');
+      return (await this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submission.id, organizationId: submission.organizationId } })) ?? submission;
+    }
     return { ...submission, ...changes } as FiscalSubmission;
+  }
+
+  /** A fenced write in the middle of an attempt: a lost claim stops the attempt there. */
+  private async fencedPatch(submission: FiscalSubmission, changes: Partial<FiscalSubmission>): Promise<void> {
+    if (!(await this.writeFenced(submission, changes))) throw new LeaseLostError(submission.id, submission.attempts);
+  }
+
+  private async writeFenced(submission: FiscalSubmission, changes: Partial<FiscalSubmission>): Promise<boolean> {
+    const result = await this.dataSource
+      .createQueryBuilder()
+      .update(FiscalSubmission)
+      .set(changes as never)
+      .where('id = :id AND organization_id = :organizationId AND attempts = :attempts', {
+        id: submission.id,
+        organizationId: submission.organizationId,
+        attempts: submission.attempts,
+      })
+      .execute();
+    return (result.affected ?? 0) > 0;
   }
 
   private async patch(id: string, organizationId: string, changes: Partial<FiscalSubmission>): Promise<void> {
@@ -818,9 +1294,15 @@ export function foundAuthorityUnreachable(after: Pick<FiscalSubmission, 'status'
   if (!after?.contingencySince) return false;
   return (
     after.status === FiscalSubmissionStatus.CONTINGENCY ||
-    (after.status === FiscalSubmissionStatus.ERROR && !after.lastError)
+    (after.status === FiscalSubmissionStatus.ERROR && !after.lastError) ||
+    // An exchange that timed out or a lookup that went unanswered (H-02): the authority is not
+    // answering, and every further document sent now would only join the ones of unknown fate.
+    (after.status === FiscalSubmissionStatus.UNKNOWN && AUTHORITY_SILENT.has(after.lastError ?? ''))
   );
 }
+
+/** The reasons for an `UNKNOWN` outcome that mean the authority did not answer, not something about the document. */
+const AUTHORITY_SILENT = new Set(['einvoicing.do.send_outcome_unknown', 'einvoicing.do.lookup_failed', 'transmit_threw']);
 
 /**
  * A submission as a screen may see it.
@@ -846,6 +1328,24 @@ function returnedRows<T>(result: unknown): T[] {
 function appendOnce(messages: string[] | null | undefined, message: string): string[] {
   const list = messages ?? [];
   return list[list.length - 1] === message ? list : [...list, message];
+}
+
+/** SHA-256 of a sealed document, as the database computes `payload_sha256`. */
+export function digestOf(payload: string): string {
+  return createHash('sha256').update(payload, 'utf8').digest('hex');
+}
+
+/** What an outcome says of the delivery, where the regime did not say. */
+function deliveryFor(status: FiscalTransmissionResult['status']): FiscalDelivery {
+  switch (status) {
+    case 'CONTINGENCY':
+    case 'NOT_CONFIGURED':
+      return FiscalDelivery.NOT_DELIVERED;
+    case 'UNKNOWN':
+      return FiscalDelivery.UNKNOWN;
+    default:
+      return FiscalDelivery.DELIVERED;
+  }
 }
 
 function minutesFromNow(minutes: number): Date {

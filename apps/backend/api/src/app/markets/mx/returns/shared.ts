@@ -6,6 +6,7 @@
  * the file and the statements cannot disagree.
  */
 import type { ReturnAccountRecord, ReturnPeriod } from '../../contracts';
+import { roundAmount, toCents } from '../../kit/money';
 
 export const CATALOGO_NS = 'http://www.sat.gob.mx/esquemas/ContabilidadE/1_3/CatalogoCuentas';
 export const BALANZA_NS = 'http://www.sat.gob.mx/esquemas/ContabilidadE/1_3/BalanzaComprobacion';
@@ -18,11 +19,11 @@ export function pad2(value: number): string {
 
 /** Two decimals, dot separator, no thousands separator — the format the schema declares. */
 export function money(value: number): string {
-  return (Math.round((Number(value ?? 0) + Number.EPSILON) * 100) / 100).toFixed(2);
+  return roundAmount(Number(value ?? 0)).toFixed(2);
 }
 
 export function cents(value: number): number {
-  return Math.round(value * 100);
+  return toCents(value);
 }
 
 /** `Natur`: `D` for an account whose increases are debits, `A` for one whose increases are credits. */

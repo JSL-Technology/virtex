@@ -143,6 +143,11 @@ jobs:
       - run: npm run verify:package-families
 
       - run: npm ci
+      # Governance of main (audit 2026-12-13, H-01): the ruleset file asks for CI, review, resolved
+      # conversations and no force-push, and «CI required» is one job that gates every other. A pull
+      # request that weakens either fails here; the tests prove each weakening is caught.
+      - name: npm run verify:governance
+        run: npm run verify:governance
       # The desktop shell's installer runtime has its own manifest and lockfile (apps/desktop), so
       # nothing from the monorepo can be packaged into it. Its tests need that tree installed.
       - run: npm ci --prefix apps/desktop --ignore-scripts
@@ -260,6 +265,13 @@ jobs:
       - name: npm run verify:numeric-transformers
         if: ${{ !cancelled() }}
         run: npm run verify:numeric-transformers
+
+      # One rounding rule for every amount and quantity: `common/money`'s, half away from zero on
+      # the exact decimal. Forty-four hand-rolled `Math.round(x * 100) / 100` had grown back (the
+      # 606/607 formats and payroll's fiscal records among them), each printing 1.00 for 1.005.
+      - name: npm run verify:money-rounding
+        if: ${{ !cancelled() }}
+        run: npm run verify:money-rounding
 
       # A partial update carries what it changes: `PartialType` copies the create DTO's property
       # initializers into every instance, so a default declared there made every PATCH that left

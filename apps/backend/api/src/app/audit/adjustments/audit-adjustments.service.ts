@@ -16,6 +16,7 @@ import { Page, resolvePaging, toPage } from '../../common/pagination';
 import { LedgerNarrativeService } from '../../journal-entries/ledger-narrative.service';
 import { I18nService } from '../../i18n/i18n.service';
 import { described } from '../../contracts/ledger-posting/ledger-text';
+import { roundAmount, toCents } from '../../common/money';
 
 @Injectable()
 export class AuditAdjustmentsService {
@@ -105,7 +106,7 @@ export class AuditAdjustmentsService {
 
   /** What the adjustment moves: its total debit, which is also its total credit. */
   private amountOf(dto: CreateProposedAdjustmentDto): number {
-    return Math.round(dto.lines.reduce((sum, line) => sum + Number(line.debit ?? 0), 0) * 100) / 100;
+    return roundAmount(dto.lines.reduce((sum, line) => sum + Number(line.debit ?? 0), 0));
   }
 
   /**
@@ -122,7 +123,7 @@ export class AuditAdjustmentsService {
         throw new BadRequestError('audit.adjustment_line_one_side', { line: index + 1 });
       }
     });
-    const cents = (value: number) => Math.round(value * 100);
+    const cents = (value: number) => toCents(value);
     const debit = dto.lines.reduce((sum, line) => sum + cents(Number(line.debit ?? 0)), 0);
     const credit = dto.lines.reduce((sum, line) => sum + cents(Number(line.credit ?? 0)), 0);
     if (debit !== credit) throw new BadRequestError('audit.adjustment_unbalanced');

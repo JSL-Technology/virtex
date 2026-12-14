@@ -1,3 +1,4 @@
+import { FiscalDelivery } from '../entities/fiscal-submission-attempt.entity';
 import { EntityManager } from 'typeorm';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { Invoice, PaymentMethod } from '../../invoices/entities/invoice.entity';
@@ -96,8 +97,31 @@ export interface FiscalTransmissionResult {
    * `CONTINGENCY` is the document issued while the authority could not be reached. The sale
    * happened and the number is spent, so it is owed to the authority and retried — never confused
    * with a document nobody tried to send (`PENDING`) or one we failed to build (`ERROR`).
+   *
+   * `UNKNOWN` is a document that may be at the authority and whose fate could not be established
+   * (audit 2026-12-13, H-02): the send timed out after the request left, the connection dropped
+   * while the answer was on its way, the authority answered «duplicate», or the authority could not
+   * be asked what it holds. It is never a rejection, and never resent blind.
    */
-  status: 'ACCEPTED' | 'ACCEPTED_WITH_OBSERVATIONS' | 'PENDING' | 'REJECTED' | 'NOT_CONFIGURED' | 'CONTINGENCY';
+  status: 'ACCEPTED' | 'ACCEPTED_WITH_OBSERVATIONS' | 'PENDING' | 'REJECTED' | 'NOT_CONFIGURED' | 'CONTINGENCY' | 'UNKNOWN';
+  /**
+   * Whether the document reached the authority in THIS exchange, as far as the regime can tell. The
+   * outbox writes it on the attempt (`fiscal_submission_attempts.delivery`); absent, it is inferred
+   * from the status (an answer is a delivery, a contingency is not, an unknown is unknown).
+   */
+  delivery?: FiscalDelivery;
+  /** The HTTP status of the decisive exchange, where there was one. */
+  httpStatus?: number | null;
+  /**
+   * What the regime based its decision on — the lookups it made and what they answered — kept on the
+   * attempt as evidence. Never a credential, a token or the document itself.
+   */
+  evidence?: Record<string, unknown>;
+  /**
+   * The outcome cannot be resolved automatically: a person must look at it (an `UNKNOWN` where the
+   * authority offers nothing to ask). The outbox marks it for review and stops retrying it.
+   */
+  requiresReview?: boolean;
   /** The authority's tracking handle: trackId, CAE, número de autorización, protocolo. */
   trackingId?: string | null;
   /** The stamp the authority returned, where it returns one to keep. */
@@ -149,6 +173,26 @@ export interface FiscalRegimeContext {
    * document as rejected without ever sending it.
    */
   rejectedTrackingIds?: readonly string[];
+  /**
+   * What is known of the earlier transmissions of this document (audit 2026-12-13, H-02), from the
+   * outbox's ledger of attempts:
+   *
+   * - `NONE`: none was ever started;
+   * - `NOT_DELIVERED`: every one certainly failed to reach the authority — sending cannot duplicate;
+   * - `POSSIBLY_DELIVERED`: at least one may have reached it (an answer, a timeout after the request
+   *   left, an attempt left open by a process that died). A regime that can ask the authority what
+   *   it holds must ask before sending; one that cannot must not send unless a person authorized it.
+   *
+   * Absent (a regime called outside the outbox), it is derived from `attempt` as before: any attempt
+   * after the first is treated as possibly delivered.
+   */
+  priorDelivery?: 'NONE' | 'NOT_DELIVERED' | 'POSSIBLY_DELIVERED';
+  /**
+   * A person explicitly authorized sending this document again although its fate could not be
+   * established (`fiscal_submissions.retransmission_authorized_*`). Only then may a regime that
+   * cannot ask the authority resend a possibly delivered document.
+   */
+  retransmissionAuthorized?: boolean;
   /**
    * How the document was settled, by method, where it was more than one: a till sale paid partly
    * in cash and partly by card. Absent, the invoice's single payment method settles its total.
@@ -286,6 +330,36 @@ export interface FiscalRegimeAdapter {
    * attempt. Called only for a payload the outbox recorded as sealed (`sealed_at`).
    */
   restoreSealed?(stored: StoredSeal): SealedFiscalDocument;
+
+  /**
+   * Whether `handle` has the shape of the identifier this authority gives a submission — checked
+   * before a person's hand-recorded handle is stored (audit 2026-12-13, H-02). A regime that does
+   * not say accepts any non-empty handle; the authority is asked about it at once either way.
+   */
+  isAuthorityHandle?(handle: string): boolean;
+
+  /**
+   * The regime reconciles before it resends (audit 2026-12-13, H-02): handed a context whose
+   * `priorDelivery` is `POSSIBLY_DELIVERED`, it asks the authority what it holds, adopts what it
+   * finds, transmits only on a conclusive «nothing», and answers `UNKNOWN` otherwise. The outbox
+   * relies on it: for a regime that does not, a possibly delivered document is resent as before,
+   * which is safe only where the authority deduplicates by itself.
+   */
+  readonly reconcilesBeforeResend?: boolean;
+
+  /**
+   * The longest a `transmit` can take — every request it makes, at its timeout. The outbox holds the
+   * claim at least this long past the moment the request may leave, so no other worker can claim the
+   * document while an exchange is in flight.
+   */
+  maxExchangeMs?(): number;
+
+  /**
+   * The authority environment this process will actually talk to for the company — which may differ
+   * from the company's setting where the process pins one (development, a simulator). The outbox
+   * records this one on the document (audit 2026-12-13, T-02).
+   */
+  effectiveEnvironment?(organizationId: string): Promise<string>;
 
   /**
    * A person says the credentials the authority refused were fixed outside the product (F-02): a

@@ -11,7 +11,7 @@ import { FiscalSubmissionService } from '../../einvoicing/services/fiscal-submis
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { roundToCurrency } from '../../common/money';
+import { roundAmount, roundToCurrency } from '../../common/money';
 import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dto';
 
 /** What the screen offers for a document the authority rejected. */
@@ -323,7 +323,7 @@ export class InvoiceRejectionService {
 }
 
 function round6(value: number): number {
-  return Math.round(value * 1e6) / 1e6;
+  return roundAmount(value, 6);
 }
 
 function dateOnly(value: string | Date | null | undefined): string | null {

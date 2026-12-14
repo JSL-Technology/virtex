@@ -78,6 +78,21 @@ export const identity: MarketIdentity = {
       // `TipoIngresos` is an element of each e-CF's IdDoc and field 5 of each 607 record.
       documentLevel: true,
     },
+    {
+      // `ActividadEconomica` of the e-CF's Emisor (Formato e-CF v1.0: alphanumeric, up to 100). It
+      // is the activity registered with the DGII in the RNC, not a marketing description: it used to
+      // be filled from `organizations.industry`, a product category (audit 2026-12-13, I-05).
+      // Optional, as in the format: absent, the element is not sent.
+      key: 'actividadEconomica',
+      label: 'Actividad económica',
+      labelKey: 'fiscal.labels.economic_activity',
+      required: false,
+      type: 'text',
+      pattern: '^.{3,100}$',
+      example: 'Venta al por menor en colmados',
+      help: 'La actividad registrada en el RNC. La DGII la recibe en cada e-CF.',
+      helpKey: 'fiscal.help.do_economic_activity',
+    },
   ],
   supranationalRegimeCodes: {},
 };

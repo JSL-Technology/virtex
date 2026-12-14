@@ -166,3 +166,15 @@ export function dgiiEnvironmentOf(environment: FiscalEnvironment | string | null
       return 'CerteCF';
   }
 }
+
+/** The product's name for a DGII environment: what `fiscal_submissions.environment` records. */
+export function fiscalEnvironmentOf(environment: DgiiEnvironment): FiscalEnvironment {
+  switch (environment) {
+    case 'Produccion':
+      return FiscalEnvironment.PRODUCTION;
+    case 'TesteCF':
+      return FiscalEnvironment.TEST;
+    default:
+      return FiscalEnvironment.CERTIFICATION;
+  }
+}

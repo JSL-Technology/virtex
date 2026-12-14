@@ -619,6 +619,16 @@
     "en": "the payment methods add up to {{declared}} while the document total is {{total}}",
     "pt": "as formas de pagamento somam {{declared}} e o total do documento é {{total}}"
   },
+  "einvoicing.do.line_itbis_does_not_follow_from_line": {
+    "es": "La línea {{line}} registra un ITBIS de {{recorded}}, pero su monto y su tasa dan {{expected}}. Vuelve a guardar el documento para recalcularlo antes de emitirlo.",
+    "en": "Line {{line}} records ITBIS of {{recorded}}, but its amount and rate give {{expected}}. Save the document again to recompute it before issuing it.",
+    "pt": "A linha {{line}} registra um ITBIS de {{recorded}}, mas o seu valor e a sua alíquota dão {{expected}}. Salve o documento novamente para recalculá-lo antes de emiti-lo."
+  },
+  "einvoicing.do.declared_amounts_differ_from_sale": {
+    "es": "El comprobante declararía un total de {{declaredTotal}} con ITBIS de {{declaredTax}}, y la venta registra {{recordedTotal}} con ITBIS de {{recordedTax}}. No se emite un comprobante que no coincide con lo cobrado; contacta a soporte.",
+    "en": "The comprobante would declare a total of {{declaredTotal}} with ITBIS of {{declaredTax}}, while the sale records {{recordedTotal}} with ITBIS of {{recordedTax}}. A comprobante that does not match what was charged is not issued; contact support.",
+    "pt": "O comprovante declararia um total de {{declaredTotal}} com ITBIS de {{declaredTax}}, e a venda registra {{recordedTotal}} com ITBIS de {{recordedTax}}. Não se emite um comprovante que não coincide com o cobrado; contate o suporte."
+  },
   "einvoicing.do.province_code_not_in_dgii_catalogue": {
     "es": "«{{value}}» no es un código de provincia del catálogo de la DGII (seis dígitos, p. ej. 320000); revisa la provincia en Ajustes › Empresa",
     "en": "\"{{value}}\" is not a province code in the DGII catalogue (six digits, e.g. 320000); check the province under Settings › Company",
@@ -1153,5 +1163,70 @@
     "es": "una entrega gratuita no declara formas de pago: nadie la paga",
     "en": "a free-of-charge delivery declares no forms of payment: nobody pays for it",
     "pt": "uma entrega gratuita não declara formas de pagamento: ninguém a paga"
+  },
+  "einvoicing.do.lookup_failed": {
+    "es": "No se pudo consultar a la DGII si ya tiene este e-NCF. Como un envío anterior pudo haberle llegado, no se reenvía a ciegas: se volverá a consultar.",
+    "en": "The DGII could not be asked whether it already holds this e-NCF. Since an earlier send may have reached it, it is not resent blind: it will be asked again.",
+    "pt": "Não foi possível consultar a DGII se ela já tem este e-NCF. Como um envio anterior pode tê-la alcançado, ele não é reenviado às cegas: será consultado novamente."
+  },
+  "einvoicing.do.lookup_inconclusive": {
+    "es": "La DGII respondió la consulta sin decir si tiene este documento. No se reenvía: se volverá a consultar.",
+    "en": "The DGII answered the lookup without saying whether it holds this document. It is not resent: it will be asked again.",
+    "pt": "A DGII respondeu à consulta sem dizer se tem este documento. Ele não é reenviado: será consultado novamente."
+  },
+  "einvoicing.do.cannot_reconcile_in_environment": {
+    "es": "Un envío anterior de este documento pudo haber llegado a la DGII y este ambiente no ofrece ninguna consulta para comprobarlo. No se reenvía sin una decisión: verifica en el portal de la DGII si lo recibió y registra su Track ID, o autoriza expresamente el reenvío.",
+    "en": "An earlier send of this document may have reached the DGII and this environment offers no lookup to check it. It is not resent without a decision: check the DGII's portal for whether it was received and record its Track ID, or explicitly authorize resending it.",
+    "pt": "Um envio anterior deste documento pode ter chegado à DGII e este ambiente não oferece consulta para verificar. Ele não é reenviado sem uma decisão: verifique no portal da DGII se foi recebido e registre seu Track ID, ou autorize expressamente o reenvio."
+  },
+  "einvoicing.do.duplicate_without_original": {
+    "es": "La DGII respondió que ya tiene un documento con este e-NCF, pero no se pudo establecer cuál ni su estado. No es un rechazo de este documento y no se reenvía: verifica en el portal de la DGII y registra el Track ID que corresponda.",
+    "en": "The DGII answered that it already holds a document with this e-NCF, but which one, and its state, could not be established. It is not a rejection of this document and it is not resent: check the DGII's portal and record the matching Track ID.",
+    "pt": "A DGII respondeu que já tem um documento com este e-NCF, mas não foi possível estabelecer qual nem seu estado. Não é uma rejeição deste documento e ele não é reenviado: verifique no portal da DGII e registre o Track ID correspondente."
+  },
+  "einvoicing.do.send_outcome_unknown": {
+    "es": "El envío a la DGII no terminó con una respuesta (tiempo agotado, conexión interrumpida o error del servidor) y pudo haberle llegado. No se reenvía a ciegas: primero se consultará qué tiene la DGII.",
+    "en": "The send to the DGII did not end with an answer (timeout, dropped connection or server error) and may have reached it. It is not resent blind: the DGII will first be asked what it holds.",
+    "pt": "O envio à DGII não terminou com uma resposta (tempo esgotado, conexão interrompida ou erro do servidor) e pode tê-la alcançado. Ele não é reenviado às cegas: primeiro será consultado o que a DGII tem."
+  },
+  "einvoicing.do.tracking_id_not_found": {
+    "es": "La DGII no reconoce el Track ID de este documento. No se toma como rechazo: revísalo y registra el Track ID correcto, o autoriza el reenvío.",
+    "en": "The DGII does not recognize this document's Track ID. It is not taken as a rejection: review it and record the correct Track ID, or authorize resending it.",
+    "pt": "A DGII não reconhece o Track ID deste documento. Não é tomado como rejeição: revise-o e registre o Track ID correto, ou autorize o reenvio."
+  },
+  "einvoicing.submission_outcome_unknown_overdue": {
+    "es": "El resultado de este documento ante la autoridad sigue sin conocerse después de {{hours}} horas. Requiere revisión.",
+    "en": "This document's outcome with the authority is still unknown after {{hours}} hours. It requires review.",
+    "pt": "O resultado deste documento perante a autoridade continua desconhecido após {{hours}} horas. Requer revisão."
+  },
+  "einvoicing.sealed_payload_tampered": {
+    "es": "El documento sellado guardado no coincide con su huella digital: no se transmite. Requiere revisión inmediata.",
+    "en": "The stored sealed document does not match its digest: it is not transmitted. It requires immediate review.",
+    "pt": "O documento selado armazenado não corresponde à sua impressão digital: não é transmitido. Requer revisão imediata."
+  },
+  "einvoicing.submission_not_uncertain": {
+    "es": "Solo se concilia a mano un documento cuyo resultado ante la autoridad es desconocido; este está en estado {{status}}.",
+    "en": "Only a document whose outcome with the authority is unknown is reconciled by hand; this one is {{status}}.",
+    "pt": "Só se concilia manualmente um documento cujo resultado perante a autoridade é desconhecido; este está em estado {{status}}."
+  },
+  "einvoicing.submission_tracking_id_invalid": {
+    "es": "El identificador no tiene el formato que la autoridad asigna a los envíos.",
+    "en": "The handle is not in the format the authority gives its submissions.",
+    "pt": "O identificador não tem o formato que a autoridade atribui aos envios."
+  },
+  "einvoicing.submission_reason_required": {
+    "es": "Explica en qué te basas para esta decisión.",
+    "en": "Explain what this decision is based on.",
+    "pt": "Explique em que você se baseia para esta decisão."
+  },
+  "einvoicing.submission_retransmission_authorized": {
+    "es": "Reenvío autorizado expresamente por una persona: {{reason}}",
+    "en": "Resending explicitly authorized by a person: {{reason}}",
+    "pt": "Reenvio autorizado expressamente por uma pessoa: {{reason}}"
+  },
+  "einvoicing.submission_tracking_id_recorded": {
+    "es": "Identificador {{trackingId}} de la autoridad registrado a mano: {{reason}}. Se confirmará con la autoridad antes de darlo por bueno.",
+    "en": "Authority handle {{trackingId}} recorded by hand: {{reason}}. It will be confirmed with the authority before it is relied on.",
+    "pt": "Identificador {{trackingId}} da autoridade registrado manualmente: {{reason}}. Será confirmado com a autoridade antes de ser considerado válido."
   }
 }

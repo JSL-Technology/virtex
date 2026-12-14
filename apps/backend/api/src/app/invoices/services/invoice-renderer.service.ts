@@ -8,6 +8,7 @@ import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity'
 import { Organization } from '../../organizations/entities/organization.entity';
 import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../../einvoicing/entities/fiscal-submission.entity';
 import { minorUnitsFor } from '../../currencies/currency-catalogue';
+import { fromMinorUnits, toMinorUnits } from '../../common/money';
 import { InternalServerError } from '../../i18n/localized.exception';
 import {
   DEFAULT_LANGUAGE,
@@ -395,17 +396,18 @@ export class InvoiceRendererService implements OnModuleDestroy {
     format: (value: number) => string,
   ): Array<{ code: string; label: string; rate: string; amount: string }> {
     const catalogue = new Map((knownMarket(country)?.taxes.excise?.taxes ?? []).map((tax) => [tax.code, tax]));
-    const sums = new Map<string, { code: string; rate: number; amount: number }>();
+    // Summed in the currency's minor units, so the printed total is the sum of the lines' amounts.
+    const sums = new Map<string, { code: string; rate: number; minor: number }>();
     for (const line of invoice.lineItems ?? []) {
       for (const excise of line.exciseDetails?.excises ?? []) {
         const key = `${excise.code}|${excise.printedRate}`;
-        const sum = sums.get(key) ?? { code: excise.code, rate: Number(excise.printedRate) || 0, amount: 0 };
-        sum.amount += Number(excise.amount) || 0;
+        const sum = sums.get(key) ?? { code: excise.code, rate: Number(excise.printedRate) || 0, minor: 0 };
+        sum.minor += toMinorUnits(Number(excise.amount) || 0, invoice.currencyCode);
         sums.set(key, sum);
       }
     }
     return [...sums.values()]
-      .filter((sum) => sum.amount > 0)
+      .filter((sum) => sum.minor > 0)
       .sort((a, b) => a.code.localeCompare(b.code))
       .map((sum) => {
         const tax = catalogue.get(sum.code);
@@ -415,7 +417,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
           code: sum.code,
           label: tax?.label ?? sum.code,
           rate: percent ? `${trimTrailingZeros(sum.rate)}%` : format(sum.rate),
-          amount: format(Math.round(sum.amount * 100) / 100),
+          amount: format(fromMinorUnits(sum.minor, invoice.currencyCode)),
         };
       });
   }

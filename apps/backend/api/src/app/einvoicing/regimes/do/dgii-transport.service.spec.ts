@@ -80,6 +80,15 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
     await expect(transport.queryTrackIds('org', 'tok', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
   });
 
+  it('says «nobody to ask» where the environment publishes no trackId lookup, without calling anything', async () => {
+    const certification = new DgiiTransportService(
+      { httpTimeoutMs: 1_000, transmissionEndpointsFor: async () => ({ ...endpoints, trackIds: null }) } as never,
+      auth as never,
+    );
+    await expect(certification.queryTrackIds('org', 'tok', '131190316', 'E310000000001')).resolves.toBeNull();
+    expect(mocked.get).not.toHaveBeenCalled();
+  });
+
   it('names a commercial approval RNCComprador + e-NCF, as the standard asks', async () => {
     mocked.post.mockResolvedValue({ data: { estado: 'Aceptado' } });
     await transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001');

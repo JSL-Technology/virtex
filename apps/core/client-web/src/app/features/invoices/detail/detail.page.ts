@@ -2,7 +2,9 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { CountryService } from '../../../core/services/country.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
-import { Component, ChangeDetectionStrategy, HostListener, Input, signal, inject, OnInit, effect, computed, ViewChild, ElementRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, HostListener, Input, signal, inject, OnInit, effect, computed, ViewChild, ElementRef, ViewContainerRef } from '@angular/core';
+import { Observable } from 'rxjs';
+import { StepUpScope, StepUpService } from '../../../core/services/step-up.service';
 import { CommonModule, Location } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -71,6 +73,8 @@ export class InvoiceDetailPage implements OnInit {
     return translateOrLiteral(this.translate, message);
   }
   private readonly dialog = inject(DialogService);
+  private readonly stepUp = inject(StepUpService);
+  private readonly viewContainerRef = inject(ViewContainerRef);
 
   /** The preview being shown, or null when the dialog is closed. */
   readonly issuePreview = signal<TransitionPreview | null>(null);
@@ -493,6 +497,70 @@ export class InvoiceDetailPage implements OnInit {
     });
   }
 
+  /**
+   * A document of unknown fate the authority cannot be asked about (audit 2026-12-13, H-02): a
+   * person who checked the authority's portal and found nothing authorizes resending it. Asks for
+   * the reason and a fresh re-authentication; the server keeps who and why.
+   */
+  async authorizeRetransmission(): Promise<void> {
+    const submission = this.submission();
+    if (!submission || submission.status !== 'UNKNOWN') return;
+    const reason = await this.dialog.prompt({
+      title: 'invoices.detail.reconcile.authorize_title',
+      message: 'invoices.detail.reconcile.authorize_message',
+      messageParams: { authority: this.fiscalAuthority() },
+      placeholder: 'invoices.detail.reconcile.reason_placeholder',
+      minLength: 10,
+      tooShort: 'invoices.detail.reconcile.reason_too_short',
+      confirmText: 'invoices.detail.reconcile.authorize',
+      variant: 'danger',
+    });
+    if (!reason) return;
+    this.reconcile(() => this.einvoicingService.authorizeRetransmission(submission.id, reason));
+  }
+
+  /** The handle the authority's portal shows for this document, recorded by hand and confirmed with the authority. */
+  async recordAuthorityHandle(): Promise<void> {
+    const submission = this.submission();
+    if (!submission || submission.status !== 'UNKNOWN') return;
+    const trackingId = await this.dialog.prompt({
+      title: 'invoices.detail.reconcile.handle_title',
+      message: 'invoices.detail.reconcile.handle_message',
+      messageParams: { authority: this.fiscalAuthority() },
+      placeholder: 'invoices.detail.reconcile.handle_placeholder',
+      minLength: 1,
+      confirmText: 'common.continue',
+    });
+    if (!trackingId) return;
+    const reason = await this.dialog.prompt({
+      title: 'invoices.detail.reconcile.handle_title',
+      message: 'invoices.detail.reconcile.handle_reason_message',
+      messageParams: { trackingId: trackingId.trim() },
+      placeholder: 'invoices.detail.reconcile.reason_placeholder',
+      minLength: 10,
+      tooShort: 'invoices.detail.reconcile.reason_too_short',
+      confirmText: 'invoices.detail.reconcile.record_handle',
+    });
+    if (!reason) return;
+    this.reconcile(() => this.einvoicingService.recordAuthorityHandle(submission.id, trackingId.trim(), reason));
+  }
+
+  private reconcile(action: () => Observable<FiscalSubmissionView>): void {
+    this.documentBusy.set(true);
+    this.stepUp.requireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT, this.viewContainerRef, action).subscribe({
+      next: (submission) => {
+        this.submission.set(submission);
+        this.documentBusy.set(false);
+        this.notificationService.showSuccess('invoices.detail.reconcile.done');
+      },
+      error: (err) => {
+        this.documentBusy.set(false);
+        this.notificationService.showHttpError(err, 'invoices.detail.reconcile.failed');
+      },
+      complete: () => this.documentBusy.set(false),
+    });
+  }
+
   downloadSubmissionXml(): void {
     this.einvoicingService.downloadXml(this.id()).subscribe({
         next: (blob) =>
@@ -516,6 +584,7 @@ export class InvoiceDetailPage implements OnInit {
       case 'ACCEPTED_WITH_OBSERVATIONS':
       case 'CONTINGENCY':
       case 'NOT_CONFIGURED':
+      case 'UNKNOWN':
         return 'warning';
       case 'REJECTED':
       case 'ERROR':
