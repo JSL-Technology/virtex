@@ -21,7 +21,9 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Un envío a la DGII ya no se repite a ciegas cuando se perdió la respuesta: primero se consulta a la DGII.
 - Una venta POS cuya respuesta se perdió ya no queda bloqueada ni se duplica al reintentarla (P-01).
 - Bajo carga, las ventas POS, las devoluciones y la emisión de facturas consultaban la contingencia por una segunda conexión del pool mientras tenían el turno bloqueado. Con tantas ventas simultáneas como conexiones, se bloqueaban 120 s y fallaban (P-02).
-- El mismo patrón se corrigió en la lectura de clientes (cotizaciones, facturas, notas de débito, retenciones), en la configuración leída al calcular los tipos emitibles, en el conteo de movimientos del plan de cuentas y en la revaluación cambiaria.
+- El mismo patrón se corrigió en la lectura de clientes (cotizaciones, facturas, notas de débito, retenciones) y en el conteo de movimientos del plan de cuentas.
+- Con tantas ventas POS electrónicas simultáneas como conexiones tiene el pool, la API dejaba de responder a todas las empresas: cada tarea de sellado retenía una conexión y esperaba otra (P-03). Dentro de una tarea en segundo plano, `dataSource.query`, `dataSource.manager` y `dataSource.createQueryBuilder()` usan ahora la conexión de la tarea.
+- `verify:load` usa comprobantes E32 firmados (rango, certificado autofirmado y endpoints de la DGII en un puerto local cerrado) y añade varios terminales simultáneos y aperturas concurrentes del mismo terminal. Antes no asignaba números fiscales, así que la comprobación de duplicados era vacía.
 
 ### Migraciones
 - `1790131400000-FiscalSubmissionUnknownStatus`.

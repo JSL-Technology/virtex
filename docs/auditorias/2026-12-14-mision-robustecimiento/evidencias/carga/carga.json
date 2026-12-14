@@ -9,13 +9,13 @@
     "name": "POST /pos/sales",
     "requests": 300,
     "concurrency": 20,
-    "wallSeconds": 24.7,
-    "throughputPerSecond": 12.1,
+    "wallSeconds": 85.05,
+    "throughputPerSecond": 3.5,
     "latencyMs": {
-      "p50": 1556.7,
-      "p95": 2641.3,
-      "p99": 4259.6,
-      "max": 5032.8
+      "p50": 5906,
+      "p95": 6180.8,
+      "p99": 6254.3,
+      "max": 6396.6
     },
     "statuses": {
       "201": 300
@@ -25,30 +25,47 @@
     "name": "POST /pos/sales ×25, one key",
     "requests": 25,
     "concurrency": 25,
-    "wallSeconds": 0.09,
-    "throughputPerSecond": 278.3,
+    "wallSeconds": 0.16,
+    "throughputPerSecond": 152.6,
     "latencyMs": {
-      "p50": 39.2,
-      "p95": 47.4,
-      "p99": 89.7,
-      "max": 89.7
+      "p50": 26.6,
+      "p95": 32.9,
+      "p99": 163.7,
+      "max": 163.7
     },
     "statuses": {
       "201": 1,
       "409": 24
     }
   },
+  "multiTerminal": {
+    "terminals": 4,
+    "name": "POST /pos/sales across 4 tills",
+    "requests": 300,
+    "concurrency": 20,
+    "wallSeconds": 88.62,
+    "throughputPerSecond": 3.4,
+    "latencyMs": {
+      "p50": 5896.8,
+      "p95": 6167.5,
+      "p99": 6308,
+      "max": 6438.3
+    },
+    "statuses": {
+      "201": 300
+    }
+  },
   "journalEntries": {
     "name": "POST /journal-entries",
     "requests": 300,
     "concurrency": 20,
-    "wallSeconds": 11.09,
-    "throughputPerSecond": 27,
+    "wallSeconds": 10.52,
+    "throughputPerSecond": 28.5,
     "latencyMs": {
-      "p50": 591.3,
-      "p95": 1626.6,
-      "p99": 2153.3,
-      "max": 2967.4
+      "p50": 515.9,
+      "p95": 1665.4,
+      "p99": 2130.3,
+      "max": 2678
     },
     "statuses": {
       "201": 300

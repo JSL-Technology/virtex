@@ -2504,9 +2504,7 @@ export class InvoicesService {
     manager: EntityManager = this.dataSource.manager,
     branchId: string | null = null,
   ): Promise<IssuableTypes> {
-    // Through the caller's manager: a second pooled connection inside a transaction starves the pool
-    // under a burst as large as it (load probe, 2026-12-14, P-02).
-    const settings = await this.orgSettings.getForOrg(organizationId, manager);
+    const settings = await this.orgSettings.getForOrg(organizationId);
     const mode: FiscalEmissionMode = settings?.fiscalEmissionMode ?? 'BOTH';
     const adapter = this.fiscalAdapterFactory.forCountry(countryCode);
     const certificateRequired = certificatePolicyFor(countryCode) !== null;

@@ -36,7 +36,7 @@ export async function runAsTenantJob<T>(
 
   try {
     return await runInTenantContext(
-      { organizationId, manager: dataSource.createEntityManager(runner) },
+      { organizationId, manager: dataSource.createEntityManager(runner), job: true },
       work,
     );
   } finally {

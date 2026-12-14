@@ -15,6 +15,9 @@
  *      - no fiscal number was handed out twice;
  *      - every journal entry balances;
  *      - entry numbers are unique.
+ *  - **Several tills at once**: `LOAD_TERMINALS` shifts ring sales in parallel. Each shift's
+ *    running totals must equal the sales recorded on it, no fiscal number may be shared between
+ *    tills, and simultaneous openings of one till leave a single open shift.
  *  - **One sale per key** (P-01): a burst of requests carrying the same `Idempotency-Key` rings
  *    one sale, however many arrive together.
  *
@@ -22,19 +25,34 @@
  * address. The limiter is not what is measured.
  *
  * Usage:
- *   LOAD_REQUESTS=300 LOAD_CONCURRENCY=20 OUT_DIR=… npm run verify:load
+ *   LOAD_REQUESTS=300 LOAD_CONCURRENCY=20 LOAD_TERMINALS=4 OUT_DIR=… npm run verify:load
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
 process.env.THROTTLE_LIMIT ??= '1000000';
+// The E32 is signed. The probe signs with a self-signed certificate it makes on the spot, which the
+// API accepts only in a development or test process that opts in; no real certificate is involved.
+process.env.SIGNING_ALLOW_TEST_CERTIFICATES = 'true';
+// Nothing leaves this machine: every DGII endpoint points at a closed local port, so each
+// transmission fails at once as "authority not contacted" and the sale stays in contingency.
+for (const key of ['BASE_URL', 'CONSUMO_BASE_URL', 'SEED_URL', 'VALIDATE_SEED_URL', 'RECEPTION_URL', 'STATUS_URL', 'TRACKIDS_URL', 'APPROVAL_URL', 'DIRECTORY_URL']) {
+  process.env[`EINVOICE_DO_${key}`] = 'http://127.0.0.1:9';
+}
 
+import { DataSource } from 'typeorm';
+import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
+import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { makeTestCertificate } from './support/test-certificate';
+import { OrganizationsService } from '../../apps/backend/api/src/app/organizations/organizations.service';
+import { FiscalRegimeSettingsService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-regime-settings.service';
 import { bootApplication, qaCompanySession, type QaCompanySession } from './support/qa-company-session';
 
 const REQUESTS = Number(process.env.LOAD_REQUESTS ?? 300);
 const CONCURRENCY = Number(process.env.LOAD_CONCURRENCY ?? 20);
 const BURST = Number(process.env.LOAD_SAME_KEY_BURST ?? 25);
+const TERMINALS = Number(process.env.LOAD_TERMINALS ?? 4);
 const OUT_DIR = process.env.OUT_DIR;
 
 const failures: string[] = [];
@@ -98,10 +116,22 @@ async function main() {
   };
 
   // ── Setup: one taxed product with enough stock, one open shift ───────────────────────────
-  const stock = REQUESTS * 2 + BURST + 10;
+  const stock = REQUESTS * 3 + BURST + 10;
   const product = await company.call('POST', '/api/v1/inventory', { name: 'Producto de carga', sku: `LOAD-${Date.now()}`, price: 100, cost: 40, stock, taxTreatment: 'TAXED' });
   const productId = product.json<{ id: string }>().id;
   check('a product is created with stock', product.statusCode === 201 && Boolean(productId), `${product.statusCode} ${product.body.slice(0, 200)}`);
+  // The consumer's electronic receipt (DO: E32), from a range authorised for the run: without one
+  // the till hands plain tickets and the "no fiscal number twice" check would prove nothing.
+  // The TipoIngresos every receipt declares is the company's own answer: «01», operating income.
+  await app.get(OrganizationsService, { strict: false }).update(company.organizationId, { fiscalProfile: { tipoIngreso: '01' } } as never);
+  await app
+    .get(FiscalRegimeSettingsService, { strict: false })
+    .registerRange(company.organizationId, { documentType: 'E32', startsAt: 1, endsAt: stock + 100, validUntil: `${new Date().getFullYear() + 1}-12-31` });
+  const [{ tax_id: taxId }] = await company.query<{ tax_id: string }>(`SELECT tax_id FROM organizations WHERE id = $1`, [company.organizationId]);
+  const certificate = makeTestCertificate('SONDA CARGA', 30, taxId);
+  await runAsTenantJob(app.get(DataSource), company.organizationId, () =>
+    app.get(SigningCertificateService, { strict: false }).upload(company.organizationId, { pfx: certificate.pfx, password: certificate.password, alias: 'Carga' }),
+  );
   const shift = await company.call('POST', '/api/v1/pos/shifts', { terminalId: 'load', openingBalance: 0 });
   check('a shift is opened', shift.statusCode === 201, `${shift.statusCode} ${shift.body.slice(0, 200)}`);
 
@@ -135,6 +165,11 @@ async function main() {
     `SELECT fiscal_number, COUNT(*) AS n FROM pos_sales WHERE organization_id = $1 AND fiscal_number IS NOT NULL GROUP BY fiscal_number HAVING COUNT(*) > 1`,
     [company.organizationId],
   );
+  const [{ numbered }] = await company.query<{ numbered: string }>(
+    `SELECT COUNT(fiscal_number) AS numbered FROM pos_sales WHERE idempotency_key LIKE $1`,
+    [`load-${stamp}-%`],
+  );
+  check('every accepted sale carries a fiscal number', Number(numbered) === ok.length, `numbered=${numbered} accepted=${ok.length}`);
   check('no fiscal number is handed out twice', fiscal.length === 0, fiscal.map((f) => `${f.fiscal_number}×${f.n}`).join(', '));
 
   if (before !== 'n/a') {
@@ -156,6 +191,63 @@ async function main() {
     burst.samples.every((s) => s.status === 201 || s.status === 200 || s.status === 409),
     JSON.stringify((results.sameKeyBurst as { statuses: unknown }).statuses),
   );
+
+  // ── D. Several terminals at once ─────────────────────────────────────────────────────────
+  // Each till has its own shift, so the shift lock no longer serialises everything: the sales
+  // now contend for the stock row, the fiscal sequence and the pool. Every till's drawer must
+  // still add up to exactly what it rang, and no fiscal number may be shared between tills.
+  const tstamp = Date.now();
+  const terminals = Array.from({ length: TERMINALS }, (_, t) => `load-${tstamp}-t${t}`);
+
+  // Two cashiers opening the same till at the same moment: one shift, never two.
+  const race = await pool(5, 5, () => timed(() => company.call('POST', '/api/v1/pos/shifts', { terminalId: terminals[0], openingBalance: 0 })));
+  const [{ open }] = await company.query<{ open: string }>(
+    `SELECT COUNT(*) AS open FROM pos_shifts WHERE organization_id = $1 AND "terminalId" = $2 AND status = 'OPEN'`,
+    [company.organizationId, terminals[0]],
+  );
+  check('5 simultaneous openings of one till leave one open shift', Number(open) === 1, `open=${open} statuses=${race.samples.map((s) => s.status).join(',')}`);
+  for (const terminalId of terminals.slice(1)) {
+    const opened = await company.call('POST', '/api/v1/pos/shifts', { terminalId, openingBalance: 0 });
+    check(`a shift is opened on ${terminalId}`, opened.statusCode === 201, `${opened.statusCode} ${opened.body.slice(0, 200)}`);
+  }
+
+  const [{ beforeMulti }] = await company.query<{ beforeMulti: string }>(`SELECT COALESCE(SUM(quantity_on_hand), 0) AS "beforeMulti" FROM stock_levels WHERE product_id = $1`, [productId]).catch(async () => [{ beforeMulti: 'n/a' }]);
+  const multi = await pool(REQUESTS, CONCURRENCY, (i) =>
+    timed(() => company.call('POST', '/api/v1/pos/sales', { ...sale, terminalId: terminals[i % TERMINALS] }, { 'idempotency-key': `load-mt-${tstamp}-${i}` })),
+  );
+  results.multiTerminal = { terminals: TERMINALS, ...summary(`POST /pos/sales across ${TERMINALS} tills`, multi) };
+  const multiOk = multi.samples.filter((s) => s.status === 201).length;
+  check(`every sale across ${TERMINALS} tills is accepted`, multiOk === REQUESTS, `${multiOk}/${REQUESTS}; first failure: ${multi.samples.find((s) => s.status !== 201)?.body.slice(0, 300) ?? '—'}`);
+
+  const drawers = await company.query<{ terminalId: string; salesCount: string; salesTotal: string; rung: string; rungTotal: string }>(
+    `SELECT s."terminalId", s."salesCount", s."salesTotal", COUNT(p.id) AS rung, COALESCE(SUM(p.total), 0) AS "rungTotal"
+       FROM pos_shifts s LEFT JOIN pos_sales p ON p."shiftId" = s.id AND p.organization_id = s.organization_id
+      WHERE s.organization_id = $1 AND s."terminalId" = ANY($2) AND s.status = 'OPEN'
+      GROUP BY s.id`,
+    [company.organizationId, terminals],
+  );
+  const perTill = Math.floor(REQUESTS / TERMINALS);
+  check(
+    'each till’s shift counts and totals exactly the sales rung on it',
+    drawers.length === TERMINALS &&
+      drawers.every((d) => Number(d.salesCount) === Number(d.rung) && Number(d.salesTotal).toFixed(2) === Number(d.rungTotal).toFixed(2)) &&
+      drawers.reduce((n, d) => n + Number(d.rung), 0) === multiOk,
+    drawers.map((d) => `${d.terminalId.slice(-2)}: ${d.salesCount}/${d.rung} ${d.salesTotal}/${d.rungTotal}`).join('; ') + ` (≈${perTill} each)`,
+  );
+  const sharedFiscal = await company.query<{ fiscal_number: string }>(
+    `SELECT fiscal_number FROM pos_sales WHERE organization_id = $1 AND fiscal_number IS NOT NULL GROUP BY fiscal_number HAVING COUNT(*) > 1`,
+    [company.organizationId],
+  );
+  const [{ multiNumbered }] = await company.query<{ multiNumbered: string }>(
+    `SELECT COUNT(fiscal_number) AS "multiNumbered" FROM pos_sales WHERE idempotency_key LIKE $1`,
+    [`load-mt-${tstamp}-%`],
+  );
+  check('every sale across tills carries a fiscal number', Number(multiNumbered) === multiOk, `numbered=${multiNumbered} accepted=${multiOk}`);
+  check('no fiscal number is shared between tills', sharedFiscal.length === 0, sharedFiscal.map((f) => f.fiscal_number).join(', '));
+  if (beforeMulti !== 'n/a') {
+    const [{ afterMulti }] = await company.query<{ afterMulti: string }>(`SELECT COALESCE(SUM(quantity_on_hand), 0) AS "afterMulti" FROM stock_levels WHERE product_id = $1`, [productId]);
+    check('stock fell by exactly the units sold across tills', Number(beforeMulti) - Number(afterMulti) === multiOk, `before=${beforeMulti} after=${afterMulti} sold=${multiOk}`);
+  }
 
   // ── C. Journal entries under load ────────────────────────────────────────────────────────
   const [cash] = await company.query<{ id: string }>(`SELECT id FROM accounts WHERE organization_id = $1 AND system_role = 'CASH'`, [company.organizationId]);

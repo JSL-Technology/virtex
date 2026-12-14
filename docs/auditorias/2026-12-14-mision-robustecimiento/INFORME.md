@@ -54,6 +54,10 @@ La misión parte de dos documentos.
 | **H-02c** | MEDIA | El valor devuelto tras sellar no incluía el sello. Efecto: el llamador trabajaba con un documento sin sellar. | Ídem |
 | **P-01** | ALTA | Si una venta POS hacía commit y la API caía antes de marcar la clave de idempotencia como completada, cada reintento del TPV recibía 409 para siempre. La venta existía, pero la caja no podía saberlo. | Revisión del interceptor de idempotencia |
 | **P-02** | **ALTA** | Dentro de la transacción que bloquea el turno, la venta POS consultaba la contingencia por **otra conexión del pool**. Con 20 ventas simultáneas (el tamaño del pool), todas esperaban el bloqueo y la que lo tenía esperaba una conexión libre. Resultado: 120 s de espera y error 500. Afectaba también a devoluciones POS y a la emisión de facturas. | **Prueba de carga** (`verify:load`) |
+| **P-03** | **CRÍTICA** | Cada tarea en segundo plano (`runAsTenantJob`) reserva una conexión para toda su vida, pero `dataSource.query`, `dataSource.manager` y `dataSource.createQueryBuilder()` pedían **otra** al pool. Con 20 ventas POS electrónicas simultáneas, las 20 tareas de sellado ocupaban el pool entero y cada una esperaba una segunda conexión que nadie liberaba. Resultado: **la API dejaba de responder a todas las empresas, sin límite de tiempo** (no había ninguna sentencia en curso que el `statement_timeout` pudiera cortar). | **Prueba de carga** con e-CF reales (E32 firmado), al dejar de ser vacía la comprobación de números fiscales |
+| **P-04** | MEDIA | Mientras espera el sello (hasta 5 s), la venta POS retiene su propia conexión y la tarea de sellado necesita otra. Con tantas ventas electrónicas simultáneas como conexiones tiene el pool, cada venta agota la espera: unos 5,9 s de latencia y el ticket se imprime sin el código de seguridad (se reimprime después con él). | Prueba de carga con E32, concurrencia 20 frente a 8 |
+| **EVID-01** | MEDIA | La prueba de carga anterior afirmaba «ningún número fiscal repetido», pero la empresa de prueba no tenía rango autorizado: **ninguna venta recibió número fiscal** y la comprobación no probaba nada. | Revisión de la propia prueba |
+| **T-01 (corrección)** | — | Este informe daba T-01 por «no abordado». **Estaba resuelto** en `5a7f44c3`: el documento se sella antes de comprobar la suspensión. Lo cubre `fiscal-submission.spec.ts`, y la mutación que invierte el orden hace fallar la prueba. | Lectura del código y mutación |
 | **REL-01** | MEDIA | El `down()` de la migración del registro de entregas borraba la evidencia de lo enviado a la DGII | Auditoría de reversión |
 | **REL-02** | MEDIA | Sin etiquetas, sin changelog y sin procedimiento de reversión: el flujo de release nunca se ha ejecutado | Auditoría de releases |
 | **H-04 (corrección)** | — | La auditoría anterior listaba la percepción del art. 354-1 como algo que el producto debía hacer. **No es así**: la cobra la DGA en aduana a importadores **no inscritos**. Al producto solo le corresponde acreditarla en la casilla 32 del IT-1. | Lectura de la Ley 30-26 archivada |
@@ -94,9 +98,11 @@ La misión parte de dos documentos.
 | H-03 | ALTO | Sin protocolo ni transmisiones | Protocolo de 16 pasos ejecutable por el titular, con evidencia saneada y SHA-256 | `evidencias/protocolo-testecf/` | Ejecutado contra TesteCF real: pasos 1–3 PASS, paso 4 FAIL (esperado, certificado de prueba), 5–15 BLOQUEADOS | `1eaa2e61` | Pendiente de certificación |
 | T-02 | BAJA | Ambiente registrado erróneo | El ambiente se deriva del que se usó | `dgii-config.service.spec.ts` | Sí | `5a7f44c3` | — |
 | T-03 | BAJA | Texto no reconocido | Patrón ampliado; caso literal fijado en test | `dgii-error-message.spec.ts` | Sí | `5a7f44c3`, `a4814975` | — |
-| T-01 | MEDIA (diseño) | Sin sello durante la suspensión | **No abordado** | — | — | — | El ticket sale sin código de seguridad mientras dure la suspensión |
+| T-01 | MEDIA (diseño) | Sin sello durante la suspensión | Se sella antes de comprobar la suspensión; solo se omite la transmisión | `fiscal-submission.spec.ts` («F-02 … sealed … never transmitted») | Mutación (comprobar la suspensión antes de sellar) → 1 prueba falla | `5a7f44c3` | Ninguno conocido |
+| P-03 | CRÍTICA | API bloqueada sin límite con ventas electrónicas ≥ pool | Dentro de una tarea en segundo plano, `dataSource.query`, `dataSource.manager` y `dataSource.createQueryBuilder()` usan la conexión de la tarea (`tenant-repository.patch.ts`, `TenantStore.job`). Si la tarea ya terminó, se vuelve al pool. | `evidencias/carga/carga.json` (600 ventas E32, todas numeradas) | `tenant-job-pool.integration.spec.ts` con un pool de **una** conexión: 6 casos; sin la corrección fallan los 6 | este PR | `dataSource.createQueryRunner()` explícito dentro de una tarea sigue pidiendo otra conexión. Con instrumentación no apareció ninguno en la ruta de sellado. |
+| P-04 | MEDIA | 5,9 s y ticket sin sello con ventas electrónicas ≥ pool | **No corregido.** Requiere separar el sellado (en la conexión de la petición) de la transmisión (en segundo plano), lo que toca la máquina de estados de H-02. | Concurrencia 8: p95 1,16 s, todo sellado. Concurrencia 20: p50 5,9 s | — | — | Dimensionar `DB_POOL_SIZE` ≥ 2 × ventas electrónicas simultáneas por réplica + margen |
 | P-01 | ALTA | 409 permanente tras una caída | Clave guardada en la venta + toma de la clave abandonada | `idempotency.interceptor.spec.ts`, `pos.service.spec.ts` | 3 + 2 casos nuevos; ráfaga de 25 peticiones con la misma clave → 1 venta | `93309a8e` | Las otras ~59 rutas `@Idempotent` no reanudables siguen respondiendo 409 tras una caída. Es seguro (no duplica), pero exige intervención. |
-| P-02 | ALTA | Bloqueo de 120 s y 500 bajo concurrencia ≥ pool | Lectura con el `manager` del llamador en ventas POS, devoluciones y facturas | `evidencias/carga/antes-de-la-correccion.txt` (38 respuestas 500) y `evidencias/carga/carga.json` (300/300) | Integración nueva que falla si se lee fuera de la transacción; mutación detectada | `9dbd4ae3` + barrido | Tras un barrido con un escáner heurístico se corrigieron además clientes, cotizaciones, notas de débito, retenciones, tipos emitibles, plan de cuentas y revaluación cambiaria. Quedan casos deliberados o solo de procesos por lotes (ver §17). |
+| P-02 | ALTA | Bloqueo de 120 s y 500 bajo concurrencia ≥ pool | Lectura con el `manager` del llamador en ventas POS, devoluciones y facturas | `evidencias/carga/antes-de-la-correccion.txt` (38 respuestas 500) y `evidencias/carga/carga.json` (300/300) | Integración nueva que falla si se lee fuera de la transacción; mutación detectada | `9dbd4ae3` + barrido | Tras un barrido con un escáner heurístico se corrigieron además clientes, cotizaciones, notas de débito, retenciones y plan de cuentas. La lectura de configuración en `issuableTypes` y en la revaluación cambiaria se dejó como estaba: pasar el `manager` a otro módulo es una transacción compartida entre módulos, que `verify:boundaries` prohíbe subir. Ver §17. |
 | REL-01 | MEDIA | `down()` destruía evidencia | `down()` se niega si hay registros | `1790131500000-…ts` | No ejecutado: revertir la BD de desarrollo habría revertido otras migraciones | `983e68f5` | — |
 | REL-02 | MEDIA | Sin changelog ni reversión | `CHANGELOG.md`, `docs/operacion/releases-y-reversion.md` | — | — | `983e68f5` | Sin etiquetas: el flujo de release nunca se ha probado |
 | H-04 | MEDIO | Matriz inexistente; IR-1 sin implementar | `MATRIZ-CUMPLIMIENTO-RD.md`. Borrador del IR-1 para los ejercicios 2017–2026, con la aritmética de la plantilla oficial, y fuentes archivadas con su vigencia. | 154 pruebas de formato existentes, más 11 del IR-1 (2 mutaciones detectadas) | Sí | `120ad738`, `644d6208`, `2f4facd4` | IR-18 y RST como emisor siguen sin implementar. El IR-1 de 2027 queda pendiente de la plantilla de la DGII. Nada se ha pasado por la pre-validación de la DGII. |
@@ -225,6 +231,20 @@ Ver `MATRIZ-CUMPLIMIENTO-RD.md`. En resumen:
 
 `npm run verify:load`, con 300 peticiones por escenario y concurrencia 20.
 
+**Segunda ronda (con comprobantes electrónicos reales).** La primera ronda no asignaba números fiscales (EVID-01). Ahora la sonda registra un rango E32, un certificado autofirmado generado en el momento y el tipo de ingreso. Los endpoints de la DGII apuntan a un puerto local cerrado, así que no sale nada de la máquina y las ventas quedan en contingencia. Así encontró P-03 y P-04.
+
+| Escenario (E32 firmado) | Rendimiento | p50 | p95 | p99 | Resultado |
+|---|---|---|---|---|---|
+| `POST /pos/sales`, un terminal, concurrencia 20, **antes de P-03** | — | — | — | — | 20/20 aceptadas y después **API bloqueada**: 20 conexiones retenidas e inactivas tras `set_config` |
+| `POST /pos/sales`, un terminal, concurrencia 20 | 3,5 ventas/s | 5906 ms | 6181 ms | 6254 ms | 300/300, todas numeradas (P-04: espera agotada) |
+| `POST /pos/sales`, 4 terminales, concurrencia 20 | 3,4 ventas/s | 5897 ms | 6168 ms | 6308 ms | 300/300; cada caja cuadra (75 ventas, 8.850,00) |
+| `POST /pos/sales`, un terminal, concurrencia 8 (80 peticiones) | 9,2 ventas/s | 881 ms | 1159 ms | 1284 ms | 80/80, selladas dentro de la espera |
+| `POST /pos/sales`, 4 terminales, concurrencia 8 (80 peticiones) | 10,7 ventas/s | 709 ms | 1107 ms | 1259 ms | 80/80 |
+| 5 aperturas simultáneas del mismo terminal | — | — | — | — | 1 turno abierto (201) y 4 rechazadas (409) |
+| `POST /journal-entries` | 28,5 asientos/s | 516 ms | 1665 ms | 2130 ms | 300/300 |
+
+Primera ronda (sin números fiscales):
+
 **Entorno:**
 - máquina de 4 CPU y 15 GB;
 - PostgreSQL 16 local;
@@ -251,7 +271,6 @@ Comprobado en la BD después de la carga:
 - Las ventas de un mismo terminal se serializan **a propósito**: bloquean el turno para que sus totales no se pisen. Con 20 en cola, cada una espera a las demás, así que la latencia p50 es la cola, no el coste de una venta (≈ 80 ms en serie).
 - 12 ventas por segundo y terminal está muy por encima del ritmo de un cajero.
 - **No medido:**
-  - varios terminales a la vez;
   - varias réplicas de la API;
   - red y TLS;
   - una base de datos con volumen de producción;
@@ -264,9 +283,10 @@ Comprobado en la BD después de la carga:
 |---|---|---|
 | Ningún e-CF aceptado por la DGII | ALTA | Protocolo listo; depende del titular |
 | `main` sin protección | ALTA | Verificador diario, CI requerido en el ruleset versionado. **Pendiente de autorización.** |
-| El patrón de P-02 (segunda conexión dentro de una transacción con bloqueo) en otros servicios | BAJA | Barrido heurístico hecho y corregido en las rutas interactivas. Quedan: el ANECF de `dgii-document-events` (deliberado y documentado), procesos por lotes (cierre, ajuste por inflación, traspaso de resultados, ajustes de auditoría, plantillas de localización), la subida al almacenamiento de ajustes de auditoría, el alcance intercompañía y el registro de auditoría de `account-jobs`. El escáner es heurístico y no sustituye una prueba de carga por ruta. |
+| El patrón de P-02 (segunda conexión dentro de una transacción con bloqueo) en otros servicios | BAJA | Barrido heurístico hecho y corregido en las rutas interactivas. Quedan: la lectura de configuración en `issuableTypes` al emitir una factura (requiere decidir entre la frontera de módulos y el pool, por ejemplo leyendo la configuración antes de abrir la transacción); el ANECF de `dgii-document-events` (deliberado y documentado), procesos por lotes (cierre, ajuste por inflación, traspaso de resultados, ajustes de auditoría, plantillas de localización), la subida al almacenamiento de ajustes de auditoría, el alcance intercompañía y el registro de auditoría de `account-jobs`. El escáner es heurístico y no sustituye una prueba de carga por ruta. |
 | ~59 rutas `@Idempotent` no reanudables responden 409 tras una caída | BAJA | Seguro (sin duplicados); requiere esperar o intervenir |
-| T-01: sin sello durante la suspensión | MEDIA | La alerta `FiscalAuthoritySuspended` lo hace visible |
+| P-04: ventas electrónicas simultáneas ≥ pool → 5,9 s y ticket sin sello | MEDIA | Dimensionar `DB_POOL_SIZE`; el ticket se reimprime con el sello |
+| `dataSource.createQueryRunner()` explícito dentro de una tarea en segundo plano | BAJA | No apareció en la ruta de sellado instrumentada; no hay verificador que lo impida |
 | La UI de conciliación no existe para ventas POS ni para el historial de envíos | MEDIA | Endpoint disponible; runbook |
 | Las reglas de alerta no se han validado con `promtool` ni con un Prometheus real | BAJA | El YAML carga y contiene las 12 reglas |
 
@@ -275,7 +295,8 @@ Comprobado en la BD después de la carga:
 - Barrido de servicios que lean con `dataSource.manager` desde dentro de transacciones del llamador.
 - Hacer reanudables las rutas `@Idempotent` cuyo efecto pueda guardar su propia clave, como se hizo con las ventas.
 - UI de conciliación e historial de envíos fiscales en el POS.
-- Escenarios de carga con varios terminales y varias réplicas, y en CI con umbrales.
+- Escenarios de carga con varias réplicas y en CI con umbrales (varios terminales: hecho).
+- P-04: sellar en la conexión de la petición y transmitir en segundo plano.
 - RST como emisor; confirmar IR-18 con fuente oficial; IR-1 de 2027 cuando la DGII publique su plantilla; Anexos RD y RG del IR-1.
 - 4 fallos preexistentes de `verify:desktop-policy`.
 - 49 vulnerabilidades moderadas de dependencias.
@@ -326,9 +347,9 @@ No se otorga un 10 a ninguna dimensión: a todas les falta evidencia de TesteCF 
 |---|---|---|
 | Integración fiscal: trazabilidad, idempotencia, recuperación | **8** | Probada en integración con mutaciones; sin aceptación de la DGII |
 | Certificación DGII | **3** | Protocolo ejecutable y probado hasta la autenticación; ningún comprobante aceptado |
-| Integridad del POS (idempotencia, contingencia, concurrencia) | **8** | P-01 y P-02 corregidos y probados bajo carga; T-01 abierto; sin varios terminales |
+| Integridad del POS (idempotencia, contingencia, concurrencia) | **8** | P-01, P-02 y P-03 corregidos y probados bajo carga con e-CF y 4 terminales; T-01 resuelto; P-04 abierto |
 | Integridad contable | **8** | Invariantes en la BD, asientos cuadrados bajo carga; sin carga de volumen real |
-| Rendimiento y concurrencia | **6** | Una prueba en proceso, una réplica, sin red; encontró un defecto real |
+| Rendimiento y concurrencia | **6** | En proceso, una réplica, sin red; encontró dos defectos reales (P-02, P-03) y P-04 sigue abierto |
 | Gobernanza del CI | **5** | Reglas versionadas y verificadas, pero `main` sigue sin protección |
 | Releases y reversión | **4** | Pipeline firmado y procedimiento escrito; nunca ejecutado, sin etiquetas |
 | Observabilidad | **7** | Métricas, alertas y runbook; reglas no validadas en Prometheus |
