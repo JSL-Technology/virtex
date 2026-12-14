@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRef, computed, inject, input, signal } from '@angular/core';
+import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 
@@ -9,7 +10,10 @@ import {
   FiscalEnvironment,
   FiscalSettingsService,
   SubmissionForReview,
+  SubmissionHistory,
 } from '../../data/fiscal-settings.service';
+import { CountryService } from '../../../../core/services/country.service';
+import { StepUpScope, StepUpService } from '../../../../core/services/step-up.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
@@ -34,6 +38,9 @@ const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
  *   testing there does not read a missing delivery as a fault.
  * - **Documents to review** (F-01, F-03): no longer retried or asked about automatically — no
  *   verdict within the polling budget, an environment changed under them — with a retry per row.
+ *   Every kind of document is here, a till's sale and return as much as an invoice: for a document
+ *   of unknown fate (H-02) the row offers what the invoice page offers — record the authority's
+ *   Track ID, or authorize resending it — and any row shows its exchanges and changes of state.
  */
 @Component({
   selector: 'vx-authority-conduct-card',
@@ -48,6 +55,9 @@ export class AuthorityConductCardComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly stepUp = inject(StepUpService);
+  private readonly viewContainerRef = inject(ViewContainerRef);
+  private readonly countries = inject(CountryService);
 
   readonly readonly = input(false);
 
@@ -57,6 +67,10 @@ export class AuthorityConductCardComponent implements OnInit {
   readonly suspension = signal<AuthoritySuspension | null>(null);
   readonly review = signal<SubmissionForReview[]>([]);
   readonly busy = signal(false);
+  /** The row whose history is open, and that history once loaded. */
+  readonly historyOf = signal<string | null>(null);
+  readonly history = signal<SubmissionHistory | null>(null);
+  readonly fiscalAuthority = computed(() => this.countries.currentCountry()?.fiscalAuthority ?? '—');
 
   /** Nothing to choose where the market offers a single environment, or none. */
   readonly canChoose = computed(() => this.offered().length > 1);
@@ -152,6 +166,100 @@ export class AuthorityConductCardComponent implements OnInit {
           this.busy.set(false);
           this.notifications.showHttpError(error, 'settings.fiscal.authority.resume_failed');
         },
+      });
+  }
+
+  /** What the row is: an invoice, a till's sale or a till's return. */
+  kindOf(row: SubmissionForReview): string {
+    if (row.posSaleId) return 'settings.fiscal.authority.kind_pos_sale';
+    if (row.posSaleReturnId) return 'settings.fiscal.authority.kind_pos_return';
+    return 'settings.fiscal.authority.kind_invoice';
+  }
+
+  toggleHistory(row: SubmissionForReview): void {
+    if (this.historyOf() === row.id) {
+      this.historyOf.set(null);
+      this.history.set(null);
+      return;
+    }
+    this.historyOf.set(row.id);
+    this.history.set(null);
+    this.api
+      .submissionHistory(row.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (history) => {
+          if (this.historyOf() === row.id) this.history.set(history);
+        },
+        error: (error) => {
+          this.historyOf.set(null);
+          this.notifications.showHttpError(error, 'settings.fiscal.authority.history_failed');
+        },
+      });
+  }
+
+  /**
+   * A document of unknown fate the authority cannot be asked about (H-02): a person who checked the
+   * authority's portal and found nothing authorizes resending it, with a reason and a fresh
+   * re-authentication; the server keeps who and why.
+   */
+  async authorizeRetransmission(row: SubmissionForReview): Promise<void> {
+    if (row.status !== 'UNKNOWN' || this.busy()) return;
+    const reason = await this.dialog.prompt({
+      title: 'invoices.detail.reconcile.authorize_title',
+      message: 'invoices.detail.reconcile.authorize_message',
+      messageParams: { authority: this.fiscalAuthority() },
+      placeholder: 'invoices.detail.reconcile.reason_placeholder',
+      minLength: 10,
+      tooShort: 'invoices.detail.reconcile.reason_too_short',
+      confirmText: 'invoices.detail.reconcile.authorize',
+      variant: 'danger',
+    });
+    if (!reason) return;
+    this.reconcile(() => this.api.authorizeRetransmission(row.id, reason));
+  }
+
+  /** The handle the authority's portal shows for the document, recorded by hand and confirmed with the authority. */
+  async recordAuthorityHandle(row: SubmissionForReview): Promise<void> {
+    if (row.status !== 'UNKNOWN' || this.busy()) return;
+    const trackingId = await this.dialog.prompt({
+      title: 'invoices.detail.reconcile.handle_title',
+      message: 'invoices.detail.reconcile.handle_message',
+      messageParams: { authority: this.fiscalAuthority() },
+      placeholder: 'invoices.detail.reconcile.handle_placeholder',
+      minLength: 1,
+      confirmText: 'common.continue',
+    });
+    if (!trackingId) return;
+    const reason = await this.dialog.prompt({
+      title: 'invoices.detail.reconcile.handle_title',
+      message: 'invoices.detail.reconcile.handle_reason_message',
+      messageParams: { trackingId: trackingId.trim() },
+      placeholder: 'invoices.detail.reconcile.reason_placeholder',
+      minLength: 10,
+      tooShort: 'invoices.detail.reconcile.reason_too_short',
+      confirmText: 'invoices.detail.reconcile.record_handle',
+    });
+    if (!reason) return;
+    this.reconcile(() => this.api.recordAuthorityHandle(row.id, trackingId.trim(), reason));
+  }
+
+  private reconcile(action: () => Observable<unknown>): void {
+    this.busy.set(true);
+    this.stepUp
+      .requireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT, this.viewContainerRef, action)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.notifications.showSuccess('invoices.detail.reconcile.done');
+          this.load();
+        },
+        error: (error) => {
+          this.busy.set(false);
+          this.notifications.showHttpError(error, 'invoices.detail.reconcile.failed');
+        },
+        complete: () => this.busy.set(false),
       });
   }
 

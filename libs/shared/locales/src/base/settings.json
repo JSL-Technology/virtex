@@ -5798,6 +5798,61 @@
     "en": "The document could not be retried.",
     "pt": "Não foi possível tentar novamente o documento."
   },
+  "settings.fiscal.authority.kind_invoice": {
+    "es": "Factura",
+    "en": "Invoice",
+    "pt": "Fatura"
+  },
+  "settings.fiscal.authority.kind_pos_sale": {
+    "es": "Venta POS",
+    "en": "POS sale",
+    "pt": "Venda PDV"
+  },
+  "settings.fiscal.authority.kind_pos_return": {
+    "es": "Devolución POS",
+    "en": "POS return",
+    "pt": "Devolução PDV"
+  },
+  "settings.fiscal.authority.status_unknown": {
+    "es": "Resultado desconocido",
+    "en": "Outcome unknown",
+    "pt": "Resultado desconhecido"
+  },
+  "settings.fiscal.authority.history": {
+    "es": "Historial",
+    "en": "History",
+    "pt": "Histórico"
+  },
+  "settings.fiscal.authority.history_hide": {
+    "es": "Ocultar historial",
+    "en": "Hide history",
+    "pt": "Ocultar histórico"
+  },
+  "settings.fiscal.authority.history_loading": {
+    "es": "Cargando historial…",
+    "en": "Loading history…",
+    "pt": "Carregando histórico…"
+  },
+  "settings.fiscal.authority.history_empty": {
+    "es": "Sin intercambios ni cambios de estado registrados.",
+    "en": "No exchanges or changes of state recorded.",
+    "pt": "Sem trocas nem mudanças de estado registradas."
+  },
+  "settings.fiscal.authority.history_attempts": {
+    "es": "Intercambios con la autoridad",
+    "en": "Exchanges with the authority",
+    "pt": "Trocas com a autoridade"
+  },
+  "settings.fiscal.authority.history_transitions": {
+    "es": "Cambios de estado",
+    "en": "Changes of state",
+    "pt": "Mudanças de estado"
+  },
+  "settings.fiscal.authority.history_failed": {
+    "es": "No se pudo cargar el historial.",
+    "en": "The history could not be loaded.",
+    "pt": "Não foi possível carregar o histórico."
+  },
   "settings.company_profile.fiscal_details": {
     "es": "Datos fiscales",
     "en": "Tax details",

@@ -64,12 +64,72 @@
           <ul class="authority-review__list">
             @for (row of review(); track row.id) {
               <li class="authority-review__row">
+                <span class="authority-review__kind">{{ kindOf(row) | translate }}</span>
                 <span class="authority-review__number">{{ row.fiscalNumber ?? '—' }}</span>
+                @if (row.status === 'UNKNOWN') {
+                  <vx-badge tone="warning" size="sm">{{ 'settings.fiscal.authority.status_unknown' | translate }}</vx-badge>
+                }
                 <span class="authority-review__reason">{{ row.messages[row.messages.length - 1] ?? row.lastError }}</span>
-                @if (!readonly()) {
-                  <button type="button" class="link-button" [disabled]="busy()" (click)="retry(row)">
-                    {{ 'settings.fiscal.authority.retry' | translate }}
+                <span class="authority-review__actions">
+                  <button type="button" class="link-button" [attr.aria-expanded]="historyOf() === row.id" (click)="toggleHistory(row)">
+                    {{ (historyOf() === row.id ? 'settings.fiscal.authority.history_hide' : 'settings.fiscal.authority.history') | translate }}
                   </button>
+                  @if (!readonly()) {
+                    <button type="button" class="link-button" [disabled]="busy()" (click)="retry(row)">
+                      {{
+                        (row.status === 'UNKNOWN' ? 'invoices.detail.reconcile.ask_again' : 'settings.fiscal.authority.retry')
+                          | translate: { authority: fiscalAuthority() }
+                      }}
+                    </button>
+                    @if (row.status === 'UNKNOWN') {
+                      <button type="button" class="link-button" [disabled]="busy()" (click)="recordAuthorityHandle(row)">
+                        {{ 'invoices.detail.reconcile.record_handle' | translate }}
+                      </button>
+                      <button type="button" class="link-button" [disabled]="busy()" (click)="authorizeRetransmission(row)">
+                        {{ 'invoices.detail.reconcile.authorize' | translate }}
+                      </button>
+                    }
+                  }
+                </span>
+                @if (historyOf() === row.id) {
+                  <div class="authority-history" role="region" [attr.aria-label]="'settings.fiscal.authority.history' | translate">
+                    @if (history(); as h) {
+                      @if (!h.attempts.length && !h.transitions.length) {
+                        <p class="field-hint">{{ 'settings.fiscal.authority.history_empty' | translate }}</p>
+                      }
+                      @if (h.attempts.length) {
+                        <h4 class="authority-history__title">{{ 'settings.fiscal.authority.history_attempts' | translate }}</h4>
+                        <ol class="authority-history__list">
+                          @for (a of h.attempts; track a.id) {
+                            <li class="authority-history__attempt">
+                              #{{ a.attempt }} · {{ a.kind }} · {{ a.startedAt | date: 'short' }} · {{ a.delivery ?? '—' }} · {{ a.outcome ?? '—' }}
+                              @if (a.httpStatus) {
+                                · HTTP {{ a.httpStatus }}
+                              }
+                              @if (a.trackingId) {
+                                · {{ a.trackingId }}
+                              }
+                            </li>
+                          }
+                        </ol>
+                      }
+                      @if (h.transitions.length) {
+                        <h4 class="authority-history__title">{{ 'settings.fiscal.authority.history_transitions' | translate }}</h4>
+                        <ol class="authority-history__list">
+                          @for (t of h.transitions; track t.id) {
+                            <li class="authority-history__transition">
+                              {{ t.createdAt | date: 'short' }} · {{ t.fromStatus ?? '—' }} → {{ t.toStatus }}
+                              @if (t.reason) {
+                                · {{ t.reason }}
+                              }
+                            </li>
+                          }
+                        </ol>
+                      }
+                    } @else {
+                      <p class="field-hint">{{ 'settings.fiscal.authority.history_loading' | translate }}</p>
+                    }
+                  </div>
                 }
               </li>
             }

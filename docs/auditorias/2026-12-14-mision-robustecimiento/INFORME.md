@@ -92,7 +92,7 @@ La misión parte de dos documentos.
 
 | ID | Severidad | Estado anterior | Solución aplicada | Evidencia | Pruebas | Commit | Riesgo residual |
 |---|---|---|---|---|---|---|---|
-| H-02 | MEDIO | Reenvío a ciegas si la consulta fallaba | Estado UNKNOWN, registro de entregas, conciliación previa, fencing, conciliación manual con verificación reforzada | `fiscal-submission-reconciliation.spec.ts` | 15 escenarios sobre PostgreSQL, 49+ casos del adaptador, 4 mutaciones detectadas | `1a61a44f`, `5f300208`, `5a7f44c3`, `793f26a5`, `434195a8` | Sin prueba contra la DGII real. La UI de conciliación solo existe en el detalle de factura, no en ventas POS. |
+| H-02 | MEDIO | Reenvío a ciegas si la consulta fallaba | Estado UNKNOWN, registro de entregas, conciliación previa, fencing, conciliación manual con verificación reforzada | `fiscal-submission-reconciliation.spec.ts` | 15 escenarios sobre PostgreSQL, 49+ casos del adaptador, 4 mutaciones detectadas | `1a61a44f`, `5f300208`, `5a7f44c3`, `793f26a5`, `434195a8` | Sin prueba contra la DGII real. La conciliación y el historial de envíos están en el detalle de factura y, para cualquier documento en revisión (ventas y devoluciones POS incluidas), en Configuración fiscal → tarjeta de la autoridad. |
 | H-02a–c | ALTA/MEDIA | Ver §2 | Corregidos en el servicio | Ídem | Ídem | `5a7f44c3` | — |
 | H-01 | ALTO | `main` sin protección | Ruleset versionado, verificador local y en vivo con 18 pruebas negativas, workflow diario que abre una issue, procedimiento de excepción | `docs/operacion/gobierno-de-main.md` | `verify-governance.test.mjs` | `28fbab25` | **`main` sigue sin protección** (verificado por la API de GitHub). Pendiente de autorización. |
 | H-03 | ALTO | Sin protocolo ni transmisiones | Protocolo de 16 pasos ejecutable por el titular, con evidencia saneada y SHA-256 | `evidencias/protocolo-testecf/` | Ejecutado contra TesteCF real: pasos 1–3 PASS, paso 4 FAIL (esperado, certificado de prueba), 5–15 BLOQUEADOS | `1eaa2e61` | Pendiente de certificación |
@@ -289,14 +289,13 @@ Comprobado en la BD después de la carga:
 | ~59 rutas `@Idempotent` no reanudables responden 409 tras una caída | BAJA | Seguro (sin duplicados); requiere esperar o intervenir |
 | Con una ráfaga mayor, la venta más lenta llegó a 6,7 s (4 terminales, máximo). Pasar de 5 s significa ticket sin sello, que se reimprime | BAJA | `DB_POOL_SIZE` según la concurrencia esperada por réplica |
 | `dataSource.createQueryRunner()` explícito dentro de una tarea en segundo plano | BAJA | No apareció en la ruta de sellado instrumentada; no hay verificador que lo impida |
-| La UI de conciliación no existe para ventas POS ni para el historial de envíos | MEDIA | Endpoint disponible; runbook |
+| Un documento UNKNOWN que todavía no está en revisión (menos de un día y conciliación automática en curso) no aparece en la tarjeta de la autoridad | BAJA | Pasa a revisión solo; mientras tanto se concilia de forma automática |
 | Las reglas de alerta no se han validado con `promtool` ni con un Prometheus real | BAJA | El YAML carga y contiene las 12 reglas |
 
 ## 18. Deuda técnica
 
 - Barrido de servicios que lean con `dataSource.manager` desde dentro de transacciones del llamador.
 - Hacer reanudables las rutas `@Idempotent` cuyo efecto pueda guardar su propia clave, como se hizo con las ventas.
-- UI de conciliación e historial de envíos fiscales en el POS.
 - Escenarios de carga con varias réplicas y en CI con umbrales (varios terminales: hecho).
 - RST como emisor; confirmar IR-18 con fuente oficial; IR-1 de 2027 cuando la DGII publique su plantilla; Anexos RD y RG del IR-1.
 - 4 fallos preexistentes de `verify:desktop-policy`.
