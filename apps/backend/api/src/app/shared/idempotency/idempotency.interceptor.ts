@@ -178,7 +178,12 @@ export class IdempotencyInterceptor implements NestInterceptor {
           .createQueryBuilder()
           .update(IdempotencyRecord)
           .set({ createdAt: () => 'now()' } as never)
-          .where(`id = :id AND status = :status AND created_at < now() - (:stale * interval '1 millisecond')`, { id: existing.id, status: 'in_progress', stale: STALE_CLAIM_MS })
+          .where(`id = :id AND organization_id = :organizationId AND status = :status AND created_at < now() - (:stale * interval '1 millisecond')`, {
+            id: existing.id,
+            organizationId: existing.organizationId,
+            status: 'in_progress',
+            stale: STALE_CLAIM_MS,
+          })
           .returning('*')
           .execute();
         const record = (taken.raw as IdempotencyRecord[] | undefined)?.[0];
