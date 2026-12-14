@@ -99,7 +99,7 @@ La misión parte de dos documentos.
 | P-02 | ALTA | Bloqueo de 120 s y 500 bajo concurrencia ≥ pool | Lectura con el `manager` del llamador en ventas POS, devoluciones y facturas | `evidencias/carga/antes-de-la-correccion.txt` (38 respuestas 500) y `evidencias/carga/carga.json` (300/300) | Integración nueva que falla si se lee fuera de la transacción; mutación detectada | `9dbd4ae3` | Otros servicios podrían tener el mismo patrón. No se hizo un barrido exhaustivo. |
 | REL-01 | MEDIA | `down()` destruía evidencia | `down()` se niega si hay registros | `1790131500000-…ts` | No ejecutado: revertir la BD de desarrollo habría revertido otras migraciones | `983e68f5` | — |
 | REL-02 | MEDIA | Sin changelog ni reversión | `CHANGELOG.md`, `docs/operacion/releases-y-reversion.md` | — | — | `983e68f5` | Sin etiquetas: el flujo de release nunca se ha probado |
-| H-04 | MEDIO | Matriz inexistente | `MATRIZ-CUMPLIMIENTO-RD.md` | 154 pruebas de formato existentes, ejecutadas | — | `120ad738` | IR-1, IR-18 y RST como emisor siguen sin implementar. Nada se ha pasado por la pre-validación de la DGII. |
+| H-04 | MEDIO | Matriz inexistente; IR-1 sin implementar | `MATRIZ-CUMPLIMIENTO-RD.md`. Borrador del IR-1 para los ejercicios 2017–2026, con la aritmética de la plantilla oficial, y fuentes archivadas con su vigencia. | 154 pruebas de formato existentes, más 11 del IR-1 (2 mutaciones detectadas) | Sí | `120ad738`, `644d6208`, `2f4facd4` | IR-18 y RST como emisor siguen sin implementar. El IR-1 de 2027 queda pendiente de la plantilla de la DGII. Nada se ha pasado por la pre-validación de la DGII. |
 | H-05 | MEDIO | Sin pasarelas | **Omitido por el usuario** | — | — | — | Sin cambios |
 
 ## 6. Archivos modificados
@@ -162,7 +162,8 @@ La misión parte de dos documentos.
 | Jest de facturación electrónica | 610/610 |
 | Jest de POS y shared | 294/294 |
 | Jest de contingencia, POS y facturas tras P-02 | 323/323 |
-| Jest de `markets/do` (formatos y declaraciones) | 154/154 |
+| Jest de `markets/do` (formatos y declaraciones) | 165/165, con el IR-1 |
+| Jest de `compliance` y `markets` | 894/894 |
 | Cliente web (detalle de factura, verificación reforzada) | 19/19 |
 | `tsc` de la API | Sin errores |
 | `verify:*` en verde | `ecf`, `invoicing`, `boundaries`, `rls`, `tenancy`, `tenant-scope`, `i18n`, `localized-errors`, `message-params`, `step-up-coverage`, `body-dto`, `auth-contract`, `migration-identities`, `date-columns`, `typescript-prose`, `required-markers`, `country-neutrality`, `upgrade-path`, `tenancy-migration`, `rls-runtime` (como `virtex_app`), `ledger` (28), `money-rounding`, `numeric-transformers`, `purchasing` (42), `journal-api` (9), `governance`, `load` |
@@ -214,8 +215,8 @@ Ver `MATRIZ-CUMPLIMIENTO-RD.md`. En resumen:
 
 - **Formatos 606/607/608/609/623:** implementados y probados localmente (154 pruebas de formato), pero **ninguno pasado por la pre-validación de la DGII**.
 - **IT-1, IR-17, IR-3, IR-2 y anticipos:** borradores casilla a casilla, que se digitan en la Oficina Virtual.
+- **IR-1:** borrador para los ejercicios 2017–2026, con la plantilla IR-1 Versión 2018 archivada (DEC-09). Para 2027 se niega hasta que la DGII publique la plantilla con la escala de la Ley 30-26. El tope de gastos educativos sigue al instructivo, porque la plantilla oficial lee una celda vacía.
 - **No implementado:**
-  - IR-1;
   - IR-18 (sin fuente oficial archivada, así que no se describe);
   - RST para quien está acogido (falta el reglamento).
 - **Percepción del art. 354-1:** no aplica a un contribuyente inscrito. Solo queda la casilla 32 del IT-1, que se digita a mano.
@@ -275,7 +276,7 @@ Comprobado en la BD después de la carga:
 - Hacer reanudables las rutas `@Idempotent` cuyo efecto pueda guardar su propia clave, como se hizo con las ventas.
 - UI de conciliación e historial de envíos fiscales en el POS.
 - Escenarios de carga con varios terminales y varias réplicas, y en CI con umbrales.
-- IR-1, RST como emisor; confirmar IR-18 con fuente oficial.
+- RST como emisor; confirmar IR-18 con fuente oficial; IR-1 de 2027 cuando la DGII publique su plantilla; Anexos RD y RG del IR-1.
 - 4 fallos preexistentes de `verify:desktop-policy`.
 - 49 vulnerabilidades moderadas de dependencias.
 
@@ -296,6 +297,9 @@ Comprobado en la BD después de la carga:
 | `983e68f5` | docs(releases): política SemVer, changelog y reversión por imagen |
 | `ec856a40` | test(carga): prueba de carga y concurrencia de ventas POS y asientos |
 | `a4814975` | test(dgii): fija el texto literal de TesteCF como rechazo de credenciales (T-03) |
+| `57fcf0c3` | docs(auditoria): informe final de la misión de robustecimiento |
+| `644d6208` | docs(fiscal): archiva IR-1 2018 e IR-2 2018 con su vigencia |
+| `2f4facd4` | feat(fiscal): borrador del IR-1 de personas físicas, ejercicios 2017-2026 (H-04) |
 
 ## 20. Estado del PR
 
@@ -309,6 +313,7 @@ PR #207, **borrador**, rama `claude/eager-keller-hrzy9b`. No se ha fusionado ni 
 | Revisores obligatorios en el entorno `production-release` y protección de etiquetas `v*` | Administrador | `docs/operacion/releases-y-reversion.md` |
 | Certificación e-CF | Titular del RNC con certificado acreditado | `docs/operacion/protocolo-certificacion-ecf.md` |
 | Pre-validación de 606/607 en la herramienta de la DGII | Contador, con Excel en Windows | `MATRIZ-CUMPLIMIENTO-RD.md` §8 |
+| Confirmar en dgii.gov.do que el IR-1 Versión 2018 sigue siendo la plantilla vigente (este entorno recibe 403) y revisar el borrador IR-1 | Contador o equipo fiscal | `MATRIZ-CUMPLIMIENTO-RD.md` §9 |
 | Publicar la primera versión (`v0.1.0` o la que se decida) | Mantenedor | `docs/operacion/releases-y-reversion.md` |
 | Revisión contable de I-05, I-06 y D-04 | Contador local | Matriz §2 y §4 |
 | Fusión del PR #207 | Revisor humano | Tras CI en verde |
@@ -327,7 +332,7 @@ No se otorga un 10 a ninguna dimensión: a todas les falta evidencia de TesteCF 
 | Gobernanza del CI | **5** | Reglas versionadas y verificadas, pero `main` sigue sin protección |
 | Releases y reversión | **4** | Pipeline firmado y procedimiento escrito; nunca ejecutado, sin etiquetas |
 | Observabilidad | **7** | Métricas, alertas y runbook; reglas no validadas en Prometheus |
-| Cumplimiento normativo RD | **6** | Formatos y borradores probados localmente; IR-1 y RST pendientes; nada validado por la DGII |
+| Cumplimiento normativo RD | **6** | Formatos y borradores probados localmente, ahora con el IR-1; IR-18 y RST pendientes; nada validado por la DGII |
 | Seguridad | **7** | Verificación reforzada, RLS en ejecución, 0 vulnerabilidades altas; sin pentest |
 | Pagos | **sin nota** | Omitido por decisión del usuario |
 | Documentación operativa | **8** | Runbooks de conciliación, certificación, gobierno y reversión; falta probarlos en un simulacro |
