@@ -279,7 +279,15 @@ export class PosService {
     organizationId: string,
     cashier: AuthenticatedUser,
     dto: ProcessSaleDto,
+    idempotencyKey?: string | null,
   ): Promise<PosSale> {
+    // The request already produced a sale (P-01): its record of completion may have been lost, the
+    // sale was not. Returning it is what the till's retry asked for.
+    const key = idempotencyKey?.trim() || null;
+    if (key) {
+      const rung = await this.sales.findOne({ where: { organizationId, idempotencyKey: key } });
+      if (rung) return rung;
+    }
     // A sale rung offline is handed over until the till hears back: a second delivery of the same
     // comprobante is the sale already received, not another one.
     if (dto.offline) {
@@ -411,6 +419,7 @@ export class PosService {
         changeDue: tender.changeDue,
         status: PosSaleStatus.PAID,
         costOfSale: roundAmount(costOfSale),
+        idempotencyKey: key,
       });
 
       // The authority's receipt for a consumer sale, in a market whose consumers receive one from

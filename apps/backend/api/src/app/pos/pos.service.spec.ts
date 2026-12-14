@@ -120,6 +120,23 @@ describe('PosService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  describe('the till’s Idempotency-Key is kept on the sale (audit 2026-12-14, P-01)', () => {
+    const online = { terminalId: 'main', items: [{ productId: WIDGET, price: 10, quantity: 1 }], subtotal: 10, tax: 1.8, total: 11.8 };
+
+    it('stores the key in the sale’s own transaction', async () => {
+      const { service } = makeService({ activeShift: openShift() });
+      const sale = await service.processSale('org-1', cashier, online, 'key-123');
+      expect(sale.idempotencyKey).toBe('key-123');
+    });
+
+    it('a retry whose first attempt already produced the sale gets that sale, and nothing moves again', async () => {
+      const rung = { id: 'sale-rung', idempotencyKey: 'key-123' };
+      const { service, inventory } = makeService({ activeShift: openShift(), received: rung });
+      await expect(service.processSale('org-1', cashier, online, 'key-123')).resolves.toBe(rung);
+      expect(inventory.decreaseStock).not.toHaveBeenCalled();
+    });
+  });
+
   it('refuses a sale when no shift is open', async () => {
     const { service } = makeService({ activeShift: null });
     await expect(
