@@ -1005,7 +1005,7 @@ export class ChartOfAccountsService {
       }
       const errors: string[] = [];
       const accountsToDeactivate: Account[] = [];
-      const movementCounts = await this.journalQuery.countMovementsByAccountIds(accountIds);
+      const movementCounts = await this.journalQuery.countMovementsByAccountIds(accountIds, manager);
       const transactionMap = new Map(
         movementCounts.map((mc) => [mc.accountId, mc.count]),
       );

@@ -2,7 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Customer } from './entities/customer.entity';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -206,8 +206,13 @@ export class CustomersService {
     return query.getMany();
   }
 
-  async findOne(id: string, organizationId: string): Promise<Customer> {
-    const customer = await this.customerRepository.findOne({
+  /**
+   * `manager`: the caller's transaction, when it has one. Read on a second pooled connection, a
+   * burst of such transactions as large as the pool waits for ever (load probe, 2026-12-14, P-02).
+   */
+  async findOne(id: string, organizationId: string, manager?: EntityManager): Promise<Customer> {
+    const repository = manager ? manager.getRepository(Customer) : this.customerRepository;
+    const customer = await repository.findOne({
       where: { id, organizationId },
     });
     if (!customer) {

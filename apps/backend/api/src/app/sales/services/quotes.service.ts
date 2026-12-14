@@ -81,7 +81,7 @@ export class QuotesService {
     this.assertDates(dto);
     const computed = await this.invoicesService.preview(this.asInvoice(dto), organizationId);
     const created = await this.dataSource.transaction(async (manager) => {
-      const customer = await this.customersService.findOne(dto.customerId, organizationId);
+      const customer = await this.customersService.findOne(dto.customerId, organizationId, manager);
       const { currencyCode, exchangeRate, baseCurrency } = await this.currencyFor(dto, organizationId, manager);
 
       // A quote is not an invoice: drawing its number from the CUSTOMER_INVOICE sequence consumed
@@ -121,7 +121,7 @@ export class QuotesService {
       if (quote.status !== QuoteStatus.DRAFT) {
         throw new ConflictError('sales.quote_not_editable', { quoteNumber: quote.quoteNumber });
       }
-      const customer = await this.customersService.findOne(dto.customerId, organizationId);
+      const customer = await this.customersService.findOne(dto.customerId, organizationId, manager);
       const { currencyCode, exchangeRate, baseCurrency } = await this.currencyFor(dto, organizationId, manager);
 
       // The lines are the document: replaced whole, in the order written.

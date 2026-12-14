@@ -21,6 +21,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Un envío a la DGII ya no se repite a ciegas cuando se perdió la respuesta: primero se consulta a la DGII.
 - Una venta POS cuya respuesta se perdió ya no queda bloqueada ni se duplica al reintentarla (P-01).
 - Bajo carga, las ventas POS, las devoluciones y la emisión de facturas consultaban la contingencia por una segunda conexión del pool mientras tenían el turno bloqueado. Con tantas ventas simultáneas como conexiones, se bloqueaban 120 s y fallaban (P-02).
+- El mismo patrón se corrigió en la lectura de clientes (cotizaciones, facturas, notas de débito, retenciones), en la configuración leída al calcular los tipos emitibles, en el conteo de movimientos del plan de cuentas y en la revaluación cambiaria.
 
 ### Migraciones
 - `1790131400000-FiscalSubmissionUnknownStatus`.

@@ -186,7 +186,7 @@ export class CurrencyRevaluationService {
     // unrealised differences go to their own account when the company has one (IAS 21 keeps them
     // apart from the realised ones, and so do SAP, Dynamics 365 and NetSuite); a company provisioned
     // before the two were separated posts both to its exchange-difference account.
-    const settings = await this.orgSettings.getForOrg(organizationId);
+    const settings = await this.orgSettings.getForOrg(organizationId, manager);
     const forexAccountId = settings?.defaultUnrealizedForexGainLossAccountId ?? settings?.defaultForexGainLossAccountId;
     if (!forexAccountId) {
       throw new UnprocessableEntityError('accounting.revaluation.forex_account_missing', { ledger: ledger.name });

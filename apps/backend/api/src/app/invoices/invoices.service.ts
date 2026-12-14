@@ -980,7 +980,7 @@ export class InvoicesService {
       // intrastate sale at the seller's rate, not the buyer's.
       select: ['id', 'country', 'state', 'city', 'postalCode'],
     });
-    const customer = await this.customersService.findOne(dto.customerId, organizationId);
+    const customer = await this.customersService.findOne(dto.customerId, organizationId, manager);
     // A delivery free of charge, where the market offers one: refused here, before anything is
     // computed, when the request carries terms of a payment there is none of (F-07).
     const gratuitous = gratuitousTermsFor(dto.consideration, organization?.country ?? null);
@@ -2036,7 +2036,7 @@ export class InvoicesService {
         taxRate: line.taxTreatment === TaxTreatment.TAXED ? (line.taxRate ?? standardRate ?? 0) : 0,
         isService: line.isService,
       }));
-      const customer = original.customer ?? (await this.customersService.findOne(original.customerId, organizationId));
+      const customer = original.customer ?? (await this.customersService.findOne(original.customerId, organizationId, manager));
       const withholding = await this.withholdingResolver.resolve(
         manager,
         organizationId,
@@ -2504,8 +2504,9 @@ export class InvoicesService {
     manager: EntityManager = this.dataSource.manager,
     branchId: string | null = null,
   ): Promise<IssuableTypes> {
-    // Read outside the caller's transaction: a setting, not part of what the document writes.
-    const settings = await this.orgSettings.getForOrg(organizationId);
+    // Through the caller's manager: a second pooled connection inside a transaction starves the pool
+    // under a burst as large as it (load probe, 2026-12-14, P-02).
+    const settings = await this.orgSettings.getForOrg(organizationId, manager);
     const mode: FiscalEmissionMode = settings?.fiscalEmissionMode ?? 'BOTH';
     const adapter = this.fiscalAdapterFactory.forCountry(countryCode);
     const certificateRequired = certificatePolicyFor(countryCode) !== null;
@@ -2650,7 +2651,7 @@ export class InvoicesService {
     manager: EntityManager,
   ): Promise<void> {
     if (invoice.withholdingOverrideReason) return;
-    const customer = invoice.customer ?? (await this.customersService.findOne(invoice.customerId, organizationId));
+    const customer = invoice.customer ?? (await this.customersService.findOne(invoice.customerId, organizationId, manager));
     const actual = await this.withholdingResolver.resolve(
       manager,
       organizationId,
