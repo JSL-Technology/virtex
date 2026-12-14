@@ -191,6 +191,7 @@ describe('PosReturnsService.returnSale', () => {
     const numbering = { forCountry: jest.fn(() => ({ assignCreditNoteNumber })) };
     const submissions = {
       handles: jest.fn(() => options.electronic !== false),
+      sealsAhead: jest.fn(() => true),
       canTransmit: jest.fn(async () => true),
       registerPendingPosReturn: jest.fn(async () => undefined),
       processPosReturn: jest.fn(async (_id: string, _org: string, onSealed?: () => void) => {
@@ -247,7 +248,7 @@ describe('PosReturnsService.returnSale', () => {
       'sup-1',
     );
     expect(submissions.registerPendingPosReturn).toHaveBeenCalledWith(expect.objectContaining({ fiscalNumber: 'E340000000003' }), 'DO', expect.anything());
-    expect(submissions.processPosReturn).toHaveBeenCalled();
+    expect(submissions.processPosReturn).toHaveBeenCalledWith(expect.any(String), 'org-1', expect.any(Function), { sealOnly: true });
     expect(shift).toMatchObject({ refundsTotal: 295, refundsCount: 1, cashRefundsTotal: 295 });
   });
 

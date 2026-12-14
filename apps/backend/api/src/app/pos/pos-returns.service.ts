@@ -7,7 +7,7 @@ import { PosSaleReturn, PosSaleReturnItem } from './entities/pos-sale-return.ent
 import { PosPostingService } from './pos-posting.service';
 import { posSaleAsInvoice } from './pos-sale-fiscal-document';
 import { ReturnSaleDto } from './dto/return-sale.dto';
-import { transmitAndAwaitSeal } from './seal-wait';
+import { sealThenTransmit } from './seal-wait';
 import { TillStockService } from './till-stock.service';
 import { isStockedProduct } from '../inventory/contracts/sellable-product.contract';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
@@ -261,12 +261,13 @@ export class PosReturnsService {
     });
 
     if (owedCountry) {
-      await transmitAndAwaitSeal(
+      await sealThenTransmit(
         this.dataSource,
         organizationId,
-        (onSealed) => this.fiscalSubmissions.processPosReturn(saved.id, organizationId, onSealed),
+        (sealOnly, onSealed) => this.fiscalSubmissions.processPosReturn(saved.id, organizationId, onSealed, { sealOnly }),
         this.logger,
         `POS return ${saved.id}`,
+        this.fiscalSubmissions.sealsAhead(owedCountry),
       );
     }
     return this.withFiscalStamp(organizationId, saved);

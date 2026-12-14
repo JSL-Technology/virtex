@@ -125,6 +125,16 @@ const FINAL = [
   FiscalSubmissionStatus.REJECTED,
 ];
 
+/** How far one claimed run goes. */
+export interface RunOptions {
+  /**
+   * Stop once the document is sealed and stored, and hand the claim back: what a till waits for.
+   * The exchange with the authority is left to a later run (audit 2026-12-14, P-04). Honoured only
+   * where the regime can restore a stored seal (`restoreSealed`); elsewhere the run goes on.
+   */
+  sealOnly?: boolean;
+}
+
 /**
  * The electronic documents of every regime, from the issued invoice to the authority's verdict
  * (audit 2026-11-07, FAC-EINV-01; docs/ARQUITECTURA_MERCADOS.md fase 3).
@@ -236,30 +246,38 @@ export class FiscalSubmissionService {
     );
   }
 
+  /**
+   * Whether a till may seal a document of this market on its own connection and leave the exchange
+   * to a later run (`RunOptions.sealOnly`): only where the regime can restore the stored seal.
+   */
+  sealsAhead(countryCode: string | null): boolean {
+    return Boolean(this.registry.forCountry(countryCode ?? '')?.restoreSealed);
+  }
+
   /** The same as `processPosSale`, for a till return's credit note. */
-  async processPosReturn(returnId: string, organizationId: string, onSealed?: () => void): Promise<FiscalSubmission | null> {
+  async processPosReturn(returnId: string, organizationId: string, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `pos_sale_return_id = $2`, returnId, RETRIABLE);
     if (!claimed) {
       return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleReturnId: returnId, organizationId } });
     }
-    return this.run(claimed, onSealed);
+    return this.run(claimed, onSealed, options);
   }
 
   /**
    * Build, seal and transmit one invoice's document, if it is due. Safe to call from several
    * places at once: only the caller that wins the claim does anything.
    */
-  async process(invoiceId: string, organizationId: string): Promise<FiscalSubmission | null> {
+  async process(invoiceId: string, organizationId: string, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `invoice_id = $2`, invoiceId, RETRIABLE);
     if (!claimed) return this.findByInvoice(invoiceId, organizationId);
-    return this.run(claimed);
+    return this.run(claimed, undefined, options);
   }
 
   /** The same, for a till sale's document. */
-  async processPosSale(saleId: string, organizationId: string, onSealed?: () => void): Promise<FiscalSubmission | null> {
+  async processPosSale(saleId: string, organizationId: string, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `pos_sale_id = $2`, saleId, RETRIABLE);
     if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleId: saleId, organizationId } });
-    return this.run(claimed, onSealed);
+    return this.run(claimed, onSealed, options);
   }
 
   /** The same, by the submission's own id, whichever document it carries. */
@@ -276,9 +294,9 @@ export class FiscalSubmissionService {
    * authority: what is printed for the buyer (the security code, the signing time, the QR) exists
    * from that moment, whatever the authority then answers, or however long it takes to.
    */
-  private async run(claimed: FiscalSubmission, onSealed?: () => void): Promise<FiscalSubmission | null> {
+  private async run(claimed: FiscalSubmission, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     try {
-      return await this.runClaimed(claimed, onSealed);
+      return await this.runClaimed(claimed, onSealed, options);
     } catch (error) {
       if (error instanceof LeaseLostError) {
         // Another worker owns the document now: nothing this one learnt is written over it.
@@ -305,7 +323,7 @@ export class FiscalSubmissionService {
    *     while a request is in flight, and a crash leaves an open attempt behind;
    *  6. the regime transmits (or reconciles), and the attempt is closed with what it learnt.
    */
-  private async runClaimed(claimed: FiscalSubmission, onSealed?: () => void): Promise<FiscalSubmission | null> {
+  private async runClaimed(claimed: FiscalSubmission, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const organizationId = claimed.organizationId;
     const adapter = this.registry.forCountry(claimed.countryCode);
     if (!adapter) return this.finish(claimed, { status: FiscalSubmissionStatus.ERROR, lastError: `No regime for ${claimed.countryCode}` });
@@ -346,6 +364,15 @@ export class FiscalSubmissionService {
       return this.failure(claimed, error, adapter);
     }
     onSealed?.();
+
+    // Sealing only (P-04): the till has what it prints. The claim is handed back at once, so the
+    // background exchange claims the document anew and finds the stored seal. Only where the regime
+    // can restore that seal: one that cannot would seal again, and the document sent would not be
+    // the one printed — that regime's run goes on to the exchange here.
+    if (options.sealOnly && adapter.restoreSealed) {
+      await this.fencedPatch(claimed, { nextAttemptAt: null });
+      return { ...claimed, nextAttemptAt: null } as FiscalSubmission;
+    }
 
     // The authority refused the company's credentials: nothing is SENT until that is fixed (F-02).
     // The document is sealed all the same (T-01): it is what the buyer was given.

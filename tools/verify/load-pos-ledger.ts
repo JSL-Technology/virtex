@@ -67,6 +67,17 @@ interface Sample {
   body: string;
 }
 
+/** How many accepted sales came back with the e-CF's security code to print (the seal waited for). */
+const stamped = (samples: Sample[]) =>
+  samples.filter((s) => {
+    if (s.status !== 201) return false;
+    try {
+      return Boolean((JSON.parse(s.body) as { fiscalStamp?: { securityCode?: string | null } | null }).fiscalStamp?.securityCode);
+    } catch {
+      return false;
+    }
+  }).length;
+
 /** Runs `total` calls of `task`, never more than `concurrency` at a time. */
 async function pool(total: number, concurrency: number, task: (index: number) => Promise<Sample>) {
   const samples: Sample[] = new Array(total);
@@ -151,7 +162,8 @@ async function main() {
   // ── A. POS sales under load ──────────────────────────────────────────────────────────────
   const stamp = Date.now();
   const sales = await pool(REQUESTS, CONCURRENCY, (i) => timed(() => company.call('POST', '/api/v1/pos/sales', sale, { 'idempotency-key': `load-${stamp}-${i}` })));
-  results.posSales = summary('POST /pos/sales', sales);
+  results.posSales = { ...summary('POST /pos/sales', sales), stampedTickets: stamped(sales.samples) };
+  console.log(`  tickets with the security code: ${stamped(sales.samples)}/${sales.samples.length}`);
   const ok = sales.samples.filter((s) => s.status === 201);
   check('every sale under load is accepted', ok.length === REQUESTS, `${ok.length}/${REQUESTS}; first failure: ${sales.samples.find((s) => s.status !== 201)?.body.slice(0, 300) ?? '—'}`);
 
@@ -215,7 +227,8 @@ async function main() {
   const multi = await pool(REQUESTS, CONCURRENCY, (i) =>
     timed(() => company.call('POST', '/api/v1/pos/sales', { ...sale, terminalId: terminals[i % TERMINALS] }, { 'idempotency-key': `load-mt-${tstamp}-${i}` })),
   );
-  results.multiTerminal = { terminals: TERMINALS, ...summary(`POST /pos/sales across ${TERMINALS} tills`, multi) };
+  results.multiTerminal = { terminals: TERMINALS, ...summary(`POST /pos/sales across ${TERMINALS} tills`, multi), stampedTickets: stamped(multi.samples) };
+  console.log(`  tickets with the security code: ${stamped(multi.samples)}/${multi.samples.length}`);
   const multiOk = multi.samples.filter((s) => s.status === 201).length;
   check(`every sale across ${TERMINALS} tills is accepted`, multiOk === REQUESTS, `${multiOk}/${REQUESTS}; first failure: ${multi.samples.find((s) => s.status !== 201)?.body.slice(0, 300) ?? '—'}`);
 

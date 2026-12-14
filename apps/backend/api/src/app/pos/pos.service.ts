@@ -40,7 +40,7 @@ import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities
 import { FiscalRejectionService } from '../einvoicing/services/fiscal-rejection.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
-import { transmitAndAwaitSeal } from './seal-wait';
+import { sealThenTransmit } from './seal-wait';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import type { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { fiscalDate } from '../shared/fiscal-clock';
@@ -297,6 +297,7 @@ export class PosService {
       if (received) return received;
     }
     let owed: string | null = null;
+    let owedCountry: string | null = null;
     const saved = await this.dataSource.transaction(async (manager) => {
       const shift = await this.lockShift(manager, organizationId, {
         terminalId: dto.terminalId,
@@ -500,6 +501,7 @@ export class PosService {
       if (country) {
         await this.fiscalSubmissions.registerPendingPosSale(saved, country, manager);
         owed = saved.id;
+        owedCountry = country;
       }
 
       shift.salesTotal = sumAmounts([Number(shift.salesTotal), total]);
@@ -521,12 +523,13 @@ export class PosService {
     });
     if (owed) {
       const saleId = owed;
-      await transmitAndAwaitSeal(
+      await sealThenTransmit(
         this.dataSource,
         organizationId,
-        (onSealed) => this.fiscalSubmissions.processPosSale(saleId, organizationId, onSealed),
+        (sealOnly, onSealed) => this.fiscalSubmissions.processPosSale(saleId, organizationId, onSealed, { sealOnly }),
         this.logger,
         `POS sale ${saleId}`,
+        this.fiscalSubmissions.sealsAhead(owedCountry),
       );
     }
     return saved;

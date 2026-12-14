@@ -386,6 +386,7 @@ describe('PosService', () => {
         organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
         submissions: {
           handles: jest.fn(() => true),
+          sealsAhead: jest.fn(() => true),
           canTransmit: jest.fn(async () => true),
           registerPendingPosSale: jest.fn(async () => undefined),
           processPosSale: jest.fn(async () => null),
@@ -396,13 +397,40 @@ describe('PosService', () => {
 
     describe('the ticket waits for the e-CF to be sealed, and for nothing after it (Informe Técnico e-CF §18.2.3)', () => {
       it('returns once the e-CF is sealed, while the exchange with the DGII is still under way', async () => {
-        const processPosSale = jest.fn((_sale: string, _org: string, onSealed?: () => void) => {
-          onSealed?.();
-          return new Promise(() => undefined); // the DGII never answers
-        });
+        const processPosSale = jest.fn((_sale: string, _org: string, _onSealed?: () => void, options?: { sealOnly?: boolean }) =>
+          options?.sealOnly ? Promise.resolve(null) : new Promise(() => undefined), // the DGII never answers
+        );
         const { service } = electronic({ processPosSale });
         await expect(sell(service)).resolves.toMatchObject({ fiscalNumber: 'E320000000001' });
-        expect(processPosSale).toHaveBeenCalledWith(expect.any(String), 'org-1', expect.any(Function));
+        // Sealed first, on the request's connection; then the exchange, which nobody waits for (P-04).
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(processPosSale.mock.calls.map((call) => call[3])).toEqual([{ sealOnly: true }, { sealOnly: false }]);
+      });
+
+      it('a regime that cannot restore its seal runs one attempt, in its own job, as before', async () => {
+        const processPosSale = jest.fn((_sale: string, _org: string, onSealed?: () => void) => {
+          onSealed?.();
+          return new Promise(() => undefined);
+        });
+        const { service } = electronic({ processPosSale, sealsAhead: jest.fn(() => false) });
+        await expect(sell(service)).resolves.toMatchObject({ fiscalNumber: 'E320000000001' });
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(processPosSale).toHaveBeenCalledTimes(1);
+      });
+
+      it('the exchange starts only once the seal is stored', async () => {
+        let sealed!: () => void;
+        const processPosSale = jest.fn((_sale: string, _org: string, _onSealed?: () => void, options?: { sealOnly?: boolean }) =>
+          options?.sealOnly ? new Promise<null>((resolve) => (sealed = () => resolve(null))) : Promise.resolve(null),
+        );
+        const { service } = electronic({ processPosSale });
+        const sold = sell(service);
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(processPosSale).toHaveBeenCalledTimes(1);
+        sealed();
+        await sold;
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(processPosSale).toHaveBeenCalledTimes(2);
       });
 
       it('a signer that never finishes holds the till for five seconds at most', async () => {

@@ -335,6 +335,52 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     }
   });
 
+  it('P-04: a till seals on its own and hands the claim back; the exchange that follows sends that very seal', async () => {
+    const id = await invoice();
+    adapter.restoreSealed = (stored) => {
+      calls.push('restore');
+      return { payload: stored.payload, contentType: 'application/xml', documentKey: stored.documentKey, signedAt: stored.signedAt };
+    };
+    try {
+      signedAt = '14-12-2026 09:00:00';
+      const sealedOnly = await service.process(id, organizationId, { sealOnly: true });
+      expect(calls).toEqual(['build', 'certificate', 'seal']);
+      const afterSeal = await row(id);
+      expect(afterSeal.status).toBe('PENDING');
+      expect(afterSeal.payload).toBeTruthy();
+      // The claim is handed back at once: the exchange need not wait out the lease.
+      expect(afterSeal.next_attempt_at).toBeNull();
+      expect(sealedOnly?.payload).toBe(afterSeal.payload);
+      const opened = await ds.query(`SELECT count(*)::int AS n FROM fiscal_submission_attempts WHERE submission_id = (SELECT id FROM fiscal_submissions WHERE invoice_id = $1)`, [id]);
+      expect(opened[0].n).toBe(0);
+
+      calls = [];
+      signedAt = '14-12-2026 09:05:00';
+      next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-P04', messages: [] });
+      await service.process(id, organizationId);
+      expect(calls).toEqual(['restore', 'transmit']);
+      const done = await row(id);
+      expect(done.status).toBe('ACCEPTED');
+      expect(done.payload).toBe(afterSeal.payload);
+      const evidence = await ds.query(
+        `SELECT evidence->>'priorDelivery' AS prior FROM fiscal_submission_attempts WHERE submission_id = (SELECT id FROM fiscal_submissions WHERE invoice_id = $1) AND kind = 'TRANSMIT'`,
+        [id],
+      );
+      // The sealing run sent nothing, and the ledger says so: the exchange is not a resend.
+      expect(evidence).toEqual([{ prior: 'NONE' }]);
+    } finally {
+      delete adapter.restoreSealed;
+    }
+  });
+
+  it('P-04: a regime that cannot restore its seal ignores sealOnly, so what is sent is what was printed', async () => {
+    const id = await invoice();
+    next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-P04b', messages: [] });
+    await service.process(id, organizationId, { sealOnly: true });
+    expect(calls).toEqual(['build', 'certificate', 'seal', 'transmit']);
+    expect((await row(id)).status).toBe('ACCEPTED');
+  });
+
   it('F-10: a regime that cannot restore its seal seals each attempt', async () => {
     const id = await invoice();
     next = async () => ({ status: 'CONTINGENCY', messages: ['caída'] });

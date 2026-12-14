@@ -23,6 +23,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Bajo carga, las ventas POS, las devoluciones y la emisión de facturas consultaban la contingencia por una segunda conexión del pool mientras tenían el turno bloqueado. Con tantas ventas simultáneas como conexiones, se bloqueaban 120 s y fallaban (P-02).
 - El mismo patrón se corrigió en la lectura de clientes (cotizaciones, facturas, notas de débito, retenciones) y en el conteo de movimientos del plan de cuentas.
 - Con tantas ventas POS electrónicas simultáneas como conexiones tiene el pool, la API dejaba de responder a todas las empresas: cada tarea de sellado retenía una conexión y esperaba otra (P-03). Dentro de una tarea en segundo plano, `dataSource.query`, `dataSource.manager` y `dataSource.createQueryBuilder()` usan ahora la conexión de la tarea.
+- Con muchas ventas electrónicas simultáneas, cada una esperaba los 5 s completos y el ticket salía sin código de seguridad (P-04). El sello se hace ahora con la conexión de la propia venta, y la transmisión a la DGII va después, en segundo plano: a concurrencia 20, la mediana baja de 5,9 s a 2,1 s y 300 de 300 tickets salen sellados.
 - `verify:load` usa comprobantes E32 firmados (rango, certificado autofirmado y endpoints de la DGII en un puerto local cerrado) y añade varios terminales simultáneos y aperturas concurrentes del mismo terminal. Antes no asignaba números fiscales, así que la comprobación de duplicados era vacía.
 
 ### Migraciones
