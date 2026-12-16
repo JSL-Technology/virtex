@@ -8,6 +8,8 @@
 [0008](adr/0008-ddd-hexagonal-y-propiedad-de-datos.md), [0009](adr/0009-integracion-interna-y-outbox.md),
 [0010](adr/0010-inmutabilidad-financiera.md), [0011](adr/0011-infraestructura-celdas.md) y
 [0016](adr/0016-confiabilidad-y-observabilidad.md).
+**Anexo:** [16-A · Inventario completo de acoplamiento](16-anexo-inventario-completo.md), con la ficha de
+cada carpeta, los 42 ciclos y las 1.095 excepciones de frontera con archivo, línea y frente que las resuelve.
 
 ## Cómo leer esta guía
 
@@ -27,6 +29,18 @@ Está ordenada así:
 4. **Frentes de trabajo**, uno por problema, cada uno con evidencia, destino, cómo hacerlo y criterio de salida (§4).
 5. **Estándares transversales** que se aplican a todo (§5).
 6. **Orden de ejecución**, definición de hecho, antipatrones, preguntas abiertas y criterios globales (§6 a §10).
+
+**Alcance.** La guía cubre **todo el sistema**, no solo la monetización: las 77 carpetas del backend
+(`apps/backend/api/src/app`) y las 34 features del frontend (`apps/core/client-web`). El módulo `saas` es
+uno de los 26 frentes (§4.5); ocupa más espacio porque partía de una propuesta escrita que había que
+corregir punto por punto. Para encontrar lo que afecta a una carpeta concreta:
+
+1. busca la carpeta en el **mapa de destino** (§4.0), que dice a qué contexto va y qué frente la trata;
+2. lee ese frente en §4;
+3. consulta su ficha y sus excepciones exactas en el [anexo 16-A](16-anexo-inventario-completo.md).
+
+Ninguna carpeta, ningún ciclo y ninguna excepción del verificador queda sin frente asignado: el anexo lo
+demuestra fila por fila.
 
 Cada afirmación sobre el código se comprobó en el commit base. Lo que no se pudo comprobar está marcado
 como **verificar**. Las cifras cambian con cada commit: hay que volver a medirlas antes de empezar cada
@@ -109,10 +123,28 @@ Estos términos significan siempre lo mismo en el código, la API y la documenta
 | Archivos que importan la entidad `Organization` | 108 | ídem |
 | Archivos que importan la entidad `User` | 82 | ídem |
 
+Pares de grupos con más excepciones (producción y pruebas; el detalle de todos los pares está en la
+sección C del anexo):
+
+| Origen → destino | Excepciones | Frentes |
+| --- | --- | --- |
+| ventas → contabilidad | 125 | §4.2, §4.7 |
+| contabilidad → identidad | 86 | §4.3, §4.4 |
+| ventas → identidad | 81 | §4.3, §4.4, §4.19 |
+| finanzas → contabilidad | 80 | §4.2, §4.7, §4.12 |
+| compras → contabilidad | 75 | §4.2, §4.7, §4.20 |
+| identidad → configuración | 72 | §4.3, §4.4, §4.18 |
+| configuración → contabilidad | 65 | §4.7, §4.8, §4.18 |
+| reportes → contabilidad | 58 | §4.13 |
+| contabilidad → configuración | 54 | §4.9, §4.18 |
+| reportes → ventas | 46 | §4.13 |
+| inventario → contabilidad | 44 | §4.2, §4.17 |
+
 Ciclos entre grupos: `contabilidad ↔ identidad`, `configuración ↔ contabilidad`,
 `configuración ↔ identidad`, `identidad ↔ plataforma` y `configuración ↔ ventas`.
 
-Ciclos entre carpetas con más tráfico (imports en cada sentido):
+Ciclos entre carpetas con más tráfico (imports en cada sentido). Los 42, cada uno con el frente que lo
+resuelve, están en la sección B del anexo:
 
 | Par | → | ← |
 | --- | --- | --- |
@@ -201,8 +233,12 @@ decisión, consecuencias, estado en el código y cómo se verifica.
 | 0037 | Modelo de lectura propio para informes (CQRS) (§4.13) | Elimina las lecturas de tablas ajenas. |
 | 0038 | Motores únicos: aprobaciones, numeración y notificaciones (§4.9 a §4.11) | Elimina fuentes de verdad duplicadas. |
 | 0039 | Grupos de módulos y reglas de frontera revisados (§4.15) | El verificador debe medir lo correcto. |
+| 0040 | Contextos de Inventario y Producción (§4.17) | Rompe el ciclo de entidades `inventory ↔ supply-chain`. |
+| 0041 | Rastro de auditoría como puerto de plataforma; ajustes de auditoría en Ledger (§4.18) | `audit` tiene ciclos con cinco carpetas. |
+| 0042 | Código por país solo en `markets` (§4.24) | Cierra la segunda ubicación del código por país. |
+| 0043 | Identidades externas (portal de clientes) (§4.19) | Separa un tipo de principal con riesgos propios. |
 
-La numeración es orientativa; se asigna al crear cada ADR. También hay que actualizar
+La numeración es orientativa; se asigna al crear cada ADR. Los ADR 0031 a 0043 forman un solo programa. También hay que actualizar
 `03-dominios-y-contextos.md`, `04-integracion-interna.md` y `12-hoja-de-ruta.md`.
 
 ---
@@ -210,6 +246,91 @@ La numeración es orientativa; se asigna al crear cada ADR. También hay que act
 ## 4. Frentes de trabajo
 
 Cada frente tiene: **problema**, **evidencia**, **destino**, **cómo hacerlo** y **criterio de salida**.
+
+### 4.0 Mapa de destino: las 77 carpetas
+
+Cada carpeta del backend, el contexto al que pertenece al final y el frente que la trata. Las cifras de
+cada carpeta (tamaño, dependencias, ciclos, internos ajenos que importa) están en la sección A del anexo.
+
+| Carpeta | Grupo actual | Contexto destino | Qué cambia | Frentes |
+| --- | --- | --- | --- | --- |
+| `auth` | identidad | Identidad | Solo autenticación; el registro comercial sale a onboarding. | §4.4 |
+| `users` | identidad | Identidad | Expone `UserDirectory`; nadie importa la entidad `User`. | §4.4 |
+| `roles` | identidad | Identidad | Roles y permisos; rompe ciclos con `auth`, `users` y `organizations`. | §4.4 |
+| `organizations` | identidad | Identidad | Perfil y estructura de grupo; pierde `OrganizationSettings` monolítica, `Plan` y `FiscalRegion`; el historial de suscripción sale. | §4.3, §4.4 |
+| `control-plane` | identidad | Control-plane | Catálogo, suscripciones, colocación y onboarding nuevo. | §4.4, §4.5 |
+| `saas` | identidad | Monetización en celda | Se divide en `entitlements` y `usage`. | §4.5 |
+| `payment` | identidad | Control-plane › billing | Se renombra a `billing`; solo hechos de pago de la suscripción de VIRTEX. | §4.5 |
+| `legal` | identidad | Control-plane › crecimiento | Es una lista de espera de mercados (`market-waitlist`), no algo legal: se renombra y se mueve. | §4.25 |
+| `geo` | identidad | Plataforma (datos de referencia) | Consulta geográfica sin dominio. | §4.25 |
+| `accounting` | contabilidad | Ledger | Periodos, ejercicios, cierres y libros dentro de un solo contexto. | §4.7 |
+| `journal-entries` | contabilidad | Ledger | Diarios y asientos; publica el puerto de contabilización. | §4.2, §4.7 |
+| `chart-of-accounts` | contabilidad | Ledger | Plan de cuentas; el aprovisionamiento por país lo pide Fiscal por contrato. | §4.7, §4.8 |
+| `dimensions` | contabilidad | Ledger | Dimensiones analíticas. | §4.7 |
+| `financial-reporting` | contabilidad | Ledger | Estados financieros legales. | §4.7, §4.13 |
+| `consolidation` | contabilidad | Vecino de Ledger | Deja de registrar `OrganizationSettings` y `OrganizationSubsidiary`. | §4.3, §4.7 |
+| `intercompany` | contabilidad | Vecino de Ledger | Usa el puerto de contabilización. | §4.2, §4.7 |
+| `fixed-assets` | contabilidad | Vecino de Ledger | Usa el puerto; parte de sus seis archivos de más de 600 líneas. | §4.2, §4.7, §4.14 |
+| `budgets` | finanzas | Finanzas › presupuestos | Lee saldos por contrato; deja de registrar `JournalEntryLine` y `Ledger`. | §4.7 |
+| `treasury` | finanzas | Tesorería | Dueño único del movimiento de caja y banco. | §4.12 |
+| `reconciliation` | finanzas | Tesorería | Concilia contra el movimiento y el mayor por contratos. | §4.12, §4.14 |
+| `invoices` | ventas | Ventas | Casos de uso separados; depende de contratos fiscales, no de `einvoicing`. | §4.8, §4.14, §4.19 |
+| `sales` | ventas | Ventas | Deja de importar internos de `customers`, `users` e `invoices`. | §4.19 |
+| `customers` | ventas | Ventas › cuentas por cobrar | Los cobros mueven caja por el puerto de tesorería; rompe el ciclo con `invoices`. | §4.12, §4.19 |
+| `collections` | ventas | Ventas › cobranza | Deja de importar 10 internos de `invoices`. | §4.19 |
+| `pos` | ventas | Ventas › punto de venta | Depende de contratos fiscales, no del interior de `einvoicing`. | §4.8, §4.19 |
+| `price-lists` | ventas | Ventas › precios | Sin cambios de fondo; usa contratos de producto. | §4.19 |
+| `customer-service` | ventas | Ventas › servicio | Las cuentas del portal de clientes son identidad externa; los casos y la base de conocimiento se quedan. | §4.19 |
+| `einvoicing` | ventas | Fiscal | Emisión electrónica, regímenes por país y contingencia. | §4.8, §4.24 |
+| `compliance` | ventas | Fiscal | Declaraciones y reportes fiscales. | §4.8 |
+| `procurement` | compras | Compras | Un solo motor de aprobaciones (hoy usa los dos). | §4.9, §4.20 |
+| `suppliers` | compras | Compras | Maestro de proveedores. | §4.20 |
+| `accounts-payable` | compras | Compras › cuentas por pagar | Casos de uso separados; pagos por el puerto de tesorería. | §4.12, §4.14, §4.20 |
+| `inventory` | inventario | Inventario | Se resuelve el ciclo de entidades con `supply-chain`; contabiliza por el puerto. | §4.2, §4.17 |
+| `supply-chain` | inventario | Inventario › almacenes | Almacenes, ubicaciones y existencias, con dirección única respecto a productos. | §4.17 |
+| `units-of-measure` | inventario | Inventario | Sin cambios de fondo. | §4.17 |
+| `manufacturing` | inventario | Producción | Contexto propio que consume productos y existencias por contrato. | §4.17 |
+| `hcm` | rrhh | RR. HH. | Expone contratos de empleado; deja de importar internos de `localization`. | §4.21 |
+| `payroll` | rrhh | RR. HH. › nómina | Usa contratos de `hcm` y el puerto de contabilización. | §4.2, §4.21 |
+| `reports` | reportes | Lectura | Lee del modelo de lectura o de vistas publicadas. | §4.13 |
+| `analytical-reporting` | reportes | Lectura | Se fusiona con `bi`. | §4.13 |
+| `bi` | reportes | Lectura | Se fusiona con `analytical-reporting`. | §4.13 |
+| `dashboard` | reportes | Lectura | Se fusiona con `overview`. | §4.13 |
+| `overview` | reportes | Lectura | Se fusiona con `dashboard`; deja de registrar `VendorBill`, `AuditLog` y `AccountingPeriod`. | §4.13 |
+| `datasheets` | reportes | Lectura | Deja de registrar entidades de cinco dueños y de usar 4 `forwardRef`. | §4.13 |
+| `relationship-map` | reportes | Lectura | Consume un contrato de vínculos entre documentos en lugar del `DataSource` global. | §4.13 |
+| `my-work` | reportes | Colaboración | Bandeja de trabajo; lee una sola fuente de aprobaciones. | §4.9 |
+| `ai` | inteligencia | Inteligencia | Usa solo contratos; las features de IA son de clase `costly`. | §4.22 |
+| `localization` | configuracion | Fiscal y plataforma | Lo fiscal va a Fiscal; el formato regional y el idioma, a plataforma. | §4.8 |
+| `taxes` | configuracion | Fiscal | Impuestos. | §4.8 |
+| `extensions` | configuracion | Extensiones | Contexto propio; separa telemetría de consumo facturable. | §4.5, §4.25 |
+| `workflows` | configuracion | Se elimina | Sus llamadores pasan a `workflow-engine`. | §4.9 |
+| `workflow-engine` | configuracion | Colaboración | Motor único de aprobaciones y procesos. | §4.9 |
+| `audit` | configuracion | Plataforma (rastro) y Ledger (ajustes) | El rastro de auditoría queda como puerto de plataforma; los ajustes propuestos por auditores van a Ledger. | §4.18 |
+| `documents` | configuracion | Colaboración | Gestor documental; usa `storage` por contrato. | §4.25 |
+| `notifications` | configuracion | Colaboración › notificaciones | Contexto único con adaptadores por canal. | §4.11 |
+| `push-notifications` | configuracion | Colaboración › notificaciones | Pasa a ser un adaptador de canal. | §4.11 |
+| `projects` | configuracion | Proyectos | Proyectos, tareas y partes de horas son negocio, no configuración. | §4.25 |
+| `data-transfer` | configuracion | Integración de datos | Sin cambios de fondo; ya usa contratos. | §4.25 |
+| `inbound-mail` | configuracion | Integración de datos | Sin cambios de fondo; ya usa contratos. | §4.25 |
+| `common` | plataforma | Plataforma | Utilidades puras; rompe ciclos con `shared`, `currencies` y `markets`. | §4.6 |
+| `shared` | plataforma | Plataforma | Sin dominio: `statements`, `document-sequences` y `fiscal-clock` salen. | §4.6, §4.10 |
+| `contracts` | plataforma | Plataforma | Contratos de integración, sin implementación. | §4.6 |
+| `core` | plataforma | Se elimina | Su único archivo (`models/general-ledger.model.ts`) es de Ledger. | §4.6, §4.7 |
+| `security` | plataforma | Plataforma | Rompe el ciclo con `shared`. | §4.6 |
+| `i18n` | plataforma | Plataforma | Deja de importar `auth/dto/user-response.dto`. | §4.6 |
+| `config` | plataforma | Plataforma | Deja de importar `roles`; la validación del entorno se reparte por módulo. | §4.6, §4.23 |
+| `currencies` | plataforma | Plataforma (datos de referencia) | Deja de importar `organizations` y `auth`. | §4.6 |
+| `markets` | plataforma | Plataforma (datos de referencia por país) | Único lugar para el código por país, junto con los regímenes fiscales. | §4.24 |
+| `cache` | plataforma | Plataforma | Sin cambios. | — |
+| `queues` | plataforma | Plataforma | Un archivo de 27 líneas: se fusiona con `shared/jobs`. | §4.25 |
+| `websockets` | plataforma | Plataforma | Sin cambios de fondo. | — |
+| `mail` | plataforma | Plataforma (adaptador de correo) | Deja de importar `users`. | §4.11 |
+| `search` | plataforma | Plataforma | Búsqueda global por contratos de cada dominio. | §4.25 |
+| `health` | plataforma | Plataforma | Sin cambios. | — |
+| `metrics` | plataforma | Plataforma | Sin cambios. | — |
+| `storage` | plataforma | Plataforma | Sin cambios. | — |
+| `database` | plataforma | Plataforma | Contiene las 272 migraciones de todos los dominios: hace falta propiedad por módulo. | §4.26 |
 
 ### 4.1 Fundamentos de integración: outbox, inbox y unidad de trabajo
 
@@ -345,6 +466,15 @@ los ciclos `identidad ↔ contabilidad` e `identidad ↔ configuración`.
 - Ciclos: `auth ↔ users`, `auth ↔ organizations`, `organizations ↔ users`, `auth ↔ roles`, `audit ↔ auth`,
   `auth ↔ saas` y `auth ↔ payment`, con `forwardRef` entre `AuthModule`, `UsersModule` y
   `OrganizationsModule`.
+- Otros ciclos del mismo grupo, que el verificador no ve porque está dentro de `identidad`:
+  `organizations ↔ roles`, `roles ↔ users`, `control-plane ↔ organizations`, `organizations ↔ saas`,
+  `saas ↔ users` y `auth ↔ payment`. Más dos que cruzan a otros grupos: `audit ↔ auth` y `audit ↔ users`
+  (§4.18), y `mail ↔ users` (§4.11).
+- Internos ajenos que importa cada uno (anexo, sección A): `auth` importa 54 internos de `users`, 21 de
+  `organizations` y 18 de `audit`; `users` importa 11 de `organizations`, 7 de `auth` y 6 de `roles`;
+  `organizations` importa 6 de `auth` y 3 de `saas` y de `control-plane`.
+- `auth` es la carpeta más grande del backend junto con `einvoicing` y `markets` (116 archivos y 16.261
+  líneas): `auth.service.ts` (879), `session.service.ts` (969) y `registration.service.ts` (1.042).
 - `Organization` la importan 108 archivos y `User` 82, en lugar de usar contratos.
 - `organizations/entities/organization.entity.ts` importa `Plan` (saas), `FiscalRegion` (localization) y
   `Tenant` (control-plane).
@@ -525,6 +655,27 @@ Esta sección sustituye a la *Propuesta de división del módulo saas*, con sus 
 | `common/database/testing/subscriptions.ts` | `control-plane/subscriptions/testing/`. |
 | `docs/.../suscripcion-saas.md`, `saas-payment.md` | Se actualizan al final. |
 
+**Internos de `saas` que se importan hoy desde fuera.** Cada uno se sustituye por un contrato antes de
+mover nada (fase 1):
+
+| Archivo de `saas` | Imports desde fuera | Sustituto |
+| --- | --- | --- |
+| `contracts/entitlements.contract` | 22 | Ya es contrato: se amplía con el contexto completo. |
+| `saas.service` | 15 | `EntitlementsPort` y `UsageRecorder`. |
+| `plan-change` | 12 | Contrato de subscriptions (`inService`, ventana de impago). |
+| `decorators/allow-inactive-subscription.decorator` | 12 | Decorador público de entitlements, con guard global. |
+| `entities/plan.entity` | 9 | Contrato de consulta del catálogo; nadie importa la entidad. |
+| `enums/saas-resource.enum` | 8 | `ResourceKey` en `libs/shared/types`. |
+| `enums/billing-period.enum` | 8 | Contrato de subscriptions. |
+| `utils/saas-cache-key.factory` | 4 | Interno de entitlements; la invalidación se pide por contrato o por evento. |
+| `saas.config` | 3 | Configuración propia de cada módulo (§4.23). |
+| `guards/feature-flag.guard` | 2 | `feature-entitlement.guard` público. |
+| `guards/plan-limit-check.guard` | 1 | `quota.guard` público. |
+| `decorators/plan-limit.decorator` | 1 | `requires-quota.decorator` público. |
+
+Quienes más importan `saas`: `payment` (18), `auth` (16), `ai` (11), `control-plane` (8),
+`organizations` (7), `invoices` (6) y `users` (5).
+
 #### 4.5.5 Fases
 
 | Fase | Contenido | Condición de salida |
@@ -550,6 +701,12 @@ Esta sección sustituye a la *Propuesta de división del módulo saas*, con sus 
   `shared/shared.module.ts` importan la entidad `Organization`.
 - `currencies` (plataforma) importa `OrgSettingsService` y `JwtAuthGuard`.
 - `config/roles.config.ts` importa `RoleEnum` de `roles`.
+- `i18n/locale.interceptor.ts` importa `auth/dto/user-response.dto`: la plataforma depende de un DTO de
+  identidad (ciclo `auth ↔ i18n`).
+- `core` contiene un solo archivo, `models/general-ledger.model.ts`: un modelo del libro mayor dentro de la
+  plataforma.
+- Ciclos dentro de la propia plataforma: `common ↔ shared`, `common ↔ currencies`, `common ↔ markets`,
+  `security ↔ shared` y `config ↔ shared`. Y hacia identidad: `organizations ↔ shared` y `config ↔ roles`.
 - Hay cuatro cajones de infraestructura (`common`, `shared`, `core`, `contracts`) sin una regla clara de
   qué va en cada uno.
 
@@ -574,6 +731,11 @@ Esta sección sustituye a la *Propuesta de división del módulo saas*, con sus 
 5. `currencies` recibe la configuración de tipo de cambio por un puerto (`FxSettingsPort`) y los guards se
    aplican de forma global, sin importar `auth`.
 6. `RoleEnum`, si lo necesita la configuración, se mueve a un contrato de plataforma.
+7. `i18n` lee el idioma del usuario de `CurrentPrincipal` (`security/principal`), no de un DTO de `auth`.
+8. `core/models/general-ledger.model.ts` pasa a Ledger y la carpeta `core` desaparece.
+9. Regla de capas **dentro** de la plataforma, para que no haya ciclos: `config` e `i18n` no dependen de
+   ninguna otra carpeta; `common` solo de ellas; `security` de las anteriores; `shared` de todas las
+   anteriores; `currencies` y `markets` solo de `common`, `config` e `i18n`. El verificador la comprueba.
 
 **Criterio de salida.** El ciclo `identidad ↔ plataforma` desaparece y la regla
 `forbidden-dependency|plataforma|*` llega a 0.
@@ -586,6 +748,32 @@ Esta sección sustituye a la *Propuesta de división del módulo saas*, con sus 
 `accounting ↔ chart-of-accounts` (20/2) y `accounting ↔ fixed-assets` (2/8), y `forwardRef` entre
 `JournalEntriesModule`, `ChartOfAccountsModule`, `AccountingModule` y los módulos de activos fijos. Además,
 `budgets` registra `JournalEntryLine` y `Ledger`.
+
+Más evidencia:
+
+- Internos ajenos: `accounting` importa 24 de `journal-entries` y 16 de `chart-of-accounts`;
+  `journal-entries` importa 12 de `accounting` y 8 de `chart-of-accounts`; `fixed-assets` importa 14 de
+  `journal-entries`.
+- Ciclos con otros grupos: `accounting ↔ organizations` y `chart-of-accounts ↔ organizations` (las cuentas
+  por defecto viven en `OrganizationSettings`, §4.3), `chart-of-accounts ↔ localization` (el aprovisionamiento
+  del plan de cuentas por país, §4.8) y `accounting ↔ audit` y `audit ↔ journal-entries` (§4.18).
+- `fixed-assets` tiene 9.447 líneas, con seis archivos de más de 600: `fixed-asset-events.service.ts`
+  (1.553), `capitalization.service.ts` (1.162), `depreciation.service.ts` (965), `fixed-assets.service.ts`
+  (963), `dto/fixed-asset.dto.ts` (772) y `tax-book.service.ts` (679).
+- `core/models/general-ledger.model.ts` es un modelo del mayor que vive en la plataforma.
+- `consolidation` (1.245 líneas en su servicio) importa 7 internos de `organizations` y 4 de
+  `chart-of-accounts`; `intercompany` importa internos de `journal-entries` y `accounting`.
+
+**Cómo hacerlo.**
+
+1. Crear la carpeta del contexto (`ledger/`) con submódulos internos y un `contracts/` único:
+   `LedgerPosting` (contabilizar, revertir, describir), `LedgerBalances` (saldos y movimientos),
+   `ChartOfAccountsQuery`, `FiscalCalendar` y `AccountingSettingsPort`.
+2. Mover las carpetas actuales dentro del contexto **sin cambiar comportamiento**, y eliminar los
+   `forwardRef` que solo existían por estar en carpetas distintas.
+3. Pasar a los contextos vecinos (activos fijos, consolidación, intercompañía, presupuestos) a los
+   contratos.
+4. El plan de cuentas por país lo aplica Fiscal llamando a `ChartOfAccountsProvisioning`, no al revés.
 
 **Destino.**
 
@@ -613,8 +801,20 @@ Ledger registra entidades del mayor.
 | `organizations/contracts/fiscal-emission-mode`, `fiscal-today` | identidad |
 
 Las declaraciones no son ventas: incluyen compras, retenciones y nómina. Hay ciclos
-`einvoicing ↔ invoices` (19/15), `einvoicing ↔ pos` (3/13), `compliance ↔ invoices` y
-`localization ↔ taxes`. `invoices` registra `TenantWithholdingRegime` de `localization`.
+`einvoicing ↔ invoices` (19/15), `einvoicing ↔ pos` (3/13), `compliance ↔ invoices`,
+`localization ↔ taxes`, `einvoicing ↔ localization`, `invoices ↔ localization` y
+`localization ↔ organizations`. `invoices` registra `TenantWithholdingRegime` de `localization`.
+
+Más evidencia:
+
+- `einvoicing` es la carpeta más grande del backend: 101 archivos y 21.160 líneas. Importa 20 internos de
+  `organizations`, 19 de `invoices` y 10 de `customers`. `invoices` importa 11 internos de `einvoicing`, y
+  `pos` importa 12.
+- Archivos grandes: `services/fiscal-submission.service.ts` (1.372), `regimes/do/dgii.adapter.ts` (1.078),
+  `regimes/do/ecf-xml-builder.service.ts` (1.055) y `services/fiscal-contingency.service.ts` (612);
+  `compliance/returns/return-dataset.ts` (776), que además pasa `manager` a contabilidad.
+- El código por país está en dos sitios: `einvoicing/regimes/` (ar, br, cl, co, do, ec, mx, pe) y
+  `markets/` (279 archivos). Ver §4.24.
 
 **Destino.**
 
@@ -635,6 +835,17 @@ entidades fiscales.
 `workflow-approval.source.ts`. `journal-entries` usa el antiguo (`workflowsService.startApprovalProcess`,
 dentro de su transacción). Hay dos fuentes de verdad de "pendiente de aprobar", y el frontend tiene
 `approvals` y `workflow`.
+
+Quién usa cada motor hoy:
+
+| Motor | Lo usan |
+| --- | --- |
+| `workflows` (antiguo) | `accounting`, `accounts-payable`, `audit`, `journal-entries`, `notifications`, `procurement` |
+| `workflow-engine` (nuevo) | `collections`, `procurement` |
+
+`procurement` usa **los dos** a la vez. `audit` registra un manejador de aprobación en el motor antiguo e
+importa su entidad `approval-policy` (ciclo `audit ↔ workflows`). Hay un `forwardRef` de
+`JournalEntriesModule` a `WorkflowsModule` y otro de `WorkflowsModule` a `AuditModule`.
 
 **Destino.** `workflow-engine` es el único motor. Los dominios registran sus acciones y sus disparadores en
 `WorkflowActionRegistry` y nunca se importan entre sí. `my-work` lee una sola fuente.
@@ -661,7 +872,10 @@ concurrencia que demuestra que no hay duplicados ni huecos.
 ### 4.11 Notificaciones
 
 **Problema.** `notifications`, `push-notifications` y `mail` son el mismo concepto con tres canales, y
-`mail ↔ users` es un ciclo.
+`mail ↔ users` es un ciclo. Además, `notifications` importa 3 internos de `push-notifications` y 2 de
+`users`; `workflow-engine` importa 2 internos de `notifications`; `mail` importa un interno de `users`; y
+`auth` importa 9 internos de `mail`. `saas` también importa `mail` y `notifications` para los avisos de
+facturación (`billing-notifications.listener.ts`).
 
 **Destino.** Contexto único de notificaciones con: catálogo de tipos de notificación, preferencias por
 usuario, plantillas localizadas, adaptadores por canal (correo, push, en la aplicación, websockets) y
@@ -694,6 +908,18 @@ puerto. `reconciliation` concilia contra ese movimiento y contra el mayor por co
 
 Esto contradice la regla declarada: "Reportes no lee las tablas transaccionales de nadie".
 
+Más evidencia:
+
+- `datasheets` importa internos de 13 carpetas (`users`, `invoices`, `organizations`, `inventory`,
+  `accounts-payable`, `customers`, `hcm`, `budgets`, `chart-of-accounts`, `roles`, `financial-reporting`,
+  `treasury`, `accounting`) y declara 4 `forwardRef` (`FinancialReportingModule`, `TreasuryModule`,
+  `CurrenciesModule`, `AccountingModule`).
+- `reports` importa 6 internos de `journal-entries` y 4 de `invoices`; `dashboard` importa internos de 7
+  carpetas; `overview`, de 5.
+- `relationship-map/document-flow.service.ts` tiene 634 líneas.
+- `reportes → contabilidad` suma 58 excepciones, `reportes → ventas` 46 y `reportes → identidad` 22
+  (anexo, sección C).
+
 **Destino.**
 
 - **Informes legales** (balance, resultados, libros) dentro de Ledger.
@@ -709,7 +935,31 @@ regla nueva en CI lo detecta (§4.15).
 
 ### 4.14 Servicios y páginas demasiado grandes
 
-**Problema.** Ver las tablas de §2.1 y §2.2.
+**Problema.** Ver las tablas de §2.1 y §2.2. Además de los servicios, hay otras clases de archivo que
+concentran demasiado:
+
+- **Entidades enormes:** `invoices/entities/invoice.entity.ts` (645 líneas) y
+  `organizations/entities/organization-settings.entity.ts` (519, §4.3).
+- **DTO enormes:** `fixed-assets/dto/fixed-asset.dto.ts` (772).
+- **Validadores y configuración:** `workflow-engine/validation/workflow-graph.validator.ts` (704) y
+  `config/env.validation.ts` (704, §4.23).
+- **Ensamblado:** `app.module.ts` (475 líneas, 70 imports).
+- **Otros archivos de 600 líneas o más:** `ai/copilot/copilot.service.ts` (860),
+  `ai/gateway/ai-gateway.service.ts` (700), `procurement/purchase-orders.service.ts` (721),
+  `journal-entries/services/journal-query.service.ts` (735), `data-transfer/data-transfer.service.ts`
+  (684), `markets/do/returns/itbis-it1.ts` (669), `inventory/inventory-adjustments.service.ts` (631),
+  `accounts-payable/bill-capture.service.ts` (620), `invoices/services/invoice-renderer.service.ts` (617),
+  `collections/collections.service.ts` (614), `localization/services/localization.service.ts` (607),
+  `pos/pos.service.ts` (945), `payroll/services/payroll-run.service.ts` (902),
+  `treasury/treasury.service.ts` (810), `accounting/inflation-adjustment.service.ts` (809) y
+  `workflow-engine/workflow-engine.service.ts` (782).
+
+La lista completa por carpeta está en la sección A del anexo.
+
+- Una entidad grande suele ser un agregado con varios conceptos dentro (cabecera, totales, estado fiscal,
+  estado de cobro): se separan en entidades u objetos de valor con su propio ciclo de vida.
+- Un DTO grande se divide por caso de uso (crear, actualizar, cambiar estado), no un DTO con todo opcional.
+- `app.module.ts` se reduce a importar un módulo por contexto; cada contexto ensambla sus submódulos.
 
 **Cómo hacerlo.**
 
@@ -762,10 +1012,263 @@ regla nueva en CI lo detecta (§4.15).
   datos de la feature dueña; `dashboard` y `overview` se fusionan como en el backend.
 - `settings` se reparte: cada feature es dueña de su pantalla de configuración, enlazada desde un índice.
 - Dividir las páginas grandes (§4.14).
-- Alinear nombres con los contextos del backend (`purchasing`/`procurement`, `approvals`/`workflow`,
-  `contacts`, `masters`) o documentar la correspondencia.
+- Alinear nombres con los contextos del backend o documentar la correspondencia:
+
+  | Feature del frontend | Backend |
+  | --- | --- |
+  | `purchasing` | `procurement` |
+  | `approvals`, `workflow` | `workflows` (se elimina) y `workflow-engine` |
+  | `customer-receipts` | `customers/customer-payments` |
+  | `wms` | `supply-chain` |
+  | `data-exports`, `data-imports` | `data-transfer` |
+  | `global-search` | `search` |
+  | `contacts`, `masters` | Varios maestros (clientes, proveedores, productos, unidades); hay que decidir a qué contexto va cada pantalla. |
+
 - Regla de frontera para features en CI, igual que en el backend.
 - Los tipos compartidos con el backend vienen solo de `libs/shared/types`, versionados.
+- Cada feature es una ruta perezosa (*lazy*) con su propio estado, y no importa el interior de otra
+  feature: comparte por `shared` o por un servicio de datos público de la feature dueña.
+- Accesibilidad (`libs/shared/ui-a11y`) e internacionalización (`libs/shared/ui-i18n`) se comprueban en CI
+  en cada página nueva o dividida.
+- La aplicación de escritorio (`apps/desktop`) y el punto de venta (`apps/pos`) consumen los mismos
+  contratos y tipos versionados que la web; un cambio de contrato se prueba contra las tres.
+
+### 4.17 Inventario, almacenes y producción
+
+**Problema.**
+
+- `inventory ↔ supply-chain` es un ciclo **de entidades**: `inventory-adjustment.entity.ts` y
+  `stock-transfer.entity.ts` apuntan a `Warehouse` de `supply-chain`, `inventory.module.ts` registra
+  `Location`, `StockLevel` y `StockMovement` de `supply-chain`, y a la vez `stock-level.entity.ts` y
+  `stock-movement.entity.ts` de `supply-chain` apuntan a `Product` de `inventory`. `inventory` importa 12
+  internos de `supply-chain`.
+- `inventory/inventory-posting.service.ts` importa la entidad `JournalEntry`, la entidad `Journal`, el DTO
+  `create-journal-entry` y `ledger-narrative.service` de `journal-entries`: contabiliza tocando el interior
+  del mayor.
+- Compras pasa `manager` a inventario 9 veces (`receiveGoods`, `returnGoods`,
+  `absorbReceivedCostDifference`) y ventas 5 veces.
+- `inventario → contabilidad` suma 44 excepciones.
+- `manufacturing` (766 líneas) está en el grupo de inventario aunque es otro proceso de negocio (listas de
+  materiales, centros de trabajo, órdenes de producción).
+
+**Destino.**
+
+- **Inventario** como un solo contexto con dos submódulos y dirección única: el **maestro de artículos**
+  (productos, unidades de medida) y las **existencias** (almacenes, ubicaciones, niveles, movimientos,
+  ajustes, traslados, valoración). Las existencias dependen del maestro; nunca al revés.
+- Contratos públicos: `ProductCatalog` (consulta de artículos), `StockPort` (recibir, devolver, emitir,
+  trasladar, absorber diferencia de coste) y `StockQuery` (disponibilidad).
+- La valoración de existencias contabiliza por `LedgerPosting` (§4.2).
+- **Producción** como contexto propio, que consume `ProductCatalog` y `StockPort`.
+- Compras y ventas llaman a `StockPort` dentro de la misma unidad de trabajo (§4.1), sin pasar `manager`.
+
+**Criterio de salida.** Sin ciclo entre `inventory` y `supply-chain`; ningún módulo registra entidades de
+inventario; inventario no importa nada de `journal-entries` salvo el contrato.
+
+### 4.18 Auditoría: rastro por un lado, ajustes de auditoría por otro
+
+**Problema.** `audit` mezcla dos cosas sin relación:
+
+1. **El rastro de auditoría** (quién cambió qué y cuándo): `audit-log.entity.ts`, que importan 25 archivos
+   de forma directa, y `audit.service`, importado por 19.
+2. **Los ajustes propuestos por auditores** (`audit/adjustments/`, entidad `proposed-adjustment.entity.ts`),
+   que son contabilidad: apuntan a `Journal` y a `FiscalYear`, usan `adjustments.service`,
+   `ledger-narrative.service` y `accounting-posting.port` de `journal-entries`, y se aprueban con el motor
+   antiguo de `workflows`.
+
+Por eso `audit` tiene ciclos con cinco carpetas (`auth`, `users`, `journal-entries`, `accounting`,
+`workflows`), `auth` importa 18 internos de `audit`, y `audit` importa 4 internos de `users`. Hay
+`forwardRef` hacia `AuditModule` desde `chart-of-accounts`, `journal-entries`, `payment`, `users` y
+`workflows`.
+
+**Destino.**
+
+- **Rastro de auditoría** como puerto de plataforma: `AuditTrail.record(evento)` dentro de la unidad de
+  trabajo, de solo inserción, inmutable (ADR 0010), con actor por identificador y una copia de su nombre (sin
+  importar `User`), tenant, motivo, valor anterior y valor nuevo. Lectura por un contrato de consulta con
+  permisos propios. Tabla particionada por fecha con retención definida. Opcionalmente, encadenado por
+  hash para detectar manipulación.
+- **Ajustes de auditoría** dentro de Ledger, aprobados por `workflow-engine`.
+
+**Criterio de salida.** `audit` no importa ningún módulo de negocio ni de identidad; ningún módulo importa
+`audit/entities/`; cero `forwardRef` hacia `AuditModule`.
+
+### 4.19 Ventas: facturas, clientes, cobranza, pedidos, punto de venta y servicio
+
+**Problema.**
+
+- `ventas → identidad` es el par con más imports internos del sistema: 61 (más 14 en pruebas).
+- `invoices` (8.488 líneas) importa internos de 16 carpetas: `einvoicing` 11, `organizations` 9,
+  `customers` 4, `journal-entries` 4, `inventory` 3, `localization` 3 y otras. Registra
+  `TenantWithholdingRegime` de `localization`.
+- `customers ↔ invoices` es un ciclo. `customers` importa 4 internos de `journal-entries` y 2 de `treasury`,
+  y llama a `saas/saas.service` para la cuota.
+- `collections` importa 10 internos de `invoices`.
+- `sales` (presupuestos y pedidos) importa 7 internos de `customers`, 6 de `users` y 4 de `invoices`.
+- `pos` importa 12 internos de `einvoicing` y 7 de `invoices`.
+- `customer-service` mezcla servicio (casos, base de conocimiento) con **identidad externa**:
+  `customer-portal-account.entity.ts` relaciona `User` y `Customer` y registra quién concedió y revocó el
+  acceso. `case.entity.ts` importa `User`.
+- `invoices/services/withholding-resolver.service` lo usa también `accounts-payable` (`compras → ventas`):
+  las retenciones no son de ventas.
+
+**Destino.**
+
+- `invoices` publica `IssuedDocumentQuery` y `InvoiceLifecycle` (emitir, anular, nota de crédito);
+  `collections`, `customers`, `reports` y `pos` los usan en lugar de las entidades.
+- `customers` es el maestro de clientes y las cuentas por cobrar (partidas abiertas, §4.6); los cobros mueven
+  caja por el puerto de tesorería (§4.12).
+- `sales` pasa de pedido a factura por un contrato ("facturar pedido"), no creando la factura por dentro.
+- `pos` usa los contratos fiscales (§4.8) y `InvoiceLifecycle`.
+- Las cuentas del portal de clientes pasan a Identidad como **identidades externas** (con su propio tipo
+  de principal, permisos y sesión); `customer-service` las consulta por contrato.
+- Las retenciones pasan a Fiscal.
+- La cuota la consume `EntitlementsPort`/`QuotaGuard`, no `saas.service`.
+
+**Criterio de salida.** Sin ciclo `customers ↔ invoices`; `ventas → identidad` sin imports internos; ningún
+módulo de ventas importa internos de otro módulo de ventas.
+
+### 4.20 Compras: requisiciones, órdenes, recepción y cuentas por pagar
+
+**Problema.**
+
+- `accounts-payable` (7.097 líneas; `accounts-payable.service.ts` 2.231 y `bill-capture.service.ts` 620)
+  importa internos de 11 carpetas: `journal-entries` 7, `suppliers` 6, `procurement` 5, `organizations` 5,
+  `workflows` 3, `currencies` 2, `accounting` 2, `treasury` 2, `chart-of-accounts` 2, `invoices` 1 y
+  `storage` 1. Registra `ExchangeRate` de `currencies`. Pasa `manager` 12 veces a contabilidad y 4 a
+  inventario.
+- `procurement` (5.825 líneas) usa los dos motores de aprobación e importa 4 internos de `suppliers` y 2 de
+  `inventory`.
+- `compras → contabilidad` suma 75 excepciones, el quinto par con más excepciones del sistema (§2.1).
+
+**Destino.**
+
+- `suppliers` publica `SupplierDirectory`.
+- `procurement` (requisición, orden de compra, recepción, costes de importación) publica
+  `ReceiptQuery` para que cuentas por pagar haga la conciliación a tres vías por contrato.
+- `accounts-payable` (factura de proveedor, notas, pagos) contabiliza por `LedgerPosting`, paga por el
+  puerto de tesorería, calcula retenciones con Fiscal y obtiene el tipo de cambio por `FxRates`.
+- Un solo motor de aprobaciones (§4.9).
+- `accounts-payable.service.ts` se divide en casos de uso (§4.14).
+
+**Criterio de salida.** `compras → *` sin imports internos ni registros de entidades ajenas.
+
+### 4.21 RR. HH. y nómina
+
+**Problema.**
+
+- `payroll` importa 7 internos de `hcm`: las entidades `Employee` y `EmployeeCompensation` directamente, en
+  `payroll.module.ts`, `payroll-run.service.ts`, `payroll-input.service.ts` y
+  `payroll-fiscal-records.provider.ts`.
+- `hcm` importa la entidad `IdentityDocumentType` y el `identity-document.service` de `localization`, y el
+  módulo de aprovisionamiento de localización.
+- `payroll` pasa `manager` 8 veces a contabilidad y declara `forwardRef` a `AuthModule`,
+  `JournalEntriesModule` y `AccountingModule`.
+- Las cuentas de nómina están en `OrganizationSettings` (§4.3).
+- `payroll-run.service.ts` tiene 902 líneas.
+
+**Destino.**
+
+- `hcm` publica `EmployeeDirectory` (datos laborales y compensación vigente, con permisos propios, porque son
+  datos personales sensibles).
+- Los tipos de documento de identidad se leen de `markets`/Fiscal por contrato.
+- `payroll` contabiliza por `LedgerPosting` y envía a Fiscal lo que la autoridad pide (`fiscal-records`) por
+  contrato.
+- Los datos de nómina tienen cifrado en reposo para campos sensibles, acceso auditado y retención legal
+  definida.
+
+**Criterio de salida.** `payroll` no importa entidades de `hcm`; cero `forwardRef` en RR. HH.
+
+### 4.22 Inteligencia artificial
+
+**Estado.** `ai` (72 archivos, 9.412 líneas) es de los módulos más limpios: no tiene ciclos, nadie lo
+importa, y lo que toma de otros módulos son contratos (`saas/contracts/entitlements.contract` 12 veces,
+`roles/contracts/member-access.contract` 7 veces, 30 imports de `contracts/`). Es el modelo a seguir.
+
+**Lo que falta.**
+
+- `copilot/copilot.service.ts` (860 líneas) y `gateway/ai-gateway.service.ts` (700) se dividen por caso de
+  uso.
+- Las features de IA son de clase `costly` en la política de fallo (§4.5) y su consumo de tokens va a
+  `UsageRecorder` con prueba de carga del contador (contadores calientes, §4.5.3).
+- Aislamiento por tenant en cada consulta que la IA hace a datos de negocio, con la misma RLS que el resto.
+- Ningún dato personal en los prompts ni en los registros del proveedor de IA sin base legal y sin
+  minimización; registro de qué datos se enviaron.
+- Defensa contra inyección de instrucciones en el contenido que la IA lee (documentos, correos, notas): lo
+  que viene de datos nunca se trata como instrucción, y las acciones que propone las confirma una persona
+  por el módulo dueño (ya es la regla del grafo para `inteligencia`).
+- Límite de coste por tenant y alerta de gasto.
+- `apps/ai-engine` (Python) se integra solo por contratos versionados y con autenticación de servicio.
+
+### 4.23 Configuración del entorno por módulo
+
+**Problema.** `config/env.validation.ts` (704 líneas) valida unas 125 variables de entorno de todos los
+módulos en un solo archivo: IA (`AI_*`), base de datos (`DB_*`), firma fiscal (`SIGNING_*`), correo
+(`MAIL_*`), Redis, Stripe, JWT, plugins (`PLUGIN_*`), AWS, notificaciones push (`VAPID_*`),
+almacenamiento, SMS y otras. `saas.config.ts` lo importan otros 3 módulos.
+
+**Destino.**
+
+- Cada módulo declara y valida su propia configuración al arrancar (`<modulo>.config.ts` con un esquema),
+  y solo él la lee. La plataforma ofrece el mecanismo, no el contenido.
+- Arranque que falla de inmediato si falta o es inválida una variable de un módulo cargado.
+- Los secretos vienen del gestor de secretos; la configuración no contiene secretos con valores por
+  defecto.
+- Un inventario generado de todas las variables, por módulo, para operación.
+
+### 4.24 El código por país, en un solo lugar
+
+**Problema.** El código específico de cada país está en dos sitios:
+
+- `markets/` (279 archivos, 16.436 líneas) con los paquetes por país (ar, bo, br, cl, co, cr, do, ec, gt,
+  hn…), protegido por `verify:country-neutrality`;
+- `einvoicing/regimes/` (ar, br, cl, co, do, ec, mx, pe) con los adaptadores de emisión electrónica, como
+  `regimes/do/dgii.adapter.ts` y `regimes/do/ecf-xml-builder.service.ts`.
+
+**Destino.** Una sola regla: todo lo que distingue a un país vive en su paquete de `markets/<país>/`, con
+la misma estructura en todos (identidad fiscal, documentos, impuestos, retenciones, declaraciones, emisión
+electrónica). Fiscal registra los adaptadores de cada paquete mediante `fiscal-regime.registry`. La regla
+`country-neutrality` se extiende para que fuera de `markets/` no haya código de un país concreto, incluido
+`einvoicing`.
+
+**Pregunta abierta.** Si los adaptadores de emisión dependen de infraestructura (firma, transporte), esa
+parte se queda en Fiscal como servicio genérico y el paquete del país solo aporta formato y reglas.
+
+### 4.25 Módulos pequeños mal ubicados o mal nombrados
+
+| Carpeta | Problema | Destino |
+| --- | --- | --- |
+| `legal` | Contiene `market-waitlist.entity.ts`: una lista de espera de mercados. No tiene nada legal y está en el grupo de identidad. | Se renombra (por ejemplo, `market-waitlist`) y pasa al control-plane como crecimiento comercial. Los datos de contacto que guarda son personales: consentimiento y retención. |
+| `geo` | Consulta geográfica (161 líneas) en el grupo de identidad. | Plataforma, como datos de referencia. |
+| `core` | Un solo archivo, `models/general-ledger.model.ts`. | Ledger; la carpeta desaparece. |
+| `queues` | Un archivo de 27 líneas. | Se fusiona con `shared/jobs`. |
+| `projects` | Proyectos, tareas y partes de horas en el grupo de configuración. | Contexto propio de Proyectos (o servicios profesionales), que factura por contrato con Ventas y contabiliza por `LedgerPosting` si imputa costes. |
+| `documents` | Gestor documental en configuración; importa 2 internos de `storage`. | Colaboración; usa `storage` por contrato. |
+| `extensions` | Plataforma de plugins en configuración; telemetría mezclada con medición (§4.5). | Contexto propio de Extensiones, con aislamiento de ejecución, firma de paquetes, consentimiento y política de admisión (ya existen `plugin-admission` y `signing-key.provider`). |
+| `search` | Búsqueda global en plataforma. | Plataforma; cada dominio aporta su índice por `contracts/search`, sin que `search` importe dominios. |
+| `data-transfer`, `inbound-mail` | En configuración. | Contexto de Integración de datos. Ya usan contratos: es solo un cambio de grupo. |
+| `my-work` | En reportes. | Colaboración, junto al motor de aprobaciones. |
+| `health`, `metrics`, `cache`, `websockets`, `storage` | Bien ubicados. | Sin cambios. |
+
+### 4.26 Migraciones, datos de prueba y ensamblado
+
+**Problema.**
+
+- Las 272 migraciones de todos los dominios están en `database/migrations`, sin dueño declarado. Una
+  migración de nómina y una de facturación se revisan igual.
+- Las fábricas de datos de prueba de un dominio viven fuera de él (por ejemplo,
+  `common/database/testing/subscriptions.ts`).
+- `app.module.ts` (475 líneas) importa 70 módulos uno por uno.
+
+**Destino.**
+
+- Cada migración declara su contexto en el nombre o en una carpeta por contexto, y `CODEOWNERS` asigna la
+  revisión al dueño. Una migración no toca tablas de dos contextos.
+- Cada migración de datos tiene prueba de ida y vuelta (`tools/verify/upgrade-path.ts`) y plan de reversión.
+- Cada contexto ofrece sus fábricas y fakes en su carpeta `testing/`.
+- `app.module.ts` importa un módulo por contexto.
+- `module-graph.spec.ts` (ya existe) se mantiene como prueba de que el grafo de Nest arranca sin
+  `forwardRef`.
 
 ---
 
@@ -929,20 +1432,24 @@ El orden se decide por las dependencias entre frentes y por el riesgo que reduce
 
 | Paso | Frente | Depende de | Por qué en este orden |
 | --- | --- | --- | --- |
-| 1 | ADR 0031 a 0039 (§3) y corrección de reglas de frontera (§4.15) | — | Sin decisiones ni medición correcta, se trabaja contra el destino equivocado. |
-| 2 | Unidad de trabajo y puerto de contabilización (§4.1 parte 2, §4.2) | 1 | Resuelve la mayor familia de excepciones sin cambiar comportamiento. |
+| 1 | ADR 0031 a 0043 (§3), reglas de frontera (§4.15), `CODEOWNERS` y propiedad de migraciones (§4.26) | — | Sin decisiones, dueños ni medición correcta, se trabaja contra el destino equivocado. |
+| 2 | Unidad de trabajo, puerto de contabilización y puerto de rastro de auditoría (§4.1, §4.2, §4.18) | 1 | Resuelve la mayor familia de excepciones sin cambiar comportamiento. |
 | 3 | Outbox e inbox (§4.1) | 1 | Requisito de todo lo que integra por eventos. |
-| 4 | Configuración por módulo (§4.3) y `Organization` sin `Plan` | 1 | Rompe dos ciclos entre grupos. |
+| 4 | Configuración por módulo: tablas (§4.3) y entorno (§4.23); `Organization` sin `Plan` | 1 | Rompe dos ciclos entre grupos. |
 | 5 | Identidad y onboarding (§4.4) | 4 | Saca lo comercial de `auth`. |
 | 6 | Monetización fases 0 a 6 (§4.5) | 1, 5 | Encaja con 4 y 5; la etapa B espera a 3. |
-| 7 | Plataforma sin dominio (§4.6) | 4 | Cierra `identidad ↔ plataforma`. |
-| 8 | Ledger (§4.7) y Fiscal (§4.8) | 2, 7 | Reorganizan los dos contextos más críticos ya con el puerto estable. |
+| 7 | Plataforma sin dominio (§4.6) y módulos pequeños (§4.25) | 4 | Cierra `identidad ↔ plataforma` y los ciclos internos de la plataforma. |
+| 8 | Ledger (§4.7), Fiscal (§4.8) y código por país (§4.24) | 2, 7 | Reorganizan los dos contextos más críticos ya con el puerto estable. |
 | 9 | Motores únicos: aprobaciones, numeración y notificaciones (§4.9 a §4.11) | 3, 8 | Numeración fiscal necesita Fiscal; notificaciones fiables necesitan outbox. |
-| 10 | Tesorería (§4.12) | 2, 8 | Necesita el puerto de contabilización y Ledger. |
-| 11 | Modelo de lectura (§4.13) | 3 | Las proyecciones necesitan eventos fiables. |
-| 12 | Servicios y páginas grandes (§4.14) | En paralelo desde el paso 2 | Se hace dentro de cada frente que toca el archivo. |
-| 13 | Frontend (§4.16) | En paralelo | Sigue a cada frente del backend. |
-| 14 | Monetización etapa B (§4.5, fase 7) | 3, 6 | Solo cuando el outbox está en producción. |
+| 10 | Auditoría: ajustes a Ledger (§4.18) | 2, 8, 9 | Necesita Ledger y el motor de aprobaciones único. |
+| 11 | Tesorería (§4.12) | 2, 8 | Ventas y compras pagan y cobran por su puerto. |
+| 12 | Inventario y producción (§4.17) | 2, 8 | Compras y ventas usan `StockPort`. |
+| 13 | Ventas (§4.19), Compras (§4.20) y RR. HH. (§4.21) | 2, 4, 8, 9, 11, 12 | Consumen todos los contratos anteriores. |
+| 14 | Modelo de lectura (§4.13) | 3, 13 | Las proyecciones necesitan eventos fiables y contratos estables de los dominios. |
+| 15 | Inteligencia artificial (§4.22) | 6 | Clase de fallo `costly` y consumo por `UsageRecorder`. |
+| 16 | Servicios, entidades y páginas grandes (§4.14) | En paralelo desde el paso 2 | Se hace dentro de cada frente que toca el archivo. |
+| 17 | Frontend (§4.16) | En paralelo | Sigue a cada frente del backend. |
+| 18 | Monetización etapa B (§4.5, fase 7) | 3, 6 | Solo cuando el outbox está en producción. |
 
 ---
 
@@ -1017,6 +1524,23 @@ Hay que responderlas antes del frente correspondiente.
 
 - [ ] ¿Qué informes necesitan datos en tiempo real y cuáles toleran retraso?
 
+**Inventario, ventas, compras y RR. HH. (§4.17 a §4.21)**
+
+- [ ] ¿El maestro de artículos es parte de Inventario o un contexto de datos maestros propio?
+- [ ] ¿Producción es un contexto propio o un submódulo de Inventario?
+- [ ] ¿Qué permisos y qué sesión tienen las cuentas del portal de clientes, y qué datos pueden ver?
+- [ ] ¿Las pantallas de `contacts` y `masters` del frontend a qué contexto pertenecen?
+- [ ] ¿Qué datos de nómina y de empleados requieren cifrado por campo y qué retención legal tienen?
+
+**Auditoría, IA, país y módulos pequeños (§4.18, §4.22, §4.24, §4.25)**
+
+- [ ] ¿Cuánto tiempo se conserva el rastro de auditoría y quién puede consultarlo?
+- [ ] ¿El rastro debe ser verificable contra manipulación (encadenado por hash)?
+- [ ] ¿Qué datos de negocio puede enviar la IA a su proveedor, y con qué base legal?
+- [ ] ¿Qué parte de cada adaptador de emisión electrónica es genérica (firma, transporte) y qué parte es del país?
+- [ ] ¿Quién es dueño de la lista de espera de mercados (`legal`) y qué consentimiento recoge?
+- [ ] ¿`projects` factura horas o solo las registra?
+
 **Organización del equipo (§5.9)**
 
 - [ ] ¿Quién es dueño de cada contexto para `CODEOWNERS`?
@@ -1048,7 +1572,17 @@ La modularización está terminada cuando:
       diferencias sin explicar.
 - [ ] `CODEOWNERS` existe y cada contexto tiene dueño.
 - [ ] Cada alerta tiene procedimiento de respuesta.
-- [ ] Los ADR 0031 a 0039 están aceptados y los documentos 03, 04 y 12 están actualizados.
+- [ ] No hay ciclo de entidades entre `inventory` y `supply-chain`, e inventario contabiliza por el puerto.
+- [ ] `audit` no importa ningún módulo de negocio ni de identidad, y los ajustes de auditoría viven en Ledger.
+- [ ] Ningún módulo de ventas, compras o RR. HH. importa internos de otro módulo.
+- [ ] Las cuentas del portal de clientes son identidades externas de Identidad.
+- [ ] Cada módulo valida su propia configuración de entorno.
+- [ ] Fuera de `markets/` no hay código específico de un país, comprobado por `country-neutrality`.
+- [ ] Las carpetas `core`, `queues`, `workflows` y `legal` (con ese nombre) no existen.
+- [ ] Cada migración tiene contexto dueño y revisor por `CODEOWNERS`.
+- [ ] Las 77 carpetas del mapa de destino (§4.0) están en su contexto final, y el anexo 16-A regenerado no
+      muestra ciclos ni excepciones.
+- [ ] Los ADR 0031 a 0043 están aceptados y los documentos 03, 04 y 12 están actualizados.
 
 ---
 
@@ -1068,6 +1602,12 @@ node tools/verify/subscription-writes.mjs
 Los ciclos entre carpetas, los archivos más importados y los más grandes se obtuvieron con un análisis de
 imports relativos de TypeScript, sin pruebas (`*.spec.ts`) ni migraciones. Ese análisis debería convertirse
 en una regla del verificador (§4.15).
+
+El [anexo 16-A](16-anexo-inventario-completo.md) es una foto del commit base. Para que siga siendo útil, el
+paso 1 del orden de ejecución (§6) incluye convertir su generación en un comando del repositorio
+(por ejemplo, `tools/verify/coupling-inventory.mjs`) que produzca las fichas por carpeta, los ciclos entre
+carpetas y el listado completo sin recorte del verificador, y que CI publique en cada cambio de la rama
+principal. El listado que imprime hoy `--report` se recorta a 12 líneas por par.
 
 ### Límites de este análisis
 
