@@ -49,7 +49,7 @@ describeWithDb('exchange rates', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    resolver = testExchangeRateResolver(db.app);
+    resolver = testExchangeRateResolver(db.uow);
     tenantA = { id: (await db.admin.getRepository('Organization').save({ legalName: `FX A ${Date.now()}` })).id };
     tenantB = { id: (await db.admin.getRepository('Organization').save({ legalName: `FX B ${Date.now()}` })).id };
 
@@ -59,7 +59,7 @@ describeWithDb('exchange rates', () => {
       db.uow.getRepository(Currency),
       { get: () => undefined } as never,
       resolver,
-      new SchedulerLockService(db.app),
+      new SchedulerLockService(db.uow),
       // The provider is only reached by `updateRates`/`backfill`, which this suite does not
       // exercise: calling a metered third party from a test suite is not a test, and XE's own
       // contract is pinned in `xe-rates.provider.spec.ts`. What is under test here is resolution,

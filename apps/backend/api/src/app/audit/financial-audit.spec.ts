@@ -180,7 +180,7 @@ describeWithDb('the financial audit trail', () => {
 
       // Through the product's own path: the security page's service, whose store wrote with an
       // upsert that the trail could only read as «created».
-      await runInTenantContext(store, () => new SecurityPolicyService(db.app).setRequireMfa(organizationId, true));
+      await runInTenantContext(store, () => new SecurityPolicyService(db.uow).setRequireMfa(organizationId, true));
       const afterService = await rowsFor('security_policies', organizationId);
       expect(afterService).toHaveLength(3);
       expect(afterService[2]).toMatchObject({ actionType: ActionType.UPDATE, userId: actor.userId });

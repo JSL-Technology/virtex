@@ -1,6 +1,5 @@
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -17,6 +16,7 @@ import { roundAmount } from '../common/money';
 import { XeRatesProvider } from './xe-rates.provider';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { currentActor } from '../shared/tenancy/tenant-context';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The pivot the daily refresh quotes against.
@@ -120,11 +120,11 @@ export class ExchangeRatesService {
   private readonly logger = new Logger(ExchangeRatesService.name);
 
   constructor(
-    @InjectRepository(ExchangeRate)
+    @InjectTenantRepository(ExchangeRate)
     private readonly exchangeRateRepository: Repository<ExchangeRate>,
-    @InjectRepository(TenantExchangeRate)
+    @InjectTenantRepository(TenantExchangeRate)
     private readonly tenantRateRepository: Repository<TenantExchangeRate>,
-    @InjectRepository(Currency)
+    @InjectTenantRepository(Currency)
     private readonly currencyRepository: Repository<Currency>,
     private readonly configService: ConfigService,
     private readonly resolver: ExchangeRateResolver,

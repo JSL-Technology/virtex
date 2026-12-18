@@ -1,11 +1,11 @@
 import { AccessAuditAdapter, ChangeAuditAdapter } from './access-audit.adapter';
 import { AccessAuditPort, ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { Global, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditLog } from './entities/audit-log.entity';
 import { AuditTrailService } from './audit.service';
 import { AuditController } from './audit.controller';
 import { AuditAccessInterceptor } from './audit-access.interceptor';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * The audit trail: who did what to which document.
@@ -24,7 +24,7 @@ import { AuditAccessInterceptor } from './audit-access.interceptor';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AuditLog]),
+    TenantDataModule.forFeature([AuditLog]),
   ],
   providers: [AuditTrailService, AuditAccessInterceptor, AccessAuditAdapter, { provide: AccessAuditPort, useExisting: AccessAuditAdapter }, ChangeAuditAdapter, { provide: ChangeAuditPort, useExisting: ChangeAuditAdapter }],
   controllers: [AuditController],

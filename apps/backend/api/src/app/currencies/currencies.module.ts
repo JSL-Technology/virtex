@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
 import { CurrenciesService } from './currencies.service';
 import { CurrencySeederService } from './currency-seeder.service';
@@ -23,6 +22,7 @@ import { ExchangeRateFeedsController } from './exchange-rate-feeds.controller';
 import { OfficialRatesTransport } from './official-rates.transport';
 import { OFFICIAL_RATE_FEED_REGISTRY, OfficialRatesService } from './official-rates.service';
 import { OFFICIAL_RATE_FEEDS } from '../markets';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 // CurrencyRevaluationService moved to accounting/services/ — it belongs to the accounting
 // domain and now injects AccountingPostingPort instead of JournalEntriesService.
@@ -35,7 +35,7 @@ import { OFFICIAL_RATE_FEEDS } from '../markets';
   // `CurrencyRevaluationService` had already moved to `accounting/`, which is where it belongs.
   // Removing the import removed the cycle and the workaround together.
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Currency,
       ExchangeRate,
       TenantExchangeRate,

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * A trail row as read: the log plus what a reader needs to recognise it — the actor's display name,
@@ -43,7 +43,7 @@ export class AuditTrailService {
   private readonly logger = new Logger(AuditTrailService.name);
 
   constructor(
-    @InjectRepository(AuditLog)
+    @InjectTenantRepository(AuditLog)
     private readonly auditLogRepository: Repository<AuditLog>,
   ) {}
 

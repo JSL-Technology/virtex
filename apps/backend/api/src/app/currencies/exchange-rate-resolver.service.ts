@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, LessThanOrEqual } from 'typeorm';
+import { EntityManager, LessThanOrEqual } from 'typeorm';
 import { ExchangeRate } from './entities/exchange-rate.entity';
 import {
   ExchangeRates,
@@ -23,6 +23,7 @@ import { addNotice } from '../i18n/request-notices';
 import { convert, roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { differenceInCalendarDays } from 'date-fns';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How a rate was arrived at: the contract's shape, re-exported for this module's own files. */
 export type { ResolvedRate };
@@ -79,7 +80,7 @@ export class ExchangeRateResolver implements ExchangeRates {
   private readonly logger = new Logger(ExchangeRateResolver.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly fxPolicy: TenantFxPolicyPort,
   ) {}
 
@@ -130,7 +131,7 @@ export class ExchangeRateResolver implements ExchangeRates {
       };
     }
 
-    const em = manager ?? this.dataSource.manager;
+    const em = manager ?? this.db.manager;
 
     const direct = await this.lookup(em, from, to, date, type);
     if (direct) {

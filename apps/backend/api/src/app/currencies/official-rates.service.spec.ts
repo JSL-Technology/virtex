@@ -103,7 +103,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
       registry,
       db.uow.getRepository(ExchangeRateFeedState),
       db.uow.getRepository(ExchangeRateFeedRun),
-      db.app,
+      db.uow,
       transport,
       { get: (key: string) => env[key] } as never,
       audit,
@@ -179,7 +179,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
     expect(await officialOnFile('R1X', '2026-03-19')).toEqual({ rate: 101.5, source: FEED });
 
     // What a company converts with: the resolver answers with the feed's figure and names it.
-    const resolved = await testExchangeRateResolver(db.app).resolve('R1X', 'R1Q', '2026-03-19', undefined, ExchangeRateType.OFFICIAL);
+    const resolved = await testExchangeRateResolver(db.uow).resolve('R1X', 'R1Q', '2026-03-19', undefined, ExchangeRateType.OFFICIAL);
     expect(resolved).toMatchObject({ rate: 101.5, source: FEED, rateType: 'OFFICIAL', method: 'DIRECT' });
 
     // Read again: nothing changes; the range starts a few days before the newest figure on file.

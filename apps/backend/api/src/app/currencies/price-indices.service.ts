@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { ISO_MONTH_PATTERN } from '@virtex/shared/types';
 import { PRICE_INDEX_SERIES, priceIndexSeries, type PriceIndexSeriesDefinition } from '../markets';
 import { UnprocessableEntityError } from '../i18n/localized.exception';
 import { toIsoMonth, todayIso, type IsoMonth } from '../common/dates';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * General price indices: the series each market prescribes for restating its statements (IAS 29),
@@ -82,7 +83,7 @@ export function trimLevel(value: string): string {
 
 @Injectable()
 export class PriceIndicesService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /** Every series a market prescribes, in code order. */
   catalogue(): PriceIndexSeriesDefinition[] {
@@ -114,7 +115,7 @@ export class PriceIndicesService {
     manager?: EntityManager,
   ): Promise<Map<IsoMonth, ResolvedPriceIndexValue>> {
     this.requireSeries(seriesCode);
-    const em = manager ?? this.dataSource.manager;
+    const em = manager ?? this.db.manager;
     const rows: Array<{
       period: string;
       p_id: string | null;
@@ -176,7 +177,7 @@ export class PriceIndicesService {
   async history(organizationId: string, seriesCode: string, period: IsoMonth): Promise<PriceIndexRevision[]> {
     this.requireSeries(seriesCode);
     assertMonth(period);
-    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+    const rows: Array<Record<string, unknown>> = await this.db.query(
       `
       SELECT 'PLATFORM' AS "source", "value"::text AS "value", "revision",
              to_char("published_on", 'YYYY-MM-DD') AS "publishedOn", "reference", "recorded_at" AS "recordedAt",
@@ -314,7 +315,7 @@ export class PriceIndicesService {
       }
       return { recorded, unchanged };
     };
-    return manager ? execute(manager) : this.dataSource.transaction(execute);
+    return manager ? execute(manager) : this.db.transaction(execute);
   }
 }
 

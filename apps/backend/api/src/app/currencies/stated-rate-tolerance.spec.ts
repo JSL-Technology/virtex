@@ -35,7 +35,7 @@ describeWithDb('stated rate tolerance, against PostgreSQL', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'fx-tolerance');
-    resolver = testExchangeRateResolver(db.app);
+    resolver = testExchangeRateResolver(db.uow);
     await db.admin.query(`DELETE FROM exchange_rate WHERE "fromCurrency" = 'DOP' AND "toCurrency" = 'USD' AND date = $1`, [DATE]);
     await db.admin.query(
       `INSERT INTO exchange_rate ("fromCurrency", "toCurrency", rate, date, rate_type, source) VALUES ('DOP', 'USD', 0.0172, $1, 'OFFICIAL', 'QA')`,

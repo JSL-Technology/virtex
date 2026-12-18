@@ -1,11 +1,10 @@
 import { Controller, Get, HttpCode, HttpStatus, Res } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
-import { InjectDataSource } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
-import { DataSource } from 'typeorm';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { Public } from '../security/decorators/public.decorator';
 import { InModule } from '../shared/product-scope/product-scope';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How long a dependency may take to answer a readiness probe before it counts as down. */
 const PROBE_TIMEOUT_MS = 2000;
@@ -39,7 +38,7 @@ async function probe(check: () => Promise<unknown>): Promise<'up' | 'down'> {
 export class HealthController {
   constructor(
     @InjectQueue('account-jobs') private readonly accountJobsQueue: Queue,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -63,7 +62,7 @@ export class HealthController {
   @Public()
   async ready(@Res({ passthrough: true }) reply: { status: (code: number) => unknown }) {
     const [database, redis] = await Promise.all([
-      probe(() => this.dataSource.query('SELECT 1')),
+      probe(() => this.db.query('SELECT 1')),
       // Any command proves the connection; asking for the queue's counts is one BullMQ exposes.
       probe(() => this.accountJobsQueue.getJobCounts('wait')),
     ]);
