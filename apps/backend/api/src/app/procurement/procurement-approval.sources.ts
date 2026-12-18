@@ -1,6 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import {
   ApprovalSource,
   ApprovalViewer,
@@ -14,12 +13,14 @@ import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.en
 import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
 import { ProcurementService } from './procurement.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
+import type { DataAccess } from '../shared/tenancy/tenant-unit-of-work';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Whether the viewer is the only member of the company — the one case where approving your own
  * document is allowed, because there is nobody else to ask (the same rule the services enforce).
  */
-async function aloneInCompany(dataSource: DataSource, viewer: ApprovalViewer): Promise<boolean> {
+async function aloneInCompany(dataSource: DataAccess, viewer: ApprovalViewer): Promise<boolean> {
   const rows: Array<{ count: number }> = await dataSource.query(
     'SELECT COUNT(*)::int AS count FROM user_organizations WHERE organization_id = $1 AND user_id <> $2',
     [viewer.organizationId, viewer.userId],
@@ -36,8 +37,8 @@ export class PurchaseOrderApprovalSource implements ApprovalSource, OnModuleInit
   constructor(
     private readonly registry: ApprovalSourceRegistry,
     private readonly orders: PurchaseOrdersService,
-    @InjectRepository(PurchaseOrder) private readonly repository: Repository<PurchaseOrder>,
-    private readonly dataSource: DataSource,
+    @InjectTenantRepository(PurchaseOrder) private readonly repository: Repository<PurchaseOrder>,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   onModuleInit(): void {
@@ -51,7 +52,7 @@ export class PurchaseOrderApprovalSource implements ApprovalSource, OnModuleInit
       order: { orderDate: 'ASC', number: 'ASC' },
       take: 200,
     });
-    const alone = pending.length ? await aloneInCompany(this.dataSource, viewer) : false;
+    const alone = pending.length ? await aloneInCompany(this.db, viewer) : false;
     return pending.map((order) => {
       const own = order.createdByUserId === viewer.userId && !alone;
       return {
@@ -104,8 +105,8 @@ export class RequisitionApprovalSource implements ApprovalSource, OnModuleInit {
   constructor(
     private readonly registry: ApprovalSourceRegistry,
     private readonly requisitions: ProcurementService,
-    @InjectRepository(PurchaseRequisition) private readonly repository: Repository<PurchaseRequisition>,
-    private readonly dataSource: DataSource,
+    @InjectTenantRepository(PurchaseRequisition) private readonly repository: Repository<PurchaseRequisition>,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   onModuleInit(): void {
@@ -119,7 +120,7 @@ export class RequisitionApprovalSource implements ApprovalSource, OnModuleInit {
       take: 200,
     });
     if (pending.length === 0) return [];
-    const alone = await aloneInCompany(this.dataSource, viewer);
+    const alone = await aloneInCompany(this.db, viewer);
     const names = await this.requesterNames([...new Set(pending.map((r) => r.requestedByUserId))]);
     return pending.map((requisition) => {
       const own = requisition.requestedByUserId === viewer.userId && !alone;
@@ -152,7 +153,7 @@ export class RequisitionApprovalSource implements ApprovalSource, OnModuleInit {
   /** The requesters' names only — the inbox shows who asked, nothing else about them. */
   private async requesterNames(ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
-    const rows: Array<{ id: string; name: string }> = await this.dataSource.query(
+    const rows: Array<{ id: string; name: string }> = await this.db.query(
       `SELECT id, TRIM(CONCAT("firstName", ' ', "lastName")) AS name FROM users WHERE id = ANY($1)`,
       [ids],
     );

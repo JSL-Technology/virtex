@@ -13,7 +13,6 @@ import { LocalizationProvisioningModule } from '../localization/localization-pro
 
 import { VendorBillsDataTransferProvider } from './vendor-bills-data-transfer.provider';
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { VendorPaymentsController } from './vendor-payments.controller';
 import { SupplierStatementsController } from './supplier-statement.controller';
 import { SupplierStatementService } from './supplier-statement.service';
@@ -44,6 +43,7 @@ import { PayablesInboxProvider } from './inbox/payables-inbox.provider';
 // Paying a supplier moves money: the payment routes demand step-up, whose guard lives in Auth.
 import { AuthModule } from '../auth/auth.module';
 import { UploadsModule } from '../common/uploads/uploads.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
@@ -52,7 +52,7 @@ import { UploadsModule } from '../common/uploads/uploads.module';
     PaymentTermsModule,
     // The tax engine every purchase is priced by (ARQ-05).
     TaxesModule,
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       VendorBill,
       VendorBillLine,
       VendorBillAttachment,

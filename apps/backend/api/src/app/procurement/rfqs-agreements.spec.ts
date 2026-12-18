@@ -51,10 +51,10 @@ describeWithDb('quotations and agreements', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    requisitions = new ProcurementService(db.uow.getRepository(PurchaseRequisition), db.app, numberSeriesFor(db.app));
-    orders = new PurchaseOrdersService(db.uow.getRepository(PurchaseOrder), db.app, requisitions, goodsReceipts, numberSeriesFor(db.app), taxCalculationFor());
-    rfqs = new RfqsService(db.app, orders, requisitions, numberSeriesFor(db.app), taxCalculationFor());
-    agreements = new PurchaseAgreementsService(db.app, orders, numberSeriesFor(db.app), taxCalculationFor());
+    requisitions = new ProcurementService(db.uow.getRepository(PurchaseRequisition), db.uow, numberSeriesFor(db.uow));
+    orders = new PurchaseOrdersService(db.uow.getRepository(PurchaseOrder), db.uow, requisitions, goodsReceipts, numberSeriesFor(db.uow), taxCalculationFor());
+    rfqs = new RfqsService(db.uow, orders, requisitions, numberSeriesFor(db.uow), taxCalculationFor());
+    agreements = new PurchaseAgreementsService(db.uow, orders, numberSeriesFor(db.uow), taxCalculationFor());
   });
 
   afterAll(async () => db?.close());

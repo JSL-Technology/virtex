@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { roundAmount } from '../common/money';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
@@ -14,6 +14,7 @@ import {
   LandedCostAllocationStatus,
 } from './entities/landed-cost-allocation.entity';
 import { ApplyLandedCostDto } from './dto/landed-cost-allocation.dto';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 type Method = 'VALUE' | 'QUANTITY' | 'WEIGHT' | 'VOLUME';
 
@@ -30,7 +31,7 @@ type Method = 'VALUE' | 'QUANTITY' | 'WEIGHT' | 'VOLUME';
 @Injectable()
 export class LandedCostsService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly inventory: GoodsReceiptPort,
     private readonly ledger: LedgerPostingRegistry,
     /** Inventory and cost of sales, by the rule every subledger shares (ARQ-02). */
@@ -48,7 +49,7 @@ export class LandedCostsService {
 
 
   list(organizationId: string): Promise<LandedCostAllocation[]> {
-    return this.dataSource.getRepository(LandedCostAllocation).find({
+    return this.db.getRepository(LandedCostAllocation).find({
       where: { organizationId },
       order: { createdAt: 'DESC' },
       take: 200,
@@ -56,7 +57,7 @@ export class LandedCostsService {
   }
 
   async apply(dto: ApplyLandedCostDto, organizationId: string, actorUserId: string | null): Promise<LandedCostAllocation> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const [catalogue] = await manager.query(
         `SELECT "id", "name", "allocationMethod" AS method, "gl_account_id" AS account, "isActive" AS active
            FROM "landed_costs" WHERE "id" = $1 AND "organization_id" = $2`,
@@ -144,7 +145,7 @@ export class LandedCostsService {
    * reversed.
    */
   async void(id: string, reason: string, organizationId: string, actorUserId: string | null): Promise<LandedCostAllocation> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await manager.query(`SELECT 1 FROM "landed_cost_allocations" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [id, organizationId]);
       const doc = await manager.findOne(LandedCostAllocation, { where: { id, organizationId } });
       if (!doc) throw new NotFoundError('procurement.landed_cost.not_found');

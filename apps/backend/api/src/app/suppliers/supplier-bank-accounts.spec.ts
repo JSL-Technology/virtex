@@ -20,7 +20,7 @@ describeWithDb('SupplierBankAccountsService', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    service = new SupplierBankAccountsService(db.app);
+    service = new SupplierBankAccountsService(db.uow);
     org = await createTestOrganization(db.admin, 'QA-cmp17');
     other = await createTestOrganization(db.admin, 'QA-cmp17-other');
     [{ id: supplierId }] = await db.admin.query(`INSERT INTO suppliers (organization_id, name) VALUES ($1, 'QA Banco') RETURNING id`, [org]);

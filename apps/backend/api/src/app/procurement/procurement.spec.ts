@@ -55,15 +55,15 @@ describeWithDb('purchasing', () => {
 
     requisitions = new ProcurementService(
       db.uow.getRepository(PurchaseRequisition),
-      db.app,
-      numberSeriesFor(db.app),
+      db.uow,
+      numberSeriesFor(db.uow),
     );
     orders = new PurchaseOrdersService(
       db.uow.getRepository(PurchaseOrder),
-      db.app,
+      db.uow,
       requisitions,
       goodsReceipts,
-      numberSeriesFor(db.app),
+      numberSeriesFor(db.uow),
       taxCalculationFor(),
     );
   });
@@ -390,10 +390,10 @@ describeWithDb('purchasing', () => {
         const exchangeRates = { resolveForPosting: jest.fn(async () => ({ rate: 1.1 })) };
         const fx = new PurchaseOrdersService(
           db.uow.getRepository(PurchaseOrder),
-          db.app,
+          db.uow,
           requisitions,
           goodsReceipts,
-          numberSeriesFor(db.app),
+          numberSeriesFor(db.uow),
           taxCalculationFor(),
           exchangeRates as never,
         );
@@ -557,7 +557,7 @@ describeWithDb('purchasing', () => {
   describe('goods receipts', () => {
     let receipts: GoodsReceiptsService;
     beforeAll(() => {
-      receipts = new GoodsReceiptsService(db.app, orders, goodsReceipts as never, numberSeriesFor(db.app));
+      receipts = new GoodsReceiptsService(db.uow, orders, goodsReceipts as never, numberSeriesFor(db.uow));
     });
 
     const sentOrder = async () => {

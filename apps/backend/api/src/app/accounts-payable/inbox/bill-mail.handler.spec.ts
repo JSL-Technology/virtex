@@ -5,6 +5,7 @@ import { InboundMailAttachment, InboundMailHandlerRegistry, InboundMailMessage }
 import { UploadInspector } from '../../common/uploads/upload-inspector';
 import { brokenPng, sampleHeic, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCaptureSuggestion =>
   ({
@@ -66,7 +67,7 @@ function build(read: BillCaptureSuggestion, poRows: unknown[] = []) {
     { checkFeature: async () => true } as never,
     { available: () => true } as never,
     new UploadInspector(),
-    dataSource,
+    new TenantUnitOfWork(dataSource),
   );
   return { handler, capture, bills };
 }

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { PurchaseAgreement, PurchaseAgreementLine, PurchaseAgreementStatus } from './entities/purchase-agreement.entity';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
 import { CreateAgreementDto, ReleaseAgreementDto } from './dto/purchase-agreement.dto';
@@ -10,6 +10,7 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 import { roundAmount } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 const QUANTITY_EPSILON = 0.000001;
 const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
@@ -47,7 +48,7 @@ export class PurchaseAgreementsService {
   private readonly logger = new Logger(PurchaseAgreementsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly orders: PurchaseOrdersService,
     /** Every document number comes from its series (ARQ-04). */
     private readonly numberSeries: DocumentNumbering,
@@ -56,15 +57,15 @@ export class PurchaseAgreementsService {
   ) {}
 
   list(organizationId: string): Promise<PurchaseAgreement[]> {
-    return this.dataSource.manager.find(PurchaseAgreement, { where: { organizationId }, order: { createdAt: 'DESC' }, take: 200 });
+    return this.db.manager.find(PurchaseAgreement, { where: { organizationId }, order: { createdAt: 'DESC' }, take: 200 });
   }
 
   findOne(id: string, organizationId: string): Promise<AgreementView> {
-    return this.view(this.dataSource.manager, id, organizationId);
+    return this.view(this.db.manager, id, organizationId);
   }
 
   async create(dto: CreateAgreementDto, organizationId: string, actorUserId: string): Promise<AgreementView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const supplier = await manager.findOneBy(Supplier, { id: dto.supplierId, organizationId });
       if (!supplier) throw new BadRequestError('procurement.supplier_not_found');
       const validFrom = dto.validFrom.slice(0, 10);
@@ -116,7 +117,7 @@ export class PurchaseAgreementsService {
    * wrote it, while the company has someone else who could (the purchase order's own rule).
    */
   async activate(id: string, organizationId: string, actorUserId: string): Promise<AgreementView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const agreement = await this.lock(manager, id, organizationId);
       if (agreement.status !== PurchaseAgreementStatus.DRAFT) {
         throw new ConflictError('procurement.agreement_not_draft', { number: agreement.number, status: agreement.status });
@@ -139,7 +140,7 @@ export class PurchaseAgreementsService {
 
   /** End it early. What was released stands; nothing more can be. A draft is cancelled instead. */
   async close(id: string, organizationId: string, reason: string): Promise<AgreementView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const agreement = await this.lock(manager, id, organizationId);
       const to =
         agreement.status === PurchaseAgreementStatus.DRAFT
@@ -159,7 +160,7 @@ export class PurchaseAgreementsService {
    * a ceiling — counted against every release still standing.
    */
   async release(id: string, dto: ReleaseAgreementDto, organizationId: string, actorUserId: string): Promise<PurchaseOrder> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const agreement = await this.lock(manager, id, organizationId);
       if (agreement.status !== PurchaseAgreementStatus.ACTIVE) {
         throw new ConflictError('procurement.agreement_not_active', { number: agreement.number, status: agreement.status });

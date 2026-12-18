@@ -14,7 +14,6 @@ import { PurchaseAgreementsController } from './purchase-agreements.controller';
 import { ProcurementCopilotTools } from './procurement.copilot-tools';
 import { PurchaseOrderApprovalSource, RequisitionApprovalSource } from './procurement-approval.sources';
 import { Module, OnModuleInit } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { PurchaseRequisitionLine } from './entities/purchase-requisition-line.entity';
 import { PurchaseOrder } from './entities/purchase-order.entity';
@@ -38,6 +37,7 @@ import { ReplenishmentAgentService } from './replenishment/replenishment-agent.s
 import { ReplenishmentAgentController } from './replenishment/replenishment-agent.controller';
 import { ReplenishmentWorkflowActions } from './replenishment/replenishment.workflow-actions';
 import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
@@ -45,7 +45,7 @@ import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module'
     ProcurementSettingsModule,
     // The tax engine every purchase is priced by (ARQ-05).
     TaxesModule,
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       PurchaseRequisition,
       PurchaseRequisitionLine,
       PurchaseOrder,

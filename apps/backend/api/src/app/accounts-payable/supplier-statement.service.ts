@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { NotFoundError } from '../i18n/localized.exception';
@@ -7,6 +6,7 @@ import { loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { PartnerStatement, branchPredicate, buildPartnerStatement } from '../shared/statements/partner-statement';
 import { StatementQueryDto } from '../shared/statements/statement-query.dto';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * A supplier's statement of account (audit H-17): every posted bill, payment and debit note — and
@@ -15,7 +15,7 @@ import { StatementQueryDto } from '../shared/statements/statement-query.dto';
  */
 @Injectable()
 export class SupplierStatementService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   async statement(
     organizationId: string,
@@ -23,7 +23,7 @@ export class SupplierStatementService {
     query: StatementQueryDto,
     actorUserId: string | null,
   ): Promise<PartnerStatement & { partnerName: string }> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const supplier = await manager.findOne(Supplier, { where: { id: supplierId, organizationId } });
     if (!supplier) throw new NotFoundError('procurement.supplier_not_found');
     const scope = await loadBranchScope(manager, organizationId, actorUserId);

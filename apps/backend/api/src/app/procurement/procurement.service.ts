@@ -1,6 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import {
   PurchaseRequisition,
   PurchaseRequisitionStatus,
@@ -20,6 +19,7 @@ import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalReq
 import { PERMISSIONS } from '../shared/permissions';
 import { assertExpectedVersion } from '../shared/concurrency/expected-version';
 import { lockRow } from '../shared/concurrency/row-lock';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Purchase requisitions: somebody in the business asking to buy something.
@@ -41,9 +41,9 @@ export class ProcurementService {
   private readonly logger = new Logger(ProcurementService.name);
 
   constructor(
-    @InjectRepository(PurchaseRequisition)
+    @InjectTenantRepository(PurchaseRequisition)
     private readonly requisitionRepository: Repository<PurchaseRequisition>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /** Every document number comes from its series (ARQ-04). */
     private readonly numberSeries: DocumentNumbering,
     /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
@@ -113,7 +113,7 @@ export class ProcurementService {
     organizationId: string,
     requestedByUserId: string,
   ): Promise<PurchaseRequisition> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const requisition = manager.create(PurchaseRequisition, {
         organizationId,
         requestedByUserId,
@@ -141,7 +141,7 @@ export class ProcurementService {
     dto: UpdatePurchaseRequisitionDto,
     organizationId: string,
   ): Promise<PurchaseRequisition> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const requisition = await this.lockAndLoad(manager, id, organizationId);
       // What may be edited is declared on the lifecycle, the rule the screen reads too.
       if (!isEditable(REQUISITION_LIFECYCLE, requisition.status)) {
@@ -265,7 +265,7 @@ export class ProcurementService {
     options: { expectedVersion?: number },
     mutate?: (requisition: PurchaseRequisition, manager: EntityManager) => void | Promise<void>,
   ): Promise<PurchaseRequisition> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const requisition = await this.lockAndLoad(manager, id, organizationId);
       assertExpectedVersion(requisition, options.expectedVersion, { number: requisition.number });
       this.assertTransition(requisition.status, to);

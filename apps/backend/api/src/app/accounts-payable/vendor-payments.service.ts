@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorPaymentQueryDto } from './dto/vendor-payment-query.dto';
@@ -12,6 +11,7 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 import { roundAmount, toCents } from '../common/money';
 import { billPayable } from './vendor-bill-balance';
 import type { Paged } from './vendor-debit-notes.service';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** A payment as the list shows it: what left which account, for how many bills, to whom. */
 export interface VendorPaymentRow {
@@ -44,9 +44,9 @@ export class VendorPaymentsService {
   private readonly logger = new Logger(VendorPaymentsService.name);
 
   constructor(
-    @InjectRepository(PaymentBatch)
+    @InjectTenantRepository(PaymentBatch)
     private readonly batches: Repository<PaymentBatch>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly ledgerPosting: LedgerPostingRegistry,
   ) {}
 
@@ -76,7 +76,7 @@ export class VendorPaymentsService {
       );
     }
     if (actorUserId || query.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, actorUserId ?? null);
       applyBranchScope(qb, 'batch', scope, query.branchId);
     }
 
@@ -122,7 +122,7 @@ export class VendorPaymentsService {
     });
     if (!batch) throw new NotFoundError('accounts_payable.payment_not_found');
     if (actorUserId) {
-      assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), batch.branchId);
+      assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), batch.branchId);
     }
     return batch;
   }
@@ -142,7 +142,7 @@ export class VendorPaymentsService {
     actorUserId: string,
   ): Promise<PaymentBatch> {
     const reason = dto.reason.trim();
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // The batch row first, by id: a second void, or a void racing nothing else, waits here.
       await manager.query(`SELECT "id" FROM "payment_batches" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [
         id,

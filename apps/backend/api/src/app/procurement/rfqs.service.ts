@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { PurchaseRfq, PurchaseRfqLine, PurchaseRfqSupplier, RfqStatus } from './entities/purchase-rfq.entity';
 import { SupplierQuote, SupplierQuoteLine, SupplierQuoteStatus } from './entities/supplier-quote.entity';
 import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
@@ -13,6 +13,7 @@ import { roundAmount } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { ProcurementService } from './procurement.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How a quotation stands against its RFQ on a given day, for the comparison and the award. */
 export interface QuoteStanding {
@@ -67,7 +68,7 @@ export class RfqsService {
   private readonly logger = new Logger(RfqsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly orders: PurchaseOrdersService,
     private readonly requisitions: ProcurementService,
     /** Every document number comes from its series (ARQ-04). */
@@ -77,7 +78,7 @@ export class RfqsService {
   ) {}
 
   list(organizationId: string, status?: RfqStatus): Promise<PurchaseRfq[]> {
-    return this.dataSource.manager.find(PurchaseRfq, {
+    return this.db.manager.find(PurchaseRfq, {
       where: { organizationId, ...(status ? { status } : {}) },
       order: { createdAt: 'DESC' },
       take: 200,
@@ -85,11 +86,11 @@ export class RfqsService {
   }
 
   async findOne(id: string, organizationId: string): Promise<PurchaseRfq & { quotes: SupplierQuote[] }> {
-    return this.load(this.dataSource.manager, id, organizationId);
+    return this.load(this.db.manager, id, organizationId);
   }
 
   async create(dto: CreateRfqDto, organizationId: string, actorUserId: string): Promise<PurchaseRfq> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       let lines = dto.lines ?? [];
       if (dto.requisitionId) {
         const requisition = await manager.findOne(PurchaseRequisition, {
@@ -148,7 +149,7 @@ export class RfqsService {
 
   /** Sent to the suppliers: from here its lines are fixed and quotations can be recorded. */
   async send(id: string, organizationId: string): Promise<PurchaseRfq> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const rfq = await this.lockAndLoad(manager, id, organizationId);
       if (rfq.status !== RfqStatus.DRAFT) throw new ConflictError('procurement.rfq_not_draft', { number: rfq.number });
       if (!rfq.suppliers?.length) throw new BadRequestError('procurement.rfq_needs_suppliers');
@@ -158,7 +159,7 @@ export class RfqsService {
   }
 
   async cancel(id: string, organizationId: string, reason: string): Promise<PurchaseRfq> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const rfq = await this.lockAndLoad(manager, id, organizationId);
       if (rfq.status === RfqStatus.AWARDED || rfq.status === RfqStatus.CANCELLED) {
         throw new ConflictError('procurement.rfq_closed', { number: rfq.number, status: rfq.status });
@@ -174,7 +175,7 @@ export class RfqsService {
    * revises its offer, it does not make two.
    */
   async recordQuote(rfqId: string, dto: RecordQuoteDto, organizationId: string): Promise<SupplierQuote> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const rfq = await this.lockAndLoad(manager, rfqId, organizationId);
       if (rfq.status !== RfqStatus.SENT) throw new ConflictError('procurement.rfq_not_open_for_quotes', { number: rfq.number, status: rfq.status });
       if (!rfq.suppliers.some((invite) => invite.supplierId === dto.supplierId)) {
@@ -238,7 +239,7 @@ export class RfqsService {
 
   /** The quotations side by side, ranked, as they stand today. */
   async comparison(rfqId: string, organizationId: string): Promise<RfqComparison> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const rfq = await this.load(manager, rfqId, organizationId);
     return this.compare(manager, rfq, await organizationToday(manager, organizationId));
   }
@@ -249,7 +250,7 @@ export class RfqsService {
    * of it in one transaction, under the RFQ's lock, so it is awarded once.
    */
   async award(rfqId: string, dto: AwardQuoteDto, organizationId: string, actorUserId: string): Promise<PurchaseOrder> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const rfq = await this.lockAndLoad(manager, rfqId, organizationId);
       if (rfq.status !== RfqStatus.SENT) throw new ConflictError('procurement.rfq_not_open_for_quotes', { number: rfq.number, status: rfq.status });
       const today = await organizationToday(manager, organizationId);

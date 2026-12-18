@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, IsNull, Not, Repository } from 'typeorm';
 import {
   PurchaseFiscalDocument,
@@ -11,6 +10,7 @@ import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 const NOT_ISSUED = [VendorBillStatus.DRAFT, VendorBillStatus.VOID, VendorBillStatus.REJECTED];
 
@@ -23,9 +23,9 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
   readonly sourceName = 'accounts-payable';
 
   constructor(
-    @InjectRepository(VendorBill)
+    @InjectTenantRepository(VendorBill)
     private readonly bills: Repository<VendorBill>,
-    @InjectRepository(VendorDebitNote)
+    @InjectTenantRepository(VendorDebitNote)
     private readonly debitNotes: Repository<VendorDebitNote>,
     private readonly registry: PurchaseFiscalRecordsRegistry,
   ) {}

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { Repository } from 'typeorm';
 import { Supplier, SupplierStatus } from './entities/supplier.entity';
@@ -14,6 +13,7 @@ import { TenantCountryResolver } from '../organizations/contracts/tenant-country
 import { likeTerm } from '../common/database/search-term';
 
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 const SUPPLIER_DEPENDENTS: readonly DependentReference[] = [
   { table: 'vendor_bills', column: 'vendor_id', label: 'common.dependents.vendor_bills' },
@@ -23,9 +23,9 @@ const SUPPLIER_DEPENDENTS: readonly DependentReference[] = [
 @Injectable()
 export class SuppliersService {
   constructor(
-    @InjectRepository(Supplier)
+    @InjectTenantRepository(Supplier)
     private readonly supplierRepository: Repository<Supplier>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly saasService: SaasService,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
@@ -109,9 +109,9 @@ export class SuppliersService {
     // Before the transaction: a rejected tax id should not have held a lock or consumed the
     // plan-limit check on its way to failing.
     const identity = await this.resolveIdentityDocument(createSupplierDto, organizationId);
-    await this.assertCommercialTerms(this.dataSource.manager, organizationId, createSupplierDto);
+    await this.assertCommercialTerms(this.db.manager, organizationId, createSupplierDto);
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await this.assertTaxIdFree(manager, organizationId, identity.taxId ?? null, null);
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.SUPPLIERS);
 
@@ -195,7 +195,7 @@ export class SuppliersService {
       updateSupplierDto.identityDocumentCountry !== undefined ||
       updateSupplierDto.country !== undefined;
 
-    await this.assertCommercialTerms(this.dataSource.manager, organizationId, {
+    await this.assertCommercialTerms(this.db.manager, organizationId, {
       ...updateSupplierDto,
       status: updateSupplierDto.status ?? supplier.status,
       blockedReason: updateSupplierDto.blockedReason !== undefined ? updateSupplierDto.blockedReason : supplier.blockedReason,
@@ -222,7 +222,7 @@ export class SuppliersService {
     }
     if (!identityTouched) return this.supplierRepository.save(updatedSupplier);
     // In one transaction, so the lock taken by the check holds until the row is written.
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await this.assertTaxIdFree(manager, organizationId, updatedSupplier.taxId ?? null, supplier.id);
       return manager.save(updatedSupplier);
     });
@@ -302,7 +302,7 @@ export class SuppliersService {
    */
   async dependents(id: string, organizationId: string): Promise<{ dependents: DependentCount[] }> {
     const record = await this.findOne(id, organizationId);
-    const dependents = await this.dataSource.transaction((manager) =>
+    const dependents = await this.db.transaction((manager) =>
       countDependents(manager, record.id, SUPPLIER_DEPENDENTS),
     );
     return { dependents };
@@ -310,7 +310,7 @@ export class SuppliersService {
 
   async remove(id: string, organizationId: string): Promise<void> {
     const supplier = await this.findOne(id, organizationId);
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       // Same rule as customers (QA C-03): a supplier named on bills or orders stays.
       await assertNoDependents(manager, supplier.id, SUPPLIER_DEPENDENTS, 'suppliers.delete_blocked');
       await manager.remove(Supplier, supplier);

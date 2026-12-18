@@ -1,8 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { loadDomainSettings } from '../shared/settings/entity-settings.store';
 import { ProcurementSettings } from './settings/procurement-settings.entity';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
@@ -35,6 +34,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { assertExpectedVersion } from '../shared/concurrency/expected-version';
 import { lockRow } from '../shared/concurrency/row-lock';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
 const QUANTITY_EPSILON = 0.000001;
@@ -69,9 +69,9 @@ export class PurchaseOrdersService {
   private readonly logger = new Logger(PurchaseOrdersService.name);
 
   constructor(
-    @InjectRepository(PurchaseOrder)
+    @InjectTenantRepository(PurchaseOrder)
     private readonly orderRepository: Repository<PurchaseOrder>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly requisitions: ProcurementService,
     private readonly inventory: GoodsReceiptPort,
     /** Every document number comes from its series (ARQ-04). */
@@ -138,7 +138,7 @@ export class PurchaseOrdersService {
       });
     }
     if (actorUserId || query.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, actorUserId ?? null);
       applyBranchScope(builder, 'po', scope, query.branchId);
     }
     const [rows, total] = await builder
@@ -151,9 +151,9 @@ export class PurchaseOrdersService {
   }
 
   async findOne(id: string, organizationId: string, actorUserId?: string): Promise<PurchaseOrder> {
-    const order = await this.findOneWith(this.dataSource.manager, id, organizationId);
+    const order = await this.findOneWith(this.db.manager, id, organizationId);
     if (actorUserId) {
-      assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), order.branchId);
+      assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), order.branchId);
     }
     return order;
   }
@@ -164,7 +164,7 @@ export class PurchaseOrdersService {
     // Null for an agent's draft: no person, so no personal branch scope or default.
     actorUserId: string | null,
   ): Promise<PurchaseOrder> {
-    const created = await this.dataSource.transaction((manager) => this.createIn(manager, dto, organizationId, actorUserId));
+    const created = await this.db.transaction((manager) => this.createIn(manager, dto, organizationId, actorUserId));
     this.announceCreated(created, organizationId, actorUserId);
     return created;
   }
@@ -229,7 +229,7 @@ export class PurchaseOrdersService {
     organizationId: string,
     actorUserId: string | null = null,
   ): Promise<PurchaseOrder> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const order = await this.lockAndLoad(manager, id, organizationId);
       // Only a draft is edited (QA-003). An order awaiting approval was editable, and the approver
       // then approved whatever it said at the moment of the click — not what they were asked to
@@ -306,7 +306,7 @@ export class PurchaseOrdersService {
     organizationId: string,
     actorUserId: string,
   ): Promise<PurchaseOrder> {
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       const requisition = await this.requisitions.claimForConversion(manager, requisitionId, organizationId);
       if (!requisition.lines?.length) {
         throw new BadRequestError('procurement.requisition_has_no_lines');
@@ -369,7 +369,7 @@ export class PurchaseOrdersService {
   ): Promise<PurchaseOrder> {
     const trimmed = (reason ?? '').trim();
     if (!trimmed) throw new BadRequestError('procurement.rejection_reason_required');
-    const rejected = await this.dataSource.transaction(async (manager) => {
+    const rejected = await this.db.transaction(async (manager) => {
       const order = await this.lockAndLoad(manager, id, organizationId);
       assertExpectedVersion(order, expectedVersion, { number: order.number });
       if (order.status !== PurchaseOrderStatus.PENDING_APPROVAL) {
@@ -486,7 +486,7 @@ export class PurchaseOrdersService {
     organizationId: string,
     actorUserId: string | null = null,
   ): Promise<{ order: PurchaseOrder; receipt: PurchaseOrderReceipt }> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // The order's lines, locked before they are read, in id order — the same order voiding a
       // receipt locks them in, so the two wait for each other instead of deadlocking. Without it,
       // two concurrent receipts both read "nothing received yet" and both passed the
@@ -615,7 +615,7 @@ export class PurchaseOrdersService {
   /** The deliveries recorded against an order, newest first. */
   async receipts(id: string, organizationId: string): Promise<PurchaseOrderReceipt[]> {
     await this.findOne(id, organizationId);
-    return this.dataSource.manager.find(PurchaseOrderReceipt, {
+    return this.db.manager.find(PurchaseOrderReceipt, {
       where: { orderId: id, organizationId },
       order: { receivedAt: 'DESC' },
     });
@@ -638,7 +638,7 @@ export class PurchaseOrdersService {
     options: { expectedVersion?: number },
     mutate?: (order: PurchaseOrder, manager: EntityManager) => void | Promise<void>,
   ): Promise<PurchaseOrder> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const order = await this.lockAndLoad(manager, id, organizationId);
       assertExpectedVersion(order, options.expectedVersion, { number: order.number });
       // La regla está declarada, no copiada aquí: la misma que lee la pantalla para dibujar en
@@ -662,7 +662,7 @@ export class PurchaseOrdersService {
    * this, never a sum of its own. Reads only.
    */
   async previewTotals(dto: PurchaseTaxPreviewDto, organizationId: string): Promise<PurchaseTaxResult> {
-    return this.dataSource.transaction(async (manager) =>
+    return this.db.transaction(async (manager) =>
       this.taxes.computePurchase(manager, organizationId, {
         date: dto.date ? toIsoDate(dto.date) : await organizationToday(manager, organizationId),
         currencyCode: (dto.currencyCode ?? (await this.baseCurrency(manager, organizationId))).toUpperCase(),

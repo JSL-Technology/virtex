@@ -4,8 +4,7 @@ import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.e
 import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
 import { VendorBillLine, VendorBillLineNature } from './entities/vendor-bill-line.entity';
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, IsNull, DataSource, EntityManager, FindOperator } from 'typeorm';
+import { Repository, In, IsNull, EntityManager, FindOperator } from 'typeorm';
 import { MatchException, VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { UpdateVendorBillDto } from './dto/update-vendor-bill.dto';
@@ -58,6 +57,7 @@ import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocum
 import { addDocumentToAgingRow, agingRowsAndTotals, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Quantities carry six decimals, like the order lines they are matched against. */
 const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
@@ -106,13 +106,13 @@ export class AccountsPayableService {
   private readonly logger = new Logger(AccountsPayableService.name);
 
   constructor(
-    @InjectRepository(VendorBill)
+    @InjectTenantRepository(VendorBill)
     private readonly vendorBillRepository: Repository<VendorBill>,
     /** The ledger, through its contract: the bill posts in the caller's transaction (ARQ-02). */
     private readonly ledgerPosting: LedgerPostingRegistry,
     /** Which account each concept posts to: the one rule every subledger shares (ARQ-02). */
     private readonly accountDetermination: AccountDeterminationRegistry,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly eventEmitter: EventEmitter2,
     private readonly afterCommit: AfterCommit,
     private readonly workflowsService: WorkflowsService,
@@ -152,10 +152,10 @@ export class AccountsPayableService {
     asOfDate: string,
   ): Promise<number> {
     const accountId =
-      await this.accountDetermination.accountFor(this.dataSource.manager, organizationId, AccountRole.ACCOUNTS_PAYABLE);
+      await this.accountDetermination.accountFor(this.db.manager, organizationId, AccountRole.ACCOUNTS_PAYABLE);
     if (!accountId) return 0;
 
-    const ledger = await this.ledgerPosting.defaultLedger(this.dataSource.manager, organizationId);
+    const ledger = await this.ledgerPosting.defaultLedger(this.db.manager, organizationId);
     if (!ledger) return 0;
 
     const signed = await this.balances.balanceOf(accountId, {
@@ -177,7 +177,7 @@ export class AccountsPayableService {
    * than half imported.
    */
   async assertImportable(dto: CreateVendorBillDto, organizationId: string): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const supplier = await manager.findOne(Supplier, {
         where: { id: dto.vendorId, organizationId },
         select: ['id', 'name', 'taxId'],
@@ -193,7 +193,7 @@ export class AccountsPayableService {
     actorUserId: string | null = null,
   ): Promise<VendorBill> {
     const { attachmentIds, allowPossibleDuplicate, ...billFields } = dto;
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const baseCurrency = (await organizationBooksCurrency(manager, organizationId)) ?? 'USD';
 
       // The supplier's commercial terms (audit 2026-11-07, CMP-17): a blocked supplier is not
@@ -463,7 +463,7 @@ export class AccountsPayableService {
     organizationId: string,
     values: Record<string, unknown>,
   ): Promise<VendorBill> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const bill = await manager.findOne(VendorBill, {
         where: { id: billId, organizationId },
         lock: { mode: 'pessimistic_write', tables: ['vendor_bills'] },
@@ -483,7 +483,7 @@ export class AccountsPayableService {
    * corrected by voiding the bill, not by overwriting what was declared. The same checks as at entry.
    */
   async recordSupplierFiscalNumber(billId: string, organizationId: string, raw: string): Promise<VendorBill> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const bill = await manager.findOne(VendorBill, {
         where: { id: billId, organizationId },
         relations: ['vendor'],
@@ -510,7 +510,7 @@ export class AccountsPayableService {
    * supplier printed, which may differ by rounding and is kept. Reads only.
    */
   async previewTotals(dto: PurchaseTaxPreviewDto, organizationId: string): Promise<PurchaseTaxResult> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const baseCurrency = await organizationBooksCurrency(manager, organizationId);
       return this.taxes.computePurchase(manager, organizationId, {
         date: dto.date ? toIsoDate(dto.date) : await organizationToday(manager, organizationId),
@@ -729,7 +729,7 @@ export class AccountsPayableService {
     if (changes.supplierInvoiceNumber !== undefined || changes.vendorId !== undefined) {
       merged.supplierInvoiceNumber = merged.supplierInvoiceNumber?.trim() || null;
       merged.supplierInvoiceKey = await this.assertSupplierDocumentUnique(
-        this.dataSource.manager,
+        this.db.manager,
         organizationId,
         { id: merged.vendorId, name: null },
         { supplierInvoiceNumber: merged.supplierInvoiceNumber, supplierFiscalNumber: merged.supplierFiscalNumber, billId: bill.id },
@@ -737,7 +737,7 @@ export class AccountsPayableService {
     }
     // A corrected document number (or a different supplier) is checked now, not at submission.
     if (changes.supplierFiscalNumber !== undefined || changes.vendorId !== undefined) {
-      const supplier = await this.dataSource.manager.findOne(Supplier, {
+      const supplier = await this.db.manager.findOne(Supplier, {
         where: { id: merged.vendorId, organizationId },
         select: ['id', 'name', 'taxId'],
       });
@@ -745,11 +745,11 @@ export class AccountsPayableService {
         throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: merged.vendorId });
       }
       merged.supplierFiscalNumber =
-        (await this.assertFiscalIdentity(this.dataSource.manager, organizationId, merged.supplierFiscalNumber, supplier, bill.id)) ??
+        (await this.assertFiscalIdentity(this.db.manager, organizationId, merged.supplierFiscalNumber, supplier, bill.id)) ??
         merged.supplierFiscalNumber;
     }
     if (statedAttributes !== undefined) {
-      merged.fiscalAttributes = await this.purchaseAttributes(this.dataSource.manager, organizationId, statedAttributes, {
+      merged.fiscalAttributes = await this.purchaseAttributes(this.db.manager, organizationId, statedAttributes, {
         required: false,
       });
     }
@@ -764,7 +764,7 @@ export class AccountsPayableService {
     ) {
       const paymentTermId =
         changes.paymentTermId !== undefined ? changes.paymentTermId : changes.dueDate !== undefined ? null : bill.paymentTermId;
-      const supplier = await this.dataSource.manager.findOne(Supplier, {
+      const supplier = await this.db.manager.findOne(Supplier, {
         where: { id: merged.vendorId, organizationId },
         select: ['id', 'paymentTermId'],
       });
@@ -783,7 +783,7 @@ export class AccountsPayableService {
       merged.earlyPaymentDiscount = due.earlyPaymentDiscount;
     }
     merged.branchId = await reassignDocumentBranch(
-      this.dataSource.manager,
+      this.db.manager,
       organizationId,
       actorUserId,
       bill.branchId,
@@ -803,7 +803,7 @@ export class AccountsPayableService {
   ): Promise<VendorBill> {
     // Announced once the bill has committed: its approvers are told about a request that exists.
     let raisedRequestId: string | null = null;
-    const submitted = await this.dataSource.transaction(async (manager) => {
+    const submitted = await this.db.transaction(async (manager) => {
       const bill = await manager.findOne(VendorBill, {
         where: { id: billId, organizationId },
         relations: ['lines', 'vendor'],
@@ -1394,7 +1394,7 @@ export class AccountsPayableService {
     actorUserId: string,
     reason: string,
   ): Promise<VendorBill> {
-    const submitter = await this.dataSource.transaction(async (manager) => {
+    const submitter = await this.db.transaction(async (manager) => {
       // The row alone: `FOR UPDATE` cannot be applied to the outer joins its relations produce.
       await manager.query(`SELECT 1 FROM "vendor_bills" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [billId, organizationId]);
       const bill = await manager.findOne(VendorBill, { where: { id: billId, organizationId } });
@@ -1498,7 +1498,7 @@ export class AccountsPayableService {
     organizationId: string,
     actorUserId: string,
   ): Promise<PaymentBatch> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const booksCurrency = await organizationBooksCurrency(manager, organizationId);
       const accounts = await this.accountDetermination.accountsFor(manager, organizationId, PAYABLE_ROLES);
       const payableAccountId = accounts[AccountRole.ACCOUNTS_PAYABLE];
@@ -1772,7 +1772,7 @@ export class AccountsPayableService {
       .leftJoinAndSelect('bill.vendor', 'vendor')
       .where('bill.organizationId = :organizationId', { organizationId });
     if (options.actorUserId || options.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, options.actorUserId ?? null);
       applyBranchScope(query, 'bill', scope, options.branchId);
     }
     return query.orderBy('bill.date', 'DESC').getMany();
@@ -1787,7 +1787,7 @@ export class AccountsPayableService {
       throw new NotFoundError('accounts_payable.vendor_bill_id_not_found', { id });
     }
     if (actorUserId) {
-      assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), bill.branchId);
+      assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), bill.branchId);
     }
     return bill;
   }
@@ -1796,7 +1796,7 @@ export class AccountsPayableService {
     await this.findOne(id, organizationId);
     // With the payment each one belongs to, so a voided payment reads as voided rather than as
     // money that settled the bill.
-    return this.dataSource.getRepository(VendorPayment).find({
+    return this.db.getRepository(VendorPayment).find({
       where: { vendorBillId: id },
       relations: ['paymentBatch'],
       order: { date: 'ASC' },
@@ -1809,7 +1809,7 @@ export class AccountsPayableService {
     options: { branchId?: string; actorUserId?: string },
   ): Promise<{ branchId?: string | FindOperator<string> }> {
     if (!options.actorUserId && !options.branchId) return {};
-    const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
+    const scope = await loadBranchScope(this.db.manager, organizationId, options.actorUserId ?? null);
     if (options.branchId) {
       assertDocumentInScope(scope, options.branchId);
       return { branchId: options.branchId };
@@ -1832,7 +1832,7 @@ export class AccountsPayableService {
     // A slice by branch is a view of the same report; the whole-company figure is still the one
     // that ties to the control account. A person limited to some branches only ever sees theirs.
     const branchFilter = await this.agingBranchFilter(organizationId, options);
-    const baseCurrency = await organizationBaseCurrency(this.dataSource.manager, organizationId);
+    const baseCurrency = await organizationBaseCurrency(this.db.manager, organizationId);
 
     const bills = await this.vendorBillRepository.find({
       where: {
@@ -1937,7 +1937,7 @@ export class AccountsPayableService {
     actorUserId: string,
   ): Promise<VendorBill> {
     const { reason } = dto;
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // Locked first: a payment or a debit note being recorded against this bill right now must
       // either finish before the void reads the bill, or see it voided.
       await manager.query(

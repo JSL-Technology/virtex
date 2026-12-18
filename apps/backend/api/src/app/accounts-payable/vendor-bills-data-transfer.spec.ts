@@ -88,7 +88,7 @@ describeWithDb('vendor bills import', () => {
       new DataTransferRegistry(),
       payablesService,
       suppliers,
-      db.app,
+      db.uow,
       db.uow.getRepository(VendorBill),
       accountDeterminationFor(),
     );

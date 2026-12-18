@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
 import {
@@ -9,6 +8,7 @@ import {
 } from '../../shared/inbox/module-inbox.port';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { VendorBill, VendorBillStatus } from '../entities/vendor-bill.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Lo que tiene bloqueado Compras.
@@ -22,7 +22,7 @@ export class PayablesInboxProvider extends ModuleInboxPort implements OnModuleIn
   readonly moduleId = 'compras';
 
   constructor(
-    @InjectRepository(VendorBill)
+    @InjectTenantRepository(VendorBill)
     private readonly bills: Repository<VendorBill>,
     private readonly registry: ModuleInboxRegistry,
   ) {

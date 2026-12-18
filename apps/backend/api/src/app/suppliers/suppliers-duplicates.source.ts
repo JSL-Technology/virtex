@@ -1,9 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DuplicateRecord, DuplicateSourceRegistry } from '../contracts/data-quality/duplicate-sources.contract';
 import { PERMISSIONS } from '../shared/permissions';
 import { Supplier } from './entities/supplier.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Suppliers, offered to the duplicate check. */
 @Injectable()
@@ -14,7 +14,7 @@ export class SuppliersDuplicatesSource implements OnModuleInit {
 
   constructor(
     private readonly registry: DuplicateSourceRegistry,
-    @InjectRepository(Supplier) private readonly suppliers: Repository<Supplier>,
+    @InjectTenantRepository(Supplier) private readonly suppliers: Repository<Supplier>,
   ) {}
 
   onModuleInit(): void {

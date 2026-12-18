@@ -112,26 +112,26 @@ describeWithDb('accounts payable', () => {
     eventBus = new EventEmitter2();
     const afterCommit = new AfterCommitService(db.app);
     afterCommit.onModuleInit();
-    balances = new AccountBalancesService(db.app);
+    balances = new AccountBalancesService(db.uow);
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
 
     payables = new AccountsPayableService(
       db.uow.getRepository(VendorBill),
       // The contracts as the application wires them, over the real engine (ARQ-02).
-      ledgerPostingFor(db.app, entries),
+      ledgerPostingFor(db.uow, entries),
       accountDeterminationFor(),
-      db.app,
+      db.uow,
       eventBus,
       // El inventario salió de la firma —`AccountsPayable` dejó de llamarlo y pasó a publicar un
       // evento post-commit (B-14)— y en su lugar entró `AfterCommitService`, que es quien espera
@@ -142,30 +142,30 @@ describeWithDb('accounts payable', () => {
       // Within budget: what the company's control decides is the budgeting module's, through `BudgetControlRegistry`,
       // tested in budgets.spec.ts against the real control.
       { enforce: jest.fn().mockResolvedValue({ isExceeded: false }) } as never,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
       balances,
       // The real resolver, not a stub: what is withheld from a supplier follows from the
       // supplier's fiscal classification and the tenant's country, and a stub would let the tests
       // agree with a rule the product does not actually apply.
       new WithholdingResolverService(),
       inventory as never,
-      numberSeriesFor(db.app),
+      numberSeriesFor(db.uow),
       // The real payment terms: a bill's due date follows the supplier's term (ARQ-11).
-      paymentTermsFor(db.app),
+      paymentTermsFor(db.uow),
       // The real tax engine: a purchase's tax is checked against the catalogue in force (ARQ-05).
       taxCalculationFor(),
     );
 
     debitNotes = new VendorDebitNotesService(
       db.uow.getRepository(VendorDebitNote),
-      db.app,
+      db.uow,
       // The real gateway reads the default ledger and the COMPRAS journal the spec seeds.
-      ledgerPostingFor(db.app, entries),
+      ledgerPostingFor(db.uow, entries),
       accountDeterminationFor(),
-      numberSeriesFor(db.app),
+      numberSeriesFor(db.uow),
     );
 
-    vendorPayments = new VendorPaymentsService(db.uow.getRepository(PaymentBatch), db.app, ledgerPostingFor(db.app, entries));
+    vendorPayments = new VendorPaymentsService(db.uow.getRepository(PaymentBatch), db.uow, ledgerPostingFor(db.uow, entries));
   });
 
   afterAll(async () => {
@@ -611,7 +611,7 @@ describeWithDb('accounts payable', () => {
 
       /** A term of the test company, created through the master's own service (ARQ-11). */
       const termOf = (code: string, installments: Array<{ percentage: number; dueDays: number }>, earlyPaymentDiscount?: { percentage: number; withinDays: number }) =>
-        paymentTermFixture(db.app, organizationId, code, installments, earlyPaymentDiscount);
+        paymentTermFixture(db.uow, organizationId, code, installments, earlyPaymentDiscount);
 
       it("dates the bill from the supplier's term and books a free line to the default expense account", () =>
         db.asTenant(organizationId, async () => {
@@ -1494,7 +1494,7 @@ describeWithDb('accounts payable', () => {
   describe('statement of account', () => {
     it('reads what was owed on any day, voids included on the day they were booked', () =>
       db.asTenant(organizationId, async () => {
-        const statements = new SupplierStatementService(db.app);
+        const statements = new SupplierStatementService(db.uow);
         const bill = await payables.create(
           {
             vendorId,

@@ -1,7 +1,6 @@
 import { CAPTURED_ATTACHMENT, recordAiProvenance } from '../contracts/ai/provenance.contract';
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { createHash } from 'node:crypto';
 import { AiAssistContent, AiAssistPort } from '../contracts/ai/ai-assist.contract';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
@@ -19,7 +18,7 @@ import {
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { SuppliersService } from '../suppliers/suppliers.service';
-import { withTenant } from '../shared/tenancy/tenant-job';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * A supplier's document, as `UploadInspector` judged it for the `vendorBill` purpose: a PDF, an
@@ -230,8 +229,8 @@ export class BillCaptureService {
     private readonly storage: StorageService,
     private readonly suppliers: SuppliersService,
     private readonly registry: TaxIdRegistryPort,
-    private readonly dataSource: DataSource,
-    @InjectRepository(VendorBillAttachment) private readonly attachments: Repository<VendorBillAttachment>,
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(VendorBillAttachment) private readonly attachments: Repository<VendorBillAttachment>,
   ) {}
 
   /** Store a supplier's document for a bill that is still being entered. */
@@ -267,9 +266,9 @@ export class BillCaptureService {
     if (!this.ai.available()) throw new ServiceUnavailableError('ai.not_configured');
     // The route holds no connection while the model reads (`ShortLivedConnections`): each piece of
     // database work opens one as the tenant and gives it back.
-    const { attachment, profile } = await withTenant(this.dataSource, organizationId, async () => ({
+    const { attachment, profile } = await this.db.within(organizationId, async () => ({
       attachment: await this.stage(organizationId, userId, document),
-      profile: purchaseCaptureProfile((await organizationFiscalIdentity(this.dataSource.manager, organizationId))?.country),
+      profile: purchaseCaptureProfile((await organizationFiscalIdentity(this.db.manager, organizationId))?.country),
     }));
 
     const { value: read, requestId } = await this.ai.extract<ExtractedBill>({
@@ -284,11 +283,11 @@ export class BillCaptureService {
       inputFingerprint: attachment.sha256,
     });
 
-    return withTenant(this.dataSource, organizationId, async () => {
+    return this.db.within(organizationId, async () => {
       const suggestion = await this.review(organizationId, attachment, read, profile);
       // What the AI read, kept with the file: when a bill is saved with it, each field is compared
       // with what the person saved (kept as read, or corrected) and the bill records it (H-M7).
-      await recordAiProvenance(this.dataSource.manager, {
+      await recordAiProvenance(this.db.manager, {
         organizationId,
         entityType: CAPTURED_ATTACHMENT,
         entityId: attachment.id,
@@ -332,7 +331,7 @@ export class BillCaptureService {
     const duplicateBillId =
       match && supplierFiscalNumber
         ? ((
-            await this.dataSource.query(
+            await this.db.query(
               `SELECT "id" FROM "vendor_bills"
                 WHERE "organization_id" = $1 AND "vendor_id" = $2
                   AND upper(regexp_replace(coalesce("supplier_fiscal_number", ''), '[\\s-]', '', 'g')) = upper(regexp_replace($3, '[\\s-]', '', 'g'))
@@ -411,7 +410,7 @@ export class BillCaptureService {
     const history = new Map<string, { productId: string | null; expenseAccountId: string | null }>();
     let usualAccount: string | null = null;
     if (supplierId) {
-      const rows: Array<{ product: string; product_id: string | null; expense_account_id: string | null }> = await this.dataSource.query(
+      const rows: Array<{ product: string; product_id: string | null; expense_account_id: string | null }> = await this.db.query(
         `SELECT l."product", l."product_id", l."expense_account_id"
            FROM "vendor_bill_line" l
            JOIN "vendor_bills" b ON b."id" = l."vendorBillId"
@@ -432,7 +431,7 @@ export class BillCaptureService {
     const codes = [...new Set(lines.map((line) => line.code?.trim()).filter((code): code is string => !!code))];
     const byCode = new Map<string, string>();
     if (codes.length) {
-      const rows: Array<{ id: string; sku: string | null; barcode: string | null }> = await this.dataSource.query(
+      const rows: Array<{ id: string; sku: string | null; barcode: string | null }> = await this.db.query(
         `SELECT "id", "sku", "barcode" FROM "products"
           WHERE "organization_id" = $1 AND ("sku" = ANY($2::text[]) OR "barcode" = ANY($2::text[]))`,
         [organizationId, codes],
@@ -445,7 +444,7 @@ export class BillCaptureService {
     const names = [...new Set(lines.map((line) => lineKey(line.description)).filter(Boolean))];
     const byName = new Map<string, string>();
     if (names.length) {
-      const rows: Array<{ id: string; key: string }> = await this.dataSource.query(
+      const rows: Array<{ id: string; key: string }> = await this.db.query(
         `SELECT DISTINCT ON (lower(trim("name"))) "id", lower(trim("name")) AS "key" FROM "products"
           WHERE "organization_id" = $1 AND lower(trim("name")) = ANY($2::text[])`,
         [organizationId, names],

@@ -1,8 +1,7 @@
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { AgentProposal, AgentRunLogPort } from '../../contracts/ai/agent-runs.contract';
 import { ReorderSuggestionRegistry } from '../../contracts/ai/reorder-suggestions.contract';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
@@ -11,6 +10,7 @@ import { forEachTenant } from '../../shared/tenancy/tenant-job';
 import { PurchaseOrdersService } from '../purchase-orders.service';
 import { LastPurchase, planReplenishment } from './replenishment-plan';
 import { ReplenishmentAgentSettings } from './replenishment-settings.entity';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Orders that still bring stock in. */
 const OPEN_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED'];
@@ -40,8 +40,8 @@ export class ReplenishmentAgentService {
   private readonly logger = new Logger(ReplenishmentAgentService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
-    @InjectRepository(ReplenishmentAgentSettings) private readonly settingsRepo: Repository<ReplenishmentAgentSettings>,
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(ReplenishmentAgentSettings) private readonly settingsRepo: Repository<ReplenishmentAgentSettings>,
     private readonly orders: PurchaseOrdersService,
     private readonly suggestions: ReorderSuggestionRegistry,
     private readonly entitlements: EntitlementsPort,
@@ -74,9 +74,7 @@ export class ReplenishmentAgentService {
   async daily(): Promise<void> {
     const runKey = new Date().toISOString().slice(0, 10);
     await this.lock.runOnce('replenishment-agent', runKey, async () => {
-      await forEachTenant(
-        this.dataSource,
-        async (organizationId) => {
+      await this.db.forEachTenant(async (organizationId) => {
           if (!(await this.entitlements.checkFeature(organizationId, 'ai_agents'))) return;
           if (!(await this.settings(organizationId)).enabled) return;
           await this.run(organizationId, null, 'SCHEDULED');
@@ -182,7 +180,7 @@ export class ReplenishmentAgentService {
   /** Who each product was last bought from, and at what price (confirmed orders only). */
   private async lastPurchases(organizationId: string, productIds: string[]): Promise<Map<string, LastPurchase>> {
     const rows: Array<{ product_id: string; supplier_id: string; unit_price: string; tax_rate: string | null; currency_code: string; unit_of_measure: string | null }> =
-      await this.dataSource.query(
+      await this.db.query(
         `SELECT DISTINCT ON (l."product_id") l."product_id", o."supplier_id", l."unit_price", l."tax_rate", o."currency_code", l."unit_of_measure"
            FROM "purchase_order_lines" l
            JOIN "purchase_orders" o ON o."id" = l."order_id"
@@ -200,7 +198,7 @@ export class ReplenishmentAgentService {
 
   /** What is ordered and not yet received, drafts included. */
   private async openQuantities(organizationId: string, productIds: string[]): Promise<Map<string, number>> {
-    const rows: Array<{ product_id: string; open: string }> = await this.dataSource.query(
+    const rows: Array<{ product_id: string; open: string }> = await this.db.query(
       `SELECT l."product_id", SUM(l."quantity" - l."received_quantity") AS open
          FROM "purchase_order_lines" l
          JOIN "purchase_orders" o ON o."id" = l."order_id"
@@ -212,7 +210,7 @@ export class ReplenishmentAgentService {
   }
 
   private async names(organizationId: string, productIds: string[]): Promise<Map<string, string>> {
-    const rows: Array<{ id: string; name: string }> = await this.dataSource.query(
+    const rows: Array<{ id: string; name: string }> = await this.db.query(
       `SELECT p."id", p."name" FROM "products" p WHERE p."organization_id" = $1 AND p."id" = ANY($2::uuid[])`,
       [organizationId, productIds],
     );

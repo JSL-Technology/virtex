@@ -1,5 +1,4 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import {
   InboundMailHandler,
   InboundMailHandlerRegistry,
@@ -10,12 +9,12 @@ import {
 import { UploadInspector } from '../../common/uploads/upload-inspector';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { AiAssistPort } from '../../contracts/ai/ai-assist.contract';
-import { withTenant } from '../../shared/tenancy/tenant-job';
 import { isLocalizedError } from '../../i18n/localized.exception';
 import { BillCaptureService, BillCaptureSuggestion } from '../bill-capture.service';
 import { AccountsPayableService } from '../accounts-payable.service';
 import { CreateVendorBillDto } from '../dto/create-vendor-bill.dto';
 import { matchPurchaseOrder, OpenOrder, OrderMatch } from './purchase-order-match';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Why a read bill was left for a person instead of becoming a draft. */
 export type BillReviewReason =
@@ -63,7 +62,7 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
     private readonly entitlements: EntitlementsPort,
     private readonly ai: AiAssistPort,
     private readonly inspector: UploadInspector,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   onModuleInit(): void {
@@ -73,7 +72,7 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
   async handle(message: InboundMailMessage): Promise<InboundMailOutcome> {
     const organizationId = message.organizationId;
     if (!message.attachments.length) return { status: 'REJECTED', reason: 'inbound_mail.no_document', records: [] };
-    const allowed = await withTenant(this.dataSource, organizationId, () => this.entitlements.checkFeature(organizationId, 'ai_vision'));
+    const allowed = await this.db.within(organizationId, () => this.entitlements.checkFeature(organizationId, 'ai_vision'));
     if (!allowed) return { status: 'REJECTED', reason: 'inbound_mail.not_in_plan', records: [] };
     if (!this.ai.available()) throw new Error('AI not available'); // retried later by the queue
 
@@ -96,7 +95,7 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
         continue;
       }
       try {
-        const bill = await withTenant(this.dataSource, organizationId, () => this.bills.create(draftFrom(suggestion, purchaseOrder), organizationId, null));
+        const bill = await this.db.within(organizationId, () => this.bills.create(draftFrom(suggestion, purchaseOrder), organizationId, null));
         records.push({ type: 'vendor_bill', id: bill.id, label: bill.supplierFiscalNumber ?? suggestion.supplier.match!.name, link: `/accounts-payable/${bill.id}` });
       } catch (error) {
         // The bill's own rules refused it (a closed period, a fiscal check): a person decides.
@@ -125,9 +124,9 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
   }
 
   private purchaseOrderFor(organizationId: string, suggestion: BillCaptureSuggestion): Promise<OrderMatch | null> {
-    return withTenant(this.dataSource, organizationId, async () => {
+    return this.db.within(organizationId, async () => {
       const rows: Array<{ id: string; number: string; total: string; line_id: string | null; product_id: string | null; quantity: string | null; billed_quantity: string | null; unit_price: string | null }> =
-        await this.dataSource.query(
+        await this.db.query(
           `SELECT o."id", o."number", o."total", l."id" AS "line_id", l."product_id", l."quantity", l."billed_quantity", l."unit_price"
              FROM "purchase_orders" o
              LEFT JOIN "purchase_order_lines" l ON l."order_id" = o."id"

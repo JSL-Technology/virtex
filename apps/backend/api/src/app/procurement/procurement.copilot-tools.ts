@@ -1,10 +1,10 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { CopilotToolContext, CopilotToolRegistry, asValidDto, opt, partyName, s } from '../contracts/copilot/copilot-tools.contract';
 import { PERMISSIONS } from '../shared/permissions';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { CreatePurchaseOrderDto } from './dto/purchase-order.dto';
 import { PurchaseOrderStatus } from './entities/purchase-order.entity';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Purchase orders, as copilot tools: listing them, and proposing a DRAFT order. Submitting it for
@@ -15,7 +15,7 @@ export class ProcurementCopilotTools implements OnModuleInit {
   constructor(
     private readonly registry: CopilotToolRegistry,
     private readonly orders: PurchaseOrdersService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   onModuleInit(): void {
@@ -81,7 +81,7 @@ export class ProcurementCopilotTools implements OnModuleInit {
         propose: async (ctx, input) => {
           const dto = await this.toDto(ctx, input);
           const subtotal = dto.lines.reduce((sum, line) => sum + Number(line.quantity) * Number(line.unitPrice), 0);
-          const supplier = await partyName(this.dataSource, 'supplier', ctx.organizationId, dto.supplierId);
+          const supplier = await partyName(this.db, 'supplier', ctx.organizationId, dto.supplierId);
           return {
             // Costs resolved now are the ones committed (see `CopilotDraftProposal.input`).
             input: {
@@ -116,7 +116,7 @@ export class ProcurementCopilotTools implements OnModuleInit {
     const ids = lines.map((line) => opt<string>(line, 'product_id')).filter((id): id is string => !!id);
     const catalogue = new Map<string, { name: string; cost: number }>();
     if (ids.length) {
-      const rows: Array<{ id: string; name: string; cost: string }> = await this.dataSource.query(
+      const rows: Array<{ id: string; name: string; cost: string }> = await this.db.query(
         `SELECT "id", "name", "cost" FROM "products" WHERE "organization_id" = $1 AND "id"::text = ANY($2::text[])`,
         [ctx.organizationId, ids],
       );

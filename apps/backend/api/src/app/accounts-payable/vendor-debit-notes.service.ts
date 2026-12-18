@@ -1,7 +1,6 @@
 
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager } from 'typeorm';
+import { Repository, EntityManager } from 'typeorm';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
 import { CreateVendorDebitNoteDto } from './dto/create-vendor-debit-note.dto';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
@@ -26,6 +25,7 @@ import { checkReceivedDocument, fiscalAuthorityOf } from '../markets';
 import { VendorDebitNoteQueryDto } from './dto/vendor-debit-note-query.dto';
 import { billPayable } from './vendor-bill-balance';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** One page of a list. */
 export interface Paged<T> {
@@ -61,9 +61,9 @@ export class VendorDebitNotesService {
   private readonly logger = new Logger(VendorDebitNotesService.name);
 
   constructor(
-    @InjectRepository(VendorDebitNote)
+    @InjectTenantRepository(VendorDebitNote)
     private vendorDebitNoteRepository: Repository<VendorDebitNote>,
-    private dataSource: DataSource,
+    private db: TenantUnitOfWork,
     /** The ledger through its contract: posting, words in the books' language, the default ledger (ARQ-02). */
     private readonly ledgerPosting: LedgerPostingRegistry,
     /** Which account each concept posts to: the one rule every subledger shares (ARQ-02). */
@@ -85,7 +85,7 @@ export class VendorDebitNotesService {
     organizationId: string,
     actorUserId: string | null = null,
   ): Promise<VendorDebitNote> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const { vendorBillId, reason } = dto;
       const amount = roundAmount(dto.amount);
       // The supplier's own document for the note, checked by the market's rule — the border used to
@@ -261,7 +261,7 @@ export class VendorDebitNotesService {
     if (query.from) qb.andWhere('note.date >= :from', { from: query.from.slice(0, 10) });
     if (query.to) qb.andWhere('note.date <= :to', { to: query.to.slice(0, 10) });
     if (actorUserId || query.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, actorUserId ?? null);
       applyBranchScope(qb, 'note', scope, query.branchId);
     }
     const total = await qb.getCount();
@@ -292,7 +292,7 @@ export class VendorDebitNotesService {
       throw new NotFoundError('accounts_payable.debit_note_id_not_found', { id });
     }
     if (actorUserId) {
-      assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), debitNote.branchId);
+      assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), debitNote.branchId);
     }
     return debitNote;
   }
@@ -338,7 +338,7 @@ export class VendorDebitNotesService {
     actorUserId: string | null,
   ): Promise<VendorDebitNote> {
     const reason = dto.reason.trim();
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const note = await manager.findOne(VendorDebitNote, {
         where: { id, organizationId },
         lock: { mode: 'pessimistic_write' },

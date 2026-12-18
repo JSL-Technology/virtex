@@ -1,6 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { DataTransferContext, DataTransferDataset } from '../contracts/data-transfer/data-transfer.contract';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import { partyTemplateExample } from '../contracts/data-transfer/party-template-example';
@@ -8,6 +7,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { Supplier } from './entities/supplier.entity';
 import { SuppliersService } from './suppliers.service';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Suppliers, for export and import (QA A-10), through `CreateSupplierDto` and
@@ -45,14 +45,14 @@ export class SuppliersDataTransferProvider implements DataTransferDataset<Create
     create: async (dto: CreateSupplierDto, context: DataTransferContext) => {
       await this.service.create(dto, context.organizationId);
     },
-    templateExample: (context: DataTransferContext) => partyTemplateExample(this.dataSource, context.organizationId),
+    templateExample: (context: DataTransferContext) => partyTemplateExample(this.db, context.organizationId),
   };
 
   constructor(
     private readonly registry: DataTransferRegistry,
     private readonly service: SuppliersService,
-    private readonly dataSource: DataSource,
-    @InjectRepository(Supplier) private readonly suppliers: Repository<Supplier>,
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(Supplier) private readonly suppliers: Repository<Supplier>,
   ) {}
 
   onModuleInit(): void {
