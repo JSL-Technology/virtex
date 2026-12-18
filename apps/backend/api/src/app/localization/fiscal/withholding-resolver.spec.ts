@@ -5,6 +5,7 @@ import { OrganizationSettings } from '../../organizations/entities/organization-
 import { TenantWithholdingRegime } from './entities/tenant-withholding-regime.entity';
 import { TaxpayerType } from '../../markets';
 import { WithholdingResolverService } from './withholding-resolver.service';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 /**
  * Who withholds what, decided by the server.
@@ -18,34 +19,27 @@ import { WithholdingResolverService } from './withholding-resolver.service';
  * These run against a real database because the tenant's own configured regimes are rows, and the
  * order of authority between them and the built-in catalogue is the part most likely to break.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('withholding resolution', () => {
   jest.setTimeout(120_000);
 
+  // AUDIT-005: `dataSource` is the application role (RLS on), `admin` writes the fixtures.
+
+  let db: AppRoleHarness;
+
   let dataSource: DataSource;
+
+  let admin: DataSource;
   let resolver: WithholdingResolverService;
   let organizationId: string;
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
+    ({ app: dataSource, admin: admin } = db);
     resolver = new WithholdingResolverService();
   });
 
   afterAll(async () => {
-    await dataSource?.destroy();
+    await db?.close();
   });
 
   /**
@@ -57,7 +51,7 @@ describeWithDb('withholding resolution', () => {
    * company.
    */
   const tenantIn = async (country: string, sellerType?: TaxpayerType) => {
-    const org = await dataSource.getRepository(Organization).save(
+    const org = await admin.getRepository(Organization).save(
       dataSource.getRepository(Organization).create({
         legalName: `Retenciones ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
@@ -66,7 +60,7 @@ describeWithDb('withholding resolution', () => {
     );
     organizationId = org.id;
     if (sellerType) {
-      await dataSource.getRepository(OrganizationSettings).save(
+      await admin.getRepository(OrganizationSettings).save(
         dataSource.getRepository(OrganizationSettings).create({
           organizationId: org.id,
           baseCurrency: 'DOP',
@@ -85,7 +79,7 @@ describeWithDb('withholding resolution', () => {
 
   afterEach(async () => {
     if (organizationId) {
-      await dataSource.getRepository(Organization).delete({ id: organizationId });
+      await admin.getRepository(Organization).delete({ id: organizationId });
     }
   });
 
@@ -94,7 +88,10 @@ describeWithDb('withholding resolution', () => {
     scope: 'SERVICES' | 'GOODS',
     request: Record<string, unknown> = {},
   ) =>
-    resolver.resolve(dataSource.manager, organizationId, customer, scope, { documentDate: '2026-08-01', ...request });
+    // In the unit of work of the company the test is in now: each test sets one up.
+    db.asTenant(organizationId, (manager) =>
+      resolver.resolve(manager, organizationId, customer, scope, { documentDate: '2026-08-01', ...request }),
+    );
 
   describe('the built-in catalogue', () => {
     beforeEach(() => tenantIn('DO'));
@@ -175,7 +172,7 @@ describeWithDb('withholding resolution', () => {
     });
 
     it("uses the tenant's own configured regime", async () => {
-      await dataSource.getRepository(TenantWithholdingRegime).save(
+      await admin.getRepository(TenantWithholdingRegime).save(
         dataSource.getRepository(TenantWithholdingRegime).create({
           organizationId,
           code: 'CO-RETEIVA-15',
@@ -197,7 +194,7 @@ describeWithDb('withholding resolution', () => {
     });
 
     it('ignores a regime the tenant deactivated', async () => {
-      await dataSource.getRepository(TenantWithholdingRegime).save(
+      await admin.getRepository(TenantWithholdingRegime).save(
         dataSource.getRepository(TenantWithholdingRegime).create({
           organizationId,
           code: 'CO-RETEIVA-15',
@@ -223,7 +220,7 @@ describeWithDb('withholding resolution', () => {
     it('replaces the built-in rule it occupies the same slot as', async () => {
       // Rates move by decree between releases. A tenant whose authority changes the State's ITBIS
       // withholding cannot wait for a deployment to file correctly.
-      await dataSource.getRepository(TenantWithholdingRegime).save(
+      await admin.getRepository(TenantWithholdingRegime).save(
         dataSource.getRepository(TenantWithholdingRegime).create({
           organizationId,
           code: 'DO-ITBIS-ESTADO-2027',

@@ -1,6 +1,5 @@
 import * as crypto from 'crypto';
 import { ConfigService } from '@nestjs/config';
-import { DataSource } from 'typeorm';
 import { SignedXml } from 'xml-crypto';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Customer } from '../../customers/entities/customer.entity';
@@ -21,6 +20,11 @@ import { SiiRegimeAdapter } from './cl/sii.adapter';
 import { NfeRegimeAdapter } from './br/nfe.adapter';
 import { AfipRegimeAdapter } from './ar/afip.adapter';
 import { FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * The six regime adapters, end to end: build the document the authority's schema describes, seal it
@@ -39,13 +43,10 @@ import { FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types'
  * is its true state — asserted below, because a regime that silently claimed success without one
  * would be the exact failure this audit exists to prevent.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('the six regime adapters', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let vault: CertificateVaultService;
   let signatures: XmlSignatureService;
   let transport: RegimeTransportService;
@@ -56,18 +57,7 @@ describeWithDb('the six regime adapters', () => {
   let customerId: string;
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
 
     const config = {
       get: (key: string) =>
@@ -92,12 +82,12 @@ describeWithDb('the six regime adapters', () => {
   });
 
   afterAll(async () => {
-    await dataSource?.destroy();
+    await db?.close();
   });
 
   beforeEach(async () => {
-    const organization = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
+    const organization = await db.admin.getRepository(Organization).save(
+      db.app.getRepository(Organization).create({
         legalName: `Emisor ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         taxId: '900123456',
         address: 'Av. Siempre Viva 742',
@@ -107,8 +97,8 @@ describeWithDb('the six regime adapters', () => {
     );
     organizationId = organization.id;
 
-    const customer = await dataSource.getRepository(Customer).save(
-      dataSource.getRepository(Customer).create({
+    const customer = await db.admin.getRepository(Customer).save(
+      db.app.getRepository(Customer).create({
         organizationId,
         companyName: 'Comprador S.A.',
         email: `comprador-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`,
@@ -122,7 +112,7 @@ describeWithDb('the six regime adapters', () => {
 
   /** A range the authority granted, registered as the settings screen registers one. */
   const registerRange = (input: Omit<FiscalRangeRegistration, 'today'>) =>
-    dataSource.transaction((manager) => ranges.register(manager, { today: '2026-09-07', ...input }));
+    db.app.transaction((manager) => ranges.register(manager, { today: '2026-09-07', ...input }));
 
   const invoiceFor = (overrides: Partial<Invoice> = {}): Invoice =>
     ({
@@ -158,7 +148,7 @@ describeWithDb('the six regime adapters', () => {
   const contextFor = (overrides: Partial<Invoice> = {}): FiscalRegimeContext => ({
     invoice: invoiceFor(overrides),
     organizationId,
-    manager: dataSource.manager,
+    manager: db.manager(),
     // The first attempt: a regime that asks the authority whether it already holds the document
     // only does so from the second one.
     attempt: 1,
@@ -173,14 +163,14 @@ describeWithDb('the six regime adapters', () => {
    * cannot serve seven markets.
    */
   const issuerIs = (taxId: string, extra: Partial<Organization> = {}) =>
-    dataSource.getRepository(Organization).update(organizationId, { taxId, ...extra });
+    db.admin.getRepository(Organization).update(organizationId, { taxId, ...extra });
 
   const buyerIs = (taxId: string) =>
-    dataSource.getRepository(Customer).update(customerId, { taxId });
+    db.admin.getRepository(Customer).update(customerId, { taxId });
 
   const settingsFor = (partial: Partial<FiscalRegimeSettings>) =>
-    dataSource.getRepository(FiscalRegimeSettings).save(
-      dataSource.getRepository(FiscalRegimeSettings).create({
+    db.admin.getRepository(FiscalRegimeSettings).save(
+      db.app.getRepository(FiscalRegimeSettings).create({
         organizationId,
         environment: FiscalEnvironment.CERTIFICATION,
         ...partial,
@@ -190,8 +180,8 @@ describeWithDb('the six regime adapters', () => {
   /** Store the generated certificate for a regime, encrypted, exactly as the product stores one. */
   const storeCertificate = async (regime: string) => {
     const pfx = pkcs12Of(certificate);
-    await dataSource.getRepository(SigningCertificate).save(
-      dataSource.getRepository(SigningCertificate).create({
+    await db.admin.getRepository(SigningCertificate).save(
+      db.app.getRepository(SigningCertificate).create({
         organizationId,
         regime,
         alias: `${regime} pruebas`,
@@ -235,55 +225,59 @@ describeWithDb('the six regime adapters', () => {
         secretKind: FiscalRangeSecretKind.TECHNICAL_KEY,
       });
 
-    it('builds a UBL invoice whose CUFE is computed with the resolution’s own technical key', async () => {
-      await withResolution();
-      await settingsFor({ countryCode: 'CO', resolutionNumber: '18760000001' });
+    it('builds a UBL invoice whose CUFE is computed with the resolution’s own technical key', () =>
+      db.asTenant(organizationId, async () => {
+        await withResolution();
+        await settingsFor({ countryCode: 'CO', resolutionNumber: '18760000001' });
 
-      const document = await adapter().build(contextFor({ fiscalNumber: 'SETP990000001', fiscalDocumentType: '01', fiscalSequence: 990_000_001, fiscalSeries: 'SETP' }));
+        const document = await adapter().build(contextFor({ fiscalNumber: 'SETP990000001', fiscalDocumentType: '01', fiscalSequence: 990_000_001, fiscalSeries: 'SETP' }));
 
-      expect(document.contentType).toBe('application/xml');
-      // SHA-384, 96 hex characters. A CUFE of any other length is not a CUFE.
-      expect(document.documentKey).toMatch(/^[0-9a-f]{96}$/);
-      expect(document.payload).toContain('<cbc:InvoiceTypeCode>01</cbc:InvoiceTypeCode>');
-    });
+        expect(document.contentType).toBe('application/xml');
+        // SHA-384, 96 hex characters. A CUFE of any other length is not a CUFE.
+        expect(document.documentKey).toMatch(/^[0-9a-f]{96}$/);
+        expect(document.payload).toContain('<cbc:InvoiceTypeCode>01</cbc:InvoiceTypeCode>');
+      }));
 
-    it('produces a signature that verifies against the certificate', async () => {
-      await withResolution();
-      await settingsFor({ countryCode: 'CO' });
+    it('produces a signature that verifies against the certificate', () =>
+      db.asTenant(organizationId, async () => {
+        await withResolution();
+        await settingsFor({ countryCode: 'CO' });
 
-      const built = await adapter().build(contextFor({ fiscalNumber: 'SETP990000001', fiscalDocumentType: '01', fiscalSequence: 990_000_001, fiscalSeries: 'SETP' }));
-      const sealed = adapter().seal(built, certificate);
+        const built = await adapter().build(contextFor({ fiscalNumber: 'SETP990000001', fiscalDocumentType: '01', fiscalSequence: 990_000_001, fiscalSeries: 'SETP' }));
+        const sealed = adapter().seal(built, certificate);
 
-      expect(verifies(sealed.payload)).toBe(true);
-    });
+        expect(verifies(sealed.payload)).toBe(true);
+      }));
 
-    it('refuses to build when the resolution carries no technical key, instead of hashing nothing', async () => {
-      await registerRange({
-        organizationId,
-        countryCode: 'CO',
-        documentType: '01',
-        series: 'SETP',
-        startsAt: 990_000_000,
-        endsAt: 990_001_000,
-      });
+    it('refuses to build when the resolution carries no technical key, instead of hashing nothing', () =>
+      db.asTenant(organizationId, async () => {
+        await registerRange({
+          organizationId,
+          countryCode: 'CO',
+          documentType: '01',
+          series: 'SETP',
+          startsAt: 990_000_000,
+          endsAt: 990_001_000,
+        });
 
-      // A CUFE computed with an empty key is a well-formed hash the DIAN rejects, and the message
-      // it returns says only that the CUFE is wrong.
-      await expect(adapter().build(contextFor({ fiscalNumber: 'SETP990000001', fiscalDocumentType: '01', fiscalSequence: 990_000_001, fiscalSeries: 'SETP' }))).rejects.toThrow(
-        RegimeNotConfigured,
-      );
-    });
+        // A CUFE computed with an empty key is a well-formed hash the DIAN rejects, and the message
+        // it returns says only that the CUFE is wrong.
+        await expect(adapter().build(contextFor({ fiscalNumber: 'SETP990000001', fiscalDocumentType: '01', fiscalSequence: 990_000_001, fiscalSeries: 'SETP' }))).rejects.toThrow(
+          RegimeNotConfigured,
+        );
+      }));
 
-    it('says NOT_CONFIGURED rather than inventing a DIAN response', async () => {
-      const result = await adapter().transmit(
-        { payload: '<Invoice/>', contentType: 'application/xml', documentKey: 'abc' },
-        contextFor(),
-      );
+    it('says NOT_CONFIGURED rather than inventing a DIAN response', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await adapter().transmit(
+          { payload: '<Invoice/>', contentType: 'application/xml', documentKey: 'abc' },
+          contextFor(),
+        );
 
-      expect(result.status).toBe('NOT_CONFIGURED');
-      // The CUFE survives: it is the document's identity whatever the authority answers.
-      expect(result.authorization).toBe('abc');
-    });
+        expect(result.status).toBe('NOT_CONFIGURED');
+        // The CUFE survives: it is the document's identity whatever the authority answers.
+        expect(result.authorization).toBe('abc');
+      }));
   });
 
   describe('Peru — SUNAT', () => {
@@ -299,81 +293,86 @@ describeWithDb('the six regime adapters', () => {
         endsAt: 1_000,
       });
 
-    it('names the document as SUNAT identifies it, and signs inside the UBL extension', async () => {
-      await withSeries();
+    it('names the document as SUNAT identifies it, and signs inside the UBL extension', () =>
+      db.asTenant(organizationId, async () => {
+        await withSeries();
 
-      const built = await adapter().build(
-        contextFor({ fiscalNumber: 'F001-00000123', fiscalDocumentType: '01', fiscalSequence: 123, fiscalSeries: 'F001', currencyCode: 'PEN' }),
-      );
+        const built = await adapter().build(
+          contextFor({ fiscalNumber: 'F001-00000123', fiscalDocumentType: '01', fiscalSequence: 123, fiscalSeries: 'F001', currencyCode: 'PEN' }),
+        );
 
-      // `RUC-Tipo-Serie-Correlativo`. SUNAT rejects a submission on this before reading it.
-      expect(built.documentKey).toBe('900123456-01-F001-00000123');
+        // `RUC-Tipo-Serie-Correlativo`. SUNAT rejects a submission on this before reading it.
+        expect(built.documentKey).toBe('900123456-01-F001-00000123');
 
-      const sealed = adapter().seal(built, certificate);
-      expect(sealed.payload).toContain('ExtensionContent');
-      expect(verifies(sealed.payload)).toBe(true);
-    });
+        const sealed = adapter().seal(built, certificate);
+        expect(sealed.payload).toContain('ExtensionContent');
+        expect(verifies(sealed.payload)).toBe(true);
+      }));
 
-    it('refuses to build a document whose type was never assigned', async () => {
-      await withSeries();
-      await expect(
-        adapter().build(contextFor({ fiscalNumber: 'F001-00000123', fiscalDocumentType: null })),
-      ).rejects.toThrow(RegimeNotConfigured);
-    });
+    it('refuses to build a document whose type was never assigned', () =>
+      db.asTenant(organizationId, async () => {
+        await withSeries();
+        await expect(
+          adapter().build(contextFor({ fiscalNumber: 'F001-00000123', fiscalDocumentType: null })),
+        ).rejects.toThrow(RegimeNotConfigured);
+      }));
   });
 
   describe('Ecuador — SRI', () => {
     const adapter = () => new SriRegimeAdapter(vault, signatures, transport);
 
-    it('computes a 49-digit clave de acceso and signs the comprobante', async () => {
-      await settingsFor({
-        countryCode: 'EC',
-        establishment: '001',
-        emissionPoint: '002',
-        numericCode: '12345678',
-      });
+    it('computes a 49-digit clave de acceso and signs the comprobante', () =>
+      db.asTenant(organizationId, async () => {
+        await settingsFor({
+          countryCode: 'EC',
+          establishment: '001',
+          emissionPoint: '002',
+          numericCode: '12345678',
+        });
 
-      const context = contextFor({ fiscalNumber: '001-002-000000045', fiscalDocumentType: '01', fiscalSequence: 45, fiscalSeries: '001-002', currencyCode: 'USD' });
-      const built = await adapter().build(context);
+        const context = contextFor({ fiscalNumber: '001-002-000000045', fiscalDocumentType: '01', fiscalSequence: 45, fiscalSeries: '001-002', currencyCode: 'USD' });
+        const built = await adapter().build(context);
 
-      expect(built.documentKey).toHaveLength(49);
-      expect(built.documentKey).toMatch(/^\d{49}$/);
+        expect(built.documentKey).toHaveLength(49);
+        expect(built.documentKey).toMatch(/^\d{49}$/);
 
-      // The signature goes inside the comprobante's own root, which the context names: a factura
-      // here, a notaCredito on a note.
-      const sealed = adapter().seal(built, certificate, context);
-      expect(verifies(sealed.payload)).toBe(true);
-    });
+        // The signature goes inside the comprobante's own root, which the context names: a factura
+        // here, a notaCredito on a note.
+        const sealed = adapter().seal(built, certificate, context);
+        expect(verifies(sealed.payload)).toBe(true);
+      }));
 
-    it('codes the environment the SRI way, which is the reverse of the DIAN’s', async () => {
-      await settingsFor({
-        countryCode: 'EC',
-        establishment: '001',
-        emissionPoint: '002',
-        numericCode: '12345678',
-        environment: FiscalEnvironment.PRODUCTION,
-      });
+    it('codes the environment the SRI way, which is the reverse of the DIAN’s', () =>
+      db.asTenant(organizationId, async () => {
+        await settingsFor({
+          countryCode: 'EC',
+          establishment: '001',
+          emissionPoint: '002',
+          numericCode: '12345678',
+          environment: FiscalEnvironment.PRODUCTION,
+        });
 
-      const built = await adapter().build(
-        contextFor({ fiscalNumber: '001-002-000000045', fiscalDocumentType: '01', fiscalSequence: 45, fiscalSeries: '001-002', currencyCode: 'USD' }),
-      );
+        const built = await adapter().build(
+          contextFor({ fiscalNumber: '001-002-000000045', fiscalDocumentType: '01', fiscalSequence: 45, fiscalSeries: '001-002', currencyCode: 'USD' }),
+        );
 
-      // Position 24 of the key (0-indexed 23) is the environment: `2` is producción in Ecuador
-      // and pruebas in Colombia. Sharing one digit between them files documents into the wrong
-      // world, and a document in the test environment has no fiscal effect at all.
-      expect(built.documentKey?.[23]).toBe('2');
-    });
+        // Position 24 of the key (0-indexed 23) is the environment: `2` is producción in Ecuador
+        // and pruebas in Colombia. Sharing one digit between them files documents into the wrong
+        // world, and a document in the test environment has no fiscal effect at all.
+        expect(built.documentKey?.[23]).toBe('2');
+      }));
 
-    it('treats a clean reception as PENDING, because received is not authorised', async () => {
-      const result = await adapter().transmit(
-        { payload: '<factura/>', contentType: 'application/xml', documentKey: '1'.repeat(49) },
-        contextFor(),
-      );
+    it('treats a clean reception as PENDING, because received is not authorised', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await adapter().transmit(
+          { payload: '<factura/>', contentType: 'application/xml', documentKey: '1'.repeat(49) },
+          contextFor(),
+        );
 
-      // With no endpoint the honest answer is NOT_CONFIGURED, and it must not be dressed up as
-      // an authorisation.
-      expect(result.status).toBe('NOT_CONFIGURED');
-    });
+        // With no endpoint the honest answer is NOT_CONFIGURED, and it must not be dressed up as
+        // an authorisation.
+        expect(result.status).toBe('NOT_CONFIGURED');
+      }));
   });
 
   describe('Chile — SII', () => {
@@ -392,88 +391,91 @@ describeWithDb('the six regime adapters', () => {
       };
     };
 
-    it('seals the timbre with the CAF key and the document with the certificate', async () => {
-      const authorisation = caf();
-      await registerRange({
-        organizationId,
-        countryCode: 'CL',
-        documentType: '33',
-        startsAt: 1,
-        endsAt: 100,
-        secret: authorisation.xml,
-        secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS,
-      });
-      await settingsFor({
-        countryCode: 'CL',
-        activityCode: '620200',
-        originComuna: 'Providencia',
-        originCity: 'Santiago',
-      });
-      await issuerIs('761920839');
-      await buyerIs('770123456');
+    it('seals the timbre with the CAF key and the document with the certificate', () =>
+      db.asTenant(organizationId, async () => {
+        const authorisation = caf();
+        await registerRange({
+          organizationId,
+          countryCode: 'CL',
+          documentType: '33',
+          startsAt: 1,
+          endsAt: 100,
+          secret: authorisation.xml,
+          secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS,
+        });
+        await settingsFor({
+          countryCode: 'CL',
+          activityCode: '620200',
+          originComuna: 'Providencia',
+          originCity: 'Santiago',
+        });
+        await issuerIs('761920839');
+        await buyerIs('770123456');
 
-      const built = await adapter().build(
-        contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP', tax: 19_000 }),
-      );
-      const sealed = adapter().seal(built, certificate);
+        const built = await adapter().build(
+          contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP', tax: 19_000 }),
+        );
+        const sealed = adapter().seal(built, certificate);
 
-      // The document's signature: the taxpayer's certificate, over `Documento` by id.
-      expect(verifies(sealed.payload)).toBe(true);
-      expect(sealed.payload).toMatch(/<Reference[^>]*URI="#DTE-33-7"/);
+        // The document's signature: the taxpayer's certificate, over `Documento` by id.
+        expect(verifies(sealed.payload)).toBe(true);
+        expect(sealed.payload).toMatch(/<Reference[^>]*URI="#DTE-33-7"/);
 
-      // The timbre's seal: the CAF's key, SHA1withRSA, over the `DD`. Two different keys, and the
-      // SII verifies each against a different public key.
-      const frmt = /<FRMT algoritmo="SHA1withRSA">([^<]+)<\/FRMT>/.exec(sealed.payload)?.[1];
-      expect(frmt).toBeTruthy();
+        // The timbre's seal: the CAF's key, SHA1withRSA, over the `DD`. Two different keys, and the
+        // SII verifies each against a different public key.
+        const frmt = /<FRMT algoritmo="SHA1withRSA">([^<]+)<\/FRMT>/.exec(sealed.payload)?.[1];
+        expect(frmt).toBeTruthy();
 
-      const dd = /<DD>[\s\S]*?<\/DD>/.exec(sealed.payload)?.[0] as string;
-      const verifier = crypto.createVerify('RSA-SHA1');
-      verifier.update(dd, 'utf8');
-      verifier.end();
-      expect(
-        verifier.verify(
-          crypto.createPublicKey(authorisation.pem),
-          Buffer.from(frmt as string, 'base64'),
-        ),
-      ).toBe(true);
-    });
+        const dd = /<DD>[\s\S]*?<\/DD>/.exec(sealed.payload)?.[0] as string;
+        const verifier = crypto.createVerify('RSA-SHA1');
+        verifier.update(dd, 'utf8');
+        verifier.end();
+        expect(
+          verifier.verify(
+            crypto.createPublicKey(authorisation.pem),
+            Buffer.from(frmt as string, 'base64'),
+          ),
+        ).toBe(true);
+      }));
 
-    it('refuses a folio whose range carries no CAF, rather than issuing an unsealed timbre', async () => {
-      await registerRange({
-        organizationId,
-        countryCode: 'CL',
-        documentType: '33',
-        startsAt: 1,
-        endsAt: 100,
-      });
-      await settingsFor({
-        countryCode: 'CL',
-        activityCode: '620200',
-        originComuna: 'Providencia',
-        originCity: 'Santiago',
-      });
+    it('refuses a folio whose range carries no CAF, rather than issuing an unsealed timbre', () =>
+      db.asTenant(organizationId, async () => {
+        await registerRange({
+          organizationId,
+          countryCode: 'CL',
+          documentType: '33',
+          startsAt: 1,
+          endsAt: 100,
+        });
+        await settingsFor({
+          countryCode: 'CL',
+          activityCode: '620200',
+          originComuna: 'Providencia',
+          originCity: 'Santiago',
+        });
 
-      await expect(
-        adapter().build(contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP' })),
-      ).rejects.toThrow(RegimeNotConfigured);
-    });
+        await expect(
+          adapter().build(contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP' })),
+        ).rejects.toThrow(RegimeNotConfigured);
+      }));
 
-    it('refuses without the activity code the SII requires on every DTE', async () => {
-      const authorisation = caf();
-      await registerRange({
-        organizationId,
-        countryCode: 'CL',
-        documentType: '33',
-        startsAt: 1,
-        endsAt: 100,
-        secret: authorisation.xml,
-        secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS,
-      });
+    it('refuses without the activity code the SII requires on every DTE', () =>
+      db.asTenant(organizationId, async () => {
+        const authorisation = caf();
+        await registerRange({
+          organizationId,
+          countryCode: 'CL',
+          documentType: '33',
+          startsAt: 1,
+          endsAt: 100,
+          secret: authorisation.xml,
+          secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS,
+        });
 
-      await expect(
-        adapter().build(contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP' })),
-      ).rejects.toThrow(RegimeNotConfigured);
-    });
+        await expect(
+          adapter().build(contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP' })),
+        ).rejects.toThrow(RegimeNotConfigured);
+      }));
   });
 
   describe('Brazil — SEFAZ', () => {
@@ -489,132 +491,139 @@ describeWithDb('the six regime adapters', () => {
         endsAt: 999_999,
       });
 
-    it('signs infNFe by its Id and not the envelope', async () => {
-      await withSeries();
-      await settingsFor({
-        countryCode: 'BR',
-        stateCode: '35',
-        municipalityCode: '3550308',
-        numericCode: '12345678',
-      });
-      await issuerIs('12345678000195');
-      await buyerIs('98765432000110');
+    it('signs infNFe by its Id and not the envelope', () =>
+      db.asTenant(organizationId, async () => {
+        await withSeries();
+        await settingsFor({
+          countryCode: 'BR',
+          stateCode: '35',
+          municipalityCode: '3550308',
+          numericCode: '12345678',
+        });
+        await issuerIs('12345678000195');
+        await buyerIs('98765432000110');
 
-      const built = await adapter().build(
-        contextFor({
-          fiscalNumber: '7',
-          fiscalDocumentType: '55',
-          fiscalSequence: 7,
-          fiscalSeries: '1',
-          currencyCode: 'BRL',
-          // NCM classifies the good and CFOP the operation. The builder refuses to guess either,
-          // which is right: an NCM decides the tax rate and a wrong one misstates the tax due.
-          lineItems: [
-            {
-              description: 'Serviço de consultoria',
-              quantity: 1,
-              price: 100_000,
-              lineSubtotal: 100_000,
-              taxRate: 0.19,
-              taxAmount: 19_000,
-              fiscalCodes: { ncm: '85234910', cfop: '5102', cst: '00' },
-            },
-          ] as unknown as Invoice['lineItems'],
-        }),
-      );
-      expect(built.documentKey).toMatch(/^\d{44}$/);
+        const built = await adapter().build(
+          contextFor({
+            fiscalNumber: '7',
+            fiscalDocumentType: '55',
+            fiscalSequence: 7,
+            fiscalSeries: '1',
+            currencyCode: 'BRL',
+            // NCM classifies the good and CFOP the operation. The builder refuses to guess either,
+            // which is right: an NCM decides the tax rate and a wrong one misstates the tax due.
+            lineItems: [
+              {
+                description: 'Serviço de consultoria',
+                quantity: 1,
+                price: 100_000,
+                lineSubtotal: 100_000,
+                taxRate: 0.19,
+                taxAmount: 19_000,
+                fiscalCodes: { ncm: '85234910', cfop: '5102', cst: '00' },
+              },
+            ] as unknown as Invoice['lineItems'],
+          }),
+        );
+        expect(built.documentKey).toMatch(/^\d{44}$/);
 
-      const sealed = adapter().seal(built, certificate);
+        const sealed = adapter().seal(built, certificate);
 
-      // Rejection 297 — *assinatura difere do calculado* — is what signing the envelope produces,
-      // and its message says nothing about which element was wrong.
-      expect(sealed.payload).toMatch(new RegExp(`<Reference[^>]*URI="#NFe${built.documentKey}"`));
-      expect(verifies(sealed.payload)).toBe(true);
-    });
+        // Rejection 297 — *assinatura difere do calculado* — is what signing the envelope produces,
+        // and its message says nothing about which element was wrong.
+        expect(sealed.payload).toMatch(new RegExp(`<Reference[^>]*URI="#NFe${built.documentKey}"`));
+        expect(verifies(sealed.payload)).toBe(true);
+      }));
 
-    it('refuses without the IBGE codes, which are part of the chave de acesso', async () => {
-      await withSeries();
-      await expect(
-        adapter().build(contextFor({ fiscalNumber: '7', fiscalDocumentType: '55', fiscalSequence: 7, fiscalSeries: '1', currencyCode: 'BRL' })),
-      ).rejects.toThrow(RegimeNotConfigured);
-    });
+    it('refuses without the IBGE codes, which are part of the chave de acesso', () =>
+      db.asTenant(organizationId, async () => {
+        await withSeries();
+        await expect(
+          adapter().build(contextFor({ fiscalNumber: '7', fiscalDocumentType: '55', fiscalSequence: 7, fiscalSeries: '1', currencyCode: 'BRL' })),
+        ).rejects.toThrow(RegimeNotConfigured);
+      }));
   });
 
   describe('Argentina — AFIP', () => {
     const adapter = () => new AfipRegimeAdapter(vault, transport);
 
-    it('refuses to number the document when AFIP cannot be asked', async () => {
-      await dataSource.getRepository(Organization).update(organizationId, {
-        // As the signup records it: AFIP's own code, `1` responsable inscripto.
-        fiscalProfile: { puntoVenta: '0001', condicionIva: '1' },
-      });
+    it('refuses to number the document when AFIP cannot be asked', () =>
+      db.asTenant(organizationId, async () => {
+        await db.admin.getRepository(Organization).update(organizationId, {
+          // As the signup records it: AFIP's own code, `1` responsable inscripto.
+          fiscalProfile: { puntoVenta: '0001', condicionIva: '1' },
+        });
 
-      // The number is AFIP's to give. Guessing it produces a request AFIP refuses; guessing twice
-      // produces a gap the taxpayer has to explain. So with no endpoint there is no document.
-      // The class was decided at issuance (factura B, `6`); the number is AFIP's at transmission.
-      await expect(adapter().build(contextFor({ currencyCode: 'ARS', fiscalDocumentType: '6' }))).rejects.toThrow(
-        RegimeNotConfigured,
-      );
-    });
+        // The number is AFIP's to give. Guessing it produces a request AFIP refuses; guessing twice
+        // produces a gap the taxpayer has to explain. So with no endpoint there is no document.
+        // The class was decided at issuance (factura B, `6`); the number is AFIP's at transmission.
+        await expect(adapter().build(contextFor({ currencyCode: 'ARS', fiscalDocumentType: '6' }))).rejects.toThrow(
+          RegimeNotConfigured,
+        );
+      }));
 
-    it('refuses without the point of sale AFIP authorised', async () => {
-      await expect(adapter().build(contextFor({ currencyCode: 'ARS' }))).rejects.toThrow(
-        RegimeNotConfigured,
-      );
-    });
+    it('refuses without the point of sale AFIP authorised', () =>
+      db.asTenant(organizationId, async () => {
+        await expect(adapter().build(contextFor({ currencyCode: 'ARS' }))).rejects.toThrow(
+          RegimeNotConfigured,
+        );
+      }));
 
-    it('produces a real CMS/PKCS#7 WSAA envelope beside the request', async () => {
-      const sealed = adapter().seal(
-        {
-          payload: JSON.stringify({ FeCabReq: { CantReg: 1, PtoVta: 1, CbteTipo: 1 } }),
-          contentType: 'application/json',
-          documentKey: null,
-        },
-        certificate,
-      );
+    it('produces a real CMS/PKCS#7 WSAA envelope beside the request', () =>
+      db.asTenant(organizationId, async () => {
+        const sealed = adapter().seal(
+          {
+            payload: JSON.stringify({ FeCabReq: { CantReg: 1, PtoVta: 1, CbteTipo: 1 } }),
+            contentType: 'application/json',
+            documentKey: null,
+          },
+          certificate,
+        );
 
-      const body = JSON.parse(sealed.payload) as { request: unknown; wsaa: string };
-      expect(body.request).toEqual({ FeCabReq: { CantReg: 1, PtoVta: 1, CbteTipo: 1 } });
+        const body = JSON.parse(sealed.payload) as { request: unknown; wsaa: string };
+        expect(body.request).toEqual({ FeCabReq: { CantReg: 1, PtoVta: 1, CbteTipo: 1 } });
 
-      // Parsed back as real PKCS#7 rather than checked for being base64: an envelope AFIP cannot
-      // open is an authentication failure with a message about the CMS and nothing else.
-      const forge = require('node-forge') as typeof import('node-forge');
-      const asn1 = forge.asn1.fromDer(forge.util.decode64(body.wsaa));
-      const p7 = forge.pkcs7.messageFromAsn1(asn1) as { rawCapture?: Record<string, unknown> };
-      expect(p7.rawCapture?.['signature']).toBeTruthy();
-    });
+        // Parsed back as real PKCS#7 rather than checked for being base64: an envelope AFIP cannot
+        // open is an authentication failure with a message about the CMS and nothing else.
+        const forge = require('node-forge') as typeof import('node-forge');
+        const asn1 = forge.asn1.fromDer(forge.util.decode64(body.wsaa));
+        const p7 = forge.pkcs7.messageFromAsn1(asn1) as { rawCapture?: Record<string, unknown> };
+        expect(p7.rawCapture?.['signature']).toBeTruthy();
+      }));
   });
 
   describe('every regime, on the one thing they must never do', () => {
-    it('answers NOT_CONFIGURED with no endpoint, rather than fabricating an authority response', async () => {
-      const document = {
-        payload: '<Doc/>',
-        contentType: 'application/xml',
-        documentKey: null,
-      };
-      const adapters = [
-        new DianRegimeAdapter(vault, signatures, transport, ranges),
-        new SunatRegimeAdapter(vault, signatures, transport, ranges),
-        new SriRegimeAdapter(vault, signatures, transport),
-        new SiiRegimeAdapter(vault, signatures, transport, ranges),
-        new NfeRegimeAdapter(vault, signatures, transport, ranges),
-      ];
+    it('answers NOT_CONFIGURED with no endpoint, rather than fabricating an authority response', () =>
+      db.asTenant(organizationId, async () => {
+        const document = {
+          payload: '<Doc/>',
+          contentType: 'application/xml',
+          documentKey: null,
+        };
+        const adapters = [
+          new DianRegimeAdapter(vault, signatures, transport, ranges),
+          new SunatRegimeAdapter(vault, signatures, transport, ranges),
+          new SriRegimeAdapter(vault, signatures, transport),
+          new SiiRegimeAdapter(vault, signatures, transport, ranges),
+          new NfeRegimeAdapter(vault, signatures, transport, ranges),
+        ];
 
-      for (const adapter of adapters) {
-        const result = await adapter.transmit(document, contextFor());
-        expect(result.status).toBe('NOT_CONFIGURED');
-        expect(result.messages.join(' ')).toContain('no está configurada para la empresa');
-      }
-    });
+        for (const adapter of adapters) {
+          const result = await adapter.transmit(document, contextFor());
+          expect(result.status).toBe('NOT_CONFIGURED');
+          expect(result.messages.join(' ')).toContain('no está configurada para la empresa');
+        }
+      }));
 
-    it('refuses to sign without a certificate, and calls it a settings problem', async () => {
-      const adapter = new SiiRegimeAdapter(vault, signatures, transport, ranges);
-      await expect(adapter.loadCertificate(contextFor())).rejects.toThrow(RegimeNotConfigured);
+    it('refuses to sign without a certificate, and calls it a settings problem', () =>
+      db.asTenant(organizationId, async () => {
+        const adapter = new SiiRegimeAdapter(vault, signatures, transport, ranges);
+        await expect(adapter.loadCertificate(contextFor())).rejects.toThrow(RegimeNotConfigured);
 
-      await storeCertificate('SII');
-      const loaded = await adapter.loadCertificate(contextFor());
-      expect(loaded.privateKeyPem).toContain('PRIVATE KEY');
-    });
+        await storeCertificate('SII');
+        const loaded = await adapter.loadCertificate(contextFor());
+        expect(loaded.privateKeyPem).toContain('PRIVATE KEY');
+      }));
   });
 });
 

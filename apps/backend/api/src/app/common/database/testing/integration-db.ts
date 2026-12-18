@@ -128,6 +128,11 @@ export interface AppRoleHarness {
    * takes one explicitly (contracts, provisioners); a service built on `app` finds it on its own.
    */
   asTenant<T>(organizationId: string, work: (manager: EntityManager) => Promise<T>): Promise<T>;
+  /**
+   * The manager of the unit of work `asTenant` has open — for helpers called from inside one. It
+   * throws outside: there the application has no company, and RLS would show it nothing.
+   */
+  manager(): EntityManager;
   close(): Promise<void>;
 }
 
@@ -149,6 +154,11 @@ export async function openAppRoleHarness(options: Omit<TestDataSourceOptions, 'a
         if (!store) throw new Error('asTenant: no unit of work was opened');
         return work(store.manager);
       }),
+    manager: () => {
+      const store = currentTenantStore();
+      if (!store || store.manager.connection !== app) throw new Error('db.manager(): call it inside db.asTenant(...)');
+      return store.manager;
+    },
     // Both pools, in any order, any number of times: a suite whose afterAll forgets one leaves a
     // socket open and its worker has to be killed.
     close: async () => {
