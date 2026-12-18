@@ -1,0 +1,1199 @@
+{
+  "files": {
+    "accounting/accounting.module.ts": {
+      "forFeature": 1
+    },
+    "accounting/close-readiness.source.ts": {
+      "dataSourceType": 1
+    },
+    "accounting/closing-checklist.service.ts": {
+      "dataSourceType": 1
+    },
+    "accounting/fiscal-calendar.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "accounting/fiscal-year-archiving.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "accounting/guards/period-lock.guard.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "accounting/handlers/organization-provisioning.handler.ts": {
+      "dataSourceType": 1
+    },
+    "accounting/inbox/accounting-inbox.provider.ts": {
+      "injectRepository": 2
+    },
+    "accounting/inflation-adjustment.service.ts": {
+      "dataSourceType": 1
+    },
+    "accounting/ledger-mapping.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "accounting/ledgers.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "accounting/period-closing.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "accounting/period-lock.module.ts": {
+      "forFeature": 1
+    },
+    "accounting/provisioning/bookkeeping-reprovisioning.service.ts": {
+      "dataSourceType": 1
+    },
+    "accounting/services/currency-revaluation.service.ts": {
+      "dataSourceType": 1
+    },
+    "accounting/services/ledger-lookup.service.ts": {
+      "injectRepository": 1
+    },
+    "accounting/settings/ledger-settings.module.ts": {
+      "forFeature": 1
+    },
+    "accounting/settings/ledger-settings.service.ts": {
+      "dataSourceType": 1
+    },
+    "accounting/year-end-close.service.ts": {
+      "dataSourceType": 1
+    },
+    "accounts-payable/accounts-payable.module.ts": {
+      "forFeature": 1
+    },
+    "accounts-payable/accounts-payable.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "accounts-payable/bill-capture.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "accounts-payable/inbox/bill-mail.handler.ts": {
+      "dataSourceType": 1
+    },
+    "accounts-payable/inbox/payables-inbox.provider.ts": {
+      "injectRepository": 1
+    },
+    "accounts-payable/purchase-fiscal-records.provider.ts": {
+      "injectRepository": 2
+    },
+    "accounts-payable/supplier-statement.service.ts": {
+      "dataSourceType": 1
+    },
+    "accounts-payable/vendor-bill-closing-blockers.provider.ts": {
+      "injectRepository": 1
+    },
+    "accounts-payable/vendor-bills-data-transfer.provider.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "accounts-payable/vendor-debit-notes.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "accounts-payable/vendor-payments.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "ai/agents/agent-runs.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "ai/ai.controller.ts": {
+      "dataSourceType": 1
+    },
+    "ai/ai.module.ts": {
+      "forFeature": 1
+    },
+    "ai/anomalies/anomalies.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "ai/cashflow/cashflow-plan.builder.ts": {
+      "injectRepository": 1
+    },
+    "ai/cashflow/cashflow.controller.ts": {
+      "dataSourceType": 1
+    },
+    "ai/cashflow/cashflow.service.ts": {
+      "injectRepository": 3
+    },
+    "ai/cashflow/payment-likelihood.provider.ts": {
+      "injectRepository": 1
+    },
+    "ai/cashflow/scenario-comparison.builder.ts": {
+      "injectRepository": 1
+    },
+    "ai/close/close-assistant.service.ts": {
+      "dataSourceType": 1
+    },
+    "ai/company-wide.ts": {
+      "dataSourceType": 1
+    },
+    "ai/copilot/ai.copilot-tools.ts": {
+      "dataSourceType": 1
+    },
+    "ai/copilot/copilot.controller.ts": {
+      "dataSourceType": 3
+    },
+    "ai/copilot/copilot.service.ts": {
+      "injectRepository": 4,
+      "dataSourceType": 1
+    },
+    "ai/data-quality/data-quality.service.ts": {
+      "injectRepository": 1
+    },
+    "ai/embeddings/embeddings.service.ts": {
+      "dataSourceType": 1
+    },
+    "ai/engine/ai-run-notifier.service.ts": {
+      "dataSourceType": 1
+    },
+    "ai/engine/ai-scheduler.service.ts": {
+      "dataSourceType": 1
+    },
+    "ai/engine/engine-runs.service.ts": {
+      "injectRepository": 1
+    },
+    "ai/forecasting/forecasting.service.ts": {
+      "dataSourceType": 1
+    },
+    "ai/forecasting/reorder-suggestions.provider.ts": {
+      "injectRepository": 1
+    },
+    "ai/gateway/ai-gateway.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "ai/help/help.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "ai/mcp/mcp-oauth.service.ts": {
+      "injectRepository": 3
+    },
+    "ai/mcp/mcp.service.ts": {
+      "dataSourceType": 1
+    },
+    "ai/product-vision/product-vision.service.ts": {
+      "dataSourceType": 1
+    },
+    "ai/provenance/provenance.controller.ts": {
+      "dataSourceType": 1
+    },
+    "ai/reports/reports.processor.ts": {
+      "dataSourceType": 1
+    },
+    "ai/reports/reports.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "ai/settings/ai-retention.service.ts": {
+      "dataSourceType": 1
+    },
+    "ai/settings/ai-settings.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "analytical-reporting/analytical-reporting.cron.ts": {
+      "dataSourceType": 1
+    },
+    "analytical-reporting/analytical-reporting.service.ts": {
+      "dataSourceType": 1
+    },
+    "audit-adjustments/audit-adjustments.module.ts": {
+      "forFeature": 1
+    },
+    "audit-adjustments/audit-adjustments.service.ts": {
+      "dataSourceType": 1
+    },
+    "audit/audit.module.ts": {
+      "forFeature": 1
+    },
+    "audit/audit.service.ts": {
+      "injectRepository": 1
+    },
+    "auth/auth.module.ts": {
+      "forFeature": 1
+    },
+    "auth/modules/user-cache.service.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "auth/policies/is-organization-owner.policy.ts": {
+      "injectRepository": 2
+    },
+    "auth/security-policy/security-policy.module.ts": {
+      "forFeature": 1
+    },
+    "auth/security-policy/security-policy.service.ts": {
+      "dataSourceType": 1
+    },
+    "auth/services/account-unlock.service.ts": {
+      "injectRepository": 1
+    },
+    "auth/services/enterprise-sso.service.ts": {
+      "injectRepository": 3,
+      "injectDataSource": 1,
+      "dataSourceType": 1,
+      "createQueryRunner": 1
+    },
+    "auth/services/impersonation.service.ts": {
+      "injectRepository": 1
+    },
+    "auth/services/mfa-orchestrator.service.ts": {
+      "injectRepository": 2
+    },
+    "auth/services/password-recovery.service.ts": {
+      "injectRepository": 1
+    },
+    "auth/services/security-analysis.service.ts": {
+      "injectRepository": 3
+    },
+    "auth/services/session-registry.service.ts": {
+      "injectRepository": 1
+    },
+    "auth/services/session-revocation.service.ts": {
+      "injectRepository": 2
+    },
+    "auth/services/session.service.ts": {
+      "injectRepository": 2,
+      "createQueryRunner": 1
+    },
+    "auth/services/sso-admin.service.ts": {
+      "injectRepository": 2
+    },
+    "auth/services/sso-domain-reverification.service.ts": {
+      "injectRepository": 2,
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "auth/services/token.service.ts": {
+      "injectRepository": 1
+    },
+    "auth/services/two-factor-auth.service.ts": {
+      "injectRepository": 2
+    },
+    "auth/services/user-identity.service.ts": {
+      "injectRepository": 1
+    },
+    "auth/services/webauthn.service.ts": {
+      "injectRepository": 2
+    },
+    "auth/sso-admin.module.ts": {
+      "forFeature": 1
+    },
+    "bi/bi.module.ts": {
+      "forFeature": 1
+    },
+    "bi/bi.service.ts": {
+      "injectRepository": 2
+    },
+    "budgets/budget-control.service.ts": {
+      "injectRepository": 3
+    },
+    "budgets/budgets.module.ts": {
+      "forFeature": 1
+    },
+    "budgets/budgets.service.ts": {
+      "injectRepository": 3
+    },
+    "budgets/settings/budget-settings.module.ts": {
+      "forFeature": 1
+    },
+    "budgets/settings/budget-settings.service.ts": {
+      "dataSourceType": 1
+    },
+    "chart-of-accounts/account-balances.service.ts": {
+      "dataSourceType": 1
+    },
+    "chart-of-accounts/account-jobs.processor.ts": {
+      "dataSourceType": 1
+    },
+    "chart-of-accounts/account-segments.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "chart-of-accounts/chart-of-accounts-data-transfer.provider.ts": {
+      "dataSourceType": 1
+    },
+    "chart-of-accounts/chart-of-accounts.module.ts": {
+      "forFeature": 1
+    },
+    "chart-of-accounts/chart-of-accounts.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "chart-of-accounts/services/account-defaults.service.ts": {
+      "dataSourceType": 1
+    },
+    "collections/automatic-reminders.scheduler.ts": {
+      "dataSourceType": 1
+    },
+    "collections/automatic-reminders.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "collections/collections.module.ts": {
+      "forFeature": 1
+    },
+    "collections/collections.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "collections/settings/collections-settings.module.ts": {
+      "forFeature": 1
+    },
+    "collections/settings/collections-settings.service.ts": {
+      "dataSourceType": 1
+    },
+    "compliance/compliance.module.ts": {
+      "forFeature": 1
+    },
+    "compliance/fiscal-report-filings.service.ts": {
+      "injectRepository": 1
+    },
+    "compliance/returns/return-dataset.ts": {
+      "dataSourceType": 1
+    },
+    "compliance/returns/returns.service.ts": {
+      "injectRepository": 1
+    },
+    "consolidation/consolidation-mapping.service.ts": {
+      "injectRepository": 3
+    },
+    "consolidation/consolidation.module.ts": {
+      "forFeature": 1
+    },
+    "consolidation/consolidation.service.ts": {
+      "injectRepository": 5,
+      "dataSourceType": 1
+    },
+    "contracts/data-transfer/party-template-example.ts": {
+      "dataSourceType": 1
+    },
+    "control-plane/catalog/product-catalog.service.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "control-plane/control-plane.module.ts": {
+      "forFeature": 1
+    },
+    "control-plane/control-plane.service.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "control-plane/onboarding/dev-tenant.seeder.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "control-plane/onboarding/onboarding.module.ts": {
+      "forFeature": 1
+    },
+    "control-plane/onboarding/pending-registration-cleanup.service.ts": {
+      "injectRepository": 1
+    },
+    "control-plane/onboarding/tenant-onboarding.service.ts": {
+      "injectRepository": 2,
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "control-plane/placement/company-placement.reader.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "control-plane/subscriptions/product-entitlements.reader.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "currencies/currencies.module.ts": {
+      "forFeature": 1
+    },
+    "currencies/currencies.service.ts": {
+      "injectRepository": 1
+    },
+    "currencies/currency-seeder.service.ts": {
+      "injectRepository": 1
+    },
+    "currencies/exchange-rate-resolver.service.ts": {
+      "dataSourceType": 1
+    },
+    "currencies/exchange-rate-resolver.testing.ts": {
+      "dataSourceType": 1
+    },
+    "currencies/exchange-rates.service.ts": {
+      "injectRepository": 3
+    },
+    "currencies/official-rates.service.ts": {
+      "injectRepository": 2,
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "currencies/price-index-values-data-transfer.provider.ts": {
+      "dataSourceType": 1
+    },
+    "currencies/price-indices.service.ts": {
+      "dataSourceType": 1
+    },
+    "customer-service/cases.service.ts": {
+      "injectRepository": 1
+    },
+    "customer-service/customer-portal-accounts.service.ts": {
+      "dataSourceType": 1
+    },
+    "customer-service/customer-service.module.ts": {
+      "forFeature": 1
+    },
+    "customer-service/knowledge-base.service.ts": {
+      "injectRepository": 1
+    },
+    "customers/customer-groups.service.ts": {
+      "injectRepository": 1
+    },
+    "customers/customer-payments.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "customers/customer-statement.service.ts": {
+      "dataSourceType": 1
+    },
+    "customers/customers-data-transfer.provider.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "customers/customers-duplicates.source.ts": {
+      "injectRepository": 1
+    },
+    "customers/customers.module.ts": {
+      "forFeature": 1
+    },
+    "customers/customers.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "dashboard/dashboard-charts.service.ts": {
+      "dataSourceType": 1
+    },
+    "dashboard/dashboard.module.ts": {
+      "forFeature": 1
+    },
+    "dashboard/dashboard.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "data-transfer/data-transfer.module.ts": {
+      "forFeature": 1
+    },
+    "data-transfer/data-transfer.service.ts": {
+      "injectRepository": 1
+    },
+    "datasheets/datasheets.module.ts": {
+      "forFeature": 1
+    },
+    "datasheets/services/datasheet-import.service.ts": {
+      "injectRepository": 4
+    },
+    "datasheets/services/datasheet-variables.service.ts": {
+      "injectRepository": 9
+    },
+    "datasheets/services/datasheets.service.ts": {
+      "injectRepository": 4
+    },
+    "dimensions/dimensions.module.ts": {
+      "forFeature": 1
+    },
+    "dimensions/dimensions.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "documents/documents.module.ts": {
+      "forFeature": 1
+    },
+    "documents/documents.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "einvoicing/einvoicing.module.ts": {
+      "forFeature": 1
+    },
+    "einvoicing/regimes/do/dgii-config.service.ts": {
+      "injectRepository": 1
+    },
+    "einvoicing/regimes/do/dgii-document-events.service.ts": {
+      "injectRepository": 3,
+      "dataSourceType": 1
+    },
+    "einvoicing/regimes/mx/cfdi.adapter.ts": {
+      "injectRepository": 1
+    },
+    "einvoicing/services/fiscal-document-events.service.ts": {
+      "injectRepository": 1
+    },
+    "einvoicing/services/fiscal-regime-settings.service.ts": {
+      "injectRepository": 3,
+      "dataSourceType": 1
+    },
+    "einvoicing/services/fiscal-submission.reconciler.ts": {
+      "dataSourceType": 1
+    },
+    "einvoicing/services/fiscal-submission.service.ts": {
+      "dataSourceType": 1
+    },
+    "einvoicing/services/process-fiscal-binding.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "einvoicing/services/signing-certificate.service.ts": {
+      "injectRepository": 1
+    },
+    "einvoicing/services/signing-readiness.service.ts": {
+      "injectRepository": 2
+    },
+    "einvoicing/services/transmission-config.service.ts": {
+      "injectRepository": 1
+    },
+    "extensions/extensions.module.ts": {
+      "forFeature": 1
+    },
+    "extensions/extensions.service.ts": {
+      "injectRepository": 3
+    },
+    "extensions/guards/extension-scope.guard.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "extensions/services/billing.service.ts": {
+      "injectRepository": 1
+    },
+    "extensions/services/metering.service.ts": {
+      "injectRepository": 1
+    },
+    "financial-reporting/financial-reporting.service.ts": {
+      "dataSourceType": 1
+    },
+    "financial-reporting/guards/temporal-validity.guard.ts": {
+      "dataSourceType": 1
+    },
+    "fixed-assets/capitalization.service.ts": {
+      "dataSourceType": 1
+    },
+    "fixed-assets/depreciation.module.ts": {
+      "forFeature": 1
+    },
+    "fixed-assets/depreciation.service.ts": {
+      "dataSourceType": 1
+    },
+    "fixed-assets/fixed-asset-categories.service.ts": {
+      "dataSourceType": 1
+    },
+    "fixed-assets/fixed-asset-closing-blockers.provider.ts": {
+      "dataSourceType": 1
+    },
+    "fixed-assets/fixed-asset-events.service.ts": {
+      "dataSourceType": 1
+    },
+    "fixed-assets/fixed-assets.module.ts": {
+      "forFeature": 1
+    },
+    "fixed-assets/fixed-assets.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "fixed-assets/settings/fixed-asset-settings.module.ts": {
+      "forFeature": 1
+    },
+    "fixed-assets/settings/fixed-asset-settings.service.ts": {
+      "dataSourceType": 1
+    },
+    "fixed-assets/tax-book.service.ts": {
+      "dataSourceType": 1
+    },
+    "hcm/hcm.module.ts": {
+      "forFeature": 1
+    },
+    "hcm/hcm.service.ts": {
+      "injectRepository": 3
+    },
+    "health/health.controller.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "inbound-mail/inbound-mail.module.ts": {
+      "forFeature": 1
+    },
+    "inbound-mail/inbound-mail.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "intercompany/intercompany.module.ts": {
+      "forFeature": 1
+    },
+    "intercompany/intercompany.processor.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "intercompany/intercompany.service.ts": {
+      "dataSourceType": 1
+    },
+    "inventory/inventory-adjustments.service.ts": {
+      "dataSourceType": 1
+    },
+    "inventory/inventory.module.ts": {
+      "forFeature": 1
+    },
+    "inventory/inventory.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "inventory/product-categories.service.ts": {
+      "injectRepository": 2
+    },
+    "inventory/product-images.service.ts": {
+      "injectRepository": 3,
+      "dataSourceType": 1
+    },
+    "inventory/products-data-transfer.provider.ts": {
+      "injectRepository": 1
+    },
+    "inventory/products-duplicates.source.ts": {
+      "injectRepository": 1
+    },
+    "inventory/stock-queries.service.ts": {
+      "dataSourceType": 1
+    },
+    "inventory/stock-transfers.service.ts": {
+      "dataSourceType": 1
+    },
+    "invoices/adapters/fiscal-adapter.factory.ts": {
+      "dataSourceType": 1
+    },
+    "invoices/inbox/sales-inbox.provider.ts": {
+      "injectRepository": 1
+    },
+    "invoices/invoices-data-transfer.provider.ts": {
+      "injectRepository": 2
+    },
+    "invoices/invoices.copilot-tools.ts": {
+      "dataSourceType": 2
+    },
+    "invoices/invoices.module.ts": {
+      "forFeature": 1
+    },
+    "invoices/invoices.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "invoices/settings/invoicing-settings.module.ts": {
+      "forFeature": 1
+    },
+    "invoices/settings/invoicing-settings.service.ts": {
+      "dataSourceType": 1
+    },
+    "journal-entries/adjustments.service.ts": {
+      "dataSourceType": 1
+    },
+    "journal-entries/auto-reversal.service.ts": {
+      "dataSourceType": 1
+    },
+    "journal-entries/contracts/ledger-posting.testing.ts": {
+      "dataSourceType": 1
+    },
+    "journal-entries/journal-entries-data-transfer.provider.ts": {
+      "dataSourceType": 1
+    },
+    "journal-entries/journal-entries.module.ts": {
+      "forFeature": 1
+    },
+    "journal-entries/journal-entries.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "journal-entries/journal-entry-import.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "journal-entries/journal-entry-templates.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "journal-entries/journals.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "journal-entries/opening-balances-data-transfer.provider.ts": {
+      "dataSourceType": 1
+    },
+    "journal-entries/recurring-entries.processor.ts": {
+      "dataSourceType": 1
+    },
+    "journal-entries/recurring-journal-entries.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "journal-entries/services/journal-lookup.service.ts": {
+      "injectRepository": 1
+    },
+    "journal-entries/services/journal-query.service.ts": {
+      "dataSourceType": 1
+    },
+    "legal/legal.module.ts": {
+      "forFeature": 1
+    },
+    "legal/legal.service.ts": {
+      "injectRepository": 1
+    },
+    "localization/controllers/withholding-regimes.controller.ts": {
+      "dataSourceType": 1
+    },
+    "localization/fiscal-region-directory.module.ts": {
+      "forFeature": 1
+    },
+    "localization/fiscal/tax-determination/tenant-jurisdiction.provider.ts": {
+      "dataSourceType": 1
+    },
+    "localization/localization-provisioning.module.ts": {
+      "forFeature": 1
+    },
+    "localization/localization.module.ts": {
+      "forFeature": 1
+    },
+    "localization/services/fiscal-region-directory.service.ts": {
+      "injectRepository": 1
+    },
+    "localization/services/identity-document.service.ts": {
+      "injectRepository": 1
+    },
+    "localization/services/localization.service.ts": {
+      "injectRepository": 2
+    },
+    "localization/services/tax-jurisdictions.service.ts": {
+      "injectRepository": 1
+    },
+    "localization/services/withholding-regimes.service.ts": {
+      "injectRepository": 1
+    },
+    "manufacturing/manufacturing.module.ts": {
+      "forFeature": 1
+    },
+    "manufacturing/manufacturing.service.ts": {
+      "injectRepository": 4
+    },
+    "notifications/listeners/ai-notifications.listener.ts": {
+      "dataSourceType": 1
+    },
+    "notifications/listeners/approval-notifications.listener.ts": {
+      "dataSourceType": 1
+    },
+    "notifications/listeners/budget-notifications.listener.ts": {
+      "dataSourceType": 1
+    },
+    "notifications/listeners/operations-notifications.listener.ts": {
+      "dataSourceType": 1
+    },
+    "notifications/notifications.module.ts": {
+      "forFeature": 1
+    },
+    "notifications/notifications.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "notifications/overdue-invoices.notifier.ts": {
+      "dataSourceType": 1
+    },
+    "notifications/recipients.ts": {
+      "dataSourceType": 1
+    },
+    "organizations/branding.controller.ts": {
+      "injectRepository": 1
+    },
+    "organizations/contracts/branch-scope.interceptor.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "organizations/contracts/tenant-country.resolver.ts": {
+      "injectRepository": 1
+    },
+    "organizations/org-settings.module.ts": {
+      "forFeature": 1
+    },
+    "organizations/organizations.module.ts": {
+      "forFeature": 1
+    },
+    "organizations/organizations.service.ts": {
+      "injectRepository": 2
+    },
+    "organizations/services/branches.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "organizations/services/membership.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "organizations/services/org-settings.service.ts": {
+      "injectRepository": 1
+    },
+    "organizations/services/organization-settings-sections.service.ts": {
+      "dataSourceType": 1
+    },
+    "organizations/services/tenant-currency.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "organizations/tenant-country.module.ts": {
+      "forFeature": 1
+    },
+    "overview/overview.module.ts": {
+      "forFeature": 1
+    },
+    "overview/overview.service.ts": {
+      "injectRepository": 5
+    },
+    "payment-terms/contracts/payment-terms.testing.ts": {
+      "dataSourceType": 3
+    },
+    "payment-terms/payment-terms-provisioning.handler.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "payment-terms/payment-terms.module.ts": {
+      "forFeature": 1
+    },
+    "payment-terms/payment-terms.service.ts": {
+      "injectRepository": 2,
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "payment/adapters/simulated-payment.adapter.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "payment/adapters/stripe-payment.adapter.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "payment/payment.module.ts": {
+      "forFeature": 1
+    },
+    "payment/payment.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "payroll/payroll-fiscal-records.provider.ts": {
+      "injectRepository": 4
+    },
+    "payroll/payroll.module.ts": {
+      "forFeature": 1
+    },
+    "payroll/services/company-payroll-parameters.service.ts": {
+      "injectRepository": 1
+    },
+    "payroll/services/payroll-concept.service.ts": {
+      "injectRepository": 1
+    },
+    "payroll/services/payroll-input.service.ts": {
+      "injectRepository": 4,
+      "dataSourceType": 1
+    },
+    "payroll/services/payroll-parameters-admin.service.ts": {
+      "injectRepository": 3,
+      "dataSourceType": 1
+    },
+    "payroll/services/payroll-parameters.service.ts": {
+      "injectRepository": 3
+    },
+    "payroll/services/payroll-run.service.ts": {
+      "injectRepository": 6,
+      "dataSourceType": 1
+    },
+    "pos/pos-data-transfer.provider.ts": {
+      "injectRepository": 1
+    },
+    "pos/pos.module.ts": {
+      "forFeature": 1
+    },
+    "pos/pos.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "price-lists/price-lists.controller.ts": {
+      "dataSourceType": 1
+    },
+    "price-lists/price-lists.module.ts": {
+      "forFeature": 1
+    },
+    "price-lists/price-lists.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "price-lists/price-resolver.service.ts": {
+      "dataSourceType": 1
+    },
+    "procurement/goods-receipts.service.ts": {
+      "dataSourceType": 1
+    },
+    "procurement/landed-costs.service.ts": {
+      "dataSourceType": 1
+    },
+    "procurement/procurement-approval.sources.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 3
+    },
+    "procurement/procurement.copilot-tools.ts": {
+      "dataSourceType": 1
+    },
+    "procurement/procurement.module.ts": {
+      "forFeature": 1
+    },
+    "procurement/procurement.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "procurement/purchase-agreements.service.ts": {
+      "dataSourceType": 1
+    },
+    "procurement/purchase-orders.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "procurement/replenishment/replenishment-agent.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "procurement/rfqs.service.ts": {
+      "dataSourceType": 1
+    },
+    "procurement/settings/procurement-settings.module.ts": {
+      "forFeature": 1
+    },
+    "procurement/settings/procurement-settings.service.ts": {
+      "dataSourceType": 1
+    },
+    "projects/projects.module.ts": {
+      "forFeature": 1
+    },
+    "projects/projects.service.ts": {
+      "injectRepository": 3
+    },
+    "push-notifications/push-notifications.controller.ts": {
+      "injectRepository": 1
+    },
+    "push-notifications/push-notifications.module.ts": {
+      "forFeature": 1
+    },
+    "reconciliation/reconciliation-closing-blockers.provider.ts": {
+      "injectRepository": 1
+    },
+    "reconciliation/reconciliation.module.ts": {
+      "forFeature": 1
+    },
+    "reconciliation/reconciliation.service.ts": {
+      "injectRepository": 3,
+      "dataSourceType": 1
+    },
+    "relationship-map/document-flow.catalog.ts": {
+      "dataSourceType": 1
+    },
+    "relationship-map/document-flow.service.ts": {
+      "dataSourceType": 1
+    },
+    "reports/profitability.service.ts": {
+      "injectRepository": 2
+    },
+    "reports/report-builder.service.ts": {
+      "dataSourceType": 1
+    },
+    "reports/reports.module.ts": {
+      "forFeature": 1
+    },
+    "roles/roles.module.ts": {
+      "forFeature": 1
+    },
+    "roles/roles.service.ts": {
+      "injectRepository": 1
+    },
+    "saas/listeners/billing-notifications.listener.ts": {
+      "injectRepository": 2
+    },
+    "saas/saas.module.ts": {
+      "forFeature": 1
+    },
+    "saas/saas.service.ts": {
+      "injectRepository": 5,
+      "dataSourceType": 1
+    },
+    "sales/inbox/order-mail.handler.ts": {
+      "dataSourceType": 1
+    },
+    "sales/sales.copilot-tools.ts": {
+      "dataSourceType": 1
+    },
+    "sales/sales.module.ts": {
+      "forFeature": 1
+    },
+    "sales/services/leads.service.ts": {
+      "injectRepository": 3
+    },
+    "sales/services/opportunities.service.ts": {
+      "injectRepository": 1
+    },
+    "sales/services/quotes.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "shared/after-commit/after-commit.service.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "shared/idempotency/idempotency.interceptor.ts": {
+      "injectRepository": 1
+    },
+    "shared/idempotency/idempotency.module.ts": {
+      "forFeature": 1
+    },
+    "shared/number-series/number-series.module.ts": {
+      "forFeature": 1
+    },
+    "shared/number-series/number-series.service.ts": {
+      "injectRepository": 1
+    },
+    "shared/number-series/number-series.testing.ts": {
+      "dataSourceType": 1
+    },
+    "shared/scheduler/scheduler-lock.service.ts": {
+      "dataSourceType": 1
+    },
+    "shared/scheduler/scheduler.module.ts": {
+      "forFeature": 1
+    },
+    "shared/settings/domain-settings.provider.ts": {
+      "dataSourceType": 1
+    },
+    "shared/settings/entity-settings.store.ts": {
+      "dataSourceType": 1
+    },
+    "shared/transactions/simulation.ts": {
+      "dataSourceType": 1
+    },
+    "suppliers/supplier-bank-accounts.service.ts": {
+      "dataSourceType": 1
+    },
+    "suppliers/suppliers-data-transfer.provider.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "suppliers/suppliers-duplicates.source.ts": {
+      "injectRepository": 1
+    },
+    "suppliers/suppliers.module.ts": {
+      "forFeature": 1
+    },
+    "suppliers/suppliers.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "supply-chain/supply-chain.module.ts": {
+      "forFeature": 1
+    },
+    "supply-chain/supply-chain.service.ts": {
+      "injectRepository": 3
+    },
+    "taxes/taxes.module.ts": {
+      "forFeature": 1
+    },
+    "taxes/taxes.service.ts": {
+      "injectRepository": 1
+    },
+    "treasury/banks.service.ts": {
+      "injectRepository": 2
+    },
+    "treasury/payment-methods/payment-methods.service.ts": {
+      "injectRepository": 1
+    },
+    "treasury/treasury.module.ts": {
+      "forFeature": 1
+    },
+    "treasury/treasury.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "units-of-measure/units-of-measure.module.ts": {
+      "forFeature": 1
+    },
+    "units-of-measure/units-of-measure.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "users/favorites/user-navigation-favorites.service.ts": {
+      "injectRepository": 1,
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "users/invitations/organization-invitations.service.ts": {
+      "injectRepository": 1,
+      "dataSourceType": 1
+    },
+    "users/subscribers/user.subscriber.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "users/users.module.ts": {
+      "forFeature": 1
+    },
+    "users/users.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    },
+    "users/workspace/user-workspace.service.ts": {
+      "injectRepository": 1
+    },
+    "workflow-engine/events/workflow-domain-events.listener.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "workflow-engine/workflow-definitions.service.ts": {
+      "injectRepository": 2,
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "workflow-engine/workflow-directory.service.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "workflow-engine/workflow-engine.module.ts": {
+      "forFeature": 1
+    },
+    "workflow-engine/workflow-engine.service.ts": {
+      "injectDataSource": 1,
+      "dataSourceType": 1
+    },
+    "workflow-engine/workflow-instances.service.ts": {
+      "injectRepository": 4
+    },
+    "workflow-engine/workflow-tasks.service.ts": {
+      "injectRepository": 3
+    },
+    "workflow-engine/workflow-timer.service.ts": {
+      "dataSourceType": 1
+    },
+    "workflow-engine/workflow-trigger.service.ts": {
+      "injectRepository": 1
+    },
+    "workflows/workflow-approval.source.ts": {
+      "injectRepository": 2
+    },
+    "workflows/workflows.module.ts": {
+      "forFeature": 1
+    },
+    "workflows/workflows.service.ts": {
+      "injectRepository": 2,
+      "dataSourceType": 1
+    }
+  }
+}

@@ -167,6 +167,11 @@ jobs:
       # exceptions that only shrinks: a new suite cannot be written against the administrator.
       - run: npm run verify:app-role-suites
 
+      # Application code reaches the database through TenantUnitOfWork, or is on a list of
+      # exceptions that only shrinks (AUDIT-006, ADR-0039): no new @InjectRepository, DataSource,
+      # createQueryRunner or TypeOrmModule.forFeature outside the platform files.
+      - run: npm run verify:data-access
+
       # The TypeScript project references are derived from the dependency graph, and `typecheck`
       # refuses to run against stale ones. Checking it explicitly turns "the workspace is out of
       # sync" into a named failure instead of a confusing one inside the next step.

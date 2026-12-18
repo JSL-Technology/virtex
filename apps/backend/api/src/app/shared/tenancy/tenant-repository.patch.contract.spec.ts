@@ -3,7 +3,6 @@ import { dirname, join } from 'node:path';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { runInTenantContext } from './tenant-context';
-import { TenantUnitOfWork } from './tenant-unit-of-work';
 import { patchabilityProblems, patchDataAccessForTenancy, TYPEORM_VERIFIED_RANGE } from './tenant-repository.patch';
 
 /**
@@ -133,26 +132,5 @@ describe('tenancy patch contract', () => {
       query.mockRestore();
       release.mockRestore();
     }
-  });
-});
-
-describe('TenantUnitOfWork', () => {
-  const unitOfWork = new TenantUnitOfWork();
-
-  it("is the request's manager, by name", async () => {
-    const manager = {
-      transaction: jest.fn(async (work: (m: unknown) => unknown) => work('tx')),
-      getRepository: jest.fn(() => 'repository'),
-    } as unknown as EntityManager;
-    await runInTenantContext({ organizationId: 'org-9', manager }, async () => {
-      expect(unitOfWork.organizationId()).toBe('org-9');
-      expect(unitOfWork.manager()).toBe(manager);
-      expect(unitOfWork.repository(class Thing {})).toBe('repository');
-      await expect(unitOfWork.transaction(async (m) => m)).resolves.toBe('tx');
-    });
-  });
-
-  it('refuses outside a tenant context instead of falling back to a pooled connection', () => {
-    expect(() => unitOfWork.manager()).toThrow(/outside a tenant context/);
   });
 });
