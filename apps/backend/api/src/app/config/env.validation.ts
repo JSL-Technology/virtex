@@ -380,9 +380,13 @@ export const envValidation = Joi.object({
     if (value !== undefined) parseExternalEffects(value, false); // throws on an unknown kind
     return value;
   }),
-  // Whether this deployment may configure a fiscal channel process-wide at all. A SaaS may not:
-  // each tenant's channel is its own (`fiscal_regime_settings`). Set to `allow`, a single-tenant
-  // deployment's `EINVOICE_<CC>_*` variables are read for tenants that saved no settings.
+  // The ONE company a process-wide fiscal channel (`EINVOICE_<CC>_*`) belongs to (AUDIT-012). A
+  // SaaS sets neither: each tenant's channel is its own (`fiscal_regime_settings`). With it, the
+  // process channel serves that company only, and a market's credential only while
+  // `EINVOICE_<CC>_TAXPAYER_ID` equals the company's tax id (`ProcessFiscalBinding`).
+  EINVOICE_PROCESS_TENANT: Joi.string().guid().optional(),
+  // Deprecated: the unbound switch. Still read for one release, with a warning, and only where the
+  // database holds exactly one company — the boot fails if it holds more.
   EINVOICE_PROCESS_CREDENTIALS: Joi.string().valid('allow').optional(),
   // How long a regime's transport waits for its authority, in milliseconds. Not a channel: it
   // applies in every process.
@@ -678,4 +682,4 @@ export const envValidation = Joi.object({
    * off; the regimes read a blank as unset.
    */
   .pattern(/^EINVOICE_[A-Z]{2}_[A-Z0-9_]*(?:URL|ENDPOINT)$/, Joi.string().uri().allow(''))
-  .pattern(/^EINVOICE_[A-Z]{2}_(?:TOKEN|USERNAME|PASSWORD|SOAP_ACTION|ENVIRONMENT)$/, Joi.string().allow(''));
+  .pattern(/^EINVOICE_[A-Z]{2}_(?:TOKEN|USERNAME|PASSWORD|SOAP_ACTION|ENVIRONMENT|TAXPAYER_ID)$/, Joi.string().allow(''));

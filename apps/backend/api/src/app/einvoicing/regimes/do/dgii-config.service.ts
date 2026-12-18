@@ -6,6 +6,7 @@ import { DgiiEndpoints, DgiiEnvironment, resolveDgiiEndpoints } from './dgii-end
 import { FiscalEnvironment, FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
 import { isDevLikeEnvironment } from '../../../config/environment';
 import { assertExternalEffectAllowed, ExternalEffect } from '../../../config/external-effects';
+import { ProcessFiscalBinding } from '../../services/process-fiscal-binding';
 
 const ENVIRONMENTS: readonly DgiiEnvironment[] = ['TesteCF', 'CerteCF', 'Produccion'];
 
@@ -32,7 +33,8 @@ const ENVIRONMENTS: readonly DgiiEnvironment[] = ['TesteCF', 'CerteCF', 'Producc
  * They therefore follow the one rule the product already applies to every other regime's
  * process-wide channel (`TransmissionConfigService`): a development-like process may use them
  * (`isDevLikeEnvironment`: an unset or misspelled NODE_ENV is NOT one), and any other process only
- * when the operator says so explicitly (`EINVOICE_PROCESS_CREDENTIALS=allow`). Set where they are
+ * when the operator binds the process channel to its company (`EINVOICE_PROCESS_TENANT`,
+ * `ProcessFiscalBinding`). Set where they are
  * not allowed, they are ignored and named in a warning — an override that silently does nothing is
  * how a deployment comes to believe it is filing somewhere it is not. The DGII was the last regime
  * whose channel a process variable could decide (plan, fase 3).
@@ -48,6 +50,7 @@ export class DgiiConfigService {
     private readonly config: ConfigService,
     @InjectRepository(FiscalRegimeSettings)
     private readonly settings: Repository<FiscalRegimeSettings>,
+    private readonly binding: ProcessFiscalBinding,
   ) {}
 
   async environmentFor(organizationId: string): Promise<DgiiEnvironment> {
@@ -59,8 +62,10 @@ export class DgiiConfigService {
       select: ['id', 'environment'],
     });
     if (row) return row.environment === FiscalEnvironment.PRODUCTION ? 'Produccion' : 'CerteCF';
-    // No settings of its own: certification, unless this deployment was allowed to say otherwise.
-    return (this.processConfigAllowed() ? pinned : null) ?? 'CerteCF';
+    // No settings of its own: certification, unless this deployment pinned an environment for THIS
+    // company — the one its process channel is bound to (AUDIT-012). Any other company is
+    // certified first, whatever the process says.
+    return (pinned && (await this.binding.serves(organizationId)) ? pinned : null) ?? 'CerteCF';
   }
 
   async endpointsFor(organizationId: string): Promise<DgiiEndpoints> {
@@ -109,14 +114,13 @@ export class DgiiConfigService {
   }
 
   /**
-   * Whether this deployment may configure a fiscal channel process-wide at all.
-   *
-   * The same switch as every other regime's, read here rather than redeclared: a deployment either
-   * configures fiscal channels for the whole process or it does not, and having two answers to that
-   * is how one regime keeps an exception nobody remembers.
+   * Whether this deployment may configure a fiscal channel process-wide at all: the same answer
+   * every other regime gets (`ProcessFiscalBinding`), read rather than redeclared. The endpoint
+   * overrides are not an identity — they exist for the day the DGII republishes a host — so they
+   * follow the switch; the environment, which decides where a company files, follows the binding.
    */
   private processConfigAllowed(): boolean {
-    return this.config.get<string>('EINVOICE_PROCESS_CREDENTIALS') === 'allow';
+    return this.binding.enabled();
   }
 
   private warnIgnored(variables: readonly string[]): void {
@@ -124,8 +128,8 @@ export class DgiiConfigService {
     this.warned = true;
     this.logger.warn(
       `${variables.join(', ')} ignored: in this process a tenant's fiscal channel is its own ` +
-        `environment and certificate. Set EINVOICE_PROCESS_CREDENTIALS=allow to let this ` +
-        `deployment pin these endpoints for every tenant.`,
+        `environment and certificate. Set EINVOICE_PROCESS_TENANT=<organizationId> to let this ` +
+        `deployment pin these endpoints.`,
     );
   }
 }

@@ -37,6 +37,7 @@ import { AfipRegimeAdapter } from './regimes/ar/afip.adapter';
 import { DgiiRegimeAdapter } from './regimes/do/dgii.adapter';
 import { FiscalSubmission } from './entities/fiscal-submission.entity';
 import { TransmissionConfigService } from './services/transmission-config.service';
+import { ProcessFiscalBinding } from './services/process-fiscal-binding';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconciler';
 
@@ -77,6 +78,7 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
     EcfSignerService,
     EcfXmlBuilderService,
     EcfValidatorService,
+    ProcessFiscalBinding,
     DgiiConfigService,
     DgiiAuthService,
     DgiiTransportService,

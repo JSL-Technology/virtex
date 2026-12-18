@@ -6,6 +6,7 @@ import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity'
 import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { checkPublicHttpsEndpoint } from '../../common/net/outbound-address';
+import { ProcessFiscalBinding } from './process-fiscal-binding';
 
 /** What a transport needs to talk to a tenant's authority or authorised agent. */
 export interface TransmissionTarget {
@@ -51,9 +52,9 @@ export interface TransmissionSettingsInput {
  *    the column is `select: false`, so only this service, asking for it by name, can read it;
  *  - the endpoint must be HTTPS on a public address — checked when saved and again, by the
  *    transport's agent, at every connection (a name can be re-pointed after it was checked);
- *  - the environment variables still work for a single-tenant deployment, but only when the
- *    operator says so explicitly (`EINVOICE_PROCESS_CREDENTIALS=allow`): in a SaaS a shared
- *    credential is the defect, not a fallback. They are spelled the same way in every market —
+ *  - the environment variables still work for a deployment of one company, bound to it by name
+ *    and by taxpayer (`ProcessFiscalBinding`, AUDIT-012): in a SaaS a shared credential is the
+ *    defect, not a fallback, and for every other company the process channel does not exist. They are spelled the same way in every market —
  *    `EINVOICE_<CC>_ENDPOINT`, `_TOKEN`, `_USERNAME`, `_PASSWORD`, `_STATUS_ENDPOINT`,
  *    `_SOAP_ACTION` — so a market is configured by its code and nothing else.
  */
@@ -65,6 +66,7 @@ export class TransmissionConfigService {
     @InjectRepository(FiscalRegimeSettings) private readonly settings: Repository<FiscalRegimeSettings>,
     private readonly crypto: CryptoUtil,
     private readonly config: ConfigService,
+    private readonly binding: ProcessFiscalBinding,
   ) {}
 
   /** The target for a tenant's documents in a market, or `null` when it has not configured one. */
@@ -80,7 +82,7 @@ export class TransmissionConfigService {
         source: 'TENANT',
       };
     }
-    return this.processTarget(countryCode);
+    return this.processTarget(organizationId, countryCode);
   }
 
   async isConfigured(organizationId: string, countryCode: string, manager?: EntityManager): Promise<boolean> {
@@ -147,15 +149,19 @@ export class TransmissionConfigService {
       .getOne();
   }
 
-  /** The legacy, process-wide configuration — only for a deployment that opts in. */
-  private processTarget(countryCode: string): TransmissionTarget | null {
-    if (this.config.get<string>('EINVOICE_PROCESS_CREDENTIALS') !== 'allow') return null;
+  /**
+   * The process-wide configuration — only for the one company it is bound to, and only while the
+   * declared taxpayer is that company's (`ProcessFiscalBinding`).
+   */
+  private async processTarget(organizationId: string, countryCode: string): Promise<TransmissionTarget | null> {
+    if (!this.binding.enabled()) return null;
     const prefix = `EINVOICE_${countryCode.toUpperCase()}`;
     const endpoint = this.config.get<string>(`${prefix}_ENDPOINT`);
     const token = this.config.get<string>(`${prefix}_TOKEN`);
     const user = this.config.get<string>(`${prefix}_USERNAME`);
     const password = this.config.get<string>(`${prefix}_PASSWORD`);
     if (!endpoint || !(token || (user && password))) return null;
+    if (!(await this.binding.credentialServes(organizationId, countryCode))) return null;
     return {
       endpoint,
       statusEndpoint: this.config.get<string>(`${prefix}_STATUS_ENDPOINT`) || endpoint,
