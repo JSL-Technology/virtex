@@ -1,4 +1,4 @@
-import { Check, Column, Entity } from 'typeorm';
+import { Check, Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import type { InflationAdjustmentPolicy } from '@virtex/shared/types';
 import { DomainSettingsEntity } from '../../shared/settings/domain-settings.entity';
 import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.contract';
@@ -17,6 +17,14 @@ import { numericTransformerWithDefault } from '../../common/database/numeric.tra
 @Check('CHK_ledger_settings_fx_rate_tolerance', '"fx_rate_tolerance" BETWEEN 0 AND 0.25')
 @Entity({ name: 'ledger_settings' })
 export class LedgerSettings extends DomainSettingsEntity {
+  /**
+   * Mapped only so the foreign key (ON DELETE CASCADE) is part of the schema TypeORM compares. The
+   * target is named, not imported: a domain holds a company id without depending on Identity.
+   */
+  @ManyToOne('Organization', { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'organization_id', foreignKeyConstraintName: 'FK_ledger_settings_organization' })
+  organization?: unknown;
+
   /**
    * Which published rate the books are kept at. A currency pair has no single rate on a day:
    * Colombia's TRM, Mexico's DOF FIX and the Dominican DGII rate are each mandatory in their

@@ -18,6 +18,14 @@ import { Account } from './account.entity';
  */
 @Entity({ name: 'account_defaults' })
 export class AccountDefaults extends DomainSettingsEntity {
+  /**
+   * Mapped only so the foreign key (ON DELETE CASCADE) is part of the schema TypeORM compares. The
+   * target is named, not imported: a domain holds a company id without depending on Identity.
+   */
+  @ManyToOne('Organization', { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'organization_id', foreignKeyConstraintName: 'FK_account_defaults_organization' })
+  organization?: unknown;
+
 
   @Column({ name: 'default_inventory_id', type: 'uuid', nullable: true })
   defaultInventoryId: string | null = null;

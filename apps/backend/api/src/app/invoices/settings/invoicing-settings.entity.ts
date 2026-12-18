@@ -1,4 +1,4 @@
-import { Check, Column, Entity } from 'typeorm';
+import { Check, Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { DomainSettingsEntity } from '../../shared/settings/domain-settings.entity';
 import type { FiscalEmissionMode } from './fiscal-emission-mode';
 
@@ -6,6 +6,14 @@ import type { FiscalEmissionMode } from './fiscal-emission-mode';
 @Check('CHK_invoicing_settings_fiscal_emission_mode', `"fiscal_emission_mode" IN ('BOTH', 'ELECTRONIC', 'TRADITIONAL')`)
 @Entity({ name: 'invoicing_settings' })
 export class InvoicingSettings extends DomainSettingsEntity {
+  /**
+   * Mapped only so the foreign key (ON DELETE CASCADE) is part of the schema TypeORM compares. The
+   * target is named, not imported: a domain holds a company id without depending on Identity.
+   */
+  @ManyToOne('Organization', { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'organization_id', foreignKeyConstraintName: 'FK_invoicing_settings_organization' })
+  organization?: unknown;
+
   /**
    * Which comprobantes the company issues where the market has two kinds — in the Dominican
    * Republic, traditional NCF (serie B, from an authorised range, printed) and e-CF (serie E,

@@ -1,4 +1,4 @@
-import { Column, Entity } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { DomainSettingsEntity } from '../../shared/settings/domain-settings.entity';
 
 /**
@@ -11,6 +11,14 @@ import { DomainSettingsEntity } from '../../shared/settings/domain-settings.enti
  */
 @Entity({ name: 'security_policies' })
 export class SecurityPolicy extends DomainSettingsEntity {
+  /**
+   * Mapped only so the foreign key (ON DELETE CASCADE) is part of the schema TypeORM compares. The
+   * target is named, not imported: a domain holds a company id without depending on Identity.
+   */
+  @ManyToOne('Organization', { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'organization_id', foreignKeyConstraintName: 'FK_security_policies_organization' })
+  organization?: unknown;
+
   /**
    * Whether every member must hold a second factor. Enforced at sign-in: a member without one is
    * issued a session carrying `mfaEnrolmentRequired`, and `MfaEnrolmentGuard` holds it to the

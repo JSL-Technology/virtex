@@ -1,4 +1,4 @@
-import { Check, Column, Entity } from 'typeorm';
+import { Check, Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { DomainSettingsEntity } from '../../shared/settings/domain-settings.entity';
 import type { BudgetControlMode } from '../../contracts/accounting/budget-control.contract';
 
@@ -7,6 +7,14 @@ import type { BudgetControlMode } from '../../contracts/accounting/budget-contro
 @Check('CHK_budget_settings_tolerance', '"budget_tolerance_bps" BETWEEN 0 AND 5000')
 @Entity({ name: 'budget_settings' })
 export class BudgetSettings extends DomainSettingsEntity {
+  /**
+   * Mapped only so the foreign key (ON DELETE CASCADE) is part of the schema TypeORM compares. The
+   * target is named, not imported: a domain holds a company id without depending on Identity.
+   */
+  @ManyToOne('Organization', { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'organization_id', foreignKeyConstraintName: 'FK_budget_settings_organization' })
+  organization?: unknown;
+
   /** `block` refuses it, `warn` lets it through and tells whoever looks after budgets, `none` only measures it. */
   @Column({ name: 'budget_control_mode', type: 'varchar', length: 5, default: 'block' })
   budgetControlMode!: BudgetControlMode;

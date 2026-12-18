@@ -1,4 +1,4 @@
-import { Check, Column, Entity } from 'typeorm';
+import { Check, Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { DomainSettingsEntity } from '../../shared/settings/domain-settings.entity';
 import {
   DEFAULT_REMINDER_DAYS,
@@ -14,6 +14,14 @@ import {
 )
 @Entity({ name: 'collections_settings' })
 export class CollectionsSettings extends DomainSettingsEntity {
+  /**
+   * Mapped only so the foreign key (ON DELETE CASCADE) is part of the schema TypeORM compares. The
+   * target is named, not imported: a domain holds a company id without depending on Identity.
+   */
+  @ManyToOne('Organization', { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'organization_id', foreignKeyConstraintName: 'FK_collections_settings_organization' })
+  organization?: unknown;
+
   /**
    * Whether reminders go out on their own, on `collectionsReminderDays`. Off until the company turns
    * it on: e-mail to its customers is the company's decision, not a default the product makes.
