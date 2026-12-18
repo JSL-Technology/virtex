@@ -1,4 +1,5 @@
 
+import { schemaSynchronization } from './database/schema-synchronization';
 import { ExclusiveJobsRegistrar } from './shared/scheduling/exclusive-job';
 import { REQUEST_LOG_CONTEXT, RequestLogContext, requestIdFrom } from './shared/observability/request-id';
 import { accessLogRedaction } from './shared/observability/access-log';
@@ -188,7 +189,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
         // it. Registered here rather than as a Nest provider because a subscriber has to be known
         // to the connection: the previous one was a provider nothing imported, so it never ran.
         subscribers: [FinancialAuditSubscriber],
-        synchronize: config.get<boolean>('DB_SYNCHRONIZE', false),
+        synchronize: schemaSynchronization(config.get('DB_SYNCHRONIZE'), config.get<string>('NODE_ENV')),
         logging: config.get<boolean>('DB_LOGGING', false),
         // Last line of defence for the pool. Every tenant request pins one connection for its life
         // (TenantConnectionInterceptor), so a connection handed back with a transaction still open

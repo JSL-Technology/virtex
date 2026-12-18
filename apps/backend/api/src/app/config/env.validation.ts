@@ -454,7 +454,19 @@ export const envValidation = Joi.object({
   DB_USERNAME: devDefault('postgres'),
   DB_PASSWORD: devDefault('postgres', Joi.string().allow('')),
   DB_NAME: devDefault('erp'),
-  DB_SYNCHRONIZE: Joi.boolean().default(false),
+  // TypeORM `synchronize` rewrites the schema from the entities at boot (AUDIT-011). The schema is
+  // the migrations' alone: RLS policies, FORCE, triggers, SECURITY DEFINER functions and the
+  // analytical facts exist only there, and with the migration role as DB_USERNAME — the very
+  // misconfiguration `TenantIsolationCheck` exists to catch — the sync would run before that check.
+  // Refused outside development/test, like DEV_SEED; `schemaSynchronization` refuses it again at
+  // the call site, for a process that never ran this schema.
+  DB_SYNCHRONIZE: Joi.when('NODE_ENV', {
+    is: DEV_LIKE,
+    then: Joi.boolean().default(false),
+    otherwise: Joi.boolean().valid(false).default(false).messages({
+      'any.only': 'DB_SYNCHRONIZE cannot be enabled outside development/test: the schema is changed by migrations only.',
+    }),
+  }),
 
   // Declared so Joi COERCES them to real booleans.
   //
