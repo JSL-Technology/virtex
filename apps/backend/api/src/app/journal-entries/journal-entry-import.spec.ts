@@ -1,5 +1,4 @@
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
-import { DataSource } from 'typeorm';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -29,6 +28,11 @@ import { AuditLog } from '../audit/entities/audit-log.entity';
 import { PreviewImportRequestDto } from './dto/journal-entry-import.dto';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * Importing a journal from a file.
@@ -49,13 +53,10 @@ import { inspectedFile } from '../common/uploads/testing/inspected-file';
  * And the batch itself lived in a module-scope `Map`, so with more than one instance — which is
  * every real deployment — the confirm landed on a pod that had never heard of it.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('journal entry import', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let importer: JournalEntryImportService;
 
   let organizationId: string;
@@ -87,31 +88,20 @@ describeWithDb('journal entry import', () => {
 
   beforeAll(async () => {
     FILE = await inspectedFile('journalImport', 'diario.csv', 'Fecha,Concepto\n');
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
 
-    const organization = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
+    const organization = await db.admin.getRepository(Organization).save(
+      db.app.getRepository(Organization).create({
         legalName: `Importación ${Date.now()}`,
         timezone: 'America/Santo_Domingo',
       }),
     );
     organizationId = organization.id;
 
-    await dataSource.getRepository(OrganizationSettings).save({ organizationId, baseCurrency: 'DOP' });
+    await db.admin.getRepository(OrganizationSettings).save({ organizationId, baseCurrency: 'DOP' });
 
-    const ledger = await dataSource.getRepository(Ledger).save(
-      dataSource.getRepository(Ledger).create({
+    const ledger = await db.admin.getRepository(Ledger).save(
+      db.app.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -120,7 +110,7 @@ describeWithDb('journal entry import', () => {
     );
     ledgerId = ledger.id;
 
-    await dataSource
+    await db.admin
       .getRepository(Journal)
       .save([{ organizationId, code: 'GENERAL', name: 'Diario general', type: 'GENERAL' as const }]);
 
@@ -132,8 +122,8 @@ describeWithDb('journal entry import', () => {
       nature: AccountNature,
       options: { isPostable?: boolean; isActive?: boolean } = {},
     ) => {
-      const saved = await dataSource.getRepository(Account).save(
-        dataSource.getRepository(Account).create({
+      const saved = await db.admin.getRepository(Account).save(
+        db.app.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -153,7 +143,7 @@ describeWithDb('journal entry import', () => {
     await make('grouping', '11', AccountType.ASSET, AccountCategory.CURRENT_ASSET, AccountNature.DEBIT, { isPostable: false });
     await make('closed', '1109', AccountType.ASSET, AccountCategory.CURRENT_ASSET, AccountNature.DEBIT, { isActive: false });
 
-    await dataSource.getRepository(AccountingPeriod).save([
+    await db.admin.getRepository(AccountingPeriod).save([
       {
         organizationId,
         name: 'Marzo 2026',
@@ -163,18 +153,18 @@ describeWithDb('journal entry import', () => {
       },
     ]);
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
     const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
+      db.app.getRepository(JournalEntry),
+      db.app.getRepository(JournalEntryAttachment),
+      db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
+      new JournalEntryNumberingService(numberSeriesFor(db.app)),
       audit,
-      testExchangeRateResolver(dataSource),
+      testExchangeRateResolver(db.app),
     );
 
     const fileParser = {
@@ -184,17 +174,17 @@ describeWithDb('journal entry import', () => {
     importer = new JournalEntryImportService(
       // El repositorio de cuentas salió de la firma: la importación resuelve las cuentas por el
       // servicio de asientos en vez de leer la tabla por su cuenta. El spec seguía pasándolo.
-      dataSource.getRepository(JournalEntryImportBatch),
+      db.app.getRepository(JournalEntryImportBatch),
       entries,
-      dataSource,
+      db.app,
       fileParser,
       { sendToUser: jest.fn() } as never,
     );
   });
 
   afterAll(async () => {
-    await dataSource?.getRepository(Organization).delete({ id: organizationId });
-    await dataSource?.destroy();
+    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await db?.close();
   });
 
   /** One well-formed entry: 58,750.00 out of the bank, into revenue. */
@@ -213,45 +203,49 @@ describeWithDb('journal entry import', () => {
      * `parseFloat('58.750,00')` is 58.75. The entry balanced at 58.75 against 58.75, so the import
      * succeeded and the ledger was out by a factor of a thousand on both sides.
      */
-    it('reads a grouped amount in the declared convention, not as parseFloat would', async () => {
-      expect(parseFloat('58.750,00')).toBe(58.75);
+    it('reads a grouped amount in the declared convention, not as parseFloat would', () =>
+      db.asTenant(organizationId, async () => {
+        expect(parseFloat('58.750,00')).toBe(58.75);
 
-      const result = await preview(balancedRows());
-      expect(result.validEntriesCount).toBe(1);
-      expect(result.previews[0].totalDebit).toBe(58_750);
-      expect(result.previews[0].totalCredit).toBe(58_750);
-    });
+        const result = await preview(balancedRows());
+        expect(result.validEntriesCount).toBe(1);
+        expect(result.previews[0].totalDebit).toBe(58_750);
+        expect(result.previews[0].totalCredit).toBe(58_750);
+      }));
 
-    it('refuses an amount it cannot read, instead of treating it as a number', async () => {
-      const rows = balancedRows();
-      rows[0]['Debe'] = '58750abc';
+    it('refuses an amount it cannot read, instead of treating it as a number', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        rows[0]['Debe'] = '58750abc';
 
-      const result = await preview(rows);
-      expect(result.validEntriesCount).toBe(0);
-      expect(result.previews[0].rows[0].error?.messageKey).toBe(
-        'journal_entries.import.amount_value_cannot_read_with_decimal',
-      );
-    });
+        const result = await preview(rows);
+        expect(result.validEntriesCount).toBe(0);
+        expect(result.previews[0].rows[0].error?.messageKey).toBe(
+          'journal_entries.import.amount_value_cannot_read_with_decimal',
+        );
+      }));
 
-    it('refuses a line carrying both a debit and a credit', async () => {
-      const rows = balancedRows();
-      rows[0]['Haber'] = '1,00';
+    it('refuses a line carrying both a debit and a credit', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        rows[0]['Haber'] = '1,00';
 
-      const result = await preview(rows);
-      expect(result.previews[0].rows[0].error?.messageKey).toBe(
-        'journal_entries.import.line_cannot_carry_both_debit_credit',
-      );
-    });
+        const result = await preview(rows);
+        expect(result.previews[0].rows[0].error?.messageKey).toBe(
+          'journal_entries.import.line_cannot_carry_both_debit_credit',
+        );
+      }));
 
-    it('refuses a negative amount rather than reversing the line silently', async () => {
-      const rows = balancedRows();
-      rows[0]['Debe'] = '-58.750,00';
+    it('refuses a negative amount rather than reversing the line silently', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        rows[0]['Debe'] = '-58.750,00';
 
-      const result = await preview(rows);
-      expect(result.previews[0].rows[0].error?.messageKey).toBe(
-        'journal_entries.import.debit_credit_cannot_negative_use_opposite',
-      );
-    });
+        const result = await preview(rows);
+        expect(result.previews[0].rows[0].error?.messageKey).toBe(
+          'journal_entries.import.debit_credit_cannot_negative_use_opposite',
+        );
+      }));
   });
 
   describe('balance', () => {
@@ -259,23 +253,25 @@ describeWithDb('journal entry import', () => {
      * `Math.abs(d - c) < 0.01` accepted this. A cent is not a rounding artefact in a double-entry
      * ledger — it is the whole thing the ledger guarantees.
      */
-    it('refuses an entry out by a single cent', async () => {
-      const rows = balancedRows();
-      rows[1]['Haber'] = '58.749,99';
+    it('refuses an entry out by a single cent', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        rows[1]['Haber'] = '58.749,99';
 
-      const result = await preview(rows);
-      expect(result.validEntriesCount).toBe(0);
-      expect(result.previews[0].isBalanced).toBe(false);
-      expect(result.previews[0].errors.map((error) => error.messageKey)).toContain(
-        'journal_entries.import.entry_does_not_balance_debits_debit',
-      );
-    });
+        const result = await preview(rows);
+        expect(result.validEntriesCount).toBe(0);
+        expect(result.previews[0].isBalanced).toBe(false);
+        expect(result.previews[0].errors.map((error) => error.messageKey)).toContain(
+          'journal_entries.import.entry_does_not_balance_debits_debit',
+        );
+      }));
 
-    it('accepts an entry that balances exactly', async () => {
-      const result = await preview(balancedRows());
-      expect(result.previews[0].isBalanced).toBe(true);
-      expect(result.invalidEntriesCount).toBe(0);
-    });
+    it('accepts an entry that balances exactly', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await preview(balancedRows());
+        expect(result.previews[0].isBalanced).toBe(true);
+        expect(result.invalidEntriesCount).toBe(0);
+      }));
   });
 
   describe('dates', () => {
@@ -283,92 +279,99 @@ describeWithDb('journal entry import', () => {
      * `new Date('03/04/2026')` is 4 March in the United States and 3 April almost everywhere else.
      * The declared format is what settles it.
      */
-    it('reads the date in the format the caller declared', async () => {
-      const rows = balancedRows();
-      for (const row of rows) row['Fecha'] = '03/03/2026';
+    it('reads the date in the format the caller declared', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        for (const row of rows) row['Fecha'] = '03/03/2026';
 
-      const result = await preview(rows);
-      expect(result.validEntriesCount).toBe(1);
+        const result = await preview(rows);
+        expect(result.validEntriesCount).toBe(1);
 
-      const batch = await dataSource
-        .getRepository(JournalEntryImportBatch)
-        .findOneByOrFail({ id: result.batchId });
-      expect(batch.entries[0].date).toBe('2026-03-03');
-    });
+        const batch = await db.app
+          .getRepository(JournalEntryImportBatch)
+          .findOneByOrFail({ id: result.batchId });
+        expect(batch.entries[0].date).toBe('2026-03-03');
+      }));
 
-    it('reads the same digits as a United States date when told to', async () => {
-      const rows = balancedRows();
-      for (const row of rows) row['Fecha'] = '03/10/2026';
+    it('reads the same digits as a United States date when told to', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        for (const row of rows) row['Fecha'] = '03/10/2026';
 
-      parsedRows = rows;
-      const result = await importer.preview(
-        FILE,
-        { ...mapping, dateFormat: 'MM/dd/yyyy' },
-        organizationId,
-        ACTOR,
-      );
+        parsedRows = rows;
+        const result = await importer.preview(
+          FILE,
+          { ...mapping, dateFormat: 'MM/dd/yyyy' },
+          organizationId,
+          ACTOR,
+        );
 
-      const batch = await dataSource
-        .getRepository(JournalEntryImportBatch)
-        .findOneByOrFail({ id: result.batchId });
-      expect(batch.entries[0].date).toBe('2026-03-10');
-    });
+        const batch = await db.app
+          .getRepository(JournalEntryImportBatch)
+          .findOneByOrFail({ id: result.batchId });
+        expect(batch.entries[0].date).toBe('2026-03-10');
+      }));
 
     /** This used to throw `RangeError` out of `toISOString()` — a 500 for a typo. */
-    it('reports an unreadable date instead of failing the request', async () => {
-      const rows = balancedRows();
-      for (const row of rows) row['Fecha'] = 'no es una fecha';
+    it('reports an unreadable date instead of failing the request', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        for (const row of rows) row['Fecha'] = 'no es una fecha';
 
-      const result = await preview(rows);
-      expect(result.validEntriesCount).toBe(0);
-      expect(result.previews[0].errors.map((error) => error.messageKey)).toContain(
-        'journal_entries.import.date_value_does_not_match_format',
-      );
-    });
+        const result = await preview(rows);
+        expect(result.validEntriesCount).toBe(0);
+        expect(result.previews[0].errors.map((error) => error.messageKey)).toContain(
+          'journal_entries.import.date_value_does_not_match_format',
+        );
+      }));
 
-    it('refuses 31 February rather than rolling it into March', async () => {
-      const rows = balancedRows();
-      for (const row of rows) row['Fecha'] = '31/02/2026';
+    it('refuses 31 February rather than rolling it into March', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        for (const row of rows) row['Fecha'] = '31/02/2026';
 
-      const result = await preview(rows);
-      expect(result.previews[0].errors.map((error) => error.messageKey)).toContain(
-        'journal_entries.import.date_value_does_not_match_format',
-      );
-    });
+        const result = await preview(rows);
+        expect(result.previews[0].errors.map((error) => error.messageKey)).toContain(
+          'journal_entries.import.date_value_does_not_match_format',
+        );
+      }));
   });
 
   describe('accounts', () => {
-    it('refuses a code that is not in the chart', async () => {
-      const rows = balancedRows();
-      rows[0]['Cuenta'] = '9999';
+    it('refuses a code that is not in the chart', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        rows[0]['Cuenta'] = '9999';
 
-      const result = await preview(rows);
-      expect(result.previews[0].rows[0].error).toEqual({
-        messageKey: 'journal_entries.import.no_account_with_code_code_exists',
-        params: { code: '9999' },
-      });
-    });
+        const result = await preview(rows);
+        expect(result.previews[0].rows[0].error).toEqual({
+          messageKey: 'journal_entries.import.no_account_with_code_code_exists',
+          params: { code: '9999' },
+        });
+      }));
 
     /** Nothing checked this: an import could post to a grouping account, which no other path allows. */
-    it('refuses a grouping account, which cannot take movements', async () => {
-      const rows = balancedRows();
-      rows[0]['Cuenta'] = '11';
+    it('refuses a grouping account, which cannot take movements', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        rows[0]['Cuenta'] = '11';
 
-      const result = await preview(rows);
-      expect(result.previews[0].rows[0].error?.messageKey).toBe(
-        'journal_entries.import.account_code_grouping_account_cannot_take',
-      );
-    });
+        const result = await preview(rows);
+        expect(result.previews[0].rows[0].error?.messageKey).toBe(
+          'journal_entries.import.account_code_grouping_account_cannot_take',
+        );
+      }));
 
-    it('refuses an account somebody deactivated', async () => {
-      const rows = balancedRows();
-      rows[0]['Cuenta'] = '1109';
+    it('refuses an account somebody deactivated', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = balancedRows();
+        rows[0]['Cuenta'] = '1109';
 
-      const result = await preview(rows);
-      expect(result.previews[0].rows[0].error?.messageKey).toBe(
-        'journal_entries.import.account_code_inactive',
-      );
-    });
+        const result = await preview(rows);
+        expect(result.previews[0].rows[0].error?.messageKey).toBe(
+          'journal_entries.import.account_code_inactive',
+        );
+      }));
   });
 
   describe('the batch', () => {
@@ -377,128 +380,137 @@ describeWithDb('journal entry import', () => {
      * deployment — the preview landed on one pod and the confirm on another, which answered
      * "expired or already processed". Storing it means any instance can serve the confirm.
      */
-    it('survives outside the process that previewed it', async () => {
-      const result = await preview(balancedRows());
+    it('survives outside the process that previewed it', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await preview(balancedRows());
 
-      const stored = await dataSource
-        .getRepository(JournalEntryImportBatch)
-        .findOneByOrFail({ id: result.batchId });
-      expect(stored.organizationId).toBe(organizationId);
-      expect(stored.createdByUserId).toBe(ACTOR);
-      expect(stored.status).toBe(ImportBatchStatus.PENDING);
-      expect(stored.entries).toHaveLength(1);
-    });
+        const stored = await db.app
+          .getRepository(JournalEntryImportBatch)
+          .findOneByOrFail({ id: result.batchId });
+        expect(stored.organizationId).toBe(organizationId);
+        expect(stored.createdByUserId).toBe(ACTOR);
+        expect(stored.status).toBe(ImportBatchStatus.PENDING);
+        expect(stored.entries).toHaveLength(1);
+      }));
 
-    it('posts the entries and marks itself spent', async () => {
-      const result = await preview(balancedRows());
-      const outcome = await importer.confirm({ batchId: result.batchId }, organizationId, ACTOR);
+    it('posts the entries and marks itself spent', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await preview(balancedRows());
+        const outcome = await importer.confirm({ batchId: result.batchId }, organizationId, ACTOR);
 
-      expect(outcome.createdEntriesCount).toBe(1);
-      expect(
-        (await dataSource.getRepository(JournalEntryImportBatch).findOneByOrFail({ id: result.batchId }))
-          .status,
-      ).toBe(ImportBatchStatus.CONFIRMED);
-    });
+        expect(outcome.createdEntriesCount).toBe(1);
+        expect(
+          (await db.app.getRepository(JournalEntryImportBatch).findOneByOrFail({ id: result.batchId }))
+            .status,
+        ).toBe(ImportBatchStatus.CONFIRMED);
+      }));
 
-    it('cannot be confirmed twice', async () => {
-      const result = await preview(balancedRows());
-      await importer.confirm({ batchId: result.batchId }, organizationId, ACTOR);
+    it('cannot be confirmed twice', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await preview(balancedRows());
+        await importer.confirm({ batchId: result.batchId }, organizationId, ACTOR);
 
-      await expect(
-        importer.confirm({ batchId: result.batchId }, organizationId, ACTOR),
-      ).rejects.toMatchObject({
-        messageKey: 'journal_entries.import_batch_not_found_has_expired',
-      });
-    });
+        await expect(
+          importer.confirm({ batchId: result.batchId }, organizationId, ACTOR),
+        ).rejects.toMatchObject({
+          messageKey: 'journal_entries.import_batch_not_found_has_expired',
+        });
+      }));
 
-    it('cannot be confirmed by another user', async () => {
-      const result = await preview(balancedRows());
+    it('cannot be confirmed by another user', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await preview(balancedRows());
 
-      await expect(
-        importer.confirm({ batchId: result.batchId }, organizationId, OTHER_USER),
-      ).rejects.toMatchObject({ messageKey: 'journal_entries.import.import_batch_prepared_another_user' });
-    });
+        await expect(
+          importer.confirm({ batchId: result.batchId }, organizationId, OTHER_USER),
+        ).rejects.toMatchObject({ messageKey: 'journal_entries.import.import_batch_prepared_another_user' });
+      }));
 
-    it('cannot be confirmed by another tenant', async () => {
-      const result = await preview(balancedRows());
-      const other = await dataSource.getRepository(Organization).save(
-        dataSource.getRepository(Organization).create({
-          legalName: `Otro ${Date.now()}`,
-          timezone: 'America/Santo_Domingo',
-        }),
-      );
+    it('cannot be confirmed by another tenant', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await preview(balancedRows());
+        const other = await db.admin.getRepository(Organization).save(
+          db.app.getRepository(Organization).create({
+            legalName: `Otro ${Date.now()}`,
+            timezone: 'America/Santo_Domingo',
+          }),
+        );
 
-      await expect(
-        importer.confirm({ batchId: result.batchId }, other.id, ACTOR),
-      ).rejects.toMatchObject({
-        messageKey: 'journal_entries.import_batch_not_found_has_expired',
-      });
+        await expect(
+          importer.confirm({ batchId: result.batchId }, other.id, ACTOR),
+        ).rejects.toMatchObject({
+          messageKey: 'journal_entries.import_batch_not_found_has_expired',
+        });
 
-      await dataSource.getRepository(Organization).delete({ id: other.id });
-    });
+        await db.admin.getRepository(Organization).delete({ id: other.id });
+      }));
 
-    it('refuses a batch whose window has passed', async () => {
-      const result = await preview(balancedRows());
-      await dataSource
-        .getRepository(JournalEntryImportBatch)
-        .update({ id: result.batchId }, { expiresAt: new Date(Date.now() - 1_000) });
+    it('refuses a batch whose window has passed', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await preview(balancedRows());
+        await db.admin
+          .getRepository(JournalEntryImportBatch)
+          .update({ id: result.batchId }, { expiresAt: new Date(Date.now() - 1_000) });
 
-      await expect(
-        importer.confirm({ batchId: result.batchId }, organizationId, ACTOR),
-      ).rejects.toMatchObject({
-        messageKey: 'journal_entries.import_batch_not_found_has_expired',
-      });
-    });
+        await expect(
+          importer.confirm({ batchId: result.batchId }, organizationId, ACTOR),
+        ).rejects.toMatchObject({
+          messageKey: 'journal_entries.import_batch_not_found_has_expired',
+        });
+      }));
 
     /** Only the sound entries are carried forward; a bad one does not take the file with it. */
-    it('carries the valid entries and leaves the invalid ones behind', async () => {
-      const rows = [
-        ...balancedRows(),
-        { Asiento: 'A2', Fecha: '11/03/2026', Concepto: 'Descuadrado', Cuenta: '1101', Debe: '100,00', Haber: '', Detalle: '' },
-        { Asiento: 'A2', Fecha: '11/03/2026', Concepto: 'Descuadrado', Cuenta: '4100', Debe: '', Haber: '99,00', Detalle: '' },
-      ];
+    it('carries the valid entries and leaves the invalid ones behind', () =>
+      db.asTenant(organizationId, async () => {
+        const rows = [
+          ...balancedRows(),
+          { Asiento: 'A2', Fecha: '11/03/2026', Concepto: 'Descuadrado', Cuenta: '1101', Debe: '100,00', Haber: '', Detalle: '' },
+          { Asiento: 'A2', Fecha: '11/03/2026', Concepto: 'Descuadrado', Cuenta: '4100', Debe: '', Haber: '99,00', Detalle: '' },
+        ];
 
-      const result = await preview(rows);
-      expect(result.totalEntries).toBe(2);
-      expect(result.validEntriesCount).toBe(1);
-      expect(result.invalidEntriesCount).toBe(1);
+        const result = await preview(rows);
+        expect(result.totalEntries).toBe(2);
+        expect(result.validEntriesCount).toBe(1);
+        expect(result.invalidEntriesCount).toBe(1);
 
-      const stored = await dataSource
-        .getRepository(JournalEntryImportBatch)
-        .findOneByOrFail({ id: result.batchId });
-      expect(stored.entries).toHaveLength(1);
-      expect(stored.entries[0].description).toBe('Venta del día');
-    });
+        const stored = await db.app
+          .getRepository(JournalEntryImportBatch)
+          .findOneByOrFail({ id: result.batchId });
+        expect(stored.entries).toHaveLength(1);
+        expect(stored.entries[0].description).toBe('Venta del día');
+      }));
   });
 
   describe('what reaches the ledger', () => {
-    it('posts the amounts the file actually stated', async () => {
-      const result = await preview(balancedRows());
-      await importer.confirm({ batchId: result.batchId }, organizationId, ACTOR);
+    it('posts the amounts the file actually stated', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await preview(balancedRows());
+        await importer.confirm({ batchId: result.batchId }, organizationId, ACTOR);
 
-      const [totals] = await dataSource.query<{ debit: string; credit: string }[]>(
-        `SELECT COALESCE(SUM(l.debit), 0) AS debit, COALESCE(SUM(l.credit), 0) AS credit
-           FROM "journal_entry_lines" l
-           JOIN "journal_entries" e ON e.id = l.journal_entry_id
-          WHERE e.organization_id = $1 AND e.description = 'Venta del día' AND e.date = '2026-03-10'`,
-        [organizationId],
-      );
-      // 58,750.00 — not 58.75, which is what `parseFloat` made of `58.750,00`.
-      expect(Number(totals.debit)).toBeGreaterThanOrEqual(58_750);
-      expect(Number(totals.credit)).toBeGreaterThanOrEqual(58_750);
-    });
+        const [totals] = await db.admin.query<{ debit: string; credit: string }[]>(
+          `SELECT COALESCE(SUM(l.debit), 0) AS debit, COALESCE(SUM(l.credit), 0) AS credit
+             FROM "journal_entry_lines" l
+             JOIN "journal_entries" e ON e.id = l.journal_entry_id
+            WHERE e.organization_id = $1 AND e.description = 'Venta del día' AND e.date = '2026-03-10'`,
+          [organizationId],
+        );
+        // 58,750.00 — not 58.75, which is what `parseFloat` made of `58.750,00`.
+        expect(Number(totals.debit)).toBeGreaterThanOrEqual(58_750);
+        expect(Number(totals.credit)).toBeGreaterThanOrEqual(58_750);
+      }));
 
-    it('gives every line the default ledger’s valuation', async () => {
-      const result = await preview(balancedRows());
-      const stored = await dataSource
-        .getRepository(JournalEntryImportBatch)
-        .findOneByOrFail({ id: result.batchId });
+    it('gives every line the default ledger’s valuation', () =>
+      db.asTenant(organizationId, async () => {
+        const result = await preview(balancedRows());
+        const stored = await db.app
+          .getRepository(JournalEntryImportBatch)
+          .findOneByOrFail({ id: result.batchId });
 
-      for (const line of stored.entries[0].lines) {
-        expect(line.valuations).toEqual([
-          { ledgerId, debit: line.debit, credit: line.credit },
-        ]);
-      }
-    });
+        for (const line of stored.entries[0].lines) {
+          expect(line.valuations).toEqual([
+            { ledgerId, debit: line.debit, credit: line.credit },
+          ]);
+        }
+      }));
   });
 });
