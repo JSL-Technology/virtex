@@ -484,7 +484,7 @@ describeWithDb('treasury', () => {
           [organizationId, account['cash']],
         );
 
-        const journal = await db.app
+        const journal = await db.uow
           .getRepository(Journal)
           .findOneByOrFail({ organizationId, code: 'BANCOS' });
         await db.uow.transaction((manager) =>
@@ -539,7 +539,7 @@ describeWithDb('treasury', () => {
         await openAccount({ accountNumber: '7901234567' } as never);
         await openAccount({ name: 'Popular ahorros', accountNumber: '7909999999' } as never);
 
-        const journal = await db.app
+        const journal = await db.uow
           .getRepository(Journal)
           .findOneByOrFail({ organizationId, code: 'BANCOS' });
         await db.uow.transaction((manager) =>
@@ -659,7 +659,7 @@ describeWithDb('treasury', () => {
         // New ones are locked (FIN-AC-03), and the posting refuses a peso line on a dollar account.
         await db.admin.query(`UPDATE accounts SET currency = NULL WHERE id = $1`, [account['bankUsd']]);
 
-        const journal = await db.app
+        const journal = await db.uow
           .getRepository(Journal)
           .findOneByOrFail({ organizationId, code: 'BANCOS' });
         await db.uow.transaction((manager) =>
@@ -775,7 +775,7 @@ describeWithDb('treasury', () => {
 
         // And nothing was created: the whole thing is one transaction.
         expect(
-          await db.app
+          await db.uow
             .getRepository(BankAccount)
             .countBy({ organizationId, name: 'Sin contrapartida' }),
         ).toBe(0);

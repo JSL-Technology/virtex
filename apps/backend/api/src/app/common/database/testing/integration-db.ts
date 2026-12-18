@@ -147,21 +147,11 @@ export interface AppRoleHarness {
 }
 
 export async function openAppRoleHarness(
-  options: Omit<TestDataSourceOptions, 'asRole'> & {
-    /**
-     * Leave TypeORM unpatched (ADR-0039): what a suite proving `TenantUnitOfWork` on its own asks
-     * for, so the routing it sees is that class's and not the patch's.
-     */
-    withoutTenancyPatch?: boolean;
-  } = {},
+  options: Omit<TestDataSourceOptions, 'asRole'> = {},
 ): Promise<AppRoleHarness> {
-  const { withoutTenancyPatch, ...dataSourceOptions } = options;
-  // The patch is what routes injected repositories to the unit of work's connection; the
-  // application installs it when the tenancy module loads, a suite has to ask for it.
-  const { patchDataAccessForTenancy } = await import('../../../shared/tenancy/tenant-repository.patch');
+  const dataSourceOptions = options;
   const { runAsTenantJob } = await import('../../../shared/tenancy/tenant-job');
   const { currentTenantStore } = await import('../../../shared/tenancy/tenant-context');
-  if (!withoutTenancyPatch) patchDataAccessForTenancy();
   const admin = await openTestDataSource();
   const app = await openTestDataSource({ ...dataSourceOptions, asRole: APPLICATION_ROLE });
   const { TenantUnitOfWork: UnitOfWork } = await import('../../../shared/tenancy/tenant-unit-of-work');

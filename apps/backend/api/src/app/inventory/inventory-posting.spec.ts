@@ -233,7 +233,7 @@ describeWithDb('inventory posting', () => {
     db.asTenant(organizationId, async () => {
       await inventory.create(newProduct() as never, organizationId, ACTOR);
 
-      const entry = await db.app
+      const entry = await db.uow
         .getRepository(JournalEntry)
         .findOneByOrFail({ organizationId });
       expect(entry.entryType).toBe('OPENING_BALANCE');
@@ -278,14 +278,14 @@ describeWithDb('inventory posting', () => {
     /** The most recent entry's narrative — the one the test just caused. */
     const lastNarrative = async () =>
       (
-        await db.app
+        await db.uow
           .getRepository(JournalEntry)
           .findOneOrFail({ where: { organizationId }, order: { createdAt: 'DESC' } })
       ).description;
 
     it('is written in the language the books are kept in', () =>
       db.asTenant(organizationId, async () => {
-        await db.app
+        await db.uow
           .getRepository(Organization)
           .update({ id: organizationId }, { booksLanguage: 'en' });
 
@@ -298,7 +298,7 @@ describeWithDb('inventory posting', () => {
       db.asTenant(organizationId, async () => {
         // Null is what the tenants that produced the entries already in the books had, and Spanish
         // is what those entries say — which is why nothing is rewritten.
-        await db.app
+        await db.uow
           .getRepository(Organization)
           .update({ id: organizationId }, { booksLanguage: null });
 

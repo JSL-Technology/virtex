@@ -284,7 +284,7 @@ describeWithDb('bank reconciliation', () => {
           ),
         ).rejects.toThrow();
 
-        const failed = await db.app
+        const failed = await db.uow
           .getRepository(BankStatement)
           .findOneByOrFail({ organizationId });
         expect(failed.status).toBe(StatementStatus.FAILED);
@@ -349,13 +349,13 @@ describeWithDb('bank reconciliation', () => {
           organizationId,
         );
 
-        const before = await db.app
+        const before = await db.uow
           .getRepository(JournalEntry)
           .count({ where: { organizationId } });
 
         const statement = await importCsv(CSV_ONE_DEPOSIT, { endingBalance: 10_000 });
 
-        const after = await db.app
+        const after = await db.uow
           .getRepository(JournalEntry)
           .count({ where: { organizationId } });
 
@@ -363,7 +363,7 @@ describeWithDb('bank reconciliation', () => {
         // have become two: cash 20,000 against a real balance of 10,000.
         expect(after).toBe(before);
 
-        const transactions = await db.app
+        const transactions = await db.uow
           .getRepository(BankTransaction)
           .find({ where: { statementId: statement.id } });
         expect(transactions[0].status).toBe(TransactionStatus.MATCHED);
@@ -400,7 +400,7 @@ describeWithDb('bank reconciliation', () => {
         expect(all.get(account['bank'])).toBe(-350);
         expect(all.get(account['fees'])).toBe(350);
 
-        const transactions = await db.app
+        const transactions = await db.uow
           .getRepository(BankTransaction)
           .find({ where: { statementId: statement.id } });
         expect(transactions[0].status).toBe(TransactionStatus.MATCHED);
@@ -424,7 +424,7 @@ describeWithDb('bank reconciliation', () => {
           ['Fecha,Concepto,Entrada,Salida', '31/03/2026,Comision por mantenimiento,,350.00'].join('\n'),
           { endingBalance: -350 },
         );
-        const [match] = await db.app
+        const [match] = await db.uow
           .getRepository(ReconciliationMatch)
           .find({ where: { statementId: statement.id } });
 
@@ -436,7 +436,7 @@ describeWithDb('bank reconciliation', () => {
         const all = await balances.balancesAsOf({ organizationId, ledgerId, asOf: '2099-12-31' });
         expect(all.get(account['fees']) ?? 0).toBe(0);
         expect(all.get(account['bank']) ?? 0).toBe(0);
-        const transactions = await db.app
+        const transactions = await db.uow
           .getRepository(BankTransaction)
           .find({ where: { statementId: statement.id } });
         expect(transactions[0].status).toBe(TransactionStatus.UNMATCHED);
@@ -559,7 +559,7 @@ describeWithDb('bank reconciliation', () => {
         );
 
         expect(match.amount).toBe(10_000);
-        const lines = await db.app
+        const lines = await db.uow
           .getRepository(JournalEntryLine)
           .findBy({ id: a.lineId });
         expect(lines[0].isReconciled).toBe(true);
@@ -733,13 +733,13 @@ describeWithDb('bank reconciliation', () => {
 
         await reconciliation.unmatch(matches[0].id, organizationId);
 
-        const line = await db.app
+        const line = await db.uow
           .getRepository(JournalEntryLine)
           .findOneByOrFail({ id: a.lineId });
         expect(line.isReconciled).toBe(false);
         expect(line.reconciledAt).toBeNull();
 
-        const transaction = await db.app
+        const transaction = await db.uow
           .getRepository(BankTransaction)
           .findOneByOrFail({ statementId: statement.id });
         expect(transaction.status).toBe(TransactionStatus.UNMATCHED);

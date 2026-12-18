@@ -1,4 +1,5 @@
 import { QueryRunner } from 'typeorm';
+import { openTenantConnection, returnTenantConnection } from '../shared/tenancy/tenant-connection';
 import { ChartOfAccountsService } from './chart-of-accounts.service';
 import { Account } from './entities/account.entity';
 import { AccountHistory } from './entities/account-history.entity';
@@ -340,23 +341,21 @@ describeWithDb('the chart of accounts as one tree (FIN-COA-04, FIN-COA-05)', () 
         throw new Error('the second writer never waited for the first');
       };
 
-      beforeEach(() =>
-        db.asTenant(organizationId, async () => {
-          first = db.app.createQueryRunner();
-          second = db.app.createQueryRunner();
-          await first.connect();
-          await second.connect();
-          await first.startTransaction();
-          await second.startTransaction();
-        }));
+      // Two connections of the company, each with the tenant stamped: what two concurrent requests
+      // hold. Opened with the tenancy primitive itself, which is how a request gets its own.
+      beforeEach(async () => {
+        first = (await openTenantConnection(db.app, organizationId, { kind: 'request' })).runner;
+        second = (await openTenantConnection(db.app, organizationId, { kind: 'request' })).runner;
+        await first.startTransaction();
+        await second.startTransaction();
+      });
 
-      afterEach(() =>
-        db.asTenant(organizationId, async () => {
-          for (const runner of [first, second]) {
-            if (runner.isTransactionActive) await runner.rollbackTransaction().catch(() => undefined);
-            await runner.release();
-          }
-        }));
+      afterEach(async () => {
+        for (const runner of [first, second]) {
+          if (runner.isTransactionActive) await runner.rollbackTransaction().catch(() => undefined);
+          await returnTenantConnection(runner, { organizationId, graceMs: 0 });
+        }
+      });
 
       it('cannot close a loop together that neither closes alone', () =>
         db.asTenant(organizationId, async () => {

@@ -7,9 +7,8 @@ import { OrganizationDomain } from '../../apps/backend/api/src/app/organizations
 import { IdentityProvider } from '../../apps/backend/api/src/app/auth/entities/identity-provider.entity';
 import { EnterpriseSsoService } from '../../apps/backend/api/src/app/auth/services/enterprise-sso.service';
 import { runInTenantContext } from '../../apps/backend/api/src/app/shared/tenancy/tenant-context';
-import { forEachTenant } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { TenantUnitOfWork, tenantRepositoryToken } from '../../apps/backend/api/src/app/shared/tenancy/tenant-unit-of-work';
 import { TenantConnectionInterceptor } from '../../apps/backend/api/src/app/shared/tenancy/tenant-connection.interceptor';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -17,9 +16,12 @@ import { firstValueFrom, from, switchMap } from 'rxjs';
  * Proves that tenant isolation holds THROUGH the application, not just in the database.
  *
  * `verify:rls` shows the policies isolate correctly when psql sets the variable by hand. That is a
- * statement about PostgreSQL. This is the statement that matters: that a service using an ordinary
- * `@InjectRepository` repository, issuing a query with NO tenant filter of its own, still sees only
- * its own tenant — because the request was pinned to a connection carrying the setting.
+ * statement about PostgreSQL. This is the statement that matters: that a service using the
+ * repository the application injects (`@InjectTenantRepository`) or its `TenantUnitOfWork`, issuing a
+ * query with NO tenant filter of its own, still sees only its own tenant — because the request was
+ * pinned to a connection carrying the setting (ADR-0039). And that TypeORM's own `DataSource`, which
+ * nothing patches any more, sees nothing inside a request: there is no implicit routing left to
+ * rely on, and none to leak through.
  *
  * Run it against a disposable database, with DB_USERNAME pointing at `virtex_app`:
  *
@@ -44,7 +46,8 @@ function check(name: string, actual: unknown, expected: unknown) {
 async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
   const dataSource = app.get(DataSource);
-  const repo = app.get<Repository<Customer>>(getRepositoryToken(Customer));
+  const repo = app.get<Repository<Customer>>(tenantRepositoryToken(Customer));
+  const uow = app.get(TenantUnitOfWork);
 
   const role: Array<{ current_user: string }> = await dataSource.query(`SELECT current_user`);
   console.log(`\n  Conectado como: ${role[0].current_user}`);
@@ -114,13 +117,13 @@ async function main() {
   );
   check('el query builder también obedece', viaBuilder.map((r) => r.name), ['Cliente de B']);
 
-  // 4. `dataSource.transaction` — 96 call sites — must run on the pinned connection, not a fresh one.
+  // 4. The unit of work's transaction must run on the pinned connection, not a fresh one.
   const inTransaction = await asTenant(ORG_A, async () =>
-    dataSource.transaction(async (manager) =>
+    uow.transaction(async (manager) =>
       (await manager.find(Customer)).map((c) => c.companyName),
     ),
   );
-  check('dataSource.transaction usa la conexión de la petición', inTransaction, ['Cliente de A']);
+  check('TenantUnitOfWork.transaction usa la conexión de la petición', inTransaction, ['Cliente de A']);
 
   // 5. Outside any tenant context the policies deny, so a leak cannot hide in a background job that
   //    forgot to establish one: it returns nothing and is noticed, rather than returning everything.
@@ -152,7 +155,7 @@ async function main() {
         // Una consulta real, dentro de una transacción real, como la haría un servicio.
         switchMap(() =>
           from(
-            dataSource.transaction(async (manager) =>
+            uow.transaction(async (manager) =>
               (await manager.find(Customer)).map((c) => c.companyName),
             ),
           ),
@@ -167,32 +170,33 @@ async function main() {
     'Cliente de A',
   ]);
 
-  // 8-10. The paths that do NOT go through a repository: `dataSource.manager`, `dataSource.query`
-  //       and a query runner a service opens itself (the issue preview does). 146 call sites use
-  //       them. Each opens its own connection from the pool, so unless the tenant travels with the
-  //       connection these returned nothing for this role — screens empty in production only.
+  // 8-9. The paths that do NOT go through a repository: the unit of work's manager and raw SQL.
   const viaManager = await asTenant(ORG_A, async () =>
-    (await dataSource.manager.find(Customer)).map((c) => c.companyName),
+    (await uow.manager.find(Customer)).map((c) => c.companyName),
   );
-  check('dataSource.manager dentro de una empresa ve sus filas', viaManager, ['Cliente de A']);
+  check('TenantUnitOfWork.manager dentro de una empresa ve sus filas', viaManager, ['Cliente de A']);
 
   const viaQuery = await asTenant(ORG_B, async () =>
-    (await dataSource.query(`SELECT "companyName" AS name FROM customers`)).map((r: { name: string }) => r.name),
+    (await uow.query(`SELECT "companyName" AS name FROM customers`)).map((r: { name: string }) => r.name),
   );
-  check('dataSource.query dentro de una empresa ve sus filas', viaQuery, ['Cliente de B']);
+  check('TenantUnitOfWork.query dentro de una empresa ve sus filas', viaQuery, ['Cliente de B']);
 
-  const viaRunner = await asTenant(ORG_A, async () => {
+  // 10. TypeORM as published routes nothing: inside a request, its own manager, query and runner take
+  //     a clean connection, and row-level security shows them nothing — not another tenant's rows.
+  //     `verify:data-access` keeps application code from reaching them.
+  const rawInRequest = await asTenant(ORG_A, async () => {
     const runner = dataSource.createQueryRunner();
-    await runner.connect();
-    await runner.startTransaction();
     try {
-      return (await runner.manager.find(Customer)).map((c) => c.companyName);
+      return {
+        manager: (await dataSource.manager.find(Customer)).length,
+        query: (await dataSource.query(`SELECT 1 FROM customers`)).length,
+        runner: (await runner.manager.find(Customer)).length,
+      };
     } finally {
-      await runner.rollbackTransaction();
       await runner.release();
     }
   });
-  check('un query runner propio dentro de una empresa ve sus filas', viaRunner, ['Cliente de A']);
+  check('el DataSource sin parchear no ve filas de empresa dentro de una petición', rawInRequest, { manager: 0, query: 0, runner: 0 });
 
   // The connection goes back to the pool clean: the next borrower is not inherited into a tenant.
   const afterRelease = await dataSource.query(`SELECT current_setting('app.current_organization', true) AS org`);
@@ -200,7 +204,7 @@ async function main() {
 
   // 11. A scheduled job acting for every tenant sees each one's rows, one at a time.
   const perTenant: string[] = [];
-  await forEachTenant(dataSource, async () => {
+  await uow.forEachTenant(async () => {
     perTenant.push(...(await repo.find()).map((c) => c.companyName));
   }, [ORG_A, ORG_B]);
   check('un trabajo por empresa ve las filas de cada una', perTenant.sort(), ['Cliente de A', 'Cliente de B']);
@@ -210,8 +214,8 @@ async function main() {
   //    that IdP under its own tenant, and see nothing else — not another tenant's pending claim,
   //    not an IdP outside its context. Before, it saw nothing at all, so for this role enterprise
   //    SSO could never be discovered.
-  const domains = app.get<Repository<OrganizationDomain>>(getRepositoryToken(OrganizationDomain));
-  const idps = app.get<Repository<IdentityProvider>>(getRepositoryToken(IdentityProvider));
+  const domains = app.get<Repository<OrganizationDomain>>(tenantRepositoryToken(OrganizationDomain));
+  const idps = app.get<Repository<IdentityProvider>>(tenantRepositoryToken(IdentityProvider));
   const sso = app.get(EnterpriseSsoService);
   const ssoDomain = `rls-runtime-${Date.now()}.example`;
 

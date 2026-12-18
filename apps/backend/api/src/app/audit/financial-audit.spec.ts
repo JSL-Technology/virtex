@@ -168,9 +168,9 @@ describeWithDb('the financial audit trail', () => {
       );
 
       await runInTenantContext(store, async () => {
-        await setCompanySettings(db.app, organizationId, { requireMfa: true });
-        await setCompanySettings(db.app, organizationId, { requireMfa: false });
-        await setCompanySettings(db.app, organizationId, { defaultAccountsReceivableId: glAccount.id });
+        await setCompanySettings(db.uow.manager, organizationId, { requireMfa: true });
+        await setCompanySettings(db.uow.manager, organizationId, { requireMfa: false });
+        await setCompanySettings(db.uow.manager, organizationId, { defaultAccountsReceivableId: glAccount.id });
       });
 
       const mfa = await rowsFor('security_policies', organizationId);
@@ -197,7 +197,7 @@ describeWithDb('the financial audit trail', () => {
     db.asTenant(organizationId, async () => {
       // The previous subscriber listened to `Object`, so it would have audited sessions, password
       // hashes and the audit log itself. The organisation row is not on the list.
-      const rows = await db.app
+      const rows = await db.uow
         .getRepository(AuditLog)
         .find({ where: { entity: 'organizations', entityId: organizationId } });
 

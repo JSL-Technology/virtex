@@ -5,14 +5,10 @@ import { InboundMessage } from './entities/inbound-message.entity';
 import { InboundMailHandlerRegistry } from '../contracts/inbound-mail/inbound-mail.contract';
 import { parseInboundMail } from './inbound-payload';
 import { AppRoleHarness, createTestOrganization, describeWithDb, dropTestOrganization, openAppRoleHarness } from '../common/database/testing/integration-db';
-import { patchDataAccessForTenancy } from '../shared/tenancy/tenant-repository.patch';
 import { withTenant } from '../shared/tenancy/tenant-job';
 import { InspectedFile, UploadInspector } from '../common/uploads/upload-inspector';
 import { sampleDocm, sampleExe, sampleHtml, samplePdf } from '../common/uploads/testing/sample-files';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
-
-// What TenancyModule installs in the application: repositories follow the tenant's connection.
-patchDataAccessForTenancy();
 
 /**
  * Receiving mail as the application's own role: the token in the address is the only way to the
@@ -58,10 +54,11 @@ describeWithDb('InboundMailService (as virtex_app)', () => {
         return { status: 'PROCESSED', records: [{ type: 'vendor_bill', id: '11111111-1111-4111-8111-111111111111', label: 'B01', link: '/accounts-payable/x' }] };
       },
     });
+    const uow = new TenantUnitOfWork(app);
     service = new InboundMailService(
-      app.getRepository(InboundMailbox),
-      app.getRepository(InboundMessage),
-      new TenantUnitOfWork(app),
+      uow.getRepository(InboundMailbox),
+      uow.getRepository(InboundMessage),
+      uow,
       storage as never,
       new UploadInspector(),
       registry,

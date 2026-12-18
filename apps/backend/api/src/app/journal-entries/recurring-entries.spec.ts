@@ -192,7 +192,7 @@ describeWithDb('recurring journal entries', () => {
       await run(entry.id, '2026-03-01');
 
       expect(await postedCount()).toBe(1);
-      const reloaded = await db.app
+      const reloaded = await db.uow
         .getRepository(RecurringJournalEntry)
         .findOneByOrFail({ id: entry.id });
       expect(reloaded.lastRunDate).toBe('2026-03-01');
@@ -226,7 +226,7 @@ describeWithDb('recurring journal entries', () => {
       const entry = await template();
       await run(entry.id, '2026-03-01');
 
-      const [posted] = await db.app
+      const [posted] = await db.uow
         .getRepository(JournalEntry)
         .find({ where: { organizationId } });
       expect(posted.idempotencyKey).toBe(`recurring:${entry.id}:2026-03-01`);
@@ -241,7 +241,7 @@ describeWithDb('recurring journal entries', () => {
       // Rewind the stamp, which is what a lost update would leave behind, and run again. The unique
       // index on (organization, idempotency_key) returns the entry already posted instead of
       // writing a second one.
-      await db.app
+      await db.uow
         .getRepository(RecurringJournalEntry)
         .update({ id: entry.id }, { lastRunDate: null });
       await run(entry.id, '2026-03-01');

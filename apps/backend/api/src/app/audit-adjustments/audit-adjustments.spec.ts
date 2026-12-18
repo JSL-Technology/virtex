@@ -306,7 +306,7 @@ describeWithDb('proposing an audit adjustment', () => {
       const proposal = await propose();
       const posted = await settled(proposal.id);
 
-      const entry = await db.app
+      const entry = await db.uow
         .getRepository(JournalEntry)
         .findOneByOrFail({ id: posted.journalEntryId as string });
       expect(entry.postedByUserId).toBe(proposer.id);
@@ -341,7 +341,7 @@ describeWithDb('proposing an audit adjustment', () => {
         } as never),
       );
 
-      const posted = await db.app
+      const posted = await db.uow
         .getRepository(ProposedAdjustment)
         .findOneByOrFail({ id: proposal.id });
       expect(posted.status).toBe(AdjustmentStatus.POSTED);
@@ -364,7 +364,7 @@ describeWithDb('proposing an audit adjustment', () => {
         } as never),
       );
 
-      const refused = await db.app
+      const refused = await db.uow
         .getRepository(ProposedAdjustment)
         .findOneByOrFail({ id: proposal.id });
       expect(refused.status).toBe(AdjustmentStatus.REJECTED);
@@ -376,7 +376,7 @@ describeWithDb('proposing an audit adjustment', () => {
       workflows.startApprovalProcess.mockResolvedValue({ id: 'ffffffff-ffff-4fff-8fff-ffffffffffff' });
 
       const proposal = await propose();
-      const stored = await db.app
+      const stored = await db.uow
         .getRepository(ProposedAdjustment)
         .findOneByOrFail({ id: proposal.id });
 

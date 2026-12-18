@@ -561,8 +561,8 @@ export class DocumentFlowService {
   // ── Transaction ──────────────────────────────────────────────────────────────
 
   /**
-   * One read-only snapshot with a statement timeout. Inside a request the patched
-   * `DataSource.transaction` opens it on the tenant-bound connection (see tenant-repository.patch).
+   * One read-only snapshot with a statement timeout. Inside a request `TenantUnitOfWork.transaction`
+   * opens it on the request's tenant-bound connection (ADR-0039).
    */
   private async readOnly<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
     try {

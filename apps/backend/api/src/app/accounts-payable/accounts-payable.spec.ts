@@ -1291,7 +1291,7 @@ describeWithDb('accounts payable', () => {
           ACTOR,
         );
 
-        const reversal = await db.app
+        const reversal = await db.uow
           .getRepository(JournalEntry)
           .findOneByOrFail({ id: voided.reversalJournalEntryId as string });
         expect(String(reversal.date).slice(0, 10)).toBe('2026-03-31');

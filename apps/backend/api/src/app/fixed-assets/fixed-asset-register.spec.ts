@@ -577,7 +577,7 @@ describeWithDb('fixed-asset register', () => {
   it('refuses a disposal whose months due have no account to be charged to', () =>
     db.asTenant(organizationId, async () => {
       const asset = await register({ name: 'Sin cuenta de gasto', acquisitionDate: '2026-01-01', depreciationConvention: 'NEXT_MONTH' });
-      const { defaultDepreciationExpenseAccountId: before } = await db.app
+      const { defaultDepreciationExpenseAccountId: before } = await db.uow
         .getRepository(AccountDefaults)
         .findOneByOrFail({ organizationId });
       await setCompanySettings(db.admin, organizationId, { defaultDepreciationExpenseAccountId: null });

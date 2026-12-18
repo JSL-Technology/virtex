@@ -250,7 +250,7 @@ describeWithDb('audit adjustments to a closed year', () => {
 
   it('refuses a year that is still open', () =>
     db.asTenant(organizationId, async () => {
-      await db.app
+      await db.uow
         .getRepository(FiscalYear)
         .update({ id: fiscalYearId }, { status: FiscalYearStatus.OPEN });
 
@@ -266,7 +266,7 @@ describeWithDb('audit adjustments to a closed year', () => {
 
   it('refuses an archived year', () =>
     db.asTenant(organizationId, async () => {
-      await db.app
+      await db.uow
         .getRepository(FiscalYear)
         .update({ id: fiscalYearId }, { status: FiscalYearStatus.LOCKED });
 

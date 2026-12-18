@@ -287,7 +287,7 @@ describeWithDb('journal entry import', () => {
         const result = await preview(rows);
         expect(result.validEntriesCount).toBe(1);
 
-        const batch = await db.app
+        const batch = await db.uow
           .getRepository(JournalEntryImportBatch)
           .findOneByOrFail({ id: result.batchId });
         expect(batch.entries[0].date).toBe('2026-03-03');
@@ -306,7 +306,7 @@ describeWithDb('journal entry import', () => {
           ACTOR,
         );
 
-        const batch = await db.app
+        const batch = await db.uow
           .getRepository(JournalEntryImportBatch)
           .findOneByOrFail({ id: result.batchId });
         expect(batch.entries[0].date).toBe('2026-03-10');
@@ -384,7 +384,7 @@ describeWithDb('journal entry import', () => {
       db.asTenant(organizationId, async () => {
         const result = await preview(balancedRows());
 
-        const stored = await db.app
+        const stored = await db.uow
           .getRepository(JournalEntryImportBatch)
           .findOneByOrFail({ id: result.batchId });
         expect(stored.organizationId).toBe(organizationId);
@@ -473,7 +473,7 @@ describeWithDb('journal entry import', () => {
         expect(result.validEntriesCount).toBe(1);
         expect(result.invalidEntriesCount).toBe(1);
 
-        const stored = await db.app
+        const stored = await db.uow
           .getRepository(JournalEntryImportBatch)
           .findOneByOrFail({ id: result.batchId });
         expect(stored.entries).toHaveLength(1);
@@ -502,7 +502,7 @@ describeWithDb('journal entry import', () => {
     it('gives every line the default ledger’s valuation', () =>
       db.asTenant(organizationId, async () => {
         const result = await preview(balancedRows());
-        const stored = await db.app
+        const stored = await db.uow
           .getRepository(JournalEntryImportBatch)
           .findOneByOrFail({ id: result.batchId });
 

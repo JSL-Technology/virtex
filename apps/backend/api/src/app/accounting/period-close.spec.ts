@@ -858,7 +858,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
 
     it('posts the unrealised difference apart from the realised one when the company has the account', () =>
       db.asTenant(organizationId, async () => {
-        await db.app
+        await db.uow
           .getRepository(AccountDefaults)
           .update({ organizationId }, { defaultUnrealizedForexGainLossAccountId: account['unrealized'] });
         await postDollars();

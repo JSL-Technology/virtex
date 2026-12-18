@@ -49,17 +49,18 @@ describeWithDb('SSO domain claims', () => {
     orgA = await owner.getRepository(Organization).save({ legalName: `DOM A ${unique()}` } as Organization);
     orgB = await owner.getRepository(Organization).save({ legalName: `DOM B ${unique()}` } as Organization);
 
+    const uow = new TenantUnitOfWork(ds);
     admin = new SsoAdminService(
-      ds.getRepository(IdentityProvider),
-      ds.getRepository(OrganizationDomain),
+      uow.getRepository(IdentityProvider),
+      uow.getRepository(OrganizationDomain),
       {} as never,
       { get: () => undefined } as never,
       {} as never,
     );
     reverify = new SsoDomainReverificationService(
-      new TenantUnitOfWork(ds),
-      ds.getRepository(OrganizationDomain),
-      ds.getRepository(IdentityProvider),
+      uow,
+      uow.getRepository(OrganizationDomain),
+      uow.getRepository(IdentityProvider),
       { runOnce: jest.fn() } as never,
     );
   });

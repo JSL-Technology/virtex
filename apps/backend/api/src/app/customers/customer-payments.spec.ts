@@ -214,7 +214,7 @@ describeWithDb('customer collections', () => {
   });
 
   afterEach(async () => {
-    await db.app
+    await db.uow
       .getRepository(Organization)
       .delete({ id: organizationId });
     // Scoped to the pair this suite publishes, and that pair is this suite's alone: Jest runs
@@ -712,7 +712,7 @@ describeWithDb('customer collections', () => {
       await openInvoice(4_000, { dueDate: '2026-06-30' });
       await recogniseInLedger('2026-05-01', 4_000);
       // By entity name: this module does not import the organizations module's entities.
-      const branch = await db.app
+      const branch = await db.uow
         .getRepository('Branch')
         .save({ organizationId, code: 'STI', name: 'Santiago', isHeadquarters: true, isActive: true });
 

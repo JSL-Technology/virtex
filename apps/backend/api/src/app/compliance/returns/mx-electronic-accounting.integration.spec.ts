@@ -220,7 +220,7 @@ describeWithDb('Mexican electronic accounting', () => {
 
     it('refuses to build a catalogue with an unmapped account rather than filing a blank code', () =>
       db.asTenant(organizationId, async () => {
-        await db.app
+        await db.uow
           .getRepository(Account)
           .update({ id: account['revenue'] }, { fiscalGroupingCode: null });
 

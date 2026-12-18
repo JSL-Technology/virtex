@@ -493,9 +493,6 @@ export const envValidation = Joi.object({
   DB_POOL_ACQUIRE_TIMEOUT_MS: Joi.number().integer().min(100).max(120_000).default(10_000),
   DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: Joi.number().integer().min(1_000).default(60_000),
   DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(1_000).default(120_000),
-  // What a second pooled connection inside a tenant unit of work does: counted (`count`) or refused
-  // (`throw`). The production-like test harness runs with `throw` (shared/tenancy/tenant-repository.patch.ts).
-  TENANCY_NESTED_CONNECTIONS: Joi.string().valid('count', 'throw').default('count'),
 
   /**
    * Redis. Not optional: the shared cache carries the revoked-session denylist, the pending-2FA

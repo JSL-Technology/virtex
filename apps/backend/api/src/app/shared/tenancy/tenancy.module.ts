@@ -3,23 +3,8 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { UploadInterceptor } from '../../common/uploads/upload.interceptor';
 import { UploadsModule } from '../../common/uploads/uploads.module';
 import { TenantConnectionInterceptor } from './tenant-connection.interceptor';
-import { patchDataAccessForTenancy } from './tenant-repository.patch';
 import { TenantUnitOfWork } from './tenant-unit-of-work';
 import { DataAccessObservability } from '../observability/data-access-observability';
-
-/**
- * Applied when this file is evaluated, which is before Nest instantiates anything.
- *
- * It used to run in `onModuleInit`, and that is too late by exactly one step: TypeORM's repository
- * providers are constructed during module initialisation, and `Repository`'s constructor assigns
- * `this.manager` directly. An own property shadows a prototype accessor permanently, so every
- * repository created before the patch kept its default manager and quietly ignored the request's
- * connection — which showed up as `new row violates row-level security policy`, the correct answer
- * to a query that never carried the tenant.
- *
- * Importing this module is therefore what installs the patch, and `app.module.ts` imports it.
- */
-patchDataAccessForTenancy();
 
 /**
  * Binds every request to its tenant's connection.
