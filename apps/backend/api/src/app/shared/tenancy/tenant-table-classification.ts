@@ -217,7 +217,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
   { table: 'notification', why: 'Notificación dirigida a una PERSONA (`userId`), que puede pertenecer a varias empresas.' },
   { table: 'push_subscription', why: 'Suscripción de un navegador a una persona.' },
-  { table: 'audit_logs', why: '`organization_id` nullable: registra también acciones previas a la existencia del inquilino (altas, intentos de login).' },
 
   // El plano de control (ADR-0005): POR ENCIMA de las empresas, así que una política por empresa no
   // puede describirlo. `virtex_app` lee clientes y tenants y no los escribe: lo hacen las funciones
@@ -264,6 +263,18 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     policies: ['subsidiaries_within_tenant_read', 'subsidiaries_parent_links', 'subsidiaries_parent_updates'],
     scope: 'Las empresas del tenant de sus dos partes (el cliente del grupo); la crea y la edita solo la matriz.',
     migration: '1790200100000-OrganizationSubsidiariesRowSecurity',
+  },
+  {
+    table: 'audit_logs',
+    policies: [
+      'audit_logs_company_trail',
+      'audit_logs_company_appends',
+      'audit_logs_own_events',
+      'audit_logs_events_without_company',
+    ],
+    scope:
+      'El rastro de la empresa para la empresa; un evento sin empresa (un inicio de sesión, un cambio de plataforma) solo para la persona que lo hizo, y solo lo anexa `audit_append_without_company`. Nadie lo modifica ni lo borra.',
+    migration: '1790200200000-AuditLogsRowSecurity',
   },
 ];
 

@@ -67,14 +67,63 @@ Si una versión anterior corre contra el esquema migrado, falla en dos cosas:
 La migración de subsidiarias se detiene si alguna empresa tiene dos matrices activas, y las nombra.
 Decidir qué control terminó corresponde a una persona.
 
+## 5c-1 · El rastro de auditoría (`audit_logs`)
+
+| Cambio | Estado | Evidencia |
+|---|---|---|
+| `audit_logs` con RLS forzado. La empresa lee y anexa solo su rastro. Un evento sin empresa lo lee solo la persona que lo hizo. | I · PG | `audit-log-row-security.integration.spec.ts`; `verify:rls-runtime` (24 de 24) |
+| Un evento sin empresa entra solo por `audit_append_without_company`: `SECURITY DEFINER`, solo inserta y siempre sin empresa. Su dueño es `virtex_audit_writer`, un rol sin inicio de sesión que solo tiene INSERT en la tabla y una política que solo admite filas sin empresa. Solo puede ejecutarla `virtex_app`. | I · PG | «writes an event of no company only through its function…»; `verify:rls-runtime` «un evento sin empresa no entra sin la función acotada» |
+| Ni UPDATE ni DELETE para la aplicación (ya era así: sin permiso y con trigger). Ahora se comprueba también bajo las políticas. | PG | «never lets the application change or delete a row of the trail» |
+| Un evento que no nombra empresa pertenece a la de la unidad de trabajo. | I · PG | «names the unit of work's company…»; `account-merge.integration.spec.ts` |
+| El subscriber de auditoría propaga el error dentro de una transacción. `record` escribe en un savepoint de la transacción de quien llama. | I · P · PG | `financial-audit-actor.spec.ts`; «keeps the caller's work when an event it records on the side cannot be written» |
+| `actAsTenantWithin` ejecuta el trabajo en una unidad de trabajo de la empresa con la que actúa la conexión. | I · PG | `verify:rls-runtime` (intercompañía); regresión completa |
+| `audit_logs` pasa de `CROSS_TENANT_TABLES` a `SCOPED_TABLES`. | I · PG | `verify:rls`: «3 con políticas propias; 22 de identidad/tenencia» |
+| Recuperación: `down` probado. Deja RLS desactivado, sin políticas, sin la función y sin el permiso del rol escritor, y `up` se vuelve a aplicar limpio. | PG | `migration:revert` y `migration:run` |
+
+### Defectos encontrados
+
+| Defecto | Impacto | Corrección |
+|---|---|---|
+| Un error tragado dentro de una transacción. Tras un INSERT fallido, PostgreSQL deja la transacción abortada y el `COMMIT` responde `ROLLBACK` sin error; TypeORM no mira esa respuesta. Comprobado en PostgreSQL 16 con el rol de la aplicación. | El subscriber y `record` registraban el fallo y seguían. Un cambio dado por guardado podía desaparecer, con su rastro, sin que nadie lo supiera. | El subscriber propaga el error dentro de una transacción; fuera de ella el cambio ya está confirmado y se registra el fallo. `record` usa un savepoint. |
+| La fusión de cuentas escribía su fila con `record`, fuera de su transacción y sin empresa. | La fusión no aparecía en el rastro de la empresa y su fila podía sobrevivir a una fusión revertida. | `recordWithManager` en la transacción de la fusión, con la empresa del trabajo. |
+| Bloquear y desbloquear una cuenta para contabilizar no pasaban la empresa. | Esos cambios no aparecían en el rastro de la empresa. | Pasan la empresa. Además, `record` toma la de la unidad de trabajo cuando no se nombra. |
+| `actAsTenantWithin` cambiaba la empresa de la conexión y dejaba la del contexto. | Un `TenantRepository` o `organizationId()` respondía otra empresa que la de la conexión: la fila de auditoría de una línea habría tomado la empresa equivocada, y `withTenant` habría abierto una segunda conexión fuera de la transacción. | El trabajo corre en una unidad de trabajo de la empresa de la conexión, sobre el mismo manager. |
+
+### Pruebas que se corrigieron, y por qué no se debilitan
+
+- `financial-audit-actor.spec.ts` simulaba `manager.save`. El subscriber escribe ahora con `insert`
+  o con la función, y se comprueba cada camino: la fila de una empresa, la de ninguna, el error
+  dentro de una transacción y fuera de ella, y que entrega a la base la empresa de la fila sin
+  ajustarla. Son cuatro pruebas más. Si una conexión puede escribir esa fila lo decide la política,
+  no el código: un primer intento comprobaba la empresa también en JavaScript y rompía
+  `verify:tenancy`, que crea datos de prueba como el rol de migraciones.
+- `tools/verify/ledger-close.ts` construía `TemporalValidityGuard` con el `DataSource`, y la guarda
+  recibe `TenantUnitOfWork` desde la fase 4: la comprobación «la guarda admite un asiento del 2 de
+  enero» fallaba con «this.db.run is not a function». Ahora usa la del contenedor.
+- `account-merge.integration.spec.ts` usaba un rastro simulado y un autor `'u-1'`. Ahora usa el
+  servicio real y un uuid: PostgreSQL rechaza un autor que no lo es, y con la fila dentro de la
+  transacción eso haría fallar la fusión, que es lo correcto. Una prueba nueva comprueba la fila en
+  el rastro de la empresa.
+
+### Despliegue
+
+La migración no cambia datos. Debe ir **antes o junto con** la versión de la aplicación que
+escribe los eventos sin empresa por la función. Una versión anterior seguiría escribiendo bien
+todo lo de una empresa. Sus eventos sin empresa (inicios de sesión, cambios de plataforma)
+fallarían por la política y quedarían registrados como fallos de auditoría.
+
+Las filas antiguas sin empresa de la fusión y del bloqueo de cuentas se quedan como están. Este
+recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id IS NULL AND entity
+= 'accounts'`.
+
 ## Tablas que siguen sin política propia
 
-Las 23 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 22 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
-| C | `audit_logs` | Por empresa y solo anexar. Las escrituras sin empresa, mediante una función `SECURITY DEFINER`. Junto con la auditoría por triggers (AUDIT-010). |
+| C | ~~`audit_logs`~~ | Hecho en 5c-1. |
 | D | `notification`, `push_subscription`, `user_organizations`, `organization_invitations`, `legal_acceptances`, `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
 | E | `users`, `user_security`, `refresh_tokens`, `passkeys`, `verification_codes`, `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

@@ -1,6 +1,6 @@
 import { DataSource, EntityManager } from 'typeorm';
 import type { CompanyUnavailableReason } from '@virtex/shared/types';
-import { currentTenantStore, runInTenantContext } from './tenant-context';
+import { TenantStore, currentTenantStore, runInTenantContext } from './tenant-context';
 import { openPersonConnection, openTenantConnection, returnTenantConnection } from './tenant-connection';
 import type { ConnectionKind } from '../observability/data-access-metrics';
 import { availabilityOf, readPlacements } from './placement';
@@ -208,6 +208,13 @@ export async function stampTenantOnTransaction(
  * The setting is transaction-local, so this refuses to run outside a transaction: there it would
  * last one statement, and the write after it would run with no tenant — or with the session's.
  * If `work` fails the transaction is rolled back with the setting, so nothing is restored by hand.
+ *
+ * `work` also runs in a unit of work of `organizationId` on the same manager: what the code asks
+ * (`organizationId()`, `currentOrganizationId()`, a `TenantRepository`) is the company the
+ * connection acts as, not the caller's. It used to answer the caller's company while the connection
+ * acted as another, so an audit row took the wrong company (the policy of `audit_logs` refuses it)
+ * and `withTenant(organizationId)` opened a second connection outside this transaction. The person,
+ * the impersonator and the origin are the caller's: only the company changes.
  */
 export async function actAsTenantWithin<T>(
   manager: EntityManager,
@@ -226,9 +233,14 @@ export async function actAsTenantWithin<T>(
     manager.query(`SELECT set_config('app.current_organization', $1, true)`, [previous ?? '']);
 
   await manager.query(`SELECT set_config('app.current_organization', $1, true)`, [organizationId]);
+  const outer = currentTenantStore();
+  const acting: TenantStore =
+    outer && outer.manager.connection === manager.connection
+      ? { ...outer, organizationId, manager }
+      : { organizationId, manager };
   let result: T;
   try {
-    result = await work();
+    result = await runInTenantContext(acting, work);
   } catch (error) {
     // A database error has already aborted the transaction and the setting dies with it; a plain
     // one leaves the transaction usable, and the caller must not continue as somebody else.

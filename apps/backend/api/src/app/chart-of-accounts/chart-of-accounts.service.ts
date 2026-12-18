@@ -894,6 +894,8 @@ export class ChartOfAccountsService {
       ActionType.UPDATE,
       { isBlockedForPosting: true },
       previousValue,
+      undefined,
+      organizationId,
     );
     return updatedAccount;
   }
@@ -919,6 +921,8 @@ export class ChartOfAccountsService {
       ActionType.UPDATE,
       { isBlockedForPosting: false },
       previousValue,
+      undefined,
+      organizationId,
     );
     return updatedAccount;
   }

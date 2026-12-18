@@ -172,14 +172,18 @@ export class AccountJobsProcessor extends WorkerHost {
           `(→ ${destAccount.code}, ${fiscalDate('UTC')}) ${sourceAccount.description[language] || ''}`.trim();
         await manager.save(sourceAccount);
 
-        await this.auditTrailService.record(
+        // In the merge's transaction, with its company: the merge moves postings between accounts,
+        // and its row commits with it or not at all. `record` wrote it outside, with no company, so
+        // it appeared in no company's trail and could survive a merge that rolled back.
+        await this.auditTrailService.recordWithManager(manager, {
           userId,
-          'accounts',
-          sourceAccountId,
-          ActionType.UPDATE,
-          { status: 'MERGED', mergedInto: destinationAccountId, reason, reclassificationId, linesMoved: moved.affected ?? 0 },
-          { status: 'ACTIVE' },
-        );
+          organizationId,
+          entity: 'accounts',
+          entityId: sourceAccountId,
+          actionType: ActionType.UPDATE,
+          newValue: { status: 'MERGED', mergedInto: destinationAccountId, reason, reclassificationId, linesMoved: moved.affected ?? 0 },
+          previousValue: { status: 'ACTIVE' },
+        });
       });
 
       await job.updateProgress(100);

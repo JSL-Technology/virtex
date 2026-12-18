@@ -2,7 +2,7 @@
 
 **Estado:** Aceptada · 2026-12-18
 **Decide:** dirección técnica ([ADR-0026](0026-delegacion-de-decisiones-tecnicas.md))
-**Relacionados:** hallazgo AUDIT-008 de la auditoría de parches; [ADR-0039](0039-unidad-de-trabajo-explicita.md); migraciones `1790200000000-IntercompanyTransactionsRowSecurity` y `1790200100000-OrganizationSubsidiariesRowSecurity`
+**Relacionados:** hallazgo AUDIT-008 de la auditoría de parches; [ADR-0039](0039-unidad-de-trabajo-explicita.md); migraciones `1790200000000-IntercompanyTransactionsRowSecurity`, `1790200100000-OrganizationSubsidiariesRowSecurity` y `1790200200000-AuditLogsRowSecurity`
 
 ## Contexto
 
@@ -14,6 +14,8 @@ esa frase y estaban clasificadas como `CROSS_TENANT_TABLES`, sin ninguna políti
 - **Filas de una persona:** una notificación, una suscripción push, una pertenencia o una passkey
   pertenecen a una persona, que puede trabajar en varias empresas.
 - **Filas que se leen antes de que haya empresa:** credenciales, tokens y códigos de un solo uso.
+- **Filas que pueden no ser de ninguna empresa:** el rastro de auditoría registra también un inicio
+  de sesión, un intento fallido o un cambio de plataforma.
 
 La clasificación lo justificaba con frases como «toda consulta filtra por…». Era una promesa de
 disciplina, no una garantía. Bastaba un `findOne({ id })` sin filtro para leer la financiación
@@ -57,6 +59,21 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
 5. **El código que leía la estructura completa desde un solo contexto lee cada parte como su
    dueño.** Es la regla que `GroupScope` ya aplicaba a los libros de cada empresa del grupo. No se
    amplía ninguna política para que una lectura cómoda funcione.
+6. **Lo que se escribe sin empresa pasa por una función acotada, con un dueño acotado.** Una fila
+   de ninguna empresa no puede entrar por una política abierta a cualquier conexión. Entra por una
+   función `SECURITY DEFINER` que:
+   - solo inserta, y siempre sin empresa;
+   - pertenece a un rol sin inicio de sesión (`virtex_audit_writer`), con INSERT en esa tabla y
+     nada más, y con una política que solo le deja anexar filas sin empresa;
+   - solo puede ejecutarla `virtex_app`.
+
+   Es el patrón de `virtex_inbound_lookup` (`inbound_mailbox_by_token`). Un defecto en la función no
+   puede escribir en el rastro de una empresa ni leer nada.
+7. **Dentro de `actAsTenantWithin`, el código ve la empresa con la que actúa la conexión.** La
+   función cambiaba la empresa de la conexión y dejaba la del contexto de la petición. Lo que el
+   código preguntaba (`organizationId()`, un `TenantRepository`, `withTenant`) respondía otra
+   empresa que la de la conexión. Ahora el trabajo corre en una unidad de trabajo de esa empresa,
+   sobre el mismo manager, con la persona y el origen de quien llama.
 
 ## Políticas instaladas
 
@@ -64,6 +81,7 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
 |---|---|---|---|
 | `intercompany_transactions` | Emisor o receptor | La registra solo el emisor; cualquiera de las dos partes la actualiza | Un trigger impide cambiar las partes; sin política de borrado |
 | `organization_subsidiaries` | Las empresas del tenant de sus dos partes, es decir, el cliente del grupo | La crea y la edita solo la matriz, y dentro de su tenant | Índice único: una sola matriz activa por empresa; sin política de borrado |
+| `audit_logs` | El rastro de la empresa, para la empresa. Un evento sin empresa, solo para la persona que lo hizo | Una conexión anexa solo filas de su empresa. Un evento sin empresa entra solo por `audit_append_without_company` | Sin UPDATE ni DELETE: ni permiso, ni política, y un trigger que lo rechaza (ya existía) |
 
 La pertenencia al tenant la resuelve `organization_in_current_tenant(id)`.
 - Es `SECURITY DEFINER`, con un `search_path` fijo, y solo se concede ejecutarla a `virtex_app`.
@@ -101,6 +119,27 @@ Así la política no depende de cómo se proteja `organizations`.
 - Un enlace plantado a una empresa de otro cliente ya no hace fallar la consolidación con un
   error: la matriz no lo ve y la empresa ajena nunca se lee. `GroupScope.confine` sigue
   rechazando una lista de miembros que la nombre.
+- Un evento que no nombra empresa pertenece a la de la unidad de trabajo. Antes no pertenecía a
+  ninguna, así que bloquear una cuenta para contabilizar y fusionar dos cuentas escribían filas que
+  el rastro de la empresa nunca mostraba. La fusión escribe ahora su fila en su propia transacción
+  (`recordWithManager`). Las filas antiguas sin empresa se quedan como están: el rastro se corrige
+  con filas nuevas, nunca editando las antiguas.
+- **Un error tragado dentro de una transacción podía deshacer en silencio el trabajo de quien
+  llamaba.** Comprobado en PostgreSQL 16: tras un INSERT fallido la transacción queda abortada, y el
+  `COMMIT` posterior responde `ROLLBACK` sin lanzar ningún error. TypeORM no mira esa respuesta. El
+  subscriber de auditoría y `AuditTrailService.record` registraban el fallo y seguían, de modo que
+  un cambio dado por guardado podía haber desaparecido con su rastro. Con las políticas habría más
+  rechazos posibles, así que se corrige aquí:
+  - el subscriber propaga el error dentro de una transacción: el cambio y su fila se confirman
+    juntos o no se confirma ninguno;
+  - fuera de una transacción (un `insert()` en autocommit) el cambio ya está confirmado: lanzar
+    solo diría que falló cuando no falló, así que se registra el error con la tabla y el registro;
+  - `record` escribe en un savepoint de la transacción de quien llama, de modo que su fallo es solo
+    suyo. El savepoint no hace fiable el rastro: por eso un cambio financiero usa
+    `recordWithManager`, que falla con su fila.
+- `AuditTrailService.getLastLogin` se elimina. No tenía ningún llamador desde que el análisis de
+  seguridad pasó a leer `refresh_tokens`, y leía los inicios de sesión de una persona en todas las
+  empresas.
 
 ## Estado en el código
 
@@ -108,6 +147,8 @@ Así la política no depende de cómo se proteja `organizations`.
   `shared/tenancy/tenant-job.ts` (`runAsPerson`, `withPerson`) y
   `shared/tenancy/tenant-unit-of-work.ts` (`asPerson`, `withinPerson`, `personId`).
 - Clasificación: `SCOPED_TABLES` en `shared/tenancy/tenant-table-classification.ts`.
+- Rastro de auditoría: `audit/audit.service.ts` (`appendTrailEvents`, `APPEND_WITHOUT_COMPANY_SQL`) y
+  `audit/financial-audit.subscriber.ts`.
 - Las tablas que siguen en `CROSS_TENANT_TABLES` y el plan para cada una:
   [fase 5 de la remediación](../remediacion/05-fase-5-tablas-cruzadas-y-auditoria.md).
 
@@ -128,5 +169,17 @@ Todas las pruebas corren en PostgreSQL 16 como `virtex_app`.
   - solo la matriz enlaza;
   - una sola matriz activa.
 - `verify:rls`: las tablas con políticas propias las tienen instaladas y con FORCE.
-- `verify:rls-runtime`: la receptora ve la operación del emisor y no puede registrar una en su
-  nombre.
+- `audit-log-row-security.integration.spec.ts`:
+  - cada empresa ve su rastro y no el de otra; sin empresa no se ve ninguno;
+  - una empresa no anexa filas de otra, ni filas sin empresa;
+  - un evento sin empresa entra solo por la función, y solo lo ve su persona;
+  - la aplicación no modifica ni borra ninguna fila;
+  - el fallo de `record` dentro de una transacción no deshace el trabajo de quien llama;
+  - un lote mixto se escribe en la transacción de quien llama, o no se escribe nada.
+- `financial-audit-actor.spec.ts`: el subscriber propaga el error dentro de una transacción y
+  escribe sin empresa por la función.
+- `account-merge.integration.spec.ts`: la fusión aparece en el rastro de su empresa, con su autor.
+- `verify:rls-runtime`:
+  - la receptora ve la operación del emisor y no puede registrar una en su nombre;
+  - la empresa ve su rastro de auditoría y otra no;
+  - un evento sin empresa no entra sin la función acotada.

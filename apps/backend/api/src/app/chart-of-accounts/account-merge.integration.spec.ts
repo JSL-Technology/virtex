@@ -2,6 +2,8 @@ import { Job } from 'bullmq';
 import { AccountJobsProcessor } from './account-jobs.processor';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { LedgerPostingRequest } from '../contracts/ledger-posting/ledger-posting.contract';
+import { AuditTrailService } from '../audit/audit.service';
+import { AuditLog } from '../audit/entities/audit-log.entity';
 import {
   AppRoleHarness,
   createTestOrganization,
@@ -33,11 +35,13 @@ describeWithDb('merging an account leaves posted history alone', () => {
   let posted: Array<{ request: LedgerPostingRequest; idempotencyKey?: string; tagsFromLedger?: boolean }>;
   let processor: AccountJobsProcessor;
 
+  const MERGED_BY = '7d0c2a8e-4b1f-4c3a-9e57-1f2b3c4d5e6f';
   const job = (over: Record<string, unknown> = {}) =>
     ({
       id: 'job-merge-1',
       name: 'merge-accounts',
-      data: { dto: { sourceAccountId: sourceId, destinationAccountId: destinationId, reason: 'duplicada' }, organizationId, userId: 'u-1' },
+      // A person's id is a uuid: the merge's audit row stores it, and PostgreSQL refuses anything else.
+      data: { dto: { sourceAccountId: sourceId, destinationAccountId: destinationId, reason: 'duplicada' }, organizationId, userId: MERGED_BY },
       updateProgress: jest.fn(async () => undefined),
       ...over,
     }) as unknown as Job;
@@ -112,7 +116,9 @@ describeWithDb('merging an account leaves posted history alone', () => {
     processor = new AccountJobsProcessor(
       db.uow,
       { sendToUser: jest.fn(async () => undefined) } as never,
-      { record: jest.fn(async () => undefined) } as never,
+      // The real trail: the merge's row is part of what this suite proves (in the company's trail,
+      // in the merge's transaction).
+      new AuditTrailService(db.uow.getRepository(AuditLog)),
       new JournalQueryService(db.uow),
       ledger as never,
     );
@@ -170,5 +176,16 @@ describeWithDb('merging an account leaves posted history alone', () => {
 
       const [{ count }] = await db.admin.query(`SELECT COUNT(*)::int AS count FROM journal_entry_lines WHERE journal_entry_id = $1`, [postedEntryId]);
       expect(count).toBe(2);
+    }));
+
+  it("records the merge in the company's own trail", () =>
+    db.asTenant(organizationId, async () => {
+      // The row used to be written with no company, so the company's trail never showed a merge.
+      // Read as the company (the policy of `audit_logs` shows it its own rows and no others).
+      const rows = await db.uow.getRepository(AuditLog).find({ where: { entity: 'accounts', entityId: sourceId } });
+      const merge = rows.filter((row) => (row.newValue as { status?: string } | null)?.status === 'MERGED');
+      expect(merge).toHaveLength(1);
+      expect(merge[0]).toMatchObject({ organizationId, userId: MERGED_BY, previousValue: { status: 'ACTIVE' } });
+      expect(merge[0].newValue).toMatchObject({ mergedInto: destinationId, reclassificationId: 'reclass-1' });
     }));
 });

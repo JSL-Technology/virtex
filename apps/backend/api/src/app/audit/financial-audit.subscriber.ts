@@ -7,9 +7,10 @@ import {
   UpdateEvent,
 } from 'typeorm';
 import { Logger } from '@nestjs/common';
-import { currentActor, currentOrganizationId } from '../shared/tenancy/tenant-context';
-import { ActionType, AuditLog } from './entities/audit-log.entity';
+import { currentActor } from '../shared/tenancy/tenant-context';
+import { ActionType } from './entities/audit-log.entity';
 import { isAudited } from './audited.decorator';
+import { appendTrailEvents, companyOf } from './audit.service';
 
 /**
  * Every change to a financial document leaves a row, in the transaction that made it.
@@ -83,7 +84,7 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
     metadata: EntityMetadata,
     entity: unknown,
     previous: unknown,
-    event: { manager: InsertEvent<unknown>['manager'] },
+    event: { manager: InsertEvent<unknown>['manager']; queryRunner: InsertEvent<unknown>['queryRunner'] },
   ): Promise<void> {
     // The entity declares it (`@Audited()`, inherited by every `DomainSettingsEntity`), AUDIT-009.
     if (!isAudited(metadata.target)) return;
@@ -103,38 +104,44 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
     // `RequestContext` (nestjs-request-context) was read here but its module was never
     // registered, so it was always empty and every automatic audit row had no author and no IP.
     const actor = currentActor();
-    const request = actor
-      ? { user: { id: actor.userId ?? undefined, organizationId: currentOrganizationId() }, ip: actor.ipAddress ?? undefined }
-      : undefined;
 
+    // The row's own company; for a row that carries none (a statement's lines, a movement between
+    // two companies), the company the unit of work acts as — which, inside `actAsTenantWithin`, is
+    // the one the connection was switched to. A row of no company in a unit of work of none (a
+    // platform table) is written through `audit_append_without_company` (AUDIT-008).
+    const actingFor = companyOf(event.manager);
     const organizationId =
-      (typeof record?.['organizationId'] === 'string'
-        ? (record['organizationId'] as string)
-        : undefined) ?? request?.user?.organizationId ?? null;
+      (typeof record?.['organizationId'] === 'string' ? (record['organizationId'] as string) : undefined) ??
+      actingFor;
+    const trail = {
+      userId: actor?.userId ?? null,
+      organizationId,
+      entity: tableName,
+      entityId,
+      actionType,
+      ipAddress: actor?.ipAddress ?? undefined,
+      newValue: this.payload(record ?? {}),
+      previousValue: previous ? this.payload(previous as Record<string, unknown>) : undefined,
+    };
 
     try {
-      await event.manager.save(
-        event.manager.create(AuditLog, {
-          userId: request?.user?.id ?? null,
-          organizationId,
-          entity: tableName,
-          entityId,
-          actionType,
-          ipAddress: request?.ip,
-          newValue: this.payload(record ?? {}),
-          previousValue: previous ? this.payload(previous as Record<string, unknown>) : undefined,
-        }),
-      );
+      await appendTrailEvents(event.manager, [trail]);
     } catch (error) {
-      // Deliberately not swallowed into silence: the trail failing is a defect, and a financial
-      // change that cannot be audited should not be treated as routine. It is logged rather than
-      // rethrown because a subscriber that aborts the transaction turns an audit problem into a
-      // refused invoice, and the reconciliation of audit rows against documents is the control
-      // that catches the gap.
+      // Whether this connection may write that company's row is the policy's decision, not this
+      // code's: a script run as the migration role writes any company's, the application only its own.
       this.logger.error(
-        `No se pudo registrar la auditoría de ${tableName}/${entityId} (${actionType}): ` +
+        `No se pudo registrar la auditoría de ${tableName}/${entityId} (${actionType}), ` +
+          `de la empresa ${organizationId ?? 'ninguna'} desde una unidad de trabajo de ${actingFor ?? 'ninguna'}: ` +
           `${(error as Error).message}`,
       );
+      // Inside a transaction the change and its row commit together or neither does. Swallowing
+      // the failure here, as this did, did not keep the change: a failed INSERT has already
+      // aborted the transaction in PostgreSQL, and the caller's COMMIT then answers ROLLBACK
+      // without raising anything, so a change reported as saved could be gone, trail and all.
+      // Outside one (an `insert()` in autocommit) the change is already committed and throwing
+      // would only tell the caller it failed when it did not, so the failure is logged with the
+      // table and the record it concerns.
+      if (event.queryRunner?.isTransactionActive) throw error;
     }
   }
 

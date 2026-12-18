@@ -6,6 +6,8 @@ import { Customer } from '../../apps/backend/api/src/app/customers/entities/cust
 import { OrganizationDomain } from '../../apps/backend/api/src/app/organizations/entities/organization-domain.entity';
 import { IdentityProvider } from '../../apps/backend/api/src/app/auth/entities/identity-provider.entity';
 import { EnterpriseSsoService } from '../../apps/backend/api/src/app/auth/services/enterprise-sso.service';
+import { AuditTrailService } from '../../apps/backend/api/src/app/audit/audit.service';
+import { ActionType } from '../../apps/backend/api/src/app/audit/entities/audit-log.entity';
 import { runInTenantContext } from '../../apps/backend/api/src/app/shared/tenancy/tenant-context';
 import { actAsTenantWithin } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { TenantUnitOfWork, tenantRepositoryToken } from '../../apps/backend/api/src/app/shared/tenancy/tenant-unit-of-work';
@@ -286,6 +288,23 @@ async function main() {
   );
   check('intercompañía: la receptora ve la operación que registró la emisora', intercompany?.n, 1);
   check('intercompañía: la receptora no registra operaciones en nombre de la emisora', intercompany?.forged, 'rechazada');
+
+  // 13. El rastro de auditoría (AUDIT-008): la empresa ve el suyo y no el de otra; un evento sin
+  // empresa solo entra por `audit_append_without_company`. Escrito por el servicio de la aplicación,
+  // sin nombrar la empresa: la toma de la unidad de trabajo. El rastro es de solo anexar, así que
+  // las filas se quedan, con una entidad que dice qué son.
+  const audit = app.get(AuditTrailService);
+  const marker = `verify-rls-runtime-${Date.now()}`;
+  const countMarker = async () =>
+    ((await uow.query(`SELECT count(*)::int AS n FROM audit_logs WHERE entity_id = $1`, [marker])) as Array<{ n: number }>)[0].n;
+  await asTenant(ORG_A, () => audit.record(null, 'verify_rls_runtime', marker, ActionType.READ, { probe: true }));
+  check('auditoría: la empresa ve su propio rastro', await asTenant(ORG_A, countMarker), 1);
+  check('auditoría: otra empresa no ve ese rastro', await asTenant(ORG_B, countMarker), 0);
+  check('auditoría: sin empresa no se ve ningún rastro', await countMarker(), 0);
+  const appendedDirectly = await uow
+    .query(`INSERT INTO audit_logs (entity, entity_id, "actionType") VALUES ('verify_rls_runtime', $1, 'READ')`, [marker])
+    .then(() => 'aceptada', (error: Error) => (/row-level security/.test(error.message) ? 'rechazada' : error.message));
+  check('auditoría: un evento sin empresa no entra sin la función acotada', appendedDirectly, 'rechazada');
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {
