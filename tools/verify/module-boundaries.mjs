@@ -4,7 +4,7 @@
  *
  * ## Qué comprueba
  *
- * Seis familias de violación, todas medidas sobre los imports reales del árbol:
+ * Ocho familias de violación, todas medidas sobre los imports reales del árbol:
  *
  * 1. `forbidden-dependency` — una arista hacia un módulo que el DAG no permite.
  * 2. `module-cycle` — A ↔ B. Ninguno se extrae sin el otro.
@@ -17,6 +17,11 @@
  *    bases de datos no comparten un `BEGIN`.
  * 6. `forward-ref` — `forwardRef` en un `@Module`. No resuelve el ciclo; lo esconde del compilador
  *    dejándolo intacto en el grafo de despliegue.
+ * 7. `folder-private-import` — import del interior de una carpeta `strict` de `FOLDER_BOUNDARIES` desde
+ *    otra carpeta del mismo módulo, o del interior de otra carpeta desde una `strict`. El par es de
+ *    carpetas: mide lo que el grafo por módulo no ve (ADR-0039 §4).
+ * 8. `folder-forbidden-dependency` — import, por cualquier ruta, desde una carpeta que
+ *    `FOLDER_BOUNDARIES[x].notImportedBy` excluye: el control-plane no consulta a la celda (ADR-0031 §3).
  *
  * ## Cómo falla (el trinquete)
  *

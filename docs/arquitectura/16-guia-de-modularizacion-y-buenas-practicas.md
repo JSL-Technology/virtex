@@ -224,15 +224,15 @@ decisión, consecuencias, estado en el código y cómo se verifica.
 
 | ADR | Decisión | Por qué primero |
 | --- | --- | --- |
-| 0031 | División del dominio de monetización (§4.5) | Desbloquea `saas`, `auth`, `payment` y `organizations`. |
+| [0031](adr/0031-division-del-dominio-de-monetizacion.md) | División del dominio de monetización (§4.5). **Aceptado el 2026-12-18.** | Desbloquea `saas`, `auth`, `payment` y `organizations`. |
 | 0032 | Contabilización por puerto síncrono con unidad de trabajo (§4.2) | Decide el destino de 96 transacciones compartidas y 199 dependencias prohibidas. |
-| 0033 | Implementación del outbox transaccional y del inbox (§4.1) | Es requisito de todo lo que integra por eventos. |
+| [0033](adr/0033-outbox-inbox-y-unidad-de-trabajo.md) | Unidad de trabajo implícita, outbox transaccional e inbox (§4.1). **Aceptado el 2026-12-18.** | Es requisito de todo lo que integra por eventos, y del contrato de cuota sin `manager`. |
 | 0034 | Configuración por módulo (fin de `OrganizationSettings` monolítica) (§4.3) | Rompe dos ciclos entre grupos. |
 | 0035 | Contexto Ledger (§4.7) | Cierra los ciclos internos de contabilidad. |
 | 0036 | Contexto Fiscal (§4.8) | Saca lo fiscal de ventas, configuración, plataforma e identidad. |
 | 0037 | Modelo de lectura propio para informes (CQRS) (§4.13) | Elimina las lecturas de tablas ajenas. |
 | 0038 | Motores únicos: aprobaciones, numeración y notificaciones (§4.9 a §4.11) | Elimina fuentes de verdad duplicadas. |
-| 0039 | Grupos de módulos y reglas de frontera revisados (§4.15) | El verificador debe medir lo correcto. |
+| [0039](adr/0039-reglas-de-frontera-revisadas.md) | Contextos y reglas de frontera revisados (§4.15). **Aceptado el 2026-12-18.** | El verificador debe medir lo correcto. |
 | 0040 | Contextos de Inventario y Producción (§4.17) | Rompe el ciclo de entidades `inventory ↔ supply-chain`. |
 | 0041 | Rastro de auditoría como puerto de plataforma; ajustes de auditoría en Ledger (§4.18) | `audit` tiene ciclos con cinco carpetas. |
 | 0042 | Código por país solo en `markets` (§4.24) | Cierra la segunda ubicación del código por país. |
@@ -348,8 +348,10 @@ eventos (proyección de entitlements, modelo de lectura, notificaciones fiables)
   `schemaVersion`, `correlationId` y `causationId`.
 - **Unidad de trabajo implícita:** el contexto transaccional se propaga con `AsyncLocalStorage` (o una
   librería equivalente), para que ningún módulo pase un `EntityManager` o un `QueryRunner` a otro.
-- Puerto `MessageBus` con adaptadores (en proceso, BullMQ y, cuando la carga lo justifique, RabbitMQ;
-  ADR 0022). No se adopta Kafka por anticipación.
+- Puerto `MessageBus` con adaptadores: en proceso, con el estado de entrega en PostgreSQL, ahora; RabbitMQ
+  en la entrega 1.6 (ADR 0022). BullMQ no es adaptador del bus: puede perder un trabajo ya confirmado y el
+  outbox lo daría por entregado ([ADR-0033](adr/0033-outbox-inbox-y-unidad-de-trabajo.md) §4.3). No se
+  adopta Kafka por anticipación.
 
 **Cómo hacerlo.**
 
@@ -361,6 +363,10 @@ eventos (proyección de entitlements, modelo de lectura, notificaciones fiables)
    `schemaVersion` y la versión anterior convive durante dos versiones.
 5. Servicio de unidad de trabajo y un decorador `@Transactional()` que los servicios usan en lugar de
    recibir `manager`.
+
+Decidido en [ADR-0033](adr/0033-outbox-inbox-y-unidad-de-trabajo.md), con el diseño completo: unidad de
+trabajo, sobre, registro de esquemas, tablas, relay, inbox, transportes, operación y la clasificación de
+cada evento que hoy se emite en proceso.
 
 **Criterio de salida.**
 
@@ -1018,6 +1024,11 @@ La lista completa por carpeta está en la sección A del anexo.
 - A medio plazo, convertir los módulos en librerías Nx con `exports` y activar
   `@nx/enforce-module-boundaries` con etiquetas.
 
+Decidido en [ADR-0039](adr/0039-reglas-de-frontera-revisadas.md). La lista de contextos de arriba es un
+resumen. La completa es la columna «Contexto destino» de §4.0, que el ADR convierte en `CONTEXT_OF_FOLDER`
+con su DAG: 22 contextos, entre ellos Producción, Proyectos, Inteligencia, Integración de datos y los
+vecinos de Ledger.
+
 ### 4.16 Frontend
 
 - Romper los 3 ciclos: lo que `ai` y `accounting` toman de `settings` pasa a `shared` o a un servicio de
@@ -1462,6 +1473,23 @@ El orden se decide por las dependencias entre frentes y por el riesgo que reduce
 | 16 | Servicios, entidades y páginas grandes (§4.14) | En paralelo desde el paso 2 | Se hace dentro de cada frente que toca el archivo. |
 | 17 | Frontend (§4.16) | En paralelo | Sigue a cada frente del backend. |
 | 18 | Monetización etapa B (§4.5, fase 7) | 3, 6 | Solo cuando el outbox está en producción. |
+
+**Orden decidido el 2026-12-18** ([ADR-0031](adr/0031-division-del-dominio-de-monetizacion.md) §11). El
+responsable del producto pidió empezar por `saas`. Se empieza por la monetización sin saltarse ninguna
+dependencia real:
+
+1. Del paso 1:
+   - los ADR que necesita el frente: 0031, 0033 y 0039;
+   - las reglas de frontera del [ADR-0039](adr/0039-reglas-de-frontera-revisadas.md) §6, para medir antes
+     de mover.
+2. Del paso 2, la unidad de trabajo. El puerto de contabilización y el de rastro siguen en su frente: no
+   los necesita la monetización.
+3. El paso 3 completo: outbox e inbox.
+4. Del paso 4, `Organization` sin `Plan`.
+5. El paso 6.
+
+Los ADR 0032, 0034 a 0038 y 0040 a 0043 se escriben al empezar cada frente, con su fase 0. `CODEOWNERS`
+espera a que haya dueños reales declarados: inventarlos sería peor que no tenerlos.
 
 ---
 
