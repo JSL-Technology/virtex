@@ -67,11 +67,11 @@ describeWithDb('bank reconciliation', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     const balances = new AccountBalancesService(db.app);
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -83,9 +83,9 @@ describeWithDb('bank reconciliation', () => {
     );
 
     reconciliation = new ReconciliationService(
-      db.app.getRepository(BankStatement),
-      db.app.getRepository(BankTransaction),
-      db.app.getRepository(ReconciliationRule),
+      db.uow.getRepository(BankStatement),
+      db.uow.getRepository(BankTransaction),
+      db.uow.getRepository(ReconciliationRule),
       new CsvParserService(),
       ledgerPostingFor(db.app, entries),
       balances,
@@ -103,7 +103,7 @@ describeWithDb('bank reconciliation', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `REC ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -111,7 +111,7 @@ describeWithDb('bank reconciliation', () => {
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -136,7 +136,7 @@ describeWithDb('bank reconciliation', () => {
       systemRole: AccountRole | null = null,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -160,7 +160,7 @@ describeWithDb('bank reconciliation', () => {
     ]);
 
     const bankAccount = await db.admin.getRepository(BankAccount).save(
-      db.app.getRepository(BankAccount).create({
+      db.uow.getRepository(BankAccount).create({
         organizationId,
         name: 'Popular corriente',
         accountNumber: `790${Date.now()}`.slice(0, 20),
@@ -182,7 +182,7 @@ describeWithDb('bank reconciliation', () => {
 
   /** Post `amount` into (positive) or out of (negative) the bank account. */
   const postToBank = async (date: string, amount: number, description: string) => {
-    const entry = await db.app.transaction((manager) =>
+    const entry = await db.uow.transaction((manager) =>
       entries.createWithManager(
         manager,
         {
@@ -303,7 +303,7 @@ describeWithDb('bank reconciliation', () => {
     it('refuses a bank account belonging to another tenant', () =>
       db.asTenant(organizationId, async () => {
         const other = await db.admin.getRepository(Organization).save(
-          db.app.getRepository(Organization).create({
+          db.uow.getRepository(Organization).create({
             legalName: `REC other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),
@@ -491,13 +491,13 @@ describeWithDb('bank reconciliation', () => {
     it('refuses a target account from another tenant', () =>
       db.asTenant(organizationId, async () => {
         const other = await db.admin.getRepository(Organization).save(
-          db.app.getRepository(Organization).create({
+          db.uow.getRepository(Organization).create({
             legalName: `REC other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),
         );
         const foreign = await db.admin.getRepository(Account).save(
-          db.app.getRepository(Account).create({
+          db.uow.getRepository(Account).create({
             organizationId: other.id,
             code: '5210',
             name: { es: 'Comisiones ajenas' },
@@ -590,13 +590,13 @@ describeWithDb('bank reconciliation', () => {
     it("refuses to touch another tenant's ledger line", () =>
       db.asTenant(organizationId, async () => {
         const other = await db.admin.getRepository(Organization).save(
-          db.app.getRepository(Organization).create({
+          db.uow.getRepository(Organization).create({
             legalName: `REC other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),
         );
         const otherLedger = await db.admin.getRepository(Ledger).save(
-          db.app.getRepository(Ledger).create({
+          db.uow.getRepository(Ledger).create({
             organizationId: other.id,
             name: 'Principal',
             currency: 'DOP',
@@ -881,7 +881,7 @@ describeWithDb('bank reconciliation', () => {
 
       beforeEach(async () => {
         const usdGl = await db.admin.getRepository(Account).save(
-          db.app.getRepository(Account).create({
+          db.uow.getRepository(Account).create({
             organizationId,
             code: '1105',
             name: { es: 'Banco USD' },
@@ -895,7 +895,7 @@ describeWithDb('bank reconciliation', () => {
         usdGlAccountId = usdGl.id;
 
         const usdAccount = await db.admin.getRepository(BankAccount).save(
-          db.app.getRepository(BankAccount).create({
+          db.uow.getRepository(BankAccount).create({
             organizationId,
             name: 'Popular USD',
             accountNumber: `USD${Date.now()}`.slice(0, 20),
@@ -909,7 +909,7 @@ describeWithDb('bank reconciliation', () => {
 
       /** USD 1,000 into the dollar account, booked at 60 — 60,000 pesos in the books. */
       const postUsdReceipt = async () =>
-        db.app.transaction((manager) =>
+        db.uow.transaction((manager) =>
           entries.createWithManager(
             manager,
             {
@@ -1033,7 +1033,7 @@ describeWithDb('bank reconciliation', () => {
        */
       it('surfaces a ledger line with no document amount rather than discarding it', () =>
         db.asTenant(organizationId, async () => {
-          await db.app.transaction((manager) =>
+          await db.uow.transaction((manager) =>
             entries.createWithManager(
               manager,
               {
@@ -1142,7 +1142,7 @@ describeWithDb('bank reconciliation', () => {
           probability: suggestion.probability,
           suggestedAccountId: suggestion.accountId,
         });
-        const [line] = await db.app.getRepository(BankTransaction).find({ where: { statementId: statement.id } });
+        const [line] = await db.uow.getRepository(BankTransaction).find({ where: { statementId: statement.id } });
         expect(line.status).toBe(TransactionStatus.MATCHED);
         const [record] = await db.admin.query(`SELECT fields FROM ai_record_provenance WHERE organization_id = $1 AND source = 'AI_RECONCILIATION'`, [organizationId]);
         expect(record.fields).toEqual({ accepted: ['accountId'], edited: [] });

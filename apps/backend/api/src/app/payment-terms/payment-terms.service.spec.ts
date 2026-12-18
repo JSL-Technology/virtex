@@ -88,7 +88,7 @@ describeWithDb('PaymentTermsService', () => {
     it('holds the rule in the database too: installments that do not total 100 % do not commit', () =>
       db.asTenant(org, async () => {
         await expect(
-          db.app.transaction(async (manager) => {
+          db.uow.transaction(async (manager) => {
             await manager.query(`DELETE FROM payment_term_installments WHERE payment_term_id = $1 AND sequence = 2`, [half]);
           }),
         ).rejects.toThrow();

@@ -91,7 +91,7 @@ describeWithDb('journal entry import', () => {
     db = await openAppRoleHarness();
 
     const organization = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Importación ${Date.now()}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -101,7 +101,7 @@ describeWithDb('journal entry import', () => {
     await db.admin.getRepository(OrganizationSettings).save({ organizationId, baseCurrency: 'DOP' });
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -123,7 +123,7 @@ describeWithDb('journal entry import', () => {
       options: { isPostable?: boolean; isActive?: boolean } = {},
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -153,10 +153,10 @@ describeWithDb('journal entry import', () => {
       },
     ]);
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     const entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -174,7 +174,7 @@ describeWithDb('journal entry import', () => {
     importer = new JournalEntryImportService(
       // El repositorio de cuentas salió de la firma: la importación resuelve las cuentas por el
       // servicio de asientos en vez de leer la tabla por su cuenta. El spec seguía pasándolo.
-      db.app.getRepository(JournalEntryImportBatch),
+      db.uow.getRepository(JournalEntryImportBatch),
       entries,
       db.app,
       fileParser,
@@ -400,7 +400,7 @@ describeWithDb('journal entry import', () => {
 
         expect(outcome.createdEntriesCount).toBe(1);
         expect(
-          (await db.app.getRepository(JournalEntryImportBatch).findOneByOrFail({ id: result.batchId }))
+          (await db.uow.getRepository(JournalEntryImportBatch).findOneByOrFail({ id: result.batchId }))
             .status,
         ).toBe(ImportBatchStatus.CONFIRMED);
       }));
@@ -430,7 +430,7 @@ describeWithDb('journal entry import', () => {
       db.asTenant(organizationId, async () => {
         const result = await preview(balancedRows());
         const other = await db.admin.getRepository(Organization).save(
-          db.app.getRepository(Organization).create({
+          db.uow.getRepository(Organization).create({
             legalName: `Otro ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),

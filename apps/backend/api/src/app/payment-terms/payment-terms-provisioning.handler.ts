@@ -1,12 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
 import { I18nService } from '../i18n/i18n.service';
 import { provisionedBooksLanguage } from '../organizations/contracts/books-language.contract';
-import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { ORGANIZATION_CREATED, type OrganizationCreatedEvent } from '../organizations/events/organization-created.event';
 import { PaymentTermsService } from './payment-terms.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * A new company starts with the standard payment terms (ARQ-11), seeded by the module that owns
@@ -23,7 +21,7 @@ export class PaymentTermsProvisioningHandler {
   constructor(
     private readonly terms: PaymentTermsService,
     private readonly i18n: I18nService,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @OnEvent(ORGANIZATION_CREATED)
@@ -43,8 +41,8 @@ export class PaymentTermsProvisioningHandler {
 
   /** Seed the standard terms for one company, in its context. Returns how many were created. */
   provision(organizationId: string): Promise<number> {
-    return runAsTenantJob(this.dataSource, organizationId, () =>
-      this.dataSource.transaction(async (manager) => {
+    return this.db.run(organizationId, () =>
+      this.db.transaction(async (manager) => {
         const language = await provisionedBooksLanguage(manager, organizationId);
         // An id that is not (or no longer) a company: nothing to seed.
         if (!language) return 0;

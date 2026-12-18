@@ -33,7 +33,7 @@ describeWithDb('payroll concept lifecycle', () => {
   });
 
   it('a payroll concept that has been used stays, deactivated', async () => {
-    const concepts = new PayrollConceptService(db.app.getRepository(PayrollConcept));
+    const concepts = new PayrollConceptService(db.uow.getRepository(PayrollConcept));
     const [concept, run, employee] = [await newId(db.admin), await newId(db.admin), await newId(db.admin)];
     await db.admin.query(
       `INSERT INTO payroll_concepts (id, organization_id, code, name, type) VALUES ($1, $2, 'BONO', 'Bono', 'EARNING')`,

@@ -67,8 +67,8 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
     // The audit trail is not what is under test: the posting writes to it, nothing here reads it.
     const audit = { recordWithManager: jest.fn().mockResolvedValue(undefined) };
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -79,7 +79,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
       testExchangeRateResolver(db.app),
     );
     indices = new PriceIndicesService(db.app);
-    service = new InflationAdjustmentService(db.app, entries, indices, new JournalLookupService(db.app.getRepository(Journal)));
+    service = new InflationAdjustmentService(db.app, entries, indices, new JournalLookupService(db.uow.getRepository(Journal)));
   });
 
   afterAll(async () => {
@@ -91,7 +91,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
     await db.admin.query(`UPDATE organizations SET country = 'AR', timezone = 'America/Argentina/Buenos_Aires' WHERE id = $1`, [organizationId]);
     ledgerId = (
       await db.admin.getRepository(Ledger).save(
-        db.app.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'ARS', isDefault: true, isActive: true }),
+        db.uow.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'ARS', isDefault: true, isActive: true }),
       )
     ).id;
     const journals = await db.admin.getRepository(Journal).save([
@@ -103,7 +103,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
     const make = async (key: string, code: string, type: AccountType, category: AccountCategory, nature: AccountNature, systemRole: AccountRole | null = null) => {
       const fxTreatment = defaultFxTreatment(type, systemRole);
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: key },
@@ -287,7 +287,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
       const replaced = await service.run(organizationId, '2025-03', ACTOR, { replace: true });
       expect(replaced.created).toBe(true);
       expect(await balance('equipment', '2025-03-31')).toBe(763.64); // 600 × 140 / 110
-      const runs = await db.app.getRepository(InflationAdjustmentRun).find({ where: { organizationId }, order: { ranAt: 'ASC' } });
+      const runs = await db.uow.getRepository(InflationAdjustmentRun).find({ where: { organizationId }, order: { ranAt: 'ASC' } });
       expect(runs.map((run) => run.status)).toEqual([InflationAdjustmentRunStatus.REVERSED, InflationAdjustmentRunStatus.POSTED]);
       expect(runs[0].reversalEntryId).toBeTruthy();
       expect(replaced.run.indexValues['2025-03']).toMatchObject({ value: '140', revision: 2, source: 'COMPANY' });
@@ -327,9 +327,9 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
 
   it('keeps each cost centre apart, the counterpart by combination too', () =>
     db.asTenant(organizationId, async () => {
-      const dimension = await db.app.getRepository(Dimension).save(db.app.getRepository(Dimension).create({ organizationId, name: 'Centro', isActive: true }));
+      const dimension = await db.uow.getRepository(Dimension).save(db.uow.getRepository(Dimension).create({ organizationId, name: 'Centro', isActive: true }));
       for (const value of ['A', 'B']) {
-        await db.app.getRepository(DimensionValue).save(db.app.getRepository(DimensionValue).create({ dimensionId: dimension.id, value, isActive: true }));
+        await db.uow.getRepository(DimensionValue).save(db.uow.getRepository(DimensionValue).create({ dimensionId: dimension.id, value, isActive: true }));
       }
       await post('2025-02-20', [
         { accountId: account['cash'], debit: 300 },
@@ -350,7 +350,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
 
   it('restates nothing in books kept in another currency than the index measures', () =>
     db.asTenant(organizationId, async () => {
-      await db.app.getRepository(Ledger).update({ id: ledgerId }, { currency: 'USD' });
+      await db.uow.getRepository(Ledger).update({ id: ledgerId }, { currency: 'USD' });
       const plan = await service.plan(db.manager(), organizationId, '2025-03');
       expect(plan.blockers).toContainEqual({
         key: 'inflation_adjustment.series_currency_differs',
@@ -361,14 +361,14 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
 
   it('refuses a closed period', () =>
     db.asTenant(organizationId, async () => {
-      await db.app.getRepository(AccountingPeriod).update({ organizationId, name: '2025-03' }, { status: PeriodStatus.CLOSED, generalLedgerStatus: PeriodStatus.CLOSED });
+      await db.uow.getRepository(AccountingPeriod).update({ organizationId, name: '2025-03' }, { status: PeriodStatus.CLOSED, generalLedgerStatus: PeriodStatus.CLOSED });
       await expect(service.run(organizationId, '2025-03', ACTOR)).rejects.toMatchObject({ status: 409 });
     }));
 
   it('is run by the close of the year’s last period under YEAR_END, once', () =>
     db.asTenant(organizationId, async () => {
-      const close = () => db.app.transaction((manager) => service.runForClose(organizationId, { startDate: '2025-12-01', endDate: '2025-12-31' }, manager));
-      expect(await db.app.transaction((manager) => service.runForClose(organizationId, { startDate: '2025-03-01', endDate: '2025-03-31' }, manager))).toMatchObject({
+      const close = () => db.uow.transaction((manager) => service.runForClose(organizationId, { startDate: '2025-12-01', endDate: '2025-12-31' }, manager));
+      expect(await db.uow.transaction((manager) => service.runForClose(organizationId, { startDate: '2025-03-01', endDate: '2025-03-31' }, manager))).toMatchObject({
         due: false,
       });
       expect(await close()).toMatchObject({ due: true, performed: true });

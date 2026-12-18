@@ -38,9 +38,9 @@ describeWithDb('warehouse lifecycle', () => {
 
   it('a warehouse with locations is deactivated, not deleted', async () => {
     const supply = new SupplyChainService(
-      db.app.getRepository(Warehouse),
-      db.app.getRepository(BinLocation),
-      db.app.getRepository(LandedCost),
+      db.uow.getRepository(Warehouse),
+      db.uow.getRepository(BinLocation),
+      db.uow.getRepository(LandedCost),
     );
     const warehouse = await newId(db.admin);
     await db.admin.query(`INSERT INTO warehouses (id, organization_id, name) VALUES ($1, $2, 'Central')`, [

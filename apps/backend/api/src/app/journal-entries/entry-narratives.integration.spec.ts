@@ -67,14 +67,14 @@ describeWithDb('system narratives: the record in the books language, the message
     await db.admin.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
     ledgerId = (
       await db.admin.getRepository(Ledger).save(
-        db.app.getRepository(Ledger).create({ organizationId, name: 'Principal', currency: 'DOP', isDefault: true, isActive: true }),
+        db.uow.getRepository(Ledger).create({ organizationId, name: 'Principal', currency: 'DOP', isDefault: true, isActive: true }),
       )
     ).id;
     journalId = (await db.admin.getRepository(Journal).save({ organizationId, code: 'GENERAL', name: 'Diario general', type: 'GENERAL' as const })).id;
     const account = async (code: string, name: Record<string, string>, type: AccountType, category: AccountCategory, nature: AccountNature) =>
       (
         await db.admin.getRepository(Account).save(
-          db.app.getRepository(Account).create({ organizationId, code, name, type, category, nature, isPostable: true, isActive: true }),
+          db.uow.getRepository(Account).create({ organizationId, code, name, type, category, nature, isPostable: true, isActive: true }),
         )
       ).id;
     bank = await account('1101', { es: 'Banco', en: 'Bank' }, AccountType.ASSET, AccountCategory.CURRENT_ASSET, AccountNature.DEBIT);
@@ -82,8 +82,8 @@ describeWithDb('system narratives: the record in the books language, the message
     await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
 
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -112,7 +112,7 @@ describeWithDb('system narratives: the record in the books language, the message
       // The account's name as it is kept — `{ es, en, pt }` — which used to print «[object Object]».
       category: { key: 'ledger.reconciliation.category_line', params: { account: CHARGES_NAME } },
     });
-    return db.app.transaction((manager) =>
+    return db.uow.transaction((manager) =>
       entries.createWithManager(
         manager,
         {
@@ -190,7 +190,7 @@ describeWithDb('system narratives: the record in the books language, the message
   it('nests the original narrative in its reversal, so the reversal reads in the reader language too', () =>
     db.asTenant(organizationId, async () => {
       const entry = await postCharge();
-      const reversal = await db.app.transaction((manager) =>
+      const reversal = await db.uow.transaction((manager) =>
         entries.createSystemReversal(entry.id, organizationId, { reversalDate: DATE, reason: 'Cargo duplicado' }, manager, {
           actorUserId: ACTOR,
           systemReason: 'bank-category-undo',

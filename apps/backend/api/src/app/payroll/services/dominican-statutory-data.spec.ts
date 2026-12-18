@@ -26,9 +26,9 @@ describeWithDb('Dominican statutory data as seeded', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     parameters = new PayrollParametersService(
-      db.app.getRepository(StatutoryContribution),
-      db.app.getRepository(IncomeTaxBracket),
-      db.app.getRepository(StatutoryReference),
+      db.uow.getRepository(StatutoryContribution),
+      db.uow.getRepository(IncomeTaxBracket),
+      db.uow.getRepository(StatutoryReference),
     );
   });
   afterAll(() => db?.close());

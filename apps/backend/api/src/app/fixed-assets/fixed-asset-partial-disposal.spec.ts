@@ -72,8 +72,8 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
     organizationId = await createTestOrganization(db.admin, 'asset-parts');
     await db.admin.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
     const entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -84,18 +84,18 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
       testExchangeRateResolver(db.app),
     );
     posting = new AssetPostingService(entries);
-    const lookup = new JournalLookupService(db.app.getRepository(Journal));
+    const lookup = new JournalLookupService(db.uow.getRepository(Journal));
     const i18n = new I18nService();
     const narrative = new LedgerNarrativeService(i18n);
     taxBooks = new TaxBookService(db.app, i18n);
     depreciation = new DepreciationService(posting, new SchedulerLockService(db.app), db.app, lookup, taxBooks);
     capitalization = new FixedAssetCapitalizationService(db.app, posting, lookup, narrative, testExchangeRateResolver(db.app));
-    assets = new FixedAssetsService(db.app.getRepository(FixedAsset), db.app, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.app));
+    assets = new FixedAssetsService(db.uow.getRepository(FixedAsset), db.app, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.app));
     categories = new FixedAssetCategoriesService(db.app);
     events = new FixedAssetEventsService(db.app, posting, lookup, depreciation, taxBooks, capitalization, narrative);
 
     await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
+      db.uow.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
     );
     await db.admin.getRepository(Journal).save(
       Object.values(SYSTEM_JOURNALS).map((journal) => ({ organizationId, code: journal.code, name: journal.code, type: journal.type })),
@@ -115,7 +115,7 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
     await db.admin.getRepository(AccountingPeriod).save(periods);
     const make = async (key: string, code: string, type: AccountType, category: AccountCategory, nature: AccountNature) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
+        db.uow.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
       );
       account[key] = saved.id;
     };
@@ -165,8 +165,8 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
       ACTOR,
     ) as Promise<FixedAsset>;
   const run = (through: string) => depreciation.runMonthlyDepreciation(organizationId, through, MANUAL);
-  const reload = (id: string) => db.app.getRepository(FixedAsset).findOneByOrFail({ id });
-  const book = (assetId: string) => db.app.getRepository(FixedAssetBook).findOneByOrFail({ fixedAssetId: assetId });
+  const reload = (id: string) => db.uow.getRepository(FixedAsset).findOneByOrFail({ id });
+  const book = (assetId: string) => db.uow.getRepository(FixedAssetBook).findOneByOrFail({ fixedAssetId: assetId });
   // Debits first, largest first, then credits largest first — as numbers.
   const linesOf = async (entryId: string) =>
     (
@@ -211,7 +211,7 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
   it('a quarter of the chairs sold: its share of the cost, the depreciation and the tax book leaves; what stays is depreciated as it was', () =>
     db.asTenant(organizationId, async () => {
       chairs = await register({ name: 'QA-Sillas', cost: 10_000, quantity: 100 });
-      await db.app.transaction((manager) =>
+      await db.uow.transaction((manager) =>
         taxBooks.open(manager, chairs, { taxCategoryCode: null, method: 'STRAIGHT_LINE' as never, annualRate: 0.24, convention: 'FULL_MONTH', cost: 10_000, openingAccumulated: 0, openingThrough: null }),
       );
       await run('2025-12-31');
@@ -423,7 +423,7 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
       const controller = new FixedAssetsController(assets, depreciation, categories, taxBooks, capitalization, events);
       const keeper = { id: ACTOR, organizationId, permissions: ['fixed_assets:view', 'fixed_assets:manage'] } as unknown as AuthenticatedUser;
       const disposer = { ...keeper, permissions: [...keeper.permissions, 'fixed_assets:dispose'] } as unknown as AuthenticatedUser;
-      const forklift = await db.app.getRepository(FixedAsset).findOneByOrFail({ organizationId, name: 'QA-Montacargas' });
+      const forklift = await db.uow.getRepository(FixedAsset).findOneByOrFail({ organizationId, name: 'QA-Montacargas' });
       const tenth = part('2026-03-10', { fraction: 0.1, proceeds: 0 }) as never;
       const denied = { messageKey: 'auth.you_do_not_have_permission_perform' };
       // Refused before anything is worked out — the route's guard let the keeper in; the event does not.

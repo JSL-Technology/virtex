@@ -43,7 +43,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
 
     returns = new ReturnsService(
       // By entity name: the class belongs to another module (verify:boundaries).
-      db.app.getRepository('Organization'),
+      db.uow.getRepository('Organization'),
       new ReturnDatasetFactory(
         db.app,
         {} as never, // AccountBalancesService: a sales return reads no ledger

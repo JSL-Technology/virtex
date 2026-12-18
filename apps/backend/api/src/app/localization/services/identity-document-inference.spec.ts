@@ -19,7 +19,7 @@ describeWithDb('IdentityDocumentService type inference', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    service = new IdentityDocumentService(db.app.getRepository(IdentityDocumentType));
+    service = new IdentityDocumentService(db.uow.getRepository(IdentityDocumentType));
     await service.onModuleInit();
   });
   afterAll(async () => db?.close());

@@ -42,7 +42,7 @@ describeWithDb('dashboard charts', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `DC ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -50,7 +50,7 @@ describeWithDb('dashboard charts', () => {
     organizationId = org.id;
 
     const customer = await db.admin.getRepository(Customer).save(
-      db.app.getRepository(Customer).create({
+      db.uow.getRepository(Customer).create({
         organizationId,
         companyName: 'Distribuidora Nacional',
         email: `cliente-${Math.random().toString(36).slice(2, 8)}@ejemplo.do`,
@@ -73,7 +73,7 @@ describeWithDb('dashboard charts', () => {
     dueDate = issueDate,
   ) =>
     db.admin.getRepository(Invoice).save(
-      db.app.getRepository(Invoice).create({
+      db.uow.getRepository(Invoice).create({
         organizationId,
         customerId,
         customerName: 'Distribuidora Nacional',
@@ -94,7 +94,7 @@ describeWithDb('dashboard charts', () => {
 
   const product = (name: string, stock: number, reorderLevel: number | null) =>
     db.admin.getRepository(Product).save(
-      db.app.getRepository(Product).create({
+      db.uow.getRepository(Product).create({
         organizationId,
         name,
         price: 100,

@@ -1,4 +1,5 @@
 import { DataSource, DataSourceOptions, EntityManager } from 'typeorm';
+import type { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * What every database-backed suite needs, in one place.
@@ -127,6 +128,12 @@ export interface AppRoleHarness {
   admin: DataSource;
   app: DataSource;
   /**
+   * The application's data access on `app` (ADR-0039): what a service under test is given where
+   * production injects `TenantUnitOfWork`. Inside `asTenant` it answers on that unit of work's
+   * connection; outside, on `app`'s pool with no tenant.
+   */
+  uow: TenantUnitOfWork;
+  /**
    * Runs `work` in the company's unit of work. It gets that unit of work's manager, for code that
    * takes one explicitly (contracts, provisioners); a service built on `app` finds it on its own.
    */
@@ -157,9 +164,11 @@ export async function openAppRoleHarness(
   if (!withoutTenancyPatch) patchDataAccessForTenancy();
   const admin = await openTestDataSource();
   const app = await openTestDataSource({ ...dataSourceOptions, asRole: APPLICATION_ROLE });
+  const { TenantUnitOfWork: UnitOfWork } = await import('../../../shared/tenancy/tenant-unit-of-work');
   return {
     admin,
     app,
+    uow: new UnitOfWork(app),
     asTenant: (organizationId, work) =>
       runAsTenantJob(app, organizationId, () => {
         const store = currentTenantStore();

@@ -50,15 +50,15 @@ describeWithDb('journal entry lines in their own currency', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.app)),
-      new AuditTrailService(db.app.getRepository(AuditLog)),
+      new AuditTrailService(db.uow.getRepository(AuditLog)),
       testExchangeRateResolver(db.app),
     );
     for (const code of [FOREIGN, LOCKED]) {
@@ -79,14 +79,14 @@ describeWithDb('journal entry lines in their own currency', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Divisa ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
     );
     organizationId = org.id;
     await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({ organizationId, name: 'Principal', currency: 'DOP', isDefault: true, isActive: true }),
+      db.uow.getRepository(Ledger).create({ organizationId, name: 'Principal', currency: 'DOP', isDefault: true, isActive: true }),
     );
     const [journal] = await db.admin.getRepository(Journal).save([
       { organizationId, code: 'GENERAL', name: 'Diario general', type: 'GENERAL' as const },
@@ -95,7 +95,7 @@ describeWithDb('journal entry lines in their own currency', () => {
     const make = async (code: string) =>
       (
         await db.admin.getRepository(Account).save(
-          db.app.getRepository(Account).create({
+          db.uow.getRepository(Account).create({
             organizationId,
             code,
             name: { es: code },
@@ -110,7 +110,7 @@ describeWithDb('journal entry lines in their own currency', () => {
     bankUsd = await make('1102');
     bankDop = await make('1101');
     await db.admin.getRepository(OrganizationSettings).save(
-      db.app.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
+      db.uow.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
     );
   });
 
@@ -135,7 +135,7 @@ describeWithDb('journal entry lines in their own currency', () => {
     );
 
   const usdLineOf = async (entry: JournalEntry) =>
-    db.app.getRepository(JournalEntryLine).findOneByOrFail({ journalEntry: { id: entry.id }, accountId: bankUsd });
+    db.uow.getRepository(JournalEntryLine).findOneByOrFail({ journalEntry: { id: entry.id }, accountId: bankUsd });
 
   it('refuses one dollar at 999 booked as 100 pesos: the line does not add up', () =>
     db.asTenant(organizationId, async () => {
@@ -192,7 +192,7 @@ describeWithDb('journal entry lines in their own currency', () => {
     beforeEach(async () => {
       bankFx = (
         await db.admin.getRepository(Account).save(
-          db.app.getRepository(Account).create({
+          db.uow.getRepository(Account).create({
             organizationId,
             code: '1103',
             name: { es: 'Banco en divisa' },
@@ -208,15 +208,15 @@ describeWithDb('journal entry lines in their own currency', () => {
       ).id;
     });
     const linesOf = async (entryId: string) =>
-      (await db.app.getRepository(JournalEntryLine).find({ where: { journalEntry: { id: entryId } } }))
+      (await db.uow.getRepository(JournalEntryLine).find({ where: { journalEntry: { id: entryId } } }))
         .map((line) => [line.accountId === bankFx ? 'fx' : 'dop', Number(line.debit), Number(line.credit), line.currencyCode ?? null, Number(line.foreignCurrencyDebit ?? 0), Number(line.foreignCurrencyCredit ?? 0), line.exchangeRate === null || line.exchangeRate === undefined ? null : Number(line.exchangeRate)])
         .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     const reverse = (entryId: string, reversalDate: string) =>
-      db.app.transaction((manager) => entries.createSystemReversal(entryId, organizationId, { reversalDate, reason: 'QA reversión' }, manager));
+      db.uow.transaction((manager) => entries.createSystemReversal(entryId, organizationId, { reversalDate, reason: 'QA reversión' }, manager));
 
     it('an entry in a foreign currency comes back at its own amounts and rate — on a later day too', () =>
       db.asTenant(organizationId, async () => {
-        const original = await db.app.transaction((manager) =>
+        const original = await db.uow.transaction((manager) =>
           entries.createWithManager(
             manager,
             {
@@ -255,7 +255,7 @@ describeWithDb('journal entry lines in their own currency', () => {
 
     it('a line in its own currency, on an account locked to it, is reversed in that currency', () =>
       db.asTenant(organizationId, async () => {
-        const original = await db.app.transaction((manager) =>
+        const original = await db.uow.transaction((manager) =>
           entries.createWithManager(
             manager,
             {

@@ -71,7 +71,7 @@ describeWithDb('collections', () => {
   const customer = async (orgId: string, name = 'Distribuidora Nacional') =>
     (
       await db.admin.getRepository(Customer).save(
-        db.app.getRepository(Customer).create({
+        db.uow.getRepository(Customer).create({
           organizationId: orgId,
           companyName: name,
           email: `cliente-${Math.random().toString(36).slice(2, 8)}@ejemplo.do`,
@@ -81,7 +81,7 @@ describeWithDb('collections', () => {
 
   const invoice = (orgId: string, custId: string, balance: number, dueInDays: number, status = InvoiceStatus.PENDING) =>
     db.admin.getRepository(Invoice).save(
-      db.app.getRepository(Invoice).create({
+      db.uow.getRepository(Invoice).create({
         organizationId: orgId,
         customerId: custId,
         customerName: 'Distribuidora Nacional',
@@ -105,7 +105,7 @@ describeWithDb('collections', () => {
     likelihood = new PaymentLikelihoodRegistry();
     service = new CollectionsService(
       db.app,
-      db.app.getRepository(CollectionActivity),
+      db.uow.getRepository(CollectionActivity),
       invoices as never,
       renderer as never,
       mail as never,
@@ -269,7 +269,7 @@ describeWithDb('collections', () => {
         const first = await service.saveDraft(organizationId, null, open.id, { tone: 'cordial', message: 'Primera versión' });
         const second = await service.saveDraft(organizationId, null, open.id, { tone: 'firm', message: 'Le recordamos el saldo.' });
 
-        const repo = db.app.getRepository(CollectionActivity);
+        const repo = db.uow.getRepository(CollectionActivity);
         expect((await repo.findOneByOrFail({ id: first.id })).status).toBe('CANCELLED');
         expect((await service.worklist(organizationId, null)).items[0].draftReminderId).toBe(second.id);
 
@@ -307,7 +307,7 @@ describeWithDb('collections', () => {
           `INSERT INTO customer_contacts (customer_id, "firstName", "lastName", email, "isPrimary") VALUES ($1, 'Rosa', 'Peña', 'Rosa.Pena@Ejemplo.do', true)`,
           [customerId],
         );
-        const own = (await db.app.getRepository(Customer).findOneByOrFail({ id: customerId })).email as string;
+        const own = (await db.uow.getRepository(Customer).findOneByOrFail({ id: customerId })).email as string;
 
         // Anyone else is refused, whether sending now or keeping a draft for later.
         await expect(

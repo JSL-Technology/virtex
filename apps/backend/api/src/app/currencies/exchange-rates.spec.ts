@@ -54,9 +54,9 @@ describeWithDb('exchange rates', () => {
     tenantB = { id: (await db.admin.getRepository('Organization').save({ legalName: `FX B ${Date.now()}` })).id };
 
     const rates = new ExchangeRatesService(
-      db.app.getRepository(ExchangeRate),
-      db.app.getRepository(TenantExchangeRate),
-      db.app.getRepository(Currency),
+      db.uow.getRepository(ExchangeRate),
+      db.uow.getRepository(TenantExchangeRate),
+      db.uow.getRepository(Currency),
       { get: () => undefined } as never,
       resolver,
       new SchedulerLockService(db.app),

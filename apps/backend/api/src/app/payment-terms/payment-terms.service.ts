@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, IsNull, QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, QueryFailedError, Repository } from 'typeorm';
 import {
   earlyPaymentDiscountOffer,
   finalDueDate,
@@ -16,6 +15,7 @@ import { translationsAfterEdit } from '../organizations/contracts/books-language
 import { DueSchedule, DueScheduleRequest, PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { PaymentTerm, PaymentTermInstallmentRow, PaymentTermMigrationException } from './entities/payment-term.entity';
 import { PaymentTermDto, UpdatePaymentTermDto } from './dto/payment-term.dto';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The payment terms a company starts with: due on receipt — the default — and net 15, 30 and 60
@@ -64,9 +64,9 @@ export function definitionOf(term: Pick<PaymentTerm, 'installments' | 'earlyDisc
 @Injectable()
 export class PaymentTermsService extends PaymentTerms {
   constructor(
-    @InjectRepository(PaymentTerm) private readonly terms: Repository<PaymentTerm>,
-    @InjectRepository(PaymentTermMigrationException) private readonly exceptions: Repository<PaymentTermMigrationException>,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    @InjectTenantRepository(PaymentTerm) private readonly terms: Repository<PaymentTerm>,
+    @InjectTenantRepository(PaymentTermMigrationException) private readonly exceptions: Repository<PaymentTermMigrationException>,
+    private readonly db: TenantUnitOfWork,
   ) {
     super();
   }
@@ -110,7 +110,7 @@ export class PaymentTermsService extends PaymentTerms {
 
   async create(dto: PaymentTermDto, organizationId: string): Promise<PaymentTermView> {
     assertWellFormed(dto);
-    const id = await this.dataSource.transaction(async (manager) => {
+    const id = await this.db.transaction(async (manager) => {
       const nameTranslations = await translationsAfterEdit(manager, organizationId, {}, dto.nameTranslations);
       if (dto.isDefault) await this.clearDefault(manager, organizationId);
       const term = manager.create(PaymentTerm, {
@@ -136,7 +136,7 @@ export class PaymentTermsService extends PaymentTerms {
    */
   async update(id: string, dto: UpdatePaymentTermDto, organizationId: string): Promise<PaymentTermView> {
     assertWellFormed(dto);
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const term = await manager.findOne(PaymentTerm, {
         where: { id, organizationId },
         relations: { installments: true },
@@ -177,7 +177,7 @@ export class PaymentTermsService extends PaymentTerms {
     const term = await this.findOne(id, organizationId);
     if (term.isDefault) throw new BadRequestError('payment_terms.default_cannot_be_deleted');
     try {
-      await this.dataSource.transaction((manager) => manager.delete(PaymentTerm, { id, organizationId }));
+      await this.db.transaction((manager) => manager.delete(PaymentTerm, { id, organizationId }));
     } catch (error) {
       if (isForeignKeyViolation(error)) throw new ConflictError('payment_terms.in_use', { code: term.code });
       throw error;

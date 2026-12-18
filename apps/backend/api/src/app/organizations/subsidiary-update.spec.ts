@@ -21,8 +21,8 @@ describeWithDb('OrganizationsService.updateSubsidiary', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     const organizations = new OrganizationsService(
-      db.app.getRepository(Organization),
-      db.app.getRepository(OrganizationSubsidiary),
+      db.uow.getRepository(Organization),
+      db.uow.getRepository(OrganizationSubsidiary),
       {} as never,
       {} as never,
       {} as never,

@@ -90,7 +90,7 @@ describeWithDb('NumberSeriesService', () => {
         await expect(allocate(organizationId, 'CUSTOMER_INVOICE')).rejects.toMatchObject({
           messageKey: 'shared.no_active_document_sequence_found_type',
         });
-        expect(await db.app.getRepository(NumberSeries).countBy({ organizationId, type: 'CUSTOMER_INVOICE' })).toBe(0);
+        expect(await db.uow.getRepository(NumberSeries).countBy({ organizationId, type: 'CUSTOMER_INVOICE' })).toBe(0);
       }));
 
     it('refuses a journal entry without the journal it is numbered in', () =>
@@ -107,7 +107,7 @@ describeWithDb('NumberSeriesService', () => {
         expect(await allocate(organizationId, 'STOCK_TRANSFER', { year: 2026 })).toBe('TR-2026-000001');
 
         await expect(
-          db.app.transaction(async (manager) => {
+          db.uow.transaction(async (manager) => {
             expect(await series.allocate(manager, organizationId, 'STOCK_TRANSFER', { year: 2026 })).toBe('TR-2026-000002');
             throw new Error('the transfer failed after it was numbered');
           }),
@@ -145,7 +145,7 @@ describeWithDb('NumberSeriesService', () => {
 
     it("lists the company's series in the catalogue's order, each with the number it issues next", () =>
       db.asTenant(organizationId, async () => {
-        await db.app.transaction((manager) => series.provision(manager, organizationId, 'es'));
+        await db.uow.transaction((manager) => series.provision(manager, organizationId, 'es'));
         await allocate(organizationId, 'CUSTOMER_INVOICE');
         await allocate(organizationId, 'PURCHASE_ORDER');
 
@@ -222,7 +222,7 @@ describeWithDb('NumberSeriesService', () => {
         await expect(series.update(intruder, id, { nextNumber: 999 })).rejects.toMatchObject({
           messageKey: 'shared.number_series_not_found',
         });
-        const counter = await db.app.getRepository(NumberSeriesCounter).findOneByOrFail({ seriesId: id, period: 2026 });
+        const counter = await db.uow.getRepository(NumberSeriesCounter).findOneByOrFail({ seriesId: id, period: 2026 });
         expect(counter.lastNumber).toBe('1');
       }));
   });

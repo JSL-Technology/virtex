@@ -33,8 +33,8 @@ describeWithDb('profitability', () => {
     db = await openAppRoleHarness();
 
     profitability = new ProfitabilityService(
-      db.app.getRepository(InvoiceLineItem),
-      db.app.getRepository(Invoice),
+      db.uow.getRepository(InvoiceLineItem),
+      db.uow.getRepository(Invoice),
     );
   });
 
@@ -44,7 +44,7 @@ describeWithDb('profitability', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Margen ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -52,17 +52,17 @@ describeWithDb('profitability', () => {
     organizationId = org.id;
 
     await db.admin.getRepository(OrganizationSettings).save(
-      db.app.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
+      db.uow.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
     );
 
     const stamp = Date.now();
     const customers = await db.admin.getRepository(Customer).save([
-      db.app.getRepository(Customer).create({
+      db.uow.getRepository(Customer).create({
         organizationId,
         companyName: 'Cliente A',
         email: `a-${stamp}@ejemplo.test`,
       }),
-      db.app.getRepository(Customer).create({
+      db.uow.getRepository(Customer).create({
         organizationId,
         companyName: 'Cliente B',
         email: `b-${stamp}@ejemplo.test`,
@@ -72,7 +72,7 @@ describeWithDb('profitability', () => {
     otherCustomerId = customers[1].id;
 
     const product = await db.admin.getRepository(Product).save(
-      db.app.getRepository(Product).create({
+      db.uow.getRepository(Product).create({
         organizationId,
         name: 'Servidor de aplicaciones',
         sku: 'SRV-001',
@@ -106,7 +106,7 @@ describeWithDb('profitability', () => {
   }): Promise<Invoice> {
     invoiceCounter += 1;
     const invoice = await db.admin.getRepository(Invoice).save(
-      db.app.getRepository(Invoice).create({
+      db.uow.getRepository(Invoice).create({
         organizationId,
         invoiceNumber: `F-${Date.now()}-${invoiceCounter}`,
         customerId: options.customer ?? customerId,
@@ -293,8 +293,8 @@ describeWithDb('profitability', () => {
 
   it('orders the most profitable first', () =>
     db.asTenant(organizationId, async () => {
-      const second = await db.app.getRepository(Product).save(
-        db.app.getRepository(Product).create({
+      const second = await db.uow.getRepository(Product).save(
+        db.uow.getRepository(Product).create({
           organizationId,
           name: 'Licencia anual',
           sku: 'LIC-001',
@@ -354,8 +354,8 @@ describeWithDb('profitability', () => {
     db.asTenant(organizationId, async () => {
       await issue({ issueDate: '2026-03-10', quantity: 10, lineSubtotal: 10_000, unitCost: 600 });
 
-      const other = await db.app.getRepository(Organization).save(
-        db.app.getRepository(Organization).create({
+      const other = await db.uow.getRepository(Organization).save(
+        db.uow.getRepository(Organization).create({
           legalName: `Otra ${Date.now()}`,
           timezone: 'America/Santo_Domingo',
         }),
@@ -364,7 +364,7 @@ describeWithDb('profitability', () => {
         const report = await profitability.byProduct(other.id, RANGE);
         expect(report.rows).toHaveLength(0);
       } finally {
-        await db.app.getRepository(Organization).delete({ id: other.id });
+        await db.uow.getRepository(Organization).delete({ id: other.id });
       }
     }));
 });

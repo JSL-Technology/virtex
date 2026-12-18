@@ -76,7 +76,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
     );
 
     const customer = await db.admin.getRepository(Customer).save(
-      db.app.getRepository(Customer).create({
+      db.uow.getRepository(Customer).create({
         organizationId,
         companyName: 'Comprador',
         email: `comprador-${Date.now()}@example.test`,
@@ -91,7 +91,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
   });
 
   const register = (input: Omit<FiscalRangeRegistration, 'organizationId' | 'today'> & { today?: string }) =>
-    db.app.transaction((manager) => ranges.register(manager, { organizationId, today: TODAY, ...input }));
+    db.uow.transaction((manager) => ranges.register(manager, { organizationId, today: TODAY, ...input }));
 
   /** An invoice good enough to be numbered. Nothing here is posted; numbering is upstream of that. */
   const invoiceFor = (overrides: Partial<Invoice> = {}): Invoice =>
@@ -120,7 +120,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
 
   const market = (code: string): FiscalAdapter => factory.forCountry(code);
   const issue = (code: string, overrides: Partial<Invoice> = {}, requestedType?: string) =>
-    db.app.transaction((manager) => market(code).assignSalesNumber(contextFor(manager, overrides, requestedType)));
+    db.uow.transaction((manager) => market(code).assignSalesNumber(contextFor(manager, overrides, requestedType)));
 
   /** The active range of a type, locked in the caller's transaction; a test expecting none fails here. */
   const lockedRange = async (manager: EntityManager, countryCode: string, documentType: string) => {
@@ -131,7 +131,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
 
   const settingsFor = (partial: Partial<FiscalRegimeSettings>) =>
     db.admin.getRepository(FiscalRegimeSettings).save(
-      db.app.getRepository(FiscalRegimeSettings).create({ organizationId, environment: FiscalEnvironment.CERTIFICATION, ...partial }),
+      db.uow.getRepository(FiscalRegimeSettings).create({ organizationId, environment: FiscalEnvironment.CERTIFICATION, ...partial }),
     );
 
   describe('Chile — SII', () => {
@@ -158,13 +158,13 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         const cafXml = '<AUTORIZACION><CAF><RSASK>clave-privada-del-caf</RSASK></CAF></AUTORIZACION>';
         await register({ countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 10, secret: cafXml, secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS });
 
-        const stored = await db.app.getRepository(FiscalDocumentRange).findOneByOrFail({ organizationId, countryCode: 'CL', documentType: '33', isActive: true });
+        const stored = await db.uow.getRepository(FiscalDocumentRange).findOneByOrFail({ organizationId, countryCode: 'CL', documentType: '33', isActive: true });
         // A database dump with a CAF in the clear lets whoever reads it stamp documents in the taxpayer's name.
         expect(stored.encryptedSecret).toBeTruthy();
         expect(stored.encryptedSecret).not.toContain('clave-privada-del-caf');
         expect(vault.decrypt(stored.encryptedSecret as string).toString('utf8')).toBe(cafXml);
 
-        const drawn = await db.app.transaction((manager) =>
+        const drawn = await db.uow.transaction((manager) =>
           ranges.drawNext(manager, { organizationId, countryCode: 'CL', documentType: '33', today: TODAY, withSecret: true }),
         );
         expect(drawn.secret).toBe(cafXml);
@@ -203,7 +203,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         await register({ countryCode: 'PE', documentType: '07', series: 'FC01', startsAt: 1, endsAt: 100 });
         await register({ countryCode: 'PE', documentType: '07', series: 'BC01', startsAt: 1, endsAt: 100 });
 
-        const note = await db.app.transaction((manager) =>
+        const note = await db.uow.transaction((manager) =>
           market('PE').assignCreditNoteNumber({
             ...contextFor(manager, { type: InvoiceType.CREDIT_NOTE, currencyCode: 'PEN', customerTaxId: null }),
             originalInvoice: { fiscalDocumentType: '03', fiscalNumber: 'B001-00000004' } as Invoice,
@@ -302,7 +302,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
 
         const tillReceipt = market('DO').assignTillReceiptNumber;
         if (!tillReceipt) throw new Error('the Dominican market hands consumers a receipt from the till');
-        const receipt = await db.app.transaction((manager) => tillReceipt({ organizationId, today: TODAY, manager }));
+        const receipt = await db.uow.transaction((manager) => tillReceipt({ organizationId, today: TODAY, manager }));
         expect(receipt).toMatchObject({ fiscalNumber: 'B0200000001', documentType: 'B02', sequence: 1 });
       }));
 
@@ -324,7 +324,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         await register({ countryCode: 'DO', documentType: 'E31', startsAt: 1, endsAt: 100, validUntil: '2027-12-31' });
         await issue('DO', { currencyCode: 'DOP', customerTaxId: '130456781' }); // E310000000001 is issued.
 
-        await db.app.transaction(async (manager) => {
+        await db.uow.transaction(async (manager) => {
           const range = await lockedRange(manager, 'DO', 'E31');
           expect(() => ranges.assertClosableStretch(range, 1, 10)).toThrow(expect.objectContaining({ messageKey: 'einvoicing.range_stretch_already_issued' }));
           expect(() => ranges.assertClosableStretch(range, 3, 10)).toThrow(expect.objectContaining({ messageKey: 'einvoicing.range_stretch_must_start_at_next' }));
@@ -336,12 +336,12 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         // The numbers declared void are never drawn, and the first one after them is not skipped.
         expect((await issue('DO', { currencyCode: 'DOP', customerTaxId: '130456781' })).fiscalNumber).toBe('E310000000011');
 
-        await db.app.transaction(async (manager) => {
+        await db.uow.transaction(async (manager) => {
           const range = await lockedRange(manager, 'DO', 'E31');
           await ranges.closeThrough(manager, range, 100);
         });
         // A range closed to its last number is retired.
-        expect(await db.app.getRepository(FiscalDocumentRange).countBy({ organizationId, countryCode: 'DO', documentType: 'E31', isActive: true })).toBe(0);
+        expect(await db.uow.getRepository(FiscalDocumentRange).countBy({ organizationId, countryCode: 'DO', documentType: 'E31', isActive: true })).toBe(0);
       }));
   });
 
@@ -383,7 +383,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         await register({ countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 10, authorizationCode: 'CAF-A' });
         await register({ countryCode: 'CL', documentType: '33', startsAt: 11, endsAt: 20, authorizationCode: 'CAF-B' });
 
-        const all = await db.app.getRepository(FiscalDocumentRange).find({ where: { organizationId, countryCode: 'CL', documentType: '33' }, order: { startsAt: 'ASC' } });
+        const all = await db.uow.getRepository(FiscalDocumentRange).find({ where: { organizationId, countryCode: 'CL', documentType: '33' }, order: { startsAt: 'ASC' } });
         expect(all.map((range) => [range.authorizationCode, range.isActive])).toEqual([['CAF-A', false], ['CAF-B', true]]);
         expect((await issue('CL')).fiscalNumber).toBe('11');
       }));
@@ -441,7 +441,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         const apart = () => db.asTenant(organizationId, () => register({ countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 100 }));
         const results = await Promise.allSettled([apart(), apart()]);
         expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-        expect(await db.app.getRepository(FiscalDocumentRange).countBy({ organizationId, countryCode: 'CL', documentType: '33' })).toBe(1);
+        expect(await db.uow.getRepository(FiscalDocumentRange).countBy({ organizationId, countryCode: 'CL', documentType: '33' })).toBe(1);
       }));
 
     it('reactivates a superseded range by retiring the one in force, but never an exhausted one', () =>
@@ -449,13 +449,13 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         const first = await register({ countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 10 });
         const second = await register({ countryCode: 'CL', documentType: '33', startsAt: 11, endsAt: 20 });
 
-        await db.app.transaction((manager) => ranges.setActive(manager, { organizationId, countryCode: 'CL', rangeId: first.id, isActive: true, today: TODAY }));
-        const rows = await db.app.getRepository(FiscalDocumentRange).find({ where: { organizationId, countryCode: 'CL' }, order: { startsAt: 'ASC' } });
+        await db.uow.transaction((manager) => ranges.setActive(manager, { organizationId, countryCode: 'CL', rangeId: first.id, isActive: true, today: TODAY }));
+        const rows = await db.uow.getRepository(FiscalDocumentRange).find({ where: { organizationId, countryCode: 'CL' }, order: { startsAt: 'ASC' } });
         expect(rows.map((row) => row.isActive)).toEqual([true, false]);
 
         await db.admin.getRepository(FiscalDocumentRange).update({ id: second.id }, { currentSequence: 20 });
         await expect(
-          db.app.transaction((manager) => ranges.setActive(manager, { organizationId, countryCode: 'CL', rangeId: second.id, isActive: true, today: TODAY })),
+          db.uow.transaction((manager) => ranges.setActive(manager, { organizationId, countryCode: 'CL', rangeId: second.id, isActive: true, today: TODAY })),
         ).rejects.toMatchObject({ messageKey: 'einvoicing.range_exhausted_cannot_reactivate' });
       }));
   });

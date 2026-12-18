@@ -222,7 +222,7 @@ describeWithDb('analytical_ledger_facts', () => {
     });
 
     it('with no tenant context the application role reads nothing', async () => {
-      expect(await db.app.query(`SELECT count(*)::int AS n FROM analytical_ledger_facts`)).toEqual([{ n: 0 }]);
+      expect(await db.uow.query(`SELECT count(*)::int AS n FROM analytical_ledger_facts`)).toEqual([{ n: 0 }]);
     });
   });
 
@@ -298,8 +298,8 @@ describeWithDb('analytical_ledger_facts', () => {
 
   describe('rebuild and drift', () => {
     it('both refuse to run without a tenant context', async () => {
-      await expect(db.app.query(`SELECT analytics_rebuild_organization()`)).rejects.toMatchObject({ code: '42501' });
-      await expect(db.app.query(`SELECT * FROM analytics_fact_drift()`)).rejects.toMatchObject({ code: '42501' });
+      await expect(db.uow.query(`SELECT analytics_rebuild_organization()`)).rejects.toMatchObject({ code: '42501' });
+      await expect(db.uow.query(`SELECT * FROM analytics_fact_drift()`)).rejects.toMatchObject({ code: '42501' });
     });
 
     it('a current cube has no drift', async () => {

@@ -73,15 +73,15 @@ describeWithDb('proposing an audit adjustment', () => {
     db = await openAppRoleHarness();
 
     const entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.app)),
-      new AuditTrailService(db.app.getRepository(AuditLog)),
+      new AuditTrailService(db.uow.getRepository(AuditLog)),
       testExchangeRateResolver(db.app),
     );
 
@@ -101,7 +101,7 @@ describeWithDb('proposing an audit adjustment', () => {
     workflows.startApprovalProcess.mockResolvedValue(null);
 
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Propuesta ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -109,7 +109,7 @@ describeWithDb('proposing an audit adjustment', () => {
     organizationId = org.id;
 
     proposer = await db.admin.getRepository(User).save(
-      db.app.getRepository(User).create({
+      db.uow.getRepository(User).create({
         email: `auditor-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`,
         firstName: 'Auditor',
         lastName: 'Externo',
@@ -118,7 +118,7 @@ describeWithDb('proposing an audit adjustment', () => {
     );
 
     await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -142,7 +142,7 @@ describeWithDb('proposing an audit adjustment', () => {
       systemRole: AccountRole | null = null,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -176,7 +176,7 @@ describeWithDb('proposing an audit adjustment', () => {
       },
     ]);
     const year = await db.admin.getRepository(FiscalYear).save(
-      db.app.getRepository(FiscalYear).create({
+      db.uow.getRepository(FiscalYear).create({
         organizationId,
         startDate: '2025-01-01' as unknown as Date,
         endDate: '2025-12-31' as unknown as Date,
@@ -214,7 +214,7 @@ describeWithDb('proposing an audit adjustment', () => {
    * final — and a proposal whose entry could not be posted is not recorded as proposed at all.
    */
   const settled = (id: string): Promise<ProposedAdjustment> =>
-    db.app.getRepository(ProposedAdjustment).findOneByOrFail({ id });
+    db.uow.getRepository(ProposedAdjustment).findOneByOrFail({ id });
 
   it('posts the adjustment when no approval policy stands in the way', () =>
     db.asTenant(organizationId, async () => {
@@ -224,7 +224,7 @@ describeWithDb('proposing an audit adjustment', () => {
       expect(posted.status).toBe(AdjustmentStatus.POSTED);
       expect(posted.journalEntryId).toBeTruthy();
 
-      const entry = await db.app.getRepository(JournalEntry).findOneOrFail({
+      const entry = await db.uow.getRepository(JournalEntry).findOneOrFail({
         where: { id: posted.journalEntryId as string },
         relations: ['lines'],
       });
@@ -267,7 +267,7 @@ describeWithDb('proposing an audit adjustment', () => {
           { accountId: account['payable'], debit: 0, credit: 9.99 },
         ]),
       ).rejects.toMatchObject({ messageKey: 'audit.adjustment_unbalanced' });
-      expect(await db.app.getRepository(ProposedAdjustment).countBy({ organizationId })).toBe(0);
+      expect(await db.uow.getRepository(ProposedAdjustment).countBy({ organizationId })).toBe(0);
     }));
 
   it('measures the approval policy against what the adjustment moves, not against zero', () =>
@@ -287,7 +287,7 @@ describeWithDb('proposing an audit adjustment', () => {
   it('lets a refusal the person can act on keep its own status instead of becoming a 500', () =>
     db.asTenant(organizationId, async () => {
       // An account blocked for posting: a 4xx with its own message, not «could not be processed».
-      await db.app.getRepository(Account).update({ id: account['payable'] }, { isBlockedForPosting: true } as never);
+      await db.uow.getRepository(Account).update({ id: account['payable'] }, { isBlockedForPosting: true } as never);
       const refusal = (await propose().then(
         () => null,
         (error: unknown) => error,
@@ -332,7 +332,7 @@ describeWithDb('proposing an audit adjustment', () => {
       const proposal = await propose();
 
       const handler = new AuditAdjustmentApprovalHandler(proposals, new ApprovalHandlerRegistry());
-      await db.app.transaction((manager) =>
+      await db.uow.transaction((manager) =>
         handler.onApproved({
           manager,
           documentId: proposal.id,
@@ -354,7 +354,7 @@ describeWithDb('proposing an audit adjustment', () => {
       const proposal = await propose();
 
       const handler = new AuditAdjustmentApprovalHandler(proposals, new ApprovalHandlerRegistry());
-      await db.app.transaction((manager) =>
+      await db.uow.transaction((manager) =>
         handler.onRejected({
           manager,
           documentId: proposal.id,

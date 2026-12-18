@@ -84,31 +84,31 @@ describeWithDb('inventory posting', () => {
 
     balances = new AccountBalancesService(db.app);
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.app)),
-      new AuditTrailService(db.app.getRepository(AuditLog)),
+      new AuditTrailService(db.uow.getRepository(AuditLog)),
       testExchangeRateResolver(db.app),
     );
 
     inventory = new InventoryService(
-      db.app.getRepository(Product),
+      db.uow.getRepository(Product),
       db.app,
       new InventoryPostingService(
         ledgerPostingFor(db.app, entries),
         accountDeterminationFor(),
-        new OrgSettingsService(db.app.getRepository(OrganizationSettings)),
+        new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
       ),
       // The real category service: a product's category must belong to this tenant and still be
       // offered, and that check is part of what creating a product means now.
       new ProductCategoriesService(
-        db.app.getRepository(ProductCategory),
-        db.app.getRepository(Product),
+        db.uow.getRepository(ProductCategory),
+        db.uow.getRepository(Product),
       ),
       ledger,
       // No photos are attached in these scenarios; the claim is a no-op.
@@ -121,7 +121,7 @@ describeWithDb('inventory posting', () => {
       new InventoryPostingService(
         ledgerPostingFor(db.app, entries),
         accountDeterminationFor(),
-        new OrgSettingsService(db.app.getRepository(OrganizationSettings)),
+        new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
       ),
       periodGate(),
       numberSeriesFor(db.app),
@@ -134,7 +134,7 @@ describeWithDb('inventory posting', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `INV ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -142,7 +142,7 @@ describeWithDb('inventory posting', () => {
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -165,7 +165,7 @@ describeWithDb('inventory posting', () => {
       systemRole: AccountRole,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -259,16 +259,16 @@ describeWithDb('inventory posting', () => {
      */
     const postingIn = () =>
       new InventoryService(
-        db.app.getRepository(Product),
+        db.uow.getRepository(Product),
         db.app,
         new InventoryPostingService(
           ledgerPostingFor(db.app, entries),
           accountDeterminationFor(),
-          new OrgSettingsService(db.app.getRepository(OrganizationSettings)),
+          new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
         ),
         new ProductCategoriesService(
-          db.app.getRepository(ProductCategory),
-          db.app.getRepository(Product),
+          db.uow.getRepository(ProductCategory),
+          db.uow.getRepository(Product),
         ),
         ledger,
         { claimImages: jest.fn().mockResolvedValue(null) } as never,
@@ -346,7 +346,7 @@ describeWithDb('inventory posting', () => {
       expect(await signedBalance('inventory')).toBe(19_200);
       expect(await signedBalance('adjustment')).toBe(800);
       expect(await ledger.balance(db.manager(), product.id, warehouse.id)).toBe(48);
-      expect(Number((await db.app.getRepository(Product).findOneByOrFail({ id: product.id })).stock)).toBe(48);
+      expect(Number((await db.uow.getRepository(Product).findOneByOrFail({ id: product.id })).stock)).toBe(48);
     }));
 
   it('refuses to change stock or the cost of held stock from the product', () =>
@@ -542,25 +542,25 @@ describeWithDb('inventory posting', () => {
   it('posts the opening entry exactly once, however often the same creation is retried', () =>
     db.asTenant(organizationId, async () => {
       const product = await inventory.create(newProduct() as never, organizationId, ACTOR);
-      await db.app.transaction((manager) =>
+      await db.uow.transaction((manager) =>
         new InventoryPostingService(
           ledgerPostingFor(
           db.app,
           new JournalEntriesService(
-            db.app.getRepository(JournalEntry),
-            db.app.getRepository(JournalEntryAttachment),
+            db.uow.getRepository(JournalEntry),
+            db.uow.getRepository(JournalEntryAttachment),
             db.app,
             {} as never,
             { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
             new EventEmitter2(),
             { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
             new JournalEntryNumberingService(numberSeriesFor(db.app)),
-            new AuditTrailService(db.app.getRepository(AuditLog)),
+            new AuditTrailService(db.uow.getRepository(AuditLog)),
             testExchangeRateResolver(db.app),
           ),
           ),
           accountDeterminationFor(),
-          new OrgSettingsService(db.app.getRepository(OrganizationSettings)),
+          new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
         ).postOpeningStock(manager, product, ACTOR),
       );
 
@@ -576,7 +576,7 @@ describeWithDb('inventory posting', () => {
     beforeEach(async () => {
       await db.admin.getRepository(Journal).save({ organizationId, code: 'COMPRAS', name: 'Compras', type: 'PURCHASES' as const });
       const grni = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code: '2150',
           name: { es: '2150' },
@@ -594,7 +594,7 @@ describeWithDb('inventory posting', () => {
 
     const today = () => companyToday();
     const receive = (productId: string, quantity: number, unitCost: number, sourceId: string) =>
-      db.app.transaction((manager) =>
+      db.uow.transaction((manager) =>
         inventory.receiveGoods(
           manager,
           organizationId,
@@ -609,7 +609,7 @@ describeWithDb('inventory posting', () => {
         ),
       );
     const giveBack = (productId: string, quantity: number, unitCost: number, sourceId: string, warehouseId: string | null) =>
-      db.app.transaction((manager) =>
+      db.uow.transaction((manager) =>
         inventory.returnGoods(
           manager,
           organizationId,
@@ -640,7 +640,7 @@ describeWithDb('inventory posting', () => {
         expect(entryId).toEqual(expect.any(String));
         expect(await signedBalance('inventory')).toBe(300);
         expect(await signedBalance('grni')).toBe(-300);
-        const after = await db.app.getRepository(Product).findOneByOrFail({ id: product.id });
+        const after = await db.uow.getRepository(Product).findOneByOrFail({ id: product.id });
         expect(Number(after.stock)).toBe(6);
         expect(Number(after.cost)).toBe(50);
       }));
@@ -650,11 +650,11 @@ describeWithDb('inventory posting', () => {
         const product = await inventory.create(newProduct({ stock: 10, cost: 40 }) as never, organizationId, ACTOR);
         const sourceId = '66666666-6666-4666-8666-666666666666';
         const received = await receive(product.id, 10, 60, sourceId);
-        expect(Number((await db.app.getRepository(Product).findOneByOrFail({ id: product.id })).cost)).toBe(50);
+        expect(Number((await db.uow.getRepository(Product).findOneByOrFail({ id: product.id })).cost)).toBe(50);
 
         await giveBack(product.id, 10, 60, sourceId, received.warehouseId);
 
-        const after = await db.app.getRepository(Product).findOneByOrFail({ id: product.id });
+        const after = await db.uow.getRepository(Product).findOneByOrFail({ id: product.id });
         expect(Number(after.stock)).toBe(10);
         expect(Number(after.cost)).toBe(40);
         // Opening 400 + receipt 600 − return 600: what is held, at what it cost.
@@ -666,7 +666,7 @@ describeWithDb('inventory posting', () => {
         const product = await inventory.create(newProduct({ stock: 0, cost: 0 }) as never, organizationId, ACTOR);
         const sourceId = '77777777-7777-4777-8777-777777777777';
         const received = await receive(product.id, 5, 20, sourceId);
-        await db.app.transaction((manager) =>
+        await db.uow.transaction((manager) =>
           inventory.decreaseStock(product.id, 5, manager, organizationId, {
             reference: 'F-1',
             sourceType: 'invoice',
@@ -679,7 +679,7 @@ describeWithDb('inventory posting', () => {
           messageKey: 'inventory.not_enough_stock_in_warehouse',
         });
         // Nothing moved: the refusal rolled the whole void back.
-        expect(Number((await db.app.getRepository(Product).findOneByOrFail({ id: product.id })).stock)).toBe(0);
+        expect(Number((await db.uow.getRepository(Product).findOneByOrFail({ id: product.id })).stock)).toBe(0);
         expect(await signedBalance('grni')).toBe(-100);
       }));
   });

@@ -39,7 +39,7 @@ describeWithDb('sales tax determination', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Nexo ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/New_York',
         country: 'US',
@@ -54,7 +54,7 @@ describeWithDb('sales tax determination', () => {
 
   const register = (row: Partial<TaxJurisdiction>) =>
     db.admin.getRepository(TaxJurisdiction).save(
-      db.app.getRepository(TaxJurisdiction).create({
+      db.uow.getRepository(TaxJurisdiction).create({
         organizationId,
         countryCode: 'US',
         isRegistered: true,

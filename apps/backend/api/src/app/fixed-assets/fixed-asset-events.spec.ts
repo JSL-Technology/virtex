@@ -68,8 +68,8 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
     organizationId = await createTestOrganization(db.admin, 'asset-events');
     await db.admin.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -80,17 +80,17 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
       testExchangeRateResolver(db.app),
     );
     posting = new AssetPostingService(entries);
-    const lookup = new JournalLookupService(db.app.getRepository(Journal));
+    const lookup = new JournalLookupService(db.uow.getRepository(Journal));
     const i18n = new I18nService();
     const narrative = new LedgerNarrativeService(i18n);
     taxBooks = new TaxBookService(db.app, i18n);
     depreciation = new DepreciationService(posting, new SchedulerLockService(db.app), db.app, lookup, taxBooks);
     capitalization = new FixedAssetCapitalizationService(db.app, posting, lookup, narrative, testExchangeRateResolver(db.app));
-    assets = new FixedAssetsService(db.app.getRepository(FixedAsset), db.app, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.app));
+    assets = new FixedAssetsService(db.uow.getRepository(FixedAsset), db.app, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.app));
     events = new FixedAssetEventsService(db.app, posting, lookup, depreciation, taxBooks, capitalization, narrative);
 
     await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
+      db.uow.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
     );
     const journals = await db.admin.getRepository(Journal).save(
       Object.values(SYSTEM_JOURNALS).map((journal) => ({ organizationId, code: journal.code, name: journal.code, type: journal.type })),
@@ -111,7 +111,7 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
     await db.admin.getRepository(AccountingPeriod).save(periods);
     const make = async (key: string, code: string, type: AccountType, category: AccountCategory, nature: AccountNature) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
+        db.uow.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
       );
       account[key] = saved.id;
     };
@@ -149,7 +149,7 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
       ACTOR,
     );
   const run = (through: string) => depreciation.runMonthlyDepreciation(organizationId, through, MANUAL);
-  const reload = (id: string) => db.app.getRepository(FixedAsset).findOneByOrFail({ id });
+  const reload = (id: string) => db.uow.getRepository(FixedAsset).findOneByOrFail({ id });
   const linesOf = async (entryId: string) =>
     (
       await db.admin.query<Array<{ account_id: string; debit: string; credit: string }>>(
@@ -157,7 +157,7 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
         [entryId],
       )
     ).map((line) => [line.account_id, Number(line.debit), Number(line.credit)]);
-  const isReversed = async (entryId: string) => (await db.app.getRepository(JournalEntry).findOneByOrFail({ id: entryId })).isReversed;
+  const isReversed = async (entryId: string) => (await db.uow.getRepository(JournalEntry).findOneByOrFail({ id: entryId })).isReversed;
   const chargeOf = async (assetId: string, periodEnd: string) => {
     const [row] = await db.admin.query<Array<{ amount: string }>>(
       `SELECT "amount"::text FROM "fixed_asset_depreciations" WHERE "fixed_asset_id" = $1 AND "period_end" = $2`,
@@ -166,7 +166,7 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
     return row ? Number(row.amount) : null;
   };
   const manual = (date: string, lines: Array<[key: string, debit: number, credit: number]>) =>
-    db.app.transaction((manager) =>
+    db.uow.transaction((manager) =>
       posting.createWithManager(
         manager,
         {
@@ -195,7 +195,7 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
       const first = await events.record(truck.id, addition, organizationId, ACTOR);
       expect(first).toMatchObject({ type: 'ADDITION', amount: 3_000, costBefore: 12_000, accumulatedBefore: 3_000, carryingAfter: 12_000, voidable: true });
       expect(first.journalEntryNumber).toEqual(expect.any(String));
-      const entry = await db.app.getRepository(JournalEntry).findOneByOrFail({ id: first.journalEntryId as string });
+      const entry = await db.uow.getRepository(JournalEntry).findOneByOrFail({ id: first.journalEntryId as string });
       expect(describeEntryOrigin(entry)).toMatchObject({ locked: true, reason: 'fixed-asset-event', document: { route: `/accounting/fixed-assets/${truck.id}` } });
       expect(await linesOf(entry.id)).toEqual([
         [account['equipment'], 3_000, 0],
@@ -363,10 +363,10 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
   it('an addition adds to the tax basis unless told not to, and its void takes it back out', () =>
     db.asTenant(organizationId, async () => {
       const van = (await register({ name: 'QA-Furgón', cost: 8_000, acquisitionDate: '2026-11-01' })) as FixedAsset;
-      await db.app.transaction((manager) =>
+      await db.uow.transaction((manager) =>
         taxBooks.open(manager, van, { taxCategoryCode: null, method: 'STRAIGHT_LINE' as never, annualRate: 0.25, convention: 'FULL_MONTH', cost: 8_000, openingAccumulated: 0, openingThrough: null }),
       );
-      const basis = async () => (await db.app.getRepository(FixedAssetBook).findOneByOrFail({ fixedAssetId: van.id })).cost;
+      const basis = async () => (await db.uow.getRepository(FixedAssetBook).findOneByOrFail({ fixedAssetId: van.id })).cost;
       const addition = { type: FixedAssetEventType.ADDITION, date: '2026-11-15', reason: 'QA estantería', amount: 2_000, capitalization: posted() };
       const added = await events.record(van.id, addition, organizationId, ACTOR);
       expect(added.taxBasisIncrease).toBe(2_000);

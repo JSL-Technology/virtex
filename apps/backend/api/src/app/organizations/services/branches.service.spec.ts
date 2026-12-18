@@ -24,7 +24,7 @@ describeWithDb('BranchesService', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    service = new BranchesService(db.app.getRepository('Branch'), db.app);
+    service = new BranchesService(db.uow.getRepository('Branch'), db.app);
   });
 
   afterAll(async () => {
@@ -134,10 +134,10 @@ describeWithDb('BranchesService', () => {
       await service.setUserAccess(organizationId, userId, { branchIds: [store.id], defaultBranchId: null });
       const scope = await loadBranchScope(manager, organizationId, userId);
 
-      const query = applyBranchScope(db.app.getRepository(UserBranchAccess).createQueryBuilder('row'), 'row', scope);
+      const query = applyBranchScope(db.uow.getRepository(UserBranchAccess).createQueryBuilder('row'), 'row', scope);
       expect(query.getParameters()).toMatchObject({ scopeAllowedBranches: [store.id] });
       expect(() =>
-        applyBranchScope(db.app.getRepository(UserBranchAccess).createQueryBuilder('row'), 'row', scope, hq.id),
+        applyBranchScope(db.uow.getRepository(UserBranchAccess).createQueryBuilder('row'), 'row', scope, hq.id),
       ).toThrow();
     }));
 

@@ -101,7 +101,7 @@ describeWithDb('HelpService.search, by language and market', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    service = new HelpService(db.app, db.app.getRepository(AiKnowledgeChunk));
+    service = new HelpService(db.app, db.uow.getRepository(AiKnowledgeChunk));
     const repo = db.admin.getRepository(AiKnowledgeChunk);
     await repo.delete({ source: source('ncf.md') });
     await repo.delete({ source: source('ncf.en.md') });

@@ -62,10 +62,10 @@ describeWithDb('datasheet books across tenants', () => {
     userA = await member(orgA);
     userB = await member(orgB);
     service = new DatasheetsService(
-      db.app.getRepository(DatasheetBook),
-      db.app.getRepository(DatasheetSheet),
-      db.app.getRepository(DatasheetVersion),
-      db.app.getRepository(DatasheetPermission),
+      db.uow.getRepository(DatasheetBook),
+      db.uow.getRepository(DatasheetSheet),
+      db.uow.getRepository(DatasheetVersion),
+      db.uow.getRepository(DatasheetPermission),
     );
   });
 

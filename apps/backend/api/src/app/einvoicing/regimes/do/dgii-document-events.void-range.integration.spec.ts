@@ -51,11 +51,11 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
     // No range here carries a secret, so the vault is never asked for anything.
     ranges = new FiscalRangeService({} as CertificateVaultService, issued);
     service = new DgiiDocumentEventsService(
-      db.app.getRepository(FiscalDocumentEvent),
+      db.uow.getRepository(FiscalDocumentEvent),
       // An active certificate of the DGII's regime: what it holds is the signer's business.
       { findOne: async () => ({ notAfter: new Date(Date.now() + 86_400_000) }) } as never,
       // By entity name: the class belongs to another module (verify:boundaries).
-      db.app.getRepository('Organization') as never,
+      db.uow.getRepository('Organization') as never,
       { load: () => ({ privateKeyPem: '', certificatePem: '' }) } as unknown as CertificateVaultService,
       // Signing is exercised where it belongs; here the message travels as built.
       { sign: (xml: string) => xml } as unknown as EcfSignerService,
@@ -98,9 +98,9 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
       unit.transaction((manager) => ranges.drawNext(manager, { organizationId, countryCode: 'DO', documentType, today: TODAY })),
     );
   const cursor = async () =>
-    Number((await db.app.getRepository(FiscalDocumentRange).findOneByOrFail({ organizationId, countryCode: 'DO', documentType: 'E31' })).currentSequence);
+    Number((await db.uow.getRepository(FiscalDocumentRange).findOneByOrFail({ organizationId, countryCode: 'DO', documentType: 'E31' })).currentSequence);
   const messages = () =>
-    db.app.getRepository(FiscalDocumentEvent).find({ where: { organizationId, kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID }, order: { createdAt: 'ASC' } });
+    db.uow.getRepository(FiscalDocumentEvent).find({ where: { organizationId, kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID }, order: { createdAt: 'ASC' } });
 
   it('declares exactly the stretch asked for, as the DGII writes it, and closes it once the DGII takes it', () =>
     db.asTenant(organizationId, async () => {
@@ -211,13 +211,13 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
       voidAtDgii.mockResolvedValue(ACCEPTED);
       await service.voidRange(organizationId, { type: 'E31', from: 2, to: 100 });
 
-      expect(await db.app.getRepository(FiscalDocumentRange).countBy({ organizationId, documentType: 'E31', isActive: true })).toBe(0);
+      expect(await db.uow.getRepository(FiscalDocumentRange).countBy({ organizationId, documentType: 'E31', isActive: true })).toBe(0);
       await expect(draw()).rejects.toMatchObject({ messageKey: 'einvoicing.no_active_authorized_range_document_type' });
     }));
 
   it('declares nothing for a traditional type: its range is simply retired', () =>
     db.asTenant(organizationId, async () => {
-      await db.app.transaction((manager) =>
+      await db.uow.transaction((manager) =>
         ranges.register(manager, { organizationId, countryCode: 'DO', documentType: 'B01', startsAt: 1, endsAt: 100, validUntil: '2027-12-31', today: TODAY }),
       );
       await expect(service.voidRange(organizationId, { type: 'B01', from: 1, to: 10 })).rejects.toMatchObject({
@@ -229,7 +229,7 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
   it("refuses a company of another market: the message is the DGII regime's, and nothing is built in its name", () =>
     db.asTenant(organizationId, async () => {
       await db.admin.query(`UPDATE "organizations" SET "country" = 'CL' WHERE "id" = $1`, [organizationId]);
-      await db.app.transaction((manager) =>
+      await db.uow.transaction((manager) =>
         ranges.register(manager, { organizationId, countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 100, today: TODAY }),
       );
 

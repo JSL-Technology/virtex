@@ -75,7 +75,7 @@ describeWithDb('group consolidation', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     const balances = new AccountBalancesService(db.app);
     const reporting = new FinancialReportingService(
       db.app,
@@ -84,13 +84,13 @@ describeWithDb('group consolidation', () => {
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
       // Este tercer argumento llegó con la separación modular de septiembre y el spec se quedó
       // llamando con dos, así que dejó de compilar y no se ha ejecutado desde entonces.
-      new OrgSettingsService(db.app.getRepository(OrganizationSettings)),
+      new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
     );
     const resolver = testExchangeRateResolver(db.app);
 
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -102,15 +102,15 @@ describeWithDb('group consolidation', () => {
     );
 
     const service = new ConsolidationService(
-      db.app.getRepository(Organization),
-      db.app.getRepository(ConsolidationMap),
-      db.app.getRepository(AccountDefaults),
-      db.app.getRepository(IntercompanyTransaction),
+      db.uow.getRepository(Organization),
+      db.uow.getRepository(ConsolidationMap),
+      db.uow.getRepository(AccountDefaults),
+      db.uow.getRepository(IntercompanyTransaction),
       resolver,
       reporting,
       db.app,
       new I18nService(),
-      db.app.getRepository(ConsolidationRun),
+      db.uow.getRepository(ConsolidationRun),
       // Each member read in its own context. The person resolves in every member with what
       // `principalIn` says, so a test can take an access or a permission away.
       new GroupScope(
@@ -125,7 +125,7 @@ describeWithDb('group consolidation', () => {
         // The tenants as the database placed them: the directory, read where it lives.
         {
           tenantsOf: async (ids: readonly string[]) => {
-            const rows: Array<{ id: string; tenant_id: string }> = await db.app.query(
+            const rows: Array<{ id: string; tenant_id: string }> = await db.uow.query(
               `SELECT "id", "tenant_id" FROM "organizations" WHERE "id" = ANY($1::uuid[])`,
               [[...ids]],
             );

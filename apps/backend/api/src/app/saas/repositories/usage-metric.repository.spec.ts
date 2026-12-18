@@ -45,7 +45,7 @@ describeWithDb('UsageMetricRepository.incrementUsage', () => {
   it('at the limit it reports so, and the caller’s transaction is still usable', () =>
     db.asTenant(organizationId, async () => {
       const key = nextPeriod();
-      await db.app.transaction(async (manager) => {
+      await db.uow.transaction(async (manager) => {
         await repository.incrementUsage(manager, organizationId, SaasResource.INVOICES, key, 1, 1, false);
         const refused = await repository.incrementUsage(manager, organizationId, SaasResource.INVOICES, key, 1, 1, false);
         expect(refused).toEqual({ count: 1, limitReached: true });

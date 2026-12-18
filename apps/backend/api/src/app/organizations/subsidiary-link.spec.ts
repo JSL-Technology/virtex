@@ -76,8 +76,8 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
     founders = new ControlPlaneService(db.admin, subscriptions);
     const controlPlane = new ControlPlaneService(db.app, subscriptions);
     const organizations = new OrganizationsService(
-      db.app.getRepository(Organization),
-      db.app.getRepository(OrganizationSubsidiary),
+      db.uow.getRepository(Organization),
+      db.uow.getRepository(OrganizationSubsidiary),
       saas as never,
       {} as never, // TenantProvisioningRegistry — linking creates no company
       {} as never, // FiscalRegionDirectory

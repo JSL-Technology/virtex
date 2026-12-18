@@ -75,7 +75,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     );
 
     returns = new ReturnsService(
-      db.app.getRepository('Organization'),
+      db.uow.getRepository('Organization'),
       new ReturnDatasetFactory(
         db.app,
         {} as never, // AccountBalancesService: a sales return reads no ledger

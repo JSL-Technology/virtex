@@ -3,6 +3,7 @@ import { PaymentTerms } from '../../contracts/payment-terms/payment-terms.contra
 import { PaymentTerm, PaymentTermMigrationException } from '../entities/payment-term.entity';
 import { PaymentTermsService } from '../payment-terms.service';
 import type { UpdatePaymentTermDto } from '../dto/payment-term.dto';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * For suites that build their services by hand (ARQ-11). The module's public surface for tests:
@@ -33,9 +34,6 @@ export async function paymentTermFixture(
 }
 
 function serviceFor(dataSource: DataSource): PaymentTermsService {
-  return new PaymentTermsService(
-    dataSource.getRepository(PaymentTerm),
-    dataSource.getRepository(PaymentTermMigrationException),
-    dataSource,
-  );
+  const db = new TenantUnitOfWork(dataSource);
+  return new PaymentTermsService(db.getRepository(PaymentTerm), db.getRepository(PaymentTermMigrationException), db);
 }

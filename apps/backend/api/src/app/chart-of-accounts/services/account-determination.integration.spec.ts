@@ -91,7 +91,7 @@ describeWithDb('account determination: the settings column, else the chart role'
 
   it('reads on the caller transaction, and never another company', () =>
     db.asTenant(organizationId, async () => {
-      await db.app.transaction(async (manager) => {
+      await db.uow.transaction(async (manager) => {
         await repoint(manager, 'default_customer_advances_account_id', repointed);
         await expect(accounts.accountFor(manager, organizationId, AccountRole.CUSTOMER_ADVANCES)).resolves.toBe(repointed);
       });

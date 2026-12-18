@@ -52,7 +52,7 @@ describeWithDb('data quality', () => {
       records: async (_org, offset, limit) => customers.slice(offset, offset + limit),
       link: (id) => `/contacts/customers/${id}/edit`,
     });
-    service = new DataQualityService(registry, db.app.getRepository(AiDuplicateSuggestion));
+    service = new DataQualityService(registry, db.uow.getRepository(AiDuplicateSuggestion));
   });
 
   it('proposes a pair once, and keeps a decision across scans', () =>

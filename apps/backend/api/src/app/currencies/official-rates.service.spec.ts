@@ -101,8 +101,8 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
     } satisfies ChangeAuditPort;
     service = new OfficialRatesService(
       registry,
-      db.app.getRepository(ExchangeRateFeedState),
-      db.app.getRepository(ExchangeRateFeedRun),
+      db.uow.getRepository(ExchangeRateFeedState),
+      db.uow.getRepository(ExchangeRateFeedRun),
       db.app,
       transport,
       { get: (key: string) => env[key] } as never,

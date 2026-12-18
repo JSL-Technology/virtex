@@ -89,7 +89,7 @@ describeWithDb('vendor bills import', () => {
       payablesService,
       suppliers,
       db.app,
-      db.app.getRepository(VendorBill),
+      db.uow.getRepository(VendorBill),
       accountDeterminationFor(),
     );
     context = { organizationId, userId: actor };

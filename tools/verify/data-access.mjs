@@ -10,6 +10,7 @@
  *   - a value typed `: DataSource`    → `TenantUnitOfWork`, or `DataAccess` in a helper
  *   - `.createQueryRunner(…)`         → `TenantUnitOfWork.transaction`
  *   - `TypeOrmModule.forFeature(…)`   → `TenantDataModule.forFeature`
+ *   - `….manager.connection`           → the unit of work; it is the pool, not a connection
  *
  * Each of these is a way to obtain a connection that is not the unit of work's: with the tenancy
  * patch gone, it is a connection without the tenant, where RLS shows the application nothing — or,
@@ -45,6 +46,8 @@ const RULES = {
   dataSourceType: /:\s*DataSource\b(?!['"])/g,
   createQueryRunner: /\.createQueryRunner\(/g,
   forFeature: /TypeOrmModule\.forFeature\(/g,
+  // The pool behind a repository or manager, reached to open a connection of one's own.
+  managerConnection: /\.manager\.connection\b(?!\.getMetadata)/g,
 };
 
 const files = [];

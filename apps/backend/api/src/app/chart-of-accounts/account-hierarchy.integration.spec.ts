@@ -62,7 +62,7 @@ describeWithDb('the chart of accounts as one tree (FIN-COA-04, FIN-COA-05)', () 
 
   /** A posted line on `accountId`, in `currency` (null: the books' currency), with its valuation. */
   const line = (accountId: string, counterpartId: string, currency: string | null) =>
-    db.app.transaction(async (manager) => {
+    db.uow.transaction(async (manager) => {
       const [entry] = await manager.query(
         `INSERT INTO journal_entries (organization_id, ledger_id, journal_id, date, description, status)
          VALUES ($1, $2, $3, CURRENT_DATE, 'Movimiento', 'Draft') RETURNING id`,
@@ -102,8 +102,8 @@ describeWithDb('the chart of accounts as one tree (FIN-COA-04, FIN-COA-05)', () 
       [organizationId],
     );
     service = new ChartOfAccountsService(
-      db.app.getRepository(Account),
-      db.app.getRepository(AccountHistory),
+      db.uow.getRepository(Account),
+      db.uow.getRepository(AccountHistory),
       db.app,
       // Only blocking an account for posting writes to the audit trail; nothing here does.
       { record: jest.fn() } as never,

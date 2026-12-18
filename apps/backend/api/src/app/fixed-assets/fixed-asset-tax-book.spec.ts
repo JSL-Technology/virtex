@@ -72,8 +72,8 @@ describeWithDb('fixed-asset categories and the tax book', () => {
     const audit = { recordWithManager: jest.fn().mockResolvedValue(undefined) };
     balances = new AccountBalancesService(db.app);
     const entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -84,7 +84,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
       testExchangeRateResolver(db.app),
     );
     const posting = new AssetPostingService(entries);
-    const lookup = new JournalLookupService(db.app.getRepository(Journal));
+    const lookup = new JournalLookupService(db.uow.getRepository(Journal));
     const i18n = new I18nService();
     taxBooks = new TaxBookService(db.app, i18n);
     depreciation = new DepreciationService(
@@ -95,7 +95,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
       taxBooks,
     );
     assets = new FixedAssetsService(
-      db.app.getRepository(FixedAsset),
+      db.uow.getRepository(FixedAsset),
       db.app,
       posting,
       lookup,
@@ -122,7 +122,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
     companies.push(organizationId);
     await db.admin.query(`UPDATE organizations SET country = $2, books_language = 'es' WHERE id = $1`, [organizationId, country]);
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
+      db.uow.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
     );
     await db.admin.getRepository(Journal).save(
       Object.values(SYSTEM_JOURNALS).map((journal) => ({ organizationId, code: journal.code, name: journal.code, type: journal.type })),
@@ -150,7 +150,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
     const account: Record<string, string> = {};
     const make = async (key: string, code: string, type: AccountType, category: AccountCategory, nature: AccountNature) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
+        db.uow.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
       );
       account[key] = saved.id;
     };
@@ -265,7 +265,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
         expect(run.tax).toMatchObject({ total: 2_500, assets: [{ id: vanId, months: 1, amount: 2_500 }] });
         expect(await balances.balanceOf(dominican.account['depreciation'], { organizationId: dominican.organizationId, ledgerId: dominican.ledgerId, asOf: '2026-01-31' })).toBe(1_800);
 
-        const record = await db.app.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: run.runId as string });
+        const record = await db.uow.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: run.runId as string });
         expect(record).toMatchObject({ chargeCount: 1, total: 1_800, taxChargeCount: 1, taxTotal: 2_500 });
         const detail = await depreciation.findRun(run.runId as string, dominican.organizationId);
         expect(detail.taxCharges).toEqual([
@@ -323,7 +323,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
           ),
         );
         expect(disposed.status).toBe('SOLD');
-        const book = await db.app.getRepository(FixedAssetBook).findOneByOrFail({ fixedAssetId: vanId });
+        const book = await db.uow.getRepository(FixedAssetBook).findOneByOrFail({ fixedAssetId: vanId });
         // February charged by the disposal's run; March, under a full-month convention, nothing.
         expect(book).toMatchObject({ closedOn: '2027-03-15', accumulatedDepreciation: 33_750, depreciatedThrough: '2027-02-28' });
 
@@ -452,7 +452,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
       await expect(assets.remove(shelf.id, target.organizationId)).rejects.toMatchObject({
         messageKey: 'fixed_assets.asset_in_books_dispose_instead',
       });
-      const book = await db.app.getRepository(FixedAssetBook).findOneByOrFail({ fixedAssetId: shelf.id });
+      const book = await db.uow.getRepository(FixedAssetBook).findOneByOrFail({ fixedAssetId: shelf.id });
       // The database refuses it too: the months deducted are history.
       await expect(db.admin.query(`DELETE FROM "fixed_asset_books" WHERE "id" = $1`, [book.id])).rejects.toMatchObject({
         driverError: expect.objectContaining({ code: '23503' }),

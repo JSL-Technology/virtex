@@ -37,10 +37,10 @@ describeWithDb('production order lifecycle', () => {
 
   it('a production order is deleted only while it is a plan', async () => {
     const manufacturing = new ManufacturingService(
-      db.app.getRepository(ProductionOrder),
-      db.app.getRepository(BillOfMaterial),
-      db.app.getRepository(BillOfMaterialItem),
-      db.app.getRepository(WorkCenter),
+      db.uow.getRepository(ProductionOrder),
+      db.uow.getRepository(BillOfMaterial),
+      db.uow.getRepository(BillOfMaterialItem),
+      db.uow.getRepository(WorkCenter),
     );
     const product = await newId(db.admin);
     await db.admin.query(`INSERT INTO products (id, organization_id, name) VALUES ($1, $2, 'Mesa')`, [

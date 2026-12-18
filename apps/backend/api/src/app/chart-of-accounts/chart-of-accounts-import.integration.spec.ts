@@ -91,8 +91,8 @@ describeWithDb('importing a chart of accounts', () => {
     await insert('1010', 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, assets, 'CASH');
 
     chart = new ChartOfAccountsService(
-      db.app.getRepository(Account),
-      db.app.getRepository(AccountHistory),
+      db.uow.getRepository(Account),
+      db.uow.getRepository(AccountHistory),
       db.app,
       // Only blocking an account for posting writes to the audit trail; nothing here does.
       { record: jest.fn() } as never,

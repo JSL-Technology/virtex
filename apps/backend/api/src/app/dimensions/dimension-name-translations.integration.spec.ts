@@ -25,7 +25,7 @@ describeWithDb('a dimension named in several languages', () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'dimension-names');
     await db.admin.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
-    dimensions = new DimensionsService(db.app.getRepository(Dimension), db.app.getRepository(DimensionRule), db.app);
+    dimensions = new DimensionsService(db.uow.getRepository(Dimension), db.uow.getRepository(DimensionRule), db.app);
   });
 
   afterAll(async () => {

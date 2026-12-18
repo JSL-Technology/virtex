@@ -87,7 +87,7 @@ describeWithDb('the six regime adapters', () => {
 
   beforeEach(async () => {
     const organization = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Emisor ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         taxId: '900123456',
         address: 'Av. Siempre Viva 742',
@@ -98,7 +98,7 @@ describeWithDb('the six regime adapters', () => {
     organizationId = organization.id;
 
     const customer = await db.admin.getRepository(Customer).save(
-      db.app.getRepository(Customer).create({
+      db.uow.getRepository(Customer).create({
         organizationId,
         companyName: 'Comprador S.A.',
         email: `comprador-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`,
@@ -112,7 +112,7 @@ describeWithDb('the six regime adapters', () => {
 
   /** A range the authority granted, registered as the settings screen registers one. */
   const registerRange = (input: Omit<FiscalRangeRegistration, 'today'>) =>
-    db.app.transaction((manager) => ranges.register(manager, { today: '2026-09-07', ...input }));
+    db.uow.transaction((manager) => ranges.register(manager, { today: '2026-09-07', ...input }));
 
   const invoiceFor = (overrides: Partial<Invoice> = {}): Invoice =>
     ({
@@ -170,7 +170,7 @@ describeWithDb('the six regime adapters', () => {
 
   const settingsFor = (partial: Partial<FiscalRegimeSettings>) =>
     db.admin.getRepository(FiscalRegimeSettings).save(
-      db.app.getRepository(FiscalRegimeSettings).create({
+      db.uow.getRepository(FiscalRegimeSettings).create({
         organizationId,
         environment: FiscalEnvironment.CERTIFICATION,
         ...partial,
@@ -181,7 +181,7 @@ describeWithDb('the six regime adapters', () => {
   const storeCertificate = async (regime: string) => {
     const pfx = pkcs12Of(certificate);
     await db.admin.getRepository(SigningCertificate).save(
-      db.app.getRepository(SigningCertificate).create({
+      db.uow.getRepository(SigningCertificate).create({
         organizationId,
         regime,
         alias: `${regime} pruebas`,

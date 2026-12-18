@@ -76,19 +76,19 @@ describeWithDb('Mexican electronic accounting', () => {
     } as unknown as PayrollFiscalRecordsRegistry;
     returns = new ReturnsService(
       // By entity name: the class belongs to another module (verify:boundaries).
-      db.app.getRepository('Organization'),
+      db.uow.getRepository('Organization'),
       new ReturnDatasetFactory(db.app, balances, purchases, payrollRecords),
     );
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.app)),
-      new AuditTrailService(db.app.getRepository(AuditLog)),
+      new AuditTrailService(db.uow.getRepository(AuditLog)),
       testExchangeRateResolver(db.app),
     );
   });
@@ -99,7 +99,7 @@ describeWithDb('Mexican electronic accounting', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `SAT ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Mexico_City',
         country: 'MX',
@@ -109,7 +109,7 @@ describeWithDb('Mexican electronic accounting', () => {
     organizationId = org.id;
 
     await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'MXN',
@@ -137,7 +137,7 @@ describeWithDb('Mexican electronic accounting', () => {
       systemRole: AccountRole | null = null,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: name },
@@ -159,7 +159,7 @@ describeWithDb('Mexican electronic accounting', () => {
     await make('revenue', '401.01', 'Ventas y/o servicios gravados', AccountType.REVENUE, AccountCategory.OPERATING_REVENUE, AccountNature.CREDIT, '401.01', AccountRole.SALES_REVENUE);
 
     await db.admin.getRepository(OrganizationSettings).save(
-      db.app.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'MXN' }),
+      db.uow.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'MXN' }),
     );
 
     await db.admin.getRepository(AccountingPeriod).save([

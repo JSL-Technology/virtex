@@ -63,7 +63,7 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     await note('ND-2026-000002', 'B0400000078', 'VOID', '2026-10-29');
 
     const registry = new PurchaseFiscalRecordsRegistry();
-    provider = new PurchaseFiscalRecordsProvider(db.app.getRepository(VendorBill), db.app.getRepository(VendorDebitNote), registry);
+    provider = new PurchaseFiscalRecordsProvider(db.uow.getRepository(VendorBill), db.uow.getRepository(VendorDebitNote), registry);
   });
 
   afterAll(() => dropTestOrganization(db.admin, organizationId));

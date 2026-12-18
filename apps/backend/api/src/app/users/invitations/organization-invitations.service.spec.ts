@@ -41,16 +41,16 @@ describeWithDb('OrganizationInvitationsService', () => {
 
     const cache = { clearUserSession: jest.fn() };
     const membership = new MembershipService(
-      db.app.getRepository(UserOrganization),
-      db.app.getRepository(Organization),
+      db.uow.getRepository(UserOrganization),
+      db.uow.getRepository(Organization),
       cache as never,
       db.app,
       { runAfterCommit: async (_manager: unknown, _describe: string, run: () => Promise<unknown>) => run() } as never,
     );
     mail = { sendOrganizationInvitationEmail: jest.fn() };
-    const roles = new RolesService(db.app.getRepository(Role), cache as never, { has: () => false } as never);
+    const roles = new RolesService(db.uow.getRepository(Role), cache as never, { has: () => false } as never);
     const invitations = new OrganizationInvitationsService(
-      db.app.getRepository(OrganizationInvitation),
+      db.uow.getRepository(OrganizationInvitation),
       membership,
       mail as never,
       cache as never,

@@ -264,7 +264,8 @@
     },
     "auth/services/session.service.ts": {
       "injectRepository": 2,
-      "createQueryRunner": 1
+      "createQueryRunner": 1,
+      "managerConnection": 1
     },
     "auth/services/sso-admin.service.ts": {
       "injectRepository": 2
@@ -858,18 +859,6 @@
     "payment-terms/contracts/payment-terms.testing.ts": {
       "dataSourceType": 3
     },
-    "payment-terms/payment-terms-provisioning.handler.ts": {
-      "injectDataSource": 1,
-      "dataSourceType": 1
-    },
-    "payment-terms/payment-terms.module.ts": {
-      "forFeature": 1
-    },
-    "payment-terms/payment-terms.service.ts": {
-      "injectRepository": 2,
-      "injectDataSource": 1,
-      "dataSourceType": 1
-    },
     "payment/adapters/simulated-payment.adapter.ts": {
       "injectRepository": 1,
       "dataSourceType": 1
@@ -1019,7 +1008,8 @@
       "injectRepository": 1
     },
     "saas/listeners/billing-notifications.listener.ts": {
-      "injectRepository": 2
+      "injectRepository": 2,
+      "managerConnection": 1
     },
     "saas/saas.module.ts": {
       "forFeature": 1

@@ -33,7 +33,7 @@ describeWithDb('a payment method named in several languages', () => {
         [organizationId],
       )
     )[0].id;
-    methods = new PaymentMethodsService(db.app.getRepository(PaymentMethod), { resolveOrNull: async () => 'DO' } as never);
+    methods = new PaymentMethodsService(db.uow.getRepository(PaymentMethod), { resolveOrNull: async () => 'DO' } as never);
   });
 
   afterAll(async () => {

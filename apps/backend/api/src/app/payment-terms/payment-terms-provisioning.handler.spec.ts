@@ -40,7 +40,7 @@ describeWithDb('PaymentTermsProvisioningHandler', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    handler = new PaymentTermsProvisioningHandler(paymentTermsFor(db.app) as PaymentTermsService, new I18nService(), db.app);
+    handler = new PaymentTermsProvisioningHandler(paymentTermsFor(db.app) as PaymentTermsService, new I18nService(), db.uow);
   });
   afterAll(async () => {
     for (const id of orgs.slice(1)) await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [id]);

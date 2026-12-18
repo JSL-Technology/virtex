@@ -72,21 +72,21 @@ describeWithDb('budget control', () => {
     afterCommit.onModuleInit();
     registry = new BudgetControlRegistry(afterCommit, budgetEvents);
     control = new BudgetControlService(
-      db.app.getRepository(Budget),
-      db.app.getRepository(JournalEntryLine),
-      db.app.getRepository(Ledger),
+      db.uow.getRepository(Budget),
+      db.uow.getRepository(JournalEntryLine),
+      db.uow.getRepository(Ledger),
       registry,
     );
     control.onModuleInit();
     budgets = new BudgetsService(
-      db.app.getRepository(Budget),
-      db.app.getRepository(JournalEntryLine),
-      db.app.getRepository(Ledger),
+      db.uow.getRepository(Budget),
+      db.uow.getRepository(JournalEntryLine),
+      db.uow.getRepository(Ledger),
     );
 
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       {
@@ -98,7 +98,7 @@ describeWithDb('budget control', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.app)),
-      new AuditTrailService(db.app.getRepository(AuditLog)),
+      new AuditTrailService(db.uow.getRepository(AuditLog)),
       testExchangeRateResolver(db.app),
       registry,
     );
@@ -112,7 +112,7 @@ describeWithDb('budget control', () => {
     approvalRequired = false;
     announced.length = 0;
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Presupuesto ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -120,7 +120,7 @@ describeWithDb('budget control', () => {
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Libro principal',
         currency: 'DOP',
@@ -147,7 +147,7 @@ describeWithDb('budget control', () => {
       nature: AccountNature,
     ) => {
       const row = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: label },
@@ -166,7 +166,7 @@ describeWithDb('budget control', () => {
     await make('revenue', '4101', 'Ingresos', AccountType.REVENUE, AccountCategory.OPERATING_REVENUE, AccountNature.CREDIT);
 
     await db.admin.getRepository(OrganizationSettings).save(
-      db.app.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
+      db.uow.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
     );
 
     await db.admin.getRepository(AccountingPeriod).save({
@@ -193,14 +193,14 @@ describeWithDb('budget control', () => {
     options: { accountKey?: string; dimensions?: Record<string, string> } = {},
   ): Promise<Budget> {
     const budget = await db.admin.getRepository(Budget).save(
-      db.app.getRepository(Budget).create({
+      db.uow.getRepository(Budget).create({
         organizationId,
         name: `Presupuesto ${period}`,
         period,
       }),
     );
     await db.admin.getRepository(BudgetLine).save(
-      db.app.getRepository(BudgetLine).create({
+      db.uow.getRepository(BudgetLine).create({
         budgetId: budget.id,
         accountId: account[options.accountKey ?? 'expense'],
         amount,
@@ -410,7 +410,7 @@ describeWithDb('budget control', () => {
         await budgetOf('2026-03', 1_000);
 
         await expect(
-          db.app.transaction(async (manager) => {
+          db.uow.transaction(async (manager) => {
             await registry.enforce(
               manager,
               organizationId,
@@ -512,8 +512,8 @@ describeWithDb('budget control', () => {
   it('prefers the dimensional line over the account-level one', () =>
     db.asTenant(organizationId, async () => {
       const budget = await budgetOf('2026-03', 5_000);
-      await db.app.getRepository(BudgetLine).save(
-        db.app.getRepository(BudgetLine).create({
+      await db.uow.getRepository(BudgetLine).save(
+        db.uow.getRepository(BudgetLine).create({
           budgetId: budget.id,
           accountId: account['expense'],
           amount: 100,
@@ -604,8 +604,8 @@ describeWithDb('budget control', () => {
   it('refuses a period that is not a calendar month', () =>
     db.asTenant(organizationId, async () => {
       await expect(
-        db.app.getRepository(Budget).save(
-          db.app.getRepository(Budget).create({
+        db.uow.getRepository(Budget).save(
+          db.uow.getRepository(Budget).create({
             organizationId,
             name: 'Mal formado',
             period: '2026-3',
@@ -618,8 +618,8 @@ describeWithDb('budget control', () => {
     db.asTenant(organizationId, async () => {
       const budget = await budgetOf('2026-03', 1_000);
       await expect(
-        db.app.getRepository(BudgetLine).save(
-          db.app.getRepository(BudgetLine).create({
+        db.uow.getRepository(BudgetLine).save(
+          db.uow.getRepository(BudgetLine).create({
             budgetId: budget.id,
             accountId: account['expense'],
             amount: 500,

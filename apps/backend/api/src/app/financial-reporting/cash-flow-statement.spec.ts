@@ -75,19 +75,19 @@ describeWithDb('the statement of cash flows', () => {
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
       // Este tercer argumento llegó con la separación modular de septiembre y el spec se quedó
       // llamando con dos, así que dejó de compilar y no se ha ejecutado desde entonces.
-      new OrgSettingsService(db.app.getRepository(OrganizationSettings)),
+      new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
     );
 
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.app)),
-      new AuditTrailService(db.app.getRepository(AuditLog)),
+      new AuditTrailService(db.uow.getRepository(AuditLog)),
       testExchangeRateResolver(db.app),
     );
   });
@@ -98,7 +98,7 @@ describeWithDb('the statement of cash flows', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Flujo ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -106,7 +106,7 @@ describeWithDb('the statement of cash flows', () => {
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Libro principal',
         currency: 'DOP',
@@ -131,7 +131,7 @@ describeWithDb('the statement of cash flows', () => {
       systemRole: AccountRole | null = null,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: name },

@@ -20,7 +20,7 @@ describeWithDb('a tax named in several languages', () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'tax-names');
     await db.admin.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
-    taxes = new TaxesService(db.app.getRepository(Tax));
+    taxes = new TaxesService(db.uow.getRepository(Tax));
   });
 
   afterAll(async () => {

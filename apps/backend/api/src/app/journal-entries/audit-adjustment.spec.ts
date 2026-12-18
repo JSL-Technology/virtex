@@ -66,15 +66,15 @@ describeWithDb('audit adjustments to a closed year', () => {
 
     balances = new AccountBalancesService(db.app);
     const entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.app)),
-      new AuditTrailService(db.app.getRepository(AuditLog)),
+      new AuditTrailService(db.uow.getRepository(AuditLog)),
       testExchangeRateResolver(db.app),
     );
     adjustments = new AdjustmentsService(entries, db.app);
@@ -86,7 +86,7 @@ describeWithDb('audit adjustments to a closed year', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Ajuste ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -94,7 +94,7 @@ describeWithDb('audit adjustments to a closed year', () => {
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -119,7 +119,7 @@ describeWithDb('audit adjustments to a closed year', () => {
       systemRole: AccountRole | null = null,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -150,7 +150,7 @@ describeWithDb('audit adjustments to a closed year', () => {
       { organizationId, name: 'Diciembre 2025', startDate: '2025-12-01' as unknown as Date, endDate: '2025-12-31' as unknown as Date, status: PeriodStatus.CLOSED },
     ]);
     const year = await db.admin.getRepository(FiscalYear).save(
-      db.app.getRepository(FiscalYear).create({
+      db.uow.getRepository(FiscalYear).create({
         organizationId,
         startDate: '2025-01-01' as unknown as Date,
         endDate: '2025-12-31' as unknown as Date,
@@ -205,7 +205,7 @@ describeWithDb('audit adjustments to a closed year', () => {
       // The year-end close closes the period AND each module's window (GL, AP, AR, inventory). The
       // ledger's own window was then checked and refused — «the GL module is closed for December» —
       // so every real proposal failed, with a 500, in the only situation the feature exists for.
-      await db.app.getRepository(AccountingPeriod).update(
+      await db.uow.getRepository(AccountingPeriod).update(
         { organizationId },
         {
           status: PeriodStatus.CLOSED,
@@ -286,15 +286,15 @@ describeWithDb('audit adjustments to a closed year', () => {
     db.asTenant(organizationId, async () => {
       // The exception is for this entry type and no other. A closed period is closed.
       const entries = new JournalEntriesService(
-        db.app.getRepository(JournalEntry),
-        db.app.getRepository(JournalEntryAttachment),
+        db.uow.getRepository(JournalEntry),
+        db.uow.getRepository(JournalEntryAttachment),
         db.app,
         {} as never,
         { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
         new EventEmitter2(),
         { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
         new JournalEntryNumberingService(numberSeriesFor(db.app)),
-        new AuditTrailService(db.app.getRepository(AuditLog)),
+        new AuditTrailService(db.uow.getRepository(AuditLog)),
         testExchangeRateResolver(db.app),
       );
 

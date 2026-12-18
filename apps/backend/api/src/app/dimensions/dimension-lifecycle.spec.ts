@@ -36,8 +36,8 @@ describeWithDb('dimension lifecycle', () => {
   it('refuses to rename or delete a dimension posted lines are tagged with', () =>
     db.asTenant(organizationId, async () => {
       const dimensions = new DimensionsService(
-        db.app.getRepository(Dimension),
-        db.app.getRepository(DimensionRule),
+        db.uow.getRepository(Dimension),
+        db.uow.getRepository(DimensionRule),
         db.app,
       );
       const dimension = await dimensions.create({ name: `Centro ${Date.now()}`, values: [{ value: 'Ventas' }] } as never, organizationId);
@@ -64,7 +64,7 @@ describeWithDb('dimension lifecycle', () => {
       );
       // Balanced and valued in the ledger, in ONE transaction: the ledger's balance check runs at
       // commit and must see the whole entry.
-      await db.app.transaction(async (manager) => {
+      await db.uow.transaction(async (manager) => {
         for (const [debit, credit] of [
           [100, 0],
           [0, 100],
@@ -98,8 +98,8 @@ describeWithDb('dimension lifecycle', () => {
   it('retires a used value instead of deleting it, and keeps the tree its parents describe', () =>
     db.asTenant(organizationId, async (manager) => {
       const dimensions = new DimensionsService(
-        db.app.getRepository(Dimension),
-        db.app.getRepository(DimensionRule),
+        db.uow.getRepository(Dimension),
+        db.uow.getRepository(DimensionRule),
         db.app,
       );
       const created = await dimensions.create(

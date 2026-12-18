@@ -42,14 +42,14 @@ describeWithDb('overview', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    auditLogs = db.app.getRepository(AuditLog);
+    auditLogs = db.uow.getRepository(AuditLog);
 
     overview = new OverviewService(
       auditLogs,
-      db.app.getRepository(User),
-      db.app.getRepository(Invoice),
-      db.app.getRepository(VendorBill),
-      db.app.getRepository(AccountingPeriod),
+      db.uow.getRepository(User),
+      db.uow.getRepository(Invoice),
+      db.uow.getRepository(VendorBill),
+      db.uow.getRepository(AccountingPeriod),
     );
   });
 
@@ -59,7 +59,7 @@ describeWithDb('overview', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `OV ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -67,7 +67,7 @@ describeWithDb('overview', () => {
     organizationId = org.id;
 
     const actor = await db.admin.getRepository(User).save(
-      db.app.getRepository(User).create({
+      db.uow.getRepository(User).create({
         email: `ov-${Math.random().toString(36).slice(2, 8)}@ejemplo.do`,
         firstName: 'Ada',
         lastName: 'Lovelace',
@@ -77,7 +77,7 @@ describeWithDb('overview', () => {
     actorId = actor.id;
 
     const customer = await db.admin.getRepository(Customer).save(
-      db.app.getRepository(Customer).create({
+      db.uow.getRepository(Customer).create({
         organizationId,
         companyName: 'Distribuidora Nacional',
         email: `cliente-${Math.random().toString(36).slice(2, 8)}@ejemplo.do`,
@@ -100,7 +100,7 @@ describeWithDb('overview', () => {
 
   const openInvoice = (balance: number, dueDate: string, number = 'FAC-0001') =>
     db.admin.getRepository(Invoice).save(
-      db.app.getRepository(Invoice).create({
+      db.uow.getRepository(Invoice).create({
         organizationId,
         customerId,
         customerName: 'Distribuidora Nacional',
@@ -268,10 +268,10 @@ describeWithDb('overview', () => {
       db.asTenant(organizationId, async () => {
         await openInvoice(1_000, inDays(5), 'FAC-0005');
         const supplier = await db.admin.getRepository(Supplier).save(
-          db.app.getRepository(Supplier).create({ organizationId, name: 'Suplidora del Este' }),
+          db.uow.getRepository(Supplier).create({ organizationId, name: 'Suplidora del Este' }),
         );
         await db.admin.getRepository(VendorBill).save(
-          db.app.getRepository(VendorBill).create({
+          db.uow.getRepository(VendorBill).create({
             organizationId,
             vendorId: supplier.id,
             ncf: 'B0100000001',

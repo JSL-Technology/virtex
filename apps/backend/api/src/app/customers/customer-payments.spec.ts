@@ -85,12 +85,12 @@ describeWithDb('customer collections', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     balances = new AccountBalancesService(db.app);
     const numbering = new JournalEntryNumberingService(numberSeriesFor(db.app));
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -102,7 +102,7 @@ describeWithDb('customer collections', () => {
     );
 
     receipts = new CustomerPaymentsService(
-      db.app.getRepository(CustomerPayment),
+      db.uow.getRepository(CustomerPayment),
       // The contracts as the application wires them, over the real engine (ARQ-02).
       ledgerPostingFor(db.app, entries),
       accountDeterminationFor(),
@@ -119,7 +119,7 @@ describeWithDb('customer collections', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `AR ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -127,7 +127,7 @@ describeWithDb('customer collections', () => {
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -152,7 +152,7 @@ describeWithDb('customer collections', () => {
       systemRole: AccountRole | null = null,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -189,7 +189,7 @@ describeWithDb('customer collections', () => {
     ]);
 
     const customer = await db.admin.getRepository(Customer).save(
-      db.app.getRepository(Customer).create({
+      db.uow.getRepository(Customer).create({
         organizationId,
         companyName: 'Distribuidora Nacional',
         email: `cliente-${Math.random().toString(36).slice(2, 8)}@ejemplo.do`,
@@ -201,7 +201,7 @@ describeWithDb('customer collections', () => {
     // accounts sharing one control account produced indistinguishable payments, and a bank
     // statement could never be matched back to either.
     const bankAccount = await db.admin.getRepository(BankAccount).save(
-      db.app.getRepository(BankAccount).create({
+      db.uow.getRepository(BankAccount).create({
         organizationId,
         name: 'Cuenta de cobros',
         accountNumber: `AR-${Date.now()}`,
@@ -242,7 +242,7 @@ describeWithDb('customer collections', () => {
     options: { currencyCode?: string; exchangeRate?: number; dueDate?: string } = {},
   ): Promise<Invoice> =>
     db.admin.getRepository(Invoice).save(
-      db.app.getRepository(Invoice).create({
+      db.uow.getRepository(Invoice).create({
         organizationId,
         customerId,
         customerName: 'Distribuidora Nacional',
@@ -284,7 +284,7 @@ describeWithDb('customer collections', () => {
       expect(await signedBalance('bank')).toBe(10_000);
       expect(await signedBalance('receivable')).toBe(-10_000);
 
-      const after = await db.app.getRepository(Invoice).findOneByOrFail({ id: invoice.id });
+      const after = await db.uow.getRepository(Invoice).findOneByOrFail({ id: invoice.id });
       expect(after.status).toBe(InvoiceStatus.PAID);
       expect(after.balance).toBe(0);
     }));
@@ -308,7 +308,7 @@ describeWithDb('customer collections', () => {
         ACTOR,
       );
 
-      const after = await db.app.getRepository(Invoice).findOneByOrFail({ id: invoice.id });
+      const after = await db.uow.getRepository(Invoice).findOneByOrFail({ id: invoice.id });
       // The invoice is fully settled even though only 9,000 arrived. Without a withholding field the
       // receivable stayed 1,000 short forever.
       expect(after.status).toBe(InvoiceStatus.PAID);
@@ -396,7 +396,7 @@ describeWithDb('customer collections', () => {
       // (`openInvoice` writes the document only, so the control account carries just this credit.)
       expect(await signedBalance('advances')).toBe(-1_000);
       expect(await signedBalance('receivable')).toBe(-3_000);
-      expect((await db.app.getRepository(Invoice).findOneByOrFail({ id: invoice.id })).balance).toBe(0);
+      expect((await db.uow.getRepository(Invoice).findOneByOrFail({ id: invoice.id })).balance).toBe(0);
     }));
 
   it('refuses to draw more advance than the customer holds', () =>
@@ -453,7 +453,7 @@ describeWithDb('customer collections', () => {
 
   it('books the realised exchange difference on a foreign-currency invoice', () =>
     db.asTenant(organizationId, async () => {
-      await db.app.getRepository(ExchangeRate).save({
+      await db.uow.getRepository(ExchangeRate).save({
         fromCurrency: FOREIGN,
         toCurrency: 'DOP',
         rate: 60,
@@ -485,7 +485,7 @@ describeWithDb('customer collections', () => {
 
   it('refuses a receipt in one currency against an invoice in another (TES-01)', () =>
     db.asTenant(organizationId, async () => {
-      await db.app.getRepository(ExchangeRate).save({
+      await db.uow.getRepository(ExchangeRate).save({
         fromCurrency: FOREIGN,
         toCurrency: 'DOP',
         rate: 60,
@@ -514,7 +514,7 @@ describeWithDb('customer collections', () => {
 
   it('records the foreign amount on the bank and receivable lines (TES-02)', () =>
     db.asTenant(organizationId, async () => {
-      await db.app.getRepository(ExchangeRate).save({
+      await db.uow.getRepository(ExchangeRate).save({
         fromCurrency: FOREIGN,
         toCurrency: 'DOP',
         rate: 60,
@@ -572,7 +572,7 @@ describeWithDb('customer collections', () => {
       expect(voided.status).toBe(CustomerPaymentStatus.VOID);
       expect(voided.reversalJournalEntryId).toBeTruthy();
 
-      const after = await db.app.getRepository(Invoice).findOneByOrFail({ id: invoice.id });
+      const after = await db.uow.getRepository(Invoice).findOneByOrFail({ id: invoice.id });
       expect(after.status).toBe(InvoiceStatus.PENDING);
       expect(after.balance).toBe(10_000);
 
@@ -590,7 +590,7 @@ describeWithDb('customer collections', () => {
     db.asTenant(organizationId, async () => {
       const statements = new CustomerStatementService(db.app);
       const invoice = await openInvoice(10_000);
-      await db.app.getRepository(Invoice).update({ id: invoice.id }, { journalEntryId: randomUUID() } as never);
+      await db.uow.getRepository(Invoice).update({ id: invoice.id }, { journalEntryId: randomUUID() } as never);
       await openInvoice(4_000); // a draft never posted: not on the statement
       const receipt = await receipts.create(
         { customerId, paymentDate: '2026-05-15', bankAccountId, amountReceived: 10_000, lines: [{ invoiceId: invoice.id, amount: 10_000 }] },
@@ -648,7 +648,7 @@ describeWithDb('customer collections', () => {
 
   /** Recognise a sale in the ledger: debit the receivable, credit revenue. */
   const recogniseInLedger = async (date: string, amount: number) =>
-    db.app.transaction((manager) =>
+    db.uow.transaction((manager) =>
       entries.createWithManager(
         manager,
         {
@@ -729,7 +729,7 @@ describeWithDb('customer collections', () => {
 
   it('ages a foreign-currency invoice at the closing rate, not the rate it was booked at', () =>
     db.asTenant(organizationId, async () => {
-      const rates = db.app.getRepository(ExchangeRate);
+      const rates = db.uow.getRepository(ExchangeRate);
       await rates.save({
         fromCurrency: FOREIGN,
         toCurrency: 'DOP',

@@ -27,7 +27,7 @@ describeWithDb('los favoritos del menú guardados en el servidor', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    const favorites = new UserNavigationFavoritesService(db.app.getRepository(UserNavigationFavorite), db.app);
+    const favorites = new UserNavigationFavoritesService(db.uow.getRepository(UserNavigationFavorite), db.app);
     service = {
       list: (user, organizationId) => db.asTenant(organizationId, () => favorites.list(user, organizationId)),
       add: (user, organizationId, route) => db.asTenant(organizationId, () => favorites.add(user, organizationId, route)),

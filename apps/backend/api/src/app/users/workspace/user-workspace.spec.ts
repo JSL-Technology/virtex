@@ -42,7 +42,7 @@ describeWithDb('el espacio de trabajo guardado en el servidor', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    service = new UserWorkspaceService(db.app.getRepository(UserWorkspace));
+    service = new UserWorkspaceService(db.uow.getRepository(UserWorkspace));
 
     // Un usuario y una empresa propios de esta prueba: las dos claves ajenas son en cascada, así
     // que inventar identificadores no serviría, pero apoyarse en "cualquier" fila que ya existiera

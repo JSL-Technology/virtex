@@ -66,7 +66,7 @@ describeWithDb('Stock by warehouse', () => {
   });
 
   const move = (warehouseId: string, quantity: number, type: 'PURCHASE_RECEIPT' | 'SALE_DISPATCH' = 'PURCHASE_RECEIPT') =>
-    db.app.transaction((manager) =>
+    db.uow.transaction((manager) =>
       ledger.move(manager, organizationId, {
         productId,
         warehouseId,
@@ -78,7 +78,7 @@ describeWithDb('Stock by warehouse', () => {
       }),
     );
 
-  const product = () => db.app.getRepository(Product).findOneByOrFail({ id: productId });
+  const product = () => db.uow.getRepository(Product).findOneByOrFail({ id: productId });
 
   it('keeps a balance per warehouse that adds up to the product total', () =>
     db.asTenant(organizationId, async (manager) => {

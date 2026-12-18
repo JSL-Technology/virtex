@@ -69,8 +69,8 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     organizationId = await createTestOrganization(db.admin, 'asset-revaluation');
     await db.admin.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
     const entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -81,18 +81,18 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       testExchangeRateResolver(db.app),
     );
     posting = new AssetPostingService(entries);
-    const lookup = new JournalLookupService(db.app.getRepository(Journal));
+    const lookup = new JournalLookupService(db.uow.getRepository(Journal));
     const i18n = new I18nService();
     const narrative = new LedgerNarrativeService(i18n);
     taxBooks = new TaxBookService(db.app, i18n);
     depreciation = new DepreciationService(posting, new SchedulerLockService(db.app), db.app, lookup, taxBooks);
     capitalization = new FixedAssetCapitalizationService(db.app, posting, lookup, narrative, testExchangeRateResolver(db.app));
-    assets = new FixedAssetsService(db.app.getRepository(FixedAsset), db.app, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.app));
+    assets = new FixedAssetsService(db.uow.getRepository(FixedAsset), db.app, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.app));
     categories = new FixedAssetCategoriesService(db.app);
     events = new FixedAssetEventsService(db.app, posting, lookup, depreciation, taxBooks, capitalization, narrative);
 
     await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
+      db.uow.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
     );
     await db.admin.getRepository(Journal).save(
       Object.values(SYSTEM_JOURNALS).map((journal) => ({ organizationId, code: journal.code, name: journal.code, type: journal.type })),
@@ -112,7 +112,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     await db.admin.getRepository(AccountingPeriod).save(periods);
     const make = async (key: string, code: string, type: AccountType, category: AccountCategory, nature: AccountNature) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
+        db.uow.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
       );
       account[key] = saved.id;
     };
@@ -176,7 +176,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       ACTOR,
     ) as Promise<FixedAsset>;
   const run = (through: string) => depreciation.runMonthlyDepreciation(organizationId, through, MANUAL);
-  const reload = (id: string) => db.app.getRepository(FixedAsset).findOneByOrFail({ id });
+  const reload = (id: string) => db.uow.getRepository(FixedAsset).findOneByOrFail({ id });
   // Debits first, largest first, then credits largest first — as numbers, not as the text they are read as.
   const linesOf = async (entryId: string) =>
     (
@@ -584,8 +584,8 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       );
       expect(surplus).toMatchObject({ role: 'SURPLUS', register: Number(held), ledger: Number(held), difference: 0 });
       // A posting by hand on the surplus account is no asset's: listed, the difference explained.
-      const general = (await db.app.getRepository(Journal).findOneByOrFail({ organizationId, code: SYSTEM_JOURNALS.general.code })).id;
-      await db.app.transaction((manager) =>
+      const general = (await db.uow.getRepository(Journal).findOneByOrFail({ organizationId, code: SYSTEM_JOURNALS.general.code })).id;
+      await db.uow.transaction((manager) =>
         posting.createWithManager(
           manager,
           { date: '2026-10-31', description: 'QA a mano', journalId: general, lines: [{ accountId: account['bank'], debit: 100, credit: 0 }, { accountId: account['surplus'], debit: 0, credit: 100 }] } as never,
@@ -601,7 +601,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
   it('the tax report carries the book side at its revalued amount on each period end', () =>
     db.asTenant(organizationId, async () => {
       const tower = await register(onUse, { name: 'QA-Torre', cost: 12_000, usefulLifeMonths: 120 });
-      await db.app.transaction((manager) =>
+      await db.uow.transaction((manager) =>
         taxBooks.open(manager, tower, { taxCategoryCode: null, method: 'STRAIGHT_LINE' as never, annualRate: 0.05, convention: 'FULL_MONTH', cost: 12_000, openingAccumulated: 0, openingThrough: null }),
       );
       await run('2025-12-31');

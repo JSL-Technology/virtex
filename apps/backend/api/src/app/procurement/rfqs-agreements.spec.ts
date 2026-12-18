@@ -51,8 +51,8 @@ describeWithDb('quotations and agreements', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    requisitions = new ProcurementService(db.app.getRepository(PurchaseRequisition), db.app, numberSeriesFor(db.app));
-    orders = new PurchaseOrdersService(db.app.getRepository(PurchaseOrder), db.app, requisitions, goodsReceipts, numberSeriesFor(db.app), taxCalculationFor());
+    requisitions = new ProcurementService(db.uow.getRepository(PurchaseRequisition), db.app, numberSeriesFor(db.app));
+    orders = new PurchaseOrdersService(db.uow.getRepository(PurchaseOrder), db.app, requisitions, goodsReceipts, numberSeriesFor(db.app), taxCalculationFor());
     rfqs = new RfqsService(db.app, orders, requisitions, numberSeriesFor(db.app), taxCalculationFor());
     agreements = new PurchaseAgreementsService(db.app, orders, numberSeriesFor(db.app), taxCalculationFor());
   });
@@ -62,11 +62,11 @@ describeWithDb('quotations and agreements', () => {
   // A Dominican company: a quote's 18 % is checked against the rates in force there (ARQ-05).
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({ legalName: `CQ ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timezone: 'America/Santo_Domingo', country: 'DO' }),
+      db.uow.getRepository(Organization).create({ legalName: `CQ ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timezone: 'America/Santo_Domingo', country: 'DO' }),
     );
     organizationId = org.id;
     const make = async (name: string) =>
-      (await db.admin.getRepository(Supplier).save(db.app.getRepository(Supplier).create({ organizationId, name }))).id;
+      (await db.admin.getRepository(Supplier).save(db.uow.getRepository(Supplier).create({ organizationId, name }))).id;
     supplierA = await make('Papelera Norte');
     supplierB = await make('Papelera Sur');
     supplierC = await make('Papelera Este');
@@ -111,7 +111,7 @@ describeWithDb('quotations and agreements', () => {
       db.asTenant(organizationId, async () => {
         const { rfq } = await sentRfq();
         const [paper, toner] = rfq.lines;
-        const stranger = (await db.admin.getRepository(Supplier).save(db.app.getRepository(Supplier).create({ organizationId, name: 'Ajeno' }))).id;
+        const stranger = (await db.admin.getRepository(Supplier).save(db.uow.getRepository(Supplier).create({ organizationId, name: 'Ajeno' }))).id;
         await expect(
           rfqs.recordQuote(rfq.id, { supplierId: stranger, validUntil: iso(30), lines: [{ rfqLineId: paper.id, unitPrice: 1 }] }, organizationId),
         ).rejects.toMatchObject({ messageKey: 'procurement.quote_supplier_not_invited' });
@@ -201,7 +201,7 @@ describeWithDb('quotations and agreements', () => {
             if (o.status === 'rejected') expect(String((o.reason as Error)?.message)).not.toMatch(/deadlock/i);
           }
         }
-        expect(await db.app.getRepository(PurchaseOrder).countBy({ organizationId, requisitionId: requisition.id })).toBe(1);
+        expect(await db.uow.getRepository(PurchaseOrder).countBy({ organizationId, requisitionId: requisition.id })).toBe(1);
         expect((await requisitions.findOne(requisition.id, organizationId)).status).toBe(PurchaseRequisitionStatus.CONVERTED_TO_PO);
       }));
 

@@ -54,12 +54,12 @@ describeWithDb('purchasing', () => {
     db = await openAppRoleHarness();
 
     requisitions = new ProcurementService(
-      db.app.getRepository(PurchaseRequisition),
+      db.uow.getRepository(PurchaseRequisition),
       db.app,
       numberSeriesFor(db.app),
     );
     orders = new PurchaseOrdersService(
-      db.app.getRepository(PurchaseOrder),
+      db.uow.getRepository(PurchaseOrder),
       db.app,
       requisitions,
       goodsReceipts,
@@ -74,7 +74,7 @@ describeWithDb('purchasing', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `PU ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
         // A company in a country: a purchase is priced at the rates in force there (ARQ-05), and
@@ -85,7 +85,7 @@ describeWithDb('purchasing', () => {
     organizationId = org.id;
 
     const supplier = await db.admin.getRepository(Supplier).save(
-      db.app.getRepository(Supplier).create({ organizationId, name: 'OfiSuministros SRL' }),
+      db.uow.getRepository(Supplier).create({ organizationId, name: 'OfiSuministros SRL' }),
     );
     supplierId = supplier.id;
   });
@@ -389,7 +389,7 @@ describeWithDb('purchasing', () => {
       db.asTenant(organizationId, async () => {
         const exchangeRates = { resolveForPosting: jest.fn(async () => ({ rate: 1.1 })) };
         const fx = new PurchaseOrdersService(
-          db.app.getRepository(PurchaseOrder),
+          db.uow.getRepository(PurchaseOrder),
           db.app,
           requisitions,
           goodsReceipts,
@@ -531,7 +531,7 @@ describeWithDb('purchasing', () => {
           orders.createFromRequisition(requisition.id, supplierId, organizationId, REQUESTER),
         ).rejects.toMatchObject({ messageKey: 'procurement.requisition_cannot_move_from_from' });
         // The order used to be committed in a transaction of its own before the check failed.
-        expect(await db.app.getRepository(PurchaseOrder).countBy({ organizationId })).toBe(0);
+        expect(await db.uow.getRepository(PurchaseOrder).countBy({ organizationId })).toBe(0);
       }));
 
     it('converts a requisition once, even when two buyers do it at the same moment', () =>
@@ -546,7 +546,7 @@ describeWithDb('purchasing', () => {
           db.asTenant(organizationId, () => orders.createFromRequisition(requisition.id, supplierId, organizationId, REQUESTER)),
         ]);
         expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
-        expect(await db.app.getRepository(PurchaseOrder).countBy({ organizationId })).toBe(1);
+        expect(await db.uow.getRepository(PurchaseOrder).countBy({ organizationId })).toBe(1);
       }));
   });
 

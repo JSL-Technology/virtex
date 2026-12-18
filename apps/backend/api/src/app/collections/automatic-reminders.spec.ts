@@ -77,7 +77,7 @@ describeWithDb('automatic payment reminders', () => {
   const customer = async (overrides: Partial<Customer> = {}) =>
     (
       await db.admin.getRepository(Customer).save(
-        db.app.getRepository(Customer).create({
+        db.uow.getRepository(Customer).create({
           organizationId,
           companyName: 'QA Cliente',
           email: `qa-${Math.random().toString(36).slice(2, 8)}@ejemplo.do`,
@@ -90,7 +90,7 @@ describeWithDb('automatic payment reminders', () => {
   const invoice = async (daysOverdue: number, custId = customerId, balance = 600) =>
     (
       await db.admin.getRepository(Invoice).save(
-        db.app.getRepository(Invoice).create({
+        db.uow.getRepository(Invoice).create({
           organizationId,
           customerId: custId,
           customerName: 'QA Cliente',
@@ -112,7 +112,7 @@ describeWithDb('automatic payment reminders', () => {
 
   const steps = async (invoiceId: string) =>
     (
-      await db.app.getRepository(CollectionActivity).find({
+      await db.uow.getRepository(CollectionActivity).find({
         where: { organizationId, invoiceId, kind: 'REMINDER' },
         order: { scheduleStep: 'ASC' },
       })
@@ -123,7 +123,7 @@ describeWithDb('automatic payment reminders', () => {
     mail.sendPaymentReminder.mockResolvedValue(undefined);
     collections = new CollectionsService(
       db.app,
-      db.app.getRepository(CollectionActivity),
+      db.uow.getRepository(CollectionActivity),
       invoices as never,
       renderer as never,
       mail as never,
@@ -131,7 +131,7 @@ describeWithDb('automatic payment reminders', () => {
       ai as never,
       entitlements as never,
     );
-    reminders = new AutomaticRemindersService(db.app, collections, db.app.getRepository(CollectionActivity));
+    reminders = new AutomaticRemindersService(db.app, collections, db.uow.getRepository(CollectionActivity));
     organizationId = await organization();
     customerId = await customer();
     today = isoDaysFromToday(0);
@@ -200,7 +200,7 @@ describeWithDb('automatic payment reminders', () => {
       await collections.log(organizationId, anyone, { invoiceId: promised, kind: 'PROMISE', promisedDate: isoDaysFromToday(4) });
       await collections.log(organizationId, anyone, { invoiceId: called, kind: 'CALL', outcome: 'no_answer' });
       // The dispute was a week ago: not a recent contact, still the last word on the invoice.
-      await db.app.getRepository(CollectionActivity).save({
+      await db.uow.getRepository(CollectionActivity).save({
         organizationId,
         customerId,
         invoiceId: disputed,

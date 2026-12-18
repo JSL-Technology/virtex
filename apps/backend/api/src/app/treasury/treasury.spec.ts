@@ -81,11 +81,11 @@ describeWithDb('treasury', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     balances = new AccountBalancesService(db.app);
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -96,16 +96,16 @@ describeWithDb('treasury', () => {
       testExchangeRateResolver(db.app),
     );
 
-    banks = new BanksService(db.app.getRepository(Bank), db.app.getRepository(BankAccount));
+    banks = new BanksService(db.uow.getRepository(Bank), db.uow.getRepository(BankAccount));
     treasury = new TreasuryService(
-      db.app.getRepository(BankAccount),
+      db.uow.getRepository(BankAccount),
       ledgerPostingFor(db.app, entries),
       accountDeterminationFor(),
       balances,
       testExchangeRateResolver(db.app),
       // El calendario fiscal dejó de recibir el repositorio de empresas al moverse a `accounting/`:
       // lee el inquilino por el DataSource. Con la firma vieja el spec no compilaba.
-      new FiscalCalendarService(db.app.getRepository(FiscalYear), db.app),
+      new FiscalCalendarService(db.uow.getRepository(FiscalYear), db.app),
       db.app,
       banks,
     );
@@ -117,7 +117,7 @@ describeWithDb('treasury', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `TR ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -125,7 +125,7 @@ describeWithDb('treasury', () => {
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -151,7 +151,7 @@ describeWithDb('treasury', () => {
       isPostable = true,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -261,7 +261,7 @@ describeWithDb('treasury', () => {
         // Idempotent: a second run adds nothing.
         await expect(banks.importReference(organizationId)).resolves.toEqual({ country: 'DO', added: 0, skipped: 43 });
         await expect(banks.referenceStatus(organizationId)).resolves.toMatchObject({ missing: 0 });
-        expect(await db.app.getRepository(Bank).count({ where: { organizationId } })).toBe(43);
+        expect(await db.uow.getRepository(Bank).count({ where: { organizationId } })).toBe(43);
       }));
 
     it('never overwrites or duplicates a bank the company already keeps, whatever it called it', () =>
@@ -287,7 +287,7 @@ describeWithDb('treasury', () => {
       db.asTenant(organizationId, async () => {
         await setCountry('DO');
         const other = await db.admin.getRepository(Organization).save(
-          db.app.getRepository(Organization).create({ legalName: `TR other ${Date.now()}`, timezone: 'America/Santo_Domingo', country: 'DO' }),
+          db.uow.getRepository(Organization).create({ legalName: `TR other ${Date.now()}`, timezone: 'America/Santo_Domingo', country: 'DO' }),
         );
         // The other company imports in its own unit of work, as its own request would.
         await db.asTenant(other.id, () => banks.importReference(other.id));
@@ -323,13 +323,13 @@ describeWithDb('treasury', () => {
     it('refuses a control account that belongs to another tenant', () =>
       db.asTenant(organizationId, async () => {
         const other = await db.admin.getRepository(Organization).save(
-          db.app.getRepository(Organization).create({
+          db.uow.getRepository(Organization).create({
             legalName: `TR other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),
         );
         const foreign = await db.admin.getRepository(Account).save(
-          db.app.getRepository(Account).create({
+          db.uow.getRepository(Account).create({
             organizationId: other.id,
             code: '1102',
             name: { es: 'Banco ajeno' },
@@ -390,8 +390,8 @@ describeWithDb('treasury', () => {
 
       /** A movement on `accountId` against cash, as treasury posts one. */
       const post = async (accountId: string, line: Record<string, unknown> = {}) => {
-        const journal = await db.app.getRepository(Journal).findOneByOrFail({ organizationId, code: 'BANCOS' });
-        return db.app.transaction((manager) =>
+        const journal = await db.uow.getRepository(Journal).findOneByOrFail({ organizationId, code: 'BANCOS' });
+        return db.uow.transaction((manager) =>
           entries.createWithManager(
             manager,
             {
@@ -412,7 +412,7 @@ describeWithDb('treasury', () => {
       it('marks it as money in the bank’s currency, and refuses a line in another currency', () =>
         db.asTenant(organizationId, async () => {
           await dollars();
-          await expect(db.app.getRepository(Account).findOneByOrFail({ id: account['bankUsd'] })).resolves.toMatchObject({
+          await expect(db.uow.getRepository(Account).findOneByOrFail({ id: account['bankUsd'] })).resolves.toMatchObject({
             currency: 'USD',
             fxTreatment: 'REVALUED',
           });
@@ -458,7 +458,7 @@ describeWithDb('treasury', () => {
       db.asTenant(organizationId, async () => {
         const saved = await openAccount();
         const other = await db.admin.getRepository(Organization).save(
-          db.app.getRepository(Organization).create({
+          db.uow.getRepository(Organization).create({
             legalName: `TR other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),
@@ -487,7 +487,7 @@ describeWithDb('treasury', () => {
         const journal = await db.app
           .getRepository(Journal)
           .findOneByOrFail({ organizationId, code: 'BANCOS' });
-        await db.app.transaction((manager) =>
+        await db.uow.transaction((manager) =>
           // La MISMA instancia que se le pasó al servicio, en vez de entrar en su campo privado por
           // el nombre. El campo pasó a llamarse `posting` al introducirse `AccountingPostingPort`, y
           // el spec siguió buscando `journalEntriesService`: encontraba `undefined` y reventaba al
@@ -542,7 +542,7 @@ describeWithDb('treasury', () => {
         const journal = await db.app
           .getRepository(Journal)
           .findOneByOrFail({ organizationId, code: 'BANCOS' });
-        await db.app.transaction((manager) =>
+        await db.uow.transaction((manager) =>
           // La MISMA instancia que se le pasó al servicio, en vez de entrar en su campo privado por
           // el nombre. El campo pasó a llamarse `posting` al introducirse `AccountingPostingPort`, y
           // el spec siguió buscando `journalEntriesService`: encontraba `undefined` y reventaba al
@@ -662,7 +662,7 @@ describeWithDb('treasury', () => {
         const journal = await db.app
           .getRepository(Journal)
           .findOneByOrFail({ organizationId, code: 'BANCOS' });
-        await db.app.transaction((manager) =>
+        await db.uow.transaction((manager) =>
           // La MISMA instancia que se le pasó al servicio, en vez de entrar en su campo privado por
           // el nombre. El campo pasó a llamarse `posting` al introducirse `AccountingPostingPort`, y
           // el spec siguió buscando `journalEntriesService`: encontraba `undefined` y reventaba al
@@ -1121,7 +1121,7 @@ describeWithDb('treasury', () => {
         );
 
         const other = await db.admin.getRepository(Organization).save(
-          db.app.getRepository(Organization).create({
+          db.uow.getRepository(Organization).create({
             legalName: `TR other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),
@@ -1197,7 +1197,7 @@ describeWithDb('treasury', () => {
    * The institution is a catalogue entry now, referenced by the accounts held there.
    */
   describe('bank catalogue', () => {
-    const banks = () => new BanksService(db.app.getRepository(Bank), db.app.getRepository(BankAccount));
+    const banks = () => new BanksService(db.uow.getRepository(Bank), db.uow.getRepository(BankAccount));
 
     it('links an account to its catalogue bank and copies its name and BIC', () =>
       db.asTenant(organizationId, async () => {

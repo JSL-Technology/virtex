@@ -62,12 +62,12 @@ describeWithDb('general ledger and daybook', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     const balances = new AccountBalancesService(db.app);
 
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       // An entry created through this route either posts or goes to approval; there is no draft
@@ -87,7 +87,7 @@ describeWithDb('general ledger and daybook', () => {
     );
 
     ledgers = new LedgersService(
-      db.app.getRepository(Ledger),
+      db.uow.getRepository(Ledger),
       balances,
       // `JournalQueryService` es la superficie de lectura que se creó para que otros módulos
       // dejaran de leer las tablas de asientos directamente (B-03/B-04). El spec se quedó con la
@@ -104,7 +104,7 @@ describeWithDb('general ledger and daybook', () => {
   beforeEach(async () => {
     approvalRequired = false;
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Mayor ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -147,7 +147,7 @@ describeWithDb('general ledger and daybook', () => {
       nature: AccountNature,
     ) => {
       const row = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: label, en: label },
@@ -165,7 +165,7 @@ describeWithDb('general ledger and daybook', () => {
     await make('revenue', '4101', 'Ingresos', AccountType.REVENUE, AccountCategory.OPERATING_REVENUE, AccountNature.CREDIT);
 
     await db.admin.getRepository(OrganizationSettings).save(
-      db.app.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
+      db.uow.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
     );
 
     await db.admin.getRepository(AccountingPeriod).save({
@@ -383,8 +383,8 @@ describeWithDb('general ledger and daybook', () => {
 
   it('refuses an account belonging to another tenant', () =>
     db.asTenant(organizationId, async () => {
-      const other = await db.app.getRepository(Organization).save(
-        db.app.getRepository(Organization).create({
+      const other = await db.uow.getRepository(Organization).save(
+        db.uow.getRepository(Organization).create({
           legalName: `Otra ${Date.now()}`,
           timezone: 'America/Santo_Domingo',
         }),
@@ -398,7 +398,7 @@ describeWithDb('general ledger and daybook', () => {
           }),
         ).rejects.toThrow();
       } finally {
-        await db.app.getRepository(Organization).delete({ id: other.id });
+        await db.uow.getRepository(Organization).delete({ id: other.id });
       }
     }));
 
@@ -489,10 +489,10 @@ describeWithDb('general ledger and daybook', () => {
    */
   it('refuses to post to an account locked for the period, on the service path', () =>
     db.asTenant(organizationId, async () => {
-      const period = await db.app.getRepository(AccountingPeriod).findOneByOrFail({
+      const period = await db.uow.getRepository(AccountingPeriod).findOneByOrFail({
         organizationId,
       });
-      await db.app.getRepository(AccountPeriodLock).save({
+      await db.uow.getRepository(AccountPeriodLock).save({
         organizationId,
         accountId: account['cash'],
         periodId: period.id,
@@ -504,10 +504,10 @@ describeWithDb('general ledger and daybook', () => {
 
   it('allows the posting once the lock is released', () =>
     db.asTenant(organizationId, async () => {
-      const period = await db.app.getRepository(AccountingPeriod).findOneByOrFail({
+      const period = await db.uow.getRepository(AccountingPeriod).findOneByOrFail({
         organizationId,
       });
-      const lock = db.app.getRepository(AccountPeriodLock);
+      const lock = db.uow.getRepository(AccountPeriodLock);
       await lock.save({
         organizationId,
         accountId: account['cash'],
@@ -525,11 +525,11 @@ describeWithDb('general ledger and daybook', () => {
   /** A lock on a different account, or a different period, must not block the entry. */
   it('does not block an entry that touches no locked account', () =>
     db.asTenant(organizationId, async () => {
-      const period = await db.app.getRepository(AccountingPeriod).findOneByOrFail({
+      const period = await db.uow.getRepository(AccountingPeriod).findOneByOrFail({
         organizationId,
       });
-      const other = await db.app.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+      const other = await db.uow.getRepository(Account).save(
+        db.uow.getRepository(Account).create({
           organizationId,
           code: '1102',
           name: { es: 'Banco' },
@@ -540,7 +540,7 @@ describeWithDb('general ledger and daybook', () => {
           isActive: true,
         }),
       );
-      await db.app.getRepository(AccountPeriodLock).save({
+      await db.uow.getRepository(AccountPeriodLock).save({
         organizationId,
         accountId: other.id,
         periodId: period.id,

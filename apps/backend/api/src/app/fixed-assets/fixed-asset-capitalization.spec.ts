@@ -67,8 +67,8 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
     organizationId = await createTestOrganization(db.admin, 'capitalization');
     await db.admin.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -79,16 +79,16 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
       testExchangeRateResolver(db.app),
     );
     posting = new AssetPostingService(entries);
-    const lookup = new JournalLookupService(db.app.getRepository(Journal));
+    const lookup = new JournalLookupService(db.uow.getRepository(Journal));
     const i18n = new I18nService();
     const taxBooks = new TaxBookService(db.app, i18n);
     depreciation = new DepreciationService(posting, new SchedulerLockService(db.app), db.app, lookup, taxBooks);
     capitalization = new FixedAssetCapitalizationService(db.app, posting, lookup, new LedgerNarrativeService(i18n), testExchangeRateResolver(db.app));
-    assets = new FixedAssetsService(db.app.getRepository(FixedAsset), db.app, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.app));
+    assets = new FixedAssetsService(db.uow.getRepository(FixedAsset), db.app, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.app));
     balances = new AccountBalancesService(db.app);
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
+      db.uow.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
     );
     ledgerId = ledger.id;
     const journals = await db.admin.getRepository(Journal).save(
@@ -110,7 +110,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
     await db.admin.getRepository(AccountingPeriod).save(periods);
     make = async (key: string, code: string, type: AccountType, category: AccountCategory, nature: AccountNature) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
+        db.uow.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
       );
       account[key] = saved.id;
     };
@@ -146,7 +146,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
 
   /** A manual entry, as a person would post one. */
   const post = (date: string, lines: Array<[key: string, debit: number, credit: number]>): Promise<JournalEntry> =>
-    db.app.transaction((manager) =>
+    db.uow.transaction((manager) =>
       posting.createWithManager(
         manager,
         {
@@ -198,7 +198,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
         capitalization: { method: FixedAssetCapitalization.POSTED, offsetAccountId: account['equity'], date: '2026-01-01' },
       });
       expect(migrated).toMatchObject({ capitalizationMethod: 'POSTED', capitalizationOffsetAccountId: account['equity'] });
-      const entry = await db.app.getRepository(JournalEntry).findOneByOrFail({ id: migrated.capitalizationEntryId as string });
+      const entry = await db.uow.getRepository(JournalEntry).findOneByOrFail({ id: migrated.capitalizationEntryId as string });
       expect(entry.date).toBe('2026-01-01');
       expect(describeEntryOrigin(entry)).toMatchObject({
         locked: true,
@@ -227,7 +227,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
 
       const corrected = await assets.update(desk.id, { cost: 12_000 }, organizationId, ACTOR);
       expect(corrected.capitalizationEntryId).not.toBe(first);
-      expect((await db.app.getRepository(JournalEntry).findOneByOrFail({ id: first })).isReversed).toBe(true);
+      expect((await db.uow.getRepository(JournalEntry).findOneByOrFail({ id: first })).isReversed).toBe(true);
       expect(await balance('equipment')).toBe(before + 12_000);
       expect(await balance('bank')).toBe(-(12_000 + 0));
 
@@ -307,8 +307,8 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
   it('puts each account\'s register against its balance, and explains the difference to the cent', () =>
     db.asTenant(organizationId, async () => {
       // An asset registered before the rule, and a posting nobody registered.
-      const legacy = await db.app.getRepository(FixedAsset).save(
-        db.app.getRepository(FixedAsset).create({
+      const legacy = await db.uow.getRepository(FixedAsset).save(
+        db.uow.getRepository(FixedAsset).create({
           organizationId,
           number: 'AF-2026-LEGACY1',
           name: 'QA-Antiguo',
@@ -400,8 +400,8 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
 
       // An asset registered before the rule, with its opening depreciation, sold in June: the cost it
       // takes out of the ledger was never put in by the register — it is still unlinked on the day.
-      const oldCar = await db.app.getRepository(FixedAsset).save(
-        db.app.getRepository(FixedAsset).create({
+      const oldCar = await db.uow.getRepository(FixedAsset).save(
+        db.uow.getRepository(FixedAsset).create({
           organizationId,
           number: 'AF-2025-LEGACY2',
           name: 'QA-Auto antiguo',
@@ -441,7 +441,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
       // ledger still had it — and the report names it, instead of leaving 10 000 unexplained.
       const trailer = await register({ name: 'QA-Remolque', cost: 10_000, acquisitionDate: '2026-07-01', ...onVehicles, capitalization: { method: FixedAssetCapitalization.POSTED, offsetAccountId: account['bank'] } });
       const julyAcquisition = trailer.capitalizationEntryId as string;
-      await db.app.getRepository(AccountingPeriod).update({ organizationId, name: '2026-07' }, { status: PeriodStatus.CLOSED });
+      await db.uow.getRepository(AccountingPeriod).update({ organizationId, name: '2026-07' }, { status: PeriodStatus.CLOSED });
       const trailerBill = await post('2026-08-05', [
         ['vehicles', 10_000, 0],
         ['payable', 0, 10_000],
@@ -476,8 +476,8 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
          VALUES ($1, $2, '2026-08-10', '2026-09-10', 5000, 5000, 1, 'VOID', $3, 'QA-B-VOID') RETURNING "id"`,
         [organizationId, supplier.id, voidedEntry.id],
       );
-      const trolley = await db.app.getRepository(FixedAsset).save(
-        db.app.getRepository(FixedAsset).create({
+      const trolley = await db.uow.getRepository(FixedAsset).save(
+        db.uow.getRepository(FixedAsset).create({
           organizationId,
           number: 'AF-2026-LEGACY3',
           name: 'QA-Carretilla',

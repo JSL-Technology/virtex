@@ -119,7 +119,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     balances = new AccountBalancesService(db.app);
     reporting = new FinancialReportingService(
       db.app,
@@ -128,15 +128,15 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
       // Este tercer argumento llegó con la separación modular de septiembre y el spec se quedó
       // llamando con dos, así que dejó de compilar y no se ha ejecutado desde entonces.
-      new OrgSettingsService(db.app.getRepository(OrganizationSettings)),
+      new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
     );
 
     const workflows = { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() };
     const saas = { enforceLimit: jest.fn().mockResolvedValue(undefined) };
 
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       workflows as never,
@@ -156,7 +156,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       new AssetPostingService(entries),
       schedulerLock,
       db.app,
-      new JournalLookupService(db.app.getRepository(Journal)),
+      new JournalLookupService(db.uow.getRepository(Journal)),
       new TaxBookService(db.app, new I18nService()),
     );
     // The real resolver, on the real data source. Stubbing it would put back exactly the kind of
@@ -171,7 +171,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       balances,
       rateResolver,
       db.app,
-      new JournalLookupService(db.app.getRepository(Journal)),
+      new JournalLookupService(db.uow.getRepository(Journal)),
     );
 
     // The restatement for inflation, real: a company of a market without one is never restated,
@@ -180,7 +180,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       db.app,
       entries,
       new PriceIndicesService(db.app),
-      new JournalLookupService(db.app.getRepository(Journal)),
+      new JournalLookupService(db.uow.getRepository(Journal)),
     );
     checklist = new ClosingChecklistService(
       db.app,
@@ -191,8 +191,8 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     );
 
     closing = new PeriodClosingService(
-      db.app.getRepository(AccountingPeriod),
-      db.app.getRepository(AccountPeriodLock),
+      db.uow.getRepository(AccountingPeriod),
+      db.uow.getRepository(AccountPeriodLock),
       entries,
       balances,
       db.app,
@@ -219,7 +219,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Cierre ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -227,7 +227,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Libro principal',
         currency: 'DOP',
@@ -254,7 +254,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       systemRole: AccountRole | null = null,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: name },
@@ -289,11 +289,11 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     await make('unrealized', '5902', 'Diferencia cambiaria no realizada', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT);
 
     await db.admin.getRepository(OrganizationSettings).save(
-      db.app.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
+      db.uow.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
     );
     // The accounts the close posts to, in chart-of-accounts' own table since ARQ-03.
     await db.admin.getRepository(AccountDefaults).save(
-      db.app.getRepository(AccountDefaults).create({
+      db.uow.getRepository(AccountDefaults).create({
         organizationId,
         defaultRetainedEarningsAccountId: account['retained'],
         defaultForexGainLossAccountId: account['forex'],
@@ -310,7 +310,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     februaryId = periods[1].id;
 
     const fy = await db.admin.getRepository(FiscalYear).save(
-      db.app.getRepository(FiscalYear).create({
+      db.uow.getRepository(FiscalYear).create({
         organizationId,
         startDate: '2026-01-01' as unknown as Date,
         endDate: '2026-02-28' as unknown as Date,
@@ -347,7 +347,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
   // In service from the first of January: the January close is responsible for exactly one month.
   const addAsset = () =>
     db.admin.getRepository(FixedAsset).save(
-      db.app.getRepository(FixedAsset).create({
+      db.uow.getRepository(FixedAsset).create({
         organizationId,
         number: `AF-2026-${Math.random().toString(36).slice(2, 8)}`,
         name: 'Servidor',
@@ -410,9 +410,9 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       const charged = await addAsset();
       const orphan = await addAsset();
       // The orphan has no expense account of its own, and the company none to fall back on.
-      await db.app.getRepository(AccountDefaults).update({ organizationId }, { defaultDepreciationExpenseAccountId: null });
+      await db.uow.getRepository(AccountDefaults).update({ organizationId }, { defaultDepreciationExpenseAccountId: null });
       await db.admin.query(`UPDATE accounts SET system_role = NULL WHERE id = $1`, [account['depreciation']]);
-      await db.app.getRepository(FixedAsset).update({ id: charged.id }, { depreciationExpenseAccountId: account['depreciation'] });
+      await db.uow.getRepository(FixedAsset).update({ id: charged.id }, { depreciationExpenseAccountId: account['depreciation'] });
 
       await expect(closing.closePeriod(januaryId, organizationId, ACTOR)).rejects.toMatchObject({
         messageKey: 'accounting.period_close.depreciation_incomplete',
@@ -420,7 +420,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       });
 
       // Atomic: the month stays open, and the asset that COULD be charged was not left charged alone.
-      const period = await db.app.getRepository(AccountingPeriod).findOneByOrFail({ id: januaryId });
+      const period = await db.uow.getRepository(AccountingPeriod).findOneByOrFail({ id: januaryId });
       expect(period.status).toBe(PeriodStatus.OPEN);
       expect(await balances.balanceOf(account['depreciation'], { organizationId, ledgerId, asOf: '2026-01-31' })).toBe(0);
       const [{ runs }] = await db.admin.query(
@@ -430,7 +430,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       expect(runs).toBe(0);
 
       // Fixed, it closes and charges both.
-      await db.app.getRepository(FixedAsset).update({ id: orphan.id }, { depreciationExpenseAccountId: account['depreciation'] });
+      await db.uow.getRepository(FixedAsset).update({ id: orphan.id }, { depreciationExpenseAccountId: account['depreciation'] });
       await expect(closing.closePeriod(januaryId, organizationId, ACTOR)).resolves.toMatchObject({ status: PeriodStatus.CLOSED });
       expect(await balances.balanceOf(account['depreciation'], { organizationId, ledgerId, asOf: '2026-01-31' })).toBe(4_000);
     }));
@@ -441,7 +441,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
         new AssetPostingService(entries),
         new SchedulerLockService(db.app),
         db.app,
-        new JournalLookupService(db.app.getRepository(Journal)),
+        new JournalLookupService(db.uow.getRepository(Journal)),
         new TaxBookService(db.app, new I18nService()),
       );
       await addAsset();
@@ -520,7 +520,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       });
       expect(retained).toBe(0);
 
-      const closingEntries = await db.app.getRepository(JournalEntry).count({
+      const closingEntries = await db.uow.getRepository(JournalEntry).count({
         where: { organizationId, entryType: JournalEntryType.CLOSING_ENTRY },
       });
       expect(closingEntries).toBe(0);
@@ -573,17 +573,17 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
    */
   it('closes the year of a tenant with a mandatory dimension rule, centre by centre', () =>
     db.asTenant(organizationId, async () => {
-      const dimension = await db.app.getRepository(Dimension).save(
-        db.app.getRepository(Dimension).create({ organizationId, name: 'Centro de costo', isActive: true }),
+      const dimension = await db.uow.getRepository(Dimension).save(
+        db.uow.getRepository(Dimension).create({ organizationId, name: 'Centro de costo', isActive: true }),
       );
       for (const value of ['A', 'B']) {
-        await db.app.getRepository(DimensionValue).save(
-          db.app.getRepository(DimensionValue).create({ dimensionId: dimension.id, value, isActive: true }),
+        await db.uow.getRepository(DimensionValue).save(
+          db.uow.getRepository(DimensionValue).create({ dimensionId: dimension.id, value, isActive: true }),
         );
       }
       // Mandatory on the expense account: every line that touches it must say which centre it is.
-      await db.app.getRepository(DimensionRule).save(
-        db.app.getRepository(DimensionRule).create({
+      await db.uow.getRepository(DimensionRule).save(
+        db.uow.getRepository(DimensionRule).create({
           accountId: account['expense'],
           dimensionId: dimension.id,
           isRequired: true,
@@ -675,12 +675,12 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       await yearEnd.closeFiscalYear({ fiscalYearId }, organizationId, ACTOR);
 
       // The fixture's year is two months long, so the next one is too: March and April.
-      const next = await db.app.getRepository(FiscalYear).findOneByOrFail({
+      const next = await db.uow.getRepository(FiscalYear).findOneByOrFail({
         organizationId,
         startDate: '2026-03-01' as unknown as Date,
       });
       expect(next.status).toBe(FiscalYearStatus.OPEN);
-      const periods = await db.app.getRepository(AccountingPeriod).find({
+      const periods = await db.uow.getRepository(AccountingPeriod).find({
         where: { organizationId },
         order: { startDate: 'ASC' },
       });
@@ -763,7 +763,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
   it('revalues an open foreign-currency position at the closing rate, once (FINB-01)', () =>
     db.asTenant(organizationId, async () => {
       // A foreign-currency balance on a monetary account, booked at 58 and restated at 60 on 31 January.
-      await db.app.getRepository(AccountDefaults).update({ organizationId }, { defaultCashId: account['cash'] });
+      await db.uow.getRepository(AccountDefaults).update({ organizationId }, { defaultCashId: account['cash'] });
       await entries.create(
         {
           date: '2026-01-10',
@@ -793,7 +793,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
 
   it('stops instead of skipping when a currency to revalue has no closing rate (FINB-01)', () =>
     db.asTenant(organizationId, async () => {
-      await db.app.getRepository(AccountDefaults).update({ organizationId }, { defaultCashId: account['cash'] });
+      await db.uow.getRepository(AccountDefaults).update({ organizationId }, { defaultCashId: account['cash'] });
       await entries.create(
         {
           date: '2026-02-10',
@@ -952,7 +952,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
   it('refuses to close a period that has not ended, and closes it when asked explicitly', () =>
     db.asTenant(organizationId, async () => {
       // A period whose end is in the future, in this tenant's own calendar.
-      const [future] = await db.app.getRepository(AccountingPeriod).save([
+      const [future] = await db.uow.getRepository(AccountingPeriod).save([
         {
           organizationId,
           name: 'Período por venir',
@@ -1024,7 +1024,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
 
   it('keeps a draft out of the closed period’s books', () =>
     db.asTenant(organizationId, async () => {
-      const draft = await db.app.getRepository(JournalEntry).count({
+      const draft = await db.uow.getRepository(JournalEntry).count({
         where: { organizationId, status: JournalEntryStatus.DRAFT },
       });
       expect(draft).toBe(0);

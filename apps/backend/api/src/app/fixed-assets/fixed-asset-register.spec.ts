@@ -62,11 +62,11 @@ describeWithDb('fixed-asset register', () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'fixed-asset register');
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     balances = new AccountBalancesService(db.app);
     const entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -77,7 +77,7 @@ describeWithDb('fixed-asset register', () => {
       testExchangeRateResolver(db.app),
     );
     const posting = new AssetPostingService(entries);
-    const lookup = new JournalLookupService(db.app.getRepository(Journal));
+    const lookup = new JournalLookupService(db.uow.getRepository(Journal));
     const i18n = new I18nService();
     const taxBooks = new TaxBookService(db.app, i18n);
     depreciation = new DepreciationService(
@@ -89,7 +89,7 @@ describeWithDb('fixed-asset register', () => {
     );
     const narrative = new LedgerNarrativeService(i18n);
     assets = new FixedAssetsService(
-      db.app.getRepository(FixedAsset),
+      db.uow.getRepository(FixedAsset),
       db.app,
       posting,
       lookup,
@@ -101,7 +101,7 @@ describeWithDb('fixed-asset register', () => {
     );
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Libro principal',
         currency: 'DOP',
@@ -139,7 +139,7 @@ describeWithDb('fixed-asset register', () => {
 
     const make = async (key: string, code: string, type: AccountType, category: AccountCategory, nature: AccountNature) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: key },
@@ -194,7 +194,7 @@ describeWithDb('fixed-asset register', () => {
   const MANUAL = { trigger: DepreciationRunTrigger.MANUAL, ranByUserId: ACTOR } as const;
 
   const chargesOf = (fixedAssetId: string) =>
-    db.app.getRepository(FixedAssetDepreciation).find({ where: { organizationId, fixedAssetId }, order: { periodEnd: 'ASC' } });
+    db.uow.getRepository(FixedAssetDepreciation).find({ where: { organizationId, fixedAssetId }, order: { periodEnd: 'ASC' } });
 
   afterAll(() => db?.close());
 
@@ -232,7 +232,7 @@ describeWithDb('fixed-asset register', () => {
       // To the asset's own expense account, not the company's default.
       expect(await balance('vehicleDepreciation', '2026-03-31')).toBe(6_000);
 
-      const months = await db.app.getRepository(FixedAssetDepreciation).find({
+      const months = await db.uow.getRepository(FixedAssetDepreciation).find({
         where: { organizationId, fixedAssetId: asset.id },
         order: { periodEnd: 'ASC' },
       });
@@ -251,12 +251,12 @@ describeWithDb('fixed-asset register', () => {
 
       // The run is a document: what set it going, who, through which month, what it charged — and
       // each month it charged, and each entry it posted, lead back to it (FINB-17).
-      const record = await db.app.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: run.runId! });
+      const record = await db.uow.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: run.runId! });
       expect(record).toMatchObject({ trigger: DepreciationRunTrigger.MANUAL, ranByUserId: ACTOR, periodEnd: '2026-03-31', fixedAssetId: null });
       expect(record.total).toBe(run.total);
       expect(record.assetCount).toBe(run.assets.length);
       expect(months.every((row) => row.runId === run.runId)).toBe(true);
-      const runEntries = await db.app.getRepository(JournalEntry).find({ where: { id: In(months.map((row) => row.journalEntryId)) }, order: { date: 'ASC' } });
+      const runEntries = await db.uow.getRepository(JournalEntry).find({ where: { id: In(months.map((row) => row.journalEntryId)) }, order: { date: 'ASC' } });
       expect(runEntries.map((row) => row.idempotencyKey)).toEqual([
         `depreciation-run:${run.runId}:2026-01-31`,
         `depreciation-run:${run.runId}:2026-02-28`,
@@ -283,12 +283,12 @@ describeWithDb('fixed-asset register', () => {
       });
 
       // Again, for the same month: nothing more for this asset.
-      const runsBefore = await db.app.getRepository(FixedAssetDepreciationRun).countBy({ organizationId });
+      const runsBefore = await db.uow.getRepository(FixedAssetDepreciationRun).countBy({ organizationId });
       const again = await depreciation.runMonthlyDepreciation(organizationId, '2026-03-31', MANUAL);
       expect(again.assets.find((row) => row.id === asset.id)).toBeUndefined();
       // A run that charged nothing leaves no record: there is nothing it did to account for.
       expect(again).toMatchObject({ assets: [], runId: null, journalEntryId: null, total: 0 });
-      expect(await db.app.getRepository(FixedAssetDepreciationRun).countBy({ organizationId })).toBe(runsBefore);
+      expect(await db.uow.getRepository(FixedAssetDepreciationRun).countBy({ organizationId })).toBe(runsBefore);
       expect(await balance('vehicleDepreciation', '2026-03-31')).toBe(6_000);
 
       const schedule = await assets.schedule(asset.id, organizationId);
@@ -359,7 +359,7 @@ describeWithDb('fixed-asset register', () => {
         depreciatedThrough: '2026-03-31',
       });
       expect(sold.disposalJournalEntryId).not.toBeNull();
-      const entry = await db.app.getRepository(JournalEntry).findOne({
+      const entry = await db.uow.getRepository(JournalEntry).findOne({
         where: { id: sold.disposalJournalEntryId as string },
         relations: ['lines'],
       });
@@ -387,7 +387,7 @@ describeWithDb('fixed-asset register', () => {
       expect(caughtUp.map((row) => row.periodEnd)).toEqual(['2026-01-31', '2026-02-28', '2026-03-31']);
       const runIds = [...new Set(caughtUp.map((row) => row.runId))];
       expect(runIds).toHaveLength(1);
-      const disposalRun = await db.app.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: runIds[0]! });
+      const disposalRun = await db.uow.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: runIds[0]! });
       expect(disposalRun).toMatchObject({
         trigger: DepreciationRunTrigger.DISPOSAL,
         fixedAssetId: asset.id,
@@ -397,7 +397,7 @@ describeWithDb('fixed-asset register', () => {
         chargeCount: 3,
         total: 6_000,
       });
-      const catchUpEntries = await db.app.getRepository(JournalEntry).find({ where: { id: In(caughtUp.map((row) => row.journalEntryId)) } });
+      const catchUpEntries = await db.uow.getRepository(JournalEntry).find({ where: { id: In(caughtUp.map((row) => row.journalEntryId)) } });
       expect(catchUpEntries.map((row) => row.systemReason)).toEqual(['asset-disposal', 'asset-disposal', 'asset-disposal']);
       expect(catchUpEntries.map((row) => describeEntryOrigin(row).document?.route)).toEqual(
         Array(3).fill(`/accounting/fixed-assets/depreciation-runs/${disposalRun.id}`),
@@ -458,7 +458,7 @@ describeWithDb('fixed-asset register', () => {
 
         // The close of June may close it early, and charges June as it does: on the close's own
         // transaction, which says how far it closes, the month is chargeable.
-        await db.app.transaction(async (manager) => {
+        await db.uow.transaction(async (manager) => {
           await allowPostingsThrough(manager, '2026-06-30');
           await depreciation.runForPeriod(organizationId, { startDate: '2026-06-01', endDate: '2026-06-30' }, manager, ACTOR);
         });
@@ -466,7 +466,7 @@ describeWithDb('fixed-asset register', () => {
 
       const charged = await chargesOf(asset.id);
       expect(charged.map((row) => [row.periodEnd, row.amount])).toEqual([['2026-06-30', 2_000]]);
-      const closeRun = await db.app.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: charged[0].runId! });
+      const closeRun = await db.uow.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: charged[0].runId! });
       expect(closeRun).toMatchObject({ trigger: DepreciationRunTrigger.PERIOD_CLOSE, ranByUserId: ACTOR, periodEnd: '2026-06-30' });
     }));
 
@@ -556,10 +556,10 @@ describeWithDb('fixed-asset register', () => {
       // April's charge is carried by the disposal's entry; all four months by the disposal's run.
       expect(charged[3].journalEntryId).toBe(sold.disposalJournalEntryId);
       expect(new Set(charged.map((row) => row.runId)).size).toBe(1);
-      const run = await db.app.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: charged[0].runId! });
+      const run = await db.uow.getRepository(FixedAssetDepreciationRun).findOneByOrFail({ id: charged[0].runId! });
       expect(run).toMatchObject({ trigger: DepreciationRunTrigger.DISPOSAL, fixedAssetId: asset.id, periodEnd: '2026-04-30', chargeCount: 4, total: 7_333.33 });
 
-      const entry = await db.app.getRepository(JournalEntry).findOneOrFail({ where: { id: sold.disposalJournalEntryId! }, relations: ['lines'] });
+      const entry = await db.uow.getRepository(JournalEntry).findOneOrFail({ where: { id: sold.disposalJournalEntryId! }, relations: ['lines'] });
       const lines = entry.lines.map((line) => ({ accountId: line.accountId, debit: Number(line.debit), credit: Number(line.credit) }));
       expect(lines).toEqual(
         expect.arrayContaining([

@@ -52,7 +52,7 @@ describeWithDb('ledger mapping rules (FIN-AC-05)', () => {
       organizationId,
     ]);
     [{ id: local }] = await db.admin.query(`INSERT INTO ledgers (organization_id, name, currency) VALUES ($1, 'Local', 'DOP') RETURNING id`, [organizationId]);
-    service = new LedgerMappingService(db.app.getRepository(LedgerMappingRule), db.app.getRepository(Ledger), db.app);
+    service = new LedgerMappingService(db.uow.getRepository(LedgerMappingRule), db.uow.getRepository(Ledger), db.app);
   });
 
   afterAll(async () => {

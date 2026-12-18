@@ -95,7 +95,7 @@ describeWithDb('accounts payable', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     // A recording stub rather than a no-op: the direction of the stock movement is the defect
     // under test. Approving a purchase never increased stock and annulling one increased it, so
     // every annulment added goods that had never arrived.
@@ -114,8 +114,8 @@ describeWithDb('accounts payable', () => {
     afterCommit.onModuleInit();
     balances = new AccountBalancesService(db.app);
     const entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
@@ -127,7 +127,7 @@ describeWithDb('accounts payable', () => {
     );
 
     payables = new AccountsPayableService(
-      db.app.getRepository(VendorBill),
+      db.uow.getRepository(VendorBill),
       // The contracts as the application wires them, over the real engine (ARQ-02).
       ledgerPostingFor(db.app, entries),
       accountDeterminationFor(),
@@ -157,7 +157,7 @@ describeWithDb('accounts payable', () => {
     );
 
     debitNotes = new VendorDebitNotesService(
-      db.app.getRepository(VendorDebitNote),
+      db.uow.getRepository(VendorDebitNote),
       db.app,
       // The real gateway reads the default ledger and the COMPRAS journal the spec seeds.
       ledgerPostingFor(db.app, entries),
@@ -165,7 +165,7 @@ describeWithDb('accounts payable', () => {
       numberSeriesFor(db.app),
     );
 
-    vendorPayments = new VendorPaymentsService(db.app.getRepository(PaymentBatch), db.app, ledgerPostingFor(db.app, entries));
+    vendorPayments = new VendorPaymentsService(db.uow.getRepository(PaymentBatch), db.app, ledgerPostingFor(db.app, entries));
   });
 
   afterAll(async () => {
@@ -174,7 +174,7 @@ describeWithDb('accounts payable', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `AP ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
         // The tenant's country is what selects the withholding scheme. Without it the product
@@ -186,7 +186,7 @@ describeWithDb('accounts payable', () => {
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -210,7 +210,7 @@ describeWithDb('accounts payable', () => {
       systemRole: AccountRole | null = null,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -260,7 +260,7 @@ describeWithDb('accounts payable', () => {
     // The ordinary one is a company: buying from a company withholds nothing, which is the case
     // every test here that is not about withholding wants to be looking at.
     const vendor = await db.admin.getRepository(Supplier).save(
-      db.app.getRepository(Supplier).create({
+      db.uow.getRepository(Supplier).create({
         organizationId,
         name: 'Suplidora del Caribe',
         country: 'DO',
@@ -278,7 +278,7 @@ describeWithDb('accounts payable', () => {
     // regimes cover — 100 % of the ITBIS (Norma General 02-05) and 10 % of the fee (art. 309) —
     // and it is what the withholding tests use.
     const individual = await db.admin.getRepository(Supplier).save(
-      db.app.getRepository(Supplier).create({
+      db.uow.getRepository(Supplier).create({
         organizationId,
         name: 'Ing. Pérez (persona física)',
         country: 'DO',
@@ -291,7 +291,7 @@ describeWithDb('accounts payable', () => {
     // accounts sharing one control account produced indistinguishable payments, and a bank
     // statement could never be matched back to either.
     const bankAccount = await db.admin.getRepository(BankAccount).save(
-      db.app.getRepository(BankAccount).create({
+      db.uow.getRepository(BankAccount).create({
         organizationId,
         name: 'Cuenta de pagos',
         accountNumber: `AP-${Date.now()}`,
@@ -864,7 +864,7 @@ describeWithDb('accounts payable', () => {
 
     it('books the realised exchange difference when the rate has moved', () =>
       db.asTenant(organizationId, async () => {
-        const rates = db.app.getRepository(ExchangeRate);
+        const rates = db.uow.getRepository(ExchangeRate);
         await rates.save({
           fromCurrency: FOREIGN,
           toCurrency: 'DOP',
@@ -1003,7 +1003,7 @@ describeWithDb('accounts payable', () => {
 
     it('ages a foreign-currency bill at the closing rate, not the rate it was booked at', () =>
       db.asTenant(organizationId, async () => {
-        const rates = db.app.getRepository(ExchangeRate);
+        const rates = db.uow.getRepository(ExchangeRate);
         await rates.save({
           fromCurrency: FOREIGN,
           toCurrency: 'DOP',
@@ -1109,7 +1109,7 @@ describeWithDb('accounts payable', () => {
           );
           expect(note.status).toBe(VendorDebitNoteStatus.POSTED);
           expect(note.journalEntryId).toEqual(expect.any(String));
-          expect((await db.app.getRepository(VendorBill).findOneByOrFail({ id: bill.id })).balance).toBe(10_800);
+          expect((await db.uow.getRepository(VendorBill).findOneByOrFail({ id: bill.id })).balance).toBe(10_800);
           expect(await signedBalance('payable', LATER)).toBe(-10_800);
 
           const voided = await debitNotes.voidNote(note.id, organizationId, { reason: 'Emitida por error' }, ACTOR);
@@ -1117,7 +1117,7 @@ describeWithDb('accounts payable', () => {
           expect(voided.status).toBe(VendorDebitNoteStatus.VOIDED);
           expect(voided.reversalJournalEntryId).toEqual(expect.any(String));
           expect(voided.voidedByUserId).toBe(ACTOR);
-          const restored = await db.app.getRepository(VendorBill).findOneByOrFail({ id: bill.id });
+          const restored = await db.uow.getRepository(VendorBill).findOneByOrFail({ id: bill.id });
           expect(restored.balance).toBe(11_800);
           expect(restored.status).toBe(VendorBillStatus.OPEN);
           expect(await signedBalance('payable', LATER)).toBe(-11_800);
@@ -1130,7 +1130,7 @@ describeWithDb('accounts payable', () => {
             { vendorBillId: bill.id, reason: 'Devolución total', amount: 11_800, expenseAccountId: account['expense'] },
             organizationId,
           );
-          const settled = await db.app.getRepository(VendorBill).findOneByOrFail({ id: bill.id });
+          const settled = await db.uow.getRepository(VendorBill).findOneByOrFail({ id: bill.id });
           expect(settled.balance).toBe(0);
           // It used to stay OPEN owing nothing, and kept appearing among the bills to pay.
           expect(settled.status).toBe(VendorBillStatus.PAID);
@@ -1466,7 +1466,7 @@ describeWithDb('accounts payable', () => {
       db.asTenant(organizationId, async () => {
         const bill = await taxedBill();
         const group = await db.admin.getRepository(Account).save(
-          db.app.getRepository(Account).create({
+          db.uow.getRepository(Account).create({
             organizationId,
             code: '5100',
             name: { es: 'Gastos' },

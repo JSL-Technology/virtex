@@ -59,7 +59,7 @@ describeWithDb('document repository', () => {
 
     storage = new FakeStorage();
     documents = new DocumentsService(
-      db.app.getRepository(DocumentNode),
+      db.uow.getRepository(DocumentNode),
       storage,
       db.app,
     );
@@ -70,7 +70,7 @@ describeWithDb('document repository', () => {
   });
 
   beforeEach(async () => {
-    const repo = db.app.getRepository(Organization);
+    const repo = db.uow.getRepository(Organization);
     const make = async (prefix: string) =>
       (
         await repo.save(

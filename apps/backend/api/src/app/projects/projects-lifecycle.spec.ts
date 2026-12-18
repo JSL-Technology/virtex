@@ -36,9 +36,9 @@ describeWithDb('project lifecycle', () => {
 
   it('a project with booked hours is closed, not deleted', async () => {
     const projects = new ProjectsService(
-      db.app.getRepository(Project),
-      db.app.getRepository(ProjectTask),
-      db.app.getRepository(Timesheet),
+      db.uow.getRepository(Project),
+      db.uow.getRepository(ProjectTask),
+      db.uow.getRepository(Timesheet),
     );
     const [used, unused] = [await newId(db.admin), await newId(db.admin)];
     for (const id of [used, unused]) {

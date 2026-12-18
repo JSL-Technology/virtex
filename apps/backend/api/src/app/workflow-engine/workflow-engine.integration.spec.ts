@@ -56,7 +56,7 @@ describeWithDb('WorkflowEngineService (integration)', () => {
   afterAll(() => dropTestOrganization(db.admin, organizationId));
 
   async function publish(graph: WorkflowGraph): Promise<WorkflowDefinition> {
-    const repo = db.app.getRepository(WorkflowDefinition);
+    const repo = db.uow.getRepository(WorkflowDefinition);
     return repo.save(
       repo.create({
         organizationId,
@@ -76,7 +76,7 @@ describeWithDb('WorkflowEngineService (integration)', () => {
   }
 
   const transitions = (instanceId: string) =>
-    db.app.getRepository(WorkflowTransition).find({ where: { instanceId }, order: { createdAt: 'ASC' } });
+    db.uow.getRepository(WorkflowTransition).find({ where: { instanceId }, order: { createdAt: 'ASC' } });
 
   afterAll(() => db?.close());
 
@@ -99,7 +99,7 @@ describeWithDb('WorkflowEngineService (integration)', () => {
 
       const resumed = await engine.resumeDueTimers(organizationId, new Date(Date.now() + 2 * 60_000));
       expect(resumed).toBe(1);
-      const after = await db.app.getRepository(WorkflowInstance).findOneByOrFail({ id: started.id });
+      const after = await db.uow.getRepository(WorkflowInstance).findOneByOrFail({ id: started.id });
       expect(after.status).toBe(WorkflowInstanceStatus.COMPLETED);
       expect(after.result).toBe('Hecho');
       expect((await transitions(started.id)).map((t) => t.kind)).toEqual(['started', 'timer_set', 'timer_fired', 'completed']);
@@ -125,7 +125,7 @@ describeWithDb('WorkflowEngineService (integration)', () => {
         ],
       });
       const instance = await engine.start(definition, {}, organizationId);
-      const [task] = await db.app.getRepository(WorkflowTask).findBy({ instanceId: instance.id });
+      const [task] = await db.uow.getRepository(WorkflowTask).findBy({ instanceId: instance.id });
       expect(task.status).toBe(WorkflowTaskStatus.OPEN);
       expect(task.commentRequiredFor).toEqual(['reject']);
 
@@ -140,7 +140,7 @@ describeWithDb('WorkflowEngineService (integration)', () => {
 
       const kinds = (await transitions(instance.id)).map((t) => t.kind);
       expect(kinds.filter((k) => k === 'task_completed')).toHaveLength(1);
-      const after = await db.app.getRepository(WorkflowInstance).findOneByOrFail({ id: instance.id });
+      const after = await db.uow.getRepository(WorkflowInstance).findOneByOrFail({ id: instance.id });
       expect(after.status).toBe(WorkflowInstanceStatus.COMPLETED);
       expect(after.result).toBe('Aprobado');
     }));
@@ -159,7 +159,7 @@ describeWithDb('WorkflowEngineService (integration)', () => {
         ],
       });
       const instance = await engine.start(definition, {}, organizationId);
-      const [task] = await db.app.getRepository(WorkflowTask).findBy({ instanceId: instance.id });
+      const [task] = await db.uow.getRepository(WorkflowTask).findBy({ instanceId: instance.id });
       await expect(engine.completeTask(task.id, organizationId, { outcome: 'reject' }, { userId: USER, roleIds: [] })).rejects.toMatchObject({
         messageKey: 'workflow_engine.comment_required',
       });
@@ -237,7 +237,7 @@ describeWithDb('WorkflowEngineService (integration)', () => {
       const cancelled = await engine.cancel(instance.id, organizationId, USER, 'Pedido duplicado');
       expect(cancelled.status).toBe(WorkflowInstanceStatus.CANCELLED);
       expect(cancelled.cancelReason).toBe('Pedido duplicado');
-      const tasks = await db.app.getRepository(WorkflowTask).findBy({ instanceId: instance.id });
+      const tasks = await db.uow.getRepository(WorkflowTask).findBy({ instanceId: instance.id });
       expect(tasks.every((task) => task.status === WorkflowTaskStatus.CANCELLED)).toBe(true);
       expect(notifier.taskClosed).toHaveBeenCalled();
     }));

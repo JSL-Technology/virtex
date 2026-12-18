@@ -52,7 +52,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
 
   /** A transaction as the application's role, with no tenant — what a webhook gets. */
   const asWebhook = <T>(work: (manager: EntityManager) => Promise<T>): Promise<T> =>
-    db.app.transaction(async (manager) => {
+    db.uow.transaction(async (manager) => {
       await manager.query(`SET LOCAL ROLE virtex_app`);
       await manager.query(`SELECT set_config('app.current_organization', '', true)`);
       return work(manager);
@@ -93,7 +93,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    const plans = db.app.getRepository(Plan);
+    const plans = db.uow.getRepository(Plan);
     [starter, pro] = await plans.save([
       // A provider event names the plan by its price, so each one has a price of its own too.
       plans.create({ slug: `${suite}-starter`, name: 'QA Starter', monthlyPriceId: `price_${suite}-starter` }),
@@ -133,7 +133,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
 
     // The adapter below needs the service for the plan a price bills and for the cache.
     saas = new SaasService(
-      db.app.getRepository(Plan), {} as never, {} as never, {} as never, {} as never,
+      db.uow.getRepository(Plan), {} as never, {} as never, {} as never, {} as never,
       {} as never, {} as never, {} as never, db.app, {} as never, {} as never, {} as never,
       { runAfterCommit: async (_m: unknown, _d: string, run: () => Promise<unknown>) => { await run(); } } as never,
     );
@@ -328,7 +328,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
     // The adapter's own transactions, run as the application's role: the policies apply.
     const asApplication = {
       transaction: <T>(work: (manager: EntityManager) => Promise<T>) =>
-        db.app.transaction(async (manager) => {
+        db.uow.transaction(async (manager) => {
           await manager.query(`SET LOCAL ROLE virtex_app`);
           return work(manager);
         }),
@@ -336,7 +336,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
     saas.clearOrganizationCache = jest.fn(async () => undefined);
     const adapter = new StripePaymentAdapter(
       stripe as never,
-      db.app.getRepository(Organization),
+      db.uow.getRepository(Organization),
       { get: (key: string) => (key === 'STRIPE_WEBHOOK_SECRET' ? 'whsec_qa' : undefined) } as never,
       asApplication as never,
       saas,

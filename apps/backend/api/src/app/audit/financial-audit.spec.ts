@@ -52,7 +52,7 @@ describeWithDb('the financial audit trail', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Auditoría ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -67,7 +67,7 @@ describeWithDb('the financial audit trail', () => {
   });
 
   const rowsFor = (entity: string, entityId: string) =>
-    db.app.getRepository(AuditLog).find({
+    db.uow.getRepository(AuditLog).find({
       where: { entity, entityId },
       order: { timestamp: 'ASC' },
     });
@@ -76,8 +76,8 @@ describeWithDb('the financial audit trail', () => {
     db.asTenant(organizationId, async () => {
       // A bank account points at the ledger account its movements land in; the column is NOT NULL,
       // because a bank account with no ledger account behind it cannot be posted to.
-      const glAccount = await db.app.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+      const glAccount = await db.uow.getRepository(Account).save(
+        db.uow.getRepository(Account).create({
           organizationId,
           code: '1102',
           name: { es: 'Banco' },
@@ -90,7 +90,7 @@ describeWithDb('the financial audit trail', () => {
         }),
       );
 
-      const accounts = db.app.getRepository(BankAccount);
+      const accounts = db.uow.getRepository(BankAccount);
       const account = await accounts.save(
         accounts.create({
           organizationId,
@@ -118,7 +118,7 @@ describeWithDb('the financial audit trail', () => {
     db.asTenant(organizationId, async () => {
       // Moving the default receivables account moves every future posting. It is configuration
       // rather than a document, and it belongs in the trail for exactly that reason.
-      const settings = db.app.getRepository(OrganizationSettings);
+      const settings = db.uow.getRepository(OrganizationSettings);
       const row = await settings.save(
         settings.create({ organizationId, baseCurrency: 'DOP' }),
       );
@@ -135,7 +135,7 @@ describeWithDb('the financial audit trail', () => {
       // change commits leaves a movement nobody is answerable for.
       let budgetId = '';
       await expect(
-        db.app.transaction(async (manager) => {
+        db.uow.transaction(async (manager) => {
           const budget = await manager.save(
             manager.create(Budget, {
               organizationId,
@@ -160,8 +160,8 @@ describeWithDb('the financial audit trail', () => {
     db.asTenant(organizationId, async () => {
       const actor = { userId: '9c000000-0000-4000-8000-0000000000a1', ipAddress: '10.1.2.3' };
       const store = { organizationId, manager: db.manager(), actor };
-      const glAccount = await db.app.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+      const glAccount = await db.uow.getRepository(Account).save(
+        db.uow.getRepository(Account).create({
           organizationId, code: '1103', name: { es: 'Cuentas por cobrar' }, type: AccountType.ASSET,
           category: AccountCategory.CURRENT_ASSET, nature: AccountNature.DEBIT, isPostable: true, isActive: true,
         }),
@@ -209,8 +209,8 @@ describeWithDb('the financial audit trail', () => {
    */
   it('filters the trail by action, entity and date, and names the actor', () =>
     db.asTenant(organizationId, async () => {
-      const service = new AuditTrailService(db.app.getRepository(AuditLog));
-      const repo = db.app.getRepository(AuditLog);
+      const service = new AuditTrailService(db.uow.getRepository(AuditLog));
+      const repo = db.uow.getRepository(AuditLog);
       const entityId = '9c000000-0000-4000-8000-000000000001';
       await repo.save([
         repo.create({ organizationId, userId: null, entity: 'invoices', entityId, actionType: ActionType.CREATE, newValue: {} }),

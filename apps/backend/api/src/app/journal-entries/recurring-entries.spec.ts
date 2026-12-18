@@ -65,25 +65,25 @@ describeWithDb('recurring journal entries', () => {
     db = await openAppRoleHarness();
 
     const entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.app)),
-      new AuditTrailService(db.app.getRepository(AuditLog)),
+      new AuditTrailService(db.uow.getRepository(AuditLog)),
       testExchangeRateResolver(db.app),
     );
     processor = new RecurringEntriesProcessor(db.app, entries);
     recurring = new RecurringJournalEntriesService(
       new SchedulerLockService(db.app),
-      db.app.getRepository(RecurringJournalEntry),
+      db.uow.getRepository(RecurringJournalEntry),
       { add: jest.fn() } as never,
       db.app,
     );
-    templates = new JournalEntryTemplatesService(db.app.getRepository(JournalEntryTemplate), entries, db.app);
+    templates = new JournalEntryTemplatesService(db.uow.getRepository(JournalEntryTemplate), entries, db.app);
   });
 
   afterAll(async () => {
@@ -92,7 +92,7 @@ describeWithDb('recurring journal entries', () => {
 
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Recurrente ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -100,7 +100,7 @@ describeWithDb('recurring journal entries', () => {
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -126,7 +126,7 @@ describeWithDb('recurring journal entries', () => {
       systemRole: AccountRole | null = null,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -145,7 +145,7 @@ describeWithDb('recurring journal entries', () => {
     await make('payable', '2101', AccountType.LIABILITY, AccountCategory.CURRENT_LIABILITY, AccountNature.CREDIT, AccountRole.ACCOUNTS_PAYABLE);
 
     await db.admin.getRepository(OrganizationSettings).save(
-      db.app.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
+      db.uow.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
     );
 
     await db.admin.getRepository(AccountingPeriod).save([
@@ -160,7 +160,7 @@ describeWithDb('recurring journal entries', () => {
 
   const template = () =>
     db.admin.getRepository(RecurringJournalEntry).save(
-      db.app.getRepository(RecurringJournalEntry).create({
+      db.uow.getRepository(RecurringJournalEntry).create({
         organizationId,
         description: 'Alquiler mensual',
         journalId,
@@ -184,7 +184,7 @@ describeWithDb('recurring journal entries', () => {
     } as Job<{ recurringEntryId: string; dateToPost: string; organizationId: string }>);
 
   const postedCount = () =>
-    db.app.getRepository(JournalEntry).count({ where: { organizationId } });
+    db.uow.getRepository(JournalEntry).count({ where: { organizationId } });
 
   it('posts the occurrence once', () =>
     db.asTenant(organizationId, async () => {
@@ -258,7 +258,7 @@ describeWithDb('recurring journal entries', () => {
       await run(entry.id, '2026-03-01');
 
       expect(await postedCount()).toBe(2);
-      const reloaded = await db.app.getRepository(RecurringJournalEntry).findOneByOrFail({ id: entry.id });
+      const reloaded = await db.uow.getRepository(RecurringJournalEntry).findOneByOrFail({ id: entry.id });
       expect(reloaded.lastRunDate).toBe('2026-04-01');
       expect(recurring.dueDates(reloaded, '2026-05-15')).toEqual(['2026-05-01']);
     }));
@@ -266,7 +266,7 @@ describeWithDb('recurring journal entries', () => {
   it('skips an occurrence queued before the entry was paused', () =>
     db.asTenant(organizationId, async () => {
       const entry = await template();
-      await db.app.getRepository(RecurringJournalEntry).update({ id: entry.id }, { isActive: false });
+      await db.uow.getRepository(RecurringJournalEntry).update({ id: entry.id }, { isActive: false });
       await run(entry.id, '2026-03-01');
       expect(await postedCount()).toBe(0);
     }));

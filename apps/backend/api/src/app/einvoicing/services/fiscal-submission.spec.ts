@@ -66,7 +66,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
        VALUES ($1, $2, $3, 'QA Cliente', '2026-11-08', '2026-11-08', 100, 16, 116, 116, 1, $4, 'Pending', $5)`,
       [id, organizationId, `QA-EINV-${id.slice(0, 8)}`, customerId, `A-${id.slice(0, 6)}`],
     );
-    await db.app.transaction((manager) =>
+    await db.uow.transaction((manager) =>
       service.registerPending({ id, organizationId, fiscalNumber: 'A-1' } as never, 'MX', manager),
     );
     return id;
@@ -115,7 +115,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
   it('registering twice is one obligation, and a decided document is never sent again', () =>
     db.asTenant(organizationId, async () => {
       const id = await invoice();
-      await db.app.transaction((manager) => service.registerPending({ id, organizationId } as never, 'MX', manager));
+      await db.uow.transaction((manager) => service.registerPending({ id, organizationId } as never, 'MX', manager));
       next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-2', messages: [] });
       await service.process(id, organizationId);
       calls = [];

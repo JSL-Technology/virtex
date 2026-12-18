@@ -78,7 +78,7 @@ describeWithDb('the accounting core', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     balances = new AccountBalancesService(db.app);
     reporting = new FinancialReportingService(
       db.app,
@@ -87,7 +87,7 @@ describeWithDb('the accounting core', () => {
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
       // Este tercer argumento llegó con la separación modular de septiembre y el spec se quedó
       // llamando con dos, así que dejó de compilar y no se ha ejecutado desde entonces.
-      new OrgSettingsService(db.app.getRepository(OrganizationSettings)),
+      new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
     );
 
     // The collaborators that are not under test. The workflow stub returns null, which means "no
@@ -96,8 +96,8 @@ describeWithDb('the accounting core', () => {
     const saas = { enforceLimit: jest.fn().mockResolvedValue(undefined) };
 
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       workflows as never,
@@ -109,8 +109,8 @@ describeWithDb('the accounting core', () => {
     );
 
     closing = new PeriodClosingService(
-      db.app.getRepository(AccountingPeriod),
-      db.app.getRepository(AccountPeriodLock),
+      db.uow.getRepository(AccountingPeriod),
+      db.uow.getRepository(AccountPeriodLock),
       entries,
       balances,
       db.app,
@@ -134,7 +134,7 @@ describeWithDb('the accounting core', () => {
     // A fresh tenant per test. Cascades from `organizations` clear everything below it, so no test
     // can see another's postings and the assertions are about this book alone.
     const org = await db.admin.getRepository(Organization).save(
-      db.app.getRepository(Organization).create({
+      db.uow.getRepository(Organization).create({
         legalName: `Prueba ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -142,7 +142,7 @@ describeWithDb('the accounting core', () => {
     organizationId = org.id;
 
     const ledger = await db.admin.getRepository(Ledger).save(
-      db.app.getRepository(Ledger).create({
+      db.uow.getRepository(Ledger).create({
         organizationId,
         name: 'Libro principal',
         currency: 'DOP',
@@ -169,7 +169,7 @@ describeWithDb('the accounting core', () => {
       systemRole: AccountRole | null = null,
     ) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.app.getRepository(Account).create({
+        db.uow.getRepository(Account).create({
           organizationId,
           code,
           name: { es: name },
@@ -291,7 +291,7 @@ describeWithDb('the accounting core', () => {
           { organizationId, name: 'Enero 2027', startDate: '2027-01-01' as unknown as Date, endDate: '2027-01-31' as unknown as Date, status: PeriodStatus.OPEN },
         ]);
         await db.admin.getRepository(FiscalYear).save(
-          db.app.getRepository(FiscalYear).create({
+          db.uow.getRepository(FiscalYear).create({
             organizationId,
             startDate: '2026-07-01' as unknown as Date,
             endDate: '2027-06-30' as unknown as Date,
@@ -390,7 +390,7 @@ describeWithDb('the accounting core', () => {
           { accountId: account['revenue'], credit: 100 },
         ]);
 
-        const logs = await db.app.getRepository(AuditLog).find({
+        const logs = await db.uow.getRepository(AuditLog).find({
           where: { entity: 'journal_entries', entityId: entry.id },
         });
         expect(logs).toHaveLength(1);
@@ -409,7 +409,7 @@ describeWithDb('the accounting core', () => {
 
         // A draft with its lines persisted — the shape that used to pollute every report.
         const draft = await db.admin.getRepository(JournalEntry).save(
-          db.app.getRepository(JournalEntry).create({
+          db.uow.getRepository(JournalEntry).create({
             organizationId,
             ledgerId,
             journalId: generalJournalId,
@@ -462,7 +462,7 @@ describeWithDb('the accounting core', () => {
         expect(asOf.get(account['cash'])).toBe(1155);
         expect(asOf.get(account['capital'])).toBe(-1155);
 
-        const stored = await db.app.getRepository(JournalEntry).findOneByOrFail({ id: original.id });
+        const stored = await db.uow.getRepository(JournalEntry).findOneByOrFail({ id: original.id });
         expect(stored.status).toBe(JournalEntryStatus.MODIFIED);
       }));
 
@@ -470,7 +470,7 @@ describeWithDb('the accounting core', () => {
       db.asTenant(organizationId, async () => {
         // The close depends on this: it posts depreciation and revaluation, then reads balances that
         // must already include them. Under the old queue-based balances they could not.
-        await db.app.transaction(async (manager) => {
+        await db.uow.transaction(async (manager) => {
           await entries.createWithManager(
             manager,
             {
@@ -571,7 +571,7 @@ describeWithDb('the accounting core', () => {
     it('refuses to close with unposted entries in the period', () =>
       db.asTenant(organizationId, async () => {
         await db.admin.getRepository(JournalEntry).save(
-          db.app.getRepository(JournalEntry).create({
+          db.uow.getRepository(JournalEntry).create({
             organizationId,
             ledgerId,
             journalId: generalJournalId,

@@ -134,7 +134,7 @@ describeWithDb('data transfer', () => {
     const registry = new DataTransferRegistry();
     registry.register(dataset as DataTransferDataset);
     registry.register(balances as DataTransferDataset);
-    service = new DataTransferService(registry, db.app.getRepository(DataTransferRun), new I18nService());
+    service = new DataTransferService(registry, db.uow.getRepository(DataTransferRun), new I18nService());
   });
 
   beforeEach(() => {
@@ -215,7 +215,7 @@ describeWithDb('data transfer', () => {
     }));
     const registry = new DataTransferRegistry();
     registry.register(dataset as DataTransferDataset);
-    const withAi = new DataTransferService(registry, db.app.getRepository(DataTransferRun), new I18nService(), {
+    const withAi = new DataTransferService(registry, db.uow.getRepository(DataTransferRun), new I18nService(), {
       available: () => true,
       extract,
       compose: jest.fn(),

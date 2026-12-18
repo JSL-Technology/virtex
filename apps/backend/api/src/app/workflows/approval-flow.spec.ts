@@ -151,18 +151,18 @@ describeWithDb('approval flow', () => {
       }),
     );
 
-    const audit = new AuditTrailService(db.app.getRepository(AuditLog));
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
     registry = new ApprovalHandlerRegistry();
     workflows = new WorkflowsService(
-      db.app.getRepository(ApprovalPolicy),
-      db.app.getRepository(ApprovalRequest),
+      db.uow.getRepository(ApprovalPolicy),
+      db.uow.getRepository(ApprovalRequest),
       registry,
       audit,
       db.app,
     );
     entries = new JournalEntriesService(
-      db.app.getRepository(JournalEntry),
-      db.app.getRepository(JournalEntryAttachment),
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
       db.app,
       {} as never,
       workflows,
