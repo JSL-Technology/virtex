@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import {
@@ -12,6 +11,7 @@ import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { JournalEntry, JournalEntryStatus } from '../../journal-entries/entities/journal-entry.entity';
 import { AccountingPeriod, PeriodStatus } from '../entities/accounting-period.entity';
 import { periodCloseDueSql } from '../../shared/database/period-close-due';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Lo que tiene bloqueado Contabilidad.
@@ -26,9 +26,9 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
   readonly moduleId = 'contabilidad';
 
   constructor(
-    @InjectRepository(JournalEntry)
+    @InjectTenantRepository(JournalEntry)
     private readonly entries: Repository<JournalEntry>,
-    @InjectRepository(AccountingPeriod)
+    @InjectTenantRepository(AccountingPeriod)
     private readonly periods: Repository<AccountingPeriod>,
     private readonly registry: ModuleInboxRegistry,
   ) {

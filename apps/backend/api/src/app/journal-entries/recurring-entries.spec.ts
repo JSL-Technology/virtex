@@ -67,23 +67,23 @@ describeWithDb('recurring journal entries', () => {
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       new AuditTrailService(db.uow.getRepository(AuditLog)),
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
-    processor = new RecurringEntriesProcessor(db.app, entries);
+    processor = new RecurringEntriesProcessor(db.uow, entries);
     recurring = new RecurringJournalEntriesService(
-      new SchedulerLockService(db.app),
+      new SchedulerLockService(db.uow),
       db.uow.getRepository(RecurringJournalEntry),
       { add: jest.fn() } as never,
-      db.app,
+      db.uow,
     );
-    templates = new JournalEntryTemplatesService(db.uow.getRepository(JournalEntryTemplate), entries, db.app);
+    templates = new JournalEntryTemplatesService(db.uow.getRepository(JournalEntryTemplate), entries, db.uow);
   });
 
   afterAll(async () => {

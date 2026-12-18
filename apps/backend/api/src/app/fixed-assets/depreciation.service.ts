@@ -2,7 +2,7 @@ import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { DepreciationPeriodOutcome, DepreciationPort } from './depreciation.port';
 import { REGISTER_REASON } from './register-reasons';
 import { FixedAsset, FixedAssetStatus } from './entities/fixed-asset.entity';
@@ -41,6 +41,7 @@ import { revaluationShares } from './revaluation-shares';
 import { valuationOrigin } from './valuation-origin';
 import { KEPT_SHARE_SQL } from './kept-share';
 import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Why an asset due a charge was left out of a run: no accounts to charge it to; or a revalued asset
@@ -197,7 +198,7 @@ export class DepreciationService extends DepreciationPort {
   constructor(
     private readonly assetPosting: AssetPostingService,
     private readonly schedulerLock: SchedulerLockService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly journalLookup: JournalLookupService,
     /** The assets' tax books, charged by the same runs (FINB-16). */
     private readonly taxBooks: TaxBookService,
@@ -228,9 +229,7 @@ export class DepreciationService extends DepreciationPort {
     await this.schedulerLock.runOnce('monthly-depreciation', monthJustEnded, async () => {
       // Each tenant in its own context: the assets are behind the row-level policies, and a run
       // with no tenant set found none and depreciated nothing.
-      await forEachTenant(
-        this.dataSource,
-        (organizationId) => this.chargeLastEndedMonth(organizationId),
+      await this.db.forEachTenant((organizationId) => this.chargeLastEndedMonth(organizationId),
         undefined,
         (organizationId, error) =>
           this.logger.error(`Depreciation failed for organization ${organizationId}: ${(error as Error).message}`),
@@ -240,7 +239,7 @@ export class DepreciationService extends DepreciationPort {
 
   /** The monthly job for one company: through the last month ended in its own calendar. */
   private async chargeLastEndedMonth(organizationId: string): Promise<void> {
-    const today = await organizationToday(this.dataSource.manager, organizationId);
+    const today = await organizationToday(this.db.manager, organizationId);
     await this.runMonthlyDepreciation(organizationId, endOfLastEndedMonth(today), {
       trigger: DepreciationRunTrigger.SCHEDULE,
       ranByUserId: null,
@@ -293,13 +292,13 @@ export class DepreciationService extends DepreciationPort {
       });
       return this.charge(em, organizationId, assets, periodEnd, { ...origin, fixedAssetId: null });
     };
-    return manager ? execute(manager) : this.dataSource.transaction(execute);
+    return manager ? execute(manager) : this.db.transaction(execute);
   }
 
   /** What a run for the month would charge, without posting anything. */
   async preview(organizationId: string, depreciationDate: Date | string): Promise<DepreciationRunResult> {
     const periodEnd = endOfMonthIso(toIsoDate(depreciationDate));
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const assets = await manager.find(FixedAsset, {
       where: { organizationId, status: FixedAssetStatus.IN_USE },
       order: { number: 'ASC' },
@@ -812,7 +811,7 @@ export class DepreciationService extends DepreciationPort {
   /** The runs that charged something, newest first — by what set them going, or for one asset. */
   async listRuns(organizationId: string, query: DepreciationRunsQueryDto = {}): Promise<Page<DepreciationRunSummary>> {
     const paging = resolvePaging(query.page, query.pageSize);
-    const qb = this.dataSource
+    const qb = this.db
       .getRepository(FixedAssetDepreciationRun)
       .createQueryBuilder('run')
       .leftJoinAndSelect('run.fixedAsset', 'asset')
@@ -833,13 +832,13 @@ export class DepreciationService extends DepreciationPort {
       .skip(paging.skip)
       .take(paging.take)
       .getManyAndCount();
-    const people = await personDisplayNames(this.dataSource.manager, runs.map((run) => run.ranByUserId));
+    const people = await personDisplayNames(this.db.manager, runs.map((run) => run.ranByUserId));
     return toPage(runs.map((run) => summariseRun(run, people)), total, paging);
   }
 
   /** One run: each asset-month it charged, and the entries that carry them. */
   async findRun(id: string, organizationId: string): Promise<DepreciationRunDetail> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const run = await manager.findOne(FixedAssetDepreciationRun, {
       where: { id, organizationId },
       relations: { fixedAsset: true },

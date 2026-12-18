@@ -67,9 +67,9 @@ describeWithDb('the statement of cash flows', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const balances = new AccountBalancesService(db.app);
+    const balances = new AccountBalancesService(db.uow);
     reporting = new FinancialReportingService(
-      db.app,
+      db.uow,
       balances,
       // El SERVICIO real, no un doble: los informes leen de él la moneda funcional del inquilino,
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
@@ -81,14 +81,14 @@ describeWithDb('the statement of cash flows', () => {
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       new AuditTrailService(db.uow.getRepository(AuditLog)),
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
   });
 

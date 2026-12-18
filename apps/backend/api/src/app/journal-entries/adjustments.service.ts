@@ -1,6 +1,6 @@
 
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { JournalEntriesService } from './journal-entries.service';
 import { CreateReclassificationEntryDto } from './dto/reclassification-entry.dto';
 import { JournalEntry, JournalEntryType } from './entities/journal-entry.entity';
@@ -23,6 +23,7 @@ import { I18nService } from '../i18n/i18n.service';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { composeKey } from '@virtex/shared/types';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class AdjustmentsService {
@@ -30,7 +31,7 @@ export class AdjustmentsService {
 
   constructor(
     private readonly journalEntriesService: JournalEntriesService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /**
      * The narrative on every entry this service posts, in the tenant's books language.
      *
@@ -80,7 +81,7 @@ export class AdjustmentsService {
 
 
 
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const [fromLabel, toLabel] = await Promise.all([
       this.accountLabel(manager, organizationId, dto.fromAccountId),
       this.accountLabel(manager, organizationId, dto.toAccountId),
@@ -117,7 +118,7 @@ export class AdjustmentsService {
   }
 
   async createPeriodEndAdjustment(dto: CreatePeriodEndAdjustmentDto, organizationId: string): Promise<{ adjustment: JournalEntry }> {
-    return this.dataSource.transaction(async manager => {
+    return this.db.transaction(async manager => {
         if (!manager.queryRunner) {
             throw new InternalServerError('journal_entries.transaction_query_runner_could_not_obtained');
         }
@@ -243,7 +244,7 @@ export class AdjustmentsService {
       return entry;
     };
 
-    return outerManager ? run(outerManager) : this.dataSource.transaction(run);
+    return outerManager ? run(outerManager) : this.db.transaction(run);
   }
 
   /**

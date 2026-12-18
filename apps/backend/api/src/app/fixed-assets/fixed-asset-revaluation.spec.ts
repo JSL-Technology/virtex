@@ -71,25 +71,25 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
     posting = new AssetPostingService(entries);
     const lookup = new JournalLookupService(db.uow.getRepository(Journal));
     const i18n = new I18nService();
     const narrative = new LedgerNarrativeService(i18n);
-    taxBooks = new TaxBookService(db.app, i18n);
-    depreciation = new DepreciationService(posting, new SchedulerLockService(db.app), db.app, lookup, taxBooks);
-    capitalization = new FixedAssetCapitalizationService(db.app, posting, lookup, narrative, testExchangeRateResolver(db.app));
-    assets = new FixedAssetsService(db.uow.getRepository(FixedAsset), db.app, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.app));
-    categories = new FixedAssetCategoriesService(db.app);
-    events = new FixedAssetEventsService(db.app, posting, lookup, depreciation, taxBooks, capitalization, narrative);
+    taxBooks = new TaxBookService(db.uow, i18n);
+    depreciation = new DepreciationService(posting, new SchedulerLockService(db.uow), db.uow, lookup, taxBooks);
+    capitalization = new FixedAssetCapitalizationService(db.uow, posting, lookup, narrative, testExchangeRateResolver(db.uow));
+    assets = new FixedAssetsService(db.uow.getRepository(FixedAsset), db.uow, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.uow));
+    categories = new FixedAssetCategoriesService(db.uow);
+    events = new FixedAssetEventsService(db.uow, posting, lookup, depreciation, taxBooks, capitalization, narrative);
 
     await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),

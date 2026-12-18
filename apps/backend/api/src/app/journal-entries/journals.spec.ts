@@ -21,7 +21,7 @@ describeWithDb('journals', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    journals = new JournalsService(db.uow.getRepository(Journal), db.app);
+    journals = new JournalsService(db.uow.getRepository(Journal), db.uow);
     organizationId = await createTestOrganization(db.admin, 'Journals');
   });
 

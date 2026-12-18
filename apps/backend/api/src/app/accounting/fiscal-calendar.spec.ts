@@ -51,7 +51,7 @@ describeWithDb('fiscal calendar', () => {
     // modular de septiembre lo movió aquí desde `shared/` — lee el inquilino por el DataSource.
     // El spec se quedó llamándolo con la firma vieja y dejó de COMPILAR, así que estas cinco
     // pruebas sobre el día contable del inquilino no se han ejecutado desde entonces.
-    const service = new FiscalCalendarService(db.uow.getRepository(FiscalYear), db.app);
+    const service = new FiscalCalendarService(db.uow.getRepository(FiscalYear), db.uow);
     calendar = {
       today: (organizationId, ...rest) => db.asTenant(organizationId, () => service.today(organizationId, ...rest)),
       fiscalYearContaining: (organizationId, ...rest) =>

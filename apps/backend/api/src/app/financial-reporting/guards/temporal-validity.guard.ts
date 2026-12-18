@@ -1,9 +1,9 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { In } from 'typeorm';
 import { Account } from '../../chart-of-accounts/entities/account.entity';
 import { UnprocessableEntityError } from '../../i18n/localized.exception';
 import { toIsoDate } from '../../common/dates';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * An entry may not touch an account outside the window the account is valid in.
@@ -26,7 +26,7 @@ import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
  */
 @Injectable()
 export class TemporalValidityGuard implements CanActivate {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
@@ -52,8 +52,8 @@ export class TemporalValidityGuard implements CanActivate {
     // the accounts sat behind the row-level policies with no company set and none came back — so,
     // connected as the application role, every journal entry was refused as touching «an account
     // that is not this company's». `verify:journal-api`, run as `virtex_app`, is what found it.
-    const accounts = await runAsTenantJob(this.dataSource, organizationId, () =>
-      this.dataSource.getRepository(Account).find({
+    const accounts = await this.db.run(organizationId, () =>
+      this.db.getRepository(Account).find({
         where: { id: In(accountIds), organizationId },
         select: ['id', 'code', 'effectiveFrom', 'effectiveTo'],
       }),

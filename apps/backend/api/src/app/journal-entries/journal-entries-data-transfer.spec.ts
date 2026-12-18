@@ -80,7 +80,7 @@ describeWithDb('accounting exports', () => {
 
   it('exports every journal line with its entry, journal and account', () =>
     db.asTenant(organizationId, async () => {
-      const provider = new JournalEntryLinesDataTransferProvider(registry, db.app);
+      const provider = new JournalEntryLinesDataTransferProvider(registry, db.uow);
       const page = await provider.exportPage(organizationId, 100, 0);
 
       expect(page.total).toBe(2);
@@ -96,7 +96,7 @@ describeWithDb('accounting exports', () => {
   it('exports the chart of accounts in the books language', () =>
     db.asTenant(organizationId, async () => {
       // Exporting reads the chart; only the import writes, through the chart's service.
-      const provider = new ChartOfAccountsDataTransferProvider(registry, db.app, {} as never);
+      const provider = new ChartOfAccountsDataTransferProvider(registry, db.uow, {} as never);
       const page = await provider.exportPage(organizationId, 100, 0);
 
       expect(page.total).toBe(2);

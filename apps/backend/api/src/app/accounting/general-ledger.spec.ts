@@ -63,12 +63,12 @@ describeWithDb('general ledger and daybook', () => {
     db = await openAppRoleHarness();
 
     const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
-    const balances = new AccountBalancesService(db.app);
+    const balances = new AccountBalancesService(db.uow);
 
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       // An entry created through this route either posts or goes to approval; there is no draft
       // flag. Routing one through approval is how the suite obtains an unposted entry, which is
@@ -81,9 +81,9 @@ describeWithDb('general ledger and daybook', () => {
       } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
 
     ledgers = new LedgersService(
@@ -92,8 +92,8 @@ describeWithDb('general ledger and daybook', () => {
       // `JournalQueryService` es la superficie de lectura que se creó para que otros módulos
       // dejaran de leer las tablas de asientos directamente (B-03/B-04). El spec se quedó con la
       // firma anterior.
-      new JournalQueryService(db.app),
-      db.app,
+      new JournalQueryService(db.uow),
+      db.uow,
     );
   });
 

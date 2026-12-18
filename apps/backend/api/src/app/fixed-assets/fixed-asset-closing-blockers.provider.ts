@@ -1,10 +1,10 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { ClosingBlocker, ClosingBlockerProvider, ClosingPeriodQuery } from '../contracts/closing-blockers/closing-blocker.contract';
 import { ClosingBlockerRegistry } from '../contracts/closing-blockers/closing-blocker.registry';
 import { DepreciationService } from './depreciation.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
 import { toIsoMonth, type IsoDate } from '../common/dates';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** The assets a line names, before it says how many more there are. */
 const NAMED = 5;
@@ -23,7 +23,7 @@ export class FixedAssetClosingBlockersProvider implements ClosingBlockerProvider
   readonly providerName = 'fixed-assets';
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly depreciation: DepreciationService,
     private readonly capitalization: FixedAssetCapitalizationService,
     private readonly registry: ClosingBlockerRegistry,
@@ -36,7 +36,7 @@ export class FixedAssetClosingBlockersProvider implements ClosingBlockerProvider
   async blockersFor(period: ClosingPeriodQuery): Promise<readonly ClosingBlocker[]> {
     const endDate = period.endDate as IsoDate;
     // A company with no fixed asset by then has nothing to say about them.
-    const [{ count }] = await this.dataSource.manager.query<Array<{ count: number }>>(
+    const [{ count }] = await this.db.manager.query<Array<{ count: number }>>(
       `SELECT COUNT(*)::int AS count FROM "fixed_asset" WHERE "organization_id" = $1 AND "acquisition_date" <= $2::date`,
       [period.organizationId, endDate],
     );

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { FixedAsset } from './entities/fixed-asset.entity';
 import { FixedAssetDepreciation } from './entities/fixed-asset-depreciation.entity';
 import { FixedAssetDepreciationRun } from './entities/fixed-asset-depreciation-run.entity';
@@ -12,6 +11,7 @@ import { AssetPostingService } from './asset-posting.service';
 import { TaxBookService } from './tax-book.service';
 import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { AuthModule } from '../auth/auth.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * Leaf module that exposes only the `DepreciationPort`.
@@ -28,7 +28,7 @@ import { AuthModule } from '../auth/auth.module';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       FixedAsset,
       FixedAssetDepreciation,
       FixedAssetDepreciationRun,

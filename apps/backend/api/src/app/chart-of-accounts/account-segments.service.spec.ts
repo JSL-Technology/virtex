@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { tenantRepositoryToken, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { AccountSegmentsService } from './account-segments.service';
 import { coaSegmentsFor } from './templates/coa-builder';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { AccountSegmentDefinition } from './entities/account-segment-definition.entity';
 import { Account } from './entities/account.entity';
 import { DataSource } from 'typeorm';
@@ -37,11 +37,11 @@ describe('AccountSegmentsService', () => {
       providers: [
         AccountSegmentsService,
         {
-          provide: getRepositoryToken(AccountSegmentDefinition),
+          provide: tenantRepositoryToken(AccountSegmentDefinition),
           useValue: segmentRepo,
         },
         {
-          provide: DataSource,
+          provide: TenantUnitOfWork,
           useValue: dataSource,
         },
       ],

@@ -1,6 +1,6 @@
 
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { ProposedAdjustment, AdjustmentStatus } from './entities/proposed-adjustment.entity';
 import { CreateProposedAdjustmentDto } from './dto/proposed-adjustment.dto';
 import { WorkflowsService } from '../workflows/workflows.service';
@@ -16,13 +16,14 @@ import { Page, resolvePaging, toPage } from '../common/pagination';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 import { described } from '../contracts/ledger-posting/ledger-text';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class AuditAdjustmentsService {
   private readonly logger = new Logger(AuditAdjustmentsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly workflowsService: WorkflowsService,
     private readonly storageService: StorageService,
     private readonly journalAdjustmentsService: AdjustmentsService,
@@ -39,7 +40,7 @@ export class AuditAdjustmentsService {
   ): Promise<ProposedAdjustment> {
     this.assertLines(dto);
     let raisedRequestId: string | null = null;
-    const proposed = await this.dataSource.transaction(async (manager) => {
+    const proposed = await this.db.transaction(async (manager) => {
       this.logger.log(`Usuario ${proposer.id} propone ajuste de auditoría para el año fiscal ${dto.fiscalYearId}`);
 
       const adjustment = manager.create(ProposedAdjustment, {
@@ -143,7 +144,7 @@ export class AuditAdjustmentsService {
     if (query.fiscalYearId) where['fiscalYearId'] = query.fiscalYearId;
     if (query.status) where['status'] = query.status;
 
-    const [rows, total] = await this.dataSource.getRepository(ProposedAdjustment).findAndCount({
+    const [rows, total] = await this.db.getRepository(ProposedAdjustment).findAndCount({
       where,
       relations: ['evidence', 'proposer'],
       order: { createdAt: 'DESC' },
@@ -154,7 +155,7 @@ export class AuditAdjustmentsService {
   }
 
   async findOne(id: string, organizationId: string): Promise<ProposedAdjustment> {
-    const adjustment = await this.dataSource.getRepository(ProposedAdjustment).findOne({
+    const adjustment = await this.db.getRepository(ProposedAdjustment).findOne({
       where: { id, organizationId },
       relations: ['evidence', 'proposer', 'fiscalYear', 'journal'],
     });
@@ -170,7 +171,7 @@ export class AuditAdjustmentsService {
     organizationId: string,
     uploaderId: string,
   ): Promise<ProposedAdjustmentEvidence> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const adjustment = await manager.findOneBy(ProposedAdjustment, { id: adjustmentId, organizationId });
       if (!adjustment) {
         throw new NotFoundError('audit.adjustment_proposal_adjustment_id_not_found', { adjustmentId });

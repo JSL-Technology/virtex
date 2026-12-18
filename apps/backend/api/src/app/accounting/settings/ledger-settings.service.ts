@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { INFLATION_ADJUSTMENT_POLICIES } from '@virtex/shared/types';
 import { DomainSettingsRegistry } from '../../contracts/settings/domain-settings.contract';
 import { enumField, fractionField, intField } from '../../contracts/settings/settings-field-rules';
@@ -8,6 +8,7 @@ import { DomainSettingsProvider } from '../../shared/settings/domain-settings.pr
 import { TenantFxPolicy, TenantFxPolicyPort } from '../../currencies/ports/tenant-fx-policy.port';
 import { PRICE_INDEX_SERIES_CODES } from '../../markets';
 import { LedgerSettings } from './ledger-settings.entity';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * How the company keeps its books, owned by accounting (ARQ-03, ADR-0038). The bounds here are the
@@ -16,8 +17,8 @@ import { LedgerSettings } from './ledger-settings.entity';
  */
 @Injectable()
 export class LedgerSettingsService extends DomainSettingsProvider<LedgerSettings> {
-  constructor(dataSource: DataSource, registry: DomainSettingsRegistry) {
-    super(dataSource, registry, {
+  constructor(db: TenantUnitOfWork, registry: DomainSettingsRegistry) {
+    super(db, registry, {
       owner: 'accounting',
       entity: LedgerSettings,
       fields: {

@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import {
   DataTransferContext,
   DataTransferDataset,
@@ -19,6 +19,7 @@ import { JournalLookupService } from './services/journal-lookup.service';
 import { LedgerNarrativeService } from './ledger-narrative.service';
 import { accountNameIn } from '../chart-of-accounts/chart-of-accounts-data-transfer.provider';
 import { described } from '../contracts/ledger-posting/ledger-text';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Recorded on the entry, so the books say where an opening balance came from. */
 const SYSTEM_REASON = 'opening-balances-import';
@@ -86,7 +87,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
 
   constructor(
     private readonly registry: DataTransferRegistry,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly journalEntries: JournalEntriesService,
     private readonly journals: JournalLookupService,
     private readonly narrative: LedgerNarrativeService,
@@ -98,13 +99,13 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
 
   /** The opening entries already in the books, one row per line — the same shape the import takes. */
   async exportPage(organizationId: string, take: number, skip: number) {
-    const [{ total }] = await this.dataSource.query(
+    const [{ total }] = await this.db.query(
       `SELECT COUNT(*)::int AS total
          FROM journal_entry_lines l JOIN journal_entries e ON e.id = l.journal_entry_id
         WHERE e.organization_id = $1 AND e."entryType" = $2`,
       [organizationId, JournalEntryType.OPENING_BALANCE],
     );
-    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+    const rows: Array<Record<string, unknown>> = await this.db.query(
       `SELECT e.date::text AS "date", a.code AS "accountCode", a.name AS "accountNameMap",
               l.debit::float8 AS "debit", l.credit::float8 AS "credit", l.description AS "description",
               l.origin_date::text AS "originDate", o.books_language AS "booksLanguage"
@@ -134,7 +135,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
     if ((debit > 0) === (credit > 0)) {
       throw new BadRequestError('data_transfer.opening_balances.one_side');
     }
-    const account = (await this.accounts(this.dataSource.manager, context.organizationId, [dto.accountCode])).get(
+    const account = (await this.accounts(this.db.manager, context.organizationId, [dto.accountCode])).get(
       dto.accountCode,
     );
     this.assertUsable(account, dto.accountCode);
@@ -170,7 +171,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
       });
     }
 
-    const [posted] = await this.dataSource.query(
+    const [posted] = await this.db.query(
       `SELECT entry_number AS "entryNumber" FROM journal_entries WHERE organization_id = $1 AND idempotency_key = $2`,
       [context.organizationId, this.keyOf(dtos)],
     );
@@ -238,7 +239,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
   // ── Commit ──────────────────────────────────────────────────────────────────────────────────
 
   private async post(dtos: readonly OpeningBalanceRowDto[], context: DataTransferContext): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const codes = [...new Set(dtos.map((dto) => dto.accountCode))];
       const accounts = await this.accounts(manager, context.organizationId, codes);
       // Read again inside the transaction: the chart may have changed since the file was checked.

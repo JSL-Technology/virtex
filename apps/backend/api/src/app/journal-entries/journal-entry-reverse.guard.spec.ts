@@ -13,7 +13,7 @@ describe('JournalEntriesService.reverse — entries posted by a document', () =>
     const internals = service as unknown as Record<string, unknown>;
     // `query` answers which fixed assets were capitalized from the entry (FINB-15).
     const manager = { findOne: jest.fn(async () => found), query: jest.fn(async () => capitalized) };
-    internals['dataSource'] = { transaction: (work: (m: unknown) => unknown) => work(manager) };
+    internals['db'] = { transaction: (work: (m: unknown) => unknown) => work(manager) };
     const reverseWithin = jest.fn<Promise<{ id: string }>, unknown[]>(async () => ({ id: 'reversal' }));
     internals['reverseWithin'] = reverseWithin;
     return { service, reverseWithin };

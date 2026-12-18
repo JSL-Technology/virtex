@@ -79,9 +79,9 @@ describeWithDb('the accounting core', () => {
     db = await openAppRoleHarness();
 
     const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
-    balances = new AccountBalancesService(db.app);
+    balances = new AccountBalancesService(db.uow);
     reporting = new FinancialReportingService(
-      db.app,
+      db.uow,
       balances,
       // El SERVICIO real, no un doble: los informes leen de él la moneda funcional del inquilino,
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
@@ -98,14 +98,14 @@ describeWithDb('the accounting core', () => {
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       workflows as never,
       new EventEmitter2(),
       saas as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
 
     closing = new PeriodClosingService(
@@ -113,7 +113,7 @@ describeWithDb('the accounting core', () => {
       db.uow.getRepository(AccountPeriodLock),
       entries,
       balances,
-      db.app,
+      db.uow,
       audit,
       // Depreciation and revaluation are exercised by their own suites; the close's contract here
       // is that it runs them before reading balances, which the stub records.

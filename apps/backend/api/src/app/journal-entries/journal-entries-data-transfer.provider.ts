@@ -1,9 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { DataTransferDataset } from '../contracts/data-transfer/data-transfer.contract';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import { PERMISSIONS } from '../shared/permissions';
 import { accountNameIn } from '../chart-of-accounts/chart-of-accounts-data-transfer.provider';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The journal, one row per line — EXPORT ONLY (QA A-13: «Exportar» in the daybook did nothing).
@@ -33,7 +33,7 @@ export class JournalEntryLinesDataTransferProvider implements DataTransferDatase
 
   constructor(
     private readonly registry: DataTransferRegistry,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   onModuleInit(): void {
@@ -45,13 +45,13 @@ export class JournalEntryLinesDataTransferProvider implements DataTransferDatase
     take: number,
     skip: number,
   ): Promise<{ rows: Array<Record<string, unknown>>; total: number }> {
-    const [{ total }] = await this.dataSource.query(
+    const [{ total }] = await this.db.query(
       `SELECT COUNT(*)::int AS total
          FROM journal_entry_lines l JOIN journal_entries e ON e.id = l.journal_entry_id
         WHERE e.organization_id = $1`,
       [organizationId],
     );
-    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+    const rows: Array<Record<string, unknown>> = await this.db.query(
       `SELECT e.date::text AS "date", e.entry_number AS "entryNumber", j.code AS "journalCode",
               e.status AS "status", e.description AS "entryDescription",
               a.code AS "accountCode", a.name AS "accountNameMap", l.description AS "lineDescription",

@@ -28,6 +28,7 @@ import { JournalEntriesModule } from '../journal-entries/journal-entries.module'
 // The rate of the day an asset bought in another currency is recorded at (FINB-16, IAS 21.21):
 // currencies is reference data of the platform, which any module may read.
 import { CurrenciesModule } from '../currencies/currencies.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
@@ -37,7 +38,7 @@ import { CurrenciesModule } from '../currencies/currencies.module';
     // `DepreciationModule` does `forFeature([FixedAsset])` for its own use but does not re-export
     // TypeOrmModule, so importing it brought the services and not the repository — and Nest could
     // not resolve `FixedAssetsService` at all, which stopped the application booting.
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       FixedAsset,
       FixedAssetDepreciation,
       FixedAssetDepreciationRun,

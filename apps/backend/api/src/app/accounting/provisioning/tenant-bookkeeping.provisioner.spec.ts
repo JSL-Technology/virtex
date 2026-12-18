@@ -33,7 +33,7 @@ describeWithDb('tenant bookkeeping provisioning', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    provisioner = new TenantBookkeepingProvisioner(new I18nService(), numberSeriesFor(db.app));
+    provisioner = new TenantBookkeepingProvisioner(new I18nService(), numberSeriesFor(db.uow));
   });
 
   afterAll(async () => {

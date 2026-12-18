@@ -1,6 +1,5 @@
 
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConsolidationService } from './consolidation.service';
 import { ConsolidationController } from './consolidation.controller';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -19,11 +18,12 @@ import { Account } from '../chart-of-accounts/entities/account.entity';
 import { ConsolidationRun } from './entities/consolidation-run.entity';
 import { GroupScope } from '../shared/tenancy/group-scope';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Organization,
       OrganizationSubsidiary,
       ConsolidationMap,

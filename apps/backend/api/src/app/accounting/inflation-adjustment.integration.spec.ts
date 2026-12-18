@@ -69,17 +69,17 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit as never,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
-    indices = new PriceIndicesService(db.app);
-    service = new InflationAdjustmentService(db.app, entries, indices, new JournalLookupService(db.uow.getRepository(Journal)));
+    indices = new PriceIndicesService(db.uow);
+    service = new InflationAdjustmentService(db.uow, entries, indices, new JournalLookupService(db.uow.getRepository(Journal)));
   });
 
   afterAll(async () => {

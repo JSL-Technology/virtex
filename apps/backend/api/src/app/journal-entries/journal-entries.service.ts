@@ -1,18 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import {
-  Between,
-  DataSource,
-  EntityManager,
-  FindOptionsOrder,
-  FindOptionsWhere,
-  ILike,
-  In,
-  LessThanOrEqual,
-  MoreThanOrEqual,
-  QueryRunner,
-  Repository,
-} from 'typeorm';
+import { Between, EntityManager, FindOptionsOrder, FindOptionsWhere, ILike, In, LessThanOrEqual, MoreThanOrEqual, QueryRunner, Repository } from 'typeorm';
 import {
   JournalEntry,
   JournalEntryStatus,
@@ -71,6 +58,7 @@ import { JOURNAL_ENTRY_LIST_SORT, JournalEntryListSort } from './dto/journal-ent
 import { describeEntryOrigin } from './entry-origin';
 import { BudgetControlRegistry, budgetLimitsPosting } from '../contracts/budget-control/budget-control.contract';
 import { LedgerText, narrated, NarrativeRef } from '../contracts/ledger-posting/ledger-text';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 export { PostingContext } from './accounting-posting.port';
 
 const SYSTEM: PostingContext = { actorUserId: null, systemReason: 'system' };
@@ -80,11 +68,11 @@ export class JournalEntriesService {
   private readonly logger = new Logger(JournalEntriesService.name);
 
   constructor(
-    @InjectRepository(JournalEntry)
+    @InjectTenantRepository(JournalEntry)
     private readonly journalEntryRepository: Repository<JournalEntry>,
-    @InjectRepository(JournalEntryAttachment)
+    @InjectTenantRepository(JournalEntryAttachment)
     private readonly attachmentRepository: Repository<JournalEntryAttachment>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly storageService: StorageService,
     private readonly workflowsService: WorkflowsService,
     private readonly eventEmitter: EventEmitter2,
@@ -138,7 +126,7 @@ export class JournalEntriesService {
   ): Promise<JournalEntry> {
     // Announced once the entry has committed: its approvers are told about a request that exists.
     let raisedRequestId: string | null = null;
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       const replayed = await this.findByIdempotencyKey(manager, organizationId, context);
       if (replayed) return replayed;
 
@@ -1110,7 +1098,7 @@ export class JournalEntriesService {
     context: PostingContext,
   ): Promise<JournalEntry> {
     let raisedRequestId: string | null = null;
-    const submitted = await this.dataSource.transaction(async (manager) => {
+    const submitted = await this.db.transaction(async (manager) => {
       const entry = await manager.findOne(JournalEntry, {
         where: { id: journalEntryId, organizationId },
         relations: ['lines'],
@@ -1190,7 +1178,7 @@ export class JournalEntriesService {
     reverseDto: ReverseJournalEntryDto,
     context: PostingContext,
   ): Promise<JournalEntry> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // A person reverses entries a person wrote. An entry a document posted — an invoice, a till
       // sale, a receipt — is reversed by voiding that document, which reverses it and puts the
       // document's own state right; reversed here, the ledger would say «void» while the invoice
@@ -1421,7 +1409,7 @@ export class JournalEntriesService {
     updateDto: UpdateJournalEntryDto,
     context: PostingContext,
   ): Promise<JournalEntry> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const original = await manager.findOne(JournalEntry, {
         where: { id, organizationId },
         relations: ['lines'],
@@ -1642,7 +1630,7 @@ export class JournalEntriesService {
     // the tax code keeps supporting records for ten years, and "the invoice was attached, then
     // removed" is indistinguishable from "there never was one". While the entry is still a draft,
     // pending or rejected, a wrong file is simply replaced.
-    const [entry] = await this.dataSource.query(
+    const [entry] = await this.db.query(
       `SELECT status FROM journal_entries WHERE id = $1 AND organization_id = $2`,
       [attachment.journalEntryId, organizationId],
     );

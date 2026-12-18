@@ -94,7 +94,7 @@ describeWithDb('opening balances import', () => {
       describeAll: async () => ({ entry: 'Asiento de apertura', line: 'Saldo inicial' }),
     } as unknown as LedgerNarrativeService;
 
-    provider = new OpeningBalancesDataTransferProvider(new DataTransferRegistry(), db.app, journalEntries, journals, narrative);
+    provider = new OpeningBalancesDataTransferProvider(new DataTransferRegistry(), db.uow, journalEntries, journals, narrative);
     context = { organizationId, userId: actor };
   });
 

@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, IsNull, Not } from 'typeorm';
+import { EntityManager, IsNull, Not } from 'typeorm';
 import { ACCOUNT_ROLE_SETTING } from '../../contracts/accounting/account-determination.contract';
 import { AccountRole } from '../../contracts/accounting/account-role.contract';
 import { Account } from '../entities/account.entity';
 import { DomainSettingsRegistry, ExpectedAccountType } from '../../contracts/settings/domain-settings.contract';
 import { DomainSettingsProvider } from '../../shared/settings/domain-settings.provider';
 import { AccountDefaults } from '../entities/account-defaults.entity';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 type AccountField = Exclude<keyof AccountDefaults, 'organizationId' | 'updatedAt'> & `default${string}Id`;
 
@@ -60,8 +61,8 @@ export const DEFAULT_ACCOUNT_TYPES: Record<AccountField, ExpectedAccountType> = 
  */
 @Injectable()
 export class AccountDefaultsService extends DomainSettingsProvider<AccountDefaults> {
-  constructor(dataSource: DataSource, registry: DomainSettingsRegistry) {
-    super(dataSource, registry, { owner: 'chart-of-accounts', entity: AccountDefaults, accounts: DEFAULT_ACCOUNT_TYPES });
+  constructor(db: TenantUnitOfWork, registry: DomainSettingsRegistry) {
+    super(db, registry, { owner: 'chart-of-accounts', entity: AccountDefaults, accounts: DEFAULT_ACCOUNT_TYPES });
   }
 }
 

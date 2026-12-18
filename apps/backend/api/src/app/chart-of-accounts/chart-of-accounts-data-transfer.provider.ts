@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { isFxTreatmentAllowedForType } from '@virtex/shared/types';
 import {
   DataTransferContext,
@@ -15,6 +14,7 @@ import { ChartOfAccountsService } from './chart-of-accounts.service';
 import { AccountImportRowDto } from './dto/account-import-row.dto';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { AccountNature, AccountType } from './enums/account-enums';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * An account's name in the language the tenant keeps its books in.
@@ -108,7 +108,7 @@ export class ChartOfAccountsDataTransferProvider implements DataTransferDataset<
 
   constructor(
     private readonly registry: DataTransferRegistry,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly chart: ChartOfAccountsService,
   ) {}
 
@@ -121,11 +121,11 @@ export class ChartOfAccountsDataTransferProvider implements DataTransferDataset<
     take: number,
     skip: number,
   ): Promise<{ rows: Array<Record<string, unknown>>; total: number }> {
-    const [{ total }] = await this.dataSource.query(
+    const [{ total }] = await this.db.query(
       'SELECT COUNT(*)::int AS total FROM accounts WHERE organization_id = $1',
       [organizationId],
     );
-    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+    const rows: Array<Record<string, unknown>> = await this.db.query(
       `SELECT a.code, a.name AS "nameMap", a.type, a.category, a.nature, p.code AS "parentCode",
               a."isPostable" AS "isPostable", a."isActive" AS "isActive",
               a.is_contra_account AS "isContraAccount", a.currency, a.fx_treatment AS "fxTreatment",
@@ -162,7 +162,7 @@ export class ChartOfAccountsDataTransferProvider implements DataTransferDataset<
   // ── Import: one row ─────────────────────────────────────────────────────────────────────────
 
   private async exists(code: string, context: DataTransferContext): Promise<boolean> {
-    const rows = await this.dataSource.query(`SELECT 1 FROM accounts WHERE organization_id = $1 AND code = $2 LIMIT 1`, [
+    const rows = await this.db.query(`SELECT 1 FROM accounts WHERE organization_id = $1 AND code = $2 LIMIT 1`, [
       context.organizationId,
       code,
     ]);
@@ -187,7 +187,7 @@ export class ChartOfAccountsDataTransferProvider implements DataTransferDataset<
       throw new BadRequestError('chart_of_accounts.parent_cannot_be_descendant');
     }
     if (row.systemRole) {
-      const [holder] = await this.dataSource.query(
+      const [holder] = await this.db.query(
         `SELECT code FROM accounts WHERE organization_id = $1 AND system_role = $2 LIMIT 1`,
         [context.organizationId, row.systemRole],
       );
@@ -204,7 +204,7 @@ export class ChartOfAccountsDataTransferProvider implements DataTransferDataset<
    * a heading, which another row hanging from it decides; loops; a role named twice.
    */
   private async checkFile(rows: readonly AccountImportRowDto[], context: DataTransferContext): Promise<DataTransferFileProblem[]> {
-    const [{ segments }] = await this.dataSource.query(
+    const [{ segments }] = await this.db.query(
       `SELECT COUNT(*)::int AS segments FROM account_segment_definitions WHERE organization_id = $1`,
       [context.organizationId],
     );
@@ -299,7 +299,7 @@ export class ChartOfAccountsDataTransferProvider implements DataTransferDataset<
    */
   private async importAll(rows: readonly AccountImportRowDto[], context: DataTransferContext): Promise<void> {
     const file = this.fileOf(rows);
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const ids = new Map<string, string>(
         [...(await this.chartOf(context.organizationId, manager)).values()].map((account) => [account.code, account.id]),
       );
@@ -349,7 +349,7 @@ export class ChartOfAccountsDataTransferProvider implements DataTransferDataset<
    * an operating expense («Gastos de viaje»), so it follows one.
    */
   private async example(context: DataTransferContext): Promise<Record<string, string>> {
-    const [last] = await this.dataSource.query(
+    const [last] = await this.db.query(
       `WITH operating AS (
          SELECT c.code, c.parent_id FROM accounts c
           WHERE c.organization_id = $1 AND c."isPostable" AND c.type = 'EXPENSE' AND c.category = 'OPERATING_EXPENSE'
@@ -373,7 +373,7 @@ export class ChartOfAccountsDataTransferProvider implements DataTransferDataset<
   // ── Helpers ─────────────────────────────────────────────────────────────────────────────────
 
   /** The company's accounts by code. */
-  private async chartOf(organizationId: string, manager = this.dataSource.manager): Promise<Map<string, ChartAccount>> {
+  private async chartOf(organizationId: string, manager = this.db.manager): Promise<Map<string, ChartAccount>> {
     const accounts: ChartAccount[] = await manager.query(
       `SELECT id, code, type, "isPostable" AS "isPostable" FROM accounts WHERE organization_id = $1`,
       [organizationId],

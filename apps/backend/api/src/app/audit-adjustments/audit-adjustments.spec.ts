@@ -75,21 +75,21 @@ describeWithDb('proposing an audit adjustment', () => {
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       new AuditTrailService(db.uow.getRepository(AuditLog)),
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
 
     proposals = new AuditAdjustmentsService(
-      db.app,
+      db.uow,
       workflows as never,
       { upload: jest.fn() } as never,
-      new AdjustmentsService(entries, db.app),
+      new AdjustmentsService(entries, db.uow),
     );
   });
 

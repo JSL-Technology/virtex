@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { AccountType, AccountCategory } from '../chart-of-accounts/entities/account.entity';
 import { FinancialReportingService, ReportAccountLine } from '../financial-reporting/financial-reporting.service';
@@ -24,6 +23,7 @@ import { currentLanguage } from '../i18n/request-locale';
 import { GroupScope } from '../shared/tenancy/group-scope';
 import type { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How much of an entity's result and net assets belongs to the group, and how much to others. */
 export interface OwnershipSplit {
@@ -217,19 +217,19 @@ export class ConsolidationService {
   private readonly logger = new Logger(ConsolidationService.name);
 
   constructor(
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly orgRepository: Repository<Organization>,
-    @InjectRepository(ConsolidationMap)
+    @InjectTenantRepository(ConsolidationMap)
     private readonly mapRepository: Repository<ConsolidationMap>,
-    @InjectRepository(AccountDefaults)
+    @InjectTenantRepository(AccountDefaults)
     private readonly accountDefaultsRepository: Repository<AccountDefaults>,
-    @InjectRepository(IntercompanyTransaction)
+    @InjectTenantRepository(IntercompanyTransaction)
     private readonly intercompanyRepository: Repository<IntercompanyTransaction>,
     private readonly exchangeRates: ExchangeRates,
     private readonly financialReportingService: FinancialReportingService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly i18n: I18nService,
-    @InjectRepository(ConsolidationRun)
+    @InjectTenantRepository(ConsolidationRun)
     private readonly runs: Repository<ConsolidationRun>,
     /** Each member read in its own row-level context, for a person who may read it (PLAT-02). */
     private readonly groupScope: GroupScope,
@@ -987,7 +987,7 @@ export class ConsolidationService {
     // lines and intercompany account as nothing under row-level security, so its payable was
     // never eliminated and the group reported a debt it owes itself.
     const rows: Array<{ id: string; status: string; from_id: string; to_id: string; description: string; source_entry: string | null; destination_entry: string | null }> =
-      await this.dataSource.query(
+      await this.db.query(
         `SELECT t.id, t.status, t.from_organization_id AS from_id, t.to_organization_id AS to_id, t.description,
                 t.source_journal_entry_id AS source_entry, t.destination_journal_entry_id AS destination_entry
            FROM intercompany_transactions t
@@ -1063,7 +1063,7 @@ export class ConsolidationService {
       const accountId = side === 'from' ? member.accounts.intercompanyReceivable : member.accounts.intercompanyPayable;
       if (!accountId) continue;
       const sums: Array<{ entry: string; amount: string }> = await this.groupScope.read(memberId, () =>
-        this.dataSource.query(
+        this.db.query(
           `SELECT l.journal_entry_id AS entry, SUM(${side === 'from' ? 'l.debit - l.credit' : 'l.credit - l.debit'}) AS amount
              FROM journal_entry_lines l
             WHERE l.journal_entry_id = ANY($1::uuid[]) AND l.account_id = $2
@@ -1097,7 +1097,7 @@ export class ConsolidationService {
     eliminations: Elimination[],
     warnings: ConsolidationWarning[],
   ): Promise<void> {
-    const taxRows: Array<{ id: string; tax: string | null }> = await this.dataSource.query(
+    const taxRows: Array<{ id: string; tax: string | null }> = await this.db.query(
       `SELECT id, NULLIF(regexp_replace(upper(coalesce(tax_id, '')), '[^A-Z0-9]', '', 'g'), '') AS tax FROM organizations WHERE id = ANY($1::uuid[])`,
       [members.map((m) => m.organizationId)],
     );
@@ -1113,7 +1113,7 @@ export class ConsolidationService {
 
         // What the seller invoiced the buyer, from the seller's books; what the buyer was billed, from
         // the buyer's. Each in its own context: from the parent's, both read as nothing.
-        const [sales] = await this.groupScope.read(seller.organizationId, () => this.dataSource.query(
+        const [sales] = await this.groupScope.read(seller.organizationId, () => this.db.query(
           `SELECT COALESCE(SUM(CASE WHEN i.type = 'CREDIT_NOTE' THEN -i.subtotal ELSE i.subtotal END * i.exchange_rate)
                     FILTER (WHERE i."issueDate" BETWEEN $3 AND $4), 0) AS revenue,
                   COALESCE(SUM(i.balance * i.exchange_rate)
@@ -1123,7 +1123,7 @@ export class ConsolidationService {
               AND regexp_replace(upper(coalesce(c."taxId", '')), '[^A-Z0-9]', '', 'g') = $2`,
           [seller.organizationId, buyerTax, from, asOfDate],
         ));
-        const [purchases] = await this.groupScope.read(buyer.organizationId, () => this.dataSource.query(
+        const [purchases] = await this.groupScope.read(buyer.organizationId, () => this.db.query(
           `SELECT COALESCE(SUM((vb.services_amount + vb.goods_amount) * vb.exchange_rate) FILTER (WHERE vb.date BETWEEN $3 AND $4), 0) AS expense,
                   COALESCE(SUM(vb.goods_amount * vb.exchange_rate) FILTER (WHERE vb.date BETWEEN $3 AND $4), 0) AS goods,
                   COALESCE(SUM(vb.balance * vb.exchange_rate) FILTER (WHERE vb.date <= $4 AND vb.balance > 0), 0) AS payable
@@ -1215,7 +1215,7 @@ export class ConsolidationService {
     if (mapped) return { code: mapped.code };
     // The member's own account: read in its context, where its chart is visible.
     const [row] = await this.groupScope.read(organizationId, () =>
-      this.dataSource.query(`SELECT code FROM accounts WHERE id = $1 AND organization_id = $2`, [accountId, organizationId]),
+      this.db.query(`SELECT code FROM accounts WHERE id = $1 AND organization_id = $2`, [accountId, organizationId]),
     );
     return row ? { code: row.code } : null;
   }

@@ -120,9 +120,9 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     db = await openAppRoleHarness();
 
     const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
-    balances = new AccountBalancesService(db.app);
+    balances = new AccountBalancesService(db.uow);
     reporting = new FinancialReportingService(
-      db.app,
+      db.uow,
       balances,
       // El SERVICIO real, no un doble: los informes leen de él la moneda funcional del inquilino,
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
@@ -137,17 +137,17 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       workflows as never,
       new EventEmitter2(),
       saas as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
 
-    const schedulerLock = new SchedulerLockService(db.app);
+    const schedulerLock = new SchedulerLockService(db.uow);
     // Cinco argumentos, y el primero ya no es el servicio de asientos sino `AssetPostingService`,
     // que es la envoltura que aplica el puerto de contabilización a los activos. Ese cambio llegó
     // con `DepreciationPort` —el que rompió el ciclo Accounting↔FixedAssets— y dejó este spec sin
@@ -155,13 +155,13 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     const depreciation = new DepreciationService(
       new AssetPostingService(entries),
       schedulerLock,
-      db.app,
+      db.uow,
       new JournalLookupService(db.uow.getRepository(Journal)),
-      new TaxBookService(db.app, new I18nService()),
+      new TaxBookService(db.uow, new I18nService()),
     );
     // The real resolver, on the real data source. Stubbing it would put back exactly the kind of
     // gap that let the close crash in production while this suite's ancestor passed.
-    const rateResolver = testExchangeRateResolver(db.app);
+    const rateResolver = testExchangeRateResolver(db.uow);
     // Seis argumentos desde la separación modular de septiembre: la revaluación lee la moneda
     // funcional del inquilino y resuelve su diario por código en vez de recibirlos hechos. El spec
     // se quedó con cuatro y dejó de compilar, así que el cierre de periodo —el proceso que este
@@ -170,21 +170,21 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       entries,
       balances,
       rateResolver,
-      db.app,
+      db.uow,
       new JournalLookupService(db.uow.getRepository(Journal)),
     );
 
     // The restatement for inflation, real: a company of a market without one is never restated,
     // and the close must not need an index to close it.
     const inflation = new InflationAdjustmentService(
-      db.app,
+      db.uow,
       entries,
-      new PriceIndicesService(db.app),
+      new PriceIndicesService(db.uow),
       new JournalLookupService(db.uow.getRepository(Journal)),
     );
     checklist = new ClosingChecklistService(
-      db.app,
-      new JournalQueryService(db.app),
+      db.uow,
+      new JournalQueryService(db.uow),
       new ClosingBlockerRegistry(),
       revaluation,
       inflation,
@@ -195,12 +195,12 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       db.uow.getRepository(AccountPeriodLock),
       entries,
       balances,
-      db.app,
+      db.uow,
       audit,
       new ClosingAutomationService(depreciation, revaluation, inflation),
     );
     yearEnd = new YearEndCloseService(
-      db.app,
+      db.uow,
       audit,
       new ResultTransferService(entries, balances),
       entries,
@@ -439,10 +439,10 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     db.asTenant(organizationId, async () => {
       const depreciation = new DepreciationService(
         new AssetPostingService(entries),
-        new SchedulerLockService(db.app),
-        db.app,
+        new SchedulerLockService(db.uow),
+        db.uow,
         new JournalLookupService(db.uow.getRepository(Journal)),
-        new TaxBookService(db.app, new I18nService()),
+        new TaxBookService(db.uow, new I18nService()),
       );
       await addAsset();
       await post('2026-01-10', 'Venta', [

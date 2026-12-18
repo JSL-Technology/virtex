@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProposedAdjustment } from './entities/proposed-adjustment.entity';
 import { ProposedAdjustmentEvidence } from './entities/proposed-adjustment-evidence.entity';
 import { AuditAdjustmentsService } from './audit-adjustments.service';
@@ -9,6 +8,7 @@ import { WorkflowsModule } from '../workflows/workflows.module';
 import { StorageModule } from '../storage/storage.module';
 import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { AuthModule } from '../auth/auth.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * An external audit's proposed corrections to a year that is already closed.
@@ -36,7 +36,7 @@ import { AuthModule } from '../auth/auth.module';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ProposedAdjustment, ProposedAdjustmentEvidence]),
+    TenantDataModule.forFeature([ProposedAdjustment, ProposedAdjustmentEvidence]),
     // The approval policy that decides whether a proposal needs a second pair of eyes.
     WorkflowsModule,
     // Working papers are uploaded as evidence against a proposal.

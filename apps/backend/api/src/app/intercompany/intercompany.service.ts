@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
@@ -32,6 +32,7 @@ import { GroupScope } from '../shared/tenancy/group-scope';
 import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
 import type { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 export const INTERCOMPANY_QUEUE = 'intercompany-jobs';
 
@@ -82,7 +83,7 @@ export class IntercompanyService {
   private readonly logger = new Logger(IntercompanyService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly posting: AccountingPostingPort,
     private readonly exchangeRates: ExchangeRates,
     @InjectQueue(INTERCOMPANY_QUEUE)
@@ -113,7 +114,7 @@ export class IntercompanyService {
       );
     }
 
-    const transaction = await this.dataSource.transaction(async (manager) => {
+    const transaction = await this.db.transaction(async (manager) => {
       await this.requireSameGroup(manager, fromOrganizationId, toOrganizationId);
 
       const [fromOrg, toOrg] = await Promise.all([
@@ -267,7 +268,7 @@ export class IntercompanyService {
    * receiving entry twice, which is worse than not posting it at all.
    */
   async postDestinationEntry(intercompanyTransactionId: string): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const transaction = await manager.findOneBy(IntercompanyTransaction, {
         id: intercompanyTransactionId,
       });
@@ -367,7 +368,7 @@ export class IntercompanyService {
 
   /** Record why the destination half could not be posted, so a person can find it. */
   async recordFailure(intercompanyTransactionId: string, reason: string): Promise<void> {
-    await this.dataSource.getRepository(IntercompanyTransaction).update(
+    await this.db.getRepository(IntercompanyTransaction).update(
       { id: intercompanyTransactionId, destinationJournalEntryId: undefined },
       { status: IntercompanyTransactionStatus.FAILED, failureReason: reason.slice(0, 2_000) },
     );
@@ -380,7 +381,7 @@ export class IntercompanyService {
    * whoever notices first should be able to act on it.
    */
   findPending(organizationId: string): Promise<IntercompanyTransaction[]> {
-    return this.dataSource.getRepository(IntercompanyTransaction).find({
+    return this.db.getRepository(IntercompanyTransaction).find({
       where: [
         {
           fromOrganizationId: organizationId,
@@ -404,7 +405,7 @@ export class IntercompanyService {
   }
 
   findAll(organizationId: string): Promise<IntercompanyTransaction[]> {
-    return this.dataSource.getRepository(IntercompanyTransaction).find({
+    return this.db.getRepository(IntercompanyTransaction).find({
       where: [{ fromOrganizationId: organizationId }, { toOrganizationId: organizationId }],
       order: { transactionDate: 'DESC' },
       take: 500,
@@ -413,7 +414,7 @@ export class IntercompanyService {
 
   /** Re-enqueue a failed destination entry once the reason it failed has been dealt with. */
   async retry(id: string, organizationId: string): Promise<IntercompanyTransaction> {
-    const repository = this.dataSource.getRepository(IntercompanyTransaction);
+    const repository = this.db.getRepository(IntercompanyTransaction);
     const transaction = await repository.findOneBy({ id, fromOrganizationId: organizationId });
     if (!transaction) throw new NotFoundError('intercompany.intercompany_transaction_id_not_found', { id });
     if (transaction.destinationJournalEntryId) {

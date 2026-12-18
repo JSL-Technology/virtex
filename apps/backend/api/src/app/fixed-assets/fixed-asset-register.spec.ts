@@ -63,41 +63,41 @@ describeWithDb('fixed-asset register', () => {
     organizationId = await createTestOrganization(db.admin, 'fixed-asset register');
 
     const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
-    balances = new AccountBalancesService(db.app);
+    balances = new AccountBalancesService(db.uow);
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
     const posting = new AssetPostingService(entries);
     const lookup = new JournalLookupService(db.uow.getRepository(Journal));
     const i18n = new I18nService();
-    const taxBooks = new TaxBookService(db.app, i18n);
+    const taxBooks = new TaxBookService(db.uow, i18n);
     depreciation = new DepreciationService(
       posting,
-      new SchedulerLockService(db.app),
-      db.app,
+      new SchedulerLockService(db.uow),
+      db.uow,
       lookup,
       taxBooks,
     );
     const narrative = new LedgerNarrativeService(i18n);
     assets = new FixedAssetsService(
       db.uow.getRepository(FixedAsset),
-      db.app,
+      db.uow,
       posting,
       lookup,
       depreciation,
       taxBooks,
       i18n,
-      new FixedAssetCapitalizationService(db.app, posting, lookup, narrative, testExchangeRateResolver(db.app)),
-      numberSeriesFor(db.app),
+      new FixedAssetCapitalizationService(db.uow, posting, lookup, narrative, testExchangeRateResolver(db.uow)),
+      numberSeriesFor(db.uow),
     );
 
     const ledger = await db.admin.getRepository(Ledger).save(

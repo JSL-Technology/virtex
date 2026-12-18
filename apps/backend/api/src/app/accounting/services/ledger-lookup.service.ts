@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Ledger } from '../entities/ledger.entity';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class LedgerLookupService {
   constructor(
-    @InjectRepository(Ledger)
+    @InjectTenantRepository(Ledger)
     private readonly repo: Repository<Ledger>,
   ) {}
 

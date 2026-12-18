@@ -2,7 +2,6 @@ import { ChartOfAccountsDataTransferProvider } from './chart-of-accounts-data-tr
 
 import { Module, forwardRef } from '@nestjs/common';
 import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { Account } from './entities/account.entity';
 import { ChartOfAccountsService } from './chart-of-accounts.service';
@@ -22,11 +21,12 @@ import { AccountStructureProvisioning, CountryChartProvisioning } from './provis
 import { AccountDeterminationService } from './services/account-determination.service';
 import { AccountDefaults } from './entities/account-defaults.entity';
 import { AccountDefaultsService } from './services/account-defaults.service';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
     // Only entities this module owns.
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Account,
       AccountSegment,
       AccountHistory,

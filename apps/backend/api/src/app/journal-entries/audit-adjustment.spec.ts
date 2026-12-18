@@ -64,20 +64,20 @@ describeWithDb('audit adjustments to a closed year', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    balances = new AccountBalancesService(db.app);
+    balances = new AccountBalancesService(db.uow);
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       new AuditTrailService(db.uow.getRepository(AuditLog)),
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
-    adjustments = new AdjustmentsService(entries, db.app);
+    adjustments = new AdjustmentsService(entries, db.uow);
   });
 
   afterAll(async () => {
@@ -288,14 +288,14 @@ describeWithDb('audit adjustments to a closed year', () => {
       const entries = new JournalEntriesService(
         db.uow.getRepository(JournalEntry),
         db.uow.getRepository(JournalEntryAttachment),
-        db.app,
+        db.uow,
         {} as never,
         { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
         new EventEmitter2(),
         { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-        new JournalEntryNumberingService(numberSeriesFor(db.app)),
+        new JournalEntryNumberingService(numberSeriesFor(db.uow)),
         new AuditTrailService(db.uow.getRepository(AuditLog)),
-        testExchangeRateResolver(db.app),
+        testExchangeRateResolver(db.uow),
       );
 
       await expect(

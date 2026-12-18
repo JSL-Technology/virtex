@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
 import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { AccountingPostingPort } from '../../journal-entries/accounting-posting.port';
@@ -20,6 +20,7 @@ import { convert, roundAmount, toCents } from '../../common/money';
 import { LedgerNarrativeService } from '../../journal-entries/ledger-narrative.service';
 import { I18nService } from '../../i18n/i18n.service';
 import { described } from '../../contracts/ledger-posting/ledger-text';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Restates foreign-currency account balances at the closing rate — the unrealised FX adjustment.
@@ -49,7 +50,7 @@ export class CurrencyRevaluationService {
     private readonly posting: AccountingPostingPort,
     private readonly balances: AccountBalancesService,
     private readonly exchangeRates: ExchangeRates,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly journalLookup: JournalLookupService,
     /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */
     private readonly narrative: LedgerNarrativeService = new LedgerNarrativeService(
@@ -86,7 +87,7 @@ export class CurrencyRevaluationService {
       return results;
     };
 
-    return manager ? execute(manager) : this.dataSource.transaction(execute);
+    return manager ? execute(manager) : this.db.transaction(execute);
   }
 
   /**
@@ -237,7 +238,7 @@ export class CurrencyRevaluationService {
    * to review, since only they can tell which an account is.
    */
   async outlook(periodEndDate: Date | string, organizationId: string, manager?: EntityManager): Promise<RevaluationOutlook> {
-    const em = manager ?? this.dataSource.manager;
+    const em = manager ?? this.db.manager;
     const periodEnd = toIsoDate(periodEndDate);
     const ledger =
       (await em.findOne(Ledger, { where: { organizationId, isDefault: true } })) ??

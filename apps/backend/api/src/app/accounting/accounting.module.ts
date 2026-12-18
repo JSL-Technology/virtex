@@ -1,6 +1,5 @@
 
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccountingPeriod } from './entities/accounting-period.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { PeriodClosingService } from './period-closing.service';
@@ -41,6 +40,7 @@ import { CurrencyRevaluationService } from './services/currency-revaluation.serv
 import { OrganizationProvisioningHandler } from './handlers/organization-provisioning.handler';
 import { BookkeepingProvisioning } from './provisioning/bookkeeping.provisioning';
 import { AccountingInboxProvider } from './inbox/accounting-inbox.provider';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 
 @Module({
@@ -49,7 +49,7 @@ import { AccountingInboxProvider } from './inbox/accounting-inbox.provider';
     // None of the modules below import AccountingModule back — forwardRef was defensive.
     ChartOfAccountsModule,
     // Only entities this module owns.
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       // La bandeja de Contabilidad cuenta los asientos en borrador. `journal-entries` es del
       // mismo módulo de negocio —contabilidad— así que esto no cruza ninguna frontera.
       JournalEntry,

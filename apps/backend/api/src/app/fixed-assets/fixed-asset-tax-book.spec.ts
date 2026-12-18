@@ -70,42 +70,42 @@ describeWithDb('fixed-asset categories and the tax book', () => {
     db = await openAppRoleHarness();
     // The audit trail is the journal's concern, not the register's: recorded nowhere here.
     const audit = { recordWithManager: jest.fn().mockResolvedValue(undefined) };
-    balances = new AccountBalancesService(db.app);
+    balances = new AccountBalancesService(db.uow);
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit as never,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
     const posting = new AssetPostingService(entries);
     const lookup = new JournalLookupService(db.uow.getRepository(Journal));
     const i18n = new I18nService();
-    taxBooks = new TaxBookService(db.app, i18n);
+    taxBooks = new TaxBookService(db.uow, i18n);
     depreciation = new DepreciationService(
       posting,
-      new SchedulerLockService(db.app),
-      db.app,
+      new SchedulerLockService(db.uow),
+      db.uow,
       lookup,
       taxBooks,
     );
     assets = new FixedAssetsService(
       db.uow.getRepository(FixedAsset),
-      db.app,
+      db.uow,
       posting,
       lookup,
       depreciation,
       taxBooks,
       i18n,
-      new FixedAssetCapitalizationService(db.app, posting, lookup, new LedgerNarrativeService(i18n), testExchangeRateResolver(db.app)),
-      numberSeriesFor(db.app),
+      new FixedAssetCapitalizationService(db.uow, posting, lookup, new LedgerNarrativeService(i18n), testExchangeRateResolver(db.uow)),
+      numberSeriesFor(db.uow),
     );
-    categories = new FixedAssetCategoriesService(db.app);
+    categories = new FixedAssetCategoriesService(db.uow);
   });
 
   afterAll(async () => {

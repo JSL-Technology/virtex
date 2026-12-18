@@ -1,4 +1,4 @@
-import { DataSource } from 'typeorm';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { I18nService } from '../../i18n/i18n.service';
 import { LedgerPostingRegistry } from '../../contracts/ledger-posting/ledger-posting.contract';
 import { AccountDeterminationRegistry } from '../../contracts/accounting/account-determination.contract';
@@ -15,13 +15,13 @@ import { JournalLookupService } from '../services/journal-lookup.service';
  * already has. A subledger moved onto the contract (ARQ-02) is then tested against the same entries
  * it posted before — a stub here would let a spec agree with a gateway the product does not run.
  */
-export function ledgerPostingFor(dataSource: DataSource, posting: AccountingPostingPort): LedgerPostingRegistry {
+export function ledgerPostingFor(db: TenantUnitOfWork, posting: AccountingPostingPort): LedgerPostingRegistry {
   const registry = new LedgerPostingRegistry();
   new LedgerPostingGatewayImpl(
     registry,
     posting,
     new LedgerNarrativeService(new I18nService()),
-    new JournalLookupService(dataSource.getRepository(Journal)),
+    new JournalLookupService(db.getRepository(Journal)),
   ).onModuleInit();
   return registry;
 }

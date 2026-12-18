@@ -104,10 +104,10 @@ describeWithDb('the chart of accounts as one tree (FIN-COA-04, FIN-COA-05)', () 
     service = new ChartOfAccountsService(
       db.uow.getRepository(Account),
       db.uow.getRepository(AccountHistory),
-      db.app,
+      db.uow,
       // Only blocking an account for posting writes to the audit trail; nothing here does.
       { record: jest.fn() } as never,
-      new JournalQueryService(db.app),
+      new JournalQueryService(db.uow),
       { add: jest.fn() } as never,
     );
   });

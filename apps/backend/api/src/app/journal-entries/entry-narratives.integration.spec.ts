@@ -84,15 +84,15 @@ describeWithDb('system narratives: the record in the books language, the message
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       // The audit trail is configuration's: what it records is not what this suite is about.
       { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
       undefined,
       narrative,
     );
@@ -264,7 +264,7 @@ describeWithDb('system narratives: the record in the books language, the message
   it('hands the ledger the message of whichever narrative it shows — the line’s, or the entry’s', () =>
     db.asTenant(organizationId, async () => {
       const entry = await postCharge();
-      const { rows } = await new JournalQueryService(db.app).getGeneralLedgerLines({
+      const { rows } = await new JournalQueryService(db.uow).getGeneralLedgerLines({
         organizationId,
         accountId: bank,
         ledgerId,
@@ -284,7 +284,7 @@ describeWithDb('system narratives: the record in the books language, the message
       });
 
       const charge = (
-        await new JournalQueryService(db.app).getGeneralLedgerLines({ organizationId, accountId: charges, ledgerId, from: DATE, to: DATE, page: 1, pageSize: 500 })
+        await new JournalQueryService(db.uow).getGeneralLedgerLines({ organizationId, accountId: charges, ledgerId, from: DATE, to: DATE, page: 1, pageSize: 500 })
       ).rows.find((candidate) => candidate.journalEntryId === entry.id);
       expect(charge).toMatchObject({
         lineDescription: 'Categoría: Gastos bancarios',

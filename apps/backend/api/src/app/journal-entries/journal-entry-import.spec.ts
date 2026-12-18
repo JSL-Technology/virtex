@@ -157,14 +157,14 @@ describeWithDb('journal entry import', () => {
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
 
     const fileParser = {
@@ -176,7 +176,7 @@ describeWithDb('journal entry import', () => {
       // servicio de asientos en vez de leer la tabla por su cuenta. El spec seguía pasándolo.
       db.uow.getRepository(JournalEntryImportBatch),
       entries,
-      db.app,
+      db.uow,
       fileParser,
       { sendToUser: jest.fn() } as never,
     );

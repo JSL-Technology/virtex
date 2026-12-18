@@ -23,7 +23,7 @@ describeWithDb('a journal named in several languages', () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'journal-names');
     await db.admin.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
-    journals = new JournalsService(db.uow.getRepository(Journal), db.app);
+    journals = new JournalsService(db.uow.getRepository(Journal), db.uow);
   });
 
   afterAll(async () => {

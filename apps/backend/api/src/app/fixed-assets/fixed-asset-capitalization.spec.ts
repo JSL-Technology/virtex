@@ -69,23 +69,23 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
     posting = new AssetPostingService(entries);
     const lookup = new JournalLookupService(db.uow.getRepository(Journal));
     const i18n = new I18nService();
-    const taxBooks = new TaxBookService(db.app, i18n);
-    depreciation = new DepreciationService(posting, new SchedulerLockService(db.app), db.app, lookup, taxBooks);
-    capitalization = new FixedAssetCapitalizationService(db.app, posting, lookup, new LedgerNarrativeService(i18n), testExchangeRateResolver(db.app));
-    assets = new FixedAssetsService(db.uow.getRepository(FixedAsset), db.app, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.app));
-    balances = new AccountBalancesService(db.app);
+    const taxBooks = new TaxBookService(db.uow, i18n);
+    depreciation = new DepreciationService(posting, new SchedulerLockService(db.uow), db.uow, lookup, taxBooks);
+    capitalization = new FixedAssetCapitalizationService(db.uow, posting, lookup, new LedgerNarrativeService(i18n), testExchangeRateResolver(db.uow));
+    assets = new FixedAssetsService(db.uow.getRepository(FixedAsset), db.uow, posting, lookup, depreciation, taxBooks, i18n, capitalization, numberSeriesFor(db.uow));
+    balances = new AccountBalancesService(db.uow);
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
@@ -527,7 +527,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
     }));
   it('brings to the close what it will charge and whether the register agrees with the ledger, from the real computations', () =>
     db.asTenant(organizationId, async () => {
-      const provider = new FixedAssetClosingBlockersProvider(db.app, depreciation, capitalization, { register: jest.fn() } as never);
+      const provider = new FixedAssetClosingBlockersProvider(db.uow, depreciation, capitalization, { register: jest.fn() } as never);
       const december = { organizationId, periodId: 'p-2026-12', startDate: '2026-12-01', endDate: '2026-12-31' };
       const preview = await depreciation.preview(organizationId, '2026-12-31');
       const report = await capitalization.reconciliation(organizationId, '2026-12-31');

@@ -1,11 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { DataSource } from 'typeorm';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { TenantBookkeepingProvisioner } from '../provisioning/tenant-bookkeeping.provisioner';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { knownMarket } from '../../markets';
 import { ORGANIZATION_CREATED, type OrganizationCreatedEvent } from '../../organizations/events/organization-created.event';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Initialises bookkeeping for a newly created organization.
@@ -34,7 +33,7 @@ export class OrganizationProvisioningHandler {
 
   constructor(
     private readonly bookkeeping: TenantBookkeepingProvisioner,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @OnEvent(ORGANIZATION_CREATED)
@@ -45,8 +44,8 @@ export class OrganizationProvisioningHandler {
       // políticas de aislamiento, escribir el catálogo de cuentas aquí se rechazaba entero. Y el
       // `catch` de abajo lo habría convertido en una línea de registro y un inquilino sin libros,
       // que es exactamente el fallo que `verify:provisioning` existe para impedir.
-      await runAsTenantJob(this.dataSource, event.organizationId, async () => {
-        await this.dataSource.transaction(async (manager) => {
+      await this.db.run(event.organizationId, async () => {
+        await this.db.transaction(async (manager) => {
           const org = await manager.findOneBy(Organization, { id: event.organizationId });
           if (!org) return;
           const baseCurrency = knownMarket(event.country)?.profile.currency ?? 'USD';

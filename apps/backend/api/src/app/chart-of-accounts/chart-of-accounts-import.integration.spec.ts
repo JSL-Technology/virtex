@@ -93,13 +93,13 @@ describeWithDb('importing a chart of accounts', () => {
     chart = new ChartOfAccountsService(
       db.uow.getRepository(Account),
       db.uow.getRepository(AccountHistory),
-      db.app,
+      db.uow,
       // Only blocking an account for posting writes to the audit trail; nothing here does.
       { record: jest.fn() } as never,
-      new JournalQueryService(db.app),
+      new JournalQueryService(db.uow),
       { add: jest.fn() } as never,
     );
-    provider = new ChartOfAccountsDataTransferProvider(new DataTransferRegistry(), db.app, chart);
+    provider = new ChartOfAccountsDataTransferProvider(new DataTransferRegistry(), db.uow, chart);
   });
 
   afterAll(async () => {

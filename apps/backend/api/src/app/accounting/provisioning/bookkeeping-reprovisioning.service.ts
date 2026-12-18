@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
 import { baseCurrencyOf } from '../../markets';
 import { TenantBookkeepingProvisioner } from './tenant-bookkeeping.provisioner';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Re-running a company's operational bookkeeping, on request (FIN-AC-06).
@@ -22,12 +22,12 @@ import { TenantBookkeepingProvisioner } from './tenant-bookkeeping.provisioner';
 @Injectable()
 export class BookkeepingReprovisioningService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly provisioner: TenantBookkeepingProvisioner,
   ) {}
 
   async reprovision(organizationId: string): Promise<{ gaps: string[] }> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const organization = await manager.findOneByOrFail(Organization, { id: organizationId });
       const settings = await manager.findOne(OrganizationSettings, { where: { organizationId } });
       // The currency the books are already kept in; for a company whose settings never got

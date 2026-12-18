@@ -1,7 +1,6 @@
 import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, EntityManager, Repository } from 'typeorm';
+import { Brackets, EntityManager, Repository } from 'typeorm';
 import { REGISTER_ON_DAY_SQL, branchOnDaySql } from './register-on-day';
 import { FixedAsset, FixedAssetCapitalization, FixedAssetStatus, DepreciationMethod } from './entities/fixed-asset.entity';
 import { FixedAssetDepreciation } from './entities/fixed-asset-depreciation.entity';
@@ -40,6 +39,7 @@ import { endOfMonthIso, toIsoDate, yearOf, type IsoDate } from '../common/dates'
 import { remainingSchedule, ScheduledCharge } from './depreciation-schedule';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { LedgerText, narrated } from '../contracts/ledger-posting/ledger-text';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** An asset as the register shows it: with its category and its tax book. */
 export type FixedAssetView = FixedAsset & {
@@ -141,9 +141,9 @@ const VALUATION_FIELD_LABELS: Record<(typeof VALUATION_FIELDS)[number], string> 
 @Injectable()
 export class FixedAssetsService {
   constructor(
-    @InjectRepository(FixedAsset)
+    @InjectTenantRepository(FixedAsset)
     private readonly fixedAssetRepository: Repository<FixedAsset>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly assetPosting: AssetPostingService,
     private readonly journalLookup: JournalLookupService,
     private readonly depreciation: DepreciationService,
@@ -163,7 +163,7 @@ export class FixedAssetsService {
    * nothing. Its tax book opens on the terms sent, or on its category's.
    */
   async create(dto: CreateFixedAssetDto, organizationId: string, actorUserId: string | null): Promise<FixedAssetView> {
-    const id = await this.dataSource.transaction(async (manager) => {
+    const id = await this.db.transaction(async (manager) => {
       const category = dto.categoryId ? await this.assignableCategory(manager, organizationId, dto.categoryId) : null;
       const defaults = await this.defaultAccounts(manager, organizationId);
       const capitalization = capitalizationOf(dto);
@@ -240,7 +240,7 @@ export class FixedAssetsService {
    * allowed at any time; an acquisition the register posted before is reversed first.
    */
   async capitalize(id: string, dto: CapitalizationDto, organizationId: string, actorUserId: string | null): Promise<FixedAssetView> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const asset = await manager.findOne(FixedAsset, { where: { id, organizationId }, lock: { mode: 'pessimistic_write' } });
       if (!asset) throw new NotFoundError('fixed_assets.fixed_asset_id_not_found', { id });
       await this.capitalization.capitalize(manager, asset, dto as CapitalizationRequest, actorUserId);
@@ -290,7 +290,7 @@ export class FixedAssetsService {
       .getManyAndCount();
     if (query.asOf && rows.length > 0) {
       // What each stood at on the day, and where — which its figures and its branch now need not say.
-      const read: Array<{ id: string; cost: string; accumulated: string; impairment: string; branch_id: string | null }> = await this.dataSource.query(
+      const read: Array<{ id: string; cost: string; accumulated: string; impairment: string; branch_id: string | null }> = await this.db.query(
         REGISTER_ON_DAY_SQL,
         [organizationId, query.asOf, rows.map((row) => row.id)],
       );
@@ -323,12 +323,12 @@ export class FixedAssetsService {
     const asset = await this.requireAsset(id, organizationId);
     const [category, books] = await Promise.all([
       asset.categoryId
-        ? this.dataSource.getRepository(FixedAssetCategory).findOne({
+        ? this.db.getRepository(FixedAssetCategory).findOne({
             where: { id: asset.categoryId, organizationId },
             select: ['id', 'code', 'name', 'nameTranslations', 'measurementModel', 'surplusTransfer'],
           })
         : null,
-      this.taxBooks.summaries(this.dataSource.manager, organizationId, [asset.id]),
+      this.taxBooks.summaries(this.db.manager, organizationId, [asset.id]),
     ]);
     return Object.assign(asset, {
       category: category
@@ -348,7 +348,7 @@ export class FixedAssetsService {
   /** The months charged here, and the projection of the ones left — in both books. */
   async schedule(id: string, organizationId: string): Promise<FixedAssetSchedule> {
     const asset = await this.requireAsset(id, organizationId);
-    const posted = await this.dataSource.getRepository(FixedAssetDepreciation).find({
+    const posted = await this.db.getRepository(FixedAssetDepreciation).find({
       where: { organizationId, fixedAssetId: id },
       order: { periodEnd: 'ASC' },
     });
@@ -363,9 +363,9 @@ export class FixedAssetsService {
       })),
       projected:
         asset.status === FixedAssetStatus.IN_USE
-          ? remainingSchedule((await this.depreciation.depreciables(this.dataSource.manager, organizationId, [asset])).get(asset.id) ?? asset)
+          ? remainingSchedule((await this.depreciation.depreciables(this.db.manager, organizationId, [asset])).get(asset.id) ?? asset)
           : [],
-      taxBook: await this.taxBooks.schedule(this.dataSource.manager, asset),
+      taxBook: await this.taxBooks.schedule(this.db.manager, asset),
     };
   }
 
@@ -388,7 +388,7 @@ export class FixedAssetsService {
    * Its tax book opens, changes or goes with `taxBook` — see `TaxBookService.revise`.
    */
   async update(id: string, dto: UpdateFixedAssetDto, organizationId: string, actorUserId: string | null = null): Promise<FixedAssetView> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const asset = await manager.findOne(FixedAsset, {
         where: { id, organizationId },
         lock: { mode: 'pessimistic_write' },
@@ -577,7 +577,7 @@ export class FixedAssetsService {
    * result.
    */
   async remove(id: string, organizationId: string, actorUserId: string | null = null): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const asset = await manager.findOne(FixedAsset, { where: { id, organizationId }, lock: { mode: 'pessimistic_write' } });
       if (!asset) throw new NotFoundError('fixed_assets.fixed_asset_id_not_found', { id });
       const charged = (await this.chargedMonths(manager, organizationId, id)) + (await this.eventCount(manager, organizationId, id));
@@ -606,7 +606,7 @@ export class FixedAssetsService {
     organizationId: string,
     actorUserId: string | null,
   ): Promise<FixedAsset> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const asset = await manager.findOne(FixedAsset, { where: { id, organizationId }, lock: { mode: 'pessimistic_write' } });
       if (!asset) throw new NotFoundError('fixed_assets.fixed_asset_id_not_found', { id });
       if (asset.status !== FixedAssetStatus.IN_USE) {

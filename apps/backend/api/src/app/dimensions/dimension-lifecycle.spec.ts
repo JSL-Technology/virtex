@@ -38,7 +38,7 @@ describeWithDb('dimension lifecycle', () => {
       const dimensions = new DimensionsService(
         db.uow.getRepository(Dimension),
         db.uow.getRepository(DimensionRule),
-        db.app,
+        db.uow,
       );
       const dimension = await dimensions.create({ name: `Centro ${Date.now()}`, values: [{ value: 'Ventas' }] } as never, organizationId);
 
@@ -100,7 +100,7 @@ describeWithDb('dimension lifecycle', () => {
       const dimensions = new DimensionsService(
         db.uow.getRepository(Dimension),
         db.uow.getRepository(DimensionRule),
-        db.app,
+        db.uow,
       );
       const created = await dimensions.create(
         {

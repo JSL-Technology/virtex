@@ -3,7 +3,6 @@ import { LedgerPostingGatewayImpl } from './ledger-posting.gateway';
 import { OpeningBalancesDataTransferProvider } from './opening-balances-data-transfer.provider';
 
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { JournalEntry } from './entities/journal-entry.entity';
 import { JournalEntryLine } from './entities/journal-entry-line.entity';
 import { RecurringJournalEntry } from './entities/recurring-journal-entry.entity';
@@ -42,13 +41,14 @@ import { CurrenciesModule } from '../currencies/currencies.module';
 import { JournalEntryApprovalHandler } from './journal-entry-approval.handler';
 import { JournalLookupService } from './services/journal-lookup.service';
 import { JournalQueryService } from './services/journal-query.service';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
     // The budget stops an expense typed into the journal exactly as it stops the same expense
     // arriving as a supplier bill; both reach it through `BudgetControlRegistry` (contracts, global),
     // so neither module imports budgets.
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       JournalEntry,
       JournalEntryLine,
       JournalEntryLineValuation,

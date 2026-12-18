@@ -24,7 +24,7 @@ describeWithDb('reprovisioning a company’s bookkeeping (FIN-AC-06)', () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'reprovision');
     // The provisioner has its own suite; here it records what it was asked to do.
-    service = new BookkeepingReprovisioningService(db.app, { provision, invoicingGaps } as unknown as TenantBookkeepingProvisioner);
+    service = new BookkeepingReprovisioningService(db.uow, { provision, invoicingGaps } as unknown as TenantBookkeepingProvisioner);
   });
 
   afterAll(() => dropTestOrganization(db.admin, organizationId));

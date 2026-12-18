@@ -82,7 +82,7 @@ describeWithDb('an account is valid from the start of the open fiscal year', () 
     }));
 
   describe('the guard that enforces the window', () => {
-    const guard = () => new TemporalValidityGuard(db.app);
+    const guard = () => new TemporalValidityGuard(db.uow);
     let accountId: string;
 
     beforeAll(async () => {

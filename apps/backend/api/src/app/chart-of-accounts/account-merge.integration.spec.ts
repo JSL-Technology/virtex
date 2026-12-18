@@ -110,10 +110,10 @@ describeWithDb('merging an account leaves posted history alone', () => {
       },
     };
     processor = new AccountJobsProcessor(
-      db.app,
+      db.uow,
       { sendToUser: jest.fn(async () => undefined) } as never,
       { record: jest.fn(async () => undefined) } as never,
-      new JournalQueryService(db.app),
+      new JournalQueryService(db.uow),
       ledger as never,
     );
   });

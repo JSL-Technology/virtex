@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import type { LocalizedName } from '@virtex/shared/types';
 import { FixedAsset, FixedAssetCapitalization } from './entities/fixed-asset.entity';
 import { AssetPostingService } from './asset-posting.service';
@@ -20,6 +20,7 @@ import { convert, roundAmount, toCents } from '../common/money';
 import { toIsoDate, type IsoDate } from '../common/dates';
 import { Page, Paging, toPage } from '../common/pagination';
 import { REGISTER_REASON, REGISTER_REASONS, TRACED_REASONS, reasonsSql, type RegisterReason } from './register-reasons';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How an asset's cost entered the ledger, as a request states it. */
 export interface CapitalizationRequest {
@@ -191,7 +192,7 @@ const NO_ID = '00000000-0000-0000-0000-000000000000';
 @Injectable()
 export class FixedAssetCapitalizationService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly assetPosting: AssetPostingService,
     private readonly journalLookup: JournalLookupService,
     private readonly narrative: LedgerNarrativeService,
@@ -490,7 +491,7 @@ export class FixedAssetCapitalizationService {
     paging: Paging,
     filter: { accountId?: string; search?: string; vendorBillId?: string; journalEntryId?: string } = {},
   ): Promise<Page<CapitalizationSource>> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const ledgerId = await this.defaultLedgerId(manager, organizationId);
     const search = filter.search?.trim() ? `%${filter.search.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
     const scope = `
@@ -565,7 +566,7 @@ export class FixedAssetCapitalizationService {
    * movements with no asset behind them. Those two are listed apart, by page.
    */
   async reconciliation(organizationId: string, asOf: IsoDate): Promise<ReconciliationReport> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const ledgerId = await this.defaultLedgerId(manager, organizationId);
     const scope = await this.accountScope(manager, organizationId);
     const counts = { unlinkedAssets: 0, untracedPostings: 0 };
@@ -684,7 +685,7 @@ export class FixedAssetCapitalizationService {
    * own cost and each addition to it are listed apart: each came in its own way.
    */
   async unlinkedAssets(organizationId: string, asOf: IsoDate, paging: Paging): Promise<Page<UnlinkedAsset>> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const rows: Array<Record<string, unknown>> = await manager.query(
       `${ASSETS_AS_OF}
        SELECT c.asset_id, c."number", c."name", c.kind, c.event_id, c.date::text AS date, c.account_id, c.accumulated_account_id, c.amount,
@@ -727,7 +728,7 @@ export class FixedAssetCapitalizationService {
    * registered. An entry reversed by then and its reversal cancel, and neither is listed.
    */
   async untracedPostings(organizationId: string, asOf: IsoDate, paging: Paging): Promise<Page<UntracedPosting>> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const scope = await this.accountScope(manager, organizationId);
     if (scope.length === 0) return toPage([], 0, paging);
     const ledgerId = await this.defaultLedgerId(manager, organizationId);

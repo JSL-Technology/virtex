@@ -1,15 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import {
-  Repository,
-  In,
-  DataSource,
-  Between,
-  EntityManager,
-  LessThanOrEqual,
-  MoreThan,
-  MoreThanOrEqual,
-} from 'typeorm';
+import { Repository, In, Between, EntityManager, LessThanOrEqual, MoreThan, MoreThanOrEqual } from 'typeorm';
 import {
   AccountingPeriod,
   ModuleSlug,
@@ -42,6 +32,7 @@ import { fiscalDate, organizationTimeZone, type TimeZoneBearingOrganization } fr
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { allowPostingsThrough, moduleStatusColumn } from './period-status';
 import { periodHasEnded, previousDay, toIsoDate } from '../common/dates';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Closing and reopening accounting periods.
@@ -88,13 +79,13 @@ export class PeriodClosingService {
   private readonly logger = new Logger(PeriodClosingService.name);
 
   constructor(
-    @InjectRepository(AccountingPeriod)
+    @InjectTenantRepository(AccountingPeriod)
     private readonly periodRepository: Repository<AccountingPeriod>,
-    @InjectRepository(AccountPeriodLock)
+    @InjectTenantRepository(AccountPeriodLock)
     private readonly accountLockRepository: Repository<AccountPeriodLock>,
     private readonly journalEntriesService: JournalEntriesService,
     private readonly balances: AccountBalancesService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly auditTrailService: AuditTrailService,
     private readonly closingAutomationService: ClosingAutomationService,
   ) {}
@@ -134,7 +125,7 @@ export class PeriodClosingService {
   ): Promise<FiscalYear[]> {
     const where: Record<string, unknown> = { organizationId };
     if (filters.status) where['status'] = filters.status;
-    return this.dataSource
+    return this.db
       .getRepository(FiscalYear)
       .find({ where, order: { startDate: 'DESC' } });
   }
@@ -185,7 +176,7 @@ export class PeriodClosingService {
     actorUserId: string,
     options: { closeBeforeItEnds?: boolean } = {},
   ): Promise<AccountingPeriod> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // Exclusive: postings into this period hold it FOR SHARE (resolvePostingPeriod), so this waits
       // for any posting in flight to commit, and any posting that starts now waits for this and
       // then reads the new status. A close can no longer slip between a posting's check and its
@@ -359,7 +350,7 @@ export class PeriodClosingService {
   ): Promise<AccountingPeriod> {
     const { periodId, reason } = dto;
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const period = await manager.findOneBy(AccountingPeriod, {
         id: periodId,
         organizationId,
@@ -495,7 +486,7 @@ export class PeriodClosingService {
     status: PeriodStatus,
     actorUserId: string,
   ): Promise<AccountingPeriod> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // Exclusive: postings into this period hold it FOR SHARE (resolvePostingPeriod), so this waits
       // for any posting in flight to commit, and any posting that starts now waits for this and
       // then reads the new status. A close can no longer slip between a posting's check and its

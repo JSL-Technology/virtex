@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, Between, In, LessThan, MoreThan } from 'typeorm';
+import { Between, In, LessThan, MoreThan } from 'typeorm';
 import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import {
   JournalEntry,
@@ -19,6 +19,7 @@ import { ActionType } from '../audit/entities/audit-log.entity';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { addMonthsIso, monthsBetween, nextDay, previousDay, toIsoDate } from '../common/dates';
 import { allowPostingsThrough } from './period-status';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Closing a fiscal year.
@@ -54,7 +55,7 @@ export class YearEndCloseService {
   private readonly logger = new Logger(YearEndCloseService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly auditTrailService: AuditTrailService,
     private readonly resultTransfer: ResultTransferService,
     private readonly journalEntriesService: JournalEntriesService,
@@ -71,7 +72,7 @@ export class YearEndCloseService {
    * and the result the transfer will post to retained earnings.
    */
   async readiness(fiscalYearId: string, organizationId: string) {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const fiscalYear = await manager.findOneBy(FiscalYear, { id: fiscalYearId, organizationId });
     if (!fiscalYear) throw new NotFoundError('accounting.fiscal_year_not_found');
 
@@ -131,7 +132,7 @@ export class YearEndCloseService {
     organizationId: string,
     actorUserId: string,
   ): Promise<FiscalYear> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const fiscalYear = await manager.findOneBy(FiscalYear, {
         id: dto.fiscalYearId,
         organizationId,
@@ -250,7 +251,7 @@ export class YearEndCloseService {
     organizationId: string,
     actorUserId: string,
   ): Promise<FiscalYear> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const fiscalYear = await manager.findOneBy(FiscalYear, {
         id: dto.fiscalYearId,
         organizationId,
