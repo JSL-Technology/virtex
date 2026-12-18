@@ -53,8 +53,6 @@
     "payment-terms/payment-terms.service.spec.ts",
     "payment/billing-state.integration.spec.ts",
     "pos/pos-branch-scope.spec.ts",
-    "procurement/procurement.spec.ts",
-    "procurement/rfqs-agreements.spec.ts",
     "reconciliation/reconciliation.spec.ts",
     "saas/lifetime-quota.integration.spec.ts",
     "shared/number-series/number-series.service.spec.ts",
