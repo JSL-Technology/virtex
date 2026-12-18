@@ -234,6 +234,31 @@ export const PUBLIC_SURFACE = [
 export const PUBLIC_SURFACE_EXEMPT_TARGETS = ['plataforma'];
 
 /**
+ * Fronteras entre **carpetas** que el grafo por módulo no ve.
+ *
+ * Las reglas de arriba solo miran imports entre módulos distintos: dos carpetas del mismo módulo se
+ * importan por dentro sin que nada lo cuente. Así, la monetización quedaba fuera de la medición:
+ * `saas`, `control-plane` y `payment` son de `identidad`, igual que `auth`, `users` y
+ * `organizations`, y los imports del interior de `saas` desde todas ellas —o el control-plane
+ * importando la celda— daban cero (docs/arquitectura/16 §4.5 y §4.15).
+ *
+ * El módulo de `MODULE_OF_FOLDER` no se puede partir para medir mejor: es también el módulo de
+ * licencia que declara cada ruta (`@InModule`, `verify:product-scope`) y el que leen las
+ * definiciones de producto. Esta tabla mide sin cambiar qué producto entra dónde.
+ *
+ * - `strict`: la carpeta se trata como módulo propio. Quien la importa desde otra carpeta usa su
+ *   superficie pública (`PUBLIC_SURFACE`), y ella usa la de las demás, aunque compartan módulo.
+ * - `notImportedBy`: carpetas que no pueden importarla por ninguna ruta, ni siquiera sus contratos.
+ *   El plano de control es global y la monetización evalúa en la celda (ADR-0011): el control-plane
+ *   publica, no consulta a la celda.
+ */
+export const FOLDER_BOUNDARIES = {
+  saas: { strict: true, notImportedBy: ['control-plane', 'payment'] },
+  'control-plane': { strict: true, notImportedBy: [] },
+  payment: { strict: true, notImportedBy: [] },
+};
+
+/**
  * Familias de reglas que el verificador aplica. El nombre es la clave del baseline, así que
  * cambiarlo invalida el baseline a propósito.
  */
@@ -250,4 +275,12 @@ export const RULES = {
   CROSS_MODULE_TRANSACTION: 'cross-module-transaction',
   /** `forwardRef` en un `@Module`: un ciclo que el equipo ya reconoció. */
   FORWARD_REF: 'forward-ref',
+  /**
+   * Import del interior de una carpeta `strict` de `FOLDER_BOUNDARIES` desde otra carpeta del mismo
+   * módulo, o del interior de otra carpeta desde una `strict`. Entre módulos distintos ya lo cuenta
+   * `private-import`. El par es de carpetas, no de módulos.
+   */
+  FOLDER_PRIVATE_IMPORT: 'folder-private-import',
+  /** Import, por cualquier ruta, desde una carpeta que `FOLDER_BOUNDARIES[x].notImportedBy` excluye. */
+  FOLDER_FORBIDDEN_DEPENDENCY: 'folder-forbidden-dependency',
 };

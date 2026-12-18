@@ -54,6 +54,7 @@ import {
   ALLOWED_DEPENDENCIES,
   PUBLIC_SURFACE,
   PUBLIC_SURFACE_EXEMPT_TARGETS,
+  FOLDER_BOUNDARIES,
   RULES,
 } from './module-boundaries.config.mjs';
 
@@ -117,11 +118,24 @@ for (const file of files) {
 
     const toFolder = targetRel.split('/')[0];
     const toModule = MODULE_OF_FOLDER[toFolder];
+    const scoped = (rule) => (isSpec ? `${rule}:spec` : rule);
+
+    // Fronteras entre carpetas (`FOLDER_BOUNDARIES`): el par es de carpetas, no de módulos.
+    if (toModule && toFolder !== fromFolder) {
+      const atFolder = { file: rel, line: i + 1, spec: m[1], from: fromFolder, to: toFolder, isSpec };
+      if (FOLDER_BOUNDARIES[toFolder]?.notImportedBy?.includes(fromFolder)) {
+        violations.push({ rule: scoped(RULES.FOLDER_FORBIDDEN_DEPENDENCY), ...atFolder });
+      }
+      // Entre módulos distintos, `private-import` ya lo cuenta; aquí solo el mismo módulo.
+      const strict = FOLDER_BOUNDARIES[toFolder]?.strict || FOLDER_BOUNDARIES[fromFolder]?.strict;
+      if (strict && toModule === fromModule && !isPublic(targetRel)) {
+        violations.push({ rule: scoped(RULES.FOLDER_PRIVATE_IMPORT), ...atFolder });
+      }
+    }
+
     if (!toModule || toModule === fromModule) return;
 
     const where = { file: rel, line: i + 1, spec: m[1], from: fromModule, to: toModule, isSpec };
-
-    const scoped = (rule) => (isSpec ? `${rule}:spec` : rule);
 
     if (!(ALLOWED_DEPENDENCIES[fromModule] ?? []).includes(toModule)) {
       violations.push({ rule: scoped(RULES.FORBIDDEN_DEPENDENCY), ...where });
