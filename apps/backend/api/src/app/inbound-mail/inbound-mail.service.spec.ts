@@ -9,6 +9,7 @@ import { patchDataAccessForTenancy } from '../shared/tenancy/tenant-repository.p
 import { withTenant } from '../shared/tenancy/tenant-job';
 import { InspectedFile, UploadInspector } from '../common/uploads/upload-inspector';
 import { sampleDocm, sampleExe, sampleHtml, samplePdf } from '../common/uploads/testing/sample-files';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 // What TenancyModule installs in the application: repositories follow the tenant's connection.
 patchDataAccessForTenancy();
@@ -60,7 +61,7 @@ describeWithDb('InboundMailService (as virtex_app)', () => {
     service = new InboundMailService(
       app.getRepository(InboundMailbox),
       app.getRepository(InboundMessage),
-      app,
+      new TenantUnitOfWork(app),
       storage as never,
       new UploadInspector(),
       registry,

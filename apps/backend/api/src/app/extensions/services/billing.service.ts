@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { MeteringRecord, MeteringStatus } from '../entities/metering-record.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 export interface BillingReport {
   organizationId: string;
@@ -25,7 +25,7 @@ export class BillingService {
   private readonly logger = new Logger(BillingService.name);
 
   constructor(
-    @InjectRepository(MeteringRecord)
+    @InjectTenantRepository(MeteringRecord)
     private readonly repo: Repository<MeteringRecord>,
   ) {}
 

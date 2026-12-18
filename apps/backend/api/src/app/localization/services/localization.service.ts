@@ -1,6 +1,5 @@
 
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { FiscalRegion } from '../entities/fiscal-region.entity';
 import { FiscalDocumentTypeDefinition } from '../entities/fiscal-document-type-definition.entity';
@@ -26,6 +25,7 @@ import { IdentityDocumentService } from './identity-document.service';
 import { NotFoundError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
 import { currentLanguage } from '../../i18n/request-locale';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 
 @Injectable()
@@ -33,9 +33,9 @@ export class LocalizationService implements OnModuleInit {
   private readonly logger = new Logger(LocalizationService.name);
 
   constructor(
-    @InjectRepository(FiscalRegion)
+    @InjectTenantRepository(FiscalRegion)
     private readonly fiscalRegionRepository: Repository<FiscalRegion>,
-    @InjectRepository(FiscalDocumentTypeDefinition)
+    @InjectTenantRepository(FiscalDocumentTypeDefinition)
     private readonly documentTypeRepository: Repository<FiscalDocumentTypeDefinition>,
     private readonly taxIdRegistries: TaxIdRegistryRegistry,
     private readonly i18n: I18nService,

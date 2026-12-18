@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import {
   ApprovalSource,
@@ -13,6 +12,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
 import { WorkflowsService } from './workflows.service';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Where each workflow document lives in the client, so it can be read before it is decided. */
 const ROUTES: Record<string, (documentId: string) => string> = {
@@ -37,8 +37,8 @@ export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
   constructor(
     private readonly registry: ApprovalSourceRegistry,
     private readonly workflows: WorkflowsService,
-    @InjectRepository(ApprovalRequest) private readonly requests: Repository<ApprovalRequest>,
-    @InjectRepository(ApprovalPolicyStep) private readonly steps: Repository<ApprovalPolicyStep>,
+    @InjectTenantRepository(ApprovalRequest) private readonly requests: Repository<ApprovalRequest>,
+    @InjectTenantRepository(ApprovalPolicyStep) private readonly steps: Repository<ApprovalPolicyStep>,
   ) {}
 
   onModuleInit(): void {

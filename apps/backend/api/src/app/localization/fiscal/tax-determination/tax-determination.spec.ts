@@ -30,7 +30,7 @@ describeWithDb('sales tax determination', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    determination = new TaxDeterminationService(new TenantJurisdictionProvider(db.app));
+    determination = new TaxDeterminationService(new TenantJurisdictionProvider(db.uow));
   });
 
   afterAll(async () => {

@@ -1,6 +1,5 @@
 import { Global, Module } from '@nestjs/common';
 import { InAppNotices } from '../contracts/notifications/in-app-notices.contract';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { Notification } from './entities/notification.entity';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
@@ -12,6 +11,7 @@ import { AiNotificationsListener } from './listeners/ai-notifications.listener';
 import { OperationsNotificationsListener } from './listeners/operations-notifications.listener';
 import { BudgetNotificationsListener } from './listeners/budget-notifications.listener';
 import { OverdueInvoicesNotifier } from './overdue-invoices.notifier';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * The notification centre. Global so that {@link InAppNotices} — the port a module of a lower layer
@@ -21,7 +21,7 @@ import { OverdueInvoicesNotifier } from './overdue-invoices.notifier';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Notification, PushSubscription]),
+    TenantDataModule.forFeature([Notification, PushSubscription]),
     PushNotificationsModule,
     WebsocketsModule,
   ],

@@ -1,7 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { ApprovalPolicy, DocumentTypeForApproval } from './entities/approval-policy.entity';
 import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
@@ -22,6 +21,7 @@ import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
 import { toMinorUnits } from '../common/money';
 import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from './events/approval.events';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Who is acting, and under what authority. */
 export interface ApprovalActor {
@@ -65,13 +65,13 @@ export class WorkflowsService {
   private readonly logger = new Logger(WorkflowsService.name);
 
   constructor(
-    @InjectRepository(ApprovalPolicy)
+    @InjectTenantRepository(ApprovalPolicy)
     private readonly policyRepository: Repository<ApprovalPolicy>,
-    @InjectRepository(ApprovalRequest)
+    @InjectTenantRepository(ApprovalRequest)
     private readonly requestRepository: Repository<ApprovalRequest>,
     private readonly handlers: ApprovalHandlerRegistry,
     private readonly auditTrail: AuditTrailService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /** Optional so the flow runs without listeners (unit tests); nothing depends on being heard. */
     @Optional() private readonly events?: EventEmitter2,
   ) {}
@@ -148,7 +148,7 @@ export class WorkflowsService {
   private async assertRolesBelongToTenant(steps: { roleId: string }[], organizationId: string): Promise<void> {
     const ids = [...new Set((steps ?? []).map((step) => step.roleId))];
     if (ids.length === 0) return;
-    const rows: { id: string }[] = await this.dataSource.query(
+    const rows: { id: string }[] = await this.db.query(
       `SELECT id FROM roles WHERE id = ANY($1::uuid[]) AND (organization_id = $2 OR organization_id IS NULL)`,
       [ids, organizationId],
     );
@@ -188,7 +188,7 @@ export class WorkflowsService {
     requestedByUserId: string | null = null,
     manager?: EntityManager,
   ): Promise<ApprovalRequest | null> {
-    const em = manager ?? this.dataSource.manager;
+    const em = manager ?? this.db.manager;
 
     const policy = await em.findOne(ApprovalPolicy, {
       where: { organizationId, documentType },
@@ -301,7 +301,7 @@ export class WorkflowsService {
    * posted at once or wait for someone: the same policy lookup `startApprovalProcess` makes.
    */
   async approvalSteps(organizationId: string, documentType: DocumentTypeForApproval, amount: number): Promise<number> {
-    const policy = await this.dataSource.manager.findOne(ApprovalPolicy, {
+    const policy = await this.db.manager.findOne(ApprovalPolicy, {
       where: { organizationId, documentType },
       relations: ['steps'],
     });
@@ -327,7 +327,7 @@ export class WorkflowsService {
     // Announced once the transaction has committed: a notice about an approval that rolled back
     // would tell somebody to act on something that did not happen.
     const announcements: Array<() => void> = [];
-    const result = await this.dataSource.transaction(async (manager) => {
+    const result = await this.db.transaction(async (manager) => {
       const { request, policy, step } = await this.loadDecidable(manager, requestId, actor);
 
       // Segregation of duties. Configurable later if a tenant genuinely wants it off; closed by
@@ -402,7 +402,7 @@ export class WorkflowsService {
     const trimmed = (reason ?? '').trim();
     if (!trimmed) throw new BadRequestError('workflows.reason_rejection_required');
 
-    const rejectedRequest = await this.dataSource.transaction(async (manager) => {
+    const rejectedRequest = await this.db.transaction(async (manager) => {
       const { request, step } = await this.loadDecidable(manager, requestId, actor);
 
       await manager.save(
@@ -456,7 +456,7 @@ export class WorkflowsService {
       where: { id: requestId, organizationId },
     });
     if (!request) throw new NotFoundError('workflows.approval_request_not_found');
-    return this.dataSource.manager.find(ApprovalStepAction, {
+    return this.db.manager.find(ApprovalStepAction, {
       where: { requestId, organizationId },
       order: { createdAt: 'ASC' },
     });

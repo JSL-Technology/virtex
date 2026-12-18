@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { OverdueInvoicesNotifier } from './overdue-invoices.notifier';
 import { NotificationsService } from './notifications.service';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
@@ -23,7 +24,7 @@ describe('OverdueInvoicesNotifier (QA R3-M09)', () => {
     query = jest.fn();
     create = jest.fn().mockResolvedValue({});
     notifier = new OverdueInvoicesNotifier(
-      { query, manager: { findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) } } as unknown as DataSource,
+      new TenantUnitOfWork({ query, manager: { query, findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) } } as unknown as DataSource),
       { createLocalizedNotification: create } as unknown as NotificationsService,
       {} as SchedulerLockService,
     );

@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 import { FiscalRegionDirectory } from '../../contracts/tenant-provisioning/tenant-provisioning.contract';
 import { FiscalRegion } from '../entities/fiscal-region.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Answers Identity's {@link FiscalRegionDirectory} from the `fiscal_regions` catalogue (ARQ-01).
@@ -12,7 +12,7 @@ import { FiscalRegion } from '../entities/fiscal-region.entity';
  */
 @Injectable()
 export class FiscalRegionDirectoryService extends FiscalRegionDirectory {
-  constructor(@InjectRepository(FiscalRegion) private readonly regions: Repository<FiscalRegion>) {
+  constructor(@InjectTenantRepository(FiscalRegion) private readonly regions: Repository<FiscalRegion>) {
     super();
   }
 

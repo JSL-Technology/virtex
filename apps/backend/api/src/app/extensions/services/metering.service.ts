@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MeteringRecord, MeteringStatus } from '../entities/metering-record.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Appends one usage record per extension execution. Ported from the standalone plugin-host and
@@ -10,7 +10,7 @@ import { MeteringRecord, MeteringStatus } from '../entities/metering-record.enti
 @Injectable()
 export class MeteringService {
   constructor(
-    @InjectRepository(MeteringRecord)
+    @InjectTenantRepository(MeteringRecord)
     private readonly repo: Repository<MeteringRecord>,
   ) {}
 

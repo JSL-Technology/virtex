@@ -1,5 +1,4 @@
 import { Body, Controller, Delete, HttpCode, HttpStatus, Post } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PushSubscription } from './entities/push-subscription.entity';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -7,6 +6,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { SubscribePushDto, UnsubscribePushDto } from './dto/push-subscription.dto';
 import { InModule } from '../shared/product-scope/product-scope';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 @InModule('configuracion')
 @Controller('push')
@@ -16,7 +16,7 @@ import { InModule } from '../shared/product-scope/product-scope';
 )
 export class PushNotificationsController {
   constructor(
-    @InjectRepository(PushSubscription)
+    @InjectTenantRepository(PushSubscription)
     private readonly pushSubscriptionRepository: Repository<PushSubscription>,
   ) {}
 

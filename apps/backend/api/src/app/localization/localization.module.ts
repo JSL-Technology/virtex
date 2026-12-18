@@ -15,6 +15,7 @@ import { WithholdingRegimesController } from './controllers/withholding-regimes.
 // TaxDeterminationService and the country-taxes provisioning step. Re-exporting it here
 // means all consumers of LocalizationModule continue to see those same exports.
 import { LocalizationProvisioningModule } from './localization-provisioning.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
@@ -24,7 +25,7 @@ import { LocalizationProvisioningModule } from './localization-provisioning.modu
     // entities for its own use but does not re-export TypeOrmModule, so those repository providers
     // were invisible here and Nest could not resolve either service (`can't resolve ...
     // TaxJurisdictionRepository ... in the LocalizationModule context`).
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       ReportDefinition,
       TaxJurisdiction,
       StatutoryTaxRate,

@@ -1,8 +1,8 @@
 import { Global, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { FiscalRegionDirectory } from '../contracts/tenant-provisioning/tenant-provisioning.contract';
 import { FiscalRegion } from './entities/fiscal-region.entity';
 import { FiscalRegionDirectoryService } from './services/fiscal-region-directory.service';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * Binds {@link FiscalRegionDirectory} for the whole application (ARQ-01).
@@ -13,7 +13,7 @@ import { FiscalRegionDirectoryService } from './services/fiscal-region-directory
  */
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([FiscalRegion])],
+  imports: [TenantDataModule.forFeature([FiscalRegion])],
   providers: [FiscalRegionDirectoryService, { provide: FiscalRegionDirectory, useExisting: FiscalRegionDirectoryService }],
   exports: [FiscalRegionDirectory],
 })

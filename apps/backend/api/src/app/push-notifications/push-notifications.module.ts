@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { PushSubscription } from './entities/push-subscription.entity';
 import { PushNotificationsController } from './push-notifications.controller';
 import { PushNotificationsService } from './push-notifications.service';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([PushSubscription])],
+  imports: [TenantDataModule.forFeature([PushSubscription])],
   controllers: [PushNotificationsController],
   providers: [PushNotificationsService],
   exports: [PushNotificationsService],

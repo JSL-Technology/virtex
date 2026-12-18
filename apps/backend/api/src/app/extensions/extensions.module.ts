@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { Plugin } from './entities/plugin.entity';
 import { PluginVersion } from './entities/plugin-version.entity';
@@ -13,6 +12,7 @@ import { MeteringService } from './services/metering.service';
 import { BillingService } from './services/billing.service';
 import { SigningKeyProvider } from './services/signing-key.provider';
 import { ExtensionScopeGuard } from './guards/extension-scope.guard';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * The extensions ("virtual machine for extensions") capability, consolidated from the standalone
@@ -22,7 +22,7 @@ import { ExtensionScopeGuard } from './guards/extension-scope.guard';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Plugin, PluginVersion, TenantConsent, MeteringRecord]),
+    TenantDataModule.forFeature([Plugin, PluginVersion, TenantConsent, MeteringRecord]),
     // `RequireStepUp` aplica `StepUpGuard`, que necesita `JwtService` de `AuthModule`. Import
     // directo, sin `forwardRef`: no hay ciclo (nada de lo que alcanza `AuthModule` importa este
     // módulo), y un `forwardRef` sin ciclo solo esconde el que aparezca mañana.

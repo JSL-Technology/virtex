@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { BudgetNotificationsListener } from './budget-notifications.listener';
 import { NotificationsService } from '../notifications.service';
 import { BudgetExceededEvent } from '../../contracts/business-events/budget.events';
@@ -38,12 +39,12 @@ describe('BudgetNotificationsListener', () => {
     );
     listener = new BudgetNotificationsListener(
       { createLocalizedNotification: create } as unknown as NotificationsService,
-      {
+      new TenantUnitOfWork({
         query,
         createQueryRunner: () => runner,
         createEntityManager: () => ({}),
-        manager: { findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) },
-      } as unknown as DataSource,
+        manager: { query, findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) },
+      } as unknown as DataSource),
     );
   });
 

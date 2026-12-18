@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { LanguageCode, matchLanguage } from '@virtex/shared/types';
 import { hasPermission } from '@virtex/shared/util-auth';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface DirectoryUser {
   id: string;
@@ -31,7 +31,7 @@ const DEFAULT_LANGUAGE = 'es' as LanguageCode;
  */
 @Injectable()
 export class WorkflowDirectoryService {
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   async users(organizationId: string, search?: string, ids?: readonly string[]): Promise<DirectoryUser[]> {
     const params: unknown[] = [organizationId];
@@ -46,7 +46,7 @@ export class WorkflowDirectoryService {
       filter += ` AND u.id = ANY($${params.length}::uuid[])`;
     }
     const rows: Array<{ id: string; first: string; last: string; email: string; language: string | null }> =
-      await this.dataSource.query(
+      await this.db.query(
         `SELECT u.id, u."firstName" AS first, u."lastName" AS last, u.email, u.preferred_language AS language
            FROM users u
            JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
@@ -64,7 +64,7 @@ export class WorkflowDirectoryService {
   }
 
   async roles(organizationId: string): Promise<DirectoryRole[]> {
-    const rows: Array<{ id: string; name: string; is_system_role: boolean }> = await this.dataSource.query(
+    const rows: Array<{ id: string; name: string; is_system_role: boolean }> = await this.db.query(
       `SELECT r.id, r.name, r.is_system_role
          FROM roles r
         WHERE r.organization_id = $1
@@ -77,7 +77,7 @@ export class WorkflowDirectoryService {
   /** Active members holding a role, for notifying everyone a role-assigned task waits on. */
   async usersInRole(organizationId: string, roleId: string): Promise<DirectoryUser[]> {
     const rows: Array<{ id: string; first: string; last: string; email: string; language: string | null }> =
-      await this.dataSource.query(
+      await this.db.query(
         `SELECT u.id, u."firstName" AS first, u."lastName" AS last, u.email, u.preferred_language AS language
            FROM users u
            JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
@@ -111,7 +111,7 @@ export class WorkflowDirectoryService {
   }
 
   async userIdsWithPermission(organizationId: string, permission: string): Promise<string[]> {
-    const rows: Array<{ id: string; permissions: string | null }> = await this.dataSource.query(
+    const rows: Array<{ id: string; permissions: string | null }> = await this.db.query(
       `SELECT DISTINCT u.id, r.permissions
          FROM users u
          JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
@@ -130,7 +130,7 @@ export class WorkflowDirectoryService {
    * answer a task» is answered here exactly as the API will answer it when the person tries.
    */
   async rolesWithPermission(organizationId: string, permission: string): Promise<Map<string, number>> {
-    const rows: Array<{ id: string; permissions: string | null; members: number }> = await this.dataSource.query(
+    const rows: Array<{ id: string; permissions: string | null; members: number }> = await this.db.query(
       `SELECT r.id, r.permissions,
               (SELECT COUNT(*)::int FROM user_roles ur
                  JOIN users u ON u.id = ur.user_id AND u.status = 'ACTIVE'
@@ -152,7 +152,7 @@ export class WorkflowDirectoryService {
   ): Promise<{ id: string; name: string; roleIds: string[]; permissions: string[] } | null> {
     const [user] = await this.users(organizationId, undefined, [userId]);
     if (!user) return null;
-    const rows: Array<{ id: string; permissions: string | null }> = await this.dataSource.query(
+    const rows: Array<{ id: string; permissions: string | null }> = await this.db.query(
       `SELECT r.id, r.permissions FROM user_roles ur JOIN roles r ON r.id = ur.role_id
         WHERE ur.user_id = $1 AND r.organization_id = $2`,
       [userId, organizationId],
@@ -167,7 +167,7 @@ export class WorkflowDirectoryService {
 
   /** Active members per role, for every role of the company. */
   async roleMemberCounts(organizationId: string): Promise<Map<string, number>> {
-    const rows: Array<{ id: string; members: number }> = await this.dataSource.query(
+    const rows: Array<{ id: string; members: number }> = await this.db.query(
       `SELECT r.id,
               (SELECT COUNT(*)::int FROM user_roles ur
                  JOIN users u ON u.id = ur.user_id AND u.status = 'ACTIVE'

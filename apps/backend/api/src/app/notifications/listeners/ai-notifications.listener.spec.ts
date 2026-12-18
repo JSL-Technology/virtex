@@ -1,3 +1,4 @@
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { AiNotificationsListener } from './ai-notifications.listener';
 
 /**
@@ -25,7 +26,7 @@ describe('AiNotificationsListener', () => {
       query: jest.fn(async (sql: string) => (sql.includes('user_branch_access') ? branchRows : members)),
     };
     const notifications = { createLocalizedNotification: jest.fn(async () => ({})) };
-    const listener = new AiNotificationsListener(notifications as never, dataSource as never);
+    const listener = new AiNotificationsListener(notifications as never, new TenantUnitOfWork(dataSource as never));
     return { listener, notifications, runner };
   };
 

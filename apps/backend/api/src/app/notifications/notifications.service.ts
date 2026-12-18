@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { BadRequestError } from '../i18n/localized.exception';
 import { LanguageCode, matchLanguage } from '@virtex/shared/types';
@@ -11,6 +10,7 @@ import { PushNotificationsService } from '../push-notifications/push-notificatio
 import { EventsGateway } from '../websockets/events.gateway';
 import { PushSubscription } from '../push-notifications/entities/push-subscription.entity';
 import { InAppNotice, InAppNotices } from '../contracts/notifications/in-app-notices.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How many notices the bell receives: the latest, not the whole history. */
 const NOTIFICATION_PAGE = 100;
@@ -18,14 +18,14 @@ const NOTIFICATION_PAGE = 100;
 @Injectable()
 export class NotificationsService implements InAppNotices {
   constructor(
-    @InjectRepository(Notification)
+    @InjectTenantRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
-    @InjectRepository(PushSubscription)
+    @InjectTenantRepository(PushSubscription)
     private readonly pushSubscriptionRepository: Repository<PushSubscription>,
     private readonly pushNotificationsService: PushNotificationsService,
     private readonly eventsGateway: EventsGateway,
     private readonly i18n: I18nService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -41,7 +41,7 @@ export class NotificationsService implements InAppNotices {
     requester: { id: string; organizationId: string; firstName?: string | null; lastName?: string | null; email?: string | null },
     request: { path: string; reason?: string | null },
   ): Promise<{ notified: number }> {
-    const rows: { id: string; language: string | null; permissions: string | null }[] = await this.dataSource.query(
+    const rows: { id: string; language: string | null; permissions: string | null }[] = await this.db.query(
       `SELECT u.id, u.preferred_language AS language, r.permissions
          FROM users u
          JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL

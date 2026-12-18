@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { DataSource } from 'typeorm';
 import { LanguageCode, composeKey, matchLanguage } from '@virtex/shared/types';
 import {
   APPROVAL_DECIDED,
@@ -10,8 +9,8 @@ import {
 } from '../../workflows/events/approval.events';
 import { NotificationsService } from '../notifications.service';
 import { Recipient, membersWithPermission } from '../recipients';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { amountFormatterFor } from '../amount-format';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Where the document behind a request is opened in the client, by type. */
 const DOCUMENT_LINKS: Readonly<Record<string, (id: string) => string>> = {
@@ -41,7 +40,7 @@ export class ApprovalNotificationsListener {
 
   constructor(
     private readonly notifications: NotificationsService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @OnEvent(APPROVAL_REQUESTED)
@@ -50,7 +49,7 @@ export class ApprovalNotificationsListener {
       // Its own tenant context: the event is published after the request's commit, often after
       // its connection was given back — reading through that one failed «Query runner already
       // released» and the approvers were never told (QA R3-M09).
-      await runAsTenantJob(this.dataSource, event.organizationId, () => this.announceRequest(event));
+      await this.db.run(event.organizationId, () => this.announceRequest(event));
     } catch (error) {
       this.logger.warn(
         { event: 'approval_notice_failed', requestId: event.requestId },
@@ -65,7 +64,7 @@ export class ApprovalNotificationsListener {
       : event.permission
         ? await this.membersWithPermission(event.organizationId, event.permission, event.requestedByUserId)
         : [];
-    const format = await amountFormatterFor(this.dataSource.manager, event.organizationId);
+    const format = await amountFormatterFor(this.db.manager, event.organizationId);
     for (const recipient of recipients) {
       const language = this.languageOf(recipient);
       await this.notifications.createLocalizedNotification(recipient.id, language, {
@@ -89,7 +88,7 @@ export class ApprovalNotificationsListener {
     if (!event.requestedByUserId || event.requestedByUserId === event.actorUserId) return;
     const requesterId = event.requestedByUserId;
     try {
-      await runAsTenantJob(this.dataSource, event.organizationId, () => this.announceDecision(event, requesterId));
+      await this.db.run(event.organizationId, () => this.announceDecision(event, requesterId));
     } catch (error) {
       this.logger.warn(
         { event: 'approval_decision_notice_failed', requestId: event.requestId },
@@ -99,7 +98,7 @@ export class ApprovalNotificationsListener {
   }
 
   private async announceDecision(event: ApprovalDecidedEvent, requesterId: string): Promise<void> {
-    const [recipient] = await this.dataSource.query(
+    const [recipient] = await this.db.query(
       `SELECT u.id, u.preferred_language AS language
          FROM users u
          JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $2 AND m.suspended_at IS NULL
@@ -129,12 +128,12 @@ export class ApprovalNotificationsListener {
 
   /** Active, unsuspended members of this company holding a permission here; never the requester. */
   private membersWithPermission(organizationId: string, permission: string, requesterId: string | null): Promise<Recipient[]> {
-    return membersWithPermission(this.dataSource, organizationId, permission, requesterId);
+    return membersWithPermission(this.db, organizationId, permission, requesterId);
   }
 
   /** Active, unsuspended members of this company holding the step's role; never the requester. */
   private membersWithRole(organizationId: string, roleId: string, requesterId: string | null): Promise<Recipient[]> {
-    return this.dataSource.query(
+    return this.db.query(
       `SELECT DISTINCT u.id, u.preferred_language AS language
          FROM users u
          JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL

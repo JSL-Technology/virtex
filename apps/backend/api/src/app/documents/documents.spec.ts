@@ -61,7 +61,7 @@ describeWithDb('document repository', () => {
     documents = new DocumentsService(
       db.uow.getRepository(DocumentNode),
       storage,
-      db.app,
+      db.uow,
     );
   });
 

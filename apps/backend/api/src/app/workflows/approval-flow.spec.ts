@@ -158,19 +158,19 @@ describeWithDb('approval flow', () => {
       db.uow.getRepository(ApprovalRequest),
       registry,
       audit,
-      db.app,
+      db.uow,
     );
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       workflows,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
     // The real handler, registered exactly as the module does it.
     new JournalEntryApprovalHandler(entries, registry).onModuleInit();

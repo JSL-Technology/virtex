@@ -1,5 +1,4 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IdentityDocumentType } from '../entities/identity-document-type.entity';
 import {
@@ -11,6 +10,7 @@ import {
   type DocumentContext,
   type IdentityDocumentTypeSpec,
 } from '../../markets';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The one place that answers "what identifies a person or a company in this country, and is this
@@ -89,7 +89,7 @@ export class IdentityDocumentService implements OnModuleInit {
   private cachedAt = 0;
 
   constructor(
-    @InjectRepository(IdentityDocumentType)
+    @InjectTenantRepository(IdentityDocumentType)
     private readonly repository: Repository<IdentityDocumentType>,
   ) {}
 

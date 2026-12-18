@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { OperationsNotificationsListener } from './operations-notifications.listener';
 import { NotificationsService } from '../notifications.service';
 import { PayrollRunEvent } from '../../contracts/business-events/payroll-run.events';
@@ -25,7 +26,7 @@ describe('OperationsNotificationsListener (QA R3-M09)', () => {
     runner = { connect: jest.fn(), query: jest.fn(async () => undefined), release: jest.fn(async () => undefined) };
     listener = new OperationsNotificationsListener(
       { createLocalizedNotification: create } as unknown as NotificationsService,
-      { query, createQueryRunner: () => runner, createEntityManager: () => ({}), manager: { findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) } } as unknown as DataSource,
+      new TenantUnitOfWork({ query, createQueryRunner: () => runner, createEntityManager: () => ({}), manager: { query, findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) } } as unknown as DataSource),
     );
   });
 

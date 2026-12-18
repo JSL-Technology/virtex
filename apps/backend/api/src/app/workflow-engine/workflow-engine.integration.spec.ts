@@ -50,7 +50,7 @@ describeWithDb('WorkflowEngineService (integration)', () => {
       params: [],
       run: async () => ({ outcome: 'error', summaryKey: 'workflow_engine.webhook_result.private_address' }),
     });
-    engine = new WorkflowEngineService(db.app, registry, notifier as unknown as WorkflowNotifier);
+    engine = new WorkflowEngineService(db.uow, registry, notifier as unknown as WorkflowNotifier);
   });
 
   afterAll(() => dropTestOrganization(db.admin, organizationId));

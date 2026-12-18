@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Not, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import {
   BadRequestError,
   ConflictError,
@@ -23,6 +22,7 @@ import {
   PublishDefinitionDto,
   UpdateWorkflowDefinitionDto,
 } from './dto/workflow.dto';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 const MANUAL_TRIGGER: WorkflowTrigger = { mode: 'manual' };
 
@@ -71,11 +71,11 @@ export interface WorkflowDefinitionSummary {
 @Injectable()
 export class WorkflowDefinitionsService {
   constructor(
-    @InjectRepository(WorkflowDefinition)
+    @InjectTenantRepository(WorkflowDefinition)
     private readonly definitions: Repository<WorkflowDefinition>,
-    @InjectRepository(WorkflowInstance)
+    @InjectTenantRepository(WorkflowInstance)
     private readonly instances: Repository<WorkflowInstance>,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly actions: WorkflowActionRegistry,
     private readonly directory: WorkflowDirectoryService,
   ) {}
@@ -103,7 +103,7 @@ export class WorkflowDefinitionsService {
    */
   async catalogue(organizationId: string, search?: string): Promise<WorkflowDefinitionSummary[]> {
     const all = await this.list(organizationId, { search });
-    const running: Array<{ definition_id: string; count: string }> = await this.dataSource.query(
+    const running: Array<{ definition_id: string; count: string }> = await this.db.query(
       `SELECT definition_id, count(*) AS count FROM workflow_instances
         WHERE organization_id = $1 AND status = 'RUNNING' GROUP BY definition_id`,
       [organizationId],
@@ -332,7 +332,7 @@ export class WorkflowDefinitionsService {
 
   /** Validate the graph, then make this the live version of its key. */
   async publish(id: string, dto: PublishDefinitionDto, organizationId: string, actorUserId: string): Promise<WorkflowDefinition> {
-    return this.dataSource.transaction(async (tx) => {
+    return this.db.transaction(async (tx) => {
       const repo = tx.getRepository(WorkflowDefinition);
       // Lock every version of the key: two publishes of one process serialise.
       const definition = await repo.findOne({ where: { id, organizationId }, lock: { mode: 'pessimistic_write' } });
@@ -387,7 +387,7 @@ export class WorkflowDefinitionsService {
    * version» twice opens the same draft instead of scattering invisible ones.
    */
   async createVersion(id: string, organizationId: string, actorUserId: string): Promise<WorkflowDefinition> {
-    return this.dataSource.transaction(async (tx) => {
+    return this.db.transaction(async (tx) => {
       const repo = tx.getRepository(WorkflowDefinition);
       const source = await repo.findOne({ where: { id, organizationId }, lock: { mode: 'pessimistic_write' } });
       if (!source) throw new NotFoundError('workflow_engine.definition_not_found');

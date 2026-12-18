@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Plugin, PluginStatus } from './entities/plugin.entity';
 import { PluginChannel, PluginVersion } from './entities/plugin-version.entity';
@@ -14,6 +13,7 @@ import { GrantConsentDto } from './dto/grant-consent.dto';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { PluginSummaryDto } from './dto/plugin-catalogue.dto';
 import { PLATFORM_PERMISSIONS, hasPlatformPermission } from '../security/platform-permissions';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 const EMPTY_SBOM = { bomFormat: 'CycloneDX', specVersion: '1.4', components: [] };
 
@@ -31,9 +31,9 @@ export class ExtensionsService {
   private readonly logger = new Logger(ExtensionsService.name);
 
   constructor(
-    @InjectRepository(Plugin) private readonly plugins: Repository<Plugin>,
-    @InjectRepository(PluginVersion) private readonly versions: Repository<PluginVersion>,
-    @InjectRepository(TenantConsent) private readonly consents: Repository<TenantConsent>,
+    @InjectTenantRepository(Plugin) private readonly plugins: Repository<Plugin>,
+    @InjectTenantRepository(PluginVersion) private readonly versions: Repository<PluginVersion>,
+    @InjectTenantRepository(TenantConsent) private readonly consents: Repository<TenantConsent>,
     private readonly admission: PluginAdmissionService,
     private readonly sandbox: SandboxService,
     private readonly metering: MeteringService,

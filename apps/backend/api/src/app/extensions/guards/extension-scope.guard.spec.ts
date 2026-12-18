@@ -1,3 +1,4 @@
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { ExecutionContext } from '@nestjs/common';
 import { ExtensionScopeGuard } from './extension-scope.guard';
 import { PluginStatus } from '../entities/plugin.entity';
@@ -72,7 +73,7 @@ describe('extension scope', () => {
       };
       guard = new ExtensionScopeGuard(
         { createQueryBuilder: () => qb } as never,
-        dataSource as never,
+        new TenantUnitOfWork(dataSource as never),
         { get: (_key: string, fallback: string) => fallback } as never,
       );
     });

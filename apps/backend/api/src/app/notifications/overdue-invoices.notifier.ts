@@ -3,7 +3,6 @@ import type { PaymentScheduleLine } from '@virtex/shared/types';
 import { nextDueDateOf } from '../shared/statements/open-installments';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { matchLanguage } from '@virtex/shared/types';
 import { PERMISSIONS } from '../shared/permissions';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
@@ -12,6 +11,7 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 import { NotificationsService } from './notifications.service';
 import { membersWithPermission } from './recipients';
 import { amountFormatterFor } from './amount-format';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 const TITLE_KEY = 'notifications.overdue_invoices.title';
 /** How far back a first digest looks, so a company does not get its whole history at once. */
@@ -30,7 +30,7 @@ export class OverdueInvoicesNotifier {
   private readonly logger = new Logger(OverdueInvoicesNotifier.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly notifications: NotificationsService,
     private readonly schedulerLock: SchedulerLockService,
   ) {}
@@ -39,8 +39,8 @@ export class OverdueInvoicesNotifier {
   @Cron('15 12 * * *', { name: 'overdue-invoices-digest' })
   @ExclusiveJob()
   async handleCron(): Promise<void> {
-    await forEachTenant(this.dataSource, async (organizationId) => {
-      const today = await organizationToday(this.dataSource.manager, organizationId);
+    await this.db.forEachTenant(async (organizationId) => {
+      const today = await organizationToday(this.db.manager, organizationId);
       await this.schedulerLock
         .runOnce('overdue-invoices-digest', `${organizationId}:${today}`, async () => {
           await this.notify(organizationId, today);
@@ -51,7 +51,7 @@ export class OverdueInvoicesNotifier {
 
   /** Send the company's digest for `today`. Returns how many people received it. */
   async notify(organizationId: string, today: string): Promise<number> {
-    const [last] = await this.dataSource.query(
+    const [last] = await this.db.query(
       `SELECT max(n."createdAt")::date AS since FROM notification n
         WHERE n.organization_id = $1 AND n.title_key = $2`,
       [organizationId, TITLE_KEY],
@@ -70,7 +70,7 @@ export class OverdueInvoicesNotifier {
       balance: string;
       baseBalance: string;
       currency: string | null;
-    }> = await this.dataSource.query(
+    }> = await this.db.query(
       `SELECT i."dueDate"::text AS "dueDate", i."issueDate"::text AS "issueDate",
               i.payment_schedule AS "paymentSchedule", i.balance::text AS balance,
               (${BASE_BALANCE})::text AS "baseBalance",
@@ -97,8 +97,8 @@ export class OverdueInvoicesNotifier {
     }
     if (row.newCount === 0) return 0;
 
-    const recipients = await membersWithPermission(this.dataSource, organizationId, PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW);
-    const format = await amountFormatterFor(this.dataSource.manager, organizationId);
+    const recipients = await membersWithPermission(this.db, organizationId, PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW);
+    const format = await amountFormatterFor(this.db.manager, organizationId);
     for (const recipient of recipients) {
       const language = matchLanguage(recipient.language) ?? 'es';
       await this.notifications.createLocalizedNotification(recipient.id, language, {

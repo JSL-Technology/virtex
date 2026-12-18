@@ -1,6 +1,5 @@
 import { WorkflowApprovalSource } from './workflow-approval.source';
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApprovalPolicy } from './entities/approval-policy.entity';
 import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
 import { ApprovalRequest } from './entities/approval-request.entity';
@@ -9,10 +8,11 @@ import { WorkflowsService } from './workflows.service';
 import { WorkflowsController } from './workflows.controller';
 import { ApprovalHandlerRegistry } from './approval-handler.registry';
 import { AuditModule } from '../audit/audit.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       ApprovalPolicy,
       ApprovalPolicyStep,
       ApprovalRequest,

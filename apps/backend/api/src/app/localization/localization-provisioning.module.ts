@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { FiscalRegion } from './entities/fiscal-region.entity';
 import { CoaTemplate } from './entities/coa-template.entity';
 import { TaxTemplate } from './entities/tax-template.entity';
@@ -22,6 +21,7 @@ import { TaxIdRegistryRegistry } from './drivers/tax-id-registry-lookup';
 import { TenantJurisdictionProvider } from './fiscal/tax-determination/tenant-jurisdiction.provider';
 import { TaxDeterminationService } from './fiscal/tax-determination/tax-determination.service';
 import { CountryTaxesProvisioning } from './provisioning/country-taxes.provisioning';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * The localization services other modules reuse — the fiscal catalogue, the tax-id registries, tax
@@ -36,7 +36,7 @@ import { CountryTaxesProvisioning } from './provisioning/country-taxes.provision
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       FiscalRegion,
       TaxScheme,
       LocalizationTemplate,

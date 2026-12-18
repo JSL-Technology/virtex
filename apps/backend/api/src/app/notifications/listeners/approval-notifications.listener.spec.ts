@@ -1,3 +1,4 @@
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { ApprovalNotificationsListener } from './approval-notifications.listener';
 import { ApprovalDecidedEvent, ApprovalRequestedEvent } from '../../workflows/events/approval.events';
 
@@ -9,7 +10,7 @@ describe('ApprovalNotificationsListener', () => {
   const runner = { connect: jest.fn(), query: jest.fn(async () => undefined), release: jest.fn(async () => undefined) };
   const listener = new ApprovalNotificationsListener(
     notifications as never,
-    { query, createQueryRunner: () => runner, createEntityManager: () => ({}), manager: { findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) } } as never,
+    new TenantUnitOfWork({ query, createQueryRunner: () => runner, createEntityManager: () => ({}), manager: { findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) } } as never),
   );
 
   beforeEach(() => jest.clearAllMocks());
