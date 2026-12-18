@@ -125,16 +125,21 @@ describeWithDb('a lifetime quota counts what exists, in the tenant, one decision
     expect(await customers()).toBe(2);
   });
 
-  // The guard runs in the request's unit of work, before the handler opens its transaction.
+  // From inside a unit of work of the company, and from outside any: Nest runs guards BEFORE
+  // interceptors, so `PlanLimitCheckGuard` asks before `TenantConnectionInterceptor` has opened the
+  // request's. Outside one it used to count zero rows under row-level security and say «room left».
   const precheck = () => db.asTenant(organizationId, () => saas.checkLimit(organizationId, SaasResource.CUSTOMERS, 1));
+  const precheckAsTheGuard = () => saas.checkLimit(organizationId, SaasResource.CUSTOMERS, 1);
 
   it('the guard’s pre-check gives the answer enforcement gives', async () => {
     await expect(precheck()).resolves.toBe(false);
+    await expect(precheckAsTheGuard()).resolves.toBe(false);
     await db.admin.query(
       `DELETE FROM customers WHERE id = (SELECT id FROM customers WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 1)`,
       [organizationId],
     );
     await expect(precheck()).resolves.toBe(true);
+    await expect(precheckAsTheGuard()).resolves.toBe(true);
   });
 
   it('leaves no counter behind for a lifetime quota', async () => {

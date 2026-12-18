@@ -713,7 +713,18 @@ export class SaasService implements OnModuleInit {
     };
   }
 
+  /**
+   * Whether the company may consume `increment` more of `resource`, without consuming it.
+   *
+   * In the company's own unit of work: its callers include `PlanLimitCheckGuard`, which runs before
+   * the request's unit of work is opened. Read outside one, the usage tables answered zero rows
+   * under row-level security, every check said «room left», and that answer was cached for a minute.
+   */
   async checkLimit(organizationId: string, resource: SaasResource, increment: number): Promise<boolean> {
+    return this.db.within(organizationId, () => this.checkLimitInTenant(organizationId, resource, increment));
+  }
+
+  private async checkLimitInTenant(organizationId: string, resource: SaasResource, increment: number): Promise<boolean> {
     const cacheKey = await this.getCacheKey(organizationId, resource);
     const cached = await this.cacheManager.get<boolean>(cacheKey);
     if (cached !== undefined) {
