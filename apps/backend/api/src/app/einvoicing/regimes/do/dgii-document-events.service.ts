@@ -19,6 +19,7 @@ import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiTransportService } from './dgii-transport.service';
 import { dgiiStatus, isTerminalStatus } from './dgii-estado';
 import type { CounterpartyVerdictRequest, FiscalDocumentEventsPort, SequenceVoidRequest } from '../fiscal-document-events.port';
+import { runAsTenantJob } from '../../../shared/tenancy/tenant-job';
 import { dayFirstTimestamp, isoToDayFirstDate, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../i18n/localized.exception';
 
@@ -214,8 +215,8 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
         hasta: this.fiscalNumberOf(countryCode, type, request.to),
       };
 
-      // Saved outside the transaction, so the attempt is on record whatever happens to it.
-      const message = await this.messageRepo.save(
+      // On record whatever happens to the transaction: see `onRecord`.
+      const message = await this.onRecord(organizationId, () => this.messageRepo.save(
         this.messageRepo.create({
           organizationId,
           countryCode: this.countryCode,
@@ -227,7 +228,7 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
           status: FiscalSubmissionStatus.PENDING,
           attempts: 0,
         }),
-      );
+      ));
 
       let recorded: FiscalDocumentEvent;
       try {
@@ -242,14 +243,14 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
         message.payload = signedXml;
         message.status = FiscalSubmissionStatus.PENDING;
         message.attempts += 1;
-        await this.messageRepo.save(message);
+        await this.onRecord(organizationId, () => this.messageRepo.save(message));
 
         const token = await this.auth.getToken(organizationId, loaded);
         const result = await this.transport.voidSequenceRange(organizationId, token, signedXml);
-        recorded = await this.recordResult(message, result);
+        recorded = await this.onRecord(organizationId, () => this.recordResult(message, result));
       } catch (error) {
         // Nothing reached the authority, or it could not be reached: the numbers stay as they were.
-        return this.recordFailure(message, error);
+        return this.onRecord(organizationId, () => this.recordFailure(message, error));
       }
 
       // Only close the numbers once the authority has taken the message. Closing first would strand
@@ -266,6 +267,22 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
 
       return recorded;
     });
+  }
+
+  /**
+   * Work on the annulment's record, committed on a tenant connection of its own.
+   *
+   * The range stays locked on the caller's transaction while the authority is asked, so no invoice
+   * is numbered from the stretch meanwhile. Inside a unit of work every repository runs on that same
+   * connection, so a record written there is part of that transaction: a closure that failed after
+   * the DGII took the message rolled the ACCEPTED record back with it, and the next attempt declared
+   * the stretch a second time. What the authority was told, and what it answered, commits on its own.
+   *
+   * Two connections of the company for as long as the DGII takes: bounded by the pool's acquire
+   * timeout, never waited on forever.
+   */
+  private onRecord<T>(organizationId: string, work: () => Promise<T>): Promise<T> {
+    return runAsTenantJob(this.dataSource, organizationId, work);
   }
 
   /** The number as the market writes it (`E31` + ten digits), by the market's own mask. */
