@@ -183,7 +183,18 @@ export async function actAsTenantWithin<T>(
   } catch (error) {
     // A database error has already aborted the transaction and the setting dies with it; a plain
     // one leaves the transaction usable, and the caller must not continue as somebody else.
-    await restore().catch(() => undefined);
+    try {
+      await restore();
+    } catch (restoreError) {
+      // Aborted (25P02): nothing more can run in it and the rollback discards the setting, so the
+      // original failure is the one worth reporting. Any other failure means the transaction may
+      // still be usable AS `organizationId`: that is never swallowed (AUDIT-007).
+      if ((restoreError as { code?: string })?.code === '25P02') throw error;
+      throw new AggregateError(
+        [error, restoreError],
+        'actAsTenantWithin could not give the transaction back its tenant after a failure; the transaction must not be used further.',
+      );
+    }
     throw error;
   }
   await restore();
