@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { openInstallmentsOf, splitOverInstallments } from '../shared/statements/open-installments';
-import { InjectRepository } from '@nestjs/typeorm';
 import { In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { AuditLog, ActionType } from '../audit/entities/audit-log.entity';
 import { User } from '../users/entities/user.entity/user.entity';
@@ -17,6 +16,7 @@ import {
   OverviewEventDto,
 } from './dto/overview.dto';
 import { periodCloseDueSql } from '../shared/database/period-close-due';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Which document each audited table is, what permission it takes to see it, and where in the
@@ -119,11 +119,11 @@ const ACTIVITY_ACTIONS = [ActionType.CREATE, ActionType.UPDATE, ActionType.DELET
 @Injectable()
 export class OverviewService {
   constructor(
-    @InjectRepository(AuditLog) private readonly auditLogs: Repository<AuditLog>,
-    @InjectRepository(User) private readonly users: Repository<User>,
-    @InjectRepository(Invoice) private readonly invoices: Repository<Invoice>,
-    @InjectRepository(VendorBill) private readonly bills: Repository<VendorBill>,
-    @InjectRepository(AccountingPeriod)
+    @InjectTenantRepository(AuditLog) private readonly auditLogs: Repository<AuditLog>,
+    @InjectTenantRepository(User) private readonly users: Repository<User>,
+    @InjectTenantRepository(Invoice) private readonly invoices: Repository<Invoice>,
+    @InjectTenantRepository(VendorBill) private readonly bills: Repository<VendorBill>,
+    @InjectTenantRepository(AccountingPeriod)
     private readonly periods: Repository<AccountingPeriod>,
   ) {}
 

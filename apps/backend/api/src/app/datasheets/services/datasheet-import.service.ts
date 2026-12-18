@@ -1,6 +1,5 @@
 import { hasPermission } from '@virtex/shared/util-auth';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Product } from '../../inventory/entities/product.entity';
 import { Invoice, InvoiceStatus } from '../../invoices/entities/invoice.entity';
@@ -10,6 +9,7 @@ import { AuthenticatedUser } from '../../security/principal';
 import { PERMISSIONS } from '../../shared/permissions';
 import { BadRequestError, ForbiddenError } from '../../i18n/localized.exception';
 import { Page, resolvePaging, toPage } from '../../common/pagination';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** One importable dataset: what it reads, what a caller must hold to read it, and its columns. */
 interface DatasetDefinition {
@@ -51,10 +51,10 @@ export class DatasheetImportService {
   private readonly datasets: DatasetDefinition[];
 
   constructor(
-    @InjectRepository(Product) private readonly products: Repository<Product>,
-    @InjectRepository(Invoice) private readonly invoices: Repository<Invoice>,
-    @InjectRepository(Customer) private readonly customers: Repository<Customer>,
-    @InjectRepository(VendorBill) private readonly bills: Repository<VendorBill>,
+    @InjectTenantRepository(Product) private readonly products: Repository<Product>,
+    @InjectTenantRepository(Invoice) private readonly invoices: Repository<Invoice>,
+    @InjectTenantRepository(Customer) private readonly customers: Repository<Customer>,
+    @InjectTenantRepository(VendorBill) private readonly bills: Repository<VendorBill>,
   ) {
     this.datasets = [
       {

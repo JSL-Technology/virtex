@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, SelectQueryBuilder } from 'typeorm';
+import { SelectQueryBuilder } from 'typeorm';
 import { AnalyticalQueryDto, PaginationOptionsDto } from './dto/analytical-query.dto';
 import { BadRequestError } from '../i18n/localized.exception';
 import { LocalizedMessage } from '../i18n/localized-message';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** What `analytics_fact_drift()` reports for the current tenant. */
 export interface AnalyticalFactDrift {
@@ -53,7 +54,7 @@ export class AnalyticalReportingService {
 
   private static readonly MEASURES: ReadonlySet<string> = new Set(['debit', 'credit', 'net_change']);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /**
    * Recomputes the current company's facts from its ledger.
@@ -66,7 +67,7 @@ export class AnalyticalReportingService {
    */
   async rebuildFacts(): Promise<LocalizedMessage> {
     try {
-      const [{ written }] = await this.dataSource.query(
+      const [{ written }] = await this.db.query(
         `SELECT "public".analytics_rebuild_organization()::text AS written`,
       );
       this.logger.log(`Analytical facts rebuilt: ${written} row(s).`);
@@ -81,7 +82,7 @@ export class AnalyticalReportingService {
 
   /** How far the current company's facts are from its ledger. Zero and zero is current. */
   async drift(): Promise<AnalyticalFactDrift> {
-    const [row] = await this.dataSource.query(
+    const [row] = await this.db.query(
       `SELECT "missing"::int AS missing, "unexpected"::int AS unexpected FROM "public".analytics_fact_drift()`,
     );
     return { missing: Number(row.missing), unexpected: Number(row.unexpected) };
@@ -98,7 +99,7 @@ export class AnalyticalReportingService {
     // The policy bounds the rows already; the `WHERE` stays because it is also the index's
     // leading column, and because a query that does not say whose data it reads is a query
     // nobody can review.
-    const qb = this.dataSource
+    const qb = this.db.manager
       .createQueryBuilder()
       .from(this.TABLE, 'ard')
       .where('ard.organization_id = :organizationId', { organizationId })
@@ -185,7 +186,7 @@ export class AnalyticalReportingService {
   private async countRows(qb: SelectQueryBuilder<any>, grouped: boolean): Promise<number> {
     if (!grouped) return 1;
     const [sql, parameters] = qb.getQueryAndParameters();
-    const [row] = await this.dataSource.query(`SELECT COUNT(*)::int AS count FROM (${sql}) AS "groups"`, parameters);
+    const [row] = await this.db.query(`SELECT COUNT(*)::int AS count FROM (${sql}) AS "groups"`, parameters);
     return Number(row.count);
   }
 

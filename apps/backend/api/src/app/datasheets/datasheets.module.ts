@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { CacheModule } from '@nestjs/cache-manager';
 import { DatasheetBook } from './entities/datasheet-book.entity';
 import { DatasheetSheet } from './entities/datasheet-sheet.entity';
@@ -24,6 +23,7 @@ import { TreasuryModule } from '../treasury/treasury.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { SharedModule } from '../shared/shared.module';
 import { AccountingModule } from '../accounting/accounting.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * The variables and datasets a spreadsheet may read.
@@ -35,7 +35,7 @@ import { AccountingModule } from '../accounting/accounting.module';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       DatasheetBook,
       DatasheetSheet,
       DatasheetVersion,

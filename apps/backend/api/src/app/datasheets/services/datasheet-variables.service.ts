@@ -2,7 +2,6 @@ import { hasPermission } from '@virtex/shared/util-auth';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, LessThanOrEqual, Not, Repository } from 'typeorm';
 import { ERPVariable, VARIABLE_REGISTRY } from './variable-registry';
 import { Invoice, InvoiceStatus, InvoiceType } from '../../invoices/entities/invoice.entity';
@@ -26,6 +25,7 @@ import { taxSchemeFor } from '../../markets';
 import { roundAmount, sumAmounts } from '../../common/money';
 import { addDaysIso, toIsoDate } from '../../common/dates';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** How long a resolved value is reused. Long enough to serve one recalculation of a large sheet. */
 const CACHE_TTL_MS = 60_000;
@@ -82,16 +82,16 @@ export class DatasheetVariablesService {
 
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
-    @InjectRepository(Invoice) private readonly invoices: Repository<Invoice>,
-    @InjectRepository(InvoiceLineItem)
+    @InjectTenantRepository(Invoice) private readonly invoices: Repository<Invoice>,
+    @InjectTenantRepository(InvoiceLineItem)
     private readonly invoiceLines: Repository<InvoiceLineItem>,
-    @InjectRepository(Product) private readonly products: Repository<Product>,
-    @InjectRepository(VendorBill) private readonly bills: Repository<VendorBill>,
-    @InjectRepository(Employee) private readonly employees: Repository<Employee>,
-    @InjectRepository(Budget) private readonly budgets: Repository<Budget>,
-    @InjectRepository(Account) private readonly accounts: Repository<Account>,
-    @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
-    @InjectRepository(OrganizationSettings)
+    @InjectTenantRepository(Product) private readonly products: Repository<Product>,
+    @InjectTenantRepository(VendorBill) private readonly bills: Repository<VendorBill>,
+    @InjectTenantRepository(Employee) private readonly employees: Repository<Employee>,
+    @InjectTenantRepository(Budget) private readonly budgets: Repository<Budget>,
+    @InjectTenantRepository(Account) private readonly accounts: Repository<Account>,
+    @InjectTenantRepository(Organization) private readonly organizations: Repository<Organization>,
+    @InjectTenantRepository(OrganizationSettings)
     private readonly settings: Repository<OrganizationSettings>,
     private readonly reporting: FinancialReportingService,
     private readonly treasury: TreasuryService,

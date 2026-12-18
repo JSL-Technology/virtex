@@ -2,7 +2,6 @@ import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { AnalyticalReportingService } from './analytical-reporting.service';
 import {
@@ -11,6 +10,7 @@ import {
   analyticalFactLastCheck,
   analyticalFactRepairs,
 } from './analytical-metrics';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The hourly freshness check of the analytical cube.
@@ -29,16 +29,14 @@ export class AnalyticalReportingCron {
 
   constructor(
     private readonly reportingService: AnalyticalReportingService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @Cron(CronExpression.EVERY_HOUR)
   @ExclusiveJob()
   async handleCron(only?: readonly string[]): Promise<void> {
     let failures = 0;
-    await forEachTenant(
-      this.dataSource,
-      async (organizationId) => {
+    await this.db.forEachTenant(async (organizationId) => {
         const drift = await this.reportingService.drift();
         if (drift.missing === 0 && drift.unexpected === 0) return;
         this.logger.warn(

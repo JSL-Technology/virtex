@@ -20,6 +20,7 @@ import {
 } from './contracts/document-flow.contracts';
 import { CompiledEdge, CompiledNode, DocumentFlowCatalog } from './document-flow.catalog';
 import { relationKey, statusKindOf, statusLabelKeyOf } from './document-flow.specs';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Who is asking. The map is filtered by their tenant, their permissions and their branches. */
 export interface FlowPrincipal {
@@ -100,7 +101,7 @@ export class DocumentFlowService {
   private readonly logger = new Logger(DocumentFlowService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly catalog: DocumentFlowCatalog,
   ) {}
 
@@ -565,7 +566,7 @@ export class DocumentFlowService {
    */
   private async readOnly<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
     try {
-      return await this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      return await this.db.transaction('REPEATABLE READ', async (manager) => {
         await manager.query('SET TRANSACTION READ ONLY');
         await manager.query(`SELECT set_config('statement_timeout', $1, true)`, [
           String(FLOW_LIMITS.statementTimeoutMs),

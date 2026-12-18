@@ -33,7 +33,7 @@ describeWithDb('dashboard charts', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    charts = new DashboardChartsService(db.app);
+    charts = new DashboardChartsService(db.uow);
   });
 
   afterAll(async () => {

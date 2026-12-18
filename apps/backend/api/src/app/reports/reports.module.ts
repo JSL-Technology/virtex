@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { ReportsController } from './reports.controller';
 import { ReportsService } from './reports.service';
 import { ProfitabilityService } from './profitability.service';
@@ -10,6 +9,7 @@ import { AuthModule } from '../auth/auth.module';
 import { Invoice } from '../invoices/entities/invoice.entity';
 import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import { Report } from './entities/report.entity';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * `AuthModule` is imported because these routes now declare permissions.
@@ -27,7 +27,7 @@ import { Report } from './entities/report.entity';
     // has been collected against each invoice — instead of importing CustomerPaymentLine directly.
     CustomersModule,
     AuthModule,
-    TypeOrmModule.forFeature([Invoice, InvoiceLineItem, Report]),
+    TenantDataModule.forFeature([Invoice, InvoiceLineItem, Report]),
   ],
   controllers: [ReportsController],
   providers: [ReportsService, ProfitabilityService],

@@ -108,7 +108,7 @@ describeWithDb('analytical_ledger_facts', () => {
     salesA = await account(orgA, '4101', 'Ventas', 'REVENUE', 'OPERATING_REVENUE', 'CREDIT');
     cashB = await account(orgB, '1101', 'Caja', 'ASSET', 'CURRENT_ASSET', 'DEBIT');
     salesB = await account(orgB, '4101', 'Ventas', 'REVENUE', 'OPERATING_REVENUE', 'CREDIT');
-    service = new AnalyticalReportingService(db.app);
+    service = new AnalyticalReportingService(db.uow);
   });
 
   afterAll(async () => {
@@ -336,7 +336,7 @@ describeWithDb('analytical_ledger_facts', () => {
       expect(await db.asTenant(orgA, () => service.drift())).toEqual({ missing: 1, unexpected: 1 });
 
       const before = await driftCounter();
-      await new AnalyticalReportingCron(service, db.app).handleCron([orgA, orgB]);
+      await new AnalyticalReportingCron(service, db.uow).handleCron([orgA, orgB]);
 
       expect(await db.asTenant(orgA, () => service.drift())).toEqual({ missing: 0, unexpected: 0 });
       const after = await driftCounter();

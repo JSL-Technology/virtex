@@ -1,10 +1,10 @@
 import { LEDGER_STATUSES_SQL } from '../contracts/accounting/ledger-statuses.contract';
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { AccountType } from '../chart-of-accounts/enums/account-enums';
 import { InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { roundAmount } from '../common/money';
 import { periodCloseDueSql } from '../shared/database/period-close-due';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** The headline figures of the dashboard, each against a comparable previous period. */
 export interface DashboardSummaryDto {
@@ -75,7 +75,7 @@ export interface DashboardAlertDto {
  */
 @Injectable()
 export class DashboardChartsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /**
    * Revenue per month, from issued documents, net of credit notes.
@@ -84,7 +84,7 @@ export class DashboardChartsService {
    * which everything was credited back did not earn what it billed.
    */
   async salesTrend(organizationId: string, months = 12): Promise<TrendPointDto[]> {
-    const rows: { month: string; amount: string }[] = await this.dataSource.query(
+    const rows: { month: string; amount: string }[] = await this.db.query(
       `SELECT to_char(date_trunc('month', i."issueDate"), 'YYYY-MM-DD') AS month,
               COALESCE(SUM(
                 CASE WHEN i."status" = $3 THEN -i."total_in_base_currency"
@@ -109,7 +109,7 @@ export class DashboardChartsService {
    * taxonomy the tenant chose, and it is the one their accountant will reconcile against.
    */
   async expenseBreakdown(organizationId: string, months = 12, limit = 8): Promise<BreakdownSliceDto[]> {
-    const rows: { label: unknown; amount: string }[] = await this.dataSource.query(
+    const rows: { label: unknown; amount: string }[] = await this.db.query(
       `SELECT a."name" AS label,
               COALESCE(SUM(l."debit" - l."credit"), 0) AS amount
          FROM "journal_entry_lines" l
@@ -134,7 +134,7 @@ export class DashboardChartsService {
 
   /** How the receivable book splits by document status — issued, part-paid, settled, annulled. */
   async invoiceStatusMix(organizationId: string): Promise<InvoiceStatusSliceDto[]> {
-    const rows: { status: string; count: string; amount: string }[] = await this.dataSource.query(
+    const rows: { status: string; count: string; amount: string }[] = await this.db.query(
       `SELECT i."status" AS status,
               COUNT(*) AS count,
               COALESCE(SUM(i."total_in_base_currency"), 0) AS amount
@@ -154,7 +154,7 @@ export class DashboardChartsService {
 
   /** What sold most, by billed value, over the window. */
   async topProducts(organizationId: string, months = 12, limit = 5): Promise<BreakdownSliceDto[]> {
-    const rows: { label: string; amount: string }[] = await this.dataSource.query(
+    const rows: { label: string; amount: string }[] = await this.db.query(
       `SELECT COALESCE(p."name", li."description") AS label,
               COALESCE(SUM(li."line_subtotal" * i."exchange_rate"), 0) AS amount
          FROM "invoice_line_item" li
@@ -187,7 +187,7 @@ export class DashboardChartsService {
       pending_amount: string;
       customers: string;
       customers_prev: string;
-    }[] = await this.dataSource.query(
+    }[] = await this.db.query(
       // A day's sales: issued invoices and debit notes, minus credit notes, never drafts or voided
       // documents — and "today" in the company's own time zone, not the server's. The previous query
       // counted voided invoices and ADDED credit notes as sales (audit 2026-11-07, IA-B03), and in
@@ -254,7 +254,7 @@ export class DashboardChartsService {
     organizationId: string,
     months = 12,
   ): Promise<{ month: string; budgeted: number; actual: number }[]> {
-    const budgeted: { month: string; amount: string }[] = await this.dataSource.query(
+    const budgeted: { month: string; amount: string }[] = await this.db.query(
       `SELECT b."period" || '-01' AS month, COALESCE(SUM(bl."amount"), 0) AS amount
          FROM "budgets" b
          JOIN "budget_lines" bl ON bl."budget_id" = b."id"
@@ -267,7 +267,7 @@ export class DashboardChartsService {
 
     // Actuals on the very accounts the budget names, so the two sides measure the same thing. A
     // budget for marketing compared against total spend is a comparison of nothing.
-    const actual: { month: string; amount: string }[] = await this.dataSource.query(
+    const actual: { month: string; amount: string }[] = await this.db.query(
       `SELECT to_char(date_trunc('month', e."date"), 'YYYY-MM-DD') AS month,
               COALESCE(SUM(ABS(l."debit" - l."credit")), 0) AS amount
          FROM "journal_entry_lines" l
@@ -309,7 +309,7 @@ export class DashboardChartsService {
       sku: string | null;
       stock: string;
       reorder_level: string | null;
-    }[] = await this.dataSource.query(
+    }[] = await this.db.query(
       `SELECT p."id", p."name", p."sku", p."stock", p."reorder_level"
          FROM "products" p
         WHERE p."organization_id" = $1
@@ -343,7 +343,7 @@ export class DashboardChartsService {
   async alerts(organizationId: string): Promise<DashboardAlertDto[]> {
     const alerts: DashboardAlertDto[] = [];
 
-    const [overdue]: { count: string; amount: string }[] = await this.dataSource.query(
+    const [overdue]: { count: string; amount: string }[] = await this.db.query(
       `SELECT COUNT(*) AS count, COALESCE(SUM(i."balance" * i."exchange_rate"), 0) AS amount
          FROM "invoices" i
         WHERE i."organization_id" = $1
@@ -381,7 +381,7 @@ export class DashboardChartsService {
       });
     }
 
-    const [stalePeriod]: { name: string }[] = await this.dataSource.query(
+    const [stalePeriod]: { name: string }[] = await this.db.query(
       `SELECT p."name"
          FROM "accounting_periods" p
         WHERE p."organization_id" = $1

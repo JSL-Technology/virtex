@@ -1,7 +1,6 @@
 import { CreateDatasheetBookDto, DatasheetSheetInputDto, UpdateDatasheetBookDto } from '../dto/datasheet-book.dto';
 
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DatasheetBook, DatasheetMode } from '../entities/datasheet-book.entity';
 import { DatasheetSheet } from '../entities/datasheet-sheet.entity';
@@ -10,6 +9,7 @@ import { DatasheetPermission, DatasheetAccessRole } from '../entities/datasheet-
 import { User } from '../../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../../security/principal';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** What each access role may do. Ordered from most to least. */
 const CAN_EDIT = new Set([DatasheetAccessRole.OWNER, DatasheetAccessRole.EDITOR]);
@@ -39,13 +39,13 @@ const CAN_EDIT = new Set([DatasheetAccessRole.OWNER, DatasheetAccessRole.EDITOR]
 @Injectable()
 export class DatasheetsService {
   constructor(
-    @InjectRepository(DatasheetBook)
+    @InjectTenantRepository(DatasheetBook)
     private bookRepo: Repository<DatasheetBook>,
-    @InjectRepository(DatasheetSheet)
+    @InjectTenantRepository(DatasheetSheet)
     private sheetRepo: Repository<DatasheetSheet>,
-    @InjectRepository(DatasheetVersion)
+    @InjectTenantRepository(DatasheetVersion)
     private versionRepo: Repository<DatasheetVersion>,
-    @InjectRepository(DatasheetPermission)
+    @InjectTenantRepository(DatasheetPermission)
     private permissionRepo: Repository<DatasheetPermission>
   ) {}
 

@@ -1,6 +1,5 @@
 
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import {
   ReportDefinitionDto,
   ReportRowDefinition,
@@ -13,6 +12,7 @@ import {
   incomeStatementAccounts,
 } from '../financial-reporting/financial-reporting.service';
 import { Account } from '../chart-of-accounts/entities/account.entity';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 
 interface ReportCell {
@@ -30,7 +30,7 @@ export class ReportBuilderService {
   private readonly logger = new Logger(ReportBuilderService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly financialReportingService: FinancialReportingService,
   ) {}
 
@@ -95,7 +95,7 @@ export class ReportBuilderService {
   }
 
   private async fetchAllRequiredData(columns: ReportColumnDefinition[], organizationId: string, cache: Map<string, Map<string, number>>): Promise<void> {
-    const accountRepo = this.dataSource.getRepository(Account);
+    const accountRepo = this.db.getRepository(Account);
 
     for (const colDef of columns) {
       const cacheKey = `${colDef.period.startDate}-${colDef.period.endDate}-${colDef.ledgerId}`;
