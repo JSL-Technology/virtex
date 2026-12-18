@@ -1,6 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { DataTransferContext, DataTransferDataset } from '../contracts/data-transfer/data-transfer.contract';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import { partyTemplateExample } from '../contracts/data-transfer/party-template-example';
@@ -10,6 +9,7 @@ import { ImportCustomerDto } from './dto/import-customer.dto';
 import { Customer } from './entities/customer.entity';
 import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { BadRequestError } from '../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Customers, for export and import (QA A-10). Imported rows go through `CreateCustomerDto` and
@@ -61,14 +61,14 @@ export class CustomersDataTransferProvider implements DataTransferDataset<Import
       const { paymentTermCode: _code, creditDays: _days, ...customer } = dto;
       await this.service.create({ ...customer, paymentTermId }, context.organizationId);
     },
-    templateExample: (context: DataTransferContext) => partyTemplateExample(this.dataSource, context.organizationId),
+    templateExample: (context: DataTransferContext) => partyTemplateExample(this.db, context.organizationId),
   };
 
   constructor(
     private readonly registry: DataTransferRegistry,
     private readonly service: CustomersService,
-    private readonly dataSource: DataSource,
-    @InjectRepository(Customer) private readonly customers: Repository<Customer>,
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(Customer) private readonly customers: Repository<Customer>,
     private readonly paymentTerms: PaymentTerms,
   ) {}
 

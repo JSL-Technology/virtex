@@ -1,8 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { loadDomainSettings } from '../shared/settings/entity-settings.store';
 import { CollectionsSettings } from './settings/collections-settings.entity';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
 import {
   REMINDER_STEP_GRACE_DAYS,
@@ -12,6 +11,7 @@ import {
 import { RECENT_CONTACT_DAYS } from './collection-priority';
 import { CollectionActivity } from './entities/collection-activity.entity';
 import { CollectionsService, customerAddresses, daysBetween, emptyHistory, toIsoDate } from './collections.service';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** What one run of the schedule did for one company. */
 export interface AutomaticRemindersRun {
@@ -53,9 +53,9 @@ export class AutomaticRemindersService {
   private readonly logger = new Logger(AutomaticRemindersService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly collections: CollectionsService,
-    @InjectRepository(CollectionActivity) private readonly activities: Repository<CollectionActivity>,
+    @InjectTenantRepository(CollectionActivity) private readonly activities: Repository<CollectionActivity>,
   ) {}
 
   /** The company's schedule, or null when it has not turned it on. */
@@ -77,7 +77,7 @@ export class AutomaticRemindersService {
     // and past the last step's grace nothing more goes out on its own.
     const earliest = Math.min(...days);
     const latest = Math.max(...days) + REMINDER_STEP_GRACE_DAYS - 1;
-    const candidates: Array<{ id: string; due: string | Date }> = await this.dataSource.query(
+    const candidates: Array<{ id: string; due: string | Date }> = await this.db.query(
       `SELECT i.id, COALESCE(i."dueDate", i."issueDate") AS due
          FROM invoices i
          JOIN customers c ON c.id = i.customer_id

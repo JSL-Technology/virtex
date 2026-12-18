@@ -3,7 +3,6 @@ import { CustomersDuplicatesSource } from './customers-duplicates.source';
 import { CustomersCopilotTools } from './customers.copilot-tools';
 
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { CustomersDataTransferProvider } from './customers-data-transfer.provider';
 import { CustomersService } from './customers.service';
 import { CustomersController } from './customers.controller';
@@ -29,13 +28,14 @@ import { LocalizationProvisioningModule } from '../localization/localization-pro
 import { CustomerStatementsController } from './customer-statement.controller';
 import { CustomerStatementService } from './customer-statement.service';
 import { CustomersSearchSource } from './customers-search.source';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
     PaymentTermsModule,
     CurrenciesModule,
     // Only entities this module owns.
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Customer,
       CustomerPayment,
       CustomerPaymentLine,

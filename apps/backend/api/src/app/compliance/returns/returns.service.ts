@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { MarketReturnFiling, ReturnPeriod } from '../../markets/contracts';
 import { returnFilingFor, returnFilingsOf } from '../../markets';
@@ -11,6 +10,7 @@ import {
   UnprocessableEntityError,
 } from '../../i18n/localized.exception';
 import { ReturnDatasetFactory } from './return-dataset';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** One of a market's filings, as the client lists them. */
 export interface ReturnFilingView {
@@ -48,7 +48,7 @@ export interface GeneratedReturn {
 @Injectable()
 export class ReturnsService {
   constructor(
-    @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
+    @InjectTenantRepository(Organization) private readonly organizations: Repository<Organization>,
     private readonly datasets: ReturnDatasetFactory,
   ) {}
 

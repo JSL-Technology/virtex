@@ -1,13 +1,13 @@
 
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Opportunity } from '../entities/opportunity.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class OpportunitiesService {
   constructor(
-    @InjectRepository(Opportunity)
+    @InjectTenantRepository(Opportunity)
     private readonly opportunityRepository: Repository<Opportunity>,
   ) {}
 

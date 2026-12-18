@@ -1,8 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../../contracts/business-events/business-events.contract';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager, In } from 'typeorm';
+import { Repository, EntityManager, In } from 'typeorm';
 import { Quote, QuoteStatus } from '../entities/quote.entity';
 import { QuoteLine } from '../entities/quote-line.entity';
 import { CreateQuoteDto, UpdateQuoteDto } from '../dto/create-quote.dto';
@@ -18,6 +17,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/locali
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
 import { fiscalDate } from '../../shared/fiscal-clock';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../../organizations/contracts/branch.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A quote as read: the row plus whether its validity has run out. */
 export type QuoteView = Quote & { expired: boolean };
@@ -41,11 +41,11 @@ const isoDate = (value: Date | string): string => String(value instanceof Date ?
 @Injectable()
 export class QuotesService {
   constructor(
-    @InjectRepository(Quote)
+    @InjectTenantRepository(Quote)
     private readonly quoteRepository: Repository<Quote>,
 
     private readonly exchangeRates: ExchangeRates,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
 
     private readonly customersService: CustomersService,
     private readonly numberSeries: DocumentNumbering,
@@ -75,7 +75,7 @@ export class QuotesService {
   async create(dto: CreateQuoteDto, organizationId: string, owner: { id: string }): Promise<Quote> {
     this.assertDates(dto);
     const computed = await this.invoicesService.preview(this.asInvoice(dto), organizationId);
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       const customer = await this.customersService.findOne(dto.customerId, organizationId);
       const { currencyCode, exchangeRate } = await this.currencyFor(dto, organizationId, manager);
 
@@ -111,7 +111,7 @@ export class QuotesService {
   async update(id: string, dto: UpdateQuoteDto, organizationId: string, actorUserId: string | null = null): Promise<Quote> {
     this.assertDates(dto);
     const computed = await this.invoicesService.preview(this.asInvoice(dto), organizationId);
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const quote = await this.load(id, organizationId, manager, true);
       if (quote.status !== QuoteStatus.DRAFT) {
         throw new ConflictError('sales.quote_not_editable', { quoteNumber: quote.quoteNumber });
@@ -150,7 +150,7 @@ export class QuotesService {
       query.andWhere('quote.status = :status', { status: filters.status });
     }
     if (actorUserId || filters.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, actorUserId ?? null);
       applyBranchScope(query, 'quote', scope, filters.branchId);
     }
     const quotes = await query.orderBy('quote.issueDate', 'DESC').addOrderBy('quote.quoteNumber', 'DESC').getMany();
@@ -158,9 +158,9 @@ export class QuotesService {
   }
 
   async findOne(id: string, organizationId: string, actorUserId?: string): Promise<QuoteView> {
-    const quote = await this.load(id, organizationId, this.dataSource.manager, true);
+    const quote = await this.load(id, organizationId, this.db.manager, true);
     if (actorUserId) {
-      assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), quote.branchId);
+      assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), quote.branchId);
     }
     return this.view(quote);
   }
@@ -216,7 +216,7 @@ export class QuotesService {
    * as the original was. How an expired or rejected quote is revised.
    */
   async duplicate(id: string, organizationId: string, owner: { id: string }): Promise<Quote> {
-    const source = await this.load(id, organizationId, this.dataSource.manager, true);
+    const source = await this.load(id, organizationId, this.db.manager, true);
     const validityDays = Math.max(
       1,
       Math.round((Date.parse(isoDate(source.expiryDate)) - Date.parse(isoDate(source.issueDate))) / 86_400_000),
@@ -255,7 +255,7 @@ export class QuotesService {
    * people, cannot make two invoices from it; if the invoice cannot be created the claim is undone.
    */
   async convertToInvoice(quoteId: string, organizationId: string, options: { issue?: boolean } = {}): Promise<Invoice> {
-    const quote = await this.load(quoteId, organizationId, this.dataSource.manager, true);
+    const quote = await this.load(quoteId, organizationId, this.db.manager, true);
     if (quote.status === QuoteStatus.INVOICED) {
       throw new ConflictError('sales.quote_quote_number_has_already_invoiced', { quoteNumber: quote.quoteNumber });
     }
@@ -400,7 +400,7 @@ export class QuotesService {
     from: QuoteStatus[],
     apply: (quote: Quote) => void,
   ): Promise<QuoteView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const quote = await this.load(id, organizationId, manager, true);
       if (!from.includes(quote.status)) {
         throw new ConflictError('sales.quote_transition_not_allowed', {
@@ -433,7 +433,7 @@ export class QuotesService {
    */
   private readonly zones = new Map<string, string>();
   private async todayFor(organizationId: string): Promise<string> {
-    const zone = await organizationTimeZoneOf(this.dataSource.manager, organizationId);
+    const zone = await organizationTimeZoneOf(this.db.manager, organizationId);
     this.zones.set(organizationId, zone);
     return fiscalDate(zone);
   }

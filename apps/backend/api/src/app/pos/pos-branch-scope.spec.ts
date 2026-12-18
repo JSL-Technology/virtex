@@ -30,7 +30,7 @@ describeWithDb('Branch scope on actions over one document', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    interceptor = new BranchScopeInterceptor(new Reflector(), db.app);
+    interceptor = new BranchScopeInterceptor(new Reflector(), db.uow);
   });
 
   afterAll(async () => {

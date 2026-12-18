@@ -45,7 +45,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
       // By entity name: the class belongs to another module (verify:boundaries).
       db.uow.getRepository('Organization'),
       new ReturnDatasetFactory(
-        db.app,
+        db.uow,
         {} as never, // AccountBalancesService: a sales return reads no ledger
         {} as never, // PurchaseFiscalRecordsRegistry: nor any purchase
         {} as never, // PayrollFiscalRecordsRegistry: nor any payslip

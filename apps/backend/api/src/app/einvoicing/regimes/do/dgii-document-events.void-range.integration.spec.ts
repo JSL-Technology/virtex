@@ -63,7 +63,7 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
       { getToken: async () => 'token' } as unknown as DgiiAuthService,
       { voidSequenceRange: voidAtDgii } as unknown as DgiiTransportService,
       ranges,
-      db.app,
+      db.uow,
     );
   });
 

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { Invoice } from '../../invoices/entities/invoice.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
@@ -7,6 +7,7 @@ import { AuthorityAssignedNumber, FiscalRegimeAdapter, FiscalRegimeContext, Fisc
 import { NotFoundError, ConflictError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
 import { TransmissionConfigService } from './transmission-config.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -61,7 +62,7 @@ export class FiscalSubmissionService {
   private readonly logger = new Logger(FiscalSubmissionService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly registry: FiscalRegimeRegistry,
     private readonly i18n: I18nService,
     private readonly transmission: TransmissionConfigService,
@@ -158,7 +159,7 @@ export class FiscalSubmissionService {
 
   /** What is due now in a tenant: to transmit, and to ask about. */
   async findDue(organizationId: string, limit = 50): Promise<Array<Pick<FiscalSubmission, 'id' | 'invoiceId' | 'status'>>> {
-    return this.dataSource.query(
+    return this.db.query(
       `SELECT id, invoice_id AS "invoiceId", status FROM fiscal_submissions
         WHERE organization_id = $1
           AND status IN ('PENDING', 'ERROR', 'NOT_CONFIGURED', 'CONTINGENCY', 'SENT')
@@ -170,12 +171,12 @@ export class FiscalSubmissionService {
   }
 
   async findByInvoice(invoiceId: string, organizationId: string): Promise<FiscalSubmission | null> {
-    return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { invoiceId, organizationId } });
+    return this.db.getRepository(FiscalSubmission).findOne({ where: { invoiceId, organizationId } });
   }
 
   /** A person asks for another attempt now. A verdict already given is not reopened. */
   async retryNow(submissionId: string, organizationId: string): Promise<FiscalSubmission> {
-    const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
+    const submission = await this.db.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
     if (!submission) throw new NotFoundError('einvoicing.submission_not_found');
     if (FINAL.includes(submission.status)) {
       throw new ConflictError('einvoicing.submission_already_decided', { status: submission.status });
@@ -188,7 +189,7 @@ export class FiscalSubmissionService {
 
   /** Settings were saved: what waited for them is due now, not in an hour. */
   async requeueNotConfigured(organizationId: string, countryCode: string): Promise<number> {
-    const result = await this.dataSource.query(
+    const result = await this.db.query(
       `UPDATE fiscal_submissions SET next_attempt_at = NULL, updated_at = now()
         WHERE organization_id = $1 AND country_code = $2 AND status = 'NOT_CONFIGURED'
         RETURNING id`,
@@ -209,7 +210,7 @@ export class FiscalSubmissionService {
     value: string,
     statuses: FiscalSubmissionStatus[],
   ): Promise<FiscalSubmission | null> {
-    const result = await this.dataSource.query(
+    const result = await this.db.query(
       `UPDATE fiscal_submissions
           SET attempts = attempts + 1, next_attempt_at = now() + interval '${LEASE_MINUTES} minutes', updated_at = now()
         WHERE organization_id = $1 AND ${match}
@@ -220,11 +221,11 @@ export class FiscalSubmissionService {
     );
     const id = returnedRows<{ id: string }>(result)[0]?.id;
     if (!id) return null;
-    return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id, organizationId } });
+    return this.db.getRepository(FiscalSubmission).findOne({ where: { id, organizationId } });
   }
 
   private async contextFor(submission: FiscalSubmission): Promise<FiscalRegimeContext> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const invoice = await manager.findOne(Invoice, {
       where: { id: submission.invoiceId, organizationId: submission.organizationId },
       relations: ['lineItems'],
@@ -256,7 +257,7 @@ export class FiscalSubmissionService {
    * the document already authorised leaves the number the authority first granted.
    */
   private async settleNumber(submission: FiscalSubmission, assigned: AuthorityAssignedNumber): Promise<void> {
-    await this.dataSource
+    await this.db.manager
       .createQueryBuilder()
       .update(Invoice)
       .set({
@@ -367,7 +368,7 @@ export class FiscalSubmissionService {
   }
 
   private async patch(id: string, organizationId: string, changes: Partial<FiscalSubmission>): Promise<void> {
-    await this.dataSource.getRepository(FiscalSubmission).update({ id, organizationId }, changes as never);
+    await this.db.getRepository(FiscalSubmission).update({ id, organizationId }, changes as never);
   }
 }
 

@@ -55,7 +55,7 @@ describeWithDb('PriceResolver, against PostgreSQL', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'price-lists');
-    resolver = new PriceResolver(db.app);
+    resolver = new PriceResolver(db.uow);
     await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
     [{ id: product }] = await db.admin.query(`INSERT INTO products (name, price, organization_id) VALUES ('QA Café', 120, $1) RETURNING id`, [organizationId]);
     [{ id: unlisted }] = await db.admin.query(`INSERT INTO products (name, price, organization_id) VALUES ('QA Azúcar', 50, $1) RETURNING id`, [organizationId]);

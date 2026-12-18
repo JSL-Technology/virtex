@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
 import { externalEffectAllowed, ExternalEffect } from '../../config/external-effects';
 import { FiscalSubmissionService } from './fiscal-submission.service';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -22,7 +22,7 @@ export class FiscalSubmissionReconciler {
 
   constructor(
     private readonly submissions: FiscalSubmissionService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly schedulerLock: SchedulerLockService,
   ) {}
 
@@ -33,9 +33,7 @@ export class FiscalSubmissionReconciler {
     if (!externalEffectAllowed(ExternalEffect.FiscalAuthority)) return;
     await this.schedulerLock.pruneFinished('fiscal-submissions', ONE_DAY_MS);
     await this.schedulerLock.runOnce('fiscal-submissions', slot(5), () =>
-      forEachTenant(
-        this.dataSource,
-        async (organizationId) => {
+      this.db.forEachTenant(async (organizationId) => {
           for (const due of await this.submissions.findDue(organizationId, 50)) {
             try {
               if (due.status === FiscalSubmissionStatus.SENT) await this.submissions.poll(due.id, organizationId);

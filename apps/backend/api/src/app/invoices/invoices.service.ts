@@ -4,8 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { standardSalesTaxRate } from '../inventory/contracts/sellable-product.contract';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager, In } from 'typeorm';
+import { Repository, EntityManager, In } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   Invoice,
@@ -109,13 +108,13 @@ import {
   LedgerEffectLine,
 } from '../shared/transitions/transition-preview';
 import { REMEDIES } from '../shared/transitions/remedies';
-import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { I18nService } from '../i18n/i18n.service';
 import { currentLanguage } from '../i18n/request-locale';
 import { isLocalizedError } from '../i18n/localized.exception';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface InvoiceListQuery {
   page?: number;
@@ -246,13 +245,13 @@ export class InvoicesService {
   private readonly logger = new Logger(InvoicesService.name);
 
   constructor(
-    @InjectRepository(Invoice)
+    @InjectTenantRepository(Invoice)
     private readonly invoicesRepository: Repository<Invoice>,
     private readonly orgSettings: OrgSettingsService,
     private readonly exchangeRates: ExchangeRates,
     private readonly customersService: CustomersService,
     private readonly inventoryService: InventoryService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly eventEmitter: EventEmitter2,
     private readonly numberSeries: DocumentNumbering,
     /** When an invoice falls due: its term, the customer's or the company's (ARQ-11). */
@@ -297,7 +296,7 @@ export class InvoicesService {
   async create(dto: CreateInvoiceDto, organizationId: string, actorUserId: string | null = null): Promise<Invoice> {
     const issue = dto.issue !== false;
 
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       const invoice = await this.buildDocument(dto, organizationId, manager);
       // Where it was issued: the branch asked for if the person may use it, else theirs, else the
       // headquarters; none for a company without branches. See `resolveDocumentBranch`.
@@ -331,7 +330,7 @@ export class InvoicesService {
 
   /** Turn an existing draft into an issued document. */
   async issue(invoiceId: string, organizationId: string, type?: string): Promise<Invoice> {
-    const issued = await this.dataSource.transaction(async (manager) => {
+    const issued = await this.db.transaction(async (manager) => {
       // The draft, locked before its status is read. Six concurrent issues of one draft used to
       // all read DRAFT and all draw an NCF: the invoice kept the last and five fiscal numbers were
       // burned — a gap the DGII sees (audit 2026-10-31, INV-01). The second issuer now waits, then
@@ -381,7 +380,7 @@ export class InvoicesService {
     try {
       // On the request's own connection, in a full transaction that is always rolled back: every
       // repository the real transition reaches writes there, so every write is undone (AUDIT-001).
-      return await simulate(this.dataSource, organizationId, 'invoices.previewIssue', async (manager) => {
+      return await simulate(this.db, organizationId, 'invoices.previewIssue', async (manager) => {
         const invoice = await manager.getRepository(Invoice).findOne({
           where: { id: invoiceId, organizationId },
           relations: ['lineItems', 'customer'],
@@ -712,7 +711,7 @@ export class InvoicesService {
    * Reads only. No numbering, no stock, no posting, nothing written.
    */
   async preview(dto: CreateInvoiceDto, organizationId: string): Promise<PreviewedDocument> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
 
     const organization = await manager.getRepository(Organization).findOne({
       where: { id: organizationId },
@@ -1331,7 +1330,7 @@ export class InvoicesService {
     organizationId: string,
     actorUserId: string | null = null,
   ): Promise<Invoice> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
       // Locked before its status is read, as `issue` does. Unlocked, an edit racing an issue read
       // DRAFT too, waited on the issuer's row lock, and then wrote its copy — status DRAFT and the
@@ -1419,7 +1418,7 @@ export class InvoicesService {
    * checked before the note is built, and the note reduces the outstanding balance.
    */
   async createCreditNote(dto: CreateCreditNoteDto, organizationId: string): Promise<Invoice> {
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
 
       // Serialise concurrent credit notes against the same invoice: two of them checking the
@@ -1676,7 +1675,7 @@ export class InvoicesService {
    * Both rules are the general ones; confirm each market's with a local accountant.
    */
   async createDebitNote(invoiceId: string, dto: DebitNoteBodyDto, organizationId: string, actorUserId: string | null = null): Promise<Invoice> {
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
       await repo
         .createQueryBuilder('invoice')
@@ -1814,7 +1813,7 @@ export class InvoicesService {
     cancellable: boolean;
     blockedBy: string | null;
   }> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const invoice = await manager.getRepository(Invoice).findOne({ where: { id: invoiceId, organizationId } });
     if (!invoice) throw new NotFoundError('invoices.invoice_id_not_found', { id: invoiceId });
     const country = (await manager.getRepository(Organization).findOne({ where: { id: organizationId }, select: ['id', 'country'] }))?.country ?? null;
@@ -1841,7 +1840,7 @@ export class InvoicesService {
    * are mirrored on the day it is cancelled and its goods return to stock, in one transaction.
    */
   async cancel(invoiceId: string, dto: CancelInvoiceBodyDto, organizationId: string, actorUserId: string | null = null): Promise<Invoice> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
       await repo
         .createQueryBuilder('invoice')
@@ -2022,7 +2021,7 @@ export class InvoicesService {
     if (query.customerId) qb.andWhere('invoice.customerId = :customerId', { customerId: query.customerId });
     if (query.excludeDrafts) qb.andWhere('invoice.status <> :draft', { draft: InvoiceStatus.DRAFT });
     if (query.actorUserId || query.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, query.actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, query.actorUserId ?? null);
       applyBranchScope(qb, 'invoice', scope, query.branchId);
     }
     if (query.from) qb.andWhere('invoice.issueDate >= :from', { from: query.from });
@@ -2064,7 +2063,7 @@ export class InvoicesService {
       throw new NotFoundError('invoices.invoice_id_not_found', { id });
     }
     if (actorUserId) {
-      assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), invoice.branchId);
+      assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), invoice.branchId);
     }
     invoice.lineItems?.sort((a, b) => a.sortOrder - b.sortOrder);
     return invoice;
@@ -2084,12 +2083,12 @@ export class InvoicesService {
     organizationId: string,
   ): Promise<{ invoice: Invoice; context: InvoiceRenderContext }> {
     const invoice = await this.findOne(invoiceId, organizationId);
-    const organization = await this.dataSource.getRepository(Organization).findOne({
+    const organization = await this.db.getRepository(Organization).findOne({
       where: { id: organizationId },
     });
     if (!organization) throw new NotFoundError('invoices.organization_not_found');
 
-    const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({
+    const submission = await this.db.getRepository(FiscalSubmission).findOne({
       where: { invoiceId: invoice.id, organizationId },
     });
 
@@ -2117,7 +2116,7 @@ export class InvoicesService {
     organizationId: string,
     countryCode: string | null,
     today: string,
-    manager: EntityManager = this.dataSource.manager,
+    manager: EntityManager = this.db.manager,
   ): Promise<IssuableTypes> {
     // Read outside the caller's transaction: a setting, not part of what the document writes.
     const mode: FiscalEmissionMode = (await this.invoicingSettings.load(organizationId)).fiscalEmissionMode;
@@ -2228,8 +2227,8 @@ export class InvoicesService {
    */
   async invoicingContext(organizationId: string): Promise<InvoicingContext> {
     const [missing, organization, settings] = await Promise.all([
-      this.bookkeeping.invoicingGaps(organizationId, this.dataSource.manager),
-      this.dataSource.getRepository(Organization).findOne({
+      this.bookkeeping.invoicingGaps(organizationId, this.db.manager),
+      this.db.getRepository(Organization).findOne({
         where: { id: organizationId },
         select: ['id', 'country', 'taxId'],
       }),
@@ -2239,7 +2238,7 @@ export class InvoicesService {
     const countryCode = organization?.country ?? null;
     const market = marketFor(countryCode);
     // The rates a new document may carry are the ones in force today in the tenant's time zone.
-    const ratesToday = await this.taxRatesOn(organizationId, await this.fiscalToday(organizationId), this.dataSource.manager);
+    const ratesToday = await this.taxRatesOn(organizationId, await this.fiscalToday(organizationId), this.db.manager);
     const tenantRates = [...new Set(ratesToday.tenantTaxRates)].sort(
       (a, b) => b - a,
     );
@@ -2301,7 +2300,7 @@ export class InvoicesService {
        */
       taxRates: tenantRates.length > 0 ? tenantRates : [...(ratesToday.statutoryTaxRates ?? [])],
       fixedTaxes: (
-        await this.dataSource.manager.getRepository(Tax).find({
+        await this.db.manager.getRepository(Tax).find({
           where: { organizationId, type: TaxType.FIXED },
           order: { name: 'ASC' },
         })
@@ -2334,7 +2333,7 @@ export class InvoicesService {
   private async registeredJurisdictions(
     organizationId: string,
   ): Promise<Array<{ stateCode: string; rate: number }>> {
-    const rows: Array<{ state_code: string; rate: string }> = await this.dataSource.query(
+    const rows: Array<{ state_code: string; rate: string }> = await this.db.query(
       `SELECT "state_code", SUM("rate") AS rate
          FROM "tax_jurisdictions"
         WHERE "organization_id" = $1 AND "is_registered"
@@ -2358,7 +2357,7 @@ export class InvoicesService {
   private async fiscalToday(organizationId: string, manager?: EntityManager): Promise<string> {
     const repo = manager
       ? manager.getRepository(Organization)
-      : this.dataSource.getRepository(Organization);
+      : this.db.getRepository(Organization);
     const org = await repo.findOne({
       where: { id: organizationId },
       select: ['id', 'country', 'timezone'],
@@ -2379,7 +2378,7 @@ export class InvoicesService {
    */
   private triggerFiscalTransmission(invoice: Invoice): void {
     if (!this.regimeSubmissionsToSend.delete(invoice)) return;
-    runAsTenantJob(this.dataSource, invoice.organizationId, () =>
+    this.db.run(invoice.organizationId, () =>
       this.fiscalSubmissions.process(invoice.id, invoice.organizationId),
     ).catch((error) =>
       this.logger.error(`Fiscal transmission for ${invoice.invoiceNumber} failed: ${(error as Error).message}`),

@@ -52,7 +52,7 @@ describeWithDb('customer portal identity', () => {
     customerA = await customer(organizationId, 'QA Cliente A');
     customerB = await customer(organizationId, 'QA Cliente B');
     foreignCustomer = await customer(otherOrganizationId, 'QA Cliente Ajeno');
-    accounts = new CustomerPortalAccountsService(db.app);
+    accounts = new CustomerPortalAccountsService(db.uow);
   });
 
   afterAll(async () => {

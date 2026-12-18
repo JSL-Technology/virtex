@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DgiiEndpoints, DgiiEnvironment, resolveDgiiEndpoints } from './dgii-endpoints';
 import { FiscalEnvironment, FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
 import { isDevLikeEnvironment } from '../../../config/environment';
 import { assertExternalEffectAllowed, ExternalEffect } from '../../../config/external-effects';
 import { ProcessFiscalBinding } from '../../services/process-fiscal-binding';
+import { InjectTenantRepository } from '../../../shared/tenancy/tenant-unit-of-work';
 
 const ENVIRONMENTS: readonly DgiiEnvironment[] = ['TesteCF', 'CerteCF', 'Produccion'];
 
@@ -48,7 +48,7 @@ export class DgiiConfigService {
 
   constructor(
     private readonly config: ConfigService,
-    @InjectRepository(FiscalRegimeSettings)
+    @InjectTenantRepository(FiscalRegimeSettings)
     private readonly settings: Repository<FiscalRegimeSettings>,
     private readonly binding: ProcessFiscalBinding,
   ) {}

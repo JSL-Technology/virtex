@@ -77,7 +77,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     returns = new ReturnsService(
       db.uow.getRepository('Organization'),
       new ReturnDatasetFactory(
-        db.app,
+        db.uow,
         {} as never, // AccountBalancesService: a sales return reads no ledger
         {} as never, // PurchaseFiscalRecordsRegistry: the 606/609 are not run here
         {} as never, // PayrollFiscalRecordsRegistry: nor any payslip

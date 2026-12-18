@@ -122,7 +122,7 @@ describeWithDb('automatic payment reminders', () => {
     jest.clearAllMocks();
     mail.sendPaymentReminder.mockResolvedValue(undefined);
     collections = new CollectionsService(
-      db.app,
+      db.uow,
       db.uow.getRepository(CollectionActivity),
       invoices as never,
       renderer as never,
@@ -131,7 +131,7 @@ describeWithDb('automatic payment reminders', () => {
       ai as never,
       entitlements as never,
     );
-    reminders = new AutomaticRemindersService(db.app, collections, db.uow.getRepository(CollectionActivity));
+    reminders = new AutomaticRemindersService(db.uow, collections, db.uow.getRepository(CollectionActivity));
     organizationId = await organization();
     customerId = await customer();
     today = isoDaysFromToday(0);
@@ -246,7 +246,7 @@ describeWithDb('automatic payment reminders', () => {
     }));
 
   describe('when it runs', () => {
-    const scheduler = () => new AutomaticRemindersScheduler(db.app, reminders, new SchedulerLockService(db.app));
+    const scheduler = () => new AutomaticRemindersScheduler(db.uow, reminders, new SchedulerLockService(db.uow));
     /** An instant at `hour` o'clock in Santo Domingo today. */
     const at = (hour: number) => new Date(`${isoDaysFromToday(0)}T${String(hour + 4).padStart(2, '0')}:10:00Z`);
 

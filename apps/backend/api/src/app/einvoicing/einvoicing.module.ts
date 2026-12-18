@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { FiscalDocumentEvent } from './entities/fiscal-document-event.entity';
 import { SigningCertificate } from './entities/signing-certificate.entity';
 import { FiscalDocumentRange } from './entities/fiscal-document-range.entity';
@@ -40,6 +39,7 @@ import { TransmissionConfigService } from './services/transmission-config.servic
 import { ProcessFiscalBinding } from './services/process-fiscal-binding';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconciler';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * Electronic invoicing, for every market whose authority has a regime: the certificate vault, the
@@ -59,7 +59,7 @@ import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconci
   imports: [
     // `TenantCountryResolver`: which market's regime answers for this tenant.
     SharedModule,
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       FiscalDocumentEvent,
       SigningCertificate,
       Invoice,

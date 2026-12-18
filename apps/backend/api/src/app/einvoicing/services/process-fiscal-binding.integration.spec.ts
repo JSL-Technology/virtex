@@ -20,7 +20,7 @@ describeWithDb('ProcessFiscalBinding', () => {
   const taxIdOf = { bound: `13${String(Date.now()).slice(-7)}`, other: `10${String(Date.now()).slice(-7)}` };
 
   const binding = (env: Record<string, string>) =>
-    new ProcessFiscalBinding({ get: (key: string) => env[key] } as never, db.app);
+    new ProcessFiscalBinding({ get: (key: string) => env[key] } as never, db.uow);
 
   beforeAll(async () => {
     db = await openAppRoleHarness();

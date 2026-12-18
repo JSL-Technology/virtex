@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, QueryFailedError, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
 import { PosPayment, PosSale, PosSaleItem, PosSaleStatus } from './entities/pos-sale.entity';
@@ -38,6 +37,7 @@ import {
   NotFoundError,
 } from '../i18n/localized.exception';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Payment methods that put money in the drawer. A sale that names none is a cash sale. */
 const CASH_METHODS = new Set(['cash', 'efectivo', 'dinheiro']);
@@ -122,10 +122,10 @@ export class PosService {
   private readonly logger = new Logger(PosService.name);
 
   constructor(
-    @InjectRepository(PosShift) private readonly shifts: Repository<PosShift>,
-    @InjectRepository(PosSale) private readonly sales: Repository<PosSale>,
+    @InjectTenantRepository(PosShift) private readonly shifts: Repository<PosShift>,
+    @InjectTenantRepository(PosSale) private readonly sales: Repository<PosSale>,
     private readonly inventory: InventoryService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly postingService: PosPostingService,
     /** The market's numbering: the receipt a till hands consumers, where the market has one. */
     private readonly numbering: FiscalAdapterFactory,
@@ -156,7 +156,7 @@ export class PosService {
     if (existing) {
       throw new ConflictError('pos.there_already_active_shift_for_this_terminal');
     }
-    const branchId = await resolveDocumentBranch(this.dataSource.manager, organizationId, userId, dto.branchId);
+    const branchId = await resolveDocumentBranch(this.db.manager, organizationId, userId, dto.branchId);
     const shift = this.shifts.create({
       organizationId,
       branchId,
@@ -184,7 +184,7 @@ export class PosService {
     dto: CloseShiftDto,
     actor: AuthenticatedUser,
   ): Promise<PosShift> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const shift = await this.lockShift(manager, organizationId, { id: shiftId });
       if (!shift) throw new NotFoundError('pos.shift_not_found');
       if (shift.status === PosShiftStatus.CLOSED) {
@@ -242,7 +242,7 @@ export class PosService {
     cashier: AuthenticatedUser,
     dto: ProcessSaleDto,
   ): Promise<PosSale> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const shift = await this.lockShift(manager, organizationId, {
         terminalId: dto.terminalId,
         status: PosShiftStatus.OPEN,
@@ -424,7 +424,7 @@ export class PosService {
 
   /** The till's catalogue, priced and taxed as the server will charge it. */
   async catalogue(organizationId: string): Promise<PosCatalogueItem[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const [items, currencyCode, date] = await Promise.all([
       listSellableCatalogue(manager, organizationId, this.pictures),
       organizationBaseCurrency(manager, organizationId),
@@ -447,7 +447,7 @@ export class PosService {
 
   /** Currency, standard rate and the company's fiscal identity, for the till and its tickets. */
   async context(organizationId: string): Promise<PosContext> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const [identity, currency, standardTaxRate] = await Promise.all([
       organizationFiscalIdentity(manager, organizationId),
       organizationBaseCurrency(manager, organizationId),
@@ -545,7 +545,7 @@ export class PosService {
     dto: VoidSaleDto,
     actor: AuthenticatedUser,
   ): Promise<PosSale> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const sale = await manager
         .createQueryBuilder(PosSale, 'sale')
         .where('sale.organizationId = :organizationId', { organizationId })
@@ -644,7 +644,7 @@ export class PosService {
       .where('sale.organizationId = :organizationId', { organizationId });
     if (shiftId) query.andWhere('sale.shiftId = :shiftId', { shiftId });
     if (options.actorUserId || options.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, options.actorUserId ?? null);
       applyBranchScope(query, 'sale', scope, options.branchId);
     }
     return query.orderBy('sale.createdAt', 'DESC').take(200).getMany();

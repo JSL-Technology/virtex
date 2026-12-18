@@ -104,7 +104,7 @@ describeWithDb('collections', () => {
     jest.clearAllMocks();
     likelihood = new PaymentLikelihoodRegistry();
     service = new CollectionsService(
-      db.app,
+      db.uow,
       db.uow.getRepository(CollectionActivity),
       invoices as never,
       renderer as never,

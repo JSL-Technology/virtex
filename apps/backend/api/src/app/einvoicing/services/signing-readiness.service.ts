@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { SigningCertificate } from '../entities/signing-certificate.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -9,6 +8,7 @@ import { assertStoredCertificateUsable } from './certificate-inspector';
 import { CertificateVaultService } from './certificate-vault.service';
 import { fiscalIdentifierLabel } from '../../markets';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Whether this company can sign the electronic documents its market requires — asked before one is
@@ -30,9 +30,9 @@ import { BadRequestError } from '../../i18n/localized.exception';
 @Injectable()
 export class SigningReadinessService {
   constructor(
-    @InjectRepository(SigningCertificate)
+    @InjectTenantRepository(SigningCertificate)
     private readonly certificates: Repository<SigningCertificate>,
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizations: Repository<Organization>,
     private readonly vault: CertificateVaultService,
   ) {}

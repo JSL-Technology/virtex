@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import {
   CopilotToolContext,
   CopilotToolRegistry,
@@ -14,6 +13,8 @@ import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { InvoiceStatus } from './entities/invoice.entity';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
+import type { DataAccess } from '../shared/tenancy/tenant-unit-of-work';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 const LINE = s.object({
   product_id: s.nullable(s.string('Product id from search_products; null for a free-text line')),
@@ -32,7 +33,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
   constructor(
     private readonly registry: CopilotToolRegistry,
     private readonly invoices: InvoicesService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /** When the draft falls due, resolved as the invoice form and the service resolve it (ARQ-11). */
     private readonly paymentTerms: PaymentTerms,
   ) {}
@@ -136,11 +137,11 @@ export class InvoicesCopilotTools implements OnModuleInit {
         propose: async (ctx, input) => {
           const dto = await this.toDto(ctx, input);
           const computed = await this.invoices.preview(dto, ctx.organizationId);
-          const names = await productNames(this.dataSource, ctx.organizationId, dto.lineItems.map((line) => line.productId));
-          const customer = await partyName(this.dataSource, 'customer', ctx.organizationId, dto.customerId);
+          const names = await productNames(this.db, ctx.organizationId, dto.lineItems.map((line) => line.productId));
+          const customer = await partyName(this.db, 'customer', ctx.organizationId, dto.customerId);
           // The schedule the invoice will carry, by the same contract and precedence as the service
           // (ARQ-11). This used to read two day counts with its own SQL and its own fallback.
-          const [party]: Array<{ paymentTermId: string | null; baseCurrency: string | null }> = await this.dataSource.query(
+          const [party]: Array<{ paymentTermId: string | null; baseCurrency: string | null }> = await this.db.query(
             `SELECT c."payment_term_id" AS "paymentTermId", s."base_currency" AS "baseCurrency"
                FROM "customers" c
                LEFT JOIN "organization_settings" s ON s."organization_id" = c."organization_id"
@@ -189,7 +190,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
   }
 
   private async toDto(ctx: CopilotToolContext, input: Record<string, unknown>): Promise<CreateInvoiceDto> {
-    const issueDate = opt<string>(input, 'issue_date') ?? (await organizationToday(this.dataSource.manager, ctx.organizationId));
+    const issueDate = opt<string>(input, 'issue_date') ?? (await organizationToday(this.db.manager, ctx.organizationId));
     const lines = Array.isArray(input['lines']) ? (input['lines'] as Array<Record<string, unknown>>) : [];
     return asValidDto(CreateInvoiceDto, {
       customerId: input['customer_id'],
@@ -210,7 +211,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
 }
 
 /** Product names by id, for previews of lines that name a product but carry no description. */
-export async function productNames(dataSource: DataSource, organizationId: string, ids: Array<string | undefined>) {
+export async function productNames(dataSource: DataAccess, organizationId: string, ids: Array<string | undefined>) {
   const wanted = [...new Set(ids.filter((id): id is string => !!id))];
   if (!wanted.length) return new Map<string, string>();
   const rows: Array<{ id: string; name: string }> = await dataSource.query(

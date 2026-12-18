@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { nextDueDateOf } from '../shared/statements/open-installments';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { AiAssistPort } from '../contracts/ai/ai-assist.contract';
 import { PaymentLikelihoodRegistry } from '../contracts/ai/payment-likelihood.contract';
 import { EntitlementsPort, featureNotInPlan } from '../saas/contracts/entitlements.contract';
@@ -19,6 +18,7 @@ import { CollectionAction, CollectionReason, rankCollection, TONE_FOR_ACTION } f
 import { CollectionActivity } from './entities/collection-activity.entity';
 import { CollectionsWorklistQueryDto, LogCollectionActivityDto } from './dto/collections.dto';
 import { REMINDER_SYSTEM, REMINDER_TONES } from './reminder-prompt';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface CollectionsWorklistItem {
   invoiceId: string;
@@ -83,8 +83,8 @@ export class CollectionsService {
   private readonly logger = new Logger(CollectionsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
-    @InjectRepository(CollectionActivity) private readonly activities: Repository<CollectionActivity>,
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(CollectionActivity) private readonly activities: Repository<CollectionActivity>,
     private readonly invoices: InvoicesService,
     private readonly renderer: InvoiceRendererService,
     private readonly mail: MailService,
@@ -96,13 +96,13 @@ export class CollectionsService {
   // ── the worklist ─────────────────────────────────────────────────────────
 
   async worklist(organizationId: string, actorUserId: string | null, query: CollectionsWorklistQueryDto = {}): Promise<CollectionsWorklist> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const [asOfDate, baseCurrency] = await Promise.all([
       organizationToday(manager, organizationId),
       organizationBaseCurrency(manager, organizationId),
     ]);
 
-    const qb = this.dataSource
+    const qb = this.db
       .getRepository(Invoice)
       .createQueryBuilder('invoice')
       .leftJoinAndSelect('invoice.customer', 'customer')
@@ -221,7 +221,7 @@ export class CollectionsService {
    * promises and reminders on invoices the worklist and the invoice timeline hide from them.
    */
   async activitiesForCustomer(organizationId: string, actorUserId: string | null, customerId: string) {
-    const scope = await loadBranchScope(this.dataSource.manager, organizationId, actorUserId);
+    const scope = await loadBranchScope(this.db.manager, organizationId, actorUserId);
     const query = this.activities
       .createQueryBuilder('activity')
       .where('activity.organizationId = :organizationId', { organizationId })
@@ -241,7 +241,7 @@ export class CollectionsService {
     const invoice = await this.openInvoice(organizationId, userId, dto.invoiceId);
     if (dto.kind === 'PROMISE' && !dto.promisedDate) throw new BadRequestError('collections.promise_needs_date');
     if (dto.promisedDate) {
-      const today = await organizationToday(this.dataSource.manager, organizationId);
+      const today = await organizationToday(this.db.manager, organizationId);
       if (dto.promisedDate < today) throw new BadRequestError('collections.promise_in_the_past');
     }
     if (dto.promisedAmount !== undefined && toCents(dto.promisedAmount) > toCents(invoice.balance)) {
@@ -281,7 +281,7 @@ export class CollectionsService {
     const invoice = await this.openInvoice(organizationId, user.id, invoiceId);
     const { context } = await this.invoices.renderContext(invoice.id, organizationId);
     const summary = this.renderer.emailSummary(context);
-    const today = await organizationToday(this.dataSource.manager, organizationId);
+    const today = await organizationToday(this.db.manager, organizationId);
     const daysOverdue = daysBetween(nextDueDateOf(invoice), today);
     const promise = (await this.historyFor(organizationId, [invoice.id], today)).get(invoice.id)?.openPromise ?? null;
     const { value } = await this.ai.compose({
@@ -324,7 +324,7 @@ export class CollectionsService {
   ): Promise<CollectionActivity> {
     const invoice = await this.openInvoice(organizationId, userId, invoiceId);
     const recipient = draft.to?.trim() ? this.recipientFor(invoice, draft.to) : customerAddresses(invoice)[0] ?? null;
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await manager.update(
         CollectionActivity,
         { organizationId, invoiceId: invoice.id, kind: 'REMINDER', status: 'DRAFT' },
@@ -414,7 +414,7 @@ export class CollectionsService {
   ): Promise<void> {
     const { context } = await this.invoices.renderContext(invoice.id, organizationId);
     const summary = this.renderer.emailSummary(context);
-    const today = await organizationToday(this.dataSource.manager, organizationId);
+    const today = await organizationToday(this.db.manager, organizationId);
     let pdf: Buffer | null = null;
     if (options.attachInvoice !== false) {
       try {
@@ -467,14 +467,14 @@ export class CollectionsService {
     invoiceId: string,
     options: { allowSettled?: boolean } = {},
   ): Promise<Invoice> {
-    const invoice = await this.dataSource.getRepository(Invoice).findOne({
+    const invoice = await this.db.getRepository(Invoice).findOne({
       where: { id: invoiceId, organizationId },
       // The contacts are the addresses a reminder may go to (`recipientFor`).
       relations: ['customer', 'customer.contacts'],
     });
     if (!invoice) throw new NotFoundError('collections.invoice_not_found');
     if (actorUserId) {
-      assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), invoice.branchId);
+      assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), invoice.branchId);
     }
     const owed =
       [InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID].includes(invoice.status) && toCents(invoice.balance) > 0;
@@ -534,7 +534,7 @@ export class CollectionsService {
     const names = new Map<string, string>();
     if (ids.length) {
       // Only ids this company's own activities name; a member's home organization may be another.
-      const users: Array<{ id: string; firstName: string | null; lastName: string | null }> = await this.dataSource.query(
+      const users: Array<{ id: string; firstName: string | null; lastName: string | null }> = await this.db.query(
         `SELECT u."id", u."firstName", u."lastName" FROM "users" u WHERE u."id" = ANY($1::uuid[])`,
         [ids],
       );

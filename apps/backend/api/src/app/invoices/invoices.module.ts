@@ -4,7 +4,6 @@ import { InvoicesCopilotTools } from './invoices.copilot-tools';
 import { InvoicesDataTransferProvider, SalesLinesDataTransferProvider } from './invoices-data-transfer.provider';
 import { PriceListsModule } from '../price-lists/price-lists.module';
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { InvoicesService } from './invoices.service';
 import { InvoicesController } from './invoices.controller';
 import { InvoicePostingService } from './services/invoice-posting.service';
@@ -33,6 +32,7 @@ import { SalesInboxProvider } from './inbox/sales-inbox.provider';
 
 import { MailModule } from '../mail/mail.module';
 import { InvoicesSearchSource } from './invoices-search.source';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 @Module({
   imports: [
     // The domain's own settings (ARQ-03).
@@ -41,7 +41,7 @@ import { InvoicesSearchSource } from './invoices-search.source';
     // Sending an invoice to the customer by e-mail (QA A-09).
     MailModule,
     WithholdingModule,
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Invoice,
       InvoiceLineItem,
       Organization,

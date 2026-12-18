@@ -1,10 +1,10 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { CopilotToolContext, CopilotToolRegistry, asValidDto, opt, partyName, s } from '../contracts/copilot/copilot-tools.contract';
 import { PERMISSIONS } from '../shared/permissions';
 import { QuotesService } from './services/quotes.service';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 const QUOTE_VALID_DAYS = 15;
 
@@ -14,7 +14,7 @@ export class SalesCopilotTools implements OnModuleInit {
   constructor(
     private readonly registry: CopilotToolRegistry,
     private readonly quotes: QuotesService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   onModuleInit(): void {
@@ -72,7 +72,7 @@ export class SalesCopilotTools implements OnModuleInit {
         propose: async (ctx, input) => {
           const dto = await this.toDto(ctx, input);
           const computed = await this.quotes.preview(dto, ctx.organizationId);
-          const customer = await partyName(this.dataSource, 'customer', ctx.organizationId, dto.customerId);
+          const customer = await partyName(this.db, 'customer', ctx.organizationId, dto.customerId);
           return {
             // Prices, descriptions and dates resolved now are the ones committed (see `CopilotDraftProposal.input`).
             input: {
@@ -118,14 +118,14 @@ export class SalesCopilotTools implements OnModuleInit {
     const ids = lines.map((line) => opt<string>(line, 'product_id')).filter((id): id is string => !!id);
     const catalogue = new Map<string, { name: string; price: number }>();
     if (ids.length) {
-      const rows: Array<{ id: string; name: string; price: string }> = await this.dataSource.query(
+      const rows: Array<{ id: string; name: string; price: string }> = await this.db.query(
         `SELECT "id", "name", "price" FROM "products" WHERE "organization_id" = $1 AND "id"::text = ANY($2::text[])`,
         [ctx.organizationId, ids],
       );
       for (const row of rows) catalogue.set(row.id, { name: row.name, price: Number(row.price) });
     }
     // A frozen proposal carries its issue date; the model's input never does (not in its schema).
-    const issueDate = opt<string>(input, 'issue_date') ?? (await organizationToday(this.dataSource.manager, ctx.organizationId));
+    const issueDate = opt<string>(input, 'issue_date') ?? (await organizationToday(this.db.manager, ctx.organizationId));
     const validDays = Math.min(Math.max(Number(opt(input, 'valid_days') ?? QUOTE_VALID_DAYS), 1), 365);
     return asValidDto(CreateQuoteDto, {
       customerId: input['customer_id'],

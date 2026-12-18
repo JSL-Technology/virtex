@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { PriceListStatus } from './entities/price-list.entity';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** What is being priced: one product, at one quantity. */
 export interface PriceQuery {
@@ -69,13 +70,13 @@ export interface ResolvedPrice {
  */
 @Injectable()
 export class PriceResolver {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /** The list a document for this context is priced at, or `null` when none applies. */
   async applicableList(
     organizationId: string,
     context: PricingContext,
-    manager: EntityManager = this.dataSource.manager,
+    manager: EntityManager = this.db.manager,
   ): Promise<ApplicablePriceList | null> {
     const currency = context.currencyCode.trim().toUpperCase();
     const rows: Array<{ id: string; name: string; currency: string; basis: 'CUSTOMER' | 'DEFAULT' }> = await manager.query(
@@ -99,7 +100,7 @@ export class PriceResolver {
   async breaks(
     priceListId: string,
     productIds: readonly string[],
-    manager: EntityManager = this.dataSource.manager,
+    manager: EntityManager = this.db.manager,
   ): Promise<Map<string, PriceBreak[]>> {
     const ids = [...new Set(productIds.filter(Boolean))];
     const out = new Map<string, PriceBreak[]>();
@@ -124,7 +125,7 @@ export class PriceResolver {
     organizationId: string,
     context: PricingContext,
     queries: readonly PriceQuery[],
-    manager: EntityManager = this.dataSource.manager,
+    manager: EntityManager = this.db.manager,
   ): Promise<ResolvedPrice[]> {
     const list = await this.applicableList(organizationId, context, manager);
     const breaks = list ? await this.breaks(list.id, queries.map((q) => q.productId), manager) : new Map<string, PriceBreak[]>();
@@ -150,7 +151,7 @@ export class PriceResolver {
     organizationId: string,
     context: PricingContext,
     queries: readonly PriceQuery[],
-    manager: EntityManager = this.dataSource.manager,
+    manager: EntityManager = this.db.manager,
   ): Promise<PricedLine[]> {
     const resolved = await this.resolve(organizationId, context, queries, manager);
     const baseRows: Array<{ currency: string | null }> = await manager.query(

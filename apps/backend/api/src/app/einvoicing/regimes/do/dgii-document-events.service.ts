@@ -1,6 +1,5 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import {
   CounterpartyVerdict,
   FiscalDocumentEvent,
@@ -19,9 +18,9 @@ import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiTransportService } from './dgii-transport.service';
 import { dgiiStatus, isTerminalStatus } from './dgii-estado';
 import type { CounterpartyVerdictRequest, FiscalDocumentEventsPort, SequenceVoidRequest } from '../fiscal-document-events.port';
-import { runAsTenantJob } from '../../../shared/tenancy/tenant-job';
 import { dayFirstTimestamp, isoToDayFirstDate, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The half of the e-CF cycle that is not about issuing: answering what suppliers send, and
@@ -48,11 +47,11 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
   private readonly logger = new Logger(DgiiDocumentEventsService.name);
 
   constructor(
-    @InjectRepository(FiscalDocumentEvent)
+    @InjectTenantRepository(FiscalDocumentEvent)
     private readonly messageRepo: Repository<FiscalDocumentEvent>,
-    @InjectRepository(SigningCertificate)
+    @InjectTenantRepository(SigningCertificate)
     private readonly certRepo: Repository<SigningCertificate>,
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly orgRepo: Repository<Organization>,
     private readonly vault: CertificateVaultService,
     private readonly signer: EcfSignerService,
@@ -61,7 +60,7 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
     private readonly transport: DgiiTransportService,
     /** The tenant's authorised ranges, the DGII's among every market's. */
     private readonly ranges: FiscalRangeService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   // ── Aprobación comercial ───────────────────────────────────────────────────
@@ -184,7 +183,7 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
       throw new BadRequestError('einvoicing.do.type_not_electronic_type_voiding_ranges', { type });
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const range = await this.ranges.lockActive(manager, { organizationId, countryCode, documentType: type, series: '' });
       if (!range) {
         throw new NotFoundError('einvoicing.do.no_active_type_sequence_organization', { type });
@@ -282,7 +281,7 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
    * timeout, never waited on forever.
    */
   private onRecord<T>(organizationId: string, work: () => Promise<T>): Promise<T> {
-    return runAsTenantJob(this.dataSource, organizationId, work);
+    return this.db.run(organizationId, work);
   }
 
   /** The number as the market writes it (`E31` + ten digits), by the market's own mask. */

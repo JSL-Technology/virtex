@@ -1,8 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In, EntityManager, FindOperator } from 'typeorm';
+import { Repository, In, EntityManager, FindOperator } from 'typeorm';
 import {
   CustomerPayment,
   CustomerPaymentStatus,
@@ -35,6 +34,7 @@ import {
 import { addDocumentToAgingRow, agingRowsAndTotals, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Collections from customers.
@@ -69,7 +69,7 @@ export class CustomerPaymentsService {
   private readonly logger = new Logger(CustomerPaymentsService.name);
 
   constructor(
-    @InjectRepository(CustomerPayment)
+    @InjectTenantRepository(CustomerPayment)
     private readonly paymentRepository: Repository<CustomerPayment>,
     /** The ledger through its contract: posting, words, the default ledger (ARQ-02). */
     private readonly ledgerPosting: LedgerPostingRegistry,
@@ -77,7 +77,7 @@ export class CustomerPaymentsService {
     private readonly accountDetermination: AccountDeterminationRegistry,
     private readonly numberSeries: DocumentNumbering,
     private readonly exchangeRates: ExchangeRates,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /**
      * The general ledger's own view of what is collectible, so the ageing can be tied to its
      * control account on the page instead of by somebody exporting both and subtracting.
@@ -99,13 +99,13 @@ export class CustomerPaymentsService {
     asOfDate: string,
   ): Promise<number> {
     const accountId = await this.accountDetermination.accountFor(
-      this.dataSource.manager,
+      this.db.manager,
       organizationId,
       AccountRole.ACCOUNTS_RECEIVABLE,
     );
     if (!accountId) return 0;
 
-    const ledger = await this.ledgerPosting.defaultLedger(this.dataSource.manager, organizationId);
+    const ledger = await this.ledgerPosting.defaultLedger(this.db.manager, organizationId);
     if (!ledger) return 0;
 
     return roundAmount(
@@ -130,7 +130,7 @@ export class CustomerPaymentsService {
     organizationId: string,
     actorUserId: string,
   ): Promise<CustomerPayment> {
-    const received = await this.dataSource.transaction(async (manager) => {
+    const received = await this.db.transaction(async (manager) => {
       const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
       const accounts = await this.accountDetermination.accountsFor(manager, organizationId, COLLECTION_ROLES);
       const receivableAccountId = accounts[AccountRole.ACCOUNTS_RECEIVABLE];
@@ -555,7 +555,7 @@ export class CustomerPaymentsService {
     organizationId: string,
     actorUserId: string,
   ): Promise<CustomerPayment> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // The receipt itself, locked: two voids of the same receipt used to both give its amount
       // back to the invoices.
       await manager.query(
@@ -656,7 +656,7 @@ export class CustomerPaymentsService {
       .where('payment.organizationId = :organizationId', { organizationId });
     if (customerId) query.andWhere('payment.customerId = :customerId', { customerId });
     if (options.actorUserId || options.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, options.actorUserId ?? null);
       applyBranchScope(query, 'payment', scope, options.branchId);
     }
     return query.orderBy('payment.paymentDate', 'DESC').addOrderBy('payment.createdAt', 'DESC').getMany();
@@ -669,7 +669,7 @@ export class CustomerPaymentsService {
     });
     if (!payment) throw new NotFoundError('customers.receipt_not_found');
     if (actorUserId) {
-      assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), payment.branchId);
+      assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), payment.branchId);
     }
     return payment;
   }
@@ -680,7 +680,7 @@ export class CustomerPaymentsService {
     options: { branchId?: string; actorUserId?: string },
   ): Promise<{ branchId?: string | FindOperator<string> }> {
     if (!options.actorUserId && !options.branchId) return {};
-    const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
+    const scope = await loadBranchScope(this.db.manager, organizationId, options.actorUserId ?? null);
     if (options.branchId) {
       assertDocumentInScope(scope, options.branchId);
       return { branchId: options.branchId };
@@ -698,12 +698,12 @@ export class CustomerPaymentsService {
     // A slice by branch is a view of the same report; the whole-company figure is still the one
     // that ties to the control account. A person limited to some branches only ever sees theirs.
     const branchFilter = await this.agingBranchFilter(organizationId, options);
-    const settings = await this.dataSource.manager.findOneBy(OrganizationSettings, {
+    const settings = await this.db.manager.findOneBy(OrganizationSettings, {
       organizationId,
     });
     const baseCurrency = settings?.baseCurrency ?? 'USD';
 
-    const invoices = await this.dataSource.getRepository(Invoice).find({
+    const invoices = await this.db.getRepository(Invoice).find({
       where: {
         organizationId,
         status: In([InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID]),
@@ -841,7 +841,7 @@ export class CustomerPaymentsService {
     organizationId: string,
     customerId: string,
   ): Promise<{ currencyCode: string; amount: number; baseAmount: number }[]> {
-    const rows = (await this.dataSource.manager.query(
+    const rows = (await this.db.manager.query(
       `SELECT p.currency_code AS "currencyCode",
               SUM(p.unapplied_amount - p.advance_applied_amount) AS amount,
               SUM(p.unapplied_amount * p.exchange_rate - p.advance_applied_base_amount) AS "baseAmount"

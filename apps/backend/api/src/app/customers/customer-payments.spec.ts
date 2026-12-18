@@ -86,29 +86,29 @@ describeWithDb('customer collections', () => {
     db = await openAppRoleHarness();
 
     const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
-    balances = new AccountBalancesService(db.app);
-    const numbering = new JournalEntryNumberingService(numberSeriesFor(db.app));
+    balances = new AccountBalancesService(db.uow);
+    const numbering = new JournalEntryNumberingService(numberSeriesFor(db.uow));
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       numbering,
       audit,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
 
     receipts = new CustomerPaymentsService(
       db.uow.getRepository(CustomerPayment),
       // The contracts as the application wires them, over the real engine (ARQ-02).
-      ledgerPostingFor(db.app, entries),
+      ledgerPostingFor(db.uow, entries),
       accountDeterminationFor(),
-      numberSeriesFor(db.app),
-      testExchangeRateResolver(db.app),
-      db.app,
+      numberSeriesFor(db.uow),
+      testExchangeRateResolver(db.uow),
+      db.uow,
       balances,
     );
   });
@@ -588,7 +588,7 @@ describeWithDb('customer collections', () => {
    */
   it('states what the customer owed on each day, a bounced cheque included', () =>
     db.asTenant(organizationId, async () => {
-      const statements = new CustomerStatementService(db.app);
+      const statements = new CustomerStatementService(db.uow);
       const invoice = await openInvoice(10_000);
       await db.uow.getRepository(Invoice).update({ id: invoice.id }, { journalEntryId: randomUUID() } as never);
       await openInvoice(4_000); // a draft never posted: not on the statement

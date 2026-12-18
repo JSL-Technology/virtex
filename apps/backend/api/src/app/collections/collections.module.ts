@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { CollectionsSettingsModule } from './settings/collections-settings.module';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { InvoicesModule } from '../invoices/invoices.module';
 import { MailModule } from '../mail/mail.module';
 import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
@@ -11,6 +10,7 @@ import { CollectionsCopilotTools } from './collections.copilot-tools';
 import { CollectionsWorkflowActions } from './collections.workflow-actions';
 import { AutomaticRemindersService } from './automatic-reminders.service';
 import { AutomaticRemindersScheduler } from './automatic-reminders.scheduler';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * Sales › Collections: the ranked worklist, what was done to collect, and payment reminders — the
@@ -23,7 +23,7 @@ import { AutomaticRemindersScheduler } from './automatic-reminders.scheduler';
   imports: [
     // The domain's own settings (ARQ-03).
     CollectionsSettingsModule,
-    TypeOrmModule.forFeature([CollectionActivity]),
+    TenantDataModule.forFeature([CollectionActivity]),
     InvoicesModule,
     MailModule,
     WorkflowEngineModule,

@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { checkPublicHttpsEndpoint } from '../../common/net/outbound-address';
 import { ProcessFiscalBinding } from './process-fiscal-binding';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** What a transport needs to talk to a tenant's authority or authorised agent. */
 export interface TransmissionTarget {
@@ -63,7 +63,7 @@ export class TransmissionConfigService {
   private readonly logger = new Logger(TransmissionConfigService.name);
 
   constructor(
-    @InjectRepository(FiscalRegimeSettings) private readonly settings: Repository<FiscalRegimeSettings>,
+    @InjectTenantRepository(FiscalRegimeSettings) private readonly settings: Repository<FiscalRegimeSettings>,
     private readonly crypto: CryptoUtil,
     private readonly config: ConfigService,
     private readonly binding: ProcessFiscalBinding,

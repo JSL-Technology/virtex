@@ -1,7 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Which ONE company a deployment's process-wide fiscal channel belongs to (AUDIT-012).
@@ -35,7 +34,7 @@ export class ProcessFiscalBinding implements OnModuleInit {
 
   constructor(
     private readonly config: ConfigService,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /** Whether this deployment configures a fiscal channel process-wide at all. */
@@ -72,7 +71,7 @@ export class ProcessFiscalBinding implements OnModuleInit {
       this.warnTaxpayer(variable, `${variable} is not set: the process credential for ${countryCode.toUpperCase()} is not used until it names the taxpayer it was issued to.`);
       return false;
     }
-    const [row] = await this.dataSource.query(`SELECT "tax_id" FROM "organizations" WHERE "id" = $1`, [organizationId]);
+    const [row] = await this.db.query(`SELECT "tax_id" FROM "organizations" WHERE "id" = $1`, [organizationId]);
     if (compact(row?.tax_id) !== declared) {
       this.warnTaxpayer(
         variable,
@@ -86,7 +85,7 @@ export class ProcessFiscalBinding implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     const bound = this.boundTenant();
     if (bound) {
-      const [row] = await this.dataSource.query(`SELECT 1 AS found FROM "organizations" WHERE "id" = $1`, [bound]);
+      const [row] = await this.db.query(`SELECT 1 AS found FROM "organizations" WHERE "id" = $1`, [bound]);
       if (!row) {
         throw new Error(`EINVOICE_PROCESS_TENANT=${bound} names no company in this database.`);
       }
@@ -114,7 +113,7 @@ export class ProcessFiscalBinding implements OnModuleInit {
 
   /** `organizations` is the directory of tenants and has no policy: it can be counted without a context. */
   private async companyCount(): Promise<number> {
-    const [row] = await this.dataSource.query(`SELECT count(*)::int AS n FROM "organizations"`);
+    const [row] = await this.db.query(`SELECT count(*)::int AS n FROM "organizations"`);
     return Number(row?.n ?? 0);
   }
 

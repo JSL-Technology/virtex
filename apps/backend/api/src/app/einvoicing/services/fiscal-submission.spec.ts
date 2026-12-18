@@ -80,7 +80,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     await db.admin.query(`UPDATE organizations SET country = 'MX' WHERE id = $1`, [organizationId]);
     [{ id: customerId }] = await db.admin.query(`INSERT INTO customers ("companyName", organization_id) VALUES ('QA Cliente', $1) RETURNING id`, [organizationId]);
     service = new FiscalSubmissionService(
-      db.app,
+      db.uow,
       registry as never,
       { t: (key: string) => key } as never,
       // The channel: this market's regime has no say of its own, so the tenant's saved endpoint is

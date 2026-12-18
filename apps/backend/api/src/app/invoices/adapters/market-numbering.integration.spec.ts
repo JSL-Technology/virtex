@@ -60,7 +60,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
     new PosIssuedFiscalNumbers(issued).onModuleInit();
     ranges = new FiscalRangeService(vault, issued);
-    factory = new FiscalAdapterFactory(ranges, db.app);
+    factory = new FiscalAdapterFactory(ranges, db.uow);
   });
 
   afterAll(async () => {

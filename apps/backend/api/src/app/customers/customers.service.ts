@@ -1,7 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Customer } from './entities/customer.entity';
 import { CreateCustomerDto } from './dto/create-customer.dto';
@@ -16,6 +15,7 @@ import { likeTerm } from '../common/database/search-term';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Everything that names a customer and must outlive a change of mind about the customer record.
@@ -34,9 +34,9 @@ const CUSTOMER_DEPENDENTS: readonly DependentReference[] = [
 @Injectable()
 export class CustomersService {
   constructor(
-    @InjectRepository(Customer)
+    @InjectTenantRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly saasService: SaasService,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
@@ -139,7 +139,7 @@ export class CustomersService {
     // or consumed the plan-limit check on its way to failing.
     const identity = await this.resolveIdentityDocument(createCustomerDto, organizationId);
 
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.CUSTOMERS);
       await assertTenantOwns(manager, 'price_lists', createCustomerDto.priceListId, organizationId, {
         errorKey: 'customers.price_list_not_found',
@@ -234,7 +234,7 @@ export class CustomersService {
     }
     // Answered here, not by the deferred same-tenant trigger at COMMIT, so a foreign or unknown
     // list is a 404 on the field instead of a failed transaction.
-    await assertTenantOwns(this.dataSource.manager, 'price_lists', updateCustomerDto.priceListId, organizationId, {
+    await assertTenantOwns(this.db.manager, 'price_lists', updateCustomerDto.priceListId, organizationId, {
       errorKey: 'customers.price_list_not_found',
       field: 'priceListId',
     });
@@ -288,7 +288,7 @@ export class CustomersService {
    */
   async dependents(id: string, organizationId: string): Promise<{ dependents: DependentCount[]; isFinalConsumer: boolean }> {
     const record = await this.findOne(id, organizationId);
-    const dependents = await this.dataSource.transaction((manager) =>
+    const dependents = await this.db.transaction((manager) =>
       countDependents(manager, record.id, CUSTOMER_DEPENDENTS),
     );
     return { dependents, isFinalConsumer: record.isFinalConsumer };
@@ -301,7 +301,7 @@ export class CustomersService {
     if (customer.isFinalConsumer) {
       throw new UnprocessableEntityError('customers.final_consumer_cannot_be_deleted');
     }
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       // A customer with documents is deactivated, never deleted (QA C-03). Deleting used to
       // cascade into its invoices — issued e-NCF included — and its receipts, orphaning their
       // journal entries and leaving receivables out of balance with the ledger. The database now

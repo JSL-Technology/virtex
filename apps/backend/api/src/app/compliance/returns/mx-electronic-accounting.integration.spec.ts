@@ -61,7 +61,7 @@ describeWithDb('Mexican electronic accounting', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const balances = new AccountBalancesService(db.app);
+    const balances = new AccountBalancesService(db.uow);
     // The engine any market's return goes through, over this ledger: the Mexican documents are
     // three filings of `markets/mx/returns/` and nothing here knows that.
     const purchases = {
@@ -77,19 +77,19 @@ describeWithDb('Mexican electronic accounting', () => {
     returns = new ReturnsService(
       // By entity name: the class belongs to another module (verify:boundaries).
       db.uow.getRepository('Organization'),
-      new ReturnDatasetFactory(db.app, balances, purchases, payrollRecords),
+      new ReturnDatasetFactory(db.uow, balances, purchases, payrollRecords),
     );
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       new AuditTrailService(db.uow.getRepository(AuditLog)),
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
   });
 
