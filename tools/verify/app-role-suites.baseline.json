@@ -1,8 +1,6 @@
 {
   "//": "Database suites that do not yet run as virtex_app (AUDIT-005). This list only shrinks: verify:app-role-suites fails on a new entry and on a stale one.",
   "exceptions": [
-    "accounting/ledger-invariants.spec.ts",
-    "accounting/provisioning/tenant-bookkeeping.provisioner.spec.ts",
     "consolidation/consolidation.spec.ts",
     "currencies/exchange-rates.spec.ts",
     "currencies/official-rates.service.spec.ts",

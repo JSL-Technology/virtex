@@ -17,6 +17,7 @@ import { DataSource, QueryFailedError } from 'typeorm';
  *
  * Going through the services would defeat the point — the answer would be about the services again.
  */
+// AUDIT-005: administrator by design — proves the schema refuses a bad entry from its most privileged writer, who bypasses RLS; as virtex_app a policy denial would pass every «refuses» test without reaching the constraint.
 const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
 const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
