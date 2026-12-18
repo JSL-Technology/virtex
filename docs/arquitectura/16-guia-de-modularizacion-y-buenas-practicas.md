@@ -636,7 +636,8 @@ Esta sección sustituye a la *Propuesta de división del módulo saas*, con sus 
       internos de usage sin que nada lo detecte.
     - Como carpetas propias, la dirección *entitlements → usage* (y nunca al revés) se declara en
       `FOLDER_BOUNDARIES` y se verifica en CI.
-    El nombre de módulo de licencias (`MODULE_OF_FOLDER`) de ambas sigue siendo `identidad`.
+    El módulo de producto de ambas (`PRODUCT_MODULE_OF_FOLDER`, antes `MODULE_OF_FOLDER`) sigue siendo
+    `identidad`; su contexto es `monetizacion` (ADR-0039).
 
 #### 4.5.3 Lo que faltaba
 
@@ -1001,8 +1002,9 @@ La lista completa por carpeta está en la sección A del anexo.
    `configuración` incluye `projects`, `documents`, `notifications`, `extensions`, `audit` y
    `workflow-engine`; `ventas` incluye `compliance` y `einvoicing`. Dentro de un grupo, el verificador
    permite cualquier dependencia.
-2. `MODULE_OF_FOLDER` declara `jurisdictions` y `batch-processes`, que no existen. El comentario sobre la
-   revaluación cambiaria apunta a una carpeta inexistente.
+2. `MODULE_OF_FOLDER` (hoy `PRODUCT_MODULE_OF_FOLDER`) declaraba `jurisdictions` y `batch-processes`, que no
+   existen, y el comentario sobre la revaluación cambiaria apuntaba a una carpeta inexistente. Resuelto en
+   el paso 1 del ADR-0039 §6.
 3. El destino "contabilizar por evento" se corrige según §4.2.
 4. Solo se miden 5 ciclos entre grupos; hay 42 entre carpetas.
 5. El acoplamiento por SQL directo y por `DataSource` global no se mide.

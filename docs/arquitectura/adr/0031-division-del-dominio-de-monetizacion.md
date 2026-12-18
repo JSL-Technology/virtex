@@ -106,8 +106,9 @@ No queda carpeta paraguas. Las razones están en la guía 16 §4.5.2, correcció
 - El verificador solo reconoce `<carpeta>/contracts/` como superficie pública de una carpeta de primer
   nivel.
 
-`entitlements` y `usage` conservan el módulo de licencias `identidad` en `MODULE_OF_FOLDER`. Cambiarlo
-cambiaría `@InModule` y `verify:product-scope`, y eso no se decide aquí.
+`entitlements` y `usage` conservan el módulo de producto `identidad` en `PRODUCT_MODULE_OF_FOLDER` (antes
+`MODULE_OF_FOLDER`). Cambiarlo cambiaría `@InModule` y `verify:product-scope`, y eso no se decide aquí. Su
+contexto de frontera es `monetizacion` (ADR-0039 §2).
 
 ### 3. Reglas de dependencia
 
@@ -403,7 +404,7 @@ fase 2 y catorce en modo sombra en la fase 3. Cada fase se despliega sola y se r
 | Proveedor externo de entitlements | Dependencia crítica externa en cada petición, y datos duplicados con el proveedor de pago y el control-plane. |
 | Contrato de cuota con `manager` mientras no hay unidad de trabajo | Cada llamador se tocaría dos veces y la forma del contrato cambiaría (ADR-0026, punto 3). |
 | Invalidación en el mismo proceso, sin outbox | Si el proceso cae entre el commit y la publicación, la caché queda vieja hasta el TTL. El doble camino de §6 cubre ese caso sin perder inmediatez. |
-| Reagrupar `MODULE_OF_FOLDER` para separar las carpetas | Esos valores son también los módulos de licencias (`@InModule`). La frontera por carpeta (ADR-0039) separa las dos cosas. |
+| Reagrupar `MODULE_OF_FOLDER` (hoy `PRODUCT_MODULE_OF_FOLDER`) para separar las carpetas | Esos valores son también los módulos de producto (`@InModule`). La frontera por carpeta y el mapa de contextos (ADR-0039) separan las dos cosas. |
 
 ## Consecuencias
 

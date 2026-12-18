@@ -8,8 +8,8 @@ módulo es dueño de sus datos, expone una interfaz pública y depende solo de l
 
 La unidad que la puerta `verify:boundaries` comprueba es el **módulo** (contexto acotado o grupo de
 ellos) de `tools/verify/module-boundaries.config.mjs`. Los dominios de la línea base los agrupan.
-Toda carpeta nueva de `apps/backend/api/src/app/` entra en esta tabla y en `MODULE_OF_FOLDER`, o la
-puerta falla.
+Toda carpeta nueva de `apps/backend/api/src/app/` entra en esta tabla y en `PRODUCT_MODULE_OF_FOLDER`, o la
+puerta falla. Una entrada sin carpeta también la hace fallar ([ADR-0039](adr/0039-reglas-de-frontera-revisadas.md)).
 
 | Dominio | Módulo de la puerta | Contextos y carpetas |
 |---|---|---|

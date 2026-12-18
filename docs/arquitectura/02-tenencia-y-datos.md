@@ -422,7 +422,8 @@ se añaden a su lista y quedan probadas igual.
 
 ## 9. Propiedad y separación lógica de los datos
 
-- Cada tabla tiene **un** contexto dueño, derivado de su entidad y de `MODULE_OF_FOLDER`. Fase 1:
+- Cada tabla tiene **un** contexto dueño, derivado de su entidad y de la carpeta que la declara
+  ([ADR-0039](adr/0039-reglas-de-frontera-revisadas.md) §3). Fase 1:
   un registro de propiedad generado (como la clasificación de tenencia) y una regla de
   `verify:boundaries` que rechace `INSERT`, `UPDATE` o `DELETE` por SQL crudo sobre tablas de otro
   dominio.

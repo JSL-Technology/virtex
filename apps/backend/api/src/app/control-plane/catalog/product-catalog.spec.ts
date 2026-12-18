@@ -16,10 +16,10 @@ const REPOSITORY = join(__dirname, '../../../../../../..');
  * plane) and where this cell serves it (configuration) — three sources that must agree.
  */
 describe('product catalogue', () => {
-  /** The platform modules the boundaries gate knows: the values of `MODULE_OF_FOLDER`. */
+  /** The platform modules the boundaries gate knows: the values of `PRODUCT_MODULE_OF_FOLDER`. */
   const gateModules = (): Set<string> => {
     const config = readFileSync(join(REPOSITORY, 'tools/verify/module-boundaries.config.mjs'), 'utf8');
-    const block = config.slice(config.indexOf('export const MODULE_OF_FOLDER'), config.indexOf('};', config.indexOf('export const MODULE_OF_FOLDER')));
+    const block = config.slice(config.indexOf('export const PRODUCT_MODULE_OF_FOLDER'), config.indexOf('};', config.indexOf('export const PRODUCT_MODULE_OF_FOLDER')));
     return new Set([...block.matchAll(/:\s*'([a-z]+)'/g)].map((m) => m[1]));
   };
 

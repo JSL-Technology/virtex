@@ -26,8 +26,9 @@ Medido el 2026-12-18 en `tools/verify/`.
 3. **Entradas sin carpeta.** `jurisdictions` y `batch-processes` no existen. El comentario de cabecera
    sitúa la revaluación cambiaria en `batch-processes`, pero vive en
    `accounting/services/currency-revaluation.service.ts`.
-4. **El destino «contabiliza por evento» es incorrecto** (guía 16 §4.2). Lo corrige el ADR 0032, por
-   escribir.
+4. **El destino «contabiliza por evento» es incorrecto** (guía 16 §4.2): un documento y su asiento se
+   confirman juntos. El DAG de §2 corrige la dirección. El puerto de contabilización que la hace posible lo
+   decide el ADR 0032, por escribir.
 5. **Solo se miden los 5 ciclos entre grupos.** Entre carpetas hay 42 (guía 16 §4.15).
 6. **El acoplamiento por SQL directo a tablas ajenas no se mide.** Por ejemplo, `saas/usage-sources.ts` lee
    siete tablas de otros dueños (ADR-0031).

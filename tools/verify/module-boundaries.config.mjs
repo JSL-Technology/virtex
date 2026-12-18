@@ -30,16 +30,23 @@
  * El maestro de monedas y tasas de cambio lo leen Contabilidad, Ventas, Compras, Inventario y
  * Reportes por igual. Si perteneciera a Finanzas, Contabilidad tendría que depender de Finanzas y
  * Finanzas de Contabilidad — un ciclo creado por una decisión de catálogo. Es `plataforma`. La
- * *revaluación* por diferencia cambiaria sí es Contabilidad, y está en `batch-processes`.
+ * *revaluación* por diferencia cambiaria sí es Contabilidad, y está en
+ * `accounting/services/currency-revaluation.service.ts`.
  */
 
 /**
- * Carpeta de `apps/backend/api/src/app/` → módulo de negocio dueño.
+ * Carpeta de `apps/backend/api/src/app/` → módulo de producto (ADR-0025).
  *
- * Toda carpeta de primer nivel debe aparecer aquí. `module-boundaries.mjs` falla si encuentra una
- * que no esté mapeada, para que una carpeta nueva no entre sin dueño declarado.
+ * Es el módulo que declara cada controlador con `@InModule` (`verify:product-scope`) y sobre el que
+ * corren las definiciones de producto: responde a «¿qué producto ejecuta el código de esta
+ * carpeta?». Hasta el paso 3 del ADR-0039 §6 es también el grupo del DAG de abajo; desde entonces,
+ * la frontera se mide por contexto y este mapa solo dice el producto.
+ *
+ * El mapa es exacto: `module-boundaries.mjs` falla si una carpeta de primer nivel no aparece, para
+ * que ninguna entre sin dueño declarado, y si una entrada nombra una carpeta que no existe, para
+ * que el mapa no describa un árbol que ya no es.
  */
-export const MODULE_OF_FOLDER = {
+export const PRODUCT_MODULE_OF_FOLDER = {
   // ── Registro / Login / Usuarios ───────────────────────────────────────────────────────────────
   auth: 'identidad',
   users: 'identidad',
@@ -61,7 +68,6 @@ export const MODULE_OF_FOLDER = {
   intercompany: 'contabilidad',
   'fixed-assets': 'contabilidad',
   dimensions: 'contabilidad',
-  'batch-processes': 'contabilidad',
 
   // ── Finanzas y Tesorería ──────────────────────────────────────────────────────────────────────
   treasury: 'finanzas',
@@ -93,7 +99,6 @@ export const MODULE_OF_FOLDER = {
   // ── RR.HH. / Nómina ───────────────────────────────────────────────────────────────────────────
   payroll: 'rrhh',
   hcm: 'rrhh',
-  jurisdictions: 'rrhh',
 
   // ── Reportes ──────────────────────────────────────────────────────────────────────────────────
   reports: 'reportes',
@@ -242,8 +247,8 @@ export const PUBLIC_SURFACE_EXEMPT_TARGETS = ['plataforma'];
  * `organizations`, y los imports del interior de `saas` desde todas ellas —o el control-plane
  * importando la celda— daban cero (docs/arquitectura/16 §4.5 y §4.15).
  *
- * El módulo de `MODULE_OF_FOLDER` no se puede partir para medir mejor: es también el módulo de
- * licencia que declara cada ruta (`@InModule`, `verify:product-scope`) y el que leen las
+ * El módulo de `PRODUCT_MODULE_OF_FOLDER` no se puede partir para medir mejor: es el módulo de
+ * producto que declara cada ruta (`@InModule`, `verify:product-scope`) y el que leen las
  * definiciones de producto. Esta tabla mide sin cambiar qué producto entra dónde.
  *
  * - `strict`: la carpeta se trata como módulo propio. Quien la importa desde otra carpeta usa su

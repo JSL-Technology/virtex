@@ -55,7 +55,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from '
 import { join, relative, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  MODULE_OF_FOLDER,
+  PRODUCT_MODULE_OF_FOLDER,
   ALLOWED_DEPENDENCIES,
   PUBLIC_SURFACE,
   PUBLIC_SURFACE_EXEMPT_TARGETS,
@@ -95,10 +95,14 @@ function stripComments(source) {
 const files = collect(APP);
 const violations = [];
 
-/** Toda carpeta de primer nivel necesita dueño declarado. */
-const unmapped = readdirSync(APP)
-  .filter((e) => statSync(join(APP, e)).isDirectory())
-  .filter((e) => !(e in MODULE_OF_FOLDER));
+/**
+ * El mapa es exacto en los dos sentidos: toda carpeta de primer nivel tiene entrada, y toda entrada
+ * tiene carpeta. Una entrada sin carpeta describe un árbol que ya no existe (`jurisdictions` y
+ * `batch-processes` lo hicieron durante meses sin que nada lo dijera, ADR-0039).
+ */
+const folders = readdirSync(APP).filter((e) => statSync(join(APP, e)).isDirectory());
+const unmapped = folders.filter((e) => !(e in PRODUCT_MODULE_OF_FOLDER));
+const stale = Object.keys(PRODUCT_MODULE_OF_FOLDER).filter((e) => !folders.includes(e));
 
 // ── Reglas 1-3: el grafo de imports ─────────────────────────────────────────────────────────────
 
@@ -107,7 +111,7 @@ const isPublic = (relPath) => PUBLIC_SURFACE.some((re) => re.test(relPath));
 for (const file of files) {
   const rel = relative(APP, file).split('\\').join('/');
   const fromFolder = rel.split('/')[0];
-  const fromModule = MODULE_OF_FOLDER[fromFolder];
+  const fromModule = PRODUCT_MODULE_OF_FOLDER[fromFolder];
   if (!fromModule) continue;
 
   const isSpec = rel.endsWith('.spec.ts');
@@ -122,7 +126,7 @@ for (const file of files) {
     if (targetRel.startsWith('..')) return;
 
     const toFolder = targetRel.split('/')[0];
-    const toModule = MODULE_OF_FOLDER[toFolder];
+    const toModule = PRODUCT_MODULE_OF_FOLDER[toFolder];
     const scoped = (rule) => (isSpec ? `${rule}:spec` : rule);
 
     // Fronteras entre carpetas (`FOLDER_BOUNDARIES`): el par es de carpetas, no de módulos.
@@ -159,13 +163,13 @@ const edge = new Set();
 for (const f of files) {
   const rel = relative(APP, f).split('\\').join('/');
   if (rel.endsWith('.spec.ts')) continue;
-  const fromModule = MODULE_OF_FOLDER[rel.split('/')[0]];
+  const fromModule = PRODUCT_MODULE_OF_FOLDER[rel.split('/')[0]];
   if (!fromModule) continue;
   const source = stripComments(readFileSync(f, 'utf8'));
   for (const m of source.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
     const t = relative(APP, resolve(dirname(f), m[1])).split('\\').join('/');
     if (t.startsWith('..')) continue;
-    const toModule = MODULE_OF_FOLDER[t.split('/')[0]];
+    const toModule = PRODUCT_MODULE_OF_FOLDER[t.split('/')[0]];
     if (toModule && toModule !== fromModule) edge.add(`${fromModule}>${toModule}`);
   }
 }
@@ -188,13 +192,13 @@ for (const file of files) {
   const folder = rel.split('/')[0];
   const source = stripComments(readFileSync(file, 'utf8'));
   const re = /@Entity\([^)]*\)\s*(?:@[\w.]+\([^)]*\)\s*)*export\s+class\s+(\w+)/g;
-  for (const m of source.matchAll(re)) entityOwner.set(m[1], { folder, module: MODULE_OF_FOLDER[folder], file: rel });
+  for (const m of source.matchAll(re)) entityOwner.set(m[1], { folder, module: PRODUCT_MODULE_OF_FOLDER[folder], file: rel });
 }
 
 for (const file of files) {
   const rel = relative(APP, file).split('\\').join('/');
   if (rel.endsWith('.spec.ts')) continue;
-  const fromModule = MODULE_OF_FOLDER[rel.split('/')[0]];
+  const fromModule = PRODUCT_MODULE_OF_FOLDER[rel.split('/')[0]];
   if (!fromModule) continue;
   const source = stripComments(readFileSync(file, 'utf8'));
   for (const m of source.matchAll(/forFeature\(\s*\[([^\]]*)\]/gs)) {
@@ -229,7 +233,7 @@ const HANDOFF =
 for (const file of files) {
   const rel = relative(APP, file).split('\\').join('/');
   if (rel.endsWith('.spec.ts')) continue;
-  const fromModule = MODULE_OF_FOLDER[rel.split('/')[0]];
+  const fromModule = PRODUCT_MODULE_OF_FOLDER[rel.split('/')[0]];
   if (!fromModule) continue;
   const source = stripComments(readFileSync(file, 'utf8'));
 
@@ -247,7 +251,7 @@ for (const file of files) {
     // the inventory adjustment's own transaction, so a close cannot slip in between). What this
     // rule exists to catch is a module reaching ANOTHER module's service with its manager.
     if (t.startsWith('contracts/')) continue;
-    const mod = MODULE_OF_FOLDER[t.split('/')[0]];
+    const mod = PRODUCT_MODULE_OF_FOLDER[t.split('/')[0]];
     if (mod) propModule.set(prop, mod);
   }
 
@@ -269,7 +273,7 @@ for (const file of files) {
 
 for (const file of files.filter((f) => f.endsWith('.module.ts'))) {
   const rel = relative(APP, file).split('\\').join('/');
-  const fromModule = MODULE_OF_FOLDER[rel.split('/')[0]];
+  const fromModule = PRODUCT_MODULE_OF_FOLDER[rel.split('/')[0]];
   if (!fromModule) continue;
   const source = stripComments(readFileSync(file, 'utf8'));
   for (const m of source.matchAll(/forwardRef\(\s*\(\)\s*=>\s*(\w+)/g)) {
@@ -332,12 +336,18 @@ if (MODE_REPORT) {
 
 console.log('\n── Frontera entre módulos ──');
 if (unmapped.length) {
-  console.error(`✗ Carpetas sin dueño declarado en MODULE_OF_FOLDER: ${unmapped.join(', ')}`);
+  console.error(`✗ Carpetas sin dueño declarado en PRODUCT_MODULE_OF_FOLDER: ${unmapped.join(', ')}`);
+}
+if (stale.length) {
+  console.error(`✗ Entradas de PRODUCT_MODULE_OF_FOLDER sin carpeta: ${stale.join(', ')}`);
 }
 for (const [rule, n] of Object.entries(byRule).sort((a, b) => b[1] - a[1])) {
   console.log(`   ${String(n).padStart(5)}  ${rule}`);
 }
 console.log(`   ${String(total).padStart(5)}  TOTAL   (baseline: ${totalBefore})`);
+
+// Un mapa inexacto no mide lo que dice medir: ni se compara ni se reescribe el baseline con él.
+if (unmapped.length || stale.length) process.exit(1);
 
 if (MODE_UPDATE) {
   if (total > totalBefore && !FORCE) {
@@ -354,8 +364,6 @@ if (MODE_UPDATE) {
   console.log(`\n✓ Baseline actualizado: ${totalBefore} → ${total}`);
   process.exit(0);
 }
-
-if (unmapped.length) process.exit(1);
 
 if (regressions.length) {
   console.error(`\n✗ ${regressions.length} par(es) empeoraron respecto al baseline:\n`);
