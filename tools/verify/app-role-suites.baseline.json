@@ -26,7 +26,6 @@
     "currencies/official-rates.service.spec.ts",
     "customer-service/customer-portal.spec.ts",
     "datasheets/datasheet-book-isolation.spec.ts",
-    "documents/documents.spec.ts",
     "einvoicing/regimes/do/dgii-document-events.void-range.integration.spec.ts",
     "einvoicing/regimes/regime-adapters.spec.ts",
     "fixed-assets/fixed-asset-capitalization.spec.ts",
@@ -37,7 +36,6 @@
     "fixed-assets/fixed-asset-revaluation.spec.ts",
     "fixed-assets/fixed-asset-tax-book.spec.ts",
     "inventory/inventory-posting.spec.ts",
-    "inventory/stock-ledger.spec.ts",
     "invoices/adapters/market-numbering.integration.spec.ts",
     "journal-entries/entry-narratives.integration.spec.ts",
     "journal-entries/journal-entries-data-transfer.spec.ts",
@@ -50,12 +48,10 @@
     "organizations/subsidiary-update.spec.ts",
     "payment-terms/payment-terms.service.spec.ts",
     "payment/billing-state.integration.spec.ts",
-    "pos/pos-branch-scope.spec.ts",
     "saas/lifetime-quota.integration.spec.ts",
     "taxes/tax-calculation.service.spec.ts",
     "users/favorites/user-navigation-favorites.spec.ts",
     "users/invitations/organization-invitations.service.spec.ts",
-    "users/workspace/user-workspace.spec.ts",
     "workflow-engine/workflow-engine.integration.spec.ts",
     "workflows/approval-flow.spec.ts"
   ]
