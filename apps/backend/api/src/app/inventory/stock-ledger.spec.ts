@@ -30,8 +30,8 @@ describeWithDb('Stock by warehouse', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    transfers = new StockTransfersService(db.app, ledger, numberSeriesFor(db.app));
-    queries = new StockQueriesService(db.app);
+    transfers = new StockTransfersService(db.uow, ledger, numberSeriesFor(db.uow));
+    queries = new StockQueriesService(db.uow);
   });
 
   afterAll(async () => {

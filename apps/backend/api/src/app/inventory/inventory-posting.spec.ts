@@ -41,6 +41,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Stock is an asset, and this is what makes the books say so.
@@ -82,25 +83,25 @@ describeWithDb('inventory posting', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    balances = new AccountBalancesService(db.app);
+    balances = new AccountBalancesService(db.uow);
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       new AuditTrailService(db.uow.getRepository(AuditLog)),
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
 
     inventory = new InventoryService(
       db.uow.getRepository(Product),
-      db.app,
+      db.uow,
       new InventoryPostingService(
-        ledgerPostingFor(db.app, entries),
+        ledgerPostingFor(db.uow, entries),
         accountDeterminationFor(),
         new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
       ),
@@ -116,15 +117,15 @@ describeWithDb('inventory posting', () => {
     );
     // Stock counts and revaluations are documents now, not edits of the product.
     adjustments = new InventoryAdjustmentsService(
-      db.app,
+      db.uow,
       ledger,
       new InventoryPostingService(
-        ledgerPostingFor(db.app, entries),
+        ledgerPostingFor(db.uow, entries),
         accountDeterminationFor(),
         new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
       ),
       periodGate(),
-      numberSeriesFor(db.app),
+      numberSeriesFor(db.uow),
     );
   });
 
@@ -260,9 +261,9 @@ describeWithDb('inventory posting', () => {
     const postingIn = () =>
       new InventoryService(
         db.uow.getRepository(Product),
-        db.app,
+        db.uow,
         new InventoryPostingService(
-          ledgerPostingFor(db.app, entries),
+          ledgerPostingFor(db.uow, entries),
           accountDeterminationFor(),
           new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
         ),
@@ -545,18 +546,18 @@ describeWithDb('inventory posting', () => {
       await db.uow.transaction((manager) =>
         new InventoryPostingService(
           ledgerPostingFor(
-          db.app,
+          db.uow,
           new JournalEntriesService(
             db.uow.getRepository(JournalEntry),
             db.uow.getRepository(JournalEntryAttachment),
-            db.app,
+            db.uow,
             {} as never,
             { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
             new EventEmitter2(),
             { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-            new JournalEntryNumberingService(numberSeriesFor(db.app)),
+            new JournalEntryNumberingService(numberSeriesFor(db.uow)),
             new AuditTrailService(db.uow.getRepository(AuditLog)),
-            testExchangeRateResolver(db.app),
+            testExchangeRateResolver(db.uow),
           ),
           ),
           accountDeterminationFor(),

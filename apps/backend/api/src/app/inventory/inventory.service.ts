@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, EntityManager, DataSource } from 'typeorm';
+import { Repository, EntityManager } from 'typeorm';
 import { CostingMethod, Product, ProductKind } from './entities/product.entity';
 import { StockMovementType } from '../supply-chain/entities/stock-movement.entity';
 import { standardSalesTaxRate } from './contracts/sellable-product.contract';
@@ -16,6 +15,7 @@ import { ProductCategoriesService } from './product-categories.service';
 import { likeTerm } from '../common/database/search-term';
 
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Documents that name a product by id. A product on any of them is deactivated, not deleted. */
 const PRODUCT_DEPENDENTS: readonly DependentReference[] = [
@@ -63,9 +63,9 @@ export function normaliseAttributes(
 @Injectable()
 export class InventoryService implements GoodsReceiptPort {
   constructor(
-    @InjectRepository(Product)
+    @InjectTenantRepository(Product)
     private readonly productRepository: Repository<Product>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /**
      * Stock is an asset. Creating or changing it from this catalogue used to move that asset with
      * no entry in the books at all — see `InventoryPostingService`.
@@ -101,7 +101,7 @@ export class InventoryService implements GoodsReceiptPort {
     actorUserId: string | null = null,
   ): Promise<Product> {
     await this.categories.assertUsable(createProductDto.categoryId, organizationId);
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // A taxed item states its rate. When the form leaves it out, the tenant's standard rate is
       // written — not 0, which the till and the invoice would otherwise read as "taxed at zero".
       const treatment = createProductDto.taxTreatment ?? 'TAXED';
@@ -204,7 +204,7 @@ export class InventoryService implements GoodsReceiptPort {
     actorUserId: string | null = null,
   ): Promise<Product> {
     await this.categories.assertUsable(updateProductDto.categoryId, organizationId);
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const product = await manager.findOne(Product, { where: { id, organizationId } });
       if (!product) {
         throw new NotFoundError('inventory.product_id_not_found', { id });
@@ -269,9 +269,9 @@ export class InventoryService implements GoodsReceiptPort {
    * this record» and offer to deactivate it instead.
    */
   async dependents(id: string, organizationId: string): Promise<{ dependents: DependentCount[] }> {
-    const record = await this.dataSource.getRepository(Product).findOne({ where: { id, organizationId } });
+    const record = await this.db.getRepository(Product).findOne({ where: { id, organizationId } });
     if (!record) throw new NotFoundError('inventory.product_id_not_found', { id });
-    const dependents = await this.dataSource.transaction((manager) =>
+    const dependents = await this.db.transaction((manager) =>
       countDependents(manager, record.id, PRODUCT_DEPENDENTS),
     );
     return { dependents };
@@ -282,7 +282,7 @@ export class InventoryService implements GoodsReceiptPort {
     organizationId: string,
     actorUserId: string | null = null,
   ): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const product = await manager.findOne(Product, { where: { id, organizationId } });
       if (!product) {
         throw new NotFoundError('inventory.product_id_not_found', { id });

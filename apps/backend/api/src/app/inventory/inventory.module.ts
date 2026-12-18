@@ -2,7 +2,6 @@ import { ProductsDuplicatesSource } from './products-duplicates.source';
 import { InventoryCopilotTools } from './inventory.copilot-tools';
 
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { InventoryService } from './inventory.service';
 import { ProductsDataTransferProvider } from './products-data-transfer.provider';
 import { InventoryController } from './inventory.controller';
@@ -30,10 +29,11 @@ import { ProductImagesService } from './product-images.service';
 import { ProductPicturesPort } from './contracts/product-pictures.contract';
 import { ProductCatalogPort } from './contracts/product-catalog.contract';
 import { ProductsSearchSource } from './products-search.source';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Product,
       ProductCategory,
       ProductImage,

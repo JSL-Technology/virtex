@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { StockTransfer, StockTransferLine, StockTransferStatus } from './entities/stock-transfer.entity';
 import { Product, ProductKind } from './entities/product.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
@@ -8,6 +8,7 @@ import { SaveStockTransferDto, StockTransferQueryDto } from './dto/stock-transfe
 import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { toIsoDate } from '../common/dates';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface StockTransferView extends StockTransfer {
   fromWarehouseName: string | null;
@@ -28,14 +29,14 @@ export class StockTransfersService {
   private readonly logger = new Logger(StockTransfersService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly ledger: StockLedgerService,
     /** Every document number comes from its series (ARQ-04). */
     private readonly numberSeries: DocumentNumbering,
   ) {}
 
   async findAll(organizationId: string, query: StockTransferQueryDto = {}) {
-    const qb = this.dataSource
+    const qb = this.db
       .getRepository(StockTransfer)
       .createQueryBuilder('transfer')
       .leftJoin('transfer.fromWarehouse', 'origin')
@@ -60,7 +61,7 @@ export class StockTransfersService {
     }));
   }
 
-  async findOne(id: string, organizationId: string, manager: EntityManager = this.dataSource.manager): Promise<StockTransferView> {
+  async findOne(id: string, organizationId: string, manager: EntityManager = this.db.manager): Promise<StockTransferView> {
     const transfer = await manager.findOne(StockTransfer, {
       where: { id, organizationId },
       relations: { lines: { product: true }, fromWarehouse: true, toWarehouse: true },
@@ -88,7 +89,7 @@ export class StockTransfersService {
   }
 
   async create(dto: SaveStockTransferDto, organizationId: string, actorUserId: string | null): Promise<StockTransferView> {
-    const id = await this.dataSource.transaction(async (manager) => {
+    const id = await this.db.transaction(async (manager) => {
       await this.validate(manager, organizationId, dto);
       const date = toIsoDate(dto.date);
       const transfer = await manager.save(
@@ -110,7 +111,7 @@ export class StockTransfersService {
   }
 
   async update(id: string, dto: SaveStockTransferDto, organizationId: string): Promise<StockTransferView> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const transfer = await this.lockDraft(manager, id, organizationId);
       await this.validate(manager, organizationId, dto);
       await manager.delete(StockTransferLine, { transferId: transfer.id });
@@ -127,7 +128,7 @@ export class StockTransfersService {
   }
 
   async cancel(id: string, organizationId: string): Promise<StockTransferView> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const transfer = await this.lockDraft(manager, id, organizationId);
       transfer.status = StockTransferStatus.CANCELLED;
       await manager.save(transfer);
@@ -136,7 +137,7 @@ export class StockTransfersService {
   }
 
   async post(id: string, organizationId: string, actorUserId: string | null): Promise<StockTransferView> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const transfer = await this.lockDraft(manager, id, organizationId);
       // Both ends must still be open.
       await this.ledger.resolveWarehouse(manager, organizationId, { warehouseId: transfer.fromWarehouseId });
