@@ -1,4 +1,3 @@
-import { DataSource } from 'typeorm';
 import { ExchangeRate, ExchangeRateType } from './entities/exchange-rate.entity';
 import { ExchangeRateResolver } from './exchange-rate-resolver.service';
 import { testExchangeRateResolver } from './exchange-rate-resolver.testing';
@@ -8,7 +7,7 @@ import { ExchangeRatesService } from './exchange-rates.service';
 import { RateScope } from './dto/exchange-rate.dto';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { TenantExchangeRate } from './entities/tenant-exchange-rate.entity';
-import { runInTenantContext } from '../shared/tenancy/tenant-context';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { collectNotices, RequestNotice } from '../i18n/request-notices';
 
@@ -24,15 +23,18 @@ import { collectNotices, RequestNotice } from '../i18n/request-notices';
  * about the market, not about a tenant — so a suite cannot isolate itself by organization id the
  * way every other suite does. A currency set no other suite touches is the isolation.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
 describeWithDb('exchange rates', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let resolver: ExchangeRateResolver;
-  let service: ExchangeRatesService;
+  /**
+   * The service as the application calls it: what a company records, imports, lists or removes
+   * runs in that company's unit of work, as the application's role; the market's own figures
+   * (backfill, explain) belong to no company.
+   */
+  let service: Pick<ExchangeRatesService, 'record' | 'importRates' | 'history' | 'remove' | 'backfill' | 'explain'>;
 
   const ACTOR = '44444444-4444-4444-8444-444444444444';
   const DAY = '2026-03-15';
@@ -41,35 +43,23 @@ describeWithDb('exchange rates', () => {
   let tenantA: { id: string };
   let tenantB: { id: string };
 
-  /** As the resolver sees it when a request or a job acts for `organizationId`. */
-  const asTenant = <T>(organizationId: string, work: () => Promise<T>): Promise<T> =>
-    runInTenantContext({ organizationId, manager: dataSource.manager }, work);
+  /** As the resolver sees it when a request or a job acts for `organizationId`: its unit of work. */
+  const asTenant = <T>(organizationId: string, work: () => Promise<T>): Promise<T> => db.asTenant(organizationId, work);
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
 
-    resolver = testExchangeRateResolver(dataSource);
-    tenantA = { id: (await dataSource.getRepository('Organization').save({ legalName: `FX A ${Date.now()}` })).id };
-    tenantB = { id: (await dataSource.getRepository('Organization').save({ legalName: `FX B ${Date.now()}` })).id };
+    resolver = testExchangeRateResolver(db.app);
+    tenantA = { id: (await db.admin.getRepository('Organization').save({ legalName: `FX A ${Date.now()}` })).id };
+    tenantB = { id: (await db.admin.getRepository('Organization').save({ legalName: `FX B ${Date.now()}` })).id };
 
-    service = new ExchangeRatesService(
-      dataSource.getRepository(ExchangeRate),
-      dataSource.getRepository(TenantExchangeRate),
-      dataSource.getRepository(Currency),
+    const rates = new ExchangeRatesService(
+      db.app.getRepository(ExchangeRate),
+      db.app.getRepository(TenantExchangeRate),
+      db.app.getRepository(Currency),
       { get: () => undefined } as never,
       resolver,
-      new SchedulerLockService(dataSource),
+      new SchedulerLockService(db.app),
       // The provider is only reached by `updateRates`/`backfill`, which this suite does not
       // exercise: calling a metered third party from a test suite is not a test, and XE's own
       // contract is pinned in `xe-rates.provider.spec.ts`. What is under test here is resolution,
@@ -77,16 +67,24 @@ describeWithDb('exchange rates', () => {
       new XeRatesProvider({ get: () => undefined } as never, { get: () => undefined } as never),
       trailPort,
     );
+    service = {
+      record: (dto, actor, organizationId) => asTenant(organizationId, () => rates.record(dto, actor, organizationId)),
+      importRates: (dto, actor, organizationId) => asTenant(organizationId, () => rates.importRates(dto, actor, organizationId)),
+      history: (organizationId, query) => asTenant(organizationId, () => rates.history(organizationId, query)),
+      remove: (id, organizationId, actor) => asTenant(organizationId, () => rates.remove(id, organizationId, actor)),
+      backfill: (...args) => rates.backfill(...args),
+      explain: (...args) => rates.explain(...args),
+    };
   });
 
   afterAll(async () => {
-    if (dataSource?.isInitialized) {
-      await dataSource.query(
+    if (db?.admin.isInitialized) {
+      await db.admin.query(
         `DELETE FROM tenant_exchange_rates WHERE from_currency IN ('PYG','BOB','UYU') OR to_currency IN ('PYG','BOB','UYU')`,
       );
-      await dataSource.query(`DELETE FROM exchange_rate WHERE "fromCurrency" IN ('PYG','BOB','UYU') OR "toCurrency" IN ('PYG','BOB','UYU')`);
+      await db.admin.query(`DELETE FROM exchange_rate WHERE "fromCurrency" IN ('PYG','BOB','UYU') OR "toCurrency" IN ('PYG','BOB','UYU')`);
     }
-    await dataSource?.destroy();
+    await db?.close();
   });
 
   /**
@@ -136,7 +134,7 @@ describeWithDb('exchange rates', () => {
       ['UYU', 'Peso uruguayo', '$U'],
       ['USD', 'Dólar estadounidense', '$'],
     ] as const) {
-      await dataSource
+      await db.admin
         .getRepository(Currency)
         .createQueryBuilder()
         .insert()
@@ -145,7 +143,7 @@ describeWithDb('exchange rates', () => {
         .execute();
     }
 
-    await dataSource
+    await db.admin
       .getRepository(ExchangeRate)
       .createQueryBuilder()
       .delete()
@@ -153,7 +151,7 @@ describeWithDb('exchange rates', () => {
         codes: ['PYG', 'BOB', 'UYU'],
       })
       .execute();
-    await dataSource.query(
+    await db.admin.query(
       `DELETE FROM tenant_exchange_rates WHERE from_currency IN ('PYG','BOB','UYU') OR to_currency IN ('PYG','BOB','UYU')`,
     );
   });
@@ -167,7 +165,7 @@ describeWithDb('exchange rates', () => {
     rateType = ExchangeRateType.OFFICIAL,
     source = 'TEST',
   ): Promise<void> {
-    await dataSource.getRepository(ExchangeRate).save({
+    await db.admin.getRepository(ExchangeRate).save({
       fromCurrency: from,
       toCurrency: to,
       rate,
@@ -380,7 +378,7 @@ describeWithDb('exchange rates', () => {
       tenantA.id,
     );
 
-    const rows = await dataSource.getRepository(TenantExchangeRate).find({
+    const rows = await db.admin.getRepository(TenantExchangeRate).find({
       where: { organizationId: tenantA.id, fromCurrency: 'USD', toCurrency: 'PYG' },
     });
     expect(rows).toHaveLength(1);

@@ -1,7 +1,10 @@
-import { DataSource } from 'typeorm';
 import { OfficialRateFeed, OfficialRateFormatError, RegisteredOfficialRateFeed } from '../markets';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
-import { describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 import { ExchangeRateFeedState, ExchangeRateFeedStatus } from './entities/exchange-rate-feed.entity';
 import { ExchangeRateFeedRun } from './entities/exchange-rate-feed-run.entity';
 import { ExchangeRateType } from './entities/exchange-rate.entity';
@@ -15,12 +18,13 @@ import { OfficialRatesTransport, PublisherResponse } from './official-rates.tran
  * The feeds here are the suite's own — codes and currencies (`R1X`, `R2X` quoted in `R1Q`; a digit
  * is never an ISO 4217 code) that no market declares and no other suite reads — because the rate
  * table and the feeds' state are global. The publisher is a recorded document; the network is never
- * reached.
+ * reached. The rates are nobody's: the service reads and writes them as the application's role, outside
+ * any company; the suite cleans them up as the administrator.
  */
 describeWithDb('official rates from the publisher (FINB-03)', () => {
   jest.setTimeout(120_000);
 
-  let ds: DataSource;
+  let db: AppRoleHarness;
   let service: OfficialRatesService;
   let respond: (url: string) => Promise<PublisherResponse>;
   const transport = { get: jest.fn((url: string) => respond(url)) } as unknown as OfficialRatesTransport;
@@ -72,22 +76,22 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
 
   const officialOnFile = async (currency: string, day: string) =>
     (
-      await ds.query(
+      await db.admin.query(
         `SELECT rate::float AS rate, source FROM exchange_rate WHERE "fromCurrency" = $1 AND "toCurrency" = 'R1Q' AND date = $2 AND rate_type = 'OFFICIAL'`,
         [currency, day],
       )
     )[0] as { rate: number; source: string } | undefined;
 
   const cleanUp = async () => {
-    await ds.query(`DELETE FROM exchange_rate WHERE "toCurrency" = 'R1Q'`);
-    await ds.query(`DELETE FROM exchange_rate_feed_runs WHERE feed_code IN ($1, $2)`, [FEED, NEXT_DAY_FEED]);
-    await ds.query(`DELETE FROM exchange_rate_feeds WHERE code IN ($1, $2)`, [FEED, NEXT_DAY_FEED]);
+    await db.admin.query(`DELETE FROM exchange_rate WHERE "toCurrency" = 'R1Q'`);
+    await db.admin.query(`DELETE FROM exchange_rate_feed_runs WHERE feed_code IN ($1, $2)`, [FEED, NEXT_DAY_FEED]);
+    await db.admin.query(`DELETE FROM exchange_rate_feeds WHERE code IN ($1, $2)`, [FEED, NEXT_DAY_FEED]);
   };
 
   const previousEffects = process.env['EXTERNAL_EFFECTS'];
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
+    db = await openAppRoleHarness();
     const audit = {
       recordChange: async () => undefined,
       actorsOf: async () => [],
@@ -97,9 +101,9 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
     } satisfies ChangeAuditPort;
     service = new OfficialRatesService(
       registry,
-      ds.getRepository(ExchangeRateFeedState),
-      ds.getRepository(ExchangeRateFeedRun),
-      ds,
+      db.app.getRepository(ExchangeRateFeedState),
+      db.app.getRepository(ExchangeRateFeedRun),
+      db.app,
       transport,
       { get: (key: string) => env[key] } as never,
       audit,
@@ -117,9 +121,9 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
   afterAll(async () => {
     if (previousEffects === undefined) delete process.env['EXTERNAL_EFFECTS'];
     else process.env['EXTERNAL_EFFECTS'] = previousEffects;
-    if (ds?.isInitialized) {
+    if (db?.admin.isInitialized) {
       await cleanUp();
-      await ds.destroy();
+      await db?.close();
     }
   });
 
@@ -144,7 +148,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
   });
 
   it('in shadow it reads and compares, and writes nothing', async () => {
-    await ds.query(
+    await db.admin.query(
       `INSERT INTO exchange_rate ("fromCurrency", "toCurrency", rate, date, rate_type, source) VALUES ('R1X', 'R1Q', 99, '2026-03-18', 'OFFICIAL', 'MANUAL')`,
     );
     respond = async () => ({ status: 200, body: document([{ day: '2026-03-18', rate: 100 }, { day: '2026-03-19', rate: 101 }]) });
@@ -175,7 +179,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
     expect(await officialOnFile('R1X', '2026-03-19')).toEqual({ rate: 101.5, source: FEED });
 
     // What a company converts with: the resolver answers with the feed's figure and names it.
-    const resolved = await testExchangeRateResolver(ds).resolve('R1X', 'R1Q', '2026-03-19', undefined, ExchangeRateType.OFFICIAL);
+    const resolved = await testExchangeRateResolver(db.app).resolve('R1X', 'R1Q', '2026-03-19', undefined, ExchangeRateType.OFFICIAL);
     expect(resolved).toMatchObject({ rate: 101.5, source: FEED, rateType: 'OFFICIAL', method: 'DIRECT' });
 
     // Read again: nothing changes; the range starts a few days before the newest figure on file.
@@ -187,7 +191,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
     await service.setStatus(FEED, ExchangeRateFeedStatus.ACTIVE, null);
     respond = async () => ({ status: 200, body: document([{ day: '2026-03-18', rate: 100 }]) });
     await service.run(FEED, { trigger: 'OPERATOR', now: NOW });
-    await ds.query(
+    await db.admin.query(
       `INSERT INTO exchange_rate ("fromCurrency", "toCurrency", rate, date, rate_type, source) VALUES ('R1X', 'R1Q', 95, '2026-03-17', 'OFFICIAL', 'MANUAL')`,
     );
 
@@ -226,7 +230,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
     const run = await service.run(NEXT_DAY_FEED, { trigger: 'OPERATOR', now: NOW });
     expect(run!.quotes).toEqual([{ currency: 'R2X', publishedOn: '2026-03-13', effectiveOn: '2026-03-14', rate: 17.9 }]);
     expect((transport.get as jest.Mock).mock.calls[0][1]).toEqual({ Token: 'secret-token' });
-    expect(await ds.query(`SELECT to_char(date, 'YYYY-MM-DD') AS day FROM exchange_rate WHERE "fromCurrency" = 'R2X' AND "toCurrency" = 'R1Q'`)).toEqual([
+    expect(await db.admin.query(`SELECT to_char(date, 'YYYY-MM-DD') AS day FROM exchange_rate WHERE "fromCurrency" = 'R2X' AND "toCurrency" = 'R1Q'`)).toEqual([
       { day: '2026-03-14' },
     ]);
   });
@@ -253,7 +257,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
       detail: { reason: 'the response is not JSON' },
     });
     expect(await service.feed(FEED)).toMatchObject({ consecutiveFailures: 3, lastSuccessAt: null });
-    expect(await ds.query(`SELECT COUNT(*)::int AS count FROM exchange_rate WHERE "toCurrency" = 'R1Q'`)).toEqual([{ count: 0 }]);
+    expect(await db.admin.query(`SELECT COUNT(*)::int AS count FROM exchange_rate WHERE "toCurrency" = 'R1Q'`)).toEqual([{ count: 0 }]);
 
     // A reading that succeeds clears the count.
     respond = async () => ({ status: 200, body: document([]) });
