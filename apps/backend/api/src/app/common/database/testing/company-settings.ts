@@ -16,6 +16,7 @@ import { ProcurementSettingsService } from '../../../procurement/settings/procur
 import { BudgetSettingsService } from '../../../budgets/settings/budget-settings.service';
 import { CollectionsSettingsService } from '../../../collections/settings/collections-settings.service';
 import { InvoicingSettingsService } from '../../../invoices/settings/invoicing-settings.service';
+import { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The company's configuration for a test, written where each field lives (ARQ-03, ADR-0038).
@@ -93,13 +94,13 @@ export async function setCompanySettings(
 export function domainSettingsRegistryFor(dataSource: DataSource): DomainSettingsRegistry {
   const registry = new DomainSettingsRegistry();
   for (const provider of [
-    new AccountDefaultsService(dataSource, registry),
-    new LedgerSettingsService(dataSource, registry),
-    new FixedAssetSettingsService(dataSource, registry),
-    new ProcurementSettingsService(dataSource, registry),
-    new BudgetSettingsService(dataSource, registry),
-    new CollectionsSettingsService(dataSource, registry),
-    new InvoicingSettingsService(dataSource, registry),
+    new AccountDefaultsService(new TenantUnitOfWork(dataSource), registry),
+    new LedgerSettingsService(new TenantUnitOfWork(dataSource), registry),
+    new FixedAssetSettingsService(new TenantUnitOfWork(dataSource), registry),
+    new ProcurementSettingsService(new TenantUnitOfWork(dataSource), registry),
+    new BudgetSettingsService(new TenantUnitOfWork(dataSource), registry),
+    new CollectionsSettingsService(new TenantUnitOfWork(dataSource), registry),
+    new InvoicingSettingsService(new TenantUnitOfWork(dataSource), registry),
   ]) {
     provider.onModuleInit();
   }

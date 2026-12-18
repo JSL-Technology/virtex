@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
+import { TenantUnitOfWork } from '../tenancy/tenant-unit-of-work';
 
 /**
  * Runs a unit of scheduled work exactly once, whichever replica's scheduler fires first.
@@ -22,7 +23,7 @@ import { DataSource, EntityManager } from 'typeorm';
 export class SchedulerLockService {
   private readonly logger = new Logger(SchedulerLockService.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /**
    * Claim `runKey` for `jobName` and run `work` if the claim succeeds.
@@ -46,7 +47,7 @@ export class SchedulerLockService {
   ): Promise<boolean> {
     const query = manager
       ? manager.query.bind(manager)
-      : this.dataSource.query.bind(this.dataSource);
+      : this.db.query.bind(this.db);
 
     const claimed = await query<{ run_key: string }[]>(
       `INSERT INTO "scheduled_job_runs" ("job_name", "run_key", "started_at")
@@ -74,7 +75,7 @@ export class SchedulerLockService {
       // for work that did not happen. Inside a caller's transaction the rollback does this for us,
       // and issuing further statements on an aborted transaction would itself throw.
       if (!manager) {
-        await this.dataSource.query(
+        await this.db.query(
           `DELETE FROM "scheduled_job_runs" WHERE "job_name" = $1 AND "run_key" = $2`,
           [jobName, runKey],
         );
@@ -95,7 +96,7 @@ export class SchedulerLockService {
    * released on failure, and both must stay as they are.
    */
   async pruneFinished(jobName: string, olderThanMs: number): Promise<void> {
-    await this.dataSource.query(
+    await this.db.query(
       `DELETE FROM "scheduled_job_runs"
         WHERE "job_name" = $1 AND "finished_at" IS NOT NULL AND "finished_at" < now() - ($2 || ' milliseconds')::interval`,
       [jobName, String(olderThanMs)],
@@ -104,7 +105,7 @@ export class SchedulerLockService {
 
   /** Whether a key has already completed. For callers that need to check without claiming. */
   async hasRun(jobName: string, runKey: string): Promise<boolean> {
-    const rows = await this.dataSource.query<{ run_key: string }[]>(
+    const rows = await this.db.query<{ run_key: string }[]>(
       `SELECT "run_key" FROM "scheduled_job_runs"
        WHERE "job_name" = $1 AND "run_key" = $2 AND "finished_at" IS NOT NULL`,
       [jobName, runKey],

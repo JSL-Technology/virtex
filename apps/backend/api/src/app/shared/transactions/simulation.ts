@@ -13,7 +13,7 @@
  *
  * ## The contract
  *
- *  - `simulate(dataSource, work)` opens a full transaction (never a SAVEPOINT — a savepoint inside
+ *  - `simulate(db, work)` opens a full transaction (never a SAVEPOINT — a savepoint inside
  *    a caller's transaction would leave the caller free to commit what the simulation wrote) on
  *    the unit of work's connection, runs `work(manager)` and ROLLS BACK, whatever happens.
  *  - It refuses to start inside a transaction already open on that connection, for the same reason.
@@ -28,9 +28,9 @@
  * the very bug this exists to prevent.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { DataSource, EntityManager, QueryRunner } from 'typeorm';
-import { openTenantConnection, returnTenantConnection } from '../tenancy/tenant-connection';
-import { currentTenantStore, runInTenantContext } from '../tenancy/tenant-context';
+import { EntityManager, QueryRunner } from 'typeorm';
+import { currentTenantStore } from '../tenancy/tenant-context';
+import type { TenantUnitOfWork } from '../tenancy/tenant-unit-of-work';
 
 const simulation = new AsyncLocalStorage<{ label: string }>();
 
@@ -68,7 +68,7 @@ export class SimulationNotIsolatedError extends Error {
  * resolve to the same connection); it must not open connections of its own.
  */
 export async function simulate<T>(
-  dataSource: DataSource,
+  db: TenantUnitOfWork,
   organizationId: string,
   label: string,
   work: (manager: EntityManager) => Promise<T>,
@@ -85,12 +85,8 @@ export async function simulate<T>(
     return rolledBack(runner, label, work);
   }
 
-  const opened = await openTenantConnection(dataSource, organizationId, { kind: 'job' });
-  try {
-    return await runInTenantContext(opened.store, () => rolledBack(opened.runner, label, work));
-  } finally {
-    await returnTenantConnection(opened.runner, { organizationId, graceMs: 0 });
-  }
+  // No unit of work yet: one of its own, and the simulation on its connection.
+  return db.run(organizationId, () => simulate(db, organizationId, label, work));
 }
 
 async function rolledBack<T>(runner: QueryRunner, label: string, work: (manager: EntityManager) => Promise<T>): Promise<T> {

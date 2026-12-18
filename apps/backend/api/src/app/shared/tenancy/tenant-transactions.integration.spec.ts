@@ -18,6 +18,7 @@ import {
   simulate,
   SimulationNotIsolatedError,
 } from '../transactions/simulation';
+import { TenantUnitOfWork } from './tenant-unit-of-work';
 
 /**
  * The transactional guarantees of a tenant unit of work, proven on PostgreSQL as the application role
@@ -223,7 +224,7 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
     it('undoes every write of the unit of work — through its manager and through injected repositories', async () => {
       const marker = `simulate-${await newId(admin)}`;
       const seen = await inRequest(() =>
-        simulate(app, organizationId, 'test', async (m) => {
+        simulate(new TenantUnitOfWork(app), organizationId, 'test', async (m) => {
           expect(isSimulating()).toBe(true);
           await m.insert(Dimension, { name: `${marker}-a`, description: marker, organizationId });
           // A repository as Nest injects it: built on the default manager, not on `m`.
@@ -239,7 +240,7 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
 
     it('undoes them outside a request too, as a unit of work of its own', async () => {
       const marker = `simulate-job-${await newId(admin)}`;
-      await simulate(app, organizationId, 'test', async () => {
+      await simulate(new TenantUnitOfWork(app), organizationId, 'test', async () => {
         await app.getRepository(Dimension).insert({ name: `${marker}-a`, description: marker, organizationId });
       });
       expect(await countMarked(marker)).toBe(0);
@@ -250,7 +251,7 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
       const failure = new Error('refused');
       await expect(
         inRequest(() =>
-          simulate(app, organizationId, 'test', async (m) => {
+          simulate(new TenantUnitOfWork(app), organizationId, 'test', async (m) => {
             await m.insert(Dimension, { name: marker, description: marker, organizationId });
             throw failure;
           }),
@@ -261,19 +262,19 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
 
     it('refuses to start inside an open transaction — a savepoint there could be committed by the caller', async () => {
       await expect(
-        inRequest(() => app.transaction(() => simulate(app, organizationId, 'test', async () => 1))),
+        inRequest(() => app.transaction(() => simulate(new TenantUnitOfWork(app), organizationId, 'test', async () => 1))),
       ).rejects.toBeInstanceOf(SimulationNotIsolatedError);
     });
 
     it('refuses for another company than the unit of work\'s', async () => {
       await expect(
-        inRequest(() => simulate(app, '00000000-0000-0000-0000-000000000000', 'test', async () => 1)),
+        inRequest(() => simulate(new TenantUnitOfWork(app), '00000000-0000-0000-0000-000000000000', 'test', async () => 1)),
       ).rejects.toBeInstanceOf(SimulationNotIsolatedError);
     });
 
     it('makes effects that cannot be rolled back refuse themselves', async () => {
       await expect(
-        simulate(app, organizationId, 'test', async () => assertNotSimulating('mail:test')),
+        simulate(new TenantUnitOfWork(app), organizationId, 'test', async () => assertNotSimulating('mail:test')),
       ).rejects.toBeInstanceOf(EffectDuringSimulationError);
       expect(() => assertNotSimulating('mail:test')).not.toThrow();
     });

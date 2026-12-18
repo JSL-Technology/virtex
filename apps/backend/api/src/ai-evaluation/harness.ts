@@ -4,6 +4,7 @@ import { AiGatewayService } from '../app/ai/gateway/ai-gateway.service';
 import { CopilotService } from '../app/ai/copilot/copilot.service';
 import { CopilotToolRegistry, CopilotUser, s } from '../app/contracts/copilot/copilot-tools.contract';
 import { fakeTenantDataSource } from '../app/shared/tenancy/testing';
+import { TenantUnitOfWork } from '../app/shared/tenancy/tenant-unit-of-work';
 
 /** The deployment's AI settings, from the environment, with the same defaults the API boots with. */
 const AI_KEYS = [
@@ -68,7 +69,7 @@ export function evalGateway(settings = evalSettings()) {
     { get: (key: string) => settings[key] } as never,
     entitlements as never,
     requests as never,
-    fakeTenantDataSource(),
+    new TenantUnitOfWork(fakeTenantDataSource()),
     policy as never,
   );
   return { gateway, receipts };
@@ -153,7 +154,7 @@ export function evalCopilot(
     memoryRepo() as never,
     memoryRepo() as never,
     memoryRepo() as never,
-    fakeTenantDataSource(),
+    new TenantUnitOfWork(fakeTenantDataSource()),
     { get: async () => ({ maskIdentifiers: false }) } as never,
   );
   return { copilot, called, drafts };

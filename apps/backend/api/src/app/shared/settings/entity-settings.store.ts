@@ -1,4 +1,5 @@
-import type { DataSource, EntityManager } from 'typeorm';
+import type { EntityManager } from 'typeorm';
+import type { TenantUnitOfWork } from '../tenancy/tenant-unit-of-work';
 import type { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import type {
   DomainSettingsStore,
@@ -34,7 +35,7 @@ export class EntitySettingsStore<T extends DomainSettingsEntity> implements Doma
   private readonly entity: new () => T;
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     options: EntitySettingsStoreOptions<T>,
   ) {
     this.owner = options.owner;
@@ -45,12 +46,12 @@ export class EntitySettingsStore<T extends DomainSettingsEntity> implements Doma
 
   /**
    * The manager of the unit of work in progress: inside a request or a tenant job, the tenant's own
-   * (the tenancy patch resolves a repository's manager to it, ADR-0037); outside one, the pool's,
+   * (`TenantUnitOfWork`, ADR-0039); outside one, the pool's,
    * where row-level security shows nothing — so a read outside a tenant reads the defaults rather
    * than another company's row.
    */
   contextManager(): EntityManager {
-    return this.dataSource.getRepository(this.entity).manager;
+    return this.db.manager;
   }
 
   /** The company's row, or — when it never changed these settings — a transient row of defaults. */
@@ -68,7 +69,7 @@ export class EntitySettingsStore<T extends DomainSettingsEntity> implements Doma
 
   defaults(): Record<string, unknown> {
     this.columns();
-    return schemaDefaults(this.dataSource.getMetadata(this.entity).columns);
+    return schemaDefaults(this.db.getMetadata(this.entity).columns);
   }
 
   /**
@@ -119,7 +120,7 @@ export class EntitySettingsStore<T extends DomainSettingsEntity> implements Doma
    */
   private columns(): ColumnMetadata[] {
     if (this.checkedColumns) return this.checkedColumns;
-    const columns = this.dataSource
+    const columns = this.db
       .getMetadata(this.entity)
       .columns.filter((column) => column.propertyName !== 'organizationId' && column.propertyName !== 'updatedAt');
     const declared = new Set(columns.map((column) => column.propertyName));

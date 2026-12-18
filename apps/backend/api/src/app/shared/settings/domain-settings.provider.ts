@@ -1,5 +1,6 @@
 import { OnModuleInit } from '@nestjs/common';
-import type { DataSource, EntityManager } from 'typeorm';
+import type { EntityManager } from 'typeorm';
+import type { TenantUnitOfWork } from '../tenancy/tenant-unit-of-work';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { DomainSettingsRegistry } from '../../contracts/settings/domain-settings.contract';
 import type { DomainSettingsEntity } from './domain-settings.entity';
@@ -13,8 +14,8 @@ import { EntitySettingsStore, EntitySettingsStoreOptions } from './entity-settin
  * ```ts
  * @Injectable()
  * export class ProcurementSettingsService extends DomainSettingsProvider<ProcurementSettings> {
- *   constructor(dataSource: DataSource, registry: DomainSettingsRegistry) {
- *     super(dataSource, registry, { owner: 'procurement', entity: ProcurementSettings, fields: {…} });
+ *   constructor(db: TenantUnitOfWork, registry: DomainSettingsRegistry) {
+ *     super(db, registry, { owner: 'procurement', entity: ProcurementSettings, fields: {…} });
  *   }
  * }
  * ```
@@ -23,11 +24,11 @@ export abstract class DomainSettingsProvider<T extends DomainSettingsEntity> imp
   readonly store: EntitySettingsStore<T>;
 
   protected constructor(
-    protected readonly dataSource: DataSource,
+    protected readonly db: TenantUnitOfWork,
     private readonly registry: DomainSettingsRegistry,
     options: EntitySettingsStoreOptions<T>,
   ) {
-    this.store = new EntitySettingsStore(dataSource, options);
+    this.store = new EntitySettingsStore(db, options);
   }
 
   onModuleInit(): void {

@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import {
   DataSource,
   EntityManager,
+  EntityMetadata,
   EntityTarget,
   ObjectLiteral,
   QueryRunner,
@@ -59,17 +60,42 @@ export class TenantUnitOfWork {
     return this.store()?.manager ?? this.dataSource.manager;
   }
 
-  /** Raw SQL on the current unit of work's connection. Same signature as `DataSource.query`. */
-  query: DataSource['query'] = ((sql: string, parameters?: unknown[], queryRunner?: QueryRunner) =>
-    queryRunner ? this.dataSource.query(sql, parameters, queryRunner) : this.manager.query(sql, parameters)) as DataSource['query'];
+  /**
+   * The mapping of every entity. Metadata is configuration, not data: reading it opens no
+   * connection and sees no company, so it is the same in and out of a unit of work.
+   */
+  get entityMetadatas(): readonly EntityMetadata[] {
+    return this.dataSource.entityMetadatas;
+  }
+
+  /** Metadata of one entity (`DataSource.getMetadata`). */
+  getMetadata(target: EntityTarget<ObjectLiteral>): EntityMetadata {
+    return this.dataSource.getMetadata(target);
+  }
+
+  /** The database engine behind the data source (`DataSource.options.type`). */
+  get databaseType(): DataSource['options']['type'] {
+    return this.dataSource.options.type;
+  }
+
+  /**
+   * Raw SQL on the current unit of work's connection. Same signature as `DataSource.query`.
+   * Outside a unit of work it is `DataSource.query` itself: a pooled connection for the statement,
+   * with no company set, which row-level security answers with nothing.
+   */
+  query: DataSource['query'] = ((sql: string, parameters?: unknown[], queryRunner?: QueryRunner) => {
+    const store = queryRunner ? undefined : this.store();
+    return store ? store.manager.query(sql, parameters) : this.dataSource.query(sql, parameters, queryRunner);
+  }) as DataSource['query'];
 
   /**
    * One transaction on the current unit of work's connection — a SAVEPOINT if one is already open.
-   * Same overloads as `DataSource.transaction`.
+   * Same overloads as `DataSource.transaction`, which is what it is outside a unit of work.
    */
   transaction: DataSource['transaction'] = ((...args: unknown[]) => {
-    const manager = this.manager;
-    return (manager.transaction as (...a: unknown[]) => Promise<unknown>).apply(manager, args);
+    const store = this.store();
+    const target: DataSource | EntityManager = store ? store.manager : this.dataSource;
+    return (target.transaction as (...a: unknown[]) => Promise<unknown>).apply(target, args);
   }) as DataSource['transaction'];
 
   /**

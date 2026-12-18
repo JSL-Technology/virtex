@@ -25,6 +25,12 @@ const EXEMPT: Record<string, string> = {
     'Lleva organizationId y cada paso abre su empresa con withTenant (InboundMailService.process): no retiene una conexión mientras un modelo lee el documento.',
 };
 
+/**
+ * A unit of work of the job's own company: `TenantUnitOfWork.run(job.data.organizationId, ...)`
+ * (ADR-0039), or the primitive underneath it.
+ */
+const TENANT_SCOPE = /\bdb\.run\(\s*job\.data\.organizationId\b|\brunAsTenantJob\(/;
+
 function processorFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir)) {
@@ -46,7 +52,7 @@ describe('tenencia en los trabajos en cola', () => {
     const missing = files
       .map((f) => f.slice(APP_DIR.length + 1))
       .filter((rel) => !EXEMPT[rel])
-      .filter((rel) => !readFileSync(join(APP_DIR, rel), 'utf8').includes('runAsTenantJob'));
+      .filter((rel) => !TENANT_SCOPE.test(readFileSync(join(APP_DIR, rel), 'utf8')));
 
     expect(missing).toEqual([]);
   });

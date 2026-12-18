@@ -1,5 +1,5 @@
-import { DataSource } from 'typeorm';
 import { fiscalIdentifierFor, knownMarket } from '../../markets';
+import type { DataAccess } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The sample row of a customer or supplier template, filled from the company's own market.
@@ -17,7 +17,7 @@ import { fiscalIdentifierFor, knownMarket } from '../../markets';
  * nineteen of them would only move the problem.
  */
 export async function partyTemplateExample(
-  dataSource: DataSource,
+  dataSource: DataAccess,
   organizationId: string,
 ): Promise<Record<string, string>> {
   const [organization] = await dataSource.query<Array<{ country: string | null }>>(

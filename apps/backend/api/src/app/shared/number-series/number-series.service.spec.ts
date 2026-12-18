@@ -42,7 +42,7 @@ describeWithDb('NumberSeriesService', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    series = numberSeriesFor(db.app);
+    series = numberSeriesFor(db.uow);
   });
 
   afterAll(async () => {

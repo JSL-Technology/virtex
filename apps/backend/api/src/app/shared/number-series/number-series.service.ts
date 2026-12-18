@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import {
   NUMBER_SERIES_PREFIX,
@@ -14,6 +13,7 @@ import { NumberSeries } from './entities/number-series.entity';
 import { NumberSeriesCounter } from './entities/number-series-counter.entity';
 import { NUMBER_SERIES_DEFAULTS, UNSCOPED, defaultPrefix } from './number-series.registry';
 import { DocumentNumbering, NumberingOptions } from '../../contracts/document-numbering/document-numbering.contract';
+import { InjectTenantRepository } from '../tenancy/tenant-unit-of-work';
 
 /** Kept as the service's own name for the options the contract defines. */
 export type AllocateOptions = NumberingOptions;
@@ -37,7 +37,7 @@ export interface SeriesChange {
 @Injectable()
 export class NumberSeriesService implements DocumentNumbering {
   constructor(
-    @InjectRepository(NumberSeries) private readonly series: Repository<NumberSeries>,
+    @InjectTenantRepository(NumberSeries) private readonly series: Repository<NumberSeries>,
     /** The company's today: the year a document is numbered in when its owner does not say. */
     private readonly clock: OrganizationClock,
   ) {}

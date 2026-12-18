@@ -35,6 +35,7 @@ const PLATFORM = [
   { path: /^database\//, why: 'Migrations, the CLI data source and schema checks run as the schema owner, not in a unit of work.' },
   { path: /^common\/database\/testing\//, why: 'The test harness opens the pools a suite runs against.' },
   { path: /^shared\/observability\//, why: 'Reads the pool behind a data source to report its occupancy.' },
+  { path: /^(shared\/after-commit\/after-commit\.service|users\/subscribers\/user\.subscriber)\.ts$/, why: 'Registers itself as a subscriber of the data source: configuration of the data source, not a read or a write.' },
   { path: /^shared\/scheduling\/exclusive-job\.ts$/, why: 'A session-level advisory lock between replicas needs a connection of its own, outside any unit of work.' },
   { path: /^app\.module\.ts$/, why: 'Configures the data source itself.' },
   { path: /^bi\/seeder\.module\.ts$/, why: 'A standalone script with its own data source.' },
