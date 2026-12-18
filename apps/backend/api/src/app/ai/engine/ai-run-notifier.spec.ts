@@ -39,7 +39,7 @@ describeWithDb('AiRunNotifierService', () => {
     const events = new EventEmitter2();
     events.on(AI_RUN_FINDINGS, (event: AiRunFindingsEvent) => emitted.push(event));
     const lock = { runOnce: async (_: string, __: string, work: () => Promise<void>) => (await work(), true) };
-    notifier = new AiRunNotifierService(db.app, events, lock as never);
+    notifier = new AiRunNotifierService(db.uow, events, lock as never);
 
     org = randomUUID();
     await db.admin.query(`INSERT INTO organizations (id, legal_name, slug) VALUES ($1, 'AI notices', $2)`, [org, `ai-notices-${org.slice(0, 8)}`]);

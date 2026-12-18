@@ -1,5 +1,4 @@
 import { Global, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { AiRequest } from './entities/ai-request.entity';
 import { AiModelRun } from './entities/ai-model-run.entity';
@@ -67,6 +66,7 @@ import { AiSettingsService } from './settings/ai-settings.service';
 import { AiSettingsController } from './settings/ai-settings.controller';
 import { AuditModule } from '../audit/audit.module';
 import { AiRetentionService } from './settings/ai-retention.service';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * The AI platform: the gateway every model call goes through, photo-assisted catalogue entry, and
@@ -80,7 +80,7 @@ import { AiRetentionService } from './settings/ai-retention.service';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       AiRequest, AiModelRun, AiForecast, AiInventoryInsight, AiAnomaly, AiAnomalyFeedback,
       AiConversation, AiMessage, AiPendingAction, AiChart, AiKnowledgeChunk,
       AiCashflowForecast, AiCashflowItem, AiReport, AiDuplicateSuggestion, AiAgentRun, AiOrganizationSettings, AiRecordProvenance, AiMessageFeedback, McpOAuthClient, McpOAuthCode, McpOAuthToken,

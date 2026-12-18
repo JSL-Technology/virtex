@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { CloseReadinessRegistry } from '../../contracts/closing/close-readiness.contract';
 import type { ClosingBlocker } from '../../contracts/closing-blockers/closing-blocker.contract';
 import { I18nService } from '../../i18n/i18n.service';
@@ -9,6 +8,7 @@ import { ServiceUnavailableError } from '../../i18n/localized.exception';
 import { MemberAccess } from '../../roles/contracts/member-access.contract';
 import { AiReport } from '../entities/ai-report.entity';
 import { ReportBrief, ReportBuilder, ReportsService } from '../reports/reports.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** One thing to do before closing, as the assistant lists it. */
 export interface CloseStep {
@@ -66,7 +66,7 @@ export class CloseAssistantService implements ReportBuilder, OnModuleInit {
     private readonly readiness: CloseReadinessRegistry,
     private readonly reports: ReportsService,
     private readonly i18n: I18nService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   onModuleInit(): void {
@@ -80,13 +80,13 @@ export class CloseAssistantService implements ReportBuilder, OnModuleInit {
       .map((item) => this.step(item, language))
       .sort((a, b) => Number(a.done) - Number(b.done) || a.priority - b.priority);
     const [anomalies, mailed] = await Promise.all([
-      this.dataSource.query(
+      this.db.query(
         `SELECT "severity", COUNT(*)::int AS "n" FROM "ai_anomalies"
           WHERE "organization_id" = $1 AND "status" = 'OPEN' AND "occurred_on" BETWEEN $2 AND $3
           GROUP BY "severity"`,
         [organizationId, period.startDate, period.endDate],
       ) as Promise<Array<{ severity: string; n: number }>>,
-      this.dataSource.query(
+      this.db.query(
         `SELECT COUNT(*)::int AS "n" FROM "inbound_messages"
           WHERE "organization_id" = $1 AND "purpose" = 'BILLS' AND "status" IN ('NEEDS_REVIEW', 'FAILED')
             AND "received_at"::date <= $2`,

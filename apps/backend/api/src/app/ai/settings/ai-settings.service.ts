@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { AiOrganizationSettings } from '../entities/ai-organization-settings.entity';
 import { AiFeature, AI_ROUTES } from '../gateway/ai-models';
 import { BadRequestError, ForbiddenError, TooManyRequestsError } from '../../i18n/localized.exception';
 import { AI_BUDGET_THRESHOLD, AiBudgetThresholdEvent } from '../../contracts/ai-insights/ai-budget.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** The settings a company has in effect: its own row over the platform's defaults. */
 export interface EffectiveAiSettings {
@@ -60,9 +60,9 @@ export class AiSettingsService {
 
   constructor(
     private readonly config: ConfigService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly events: EventEmitter2,
-    @InjectRepository(AiOrganizationSettings) private readonly settings: Repository<AiOrganizationSettings>,
+    @InjectTenantRepository(AiOrganizationSettings) private readonly settings: Repository<AiOrganizationSettings>,
   ) {}
 
   /** Platform defaults (deployment settings) for a company that has not set its own. */
@@ -131,7 +131,7 @@ export class AiSettingsService {
 
   /** What the company has spent on AI this month and today (UTC), from the cost ledger. */
   async spend(organizationId: string): Promise<AiSpend> {
-    const [row] = (await this.dataSource.query(
+    const [row] = (await this.db.query(
       `SELECT COALESCE(SUM("cost_micro_usd"), 0)::bigint AS month,
               COALESCE(SUM("cost_micro_usd") FILTER (WHERE "created_at" >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'), 0)::bigint AS day
          FROM "ai_requests"
@@ -171,7 +171,7 @@ export class AiSettingsService {
       const month = new Date().toISOString().slice(0, 7);
       for (const threshold of BUDGET_THRESHOLDS) {
         if (percent < threshold) break;
-        const claimed = (await this.dataSource.query(
+        const claimed = (await this.db.query(
           `INSERT INTO "ai_organization_settings" ("organization_id", "budget_alerts")
            VALUES ($1, jsonb_build_object($2::text, jsonb_build_array($3::int)))
            ON CONFLICT ("organization_id") DO UPDATE

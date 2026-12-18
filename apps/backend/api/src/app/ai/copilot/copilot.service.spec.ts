@@ -2,6 +2,7 @@ import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 import { CopilotService, transcriptEntries } from './copilot.service';
 import { CopilotToolRegistry, CopilotUser, s } from '../../contracts/copilot/copilot-tools.contract';
 import type { ConverseRequest } from '../gateway/ai-gateway.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The copilot acts as the person, never as more: it is offered only the tools the person may use,
@@ -151,7 +152,7 @@ function build(script: Script) {
     messages as never,
     actions as never,
     charts as never,
-    dataSource,
+    new TenantUnitOfWork(dataSource),
     { get: async () => ({ maskIdentifiers: true }) } as never,
   );
   return { service, gateway, offered, created, conversations, messages, actions, charts, dataSource };

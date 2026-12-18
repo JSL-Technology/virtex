@@ -2,11 +2,12 @@ import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { AI_RUN_FINDINGS, AiRunFindingsEvent } from '../../contracts/ai-insights/ai-run-findings.contract';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
-import { forEachTenant, runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { forEachTenant } from '../../shared/tenancy/tenant-job';
 import { currentTenantStore } from '../../shared/tenancy/tenant-context';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A run that finished longer ago than this is history, not news: it is closed without a notice. */
 const NEWS_FOR_HOURS = 36;
@@ -29,15 +30,15 @@ export class AiRunNotifierService {
   private readonly logger = new Logger(AiRunNotifierService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly events: EventEmitter2,
     private readonly lock: SchedulerLockService,
   ) {}
 
   /** Claim a finished run and announce its findings, if it has any worth announcing. */
   async announce(organizationId: string, runId: string): Promise<AiRunFindingsEvent | null> {
-    const event = await runAsTenantJob(this.dataSource, organizationId, async () => {
-      const manager = currentTenantStore()?.manager ?? this.dataSource.manager;
+    const event = await this.db.run(organizationId, async () => {
+      const manager = currentTenantStore()?.manager ?? this.db.manager;
       const claimed: { id: string; kind: string; started_at: Date | null; stale: boolean }[] =
         await manager.query(
           `UPDATE ai_model_runs r
@@ -77,10 +78,8 @@ export class AiRunNotifierService {
 
   async sweepAll(): Promise<number> {
     let announced = 0;
-    await forEachTenant(
-      this.dataSource,
-      async (organizationId) => {
-        const manager = currentTenantStore()?.manager ?? this.dataSource.manager;
+    await this.db.forEachTenant(async (organizationId) => {
+        const manager = currentTenantStore()?.manager ?? this.db.manager;
         const pending: { id: string }[] = await manager.query(
           `SELECT id FROM ai_model_runs
             WHERE organization_id = $1 AND status = 'SUCCEEDED' AND notified_at IS NULL

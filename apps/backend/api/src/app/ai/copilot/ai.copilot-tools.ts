@@ -7,8 +7,8 @@ import { AnomaliesService } from '../anomalies/anomalies.service';
 import { HelpService } from '../help/help.service';
 import { CashflowService } from '../cashflow/cashflow.service';
 import { cashflowReader } from '../company-wide';
-import { DataSource } from 'typeorm';
 import { organizationFiscalIdentity } from '../../organizations/contracts/fiscal-identity.contract';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** The AI module's own findings, as copilot tools: forecasts, stock risks, anomalies, lead times. */
 @Injectable()
@@ -19,7 +19,7 @@ export class AiCopilotTools implements OnModuleInit {
     private readonly anomalies: AnomaliesService,
     private readonly help: HelpService,
     private readonly cashflow: CashflowService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   onModuleInit(): void {
@@ -86,7 +86,7 @@ export class AiCopilotTools implements OnModuleInit {
         permissions: [AI_PERMISSIONS.AI_COPILOT_USE],
         inputSchema: s.object({ query: s.string('Keywords in the person\'s language, e.g. "supplier bill photo"') }),
         run: async (ctx, input) => {
-          const identity = await organizationFiscalIdentity(this.dataSource.manager, ctx.organizationId);
+          const identity = await organizationFiscalIdentity(this.db.manager, ctx.organizationId);
           return {
             results: await this.help.search(String(input['query'] ?? ''), { language: ctx.user.language, country: identity?.country }, 4),
           };

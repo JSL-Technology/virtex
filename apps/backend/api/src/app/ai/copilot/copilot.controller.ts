@@ -19,10 +19,10 @@ import { CopilotService } from './copilot.service';
 import { CopilotUser } from '../../contracts/copilot/copilot-tools.contract';
 import { loadBranchScope } from '../../organizations/contracts/branch.contract';
 import { ShortLivedConnections } from '../../shared/tenancy/short-lived-connections.decorator';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { DataSource } from 'typeorm';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../../shared/rate-limit/tenant-rate-limit.guard';
 import { InModule } from '../../shared/product-scope/product-scope';
+import type { DataAccess } from '../../shared/tenancy/tenant-unit-of-work';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export class CopilotMessageDto {
   @IsString({ message: 'validation.constraints.is_string' })
@@ -48,7 +48,7 @@ export class CopilotFeedbackDto {
 }
 
 /** The person as the copilot sees them: their permissions, their language and the branches they are limited to. */
-export async function asCopilotUser(dataSource: DataSource, user: AuthenticatedUser): Promise<CopilotUser> {
+export async function asCopilotUser(dataSource: DataAccess, user: AuthenticatedUser): Promise<CopilotUser> {
   const scope = await loadBranchScope(dataSource.manager, user.organizationId, user.id);
   return {
     id: user.id,
@@ -76,37 +76,37 @@ export class CopilotController {
   constructor(
     private readonly copilot: CopilotService,
     private readonly i18n: I18nService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @Get('conversations')
   @ApiOperation({ summary: "The user's own copilot conversations, most recent first." })
   async list(@CurrentUser() user: AuthenticatedUser) {
-    return this.copilot.list(await asCopilotUser(this.dataSource, user));
+    return this.copilot.list(await asCopilotUser(this.db, user));
   }
 
   @Get('capabilities')
   @ApiOperation({ summary: 'The tools this user may have the copilot use.' })
   async capabilities(@CurrentUser() user: AuthenticatedUser) {
-    return this.copilot.capabilities(await asCopilotUser(this.dataSource, user));
+    return this.copilot.capabilities(await asCopilotUser(this.db, user));
   }
 
   @Post('conversations')
   @ApiOperation({ summary: 'Start a conversation.' })
   async create(@CurrentUser() user: AuthenticatedUser) {
-    return this.copilot.create(await asCopilotUser(this.dataSource, user));
+    return this.copilot.create(await asCopilotUser(this.db, user));
   }
 
   @Get('conversations/:id')
   @ApiOperation({ summary: 'A conversation: what was said, the tools behind each answer, and the proposals.' })
   async transcript(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
-    return this.copilot.transcript(await asCopilotUser(this.dataSource, user), id);
+    return this.copilot.transcript(await asCopilotUser(this.db, user), id);
   }
 
   @Delete('conversations/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
-    return this.copilot.remove(await asCopilotUser(this.dataSource, user), id);
+    return this.copilot.remove(await asCopilotUser(this.db, user), id);
   }
 
   @TenantRateLimit(AI_RATE_LIMIT)
@@ -139,7 +139,7 @@ export class CopilotController {
       .send(stream);
 
     try {
-      const who = await runAsTenantJob(this.dataSource, user.organizationId, () => asCopilotUser(this.dataSource, user));
+      const who = await this.db.run(user.organizationId, () => asCopilotUser(this.db, user));
       const result = await this.copilot.send(
         who,
         id,
@@ -170,20 +170,20 @@ export class CopilotController {
   @Get('charts/pinned')
   @ApiOperation({ summary: "The user's pinned charts, each drawn now from live data with the user's own permissions." })
   async pinned(@CurrentUser() user: AuthenticatedUser) {
-    return this.copilot.pinned(await asCopilotUser(this.dataSource, user));
+    return this.copilot.pinned(await asCopilotUser(this.db, user));
   }
 
   @Post('charts/:id/pin')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Keep a chart the copilot drew on the dashboard.' })
   async pin(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
-    return this.copilot.pin(await asCopilotUser(this.dataSource, user), id);
+    return this.copilot.pin(await asCopilotUser(this.db, user), id);
   }
 
   @Delete('charts/:id/pin')
   @HttpCode(HttpStatus.NO_CONTENT)
   async unpin(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
-    return this.copilot.unpin(await asCopilotUser(this.dataSource, user), id);
+    return this.copilot.unpin(await asCopilotUser(this.db, user), id);
   }
 
   @Post('conversations/:id/feedback')
@@ -192,26 +192,26 @@ export class CopilotController {
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @ApiOperation({ summary: 'Rate an answer (useful / not useful) or report it.' })
   async feedback(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string, @Body() dto: CopilotFeedbackDto) {
-    return this.copilot.feedback(await asCopilotUser(this.dataSource, user), id, dto.seq, dto.verdict, dto.comment ?? null);
+    return this.copilot.feedback(await asCopilotUser(this.db, user), id, dto.seq, dto.verdict, dto.comment ?? null);
   }
 
   @Get('proposals/:id')
   @ApiOperation({ summary: 'One proposal of the caller (from the assistant or an external agent), to review.' })
   async proposal(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
-    return this.copilot.proposal(await asCopilotUser(this.dataSource, user), id);
+    return this.copilot.proposal(await asCopilotUser(this.db, user), id);
   }
 
   @Post('proposals/:id/confirm')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Create, as a draft, the document the copilot proposed.' })
   async confirm(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
-    return this.copilot.confirm(await asCopilotUser(this.dataSource, user), id);
+    return this.copilot.confirm(await asCopilotUser(this.db, user), id);
   }
 
   @Post('proposals/:id/reject')
   @HttpCode(HttpStatus.OK)
   async reject(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
-    return this.copilot.reject(await asCopilotUser(this.dataSource, user), id);
+    return this.copilot.reject(await asCopilotUser(this.db, user), id);
   }
 }
 
@@ -228,18 +228,18 @@ export class CopilotController {
 export class CopilotDataController {
   constructor(
     private readonly copilot: CopilotService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @Get()
   @ApiOperation({ summary: 'Everything the copilot keeps about the caller in this company: conversations and proposals.' })
   async export(@CurrentUser() user: AuthenticatedUser) {
-    return this.copilot.exportAll(await asCopilotUser(this.dataSource, user));
+    return this.copilot.exportAll(await asCopilotUser(this.db, user));
   }
 
   @Delete()
   @ApiOperation({ summary: "Delete all of the caller's conversations in this company. Proposals are kept as the record of what was decided." })
   async remove(@CurrentUser() user: AuthenticatedUser) {
-    return this.copilot.removeAll(await asCopilotUser(this.dataSource, user));
+    return this.copilot.removeAll(await asCopilotUser(this.db, user));
   }
 }

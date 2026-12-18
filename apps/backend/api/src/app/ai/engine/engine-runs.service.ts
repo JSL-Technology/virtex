@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { In, LessThan, MoreThan, Repository } from 'typeorm';
 import { AiModelRun, AiModelRunKind, AiModelRunTrigger } from '../entities/ai-model-run.entity';
 import { ServiceUnavailableError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** The queue the Python engine (`apps/ai-engine`) consumes. */
 export const AI_ENGINE_QUEUE = 'ai-engine';
@@ -80,7 +80,7 @@ export class EngineRunsService {
   private readonly logger = new Logger(EngineRunsService.name);
 
   constructor(
-    @InjectRepository(AiModelRun) private readonly runs: Repository<AiModelRun>,
+    @InjectTenantRepository(AiModelRun) private readonly runs: Repository<AiModelRun>,
     @InjectQueue(AI_ENGINE_QUEUE) private readonly queue: Queue<EngineJobData>,
   ) {}
 

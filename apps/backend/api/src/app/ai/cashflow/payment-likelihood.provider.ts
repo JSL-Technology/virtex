@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import {
   PaymentLikelihoodRegistry,
@@ -7,6 +6,7 @@ import {
 } from '../../contracts/ai/payment-likelihood.contract';
 import { EngineRunsService } from '../engine/engine-runs.service';
 import { AiCashflowItem } from '../entities/ai-cashflow-item.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** The cash-flow projection's per-invoice timing, offered to collections through the contract. */
 @Injectable()
@@ -14,7 +14,7 @@ export class PaymentLikelihoodProvider implements OnModuleInit {
   constructor(
     private readonly registry: PaymentLikelihoodRegistry,
     private readonly runs: EngineRunsService,
-    @InjectRepository(AiCashflowItem) private readonly items: Repository<AiCashflowItem>,
+    @InjectTenantRepository(AiCashflowItem) private readonly items: Repository<AiCashflowItem>,
   ) {}
 
   onModuleInit(): void {

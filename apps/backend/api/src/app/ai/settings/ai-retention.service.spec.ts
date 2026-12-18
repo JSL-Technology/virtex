@@ -34,7 +34,7 @@ describeWithDb('AiRetentionService', () => {
     ]);
     await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [userId, organizationId]);
     const settings = { get: async () => ({ conversationRetentionDays: 30 }) };
-    service = new AiRetentionService(db.app, settings as never, {} as never);
+    service = new AiRetentionService(db.uow, settings as never, {} as never);
   });
 
   afterAll(async () => {

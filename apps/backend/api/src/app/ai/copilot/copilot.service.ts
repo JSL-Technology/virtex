@@ -1,7 +1,6 @@
 import { recordAiProvenance } from '../../contracts/ai/provenance.contract';
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Not, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import type { ConversationMessage } from '../gateway/ai-messages';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { AiConversation } from '../entities/ai-conversation.entity';
@@ -20,11 +19,11 @@ import {
 } from '../../contracts/copilot/copilot-tools.contract';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
-import { withTenant } from '../../shared/tenancy/tenant-job';
 import { organizationMarket } from '../../organizations/contracts/market.contract';
 import { AiSettingsService } from '../settings/ai-settings.service';
 import { historyForModel, maskIdentifiers, toolsInContext } from './copilot-history';
 import type { AiMessageVerdict } from '../entities/ai-message-feedback.entity';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Tools whose purpose is finding a party by its identifier: their results are not masked. */
 const IDENTIFIER_SEARCH_TOOLS = new Set(['search_customers', 'search_suppliers']);
@@ -121,11 +120,11 @@ export class CopilotService {
     private readonly gateway: AiGatewayService,
     private readonly registry: CopilotToolRegistry,
     private readonly entitlements: EntitlementsPort,
-    @InjectRepository(AiConversation) private readonly conversations: Repository<AiConversation>,
-    @InjectRepository(AiMessage) private readonly messages: Repository<AiMessage>,
-    @InjectRepository(AiPendingAction) private readonly actions: Repository<AiPendingAction>,
-    @InjectRepository(AiChart) private readonly charts: Repository<AiChart>,
-    private readonly dataSource: DataSource,
+    @InjectTenantRepository(AiConversation) private readonly conversations: Repository<AiConversation>,
+    @InjectTenantRepository(AiMessage) private readonly messages: Repository<AiMessage>,
+    @InjectTenantRepository(AiPendingAction) private readonly actions: Repository<AiPendingAction>,
+    @InjectTenantRepository(AiChart) private readonly charts: Repository<AiChart>,
+    private readonly db: TenantUnitOfWork,
     private readonly settings: AiSettingsService,
   ) {}
 
@@ -200,7 +199,7 @@ export class CopilotService {
       where: { conversationId: conversation.id, organizationId: user.organizationId, userId: user.id },
       order: { createdAt: 'ASC' },
     });
-    const verdicts: Array<{ seq: number; verdict: AiMessageVerdict }> = await this.dataSource.manager.query(
+    const verdicts: Array<{ seq: number; verdict: AiMessageVerdict }> = await this.db.manager.query(
       `SELECT m."seq", f."verdict" FROM "ai_message_feedback" f JOIN "ai_messages" m ON m."id" = f."message_id"
         WHERE f."organization_id" = $1 AND f."user_id" = $2 AND m."conversation_id" = $3`,
       [user.organizationId, user.id, conversation.id],
@@ -310,7 +309,7 @@ export class CopilotService {
       // What happened to earlier proposals since the last turn, so the model does not keep offering
       // a draft the person already created (or declined).
       const outcomes = await this.unreportedDecisions(user, conversation.id);
-      const market = await organizationMarket(this.dataSource.manager, user.organizationId);
+      const market = await organizationMarket(this.db.manager, user.organizationId);
       const settings = await this.settings.get(user.organizationId);
       return { conversation, stored, outcomes, market, settings, tools: await this.toolsFor(user) };
     });
@@ -583,7 +582,7 @@ export class CopilotService {
         const created = await tool.commit(ctx, action.input);
         action.status = 'CONFIRMED';
         action.result = { ...created };
-        await recordAiProvenance(this.dataSource.manager, {
+        await recordAiProvenance(this.db.manager, {
           organizationId: user.organizationId,
           entityType: created.entityType,
           entityId: created.id,
@@ -625,7 +624,7 @@ export class CopilotService {
         where: { conversationId: conversation.id, organizationId: user.organizationId, seq, role: 'assistant' },
       });
       if (!message) throw new NotFoundError('ai.copilot.answer_not_found');
-      await this.dataSource.manager.query(
+      await this.db.manager.query(
         `INSERT INTO "ai_message_feedback" ("organization_id", "message_id", "user_id", "verdict", "comment")
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT ON CONSTRAINT "UQ_ai_message_feedback_message_user"
@@ -640,7 +639,7 @@ export class CopilotService {
 
   /** Database work as the person's tenant: the request's connection if it has one, else one opened for this. */
   private scoped<T>(user: CopilotUser, work: () => Promise<T>): Promise<T> {
-    return withTenant(this.dataSource, user.organizationId, work);
+    return this.db.within(user.organizationId, work);
   }
 
   /** The registry filtered to this user: every permission held, and the tool's plan feature on. */

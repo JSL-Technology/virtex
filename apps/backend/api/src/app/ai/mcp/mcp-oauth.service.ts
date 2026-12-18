@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { In, IsNull, MoreThan, Repository } from 'typeorm';
 import { McpOAuthClient } from './entities/mcp-oauth-client.entity';
 import { McpOAuthCode } from './entities/mcp-oauth-code.entity';
 import { McpOAuthToken } from './entities/mcp-oauth-token.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 export const MCP_SCOPES = ['erp:read', 'erp:draft'] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
@@ -87,9 +87,9 @@ export function parseScopes(scope: string | undefined): McpScope[] {
 @Injectable()
 export class McpOAuthService {
   constructor(
-    @InjectRepository(McpOAuthClient) private readonly clients: Repository<McpOAuthClient>,
-    @InjectRepository(McpOAuthCode) private readonly codes: Repository<McpOAuthCode>,
-    @InjectRepository(McpOAuthToken) private readonly tokens: Repository<McpOAuthToken>,
+    @InjectTenantRepository(McpOAuthClient) private readonly clients: Repository<McpOAuthClient>,
+    @InjectTenantRepository(McpOAuthCode) private readonly codes: Repository<McpOAuthCode>,
+    @InjectTenantRepository(McpOAuthToken) private readonly tokens: Repository<McpOAuthToken>,
     private readonly config: ConfigService,
   ) {}
 

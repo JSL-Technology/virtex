@@ -4,6 +4,7 @@ import type { CatalogContext } from '../../inventory/contracts/product-catalog.c
 import type { InspectedFile } from '../../common/uploads/upload-inspector';
 import { inspectedFile } from '../../common/uploads/testing/inspected-file';
 import { sampleJpeg } from '../../common/uploads/testing/sample-files';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const CATEGORY_A = '11111111-1111-4111-8111-111111111111';
 const CATEGORY_B = '22222222-2222-4222-8222-222222222222';
@@ -133,7 +134,7 @@ describe('ProductVisionService.suggestFromImage', () => {
     const embeddings = { embedImage: jest.fn().mockResolvedValue(null), nearestProducts: jest.fn() };
     const reference = { source: 'open_food_facts', name: 'Café molido', brand: 'Santo Domingo', quantity: '453 g', imageUrl: null, url: 'u' };
     const barcodes = { external: jest.fn().mockResolvedValue(reference) };
-    const service = new ProductVisionService(gateway as never, catalog as never, embeddings as never, barcodes as never, fakeTenantDataSource());
+    const service = new ProductVisionService(gateway as never, catalog as never, embeddings as never, barcodes as never, new TenantUnitOfWork(fakeTenantDataSource()));
     return { service, catalog, gateway, embeddings, barcodes };
   };
 

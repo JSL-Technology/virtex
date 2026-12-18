@@ -11,10 +11,9 @@ import type { InspectedFile } from '../../common/uploads/upload-inspector';
 import { checkGtin, GtinCheck } from './gtin';
 import { BarcodeLookupService, ExternalProductReference } from './barcode-lookup.service';
 import { BadRequestError } from '../../i18n/localized.exception';
-import { DataSource } from 'typeorm';
-import { withTenant } from '../../shared/tenancy/tenant-job';
 import { organizationMarket } from '../../organizations/contracts/market.contract';
 import { booksLanguageName } from '../language';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const TAX_TREATMENTS = ['TAXED', 'ZERO_RATED', 'EXEMPT'] as const;
 const KINDS = ['GOOD', 'SERVICE'] as const;
@@ -112,7 +111,7 @@ export class ProductVisionService {
     private readonly catalog: ProductCatalogPort,
     private readonly embeddings: EmbeddingsService,
     private readonly barcodes: BarcodeLookupService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async suggestFromImage(
@@ -122,10 +121,10 @@ export class ProductVisionService {
   ): Promise<ProductSuggestion> {
     // The route holds no connection while the model looks (`ShortLivedConnections`): database work
     // runs in short tenant scopes before and after the call.
-    const tenant = <T>(work: () => Promise<T>) => withTenant(this.dataSource, organizationId, work);
+    const tenant = <T>(work: () => Promise<T>) => this.db.within(organizationId, work);
     const { image, context, language } = await tenant(async () => {
       const image = await this.catalog.storeImage(organizationId, userId, photo);
-      const market = await organizationMarket(this.dataSource.manager, organizationId);
+      const market = await organizationMarket(this.db.manager, organizationId);
       return { image, context: await this.catalog.catalogContext(organizationId), language: booksLanguageName(market.booksLanguage) };
     });
 

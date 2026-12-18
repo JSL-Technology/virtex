@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
 import { EngineRunsService } from '../engine/engine-runs.service';
 import { AiCashflowItem } from '../entities/ai-cashflow-item.entity';
@@ -7,6 +6,7 @@ import { AiReport } from '../entities/ai-report.entity';
 import { ReportBrief, ReportBuilder, ReportsService } from '../reports/reports.service';
 import { AI_PERMISSIONS } from '@virtex/shared/types';
 import { MemberAccess } from '../../roles/contracts/member-access.contract';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 const money = (value: unknown) => Math.round(Number(value ?? 0) * 100) / 100;
 const percent = (value: unknown) => Math.round(Number(value ?? 0) * 100);
@@ -26,7 +26,7 @@ export class CashflowPlanBuilder implements ReportBuilder, OnModuleInit {
   constructor(
     private readonly reports: ReportsService,
     private readonly runs: EngineRunsService,
-    @InjectRepository(AiCashflowItem) private readonly items: Repository<AiCashflowItem>,
+    @InjectTenantRepository(AiCashflowItem) private readonly items: Repository<AiCashflowItem>,
   ) {}
 
   onModuleInit(): void {

@@ -1,9 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThan, Repository } from 'typeorm';
 import { ReorderSuggestionRegistry, ReorderSuggestion } from '../../contracts/ai/reorder-suggestions.contract';
 import { EngineRunsService } from '../engine/engine-runs.service';
 import { AiInventoryInsight } from '../entities/ai-inventory-insight.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** The latest forecast's reorder quantities, offered to purchasing through the contract. */
 @Injectable()
@@ -11,7 +11,7 @@ export class ReorderSuggestionsProvider implements OnModuleInit {
   constructor(
     private readonly registry: ReorderSuggestionRegistry,
     private readonly runs: EngineRunsService,
-    @InjectRepository(AiInventoryInsight) private readonly insights: Repository<AiInventoryInsight>,
+    @InjectTenantRepository(AiInventoryInsight) private readonly insights: Repository<AiInventoryInsight>,
   ) {}
 
   onModuleInit(): void {

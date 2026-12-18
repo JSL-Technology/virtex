@@ -1,13 +1,11 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import Anthropic from '@anthropic-ai/sdk';
 import CircuitBreaker from 'opossum';
 import type { ConversationMessage } from './ai-messages';
 import { createHash } from 'node:crypto';
 import { AiRequest, AiRequestStatus } from '../entities/ai-request.entity';
-import { withTenant } from '../../shared/tenancy/tenant-job';
 import { AI_ROUTES, AiFeature, AiRoute, costMicroUsd, isPricedModel, MODEL_SETTING_FALLBACK, TokenUsage } from './ai-models';
 import { AiSettingsService } from '../settings/ai-settings.service';
 import { EntitlementsPort, SaasResource } from '../../saas/contracts/entitlements.contract';
@@ -22,6 +20,7 @@ import {
   AiComposeRequest,
   AiExtractRequest,
 } from '../../contracts/ai/ai-assist.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 type TextSink = (delta: string) => void;
 
@@ -141,8 +140,8 @@ export class AiGatewayService implements AiAssistPort, OnModuleInit {
   constructor(
     private readonly config: ConfigService,
     private readonly entitlements: EntitlementsPort,
-    @InjectRepository(AiRequest) private readonly requests: Repository<AiRequest>,
-    private readonly dataSource: DataSource,
+    @InjectTenantRepository(AiRequest) private readonly requests: Repository<AiRequest>,
+    private readonly db: TenantUnitOfWork,
     private readonly policy: AiSettingsService,
   ) {
     const apiKey = this.config.get<string>('ANTHROPIC_API_KEY');
@@ -639,7 +638,7 @@ export class AiGatewayService implements AiAssistPort, OnModuleInit {
    * the model answers).
    */
   private scoped<T>(organizationId: string, work: () => Promise<T>): Promise<T> {
-    return withTenant(this.dataSource, organizationId, work);
+    return this.db.within(organizationId, work);
   }
 
   private errorCode(error: unknown): string {

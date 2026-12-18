@@ -1,10 +1,10 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { AiKnowledgeChunk } from '../entities/ai-knowledge-chunk.entity';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A section longer than this is split, so a search returns a passage rather than a whole article. */
 const MAX_CHUNK_CHARS = 1800;
@@ -59,8 +59,8 @@ export class HelpService implements OnApplicationBootstrap {
   private readonly logger = new Logger(HelpService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
-    @InjectRepository(AiKnowledgeChunk) private readonly chunks: Repository<AiKnowledgeChunk>,
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(AiKnowledgeChunk) private readonly chunks: Repository<AiKnowledgeChunk>,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -82,7 +82,7 @@ export class HelpService implements OnApplicationBootstrap {
 
   /** Make the table hold exactly `chunks`, touching only what differs. */
   async sync(chunks: HelpChunk[]): Promise<{ written: number; removed: number }> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext('ai-help-index'))`);
       const existing = await manager.find(AiKnowledgeChunk, { select: ['id', 'source', 'ordinal', 'contentHash'] });
       const byKey = new Map(existing.map((row) => [`${row.source}#${row.ordinal}`, row]));

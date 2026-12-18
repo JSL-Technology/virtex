@@ -2,9 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AI_REPORT_READY, AiReportReadyEvent } from '../../contracts/ai-insights/ai-report-ready.contract';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
-import { DataSource, In, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { AiGatewayService, numbersNotInFacts } from '../gateway/ai-gateway.service';
 import { AiReport, AiReportAudience, AiReportKind } from '../entities/ai-report.entity';
 import { NotFoundError } from '../../i18n/localized.exception';
@@ -13,6 +12,7 @@ import { AI_PERMISSIONS } from '@virtex/shared/types';
 import { ServiceUnavailableError } from '../../i18n/localized.exception';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { endOfLastEndedMonth, toIsoMonth, type IsoMonth } from '../../common/dates';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export const AI_REPORTS_QUEUE = 'ai-reports';
 
@@ -107,10 +107,10 @@ export class ReportsService {
 
   constructor(
     private readonly gateway: AiGatewayService,
-    @InjectRepository(AiReport) private readonly reports: Repository<AiReport>,
+    @InjectTenantRepository(AiReport) private readonly reports: Repository<AiReport>,
     @InjectQueue(AI_REPORTS_QUEUE) private readonly queue: Queue<{ organizationId: string; reportId: string }>,
     private readonly events: EventEmitter2,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   register(builder: ReportBuilder): void {
@@ -125,7 +125,7 @@ export class ReportsService {
    * four hours a person could ask for the report of a month still running there.
    */
   async lastEndedMonth(organizationId: string): Promise<IsoMonth> {
-    const today = await organizationToday(this.dataSource.manager, organizationId);
+    const today = await organizationToday(this.db.manager, organizationId);
     return toIsoMonth(endOfLastEndedMonth(today));
   }
 
@@ -193,7 +193,7 @@ export class ReportsService {
 
   /** The reader as they are now: session permissions, branches from the company's settings. */
   async reader(organizationId: string, user: { id: string; permissions?: string[] }): Promise<ReportReader> {
-    const access = await loadMemberAccess(this.dataSource.manager, organizationId, user.id);
+    const access = await loadMemberAccess(this.db.manager, organizationId, user.id);
     return { id: user.id, permissions: user.permissions ?? [], branches: access.branches };
   }
 
@@ -245,7 +245,7 @@ export class ReportsService {
       let access: MemberAccess | null = null;
       if (report.audience === 'REQUESTER') {
         if (!report.requestedByUserId) throw new Error('A requester report has no requester.');
-        access = await loadMemberAccess(this.dataSource.manager, organizationId, report.requestedByUserId);
+        access = await loadMemberAccess(this.db.manager, organizationId, report.requestedByUserId);
         if (!holdsAll(access, report.requiredPermissions ?? [])) throw new Error('The requester may no longer read this report.');
       }
       const brief = await builder.build(organizationId, report, access);

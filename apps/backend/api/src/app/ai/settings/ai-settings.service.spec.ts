@@ -33,7 +33,7 @@ describeWithDb('AiSettingsService', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'ai-settings');
-    service = new AiSettingsService(config as never, db.app, events, db.uow.getRepository(AiOrganizationSettings));
+    service = new AiSettingsService(config as never, db.uow, events, db.uow.getRepository(AiOrganizationSettings));
   });
 
   afterAll(() => dropTestOrganization(db.admin, organizationId));

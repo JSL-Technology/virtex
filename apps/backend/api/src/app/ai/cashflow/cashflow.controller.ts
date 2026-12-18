@@ -10,12 +10,12 @@ import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
 import { CheckFeature } from '../../saas/contracts/entitlements.contract';
 import { currentLanguage } from '../../i18n/request-locale';
 import { BadRequestError } from '../../i18n/localized.exception';
-import { DataSource } from 'typeorm';
 import { CashflowService } from './cashflow.service';
 import { assertCompanyWide, cashflowReader } from '../company-wide';
 import { ReportsService } from '../reports/reports.service';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../../shared/rate-limit/tenant-rate-limit.guard';
 import { InModule } from '../../shared/product-scope/product-scope';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export class CashflowRunDto {
   /** The balance below which the company is short; 0 by default. */
@@ -63,13 +63,13 @@ export class CashflowController {
   constructor(
     private readonly cashflow: CashflowService,
     private readonly reports: ReportsService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @Get()
   @ApiOperation({ summary: 'The projected cash balance (P10/P50/P90 per day), its headline figures and drivers.' })
   async overview(@CurrentUser() user: AuthenticatedUser) {
-    await assertCompanyWide(this.dataSource, user);
+    await assertCompanyWide(this.db, user);
     return this.cashflow.overview(user.organizationId, cashflowReader(user.permissions));
   }
 
@@ -79,7 +79,7 @@ export class CashflowController {
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   @ApiOperation({ summary: "Project again from today's cash." })
   async refresh(@CurrentUser() user: AuthenticatedUser, @Body() dto: CashflowRunDto) {
-    await assertCompanyWide(this.dataSource, user);
+    await assertCompanyWide(this.db, user);
     return this.cashflow.refresh(user.organizationId, user.id, 'MANUAL', dto.threshold ?? 0);
   }
 
@@ -92,7 +92,7 @@ export class CashflowController {
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
     @Query('offset', new ParseIntPipe({ optional: true })) offset?: number,
   ) {
-    await assertCompanyWide(this.dataSource, user);
+    await assertCompanyWide(this.db, user);
     return this.cashflow.documents(user.organizationId, {
       kind: kind === 'PAYABLE' ? 'PAYABLE' : 'RECEIVABLE',
       sort: (['amount', 'risk', 'expected'] as const).find((value) => value === sort) ?? 'amount',
@@ -107,14 +107,14 @@ export class CashflowController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Simulate a what-if beside the projection.' })
   async scenario(@CurrentUser() user: AuthenticatedUser, @Body() dto: CashflowScenarioDto) {
-    await assertCompanyWide(this.dataSource, user);
+    await assertCompanyWide(this.db, user);
     const { threshold, ...scenario } = dto;
     return this.cashflow.scenario(user.organizationId, user.id, scenario, threshold ?? 0);
   }
 
   @Get('scenarios')
   async scenarios(@CurrentUser() user: AuthenticatedUser) {
-    await assertCompanyWide(this.dataSource, user);
+    await assertCompanyWide(this.db, user);
     return this.cashflow.scenarios(user.organizationId);
   }
 
@@ -126,7 +126,7 @@ export class CashflowController {
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   async requestNarrative(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
-    await assertCompanyWide(this.dataSource, user);
+    await assertCompanyWide(this.db, user);
     const result = await this.cashflow.scenarioResult(user.organizationId, id, cashflowReader(user.permissions));
     if (result.run.status !== 'SUCCEEDED') throw new BadRequestError('ai.cashflow.scenario_not_finished');
     return this.reports.request(user.organizationId, user.id, 'SCENARIO_COMPARISON', { language: currentLanguage(), sourceRunId: id });
@@ -134,13 +134,13 @@ export class CashflowController {
 
   @Get('scenarios/:id/narrative')
   async narrative(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
-    await assertCompanyWide(this.dataSource, user);
+    await assertCompanyWide(this.db, user);
     return this.reports.latestForRun(user.organizationId, 'SCENARIO_COMPARISON', id, await this.reports.reader(user.organizationId, user));
   }
 
   @Get('scenarios/:id')
   async scenarioResult(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
-    await assertCompanyWide(this.dataSource, user);
+    await assertCompanyWide(this.db, user);
     return this.cashflow.scenarioResult(user.organizationId, id, cashflowReader(user.permissions));
   }
 
@@ -152,14 +152,14 @@ export class CashflowController {
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @ApiOperation({ summary: 'Have the cash plan written from the projection (in the background).' })
   async requestPlan(@CurrentUser() user: AuthenticatedUser) {
-    await assertCompanyWide(this.dataSource, user);
+    await assertCompanyWide(this.db, user);
     return this.reports.request(user.organizationId, user.id, 'CASHFLOW_PLAN', { language: currentLanguage() });
   }
 
   @Get('plan')
   @ApiOperation({ summary: 'The latest cash plan, or the one being written.' })
   async latestPlan(@CurrentUser() user: AuthenticatedUser) {
-    await assertCompanyWide(this.dataSource, user);
+    await assertCompanyWide(this.db, user);
     return this.reports.latest(user.organizationId, 'CASHFLOW_PLAN', await this.reports.reader(user.organizationId, user));
   }
 }
