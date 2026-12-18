@@ -1,6 +1,7 @@
 import { Repository } from 'typeorm';
 import { Ledger } from '../../accounting/entities/ledger.entity';
 import { TenantRepository, TenantUnitOfWork } from './tenant-unit-of-work';
+import { nestedConnections, observePool } from '../observability/data-access-metrics';
 import {
   AppRoleHarness,
   createTestOrganization,
@@ -12,11 +13,10 @@ import {
 /**
  * `TenantUnitOfWork` routes data access to the tenant's connection by itself (ADR-0039).
  *
- * Run against PostgreSQL as `virtex_app` with TypeORM UNPATCHED: what these prove is this class's
- * routing, not the patch's. Each property is one the patch used to provide and that must hold once
- * it is gone.
+ * Run against PostgreSQL as `virtex_app` on TypeORM as published: no prototype is patched. Each
+ * property is one the retired tenancy patch used to provide.
  */
-describeWithDb('TenantUnitOfWork without the tenancy patch', () => {
+describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
   let db: AppRoleHarness;
   let orgA: string;
   let orgB: string;
@@ -26,7 +26,7 @@ describeWithDb('TenantUnitOfWork without the tenancy patch', () => {
   const pid = async (run: { query: (sql: string) => Promise<Array<{ pid: number }>> }) => (await run.query(`SELECT pg_backend_pid() AS pid`))[0].pid;
 
   beforeAll(async () => {
-    db = await openAppRoleHarness({ withoutTenancyPatch: true });
+    db = await openAppRoleHarness();
     orgA = await createTestOrganization(db.admin, 'uow-a');
     orgB = await createTestOrganization(db.admin, 'uow-b');
     for (const [org, name] of [[orgA, 'Libro A'], [orgB, 'Libro B']]) {
@@ -116,5 +116,35 @@ describeWithDb('TenantUnitOfWork without the tenancy patch', () => {
       [orgA, ['Libro A']],
       [orgB, ['Libro B']],
     ]);
+  });
+
+  it('counts a connection taken while holding one, and not the unit of work\'s own (AUDIT-002)', async () => {
+    observePool(db.app);
+    const count = async () => (await nestedConnections.get()).values.reduce((n, v) => n + v.value, 0);
+    const before = await count();
+    await db.asTenant(orgA, async () => {
+      // Through the unit of work: its own connection, nothing acquired.
+      await uow.query('SELECT 1');
+      await ledgers.find();
+      await uow.transaction((manager) => manager.query('SELECT 1'));
+      // A unit of work of its own, opened from inside this one: a job, not a nested connection.
+      await uow.run(orgB, () => ledgers.find());
+    });
+    expect(await count()).toBe(before);
+    // What verify:data-access keeps application code from doing: the raw data source in a request.
+    await db.asTenant(orgA, () => db.app.query('SELECT 1'));
+    expect(await count()).toBe(before + 1);
+  });
+
+  it('within reuses the open unit of work only for the same company, and opens its own for another', async () => {
+    const seen = await db.asTenant(orgA, async () => {
+      const outer = await pid(uow);
+      const same = await uow.within(orgA, async () => ({ pid: await pid(uow), names: (await ledgers.find()).map((l) => l.name) }));
+      const other = await uow.within(orgB, async () => ({ pid: await pid(uow), names: (await ledgers.find()).map((l) => l.name) }));
+      return { outer, same, other };
+    });
+    expect(seen.same).toEqual({ pid: seen.outer, names: ['Libro A'] });
+    expect(seen.other.names).toEqual(['Libro B']);
+    expect(seen.other.pid).not.toBe(seen.outer);
   });
 });

@@ -45,8 +45,10 @@ export async function openTenantConnection(
 ): Promise<OpenTenantConnection> {
   // A unit of work of its own, even when opened from inside another (a job fired by a request):
   // created outside the current context so it is not taken for a second connection of that one.
+  // The connection is acquired outside it too, so `db_nested_connections_total` (which reads the
+  // context at pg-pool's `acquire`) does not count the unit of work's own connection.
   const runner = withoutTenantContext(() => dataSource.createQueryRunner());
-  await timedAcquire(options.kind, () => runner.connect());
+  await withoutTenantContext(() => timedAcquire(options.kind, () => runner.connect()));
   try {
     await runner.query(STAMP_TENANT_SQL, [organizationId]);
   } catch (error) {

@@ -1,5 +1,6 @@
 import { Counter, Gauge, Histogram, register } from 'prom-client';
 import type { DataSource } from 'typeorm';
+import { currentTenantStore } from '../tenancy/tenant-context';
 
 /**
  * What the data layer reports about itself (AUDIT-002, AUDIT-007).
@@ -55,7 +56,7 @@ export const nestedConnections = metric(
   () =>
     new Counter({
       name: 'db_nested_connections_total',
-      help: 'Second pooled connections opened inside a tenant unit of work that already holds one',
+      help: 'Second pooled connections acquired inside a tenant unit of work that already holds one',
     }),
 );
 
@@ -126,16 +127,33 @@ interface PgPoolCounters {
   waitingCount: number;
 }
 
-/** The pg-pool behind a Postgres data source. `master` is the documented pool of the postgres driver. */
-function poolOf(dataSource: DataSource): PgPoolCounters | undefined {
-  const master = (dataSource.driver as unknown as { master?: Partial<PgPoolCounters> }).master;
-  return typeof master?.totalCount === 'number' ? (master as PgPoolCounters) : undefined;
+interface PgPool extends PgPoolCounters {
+  on(event: 'acquire', listener: () => void): unknown;
 }
 
-/** Report this data source's pool occupancy on `/metrics`. Idempotent. */
+/** The pg-pool behind a Postgres data source. `master` is the documented pool of the postgres driver. */
+function poolOf(dataSource: DataSource): PgPool | undefined {
+  const master = (dataSource.driver as unknown as { master?: Partial<PgPool> }).master;
+  return typeof master?.totalCount === 'number' && typeof master.on === 'function' ? (master as PgPool) : undefined;
+}
+
+/**
+ * Report this data source's pool on `/metrics`: its occupancy, and every connection acquired from
+ * it while a unit of work of the same data source is open (AUDIT-002). Idempotent.
+ *
+ * The second is read at pg-pool's public `acquire` event, which fires in the asynchronous context
+ * of whoever asked for the connection. A unit of work's own connection is acquired outside its
+ * context (`openTenantConnection`), so what this counts is a connection taken WHILE holding one:
+ * how a request comes to wait on itself when the pool is full. Application code cannot ask for
+ * one any more (`verify:data-access`, ADR-0039); the counter is what shows it stays at zero.
+ */
 export function observePool(dataSource: DataSource): void {
   for (const ref of observedPools) if (ref.deref() === dataSource) return;
   observedPools.add(new WeakRef(dataSource));
+  const pool = dataSource.isInitialized ? poolOf(dataSource) : undefined;
+  pool?.on('acquire', () => {
+    if (currentTenantStore()?.manager.connection === dataSource) nestedConnections.inc();
+  });
 }
 
 /**

@@ -46,9 +46,16 @@ export async function runAsTenantJob<T>(
  * Database work as one tenant, on the connection the current unit of work already holds — or, when
  * it holds none (a route under `ShortLivedConnections` while it waits on a model), on one opened
  * for just this work and given back straight after.
+ *
+ * The current one is reused only if it is THIS company's, on THIS data source. It used to be reused
+ * whatever company it carried: `withTenant(ds, B, work)` inside a request of company A ran `work`
+ * as A. Row-level security kept B's rows out of reach, but `work` read A's rows believing them
+ * B's — the members to notify, the settings to apply. Any other unit of work gets one of its own.
  */
 export function withTenant<T>(dataSource: DataSource, organizationId: string, work: () => Promise<T>): Promise<T> {
-  return currentTenantStore() ? work() : runAsTenantJob(dataSource, organizationId, work);
+  const store = currentTenantStore();
+  const reusable = store && store.organizationId === organizationId && store.manager.connection === dataSource;
+  return reusable ? work() : runAsTenantJob(dataSource, organizationId, work);
 }
 
 /**

@@ -207,7 +207,7 @@ export const InjectTenantRepository = (entity: EntityTarget<ObjectLiteral>): Par
 /**
  * What a function needs to reach the database: the members of `DataSource` it uses.
  *
- * Helpers used to take a `DataSource`, which tied them to the patched one. They take this, and a
+ * Helpers used to take a `DataSource`, which routed to the tenant only through the old prototype patch. They take this, and a
  * service passes its `TenantUnitOfWork`. A `DataSource` still satisfies it, which is what a
  * migration or a verifier passes; in application code `verify:data-access` refuses that.
  */
