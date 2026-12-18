@@ -1,7 +1,8 @@
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { FiscalYear } from './entities/fiscal-year.entity';
 import { FiscalCalendarService } from './fiscal-calendar.service';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
 
 /**
  * What "today" and "this year" mean for a tenant.
@@ -26,53 +27,50 @@ import { FiscalCalendarService } from './fiscal-calendar.service';
  * filers close on 30 June or 30 September, and Latin American subsidiaries follow their parent's
  * year; `1 January` is simply not their year start, and the tenant's own `fiscal_years` rows say
  * what is.
+ *
+ * Asked as the application's role, in the unit of work of the company asked about: every call
+ * names its tenant first, and goes to that tenant's connection. The tenants are fixtures.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
 describeWithDb('fiscal calendar', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
-  let calendar: FiscalCalendarService;
+  let db: AppRoleHarness;
+  let calendar: Pick<FiscalCalendarService, 'today' | 'fiscalYearContaining' | 'defaultPeriod' | 'resolvePeriod'>;
   let organizations: Repository<Organization>;
   let fiscalYears: Repository<FiscalYear>;
 
   const created: string[] = [];
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
 
-    organizations = dataSource.getRepository(Organization);
-    fiscalYears = dataSource.getRepository(FiscalYear);
+    organizations = db.admin.getRepository(Organization);
+    fiscalYears = db.admin.getRepository(FiscalYear);
     // Firma actual: el servicio dejó de recibir el repositorio de empresas cuando la separación
     // modular de septiembre lo movió aquí desde `shared/` — lee el inquilino por el DataSource.
     // El spec se quedó llamándolo con la firma vieja y dejó de COMPILAR, así que estas cinco
     // pruebas sobre el día contable del inquilino no se han ejecutado desde entonces.
-    calendar = new FiscalCalendarService(fiscalYears, dataSource);
+    const service = new FiscalCalendarService(db.app.getRepository(FiscalYear), db.app);
+    calendar = {
+      today: (organizationId, ...rest) => db.asTenant(organizationId, () => service.today(organizationId, ...rest)),
+      fiscalYearContaining: (organizationId, ...rest) =>
+        db.asTenant(organizationId, () => service.fiscalYearContaining(organizationId, ...rest)),
+      defaultPeriod: (organizationId, ...rest) => db.asTenant(organizationId, () => service.defaultPeriod(organizationId, ...rest)),
+      resolvePeriod: (organizationId, ...rest) => db.asTenant(organizationId, () => service.resolvePeriod(organizationId, ...rest)),
+    };
   });
 
   afterAll(async () => {
     if (created.length) {
-      await dataSource
+      await db.admin
         .createQueryBuilder()
         .delete()
         .from(Organization)
         .whereInIds(created)
         .execute();
     }
-    if (dataSource?.isInitialized) await dataSource.destroy();
+    await db?.close();
   });
 
   /** A tenant in a named zone, with an optional fiscal year. */
