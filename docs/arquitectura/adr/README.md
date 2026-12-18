@@ -42,8 +42,9 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0034](0034-alta-de-tenants-y-sesion-compuesta.md) | El alta de una empresa es del plano de control, y la sesión la componen sus dueños | Aceptada |
 | [ADR-0035](0035-capas-sin-ciclos.md) | Las capas no tienen ciclos: el alta se compone por registro y la bitácora es plataforma | Aceptada |
 | [ADR-0036](0036-contabilizacion-por-contrato.md) | Los subledgers contabilizan por contrato y una sola regla decide la cuenta | Aceptada |
-| [ADR-0037](0037-parche-de-tenancy-acotado.md) | El parche de tenancy se verifica a sí mismo y el código nuevo pide la conexión por nombre | Aceptada |
+| [ADR-0037](0037-parche-de-tenancy-acotado.md) | El parche de tenancy se verifica a sí mismo y el código nuevo pide la conexión por nombre | Reemplazada por ADR-0039 |
 | [ADR-0038](0038-configuracion-por-dominio.md) | Cada dominio es dueño de su configuración | Aceptada |
+| [ADR-0039](0039-unidad-de-trabajo-explicita.md) | El acceso a datos pasa por una unidad de trabajo explícita; TypeORM queda sin parchear | Aceptada |
 | [ADR-0040](0040-modelo-analitico-incremental.md) | El cubo analítico es una tabla con RLS que mantiene la base de datos | Aceptada |
 
 ## Plantilla

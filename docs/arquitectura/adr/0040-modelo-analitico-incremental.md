@@ -4,7 +4,7 @@
 **Decide:** dirección técnica ([ADR-0026](0026-delegacion-de-decisiones-tecnicas.md))
 **Relacionados:** hallazgo AUDIT-003 de la auditoría de parches; [ADR-0037](0037-parche-de-tenancy-acotado.md); migración `1790100000000-AnalyticalLedgerFacts`
 
-> El número 0039 queda reservado para el ADR que sustituye a ADR-0037 (Fase 4).
+> ADR-0039 sustituye a ADR-0037 (Fase 4).
 
 ## Contexto
 

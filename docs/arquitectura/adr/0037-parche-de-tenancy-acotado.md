@@ -1,6 +1,6 @@
 # ADR-0037 · El parche de tenancy se verifica a sí mismo y el código nuevo pide la conexión por nombre
 
-**Estado:** Aceptada · 2026-12-12
+**Estado:** Reemplazada por ADR-0039 · 2026-12-18 ([ADR-0039](0039-unidad-de-trabajo-explicita.md); aceptada el 2026-12-12)
 **Decide:** dirección técnica ([ADR-0026](0026-delegacion-de-decisiones-tecnicas.md))
 **Relacionados:** [03](../03-dominios-y-contextos.md), hallazgo ARQ-13 de la auditoría arquitectónica de 2026-12-09
 
