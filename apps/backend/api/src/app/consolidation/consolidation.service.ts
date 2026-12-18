@@ -982,20 +982,21 @@ export class ConsolidationService {
   ): Promise<void> {
     const byId = new Map(members.map((m) => [m.organizationId, m]));
     const ids = [...byId.keys()];
-    const rows: Array<{ id: string; status: string; from_id: string; to_id: string; description: string; from_amount: string | null; to_amount: string | null }> =
+    // The transactions name both sides; each side's amount is in that member's books, which only
+    // that member's context can read. One query in the parent's context read the subsidiary's
+    // lines and intercompany account as nothing under row-level security, so its payable was
+    // never eliminated and the group reported a debt it owes itself.
+    const rows: Array<{ id: string; status: string; from_id: string; to_id: string; description: string; source_entry: string | null; destination_entry: string | null }> =
       await this.dataSource.query(
         `SELECT t.id, t.status, t.from_organization_id AS from_id, t.to_organization_id AS to_id, t.description,
-                (SELECT SUM(l.debit - l.credit) FROM journal_entry_lines l
-                  WHERE l.journal_entry_id = t.source_journal_entry_id AND l.account_id = fs.default_intercompany_receivable_id) AS from_amount,
-                (SELECT SUM(l.credit - l.debit) FROM journal_entry_lines l
-                  WHERE l.journal_entry_id = t.destination_journal_entry_id AND l.account_id = ts.default_intercompany_payable_id) AS to_amount
+                t.source_journal_entry_id AS source_entry, t.destination_journal_entry_id AS destination_entry
            FROM intercompany_transactions t
-           LEFT JOIN account_defaults fs ON fs.organization_id = t.from_organization_id
-           LEFT JOIN account_defaults ts ON ts.organization_id = t.to_organization_id
           WHERE t.from_organization_id = ANY($1::uuid[]) AND t.to_organization_id = ANY($1::uuid[])
             AND t.transaction_date <= ($2::date + 1)`,
       [ids, asOfDate],
     );
+    const receivableOf = await this.intercompanyAmounts(rows, 'from', byId);
+    const payableOf = await this.intercompanyAmounts(rows, 'to', byId);
 
     const pairs = new Map<string, { from: GroupMember; to: GroupMember; receivable: number; payable: number; count: number }>();
     for (const row of rows) {
@@ -1012,8 +1013,8 @@ export class ConsolidationService {
       if (!from || !to) continue;
       const key = `${row.from_id}>${row.to_id}`;
       const pair = pairs.get(key) ?? { from, to, receivable: 0, payable: 0, count: 0 };
-      pair.receivable += Number(row.from_amount ?? 0);
-      pair.payable += Number(row.to_amount ?? 0);
+      pair.receivable += receivableOf.get(row.id) ?? 0;
+      pair.payable += payableOf.get(row.id) ?? 0;
       pair.count += 1;
       pairs.set(key, pair);
     }
@@ -1035,6 +1036,45 @@ export class ConsolidationService {
         ],
       });
     }
+  }
+
+  /**
+   * What each intercompany transaction left on one side's intercompany account, by transaction:
+   * the lender's receivable (debit − credit on its source entry) or the borrower's payable
+   * (credit − debit on its destination entry). Read member by member, in each member's context,
+   * where its journal and its intercompany accounts are visible.
+   */
+  private async intercompanyAmounts(
+    rows: ReadonlyArray<{ id: string; from_id: string; to_id: string; source_entry: string | null; destination_entry: string | null }>,
+    side: 'from' | 'to',
+    byId: ReadonlyMap<string, GroupMember>,
+  ): Promise<Map<string, number>> {
+    const amounts = new Map<string, number>();
+    const byMember = new Map<string, Array<{ transaction: string; entry: string }>>();
+    for (const row of rows) {
+      const memberId = side === 'from' ? row.from_id : row.to_id;
+      const entry = side === 'from' ? row.source_entry : row.destination_entry;
+      if (!entry || !byId.has(memberId)) continue;
+      byMember.set(memberId, [...(byMember.get(memberId) ?? []), { transaction: row.id, entry }]);
+    }
+    for (const [memberId, links] of byMember) {
+      const member = byId.get(memberId);
+      if (!member) continue;
+      const accountId = side === 'from' ? member.accounts.intercompanyReceivable : member.accounts.intercompanyPayable;
+      if (!accountId) continue;
+      const sums: Array<{ entry: string; amount: string }> = await this.groupScope.read(memberId, () =>
+        this.dataSource.query(
+          `SELECT l.journal_entry_id AS entry, SUM(${side === 'from' ? 'l.debit - l.credit' : 'l.credit - l.debit'}) AS amount
+             FROM journal_entry_lines l
+            WHERE l.journal_entry_id = ANY($1::uuid[]) AND l.account_id = $2
+            GROUP BY l.journal_entry_id`,
+          [links.map((link) => link.entry), accountId],
+        ),
+      );
+      const byEntry = new Map(sums.map((sum) => [sum.entry, Number(sum.amount)]));
+      for (const link of links) amounts.set(link.transaction, byEntry.get(link.entry) ?? 0);
+    }
+    return amounts;
   }
 
   /**
