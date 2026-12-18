@@ -1,8 +1,7 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository, EntityManager } from 'typeorm';
+import { Repository, EntityManager } from 'typeorm';
 import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
@@ -30,6 +29,7 @@ import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../control-plane.service';
 import { SignupIdentityService, UNUSABLE_PASSWORD_HASH } from '../../auth/services/signup-identity.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Subscription facts captured from Stripe when a pending registration is completed. */
 export interface CompletedSubscriptionInfo {
@@ -100,15 +100,15 @@ export class TenantOnboardingService {
   private readonly logger = new Logger(TenantOnboardingService.name);
 
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly organizationsService: OrganizationsService,
     private readonly mailService: MailService,
     private readonly eventEmitter: EventEmitter2,
     private readonly registrationStrategyFactory: RegistrationStrategyFactory,
     private readonly fiscalRegions: FiscalRegionDirectory,
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
-    @InjectRepository(PendingRegistration)
+    @InjectTenantRepository(PendingRegistration)
     private readonly pendingRegistrationRepository: Repository<PendingRegistration>,
     private readonly signupIdentity: SignupIdentityService,
     private readonly membershipService: MembershipService,
@@ -324,7 +324,7 @@ export class TenantOnboardingService {
         fiscalRegionId = null;
       }
     }
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const { user, organization } = await this.materializeAccount(
         {
           email: input.email,
@@ -430,7 +430,7 @@ export class TenantOnboardingService {
   }): Promise<{ books: boolean; entitlement: boolean }> {
     const fiscalRegionId = await this.resolveFiscalRegionId(input.countryCode);
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const repaired = { books: false, entitlement: false };
 
       const organization = await manager.findOne(Organization, {
@@ -807,7 +807,7 @@ export class TenantOnboardingService {
   }
 
   private async materializePaidRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId } });
       if (!pending) {
         throw new BadRequestError('auth.pending_registration_not_found_has_expired');

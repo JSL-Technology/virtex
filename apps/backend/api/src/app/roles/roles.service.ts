@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Role } from './entities/role.entity';
 import { CreateRoleDto } from './dto/create-role.dto';
@@ -24,11 +23,12 @@ export type RoleView = Omit<Role, 'description'> & {
 import type { Permission } from '../shared/permissions';
 import { ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { I18nService } from '../i18n/i18n.service';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class RolesService extends RoleDelegationPort {
     constructor(
-        @InjectRepository(Role)
+        @InjectTenantRepository(Role)
         private readonly roleRepository: Repository<Role>,
         private readonly userCacheService: UserCacheService,
         private readonly i18n: I18nService,

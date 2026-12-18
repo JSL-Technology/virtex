@@ -10,6 +10,7 @@ import {
   SsoDomainReverificationService,
 } from './sso-domain-reverification.service';
 import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * SSO domain claims, against Postgres: the uniqueness that matters is enforced by a partial index,
@@ -56,7 +57,7 @@ describeWithDb('SSO domain claims', () => {
       {} as never,
     );
     reverify = new SsoDomainReverificationService(
-      ds,
+      new TenantUnitOfWork(ds),
       ds.getRepository(OrganizationDomain),
       ds.getRepository(IdentityProvider),
       { runOnce: jest.fn() } as never,

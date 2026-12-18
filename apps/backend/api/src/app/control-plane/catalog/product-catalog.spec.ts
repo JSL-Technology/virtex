@@ -12,6 +12,7 @@ import {
 import { PRODUCT_CATALOGUE, PRODUCT_DEFINITIONS } from './product-definitions';
 import { ProductCatalogService } from './product-catalog.service';
 import { SHARED_CAPABILITIES, SHARED_CAPABILITY_CODES } from './shared-capabilities';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const REPOSITORY = join(__dirname, '../../../../../../..');
 
@@ -111,7 +112,7 @@ describeWithDb('product catalogue in the control plane', () => {
   const originalEnv = process.env['NODE_ENV'];
 
   const service = (cellCode = 'primary') =>
-    new ProductCatalogService(ds, {
+    new ProductCatalogService(new TenantUnitOfWork(ds), {
       get: (key: string) => (key === 'CELL_CODE' ? cellCode : undefined),
       getOrThrow: () => 'https://app.example.com',
     } as never);

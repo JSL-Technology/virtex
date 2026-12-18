@@ -1,6 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { RegistrationPaymentPort } from '../control-plane/onboarding/ports/registration-payment.port';
 import type { BillingPeriod } from '../saas/enums/billing-period.enum';
@@ -19,6 +18,7 @@ import {
   type StartPlanChangeRequest,
   type WebhookResult,
 } from './payment-gateway.port';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Billing, as the product's controllers and the signup see it — whichever provider is configured.
@@ -32,8 +32,8 @@ export class PaymentService extends RegistrationPaymentPort {
   constructor(
     private readonly gateway: PaymentGateway,
     private readonly billingState: BillingStateService,
-    private readonly dataSource: DataSource,
-    @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(Organization) private readonly organizations: Repository<Organization>,
     private readonly metrics: MetricsService,
   ) {
     super();
@@ -82,7 +82,7 @@ export class PaymentService extends RegistrationPaymentPort {
   }
 
   async getBillingOverview(organizationId: string): Promise<BillingOverview> {
-    const parent = await this.billingState.billingParentOf(this.dataSource.manager, organizationId);
+    const parent = await this.billingState.billingParentOf(this.db.manager, organizationId);
     if (!parent) return this.gateway.getBillingOverview(organizationId);
 
     // The plan and the standing are this company's to see; the parent's card is not.
@@ -112,7 +112,7 @@ export class PaymentService extends RegistrationPaymentPort {
   }
 
   private async assertManagesOwnBilling(organizationId: string): Promise<void> {
-    const parent = await this.billingState.billingParentOf(this.dataSource.manager, organizationId);
+    const parent = await this.billingState.billingParentOf(this.db.manager, organizationId);
     if (parent) {
       throw new ForbiddenError('payment.billing_managed_by_parent', { name: parent.name });
     }

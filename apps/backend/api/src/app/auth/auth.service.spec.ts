@@ -1,9 +1,9 @@
 import { AccountUnlockService } from './services/account-unlock.service';
+import { tenantRepositoryToken, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity/user.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { RefreshToken } from './entities/refresh-token.entity';
@@ -93,16 +93,16 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
-        { provide: getRepositoryToken(User), useValue: mockRepository },
-        { provide: getRepositoryToken(Organization), useValue: mockRepository },
-        { provide: getRepositoryToken(RefreshToken), useValue: mockRepository },
-        { provide: getRepositoryToken(VerificationCode), useValue: mockRepository },
+        { provide: tenantRepositoryToken(User), useValue: mockRepository },
+        { provide: tenantRepositoryToken(Organization), useValue: mockRepository },
+        { provide: tenantRepositoryToken(RefreshToken), useValue: mockRepository },
+        { provide: tenantRepositoryToken(VerificationCode), useValue: mockRepository },
         { provide: 'SmsProvider', useValue: { send: jest.fn() } },
         // AuthService caches the pending-2FA session in CACHE_MANAGER.
         { provide: CACHE_MANAGER, useValue: { get: jest.fn(), set: jest.fn(), del: jest.fn() } },
         { provide: JwtService, useValue: { sign: jest.fn(), verify: jest.fn() } },
         { provide: ConfigService, useValue: { get: jest.fn(), getOrThrow: jest.fn() } },
-        { provide: DataSource, useValue: mockDataSource },
+        { provide: TenantUnitOfWork, useValue: mockDataSource },
         { provide: MailService, useValue: { sendDuplicateRegistrationEmail: jest.fn() } },
         { provide: AuditTrailService, useValue: { record: jest.fn() } },
         { provide: UserCacheService, useValue: mockUserCacheService },

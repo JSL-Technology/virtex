@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { tenantRepositoryToken } from '../../shared/tenancy/tenant-unit-of-work';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { SessionRegistryService } from './session-registry.service';
 import { RefreshToken } from '../entities/refresh-token.entity';
 
@@ -26,7 +26,7 @@ describe('SessionRegistryService', () => {
       providers: [
         SessionRegistryService,
         { provide: CACHE_MANAGER, useValue: cache },
-        { provide: getRepositoryToken(RefreshToken), useValue: repo },
+        { provide: tenantRepositoryToken(RefreshToken), useValue: repo },
       ],
     }).compile();
 

@@ -5,7 +5,6 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { HUMAN_VERIFICATION_PROVIDERS } from './captcha/human-verification';
 import { AuthController } from './auth.controller';
 import { AuthInvitationController } from './auth-invitation.controller';
@@ -68,6 +67,7 @@ import { CsrfGuard } from './guards/csrf.guard';
 import { StepUpGuard } from './guards/step-up.guard';
 import { IsOrganizationOwnerPolicy } from './policies/is-organization-owner.policy';
 import { KeyManagementModule } from './services/key-management.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
@@ -79,7 +79,7 @@ import { KeyManagementModule } from './services/key-management.module';
     KeyManagementModule,
     UsersModule,
     UserCacheModule,
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       RefreshToken,
       Organization,
       VerificationCode,

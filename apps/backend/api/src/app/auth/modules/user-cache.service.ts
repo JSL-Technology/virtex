@@ -2,14 +2,13 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class UserCacheService {
   constructor(
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async clearUserSession(userId: string): Promise<void> {
@@ -47,7 +46,7 @@ export class UserCacheService {
    * this module is deliberately low-level and must not pull the organizations module in behind it.
    */
   async clearOrganizationMembers(organizationId: string): Promise<void> {
-    const rows: Array<{ user_id: string }> = await this.dataSource.query(
+    const rows: Array<{ user_id: string }> = await this.db.query(
       'SELECT user_id FROM user_organizations WHERE organization_id = $1',
       [organizationId],
     );

@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThan } from 'typeorm';
 import * as crypto from 'crypto';
 import ms from 'ms';
@@ -17,6 +16,7 @@ import { PasswordService } from './password.service';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The stored form of a reset or invitation token.
@@ -35,7 +35,7 @@ export class PasswordRecoveryService {
   private readonly logger = new Logger(PasswordRecoveryService.name);
 
   constructor(
-    @InjectRepository(User) private readonly userRepository: Repository<User>,
+    @InjectTenantRepository(User) private readonly userRepository: Repository<User>,
     private readonly mailService: MailService,
     private readonly userCacheService: UserCacheService,
     private readonly passwordService: PasswordService,

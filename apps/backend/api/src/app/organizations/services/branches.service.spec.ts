@@ -24,7 +24,7 @@ describeWithDb('BranchesService', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    service = new BranchesService(db.uow.getRepository('Branch'), db.app);
+    service = new BranchesService(db.uow.getRepository('Branch'), db.uow);
   });
 
   afterAll(async () => {

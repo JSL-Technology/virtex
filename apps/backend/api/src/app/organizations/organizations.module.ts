@@ -7,7 +7,6 @@ import { MailModule } from '../mail/mail.module';
 import { OrganizationSettingsController } from './organization-settings.controller';
 import { OrganizationSettingsSectionsService } from './services/organization-settings-sections.service';
 import { Module, forwardRef } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { Organization } from './entities/organization.entity';
 import { OrganizationSettings } from './entities/organization-settings.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
@@ -27,12 +26,13 @@ import { BranchesController } from './branches.controller';
 import { OrgSettingsService } from './services/org-settings.service';
 import { OrganizationLookupPort } from '../shared/tenancy/ports/active-tenant.ports';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
     // `OrganizationClock` for the whole application: the platform reads a company's date through it.
     OrganizationClockModule,
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Organization,
       OrganizationSettings,
       OrganizationSubsidiary,

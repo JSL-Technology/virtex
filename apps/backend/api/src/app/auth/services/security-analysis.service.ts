@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
 import * as argon2 from 'argon2';
 import * as Bowser from 'bowser';
@@ -14,6 +13,7 @@ import { RefreshToken } from '../entities/refresh-token.entity';
 import { UsersService } from '../../users/users.service';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { returnedRows } from '../../shared/database/returned-rows';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class SecurityAnalysisService {
@@ -23,11 +23,11 @@ export class SecurityAnalysisService {
     private readonly geoService: GeoService,
     private readonly auditService: AuditTrailService,
     private readonly usersService: UsersService,
-    @InjectRepository(VerificationCode)
+    @InjectTenantRepository(VerificationCode)
     private readonly verificationCodeRepository: Repository<VerificationCode>,
-    @InjectRepository(UserSecurity)
+    @InjectTenantRepository(UserSecurity)
     private readonly userSecurityRepository: Repository<UserSecurity>,
-    @InjectRepository(RefreshToken)
+    @InjectTenantRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
     private readonly eventEmitter: EventEmitter2,
     private readonly twoFactorAuthService: TwoFactorAuthService,

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Repository } from 'typeorm';
 import { RefreshToken } from '../entities/refresh-token.entity';
@@ -8,6 +7,7 @@ import { UserCacheService } from '../modules/user-cache.service';
 import { SessionRegistryService } from './session-registry.service';
 import { AuthEvents, AuthSessionsRevokedEvent } from '../events/auth.events';
 import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Ending sessions: every one a person has, or the families named (ARQ-01).
@@ -21,9 +21,9 @@ import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
 @Injectable()
 export class SessionRevocationService extends SessionInvalidatorPort {
   constructor(
-    @InjectRepository(RefreshToken)
+    @InjectTenantRepository(RefreshToken)
     private readonly refreshTokens: Repository<RefreshToken>,
-    @InjectRepository(UserSecurity)
+    @InjectTenantRepository(UserSecurity)
     private readonly userSecurity: Repository<UserSecurity>,
     private readonly sessionRegistry: SessionRegistryService,
     private readonly userCache: UserCacheService,

@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { Organization } from './entities/organization.entity';
 import { TenantCountryResolver } from './contracts/tenant-country.resolver';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * "What country is this tenant in?", answered in one place for every module.
@@ -13,7 +13,7 @@ import { TenantCountryResolver } from './contracts/tenant-country.resolver';
  */
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([Organization])],
+  imports: [TenantDataModule.forFeature([Organization])],
   providers: [TenantCountryResolver],
   exports: [TenantCountryResolver],
 })

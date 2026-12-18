@@ -1,12 +1,12 @@
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
 import {
   PendingRegistration,
   PendingRegistrationStatus,
 } from './entities/pending-registration.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Enforce the retention limit on abandoned signups.
@@ -44,7 +44,7 @@ export class PendingRegistrationCleanupService {
   private static readonly COMPLETED_GRACE_MS = 24 * 60 * 60 * 1000;
 
   constructor(
-    @InjectRepository(PendingRegistration)
+    @InjectTenantRepository(PendingRegistration)
     private readonly repository: Repository<PendingRegistration>,
   ) {}
 

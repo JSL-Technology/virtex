@@ -1,13 +1,13 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { DataSource, EntityManager } from 'typeorm';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { EntityManager } from 'typeorm';
 import { EntitySettingsStore } from '../../shared/settings/entity-settings.store';
 import { booleanField } from '../../contracts/settings/settings-field-rules';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { MfaPolicyPort } from '../ports/mfa-policy.port';
 import { SecurityPolicy } from './security-policy.entity';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The company's sign-in policy, owned by the module that enforces it (ARQ-03, ADR-0038).
@@ -25,11 +25,11 @@ export class SecurityPolicyService extends MfaPolicyPort {
   private static readonly MFA_POLICY_TTL_MS = 60_000;
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     @Optional() @Inject(CACHE_MANAGER) private readonly cache?: Cache,
   ) {
     super();
-    this.store = new EntitySettingsStore(dataSource, {
+    this.store = new EntitySettingsStore(db, {
       owner: 'auth',
       entity: SecurityPolicy,
       fields: { requireMfa: booleanField() },
@@ -57,7 +57,7 @@ export class SecurityPolicyService extends MfaPolicyPort {
       this.logger.warn(`MFA policy cache read failed: ${(error as Error).message}`);
     }
 
-    const policy = await runAsTenantJob(this.dataSource, organizationId, () =>
+    const policy = await this.db.run(organizationId, () =>
       this.store.load(this.store.contextManager(), organizationId),
     );
     const required = policy.requireMfa === true;

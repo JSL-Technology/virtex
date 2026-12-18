@@ -1,6 +1,5 @@
 
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IPolicy } from '../../security/guards/permissions.guard';
 import { AuthenticatedRequest } from '@virtex/shared/util-auth';
@@ -8,6 +7,7 @@ import { User } from '../../users/entities/user.entity/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { RoleEnum } from '../../roles/enums/role.enum';
 import { PERMISSIONS } from '../../shared/permissions';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * M-05 FIX: Correct, effective ABAC ownership/tenant policy.
@@ -28,9 +28,9 @@ export class IsOrganizationOwnerPolicy implements IPolicy {
     private readonly logger = new Logger(IsOrganizationOwnerPolicy.name);
 
     constructor(
-        @InjectRepository(User)
+        @InjectTenantRepository(User)
         private readonly userRepository: Repository<User>,
-        @InjectRepository(UserOrganization)
+        @InjectTenantRepository(UserOrganization)
         private readonly membershipRepository: Repository<UserOrganization>,
     ) {}
 

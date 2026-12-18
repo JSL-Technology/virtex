@@ -1,12 +1,11 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { DataSource, Repository } from 'typeorm';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { Repository } from 'typeorm';
 import { OrganizationSettings } from '../entities/organization-settings.entity';
 import { TenantCurrencyPort } from '../../i18n/ports/tenant-currency.port';
 import { RegionalFormat, normaliseRegionalFormat } from '@virtex/shared/types';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The tenant's functional currency for the session's locale context (QA A-12).
@@ -29,10 +28,10 @@ export class TenantCurrencyService extends TenantCurrencyPort {
   }
 
   constructor(
-    @InjectRepository(OrganizationSettings)
+    @InjectTenantRepository(OrganizationSettings)
     private readonly repo: Repository<OrganizationSettings>,
     @Optional() @Inject(CACHE_MANAGER) private readonly cache?: Cache,
-    @Optional() private readonly dataSource?: DataSource,
+    @Optional() private readonly db?: TenantUnitOfWork,
   ) {
     super();
   }
@@ -49,7 +48,7 @@ export class TenantCurrencyService extends TenantCurrencyPort {
     // Read as the tenant: the settings row is under row-level security, and this runs while the
     // response is being written, outside any tenant transaction.
     const read = () => this.repo.findOne({ where: { organizationId }, select: ['id', 'baseCurrency'] });
-    const settings = this.dataSource ? await runAsTenantJob(this.dataSource, organizationId, read) : await read();
+    const settings = this.db ? await this.db.run(organizationId, read) : await read();
     const currency = settings?.baseCurrency?.toUpperCase() ?? null;
     if (currency) {
       await this.cache?.set(key, currency, TenantCurrencyService.TTL_MS).catch(() => undefined);
@@ -71,7 +70,7 @@ export class TenantCurrencyService extends TenantCurrencyPort {
       this.logger.warn(`Regional format cache read failed: ${(error as Error).message}`);
     }
     const read = () => this.repo.findOne({ where: { organizationId }, select: ['id', 'regionalFormat'] });
-    const settings = this.dataSource ? await runAsTenantJob(this.dataSource, organizationId, read) : await read();
+    const settings = this.db ? await this.db.run(organizationId, read) : await read();
     const format = normaliseRegionalFormat(settings?.regionalFormat);
     await this.cache?.set(key, format, TenantCurrencyService.TTL_MS).catch(() => undefined);
     return Object.keys(format).length ? format : null;

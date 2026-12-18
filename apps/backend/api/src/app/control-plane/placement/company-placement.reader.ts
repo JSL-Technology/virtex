@@ -1,12 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { InjectDataSource } from '@nestjs/typeorm';
 import { Cache } from 'cache-manager';
-import { DataSource } from 'typeorm';
 import type { CompanyAvailabilityContract } from '@virtex/shared/types';
 import { SaasCacheKeyFactory } from '../../saas/utils/saas-cache-key.factory';
 import { ProductCatalogService } from '../catalog/product-catalog.service';
 import { availabilityOf, readPlacements, type CompanyPlacement } from '../../shared/tenancy/placement';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * How long a placement is trusted when nothing invalidates it.
@@ -40,7 +39,7 @@ const UNKNOWN = 'unknown';
 @Injectable()
 export class CompanyPlacementReader {
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
     private readonly catalog: ProductCatalogService,
   ) {}
@@ -53,7 +52,7 @@ export class CompanyPlacementReader {
     if (cached === UNKNOWN) return null;
     if (cached) return cached;
 
-    const [row] = await readPlacements(this.dataSource, [legalEntityId]);
+    const [row] = await readPlacements(this.db, [legalEntityId]);
     await this.cache.set(key, row ?? UNKNOWN, TTL_MS);
     return row ?? null;
   }

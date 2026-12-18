@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { generateSecret, generateSync, generateURI, verifySync } from 'otplib';
 import { User } from '../../users/entities/user.entity/user.entity';
@@ -13,14 +12,15 @@ import { AuthConfig } from '../auth.config';
 import { UserIdentity } from '../interfaces/authenticated-user.interface';
 import { BadRequestError, UnauthorizedError } from '../../i18n/localized.exception';
 import { returnedRows } from '../../shared/database/returned-rows';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class TwoFactorAuthService {
   private readonly logger = new Logger(TwoFactorAuthService.name);
 
   constructor(
-    @InjectRepository(User) private readonly userRepository: Repository<User>,
-    @InjectRepository(UserSecurity) private readonly userSecurityRepository: Repository<UserSecurity>,
+    @InjectTenantRepository(User) private readonly userRepository: Repository<User>,
+    @InjectTenantRepository(UserSecurity) private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly cryptoUtil: CryptoUtil,
     private readonly userCacheService: UserCacheService,
     private readonly configService: ConfigService,

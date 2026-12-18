@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { LEGAL_DOCUMENTS, LegalDocumentEdition, LegalDocumentId, matchLanguage } from '@virtex/shared/types';
 import { MarketWaitlistEntry } from './market-waitlist.entity';
 import { MarketWaitlistDto } from './dto/market-waitlist.dto';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** What the public legal pages need from the server. */
 export interface LegalInfo {
@@ -26,7 +26,7 @@ export class LegalService {
 
   constructor(
     private readonly config: ConfigService,
-    @InjectRepository(MarketWaitlistEntry) private readonly waitlist: Repository<MarketWaitlistEntry>,
+    @InjectTenantRepository(MarketWaitlistEntry) private readonly waitlist: Repository<MarketWaitlistEntry>,
   ) {}
 
   /**

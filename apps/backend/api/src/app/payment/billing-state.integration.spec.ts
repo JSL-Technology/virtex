@@ -134,7 +134,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
     // The adapter below needs the service for the plan a price bills and for the cache.
     saas = new SaasService(
       db.uow.getRepository(Plan), {} as never, {} as never, {} as never, {} as never,
-      {} as never, {} as never, {} as never, db.app, {} as never, {} as never, {} as never,
+      {} as never, {} as never, {} as never, db.uow, {} as never, {} as never, {} as never,
       { runAfterCommit: async (_m: unknown, _d: string, run: () => Promise<unknown>) => { await run(); } } as never,
     );
     billing = new BillingStateService(new SubscriptionsService());

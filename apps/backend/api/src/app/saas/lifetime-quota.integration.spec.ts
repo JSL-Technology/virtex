@@ -71,7 +71,7 @@ describeWithDb('a lifetime quota counts what exists, in the tenant, one decision
       {} as never, {} as never, {} as never,
       db.uow.getRepository(Organization), {} as never,
       {} as never, { emit: jest.fn() } as never, {} as never,
-      db.app, cacheManager as never,
+      db.uow, cacheManager as never,
       { limitHitCounter: { labels: () => ({ inc: jest.fn() }) } } as never,
       {} as never,
       // Runs the effect at once: what this suite proves is the count, not when notices go out.

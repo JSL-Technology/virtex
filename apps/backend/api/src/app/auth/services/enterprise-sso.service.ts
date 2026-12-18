@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
 import { IdentityProvider } from '../entities/identity-provider.entity';
 import { OrganizationDomain } from '../../organizations/entities/organization-domain.entity';
@@ -17,7 +16,7 @@ import { UsersService } from '../../users/users.service';
 import { AuditTrailService } from '../../audit/audit.service';
 import { ActionType } from '../../audit/entities/audit-log.entity';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../i18n/localized.exception';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Enterprise SSO (Phase 2): vendor-neutral, per-tenant OIDC. The flow mirrors the social
@@ -33,12 +32,12 @@ export class EnterpriseSsoService {
   private readonly logger = new Logger(EnterpriseSsoService.name);
 
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
-    @InjectRepository(IdentityProvider)
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(IdentityProvider)
     private readonly idpRepository: Repository<IdentityProvider>,
-    @InjectRepository(OrganizationDomain)
+    @InjectTenantRepository(OrganizationDomain)
     private readonly domainRepository: Repository<OrganizationDomain>,
-    @InjectRepository(Role)
+    @InjectTenantRepository(Role)
     private readonly roleRepository: Repository<Role>,
     private readonly oidcProviderService: OidcProviderService,
     private readonly secretEncryption: SecretEncryptionService,
@@ -89,7 +88,7 @@ export class EnterpriseSsoService {
     });
     if (!orgDomain) return null;
 
-    const idp = await runAsTenantJob(this.dataSource, orgDomain.organizationId, () =>
+    const idp = await this.db.run(orgDomain.organizationId, () =>
       this.idpRepository.findOne({
         where: { organizationId: orgDomain.organizationId, enabled: true },
       }),
@@ -106,7 +105,7 @@ export class EnterpriseSsoService {
    */
   async getEnabledIdpOrThrow(idpId: string, organizationId: string): Promise<IdentityProvider> {
     const idp = organizationId
-      ? await runAsTenantJob(this.dataSource, organizationId, () =>
+      ? await this.db.run(organizationId, () =>
           this.idpRepository.findOne({ where: { id: idpId, organizationId, enabled: true } }),
         )
       : null;
@@ -198,51 +197,46 @@ export class EnterpriseSsoService {
   private async provisionUser(idp: IdentityProvider, socialUser: SocialUser): Promise<User> {
     const role = await this.resolveDefaultRole(idp);
 
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-    try {
-      const security = queryRunner.manager.create(UserSecurity, {
-        passwordHash: null, // SSO users have no local password.
-        failedLoginAttempts: 0,
-        lockoutUntil: null,
-      });
+    // One transaction in the IdP's company: the user, its security row and its role either all
+    // exist or none do, and the policy sees the company the account is being created in.
+    await this.db.within(idp.organizationId, () =>
+      this.db.transaction(async (manager) => {
+        const security = manager.create(UserSecurity, {
+          passwordHash: null, // SSO users have no local password.
+          failedLoginAttempts: 0,
+          lockoutUntil: null,
+        });
 
-      const user = queryRunner.manager.create(User, {
-        firstName: socialUser.firstName || socialUser.email.split('@')[0],
-        lastName: socialUser.lastName || '',
-        email: socialUser.email,
-        authProvider: 'sso',
-        authProviderId: socialUser.providerId,
-        avatarUrl: socialUser.picture,
-        isEmailVerified: true,
-        organizationId: idp.organizationId,
-        // role-assignment-allow: there is no actor here — the IdP is provisioning an account, not
-        // a person delegating rights. The equivalent control is `resolveDefaultRole`, which
-        // refuses any role carrying a wildcard or a platform permission and fails rather than
-        // falling back to whatever is first; and `defaultRoleId`, when configured, went through
-        // `assertCanAssignRoleById` at the moment it was set.
-        roles: [role],
-        status: UserStatus.ACTIVE,
-        security,
-      });
-      // identity-writes-allow: JIT provisioning creates the identity; it has no roles anywhere else.
-      await queryRunner.manager.save(user);
-      await queryRunner.commitTransaction();
+        const user = manager.create(User, {
+          firstName: socialUser.firstName || socialUser.email.split('@')[0],
+          lastName: socialUser.lastName || '',
+          email: socialUser.email,
+          authProvider: 'sso',
+          authProviderId: socialUser.providerId,
+          avatarUrl: socialUser.picture,
+          isEmailVerified: true,
+          organizationId: idp.organizationId,
+          // role-assignment-allow: there is no actor here — the IdP is provisioning an account, not
+          // a person delegating rights. The equivalent control is `resolveDefaultRole`, which
+          // refuses any role carrying a wildcard or a platform permission and fails rather than
+          // falling back to whatever is first; and `defaultRoleId`, when configured, went through
+          // `assertCanAssignRoleById` at the moment it was set.
+          roles: [role],
+          status: UserStatus.ACTIVE,
+          security,
+        });
+        // identity-writes-allow: JIT provisioning creates the identity; it has no roles anywhere else.
+        await manager.save(user);
+      }),
+    );
 
-      // Reload through the auth path so org/roles/security relations are populated for token issuance.
-      const fullUser = await this.usersService.findUserForAuth(socialUser.email);
-      if (!fullUser) {
-        throw new BadRequestError('auth.newly_created_user_could_not_loaded');
-      }
-      this.logger.log(`JIT-provisioned SSO user ${this.hashPii(socialUser.email)} in org ${idp.organizationId}`);
-      return fullUser;
-    } catch (err) {
-      await queryRunner.rollbackTransaction();
-      throw err;
-    } finally {
-      await queryRunner.release();
+    // Reload through the auth path so org/roles/security relations are populated for token issuance.
+    const fullUser = await this.usersService.findUserForAuth(socialUser.email);
+    if (!fullUser) {
+      throw new BadRequestError('auth.newly_created_user_could_not_loaded');
     }
+    this.logger.log(`JIT-provisioned SSO user ${this.hashPii(socialUser.email)} in org ${idp.organizationId}`);
+    return fullUser;
   }
 
   /**

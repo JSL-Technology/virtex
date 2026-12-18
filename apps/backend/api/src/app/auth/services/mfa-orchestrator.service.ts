@@ -1,6 +1,5 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -24,6 +23,7 @@ import { BadRequestError, InternalServerError, ServiceUnavailableError, Unauthor
 import { I18nService } from '../../i18n/i18n.service';
 import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
 import { currentLanguage } from '../../i18n/request-locale';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A stable, non-identifying handle for a verification destination, for logs. */
 function hashTarget(target: string): string {
@@ -47,9 +47,9 @@ export class MfaOrchestratorService {
   private readonly logger = new Logger(MfaOrchestratorService.name);
 
   constructor(
-    @InjectRepository(VerificationCode)
+    @InjectTenantRepository(VerificationCode)
     private readonly verificationCodeRepository: Repository<VerificationCode>,
-    @InjectRepository(UserSecurity)
+    @InjectTenantRepository(UserSecurity)
     private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly smsProvider: AbstractSmsProvider,
     private readonly jwtService: JwtService,

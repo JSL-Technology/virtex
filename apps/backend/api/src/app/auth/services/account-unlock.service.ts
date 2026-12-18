@@ -1,5 +1,4 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Repository } from 'typeorm';
@@ -10,6 +9,7 @@ import { MailService } from '../../mail/mail.service';
 import { UserCacheService } from '../modules/user-cache.service';
 import { UnauthorizedError } from '../../i18n/localized.exception';
 import { returnedRows } from '../../shared/database/returned-rows';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** How long an unlock link stays usable. Longer than the lockout: it is read when it is read. */
 const UNLOCK_LINK_TTL_MS = 24 * 60 * 60 * 1000;
@@ -49,7 +49,7 @@ export class AccountUnlockService {
   private readonly logger = new Logger(AccountUnlockService.name);
 
   constructor(
-    @InjectRepository(UserSecurity) private readonly securityRepository: Repository<UserSecurity>,
+    @InjectTenantRepository(UserSecurity) private readonly securityRepository: Repository<UserSecurity>,
     private readonly mailService: MailService,
     private readonly userCacheService: UserCacheService,
     @Inject(CACHE_MANAGER) private readonly cache: Cache,

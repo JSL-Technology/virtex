@@ -1,6 +1,6 @@
+import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { InjectRepository } from '@nestjs/typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { Repository, LessThan, MoreThan, In } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
@@ -28,6 +28,7 @@ import { SessionRegistryService } from './session-registry.service';
 import { KeyManagementService } from './key-management.service';
 import { SessionRevocationService } from './session-revocation.service';
 import { NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class SessionService {
@@ -35,9 +36,9 @@ export class SessionService {
 
   constructor(
     private readonly usersService: UsersService,
-    @InjectRepository(RefreshToken)
+    @InjectTenantRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
-    @InjectRepository(UserSecurity)
+    @InjectTenantRepository(UserSecurity)
     private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
@@ -790,39 +791,16 @@ export class SessionService {
     }
   }
 
-  // cron-exclusive-allow: takes its own session advisory lock (LOCK_KEY) inside the handler.
+  // Every instance runs its own scheduler; the shared session advisory lock lets one replica do
+  // the batched DELETE sweep and the rest return. Released explicitly, and by the server if the
+  // process dies, so a crash mid-sweep cannot wedge the job.
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  @ExclusiveJob('auth.refresh-token-cleanup')
   async handleTokenCleanup() {
-    // Every instance runs its own scheduler, so without coordination each replica would execute
-    // the same batched DELETE sweep simultaneously — multiplying database load and contending on
-    // the same rows. A PostgreSQL advisory lock is held for the duration of the job; whichever
-    // instance acquires it does the work and the rest return immediately.
-    // The lock is session-scoped and released explicitly (and implicitly if the process dies),
-    // so a crash mid-sweep cannot wedge the job permanently.
-    const LOCK_KEY = 4_812_552_001; // arbitrary but stable application-wide identifier
-    const runner = this.refreshTokenRepository.manager.connection.createQueryRunner();
-    await runner.connect();
-
     try {
-      const [{ locked }] = await runner.query(
-        'SELECT pg_try_advisory_lock($1) AS locked',
-        [LOCK_KEY],
-      );
-
-      if (!locked) {
-        this.logger.debug('Token cleanup already running on another instance — skipping.');
-        return;
-      }
-
-      try {
-        await this.runTokenCleanup();
-      } finally {
-        await runner.query('SELECT pg_advisory_unlock($1)', [LOCK_KEY]);
-      }
+      await this.runTokenCleanup();
     } catch (error) {
       this.logger.error(`Token cleanup failed: ${(error as Error).message}`);
-    } finally {
-      await runner.release();
     }
   }
 

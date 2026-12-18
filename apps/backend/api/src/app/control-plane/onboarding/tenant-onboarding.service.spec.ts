@@ -1,4 +1,5 @@
 import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
+import { tenantRepositoryToken, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { RegisterCheckoutDto } from './dto/register-checkout.dto';
@@ -9,7 +10,6 @@ import { DataSource } from 'typeorm';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { MailService } from '../../mail/mail.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ConflictException, InternalServerErrorException } from '@nestjs/common';
 import { RegisterUserDto } from './dto/register-user.dto';
@@ -109,17 +109,17 @@ describe('TenantOnboardingService', () => {
         // The real Identity facade (ARQ-07), over the doubles below: these tests cover the signup
         // as a whole — the human check and the codes are Identity's, the rest is onboarding's.
         SignupIdentityService,
-        { provide: DataSource, useValue: mockDataSource },
+        { provide: TenantUnitOfWork, useValue: mockDataSource },
         { provide: OrganizationsService, useValue: mockOrganizationsService },
         { provide: MailService, useValue: mockMailService },
         { provide: EventEmitter2, useValue: mockEventEmitter },
-        { provide: getRepositoryToken(Organization), useValue: mockOrganizationRepo },
+        { provide: tenantRepositoryToken(Organization), useValue: mockOrganizationRepo },
         { provide: HumanVerifier, useValue: mockHumanVerifier },
         { provide: RegistrationStrategyFactory, useValue: mockStrategyFactory },
         { provide: FiscalRegionDirectory, useValue: mockFiscalRegions },
         { provide: MfaOrchestratorService, useValue: { verifyPublicCode: jest.fn().mockResolvedValue(true) } },
         { provide: JwtService, useValue: { sign: jest.fn(), verify: jest.fn() } },
-        { provide: getRepositoryToken(PendingRegistration), useValue: mockPendingRepo },
+        { provide: tenantRepositoryToken(PendingRegistration), useValue: mockPendingRepo },
         // Password hashing routes through PasswordService so the configured Argon2id
         // parameters and the breach check are applied consistently everywhere.
         { provide: PasswordService, useValue: { hash: jest.fn().mockResolvedValue('hashed'), assertNotBreached: jest.fn().mockResolvedValue(undefined) } },

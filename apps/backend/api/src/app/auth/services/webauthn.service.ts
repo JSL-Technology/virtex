@@ -1,7 +1,6 @@
 
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
@@ -16,6 +15,7 @@ import { Passkey } from '../../users/entities/passkey.entity';
 import * as crypto from 'crypto';
 import { UserIdentity } from '../interfaces/authenticated-user.interface';
 import { BadRequestError, UnauthorizedError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class WebAuthnService {
@@ -25,12 +25,12 @@ export class WebAuthnService {
   private origin: string;
 
   constructor(
-    @InjectRepository(Passkey)
+    @InjectTenantRepository(Passkey)
     private readonly passkeyRepository: Repository<Passkey>,
     // Never injected, yet `verifyAuthentication` called `this.userRepository.findOne(...)` — so
     // every passkey SIGN-IN threw `Cannot read properties of undefined (reading 'findOne')`.
     // The webpack build transpiles without type-checking, which is why it compiled for so long.
-    @InjectRepository(User)
+    @InjectTenantRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly configService: ConfigService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache

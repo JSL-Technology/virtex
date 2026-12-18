@@ -54,9 +54,9 @@ describeWithDb('organization settings sections', () => {
       accountDeterminationFor(),
       // The real gateway; this screen only asks it whether the books have entries, so no posting
       // engine is behind it — a post would fail loudly instead of pretending.
-      ledgerPostingFor(db.app, {} as never),
+      ledgerPostingFor(db.uow, {} as never),
       new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
-      db.app,
+      db.uow,
     );
   });
 

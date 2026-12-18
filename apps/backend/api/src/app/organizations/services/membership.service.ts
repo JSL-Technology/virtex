@@ -1,11 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { UserOrganization } from '../entities/user-organization.entity';
 import { Organization } from '../entities/organization.entity';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** One tenant a person can act in, as the UI and the token both need it. */
 export interface MembershipSummary {
@@ -33,12 +32,12 @@ export class MembershipService {
   private readonly logger = new Logger(MembershipService.name);
 
   constructor(
-    @InjectRepository(UserOrganization)
+    @InjectTenantRepository(UserOrganization)
     private readonly membershipRepository: Repository<UserOrganization>,
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
     private readonly userCacheService: UserCacheService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly afterCommit: AfterCommit,
   ) {}
 
@@ -177,7 +176,7 @@ export class MembershipService {
         // ocurre antes de que haya una empresa a la que pertenecer. Sin contexto, `WITH CHECK`
         // rechaza el INSERT y —como esto está en el camino del login— tumbaba el login entero con
         // un 500. La fila es de esta empresa, así que se escribe como ella.
-        await runAsTenantJob(this.dataSource, activeOrganizationId, () =>
+        await this.db.run(activeOrganizationId, () =>
           this.grant(userId, activeOrganizationId),
         );
         rows.push({ id: active.id, legalName: active.legalName, slug: active.slug });

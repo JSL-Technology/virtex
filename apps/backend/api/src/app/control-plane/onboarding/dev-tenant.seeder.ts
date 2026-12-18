@@ -1,11 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { TenantOnboardingService } from './tenant-onboarding.service';
 import { isDevLikeEnvironment } from '../../config/environment';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Seeds a ready-to-use administrator for local development so a login exists without registering
@@ -34,7 +33,7 @@ export class DevTenantSeeder {
   private readonly logger = new Logger(DevTenantSeeder.name);
 
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly registration: TenantOnboardingService,
     private readonly config: ConfigService,
   ) {}
@@ -86,7 +85,7 @@ export class DevTenantSeeder {
           : `${detail} — password: the configured DEV_SEED_PASSWORD (DEVELOPMENT ONLY)`,
       );
 
-    const existing = await this.dataSource.getRepository(User).findOne({
+    const existing = await this.db.getRepository(User).findOne({
       where: { email },
       relations: ['organization'],
     });

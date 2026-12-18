@@ -1,8 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MEMBER_JOINED, MemberJoinedEvent } from '../events/member-joined.event';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import {
   OrganizationInvitation,
   OrganizationInvitationStatus,
@@ -18,9 +17,9 @@ import { MailService } from '../../mail/mail.service';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
 import { SaasService } from '../../saas/saas.service';
 import { SaasResource } from '../../saas/enums/saas-resource.enum';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { replaceRolesInOrganization } from '../persistence/identity-writes';
 import { NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** How long an invitation stays answerable. Matches the set-your-password link of a new account. */
 export const ORGANIZATION_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -61,13 +60,13 @@ export class OrganizationInvitationsService {
   private readonly logger = new Logger(OrganizationInvitationsService.name);
 
   constructor(
-    @InjectRepository(OrganizationInvitation)
+    @InjectTenantRepository(OrganizationInvitation)
     private readonly invitations: Repository<OrganizationInvitation>,
     private readonly membershipService: MembershipService,
     private readonly mailService: MailService,
     private readonly userCacheService: UserCacheService,
     private readonly saasService: SaasService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly rolesService: RolesService,
     /** The inviter hears that the invitation was accepted (QA R3-M09). Optional for hand-built suites. */
     @Optional() private readonly events?: EventEmitter2,
@@ -111,7 +110,7 @@ export class OrganizationInvitationsService {
     invitation.status = OrganizationInvitationStatus.PENDING;
     const saved = await this.invitations.save(invitation);
 
-    const organization = await this.dataSource
+    const organization = await this.db
       .getRepository(Organization)
       .findOne({ where: { id: organizationId }, select: ['id', 'legalName'] });
 
@@ -190,8 +189,8 @@ export class OrganizationInvitationsService {
   async accept(invitationId: string, userId: string): Promise<{ organizationId: string }> {
     const invitation = await this.findAnswerable(invitationId, userId);
 
-    await runAsTenantJob(this.dataSource, invitation.organizationId, () =>
-      this.dataSource.transaction(async (manager) => {
+    await this.db.run(invitation.organizationId, () =>
+      this.db.transaction(async (manager) => {
         const role = await manager.getRepository(Role).findOne({
           where: { id: invitation.roleId, organizationId: invitation.organizationId },
         });
@@ -222,7 +221,7 @@ export class OrganizationInvitationsService {
     );
 
     await this.userCacheService.clearUserSession(userId);
-    const member = await this.dataSource.query(
+    const member = await this.db.query(
       `SELECT "firstName", "lastName", email FROM users WHERE id = $1`,
       [userId],
     ).catch(() => []);

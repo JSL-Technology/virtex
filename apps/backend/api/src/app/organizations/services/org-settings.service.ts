@@ -1,5 +1,4 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { EntityManager, Repository } from 'typeorm';
@@ -7,6 +6,7 @@ import { OrganizationSettings } from '../entities/organization-settings.entity';
 import { Organization } from '../entities/organization.entity';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { TenantCurrencyService } from './tenant-currency.service';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The organization's own settings row: its books' currency, fiscal classification, mail identity,
@@ -15,7 +15,7 @@ import { TenantCurrencyService } from './tenant-currency.service';
 @Injectable()
 export class OrgSettingsService {
   constructor(
-    @InjectRepository(OrganizationSettings)
+    @InjectTenantRepository(OrganizationSettings)
     private readonly repo: Repository<OrganizationSettings>,
     @Optional() @Inject(CACHE_MANAGER) private readonly cache?: Cache,
   ) {}

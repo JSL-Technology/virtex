@@ -2,7 +2,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import ms from 'ms';
 import * as crypto from 'crypto';
@@ -22,13 +21,14 @@ import { GeoService } from '../../geo/geo.service';
 import { UserIdentityService } from './user-identity.service';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { SecurityAnalysisService } from './security-analysis.service';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class TokenService {
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-    @InjectRepository(RefreshToken)
+    @InjectTenantRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
     private readonly userCacheService: UserCacheService,
     private readonly usersService: UsersService,

@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { tenantRepositoryToken } from '../shared/tenancy/tenant-unit-of-work';
 import { ForbiddenException, ConflictException } from '@nestjs/common';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { RolesService } from './roles.service';
 import { Role } from './entities/role.entity';
 import { User } from '../users/entities/user.entity/user.entity';
@@ -60,7 +60,7 @@ describe('RolesService — authorization', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RolesService,
-        { provide: getRepositoryToken(Role), useValue: roleRepositoryMock },
+        { provide: tenantRepositoryToken(Role), useValue: roleRepositoryMock },
         { provide: UserCacheService, useValue: userCacheServiceMock },
         I18nService,
       ],

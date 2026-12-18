@@ -1,6 +1,5 @@
 import { provisionTenantRoles } from '../roles/tenant-roles.provisioning';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ORGANIZATION_CREATED, type OrganizationCreatedEvent } from './events/organization-created.event';
@@ -27,13 +26,14 @@ import { BadRequestError, ConflictError, InternalServerError, NotFoundError } fr
 import { PlanChangeReason } from '../saas/plan-change';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class OrganizationsService {
   constructor(
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
-    @InjectRepository(OrganizationSubsidiary)
+    @InjectTenantRepository(OrganizationSubsidiary)
     private readonly subsidiaryRepository: Repository<OrganizationSubsidiary>,
     private readonly saasService: SaasService,
     /** Each owner's share of setting a company up (ARQ-01): Identity runs it without knowing who answers. */

@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Organization } from '../entities/organization.entity';
 import { UnprocessableEntityError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Which country a tenant operates in — asked once, answered from one place.
@@ -45,7 +45,7 @@ export class TenantCountryResolver {
   private readonly cache = new Map<string, { country: string; at: number }>();
 
   constructor(
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizations: Repository<Organization>,
   ) {}
 

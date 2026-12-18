@@ -1,5 +1,5 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 import {
   DomainSettingsRegistry,
@@ -15,6 +15,7 @@ import {
 import { LedgerPostingRegistry } from '../../contracts/ledger-posting/ledger-posting.contract';
 import { OrgSettingsService } from './org-settings.service';
 import { SETTINGS_SECTIONS, SettingsSectionId, isSettingsSection } from './settings-sections';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** An account as a settings screen shows it: enough to name it, never its balance. */
 export interface SettingsAccountRef {
@@ -62,7 +63,7 @@ export class OrganizationSettingsSectionsService implements OnApplicationBootstr
     private readonly accounts: AccountDeterminationRegistry,
     private readonly ledger: LedgerPostingRegistry,
     private readonly settings: OrgSettingsService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -85,7 +86,7 @@ export class OrganizationSettingsSectionsService implements OnApplicationBootstr
   }
 
   async get(sectionId: string, organizationId: string): Promise<SettingsSectionView> {
-    return this.view(this.section(sectionId), organizationId, this.dataSource.manager);
+    return this.view(this.section(sectionId), organizationId, this.db.manager);
   }
 
   async update(sectionId: string, organizationId: string, patch: SettingsSectionPatch): Promise<SettingsSectionView> {
@@ -94,7 +95,7 @@ export class OrganizationSettingsSectionsService implements OnApplicationBootstr
     const accountFields = new Set<string>(definition.accounts);
     const policyFields = new Set<string>(definition.fields);
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const changes = new Map<DomainSettingsStore, Record<string, unknown>>();
       const stage = (field: string, value: unknown) => {
         const store = this.registry.requireStoreOf(field);

@@ -11,6 +11,7 @@ import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../control-plane.service';
 import { Subscription } from '../entities/subscription.entity';
 import { SubscriptionsService } from './subscriptions.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Subscriptions in the control plane (M4), against PostgreSQL and as `virtex_app`: the role the
@@ -117,7 +118,7 @@ describeWithDb('subscriptions in the control plane', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     ({ app: ds, admin } = db);
-    controlPlane = new ControlPlaneService(ds, service);
+    controlPlane = new ControlPlaneService(new TenantUnitOfWork(ds), service);
     const plans = ds.getRepository(Plan);
     [starter, pro] = await plans.save([
       plans.create({ slug: `qa-sub-starter-${run}`, name: 'QA Starter', isActive: false }),

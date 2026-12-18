@@ -44,7 +44,7 @@ describeWithDb('OrganizationInvitationsService', () => {
       db.uow.getRepository(UserOrganization),
       db.uow.getRepository(Organization),
       cache as never,
-      db.app,
+      db.uow,
       { runAfterCommit: async (_manager: unknown, _describe: string, run: () => Promise<unknown>) => run() } as never,
     );
     mail = { sendOrganizationInvitationEmail: jest.fn() };
@@ -55,7 +55,7 @@ describeWithDb('OrganizationInvitationsService', () => {
       mail as never,
       cache as never,
       { enforceLimit: jest.fn() } as never,
-      db.app,
+      db.uow,
       roles,
     );
     /** The addressee's own requests come from the company they are in: A, for every person here. */

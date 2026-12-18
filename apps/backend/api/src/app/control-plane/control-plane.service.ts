@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { TenantDirectoryPort } from '../shared/tenancy/ports/tenant-directory.port';
 import { ConflictError, ForbiddenError, InternalServerError } from '../i18n/localized.exception';
 import { PlanChangeReason } from '../saas/plan-change';
 import { OrganizationMemberRole } from './entities/organization-member.entity';
 import { TenantStatus } from './entities/tenant.entity';
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Where a legal entity is: its tenant, that tenant's state and cell, and the customer it belongs to. */
 export interface LegalEntityPlacement {
@@ -36,12 +36,12 @@ const CONTRACT_ADMINISTRATORS: readonly OrganizationMemberRole[] = [Organization
 @Injectable()
 export class ControlPlaneService implements TenantDirectoryPort {
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly subscriptions: SubscriptionsService,
   ) {}
 
   async tenantsOf(legalEntityIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
-    const placements = await this.placementsOf(this.dataSource.manager, legalEntityIds);
+    const placements = await this.placementsOf(this.db.manager, legalEntityIds);
     return new Map(placements.map((placement) => [placement.legalEntityId, placement.tenantId]));
   }
 

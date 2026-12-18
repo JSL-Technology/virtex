@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentController } from './payment.controller';
 import { PaymentService } from './payment.service';
 import { stripeProvider } from './stripe/stripe.provider';
@@ -17,11 +16,12 @@ import { RegistrationPaymentPort } from '../control-plane/onboarding/ports/regis
 import { BillingStateService } from './billing-state.service';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
 import { PaymentGateway } from './payment-gateway.port';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
     ConfigModule,
-    TypeOrmModule.forFeature([Organization, WebhookEvent]),
+    TenantDataModule.forFeature([Organization, WebhookEvent]),
     // Plain, not `forwardRef`: Identity no longer imports this module. Signing up — the one reason
     // it did — moved to `control-plane/onboarding` (ARQ-07), which imports both.
     AuthModule,

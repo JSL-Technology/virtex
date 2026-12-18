@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../../auth/auth.module';
 import { OrganizationsModule } from '../../organizations/organizations.module';
 import { MailModule } from '../../mail/mail.module';
@@ -18,6 +17,7 @@ import { RegistrationPaymentListener } from './listeners/registration-payment.li
 import { WelcomeEmailListener } from './listeners/welcome-email.listener';
 import { RegistrationStrategyFactory } from './fiscal/registration-strategy.factory';
 import { ProfileRegistrationStrategy } from './fiscal/profile-registration.strategy';
+import { TenantDataModule } from '../../shared/tenancy/tenant-data.module';
 
 /**
  * Onboarding: signing a company up, from the form to a tenant that can post its first entry
@@ -42,7 +42,7 @@ import { ProfileRegistrationStrategy } from './fiscal/profile-registration.strat
     // The person who signs up is the owner of the organization their company creates (ADR-0005).
     ControlPlaneModule,
     // The tax-id check reads `organizations`; the pending signup and its consent are this module's.
-    TypeOrmModule.forFeature([PendingRegistration, LegalAcceptance, Organization]),
+    TenantDataModule.forFeature([PendingRegistration, LegalAcceptance, Organization]),
   ],
   controllers: [SignupController],
   providers: [

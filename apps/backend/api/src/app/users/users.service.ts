@@ -5,8 +5,7 @@ import { AuthError } from '../auth/enums/auth-error.enum';
 import { UserProfilePort } from './ports/user-profile.port';
 import { SessionInvalidatorPort } from '../auth/ports/session-invalidator.port';
 import { PasswordVerifierPort } from '../auth/ports/password-verifier.port';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository } from 'typeorm';
 import { User } from './entities/user.entity/user.entity';
 import { UserStatus } from './entities/user.entity/user.entity';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -32,6 +31,7 @@ import { saveIdentity, replaceRolesInOrganization } from './persistence/identity
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../i18n/localized.exception';
 import { LocalizedMessage } from '../i18n/localized-message';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** One row of a user's activity, as the administration screen renders it. */
 export interface UserActivityEntry {
@@ -49,9 +49,9 @@ export class UsersService extends UserProfilePort {
   private readonly logger = new Logger(UsersService.name);
 
   constructor(
-    @InjectRepository(User)
+    @InjectTenantRepository(User)
     private readonly userRepository: Repository<User>,
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly orgRepository: Repository<Organization>,
     private readonly rolesService: RolesService,
     private readonly mailService: MailService,
@@ -59,7 +59,7 @@ export class UsersService extends UserProfilePort {
     private readonly passwordService: PasswordVerifierPort,
     private readonly eventEmitter: EventEmitter2,
     private readonly saasService: SaasService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly sessionService: SessionInvalidatorPort,
     private readonly membershipService: MembershipService,
     private readonly auditTrailService: AuditTrailService,
@@ -434,7 +434,7 @@ export class UsersService extends UserProfilePort {
       await this.assertOrganizationRetainsAdministrator(organizationId, id);
     }
 
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       await this.membershipService.revoke(id, organizationId, manager);
 
       // Drop only the roles scoped to this tenant. A platform role (null organization) and roles
@@ -945,7 +945,7 @@ export class UsersService extends UserProfilePort {
       security: new UserSecurity() // Initialize security
     });
 
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
         await this.saasService.enforceLimit(manager, organizationId, SaasResource.USERS);
 
         // A brand-new identity: its role list IS the one role granted here, so saving the

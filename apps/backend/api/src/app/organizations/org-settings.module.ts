@@ -1,10 +1,10 @@
 import { Global, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { OrganizationSettings } from './entities/organization-settings.entity';
 import { OrgSettingsService } from './services/org-settings.service';
 import { TenantCurrencyPort } from '../i18n/ports/tenant-currency.port';
 import { TenantCurrencyService } from './services/tenant-currency.service';
 import { OrganizationProfileSettingsStore } from './services/organization-profile-settings.store';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * The organization's own settings row (ARQ-03): its books' currency, fiscal classification, mail
@@ -13,7 +13,7 @@ import { OrganizationProfileSettingsStore } from './services/organization-profil
  */
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([OrganizationSettings])],
+  imports: [TenantDataModule.forFeature([OrganizationSettings])],
   providers: [
     OrgSettingsService,
     // The session's locale context asks for the tenant's books currency through this (QA A-12).

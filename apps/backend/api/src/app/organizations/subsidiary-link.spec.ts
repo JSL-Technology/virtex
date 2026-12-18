@@ -4,6 +4,7 @@ import { OrganizationsService } from './organizations.service';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 import { AppRoleHarness, describeWithDb, newId, openAppRoleHarness } from '../common/database/testing/integration-db';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * FINB-35 (audit 2026-11-07): a subsidiary could only be created empty, so a company acquired with
@@ -73,8 +74,8 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
     db = await openAppRoleHarness();
     const subscriptions = new SubscriptionsService();
     // Who signed each company up is the fixture's: recorded by the administrator.
-    founders = new ControlPlaneService(db.admin, subscriptions);
-    const controlPlane = new ControlPlaneService(db.app, subscriptions);
+    founders = new ControlPlaneService(new TenantUnitOfWork(db.admin), subscriptions);
+    const controlPlane = new ControlPlaneService(db.uow, subscriptions);
     const organizations = new OrganizationsService(
       db.uow.getRepository(Organization),
       db.uow.getRepository(OrganizationSubsidiary),

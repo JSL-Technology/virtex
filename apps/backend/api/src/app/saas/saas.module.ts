@@ -1,5 +1,4 @@
 import { Module, Global } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { Plan } from './entities/plan.entity';
 import { PlanLimit } from './entities/plan-limit.entity';
 import { UsageMetric } from './entities/usage-metric.entity';
@@ -16,11 +15,12 @@ import { BillingNotificationsListener } from './listeners/billing-notifications.
 import { User } from '../users/entities/user.entity/user.entity';
 import { EntitlementsPort } from './contracts/entitlements.contract';
 import { PlanFeaturesSessionContributor } from './plan-features.session-contributor';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Plan, PlanLimit, PlanFeature, Organization, UsageMetric, User]),
+    TenantDataModule.forFeature([Plan, PlanLimit, PlanFeature, Organization, UsageMetric, User]),
     MetricsModule,
     // Billing changes invalidate the cached principal, which is where the entitlement guard
     // reads the subscription status from.

@@ -1,9 +1,8 @@
 import { Injectable, Inject, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import Stripe from 'stripe';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import {
   BillingInvoice,
   BillingOverview,
@@ -28,6 +27,7 @@ import type { BillingPeriod } from '../../saas/enums/billing-period.enum';
 import { knownMarket } from '../../markets';
 import { BillingStateService, type SubscriptionSnapshot } from '../billing-state.service';
 import { overviewFromRecord } from '../billing-overview';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** What a webhook leaves to do once its transaction has committed, and only then. */
 interface AfterCommit {
@@ -48,9 +48,9 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
   constructor(
     // `null` when STRIPE_SECRET_KEY is not set; every method that needs it goes through `ensureStripe`.
     @Inject(STRIPE_CLIENT) private readonly stripe: Stripe | null,
-    @InjectRepository(Organization) private readonly organizationRepository: Repository<Organization>,
+    @InjectTenantRepository(Organization) private readonly organizationRepository: Repository<Organization>,
     private readonly configService: ConfigService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly saasService: SaasService,
     private readonly billingState: BillingStateService,
     private readonly eventEmitter: EventEmitter2,
@@ -304,7 +304,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       customerId = customer.id;
       // Kept on the subscription the checkout will complete: the organization's, not the company's.
       const created = customerId;
-      await this.dataSource.transaction((manager) => this.billingState.recordCustomer(manager, organization.id, created));
+      await this.db.transaction((manager) => this.billingState.recordCustomer(manager, organization.id, created));
     }
 
     const plan = await this.saasService.planForPrice(request.priceId);
@@ -469,7 +469,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       }
 
       const snapshot = await this.snapshotOf(subscription);
-      const stale = await this.dataSource.transaction(async (manager) =>
+      const stale = await this.db.transaction(async (manager) =>
         this.billingState.record(manager, await this.billingState.subscriptionFor(manager, organizationId), snapshot, {
           reason: PlanChangeReason.CHECKOUT,
           changedBy: session.metadata?.initiatedBy ?? null,
@@ -495,7 +495,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       const subscription = await this.retrieveSubscription(organization.externalSubscriptionId);
       if (subscription) {
         const snapshot = await this.snapshotOf(subscription);
-        const stale = await this.dataSource.transaction(async (manager) =>
+        const stale = await this.db.transaction(async (manager) =>
           this.billingState.record(manager, await this.billingState.subscriptionFor(manager, organizationId), snapshot, {
             reason: PlanChangeReason.PROVIDER_UPDATE,
             changedBy: null,
@@ -719,7 +719,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       const subscription = await this.subscriptionBehind(event);
       const after: AfterCommit = { stale: new Set(), events: [] };
 
-      await this.dataSource.transaction(async (manager) => {
+      await this.db.transaction(async (manager) => {
         // Claim the event before doing anything with it. Two deliveries of one event used to both
         // pass a `findOne`, do the work, and the second fail on the primary key at the end — rolled
         // back, answered with an error and redelivered (IAM-P3). The insert claims it atomically: a

@@ -12,6 +12,7 @@ import type { ProductCatalogService } from '../catalog/product-catalog.service';
 import { CompanyPlacementReader } from './company-placement.reader';
 import { readPlacements } from '../../shared/tenancy/placement';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Where the control plane places a company, read the way every request reads it, against
@@ -37,7 +38,7 @@ describeWithDb('where the control plane places a company, and whether it can be 
     get: async (key: string) => store.get(key),
     set: async (key: string, value: unknown) => void store.set(key, value),
   };
-  const servedBy = (cellCode: string) => new CompanyPlacementReader(ds, cache as never, { cellCode: () => cellCode } as unknown as ProductCatalogService);
+  const servedBy = (cellCode: string) => new CompanyPlacementReader(new TenantUnitOfWork(ds), cache as never, { cellCode: () => cellCode } as unknown as ProductCatalogService);
   /** What every committed change for the company does: move its cache generation. */
   const bump = () => store.set(SaasCacheKeyFactory.limitVersion(companyId), ((store.get(SaasCacheKeyFactory.limitVersion(companyId)) as number) || 0) + 1);
   /** An operator acting on the control plane, which the application may only read. */

@@ -1,7 +1,7 @@
 
+import { tenantRepositoryToken, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from './entities/user.entity/user.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { UserCacheService } from '../auth/modules/user-cache.service';
@@ -72,9 +72,9 @@ describe('UsersService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
-        { provide: getRepositoryToken(User), useValue: userRepositoryMock },
+        { provide: tenantRepositoryToken(User), useValue: userRepositoryMock },
         // `findOne` resolves the ACTIVE organization now, not the user's home one.
-        { provide: getRepositoryToken(Organization), useValue: { findOneBy: jest.fn().mockResolvedValue(null) } },
+        { provide: tenantRepositoryToken(Organization), useValue: { findOneBy: jest.fn().mockResolvedValue(null) } },
         { provide: UserCacheService, useValue: userCacheServiceMock },
         // `PasswordVerifierPort` se introdujo para que Identidad no dependiera de Auth por dentro
         // (B-02). El módulo de prueba no lo declaró, así que este archivo no resolvía sus
@@ -85,7 +85,7 @@ describe('UsersService', () => {
         { provide: EventsGateway, useValue: {} },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: SaasService, useValue: {} },
-        { provide: DataSource, useValue: {} },
+        { provide: TenantUnitOfWork, useValue: {} },
         { provide: PasswordService, useValue: { hash: jest.fn(), verify: jest.fn() } },
         // El PUERTO, no el servicio concreto: `SessionInvalidatorPort` se introdujo junto con
         // `PasswordVerifierPort` para que Identidad no dependiera de Auth por dentro (B-02).

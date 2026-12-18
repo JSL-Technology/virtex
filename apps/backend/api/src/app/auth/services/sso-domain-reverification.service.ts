@@ -1,13 +1,12 @@
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { promises as dns } from 'dns';
 import { OrganizationDomain } from '../../organizations/entities/organization-domain.entity';
 import { IdentityProvider } from '../entities/identity-provider.entity';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** DNS host (relative to the domain) where the verification TXT record lives. */
 const DNS_VERIFICATION_PREFIX = '_virtex-sso';
@@ -43,10 +42,10 @@ export class SsoDomainReverificationService {
   private readonly logger = new Logger(SsoDomainReverificationService.name);
 
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
-    @InjectRepository(OrganizationDomain)
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(OrganizationDomain)
     private readonly domains: Repository<OrganizationDomain>,
-    @InjectRepository(IdentityProvider)
+    @InjectTenantRepository(IdentityProvider)
     private readonly idps: Repository<IdentityProvider>,
     private readonly schedulerLock: SchedulerLockService,
   ) {}
@@ -79,7 +78,7 @@ export class SsoDomainReverificationService {
     const outcome = await this.lookup(claim);
     if (outcome === 'unknown') return outcome;
 
-    await runAsTenantJob(this.dataSource, claim.organizationId, async () => {
+    await this.db.run(claim.organizationId, async () => {
       if (outcome === 'present') {
         await this.domains.update(
           { id: claim.id, organizationId: claim.organizationId },
