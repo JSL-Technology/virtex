@@ -262,30 +262,3 @@ export const FOLDER_BOUNDARIES = {
   'control-plane': { strict: true, notImportedBy: [] },
   payment: { strict: true, notImportedBy: [] },
 };
-
-/**
- * Familias de reglas que el verificador aplica. El nombre es la clave del baseline, así que
- * cambiarlo invalida el baseline a propósito.
- */
-export const RULES = {
-  /** Una arista de import hacia un módulo que `ALLOWED_DEPENDENCIES` no permite. */
-  FORBIDDEN_DEPENDENCY: 'forbidden-dependency',
-  /** A ↔ B: ninguno se extrae sin el otro. */
-  MODULE_CYCLE: 'module-cycle',
-  /** Import de una ruta interna de otra carpeta (no `PUBLIC_SURFACE`). */
-  PRIVATE_IMPORT: 'private-import',
-  /** `TypeOrmModule.forFeature([X])` donde `X` pertenece a otro módulo: escribir la tabla ajena. */
-  FOREIGN_ENTITY_REGISTRATION: 'foreign-entity-registration',
-  /** Pasar un `EntityManager`/`QueryRunner` a un servicio de otro módulo: transacción compartida. */
-  CROSS_MODULE_TRANSACTION: 'cross-module-transaction',
-  /** `forwardRef` en un `@Module`: un ciclo que el equipo ya reconoció. */
-  FORWARD_REF: 'forward-ref',
-  /**
-   * Import del interior de una carpeta `strict` de `FOLDER_BOUNDARIES` desde otra carpeta del mismo
-   * módulo, o del interior de otra carpeta desde una `strict`. Entre módulos distintos ya lo cuenta
-   * `private-import`. El par es de carpetas, no de módulos.
-   */
-  FOLDER_PRIVATE_IMPORT: 'folder-private-import',
-  /** Import, por cualquier ruta, desde una carpeta que `FOLDER_BOUNDARIES[x].notImportedBy` excluye. */
-  FOLDER_FORBIDDEN_DEPENDENCY: 'folder-forbidden-dependency',
-};

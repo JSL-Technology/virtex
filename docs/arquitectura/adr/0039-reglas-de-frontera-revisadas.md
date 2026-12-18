@@ -202,9 +202,15 @@ carpeta.
 
 ## Estado en el código
 
-- **Hecho:** `FOLDER_BOUNDARIES` para `saas`, `control-plane` y `payment`, con sus dos reglas y su primera
-  medición (`8b01e64f`).
-- **Pendiente:** todo §6.
+- **Hecho:**
+  - `FOLDER_BOUNDARIES` para `saas`, `control-plane` y `payment`, con sus dos reglas y su primera
+    medición (`8b01e64f`).
+  - Pasos 1 y 2 de §6: `PRODUCT_MODULE_OF_FOLDER` exacto (`bd5db15e`) y el gobierno de la línea base, con
+    su historial (`fa9db1d6`).
+  - El verificador, separado en piezas (`tools/verify/boundaries/`) con pruebas sobre árboles de
+    ejemplo, que `npm run verify:boundaries` ejecuta antes de medir. Mide lo mismo que antes: 1.245
+    entradas, instancia por instancia.
+- **Pendiente:** pasos 3 a 6 de §6.
 
 ## Cómo se verifica
 
