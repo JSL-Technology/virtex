@@ -5,8 +5,6 @@
     "organizations/contracts/corporate-group.contract.spec.ts",
     "organizations/subsidiary-link.spec.ts",
     "organizations/subsidiary-update.spec.ts",
-    "users/favorites/user-navigation-favorites.spec.ts",
-    "users/invitations/organization-invitations.service.spec.ts",
     "workflows/approval-flow.spec.ts"
   ]
 }
