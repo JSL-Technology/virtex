@@ -259,7 +259,7 @@ cada carpeta (tamaño, dependencias, ciclos, internos ajenos que importa) están
 | `roles` | identidad | Identidad | Roles y permisos; rompe ciclos con `auth`, `users` y `organizations`. | §4.4 |
 | `organizations` | identidad | Identidad | Perfil y estructura de grupo; pierde `OrganizationSettings` monolítica, `Plan` y `FiscalRegion`; el historial de suscripción sale. | §4.3, §4.4 |
 | `control-plane` | identidad | Control-plane | Catálogo, suscripciones, colocación y onboarding nuevo. | §4.4, §4.5 |
-| `saas` | identidad | Monetización en celda | Se divide en `entitlements` y `usage`. | §4.5 |
+| `saas` | identidad | Monetización en celda | Se disuelve: nacen las carpetas de primer nivel `entitlements/` y `usage/`; la carpeta `saas` desaparece. | §4.5 |
 | `payment` | identidad | Control-plane › billing | Se renombra a `billing`; solo hechos de pago de la suscripción de VIRTEX. | §4.5 |
 | `legal` | identidad | Control-plane › crecimiento | Es una lista de espera de mercados (`market-waitlist`), no algo legal: se renombra y se mueve. | §4.25 |
 | `geo` | identidad | Plataforma (datos de referencia) | Consulta geográfica sin dominio. | §4.25 |
@@ -522,8 +522,8 @@ Esta sección sustituye a la *Propuesta de división del módulo saas*, con sus 
   | --- | --- | --- |
   | Catálogo comercial | `control-plane/catalog` (existe) | ¿Qué se vende y qué incluye cada versión de plan? |
   | Suscripciones | `control-plane/subscriptions` (existe) | ¿Qué contrató la organización y en qué estado está? |
-  | Entitlements | `saas/entitlements` (nuevo) | ¿Puede esta entidad legal hacer esto ahora mismo? |
-  | Usage | `saas/usage` (nuevo) | ¿Cuánto ha consumido y en qué ventana? |
+  | Entitlements | `entitlements/` (nuevo, primer nivel) | ¿Puede esta entidad legal hacer esto ahora mismo? |
+  | Usage | `usage/` (nuevo, primer nivel) | ¿Cuánto ha consumido y en qué ventana? |
 
 - No se crea un módulo `subscriptions` nuevo: el control-plane ya aloja la suscripción.
 - Dependencias en un solo sentido: entitlements lee de usage y de su instantánea; usage no depende de
@@ -620,6 +620,18 @@ Esta sección sustituye a la *Propuesta de división del módulo saas*, con sus 
 12. **La gobernanza completa se mantiene** (CODEOWNERS, conciliación, paneles, alertas), con la condición
     de que cada alerta tenga dueño y procedimiento de respuesta.
 
+13. **`saas` se disuelve; no queda como carpeta paraguas.** La propuesta dejaba `saas/entitlements` y
+    `saas/usage`. Se corrige a dos carpetas de primer nivel, `entitlements/` y `usage/`, por tres razones:
+    - "SaaS" es el modelo de negocio, no una responsabilidad. Una carpeta que solo agrupa dos contextos
+      no tiene dueño propio ni pregunta que responder.
+    - El verificador trata cada carpeta de primer nivel como unidad: solo reconoce `<carpeta>/contracts/`
+      como superficie pública y no mira imports dentro de la misma carpeta. Con `saas/entitlements` y
+      `saas/usage`, los contratos de cada uno no contarían como públicos y entitlements podría usar
+      internos de usage sin que nada lo detecte.
+    - Como carpetas propias, la dirección *entitlements → usage* (y nunca al revés) se declara en
+      `FOLDER_BOUNDARIES` y se verifica en CI.
+    El nombre de módulo de licencias (`MODULE_OF_FOLDER`) de ambas sigue siendo `identidad`.
+
 #### 4.5.3 Lo que faltaba
 
 - **Partición de `usage_event`** por mes, con retención y archivado. Sin esto, la tabla se degrada en uno o
@@ -686,7 +698,7 @@ Quienes más importan `saas`: `payment` (18), `auth` (16), `ai` (11), `control-p
 | 3 | Extraer entitlements con lecturas síncronas (etapa A) y la política de fallo corregida. | Modo sombra 14 días sin diferencias no esperadas; paso a `new`. |
 | 4 | Catálogo y suscripciones consolidados: planes versionados, `plan-change`, historial, máquina de estados, traducción de estados del proveedor, conciliación. | `subscription-writes.mjs` encuentra un solo escritor; cada suscripción tiene versión de plan o decisión documentada. |
 | 5 | Separar telemetría de extensiones y llevar lo facturable a `UsageRecorder`. | Totales por tenant y mes iguales; sin doble conteo. |
-| 6 | Retirar `SaasModule`, el adaptador, las rutas antiguas, `metering_record` (si aplica) y la tabla antigua. | `saas/` solo contiene `entitlements/` y `usage/`. |
+| 6 | Retirar `SaasModule`, el adaptador, las rutas antiguas, `metering_record` (si aplica) y la tabla antigua. | La carpeta `saas/` no existe; `entitlements/` y `usage/` son carpetas de primer nivel. |
 | 7 | Etapa B: instantánea por eventos, cuando §4.1 esté en producción. | Retraso p99 < 5 s y alerta de antigüedad activa. |
 
 ### 4.6 Plataforma sin dominio
@@ -1558,7 +1570,7 @@ La modularización está terminada cuando:
 - [ ] La plataforma no importa ningún módulo de negocio ni de identidad.
 - [ ] `OrganizationSettings` ya no reúne configuración de varios dominios.
 - [ ] `auth` no depende de pagos, monetización ni control-plane.
-- [ ] `saas/` solo contiene `entitlements/` y `usage/`; `SaasModule` no existe; cada suscripción tiene versión
+- [ ] La carpeta `saas/` no existe (`entitlements/` y `usage/` son de primer nivel); `SaasModule` no existe; cada suscripción tiene versión
       de plan o una decisión documentada.
 - [ ] Hay un solo motor de aprobaciones, uno de numeración y uno de notificaciones.
 - [ ] Ledger y Fiscal son contextos con una sola superficie pública.
