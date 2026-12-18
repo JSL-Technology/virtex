@@ -7,6 +7,7 @@ import { OrganizationDomain } from '../../apps/backend/api/src/app/organizations
 import { IdentityProvider } from '../../apps/backend/api/src/app/auth/entities/identity-provider.entity';
 import { EnterpriseSsoService } from '../../apps/backend/api/src/app/auth/services/enterprise-sso.service';
 import { runInTenantContext } from '../../apps/backend/api/src/app/shared/tenancy/tenant-context';
+import { actAsTenantWithin } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { TenantUnitOfWork, tenantRepositoryToken } from '../../apps/backend/api/src/app/shared/tenancy/tenant-unit-of-work';
 import { TenantConnectionInterceptor } from '../../apps/backend/api/src/app/shared/tenancy/tenant-connection.interceptor';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
@@ -250,7 +251,43 @@ async function main() {
   const idpOutside = await idps.count({ where: { id: idpOfA.id } });
   check('SSO: un IdP no se ve fuera de contexto de empresa', idpOutside, 0);
 
-  // Clean up under each tenant's own policy.
+  // 12. Una operación intercompañía es de sus DOS partes (AUDIT-008): la registra el emisor y la
+  // ve el receptor; no la registra el receptor en nombre del emisor, y sin empresa no se ve. Dentro
+  // de una transacción que se revierte: la aplicación no puede borrar una operación, a propósito.
+  const ROLLBACK = new Error('rollback');
+  let intercompany: { n: number; forged: string } | undefined;
+  await asTenant(ORG_A, () =>
+    uow
+      .transaction(async (manager) => {
+        const [{ id }] = await manager.query(
+          `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency, description)
+           VALUES ($1, $2, 1, 'DOP', 'verify:rls-runtime') RETURNING id`,
+          [ORG_A, ORG_B],
+        );
+        intercompany = await actAsTenantWithin(manager, ORG_B, async () => {
+          const [{ n }] = await manager.query(`SELECT count(*)::int AS n FROM intercompany_transactions WHERE id = $1`, [id]);
+          // In a SAVEPOINT: the refusal aborts only the attempt, not the transaction around it.
+          const forged = await manager
+            .transaction((attempt) =>
+              attempt.query(
+                `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency, description)
+                 VALUES ($1, $2, 1, 'DOP', 'forjada') RETURNING id`,
+                [ORG_A, ORG_B],
+              ),
+            )
+            .then(() => 'aceptada', (error: Error) => (/row-level security/.test(error.message) ? 'rechazada' : error.message));
+          return { n, forged };
+        });
+        throw ROLLBACK;
+      })
+      .catch((error: unknown) => {
+        if (error !== ROLLBACK) throw error;
+      }),
+  );
+  check('intercompañía: la receptora ve la operación que registró la emisora', intercompany?.n, 1);
+  check('intercompañía: la receptora no registra operaciones en nombre de la emisora', intercompany?.forged, 'rechazada');
+
+    // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {
     await asTenant(org, async () => {
       await repo.delete({ organizationId: org });

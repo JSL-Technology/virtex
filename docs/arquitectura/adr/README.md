@@ -46,6 +46,7 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0038](0038-configuracion-por-dominio.md) | Cada dominio es dueño de su configuración | Aceptada |
 | [ADR-0039](0039-unidad-de-trabajo-explicita.md) | El acceso a datos pasa por una unidad de trabajo explícita; TypeORM queda sin parchear | Aceptada |
 | [ADR-0040](0040-modelo-analitico-incremental.md) | El cubo analítico es una tabla con RLS que mantiene la base de datos | Aceptada |
+| [ADR-0041](0041-politicas-propias-para-filas-sin-una-empresa.md) | Las filas que no son de una sola empresa llevan políticas propias, y la conexión lleva a la persona | Aceptada |
 
 ## Plantilla
 

@@ -1,3 +1,4 @@
+import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { TenantDirectoryPort } from '../shared/tenancy/ports/tenant-directory.port';
@@ -137,17 +138,23 @@ export class ControlPlaneService implements TenantDirectoryPort {
     }
 
     // The company and those it controls today — the part of its old tenant that is its group.
-    const moving: Array<{ id: string }> = await manager.query(
-      `WITH RECURSIVE "below" ("id") AS (
-         SELECT $1::uuid
-         UNION
-         SELECT s."subsidiary_organization_id"
-           FROM "organization_subsidiaries" s
-           JOIN "below" b ON s."parent_organization_id" = b."id"
-          WHERE s."control_ended_on" IS NULL OR s."control_ended_on" > CURRENT_DATE
-       )
-       SELECT o."id" FROM "below" b JOIN "organizations" o ON o."id" = b."id" WHERE o."tenant_id" = $2`,
-      [subsidiaryId, subsidiary.tenantId],
+    // Read AS the company that moves: its links live in its own tenant, and the structure is
+    // visible only inside the tenant of the company asking (AUDIT-008), so read from the parent's
+    // context the companies below it would not be found and would stay behind in the old tenant,
+    // splitting the group. The person administers it (`linkSubsidiary` checked that first).
+    const moving: Array<{ id: string }> = await actAsTenantWithin(manager, subsidiaryId, () =>
+      manager.query(
+        `WITH RECURSIVE "below" ("id") AS (
+           SELECT $1::uuid
+           UNION
+           SELECT s."subsidiary_organization_id"
+             FROM "organization_subsidiaries" s
+             JOIN "below" b ON s."parent_organization_id" = b."id"
+            WHERE s."control_ended_on" IS NULL OR s."control_ended_on" > CURRENT_DATE
+         )
+         SELECT o."id" FROM "below" b JOIN "organizations" o ON o."id" = b."id" WHERE o."tenant_id" = $2`,
+        [subsidiaryId, subsidiary.tenantId],
+      ),
     );
     const movingIds = moving.map((row) => row.id);
     // Their subscriptions first: the move releases the tenant it empties, and with it the customer

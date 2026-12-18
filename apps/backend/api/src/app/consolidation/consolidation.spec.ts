@@ -694,10 +694,17 @@ describeWithDb('group consolidation', () => {
   /**
    * A group stays within one tenant (ADR-0005; docs/arquitectura/02 §4). A link written straight
    * into `organization_subsidiaries` to a company of another customer — which no procedure of the
-   * product produces, since linking moves the company into the group's tenant — is refused, for a
-   * person holding every permission and for a run with no person at all.
+   * product produces, since linking moves the company into the group's tenant — never lets
+   * consolidation reach that company, for a person holding every permission and for a run with no
+   * person at all.
+   *
+   * It used to be refused by `GroupScope.confine` once consolidation had read the link. The
+   * structure now has its own policy (AUDIT-008): a link is visible only inside the tenant of its
+   * two companies, so the parent never sees this one — the stranger is not a member, its books are
+   * never opened, and the database says so rather than a check after the fact. `confine` still
+   * refuses a member list naming another customer's company (`group-scope.spec.ts`).
    */
-  it('refuses a subsidiary that lives under another customer, with a person or without one', async () => {
+  it('never reaches a subsidiary that lives under another customer, with a person or without one', async () => {
     const stranger = await db.admin.getRepository(Organization).save(
       db.admin.getRepository(Organization).create({
         legalName: `Ajena ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -713,11 +720,16 @@ describeWithDb('group consolidation', () => {
         acquisitionCost: null,
         investmentAccountId: null,
       });
+      // The parent's own context cannot see the planted link: the database answers, not the code.
+      await expect(
+        db.asTenant(parentId, (manager) =>
+          manager.query(`SELECT count(*)::int AS n FROM organization_subsidiaries WHERE subsidiary_organization_id = $1`, [stranger.id]),
+        ),
+      ).resolves.toEqual([{ n: 0 }]);
       for (const who of [actor(), null]) {
-        await expect(consolidation.runConsolidation(parentId, '2026-12-31', '2026-01-01', who)).rejects.toMatchObject({
-          messageKey: 'auth.group_member_other_tenant',
-          params: { member: stranger.legalName },
-        });
+        const result = await consolidation.runConsolidation(parentId, '2026-12-31', '2026-01-01', who);
+        expect(result.entities.map((entity) => entity.organizationId)).not.toContain(stranger.id);
+        expect(result.entities.map((entity) => entity.organizationId)).toContain(subsidiaryId);
       }
     } finally {
       await db.admin.getRepository(Organization).delete({ id: stranger.id });

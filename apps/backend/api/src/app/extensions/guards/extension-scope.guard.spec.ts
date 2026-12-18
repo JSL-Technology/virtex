@@ -1,4 +1,5 @@
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { STAMP_TENANT_SQL } from '../../shared/tenancy/tenant-connection';
 import { ExecutionContext } from '@nestjs/common';
 import { ExtensionScopeGuard } from './extension-scope.guard';
 import { PluginStatus } from '../entities/plugin.entity';
@@ -129,10 +130,8 @@ describe('extension scope', () => {
 
     it('reads the grant as the tenant the request acts in', async () => {
       await guard.canActivate(context(request('/api/v1/invoices')));
-      expect(runner.query).toHaveBeenCalledWith(
-        expect.stringContaining("set_config('app.current_organization'"),
-        ['org-1'],
-      );
+      // The company, no person (the guard runs before the request's unit of work), `job` as origin.
+      expect(runner.query).toHaveBeenCalledWith(STAMP_TENANT_SQL, ['org-1', '', '', 'job']);
     });
   });
 });

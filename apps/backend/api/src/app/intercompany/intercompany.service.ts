@@ -243,8 +243,9 @@ export class IntercompanyService {
     await this.intercompanyQueue.add(
       'create-destination-entry',
       // The destination company's books are the ones this job posts to, so that is the tenant
-      // its connection must carry. `intercompany_transactions` itself has no organization_id — it
-      // belongs to two companies by design — which is why the row can be read before context exists.
+      // its connection must carry. `intercompany_transactions` has no organization_id — it belongs
+      // to two companies by design — and its policy shows a movement to either party (AUDIT-008),
+      // so the job, acting as the receiver, reads the row the sender wrote.
       { intercompanyTransactionId: transaction.id, organizationId: transaction.toOrganizationId },
       {
         jobId: `intercompany-${transaction.id}`,

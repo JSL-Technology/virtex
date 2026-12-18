@@ -200,8 +200,6 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
  */
 export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'organizations', why: 'El registro de inquilinos. Acotarlo por inquilino es circular.' },
-  { table: 'organization_subsidiaries', why: 'Relación ENTRE dos inquilinos; la consolidación la necesita desde el padre.' },
-  { table: 'intercompany_transactions', why: 'Operación entre dos empresas: lleva `from_organization_id` y `to_organization_id`.' },
 
   { table: 'users', why: 'Se lee para autenticar, antes de que exista contexto de inquilino. `organization_id` es nullable: una persona puede no pertenecer aún a ninguna empresa.' },
   { table: 'user_security', why: 'Credenciales. Se leen en el login, antes del contexto de inquilino.' },
@@ -254,7 +252,20 @@ export interface ScopedTable {
 }
 
 /** Tables with policies of their own, one migration each (AUDIT-008). */
-export const SCOPED_TABLES: readonly ScopedTable[] = [];
+export const SCOPED_TABLES: readonly ScopedTable[] = [
+  {
+    table: 'intercompany_transactions',
+    policies: ['intercompany_parties_read', 'intercompany_sender_records', 'intercompany_parties_update'],
+    scope: 'Las dos empresas de la operación: la ve cualquiera de las dos; la registra el emisor; las partes no cambian.',
+    migration: '1790200000000-IntercompanyTransactionsRowSecurity',
+  },
+  {
+    table: 'organization_subsidiaries',
+    policies: ['subsidiaries_within_tenant_read', 'subsidiaries_parent_links', 'subsidiaries_parent_updates'],
+    scope: 'Las empresas del tenant de sus dos partes (el cliente del grupo); la crea y la edita solo la matriz.',
+    migration: '1790200100000-OrganizationSubsidiariesRowSecurity',
+  },
+];
 
 /** Vistas materializadas. PostgreSQL no admite RLS sobre ellas; ver `MATERIALIZED_VIEWS`. */
 export interface MaterializedViewClassification {

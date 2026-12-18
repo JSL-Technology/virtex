@@ -986,15 +986,27 @@ export class ConsolidationService {
     // that member's context can read. One query in the parent's context read the subsidiary's
     // lines and intercompany account as nothing under row-level security, so its payable was
     // never eliminated and the group reported a debt it owes itself.
-    const rows: Array<{ id: string; status: string; from_id: string; to_id: string; description: string; source_entry: string | null; destination_entry: string | null }> =
-      await this.db.query(
-        `SELECT t.id, t.status, t.from_organization_id AS from_id, t.to_organization_id AS to_id, t.description,
-                t.source_journal_entry_id AS source_entry, t.destination_journal_entry_id AS destination_entry
-           FROM intercompany_transactions t
-          WHERE t.from_organization_id = ANY($1::uuid[]) AND t.to_organization_id = ANY($1::uuid[])
-            AND t.transaction_date <= ($2::date + 1)`,
-      [ids, asOfDate],
-    );
+    //
+    // The movements themselves are read the same way, each by its SENDER: under their own policy
+    // (AUDIT-008) a company sees only the movements it is a party to, so one query from the parent
+    // would not see a loan from one subsidiary to another. Each movement has exactly one sender,
+    // so each is read once.
+    const rows: Array<{ id: string; status: string; from_id: string; to_id: string; description: string; source_entry: string | null; destination_entry: string | null }> = [];
+    for (const sender of ids) {
+      rows.push(
+        ...(await this.groupScope.read(sender, () =>
+          this.db.query(
+            `SELECT t.id, t.status, t.from_organization_id AS from_id, t.to_organization_id AS to_id, t.description,
+                    t.source_journal_entry_id AS source_entry, t.destination_journal_entry_id AS destination_entry
+               FROM intercompany_transactions t
+              WHERE t.from_organization_id = $1 AND t.to_organization_id = ANY($2::uuid[])
+                AND t.transaction_date <= ($3::date + 1)
+              ORDER BY t.transaction_date, t.id`,
+            [sender, ids, asOfDate],
+          ),
+        )),
+      );
+    }
     const receivableOf = await this.intercompanyAmounts(rows, 'from', byId);
     const payableOf = await this.intercompanyAmounts(rows, 'to', byId);
 

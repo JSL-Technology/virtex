@@ -1,3 +1,4 @@
+import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
 import { provisionTenantRoles } from '../roles/tenant-roles.provisioning';
 import { Injectable } from '@nestjs/common';
 import { Repository, EntityManager } from 'typeorm';
@@ -233,10 +234,16 @@ export class OrganizationsService {
       );
       if (ancestor?.cycle) throw new BadRequestError('organizations.subsidiary_would_create_cycle');
 
-      const [controlled] = await manager.query(
-        `SELECT parent_organization_id FROM organization_subsidiaries
-          WHERE subsidiary_organization_id = $1 AND control_ended_on IS NULL`,
-        [targetId],
+      // Read AS the company being linked: its links live in its own tenant, which is not the
+      // parent's when it belongs to another customer, and the policy shows a link only inside the
+      // tenant of the company asking (AUDIT-008). The person administers it (checked above). The
+      // unique index on one active parent holds the rule even if a check ever misses a row.
+      const [controlled]: Array<{ parent_organization_id: string }> = await actAsTenantWithin(manager, targetId, () =>
+        manager.query(
+          `SELECT parent_organization_id FROM organization_subsidiaries
+            WHERE subsidiary_organization_id = $1 AND control_ended_on IS NULL`,
+          [targetId],
+        ),
       );
       if (controlled?.parent_organization_id === parentOrganizationId) {
         throw new ConflictError('organizations.subsidiary_already_linked');
