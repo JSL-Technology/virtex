@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
 import { Employee } from '../hcm/entities/employee.entity';
@@ -24,6 +23,7 @@ import { PayrollFiscalRecordsProvider } from './payroll-fiscal-records.provider'
 import { PayrollConceptService } from './services/payroll-concept.service';
 import { PayrollInputService } from './services/payroll-input.service';
 import { PayrollController } from './payroll.controller';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * Payroll: the calculation engine, the run lifecycle, the accounting posting and the TSS filings.
@@ -36,7 +36,7 @@ import { PayrollController } from './payroll.controller';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       PayrollRun,
       Payslip,
       PayslipLine,

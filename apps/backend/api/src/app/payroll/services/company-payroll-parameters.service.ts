@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, LessThan, Repository } from 'typeorm';
 import { toIsoDate } from '../../common/dates';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
@@ -9,6 +8,7 @@ import {
   WithholdingBracket,
 } from '../entities/company-payroll-parameter.entity';
 import { RecordCompanyParameterDto } from '../dto/company-parameter.dto';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The payroll parameters a company keeps for itself (see {@link CompanyPayrollParameter}).
@@ -22,7 +22,7 @@ import { RecordCompanyParameterDto } from '../dto/company-parameter.dto';
 @Injectable()
 export class CompanyPayrollParametersService {
   constructor(
-    @InjectRepository(CompanyPayrollParameter)
+    @InjectTenantRepository(CompanyPayrollParameter)
     private readonly parameters: Repository<CompanyPayrollParameter>,
     private readonly tenantCountry: TenantCountryResolver,
   ) {}

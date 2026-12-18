@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Employee, EmploymentStatus } from './entities/employee.entity';
 import { Department } from './entities/department.entity';
@@ -33,15 +32,16 @@ import { StatutoryIdentifierSpec } from '../markets/contracts';
  * out of scope and is called out as such in the audit report.
  */
 import { assertNoDependents } from '../common/database/dependents';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class HcmService {
   constructor(
-    @InjectRepository(Employee)
+    @InjectTenantRepository(Employee)
     private readonly employeeRepository: Repository<Employee>,
-    @InjectRepository(Department)
+    @InjectTenantRepository(Department)
     private readonly departmentRepository: Repository<Department>,
-    @InjectRepository(EmployeeCompensation)
+    @InjectTenantRepository(EmployeeCompensation)
     private readonly compensationRepository: Repository<EmployeeCompensation>,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
