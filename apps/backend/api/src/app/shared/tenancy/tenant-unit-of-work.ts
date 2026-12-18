@@ -11,7 +11,7 @@ import {
 } from 'typeorm';
 import type { CompanyUnavailableReason } from '@virtex/shared/types';
 import { currentTenantStore, TenantStore } from './tenant-context';
-import { forEachTenant, runAsTenantJob, withTenant } from './tenant-job';
+import { forEachTenant, runAsPerson, runAsTenantJob, withPerson, withTenant } from './tenant-job';
 
 /**
  * The data access a service is given (AUDIT-006, ADR-0039).
@@ -111,19 +111,37 @@ export class TenantUnitOfWork {
     return repository as unknown as Repository<E>;
   }
 
-  /** The company of the current unit of work. Throws outside one. */
+  /** The company of the current unit of work. Throws outside one, and in a person's unit of work. */
   organizationId(): string {
-    return this.requireStore().organizationId;
+    return this.requireCompanyStore().organizationId;
   }
 
-  /** The manager of the current unit of work. Throws outside one, instead of falling back. */
+  /** The manager of the current company unit of work. Throws outside one, instead of falling back. */
   tenantManager(): EntityManager {
-    return this.requireStore().manager;
+    return this.requireCompanyStore().manager;
   }
 
-  /** Whether code is running inside a unit of work of this data source. */
+  /** Whether code is running inside a COMPANY unit of work of this data source. */
   inTenant(): boolean {
-    return Boolean(this.store());
+    return Boolean(this.store()?.organizationId);
+  }
+
+  /** The person the current unit of work acts for, if it acts for one. */
+  personId(): string | undefined {
+    return this.store()?.actor?.userId ?? undefined;
+  }
+
+  /**
+   * `work` in a person's unit of work (`runAsPerson`): their own rows, no company's. `userId` must
+   * come from something already verified — a token's signature, a checked credential.
+   */
+  asPerson<T>(userId: string, work: () => Promise<T>, options?: { ipAddress?: string | null; origin?: string }): Promise<T> {
+    return runAsPerson(this.dataSource, userId, work, options);
+  }
+
+  /** `work` in the current unit of work if it acts for `userId`, otherwise in a person's own (`withPerson`). */
+  withinPerson<T>(userId: string, work: () => Promise<T>): Promise<T> {
+    return withPerson(this.dataSource, userId, work);
   }
 
   /** `work` in a unit of work of its own for `organizationId` (`runAsTenantJob`). */
@@ -150,14 +168,16 @@ export class TenantUnitOfWork {
     return storeFor(this.dataSource);
   }
 
-  private requireStore(): TenantStore {
+  private requireCompanyStore(): TenantStore & { organizationId: string } {
     const store = this.store();
-    if (!store) {
+    if (!store?.organizationId) {
       throw new Error(
-        'No tenant unit of work: this runs in a request (TenantConnectionInterceptor) or a tenant job (TenantUnitOfWork.run).',
+        store
+          ? 'A person\'s unit of work acts for no company: this needs one (a request with a company, or TenantUnitOfWork.run).'
+          : 'No tenant unit of work: this runs in a request (TenantConnectionInterceptor) or a tenant job (TenantUnitOfWork.run).',
       );
     }
-    return store;
+    return store as TenantStore & { organizationId: string };
   }
 }
 

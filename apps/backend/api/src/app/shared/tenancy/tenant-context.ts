@@ -16,19 +16,36 @@ import type { EntityManager } from 'typeorm';
  * being wrong shows another company's ledger.
  */
 export interface TenantStore {
-  organizationId: string;
-  /** Entity manager pinned to the connection where `app.current_organization` was set. */
+  /**
+   * The company the unit of work acts as, stamped as `app.current_organization`. `null` in a
+   * PERSON's unit of work (`runAsPerson`): a signed-in person with no company in play — loading
+   * their principal, listing the companies they belong to — whose connection carries only
+   * `app.current_user_id`, so the policies show them their own rows and no company's.
+   */
+  organizationId: string | null;
+  /** Entity manager pinned to the connection where the unit of work's settings were stamped. */
   manager: EntityManager;
   /**
    * Who the request acts for, and from where — what an audit row records as its author. Absent for
-   * background jobs, which have no person behind them (their rows name the job instead).
+   * background jobs, which have no person behind them (their rows name the job instead). `userId`
+   * is stamped as `app.current_user_id`, which the person-scoped policies read (AUDIT-008).
    */
   actor?: { userId: string | null; ipAddress: string | null };
+  /**
+   * Where the work comes from — `request POST /invoices/:id/issue`, `job` — stamped as
+   * `app.current_origin` for the audit triggers (AUDIT-010). Never an id or a query string.
+   */
+  origin?: string;
 }
 
 /** The person and address the current request acts for, when there is a request. */
 export function currentActor(): { userId: string | null; ipAddress: string | null } | undefined {
   return storage.getStore()?.actor;
+}
+
+/** The person the current unit of work acts for, when it acts for one. */
+export function currentPersonId(): string | undefined {
+  return storage.getStore()?.actor?.userId ?? undefined;
 }
 
 const storage = new AsyncLocalStorage<TenantStore>();
@@ -52,7 +69,7 @@ export function currentTenantStore(): TenantStore | undefined {
   return storage.getStore();
 }
 
-/** The organization the current work belongs to, or undefined outside a request. */
+/** The organization the current work belongs to, or undefined outside a request and in a person's unit of work. */
 export function currentOrganizationId(): string | undefined {
-  return storage.getStore()?.organizationId;
+  return storage.getStore()?.organizationId ?? undefined;
 }

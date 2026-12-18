@@ -27,10 +27,12 @@
  *
  * ## The rule this file replaces it with
  *
- * Every base table in `public` must be in exactly one of four buckets. Three are listed here by
- * name, because a human decided; the fourth is derived, because the database can answer it.
+ * Every base table in `public` must be in exactly one of five buckets. Four are listed here by
+ * name, because a human decided; the fifth is derived, because the database can answer it.
  *
  *   - PROTECTED    — carries a `tenant_isolation` policy. Derived, not listed.
+ *   - SCOPED       — isolated by policies of its own, because a row belongs to two companies or to
+ *                    a person rather than to one company (AUDIT-008). Named below with its policies.
  *   - INHERITED    — gets its tenant through a parent, named below with the column that links them.
  *   - GLOBAL       — genuinely shared by every tenant, named below with why.
  *   - CROSS_TENANT — identity and tenancy plumbing that exists before, above or between tenants.
@@ -229,6 +231,31 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'control_plane.product_enablements', why: 'Bajo qué suscripción trabaja cada empresa, por producto. Toda consulta filtra por empresa o por suscripción, y la base comprueba al confirmar que la suscripción es de la organización de la empresa.' },
 ];
 
+/**
+ * A table isolated by row-level policies of its own instead of `tenant_isolation` (AUDIT-008).
+ *
+ * `tenant_isolation` says «a row is one company's». Some rows are not: an intercompany transaction
+ * is BOTH companies', a notification is a PERSON's. Leaving those without any policy, as
+ * CROSS_TENANT did, made their isolation a promise of every query ("toda consulta filtra por…");
+ * a policy over the columns that say whose the row is makes it the database's.
+ *
+ * Declared here with the policies that must exist, so the verifier and the boot check can tell a
+ * scoped table from one whose policies were dropped: RLS enabled AND forced, and every named policy
+ * installed, or the build fails and production refuses to start.
+ */
+export interface ScopedTable {
+  readonly table: string;
+  /** The policies that must be installed on it, by name. */
+  readonly policies: readonly string[];
+  /** Whom a row is visible to, in words a reviewer can hold against the policy. */
+  readonly scope: string;
+  /** The migration that installs the policies. */
+  readonly migration: string;
+}
+
+/** Tables with policies of their own, one migration each (AUDIT-008). */
+export const SCOPED_TABLES: readonly ScopedTable[] = [];
+
 /** Vistas materializadas. PostgreSQL no admite RLS sobre ellas; ver `MATERIALIZED_VIEWS`. */
 export interface MaterializedViewClassification {
   readonly view: string;
@@ -257,6 +284,7 @@ export const MATERIALIZED_VIEWS: readonly MaterializedViewClassification[] = [
 
 /** Índice por nombre, para las comprobaciones. */
 export const CLASSIFIED_TABLE_NAMES: ReadonlySet<string> = new Set([
+  ...SCOPED_TABLES.map((t) => t.table),
   ...INHERITED_TENANT_TABLES.map((t) => t.table),
   ...GLOBAL_TABLES.map((t) => t.table),
   ...CROSS_TENANT_TABLES.map((t) => t.table),
@@ -279,6 +307,12 @@ export interface BaseTableRow {
   readonly schema: string;
   readonly table: string;
   readonly protected: boolean;
+  /** `relrowsecurity`: RLS activado. */
+  readonly rls?: boolean;
+  /** `relforcerowsecurity`: también para el dueño de la tabla. */
+  readonly forced?: boolean;
+  /** Los nombres de sus políticas. */
+  readonly policies?: readonly string[];
 }
 
 /**
@@ -295,7 +329,13 @@ export const BASE_TABLES_SQL = `
          EXISTS (
            SELECT 1 FROM pg_policies p
             WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname = 'tenant_isolation'
-         ) AS "protected"
+         ) AS "protected",
+         c.relrowsecurity AS "rls",
+         c.relforcerowsecurity AS "forced",
+         ARRAY(
+           SELECT p.policyname::text FROM pg_policies p
+            WHERE p.schemaname = n.nspname AND p.tablename = c.relname ORDER BY 1
+         ) AS "policies"
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE c.relkind IN ('r', 'p')
@@ -310,16 +350,37 @@ export interface CoverageGaps {
   readonly unclassified: string[];
   /** Tablas en un esquema que la aplicación no declara (`APPLICATION_SCHEMAS`). */
   readonly undeclaredSchemas: string[];
+  /**
+   * Tablas de `SCOPED_TABLES` cuyo aislamiento no rige: RLS sin activar o sin forzar, o una de sus
+   * políticas ausente. Cada una con el motivo, que es lo que alguien tendrá que arreglar.
+   */
+  readonly scopedUnenforced: string[];
 }
 
 /** Una sola idea de «cubierto», la misma para el arranque y para `verify:rls`. */
-export function coverageGaps(rows: readonly BaseTableRow[]): CoverageGaps {
+export function coverageGaps(rows: readonly BaseTableRow[], scoped: readonly ScopedTable[] = SCOPED_TABLES): CoverageGaps {
   const unclassified: string[] = [];
   const undeclaredSchemas: string[] = [];
+  const scopedUnenforced: string[] = [];
+  const declaredScoped = new Map(scoped.map((entry) => [entry.table, entry]));
   for (const row of rows) {
     const name = classifiedName(row.schema, row.table);
     if (!APPLICATION_SCHEMAS.includes(row.schema)) undeclaredSchemas.push(name);
-    else if (!row.protected && !CLASSIFIED_TABLE_NAMES.has(name)) unclassified.push(name);
+    else if (!row.protected && !CLASSIFIED_TABLE_NAMES.has(name) && !declaredScoped.has(name)) unclassified.push(name);
+
+    const entry = declaredScoped.get(name);
+    if (!entry) continue;
+    const missing = entry.policies.filter((policy) => !(row.policies ?? []).includes(policy));
+    const problems = [
+      row.rls ? '' : 'RLS desactivado',
+      row.forced ? '' : 'RLS sin FORCE',
+      missing.length ? `sin ${missing.join(', ')}` : '',
+    ].filter(Boolean);
+    if (problems.length) scopedUnenforced.push(`${name} (${problems.join('; ')})`);
   }
-  return { unclassified: unclassified.sort(), undeclaredSchemas: undeclaredSchemas.sort() };
+  return {
+    unclassified: unclassified.sort(),
+    undeclaredSchemas: undeclaredSchemas.sort(),
+    scopedUnenforced: scopedUnenforced.sort(),
+  };
 }

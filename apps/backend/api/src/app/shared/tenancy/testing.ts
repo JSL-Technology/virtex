@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import { READ_BACK_UNIT_OF_WORK_SQL } from './tenant-connection';
 
 /**
  * For unit tests of code that opens its own tenant connection (`runAsTenantJob`): a DataSource whose
@@ -11,7 +12,8 @@ export function fakeTenantDataSource(): DataSource & { tenantQueries: string[]; 
     connect: async () => undefined,
     query: async (sql: string) => {
       tenantQueries.push(sql.trim());
-      return [];
+      // The read-back after RESET finds every setting empty, as a real connection would.
+      return sql.trim() === READ_BACK_UNIT_OF_WORK_SQL ? [{}] : [];
     },
     release: async () => undefined,
   };

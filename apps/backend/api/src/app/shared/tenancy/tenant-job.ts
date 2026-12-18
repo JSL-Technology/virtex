@@ -1,7 +1,8 @@
 import { DataSource, EntityManager } from 'typeorm';
 import type { CompanyUnavailableReason } from '@virtex/shared/types';
 import { currentTenantStore, runInTenantContext } from './tenant-context';
-import { openTenantConnection, returnTenantConnection } from './tenant-connection';
+import { openPersonConnection, openTenantConnection, returnTenantConnection } from './tenant-connection';
+import type { ConnectionKind } from '../observability/data-access-metrics';
 import { availabilityOf, readPlacements } from './placement';
 
 /**
@@ -40,6 +41,47 @@ export async function runAsTenantJob<T>(
     // awaited, so a transaction still open here gets no grace.
     await returnTenantConnection(runner, { organizationId, graceMs: 0 });
   }
+}
+
+/**
+ * Runs `work` as ONE PERSON and no company: a connection stamped with `app.current_user_id` and an
+ * empty `app.current_organization` (`openPersonConnection`).
+ *
+ * For what a signed-in person reads of their own before a company is in play — the principal the
+ * authentication guard builds after the token's signature was verified, the companies they may act
+ * in — under the person-scoped policies (AUDIT-008). The person's id must come from something
+ * already proven (a verified token, a verified credential), never from the request body: the claim
+ * IS the authorization the policies apply.
+ */
+export async function runAsPerson<T>(
+  dataSource: DataSource,
+  userId: string,
+  work: () => Promise<T>,
+  options: { kind?: ConnectionKind; ipAddress?: string | null; impersonatorId?: string | null; origin?: string } = {},
+): Promise<T> {
+  const kind = options.kind ?? 'request';
+  const { runner, store } = await openPersonConnection(dataSource, userId, {
+    kind,
+    ipAddress: options.ipAddress,
+    impersonatorId: options.impersonatorId,
+    origin: options.origin ?? `${kind} person`,
+  });
+  try {
+    return await runInTenantContext(store, work);
+  } finally {
+    await returnTenantConnection(runner, { organizationId: null, graceMs: 0 });
+  }
+}
+
+/**
+ * `work` on the current unit of work when it already acts for `userId` on `dataSource` — a request
+ * of that person, with or without a company — and otherwise in a person's unit of work of its own
+ * (`runAsPerson`).
+ */
+export function withPerson<T>(dataSource: DataSource, userId: string, work: () => Promise<T>): Promise<T> {
+  const store = currentTenantStore();
+  const reusable = store && store.actor?.userId === userId && store.manager.connection === dataSource;
+  return reusable ? work() : runAsPerson(dataSource, userId, work);
 }
 
 /**

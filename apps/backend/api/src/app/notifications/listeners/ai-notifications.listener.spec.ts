@@ -1,4 +1,5 @@
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { RESET_UNIT_OF_WORK_SQL, STAMP_TENANT_SQL } from '../../shared/tenancy/tenant-connection';
 import { AiNotificationsListener } from './ai-notifications.listener';
 
 /**
@@ -47,8 +48,9 @@ describe('AiNotificationsListener', () => {
       organizationId: 'org-1',
     });
     // It acted as the tenant, and gave the connection back clean.
-    expect(runner.query).toHaveBeenCalledWith(expect.stringContaining('set_config'), ['org-1']);
-    expect(runner.query).toHaveBeenCalledWith('RESET app.current_organization');
+    // A job: the company, no person, and `job` as its origin.
+    expect(runner.query).toHaveBeenCalledWith(STAMP_TENANT_SQL, ['org-1', '', '', 'job']);
+    expect(runner.query).toHaveBeenCalledWith(RESET_UNIT_OF_WORK_SQL);
   });
 
   it('tells the people who read anomalies, flagging the critical ones in the title', async () => {

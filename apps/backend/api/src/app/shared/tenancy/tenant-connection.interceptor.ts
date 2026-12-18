@@ -42,6 +42,17 @@ import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
  * inquilino no viajaba. Envolver la suscripción cubre a cualquier interceptor que aplace, no
  * solo al que lo hacía hoy.
  */
+/**
+ * `request <METHOD> <route pattern>` — what the audit triggers record as where a change came from.
+ * The route's PATTERN (`/invoices/:id/issue`), never the URL: a URL carries ids and query strings,
+ * and a setting is not where a request's parameters belong. Without a pattern, the method alone.
+ */
+export function requestOrigin(request: unknown): string {
+  const r = request as { method?: string; routeOptions?: { url?: string }; route?: { path?: string } };
+  const pattern = r.routeOptions?.url ?? r.route?.path;
+  return ['request', r.method ?? '', pattern ?? ''].filter(Boolean).join(' ');
+}
+
 /** How long a transaction left open by late work may run before it is rolled back. */
 const TRANSACTION_GRACE_MS = DEFAULT_TRANSACTION_GRACE_MS;
 
@@ -79,11 +90,14 @@ export class TenantConnectionInterceptor implements NestInterceptor {
           kind: 'request',
           // Read by the financial audit subscriber: the trail of every document written during
           // this request names its author and address (audit 2026-10-31, AUD-01 — 71 of 71
-          // invoice audit rows had no author).
+          // invoice audit rows had no author). The person is also stamped on the connection
+          // (`app.current_user_id`), for the person-scoped policies and the audit triggers.
           actor: {
             userId: request.user?.id ?? null,
             ipAddress: (request as { ip?: string }).ip ?? null,
           },
+          impersonatorId: request.user?.isImpersonating ? (request.user.originalUserId ?? null) : null,
+          origin: requestOrigin(request),
         }),
       ).pipe(
         switchMap(({ runner, store }) => {

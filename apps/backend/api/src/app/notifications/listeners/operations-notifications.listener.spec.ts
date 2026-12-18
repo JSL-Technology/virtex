@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { STAMP_TENANT_SQL } from '../../shared/tenancy/tenant-connection';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { OperationsNotificationsListener } from './operations-notifications.listener';
 import { NotificationsService } from '../notifications.service';
@@ -44,7 +45,8 @@ describe('OperationsNotificationsListener (QA R3-M09)', () => {
     expect(recipients).not.toContain('seller-1');
     // In a tenant context of its own, released afterwards: the request's connection is gone by the
     // time the event is handled («Query runner already released», found re-verifying R3-M09).
-    expect(runner.query).toHaveBeenCalledWith(expect.stringContaining('app.current_organization'), ['org-1']);
+    // A job: the company, no person, and `job` as its origin.
+    expect(runner.query).toHaveBeenCalledWith(STAMP_TENANT_SQL, ['org-1', '', '', 'job']);
     expect(runner.release).toHaveBeenCalled();
     expect(create.mock.calls.find((call) => call[0] === 'approver-1')?.[2]).toMatchObject({
       titleKey: 'notifications.payroll.calculated.title',

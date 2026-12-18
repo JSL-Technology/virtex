@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { STAMP_TENANT_SQL } from '../../shared/tenancy/tenant-connection';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { BudgetNotificationsListener } from './budget-notifications.listener';
 import { NotificationsService } from '../notifications.service';
@@ -61,7 +62,8 @@ describe('BudgetNotificationsListener', () => {
       organizationId: 'org-1',
     });
     // In a tenant context of its own: the posting's request has given its connection back.
-    expect(runner.query).toHaveBeenCalledWith(expect.stringContaining('app.current_organization'), ['org-1']);
+    // A job: the company, no person, and `job` as its origin.
+    expect(runner.query).toHaveBeenCalledWith(STAMP_TENANT_SQL, ['org-1', '', '', 'job']);
   });
 
   it('a failure to notify is logged, never thrown: the posting stands', async () => {

@@ -8,6 +8,9 @@ import {
   INHERITED_TENANT_TABLES,
   MATERIALIZED_VIEWS,
   RETIRED_TENANT_TABLES,
+  SCOPED_TABLES,
+  ScopedTable,
+  coverageGaps,
 } from './tenant-table-classification';
 
 /**
@@ -21,6 +24,7 @@ import {
 describe('la clasificación de tablas por inquilino', () => {
   it('no clasifica ninguna tabla en dos sitios a la vez', () => {
     const all = [
+      ...SCOPED_TABLES.map((t) => t.table),
       ...INHERITED_TENANT_TABLES.map((t) => t.table),
       ...GLOBAL_TABLES.map((t) => t.table),
       ...CROSS_TENANT_TABLES.map((t) => t.table),
@@ -39,6 +43,65 @@ describe('la clasificación de tablas por inquilino', () => {
       .filter((entry) => !entry.why || entry.why.trim().length < 10)
       .map((entry) => entry.table);
     expect(silent).toEqual([]);
+  });
+
+  it('cada tabla con políticas propias las nombra, dice a quién deja ver cada fila y qué migración las instala', () => {
+    const malformed = SCOPED_TABLES.filter(
+      (entry) =>
+        !entry.policies.length ||
+        entry.policies.includes('tenant_isolation') ||
+        entry.scope.trim().length < 10 ||
+        !/^\d{13}-[A-Za-z0-9]+$/.test(entry.migration),
+    ).map((entry) => entry.table);
+    expect(malformed).toEqual([]);
+  });
+
+  /**
+   * La migración que nombra una tabla con políticas propias tiene que existir y crear esas
+   * políticas con ese nombre: es la prueba escrita de dónde salió cada una.
+   */
+  it('la migración de cada tabla con políticas propias existe y crea esas políticas', () => {
+    for (const entry of SCOPED_TABLES) {
+      const source = readFileSync(join(__dirname, '..', '..', 'database', 'migrations', `${entry.migration}.ts`), 'utf8');
+      for (const policy of entry.policies) expect(source).toContain(`CREATE POLICY ${policy}`);
+    }
+  });
+
+  describe('coverageGaps con tablas de políticas propias', () => {
+    const scoped: ScopedTable[] = [
+      { table: 'two_party', policies: ['party_read', 'party_write'], scope: 'Las dos empresas de la operación.', migration: '1790000000000-Example' },
+    ];
+    const row = (overrides: Record<string, unknown>) => ({
+      schema: 'public',
+      table: 'two_party',
+      protected: false,
+      rls: true,
+      forced: true,
+      policies: ['party_read', 'party_write'],
+      ...overrides,
+    });
+
+    it('la da por cubierta con RLS forzado y todas sus políticas', () => {
+      expect(coverageGaps([row({})], scoped)).toEqual({ unclassified: [], undeclaredSchemas: [], scopedUnenforced: [] });
+    });
+
+    it('la denuncia si le falta una política, aunque tenga otras', () => {
+      expect(coverageGaps([row({ policies: ['party_read'] })], scoped).scopedUnenforced).toEqual(['two_party (sin party_write)']);
+    });
+
+    it('la denuncia sin FORCE: el dueño de la tabla quedaría fuera de las políticas', () => {
+      expect(coverageGaps([row({ forced: false })], scoped).scopedUnenforced).toEqual(['two_party (RLS sin FORCE)']);
+    });
+
+    it('la denuncia con RLS desactivado: las políticas existen y no se aplican', () => {
+      expect(coverageGaps([row({ rls: false, forced: false })], scoped).scopedUnenforced).toEqual([
+        'two_party (RLS desactivado; RLS sin FORCE)',
+      ]);
+    });
+
+    it('sin declarar, una tabla sin tenant_isolation sigue sin clasificar aunque tenga políticas', () => {
+      expect(coverageGaps([row({})], []).unclassified).toEqual(['two_party']);
+    });
   });
 
   it('cada hija nombra su padre y la columna que los une', () => {

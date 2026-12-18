@@ -9,6 +9,7 @@ import {
   GLOBAL_TABLES,
   INHERITED_TENANT_TABLES,
   MATERIALIZED_VIEWS,
+  SCOPED_TABLES,
   classifiedName,
   coverageGaps,
 } from '../../apps/backend/api/src/app/shared/tenancy/tenant-table-classification';
@@ -147,7 +148,9 @@ async function main() {
   // relaciona a una persona con varias empresas (`user_organizations`) o que lee su destinatario
   // desde otra empresa (`organization_invitations`) lleva `organization_id` obligatorio y aun así
   // no puede llevar la política — se la ocultaría a quien debe verla —.
-  const declaredCrossTenant = new Set(CROSS_TENANT_TABLES.map((entry) => entry.table));
+  // Y las de políticas propias (AUDIT-008), cuya fila es de dos empresas o de una persona: su
+  // aislamiento lo comprueba 6-ter, política por política.
+  const declaredCrossTenant = new Set([...CROSS_TENANT_TABLES, ...SCOPED_TABLES].map((entry) => entry.table));
   check('ninguna tabla con empresa obligatoria queda sin política',
     unprotected.rows
       .map((r: { table_schema: string; table_name: string }) => classifiedName(r.table_schema, r.table_name))
@@ -206,12 +209,24 @@ async function main() {
   check('la clasificación no nombra tablas que ya no existen', stale, []);
 
   // Y una tabla declarada «sin inquilino» que ADEMÁS lleva política es una contradicción: o la
-  // clasificación miente o la política sobra. En ambos casos alguien tiene que mirar.
+  // clasificación miente o la política sobra. En ambos casos alguien tiene que mirar. Cualquier
+  // política, no solo `tenant_isolation`, y también RLS activado sin ninguna: una tabla con
+  // políticas propias se declara en SCOPED_TABLES, donde se comprueba que rijan.
+  const byName = new Map(baseTables.map((row) => [classifiedName(row.schema, row.table), row]));
   const contradictory = [...GLOBAL_TABLES, ...CROSS_TENANT_TABLES]
     .map((entry) => entry.table)
-    .filter((table) => protectedTables.has(table))
+    .filter((table) => {
+      const row = byName.get(table);
+      return Boolean(row && (row.protected || row.rls || (row.policies ?? []).length));
+    })
     .sort();
   check('ninguna tabla declarada sin inquilino lleva política', contradictory, []);
+
+  // Las de políticas propias: RLS activado y forzado, y cada política declarada instalada.
+  check('toda tabla con políticas propias las tiene instaladas, con RLS forzado', gaps.scopedUnenforced, []);
+  const scopedWithTenantPolicy = SCOPED_TABLES.map((entry) => entry.table).filter((table) => protectedTables.has(table));
+  // `tenant_isolation` es permisiva: sumada a las propias, abriría por OR lo que estas acotan.
+  check('ninguna tabla con políticas propias lleva además tenant_isolation', scopedWithTenantPolicy, []);
 
   // Toda hija declarada tiene que tener política de verdad: declararla y no instalarla es
   // exactamente el silencio que esto viene a eliminar.
@@ -253,6 +268,7 @@ async function main() {
 
   console.log(
     `  · ${protectedTables.size} tabla(s) con política; ` +
+    `${SCOPED_TABLES.length} con políticas propias; ` +
     `${INHERITED_TENANT_TABLES.length} heredan de un padre declarado; ` +
     `${GLOBAL_TABLES.length} globales por diseño; ` +
     `${CROSS_TENANT_TABLES.length} de identidad/tenencia; ` +

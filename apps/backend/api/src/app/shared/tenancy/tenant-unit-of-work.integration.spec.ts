@@ -3,12 +3,15 @@ import { Ledger } from '../../accounting/entities/ledger.entity';
 import { TenantRepository, TenantUnitOfWork } from './tenant-unit-of-work';
 import { nestedConnections, observePool } from '../observability/data-access-metrics';
 import {
+  APPLICATION_ROLE,
   AppRoleHarness,
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
+  openTestDataSource,
 } from '../../common/database/testing/integration-db';
+import { READ_BACK_UNIT_OF_WORK_SQL, openTenantConnection, returnTenantConnection } from './tenant-connection';
 
 /**
  * `TenantUnitOfWork` routes data access to the tenant's connection by itself (ADR-0039).
@@ -145,6 +148,86 @@ describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
     });
     expect(seen.same).toEqual({ pid: seen.outer, names: ['Libro A'] });
     expect(seen.other.names).toEqual(['Libro B']);
+    expect(seen.other.pid).not.toBe(seen.outer);
+  });
+
+  // ── The person on the connection (AUDIT-008) ────────────────────────────────
+
+  const PERSON = '0b6f5a3e-2c1d-4e8f-9a7b-6c5d4e3f2a10';
+  const IMPERSONATOR = '1c7a6b4f-3d2e-4f9a-8b8c-7d6e5f4a3b21';
+  const claims = async (run: { query: (sql: string) => Promise<Array<Record<string, string | null>>> }) =>
+    (await run.query(READ_BACK_UNIT_OF_WORK_SQL))[0];
+
+  it('a request stamps the company, the person, the impersonator and the origin, and none survives the return', async () => {
+    // One connection in the pool, so the next borrow is provably the connection just returned.
+    const single = await openTestDataSource({ asRole: APPLICATION_ROLE, poolSize: 1 });
+    try {
+      const { runner } = await openTenantConnection(single, orgA, {
+        kind: 'request',
+        actor: { userId: PERSON, ipAddress: '203.0.113.9' },
+        impersonatorId: IMPERSONATOR,
+        origin: 'request POST /invoices/:id/issue',
+      });
+      const backend = await pid(runner);
+      expect(await claims(runner)).toEqual({
+        'app.current_organization': orgA,
+        'app.current_user_id': PERSON,
+        'app.current_impersonator_id': IMPERSONATOR,
+        'app.current_origin': 'request POST /invoices/:id/issue',
+      });
+      await returnTenantConnection(runner, { organizationId: orgA });
+
+      const next = single.createQueryRunner();
+      await next.connect();
+      try {
+        expect(await pid(next)).toBe(backend);
+        expect(await claims(next)).toEqual({
+          'app.current_organization': null,
+          'app.current_user_id': null,
+          'app.current_impersonator_id': null,
+          'app.current_origin': null,
+        });
+      } finally {
+        await next.release();
+      }
+    } finally {
+      await single.destroy();
+    }
+  });
+
+  it('a person\'s unit of work acts for the person and for no company', async () => {
+    const seen = await uow.asPerson(PERSON, async () => ({
+      claims: await claims(uow),
+      inTenant: uow.inTenant(),
+      personId: uow.personId(),
+      ledgers: (await ledgers.find()).length,
+    }));
+    expect(seen).toEqual({
+      claims: {
+        'app.current_organization': null,
+        'app.current_user_id': PERSON,
+        'app.current_impersonator_id': null,
+        'app.current_origin': 'request person',
+      },
+      inTenant: false,
+      personId: PERSON,
+      // No company is in play, so no company's row is visible: the policies decide, not the code.
+      ledgers: 0,
+    });
+    await expect(uow.asPerson(PERSON, async () => uow.organizationId())).rejects.toThrow(/acts for no company/);
+    await expect(uow.asPerson('not-a-uuid', async () => 1)).rejects.toThrow(/id of the person/);
+  });
+
+  it('withinPerson reuses the unit of work of the same person, and opens its own for another', async () => {
+    const OTHER = '2d8b7c5a-4e3f-4a0b-9c9d-8e7f6a5b4c32';
+    const seen = await uow.asPerson(PERSON, async () => {
+      const outer = await pid(uow);
+      const same = await uow.withinPerson(PERSON, () => pid(uow));
+      const other = await uow.withinPerson(OTHER, async () => ({ pid: await pid(uow), person: (await claims(uow))['app.current_user_id'] }));
+      return { outer, same, other };
+    });
+    expect(seen.same).toBe(seen.outer);
+    expect(seen.other).toEqual({ pid: expect.any(Number), person: OTHER });
     expect(seen.other.pid).not.toBe(seen.outer);
   });
 });

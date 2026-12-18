@@ -20,8 +20,60 @@ import { type TenantStore, withoutTenantContext } from './tenant-context';
  */
 const logger = new Logger('TenantConnection');
 
-/** Set the tenant for the whole session of this connection (released with `returnTenantConnection`). */
-export const STAMP_TENANT_SQL = `SELECT set_config('app.current_organization', $1, false)`;
+/**
+ * What a unit of work stamps on its connection, for its whole session (released with
+ * `returnTenantConnection`), and who reads it:
+ *
+ *  - `app.current_organization` — the company. Every `tenant_isolation` policy.
+ *  - `app.current_user_id` — the person, when there is one. The person-scoped policies of the
+ *    tables that belong to a person rather than to a company (AUDIT-008), and the audit triggers.
+ *  - `app.current_impersonator_id` — who is really at the keyboard during an impersonation, for the
+ *    audit triggers. Never read by a policy: the session acts as the impersonated person.
+ *  - `app.current_origin` — where the work comes from (`request POST /invoices/:id/issue`, `job`),
+ *    for the audit triggers (AUDIT-010).
+ *
+ * A setting a unit of work has no value for is stamped EMPTY, never left as it was: a connection
+ * carries exactly the claims of the unit of work holding it.
+ */
+export const UNIT_OF_WORK_SETTINGS = [
+  'app.current_organization',
+  'app.current_user_id',
+  'app.current_impersonator_id',
+  'app.current_origin',
+] as const;
+
+export const STAMP_TENANT_SQL = `SELECT ${UNIT_OF_WORK_SETTINGS.map((name, i) => `set_config('${name}', $${i + 1}, false)`).join(', ')}`;
+
+/** Every setting back to its default, in one round trip. */
+export const RESET_UNIT_OF_WORK_SQL = UNIT_OF_WORK_SETTINGS.map((name) => `RESET ${name}`).join('; ');
+
+/** Every setting read back after the reset: one that survived is the leak itself. */
+export const READ_BACK_UNIT_OF_WORK_SQL = `SELECT ${UNIT_OF_WORK_SETTINGS.map(
+  (name) => `NULLIF(current_setting('${name}', true), '') AS "${name}"`,
+).join(', ')}`;
+
+/** The shape of a user id. Anything else is not stamped: a policy casting it would fail every query. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The claims of one unit of work, as `STAMP_TENANT_SQL` takes them. */
+export interface UnitOfWorkClaims {
+  readonly organizationId: string | null;
+  readonly userId?: string | null;
+  readonly impersonatorId?: string | null;
+  readonly origin?: string | null;
+}
+
+/** The positional parameters of `STAMP_TENANT_SQL` for `claims`. */
+export function stampParameters(claims: UnitOfWorkClaims): string[] {
+  const person = (id: string | null | undefined) => (id && UUID.test(id) ? id : '');
+  return [
+    claims.organizationId ?? '',
+    person(claims.userId),
+    person(claims.impersonatorId),
+    // Bounded: it is a label, and a setting has no business carrying a payload.
+    (claims.origin ?? '').slice(0, 200),
+  ];
+}
 
 /** How long a transaction that outlived its unit of work may still finish before it is rolled back. */
 export const DEFAULT_TRANSACTION_GRACE_MS = 5_000;
@@ -41,7 +93,36 @@ export interface OpenTenantConnection {
 export async function openTenantConnection(
   dataSource: DataSource,
   organizationId: string,
-  options: { kind: ConnectionKind; actor?: TenantStore['actor'] },
+  options: { kind: ConnectionKind; actor?: TenantStore['actor']; impersonatorId?: string | null; origin?: string },
+): Promise<OpenTenantConnection> {
+  if (!organizationId) throw new Error('A tenant connection needs the company it acts as.');
+  return openStampedConnection(dataSource, organizationId, options);
+}
+
+/**
+ * A pooled connection that acts for ONE PERSON and no company: `app.current_user_id` set,
+ * `app.current_organization` empty. What a signed-in person's own rows are read through before a
+ * company is in play — their principal, the companies they belong to — under the person-scoped
+ * policies (AUDIT-008). No company's row is visible on it.
+ */
+export async function openPersonConnection(
+  dataSource: DataSource,
+  userId: string,
+  options: { kind: ConnectionKind; ipAddress?: string | null; impersonatorId?: string | null; origin?: string },
+): Promise<OpenTenantConnection> {
+  if (!userId || !UUID.test(userId)) throw new Error('A person connection needs the id of the person it acts for.');
+  return openStampedConnection(dataSource, null, {
+    kind: options.kind,
+    actor: { userId, ipAddress: options.ipAddress ?? null },
+    impersonatorId: options.impersonatorId,
+    origin: options.origin,
+  });
+}
+
+async function openStampedConnection(
+  dataSource: DataSource,
+  organizationId: string | null,
+  options: { kind: ConnectionKind; actor?: TenantStore['actor']; impersonatorId?: string | null; origin?: string },
 ): Promise<OpenTenantConnection> {
   // A unit of work of its own, even when opened from inside another (a job fired by a request):
   // created outside the current context so it is not taken for a second connection of that one.
@@ -49,10 +130,14 @@ export async function openTenantConnection(
   // context at pg-pool's `acquire`) does not count the unit of work's own connection.
   const runner = withoutTenantContext(() => dataSource.createQueryRunner());
   await withoutTenantContext(() => timedAcquire(options.kind, () => runner.connect()));
+  const origin = options.origin ?? options.kind;
   try {
-    await runner.query(STAMP_TENANT_SQL, [organizationId]);
+    await runner.query(
+      STAMP_TENANT_SQL,
+      stampParameters({ organizationId, userId: options.actor?.userId, impersonatorId: options.impersonatorId, origin }),
+    );
   } catch (error) {
-    await discard(runner, 'stamp_failed', error);
+    await discard(runner, 'stamp_failed', error, organizationId ?? undefined);
     throw error;
   }
   return {
@@ -61,6 +146,7 @@ export async function openTenantConnection(
       organizationId,
       manager: dataSource.createEntityManager(runner),
       ...(options.actor ? { actor: options.actor } : {}),
+      origin,
     },
   };
 }
@@ -72,7 +158,8 @@ export async function openTenantConnection(
  *  1. A transaction still open belongs to work that outlived its unit of work (a write fired without
  *     `await`, an aborted request). It gets `graceMs` to finish, then is rolled back: released as it
  *     was, its row locks stay held and the pool drains (QA C-01).
- *  2. `RESET`, then the setting is READ BACK: a reset that did not take is the leak itself.
+ *  2. `RESET` of every setting the unit of work stamped, then each is READ BACK: a reset that did
+ *     not take is the leak itself.
  *  3. The transaction state is checked again with no `await` before the release, so work that began
  *     a transaction while RESET was in flight is caught before anyone else can borrow the connection.
  *
@@ -82,32 +169,32 @@ export async function openTenantConnection(
  */
 export async function returnTenantConnection(
   runner: QueryRunner,
-  context: { organizationId: string; graceMs?: number; release?: () => Promise<void> },
+  context: { organizationId: string | null; graceMs?: number; release?: () => Promise<void> },
 ): Promise<void> {
   if (runner.isReleased) return;
   const release = context.release ?? (() => runner.release());
+  const organizationId = context.organizationId ?? undefined;
   try {
-    await settleTransaction(runner, context.organizationId, context.graceMs ?? DEFAULT_TRANSACTION_GRACE_MS);
-    await runner.query(`RESET app.current_organization`);
-    const [row]: Array<{ org: string | null }> = await runner.query(
-      `SELECT NULLIF(current_setting('app.current_organization', true), '') AS org`,
-    );
-    if (row?.org) throw new Error('app.current_organization survived RESET');
-    await settleTransaction(runner, context.organizationId, 0);
+    await settleTransaction(runner, organizationId, context.graceMs ?? DEFAULT_TRANSACTION_GRACE_MS);
+    await runner.query(RESET_UNIT_OF_WORK_SQL);
+    const [row]: Array<Record<string, string | null>> = await runner.query(READ_BACK_UNIT_OF_WORK_SQL);
+    const survivors = UNIT_OF_WORK_SETTINGS.filter((name) => row?.[name]);
+    if (!row || survivors.length) throw new Error(`${survivors.join(', ') || 'the settings'} survived RESET`);
+    await settleTransaction(runner, organizationId, 0);
     if (runner.isTransactionActive) throw new Error('a transaction began while the connection was being reset');
   } catch (error) {
-    await discard(runner, 'cleanup_failed', error, context.organizationId);
+    await discard(runner, 'cleanup_failed', error, organizationId);
     return;
   }
   try {
     await release();
   } catch (error) {
     // Releasing is local bookkeeping in pg-pool; if even that fails the connection is unusable.
-    await discard(runner, 'release_failed', error, context.organizationId);
+    await discard(runner, 'release_failed', error, organizationId);
   }
 }
 
-async function settleTransaction(runner: QueryRunner, organizationId: string, graceMs: number): Promise<void> {
+async function settleTransaction(runner: QueryRunner, organizationId: string | undefined, graceMs: number): Promise<void> {
   if (!runner.isTransactionActive) return;
   const deadline = Date.now() + graceMs;
   while (runner.isTransactionActive && Date.now() < deadline) {
