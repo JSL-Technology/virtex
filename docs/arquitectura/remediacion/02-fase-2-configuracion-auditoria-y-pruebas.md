@@ -91,4 +91,9 @@ Ninguno se veía mientras las suites corrían como administrador, que se salta R
 
 ## Regresión
 
-En curso al redactar este documento; el resultado se añade aquí al terminar.
+Suite completa de la API contra PostgreSQL (`virtex_test`), dos workers, sobre `e155c7d5`:
+**422 suites, 5353 pruebas, todas en verde** (265 s). Las suites con base de datos corren como
+`virtex_app`, salvo las seis declaradas.
+
+Antes de la fase había 420 suites y 5337 pruebas (`9afc87b4`). La diferencia son pruebas nuevas;
+ninguna se quitó ni se desactivó.
