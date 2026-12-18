@@ -1,4 +1,4 @@
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, DataSourceOptions, EntityManager } from 'typeorm';
 
 /**
  * What every database-backed suite needs, in one place.
@@ -31,6 +31,8 @@ export interface TestDataSourceOptions {
   poolSize?: number;
   /** pg-pool `connectionTimeoutMillis`: how long a request for a connection may wait. */
   acquireTimeoutMs?: number;
+  /** Entity subscribers, registered on the connection the way the application registers them. */
+  subscribers?: DataSourceOptions['subscribers'];
 }
 
 /** A connection to the migrated test database, with every entity of the application loaded. */
@@ -53,6 +55,7 @@ export async function openTestDataSource(options: TestDataSourceOptions = {}): P
     synchronize: false,
     logging: false,
     entities: [`${__dirname}/../../../**/*.entity.{js,ts}`],
+    subscribers: options.subscribers ?? [],
   });
   await dataSource.initialize();
   if (options.asRole) {

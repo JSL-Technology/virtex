@@ -7,7 +7,6 @@
     "accounting/provisioning/tenant-bookkeeping.provisioner.spec.ts",
     "ai/engine/ai-run-notifier.spec.ts",
     "ai/help/help.service.spec.ts",
-    "audit/financial-audit.spec.ts",
     "chart-of-accounts/account-hierarchy.integration.spec.ts",
     "chart-of-accounts/account-merge.integration.spec.ts",
     "consolidation/consolidation.spec.ts",
@@ -20,10 +19,8 @@
     "organizations/subsidiary-link.spec.ts",
     "organizations/subsidiary-update.spec.ts",
     "payment-terms/payment-terms.service.spec.ts",
-    "saas/lifetime-quota.integration.spec.ts",
     "users/favorites/user-navigation-favorites.spec.ts",
     "users/invitations/organization-invitations.service.spec.ts",
-    "workflow-engine/workflow-engine.integration.spec.ts",
     "workflows/approval-flow.spec.ts"
   ]
 }
