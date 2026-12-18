@@ -1,6 +1,5 @@
 import { setCompanySettings } from '../common/database/testing/company-settings';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
-import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
@@ -34,6 +33,11 @@ import { AuditAdjustmentApprovalHandler } from './audit-adjustment-approval.hand
 import { ApprovalHandlerRegistry } from '../workflows/approval-handler.registry';
 import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
 import { toIsoDate } from '../common/dates';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * The proposal an external auditor makes, from raising it to the entry it becomes.
@@ -50,13 +54,10 @@ import { toIsoDate } from '../common/dates';
  * exists so the proposal auto-approves, the listener posts the entry, and the proposal records
  * which entry it became. The entry is attributed to the PROPOSER, not to whoever approved it.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('proposing an audit adjustment', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let proposals: AuditAdjustmentsService;
 
   let organizationId: string;
@@ -69,57 +70,46 @@ describeWithDb('proposing an audit adjustment', () => {
   const workflows = { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() };
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
 
     const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
+      db.app.getRepository(JournalEntry),
+      db.app.getRepository(JournalEntryAttachment),
+      db.app,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(dataSource)),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
+      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new AuditTrailService(db.app.getRepository(AuditLog)),
+      testExchangeRateResolver(db.app),
     );
 
     proposals = new AuditAdjustmentsService(
-      dataSource,
+      db.app,
       workflows as never,
       { upload: jest.fn() } as never,
-      new AdjustmentsService(entries, dataSource),
+      new AdjustmentsService(entries, db.app),
     );
   });
 
   afterAll(async () => {
-    await dataSource?.destroy();
+    await db?.close();
   });
 
   beforeEach(async () => {
     workflows.startApprovalProcess.mockResolvedValue(null);
 
-    const org = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
+    const org = await db.admin.getRepository(Organization).save(
+      db.app.getRepository(Organization).create({
         legalName: `Propuesta ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
     );
     organizationId = org.id;
 
-    proposer = await dataSource.getRepository(User).save(
-      dataSource.getRepository(User).create({
+    proposer = await db.admin.getRepository(User).save(
+      db.app.getRepository(User).create({
         email: `auditor-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`,
         firstName: 'Auditor',
         lastName: 'Externo',
@@ -127,8 +117,8 @@ describeWithDb('proposing an audit adjustment', () => {
       }),
     );
 
-    await dataSource.getRepository(Ledger).save(
-      dataSource.getRepository(Ledger).create({
+    await db.admin.getRepository(Ledger).save(
+      db.app.getRepository(Ledger).create({
         organizationId,
         name: 'Principal',
         currency: 'DOP',
@@ -137,7 +127,7 @@ describeWithDb('proposing an audit adjustment', () => {
       }),
     );
 
-    const journals = await dataSource.getRepository(Journal).save([
+    const journals = await db.admin.getRepository(Journal).save([
       { organizationId, code: 'GENERAL', name: 'Diario general', type: 'GENERAL' as const },
       { organizationId, code: 'CIERRE', name: 'Diario de cierre', type: 'GENERAL' as const },
     ]);
@@ -151,8 +141,8 @@ describeWithDb('proposing an audit adjustment', () => {
       nature: AccountNature,
       systemRole: AccountRole | null = null,
     ) => {
-      const saved = await dataSource.getRepository(Account).save(
-        dataSource.getRepository(Account).create({
+      const saved = await db.admin.getRepository(Account).save(
+        db.app.getRepository(Account).create({
           organizationId,
           code,
           name: { es: code },
@@ -171,12 +161,12 @@ describeWithDb('proposing an audit adjustment', () => {
     await make('expense', '5101', AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT);
     await make('retained', '3201', AccountType.EQUITY, AccountCategory.RETAINED_EARNINGS, AccountNature.CREDIT, AccountRole.RETAINED_EARNINGS);
 
-    await setCompanySettings(dataSource, organizationId, {
+    await setCompanySettings(db.admin, organizationId, {
         baseCurrency: 'DOP',
         defaultRetainedEarningsAccountId: account['retained'],
       });
 
-    await dataSource.getRepository(AccountingPeriod).save([
+    await db.admin.getRepository(AccountingPeriod).save([
       {
         organizationId,
         name: 'Diciembre 2025',
@@ -185,8 +175,8 @@ describeWithDb('proposing an audit adjustment', () => {
         status: PeriodStatus.CLOSED,
       },
     ]);
-    const year = await dataSource.getRepository(FiscalYear).save(
-      dataSource.getRepository(FiscalYear).create({
+    const year = await db.admin.getRepository(FiscalYear).save(
+      db.app.getRepository(FiscalYear).create({
         organizationId,
         startDate: '2025-01-01' as unknown as Date,
         endDate: '2025-12-31' as unknown as Date,
@@ -197,7 +187,7 @@ describeWithDb('proposing an audit adjustment', () => {
   });
 
   afterEach(async () => {
-    await dataSource.getRepository(Organization).delete({ id: organizationId });
+    await db.admin.getRepository(Organization).delete({ id: organizationId });
   });
 
   const propose = () =>
@@ -224,24 +214,25 @@ describeWithDb('proposing an audit adjustment', () => {
    * final — and a proposal whose entry could not be posted is not recorded as proposed at all.
    */
   const settled = (id: string): Promise<ProposedAdjustment> =>
-    dataSource.getRepository(ProposedAdjustment).findOneByOrFail({ id });
+    db.app.getRepository(ProposedAdjustment).findOneByOrFail({ id });
 
-  it('posts the adjustment when no approval policy stands in the way', async () => {
-    const proposal = await propose();
-    const posted = await settled(proposal.id);
+  it('posts the adjustment when no approval policy stands in the way', () =>
+    db.asTenant(organizationId, async () => {
+      const proposal = await propose();
+      const posted = await settled(proposal.id);
 
-    expect(posted.status).toBe(AdjustmentStatus.POSTED);
-    expect(posted.journalEntryId).toBeTruthy();
+      expect(posted.status).toBe(AdjustmentStatus.POSTED);
+      expect(posted.journalEntryId).toBeTruthy();
 
-    const entry = await dataSource.getRepository(JournalEntry).findOneOrFail({
-      where: { id: posted.journalEntryId as string },
-      relations: ['lines'],
-    });
-    expect(entry.entryType).toBe(JournalEntryType.AUDIT_ADJUSTMENT);
-    // The fiscal year's own last day, not the date the auditor happened to raise it.
-    expect(toIsoDate(entry.date)).toBe('2025-12-31');
-    expect(entry.lines).toHaveLength(2);
-  });
+      const entry = await db.app.getRepository(JournalEntry).findOneOrFail({
+        where: { id: posted.journalEntryId as string },
+        relations: ['lines'],
+      });
+      expect(entry.entryType).toBe(JournalEntryType.AUDIT_ADJUSTMENT);
+      // The fiscal year's own last day, not the date the auditor happened to raise it.
+      expect(toIsoDate(entry.date)).toBe('2025-12-31');
+      expect(entry.lines).toHaveLength(2);
+    }));
 
   const proposeLines = (lines: Array<{ accountId: string; debit: number; credit: number }>) =>
     proposals.proposeAdjustment(
@@ -256,146 +247,155 @@ describeWithDb('proposing an audit adjustment', () => {
       proposer,
     );
 
-  it('refuses a line with both sides or neither, and an unbalanced proposal, naming the line', async () => {
-    await expect(
-      proposeLines([
-        { accountId: account['expense'], debit: 10, credit: 5 },
-        { accountId: account['payable'], debit: 0, credit: 5 },
-      ]),
-    ).rejects.toMatchObject({ messageKey: 'audit.adjustment_line_one_side', params: { line: 1 } });
-    await expect(
-      proposeLines([
-        { accountId: account['expense'], debit: 10, credit: 0 },
-        { accountId: account['payable'], debit: 0, credit: 0 },
-      ]),
-    ).rejects.toMatchObject({ messageKey: 'audit.adjustment_line_one_side', params: { line: 2 } });
-    await expect(
-      proposeLines([
-        { accountId: account['expense'], debit: 10, credit: 0 },
-        { accountId: account['payable'], debit: 0, credit: 9.99 },
-      ]),
-    ).rejects.toMatchObject({ messageKey: 'audit.adjustment_unbalanced' });
-    expect(await dataSource.getRepository(ProposedAdjustment).countBy({ organizationId })).toBe(0);
-  });
+  it('refuses a line with both sides or neither, and an unbalanced proposal, naming the line', () =>
+    db.asTenant(organizationId, async () => {
+      await expect(
+        proposeLines([
+          { accountId: account['expense'], debit: 10, credit: 5 },
+          { accountId: account['payable'], debit: 0, credit: 5 },
+        ]),
+      ).rejects.toMatchObject({ messageKey: 'audit.adjustment_line_one_side', params: { line: 1 } });
+      await expect(
+        proposeLines([
+          { accountId: account['expense'], debit: 10, credit: 0 },
+          { accountId: account['payable'], debit: 0, credit: 0 },
+        ]),
+      ).rejects.toMatchObject({ messageKey: 'audit.adjustment_line_one_side', params: { line: 2 } });
+      await expect(
+        proposeLines([
+          { accountId: account['expense'], debit: 10, credit: 0 },
+          { accountId: account['payable'], debit: 0, credit: 9.99 },
+        ]),
+      ).rejects.toMatchObject({ messageKey: 'audit.adjustment_unbalanced' });
+      expect(await db.app.getRepository(ProposedAdjustment).countBy({ organizationId })).toBe(0);
+    }));
 
-  it('measures the approval policy against what the adjustment moves, not against zero', async () => {
-    workflows.startApprovalProcess.mockClear();
-    await propose();
-    expect(workflows.startApprovalProcess).toHaveBeenCalledWith(
-      organizationId,
-      expect.any(String),
-      DocumentTypeForApproval.AUDIT_ADJUSTMENT,
-      25_000,
-      proposer.id,
-      expect.anything(),
-    );
-  });
+  it('measures the approval policy against what the adjustment moves, not against zero', () =>
+    db.asTenant(organizationId, async () => {
+      workflows.startApprovalProcess.mockClear();
+      await propose();
+      expect(workflows.startApprovalProcess).toHaveBeenCalledWith(
+        organizationId,
+        expect.any(String),
+        DocumentTypeForApproval.AUDIT_ADJUSTMENT,
+        25_000,
+        proposer.id,
+        expect.anything(),
+      );
+    }));
 
-  it('lets a refusal the person can act on keep its own status instead of becoming a 500', async () => {
-    // An account blocked for posting: a 4xx with its own message, not «could not be processed».
-    await dataSource.getRepository(Account).update({ id: account['payable'] }, { isBlockedForPosting: true } as never);
-    const refusal = (await propose().then(
-      () => null,
-      (error: unknown) => error,
-    )) as { getStatus: () => number; messageKey: string } | null;
-    expect(refusal).not.toBeNull();
-    expect(refusal!.getStatus()).toBeLessThan(500);
-    expect(refusal!.messageKey).not.toBe('audit.approved_adjustment_could_not_processed_p1');
-  });
+  it('lets a refusal the person can act on keep its own status instead of becoming a 500', () =>
+    db.asTenant(organizationId, async () => {
+      // An account blocked for posting: a 4xx with its own message, not «could not be processed».
+      await db.app.getRepository(Account).update({ id: account['payable'] }, { isBlockedForPosting: true } as never);
+      const refusal = (await propose().then(
+        () => null,
+        (error: unknown) => error,
+      )) as { getStatus: () => number; messageKey: string } | null;
+      expect(refusal).not.toBeNull();
+      expect(refusal!.getStatus()).toBeLessThan(500);
+      expect(refusal!.messageKey).not.toBe('audit.approved_adjustment_could_not_processed_p1');
+    }));
 
   /**
    * The approval granted the adjustment; it did not author it. An entry attributed to whoever
    * clicked approve would be a worse record than one attributed to nobody.
    */
-  it('attributes the entry to the auditor who proposed it', async () => {
-    const proposal = await propose();
-    const posted = await settled(proposal.id);
+  it('attributes the entry to the auditor who proposed it', () =>
+    db.asTenant(organizationId, async () => {
+      const proposal = await propose();
+      const posted = await settled(proposal.id);
 
-    const entry = await dataSource
-      .getRepository(JournalEntry)
-      .findOneByOrFail({ id: posted.journalEntryId as string });
-    expect(entry.postedByUserId).toBe(proposer.id);
-  });
+      const entry = await db.app
+        .getRepository(JournalEntry)
+        .findOneByOrFail({ id: posted.journalEntryId as string });
+      expect(entry.postedByUserId).toBe(proposer.id);
+    }));
 
   /**
    * `WorkflowsService` refuses an approval whose document type has no registered handler, and
    * `AUDIT_ADJUSTMENT` had none — so a tenant that required four eyes on a closed year could
    * propose an adjustment and then never approve it.
    */
-  it('registers an approval handler, so a tenant with a policy can actually approve', async () => {
-    const registry = new ApprovalHandlerRegistry();
-    const handler = new AuditAdjustmentApprovalHandler(proposals, registry);
-    handler.onModuleInit();
+  it('registers an approval handler, so a tenant with a policy can actually approve', () =>
+    db.asTenant(organizationId, async () => {
+      const registry = new ApprovalHandlerRegistry();
+      const handler = new AuditAdjustmentApprovalHandler(proposals, registry);
+      handler.onModuleInit();
 
-    expect(registry.get(DocumentTypeForApproval.AUDIT_ADJUSTMENT)).toBe(handler);
-  });
+      expect(registry.get(DocumentTypeForApproval.AUDIT_ADJUSTMENT)).toBe(handler);
+    }));
 
-  it('posts through the approval handler, on the approving transaction', async () => {
-    workflows.startApprovalProcess.mockResolvedValue({ id: 'ffffffff-ffff-4fff-8fff-ffffffffffff' });
-    const proposal = await propose();
+  it('posts through the approval handler, on the approving transaction', () =>
+    db.asTenant(organizationId, async () => {
+      workflows.startApprovalProcess.mockResolvedValue({ id: 'ffffffff-ffff-4fff-8fff-ffffffffffff' });
+      const proposal = await propose();
 
-    const handler = new AuditAdjustmentApprovalHandler(proposals, new ApprovalHandlerRegistry());
-    await dataSource.transaction((manager) =>
-      handler.onApproved({
-        manager,
-        documentId: proposal.id,
-        organizationId,
-        actorUserId: proposer.id,
-      } as never),
-    );
+      const handler = new AuditAdjustmentApprovalHandler(proposals, new ApprovalHandlerRegistry());
+      await db.app.transaction((manager) =>
+        handler.onApproved({
+          manager,
+          documentId: proposal.id,
+          organizationId,
+          actorUserId: proposer.id,
+        } as never),
+      );
 
-    const posted = await dataSource
-      .getRepository(ProposedAdjustment)
-      .findOneByOrFail({ id: proposal.id });
-    expect(posted.status).toBe(AdjustmentStatus.POSTED);
-    expect(posted.journalEntryId).toBeTruthy();
-  });
+      const posted = await db.app
+        .getRepository(ProposedAdjustment)
+        .findOneByOrFail({ id: proposal.id });
+      expect(posted.status).toBe(AdjustmentStatus.POSTED);
+      expect(posted.journalEntryId).toBeTruthy();
+    }));
 
-  it('marks a refused proposal rejected rather than deleting it', async () => {
-    workflows.startApprovalProcess.mockResolvedValue({ id: 'ffffffff-ffff-4fff-8fff-ffffffffffff' });
-    const proposal = await propose();
+  it('marks a refused proposal rejected rather than deleting it', () =>
+    db.asTenant(organizationId, async () => {
+      workflows.startApprovalProcess.mockResolvedValue({ id: 'ffffffff-ffff-4fff-8fff-ffffffffffff' });
+      const proposal = await propose();
 
-    const handler = new AuditAdjustmentApprovalHandler(proposals, new ApprovalHandlerRegistry());
-    await dataSource.transaction((manager) =>
-      handler.onRejected({
-        manager,
-        documentId: proposal.id,
-        organizationId,
-        actorUserId: proposer.id,
-        reason: 'Sin evidencia suficiente',
-      } as never),
-    );
+      const handler = new AuditAdjustmentApprovalHandler(proposals, new ApprovalHandlerRegistry());
+      await db.app.transaction((manager) =>
+        handler.onRejected({
+          manager,
+          documentId: proposal.id,
+          organizationId,
+          actorUserId: proposer.id,
+          reason: 'Sin evidencia suficiente',
+        } as never),
+      );
 
-    const refused = await dataSource
-      .getRepository(ProposedAdjustment)
-      .findOneByOrFail({ id: proposal.id });
-    expect(refused.status).toBe(AdjustmentStatus.REJECTED);
-    expect(refused.journalEntryId).toBeFalsy();
-  });
+      const refused = await db.app
+        .getRepository(ProposedAdjustment)
+        .findOneByOrFail({ id: proposal.id });
+      expect(refused.status).toBe(AdjustmentStatus.REJECTED);
+      expect(refused.journalEntryId).toBeFalsy();
+    }));
 
-  it('waits for approval when the tenant has a policy for it', async () => {
-    workflows.startApprovalProcess.mockResolvedValue({ id: 'ffffffff-ffff-4fff-8fff-ffffffffffff' });
+  it('waits for approval when the tenant has a policy for it', () =>
+    db.asTenant(organizationId, async () => {
+      workflows.startApprovalProcess.mockResolvedValue({ id: 'ffffffff-ffff-4fff-8fff-ffffffffffff' });
 
-    const proposal = await propose();
-    const stored = await dataSource
-      .getRepository(ProposedAdjustment)
-      .findOneByOrFail({ id: proposal.id });
+      const proposal = await propose();
+      const stored = await db.app
+        .getRepository(ProposedAdjustment)
+        .findOneByOrFail({ id: proposal.id });
 
-    expect(stored.status).toBe(AdjustmentStatus.PENDING_APPROVAL);
-    expect(stored.journalEntryId).toBeFalsy();
-    // Raised on the proposal's own transaction, naming the proposer; announced after the commit.
-    const [, , , , requester, manager] = workflows.startApprovalProcess.mock.calls.at(-1)!;
-    expect(requester).toBeTruthy();
-    expect(manager).toBeDefined();
-    expect(workflows.announcePending).toHaveBeenCalledWith('ffffffff-ffff-4fff-8fff-ffffffffffff');
-  });
+      expect(stored.status).toBe(AdjustmentStatus.PENDING_APPROVAL);
+      expect(stored.journalEntryId).toBeFalsy();
+      // Raised on the proposal's own transaction, naming the proposer; announced after the commit.
+      const [, , , , requester, manager] = workflows.startApprovalProcess.mock.calls.at(-1)!;
+      expect(requester).toBeTruthy();
+      expect(manager).toBeDefined();
+      expect(workflows.announcePending).toHaveBeenCalledWith('ffffffff-ffff-4fff-8fff-ffffffffffff');
+    }));
 
-  it('lists the proposals of the tenant, newest first', async () => {
-    const proposal = await propose();
-    await settled(proposal.id);
+  it('lists the proposals of the tenant, newest first', () =>
+    db.asTenant(organizationId, async () => {
+      const proposal = await propose();
+      await settled(proposal.id);
 
-    const page = await proposals.findAll(organizationId);
-    expect(page.total).toBe(1);
-    expect(page.rows[0].id).toBe(proposal.id);
-  });
+      const page = await proposals.findAll(organizationId);
+      expect(page.total).toBe(1);
+      expect(page.rows[0].id).toBe(proposal.id);
+    }));
 });
