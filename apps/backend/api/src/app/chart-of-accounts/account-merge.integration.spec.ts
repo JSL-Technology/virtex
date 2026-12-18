@@ -1,9 +1,14 @@
-import { DataSource } from 'typeorm';
 import { Job } from 'bullmq';
 import { AccountJobsProcessor } from './account-jobs.processor';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { LedgerPostingRequest } from '../contracts/ledger-posting/ledger-posting.contract';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  describeWithDb,
+  dropTestOrganization,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * Merging an account never rewrites a posted line (FIN-COA-02).
@@ -18,7 +23,7 @@ import { createTestOrganization, describeWithDb, dropTestOrganization, openTestD
  * code impossible and a mocked repository would have let it pass.
  */
 describeWithDb('merging an account leaves posted history alone', () => {
-  let ds: DataSource;
+  let db: AppRoleHarness;
   let organizationId: string;
   let sourceId: string;
   let destinationId: string;
@@ -38,9 +43,9 @@ describeWithDb('merging an account leaves posted history alone', () => {
     }) as unknown as Job;
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
-    organizationId = await createTestOrganization(ds, 'account-merge');
-    const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
+    db = await openAppRoleHarness();
+    organizationId = await createTestOrganization(db.admin, 'account-merge');
+    const one = async (sql: string, params: unknown[]) => (await db.admin.query(sql, params))[0].id as string;
 
     const account = (code: string, name: string) =>
       one(
@@ -62,7 +67,7 @@ describeWithDb('merging an account leaves posted history alone', () => {
     // An entry, its two lines and their valuations go in one transaction: the schema defers both
     // the "every line is valued in a ledger" and the "the entry balances" checks to commit.
     const entryWithLines = (status: string, description: string, amount: number, tags: Record<string, string> | null = null) =>
-      ds.transaction(async (manager) => {
+      db.admin.transaction(async (manager) => {
         const [entry] = await manager.query(
           `INSERT INTO journal_entries (organization_id, ledger_id, journal_id, date, description, status)
            VALUES ($1, $2, $3, CURRENT_DATE, $4, $5) RETURNING id`,
@@ -105,27 +110,30 @@ describeWithDb('merging an account leaves posted history alone', () => {
       },
     };
     processor = new AccountJobsProcessor(
-      ds,
+      db.app,
       { sendToUser: jest.fn(async () => undefined) } as never,
       { record: jest.fn(async () => undefined) } as never,
-      new JournalQueryService(ds),
+      new JournalQueryService(db.app),
       ledger as never,
     );
   });
 
   afterAll(async () => {
-    await dropTestOrganization(ds, organizationId);
+    await dropTestOrganization(db.admin, organizationId);
   });
 
-  it('the posted line keeps its account, and the draft one moves', async () => {
-    await expect(processor.process(job())).resolves.toMatchObject({ messageKey: 'chart_of_accounts.merge_completed' });
+  afterAll(() => db?.close());
 
-    const [stayed] = await ds.query(`SELECT account_id FROM journal_entry_lines WHERE id = $1`, [postedLineId]);
-    expect(stayed.account_id).toBe(sourceId);
+  it('the posted line keeps its account, and the draft one moves', () =>
+    db.asTenant(organizationId, async () => {
+      await expect(processor.process(job())).resolves.toMatchObject({ messageKey: 'chart_of_accounts.merge_completed' });
 
-    const [moved] = await ds.query(`SELECT account_id FROM journal_entry_lines WHERE id = $1`, [draftLineId]);
-    expect(moved.account_id).toBe(destinationId);
-  });
+      const [stayed] = await db.admin.query(`SELECT account_id FROM journal_entry_lines WHERE id = $1`, [postedLineId]);
+      expect(stayed.account_id).toBe(sourceId);
+
+      const [moved] = await db.admin.query(`SELECT account_id FROM journal_entry_lines WHERE id = $1`, [draftLineId]);
+      expect(moved.account_id).toBe(destinationId);
+    }));
 
   it('the posted balance is reclassified instead, centre by centre, carrying each balance\'s own tags', () => {
     expect(posted).toHaveLength(1);
@@ -150,16 +158,17 @@ describeWithDb('merging an account leaves posted history alone', () => {
     expect(idempotencyKey).toBe('account-merge:job-merge-1');
   });
 
-  it('the source is closed and blocked, not deleted: its history is still addressable', async () => {
-    const [source] = await ds.query(
-      `SELECT "isActive", is_blocked_for_posting, description FROM accounts WHERE id = $1`,
-      [sourceId],
-    );
-    expect(source.isActive).toBe(false);
-    expect(source.is_blocked_for_posting).toBe(true);
-    expect(source.description.es).toContain('→ 6000');
+  it('the source is closed and blocked, not deleted: its history is still addressable', () =>
+    db.asTenant(organizationId, async () => {
+      const [source] = await db.admin.query(
+        `SELECT "isActive", is_blocked_for_posting, description FROM accounts WHERE id = $1`,
+        [sourceId],
+      );
+      expect(source.isActive).toBe(false);
+      expect(source.is_blocked_for_posting).toBe(true);
+      expect(source.description.es).toContain('→ 6000');
 
-    const [{ count }] = await ds.query(`SELECT COUNT(*)::int AS count FROM journal_entry_lines WHERE journal_entry_id = $1`, [postedEntryId]);
-    expect(count).toBe(2);
-  });
+      const [{ count }] = await db.admin.query(`SELECT COUNT(*)::int AS count FROM journal_entry_lines WHERE journal_entry_id = $1`, [postedEntryId]);
+      expect(count).toBe(2);
+    }));
 });

@@ -1,6 +1,10 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import { createTestOrganization, describeWithDb, openTestDataSource } from '../../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../../common/database/testing/integration-db';
 import { IssuedFiscalNumbersRegistry } from '../../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../../../invoices/issued-fiscal-numbers.source';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from '../../entities/fiscal-document-event.entity';
@@ -34,24 +38,24 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
   const ACCEPTED: DgiiReceptionResult = { trackId: 'trk-1', estado: 'Aceptado', mensajes: [], raw: { estado: 'Aceptado' } };
   const REJECTED: DgiiReceptionResult = { trackId: 'trk-2', estado: 'Rechazado', mensajes: ['Secuencia inválida'], raw: {} };
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let ranges: FiscalRangeService;
   let service: DgiiDocumentEventsService;
   let organizationId: string;
   const voidAtDgii = jest.fn<Promise<DgiiReceptionResult>, [string, string, string]>();
 
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
+    db = await openAppRoleHarness();
     const issued = new IssuedFiscalNumbersRegistry();
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
     // No range here carries a secret, so the vault is never asked for anything.
     ranges = new FiscalRangeService({} as CertificateVaultService, issued);
     service = new DgiiDocumentEventsService(
-      dataSource.getRepository(FiscalDocumentEvent),
+      db.app.getRepository(FiscalDocumentEvent),
       // An active certificate of the DGII's regime: what it holds is the signer's business.
       { findOne: async () => ({ notAfter: new Date(Date.now() + 86_400_000) }) } as never,
       // By entity name: the class belongs to another module (verify:boundaries).
-      dataSource.getRepository('Organization') as never,
+      db.app.getRepository('Organization') as never,
       { load: () => ({ privateKeyPem: '', certificatePem: '' }) } as unknown as CertificateVaultService,
       // Signing is exercised where it belongs; here the message travels as built.
       { sign: (xml: string) => xml } as unknown as EcfSignerService,
@@ -59,166 +63,180 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
       { getToken: async () => 'token' } as unknown as DgiiAuthService,
       { voidSequenceRange: voidAtDgii } as unknown as DgiiTransportService,
       ranges,
-      dataSource,
+      db.app,
     );
   });
 
   afterAll(async () => {
-    await dataSource?.destroy();
+    await db?.close();
   });
 
   beforeEach(async () => {
     voidAtDgii.mockReset();
-    organizationId = await createTestOrganization(dataSource, 'QA-ANECF');
-    await dataSource.query(`UPDATE "organizations" SET "country" = 'DO', "tax_id" = $2 WHERE "id" = $1`, [
+    organizationId = await createTestOrganization(db.admin, 'QA-ANECF');
+    await db.admin.query(`UPDATE "organizations" SET "country" = 'DO', "tax_id" = $2 WHERE "id" = $1`, [
       organizationId,
       `1${String(Date.now()).slice(-8)}`,
     ]);
     // E31 1–100 in force, with number 1 already on a document.
-    await dataSource.transaction((manager) =>
-      ranges.register(manager, { organizationId, countryCode: 'DO', documentType: 'E31', startsAt: 1, endsAt: 100, validUntil: '2027-12-31', today: TODAY }),
+    // Registered and drawn the way the company does it: in its own unit of work.
+    await db.asTenant(organizationId, (unit) =>
+      unit.transaction((manager) =>
+        ranges.register(manager, { organizationId, countryCode: 'DO', documentType: 'E31', startsAt: 1, endsAt: 100, validUntil: '2027-12-31', today: TODAY }),
+      ),
     );
     await draw();
   });
 
   afterEach(async () => {
     jest.restoreAllMocks();
-    await dataSource.query(`DELETE FROM "organizations" WHERE "id" = $1`, [organizationId]);
+    await db.admin.query(`DELETE FROM "organizations" WHERE "id" = $1`, [organizationId]);
   });
 
   const draw = (documentType = 'E31') =>
-    dataSource.transaction((manager) => ranges.drawNext(manager, { organizationId, countryCode: 'DO', documentType, today: TODAY }));
+    db.asTenant(organizationId, (unit) =>
+      unit.transaction((manager) => ranges.drawNext(manager, { organizationId, countryCode: 'DO', documentType, today: TODAY })),
+    );
   const cursor = async () =>
-    Number((await dataSource.getRepository(FiscalDocumentRange).findOneByOrFail({ organizationId, countryCode: 'DO', documentType: 'E31' })).currentSequence);
+    Number((await db.app.getRepository(FiscalDocumentRange).findOneByOrFail({ organizationId, countryCode: 'DO', documentType: 'E31' })).currentSequence);
   const messages = () =>
-    dataSource.getRepository(FiscalDocumentEvent).find({ where: { organizationId, kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID }, order: { createdAt: 'ASC' } });
+    db.app.getRepository(FiscalDocumentEvent).find({ where: { organizationId, kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID }, order: { createdAt: 'ASC' } });
 
-  it('declares exactly the stretch asked for, as the DGII writes it, and closes it once the DGII takes it', async () => {
-    voidAtDgii.mockResolvedValue(ACCEPTED);
+  it('declares exactly the stretch asked for, as the DGII writes it, and closes it once the DGII takes it', () =>
+    db.asTenant(organizationId, async () => {
+      voidAtDgii.mockResolvedValue(ACCEPTED);
 
-    const message = await service.voidRange(organizationId, { type: 'e31', from: 2, to: 10 });
+      const message = await service.voidRange(organizationId, { type: 'e31', from: 2, to: 10 });
 
-    expect(message).toMatchObject({ status: FiscalSubmissionStatus.ACCEPTED, documentType: 'E31', sequenceFrom: '2', sequenceTo: '10', trackingId: 'trk-1' });
-    const xml = voidAtDgii.mock.calls[0][2];
-    // The issued number (1) is not in the declaration, and nine numbers are: 2 through 10.
-    expect(xml).toContain('<SecuenciaeNCFDesde>E310000000002</SecuenciaeNCFDesde>');
-    expect(xml).toContain('<SecuenciaeNCFHasta>E310000000010</SecuenciaeNCFHasta>');
-    expect(xml).toContain('<TipoeCF>31</TipoeCF>');
-    expect(xml).toContain('<CantidadeNCFAnulados>9</CantidadeNCFAnulados>');
-    // The declared numbers are never drawn, and the first one after them is not skipped.
-    expect((await draw()).number).toBe(11);
-  });
+      expect(message).toMatchObject({ status: FiscalSubmissionStatus.ACCEPTED, documentType: 'E31', sequenceFrom: '2', sequenceTo: '10', trackingId: 'trk-1' });
+      const xml = voidAtDgii.mock.calls[0][2];
+      // The issued number (1) is not in the declaration, and nine numbers are: 2 through 10.
+      expect(xml).toContain('<SecuenciaeNCFDesde>E310000000002</SecuenciaeNCFDesde>');
+      expect(xml).toContain('<SecuenciaeNCFHasta>E310000000010</SecuenciaeNCFHasta>');
+      expect(xml).toContain('<TipoeCF>31</TipoeCF>');
+      expect(xml).toContain('<CantidadeNCFAnulados>9</CantidadeNCFAnulados>');
+      // The declared numbers are never drawn, and the first one after them is not skipped.
+      expect((await draw()).number).toBe(11);
+    }));
 
-  it('refuses a stretch that names an issued number or leaves a gap, before anything is built', async () => {
-    await expect(service.voidRange(organizationId, { type: 'E31', from: 1, to: 10 })).rejects.toMatchObject({
-      messageKey: 'einvoicing.range_stretch_already_issued',
-    });
-    await expect(service.voidRange(organizationId, { type: 'E31', from: 5, to: 10 })).rejects.toMatchObject({
-      messageKey: 'einvoicing.range_stretch_must_start_at_next',
-    });
-    await expect(service.voidRange(organizationId, { type: 'E31', from: 2, to: 101 })).rejects.toMatchObject({
-      messageKey: 'einvoicing.range_stretch_beyond_end',
-    });
+  it('refuses a stretch that names an issued number or leaves a gap, before anything is built', () =>
+    db.asTenant(organizationId, async () => {
+      await expect(service.voidRange(organizationId, { type: 'E31', from: 1, to: 10 })).rejects.toMatchObject({
+        messageKey: 'einvoicing.range_stretch_already_issued',
+      });
+      await expect(service.voidRange(organizationId, { type: 'E31', from: 5, to: 10 })).rejects.toMatchObject({
+        messageKey: 'einvoicing.range_stretch_must_start_at_next',
+      });
+      await expect(service.voidRange(organizationId, { type: 'E31', from: 2, to: 101 })).rejects.toMatchObject({
+        messageKey: 'einvoicing.range_stretch_beyond_end',
+      });
 
-    expect(voidAtDgii).not.toHaveBeenCalled();
-    expect(await messages()).toHaveLength(0);
-    expect(await cursor()).toBe(1);
-  });
+      expect(voidAtDgii).not.toHaveBeenCalled();
+      expect(await messages()).toHaveLength(0);
+      expect(await cursor()).toBe(1);
+    }));
 
-  it('leaves the numbers as they were when the DGII refuses the declaration', async () => {
-    voidAtDgii.mockResolvedValue(REJECTED);
+  it('leaves the numbers as they were when the DGII refuses the declaration', () =>
+    db.asTenant(organizationId, async () => {
+      voidAtDgii.mockResolvedValue(REJECTED);
 
-    const message = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
+      const message = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
 
-    expect(message.status).toBe(FiscalSubmissionStatus.REJECTED);
-    expect(await cursor()).toBe(1);
-    expect((await draw()).number).toBe(2);
-  });
+      expect(message.status).toBe(FiscalSubmissionStatus.REJECTED);
+      expect(await cursor()).toBe(1);
+      expect((await draw()).number).toBe(2);
+    }));
 
-  it('leaves the numbers as they were when the DGII cannot be reached, and says it can be retried', async () => {
-    voidAtDgii.mockRejectedValue(new ServiceUnavailableException('DGII no disponible'));
+  it('leaves the numbers as they were when the DGII cannot be reached, and says it can be retried', () =>
+    db.asTenant(organizationId, async () => {
+      voidAtDgii.mockRejectedValue(new ServiceUnavailableException('DGII no disponible'));
 
-    const message = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
+      const message = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
 
-    // An outage is retriable; a refusal is not.
-    expect(message.status).toBe(FiscalSubmissionStatus.CONTINGENCY);
-    expect(await cursor()).toBe(1);
-  });
+      // An outage is retriable; a refusal is not.
+      expect(message.status).toBe(FiscalSubmissionStatus.CONTINGENCY);
+      expect(await cursor()).toBe(1);
+    }));
 
-  it('does not record a taken declaration as failed when closing it here fails, and resumes without declaring twice', async () => {
-    voidAtDgii.mockResolvedValue(ACCEPTED);
-    jest.spyOn(ranges, 'closeThrough').mockRejectedValueOnce(new Error('connection lost'));
+  it('does not record a taken declaration as failed when closing it here fails, and resumes without declaring twice', () =>
+    db.asTenant(organizationId, async () => {
+      voidAtDgii.mockResolvedValue(ACCEPTED);
+      jest.spyOn(ranges, 'closeThrough').mockRejectedValueOnce(new Error('connection lost'));
 
-    await expect(service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 })).rejects.toThrow('connection lost');
-    // The DGII took it: that is what the record says, whatever happened here afterwards.
-    expect((await messages()).map((message) => message.status)).toEqual([FiscalSubmissionStatus.ACCEPTED]);
-    expect(await cursor()).toBe(1);
+      await expect(service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 })).rejects.toThrow('connection lost');
+      // The DGII took it: that is what the record says, whatever happened here afterwards.
+      expect((await messages()).map((message) => message.status)).toEqual([FiscalSubmissionStatus.ACCEPTED]);
+      expect(await cursor()).toBe(1);
 
-    const resumed = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
+      const resumed = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
 
-    expect(resumed.status).toBe(FiscalSubmissionStatus.ACCEPTED);
-    // Closed now, with no second declaration and no second record.
-    expect(voidAtDgii).toHaveBeenCalledTimes(1);
-    expect(await messages()).toHaveLength(1);
-    expect((await draw()).number).toBe(11);
-  });
+      expect(resumed.status).toBe(FiscalSubmissionStatus.ACCEPTED);
+      // Closed now, with no second declaration and no second record.
+      expect(voidAtDgii).toHaveBeenCalledTimes(1);
+      expect(await messages()).toHaveLength(1);
+      expect((await draw()).number).toBe(11);
+    }));
 
-  it('keeps every invoice of the type waiting while the DGII is asked, so none is numbered from the stretch', async () => {
-    let answer: (result: DgiiReceptionResult) => void = () => undefined;
-    let asked: () => void = () => undefined;
-    const dgiiAsked = new Promise<void>((resolve) => (asked = resolve));
-    voidAtDgii.mockImplementation(
-      () =>
-        new Promise<DgiiReceptionResult>((resolve) => {
-          answer = resolve;
-          asked();
-        }),
-    );
+  it('keeps every invoice of the type waiting while the DGII is asked, so none is numbered from the stretch', () =>
+    db.asTenant(organizationId, async () => {
+      let answer: (result: DgiiReceptionResult) => void = () => undefined;
+      let asked: () => void = () => undefined;
+      const dgiiAsked = new Promise<void>((resolve) => (asked = resolve));
+      voidAtDgii.mockImplementation(
+        () =>
+          new Promise<DgiiReceptionResult>((resolve) => {
+            answer = resolve;
+            asked();
+          }),
+      );
 
-    const voiding = service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
-    await dgiiAsked;
-    const drawing = draw();
-    const state = await Promise.race([
-      drawing.then(() => 'numbered'),
-      new Promise<string>((resolve) => setTimeout(() => resolve('waiting'), 400)),
-    ]);
-    // Without the lock held across the exchange this invoice takes number 2 — one the DGII is
-    // being told, at this very moment, will never exist.
-    expect(state).toBe('waiting');
+      const voiding = service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
+      await dgiiAsked;
+      const drawing = draw();
+      const state = await Promise.race([
+        drawing.then(() => 'numbered'),
+        new Promise<string>((resolve) => setTimeout(() => resolve('waiting'), 400)),
+      ]);
+      // Without the lock held across the exchange this invoice takes number 2 — one the DGII is
+      // being told, at this very moment, will never exist.
+      expect(state).toBe('waiting');
 
-    answer(ACCEPTED);
-    await voiding;
-    expect((await drawing).number).toBe(11);
-  });
+      answer(ACCEPTED);
+      await voiding;
+      expect((await drawing).number).toBe(11);
+    }));
 
-  it('retires a range whose last numbers were declared void', async () => {
-    voidAtDgii.mockResolvedValue(ACCEPTED);
-    await service.voidRange(organizationId, { type: 'E31', from: 2, to: 100 });
+  it('retires a range whose last numbers were declared void', () =>
+    db.asTenant(organizationId, async () => {
+      voidAtDgii.mockResolvedValue(ACCEPTED);
+      await service.voidRange(organizationId, { type: 'E31', from: 2, to: 100 });
 
-    expect(await dataSource.getRepository(FiscalDocumentRange).countBy({ organizationId, documentType: 'E31', isActive: true })).toBe(0);
-    await expect(draw()).rejects.toMatchObject({ messageKey: 'einvoicing.no_active_authorized_range_document_type' });
-  });
+      expect(await db.app.getRepository(FiscalDocumentRange).countBy({ organizationId, documentType: 'E31', isActive: true })).toBe(0);
+      await expect(draw()).rejects.toMatchObject({ messageKey: 'einvoicing.no_active_authorized_range_document_type' });
+    }));
 
-  it('declares nothing for a traditional type: its range is simply retired', async () => {
-    await dataSource.transaction((manager) =>
-      ranges.register(manager, { organizationId, countryCode: 'DO', documentType: 'B01', startsAt: 1, endsAt: 100, validUntil: '2027-12-31', today: TODAY }),
-    );
-    await expect(service.voidRange(organizationId, { type: 'B01', from: 1, to: 10 })).rejects.toMatchObject({
-      messageKey: 'einvoicing.do.type_not_electronic_type_voiding_ranges',
-    });
-    expect(voidAtDgii).not.toHaveBeenCalled();
-  });
+  it('declares nothing for a traditional type: its range is simply retired', () =>
+    db.asTenant(organizationId, async () => {
+      await db.app.transaction((manager) =>
+        ranges.register(manager, { organizationId, countryCode: 'DO', documentType: 'B01', startsAt: 1, endsAt: 100, validUntil: '2027-12-31', today: TODAY }),
+      );
+      await expect(service.voidRange(organizationId, { type: 'B01', from: 1, to: 10 })).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.type_not_electronic_type_voiding_ranges',
+      });
+      expect(voidAtDgii).not.toHaveBeenCalled();
+    }));
 
-  it("refuses a company of another market: the message is the DGII regime's, and nothing is built in its name", async () => {
-    await dataSource.query(`UPDATE "organizations" SET "country" = 'CL' WHERE "id" = $1`, [organizationId]);
-    await dataSource.transaction((manager) =>
-      ranges.register(manager, { organizationId, countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 100, today: TODAY }),
-    );
+  it("refuses a company of another market: the message is the DGII regime's, and nothing is built in its name", () =>
+    db.asTenant(organizationId, async () => {
+      await db.admin.query(`UPDATE "organizations" SET "country" = 'CL' WHERE "id" = $1`, [organizationId]);
+      await db.app.transaction((manager) =>
+        ranges.register(manager, { organizationId, countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 100, today: TODAY }),
+      );
 
-    await expect(service.voidRange(organizationId, { type: '33', from: 1, to: 10 })).rejects.toMatchObject({
-      messageKey: 'einvoicing.do.message_belongs_to_dgii_regime',
-    });
-    expect(voidAtDgii).not.toHaveBeenCalled();
-    expect(await messages()).toHaveLength(0);
-  });
+      await expect(service.voidRange(organizationId, { type: '33', from: 1, to: 10 })).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.message_belongs_to_dgii_regime',
+      });
+      expect(voidAtDgii).not.toHaveBeenCalled();
+      expect(await messages()).toHaveLength(0);
+    }));
 });

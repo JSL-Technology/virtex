@@ -1,9 +1,9 @@
-import { DataSource } from 'typeorm';
 import {
+  AppRoleHarness,
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
-  openTestDataSource,
+  openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import { ChartOfAccountsDataTransferProvider, accountNameIn } from '../chart-of-accounts/chart-of-accounts-data-transfer.provider';
@@ -26,41 +26,41 @@ describe('accountNameIn', () => {
 describeWithDb('accounting exports', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let organizationId: string;
   const registry = new DataTransferRegistry();
 
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
-    organizationId = await createTestOrganization(dataSource, 'Exports');
-    await dataSource.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
+    db = await openAppRoleHarness();
+    organizationId = await createTestOrganization(db.admin, 'Exports');
+    await db.admin.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
 
-    const [cash] = await dataSource.query(
+    const [cash] = await db.admin.query(
       `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable")
        VALUES ($1, '1101', '{"es":"Caja","en":"Cash"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', 1, true) RETURNING id`,
       [organizationId],
     );
-    const [sales] = await dataSource.query(
+    const [sales] = await db.admin.query(
       `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable")
        VALUES ($1, '4101', '{"es":"Ventas"}', 'REVENUE', 'OPERATING_REVENUE', 'CREDIT', 1, true) RETURNING id`,
       [organizationId],
     );
-    const [ledger] = await dataSource.query(
+    const [ledger] = await db.admin.query(
       `INSERT INTO ledgers (organization_id, name, currency) VALUES ($1, 'Principal', 'DOP') RETURNING id`,
       [organizationId],
     );
-    const [journal] = await dataSource.query(
+    const [journal] = await db.admin.query(
       `INSERT INTO journals (organization_id, code, name, type) VALUES ($1, 'VENTAS', 'Ventas', 'SALES') RETURNING id`,
       [organizationId],
     );
-    const [entry] = await dataSource.query(
+    const [entry] = await db.admin.query(
       `INSERT INTO journal_entries (organization_id, ledger_id, journal_id, date, description, entry_number, currency_code)
        VALUES ($1, $2, $3, '2026-09-10', 'Venta de contado', 'VENTAS-2026-000001', 'DOP') RETURNING id`,
       [organizationId, ledger.id, journal.id],
     );
     // A line exists in the books only with its valuation in a ledger (a deferred check enforces
     // it at commit), so both are written in one transaction, as the posting service does.
-    await dataSource.transaction(async (manager) => {
+    await db.admin.transaction(async (manager) => {
       const lines: Array<{ id: string }> = await manager.query(
         `INSERT INTO journal_entry_lines (journal_entry_id, account_id, debit, credit, description)
          VALUES ($1, $2, 1180, 0, 'Cobro'), ($1, $3, 0, 1180, 'Ingreso') RETURNING id`,
@@ -74,31 +74,35 @@ describeWithDb('accounting exports', () => {
     });
   });
 
-  afterAll(() => dropTestOrganization(dataSource, organizationId));
+  afterAll(() => dropTestOrganization(db.admin, organizationId));
 
-  it('exports every journal line with its entry, journal and account', async () => {
-    const provider = new JournalEntryLinesDataTransferProvider(registry, dataSource);
-    const page = await provider.exportPage(organizationId, 100, 0);
+  afterAll(() => db?.close());
 
-    expect(page.total).toBe(2);
-    expect(page.rows).toEqual([
-      expect.objectContaining({
-        date: '2026-09-10', entryNumber: 'VENTAS-2026-000001', journalCode: 'VENTAS',
-        accountCode: '1101', accountName: 'Caja', debit: 1180, credit: 0, currencyCode: 'DOP',
-      }),
-      expect.objectContaining({ accountCode: '4101', accountName: 'Ventas', debit: 0, credit: 1180 }),
-    ]);
-  });
+  it('exports every journal line with its entry, journal and account', () =>
+    db.asTenant(organizationId, async () => {
+      const provider = new JournalEntryLinesDataTransferProvider(registry, db.app);
+      const page = await provider.exportPage(organizationId, 100, 0);
 
-  it('exports the chart of accounts in the books language', async () => {
-    // Exporting reads the chart; only the import writes, through the chart's service.
-    const provider = new ChartOfAccountsDataTransferProvider(registry, dataSource, {} as never);
-    const page = await provider.exportPage(organizationId, 100, 0);
+      expect(page.total).toBe(2);
+      expect(page.rows).toEqual([
+        expect.objectContaining({
+          date: '2026-09-10', entryNumber: 'VENTAS-2026-000001', journalCode: 'VENTAS',
+          accountCode: '1101', accountName: 'Caja', debit: 1180, credit: 0, currencyCode: 'DOP',
+        }),
+        expect.objectContaining({ accountCode: '4101', accountName: 'Ventas', debit: 0, credit: 1180 }),
+      ]);
+    }));
 
-    expect(page.total).toBe(2);
-    expect(page.rows.map((row) => [row['code'], row['name'], row['type']])).toEqual([
-      ['1101', 'Caja', 'ASSET'],
-      ['4101', 'Ventas', 'REVENUE'],
-    ]);
-  });
+  it('exports the chart of accounts in the books language', () =>
+    db.asTenant(organizationId, async () => {
+      // Exporting reads the chart; only the import writes, through the chart's service.
+      const provider = new ChartOfAccountsDataTransferProvider(registry, db.app, {} as never);
+      const page = await provider.exportPage(organizationId, 100, 0);
+
+      expect(page.total).toBe(2);
+      expect(page.rows.map((row) => [row['code'], row['name'], row['type']])).toEqual([
+        ['1101', 'Caja', 'ASSET'],
+        ['4101', 'Ventas', 'REVENUE'],
+      ]);
+    }));
 });
