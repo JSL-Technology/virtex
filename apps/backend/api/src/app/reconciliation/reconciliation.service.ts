@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Repository } from 'typeorm';
 import { createHash } from 'crypto';
 import { addDays, subDays } from 'date-fns';
 import { BankStatement, StatementStatus } from './entities/bank-statement.entity';
@@ -53,6 +52,7 @@ import { CALIBRATION_DAYS, calibrate } from './autopilot';
 import { predictBankLine, trainBankLineModel } from './bank-line-classifier';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { described, NarrativeInput } from '../contracts/ledger-posting/ledger-text';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** A ledger line offered as a counterpart, with why it was offered. */
 export interface MatchCandidate {
@@ -216,18 +216,18 @@ export class ReconciliationService {
   private readonly logger = new Logger(ReconciliationService.name);
 
   constructor(
-    @InjectRepository(BankStatement)
+    @InjectTenantRepository(BankStatement)
     private readonly statements: Repository<BankStatement>,
-    @InjectRepository(BankTransaction)
+    @InjectTenantRepository(BankTransaction)
     private readonly transactions: Repository<BankTransaction>,
-    @InjectRepository(ReconciliationRule)
+    @InjectTenantRepository(ReconciliationRule)
     private readonly rules: Repository<ReconciliationRule>,
     private readonly csvParser: CsvParserService,
     /** The ledger through its contract: posting, words, the default ledger (ARQ-02). */
     private readonly ledgerPosting: LedgerPostingRegistry,
     private readonly balances: AccountBalancesService,
     private readonly journalQuery: JournalQueryService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /** The company's default ledger; a company without one cannot reconcile against its books. */
@@ -249,7 +249,7 @@ export class ReconciliationService {
     organizationId: string,
     actorUserId: string,
   ): Promise<BankStatement> {
-    const bankAccount = await this.dataSource.manager.findOneBy(BankAccount, {
+    const bankAccount = await this.db.manager.findOneBy(BankAccount, {
       id: dto.bankAccountId,
       organizationId,
     });
@@ -415,7 +415,7 @@ export class ReconciliationService {
     organizationId: string,
   ): Promise<TransactionSuggestion[]> {
     const statement = await this.findStatement(statementId, organizationId);
-    const bankAccount = await this.dataSource.manager.findOneByOrFail(BankAccount, {
+    const bankAccount = await this.db.manager.findOneByOrFail(BankAccount, {
       id: statement.bankAccountId,
     });
 
@@ -424,10 +424,10 @@ export class ReconciliationService {
     );
     if (unmatched.length === 0) return [];
 
-    const ledger = await this.requireLedger(this.dataSource.manager, organizationId);
+    const ledger = await this.requireLedger(this.db.manager, organizationId);
     const candidates = (
       await this.availableLedgerLines(
-        this.dataSource.manager,
+        this.db.manager,
         organizationId,
         bankAccount.glAccountId,
         statement.startDate,
@@ -440,7 +440,7 @@ export class ReconciliationService {
         },
       )
     ).filter((line) => !line.amountUnavailable);
-    const rules = await this.activeRules(this.dataSource.manager, organizationId);
+    const rules = await this.activeRules(this.db.manager, organizationId);
     // The account's threshold, calibrated by what people kept of the matches confirmed on their own.
     const settings = await this.effectiveSettings(organizationId, statement.bankAccountId);
     const learned = await this.learnedCounterparts(organizationId);
@@ -527,7 +527,7 @@ export class ReconciliationService {
     const safe = suggestions.filter((suggestion) => suggestion.confidence === 'safe');
     let applied = 0;
     for (const suggestion of safe) {
-      await this.dataSource.transaction(async (manager) => {
+      await this.db.transaction(async (manager) => {
         await this.lockStatement(manager, statementId, organizationId);
         const statement = await manager.findOne(BankStatement, { where: { id: statementId, organizationId } });
         if (!statement || statement.status === StatementStatus.RECONCILED) return;
@@ -551,7 +551,7 @@ export class ReconciliationService {
   }
 
   async settings(organizationId: string): Promise<{ autoConfirm: boolean; minScore: number }> {
-    const [row]: Array<{ auto_confirm: boolean; min_score: number }> = await this.dataSource.query(
+    const [row]: Array<{ auto_confirm: boolean; min_score: number }> = await this.db.query(
       `SELECT auto_confirm, min_score FROM reconciliation_settings WHERE organization_id = $1`,
       [organizationId],
     );
@@ -565,7 +565,7 @@ export class ReconciliationService {
       // Never below what "exact amount, same day" alone reaches: confirming on less is guessing.
       minScore: Math.min(100, Math.max(DEFAULT_SAFE_SCORE - 5, Math.round(changes.minScore ?? current.minScore))),
     };
-    await this.dataSource.query(
+    await this.db.query(
       `INSERT INTO reconciliation_settings (organization_id, auto_confirm, min_score, updated_at)
        VALUES ($1, $2, $3, now())
        ON CONFLICT (organization_id) DO UPDATE SET auto_confirm = EXCLUDED.auto_confirm, min_score = EXCLUDED.min_score, updated_at = now()`,
@@ -611,9 +611,9 @@ export class ReconciliationService {
    */
   async effectiveSettings(organizationId: string, bankAccountId: string) {
     const company = await this.settings(organizationId);
-    const account = await this.dataSource.manager.findOne(ReconciliationAccountSettings, { where: { organizationId, bankAccountId } });
+    const account = await this.db.manager.findOne(ReconciliationAccountSettings, { where: { organizationId, bankAccountId } });
     const configuredMin = account?.minScore ?? company.minScore;
-    const rows: Array<{ score: number; undone: boolean }> = await this.dataSource.query(
+    const rows: Array<{ score: number; undone: boolean }> = await this.db.query(
       `SELECT "score", ("undone_at" IS NOT NULL) AS "undone" FROM "reconciliation_auto_outcomes"
         WHERE "organization_id" = $1 AND "bank_account_id" = $2 AND "created_at" >= now() - ($3::int * interval '1 day')`,
       [organizationId, bankAccountId, CALIBRATION_DAYS],
@@ -640,13 +640,13 @@ export class ReconciliationService {
     change: { autoConfirm?: boolean | null; minScore?: number | null; resume?: boolean },
     actorUserId: string,
   ) {
-    const account = await this.dataSource.manager.findOne(BankAccount, { where: { id: bankAccountId, organizationId } });
+    const account = await this.db.manager.findOne(BankAccount, { where: { id: bankAccountId, organizationId } });
     if (!account) throw new NotFoundError('reconciliation.bank_account_not_found');
-    const current = await this.dataSource.manager.findOne(ReconciliationAccountSettings, { where: { organizationId, bankAccountId } });
+    const current = await this.db.manager.findOne(ReconciliationAccountSettings, { where: { organizationId, bankAccountId } });
     const minScore = change.minScore === undefined ? current?.minScore ?? null : change.minScore;
     if (minScore !== null && (minScore < DEFAULT_SAFE_SCORE - 5 || minScore > 100)) throw new BadRequestError('reconciliation.min_score_out_of_range');
-    await this.dataSource.manager.save(
-      this.dataSource.manager.create(ReconciliationAccountSettings, {
+    await this.db.manager.save(
+      this.db.manager.create(ReconciliationAccountSettings, {
         organizationId,
         bankAccountId,
         autoConfirm: change.autoConfirm === undefined ? current?.autoConfirm ?? null : change.autoConfirm,
@@ -665,12 +665,12 @@ export class ReconciliationService {
    */
   async undoAutomatic(statementId: string, organizationId: string, actorUserId: string): Promise<{ undone: number }> {
     const statement = await this.findStatement(statementId, organizationId);
-    const outcomes = await this.dataSource.manager.find(ReconciliationAutoOutcome, {
+    const outcomes = await this.db.manager.find(ReconciliationAutoOutcome, {
       where: { organizationId, statementId: statement.id, undoneAt: IsNull() },
     });
     let undone = 0;
     for (const outcome of outcomes) {
-      const exists = await this.dataSource.manager.count(ReconciliationMatch, { where: { id: outcome.matchId, organizationId } });
+      const exists = await this.db.manager.count(ReconciliationMatch, { where: { id: outcome.matchId, organizationId } });
       if (!exists) continue;
       await this.unmatch(outcome.matchId, organizationId, actorUserId);
       undone++;
@@ -688,8 +688,8 @@ export class ReconciliationService {
     const suggestions = await this.suggestMatches(statementId, organizationId);
     const unexplained = new Set(suggestions.filter((suggestion) => suggestion.confidence === 'none').map((suggestion) => suggestion.bankTransactionId));
     if (!unexplained.size) return [];
-    const bankAccount = await this.dataSource.manager.findOneByOrFail(BankAccount, { id: statement.bankAccountId });
-    const history: Array<{ description: string; amount: string; account_id: string }> = await this.dataSource.query(
+    const bankAccount = await this.db.manager.findOneByOrFail(BankAccount, { id: statement.bankAccountId });
+    const history: Array<{ description: string; amount: string; account_id: string }> = await this.db.query(
       `SELECT bt.description, (bt.credit - bt.debit) AS amount, other.account_id
          FROM reconciliation_matches m
          JOIN bank_transactions bt ON bt.match_id = m.id
@@ -705,7 +705,7 @@ export class ReconciliationService {
     const model = trainBankLineModel(history.map((row) => ({ description: row.description, amount: Number(row.amount), label: row.account_id })));
     const accounts = new Map(
       (
-        await this.dataSource.manager.find(Account, {
+        await this.db.manager.find(Account, {
           where: { organizationId, id: In([...new Set(history.map((row) => row.account_id))]) },
         })
       ).map((account) => [account.id, account]),
@@ -743,7 +743,7 @@ export class ReconciliationService {
     actorUserId: string,
     suggested: { probability: number; suggestedAccountId: string } | null,
   ) {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await this.lockStatement(manager, statementId, organizationId);
       const statement = await manager.findOne(BankStatement, { where: { id: statementId, organizationId } });
       if (!statement) throw new NotFoundError('reconciliation.statement_not_found');
@@ -793,7 +793,7 @@ export class ReconciliationService {
    * hits telephone expense the likelier one this month.
    */
   private async learnedCounterparts(organizationId: string): Promise<Map<string, Set<string>>> {
-    const rows: Array<{ description: string; account_id: string }> = await this.dataSource.query(
+    const rows: Array<{ description: string; account_id: string }> = await this.db.query(
       `SELECT bt.description, other.account_id
          FROM reconciliation_matches m
          JOIN bank_transactions bt ON bt.match_id = m.id
@@ -820,7 +820,7 @@ export class ReconciliationService {
   private async entryCounterparts(organizationId: string, entryIds: string[], bankGlAccountId: string): Promise<Map<string, Set<string>>> {
     const map = new Map<string, Set<string>>();
     if (!entryIds.length) return map;
-    const rows: Array<{ journal_entry_id: string; account_id: string }> = await this.dataSource.query(
+    const rows: Array<{ journal_entry_id: string; account_id: string }> = await this.db.query(
       `SELECT line.journal_entry_id, line.account_id
          FROM journal_entry_lines line
          JOIN journal_entries je ON je.id = line.journal_entry_id
@@ -843,10 +843,10 @@ export class ReconciliationService {
    */
   async summary(statementId: string, organizationId: string): Promise<ReconciliationSummary> {
     const statement = await this.findStatement(statementId, organizationId);
-    const bankAccount = await this.dataSource.manager.findOneByOrFail(BankAccount, {
+    const bankAccount = await this.db.manager.findOneByOrFail(BankAccount, {
       id: statement.bankAccountId,
     });
-    const ledger = await this.requireLedger(this.dataSource.manager, organizationId);
+    const ledger = await this.requireLedger(this.db.manager, organizationId);
 
     // Everything in this proof is in the ACCOUNT's currency, because that is what the statement is
     // in. The book balance therefore comes from the document-currency column for a foreign account
@@ -873,7 +873,7 @@ export class ReconciliationService {
 
     // In the books but not on the statement, up to the statement's closing date.
     const outstanding = await this.availableLedgerLines(
-      this.dataSource.manager,
+      this.db.manager,
       organizationId,
       bankAccount.glAccountId,
       statement.startDate,
@@ -931,7 +931,7 @@ export class ReconciliationService {
   }
 
   listMatches(statementId: string, organizationId: string): Promise<ReconciliationMatch[]> {
-    return this.dataSource.manager.find(ReconciliationMatch, {
+    return this.db.manager.find(ReconciliationMatch, {
       where: { statementId, organizationId },
       relations: ['transactions', 'lines'],
       order: { createdAt: 'ASC' },
@@ -954,7 +954,7 @@ export class ReconciliationService {
     organizationId: string,
     actorUserId: string,
   ): Promise<ReconciliationMatch> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await this.lockStatement(manager, dto.statementId, organizationId);
       const statement = await manager.findOne(BankStatement, {
         where: { id: dto.statementId, organizationId },
@@ -979,7 +979,7 @@ export class ReconciliationService {
 
   /** Undo a match. Both sides go back to being outstanding items. */
   async unmatch(matchId: string, organizationId: string, actorUserId: string | null = null): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const [owner] = await manager.query(
         `SELECT "statement_id" FROM "reconciliation_matches" WHERE "id" = $1 AND "organization_id" = $2`,
         [matchId, organizationId],
@@ -1070,7 +1070,7 @@ export class ReconciliationService {
     dto: ExcludeTransactionDto,
     organizationId: string,
   ): Promise<BankTransaction> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const [owner] = await manager.query(
         `SELECT t."statement_id" FROM "bank_transactions" t
            JOIN "bank_statements" s ON s."id" = t."statement_id"
@@ -1112,7 +1112,7 @@ export class ReconciliationService {
     // Closing is a decision about a state: the statement is locked for the whole decision, and
     // every change to its matches takes the same lock (lockStatement), so an unmatch or a new
     // match cannot land between the proof and the seal (audit 2026-10-31, REC-04).
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await this.lockStatement(manager, statementId, organizationId);
       return this.closeLocked(manager, statementId, organizationId, actorUserId);
     });
@@ -1285,7 +1285,7 @@ export class ReconciliationService {
     organizationId: string,
     actorUserId: string,
   ): Promise<{ matched: number; created: number }> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await this.lockStatement(manager, statementId, organizationId);
       const statement = await manager.findOne(BankStatement, {
         where: { id: statementId, organizationId },
@@ -1714,7 +1714,7 @@ export class ReconciliationService {
       if (!rule.targetAccountId) {
         throw new BadRequestError('reconciliation.rule_creates_entries_must_name_target');
       }
-      const account = await this.dataSource.manager.findOneBy(Account, {
+      const account = await this.db.manager.findOneBy(Account, {
         id: rule.targetAccountId,
         organizationId,
       });

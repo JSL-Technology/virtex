@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PaymentMethod } from '../entities/payment-method.entity';
 import { CreatePaymentMethodDto, UpdatePaymentMethodDto } from '../dto/payment-method.dto';
@@ -7,6 +6,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../../i18n/localiz
 import { TenantCountryResolver } from '../../organizations/contracts/tenant-country.resolver';
 import { marketFor } from '../../markets';
 import { translationsAfterEdit } from '../../organizations/contracts/books-language.contract';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The company's payment methods.
@@ -23,7 +23,7 @@ import { translationsAfterEdit } from '../../organizations/contracts/books-langu
 @Injectable()
 export class PaymentMethodsService {
   constructor(
-    @InjectRepository(PaymentMethod) private readonly methods: Repository<PaymentMethod>,
+    @InjectTenantRepository(PaymentMethod) private readonly methods: Repository<PaymentMethod>,
     private readonly tenantCountry: TenantCountryResolver,
   ) {}
 

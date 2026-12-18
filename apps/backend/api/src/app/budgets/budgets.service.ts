@@ -1,7 +1,6 @@
 import { LEDGER_STATUS_VALUES } from '../contracts/accounting/ledger-statuses.contract';
 
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Between, EntityManager, In, Repository } from 'typeorm';
 import { Budget } from './entities/budget.entity';
 import { BudgetLineDto, CopyBudgetDto, CreateBudgetDto } from './dto/create-budget.dto';
@@ -14,6 +13,7 @@ import { Ledger } from '../accounting/entities/ledger.entity';
 import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
 import { endOfMonthIso, startOfMonthIso, toIsoDate } from '../common/dates';
 import { roundAmount } from '../common/money';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** A budget in the list: its month and what it adds up to. */
 export interface BudgetSummary {
@@ -57,11 +57,11 @@ export interface BudgetVarianceReport {
 @Injectable()
 export class BudgetsService {
   constructor(
-    @InjectRepository(Budget)
+    @InjectTenantRepository(Budget)
     private budgetRepository: Repository<Budget>,
-    @InjectRepository(JournalEntryLine)
+    @InjectTenantRepository(JournalEntryLine)
     private journalEntryLineRepository: Repository<JournalEntryLine>,
-    @InjectRepository(Ledger)
+    @InjectTenantRepository(Ledger)
     private readonly ledgerRepository: Repository<Ledger>,
   ) {}
 

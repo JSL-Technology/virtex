@@ -2,7 +2,6 @@ import { LEDGER_STATUS_VALUES } from '../contracts/accounting/ledger-statuses.co
 import { loadDomainSettings } from '../shared/settings/entity-settings.store';
 import { BudgetSettings } from './settings/budget-settings.entity';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Budget } from './entities/budget.entity';
 import { BudgetLine } from './entities/budget-line.entity';
@@ -20,6 +19,7 @@ import {
 } from '../contracts/budget-control/budget-control.contract';
 import { endOfMonthIso, startOfMonthIso, toIsoDate, toIsoMonth } from '../common/dates';
 import { roundAmount } from '../common/money';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface BudgetCheckResult extends LocalizedMessage {
   /** Past the line by more than the company's tolerance — whatever the control then does about it. */
@@ -64,11 +64,11 @@ export class BudgetControlService implements BudgetControlSource, OnModuleInit {
   private readonly logger = new Logger(BudgetControlService.name);
 
   constructor(
-    @InjectRepository(Budget)
+    @InjectTenantRepository(Budget)
     private readonly budgetRepository: Repository<Budget>,
-    @InjectRepository(JournalEntryLine)
+    @InjectTenantRepository(JournalEntryLine)
     private readonly journalEntryLineRepository: Repository<JournalEntryLine>,
-    @InjectRepository(Ledger)
+    @InjectTenantRepository(Ledger)
     private readonly ledgerRepository: Repository<Ledger>,
     private readonly registry: BudgetControlRegistry,
   ) {}

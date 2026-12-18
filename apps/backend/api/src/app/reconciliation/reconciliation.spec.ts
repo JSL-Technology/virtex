@@ -68,18 +68,18 @@ describeWithDb('bank reconciliation', () => {
     db = await openAppRoleHarness();
 
     const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
-    const balances = new AccountBalancesService(db.app);
+    const balances = new AccountBalancesService(db.uow);
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
 
     reconciliation = new ReconciliationService(
@@ -87,13 +87,13 @@ describeWithDb('bank reconciliation', () => {
       db.uow.getRepository(BankTransaction),
       db.uow.getRepository(ReconciliationRule),
       new CsvParserService(),
-      ledgerPostingFor(db.app, entries),
+      ledgerPostingFor(db.uow, entries),
       balances,
       // La superficie de lectura de asientos (B-03/B-04): la conciliación dejó de consultar las
       // tablas de asientos directamente. El spec se quedó con la firma anterior y dejó de
       // compilar, así que la conciliación bancaria no se ha probado desde septiembre.
-      new JournalQueryService(db.app),
-      db.app,
+      new JournalQueryService(db.uow),
+      db.uow,
     );
   });
 
@@ -391,7 +391,7 @@ describeWithDb('bank reconciliation', () => {
           { endingBalance: -350 },
         );
 
-        const balances = new AccountBalancesService(db.app);
+        const balances = new AccountBalancesService(db.uow);
         const all = await balances.balancesAsOf({
           organizationId,
           ledgerId,
@@ -432,7 +432,7 @@ describeWithDb('bank reconciliation', () => {
 
         // The fee the rule booked is reversed with the match: nothing is left expensed for a bank
         // line that is no longer explained by anything.
-        const balances = new AccountBalancesService(db.app);
+        const balances = new AccountBalancesService(db.uow);
         const all = await balances.balancesAsOf({ organizationId, ledgerId, asOf: '2099-12-31' });
         expect(all.get(account['fees']) ?? 0).toBe(0);
         expect(all.get(account['bank']) ?? 0).toBe(0);
@@ -465,7 +465,7 @@ describeWithDb('bank reconciliation', () => {
           { endingBalance: -350 },
         );
 
-        const balances = new AccountBalancesService(db.app);
+        const balances = new AccountBalancesService(db.uow);
         const all = await balances.balancesAsOf({ organizationId, ledgerId, asOf: '2026-03-31' });
         // Matched against the existing line, not doubled.
         expect(all.get(account['bank'])).toBe(-350);

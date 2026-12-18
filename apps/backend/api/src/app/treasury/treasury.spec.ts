@@ -82,31 +82,31 @@ describeWithDb('treasury', () => {
     db = await openAppRoleHarness();
 
     const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
-    balances = new AccountBalancesService(db.app);
+    balances = new AccountBalancesService(db.uow);
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       audit,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
     );
 
     banks = new BanksService(db.uow.getRepository(Bank), db.uow.getRepository(BankAccount));
     treasury = new TreasuryService(
       db.uow.getRepository(BankAccount),
-      ledgerPostingFor(db.app, entries),
+      ledgerPostingFor(db.uow, entries),
       accountDeterminationFor(),
       balances,
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
       // El calendario fiscal dejó de recibir el repositorio de empresas al moverse a `accounting/`:
       // lee el inquilino por el DataSource. Con la firma vieja el spec no compilaba.
-      new FiscalCalendarService(db.uow.getRepository(FiscalYear), db.app),
-      db.app,
+      new FiscalCalendarService(db.uow.getRepository(FiscalYear), db.uow),
+      db.uow,
       banks,
     );
   });

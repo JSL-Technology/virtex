@@ -87,7 +87,7 @@ describeWithDb('budget control', () => {
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
-      db.app,
+      db.uow,
       {} as never,
       {
         startApprovalProcess: jest.fn(async () =>
@@ -97,9 +97,9 @@ describeWithDb('budget control', () => {
       } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(numberSeriesFor(db.app)),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       new AuditTrailService(db.uow.getRepository(AuditLog)),
-      testExchangeRateResolver(db.app),
+      testExchangeRateResolver(db.uow),
       registry,
     );
   });

@@ -47,7 +47,7 @@ describeWithDb('PaymentTermsService', () => {
     db = await openAppRoleHarness();
     other = await createTestOrganization(db.admin, 'QA-arq11-terms-other');
     org = await createTestOrganization(db.admin, 'QA-arq11-terms');
-    terms = paymentTermsFor(db.app) as PaymentTermsService;
+    terms = paymentTermsFor(db.uow) as PaymentTermsService;
     // The company's own master, as its settings screen creates it: in its unit of work.
     await db.asTenant(org, async () => {
       defaultTerm = (await terms.create(dto('NET10', [[100, 10]], { isDefault: true }), org)).id;

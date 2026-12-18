@@ -1,4 +1,3 @@
-import { DataSource } from 'typeorm';
 import { PaymentTerms } from '../../contracts/payment-terms/payment-terms.contract';
 import { PaymentTerm, PaymentTermMigrationException } from '../entities/payment-term.entity';
 import { PaymentTermsService } from '../payment-terms.service';
@@ -11,8 +10,8 @@ import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
  */
 
 /** The real `PaymentTerms` contract over the database the suite runs against: not a stub. */
-export function paymentTermsFor(dataSource: DataSource): PaymentTerms {
-  return serviceFor(dataSource);
+export function paymentTermsFor(db: TenantUnitOfWork): PaymentTerms {
+  return serviceFor(db);
 }
 
 /**
@@ -20,20 +19,19 @@ export function paymentTermsFor(dataSource: DataSource): PaymentTerms {
  * code. Returns its id.
  */
 export async function paymentTermFixture(
-  dataSource: DataSource,
+  db: TenantUnitOfWork,
   organizationId: string,
   code: string,
   installments: Array<{ percentage: number; dueDays: number }>,
   earlyPaymentDiscount?: { percentage: number; withinDays: number },
 ): Promise<string> {
-  const service = serviceFor(dataSource);
+  const service = serviceFor(db);
   const existing = (await service.findAll(organizationId, { includeInactive: true })).find((term) => term.code === code);
   if (existing) return existing.id;
   const dto = { code, name: code, installments, earlyPaymentDiscount } as UpdatePaymentTermDto;
   return (await service.create(dto, organizationId)).id;
 }
 
-function serviceFor(dataSource: DataSource): PaymentTermsService {
-  const db = new TenantUnitOfWork(dataSource);
+function serviceFor(db: TenantUnitOfWork): PaymentTermsService {
   return new PaymentTermsService(db.getRepository(PaymentTerm), db.getRepository(PaymentTermMigrationException), db);
 }

@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { BankTransfer } from './entities/bank-transfer.entity';
 import { BanksService } from './banks.service';
 import { BankAccount } from './entities/bank-account.entity';
@@ -29,6 +28,7 @@ import { FiscalCalendarService } from '../accounting/fiscal-calendar.service';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { described } from '../contracts/ledger-posting/ledger-text';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface CashPositionRow {
   bankAccountId: string;
@@ -98,7 +98,7 @@ export class TreasuryService {
   private readonly logger = new Logger(TreasuryService.name);
 
   constructor(
-    @InjectRepository(BankAccount)
+    @InjectTenantRepository(BankAccount)
     private readonly bankAccountRepository: Repository<BankAccount>,
     /** The ledger through its contract: posting, words, the default ledger (ARQ-02). */
     private readonly ledgerPosting: LedgerPostingRegistry,
@@ -107,7 +107,7 @@ export class TreasuryService {
     private readonly balances: AccountBalancesService,
     private readonly exchangeRates: ExchangeRates,
     private readonly calendar: FiscalCalendarService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly bankCatalogue: BanksService,
   ) {}
 
@@ -128,7 +128,7 @@ export class TreasuryService {
     organizationId: string,
     actorUserId: string,
   ): Promise<BankAccount> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const glAccount = await manager.findOneBy(Account, {
         id: dto.glAccountId,
         organizationId,
@@ -416,7 +416,7 @@ export class TreasuryService {
     // body contains: movements already posted were measured against both.
     if (dto.name !== undefined) account.name = dto.name;
     if (dto.bankName !== undefined) account.bankName = dto.bankName;
-    const bank = await this.bankCatalogue.resolveForAccount(this.dataSource.manager, dto.bankId, organizationId);
+    const bank = await this.bankCatalogue.resolveForAccount(this.db.manager, dto.bankId, organizationId);
     if (bank !== undefined) {
       account.bankId = bank?.id ?? null;
       if (bank) {
@@ -460,8 +460,8 @@ export class TreasuryService {
         where: { organizationId, isActive: true },
         order: { name: 'ASC' },
       }),
-      organizationBooksCurrency(this.dataSource.manager, organizationId),
-      this.ledgerPosting.defaultLedger(this.dataSource.manager, organizationId),
+      organizationBooksCurrency(this.db.manager, organizationId),
+      this.ledgerPosting.defaultLedger(this.db.manager, organizationId),
     ]);
 
     if (!ledger) {
@@ -576,7 +576,7 @@ export class TreasuryService {
     organizationId: string,
     actorUserId: string,
   ): Promise<BankTransfer> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       if (dto.fromBankAccountId === dto.toBankAccountId) {
         throw new BadRequestError('treasury.source_destination_accounts_cannot_same');
       }
@@ -733,7 +733,7 @@ export class TreasuryService {
     paging: { page?: number; pageSize?: number } = {},
   ): Promise<Page<BankTransfer>> {
     const window = resolvePaging(paging.page, paging.pageSize);
-    const [items, total] = await this.dataSource.getRepository(BankTransfer).findAndCount({
+    const [items, total] = await this.db.getRepository(BankTransfer).findAndCount({
       where: { organizationId },
       order: { date: 'DESC', createdAt: 'DESC' },
       skip: window.skip,
