@@ -3,7 +3,6 @@
   "exceptions": [
     "accounting/fiscal-calendar.spec.ts",
     "accounting/inflation-adjustment.integration.spec.ts",
-    "accounting/ledger-integrity.spec.ts",
     "accounting/ledger-invariants.spec.ts",
     "accounting/provisioning/tenant-bookkeeping.provisioner.spec.ts",
     "ai/engine/ai-run-notifier.spec.ts",
