@@ -30,9 +30,13 @@
  * registra cuántas violaciones de cada tipo hay por par de módulos, y este verificador falla si
  * **alguna cuenta sube** o aparece un par nuevo. Bajar es gratis; subir cuesta el build.
  *
- * `--update` reescribe el baseline. Solo debe usarse cuando las cuentas bajan: el verificador se
- * niega a escribir un baseline peor que el vigente salvo con `--force`, para que una regresión no
- * se normalice por accidente.
+ * `--update` reescribe el baseline. Solo debe usarse cuando las cuentas bajan, y se comprueba clave
+ * por clave: antes bastaba con que el TOTAL no subiera, así que una clave podía empeorar mientras
+ * otra mejoraba más, y la subida quedaba escrita sin que nadie la pidiera (ADR-0039 §5).
+ *
+ * Una subida deliberada exige `--force --reason "<motivo que cite un ADR>"`. El motivo, la fecha y
+ * las claves que subieron quedan en `history`, dentro del propio baseline: una excepción a un
+ * trinquete sin rastro escrito es la forma más barata de que el trinquete deje de existir.
  *
  * `--report` imprime el detalle completo con archivo y línea, sin fallar. Es el modo para trabajar
  * sobre una fase concreta.
@@ -68,10 +72,18 @@ const ROOT = join(HERE, '..', '..');
 const APP = join(ROOT, 'apps', 'backend', 'api', 'src', 'app');
 const BASELINE_PATH = join(HERE, 'module-boundaries.baseline.json');
 
-const args = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const args = new Set(argv);
 const MODE_UPDATE = args.has('--update');
 const MODE_REPORT = args.has('--report');
 const FORCE = args.has('--force');
+/** `--reason "texto"` o `--reason=texto`. */
+const REASON = (() => {
+  const inline = argv.find((a) => a.startsWith('--reason='));
+  if (inline) return inline.slice('--reason='.length).trim();
+  const at = argv.indexOf('--reason');
+  return at >= 0 && argv[at + 1] && !argv[at + 1].startsWith('--') ? argv[at + 1].trim() : '';
+})();
 
 // ── Recolección ─────────────────────────────────────────────────────────────────────────────────
 
@@ -350,16 +362,35 @@ console.log(`   ${String(total).padStart(5)}  TOTAL   (baseline: ${totalBefore})
 if (unmapped.length || stale.length) process.exit(1);
 
 if (MODE_UPDATE) {
-  if (total > totalBefore && !FORCE) {
-    console.error(
-      `\n✗ El baseline no se reescribe hacia arriba (${totalBefore} → ${total}).\n` +
-        `  Si la subida es deliberada y está justificada, --force.`,
-    );
-    process.exit(1);
+  const history = Array.isArray(baseline.history) ? baseline.history : [];
+  if (regressions.length) {
+    const listed = regressions
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((r) => `   ${r.key}   ${r.before} → ${r.now}`)
+      .join('\n');
+    if (!FORCE) {
+      console.error(
+        `\n✗ El baseline no se reescribe hacia arriba: ${regressions.length} clave(s) subirían.\n${listed}\n` +
+          `  Si la subida es deliberada y está justificada: --force --reason "<motivo que cite un ADR>".`,
+      );
+      process.exit(1);
+    }
+    if (!/\bADR-\d{4}\b/.test(REASON)) {
+      console.error(
+        `\n✗ --force exige --reason con el ADR que justifica la subida (p. ej. "ADR-0039: …").\n${listed}`,
+      );
+      process.exit(1);
+    }
+    history.push({
+      date: new Date().toISOString().slice(0, 10),
+      reason: REASON,
+      total: { before: totalBefore, now: total },
+      raised: regressions.map(({ key, before, now }) => ({ key, before, now })),
+    });
   }
   writeFileSync(
     BASELINE_PATH,
-    `${JSON.stringify({ generatedFrom: 'tools/verify/module-boundaries.mjs', total, byRule, counts }, null, 2)}\n`,
+    `${JSON.stringify({ generatedFrom: 'tools/verify/module-boundaries.mjs', total, byRule, counts, history }, null, 2)}\n`,
   );
   console.log(`\n✓ Baseline actualizado: ${totalBefore} → ${total}`);
   process.exit(0);

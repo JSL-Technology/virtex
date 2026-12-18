@@ -195,5 +195,178 @@
     "forward-ref|configuracion|AuthModule": 1,
     "forward-ref|identidad|OrganizationsModule": 1,
     "forward-ref|configuracion|AuditModule": 1
-  }
+  },
+  "history": [
+    {
+      "date": "2026-12-18",
+      "commit": "8b01e64f",
+      "reason": "ADR-0039: primera medición de folder-private-import y folder-forbidden-dependency (FOLDER_BOUNDARIES para saas, control-plane y payment); ninguna clave anterior subió.",
+      "total": {
+        "before": 1095,
+        "now": 1245
+      },
+      "raised": [
+        {
+          "key": "folder-forbidden-dependency:spec|control-plane|saas",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "folder-forbidden-dependency:spec|payment|saas",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "folder-forbidden-dependency|control-plane|saas",
+          "before": 0,
+          "now": 8
+        },
+        {
+          "key": "folder-forbidden-dependency|payment|saas",
+          "before": 0,
+          "now": 18
+        },
+        {
+          "key": "folder-private-import:spec|auth|control-plane",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import:spec|auth|payment",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-private-import:spec|control-plane|saas",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "folder-private-import:spec|organizations|control-plane",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import:spec|payment|control-plane",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "folder-private-import:spec|payment|organizations",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import:spec|payment|saas",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "folder-private-import:spec|saas|auth",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import:spec|saas|control-plane",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "folder-private-import:spec|saas|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-private-import:spec|users|saas",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-private-import|auth|control-plane",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "folder-private-import|auth|payment",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-private-import|auth|saas",
+          "before": 0,
+          "now": 15
+        },
+        {
+          "key": "folder-private-import|control-plane|organizations",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "folder-private-import|control-plane|saas",
+          "before": 0,
+          "now": 8
+        },
+        {
+          "key": "folder-private-import|control-plane|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-private-import|organizations|control-plane",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "folder-private-import|organizations|saas",
+          "before": 0,
+          "now": 7
+        },
+        {
+          "key": "folder-private-import|payment|auth",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "folder-private-import|payment|control-plane",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import|payment|organizations",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "folder-private-import|payment|saas",
+          "before": 0,
+          "now": 18
+        },
+        {
+          "key": "folder-private-import|saas|auth",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import|saas|control-plane",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "folder-private-import|saas|organizations",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "folder-private-import|saas|users",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import|users|saas",
+          "before": 0,
+          "now": 5
+        }
+      ]
+    }
+  ]
 }
