@@ -1,0 +1,133 @@
+// La línea de órdenes sobre un árbol de ejemplo: cuándo falla, qué escribe y qué se niega a escribir.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { SNAPSHOT_FORMAT, parseArgs, run } from './cli.mjs';
+import { EXTRACTOR } from './extract.mjs';
+import { SURFACE, tree, writeTree } from './test-support.mjs';
+
+const config = (overrides = {}) => ({
+  PRODUCT_MODULE_OF_FOLDER: { a: 'alpha', b: 'beta' },
+  ALLOWED_DEPENDENCIES: { alpha: ['beta'], beta: [] },
+  PUBLIC_SURFACE: SURFACE,
+  PUBLIC_SURFACE_EXEMPT_TARGETS: [],
+  FOLDER_BOUNDARIES: {},
+  ...overrides,
+});
+
+const FILES = {
+  'a/x.ts': "import { S } from '../b/services/s';",
+  'b/services/s.ts': 'export class S {}',
+};
+
+/** Ejecuta la orden y devuelve el código de salida y lo que escribió. */
+function exec(t, { files = FILES, baseline, argv = [], cfg = config() } = {}) {
+  const appRoot = tree(t, files);
+  const baselinePath = join(tree(t, {}), 'baseline.json');
+  if (baseline) writeFileSync(baselinePath, JSON.stringify(baseline));
+  const lines = { out: [], err: [] };
+  const code = run({
+    argv,
+    appRoot,
+    baselinePath,
+    config: cfg,
+    out: (l) => lines.out.push(l),
+    err: (l) => lines.err.push(l),
+    today: '2026-12-18',
+  });
+  const written = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, 'utf8')) : null;
+  return { code, appRoot, baselinePath, written, out: lines.out.join('\n'), err: lines.err.join('\n') };
+}
+
+const KEY = 'private-import|alpha|beta';
+
+test('pasa cuando cada clave está en su baseline', (t) => {
+  const r = exec(t, { baseline: { counts: { [KEY]: 1 } } });
+  assert.equal(r.code, 0);
+  assert.match(r.out, /Sin regresiones de frontera/);
+});
+
+test('falla cuando una clave sube, y nombra el par y el archivo', (t) => {
+  const r = exec(t, { baseline: { counts: {} } });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /private-import: alpha -> beta {3}0 → 1/);
+  assert.match(r.err, /a\/x\.ts:1 {2}\.\.\/b\/services\/s/);
+});
+
+test('una carpeta sin entrada o una entrada sin carpeta falla, y el baseline no se reescribe', (t) => {
+  const unmapped = exec(t, { files: { ...FILES, 'c/y.ts': '' }, baseline: { counts: { [KEY]: 1 } }, argv: ['--update'] });
+  assert.equal(unmapped.code, 1);
+  assert.match(unmapped.err, /sin dueño declarado.*: c/);
+  assert.deepEqual(unmapped.written, { counts: { [KEY]: 1 } });
+
+  const stale = exec(t, {
+    baseline: { counts: { [KEY]: 1 } },
+    argv: ['--update'],
+    cfg: config({ PRODUCT_MODULE_OF_FOLDER: { a: 'alpha', b: 'beta', ghost: 'beta' } }),
+  });
+  assert.equal(stale.code, 1);
+  assert.match(stale.err, /sin carpeta: ghost/);
+  assert.deepEqual(stale.written, { counts: { [KEY]: 1 } });
+});
+
+test('--update fija una mejora sin historial', (t) => {
+  const r = exec(t, { baseline: { counts: { [KEY]: 3 } }, argv: ['--update'] });
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.written.counts, { [KEY]: 1 });
+  assert.deepEqual(r.written.history, []);
+});
+
+test('--update no sube una clave sin --force, ni con --force sin un ADR', (t) => {
+  const plain = exec(t, { baseline: { counts: {} }, argv: ['--update'] });
+  assert.equal(plain.code, 1);
+  assert.match(plain.err, /no se reescribe hacia arriba/);
+  assert.deepEqual(plain.written, { counts: {} });
+
+  const noAdr = exec(t, { baseline: { counts: {} }, argv: ['--update', '--force', '--reason', 'porque sí'] });
+  assert.equal(noAdr.code, 1);
+  assert.match(noAdr.err, /--force exige --reason/);
+
+  const justified = exec(t, { baseline: { counts: {} }, argv: ['--update', '--force', '--reason=ADR-0039: medición nueva'] });
+  assert.equal(justified.code, 0);
+  assert.deepEqual(justified.written.history, [
+    { date: '2026-12-18', reason: 'ADR-0039: medición nueva', total: { before: 0, now: 1 }, raised: [{ key: KEY, before: 0, now: 1 }] },
+  ]);
+});
+
+test('--json escribe una instantánea con la huella del árbol, el lector, el modelo y cada instancia', (t) => {
+  const path = join(tree(t, {}), 'snapshot.json');
+  const r = exec(t, { baseline: { counts: { [KEY]: 1 } }, argv: ['--json', path] });
+  assert.equal(r.code, 0);
+  const snapshot = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(snapshot.format, SNAPSHOT_FORMAT);
+  assert.equal(snapshot.extractor, EXTRACTOR);
+  assert.match(snapshot.tree, /^[0-9a-f]{64}$/);
+  assert.deepEqual(snapshot.model.groupOfFolder, { a: 'alpha', b: 'beta' });
+  assert.deepEqual(snapshot.violations, [
+    { id: 'private-import|a/x.ts|1|../b/services/s', rule: 'private-import', from: 'alpha', to: 'beta', file: 'a/x.ts', line: 1, spec: '../b/services/s' },
+  ]);
+
+  // La huella cambia si cambia el contenido de un archivo o su ruta.
+  const again = (mutate) => {
+    mutate(r.appRoot);
+    const next = join(tree(t, {}), 'snapshot.json');
+    run({ argv: ['--json', next], appRoot: r.appRoot, baselinePath: r.baselinePath, config: config(), out: () => undefined, err: () => undefined });
+    return JSON.parse(readFileSync(next, 'utf8')).tree;
+  };
+  const edited = again((root) => writeTree(root, { 'b/services/s.ts': 'export class S { x = 1 }' }));
+  assert.notEqual(edited, snapshot.tree);
+  const moved = again((root) => renameSync(join(root, 'b/services/s.ts'), join(root, 'b/services/t.ts')));
+  assert.notEqual(moved, edited);
+});
+
+test('las opciones aceptan valor separado o con =', () => {
+  assert.deepEqual(parseArgs(['--update', '--force', '--reason', 'ADR-0039: x', '--json=/tmp/s.json']), {
+    update: true,
+    report: false,
+    force: true,
+    reason: 'ADR-0039: x',
+    json: '/tmp/s.json',
+  });
+  assert.equal(parseArgs(['--reason', '--force']).reason, '');
+});
