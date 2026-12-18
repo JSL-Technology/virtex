@@ -249,11 +249,10 @@ export interface MaterializedViewClassification {
  * aparecido una nueva sin que nadie lo decida.
  */
 export const MATERIALIZED_VIEWS: readonly MaterializedViewClassification[] = [
-  {
-    view: 'analytical_report_data',
-    tenantColumn: 'organization_id',
-    why: 'Cubo analítico. Se consulta solo desde AnalyticalReportingService.query, que filtra por organization_id.',
-  },
+  // Vacía a propósito. `analytical_report_data` era la única, y era la única parte del producto sin
+  // RLS: desde AUDIT-003 el cubo es `analytical_ledger_facts`, una tabla con `tenant_isolation` que
+  // la base mantiene (`1790100000000-AnalyticalLedgerFacts`). Una vista materializada nueva con
+  // datos de inquilino tendría que declararse aquí, con su porqué, y el verificador lo exige.
 ];
 
 /** Índice por nombre, para las comprobaciones. */

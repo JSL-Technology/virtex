@@ -14,25 +14,20 @@ import { InModule } from '../shared/product-scope/product-scope';
 /**
  * El cubo analítico.
  *
- * ## Dos clases de ruta viven aquí, y necesitaban dos clases de permiso
+ * ## Dos clases de ruta viven aquí
  *
- * `query` actúa sobre los datos de UN inquilino y se filtra por él: un permiso de inquilino es el
- * guard correcto.
+ * `query` lee los datos de UN inquilino: un permiso de inquilino es el guard correcto.
  *
- * `refresh-view` y `synchronize-view` actúan sobre `analytical_report_data`, que es **una sola
- * vista materializada para toda la instalación**. Estaban detrás de `analytics:manage_views` y
- * `system:manage_views` —permisos de inquilino que el `'*'` del rol ADMINISTRADOR de cualquier
- * cliente satisface—, de modo que un cliente podía:
+ * `refresh-view` y `synchronize-view` actuaban sobre `analytical_report_data`, una sola vista
+ * materializada para toda la instalación, y por eso piden un permiso de PLATAFORMA (que el `'*'`
+ * de un rol de inquilino no satisface) y, la reconstrucción, un step-up de un solo uso.
  *
- *   - reconstruir la vista con SUS dimensiones y solo las suyas, dejando a los demás inquilinos
- *     con consultas que referencian columnas que ya no existen;
- *   - hacerla desaparecer durante el `DROP`/`CREATE`, para todo el mundo a la vez.
- *
- * Es exactamente la forma que `ExtensionsController` documenta y corrigió para el catálogo de
- * extensiones, encontrada una segunda vez en otro sitio. Ahora piden un permiso de PLATAFORMA, que
- * `RolesService` se niega a meter en un rol de inquilino y que el `'*'` deliberadamente no
- * satisface. La reconstrucción, además, es destructiva, así que lleva un token de step-up de un
- * solo uso.
+ * Desde AUDIT-003 el cubo es `analytical_ledger_facts`, una tabla con RLS que la base mantiene al
+ * día en la misma transacción que cambia el libro. Las dos rutas recalculan ahora solo los datos
+ * de la empresa que llama, sin DDL (`AnalyticalReportingService.rebuildFacts`). Los controles se
+ * conservan tal cual: recalcular sigue siendo una operación de mantenimiento, no de usuario, y
+ * aflojar un control de acceso no forma parte de este cambio. Se mantienen las dos rutas por
+ * compatibilidad con quien ya las llama.
  *
  * Cada ruta de plataforma sigue declarando también su permiso de inquilino: el `PermissionsGuard`
  * global deniega toda ruta que no declare ninguno, así que sin él quedarían inalcanzables en lugar
@@ -56,24 +51,21 @@ export class AnalyticalReportingController {
   }
 
   /**
-   * Recalcula las filas de la vista. No cambia su forma, así que no lleva step-up — pero sigue
-   * siendo una operación sobre un objeto compartido por todos los inquilinos.
-   *
-   * Se ESPERA la promesa. Antes no: el controlador llamaba y devolvía, y como el servicio relanza
-   * tras el rollback, un fallo se convertía en un rechazo de promesa sin manejador — que en Node
-   * ≥15 termina el proceso. Un nombre de dimensión inválido bastaba para tumbar la API.
+   * Recalcula los datos analíticos de la empresa que llama. Se ESPERA la promesa: un fallo llega
+   * al llamante como un 400 con su causa.
    */
   @Post('refresh-view')
   @HasPermission(PERMISSIONS.ANALYTICS_MANAGE_VIEWS)
   @RequiresPlatformPermission(PLATFORM_PERMISSIONS.ANALYTICS_REFRESH_VIEW)
   @HttpCode(HttpStatus.OK)
   async refreshView() {
-    return this.reportingService.refreshMaterializedView();
+    return this.reportingService.rebuildFacts();
   }
 
   /**
-   * Reconstruye la vista: la destruye y la vuelve a crear con las columnas de dimensión de TODA
-   * la instalación (ver `synchronizeView`, que ya no se acota al inquilino que llama).
+   * Antes destruía y recreaba la vista con las columnas de dimensión de toda la instalación. Las
+   * dimensiones son ahora claves de un `jsonb`, así que no hay forma que sincronizar: recalcula
+   * los datos de la empresa que llama, como `refresh-view`.
    */
   @Post('synchronize-view')
   @HttpCode(HttpStatus.OK)
@@ -81,7 +73,6 @@ export class AnalyticalReportingController {
   @RequiresPlatformPermission(PLATFORM_PERMISSIONS.ANALYTICS_REBUILD_VIEW)
   @RequireStepUp(StepUpScope.REBUILD_ANALYTICAL_VIEW)
   async synchronizeView() {
-    return this.reportingService.synchronizeView();
+    return this.reportingService.rebuildFacts();
   }
-
 }
