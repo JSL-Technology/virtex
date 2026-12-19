@@ -89,6 +89,7 @@ describe('DGII periodic returns', () => {
     supplierTaxId: '130862346',
     supplierCountry: 'DO',
     fiscalNumber: 'B0100000001',
+    supplierDocumentNumber: null,
     modifiedFiscalNumber: null,
     date: '2026-08-10',
     paidOn: null,
@@ -611,7 +612,9 @@ describe('DGII periodic returns', () => {
         supplierName: 'Global Services, LLC',
         supplierTaxId: '12-3456789',
         supplierCountry: 'US',
-        fiscalNumber: 'INV-2026/0815',
+        // A supplier abroad issues no NCF: the payment is supported by its own invoice (QA-22).
+        fiscalNumber: null,
+        supplierDocumentNumber: 'INV-2026/0815',
         date: '2026-08-20',
         paidOn: '2026-08-25',
         fiscalAttributes: { foreignServiceDetail: '21', foreignRelatedParty: '0' },
@@ -652,11 +655,32 @@ describe('DGII periodic returns', () => {
       expect(row.slice(1, 7)).toEqual(['1', '123456789', '840', '5', '52', '1']);
     });
 
+    describe('field 8 is the document that supports the payment (instructivo, step 8; QA-22)', () => {
+      const field8 = async (overrides: Partial<ReturnPurchaseRecord>) =>
+        (await fileOf(foreign609, dataset({ foreign: [foreign(overrides)] }))).split('\r\n')[1].split('|')[7];
+
+      it('is the supplier’s own invoice, contract or receipt when the payment has no comprobante', async () => {
+        await expect(field8({ fiscalNumber: null, supplierDocumentNumber: 'INV-2026-1202' })).resolves.toBe('INV20261202');
+      });
+
+      it('is still the supplier’s document when the company also issued its comprobante', async () => {
+        await expect(field8({ fiscalNumber: 'E470000000001', supplierDocumentNumber: 'INV-9' })).resolves.toBe('INV9');
+      });
+
+      it('is the comprobante the company issued for the payment (B17, E47) when no supplier document was recorded', async () => {
+        await expect(field8({ fiscalNumber: 'B1700000001', supplierDocumentNumber: null })).resolves.toBe('B1700000001');
+      });
+
+      it('is the comprobante when the supplier’s number cannot be written whole in thirty characters', async () => {
+        await expect(field8({ fiscalNumber: 'E470000000002', supplierDocumentNumber: 'X'.repeat(31) })).resolves.toBe('E470000000002');
+      });
+    });
+
     it('refuses the file and names the payments with missing fields, instead of guessing them', async () => {
       const result = await foreign609.build(
         dataset({
           foreign: [
-            foreign({ reference: 'bill-3', fiscalNumber: null, supplierCountry: null, fiscalAttributes: { foreignServiceDetail: '52' } }),
+            foreign({ reference: 'bill-3', fiscalNumber: null, supplierDocumentNumber: null, supplierCountry: null, fiscalAttributes: { foreignServiceDetail: '52' } }),
           ],
         }),
         {},

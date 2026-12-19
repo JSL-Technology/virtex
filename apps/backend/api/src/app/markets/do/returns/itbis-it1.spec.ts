@@ -67,6 +67,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     supplierTaxId: '130862346',
     supplierCountry: 'DO',
     fiscalNumber: 'E310000000101',
+    supplierDocumentNumber: null,
     modifiedFiscalNumber: null,
     date: '2026-08-10',
     paidOn: '2026-08-10',
