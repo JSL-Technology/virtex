@@ -288,7 +288,9 @@ export class BillingNotificationsListener {
         .notify(
           person.id,
           matchLanguage(person.preferredLanguage) ?? DEFAULT_LANGUAGE,
-          message,
+          // The company's: shown in its place, and the only notices a company may write for its
+          // members (`notification_company_sends`, AUDIT-008).
+          { ...message, organizationId },
         )
         .catch((error) =>
           this.logger.warn(

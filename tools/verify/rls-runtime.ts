@@ -12,6 +12,8 @@ import { runInTenantContext } from '../../apps/backend/api/src/app/shared/tenanc
 import { actAsTenantWithin } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { TenantUnitOfWork, tenantRepositoryToken } from '../../apps/backend/api/src/app/shared/tenancy/tenant-unit-of-work';
 import { TenantConnectionInterceptor } from '../../apps/backend/api/src/app/shared/tenancy/tenant-connection.interceptor';
+import { openTenantConnection, returnTenantConnection } from '../../apps/backend/api/src/app/shared/tenancy/tenant-connection';
+import { NotificationsService } from '../../apps/backend/api/src/app/notifications/notifications.service';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -35,6 +37,9 @@ import { firstValueFrom, from, switchMap } from 'rxjs';
  */
 const ORG_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+/** Sembradas por `verify:rls`, que corre antes como administrador. */
+const PERSON_A = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+const PERSON_B = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -336,6 +341,60 @@ async function main() {
       ),
   );
   check('auditoría por filas: la aplicación no escribe en el rastro', forgedChange, 'rechazada');
+
+  // 15. Los avisos (AUDIT-008): son de su destinatario. Un trabajo de la empresa los escribe sin
+  // poder leerlos de vuelta; solo el destinatario, en una petición de esa empresa, los ve; otra
+  // empresa ni los ve ni escribe en su nombre; y darlos por resueltos llega solo a los de la empresa.
+  // La petición se abre con `openTenantConnection`, la misma función que usa el interceptor.
+  async function asRequest<T>(organizationId: string, userId: string, fn: () => Promise<T>): Promise<T> {
+    const { runner, store } = await openTenantConnection(dataSource, organizationId, {
+      kind: 'request',
+      actor: { userId, ipAddress: null },
+      origin: 'verify:rls-runtime',
+    });
+    try {
+      return await runInTenantContext(store, fn);
+    } finally {
+      await returnTenantConnection(runner, { organizationId, graceMs: 0 });
+    }
+  }
+  const notices = app.get(NotificationsService);
+  const noticeLink = `/verify-rls-runtime/${Date.now()}`;
+  const sentNotice = await asTenant(ORG_A, () =>
+    notices
+      .createLocalizedNotification(PERSON_A, 'es', {
+        titleKey: 'notifications.overdue_invoices.title',
+        bodyKey: 'notifications.overdue_invoices.body',
+        link: noticeLink,
+        organizationId: ORG_A,
+      })
+      .then(
+        (notice) => notice.id,
+        (error: Error) => `rechazado: ${error.message}`,
+      ),
+  );
+  const countNotice = async () =>
+    ((await uow.query(`SELECT count(*)::int AS n FROM notification WHERE id::text = $1`, [sentNotice])) as Array<{ n: number }>)[0].n;
+  check('avisos: un trabajo de la empresa envía un aviso a uno de los suyos', /^[0-9a-f-]{36}$/.test(sentNotice), true);
+  check('avisos: el trabajo que lo envía no lo lee de vuelta', await asTenant(ORG_A, countNotice), 0);
+  check(
+    'avisos: su destinatario lo ve en una petición de esa empresa',
+    (await asRequest(ORG_A, PERSON_A, () => notices.getNotifications(PERSON_A, 'es', ORG_A))).some((n) => n.id === sentNotice),
+    true,
+  );
+  check('avisos: otra persona de la empresa no lo ve', await asRequest(ORG_A, PERSON_B, countNotice), 0);
+  check('avisos: su destinatario no lo ve desde otra empresa', await asRequest(ORG_B, PERSON_A, countNotice), 0);
+  const forgedNotice = await asTenant(ORG_B, () =>
+    uow
+      .query(`INSERT INTO notification (title, body, "userId", organization_id) VALUES ('x', 'y', $1, $2)`, [PERSON_A, ORG_A])
+      .then(
+        () => 'aceptado',
+        (error: Error & { code?: string }) => (error.code === '42501' ? 'rechazado' : error.message),
+      ),
+  );
+  check('avisos: otra empresa no escribe avisos en nombre de esta', forgedNotice, 'rechazado');
+  check('avisos: otra empresa no da por resueltos los de esta', await asTenant(ORG_B, () => notices.markReadByLink(ORG_B, noticeLink)), 0);
+  check('avisos: la empresa da por resueltos los suyos', await asTenant(ORG_A, () => notices.markReadByLink(ORG_A, noticeLink)), 1);
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {

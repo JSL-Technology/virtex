@@ -169,6 +169,89 @@ recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id I
 - **Borrado de una empresa:** su rastro anterior se queda. Si se decide eliminarlo, como rol de
   migraciones: `DELETE FROM audit.row_changes WHERE organization_id = $1`.
 
+## 5d-1 · Los avisos (`notification`)
+
+Un aviso es de su destinatario (`userId`), y esa persona puede trabajar en varias empresas. La
+tabla no tenía ninguna política. Cualquier petición de cualquier empresa podía leer los avisos de
+cualquier persona, y escribir avisos en la campana de cualquiera. Entre esos avisos hay
+aprobaciones pendientes, presupuestos excedidos y el resumen de cobros vencidos con sus importes.
+Lo único que los separaba era un `WHERE "userId" = …` en el servicio.
+
+Migración `1790200400000-NotificationRowSecurity`. Las políticas:
+
+| Política | Quién | Qué |
+|---|---|---|
+| `notification_recipient_reads` / `_updates` | El destinatario (`app.current_user_id`) | Lee y marca sus avisos de la empresa en la que actúa y los que no son de ninguna empresa. No puede pasar un aviso a otra persona ni a otra empresa. |
+| `notification_company_sends` | La empresa de la conexión | Escribe avisos sobre sí misma para cualquier persona, y no los puede leer. |
+| `notification_own_notices` | Una persona | Escribe solo avisos sin empresa, y solo para sí misma. |
+| (ninguna de DELETE) | — | Nadie borra un aviso. Los de una empresa se borran con ella, en cascada. |
+
+La empresa todavía necesita hacer dos cosas con avisos que son de otras personas. Las dos pasan
+por funciones `SECURITY DEFINER`:
+
+- `notification_settle_link(link[, title_key, body_key])` da por resueltos todos los avisos de la
+  empresa que apuntan a un enlace. Sirve, por ejemplo, para que una tarea que decidió un aprobador
+  deje de pedirles la decisión a los demás.
+- `notification_last_sent(title_key)` devuelve la fecha del último resumen de la empresa. Devuelve
+  una fecha, nunca un aviso.
+
+Su dueño es `virtex_company_notices`, un rol que no inicia sesión. Ese rol tiene `SELECT` sobre la
+tabla y `UPDATE` sobre `read`, `title_key` y `body_key`, y nada más. Sus propias políticas solo le
+dejan ver filas de la empresa de `app.current_organization`, y sin empresa las dos funciones se
+niegan.
+
+### Defectos encontrados
+
+- `saas/listeners/billing-notifications.listener.ts` mandaba los avisos de facturación (pago
+  rechazado, límite alcanzado) sin empresa. Con la política nueva se habrían rechazado. Ahora
+  llevan la empresa, y por eso también aparecen en el lugar correcto de la campana.
+- `markAllAsRead` marcaba los avisos de todas las empresas de la persona, incluidos los que la
+  campana nunca le había mostrado. Ahora marca solo los de la empresa en la que actúa y los que no
+  son de ninguna empresa.
+
+### Cambios en la aplicación
+
+- Los avisos se insertan sin `RETURNING`. La empresa que envía un aviso no puede leer la fila del
+  destinatario, así que el `save` de TypeORM, que la pide de vuelta, fallaría. Por eso el id, la
+  fecha y el indicador de leído los pone la aplicación. Lo que llega al socket del destinatario es
+  exactamente lo que se escribió.
+- `markReadByLink` y `resolveByLink` llaman a `notification_settle_link` dentro de la unidad de
+  trabajo de la empresa. El resumen de cobros vencidos usa `notification_last_sent`.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `notification-row-security.integration.spec.ts`, como `virtex_app`: 9 pruebas, que cubren:
+  - quién escribe y quién lee;
+  - el rechazo con 42501;
+  - que no se puede reasignar ni borrar un aviso;
+  - el alcance de `markAllAsRead`;
+  - que una empresa no resuelve avisos de otra;
+  - el último resumen;
+  - las dos funciones sin empresa;
+  - los privilegios del rol dueño.
+- `verify:rls-runtime` tiene 8 comprobaciones nuevas de avisos, hechas con `openTenantConnection`,
+  la misma función que usa el interceptor. Con la migración revertida, 4 fallan y la última aborta
+  (la función no existe), así que las comprobaciones no pasan solas.
+- `verify:rls`: `notification` está entre las tablas con políticas propias, con RLS forzado y sus 6
+  políticas instaladas. `verify:rls` siembra ahora dos personas fijas para `verify:rls-runtime`.
+- `migration:revert` y `migration:run` funcionan, y el revert deja 0 políticas y 0 funciones.
+- Las suites de avisos, oyentes, flujos y push pasan (22 suites, 181 pruebas), igual que
+  `verify:boot`, `verify:boundaries`, `verify:app-role-suites`, `verify:function-bodies` y
+  `verify:migration-identities`. El `tsc` de las specs da 0 errores.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos.
+- **Orden:** se despliega junto con la versión de la aplicación que inserta sin `RETURNING`. Si
+  queda la versión anterior con este esquema, sus trabajos no pueden enviar avisos y
+  `markReadByLink` solo resuelve los avisos de quien lo llama.
+- **Recuperación:** primero se revierte la aplicación y después la migración. `down` deja la tabla
+  como estaba y no pierde filas. El rol se queda, como los demás dueños de funciones.
+
 ## Fronteras entre módulos: las regresiones de las fases 2 a 5, corregidas
 
 `verify:boundaries` fallaba: 779 violaciones frente a una línea base de 761, con 14 pares peor que
@@ -197,12 +280,12 @@ Evidencia (PostgreSQL 16 local, no CI):
 
 ## Tablas que siguen sin política propia
 
-Las 22 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 21 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
-| D | `notification`, `push_subscription`, `user_organizations`, `organization_invitations`, `legal_acceptances`, `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
+| D | ~~`notification`~~ (5d-1), `push_subscription`, `user_organizations`, `organization_invitations`, `legal_acceptances`, `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
 | E | `users`, `user_security`, `refresh_tokens`, `passkeys`, `verification_codes`, `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

@@ -6,11 +6,16 @@ import { NotificationsService } from './notifications.service';
  */
 describe('access requests', () => {
   const saved: Array<{ userId: string; titleKey: string; bodyKey: string; params: Record<string, unknown> }> = [];
+  type Row = { userId: string; titleKey: string; bodyKey: string; params: Record<string, unknown> };
+  // The notice is inserted without being read back (AUDIT-008): what reaches `values` is what is written.
   const repo = {
     create: (row: never) => row,
-    save: jest.fn(async (row: { userId: string; titleKey: string; bodyKey: string; params: Record<string, unknown> }) => {
-      saved.push(row);
-      return row;
+    createQueryBuilder: () => ({
+      insert: () => ({
+        into: () => ({
+          values: (row: Row) => ({ updateEntity: () => ({ execute: async () => void saved.push(row) }) }),
+        }),
+      }),
     }),
   };
   const query = jest.fn();

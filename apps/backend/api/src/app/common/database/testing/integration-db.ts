@@ -139,6 +139,16 @@ export interface AppRoleHarness {
    */
   asTenant<T>(organizationId: string, work: (manager: EntityManager) => Promise<T>): Promise<T>;
   /**
+   * Runs `work` as a request does: the company AND the signed-in person (`app.current_user_id`),
+   * stamped the way `TenantConnectionInterceptor` stamps them. What a person-scoped policy needs
+   * (AUDIT-008): in `asTenant` there is no person, as in a job.
+   */
+  asRequest<T>(organizationId: string, userId: string, work: (manager: EntityManager) => Promise<T>): Promise<T>;
+  /**
+   * Runs `work` as a person with no company in play (`runAsPerson`): their own rows, no company's.
+   */
+  asPerson<T>(userId: string, work: (manager: EntityManager) => Promise<T>): Promise<T>;
+  /**
    * The manager of the unit of work `asTenant` has open — for helpers called from inside one. It
    * throws outside: there the application has no company, and RLS would show it nothing.
    */
@@ -150,8 +160,9 @@ export async function openAppRoleHarness(
   options: Omit<TestDataSourceOptions, 'asRole'> = {},
 ): Promise<AppRoleHarness> {
   const dataSourceOptions = options;
-  const { runAsTenantJob } = await import('../../../shared/tenancy/tenant-job');
-  const { currentTenantStore } = await import('../../../shared/tenancy/tenant-context');
+  const { runAsTenantJob, runAsPerson } = await import('../../../shared/tenancy/tenant-job');
+  const { currentTenantStore, runInTenantContext } = await import('../../../shared/tenancy/tenant-context');
+  const { openTenantConnection, returnTenantConnection } = await import('../../../shared/tenancy/tenant-connection');
   const admin = await openTestDataSource();
   const app = await openTestDataSource({ ...dataSourceOptions, asRole: APPLICATION_ROLE });
   const { TenantUnitOfWork: UnitOfWork } = await import('../../../shared/tenancy/tenant-unit-of-work');
@@ -163,6 +174,24 @@ export async function openAppRoleHarness(
       runAsTenantJob(app, organizationId, () => {
         const store = currentTenantStore();
         if (!store) throw new Error('asTenant: no unit of work was opened');
+        return work(store.manager);
+      }),
+    asRequest: async (organizationId, userId, work) => {
+      const { runner, store } = await openTenantConnection(app, organizationId, {
+        kind: 'request',
+        actor: { userId, ipAddress: null },
+        origin: 'request (suite)',
+      });
+      try {
+        return await runInTenantContext(store, () => work(store.manager));
+      } finally {
+        await returnTenantConnection(runner, { organizationId, graceMs: 0 });
+      }
+    },
+    asPerson: (userId, work) =>
+      runAsPerson(app, userId, () => {
+        const store = currentTenantStore();
+        if (!store) throw new Error('asPerson: no unit of work was opened');
         return work(store.manager);
       }),
     manager: () => {

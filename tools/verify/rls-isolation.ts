@@ -41,6 +41,9 @@ const APP = { ...OWNER, user: 'virtex_app', password: process.env['APP_DB_PASSWO
 
 const ORG_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+/** Two people, for the tables whose rows are a person's (AUDIT-008); `verify:rls-runtime` uses them. */
+const PERSON_A = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+const PERSON_B = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
 
 let failures = 0;
 
@@ -62,6 +65,12 @@ async function main() {
     INSERT INTO organizations (id, legal_name, slug)
     VALUES ($1,'Empresa A','empresa-a-rls'), ($2,'Empresa B','empresa-b-rls')
     ON CONFLICT (id) DO NOTHING`, [ORG_A, ORG_B]);
+  // The application can delete no notice (no DELETE policy), so the previous run's go here.
+  await owner.query(`DELETE FROM notification WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  await owner.query(`
+    INSERT INTO users (id, email, "firstName", "lastName")
+    VALUES ($1, 'persona-a-rls@example.com', 'Persona', 'A'), ($2, 'persona-b-rls@example.com', 'Persona', 'B')
+    ON CONFLICT (id) DO NOTHING`, [PERSON_A, PERSON_B]);
 
   for (const [org, tag] of [[ORG_A, 'A'], [ORG_B, 'B']] as const) {
     await owner.query(

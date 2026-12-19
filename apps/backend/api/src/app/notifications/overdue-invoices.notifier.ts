@@ -6,7 +6,6 @@ import { Cron } from '@nestjs/schedule';
 import { matchLanguage } from '@virtex/shared/types';
 import { PERMISSIONS } from '../shared/permissions';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
-import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { NotificationsService } from './notifications.service';
 import { membersWithPermission } from './recipients';
@@ -51,11 +50,10 @@ export class OverdueInvoicesNotifier {
 
   /** Send the company's digest for `today`. Returns how many people received it. */
   async notify(organizationId: string, today: string): Promise<number> {
-    const [last] = await this.db.query(
-      `SELECT max(n."createdAt")::date AS since FROM notification n
-        WHERE n.organization_id = $1 AND n.title_key = $2`,
-      [organizationId, TITLE_KEY],
-    );
+    // The company's last digest, by its date alone: the notices themselves are each recipient's
+    // and this job, which acts for the company and for no person, may not read them (AUDIT-008).
+    // The function answers for the company of the unit of work, this one, and refuses outside one.
+    const [last] = await this.db.query(`SELECT public.notification_last_sent($1) AS since`, [TITLE_KEY]);
     const since: string =
       last?.since ? toIso(last.since) : shiftDays(today, -FIRST_LOOKBACK_DAYS);
 
