@@ -193,6 +193,115 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     });
   });
 
+  /**
+   * QA-02 (19-dic-2026): a document in dollars was declared in dollars — USD 100 of a payment abroad
+   * went to the 606 and the 609 as «100.00», its USD 15 of ISR to the IR-17 as RD$15 where the books
+   * held RD$952.50. A return reports in the books' currency, at the rate each document was booked at
+   * (CT art. 293; Decreto 139-98, arts. 108-109; DGII, Consulta 23-2023).
+   */
+  describe('a document in another currency is declared in pesos, at its own rate (QA-02)', () => {
+    let inPesos: ReturnsService;
+    const usdBill = {
+      kind: 'bill' as const,
+      reference: 'INV-2026-1202',
+      supplierName: 'Cloud Services Inc',
+      supplierTaxId: '987654321',
+      supplierCountry: 'US',
+      fiscalNumber: 'B1700000001',
+      supplierDocumentNumber: 'INV-2026-1202',
+      modifiedFiscalNumber: null,
+      date: '2026-12-19',
+      paidOn: '2026-12-19',
+      fiscalAttributes: { foreignServiceDetail: '24', foreignRelatedParty: '0', purchaseCategory: '02', isrRetentionType: '02' },
+      paymentFiscalCode: '04',
+      servicesAmount: 100,
+      goodsAmount: 0,
+      taxAmount: 0,
+      taxWithheld: 0,
+      taxProportional: 0,
+      taxToCost: 0,
+      incomeTaxWithheld: 15,
+      exciseAmount: 0,
+      otherTaxes: 0,
+      serviceCharge: 0,
+      total: 100,
+      currencyCode: 'USD',
+      exchangeRate: 63.5,
+    };
+
+    beforeAll(async () => {
+      const org = organizationId;
+      const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
+      const customer = await one(`SELECT id FROM customers WHERE organization_id = $1 LIMIT 1`, [org]);
+      // USD 100 + 18 of ITBIS at 63.50: RD$6,350.00 + RD$1,143.00 = RD$7,493.00 in the books.
+      const invoice = await ds.transaction(async (manager) => {
+        const id = (
+          await manager.query(
+            `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
+                                   total_in_base_currency, exchange_rate, version, customer_id, status, type, customer_tax_id, currency_code)
+             VALUES ('{"tipoIngreso": "01"}', $1, 'FAC-USD-1', 'B0100000031', 'QA Cliente Fiscal', '2026-12-10', '2026-12-10', 100, 18, 118,
+                     7493, 63.5, 1, $2, 'Pending', 'INVOICE', $3, 'USD') RETURNING id`,
+            [org, customer, CUSTOMER_RNC],
+          )
+        )[0].id as string;
+        await manager.query(
+          `INSERT INTO invoice_line_item ("invoiceId", description, quantity, price, "taxRate", "taxAmount", line_subtotal, taxable_base, tax_treatment)
+           VALUES ($1, 'QA USD', 1, 100, 0.18, 18, 100, 100, 'TAXED')`,
+          [id],
+        );
+        return id;
+      });
+      // The customer paid in dollars on the 20th at 64.00 and withheld USD 5.40 of ITBIS: RD$345.60.
+      const [bank] = await ds.query(`SELECT id FROM bank_accounts WHERE organization_id = $1 LIMIT 1`, [org]);
+      const payment = await one(
+        `INSERT INTO customer_payments (organization_id, customer_id, payment_date, bank_account_id, total_amount, currency_code, exchange_rate)
+         VALUES ($1, $2, '2026-12-20', $3, 112.6, 'USD', 64) RETURNING id`,
+        [org, customer, bank.id],
+      );
+      await ds.query(
+        `INSERT INTO customer_payment_lines (payment_id, invoice_id, amount, tax_withheld, income_tax_withheld) VALUES ($1, $2, 112.6, 5.4, 0)`,
+        [payment, invoice],
+      );
+      inPesos = new ReturnsService(
+        ds.getRepository('Organization'),
+        new ReturnDatasetFactory(
+          ds,
+          {} as never,
+          { source: () => ({ fiscalDocuments: async () => [usdBill], foreignPurchases: async () => [usdBill] }) } as never,
+          {} as never,
+        ),
+      );
+    });
+
+    const generate = async (kind: string) => (await inPesos.generate(organizationId, kind, { year: 2026, month: 12 })).body.split('\r\n');
+
+    it('607: the invoice and the withholding on its receipt, in pesos', async () => {
+      const [, ...rows] = await generate('607');
+      const row = rows.map((line) => line.split('|')).find((boxes) => boxes[2] === 'B0100000031')!;
+      expect(row.slice(7, 9)).toEqual(['6350.00', '1143.00']);
+      expect(row[9]).toBe('345.60'); // at the receipt's rate, the day the customer withheld it
+    });
+
+    it('IT-1: the taxed sale in pesos', async () => {
+      const draft = await generate('IT-1');
+      expect(draft).toContain('11|Gravadas al 18 %|6350.00');
+    });
+
+    it('606 and 609: the payment abroad in pesos, its ISR at the bill’s rate', async () => {
+      const [, line606] = await generate('606');
+      expect(line606.split('|')).toEqual(expect.arrayContaining(['6350.00', '952.50']));
+      expect(line606.split('|')).not.toContain('100.00');
+      const [, line609] = await generate('609');
+      expect(line609.split('|').slice(9)).toEqual(['6350.00', '20261219', '6350.00', '952.50']);
+    });
+
+    it('IR-17: the RD$952.50 the books hold, not RD$15', async () => {
+      const draft = (await generate('IR-17')).join('\n');
+      expect(draft).toContain('952.50');
+      expect(draft).not.toMatch(/\|15\.00(\||$)/m);
+    });
+  });
+
   describe('623: what the State withheld, read from the receipts of the fiscal year', () => {
     const STATE_RNC = '401007551';
     beforeAll(async () => {

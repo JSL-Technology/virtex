@@ -77,7 +77,10 @@ export interface ReturnSettlement {
   other: number;
 }
 
-/** One document the company ISSUED in the period, with every figure a return reports. */
+/**
+ * One document the company ISSUED in the period, with every figure a return reports — in the books'
+ * currency, at the rate the document was booked at, whatever currency it was issued in (QA-02).
+ */
 export interface ReturnSalesRecord {
   /** The number the authority gave it. Documents without one are not in the dataset. */
   fiscalNumber: string;
@@ -174,7 +177,10 @@ export interface ReturnWithholdingSuffered {
   bankName: string | null;
 }
 
-/** One document the company RECEIVED in the period, as its purchases return reports it. */
+/**
+ * One document the company RECEIVED in the period, as its purchases return reports it — every
+ * amount in the books' currency, at the rate the bill was booked at (QA-02).
+ */
 export interface ReturnPurchaseRecord {
   kind: 'bill' | 'credit_note';
   /** The product's own number for it, to name it in a refusal a person must act on. */

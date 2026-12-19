@@ -144,6 +144,8 @@ function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>): 
     otherTaxes: num(bill.otherTaxes),
     serviceCharge: num(bill.serviceCharge),
     total: num(bill.total),
+    currencyCode: bill.currencyCode,
+    exchangeRate: rateOf(bill.exchangeRate),
   };
 }
 
@@ -181,6 +183,9 @@ function fromCreditNote(note: VendorDebitNote): PurchaseFiscalDocument {
     otherTaxes: 0,
     serviceCharge: 0,
     total: num(note.amount),
+    // A supplier's note is in the bill's currency, booked at the bill's rate (`VendorDebitNotesService`).
+    currencyCode: bill?.currencyCode ?? '',
+    exchangeRate: rateOf(bill?.exchangeRate),
   };
 }
 
@@ -204,4 +209,10 @@ export function splitLikeBill(
 
 function num(value: number | string | null | undefined): number {
   return Number(value ?? 0);
+}
+
+/** A booked rate, or 1 where none was stored: a document in the books' own currency. */
+function rateOf(rate: number | string | null | undefined): number {
+  const value = Number(rate);
+  return Number.isFinite(value) && value > 0 ? value : 1;
 }

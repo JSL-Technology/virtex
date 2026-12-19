@@ -62,6 +62,13 @@ export interface PurchaseFiscalDocument {
   readonly otherTaxes: number;
   readonly serviceCharge: number;
   readonly total: number;
+  /**
+   * The currency every figure above is in: the document's own, as the supplier billed it. A return
+   * reports in the books' currency, so the dataset converts them (QA-02).
+   */
+  readonly currencyCode: string;
+  /** Units of the books' currency per unit of `currencyCode`, as the bill was booked. 1 in the books' own. */
+  readonly exchangeRate: number;
 }
 
 export interface PurchaseFiscalRecordsSource {

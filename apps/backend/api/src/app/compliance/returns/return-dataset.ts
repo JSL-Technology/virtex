@@ -27,7 +27,7 @@ import { PurchaseFiscalRecordsRegistry } from '../../contracts/fiscal-records/pu
 import { PayrollFiscalRecordsRegistry } from '../../contracts/fiscal-records/payroll-fiscal-records.registry';
 import type { PurchaseFiscalDocument } from '../../contracts/fiscal-records/purchase-fiscal-records.contract';
 import { organizationTimeZone } from '../../shared/fiscal-clock';
-import { roundAmount } from '../../common/money';
+import { convert, roundAmount } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
 
 /** What one period's dataset is built for. */
@@ -139,6 +139,11 @@ export class ReturnDatasetFactory {
       const withheld = withholdings.get(document.id);
       const original = document.originalInvoiceId ? modified.get(document.originalInvoiceId) : undefined;
       const issueDate = isoDate(document.issueDate);
+      // Every figure in the books' currency, at the rate the document was booked at (QA-02).
+      const rate = bookedRate(document.exchangeRate);
+      const books = (value: number | string | null | undefined) => inBooks(value, rate);
+      const booked = Number(document.totalInBaseCurrency);
+      const total = rate === 1 ? round(document.total) : booked > 0 || Number(document.total) === 0 ? round(booked) : books(document.total);
       return {
         fiscalNumber: document.fiscalNumber ?? '',
         documentType: document.fiscalDocumentType ?? null,
@@ -146,18 +151,19 @@ export class ReturnDatasetFactory {
         counterpartyTaxId: document.customerTaxId ?? document.customer?.taxId ?? null,
         counterpartyName: document.customerName ?? document.customer?.companyName ?? null,
         modifiedFiscalNumber: original?.fiscalNumber ?? null,
-        netAmount: round(Number(document.subtotal ?? 0) - Number(document.discountTotal ?? 0)),
-        taxAmount: round(document.tax),
+        netAmount: books(Number(document.subtotal ?? 0) - Number(document.discountTotal ?? 0)),
+        taxAmount: books(document.tax),
         // The document-level figure the tax engine stored, never a sum over lines: the relation is
         // not loaded here, so a reduction over it would silently report zero.
-        exciseAmount: round(document.excise),
+        exciseAmount: books(document.excise),
         otherTaxes: 0,
-        serviceCharge: round(document.serviceCharge),
-        total: round(document.total),
+        serviceCharge: books(document.serviceCharge),
+        // The books' own figure for the total: the receivable the ledger holds.
+        total,
         taxWithheld: withheld?.tax ?? 0,
         incomeTaxWithheld: withheld?.incomeTax ?? 0,
         withheldOn: withheld?.date ?? null,
-        settlement: settlementOf(document),
+        settlement: settlementOf({ ...document, total }),
         annulled: document.status === InvoiceStatus.VOID && document.cancellationMode !== CancellationMode.CREDIT_NOTE,
         annulmentCode: document.cancellationReasonCode ?? null,
         annulmentReason: document.voidReason ?? null,
@@ -165,7 +171,7 @@ export class ReturnDatasetFactory {
         fiscalAttributes: document.fiscalAttributes ?? {},
         // `lineItems` is an eager relation: `find` loaded it with the document. A document stored
         // without lines has none to give, which is not the same as having lines that sum to zero.
-        lines: document.lineItems?.length ? document.lineItems.map(invoiceLine) : undefined,
+        lines: document.lineItems?.length ? document.lineItems.map((line) => invoiceLine(line, rate)) : undefined,
         // Judged with the same rule, on the same two dates, as when the note was issued
         // (`InvoicesService`): past the window its lines were issued without tax.
         lateCreditNote:
@@ -385,9 +391,11 @@ export class ReturnDatasetFactory {
     period: ReturnPeriod,
   ): Promise<Map<string, { tax: number; incomeTax: number; date: string }>> {
     const rows: Array<{ invoice_id: string; tax: string; income_tax: string; withheld_on: string }> = await manager.query(
+      // In the books' currency at each receipt's own rate — the withholding happens when the customer
+      // pays, and is booked at that day's rate (QA-02). Rounded per receipt line, as the ledger posts it.
       `SELECT l.invoice_id,
-              SUM(l.tax_withheld)::text AS tax,
-              SUM(l.income_tax_withheld)::text AS income_tax,
+              SUM(ROUND(l.tax_withheld * COALESCE(NULLIF(p.exchange_rate, 0), 1), 2))::text AS tax,
+              SUM(ROUND(l.income_tax_withheld * COALESCE(NULLIF(p.exchange_rate, 0), 1), 2))::text AS income_tax,
               to_char(MAX(p.payment_date), 'YYYY-MM-DD') AS withheld_on
          FROM customer_payment_lines l
          JOIN customer_payments p ON p.id = l.payment_id
@@ -431,8 +439,9 @@ export class ReturnDatasetFactory {
               i.fiscal_number,
               to_char(i."issueDate", 'YYYY-MM-DD') AS issue_date,
               to_char(p.payment_date, 'YYYY-MM-DD') AS withheld_on,
-              l.income_tax_withheld::text AS income_tax,
-              l.tax_withheld::text AS tax,
+              -- In the books' currency at the receipt's own rate (QA-02).
+              ROUND(l.income_tax_withheld * COALESCE(NULLIF(p.exchange_rate, 0), 1), 2)::text AS income_tax,
+              ROUND(l.tax_withheld * COALESCE(NULLIF(p.exchange_rate, 0), 1), 2)::text AS tax,
               p.payment_method::text AS method,
               p.reference,
               b.bank_name
@@ -630,8 +639,14 @@ export function settlementOf(invoice: Pick<Invoice, 'total' | 'consideration' | 
   }
 }
 
-/** A supplier comprobante, as a return reads it: the same facts, without the module's own names. */
+/**
+ * A supplier comprobante, as a return reads it: the same facts, without the module's own names, and
+ * every figure in the books' currency at the rate the bill was booked at. A bill of USD 100 at 63.50
+ * is RD$6,350.00 in the ledger, and the 606, the 609, the IT-1 and the IR-17 wrote 100.00 (QA-02).
+ */
 function purchaseRecord(document: PurchaseFiscalDocument): ReturnPurchaseRecord {
+  const rate = bookedRate(document.exchangeRate);
+  const books = (value: number) => inBooks(value, rate);
   return {
     kind: document.kind,
     reference: document.reference,
@@ -645,18 +660,29 @@ function purchaseRecord(document: PurchaseFiscalDocument): ReturnPurchaseRecord 
     paidOn: document.paidOn,
     fiscalAttributes: document.fiscalAttributes,
     paymentFiscalCode: document.paymentFiscalCode,
-    servicesAmount: document.servicesAmount,
-    goodsAmount: document.goodsAmount,
-    taxAmount: document.taxAmount,
-    taxWithheld: document.taxWithheld,
-    taxProportional: document.taxProportional,
-    taxToCost: document.taxToCost,
-    incomeTaxWithheld: document.incomeTaxWithheld,
-    exciseAmount: document.exciseAmount,
-    otherTaxes: document.otherTaxes,
-    serviceCharge: document.serviceCharge,
-    total: document.total,
+    servicesAmount: books(document.servicesAmount),
+    goodsAmount: books(document.goodsAmount),
+    taxAmount: books(document.taxAmount),
+    taxWithheld: books(document.taxWithheld),
+    taxProportional: books(document.taxProportional),
+    taxToCost: books(document.taxToCost),
+    incomeTaxWithheld: books(document.incomeTaxWithheld),
+    exciseAmount: books(document.exciseAmount),
+    otherTaxes: books(document.otherTaxes),
+    serviceCharge: books(document.serviceCharge),
+    total: books(document.total),
   };
+}
+
+/** The rate a document was booked at, books' units per document unit; 1 for one in the books' currency. */
+function bookedRate(rate: number | string | null | undefined): number {
+  const value = Number(rate);
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+/** A document amount in the books' currency, rounded to the minor unit as the ledger posts it. */
+function inBooks(value: number | string | null | undefined, rate: number): number {
+  return rate === 1 ? round(value) : convert(Number(value ?? 0), rate);
 }
 
 /**
@@ -729,14 +755,14 @@ const RECEIPT_METHOD: Readonly<Record<string, ReturnWithholdingSuffered['method'
 };
 
 
-/** An invoice line, as a return reads it. */
-function invoiceLine(line: InvoiceLineItem): ReturnSalesLine {
+/** An invoice line, as a return reads it: its base and tax in the books' currency at the document's rate. */
+function invoiceLine(line: InvoiceLineItem, exchangeRate = 1): ReturnSalesLine {
   const treatment = line.taxTreatment ?? TaxTreatment.TAXED;
   return {
     treatment,
     rate: treatment === TaxTreatment.TAXED ? Number(line.taxRate ?? 0) : 0,
-    base: round(line.taxableBase),
-    tax: round(line.taxAmount),
+    base: inBooks(line.taxableBase, exchangeRate),
+    tax: inBooks(line.taxAmount, exchangeRate),
     service: line.isService === true,
   };
 }
