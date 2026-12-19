@@ -5,7 +5,6 @@ import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 import { PushNotificationsModule } from '../push-notifications/push-notifications.module';
 import { WebsocketsModule } from '../websockets/websockets.module';
-import { PushSubscription } from '../push-notifications/entities/push-subscription.entity';
 import { ApprovalNotificationsListener } from './listeners/approval-notifications.listener';
 import { AiNotificationsListener } from './listeners/ai-notifications.listener';
 import { OperationsNotificationsListener } from './listeners/operations-notifications.listener';
@@ -21,7 +20,7 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 @Global()
 @Module({
   imports: [
-    TenantDataModule.forFeature([Notification, PushSubscription]),
+    TenantDataModule.forFeature([Notification]),
     PushNotificationsModule,
     WebsocketsModule,
   ],

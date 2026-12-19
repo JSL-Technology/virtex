@@ -252,6 +252,71 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 - **Recuperación:** primero se revierte la aplicación y después la migración. `down` deja la tabla
   como estaba y no pierde filas. El rol se queda, como los demás dueños de funciones.
 
+## 5d-2 · Las suscripciones push (`push_subscription`)
+
+Una suscripción es un navegador registrado a nombre de una persona. Contiene el endpoint y las
+claves, que bastan para enviarle notificaciones a ese navegador. La tabla no tenía política:
+cualquier petición podía leer o borrar las suscripciones de cualquiera.
+
+Migración `1790200500000-PushSubscriptionRowSecurity`:
+
+- **La persona.** `push_subscription_owner_reads` y `_owner_deletes` le dejan ver y retirar solo
+  sus navegadores. La aplicación no tiene política de INSERT ni de UPDATE.
+- **Registrar un navegador: `push_subscription_claim(endpoint, p256dh, auth)`.** Registra el
+  navegador para la persona de la conexión, nunca para un `userId` que mande quien llama. Si el
+  endpoint estaba a nombre de otra persona, primero borra esa fila: el endpoint identifica un
+  navegador, y ahora la sesión abierta en él es de esta persona (PLT-NOT-01, el comportamiento que
+  ya había). Su dueño, `virtex_push_claims`, solo lee el id, el endpoint y el dueño de una fila,
+  nunca las claves de nadie. Solo inserta para la persona reclamada y no devuelve nada.
+- **Enviar: `push_endpoints_of(recipient)`.** Su dueño, `virtex_push_delivery`, tiene una política
+  que solo deja ver las suscripciones de la persona reclamada o de un miembro sin suspender de la
+  empresa reclamada. Así, un trabajo de la empresa llega a los navegadores de sus miembros y a
+  ningún otro, aunque nombre a otro destinatario.
+
+Ninguno de los dos roles inicia sesión ni salta RLS. `push_endpoints_of` lee `user_organizations`
+como `virtex_push_delivery`. Por eso, cuando esa tabla reciba políticas propias (5d-3), la
+migración que las añada tiene que incluir una política para este rol. Esto está anotado en la
+migración y en la clasificación.
+
+### Cambios en la aplicación
+
+- `POST /push/subscribe` llama a `push_subscription_claim`, en la unidad de trabajo de la petición.
+- `NotificationsService` envía por `push_endpoints_of` y ya no inyecta el repositorio de
+  suscripciones. `NotificationsModule` deja de registrar esa entidad.
+- La suite de base de datos de push llamaba al controlador fuera de cualquier unidad de trabajo.
+  Ahora corre como la persona, como lo hace una petición. Se le añadieron las pruebas de:
+  - mover un navegador a otra persona;
+  - lo que ve cada persona;
+  - el rechazo del INSERT directo;
+  - el alcance desde una empresa: miembro sí; suspendido, ajeno y otra empresa no;
+  - las funciones sin nadie reclamado;
+  - los privilegios de los dueños.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `push-subscription.spec.ts`: 6 pruebas de base de datos como `virtex_app`, más las de la DTO y
+  de los endpoints, que ya existían.
+- `verify:rls-runtime` tiene 6 comprobaciones nuevas de push, a través del controlador real.
+  `verify:rls` siembra la pertenencia de cada persona a su empresa. Con la migración revertida, el
+  verificador aborta al suscribir.
+- `migration:revert` y `migration:run` funcionan, y el revert deja 0 políticas y 0 funciones.
+- Pasan las suites de avisos, push, flujos y oyentes (16 suites, 152 pruebas), igual que el `tsc`
+  de las specs, `verify:boot`, `verify:boundaries` (723, sin cambio), `verify:app-role-suites`,
+  `verify:function-bodies` y `verify:migration-identities`.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos.
+- **Orden:** se despliega junto con la versión de la aplicación que suscribe y envía por las
+  funciones. Si queda la versión anterior con este esquema, no puede suscribir y solo envía a la
+  persona que está actuando.
+- **Recuperación:** primero se revierte la aplicación y después la migración. `down` deja la tabla
+  como estaba y conserva los roles.
+
 ## Fronteras entre módulos: las regresiones de las fases 2 a 5, corregidas
 
 `verify:boundaries` fallaba: 779 violaciones frente a una línea base de 761, con 14 pares peor que
@@ -280,12 +345,12 @@ Evidencia (PostgreSQL 16 local, no CI):
 
 ## Tablas que siguen sin política propia
 
-Las 21 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 20 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
-| D | ~~`notification`~~ (5d-1), `push_subscription`, `user_organizations`, `organization_invitations`, `legal_acceptances`, `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
+| D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), `user_organizations`, `organization_invitations`, `legal_acceptances`, `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
 | E | `users`, `user_security`, `refresh_tokens`, `passkeys`, `verification_codes`, `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

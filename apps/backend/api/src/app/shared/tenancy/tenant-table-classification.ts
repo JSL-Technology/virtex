@@ -215,7 +215,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
   { table: 'legal_acceptances', why: 'Aceptación de los Términos y la Privacidad por una PERSONA; se escribe al materializar el alta, cuando la empresa aún no da contexto, y sigue siendo de la persona aunque la empresa desaparezca.' },
   { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
-  { table: 'push_subscription', why: 'Suscripción de un navegador a una persona.' },
 
   // El plano de control (ADR-0005): POR ENCIMA de las empresas, así que una política por empresa no
   // puede describirlo. `virtex_app` lee clientes y tenants y no los escribe: lo hacen las funciones
@@ -295,6 +294,20 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'Su destinatario (`userId`), en la empresa de la que trata o en cualquiera si no trata de ninguna: solo él la lee y la marca. Una empresa escribe avisos de los suyos para quien sea y no los lee; una persona, solo avisos sin empresa para sí misma. Lo que la empresa hace con sus avisos en conjunto —darlos por resueltos por enlace, la fecha de su último resumen— pasa por `notification_settle_link` y `notification_last_sent`, acotadas a ella. Nadie la borra.',
     migration: '1790200400000-NotificationRowSecurity',
+  },
+  {
+    table: 'push_subscription',
+    policies: [
+      'push_subscription_owner_reads',
+      'push_subscription_owner_deletes',
+      'push_subscription_delivery_reads',
+      'push_subscription_claim_finds',
+      'push_subscription_claim_releases',
+      'push_subscription_claim_registers',
+    ],
+    scope:
+      'Su persona: solo ella ve y retira sus navegadores. Se registran solo por `push_subscription_claim`, para la persona de la conexión, que mueve a ella un navegador que estaba a nombre de otra sin leer las claves de nadie. Una empresa alcanza los navegadores de sus miembros sin suspender, y de nadie más, por `push_endpoints_of`. Esa función lee `user_organizations` como `virtex_push_delivery`, así que si esa tabla recibe políticas propias necesita una para este rol.',
+    migration: '1790200500000-PushSubscriptionRowSecurity',
   },
 ];
 

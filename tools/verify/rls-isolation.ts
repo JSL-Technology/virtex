@@ -71,6 +71,11 @@ async function main() {
     INSERT INTO users (id, email, "firstName", "lastName")
     VALUES ($1, 'persona-a-rls@example.com', 'Persona', 'A'), ($2, 'persona-b-rls@example.com', 'Persona', 'B')
     ON CONFLICT (id) DO NOTHING`, [PERSON_A, PERSON_B]);
+  // Each a member of one company: what a company's reach over its members' rows is measured by.
+  await owner.query(`
+    INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($3, $4)
+    ON CONFLICT (user_id, organization_id) DO NOTHING`, [PERSON_A, ORG_A, PERSON_B, ORG_B]);
+  await owner.query(`DELETE FROM push_subscription WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
 
   for (const [org, tag] of [[ORG_A, 'A'], [ORG_B, 'B']] as const) {
     await owner.query(

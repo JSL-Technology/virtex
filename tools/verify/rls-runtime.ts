@@ -14,6 +14,7 @@ import { TenantUnitOfWork, tenantRepositoryToken } from '../../apps/backend/api/
 import { TenantConnectionInterceptor } from '../../apps/backend/api/src/app/shared/tenancy/tenant-connection.interceptor';
 import { openTenantConnection, returnTenantConnection } from '../../apps/backend/api/src/app/shared/tenancy/tenant-connection';
 import { NotificationsService } from '../../apps/backend/api/src/app/notifications/notifications.service';
+import { PushNotificationsController } from '../../apps/backend/api/src/app/push-notifications/push-notifications.controller';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -395,6 +396,32 @@ async function main() {
   check('avisos: otra empresa no escribe avisos en nombre de esta', forgedNotice, 'rechazado');
   check('avisos: otra empresa no da por resueltos los de esta', await asTenant(ORG_B, () => notices.markReadByLink(ORG_B, noticeLink)), 0);
   check('avisos: la empresa da por resueltos los suyos', await asTenant(ORG_A, () => notices.markReadByLink(ORG_A, noticeLink)), 1);
+
+  // 16. Las suscripciones push (AUDIT-008): son de su persona. Se registran por el controlador real,
+  // en una petición; un trabajo de la empresa no las lee, y solo alcanza los navegadores de sus
+  // miembros a través de `push_endpoints_of`. `PERSON_A` es miembro de A y no de B.
+  const push = app.get(PushNotificationsController);
+  const browser = `https://fcm.googleapis.com/fcm/send/verify-rls-runtime-${Date.now()}`;
+  const browserKeys = {
+    p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
+    auth: 'tBHItJI5svbpez7KI4CCXg',
+  };
+  await asRequest(ORG_A, PERSON_A, () => push.subscribe({ endpoint: browser, keys: browserKeys } as never));
+  const countBrowser = async () =>
+    ((await uow.query(`SELECT count(*)::int AS n FROM push_subscription WHERE endpoint = $1`, [browser])) as Array<{ n: number }>)[0].n;
+  const reachableFrom = (organizationId: string) =>
+    asTenant(organizationId, async () =>
+      ((await uow.query(`SELECT endpoint FROM public.push_endpoints_of($1)`, [PERSON_A])) as Array<{ endpoint: string }>).some(
+        (row) => row.endpoint === browser,
+      ),
+    );
+  check('push: la persona ve la suscripción que registró', await asRequest(ORG_A, PERSON_A, countBrowser), 1);
+  check('push: otra persona de otra empresa no la ve', await asRequest(ORG_B, PERSON_B, countBrowser), 0);
+  check('push: un trabajo de la empresa no la lee', await asTenant(ORG_A, countBrowser), 0);
+  check('push: la empresa de la persona alcanza su navegador', await reachableFrom(ORG_A), true);
+  check('push: otra empresa no lo alcanza', await reachableFrom(ORG_B), false);
+  await asRequest(ORG_A, PERSON_A, () => push.unsubscribe({ endpoint: browser } as never, { id: PERSON_A } as never));
+  check('push: la persona retira su suscripción', await asRequest(ORG_A, PERSON_A, countBrowser), 0);
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {

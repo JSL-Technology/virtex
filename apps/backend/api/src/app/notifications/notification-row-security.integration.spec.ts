@@ -7,7 +7,6 @@ import {
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { I18nService } from '../i18n/i18n.service';
-import { PushSubscription } from '../push-notifications/entities/push-subscription.entity';
 import { Notification } from './entities/notification.entity';
 import { NotificationsService } from './notifications.service';
 
@@ -56,7 +55,6 @@ describeWithDb('notification row-level security', () => {
     bob = await person('Bernardo');
     service = new NotificationsService(
       db.uow.getRepository(Notification),
-      db.uow.getRepository(PushSubscription),
       { sendPushNotification: jest.fn() } as never,
       // The socket the notice is pushed to: what reaches it is what was written.
       { sendToUser: (userId: string, _event: string, notice: Notification) => sent.push({ userId, notice }) } as never,

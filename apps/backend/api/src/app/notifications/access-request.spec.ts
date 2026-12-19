@@ -19,13 +19,14 @@ describe('access requests', () => {
     }),
   };
   const query = jest.fn();
+  // The administrators' lookup goes to `query`; the push lookup (`push_endpoints_of`) finds no browser.
+  const db = { query: (sql: string, params: unknown[]) => (sql.includes('push_endpoints_of') ? Promise.resolve([]) : query(sql, params)) };
   const service = new NotificationsService(
     repo as never,
-    { find: jest.fn().mockResolvedValue([]) } as never,
     {} as never,
     { sendToUser: jest.fn() } as never,
     { translate: (key: string) => key } as never,
-    { query } as never,
+    db as never,
   );
   const requester = { id: 'me', organizationId: 'org', firstName: 'Ana', lastName: 'Pérez', email: 'ana@x.test' };
 

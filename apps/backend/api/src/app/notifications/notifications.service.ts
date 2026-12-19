@@ -10,7 +10,6 @@ import { currentLanguage } from '../i18n/request-locale';
 import { Notification } from './entities/notification.entity';
 import { PushNotificationsService } from '../push-notifications/push-notifications.service';
 import { EventsGateway } from '../websockets/events.gateway';
-import { PushSubscription } from '../push-notifications/entities/push-subscription.entity';
 import { InAppNotice, InAppNotices } from '../contracts/notifications/in-app-notices.contract';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
@@ -22,8 +21,6 @@ export class NotificationsService implements InAppNotices {
   constructor(
     @InjectTenantRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
-    @InjectTenantRepository(PushSubscription)
-    private readonly pushSubscriptionRepository: Repository<PushSubscription>,
     private readonly pushNotificationsService: PushNotificationsService,
     private readonly eventsGateway: EventsGateway,
     private readonly i18n: I18nService,
@@ -127,15 +124,25 @@ export class NotificationsService implements InAppNotices {
 
     this.eventsGateway.sendToUser(userId, 'new_notification', savedNotification);
 
-    const subscriptions = await this.pushSubscriptionRepository.find({ where: { userId } });
-    for (const subscription of subscriptions) {
-      await this.pushNotificationsService.sendPushNotification(
-        subscription.toWebPushSubscription(),
-        { title, body },
-      );
-    }
+    await this.pushTo(userId, { title, body });
 
     return savedNotification;
+  }
+
+  /**
+   * Pushes to every browser the recipient registered. Their subscriptions are theirs, which the
+   * policies hide from a company's job (AUDIT-008), so they come from `push_endpoints_of`, which
+   * answers only for the person acting or a member of the company acting
+   * (`PushSubscriptionRowSecurity1790200500000`).
+   */
+  private async pushTo(userId: string, payload: { title: string; body: string }): Promise<void> {
+    const endpoints: Array<{ endpoint: string; p256dh: string; auth: string }> = await this.db.query(
+      `SELECT endpoint, p256dh, auth FROM public.push_endpoints_of($1)`,
+      [userId],
+    );
+    for (const { endpoint, p256dh, auth } of endpoints) {
+      await this.pushNotificationsService.sendPushNotification({ endpoint, keys: { p256dh, auth } }, payload);
+    }
   }
 
   /**
@@ -166,13 +173,7 @@ export class NotificationsService implements InAppNotices {
 
     this.eventsGateway.sendToUser(userId, 'new_notification', savedNotification);
 
-    const subscriptions = await this.pushSubscriptionRepository.find({ where: { userId } });
-    for (const subscription of subscriptions) {
-      await this.pushNotificationsService.sendPushNotification(
-        subscription.toWebPushSubscription(),
-        { title, body },
-      );
-    }
+    await this.pushTo(userId, { title, body });
 
     return savedNotification;
   }
