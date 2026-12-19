@@ -1,3 +1,4 @@
+import { organizationToday } from './fiscal-today.contract';
 import { EntityManager } from 'typeorm';
 import { OrganizationSubsidiary } from '../entities/organization-subsidiary.entity';
 
@@ -21,7 +22,8 @@ import { OrganizationSubsidiary } from '../entities/organization-subsidiary.enti
  */
 export async function inSameCorporateGroup(manager: EntityManager, a: string, b: string): Promise<boolean> {
   if (a === b) return false;
-  const today = new Date().toISOString().slice(0, 10);
+  // Both companies are of one tenant; a control that ended «today» ended on the first one's calendar.
+  const today = await organizationToday(manager, a);
   const row = await manager
     .getRepository(OrganizationSubsidiary)
     .createQueryBuilder('link')

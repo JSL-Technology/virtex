@@ -47,7 +47,7 @@ function build(customers: unknown[], items: Array<{ description: string; code: s
   };
   const quotes = { create: jest.fn(async () => ({ id: 'q-1', quoteNumber: 'COT-9' })) };
   const handler = new OrderMailHandler(new InboundMailHandlerRegistry(), ai as never, quotes as never, new UploadInspector(), dataSource);
-  return { handler, quotes, ai };
+  return { handler, quotes, ai, dataSource };
 }
 
 /** What the model was given to read. */
@@ -156,10 +156,27 @@ describe('OrderMailHandler', () => {
     });
   });
 
+  it('dates the quote on the company\'s calendar: an order mailed at 21:30 in Santo Domingo is a quote of that day', async () => {
+    // Only the clock is faked; the handler's own timers and promises run as they do.
+    jest.useFakeTimers({
+      now: new Date('2026-10-22T01:30:00Z'),
+      doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'],
+    });
+    try {
+      const { handler, quotes, dataSource } = build(known, items);
+      (dataSource.manager as unknown as { findOne: unknown }).findOne = async () => ({ id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo' });
+      await handler.handle(message);
+      const [dto] = quotes.create.mock.calls[0] as unknown as [Record<string, unknown>];
+      expect(dto).toMatchObject({ issueDate: '2026-10-21', expiryDate: '2026-11-05' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('never prices the quote from the e-mail: the quote prices it (list, then catalogue)', () => {
     const dto = quoteFrom('c', { isOrder: true, items: [], requestedDate: null, customerReference: null, notes: 'urgente' }, [
       { description: 'x', quantity: 1, unit: null, product: { id: 'p', name: 'P', sku: null, barcode: null, price: 10 }, matchedBy: 'code' },
-    ], message, new Date('2026-10-22T00:00:00Z'));
+    ], message, '2026-10-22');
     expect(dto).toMatchObject({ issueDate: '2026-10-22', expiryDate: '2026-11-06', lines: [{ productId: 'p', quantity: 1 }] });
     expect(dto.lines[0].unitPrice).toBeUndefined();
   });

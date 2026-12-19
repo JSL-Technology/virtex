@@ -58,6 +58,14 @@ export function fiscalDate(timeZone: string, at: Date = new Date()): string {
   return `${p['year']}-${p['month']}-${p['day']}`;
 }
 
+/**
+ * `YYYY-MM-DD` today in a country's own zone: what «today» means for a rule of that market — a
+ * statutory parameter, a tax rate, a document type in force — when no particular company asks.
+ */
+export function countryToday(country: string | null | undefined, at: Date = new Date()): string {
+  return fiscalDate(knownMarket(country)?.profile.timeZone ?? DEFAULT_FISCAL_TIME_ZONE, at);
+}
+
 /** The hour of the day (0–23) on the company's clock: what «nine in the morning» means for it. */
 export function localHour(timeZone: string, at: Date = new Date()): number {
   return Number(parts(at, timeZone)['hour']);

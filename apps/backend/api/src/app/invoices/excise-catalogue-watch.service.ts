@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { Gauge, register } from 'prom-client';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { allMarkets } from '../markets';
+import { fiscalDate } from '../shared/fiscal-clock';
 
 /** Days before the end of the catalogue the warning starts: a quarter's publication can come late. */
 const WARN_DAYS = 21;
@@ -43,14 +44,18 @@ export class ExciseCatalogueWatchService implements OnApplicationBootstrap {
     this.report();
   }
 
-  /** Days left per market that carries a catalogue, as of `today` (ISO date). */
-  report(today = new Date().toISOString().slice(0, 10)): Map<string, number> {
+  /**
+   * Days left per market that carries a catalogue, as of `today` (ISO date) — by default each
+   * market's own today, since a catalogue ends at the close of a day in its country.
+   */
+  report(today?: string): Map<string, number> {
     const gauge = daysLeftGauge();
     const left = new Map<string, number>();
     for (const market of allMarkets()) {
       const coverage = market.taxes.excise?.specificCoverage?.();
       if (!coverage) continue;
-      const days = Math.round((Date.parse(coverage.to) - Date.parse(today)) / DAY_MS);
+      const asOf = today ?? fiscalDate(market.profile.timeZone);
+      const days = Math.round((Date.parse(coverage.to) - Date.parse(asOf)) / DAY_MS);
       left.set(market.code, days);
       gauge.set({ country: market.code }, days);
       if (days < 0) {

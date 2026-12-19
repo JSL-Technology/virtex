@@ -20,6 +20,18 @@ describe('ExciseCatalogueWatchService', () => {
     expect(metric?.values).toEqual([expect.objectContaining({ labels: { country: 'DO' }, value: 90 })]);
   });
 
+  it('counts the days on each market’s calendar: the last evening in Santo Domingo is not past the end', () => {
+    // 2027-01-01T02:00Z is 22:00 on 31-dic-2026 in Santo Domingo, the catalogue's last day in force.
+    jest.useFakeTimers({ now: new Date('2027-01-01T02:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      expect(watch.report().get('DO')).toBe(0);
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('2026-12-31 (0 día(s))'));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('warns three weeks before the end and calls it an error once past it', () => {
     watch.report('2026-12-20');
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('2026-12-31 (11 día(s))'));

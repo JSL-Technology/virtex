@@ -34,6 +34,7 @@ export class AiRetentionService {
   @Cron('37 4 * * *')
   @ExclusiveJob()
   async nightly(): Promise<void> {
+    // server-calendar-allow: a once-a-day key for the cross-tenant job's lock, not a date of any company.
     const day = new Date().toISOString().slice(0, 10);
     await this.lock.runOnce('ai-retention', day, async () => {
       await forEachTenant(this.dataSource, (organizationId) => this.purge(organizationId).then(() => undefined));
