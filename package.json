@@ -57,6 +57,7 @@
     "verify:books-language": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/books-language.ts",
     "verify:fixed-assets": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/fixed-assets.ts",
     "verify:pos": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/pos-till.ts",
+    "verify:stock-reservations": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/stock-reservations.ts",
     "verify:manufacturing": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/manufacturing.ts",
     "verify:stored-pictures": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/stored-pictures.ts",
     "verify:group-operations": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/group-operations.ts",
@@ -301,6 +302,10 @@
       "fastify": "$fastify"
     },
     "uuid": "^11.1.1",
+    "vite": "7.3.8",
+    "semver@^5": "^5.7.3",
+    "semver@^6": "^6.3.2",
+    "semver@^7": "^7.8.6",
     "ip-address": "^10.7.7",
     "nx": {
       "brace-expansion": "5.0.12",
