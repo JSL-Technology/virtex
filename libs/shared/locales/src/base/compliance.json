@@ -134,6 +134,11 @@
     "en": "The «{{code}}» return is annual and is requested by the month the fiscal year closes: {{months}}.",
     "pt": "A declaração «{{code}}» é anual e é pedida pelo mês de encerramento do ano fiscal: {{months}}."
   },
+  "compliance.return_dispensed_not_buildable": {
+    "es": "{{dispensation}} Para generarlo y revisarlo, primero corrige esto: {{reason}}",
+    "en": "{{dispensation}} To generate it for review, first correct this: {{reason}}",
+    "pt": "{{dispensation}} Para gerá-lo e revisá-lo, primeiro corrija isto: {{reason}}"
+  },
   "compliance.return_needs_permission": {
     "es": "La declaración «{{code}}» lleva datos que tu usuario no tiene permiso de ver ({{permission}}).",
     "en": "The «{{code}}» return carries data your user is not allowed to see ({{permission}}).",

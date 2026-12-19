@@ -2,6 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { ReturnsService } from './returns.service';
 import { GenerateReturnQueryDto, returnOptionsOf } from '../dto/return-query.dto';
+import type { ReturnSalesRecord } from '../../markets/contracts';
 
 /**
  * The door every market's returns go through.
@@ -11,18 +12,23 @@ import { GenerateReturnQueryDto, returnOptionsOf } from '../dto/return-query.dto
  * filing from the company's own market, and the options its authority declares.
  */
 describe('ReturnsService — one door for every market', () => {
-  const organizationOf = (country: string, emissionMode: string | null = 'BOTH') =>
+  const organizationOf = (country: string, emissionMode: string | null = 'BOTH', policy: string | null = null) =>
     ({
       findOne: jest.fn().mockResolvedValue({ id: 'org-1', country, taxId: '131190317', legalName: 'QA', fiscalProfile: {} }),
-      // The company's emission mode, read from its settings.
-      manager: { query: jest.fn(async () => (emissionMode ? [{ mode: emissionMode }] : [])) },
+      // The company's settings: its emission mode, and whether it takes the dispensations (R-19).
+      manager: {
+        query: jest.fn(async (sql: string) => {
+          if (sql.includes('return_dispensations')) return policy ? [{ policy }] : [];
+          return emissionMode ? [{ mode: emissionMode }] : [];
+        }),
+      },
     }) as never;
 
-  const datasets = {
+  const datasetOf = (sales: ReturnSalesRecord[] = []) => ({
     of: jest.fn(() => ({
       filer: { taxId: '131190317', legalName: 'QA', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
       period: { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' },
-      sales: async () => [],
+      sales: async () => sales,
       purchases: async () => [],
       foreignPurchases: async () => [],
       accounts: async () => [],
@@ -31,15 +37,98 @@ describe('ReturnsService — one door for every market', () => {
       employeeEvents: async () => [],
       withholdingsSuffered: async () => [],
     })),
-  } as never;
+  });
+  const datasets = datasetOf() as never;
 
-  const service = (country: string, emissionMode: string | null = 'BOTH') => new ReturnsService(organizationOf(country, emissionMode), datasets);
+  const service = (country: string, emissionMode: string | null = 'BOTH', policy: string | null = null, data: never = datasets) =>
+    new ReturnsService(organizationOf(country, emissionMode, policy), data);
+
+  /** An e-CF the DGII accepted; without an income type, the 607 cannot carry it. */
+  const acceptedSale = (overrides: Partial<ReturnSalesRecord> = {}): ReturnSalesRecord => ({
+    fiscalAttributes: { tipoIngreso: '01' },
+    fiscalNumber: 'E310000000001',
+    documentType: 'E31',
+    issueDate: '2026-08-15',
+    counterpartyTaxId: '101234563',
+    counterpartyName: 'Cliente SRL',
+    modifiedFiscalNumber: null,
+    netAmount: 1000,
+    taxAmount: 180,
+    exciseAmount: 0,
+    otherTaxes: 0,
+    serviceCharge: 0,
+    total: 1180,
+    taxWithheld: 0,
+    incomeTaxWithheld: 0,
+    withheldOn: null,
+    settlement: { cash: 1180, transfer: 0, card: 0, credit: 0, giftCard: 0, swap: 0, other: 0 },
+    annulled: false,
+    annulmentCode: null,
+    annulmentReason: null,
+    origin: 'DOCUMENT',
+    authority: 'ACCEPTED',
+    ...overrides,
+  });
 
   it('says which filings the company is not asked for, as it is set up, and why', async () => {
     const dispensed = (await service('DO', 'ELECTRONIC').available('org-1')).filter((filing) => filing.dispensation);
     expect(dispensed.map((filing) => filing.code)).toEqual(['607', '608']);
-    expect(dispensed[0].dispensation?.messageKey).toBe('returns.do.dispensed_electronic_issuer');
+    // The calendar has read no comprobante: it speaks of the set-up, not of what the DGII received.
+    expect(dispensed[0].dispensation?.messageKey).toBe('returns.do.dispensed_electronic_only');
     expect((await service('DO', 'BOTH').available('org-1')).some((filing) => filing.dispensation)).toBe(false);
+  });
+
+  describe('a company that declines the dispensations (R-19)', () => {
+    // Its accountant files the 607 and the 608 regardless — a practice some keep while the DGII's
+    // position is a help-desk answer and not a published norm. The product used to decide for them.
+    it('is offered every filing as owed', async () => {
+      const filings = await service('DO', 'ELECTRONIC', 'IGNORE').available('org-1');
+      expect(filings.some((filing) => filing.dispensation)).toBe(false);
+    });
+
+    it('gets the file without a dispensation beside it', async () => {
+      const generated = await service('DO', 'ELECTRONIC', 'IGNORE', datasetOf([acceptedSale()]) as never).generate('org-1', '607', {
+        year: 2026,
+        month: 8,
+      });
+      expect(generated.dispensation).toBeNull();
+      expect(generated.records).toBe(1);
+    });
+
+    it('is told the dispensation again once it takes it back', async () => {
+      const generated = await service('DO', 'ELECTRONIC', 'APPLY', datasetOf([acceptedSale()]) as never).generate('org-1', '607', {
+        year: 2026,
+        month: 8,
+      });
+      expect(generated.dispensation).toMatchObject({ messageKey: 'returns.do.dispensed_electronic_issuer' });
+    });
+  });
+
+  describe('a dispensed filing whose file cannot be built (QA-13)', () => {
+    // An all-e-CF month with a comprobante the 607 cannot carry: the 607 refused, and the company never
+    // learned that the DGII does not ask for it — it was told to correct a document it need not file.
+    const unbuildable = () => datasetOf([acceptedSale({ fiscalAttributes: {} })]) as never;
+
+    it('says it is not owed, and why the copy for review cannot be produced', async () => {
+      await expect(service('DO', 'ELECTRONIC', null, unbuildable()).generate('org-1', '607', { year: 2026, month: 8 })).rejects.toMatchObject({
+        status: 422,
+        messageKey: 'compliance.return_dispensed_not_buildable',
+        params: {
+          code: '607',
+          dispensation: { messageKey: 'returns.do.dispensed_electronic_issuer', params: { code: '607' } },
+          reason: {
+            messageKey: 'compliance.report_607_record_incomplete',
+            params: { count: 1, documents: 'E310000000001 (5)' },
+          },
+        },
+      });
+    });
+
+    it('refuses as before for a company that declines the dispensation', async () => {
+      await expect(service('DO', 'ELECTRONIC', 'IGNORE', unbuildable()).generate('org-1', '607', { year: 2026, month: 8 })).rejects.toMatchObject({
+        messageKey: 'compliance.report_607_record_incomplete',
+      });
+    });
   });
 
   it('decides a built period from its own comprobantes, and still produces the file', async () => {

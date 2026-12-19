@@ -348,15 +348,47 @@ describe('DGII periodic returns', () => {
     });
 
     it('a month with nothing issued is dispensed only for a company that issues electronically only', () => {
-      expect(sales607.dispensation?.(facts('ELECTRONIC', []))).not.toBeNull();
+      // Nothing was sent, so nothing is said to have been received: the words speak of the set-up.
+      expect(sales607.dispensation?.(facts('ELECTRONIC', []))).toMatchObject({ messageKey: 'returns.do.dispensed_electronic_only' });
       expect(sales607.dispensation?.(facts('BOTH', []))).toBeNull();
       expect(sales607.dispensation?.(facts(null, []))).toBeNull();
     });
 
     it('without a period built, answers from the emission mode alone', () => {
-      expect(sales607.dispensation?.(facts('ELECTRONIC'))).not.toBeNull();
+      // The calendar has read no comprobante: it may not claim the DGII «ya los recibió» (QA-13).
+      expect(sales607.dispensation?.(facts('ELECTRONIC'))).toMatchObject({
+        messageKey: 'returns.do.dispensed_electronic_only',
+        params: { code: '607' },
+      });
       expect(sales607.dispensation?.(facts('BOTH'))).toBeNull();
       expect(sales607.dispensation?.(facts('TRADITIONAL'))).toBeNull();
+    });
+
+    it('names the e-CF the DGII has not accepted, rather than saying it received them all (QA-13)', () => {
+      // The month's E31 0003 was never transmitted and the 0004 waits for a verdict: «la DGII ya los
+      // recibió» was false for both, and the company was told it had nothing left to do.
+      const period = [
+        sale(),
+        sale({ fiscalNumber: 'E310000000003', authority: 'NOT_RECEIVED' }),
+        sale({ fiscalNumber: 'E310000000004', authority: 'AWAITING_VERDICT' }),
+      ];
+      for (const filing of [sales607, annulled608]) {
+        expect(filing.dispensation?.(facts('ELECTRONIC', period))).toEqual({
+          messageKey: 'returns.do.dispensed_electronic_issuer_pending',
+          params: {
+            code: filing.code,
+            basis: expect.stringContaining('Norma General 01-20'),
+            count: 2,
+            documents: 'E310000000003, E310000000004',
+          },
+          basis: expect.stringContaining('Norma General 01-20'),
+        });
+      }
+    });
+
+    it('does not count an annulled e-CF as one the DGII still owes a verdict on', () => {
+      const period = [sale(), sale({ fiscalNumber: 'E310000000005', authority: 'NOT_RECEIVED', annulled: true })];
+      expect(sales607.dispensation?.(facts('ELECTRONIC', period))).toMatchObject({ messageKey: 'returns.do.dispensed_electronic_issuer' });
     });
 
     it('never dispenses the 606: what the company buys is still owed', () => {

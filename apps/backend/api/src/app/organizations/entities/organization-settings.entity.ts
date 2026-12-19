@@ -16,12 +16,13 @@ import { Organization } from './organization.entity';
 import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { TaxpayerType } from '../../markets';
 import { numericTransformerWithDefault } from '../../common/database/numeric.transformer';
-import type { FiscalEmissionMode } from '../contracts/fiscal-emission-mode.contract';
+import type { FiscalEmissionMode, ReturnDispensationPolicy } from '../contracts/fiscal-emission-mode.contract';
 import type { BudgetControlMode } from '../../contracts/accounting/budget-control.contract';
 
 @Index('ux_organization_settings_organization_id', ['organizationId'], { unique: true })
 // Declared here as well as in the migration, so the schema-drift check sees it.
 @Check('CK_organization_settings_fiscal_emission_mode', `"fiscal_emission_mode" IN ('BOTH', 'ELECTRONIC', 'TRADITIONAL')`)
+@Check('CK_organization_settings_return_dispensations', `"return_dispensations" IN ('APPLY', 'IGNORE')`)
 @Check('CHK_organization_settings_po_receipt_over_tolerance', '"po_receipt_over_tolerance_bps" BETWEEN 0 AND 5000')
 @Check('CHK_organization_settings_base_currency', `"base_currency" ~ '^[A-Z]{3}$'`)
 @Check('CHK_organization_settings_budget_control_mode', `"budget_control_mode" IN ('block', 'warn', 'none')`)
@@ -92,6 +93,16 @@ export class OrganizationSettings {
    */
   @Column({ name: 'fiscal_emission_mode', type: 'varchar', length: 16, default: 'BOTH' })
   fiscalEmissionMode!: FiscalEmissionMode;
+
+  /**
+   * Whether the company takes the dispensations its authority grants from a filing (R-19): `APPLY`
+   * (the default) or `IGNORE`, every filing owed. The Dominican 607 and 608 for a company that
+   * issues only e-CF rest on the DGII's official answers rather than on a norma general's words; a
+   * company that files them anyway, or is asked to, says so here. Migration
+   * `ReturnDispensationPolicy1790131700000`.
+   */
+  @Column({ name: 'return_dispensations', type: 'varchar', length: 16, default: 'APPLY' })
+  returnDispensations!: ReturnDispensationPolicy;
 
   /**
    * Which published rate this tenant keeps its books at.

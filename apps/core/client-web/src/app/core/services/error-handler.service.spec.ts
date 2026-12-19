@@ -173,6 +173,32 @@ describe('ErrorHandlerService key resolution', () => {
     expect(message).toBe('You cannot invoice yet. Missing: the sales journal; the default ledger.');
   });
 
+  it('words a message that cites another one, in the same language (QA-13)', () => {
+    // A 607 the DGII does not ask for, whose copy for review could not be built: the server names
+    // both messages, and the reader gets both sentences — not «[object Object]».
+    translate.setTranslation('en', {
+      ...CATALOGUE,
+      'compliance.return_dispensed_not_buildable': '{{dispensation}} To build it for review, first fix this: {{reason}}',
+      'returns.do.dispensed_electronic_issuer': 'The DGII does not ask for the {{code}}.',
+      'compliance.report_607_record_incomplete': '{{count}} records are incomplete: {{documents}}.',
+    });
+    const message = service.describe(
+      failure(422, {
+        statusCode: 422,
+        code: 'UNPROCESSABLE_ENTITY',
+        messageKey: 'compliance.return_dispensed_not_buildable',
+        params: {
+          code: '607',
+          dispensation: { messageKey: 'returns.do.dispensed_electronic_issuer', params: { code: '607' } },
+          reason: { messageKey: 'compliance.report_607_record_incomplete', params: { count: 1, documents: 'E310000000001 (5)' } },
+        },
+      }),
+    ).message;
+    expect(message).toBe(
+      'The DGII does not ask for the 607. To build it for review, first fix this: 1 records are incomplete: E310000000001 (5).',
+    );
+  });
+
   /** QA M-12: a mistyped password was told "your session expired". */
   it('keeps the key of an error that was already described and rethrown', () => {
     translate.setTranslation('en', { ...CATALOGUE, 'errors.auth_invalid_credentials': 'Wrong email or password.', 'errors.http_401': 'Session expired.' });

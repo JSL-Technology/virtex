@@ -39,6 +39,16 @@
     "en": "You do not have to file the {{code}} for this period: all your comprobantes were electronic (e-CF) and the DGII already received them. You can still generate it to review it. Basis: {{basis}}.",
     "pt": "Você não precisa apresentar o {{code}} deste período: todos os seus comprovantes foram eletrônicos (e-CF) e a DGII já os recebeu. Você pode gerá-lo para revisá-lo. Fundamento: {{basis}}."
   },
+  "returns.do.dispensed_electronic_issuer_pending": {
+    "es": "No tienes que presentar el {{code}} de este período: todos tus comprobantes fueron electrónicos (e-CF). Pero la DGII todavía no ha aceptado {{count}} de ellos ({{documents}}): la dispensa supone que la DGII recibe cada e-CF, así que transmítelos, o corrígelos si quedaron con error. Puedes generarlo para revisarlo. Fundamento: {{basis}}.",
+    "en": "You do not have to file the {{code}} for this period: all your comprobantes were electronic (e-CF). But the DGII has not yet accepted {{count}} of them ({{documents}}): the dispensation assumes the DGII receives every e-CF, so transmit them, or correct them if they were left in error. You can still generate it to review it. Basis: {{basis}}.",
+    "pt": "Você não precisa apresentar o {{code}} deste período: todos os seus comprovantes foram eletrônicos (e-CF). Mas a DGII ainda não aceitou {{count}} deles ({{documents}}): a dispensa supõe que a DGII recebe cada e-CF, então transmita-os, ou corrija-os se ficaram com erro. Você pode gerá-lo para revisá-lo. Fundamento: {{basis}}."
+  },
+  "returns.do.dispensed_electronic_only": {
+    "es": "Como emites solo comprobantes electrónicos (e-CF), no tienes que presentar el {{code}}: la DGII recibe cada e-CF. El mes en que emitas uno en papel (serie B), o en que la DGII no haya recibido alguno, se indica aquí. Fundamento: {{basis}}.",
+    "en": "As you issue electronic comprobantes (e-CF) only, you do not have to file the {{code}}: the DGII receives every e-CF. A month in which you issue a paper one (serie B), or the DGII has not received one, is shown here. Basis: {{basis}}.",
+    "pt": "Como você emite apenas comprovantes eletrônicos (e-CF), não precisa apresentar o {{code}}: a DGII recebe cada e-CF. O mês em que você emitir um em papel (série B), ou em que a DGII não tiver recebido algum, é indicado aqui. Fundamento: {{basis}}."
+  },
   "returns.do.ir1": {
     "es": "IR-1 · Declaración anual de personas físicas (borrador)",
     "en": "IR-1 · Annual individual income-tax return (draft)",

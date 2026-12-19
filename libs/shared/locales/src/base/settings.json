@@ -847,6 +847,26 @@
     "en": "Digital certificate",
     "pt": "Certificado digital"
   },
+  "settings.fiscal.dispensations.apply": {
+    "es": "Aplicar las dispensas de formatos que concede {{authority}}",
+    "en": "Apply the filing dispensations {{authority}} grants",
+    "pt": "Aplicar as dispensas de formatos concedidas por {{authority}}"
+  },
+  "settings.fiscal.dispensations.description": {
+    "es": "Activado, un formato que {{authority}} no te pide (por ejemplo, el 607 y el 608 cuando todos tus comprobantes son electrónicos) aparece como dispensado en el calendario, con su fundamento. Desactívalo si tu contador los presenta igual o {{authority}} te los requiere: entonces todos los formatos cuentan como debidos. Siempre puedes generarlos.",
+    "en": "On, a filing {{authority}} does not ask of you (for example, the 607 and the 608 when all your comprobantes are electronic) shows as dispensed in the calendar, with its basis. Turn it off if your accountant files them anyway or {{authority}} requires them of you: every filing then counts as owed. You can always generate them.",
+    "pt": "Ativado, um formato que {{authority}} não exige de você (por exemplo, o 607 e o 608 quando todos os seus comprovantes são eletrônicos) aparece como dispensado no calendário, com seu fundamento. Desative-o se o seu contador os apresenta mesmo assim ou {{authority}} os exige: então todos os formatos contam como devidos. Você sempre pode gerá-los."
+  },
+  "settings.fiscal.dispensations.save_failed": {
+    "es": "No se pudo guardar la preferencia de dispensas.",
+    "en": "The dispensation preference could not be saved.",
+    "pt": "Não foi possível salvar a preferência de dispensas."
+  },
+  "settings.fiscal.dispensations.saved": {
+    "es": "Preferencia de dispensas guardada.",
+    "en": "Dispensation preference saved.",
+    "pt": "Preferência de dispensas salva."
+  },
   "settings.fiscal.document_types_load_failed": {
     "es": "No se pudieron cargar los tipos de comprobante de tu país.",
     "en": "Your country's document types could not be loaded.",
