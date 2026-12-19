@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import axios, { AxiosError } from 'axios';
 import FormData from 'form-data';
 import { DgiiConfigService } from './dgii-config.service';
-import { DgiiAuthService } from './dgii-auth.service';
 import { ExternalEffectDisabledError } from '../../../config/external-effects';
 import { DgiiCredentialsRefusedError, dgiiMessages, isCredentialRefusal, isHtmlBody } from './dgii-error-message';
 import { DGII_HTTPS_AGENT } from './dgii-http';
@@ -87,19 +86,18 @@ export interface DgiiTrackIdEntry {
  *
  * Files are named as the service description asks, RNC + e-NCF (`101672919E320000000001.xml`).
  *
- * All calls carry the bearer token obtained from {@link DgiiAuthService}. Network and HTTP failures
- * surface as `ServiceUnavailableError` so the orchestrator can fall back to contingency and
- * retry, rather than marking a document permanently failed because a socket timed out.
+ * All calls carry the bearer token the caller's `DgiiSession` presents; a 401 comes back as a
+ * `DgiiTransportError` with `httpStatus` 401, which the session answers by renewing the token and
+ * repeating the call. Network and HTTP failures surface as `DgiiTransportError` (a
+ * `ServiceUnavailableError`) carrying what is known of their delivery, so the orchestrator can tell
+ * a contingency from an uncertain outcome rather than marking a document failed because a socket
+ * timed out.
  */
 @Injectable()
 export class DgiiTransportService {
   private readonly logger = new Logger(DgiiTransportService.name);
 
-  constructor(
-    private readonly config: DgiiConfigService,
-    /** Told when the DGII refuses a token, so the next attempt shakes hands again. */
-    private readonly auth: DgiiAuthService,
-  ) {}
+  constructor(private readonly config: DgiiConfigService) {}
 
   /** Submit a signed e-CF to «Recepción de e-CF» and return the DGII trackId. */
   async sendEcf(
@@ -409,10 +407,10 @@ export class DgiiTransportService {
       return new DgiiTransportError('einvoicing.transport.authority_not_contacted', FiscalDelivery.NOT_DELIVERED, null, 'external effects disabled');
     }
     if (status === 401) {
-      // The DGII refused the bearer token. Dropped here and everywhere it is shared, so the retry
-      // the outbox schedules shakes hands again instead of presenting it until it expires.
-      this.logger.warn({ event: 'dgii_token_rejected', organizationId }, `La DGII rechazó el token al ${action}; se renovará en el próximo intento.`);
-      void this.auth.invalidate(organizationId).catch(() => undefined);
+      // The DGII refused the bearer token, not the document. The caller's `DgiiSession` drops it,
+      // shakes hands again and repeats the request (QA-19); dropping it here, in the background,
+      // raced the renewal and could delete the fresh token from the shared cache.
+      this.logger.warn({ event: 'dgii_token_rejected', organizationId }, `La DGII rechazó el token al ${action}; se renueva y se repite la petición.`);
       return new DgiiTransportError('einvoicing.transport.authority_token_rejected', FiscalDelivery.NOT_DELIVERED, 401, 'HTTP 401');
     }
     const said = ax?.response ? this.extractMessages(ax.response.data) : [];

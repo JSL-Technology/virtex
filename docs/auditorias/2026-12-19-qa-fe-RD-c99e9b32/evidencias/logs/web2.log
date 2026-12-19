@@ -1,0 +1,91 @@
+
+> nx run client-web:serve:development --port 4200
+
+[33m❯[39m Building...
+[32m✔[39m Building...
+[37m[1mInitial chunk files[22m[2m | [22m[1mNames[22m                 [2m | [22m [1mRaw size[22m
+[32mmain.js[37m            [2m | [22m[2mmain[22m                  [2m | [22m  [36m1.03 MB[37m[2m | [22m
+[32mstyles.css[37m         [2m | [22m[2mstyles[22m                [2m | [22m[36m451.80 kB[37m[2m | [22m
+[32mchunk-UW3L3ZKI.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m86.14 kB[37m[2m | [22m
+[32mchunk-AVG6WMOA.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m80.98 kB[37m[2m | [22m
+[32mchunk-BURFBE76.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m48.66 kB[37m[2m | [22m
+[32mchunk-RCECXRRV.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m48.56 kB[37m[2m | [22m
+[32mchunk-H6HFWFYN.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m42.10 kB[37m[2m | [22m
+[32mchunk-QK55UZM7.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m41.84 kB[37m[2m | [22m
+[32mchunk-RGVGN6XD.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m25.82 kB[37m[2m | [22m
+[32mchunk-OYCI66GX.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m23.78 kB[37m[2m | [22m
+[32mchunk-LEXHQZ3O.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m19.67 kB[37m[2m | [22m
+[32mchunk-RVXBD5XL.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m19.55 kB[37m[2m | [22m
+[32mchunk-F4IFA22S.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m18.16 kB[37m[2m | [22m
+[32mchunk-XQWONVK5.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m18.04 kB[37m[2m | [22m
+[32mchunk-YPQFHG6O.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m15.74 kB[37m[2m | [22m
+[32mchunk-64GV7PVI.js[37m  [2m | [22m[2m-[22m                     [2m | [22m [36m13.92 kB[37m[2m | [22m
+[32mchunk-JUEBCT7C.js[37m  [2m | [22m[39m[37m[2m-[22m                     [2m | [22m [36m12.57 kB[37m[2m | [22m
+[32mchunk-R5QO4W4F.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m9.08 kB[37m[2m | [22m
+[32mchunk-2OZAM5KX.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m8.09 kB[37m[2m | [22m
+[32mchunk-QWDCYPIU.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m7.17 kB[37m[2m | [22m
+[32mchunk-USEZTSTC.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m6.65 kB[37m[2m | [22m
+[32mchunk-45HT4OR4.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m6.46 kB[37m[2m | [22m
+[32mchunk-WCVM6GEJ.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m5.90 kB[37m[2m | [22m
+[32mchunk-TBSW6DOX.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m5.75 kB[37m[2m | [22m
+[32mchunk-NYQJMP5M.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m5.66 kB[37m[2m | [22m
+[32mchunk-4XWM53XB.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m4.81 kB[37m[2m | [22m
+[32mchunk-RCNNNJCS.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m4.52 kB[37m[2m | [22m
+[32mchunk-MD5FUVJL.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m4.50 kB[37m[2m | [22m
+[32mchunk-CD5BEILU.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m4.48 kB[37m[2m | [22m
+[32mchunk-USJ7SL2S.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m4.32 kB[37m[2m | [22m
+[32mchunk-GLZQHB4A.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m4.16 kB[37m[2m | [22m
+[32mchunk-BZTFQXVJ.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m3.36 kB[37m[2m | [22m
+[32mchunk-S4NFIUJL.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m3.24 kB[37m[2m | [22m
+[32mchunk-3WJFWGXA.js[37m  [2m | [22m[2m-[22m                   [39m[37m  [2m | [22m  [36m3.07 kB[37m[2m | [22m
+[32mchunk-Y65EPSUN.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m3.05 kB[37m[2m | [22m
+[32mchunk-2KBDUDDQ.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m2.92 kB[37m[2m | [22m
+[32mchunk-4S4VGWOB.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m2.87 kB[37m[2m | [22m
+[32mchunk-NA5UDFRO.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m2.67 kB[37m[2m | [22m
+[32mchunk-L7DMFC2F.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m2.39 kB[37m[2m | [22m
+[32mchunk-6BVSYGU7.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m2.28 kB[37m[2m | [22m
+[32mchunk-6FO66CSM.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m2.17 kB[37m[2m | [22m
+[32mchunk-TQXWGD3B.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m1.67 kB[37m[2m | [22m
+[32mchunk-HIJDU66X.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m1.62 kB[37m[2m | [22m
+[32mchunk-RQBZITXC.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m1.59 kB[37m[2m | [22m
+[32mchunk-OCXOVDDJ.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m1.48 kB[37m[2m | [22m
+[32mchunk-TLWMMIAY.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m1.36 kB[37m[2m | [22m
+[32mchunk-F46SOJHP.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m1.29 kB[37m[2m | [22m
+[32mchunk-LFWIDSWR.js[37m  [2m | [22m[2m-[22m                     [2m | [22m  [36m1.22 kB[37m[2m | [22m
+[32mchunk-SOLRT52B.js[37m  [2m | [22m[2m-[22m                     [2m | [22m[36m755 bytes[37m[2m | [22m
+[32mchunk-ZO2XBNE6.js[37m  [2m | [22m[2m-[22m                     [2m | [22m[36m657 bytes[37m[2m | [22m
+[32mchunk-G7ZQKSVG.js[37m  [2m | [22m[2m-[22m                     [2m | [22m[36m251 bytes[39m[37m[39m[2m | [22m
+[32mchunk-K6LL25B3.js[37m  [2m | [22m[2m-[22m                     [2m | [22m[36m228 bytes[37m[2m | [22m
+[32mchunk-NCG3KA4Q.js[37m  [2m | [22m[2m-[22m                     [2m | [22m[36m220 bytes[37m[2m | [22m
+[1m [22m                  [2m | [22m[1mInitial total[22m         [2m | [22m  [1m2.12 MB[22m
+[1mLazy chunk files[22m   [2m | [22m[1mNames[22m                 [2m | [22m [1mRaw size[22m
+[32mchunk-Z4PB2637.js[37m  [2m | [22m[2mpt-json[22m               [2m | [22m  [36m1.03 MB[37m[2m | [22m
+[32mchunk-JPPOAWVO.js[37m  [2m | [22m[2mes-json[22m               [2m | [22m  [36m1.01 MB[37m[2m | [22m
+[32mchunk-XJNLIFT6.js[37m  [2m | [22m[2men-json[22m               [2m | [22m[36m953.20 kB[37m[2m | [22m
+[32mchunk-I5HSEYIV.js[37m  [2m | [22m[2mworkflow-designer-page[22m[2m | [22m[36m776.89 kB[37m[2m | [22m
+[32mchunk-5F7IGSFK.js[37m  [2m | [22m[2moverview-page[22m         [2m | [22m[36m668.67 kB[37m[2m | [22m
+[32mchunk-QZJMNWIO.js[37m  [2m | [22m[2mmy-profile-page[22m       [2m | [22m[36m279.88 kB[37m[2m | [22m
+[32mchunk-OGRROQ5P.js[37m  [2m | [22m[2mdetail-page[22m           [2m | [22m[36m271.03 kB[37m[2m | [22m
+[32mchunk-55CZLN6J.js[37m  [2m | [22m[2mnew-page[22m              [2m | [22m[36m236.26 kB[37m[2m | [22m
+[32mchunk-TZ3KCC5F.js[37m  [2m | [22m[2mrelationship-map-page[22m [2m | [22m[36m217.90 kB[37m[2m | [22m
+[32mchunk-TEV7HIR6.js[37m  [2m | [22m[2m-[22m                     [2m | [22m[36m206.66 kB[37m[2m | [22m
+[32mchunk-WEHA3OMA.js[37m  [2m | [22m[2m-[22m                     [2m | [22m[36m200.67 kB[37m[2m | [22m
+[32mchunk-FGY73KCF.js[37m  [2m | [22m[2mfixed-asset-page[22m      [2m | [22m[36m167.26 kB[37m[2m | [22m
+[32mchunk-T3CXRBSY.js[37m  [2m | [22m[2m-[22m                     [2m | [22m[36m165.83 kB[37m[2m | [22m
+[32mchunk-QGBEFU64.js[37m  [2m | [39m[37m[22m[2m-[22m                     [2m | [22m[36m162.98 kB[37m[2m | [22m
+[32mchunk-M34JTVR4.js[37m  [2m | [22m[2mworkflow-list-page[22m    [2m | [22m[36m155.41 kB[37m[2m | [22m
+[2m...and 303 more lazy chunks files. Use "--verbose" to show all the files.[22m
+Application bundle generation complete. [34.752 seconds] - 2026-12-19T06:43:41.050Z
+[39m
+[1m[33m[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1m"@charset" must be the first rule in the file[0m [invalid-@charset]
+    node_modules/dockview/dist/styles/dockview.css:2839:0:
+[37m      2839 │ [32m@charset[37m "UTF-8";
+           ╵ [32m~~~~~~~~[0m
+  This rule cannot come before a "@charset" rule
+    node_modules/dockview/dist/styles/dockview.css:1:0:
+[37m      1 │ [32m[37m.dv-scrollable {
+        ╵ [32m^[0m
+[39m[22m
+[37mWatch mode enabled. Watching for file changes...[39m
+[37mNOTE: Raw file sizes do not reflect development server per-request transformations.[39m
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m4200[22m/[39m

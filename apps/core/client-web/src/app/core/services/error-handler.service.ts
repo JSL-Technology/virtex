@@ -216,6 +216,10 @@ export class ErrorHandlerService {
     for (const [name, value] of Object.entries(params)) {
       if (name !== 'dependents' && Array.isArray(value) && value.every((item) => typeof item === 'string')) {
         params[name] = (value as string[]).map((item) => translateOrLiteral(this.translate, item)).join('; ');
+      } else if (isNestedMessage(value)) {
+        // A message that cites another one — a return the authority does not ask for, and why its
+        // file could not be built anyway (QA-13) — gets that one worded here, in the same language.
+        params[name] = this.translate.instant(value.messageKey, this.format.localizeParams({ ...(value.params ?? {}) }));
       }
     }
     // Quantities and calendar dates as the reader writes them: «hay 18,75», «(30/10/2026)».
@@ -280,5 +284,17 @@ export function isAppError(value: unknown): value is AppError {
     typeof (value as AppError).messageKey === 'string' &&
     typeof (value as AppError).status === 'number' &&
     'fieldErrors' in (value as object)
+  );
+}
+
+/** A parameter that is itself a message: `{ messageKey, params }`, as the server names one. */
+function isNestedMessage(value: unknown): value is { messageKey: string; params?: Record<string, unknown> } {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    typeof (value as { messageKey?: unknown }).messageKey === 'string' &&
+    ((value as { params?: unknown }).params === undefined ||
+      (typeof (value as { params?: unknown }).params === 'object' && (value as { params?: unknown }).params !== null))
   );
 }

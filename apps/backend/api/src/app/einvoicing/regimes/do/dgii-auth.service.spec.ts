@@ -169,23 +169,20 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
   });
 
   describe('a 401 from the DGII', () => {
-    it('is not a verdict on the document: the token is dropped and the send is retried later', async () => {
-      const auth = { invalidate: jest.fn(async () => undefined) } as unknown as DgiiAuthService;
-      const transport = new DgiiTransportService(config, auth);
+    it('is not a verdict on the document: it is reported as the token refused, for the session to renew', async () => {
+      const transport = new DgiiTransportService(config);
       mockedAxios.post.mockRejectedValueOnce({ response: { status: 401, data: {} } });
       await expect(transport.sendEcf('org-1', 'old-token', '<ECF/>', '131190316', 'E310000000001')).rejects.toMatchObject({
         messageKey: 'einvoicing.transport.authority_token_rejected',
+        httpStatus: 401,
       });
-      expect(auth.invalidate).toHaveBeenCalledWith('org-1');
     });
 
     it('while any other 4xx is still the DGII’s rejection of the document', async () => {
-      const auth = { invalidate: jest.fn(async () => undefined) } as unknown as DgiiAuthService;
-      const transport = new DgiiTransportService(config, auth);
+      const transport = new DgiiTransportService(config);
       mockedAxios.post.mockRejectedValueOnce({ response: { status: 400, data: { mensajes: ['XML inválido'] } } });
       const result = await transport.sendEcf('org-1', 'token', '<ECF/>', '131190316', 'E310000000001');
       expect(result.estado).toBe('Rechazado');
-      expect(auth.invalidate).not.toHaveBeenCalled();
     });
   });
 });

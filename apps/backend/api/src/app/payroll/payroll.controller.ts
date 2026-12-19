@@ -1,3 +1,4 @@
+import { countryToday } from '../shared/fiscal-clock';
 import { PayPayrollRunDto } from './dto/pay-run.dto';
 import { ApprovePayrollRunDto } from './dto/approve-run.dto';
 import {
@@ -249,7 +250,8 @@ export class PayrollController {
     @Query('on') on?: string,
   ) {
     const resolved = country ?? (await this.tenantCountry.resolve(user.organizationId));
-    return this.parameters.resolve(resolved, on ?? new Date().toISOString().slice(0, 10));
+    // In force on the country's today: a statutory change on the 1st applies from its midnight, not the server's.
+    return this.parameters.resolve(resolved, on ?? countryToday(resolved));
   }
 
   @Get('parameters/contributions')

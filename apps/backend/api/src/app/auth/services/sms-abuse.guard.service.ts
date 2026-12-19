@@ -139,6 +139,7 @@ export class SmsAbuseGuardService {
       { prefix },
     );
 
+    // server-calendar-allow: the platform-wide daily SMS window, deliberately one UTC day for every tenant.
     await this.assertUnderLimit(
       `sms:global:${new Date().toISOString().slice(0, 10)}`,
       this.globalDailyLimit(),

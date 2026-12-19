@@ -1,0 +1,55 @@
+BORRADOR IR-17 — RNC 130456781 — período 202612
+No es un archivo de la DGII: las cifras se digitan en la Oficina Virtual (Declaración Interactiva > IR-17), a más tardar el día 10 del mes siguiente.
+Formulario: IR-17 versión 2026 (desde julio 2026).
+
+II. Otras retenciones
+Casilla|Detalle|Monto imponible|Tasa|Impuesto|Retenido según documentos|Documentos
+1|Alquileres|0.00|15 %|0.00|0.00|0
+2|Honorarios por servicios independientes|50000.00|15 %|7500.00|7500.00|1
+3|Premios (Ley 253-12)|0.00|25 %|0.00|0.00|0
+4|Transferencia de título y propiedades|0.00|2 %|0.00|0.00|0
+5|Dividendos (Ley 253-12)|0.00|10 %|0.00|0.00|0
+6|Intereses a personas jurídicas o entidades no residentes (Ley 253-12)|0.00|10 %|0.00|0.00|0
+7|Intereses a personas jurídicas o entidades no residentes (Ley 57-2007)|0.00|5 %|0.00|0.00|0
+8|Intereses a personas físicas no residentes (Ley 253-12)|0.00|10 %|0.00|0.00|0
+9|Intereses a personas físicas no residentes (Leyes 57-2007 y 253-12)|0.00|5 %|0.00|0.00|0
+10|Remesas al exterior (Ley 253-12)|0.00|27 %|0.00|0.00|0
+11|Intereses pagados por entidades no financieras a personas físicas residentes|0.00|10 %|0.00|0.00|0
+12|Pagos a proveedores del Estado (Ley 253-12)|0.00|5 %|0.00|0.00|0
+13|Juegos telefónicos (Norma 08-2011)|0.00|5 %|0.00|0.00|0
+14|Ganancia de capital (Norma 07-2011)|0.00|1 %|0.00|0.00|0
+15|Juegos vía internet (Ley 139-11, art. 7)|0.00|10 %|0.00|0.00|0
+16|Otras rentas (Ley 11-92, art. 309 lit. f, modificado por Ley 30-26)|0.00|15 %|0.00|0.00|0
+17|Otras rentas (Decreto 139-98, art. 70 lit. a y b)|0.00|3 %|0.00|0.00|0
+18|Otras retenciones (Norma 07-2007, modificado por Ley 30-26)|0.00|3 %|0.00|0.00|0
+19|Intereses pagados por entidades financieras a personas jurídicas residentes (Norma 13-2011)|0.00|1 %|0.00|0.00|0
+20|Intereses pagados por entidades financieras a personas físicas residentes (Ley 253-12)|0.00|10 %|0.00|0.00|0
+21|Adquisición de bienes a ganaderos de carne bovina proveedores informales (Norma 04-25)|0.00|1 %|0.00|0.00|0
+22|Regalías o derechos pagados a no residentes (art. 305-1, Ley 30-26)|0.00|15 %|0.00|0.00|0
+23|Licencias de software, publicidad en línea y almacenamiento de datos a no residentes (art. 305-2, Ley 30-26)|100.00|15 %|15.00|15.00|1
+24|Remesas al exterior mayores a RD$1,000 millones (Ley 30-26)|0.00|30 %|0.00|0.00|0
+25|Total otras retenciones (casillas 1 a 24)|||7515.00|7515.00|2
+
+III. Convenios para evitar la doble tributación
+26|Otras retenciones en convenios y acuerdos internacionales (anexo R9C)|0.00|se completa a mano si aplica
+IV. Total de otras retenciones
+27|Total de otras retenciones (25+26)|7515.00
+V. Retribuciones complementarias
+28|Retribuciones complementarias (anexo IR-9) × 27 %|0.00|el producto no registra beneficios en especie; se completa a mano
+VI. Liquidación
+29|Impuesto a pagar (27+28)|7515.00
+30|Saldos compensables autorizados (otros impuestos)|0.00|a mano
+31|Pagos computables a cuenta|0.00|a mano
+32|Saldo a favor anterior|0.00|a mano
+33|Diferencia a pagar (29-30-31-32, si es positiva)|7515.00
+34|Nuevo saldo a favor (si es negativa)|0.00
+VII. Penalidades
+35|Recargos|no se calculan: 3 % por mes o fracción (Ley 30-26), los calcula la OFV
+36|Interés indemnizatorio|no se calcula: tasa mensual que fija la DGII cada año (1.10 % en 2026), lo calcula la OFV
+VIII. Monto a pagar
+37|Total a pagar (33+35+36), sin recargos ni intereses|7515.00
+
+AVISOS
+- La columna «Impuesto» es la que calculará la OFV (monto imponible × tasa); «Retenido según documentos» es lo que se retuvo. Si difieren, revisa los avisos siguientes.
+- Las retenciones de ITBIS no van aquí: se declaran en el IT-1 (sección A).
+- Casilla 11 (intereses a personas físicas residentes pagados por entidades no financieras): si la empresa es una entidad financiera, muévelos a la 20.

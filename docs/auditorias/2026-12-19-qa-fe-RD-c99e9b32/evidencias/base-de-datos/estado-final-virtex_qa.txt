@@ -1,0 +1,178 @@
+Pager usage is off.
+== Envíos fiscales (estado final de la base QA)
+ fiscal_number | document_type |  status  | attempts | environment |             tracking_id              |  next_attempt_utc   | review_required_utc | contingency_since_utc |      sent_utc       |     created_utc     | sequence_consumed |                                                            last_error                                                             
+---------------+---------------+----------+----------+-------------+--------------------------------------+---------------------+---------------------+-----------------------+---------------------+---------------------+-------------------+-----------------------------------------------------------------------------------------------------------------------------------
+ E310000000001 | E31           | ACCEPTED |        2 | TEST        | 89160a8d-71ed-423d-94da-96802292835c |                     |                     |                       | 2026-12-19 01:32:00 | 2026-12-19 01:31:59 | t                 | 
+ E310000000002 | E31           | ACCEPTED |        2 | TEST        | 11696e2a-bf11-492c-8bb6-2e7b7410bdbd |                     |                     |                       | 2026-12-19 01:33:22 | 2026-12-19 01:33:22 | t                 | 
+ E320000000001 | E32           | ACCEPTED |        1 | TEST        |                                      |                     |                     |                       | 2026-12-19 01:34:02 | 2026-12-19 01:34:02 | t                 | 
+ E340000000001 | E34           | ACCEPTED |        2 | TEST        | 63485d27-d262-4be0-abba-9f7de5cd94cb |                     |                     |                       | 2026-12-19 01:37:04 | 2026-12-19 01:37:04 | t                 | 
+ E330000000001 | E33           | ACCEPTED |        2 | TEST        | efba6c7d-484a-4ba3-bece-8f094d387dfe |                     |                     |                       | 2026-12-19 01:37:37 | 2026-12-19 01:37:37 | t                 | 
+ E440000000001 | E44           | ERROR    |        7 | TEST        |                                      | 2026-12-19 14:13:00 |                     |                       |                     | 2026-12-19 01:38:19 |                   | e-CF rejected by pre-flight validation: IndicadorFacturacion (einvoicing.do.document_type_cannot_carry_itbis)
+ E450000000001 | E45           | ERROR    |        7 | TEST        |                                      | 2026-12-19 14:13:00 |                     |                       |                     | 2026-12-19 01:38:32 |                   | e-CF rejected by pre-flight validation: Retencion (einvoicing.do.document_type_cannot_carry_retention)
+ E460000000001 | E46           | ERROR    |        7 | TEST        |                                      | 2026-12-19 14:13:00 |                     |                       |                     | 2026-12-19 01:40:46 |                   | e-CF rejected by pre-flight validation: IndicadorFacturacion (einvoicing.do.document_type_cannot_carry_itbis)
+ E460000000002 | E46           | ERROR    |        7 | TEST        |                                      | 2026-12-19 14:13:00 |                     |                       |                     | 2026-12-19 01:41:18 |                   | e-CF rejected by pre-flight validation: RNCComprador (einvoicing.do.document_fails_dgii_schema)
+ E440000000002 | E44           | ACCEPTED |        2 | TEST        | e6ed016e-d026-4937-9267-477f4b8b7b0f |                     |                     |                       | 2026-12-19 01:41:36 | 2026-12-19 01:41:36 | t                 | 
+ E460000000003 | E46           | ERROR    |        7 | TEST        |                                      | 2026-12-19 14:13:00 |                     |                       |                     | 2026-12-19 01:42:37 |                   | e-CF rejected by pre-flight validation: IdentificadorExtranjero (einvoicing.do.export_document_requires_foreign_buyer_identified)
+ E320000000002 | E32           | ACCEPTED |        2 | TEST        |                                      |                     |                     |                       | 2026-12-19 01:46:14 | 2026-12-19 01:46:13 | t                 | 
+ E310000000003 | E31           | ERROR    |        7 | TEST        |                                      | 2026-12-19 14:13:00 |                     |                       |                     | 2026-12-19 01:46:59 |                   | e-CF rejected by pre-flight validation: FechaVencimientoSecuencia (einvoicing.do.range_authorization_has_no_expiry_date)
+ E310000000004 | E31           | REJECTED |        3 | TEST        | 511f5311-2af8-42c1-aeb7-8b529da1ae5e |                     |                     | 2026-12-19 01:49:55   | 2026-12-19 06:45:00 | 2026-12-19 01:49:54 | f                 | 
+ E310000000005 | E31           | ACCEPTED |        5 | TEST        | 6e720107-35f4-4bcc-a8b9-d18c0504b1ca |                     |                     |                       | 2026-12-19 01:50:12 | 2026-12-19 01:50:11 | t                 | 
+ E340000000002 | E34           | ACCEPTED |        3 | TEST        | 224ca2f8-52de-4bdd-9a2b-1f480607e86a |                     |                     | 2026-12-19 07:11:25   | 2026-12-19 07:25:00 | 2026-12-19 07:11:25 | t                 | 
+ E310000000006 | E31           | ACCEPTED |        3 | TEST        | c882eeaf-e2b4-4f24-8899-ffd073eeff91 |                     |                     | 2026-12-19 07:12:17   | 2026-12-19 07:25:00 | 2026-12-19 07:12:17 | t                 | 
+ E310000000007 | E31           | ACCEPTED |        3 | TEST        | 0ab31cad-dd0f-480f-88f5-8d7238b4a8d0 |                     |                     | 2026-12-19 12:07:20   | 2026-12-19 12:20:00 | 2026-12-19 12:07:19 | t                 | 
+(18 rows)
+
+== Mensajes acumulados por envío
+ fiscal_number | n_mensajes |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     messages                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+---------------+------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ E310000000001 |          0 | []
+ E310000000002 |          0 | []
+ E320000000001 |          0 | []
+ E340000000001 |          0 | []
+ E330000000001 |          0 | []
+ E440000000001 |          7 | ["IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 44 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 44 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 44 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 44 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 44 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 44 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 44 es exento o de tasa cero por definición"]
+ E450000000001 |          7 | ["Retencion: el e-CF tipo 45 no admite retenciones", "Retencion: el e-CF tipo 45 no admite retenciones", "Retencion: el e-CF tipo 45 no admite retenciones", "Retencion: el e-CF tipo 45 no admite retenciones", "Retencion: el e-CF tipo 45 no admite retenciones", "Retencion: el e-CF tipo 45 no admite retenciones", "Retencion: el e-CF tipo 45 no admite retenciones"]
+ E460000000001 |          7 | ["IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 46 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 46 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 46 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 46 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 46 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 46 es exento o de tasa cero por definición", "IndicadorFacturacion: la línea 1 lleva ITBIS, y el e-CF tipo 46 es exento o de tasa cero por definición"]
+ E460000000002 |          7 | ["RNCComprador: el comprobante no cumple el esquema oficial de la DGII (e-CF 46 v.1.0.xsd): Element 'RNCComprador': [facet 'pattern'] The value '1234567' is not accepted by the pattern '[0-9]{11}|[0-9]{9}'.", "RNCComprador: el comprobante no cumple el esquema oficial de la DGII (e-CF 46 v.1.0.xsd): Element 'RNCComprador': [facet 'pattern'] The value '1234567' is not accepted by the pattern '[0-9]{11}|[0-9]{9}'.", "RNCComprador: el comprobante no cumple el esquema oficial de la DGII (e-CF 46 v.1.0.xsd): Element 'RNCComprador': [facet 'pattern'] The value '1234567' is not accepted by the pattern '[0-9]{11}|[0-9]{9}'.", "RNCComprador: el comprobante no cumple el esquema oficial de la DGII (e-CF 46 v.1.0.xsd): Element 'RNCComprador': [facet 'pattern'] The value '1234567' is not accepted by the pattern '[0-9]{11}|[0-9]{9}'.", "RNCComprador: el comprobante no cumple el esquema oficial de la DGII (e-CF 46 v.1.0.xsd): Element 'RNCComprador': [facet 'pattern'] The value '1234567' is not accepted by the pattern '[0-9]{11}|[0-9]{9}'.", "RNCComprador: el comprobante no cumple el esquema oficial de la DGII (e-CF 46 v.1.0.xsd): Element 'RNCComprador': [facet 'pattern'] The value '1234567' is not accepted by the pattern '[0-9]{11}|[0-9]{9}'.", "RNCComprador: el comprobante no cumple el esquema oficial de la DGII (e-CF 46 v.1.0.xsd): Element 'RNCComprador': [facet 'pattern'] The value '1234567' is not accepted by the pattern '[0-9]{11}|[0-9]{9}'."]
+ E440000000002 |          0 | []
+ E460000000003 |          7 | ["IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero", "IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero", "IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero", "IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero", "IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero", "IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero", "IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero"]
+ E320000000002 |          0 | []
+ E310000000003 |          7 | ["FechaVencimientoSecuencia: la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales", "FechaVencimientoSecuencia: la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales", "FechaVencimientoSecuencia: la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales", "FechaVencimientoSecuencia: la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales", "FechaVencimientoSecuencia: la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales", "FechaVencimientoSecuencia: la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales", "FechaVencimientoSecuencia: la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales"]
+ E310000000004 |          2 | ["La autoridad fiscal rechazó la sesión de autenticación. Se renueva y el documento se reintenta automáticamente.", "Simulador QA: rechazo forzado (código 613: el RNC del comprador no está activo)"]
+ E310000000005 |          0 | []
+ E340000000002 |          1 | ["La autoridad fiscal rechazó la sesión de autenticación. Se renueva y el documento se reintenta automáticamente."]
+ E310000000006 |          1 | ["No se pudo contactar a la autoridad fiscal. El documento queda pendiente y se reintenta automáticamente."]
+ E310000000007 |          1 | ["No se pudo contactar a la autoridad fiscal. El documento queda pendiente y se reintenta automáticamente."]
+(18 rows)
+
+== Transiciones
+ fiscal_number | from_status |  to_status  | attempt | review_required |       at_utc        |                                                              reason                                                               
+---------------+-------------+-------------+---------+-----------------+---------------------+-----------------------------------------------------------------------------------------------------------------------------------
+ E310000000001 |             | PENDING     |       0 | f               | 2026-12-19 01:32:00 | 
+ E310000000001 | PENDING     | SENT        |       1 | f               | 2026-12-19 01:32:00 | 
+ E310000000002 |             | PENDING     |       0 | f               | 2026-12-19 01:33:22 | 
+ E310000000002 | PENDING     | SENT        |       1 | f               | 2026-12-19 01:33:22 | 
+ E320000000001 |             | PENDING     |       0 | f               | 2026-12-19 01:34:02 | 
+ E320000000001 | PENDING     | ACCEPTED    |       1 | f               | 2026-12-19 01:34:02 | 
+ E310000000001 | SENT        | ACCEPTED    |       2 | f               | 2026-12-19 01:35:00 | 
+ E340000000001 |             | PENDING     |       0 | f               | 2026-12-19 01:37:04 | 
+ E340000000001 | PENDING     | SENT        |       1 | f               | 2026-12-19 01:37:04 | 
+ E330000000001 |             | PENDING     |       0 | f               | 2026-12-19 01:37:37 | 
+ E330000000001 | PENDING     | SENT        |       1 | f               | 2026-12-19 01:37:37 | 
+ E440000000001 |             | PENDING     |       0 | f               | 2026-12-19 01:38:19 | 
+ E440000000001 | PENDING     | ERROR       |       1 | f               | 2026-12-19 01:38:19 | e-CF rejected by pre-flight validation: IndicadorFacturacion (einvoicing.do.document_type_cannot_carry_itbis)
+ E450000000001 |             | PENDING     |       0 | f               | 2026-12-19 01:38:33 | 
+ E450000000001 | PENDING     | ERROR       |       1 | f               | 2026-12-19 01:38:33 | e-CF rejected by pre-flight validation: Retencion (einvoicing.do.document_type_cannot_carry_retention)
+ E310000000002 | SENT        | ACCEPTED    |       2 | f               | 2026-12-19 01:40:00 | 
+ E340000000001 | SENT        | ACCEPTED    |       2 | f               | 2026-12-19 01:40:00 | 
+ E330000000001 | SENT        | ACCEPTED    |       2 | f               | 2026-12-19 01:40:00 | 
+ E460000000001 |             | PENDING     |       0 | f               | 2026-12-19 01:40:46 | 
+ E460000000001 | PENDING     | ERROR       |       1 | f               | 2026-12-19 01:40:46 | e-CF rejected by pre-flight validation: IndicadorFacturacion (einvoicing.do.document_type_cannot_carry_itbis)
+ E460000000002 |             | PENDING     |       0 | f               | 2026-12-19 01:41:18 | 
+ E460000000002 | PENDING     | ERROR       |       1 | f               | 2026-12-19 01:41:18 | e-CF rejected by pre-flight validation: RNCComprador (einvoicing.do.document_fails_dgii_schema)
+ E440000000002 |             | PENDING     |       0 | f               | 2026-12-19 01:41:36 | 
+ E440000000002 | PENDING     | SENT        |       1 | f               | 2026-12-19 01:41:36 | 
+ E460000000003 |             | PENDING     |       0 | f               | 2026-12-19 01:42:37 | 
+ E460000000003 | PENDING     | ERROR       |       1 | f               | 2026-12-19 01:42:38 | e-CF rejected by pre-flight validation: IdentificadorExtranjero (einvoicing.do.export_document_requires_foreign_buyer_identified)
+ E440000000002 | SENT        | ACCEPTED    |       2 | f               | 2026-12-19 01:45:00 | 
+ E320000000002 |             | PENDING     |       0 | f               | 2026-12-19 01:46:14 | 
+ E320000000002 | PENDING     | ACCEPTED    |       2 | f               | 2026-12-19 01:46:14 | 
+ E310000000003 |             | PENDING     |       0 | f               | 2026-12-19 01:46:59 | 
+ E310000000003 | PENDING     | ERROR       |       1 | f               | 2026-12-19 01:46:59 | e-CF rejected by pre-flight validation: FechaVencimientoSecuencia (einvoicing.do.range_authorization_has_no_expiry_date)
+ E310000000004 |             | PENDING     |       0 | f               | 2026-12-19 01:49:55 | 
+ E310000000004 | PENDING     | CONTINGENCY |       1 | f               | 2026-12-19 01:49:55 | 
+ E310000000005 |             | PENDING     |       0 | f               | 2026-12-19 01:50:12 | 
+ E310000000005 | PENDING     | SENT        |       1 | f               | 2026-12-19 01:50:12 | 
+ E310000000004 | CONTINGENCY | SENT        |       2 | f               | 2026-12-19 06:45:00 | 
+ E310000000004 | SENT        | REJECTED    |       3 | f               | 2026-12-19 06:50:00 | 
+ E340000000002 |             | PENDING     |       0 | f               | 2026-12-19 07:11:25 | 
+ E340000000002 | PENDING     | CONTINGENCY |       1 | f               | 2026-12-19 07:11:25 | 
+ E310000000006 |             | PENDING     |       0 | f               | 2026-12-19 07:12:17 | 
+ E310000000006 | PENDING     | CONTINGENCY |       1 | f               | 2026-12-19 07:12:17 | 
+ E310000000005 | SENT        | ACCEPTED    |       5 | f               | 2026-12-19 07:15:00 | 
+ E340000000002 | CONTINGENCY | SENT        |       2 | f               | 2026-12-19 07:25:00 | 
+ E310000000006 | CONTINGENCY | SENT        |       2 | f               | 2026-12-19 07:25:00 | 
+ E340000000002 | SENT        | ACCEPTED    |       3 | f               | 2026-12-19 07:30:00 | 
+ E310000000006 | SENT        | ACCEPTED    |       3 | f               | 2026-12-19 07:30:00 | 
+ E310000000007 |             | PENDING     |       0 | f               | 2026-12-19 12:07:19 | 
+ E310000000007 | PENDING     | CONTINGENCY |       1 | f               | 2026-12-19 12:07:20 | 
+ E310000000007 | CONTINGENCY | SENT        |       2 | f               | 2026-12-19 12:20:00 | 
+ E310000000007 | SENT        | ACCEPTED    |       3 | f               | 2026-12-19 12:25:00 | 
+(50 rows)
+
+== Intentos
+ fiscal_number | attempt |   kind   | environment |   outcome   | http_status |             tracking_id              |     started_utc     
+---------------+---------+----------+-------------+-------------+-------------+--------------------------------------+---------------------
+ E310000000001 |       1 | TRANSMIT | TEST        | PENDING     |             | 89160a8d-71ed-423d-94da-96802292835c | 2026-12-19 01:32:00
+ E310000000002 |       1 | TRANSMIT | TEST        | PENDING     |             | 11696e2a-bf11-492c-8bb6-2e7b7410bdbd | 2026-12-19 01:33:22
+ E320000000001 |       1 | TRANSMIT | TEST        | ACCEPTED    |             |                                      | 2026-12-19 01:34:02
+ E310000000001 |       2 | STATUS   | TEST        | ACCEPTED    |             | 89160a8d-71ed-423d-94da-96802292835c | 2026-12-19 01:35:00
+ E340000000001 |       1 | TRANSMIT | TEST        | PENDING     |             | 63485d27-d262-4be0-abba-9f7de5cd94cb | 2026-12-19 01:37:04
+ E330000000001 |       1 | TRANSMIT | TEST        | PENDING     |             | efba6c7d-484a-4ba3-bece-8f094d387dfe | 2026-12-19 01:37:37
+ E310000000002 |       2 | STATUS   | TEST        | ACCEPTED    |             | 11696e2a-bf11-492c-8bb6-2e7b7410bdbd | 2026-12-19 01:40:00
+ E340000000001 |       2 | STATUS   | TEST        | ACCEPTED    |             | 63485d27-d262-4be0-abba-9f7de5cd94cb | 2026-12-19 01:40:00
+ E330000000001 |       2 | STATUS   | TEST        | ACCEPTED    |             | efba6c7d-484a-4ba3-bece-8f094d387dfe | 2026-12-19 01:40:00
+ E440000000002 |       1 | TRANSMIT | TEST        | PENDING     |             | e6ed016e-d026-4937-9267-477f4b8b7b0f | 2026-12-19 01:41:36
+ E440000000002 |       2 | STATUS   | TEST        | ACCEPTED    |             | e6ed016e-d026-4937-9267-477f4b8b7b0f | 2026-12-19 01:45:00
+ E320000000002 |       2 | TRANSMIT | TEST        | ACCEPTED    |             |                                      | 2026-12-19 01:46:14
+ E310000000004 |       1 | TRANSMIT | TEST        | CONTINGENCY |         401 |                                      | 2026-12-19 01:49:55
+ E310000000005 |       1 | TRANSMIT | TEST        | PENDING     |             | 6e720107-35f4-4bcc-a8b9-d18c0504b1ca | 2026-12-19 01:50:12
+ E310000000005 |       2 | STATUS   | TEST        | PENDING     |             | 6e720107-35f4-4bcc-a8b9-d18c0504b1ca | 2026-12-19 01:55:00
+ E310000000005 |       3 | STATUS   | TEST        | PENDING     |             | 6e720107-35f4-4bcc-a8b9-d18c0504b1ca | 2026-12-19 06:45:00
+ E310000000004 |       2 | TRANSMIT | TEST        | PENDING     |             | 511f5311-2af8-42c1-aeb7-8b529da1ae5e | 2026-12-19 06:45:00
+ E310000000004 |       3 | STATUS   | TEST        | REJECTED    |             | 511f5311-2af8-42c1-aeb7-8b529da1ae5e | 2026-12-19 06:50:00
+ E310000000005 |       4 | STATUS   | TEST        | PENDING     |             | 6e720107-35f4-4bcc-a8b9-d18c0504b1ca | 2026-12-19 06:55:00
+ E340000000002 |       1 | TRANSMIT | TEST        | CONTINGENCY |         401 |                                      | 2026-12-19 07:11:25
+ E310000000006 |       1 | TRANSMIT | TEST        | CONTINGENCY |             |                                      | 2026-12-19 07:12:17
+ E310000000005 |       5 | STATUS   | TEST        | ACCEPTED    |             | 6e720107-35f4-4bcc-a8b9-d18c0504b1ca | 2026-12-19 07:15:00
+ E340000000002 |       2 | TRANSMIT | TEST        | PENDING     |             | 224ca2f8-52de-4bdd-9a2b-1f480607e86a | 2026-12-19 07:25:00
+ E310000000006 |       2 | TRANSMIT | TEST        | PENDING     |             | c882eeaf-e2b4-4f24-8899-ffd073eeff91 | 2026-12-19 07:25:00
+ E340000000002 |       3 | STATUS   | TEST        | ACCEPTED    |             | 224ca2f8-52de-4bdd-9a2b-1f480607e86a | 2026-12-19 07:30:00
+ E310000000006 |       3 | STATUS   | TEST        | ACCEPTED    |             | c882eeaf-e2b4-4f24-8899-ffd073eeff91 | 2026-12-19 07:30:00
+ E310000000007 |       1 | TRANSMIT | TEST        | CONTINGENCY |             |                                      | 2026-12-19 12:07:20
+ E310000000007 |       2 | TRANSMIT | TEST        | PENDING     |             | 0ab31cad-dd0f-480f-88f5-8d7238b4a8d0 | 2026-12-19 12:20:00
+ E310000000007 |       3 | STATUS   | TEST        | ACCEPTED    |             | 0ab31cad-dd0f-480f-88f5-8d7238b4a8d0 | 2026-12-19 12:25:00
+(29 rows)
+
+== Contingencias
+ country_code | scope | reason | authority_reference | started_utc | ended_utc | end_note 
+--------------+-------+--------+---------------------+-------------+-----------+----------
+(0 rows)
+
+== Eventos de documento (anulaciones ANECF, aprobaciones ACECF)
+       kind        | document_type | sequence_from | sequence_to | document_number | verdict |  status  | attempts |               messages               |     created_utc     
+-------------------+---------------+---------------+-------------+-----------------+---------+----------+----------+--------------------------------------+---------------------
+ NUMBER_RANGE_VOID | E43           |             1 |          10 |                 |         | ACCEPTED |        1 | ["Anulación registrada (simulador)"] | 2026-12-19 07:18:01
+(1 row)
+
+== Rangos autorizados
+ document_type | series | starts_at | ends_at | current_sequence | is_active | valid_until | authorization_code 
+---------------+--------+-----------+---------+------------------+-----------+-------------+--------------------
+ E31           |        |         1 |    1000 |                7 | t         | 2027-12-31  | QA-E31
+ E32           |        |         1 |    1000 |                2 | t         | 2027-12-31  | QA-E32
+ E33           |        |         1 |    1000 |                1 | t         | 2027-12-31  | QA-E33
+ E34           |        |         1 |    1000 |                2 | t         | 2027-12-31  | QA-E34
+ E41           |        |         1 |    1000 |                0 | t         | 2027-12-31  | QA-E41
+ E43           |        |         1 |    1000 |               10 | t         | 2027-12-31  | QA-E43
+ E44           |        |         1 |    1000 |                2 | t         | 2027-12-31  | QA-E44
+ E45           |        |         1 |    1000 |                1 | t         | 2027-12-31  | QA-E45
+ E46           |        |         1 |    1000 |                3 | t         | 2027-12-31  | QA-E46
+ E47           |        |         1 |    1000 |                0 | t         | 2027-12-31  | QA-E47
+(10 rows)
+
+== Comprobantes recibidos
+ issuer_tax_id | buyer_tax_id | document_number | document_type | issue_date |  total   |    status    | reason_code | rejection_reason | authority_status | signer_verified |    received_utc     
+---------------+--------------+-----------------+---------------+------------+----------+--------------+-------------+------------------+------------------+-----------------+---------------------
+ 101010632     | 130456781    | E310000000101   | 31            | 2026-12-19 | 17700.00 | RECEIVED     |             |                  | ACCEPTED         | t               | 2026-12-19 07:14:57
+ 101010632     | 130456781    | E310000000101   | 31            | 2026-12-19 |  1770.00 | NOT_RECEIVED |           2 |                  |                  | f               | 2026-12-19 07:36:40
+ 101010632     | 130456781    | E310000000101   | 31            | 2026-12-19 | 17700.00 | NOT_RECEIVED |           3 |                  |                  | t               | 2026-12-19 07:36:49
+(3 rows)
+
+== Formatos y declaraciones generados
+ kind | year | month |  status   | record_count |                            last_hash                             |                                                                                                                                   dispensation                                                                                                                                    |    generated_utc    
+------+------+-------+-----------+--------------+------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------
+ 606  | 2026 |    12 | GENERATED |            4 | ae179ad94f6747d219a045909723aa5212e6cefa65868497042db5aba6598ac4 |                                                                                                                                                                                                                                                                                   | 2026-12-19 07:03:42
+ 608  | 2026 |    12 | GENERATED |            0 | a5cb485fc7ed97af6e7e38c92ee21d895689b1124d114f28feca3bde43e00074 | {"basis": "DGII, Comunidad de Ayuda (solución oficial, 2024): Norma General 01-20 y Ley 32-23", "params": {"code": "608", "basis": "DGII, Comunidad de Ayuda (solución oficial, 2024): Norma General 01-20 y Ley 32-23"}, "messageKey": "returns.do.dispensed_electronic_issuer"} | 2026-12-19 07:00:05
+ 609  | 2026 |    12 | GENERATED |            1 | 6a92254dc12c003b91cb7ee429b46c1c0b4fada308498e385d1d2d34a143908d |                                                                                                                                                                                                                                                                                   | 2026-12-19 07:03:04
+(3 rows)
+

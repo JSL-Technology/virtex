@@ -1,0 +1,633 @@
+olevba 0.60.2 on Python 3.13.18 - http://decalage.info/python/oletools
+===============================================================================
+FILE: docs/fiscal/do-republica-dominicana/10-formatos-envio/core/FormatoenvioRetencionesEstado623_extraido/FormatoenvioRetencionesEstado623.xls
+Type: OLE
+-------------------------------------------------------------------------------
+VBA MACRO ThisWorkbook.cls 
+in file: docs/fiscal/do-republica-dominicana/10-formatos-envio/core/FormatoenvioRetencionesEstado623_extraido/FormatoenvioRetencionesEstado623.xls - OLE stream: '_VBA_PROJECT_CUR/VBA/ThisWorkbook'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Private Sub Workbook_Open()
+    Application.DecimalSeparator = "."
+    Application.ThousandsSeparator = ","
+    Application.UseSystemSeparators = False
+End Sub
+
+-------------------------------------------------------------------------------
+VBA MACRO Sheet1.cls 
+in file: docs/fiscal/do-republica-dominicana/10-formatos-envio/core/FormatoenvioRetencionesEstado623_extraido/FormatoenvioRetencionesEstado623.xls - OLE stream: '_VBA_PROJECT_CUR/VBA/Sheet1'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Option Explicit
+
+Private validado As Integer
+Private errorval As Integer
+Private errorini As Integer
+
+Private dateright As Integer
+
+Function GenDV_Para_Republica_Dominicana(rif As String) As Integer
+    Dim Numero_Base As String
+    Dim A As Byte
+    Dim Suma As Integer
+    Dim Division As Double
+    Dim Resta As Integer
+    Suma = 0
+    Division = 0
+    Resta = 0
+    If Len(rif) = 8 Then
+    'If Rs!RRC_TIPO_PERSONA = PersonaJuridica Then
+      'Si entra aqui es porque el tipo de persona
+      'es Juridica, por lo tanto se calcula el digito
+      'para un RNC
+      Numero_Base = "79865432"
+      For A = 1 To 8
+        Suma = Suma + (Mid(rif, A, 1) * Mid(Numero_Base, A, 1))
+      Next A
+      Division = Suma / 11
+      Resta = Suma - (Int(Division) * 11)
+      If Resta = 0 Then
+          GenDV_Para_Republica_Dominicana = 2
+      ElseIf Resta = 1 Then
+          GenDV_Para_Republica_Dominicana = 1
+      Else
+          GenDV_Para_Republica_Dominicana = 11 - Resta
+      End If
+    ElseIf Len(rif) = 10 Then
+    'ElseIf Rs!RRC_TIPO_PERSONA = PersonaFisica Then
+      'Si entra aqui es porque el tipo de persona
+      'es Juridica, por lo tanto se calcula el digito
+      'para un RNC
+      rif = Format(rif, "0000000000")
+      Numero_Base = "1212121212"
+      For A = 1 To 10
+        Resta = Mid(rif, A, 1) * Mid(Numero_Base, A, 1)
+        Suma = Suma + Mid(Resta, 1, 1) + IIf(Resta > 9, Mid(Resta, 2, 1), 0)
+      Next A
+      Division = CInt((Suma / 10)) * 10
+      If Division < Suma Then Division = Division + 10
+      GenDV_Para_Republica_Dominicana = Division - Suma
+    Else
+      GenDV_Para_Republica_Dominicana = 0
+    End If
+End Function
+Sub Estructuraalpha()
+ActiveSheet.Unprotect Password:="parametro"
+'Estructuracion en base a format cells inicial
+Cells(8, 5).Value = "=SUM(E13:E5012)"
+
+Dim xx As Integer, x As Integer
+For xx = 2 To 8
+For x = 13 To Cells(7, 3).Value + 12
+If xx <> 5 Then
+Cells(x, xx).Value = CStr(Trim(Cells(x, xx).Value))
+Else
+Cells(x, xx).Value = CVar(Cells(x, xx).Value)
+End If
+Next x
+Next xx
+Range("c4:c8").Select
+Selection.Locked = False
+Selection.HorizontalAlignment = xlRight
+Selection.Font.Name = "Arial"
+Selection.Font.Size = 10
+Selection.Font.Color = 1
+Range("B13:h5012").Select
+Selection.HorizontalAlignment = xlRight
+Selection.Font.Name = "Arial"
+Selection.Font.Size = 10
+Selection.Font.Color = 1
+Range("i13:i5012").Select
+Selection.HorizontalAlignment = xlLeft
+Selection.Font.Name = "Arial"
+Selection.Font.Size = 10
+Selection.Font.Color = 1
+Range("e13:e5012").NumberFormat = "###0.00_);[Red](###0.00)"
+Range("e13:e5012").NumberFormat = "0.00"
+Cells(5, 3).NumberFormat = "0"
+Cells(6, 3).NumberFormat = "@"
+Cells(7, 3).NumberFormat = "0"
+Cells(8, 3).NumberFormat = "0.00"
+Range("f13:h5012").NumberFormat = "@"
+Range("B13:d5012").NumberFormat = "@"
+Range("f13:h5012").NumberFormat = "@"
+Selection.Value = ""
+Selection.FillDown
+Range("B13:B5012").Borders(xlEdgeBottom).Weight = xlThin
+Range("c13:c5012").Borders(xlEdgeBottom).Weight = xlThin
+Range("d13:d5012").Borders(xlEdgeBottom).Weight = xlThin
+Range("e13:e5012").Borders(xlEdgeBottom).Weight = xlThin
+Range("f13:f5012").Borders(xlEdgeBottom).Weight = xlThin
+Range("h13:h5012").Borders(xlEdgeBottom).Weight = xlThin
+Range("i13:i5012").Borders(xlEdgeBottom).Weight = xlThin
+Range("g13:g5012").Borders(xlEdgeBottom).Weight = xlThin
+Range("B13:B5012").Borders(xlEdgeRight).Weight = xlThin
+Range("c13:c5012").Borders(xlEdgeRight).Weight = xlThin
+Range("d13:d5012").Borders(xlEdgeRight).Weight = xlThin
+Range("e13:e5012").Borders(xlEdgeRight).Weight = xlThin
+Range("f13:f5012").Borders(xlEdgeRight).Weight = xlThin
+Range("h13:h5012").Borders(xlEdgeRight).Weight = xlThin
+Range("i13:i5012").Borders(xlEdgeRight).Weight = xlThin
+Range("g13:g5012").Borders(xlEdgeRight).Weight = xlThin
+
+ActiveSheet.Protect Password:="parametro"
+End Sub
+Sub limitador()
+Cells(13, 2).Select
+Dim x As Integer, y As Integer, z As String
+For x = 1 To Cells(7, 3).Value
+    For y = 1 To Len(ActiveCell.Value)
+        z = Mid(ActiveCell.Value, y, 1)
+        If IsNumeric(z) = False Then
+            ActiveCell.Value = Replace(ActiveCell.Value, z, "")
+        End If
+    Next y
+    ActiveCell.Offset(1, 0).Activate
+Next x
+End Sub
+Sub Inicio()
+'Validacion RNC Pendiente
+Application.ScreenUpdating = False
+'Verifica con una variable si fue validado o no para poder generar
+Estructuraalpha
+validado = 0
+dateright = 1
+errorini = 0
+Dim strrnc As String
+Cells(4, 3).Select
+
+Dim y As Integer, z As Integer, y2 As Integer
+Dim x2 As String, x3 As String, x4 As String, x As String
+Dim idigit As Integer
+
+For y = 1 To Len(ActiveCell.Value)
+    z = Mid(ActiveCell.Value, y, 1)
+    If IsNumeric(z) = False Then
+        ActiveCell.Value = Replace(ActiveCell.Value, z, "")
+    End If
+Next y
+'Validacion al RNC de Inicio
+If Len(Cells(4, 3).Value) = 9 Or Len(Cells(4, 3).Value) = 11 Or Len(Cells(4, 3).Value) = 11 Then
+    If (Len(Trim(Cells(4, 3).Value)) = 9) Then
+        idigit = Right(Cells(4, 3), 1)
+        strrnc = Left(Cells(4, 3), 8)
+    Else
+        idigit = Right(Cells(4, 3), 1)
+        strrnc = Left(Cells(4, 3), 10)
+    End If
+    If idigit <> GenDV_Para_Republica_Dominicana(strrnc) Then
+        MsgBox "RNC no es Valido", 48, "Error en RNC"
+        errorini = errorini + 1
+        dateright = 0
+    End If
+    
+    If Cells(5, 3).Value >= 2008 And Cells(5, 3).Value <= 2999 Then
+        If Len(Cells(6, 3).Value) > 0 Then
+        If Cells(7, 3) > 0 Then
+            If Cells(6, 3).Value > 0 Then
+                If Len(Trim(Cells(5, 3).Value)) = 4 Then
+                    If dateright = 1 Then
+                        ActiveSheet.Unprotect Password:="parametro"
+                        'Varios calculos para determinar las celdas a seleccionar para Cerrar, Limpiar, Abrir, Bloquear
+                        y = Cells(7, 3).Value
+                        y = y + 12
+                        y2 = y
+                        y = Str(y)
+                        y2 = y2 + 1
+                        x2 = "$h" & Trim(y2)
+                        x3 = "$d" & Trim(y2)
+                        x4 = "$b" & Trim(y2)
+                        x = "h" & Trim(y)
+                        'Cerrar y limpiar las casillas debajo de las que seran usadas esta primero para no chocar con la seleccion y el llenado que existe
+                        Range("$b5013", x4).Select
+                        Selection.Interior.ColorIndex = 16
+                        Selection.Value = ""
+                        Selection.FillDown
+                        Selection.Locked = True
+                        
+                        Range("$c5013", x3).Select
+                        Selection.Interior.ColorIndex = 16
+                        Selection.Value = ""
+                        Selection.FillDown
+                        Selection.Locked = True
+                        Range("$E5013", x2).Select
+                        Selection.Interior.ColorIndex = 16
+                        Selection.Value = ""
+                        Selection.FillDown
+                        Selection.Locked = True
+                        'Limpia los estatus
+                        Range("$i13:$i5012").Select
+                        Selection.Value = ""
+                        Selection.FillDown
+                        'Abrir y limpiar las casillas a usar
+                        Range("B13", x).Select
+                        Selection.Interior.ColorIndex = 2
+                        Selection.Locked = False
+                        ActiveSheet.Protect Password:="parametro"
+                    End If
+                Else
+                    MsgBox "Fecha de periodo deben ser un año valido", 48, "Error en Fechas periodos"
+                    errorini = errorini + 1
+                End If
+                Else
+                    MsgBox "Fecha de Cierre deben ser seleccionada", 48, "Error en Fecha de Cierre"
+                    errorini = errorini + 1
+                End If
+            Else
+                MsgBox "Total de Monto Retenido no puede estar en blanco ni 0", 48, "Error en Monto Retenido"
+                errorini = errorini + 1
+            End If
+        Else
+            MsgBox "Numero de Transacciones no puede estar en blanco ni 0", 48, "Error en Cantidad Registros"
+            errorini = errorini + 1
+        End If
+    Else
+    MsgBox "Año del Periodo no puede ser menor que el 2008 ni mayor al 2999 ", 48, "Error en RNC"
+    errorini = errorini + 1
+    End If
+Else
+    MsgBox "RNC o Cedula debe tener 9 o 11 numeros", 48, "Error en RNC"
+    errorini = errorini + 1
+End If
+Sheet1.Cells(13, 2).Select
+Application.ScreenUpdating = True
+End Sub
+Sub validar()
+'Validacion RNC pendiente
+Application.ScreenUpdating = False
+errorval = 0
+Estructuraalpha
+ActiveSheet.Unprotect Password:="parametro"
+
+Dim strrnc As String
+Dim anodesde As String, anoper As String, mesper As String
+Dim diaper As String, mesper2 As String, anoper2 As String
+Dim idigit As Integer
+
+Dim y As Integer, row As Integer
+
+y = Cells(7, 3).Value
+y = y + 12
+limitador
+For row = 13 To y
+    idigit = Val(Trim(Right(Cells(row, 2), 1)))
+    strrnc = Left(Cells(row, 2), 8)
+    If idigit <> GenDV_Para_Republica_Dominicana(strrnc) Then
+        Cells(row, 9).Value = Cells(row, 9).Value & "Error en RNC: RNC no es Valido, "
+        errorval = errorval + 1
+    End If
+    If Cells(row, 2).Value = Cells(4, 2).Value Then
+        Cells(row, 9).Value = Cells(row, 9).Value & "Error en RNC: No puede ser el mismo RNC de quien reporta, "
+        errorval = errorval + 1
+    End If
+    If Len(Cells(row, 2).Value) <> 9 Then
+        Cells(row, 9).Value = Cells(row, 9).Value & "Error en RNC: No es un RNC de 9 cifras, "
+        errorval = errorval + 1
+    Else
+        'If (Left(Cells(Row, 2).Value, 1)) <> 4 Then
+        '    Cells(Row, 9).Value = Cells(Row, 9).Value & "Error en RNC: No es un RNC del Estado, "
+        '    errorval = errorval + 1
+        'End If
+    End If
+    'Cells(Row, 4).Value = UCase(Cells(Row, 4).Value)
+    If Len(Trim(Cells(row, 3).Value)) <> 6 Then
+        Cells(row, 9).Value = Cells(row, 9).Value & "Error en Periodo: Falta Fecha de Periodo, "
+        errorval = errorval + 1
+    Else
+        If Len(Trim(Cells(row, 4).Value)) <> 8 Then
+            Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha: Falta Fecha de Retencion, "
+            errorval = errorval + 1
+        Else
+            'Validacion del Periodo
+            anodesde = Trim(Left(Cells(5, 3).Value, 4))
+            anoper = Trim(Left(Cells(row, 3).Value, 4))
+            mesper = Trim(Right(Cells(row, 3).Value, 2))
+            
+            Select Case Cells(6, 3).Value
+            Case "31/12"
+            If anodesde <> anoper Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Periodo: El Año esta fuera del rango que puede reportar, "
+                errorval = errorval + 1
+            Else
+                If mesper > 12 Or mesper < 1 Then
+                    Cells(row, 9).Value = Cells(row, 9).Value & "Error en Periodo: Mes del periodo es invalido, "
+                    errorval = errorval + 1
+                End If
+            End If
+            Case "31/03"
+            If anodesde < (anoper - 1) Or anodesde < anoper Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Periodo: El Año esta fuera del rango que puede reportar, "
+                errorval = errorval + 1
+            Else
+                If Val(Cells(row, 3).Value) < Val(anodesde - 1 & "04") Or Val(Cells(row, 3).Value) > Val(anodesde & "03") Then
+                    Cells(row, 9).Value = Cells(row, 9).Value & "Error en Periodo: Mes del periodo es invalido o no le corresponde, "
+                    errorval = errorval + 1
+                End If
+            End If
+             Case "30/06"
+            If anodesde < (anoper - 1) Or anodesde < anoper Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Periodo: El Año esta fuera del rango que puede reportar, "
+                errorval = errorval + 1
+            Else
+                If Val(Cells(row, 3).Value) < Val(anodesde - 1 & "07") Or Val(Cells(row, 3).Value) > Val(anodesde & "06") Then
+                    Cells(row, 9).Value = Cells(row, 9).Value & "Error en Periodo: Mes del periodo es invalido o no le corresponde, "
+                    errorval = errorval + 1
+                End If
+            End If
+             Case "30/09"
+            If anodesde < (anoper - 1) Or anodesde < anoper Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Periodo: El Año esta fuera del rango que puede reportar, "
+                errorval = errorval + 1
+            Else
+                If Val(Cells(row, 3).Value) < Val(anodesde - 1 & "10") Or Val(Cells(row, 3).Value) > Val(anodesde & "09") Then
+                    Cells(row, 9).Value = Cells(row, 9).Value & "Error en Periodo: Mes del periodo es invalido o no le corresponde, "
+                    errorval = errorval + 1
+                End If
+            End If
+            
+            End Select
+             
+            'Validacion de la Fecha de Retencion
+            anodesde = Trim(Left(Cells(5, 3).Value, 4))
+            anoper = Trim(Left(Cells(row, 4).Value, 4))
+            mesper = Trim(Mid(Cells(row, 4).Value, 5, 2))
+            diaper = Trim(Right(Cells(row, 4).Value, 2))
+            mesper2 = Trim(Right(Cells(row, 3).Value, 2))
+            anoper2 = Trim(Left(Cells(row, 3).Value, 4))
+            
+            
+            Select Case Cells(6, 3)
+            
+            Case "31/12"
+            If anodesde <> anoper Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha de Retencion:  Año esta fuera del rango que esta reportando, "
+                errorval = errorval + 1
+            Else
+                If mesper > 12 Or mesper < 1 Then
+                    Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha de Retencion: Mes del periodo es invalido, "
+                    errorval = errorval + 1
+                Else
+                    If diaper > 31 Or diaper < 1 Then
+                        Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha de Retencion: El dia es un valor invalido, "
+                        errorval = errorval + 1
+                    Else
+                        If mesper < mesper2 Then
+                            Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha de Retencion: Mes es menor al especificado en Periodo, "
+                            errorval = errorval + 1
+                        Else
+                            
+                        End If
+                    End If
+                End If
+            End If
+            
+            Case "31/03"
+            If Val(anoper & mesper) < Val(anoper2 & mesper2) Or Val(anoper & mesper) > Val(anodesde & "03") Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha de Retencion:  Fecha esta fuera del rango que esta reportando, "
+                errorval = errorval + 1
+                Else
+                    If diaper > 31 Or diaper < 1 Then
+                        Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha de Retencion: El dia es un valor invalido, "
+                        errorval = errorval + 1
+                    End If
+            End If
+           Case "30/06"
+            If Val(anoper & mesper) < Val(anoper2 & mesper2) Or Val(anoper & mesper) > Val(anodesde & "06") Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha de Retencion:  Fecha esta fuera del rango que esta reportando, "
+                errorval = errorval + 1
+                Else
+                    If diaper > 31 Or diaper < 1 Then
+                        Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha de Retencion: El dia es un valor invalido, "
+                        errorval = errorval + 1
+                    End If
+            End If
+            Case "30/09"
+            If Val(anoper & mesper) < Val(anoper2 & mesper2) Or Val(anoper & mesper) > Val(anodesde & "09") Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha de Retencion:  Fecha esta fuera del rango que esta reportando, "
+                errorval = errorval + 1
+                Else
+                    If diaper > 31 Or diaper < 1 Then
+                        Cells(row, 9).Value = Cells(row, 9).Value & "Error en Fecha de Retencion: El dia es un valor invalido, "
+                        errorval = errorval + 1
+                    End If
+            End If
+            
+            
+            End Select
+            If Cells(row, 5).Value <= 0 Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Valor de Retencion: Valor de Retencion no puede ser cero ni negativo, "
+                errorval = errorval + 1
+            End If
+            Cells(row, 6).Value = UCase(Cells(row, 6).Value)
+            Cells(row, 8).Value = UCase(Cells(row, 8).Value)
+            If Trim(Cells(row, 7).Value) = "" Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Tipo de Referencia: No puede estar vacio, "
+                errorval = errorval + 1
+            End If
+            If Len(Trim(Cells(row, 8).Value)) = "" Then
+                Cells(row, 9).Value = Cells(row, 9).Value & "Error en Banco: No puede estar vacio, "
+                errorval = errorval + 1
+            End If
+        End If
+    End If
+Next row
+If Round(Val(Cells(8, 3).Value), 2) <> Round(Val(Cells(8, 5).Value), 2) Then
+    Cells(9, 4).Value = "Monto Retenido diferente al Digitado"
+    errorval = errorval + 1
+    Else
+    Cells(9, 4).Value = ""
+End If
+Cells(8, 7).Value = errorval
+Sheet1.Cells(12, 2).Select
+If errorval = 0 Then
+    validado = 1
+Else
+    MsgBox "El formato contiene errores, verifique la columna Estado"
+End If
+ActiveSheet.Protect Password:="parametro"
+Sheet1.Cells(13, 2).Select
+Application.ScreenUpdating = True
+End Sub
+  
+  Sub cancelar()
+    Dim x As Integer
+    x = MsgBox("Se eliminaran todos los datos en el formato, Desea Continuar?", 1, "Desea continuar?")
+    If x = 1 Then
+        Application.ScreenUpdating = False
+        
+        ActiveSheet.Unprotect Password:="parametro"
+        Range("$b13:$h5012").Select
+        Selection.Interior.ColorIndex = 16
+        Selection.Value = ""
+        Selection.FillDown
+        Selection.Locked = True
+        Range("$i13:$i5012").Select
+        Selection.Value = ""
+        Selection.FillDown
+        Cells(4, 3).Value = ""
+        Cells(5, 3).Value = ""
+        Cells(6, 3).Value = ""
+        Cells(7, 3).Value = "0"
+        Cells(8, 3).Value = "0"
+        Cells(8, 5).Value = "0"
+        Cells(8, 7).Value = ""
+        Cells(9, 4).Value = ""
+        ActiveSheet.Protect Password:="parametro"
+        
+        Estructuraalpha
+        Sheet1.Cells(13, 2).Select
+        Application.ScreenUpdating = True
+    End If
+  End Sub
+
+   Function Lpad(MyValue$, MyPadCharacter$, MyPaddedLength%)
+      Dim PadLength As Integer, x As Integer
+      PadLength = MyPaddedLength - Len(MyValue)
+      Dim PadString As String
+      For x = 1 To PadLength
+         PadString = PadString & MyPadCharacter
+      Next
+      Lpad = PadString + MyValue
+   End Function
+   Function Rpad(MyValue$, MyPadCharacter$, MyPaddedLength%)
+      Dim PadLength As Integer, x As Integer
+      PadLength = MyPaddedLength - Len(MyValue)
+      Dim PadString As String
+      For x = 1 To PadLength
+         PadString = MyPadCharacter & PadString
+      Next
+      Rpad = MyValue + PadString
+   End Function
+Public Sub ExportToTextFile(FName As String, Sep As String, SelectionOnly As Boolean)
+        Dim WholeLine As String
+        Dim FNum As Integer
+        Dim y As Integer
+        Dim RowNdx As Long
+        Dim ColNdx As Integer
+        Dim Cellvalue As String
+        Application.ScreenUpdating = False
+        On Error GoTo endmacro:
+        FNum = FreeFile
+        Open FName For Output Access Write As #FNum
+'GENERANDO ENCABEZADO
+        WholeLine = "623"
+        ColNdx = 3
+            For RowNdx = 4 To 8
+                
+                Cellvalue = Format(Cells(RowNdx, ColNdx).Value, Cells(RowNdx, ColNdx).NumberFormat)
+                Select Case RowNdx
+                 Case 4
+                    Cellvalue = Cells(RowNdx, ColNdx).Value
+                    Cellvalue = Rpad(Cellvalue, " ", 11)
+                 Case 7
+                    Cellvalue = Lpad(Cellvalue, "0", 12)
+                 Case 8
+                    Cellvalue = Lpad(Cellvalue, "0", 16)
+                End Select
+                WholeLine = WholeLine & Cellvalue & Sep
+                WholeLine = Replace(WholeLine, ",", ".")
+                WholeLine = Replace(WholeLine, "/", "")
+                
+            Next RowNdx
+            Print #FNum, WholeLine
+            WholeLine = Left(WholeLine, Len(WholeLine) - Len(Sep))
+            
+'GENERANDO DETALLE
+            y = Cells(7, 3).Value
+            y = y + 12
+            y = Str(y)
+            WholeLine = ""
+        For RowNdx = 13 To y
+        WholeLine = ""
+            For ColNdx = 2 To 8
+                Cellvalue = Format(Cells(RowNdx, ColNdx).Value, Cells(RowNdx, ColNdx).NumberFormat)
+                Select Case ColNdx
+                 Case 2
+                 Cellvalue = Cells(RowNdx, ColNdx).Value
+                    Cellvalue = Rpad(Cellvalue, " ", 9)
+                 Case 3
+                    Cellvalue = Lpad(Cellvalue, "0", 6)
+                 Case 4
+                    Cellvalue = Lpad(Cellvalue, "0", 8)
+                 Case 5
+                    Cellvalue = Lpad(Cellvalue, "0", 19)
+                 Case 6
+                    Cellvalue = Lpad(Cellvalue, "0", 19)
+                 Case 7
+                    Cellvalue = Lpad(Cellvalue, " ", 19)
+                 Case 8
+                    Cellvalue = Lpad(Cellvalue, " ", 40)
+              End Select
+                WholeLine = WholeLine & Cellvalue & Sep
+            WholeLine = Left(WholeLine, Len(WholeLine) - Len(Sep))
+            WholeLine = Replace(WholeLine, ",", ".")
+            
+            Next ColNdx
+            Print #FNum, WholeLine
+        Next RowNdx
+endmacro:
+        On Error GoTo 0
+        Application.ScreenUpdating = True
+        Close #FNum
+    End Sub
+
+Private Sub CommandButton1_Click()
+Inicio
+End Sub
+Private Sub CommandButton2_Click()
+Inicio
+If errorini = 0 Then
+    validar
+End If
+End Sub
+Private Sub CommandButton3_Click()
+Application.ScreenUpdating = False
+Inicio
+If errorini = 0 Then
+    validar
+If validado = 1 Then
+    ExportToTextFile ThisWorkbook.Path & "\DGII_623_" & Cells(4, 3).Text & ".txt", "", True
+    MsgBox "Archivo Generado Satisfactoriamente en la ruta donde esta grabada esta hoja" + Chr(13) + ThisWorkbook.Path & "\DGII_607_" & Cells(4, 3).Text & ".txt"
+Else
+    'MsgBox "Debe Validar el archivo antes de Generar"
+End If
+End If
+
+Sheet1.Cells(12, 2).Select
+Application.ScreenUpdating = True
+End Sub
+Private Sub CommandButton4_Click()
+cancelar
+End Sub
+Private Sub CommandButton5_Click()
+Cells(13, 8).Columns.ColumnWidth = 20
+End Sub
+-------------------------------------------------------------------------------
+VBA MACRO xlm_macro.txt 
+in file: xlm_macro - OLE stream: 'xlm_macro'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+' 0085     19 BOUNDSHEET : Sheet Information - worksheet or dialog sheet, visible -  Formato 62
++----------+--------------------+---------------------------------------------+
+|Type      |Keyword             |Description                                  |
++----------+--------------------+---------------------------------------------+
+|AutoExec  |Workbook_Open       |Runs when the Excel Workbook is opened       |
+|AutoExec  |CommandButton1_Click|Runs when the file is opened and ActiveX     |
+|          |                    |objects trigger events                       |
+|Suspicious|Open                |May open a file                              |
+|Suspicious|Write               |May write to a file (if combined with Open)  |
+|Suspicious|Output              |May write to a file (if combined with Open)  |
+|Suspicious|Print #             |May write to a file (if combined with Open)  |
+|Suspicious|Chr                 |May attempt to obfuscate specific strings    |
+|          |                    |(use option --deobf to deobfuscate)          |
+|Suspicious|Hex Strings         |Hex-encoded strings were detected, may be    |
+|          |                    |used to obfuscate strings (option --decode to|
+|          |                    |see all)                                     |
+|Hex String|'\x00\x02\x08\x19'  |00020819                                     |
+|Hex String|'\x00\x00\x00\x00\x0|000000000046                                 |
+|          |0F'                 |                                             |
+|Hex String|'\x00\x02\x08 '     |00020820                                     |
+|Hex String|'yT2'              |79865432                                     |
+|Hex String|'\x00\x00\x00\x00\x0|0000000000                                   |
+|          |0'                  |                                             |
+|Hex String|'\x12\x12\x12\x12\x1|1212121212                                   |
+|          |2'                  |                                             |
++----------+--------------------+---------------------------------------------+
+

@@ -1,0 +1,134 @@
+Facturación
+                                                                                                               Versión 3.3
+
+
+
+
+       Versión 3.0
+
+
+
+        Horario de prestación: Sede Central Lunes a viernes de 8:00am a 5:00pm, resto de Oficinas: lunes a viernes
+                                                              de 8:00am a 4:00pm, Oficina Virtual: 24 horas al día
+                                                                    Teléfono para asistencia: Tel.: (809)-689-3444
+
+        Horario de prestación: Sede Central Lunes a viernes de 8:00am a 5:00pm, resto de Oficinas: lunes a viernes
+                                                              de 8:00am a 4:00pm, Oficina Virtual: 24 horasHorario
+                                                                                                             al día de prestación
+                                               Sede Central y el Gran Santo Domingo: lunes a viernes de 7:00 a.m. a 5:00 p.m.
+                                                                    Teléfono
+                                                                        de laspara asistencia:
+                                                                                         lunesTel.: (809)-689-3444
+   1                                             Boca Chica y el Resto         Oficinas:       a viernes   de 8:00 a.m. a 4:00 p.m.
+                                                                                                  Oficina Virtual: 24 horas al día
+                                                                                                 Contacto: Tel.: (809)- 689- 3444
+Facturación
+                                                                                                                 Versión 3.3
+
+
+
+
+ 4. Autorización para ser Proveedor de Servicios de Facturación Electrónica
+
+  Descripción                                                                                       Base legal
+  Es el procedimiento mediante el cual los contribuyentes que son emisores                  • Norma General 01-2020
+  electrónicos solicitan autorización para comercializar servicios de                       • Norma General 10-2021
+  Facturación Electrónica.                                                                  • Reglamento 587-24, Art.
+                                                                                            21, 26, 27, 28 y 29.
+
+                                                                                                     Quiénes pueden
+  Requisitos                                                                                         solicitarlo
+
+   1. Estar inscrito en el Registro Nacional de Contribuyentes (RNC) con una                • Personas Físicas
+       actividad económica relacionada a la venta y/o desarrollo de                         • Personas Jurídicas
+       aplicaciones informáticas.
+   2. Ser emisor de Comprobantes Fiscales Electrónicos (e-CF).                                        Vías de
+   3. Tener al menos tres (3) contribuyentes certificados como emisores                               obtención
+       electrónicos de manera exitosa.
+   4. Estar al día en el cumplimiento de sus obligaciones tributarias y
+                                                                                            • Sede Central
+       deberes formales.
+                                                                                            • Administraciones Locales
+   5. Contar con una bitácora de eventos (logs) que permita la trazabilidad y
+       control de cambios.
+   6. Disponer de procedimientos de respaldo y recuperación de la
+       información.                                                                                   Costo del
+   7. Disponer de una página web institucional activa.                                                trámite
+   8. Formulario de Solicitud para ser Proveedor de Servicios de Facturación
+       Electrónica (FI-GDF-017) llenado y firmado [en caso de Personas                      • Gratuito
+       Jurídicas debe estar firmado y sellado].
+   9. Copia del documento formal vigente que defina los controles de
+       seguridad de la información (Política de Seguridad).                                           Tiempo de
+   10. Copia de los procedimientos y controles para asegurar la continuidad
+       operativa ante eventos disruptivos (Política de Contingencia).                                 respuesta
+   11. Ruta de su página web donde se encuentre colgado el documento sobre
+       protección de datos personales, conforme a lo establecido en la Ley                  • 30 días laborables
+       172-13 (Política de Protección de Datos Pública).
+   12. Vías de asistencia habilitadas para los contribuyentes, incluyendo los
+       canales disponibles y los tiempos de compromisos de respuesta.                                  Respuesta y
+   13. Datos del contacto destinado a atender requerimientos de la DGII:
+       nombre, cargo, nivel de responsabilidad, correo electrónico y teléfono
+                                                                                                       vía
+       directo.
+   14. Copia de la certificación de seguridad vigente (ej.: ISO 27001 u otra), si           • Comunicación
+       posee.
+
+
+
+
+          Horario de prestación: Sede Central Lunes a viernes de 8:00am a 5:00pm, resto de Oficinas: lunes a viernes
+                                                                de 8:00am a 4:00pm, Oficina Virtual: 24 horas al día
+                                                                      Teléfono para asistencia: Tel.: (809)-689-3444
+
+          Horario de prestación: Sede Central Lunes a viernes de 8:00am a 5:00pm, resto de Oficinas: lunes a viernes
+                                                                de 8:00am a 4:00pm, Oficina Virtual: 24 horasHorario
+                                                                                                               al día de prestación
+                                                 Sede Central y el Gran Santo Domingo: lunes a viernes de 7:00 a.m. a 5:00 p.m.
+                                                                      Teléfono
+                                                                          de laspara asistencia:
+                                                                                           lunesTel.: (809)-689-3444
+    6                                              Boca Chica y el Resto         Oficinas:       a viernes   de 8:00 a.m. a 4:00 p.m.
+                                                                                                    Oficina Virtual: 24 horas al día
+                                                                                                   Contacto: Tel.: (809)- 689- 3444
+Facturación
+                                                                                                                  Versión 3.3
+
+
+
+
+  Procedimiento
+                                                                                                        Área
+  Deposite la documentación requerida en el Centro de Asistencia Presencial                            responsable
+  de la sede central o en el área de información de la oficina de la DGII más
+  cercana.
+                                                                                             • Gerencia de Facturación
+  También puede realizar la solicitud de manera digital enviando la
+  documentación         escaneada     al   correo       electrónico:
+  facturacionelectronica@dgii.gov.do.
+
+  Importante:
+  Recibirá un mensaje en su buzón de la Oficina Virtual con un enlace que lo
+  dirigirá al Portal de Certificación, donde deberá realizar las pruebas
+  correspondientes en el ambiente de Pre-Certificación. Una vez finalizadas
+  de manera satisfactoria, deberá firmar una Declaración Jurada en la que
+  certifique que las pruebas fueron ejecutadas de forma íntegra, sin incurrir
+  en acciones fraudulentas ni irregularidades.
+
+
+
+
+           Horario de prestación: Sede Central Lunes a viernes de 8:00am a 5:00pm, resto de Oficinas: lunes a viernes
+                                                                 de 8:00am a 4:00pm, Oficina Virtual: 24 horas al día
+                                                                       Teléfono para asistencia: Tel.: (809)-689-3444
+
+           Horario de prestación: Sede Central Lunes a viernes de 8:00am a 5:00pm, resto de Oficinas: lunes a viernes
+                                                                 de 8:00am a 4:00pm, Oficina Virtual: 24 horasHorario
+                                                                                                                al día de prestación
+                                                  Sede Central y el Gran Santo Domingo: lunes a viernes de 7:00 a.m. a 5:00 p.m.
+                                                                       Teléfono
+                                                                           de laspara asistencia:
+                                                                                            lunesTel.: (809)-689-3444
+    7                                               Boca Chica y el Resto         Oficinas:       a viernes   de 8:00 a.m. a 4:00 p.m.
+                                                                                                     Oficina Virtual: 24 horas al día
+                                                                                                    Contacto: Tel.: (809)- 689- 3444
+

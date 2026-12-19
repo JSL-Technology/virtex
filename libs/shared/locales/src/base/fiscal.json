@@ -95,28 +95,28 @@
     "literal": "E34 · Nota de Crédito Electrónica"
   },
   "fiscal.do.e41": {
-    "es": "E41 · Compras Electrónico",
-    "en": "E41 · Compras Electrónico (self-issued purchase)",
-    "pt": "E41 · Compras Electrónico (compra autoemitida)"
+    "es": "E41 · Comprobante Electrónico de Compras",
+    "en": "E41 · Comprobante Electrónico de Compras (self-issued purchase)",
+    "pt": "E41 · Comprobante Electrónico de Compras (compra autoemitida)"
   },
   "fiscal.do.e43": {
-    "es": "E43 · Gastos Menores Electrónico",
-    "en": "E43 · Gastos Menores Electrónico (minor expenses)",
-    "pt": "E43 · Gastos Menores Electrónico (despesas menores)"
+    "es": "E43 · Comprobante Electrónico para Gastos Menores",
+    "en": "E43 · Comprobante Electrónico para Gastos Menores (minor expenses)",
+    "pt": "E43 · Comprobante Electrónico para Gastos Menores (despesas menores)"
   },
   "fiscal.do.e44": {
-    "literal": "E44 · Régimen Especial Electrónico"
+    "literal": "E44 · Comprobante Electrónico para Regímenes Especiales"
   },
   "fiscal.do.e45": {
-    "literal": "E45 · Gubernamental Electrónico"
+    "literal": "E45 · Comprobante Electrónico Gubernamental"
   },
   "fiscal.do.e46": {
-    "literal": "E46 · Exportaciones Electrónico"
+    "literal": "E46 · Comprobante Electrónico para Exportaciones"
   },
   "fiscal.do.e47": {
-    "es": "E47 · Pagos al Exterior Electrónico",
-    "en": "E47 · Pagos al Exterior Electrónico (payments abroad)",
-    "pt": "E47 · Pagos al Exterior Electrónico (pagamentos ao exterior)"
+    "es": "E47 · Comprobante Electrónico para Pagos al Exterior",
+    "en": "E47 · Comprobante Electrónico para Pagos al Exterior (payments abroad)",
+    "pt": "E47 · Comprobante Electrónico para Pagos al Exterior (pagamentos ao exterior)"
   },
   "fiscal.do.income_type.depreciable_asset_sale": {
     "es": "Ingresos por venta de activo depreciable",

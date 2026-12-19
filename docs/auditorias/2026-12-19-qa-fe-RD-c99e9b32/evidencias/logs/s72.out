@@ -1,0 +1,33 @@
+DETAIL-AFTER-CHECK 606 · Compras · diciembre de 2026
+Generada
+Última generación
+19/12/2026, 02:58 a. m.
+Registros
+3
+Huella del archivo (SHA-256)
+baaac13a344599275d2823bc53407a085788b7c06c300cc16ade217ff07b8f5f
+Descargar
+Comprobar
+Declarar presentada
+TOASTS ["Información\n\nGenerado: 3 registros."]
+SAVED dl/returns/606-202612.txt DGII_606_202612.txt
+TOASTS2 ["Información\n\nGenerado: 3 registros."]
+DETAIL-AFTER-DL 606 · Compras · diciembre de 2026
+Generada
+Última generación
+19/12/2026, 02:58 a. m.
+Registros
+3
+Huella del archivo (SHA-256)
+baaac13a344599275d2823bc53407a085788b7c06c300cc16ade217ff07b8f5f
+Descargar
+Comprobar
+Declarar presentada
+RESPS [
+ "200 GET /compliance/filings/active-since {\"activeSince\":\"2026-12-18\"}",
+ "200 GET /compliance/filings?year=2026 []",
+ "201 POST /compliance/filings/606/2026/12/check {\"kind\":\"606\",\"year\":2026,\"month\":12,\"status\":\"GENERATED\",\"recordCount\":3,\"lastHash\":\"baaac13a344599275d2823bc53407a085788b7c06c300cc16ade217ff07b8f5f\",\"lastGeneratedAt\":\"2026-12-19T06:58:44.282Z\",\"submittedRecordCount\":null,\"submittedAt\":null,\"submissionReference\":null,\"changedSinceSubmission\":false,\"dispensation\":null}",
+ "200 GET /compliance/returns/606?year=2026&month=12 [text/plain; charset=utf-8]",
+ "200 GET /compliance/filings?year=2026 [{\"kind\":\"606\",\"year\":2026,\"month\":12,\"status\":\"GENERATED\",\"recordCount\":3,\"lastHash\":\"baaac13a344599275d2823bc53407a085788b7c06c300cc16ade217ff07b8f5f\",\"lastGeneratedAt\":\"2026-12-19T06:58:47.616Z\",\"submittedRecordCount\":null,\"submittedAt\":null,\"submissionReference\":null,\"changedSinceSubmission\":false,\"dispensation\":null}]"
+]
+console=0 pageerror=0 failed=0 http>=400=0

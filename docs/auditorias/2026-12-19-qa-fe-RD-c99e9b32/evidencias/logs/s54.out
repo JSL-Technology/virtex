@@ -1,0 +1,89 @@
+LIST BTNS []
+LINKS ["Registrar pago -> /accounts-payable/payments/new","Nueva factura -> /accounts-payable/new","Crear factura -> /accounts-payable/new"]
+URL http://localhost:4200/e/virtex-dev/accounts-payable/new
+[{"id":"billDocument","fc":null,"type":"file","val":"","lab":"Adjuntar foto o PDF","aria":null},{"id":"vendorId","fc":null,"type":"text","val":"","lab":"Proveedor *","aria":null},{"id":"supplierFiscalNumber","fc":"supplierFiscalNumber","type":"text","val":"","lab":"NCF","aria":null},{"id":"supplierInvoiceNumber","fc":"supplierInvoiceNumber","type":"text","val":"","lab":"N.º de factura del proveedor","aria":null},{"id":"date","fc":null,"type":"text","val":"19/12/2026","lab":"Fecha de emisión","aria":null},{"id":"dueDate","fc":null,"type":"text","val":"19/12/2026","lab":"Fecha de vencimiento","aria":null},{"id":"currencyCode","fc":"currencyCode","type":"select-one","val":"DOP","lab":"Moneda","aria":null,"opts":["PAB=PAB · balboa panameño","BOB=BOB · boliviano","VES=VES · bolívar venezolano","CRC=CRC · colón costarricense","NIO=NIO · córdoba nicaragüense","CAD=CAD · dólar canadiense","USD=USD · dólar estadounidense","EUR=EUR · euro","CHF=CHF · franco suizo","PYG=PYG · guaraní paraguayo","HNL=HNL · lempira hondureño","GBP=GBP · libra esterlina","ARS=ARS · peso argentino","CLP=CLP · peso chileno","COP=COP · peso colombiano","DOP=DOP · peso dominicano"]},{"id":"paymentMethodCode","fc":"paymentMethodCode","type":"select-one","val":"01","lab":"Forma de pago","aria":null,"opts":["01=01 — Efectivo","02=02 — Cheque, transferencia o depósito","03=03 — Tarjeta de crédito o débito","04=04 — Compra a crédito","05=05 — Permuta","06=06 — Nota de crédito","07=07 — Mixto"]},{"id":"","fc":"product","type":"text","val":"","lab":"","aria":"Descripción"},{"id":"","fc":"quantity","type":"text","val":"1","lab":"","aria":"Cant."},{"id":"","fc":"unitPrice","type":"text","val":"0","lab":"","aria":"Precio"},{"id":"","fc":null,"type":"text","val":"","lab":"","aria":"Cuenta de gasto"},{"id":"","fc":"nature","type":"select-one","val":"SERVICES","lab":"","aria":"Bien o servicio","opts":["SERVICES=Servicio","GOODS=Bien"]}]
+BTNS ["Cancelar","Guardar factura","Agregar línea","Mostrar"]
+Inicio
+Clientes
+Productos
+Facturas
+Nueva factura de proveedor
+Factura de venta #FAC-00000001
+Factura de venta #FAC-00000004
+Tipos de cambio
+Tickets de punto de venta
+Facturas de proveedor
+5
+Nueva factura de proveedor
+Sin cambios
+Cancelar
+Guardar factura
+Documento del proveedor
+
+Adjunta la foto o el PDF de la factura: queda guardado con ella como evidencia para la DGII.
+
+Adjuntar foto o PDF
+
+Información general
+Proveedor *
+
+NCF
+N.º de factura del proveedor
+Fecha de emisión
+Fecha de vencimiento
+Moneda
+PAB · balboa panameño
+BOB · boliviano
+VES · bolívar venezolano
+CRC · colón costarricense
+NIO · córdoba nicaragüense
+CAD · dólar canadiense
+USD · dólar estadounidense
+EUR · euro
+CHF · franco suizo
+PYG · guaraní paraguayo
+HNL · lempira hondureño
+GBP · libra esterlina
+ARS · peso argentino
+CLP · peso chileno
+COP · peso colombiano
+DOP · peso dominicano
+MXN · peso mexicano
+UYU · peso uruguayo
+GTQ · quetzal guatemalteco
+BRL · real brasileño
+PEN · sol peruano
+JPY · yen japonés
+CNY · yuan renminbi
+Forma de pago
+01 — Efectivo
+02 — Cheque, transferencia o depósito
+03 — Tarjeta de crédito o débito
+04 — Compra a crédito
+05 — Permuta
+06 — Nota de crédito
+07 — Mixto
+Detalles de la factura
+DESCRIPCIÓN
+CANT.
+PRECIO
+CUENTA DE GASTO
+TOTAL
+
+Servicio
+Bien
+0.00
+Agregar línea
+Desglose fiscal
+Mostrar
+Subtotal
+0.00
+Impuestos
+0.00
+Total del documento
+0.00
+Retenciones
+−0.00
+Neto a pagar
+0.00
+console=0 pageerror=0 failed=0 http>=400=0

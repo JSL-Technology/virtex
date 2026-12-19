@@ -39,6 +39,16 @@
     "en": "You do not have to file the {{code}} for this period: all your comprobantes were electronic (e-CF) and the DGII already received them. You can still generate it to review it. Basis: {{basis}}.",
     "pt": "Você não precisa apresentar o {{code}} deste período: todos os seus comprovantes foram eletrônicos (e-CF) e a DGII já os recebeu. Você pode gerá-lo para revisá-lo. Fundamento: {{basis}}."
   },
+  "returns.do.dispensed_electronic_issuer_pending": {
+    "es": "No tienes que presentar el {{code}} de este período: todos tus comprobantes fueron electrónicos (e-CF). Pero la DGII todavía no ha aceptado {{count}} de ellos ({{documents}}): la dispensa supone que la DGII recibe cada e-CF, así que transmítelos, o corrígelos si quedaron con error. Puedes generarlo para revisarlo. Fundamento: {{basis}}.",
+    "en": "You do not have to file the {{code}} for this period: all your comprobantes were electronic (e-CF). But the DGII has not yet accepted {{count}} of them ({{documents}}): the dispensation assumes the DGII receives every e-CF, so transmit them, or correct them if they were left in error. You can still generate it to review it. Basis: {{basis}}.",
+    "pt": "Você não precisa apresentar o {{code}} deste período: todos os seus comprovantes foram eletrônicos (e-CF). Mas a DGII ainda não aceitou {{count}} deles ({{documents}}): a dispensa supõe que a DGII recebe cada e-CF, então transmita-os, ou corrija-os se ficaram com erro. Você pode gerá-lo para revisá-lo. Fundamento: {{basis}}."
+  },
+  "returns.do.dispensed_electronic_only": {
+    "es": "Como emites solo comprobantes electrónicos (e-CF), no tienes que presentar el {{code}}: la DGII recibe cada e-CF. El mes en que emitas uno en papel (serie B), o en que la DGII no haya recibido alguno, se indica aquí. Fundamento: {{basis}}.",
+    "en": "As you issue electronic comprobantes (e-CF) only, you do not have to file the {{code}}: the DGII receives every e-CF. A month in which you issue a paper one (serie B), or the DGII has not received one, is shown here. Basis: {{basis}}.",
+    "pt": "Como você emite apenas comprovantes eletrônicos (e-CF), não precisa apresentar o {{code}}: a DGII recebe cada e-CF. O mês em que você emitir um em papel (série B), ou em que a DGII não tiver recebido algum, é indicado aqui. Fundamento: {{basis}}."
+  },
   "returns.do.ir1": {
     "es": "IR-1 · Declaración anual de personas físicas (borrador)",
     "en": "IR-1 · Annual individual income-tax return (draft)",
@@ -263,6 +273,36 @@
     "es": "Saldo a favor del ejercicio anterior (casilla 22.0)",
     "en": "Credit balance from the prior year (box 22.0)",
     "pt": "Saldo credor do exercício anterior (casa 22.0)"
+  },
+  "returns.do.option.it1_authorized_offsets": {
+    "es": "Compensaciones y reembolsos autorizados (casilla 32)",
+    "en": "Authorized offsets and refunds (box 32)",
+    "pt": "Compensações e reembolsos autorizados (casa 32)"
+  },
+  "returns.do.option.it1_card_withholdings": {
+    "es": "Retenciones por ventas con tarjeta, según la consulta «Norma 08-04» de la Oficina Virtual (Anexo A, casilla 27)",
+    "en": "Withholdings on card sales, from the Oficina Virtual's «Norma 08-04» query (Annex A, box 27)",
+    "pt": "Retenções em vendas com cartão, segundo a consulta «Norma 08-04» da Oficina Virtual (Anexo A, casa 27)"
+  },
+  "returns.do.option.it1_import_itbis": {
+    "es": "ITBIS pagado en importaciones, según las liquidaciones de la DGA (Anexo A, columna «Importaciones»)",
+    "en": "ITBIS paid on imports, from the DGA's assessments (Annex A, «Importaciones» column)",
+    "pt": "ITBIS pago em importações, segundo as liquidações da DGA (Anexo A, coluna «Importaciones»)"
+  },
+  "returns.do.option.it1_offsettable_balances": {
+    "es": "Saldos compensables autorizados (otros impuestos) y reembolsos (casilla 28)",
+    "en": "Authorized offsettable balances (other taxes) and refunds (box 28)",
+    "pt": "Saldos compensáveis autorizados (outros impostos) e reembolsos (casa 28)"
+  },
+  "returns.do.option.it1_other_payments": {
+    "es": "Otros pagos computables a cuenta (casilla 31)",
+    "en": "Other payments on account (box 31)",
+    "pt": "Outros pagamentos computáveis por conta (casa 31)"
+  },
+  "returns.do.option.it1_prior_credit": {
+    "es": "Saldo a favor anterior: casilla 34 del IT-1 anterior, tal como se presentó (casilla 29)",
+    "en": "Prior credit balance: box 34 of the previous IT-1, as filed (box 29)",
+    "pt": "Saldo a favor anterior: casa 34 do IT-1 anterior, como foi apresentado (casa 29)"
   },
   "returns.do.option.tamano_empresa": {
     "es": "Tamaño de la empresa (clasificación MIPYMES)",

@@ -1,7 +1,7 @@
 import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { AccountRole } from '../../contracts/accounting/account-role.contract';
 import { OrganizationSettings } from '../entities/organization-settings.entity';
-import { FISCAL_EMISSION_MODES } from '../contracts/fiscal-emission-mode.contract';
+import { FISCAL_EMISSION_MODES, RETURN_DISPENSATION_POLICIES } from '../contracts/fiscal-emission-mode.contract';
 import { BUDGET_CONTROL_MODES } from '../../contracts/accounting/budget-control.contract';
 import { normalizeReminderDays } from '../../contracts/collections/reminder-schedule.contract';
 import { DEPRECIATION_CONVENTIONS, INFLATION_ADJUSTMENT_POLICIES } from '@virtex/shared/types';
@@ -122,7 +122,7 @@ export const SETTINGS_SECTIONS = {
   // How the company issues its comprobantes: traditional NCF, electronic e-CF, or both.
   fiscal: {
     accounts: {},
-    fields: { fiscalEmissionMode: enumField(FISCAL_EMISSION_MODES) },
+    fields: { fiscalEmissionMode: enumField(FISCAL_EMISSION_MODES), returnDispensations: enumField(RETURN_DISPENSATION_POLICIES) },
   },
   closing: {
     accounts: { defaultRetainedEarningsAccountId: 'EQUITY' },

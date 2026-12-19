@@ -1,0 +1,280 @@
+(node:5279) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✓ a company is provisioned and its owner signs in — b749f0a8-896b-4077-892f-8f06a6512e9c
+[23:04:22.658] INFO (5279): request completed
+    req: {
+      "id": "req-1",
+      "method": "POST",
+      "url": "/api/v1/auth/login",
+      "query": {},
+      "headers": {
+        "user-agent": "lightMyRequest",
+        "host": "localhost:80",
+        "content-type": "application/json",
+        "content-length": "82"
+      },
+      "remoteAddress": "127.102.55.192"
+    }
+    res: {
+      "statusCode": 200,
+      "headers": {
+        "x-ratelimit-limit": 5,
+        "x-ratelimit-remaining": 4,
+        "x-ratelimit-reset": 60,
+        "content-type": "application/json; charset=utf-8",
+        "set-cookie": "[REDACTED]",
+        "connection": "close",
+        "content-length": "1867"
+      }
+    }
+    responseTime: 166
+✓ an amount sent as text is refused, as an amount that is not a number — 400 {"statusCode":400,"code":"VALIDATION_FAILED","messageKey":"errors.validation_failed","params":{},"fieldErrors":[{"property":"lines.0.debit","key":"validation.create_journal_entry.debit_transaction_cur
+[23:04:22.707] INFO (5279): request completed
+    req: {
+      "id": "req-2",
+      "method": "POST",
+      "url": "/api/v1/journal-entries",
+      "query": {},
+      "headers": {
+        "cookie": "[REDACTED]",
+        "x-xsrf-token": "[REDACTED]",
+        "idempotency-key": "qa-asiento-1797635062665-0",
+        "user-agent": "lightMyRequest",
+        "host": "localhost:80",
+        "content-type": "application/json",
+        "content-length": "278"
+      },
+      "remoteAddress": "127.102.55.192"
+    }
+    organizationId: "b749f0a8-896b-4077-892f-8f06a6512e9c"
+    userId: "a57111ff-1a3a-4be5-a151-12c12dca8a17"
+    res: {
+      "statusCode": 400,
+      "headers": {
+        "x-ratelimit-limit": 600,
+        "x-ratelimit-remaining": 599,
+        "x-ratelimit-reset": 60,
+        "content-type": "application/json; charset=utf-8",
+        "connection": "close",
+        "content-length": "500"
+      }
+    }
+    responseTime: 41
+✓ the entry comes back posted, numbered, and its lines without the entry nested inside — 201 Posted GENERAL-2026-000001
+[23:04:22.816] INFO (5279): request completed
+    req: {
+      "id": "req-3",
+      "method": "POST",
+      "url": "/api/v1/journal-entries",
+      "query": {},
+      "headers": {
+        "cookie": "[REDACTED]",
+        "x-xsrf-token": "[REDACTED]",
+        "idempotency-key": "qa-asiento-1797635062707",
+        "user-agent": "lightMyRequest",
+        "host": "localhost:80",
+        "content-type": "application/json",
+        "content-length": "274"
+      },
+      "remoteAddress": "127.102.55.192"
+    }
+    organizationId: "b749f0a8-896b-4077-892f-8f06a6512e9c"
+    userId: "a57111ff-1a3a-4be5-a151-12c12dca8a17"
+    res: {
+      "statusCode": 201,
+      "headers": {
+        "x-ratelimit-limit": 600,
+        "x-ratelimit-remaining": 598,
+        "x-ratelimit-reset": 60,
+        "content-type": "application/json; charset=utf-8",
+        "connection": "close",
+        "content-length": "4601"
+      }
+    }
+    responseTime: 108
+✓ what the create answers is what a read answers
+[23:04:22.855] INFO (5279): request completed
+    req: {
+      "id": "req-4",
+      "method": "GET",
+      "url": "/api/v1/journal-entries/3b02e879-100e-409e-9f2a-efc92943e3dd",
+      "query": {},
+      "headers": {
+        "cookie": "[REDACTED]",
+        "x-xsrf-token": "[REDACTED]",
+        "user-agent": "lightMyRequest",
+        "host": "localhost:80"
+      },
+      "remoteAddress": "127.102.55.192"
+    }
+    organizationId: "b749f0a8-896b-4077-892f-8f06a6512e9c"
+    userId: "a57111ff-1a3a-4be5-a151-12c12dca8a17"
+    res: {
+      "statusCode": 200,
+      "headers": {
+        "x-ratelimit-limit": 600,
+        "x-ratelimit-remaining": 599,
+        "x-ratelimit-reset": 60,
+        "content-type": "application/json; charset=utf-8",
+        "connection": "close",
+        "content-length": "4601"
+      }
+    }
+    responseTime: 37
+✓ and a replayed request answers the same, once — 201 mismo documento
+[23:04:22.873] INFO (5279): request completed
+    req: {
+      "id": "req-5",
+      "method": "POST",
+      "url": "/api/v1/journal-entries",
+      "query": {},
+      "headers": {
+        "cookie": "[REDACTED]",
+        "x-xsrf-token": "[REDACTED]",
+        "idempotency-key": "qa-asiento-1797635062707",
+        "user-agent": "lightMyRequest",
+        "host": "localhost:80",
+        "content-type": "application/json",
+        "content-length": "274"
+      },
+      "remoteAddress": "127.102.55.192"
+    }
+    organizationId: "b749f0a8-896b-4077-892f-8f06a6512e9c"
+    userId: "a57111ff-1a3a-4be5-a151-12c12dca8a17"
+    res: {
+      "statusCode": 201,
+      "headers": {
+        "x-ratelimit-limit": 600,
+        "x-ratelimit-remaining": 597,
+        "x-ratelimit-reset": 60,
+        "content-type": "application/json; charset=utf-8",
+        "connection": "close",
+        "content-length": "4601"
+      }
+    }
+    responseTime: 17
+[23:04:22.883] INFO (5279): request completed
+    req: {
+      "id": "req-6",
+      "method": "POST",
+      "url": "/api/v1/journal-entries",
+      "query": {},
+      "headers": {
+        "cookie": "[REDACTED]",
+        "x-xsrf-token": "[REDACTED]",
+        "idempotency-key": "qa-asiento-1797635062875-1",
+        "user-agent": "lightMyRequest",
+        "host": "localhost:80",
+        "content-type": "application/json",
+        "content-length": "274"
+      },
+      "remoteAddress": "127.102.55.192"
+    }
+    res: {
+      "statusCode": 422,
+      "headers": {
+        "x-ratelimit-limit": 600,
+        "x-ratelimit-remaining": 596,
+        "x-ratelimit-reset": 60,
+        "content-type": "application/json; charset=utf-8",
+        "connection": "close",
+        "content-length": "254"
+      }
+    }
+    responseTime: 7
+✓ an entry dated a year ahead is refused as unprocessable, saying how far ahead the company allows — 422 {"statusCode":422,"code":"accounting.posting_date_beyond_horizon","messageKey":"accounting.posting_date_beyond_horizon","params":{"date":"2027-12-18","limit":"2
+✓ and no fiscal year was opened for it — 1 → 1
+✓ a date a few days ahead posts — 201
+[23:04:22.982] INFO (5279): request completed
+    req: {
+      "id": "req-7",
+      "method": "POST",
+      "url": "/api/v1/journal-entries",
+      "query": {},
+      "headers": {
+        "cookie": "[REDACTED]",
+        "x-xsrf-token": "[REDACTED]",
+        "idempotency-key": "qa-asiento-1797635062884-2",
+        "user-agent": "lightMyRequest",
+        "host": "localhost:80",
+        "content-type": "application/json",
+        "content-length": "274"
+      },
+      "remoteAddress": "127.102.55.192"
+    }
+    organizationId: "b749f0a8-896b-4077-892f-8f06a6512e9c"
+    userId: "a57111ff-1a3a-4be5-a151-12c12dca8a17"
+    res: {
+      "statusCode": 201,
+      "headers": {
+        "x-ratelimit-limit": 600,
+        "x-ratelimit-remaining": 595,
+        "x-ratelimit-reset": 60,
+        "content-type": "application/json; charset=utf-8",
+        "connection": "close",
+        "content-length": "4603"
+      }
+    }
+    responseTime: 97
+[23:04:23.013] INFO (5279): request completed
+    req: {
+      "id": "req-8",
+      "method": "POST",
+      "url": "/api/v1/accounting/close-period",
+      "query": {},
+      "headers": {
+        "cookie": "[REDACTED]",
+        "x-xsrf-token": "[REDACTED]",
+        "user-agent": "lightMyRequest",
+        "host": "localhost:80",
+        "content-type": "application/json",
+        "content-length": "51"
+      },
+      "remoteAddress": "127.102.55.192"
+    }
+    organizationId: "b749f0a8-896b-4077-892f-8f06a6512e9c"
+    userId: "a57111ff-1a3a-4be5-a151-12c12dca8a17"
+    res: {
+      "statusCode": 200,
+      "headers": {
+        "x-ratelimit-limit": 600,
+        "x-ratelimit-remaining": 599,
+        "x-ratelimit-reset": 60,
+        "content-type": "application/json; charset=utf-8",
+        "connection": "close",
+        "content-length": "434"
+      }
+    }
+    responseTime: 29
+✓ posting into a closed period answers 409 with the period named — 200 · 409 {"statusCode":409,"code":"accounting.transaction_date_falls_accounting_period_name","messageKey":"accounting.transaction_date_falls_accounti
+[23:04:23.023] INFO (5279): request completed
+    req: {
+      "id": "req-9",
+      "method": "POST",
+      "url": "/api/v1/journal-entries",
+      "query": {},
+      "headers": {
+        "cookie": "[REDACTED]",
+        "x-xsrf-token": "[REDACTED]",
+        "idempotency-key": "qa-asiento-1797635063013-3",
+        "user-agent": "lightMyRequest",
+        "host": "localhost:80",
+        "content-type": "application/json",
+        "content-length": "274"
+      },
+      "remoteAddress": "127.102.55.192"
+    }
+    res: {
+      "statusCode": 409,
+      "headers": {
+        "x-ratelimit-limit": 600,
+        "x-ratelimit-remaining": 594,
+        "x-ratelimit-reset": 60,
+        "content-type": "application/json; charset=utf-8",
+        "connection": "close",
+        "content-length": "259"
+      }
+    }
+    responseTime: 9
+
+EL CONTRATO DE ASIENTOS SE CUMPLE: FECHAS, RESPUESTA, CÓDIGOS E IMPORTES

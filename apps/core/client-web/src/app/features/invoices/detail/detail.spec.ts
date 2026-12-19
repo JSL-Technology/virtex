@@ -59,6 +59,18 @@ describe('InvoiceDetailPage', () => {
     expect(component.canDebit(issued)).toBe(false);
   });
 
+  // QA-03: a credit note was issued from this screen against the rejected E310000000004.
+  it('offers no note on a document the authority rejected, and offers them again once reissued', () => {
+    const issued = { type: 'INVOICE', status: 'Pending', total: 2950, creditedTotal: 0 } as never;
+    expect(component.canCredit(issued)).toBe(true);
+    component.rejection.set({ rejected: true, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], history: [] });
+    expect(component.canCredit(issued)).toBe(false);
+    expect(component.canDebit(issued)).toBe(false);
+    // Reissued: the history stays, the document stands again.
+    component.rejection.set({ rejected: false, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], history: [{} as never] });
+    expect(component.canCredit(issued)).toBe(true);
+  });
+
   it('proposes a service for a charge and goods for a price increase, without deciding the tax', () => {
     component.startDebitNote();
     expect(component.debitLines()[0]).toMatchObject({ taxTreatment: 'TAXED', isService: true });

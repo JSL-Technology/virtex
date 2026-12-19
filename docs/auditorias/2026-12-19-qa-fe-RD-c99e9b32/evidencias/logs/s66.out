@@ -1,0 +1,6 @@
+TOASTS ["Virtex Dev\nPeriodo 2026-12 abierto\nConectado","Error\n\n{{authority}} numera el comprobante del proveedor, y {{supplier}} está registrado ante ella: sin ese número la compra no se puede declarar ni deducir su impuesto."]
+BTNS ["Enviar a aprobación","Anular","Mapa de relaciones"]
+console=2 pageerror=0 failed=0 http>=400=1
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+   400 POST /api/v1/accounts-payable/5a5cd854-901a-404e-9bcb-c07e02676a13/submit-for-approval {"statusCode":400,"code":"accounts_payable.supplier_document_required_for_registered_supplier","messageKey":"accounts_payable.supplier_document_required_for_registered_supplier","params":{"supplier":"José Ramírez","authority":"DGII"},"timestamp":"2026-12-19T06:54:37.778Z","path":"/api/v1/accounts-pa

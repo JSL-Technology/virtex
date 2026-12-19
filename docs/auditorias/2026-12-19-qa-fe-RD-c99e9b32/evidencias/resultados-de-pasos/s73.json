@@ -1,0 +1,31 @@
+{
+ "ms": 86074,
+ "console": [
+  "[error] Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+  "[error] Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+  "[warning] [i18n] Missing translation: \"returns.do.option.tipo_anulacion.01\" (es)",
+  "[warning] [i18n] Missing translation: \"returns.do.option.tipo_anulacion.02\" (es)",
+  "[warning] [i18n] Missing translation: \"returns.do.option.tipo_anulacion.03\" (es)",
+  "[warning] [i18n] Missing translation: \"returns.do.option.tipo_anulacion.04\" (es)",
+  "[warning] [i18n] Missing translation: \"returns.do.option.tipo_anulacion.05\" (es)",
+  "[warning] [i18n] Missing translation: \"returns.do.option.tipo_anulacion.06\" (es)",
+  "[warning] [i18n] Missing translation: \"returns.do.option.tipo_anulacion.07\" (es)",
+  "[warning] [i18n] Missing translation: \"returns.do.option.tipo_anulacion.08\" (es)",
+  "[warning] [i18n] Missing translation: \"returns.do.option.tipo_anulacion.09\" (es)",
+  "[warning] [i18n] Missing translation: \"returns.do.option.tipo_anulacion.10\" (es)",
+  "[error] Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+  "[error] Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+  "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "pageerror": [],
+ "failed": [],
+ "http": [
+  "422 POST /api/v1/compliance/filings/607/2026/12/check {\"statusCode\":422,\"code\":\"compliance.report_607_record_incomplete\",\"messageKey\":\"compliance.report_607_record_incomplete\",\"params\":{\"count\":1,\"documents\":\"E460000000003 (1)\"},\"timestamp\":\"2026-12-19T06:59:36.577Z\",\"path\":\"/api/v1/compliance/filings/607/2026/12/check\"}",
+  "422 GET /api/v1/compliance/returns/607?year=2026&month=12 {\"statusCode\":422,\"code\":\"compliance.report_607_record_incomplete\",\"messageKey\":\"compliance.report_607_record_incomplete\",\"params\":{\"count\":1,\"documents\":\"E460000000003 (1)\"},\"timestamp\":\"2026-12-19T06:59:39.633Z\",\"path\":\"/api/v1/compliance/returns/607?year=2026&month=12\"}",
+  "422 POST /api/v1/compliance/filings/609/2026/12/check {\"statusCode\":422,\"code\":\"compliance.report_609_payment_incomplete\",\"messageKey\":\"compliance.report_609_payment_incomplete\",\"params\":{\"count\":1,\"bills\":\"25aa09f9-4266-4a02-9a1f-63ec9151a63d (Cloud Services Inc.: 8)\"},\"timestamp\":\"2026-12-19T07:00:07.692Z\",\"path\":\"/api/v1/compliance/filings/609/2026/",
+  "422 GET /api/v1/compliance/returns/609?year=2026&month=12 {\"statusCode\":422,\"code\":\"compliance.report_609_payment_incomplete\",\"messageKey\":\"compliance.report_609_payment_incomplete\",\"params\":{\"count\":1,\"bills\":\"25aa09f9-4266-4a02-9a1f-63ec9151a63d (Cloud Services Inc.: 8)\"},\"timestamp\":\"2026-12-19T07:00:10.865Z\",\"path\":\"/api/v1/compliance/returns/609?year=",
+  "403 POST /api/v1/compliance/filings/suir/2026/12/check {\"statusCode\":403,\"code\":\"compliance.return_needs_permission\",\"messageKey\":\"compliance.return_needs_permission\",\"params\":{\"code\":\"suir\",\"permission\":\"payroll:view\"},\"timestamp\":\"2026-12-19T07:00:33.400Z\",\"path\":\"/api/v1/compliance/filings/suir/2026/12/check\"}",
+  "403 GET /api/v1/compliance/returns/suir?year=2026&month=12 {\"statusCode\":403,\"code\":\"compliance.return_needs_permission\",\"messageKey\":\"compliance.return_needs_permission\",\"params\":{\"code\":\"suir\",\"permission\":\"payroll:view\"},\"timestamp\":\"2026-12-19T07:00:36.200Z\",\"path\":\"/api/v1/compliance/returns/suir?year=2026&month=12\"}"
+ ]
+}

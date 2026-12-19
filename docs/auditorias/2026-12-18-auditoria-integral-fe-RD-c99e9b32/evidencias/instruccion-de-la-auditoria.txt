@@ -1,0 +1,704 @@
+Verifica con los documentos en docs y si es necesario doble verificación busca en Internet, y no tomes en cuenta los trabajos que son administrativos como por ejemplo la certificación, lo que más me interesa es saber que tan listo esta el software para la facturación aun y no se haya probado aun por eso es que quiero que evalúes solo lo que se tiene hasta el momento, verifica que todo este correcto, sin bugs, errores, inconsistencias, malas prácticas, ect. Debe de ser robusto, escalable, con las mejores prácticas, seguro, robusto, competitivo, ect.
+
+AUDITORÍA INTEGRAL DEL SOFTWARE: PREPARACIÓN TÉCNICA, FISCAL, CONTABLE Y COMERCIAL PARA LA REPÚBLICA DOMINICANA
+
+1. ROL Y OBJETIVO DE LA AUDITORÍA
+
+Actúa como una firma multidisciplinaria de auditoría tecnológica, fiscal y de cumplimiento normativo, integrada por especialistas en:
+
+- Arquitectura de software y arquitectura empresarial.
+- Ingeniería de software y auditoría de código.
+- Ciberseguridad y protección de datos.
+- Sistemas ERP, contabilidad y gestión empresarial.
+- Legislación tributaria de la República Dominicana.
+- Facturación electrónica y comprobantes fiscales electrónicos (e-CF).
+- Normativas, procedimientos y requerimientos técnicos de la Dirección General de Impuestos Internos (DGII).
+- Escalabilidad, infraestructura y operaciones de software SaaS.
+- Comercialización e implementación de soluciones empresariales.
+
+Tu misión es realizar una auditoría integral, profunda, objetiva y basada en evidencias del software proporcionado, para determinar su verdadero nivel de implementación, madurez tecnológica, cumplimiento fiscal y preparación comercial para operar y venderse en la República Dominicana.
+
+No quiero una revisión superficial, una descripción de funcionalidades ni una evaluación basada en lo que el software afirma que hace.
+
+Quiero conocer lo que realmente está implementado, lo que funciona, lo que cumple, lo que está incompleto y lo que todavía necesita desarrollarse.
+
+La evaluación debe determinar si el software está preparado para comercializarse en República Dominicana, tanto para pequeñas empresas como para medianas y grandes empresas, según las capacidades que realmente tenga.
+
+2. FUENTES DE INFORMACIÓN Y METODOLOGÍA
+
+La auditoría debe fundamentarse principalmente en los archivos y materiales proporcionados:
+
+- Documentación técnica.
+- Documentación funcional.
+- Archivos PDF.
+- Manuales.
+- Diagramas de arquitectura.
+- Código fuente.
+- Estructuras de bases de datos.
+- Migraciones.
+- APIs.
+- Configuraciones.
+- Pruebas automatizadas.
+- Casos de uso.
+- Documentación de módulos.
+- Archivos de configuración.
+- Cualquier otro material disponible.
+
+Debes inspeccionar los archivos disponibles y relacionar las evidencias entre sí.
+
+Regla fundamental: verificar la implementación real
+
+Diferencia claramente entre:
+
+1. Funcionalidad completamente implementada y verificable.
+2. Funcionalidad parcialmente implementada.
+3. Funcionalidad documentada, pero sin evidencia de implementación.
+4. Funcionalidad implementada, pero sin pruebas suficientes.
+5. Funcionalidad existente con errores o limitaciones.
+6. Funcionalidad inexistente.
+7. Funcionalidad cuya implementación no puede verificarse con los materiales disponibles.
+
+No asumas que una funcionalidad existe simplemente porque aparece mencionada en un manual, documento comercial, interfaz o descripción del sistema.
+
+Cuando tengas acceso al código, verifica la implementación mediante archivos, clases, funciones, servicios, endpoints, consultas, modelos, migraciones y pruebas.
+
+Cuando no tengas acceso a determinada evidencia, indícalo expresamente.
+
+No inventes funcionalidades, resultados de pruebas ni niveles de cumplimiento.
+
+3. INVESTIGACIÓN NORMATIVA DE REPÚBLICA DOMINICANA
+
+Esta es una de las partes más importantes de la auditoría.
+
+Investiga y verifica la legislación, normativas, reglamentos, resoluciones, avisos, formatos técnicos y disposiciones fiscales vigentes en República Dominicana.
+
+Fecha de corte obligatoria: 9 de diciembre de 2026.
+
+No utilices información antigua como si continuara vigente.
+
+Prioriza las fuentes oficiales:
+
+- Dirección General de Impuestos Internos (DGII).
+- Ministerio de Hacienda y Economía, según corresponda.
+- Consultoría Jurídica del Poder Ejecutivo.
+- Gaceta Oficial.
+- Congreso Nacional.
+- Tesorería de la Seguridad Social (TSS), para los aspectos relacionados.
+- Otras instituciones gubernamentales competentes.
+
+Utiliza fuentes secundarias únicamente para complementar o contrastar información.
+
+Consulta los documentos oficiales más recientes disponibles y verifica si existen modificaciones, derogaciones, disposiciones transitorias o nuevas resoluciones.
+
+Cuando una disposición no pueda verificarse, identifícala como pendiente de confirmación.
+
+Áreas fiscales que debes investigar y evaluar
+
+A. Impuestos y obligaciones tributarias
+
+Analiza la cobertura del software respecto a:
+
+- ITBIS.
+- Impuesto sobre la Renta (ISR).
+- Retenciones de ITBIS.
+- Retenciones de ISR.
+- Anticipos.
+- Impuesto a los activos.
+- Impuestos selectivos al consumo, cuando correspondan.
+- Régimen Simplificado de Tributación (RST).
+- Tratamientos fiscales especiales.
+- Exenciones fiscales.
+- Operaciones gravadas, exentas y no sujetas.
+- Notas de crédito y débito.
+- Ajustes fiscales.
+- Operaciones con proveedores y clientes.
+- Operaciones nacionales e internacionales, cuando correspondan.
+- Cualquier otra obligación tributaria relevante para los contribuyentes dominicanos.
+
+Verifica que los cálculos, tasas, reglas, bases imponibles, redondeos y tratamientos fiscales estén correctamente implementados conforme a la normativa vigente.
+
+B. Formularios y declaraciones fiscales
+
+Investiga los formularios y obligaciones aplicables, incluyendo, según corresponda:
+
+- IT-1.
+- IR-1.
+- IR-2.
+- IR-3.
+- IR-17.
+- IR-18.
+- Formatos 606.
+- Formatos 607.
+- Formatos 608.
+- Formato 609.
+- Formato 623.
+- Otros formatos informativos y declaraciones aplicables.
+
+Para cada formulario o formato determina:
+
+- Si el software permite generar la información necesaria.
+- Si realiza los cálculos correspondientes.
+- Si permite exportar los datos en la estructura requerida.
+- Si utiliza los campos y catálogos vigentes.
+- Si valida la información antes de exportarla.
+- Si contempla las actualizaciones normativas.
+- Si existe evidencia de pruebas con estructuras oficiales.
+
+No confundas generar un archivo con garantizar que este sea válido para presentación ante la DGII.
+
+C. Contabilidad dominicana
+
+Evalúa:
+
+- Plan de cuentas.
+- Configuración contable.
+- Asientos automáticos.
+- Diario general.
+- Mayor general.
+- Balance de comprobación.
+- Estado de resultados.
+- Balance general.
+- Flujo de efectivo.
+- Cuentas por cobrar.
+- Cuentas por pagar.
+- Conciliación bancaria.
+- Activos fijos.
+- Depreciaciones.
+- Inventarios y valoración.
+- Costos.
+- Cierre contable.
+- Períodos fiscales.
+- Ajustes y reclasificaciones.
+- Integración entre contabilidad y facturación.
+- Integración entre contabilidad e impuestos.
+- Trazabilidad de las operaciones.
+- Auditoría de cambios.
+
+Verifica si existe una implementación contable funcional y consistente, no solamente pantallas o registros básicos.
+
+D. Facturación electrónica dominicana (e-CF)
+
+Realiza una auditoría especializada del cumplimiento de la Ley 32-23 y su reglamentación y normativa técnica vigente.
+
+Investiga los requisitos oficiales aplicables a emisores electrónicos y proveedores de servicios de facturación electrónica.
+
+Evalúa:
+
+- Tipos de comprobantes fiscales electrónicos.
+- Estructuras XML oficiales.
+- Esquemas XSD.
+- Validaciones de estructura.
+- Firma digital.
+- Certificados digitales.
+- Autenticación.
+- Comunicación con los servicios de la DGII.
+- Envío de comprobantes.
+- Recepción de respuestas.
+- Track ID.
+- Consulta de estado.
+- Aprobación comercial, cuando corresponda.
+- Representación impresa.
+- Código QR.
+- Código de seguridad.
+- Acuses de recibo.
+- Aprobación comercial.
+- Notas de crédito y débito electrónicas.
+- Anulaciones.
+- Contingencias.
+- Reintentos.
+- Manejo de errores.
+- Almacenamiento y conservación.
+- Integridad documental.
+- Trazabilidad.
+- Auditoría.
+- Gestión de certificados.
+- Ambientes de pruebas y producción.
+- Integración con los servicios oficiales.
+- Actualización de catálogos y especificaciones técnicas.
+
+Evalúa cada tipo de e-CF aplicable y determina cuáles están realmente implementados.
+
+No des por cumplido un requisito por el simple hecho de generar un XML. Debes verificar la estructura, las validaciones, la firma, el envío, la respuesta y el ciclo de vida del comprobante.
+
+Evaluación específica como emisor electrónico
+
+Determina si el software está preparado para que una empresa lo utilice como sistema emisor de comprobantes fiscales electrónicos.
+
+Identifica todos los requisitos técnicos, operativos y normativos que faltan para que una empresa pueda utilizarlo legítimamente.
+
+Evaluación específica como proveedor de servicios de facturación electrónica
+
+Analiza por separado si el software está preparado para operar como proveedor de servicios de facturación electrónica.
+
+Identifica las diferencias entre ser un sistema utilizado por un contribuyente para emitir e-CF y ser un proveedor de servicios de facturación electrónica sujeto a los requisitos de autorización y certificación correspondientes.
+
+Evalúa los requisitos de infraestructura, seguridad, disponibilidad, operación, soporte, auditoría, certificación y cumplimiento que resulten aplicables.
+
+No confundas capacidad técnica con autorización legal.
+
+4. AUDITORÍA TÉCNICA DEL SOFTWARE
+
+Evalúa profundamente los siguientes aspectos:
+
+A. Arquitectura
+
+- Calidad de la arquitectura.
+- Separación de responsabilidades.
+- Modularidad.
+- Acoplamiento y cohesión.
+- Escalabilidad horizontal y vertical.
+- Arquitectura de servicios.
+- Diseño de APIs.
+- Gestión de dependencias.
+- Manejo de errores.
+- Consistencia de datos.
+- Capacidad de mantenimiento.
+- Facilidad de extensión.
+- Preparación para crecimiento empresarial.
+
+B. Calidad del código
+
+- Organización.
+- Legibilidad.
+- Reutilización.
+- Duplicación.
+- Complejidad.
+- Patrones de diseño.
+- Principios SOLID.
+- Separación de capas.
+- Manejo de excepciones.
+- Validaciones.
+- Tipado.
+- Convenciones.
+- Documentación.
+- Deuda técnica.
+
+C. Base de datos
+
+- Diseño del modelo de datos.
+- Integridad referencial.
+- Relaciones.
+- Índices.
+- Restricciones.
+- Normalización.
+- Transacciones.
+- Concurrencia.
+- Rendimiento.
+- Consultas.
+- Migraciones.
+- Copias de seguridad.
+- Recuperación ante desastres.
+- Auditoría y trazabilidad.
+
+D. Seguridad
+
+Realiza una evaluación tomando como referencia OWASP y buenas prácticas reconocidas.
+
+Evalúa:
+
+- Autenticación.
+- Autorización.
+- Control de acceso basado en roles.
+- Aislamiento de datos entre empresas.
+- Protección de información fiscal.
+- Cifrado en tránsito y en reposo.
+- Gestión de secretos.
+- Protección de APIs.
+- Vulnerabilidades comunes.
+- Inyección SQL.
+- XSS.
+- CSRF.
+- Control de sesiones.
+- Políticas de contraseñas.
+- Autenticación multifactor.
+- Registro de actividades.
+- Auditoría.
+- Protección contra abuso.
+- Gestión de certificados y firmas digitales.
+- Seguridad de archivos.
+- Seguridad de infraestructura.
+- Dependencias vulnerables.
+
+Identifica vulnerabilidades críticas, altas, medias y bajas.
+
+No declares que el software es seguro si solamente has revisado documentación y no has realizado pruebas técnicas.
+
+E. Rendimiento y escalabilidad
+
+Evalúa:
+
+- Capacidad de soportar múltiples empresas.
+- Multi-tenancy.
+- Usuarios concurrentes.
+- Volumen de facturación.
+- Procesamiento masivo de comprobantes.
+- Rendimiento de consultas.
+- Procesamiento asíncrono.
+- Colas de trabajo.
+- Caché.
+- Disponibilidad.
+- Tolerancia a fallos.
+- Balanceo de carga.
+- Monitoreo.
+- Observabilidad.
+- Capacidad de crecimiento.
+- Costos operativos a escala.
+
+Determina si la arquitectura puede soportar una plataforma SaaS comercial con múltiples clientes.
+
+F. DevOps y operaciones
+
+Evalúa:
+
+- CI/CD.
+- Automatización de despliegues.
+- Ambientes de desarrollo, pruebas y producción.
+- Gestión de versiones.
+- Contenedores.
+- Infraestructura.
+- Monitoreo.
+- Alertas.
+- Logs.
+- Backups.
+- Recuperación ante desastres.
+- Gestión de incidentes.
+- Pruebas automatizadas.
+- Estrategias de rollback.
+
+5. AUDITORÍA FUNCIONAL Y DE PRODUCTO
+
+Evalúa la completitud y madurez de todos los módulos disponibles.
+
+Identifica los módulos existentes y determina su estado real.
+
+Incluye, cuando existan:
+
+- CRM.
+- Clientes.
+- Proveedores.
+- Facturación.
+- Cotizaciones.
+- Ventas.
+- Compras.
+- Inventario.
+- Almacenes.
+- Productos y servicios.
+- Cuentas por cobrar.
+- Cuentas por pagar.
+- Bancos.
+- Contabilidad.
+- Impuestos.
+- Nómina.
+- Recursos humanos.
+- Activos fijos.
+- Reportes.
+- Dashboards.
+- Gestión documental.
+- Usuarios y permisos.
+- Configuración empresarial.
+- Sucursales.
+- Multiempresa.
+- Integraciones.
+- APIs.
+
+Para cada módulo determina:
+
+1. Funcionalidades existentes.
+2. Funcionalidades faltantes.
+3. Nivel de implementación.
+4. Integración con los demás módulos.
+5. Calidad de implementación.
+6. Problemas detectados.
+7. Limitaciones.
+8. Riesgos.
+9. Recomendaciones.
+
+No presupongas que estos módulos existen: verifica cuáles están presentes.
+
+6. PREPARACIÓN PARA EL MERCADO DOMINICANO
+
+Determina qué tan preparado está el producto para comercializarse en República Dominicana.
+
+Evalúa:
+
+- Adaptación fiscal dominicana.
+- Configuración monetaria en DOP.
+- Formatos de fecha y números.
+- Idioma español.
+- Datos fiscales dominicanos.
+- Identificación de contribuyentes.
+- RNC.
+- Cédula.
+- Tipos de contribuyentes.
+- Sucursales.
+- Secuencias y numeraciones fiscales.
+- Documentación comercial.
+- Reportes financieros.
+- Facturación electrónica.
+- Integración con la DGII.
+- Soporte técnico.
+- Experiencia de usuario.
+- Configuración inicial.
+- Onboarding.
+- Administración de clientes.
+- Gestión SaaS.
+- Planes y suscripciones.
+- Control de licencias.
+- Administración de empresas.
+- Soporte multiempresa.
+
+Determina si puede comercializarse como:
+
+1. Software de facturación.
+2. Sistema administrativo.
+3. Sistema contable.
+4. ERP.
+5. Software de facturación electrónica.
+6. Plataforma SaaS empresarial.
+7. Proveedor de servicios de facturación electrónica.
+
+Evalúa cada categoría de forma independiente.
+
+Indica qué afirmaciones comerciales serían legítimas y cuáles no deberían utilizarse hasta cumplir los requisitos correspondientes.
+
+7. MATRIZ DE CALIFICACIÓN
+
+Asigna una calificación del 1 al 10 a cada área evaluada.
+
+Utiliza esta escala:
+
+Puntuación| Significado
+1-2| Inexistente o extremadamente deficiente
+3-4| Implementación muy limitada
+5-6| Implementación parcial, con carencias importantes
+7-8| Buen nivel, con mejoras pendientes
+9| Nivel muy alto, con detalles menores
+10| Cumplimiento e implementación plenamente demostrados mediante evidencia suficiente
+
+Califica como mínimo:
+
+1. Completitud funcional.
+2. Robustez.
+3. Madurez del producto.
+4. Calidad de arquitectura.
+5. Calidad del código.
+6. Seguridad.
+7. Escalabilidad.
+8. Rendimiento.
+9. Mantenibilidad.
+10. Calidad de base de datos.
+11. Calidad de APIs e integraciones.
+12. Automatización y DevOps.
+13. Calidad contable.
+14. Cumplimiento tributario dominicano.
+15. Preparación para formularios fiscales.
+16. Preparación para facturación electrónica.
+17. Preparación como emisor electrónico.
+18. Preparación como proveedor de servicios de facturación electrónica.
+19. Adaptación al mercado dominicano.
+20. Preparación comercial.
+
+Cada puntuación debe estar acompañada de:
+
+- Justificación.
+- Evidencias.
+- Deficiencias.
+- Riesgos.
+- Recomendaciones.
+
+Si no hay evidencia suficiente para calificar un área, utiliza "No verificable" y explica qué información falta. No asignes una puntuación arbitraria.
+
+8. MATRIZ DE EVIDENCIAS
+
+Construye una matriz que relacione los requisitos con la implementación real.
+
+Utiliza esta estructura:
+
+ID| Área| Requisito| Estado| Evidencia encontrada| Fuente oficial o técnica| Deficiencia| Riesgo
+
+Para los requisitos fiscales, incluye la normativa específica que los respalda.
+
+Para los requisitos técnicos, identifica los archivos, componentes, funciones, módulos, pruebas o configuraciones donde se encontró evidencia.
+
+Siempre que sea posible, indica el nombre del archivo, la ruta y la sección, página, clase o función correspondiente.
+
+9. INVESTIGACIÓN EN INTERNET Y CITACIÓN DE FUENTES
+
+Cuando sea necesario verificar información, investiga en Internet.
+
+Prioriza documentación oficial y actualizada.
+
+Para cada normativa relevante proporciona:
+
+- Nombre del documento.
+- Número de ley, decreto, reglamento o resolución.
+- Fecha de publicación o entrada en vigor, cuando corresponda.
+- Institución emisora.
+- Enlace oficial.
+- Fecha de consulta.
+- Requisito que establece.
+- Cómo afecta al software.
+- Si el software cumple o no cumple.
+
+Diferencia claramente:
+
+- Legislación vigente.
+- Normativa derogada.
+- Proyectos normativos.
+- Disposiciones futuras.
+- Documentación técnica.
+- Recomendaciones y buenas prácticas.
+
+No presentes una recomendación técnica como una obligación legal.
+
+Todas las conclusiones relevantes deben tener referencias verificables.
+
+10. ANÁLISIS DE RIESGOS
+
+Clasifica los problemas detectados según su gravedad:
+
+- CRÍTICO: impide la operación legal, segura o funcional en un aspecto esencial.
+- ALTO: puede generar incumplimientos, pérdidas económicas o fallos importantes.
+- MEDIO: representa una deficiencia relevante, pero existe una alternativa o mitigación.
+- BAJO: mejora necesaria sin impacto inmediato importante.
+
+Para cada riesgo indica:
+
+- Descripción.
+- Evidencia.
+- Consecuencia.
+- Probabilidad.
+- Impacto.
+- Prioridad.
+- Solución recomendada.
+
+11. PLAN DE ACCIÓN Y ROADMAP
+
+Desarrolla un plan realista para llevar el software a un nivel comercial competitivo en República Dominicana.
+
+Divide el roadmap en:
+
+Fase 1: Correcciones críticas
+
+Todo lo que impide operar, cumplir o comercializar responsablemente.
+
+Fase 2: Cumplimiento fiscal y normativo
+
+Implementación y validación de los requerimientos dominicanos.
+
+Fase 3: Robustecimiento tecnológico
+
+Seguridad, rendimiento, escalabilidad, arquitectura y automatización.
+
+Fase 4: Maduración del producto
+
+Experiencia de usuario, reportes, integraciones, funcionalidades y automatizaciones.
+
+Fase 5: Preparación comercial
+
+Onboarding, soporte, infraestructura, documentación, licenciamiento y procesos operativos.
+
+Para cada tarea indica:
+
+- Prioridad.
+- Descripción.
+- Problema que resuelve.
+- Dependencias.
+- Complejidad estimada.
+- Criterio de aceptación.
+- Evidencia que permitirá considerar la tarea completada.
+
+Propón estimaciones de esfuerzo en horas o semanas únicamente cuando tengas suficiente información. De lo contrario, utiliza estimaciones preliminares e indica sus supuestos.
+
+12. INFORME EJECUTIVO FINAL
+
+El informe debe comenzar con un resumen ejecutivo que responda directamente:
+
+1. ¿Qué tan desarrollado está realmente el software?
+2. ¿Qué tan completo está?
+3. ¿Qué tan robusto y maduro es?
+4. ¿Qué tan seguro es?
+5. ¿Puede escalar como SaaS?
+6. ¿Está adaptado fiscalmente a República Dominicana?
+7. ¿Cumple con las exigencias actuales de la DGII?
+8. ¿Está preparado para generar los formularios fiscales?
+9. ¿Está preparado para facturación electrónica?
+10. ¿Puede operar como emisor electrónico?
+11. ¿Puede operar como proveedor de servicios de facturación electrónica?
+12. ¿Está listo para venderse comercialmente en República Dominicana?
+13. ¿Qué impide su comercialización?
+14. ¿Qué debe corregirse primero?
+15. ¿Cuál es su calificación global?
+
+Incluye una tabla de puntuaciones y un diagnóstico final.
+
+Clasificación comercial final
+
+Ubica el software en una de estas categorías:
+
+- NO APTO PARA COMERCIALIZACIÓN.
+- PROTOTIPO.
+- MVP EN DESARROLLO.
+- COMERCIALIZABLE CON LIMITACIONES.
+- LISTO PARA COMERCIALIZACIÓN.
+- LISTO PARA OPERACIÓN EMPRESARIAL AVANZADA.
+
+Justifica la categoría seleccionada.
+
+No confundas estar listo técnicamente con estar autorizado legalmente para operar bajo una determinada figura regulatoria.
+
+13. REGLAS OBLIGATORIAS DE LA AUDITORÍA
+
+1. Sé completamente objetivo y crítico.
+2. No intentes complacer al desarrollador.
+3. No otorgues puntuaciones altas por funcionalidades superficiales.
+4. No confundas interfaz visual con funcionalidad real.
+5. No confundas documentación con implementación.
+6. No confundas implementación con cumplimiento normativo.
+7. No confundas generar documentos con generar documentos fiscalmente válidos.
+8. No confundas generar XML con cumplir integralmente la facturación electrónica.
+9. No confundas capacidad técnica con autorización de la DGII.
+10. No inventes evidencias ni resultados.
+11. No omitas deficiencias por ser difíciles de corregir.
+12. No asumas que una funcionalidad funciona sin pruebas suficientes.
+13. Identifica contradicciones entre documentación y código.
+14. Identifica funcionalidades duplicadas, incompletas o desconectadas.
+15. Si no puedes verificar algo, dilo expresamente.
+16. Si necesitas investigar en Internet, utiliza fuentes actualizadas y oficiales.
+17. Si existen cambios fiscales recientes, verifica su fecha de entrada en vigor y aplicabilidad.
+18. Todas las puntuaciones deben ser defendibles.
+19. Distingue entre requisitos legales obligatorios y buenas prácticas recomendadas.
+20. No declares que el producto está listo para venderse si existen impedimentos críticos.
+
+14. RESULTADO ESPERADO
+
+Entrega un informe profesional de auditoría, exhaustivo, organizado y respaldado por evidencias.
+
+No quiero una respuesta breve ni una lista genérica de recomendaciones.
+
+Quiero un documento que pueda utilizar como base para tomar decisiones empresariales, definir inversiones, organizar el desarrollo, corregir deficiencias y determinar si es razonable lanzar comercialmente este software en República Dominicana.
+
+El informe debe incluir:
+
+- Resumen ejecutivo.
+- Alcance y limitaciones.
+- Metodología.
+- Inventario de módulos.
+- Auditoría funcional.
+- Auditoría técnica.
+- Auditoría de seguridad.
+- Auditoría fiscal dominicana.
+- Auditoría contable.
+- Auditoría de facturación electrónica.
+- Evaluación como emisor electrónico.
+- Evaluación como proveedor de servicios de facturación electrónica.
+- Matriz de cumplimiento normativo.
+- Matriz de evidencias.
+- Matriz de puntuaciones.
+- Análisis de riesgos.
+- Roadmap de correcciones.
+- Evaluación de preparación comercial.
+- Calificación global.
+- Conclusión y dictamen final.
+
+Instrucción final: realiza la auditoría sobre todos los materiales disponibles. Si el volumen de archivos es elevado, trabaja por etapas, mantén un inventario de lo revisado y lo pendiente, y no emitas un dictamen definitivo hasta completar la revisión o identificar expresamente las limitaciones. Prefiere un resultado técnicamente honesto y verificable antes que uno aparentemente completo pero sin evidencia.

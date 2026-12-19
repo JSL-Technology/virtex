@@ -55,6 +55,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     annulmentCode: null,
     annulmentReason: null,
     origin: 'DOCUMENT',
+    authority: 'ACCEPTED',
     lines: [line()],
     lateCreditNote: false,
     ...overrides,
@@ -67,6 +68,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     supplierTaxId: '130862346',
     supplierCountry: 'DO',
     fiscalNumber: 'E310000000101',
+    supplierDocumentNumber: null,
     modifiedFiscalNumber: null,
     date: '2026-08-10',
     paidOn: '2026-08-10',
@@ -201,8 +203,12 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     return boxes;
   };
 
-  const build = async (sales: readonly ReturnSalesRecord[], purchases: readonly ReturnPurchaseRecord[] = []) => {
-    const result: MarketReturnResult = await itbisIt1.build(dataset(sales, purchases), {});
+  const build = async (
+    sales: readonly ReturnSalesRecord[],
+    purchases: readonly ReturnPurchaseRecord[] = [],
+    options: Record<string, string> = {},
+  ) => {
+    const result: MarketReturnResult = await itbisIt1.build(dataset(sales, purchases), options);
     if (!result.file) throw new Error(`refused: ${result.refusal?.messageKey}`);
     return { file: result.file, boxes: boxesOf(result.file) };
   };
@@ -308,6 +314,71 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     expect(boxes.get('I38')).toEqual(['0.00']);
   });
 
+  describe('the figures only the taxpayer holds (audit 2026-12-18, R-10)', () => {
+    // Box 29 was written as zero whatever the last IT-1 carried, so box 33 overstated what to pay
+    // and box 34 understated the balance carried forward; boxes 28, 31 and 32, the Anexo's box 27
+    // and the ITBIS paid at customs likewise. Stated when the draft is generated, they liquidate.
+    it('declares each as an amount the engine checks', () => {
+      expect(itbisIt1.options?.map((option) => [option.name, option.kind])).toEqual([
+        ['saldoAFavorAnterior', 'AMOUNT'],
+        ['saldosCompensables', 'AMOUNT'],
+        ['otrosPagosComputables', 'AMOUNT'],
+        ['compensacionesAutorizadas', 'AMOUNT'],
+        ['retencionesTarjeta', 'AMOUNT'],
+        ['itbisImportaciones', 'AMOUNT'],
+      ]);
+    });
+
+    it('carries them into the liquidation, box by box', async () => {
+      const { boxes, file } = await build(SALES, PURCHASES, {
+        saldosCompensables: '5.00',
+        saldoAFavorAnterior: '100.00',
+        otrosPagosComputables: '7.00',
+        compensacionesAutorizadas: '3.00',
+        retencionesTarjeta: '20.00',
+      });
+      expect(boxes.get('A27')).toEqual(['20.00']);
+      // 27 + 29 + 31 of the Anexo: 20 + 180.
+      expect(boxes.get('A33')).toEqual(['200.00']);
+      expect(boxes.get('I28')).toEqual(['5.00']);
+      expect(boxes.get('I29')).toEqual(['100.00']);
+      expect(boxes.get('I30')).toEqual(['200.00']);
+      expect(boxes.get('I31')).toEqual(['7.00']);
+      expect(boxes.get('I32')).toEqual(['3.00']);
+      // 26 is 117.33; the credits are 5 + 100 + 200 + 7 + 3 = 315: nothing to pay, 197.67 in favour.
+      expect(boxes.get('I33')).toEqual(['0.00']);
+      expect(boxes.get('I34')).toEqual(['197.67']);
+      expect(boxes.get('I38')).toEqual(['0.00']);
+      // The ITBIS paid at customs was not stated: the draft says so, and that it went in at zero.
+      expect(file).toContain('No indicaste');
+      expect(file).toContain('ITBIS pagado en la DGA');
+      expect(file).not.toContain('casilla 29: el «nuevo saldo a favor»');
+    });
+
+    it('reduces what is owed by the balance carried from the last return', async () => {
+      // Without purchases or withholdings the period owes its ITBIS; the balance in favour pays part.
+      const owed = (await build([sale()])).boxes.get('I33')?.[0];
+      expect(owed).toBe('180.00');
+      const { boxes } = await build([sale()], [], { saldoAFavorAnterior: '50.00' });
+      expect(boxes.get('I33')).toEqual(['130.00']);
+      expect(boxes.get('I34')).toEqual(['0.00']);
+    });
+
+    it('deducts the ITBIS paid at customs, in the column the Anexo keeps for it', async () => {
+      const { boxes, file } = await build(SALES, PURCHASES, { itbisImportaciones: '50.00' });
+      expect(boxes.get('A50')?.[2]).toBe('50.00');
+      expect(boxes.get('A56')?.[2]).toBe('50.00');
+      expect(boxes.get('I24')).toEqual(['50.00']);
+      expect(boxes.get('I25')).toEqual(['306.67']);
+      expect(file).toContain('columna «Importaciones»: muévelo');
+    });
+
+    it('says nothing is missing once every figure is stated', async () => {
+      const every = Object.fromEntries((itbisIt1.options ?? []).map((option) => [option.name, '0.00']));
+      expect((await build(SALES, PURCHASES, every)).file).not.toContain('No indicaste');
+    });
+  });
+
   it('declares the withholdings it made as the 606 reports them (IT-1, A to C)', async () => {
     const { boxes, file } = await build(SALES, PURCHASES);
     expect(boxes.get('I43')).toEqual(['500.00']);
@@ -383,10 +454,89 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     expect(result.refusal?.messageKey).toBe('compliance.report_it1_document_type_unknown');
   });
 
-  it('warns when the ITBIS the documents charged differs from rate × base', async () => {
+  it('warns when the ITBIS the documents charged differs from rate × base, and says it is the excise', async () => {
     const withExcise = sale({ exciseAmount: 100, taxAmount: 198, lines: [line({ tax: 198 })] });
     const { file } = await build([withExcise]);
-    expect(file).toContain('suma 198.00 y la casilla 21 (tasa × base) da 180.00');
+    expect(file).toContain('suma 198.00 y la casilla 21 (tasa × base) da 180.00; la diferencia es 18.00');
+    expect(file).toContain('18.00 es el ITBIS sobre el Impuesto Selectivo al Consumo');
+    expect(file).not.toContain('redondeo');
+  });
+
+  // QA-14: the RD$8,505 of the QA run were the ITBIS an E44 charged and the dollars of an E46, and
+  // the draft blamed rounding or the excise. Each cause is measured, and named with its documents.
+  it('attributes a difference to the ITBIS charged on comprobantes it declares exempt, naming them (QA-14)', async () => {
+    const special = sale({
+      fiscalNumber: 'E440000000001',
+      documentType: 'E44',
+      netAmount: 45000,
+      taxAmount: 8100,
+      total: 53100,
+      lines: [line({ base: 45000, tax: 8100 })],
+    });
+    // A document whose stored ITBIS is 1.50 over its lines: rounding, and said to be.
+    const rounded = sale({ fiscalNumber: 'E310000000002', taxAmount: 181.5 });
+    const { file, boxes } = await build([sale(), special, rounded]);
+    expect(boxes.get('I5')).toEqual(['45000.00']);
+    expect(boxes.get('I21')).toEqual(['360.00']);
+    expect(file).toContain('suma 8461.50 y la casilla 21 (tasa × base) da 360.00; la diferencia es 8101.50');
+    expect(file).toContain(
+      '8100.00 es ITBIS cobrado en comprobantes que el IT-1 declara exentos o de tasa cero (exportaciones, regímenes especiales o líneas exentas: E440000000001: 8100.00)',
+    );
+    expect(file).toContain('1.50 es redondeo por línea');
+    expect(file).not.toContain('Selectivo al Consumo;');
+  });
+
+  it('separates what the DGII accepted from what it has not, and names every e-CF not yet accepted (QA-14)', async () => {
+    const pending = sale({ fiscalNumber: 'E440000000001', documentType: 'E44', netAmount: 45000, taxAmount: 0, total: 45000, lines: [line({ base: 45000, tax: 0 })], authority: 'NOT_RECEIVED' });
+    const sent = sale({ fiscalNumber: 'E310000000003', authority: 'AWAITING_VERDICT' });
+    const paper = sale({ fiscalNumber: 'B0100000001', documentType: 'B01', authority: 'NOT_ELECTRONIC' });
+    const note = sale({
+      fiscalNumber: 'E340000000001',
+      documentType: 'E34',
+      modifiedFiscalNumber: 'E310000000001',
+      netAmount: 100,
+      taxAmount: 18,
+      total: 118,
+      settlement: NO_SETTLEMENT,
+      lines: [line({ base: 100, tax: 18 })],
+    });
+    const { file } = await build([sale(), note, pending, sent, paper]);
+    const rows = file.split('\r\n');
+    expect(rows).toContain('—|Aceptados por la DGII|2|900.00|162.00');
+    expect(rows).toContain('—|Enviados, sin respuesta de la DGII todavía|1|1000.00|180.00');
+    expect(rows).toContain('—|No recibidos por la DGII: por transmitir, en contingencia o con error|1|45000.00|0.00');
+    expect(rows).toContain('—|Comprobantes en papel (serie B)|1|1000.00|180.00');
+    expect(file).toContain(
+      '- 2 e-CF del período todavía no están aceptados por la DGII (46000.00 sin impuestos, 180.00 de ITBIS): E440000000001 (no recibido), E310000000003 (sin respuesta).',
+    );
+    expect(file).toContain('el ITBIS nace al emitir el comprobante (Código Tributario, art. 338)');
+  });
+
+  it('says nothing is pending when the DGII accepted every e-CF', async () => {
+    const { file } = await build([sale()]);
+    expect(file).not.toContain('todavía no están aceptados');
+  });
+
+  // QA-03: a credit note issued against the rejected E31 #4 was subtracted in box 4, though the
+  // rejected invoice was in no box: the draft lowered the taxed base and the ITBIS by what it never declared.
+  it('does not subtract a note on a comprobante the DGII rejected, and says why (QA-03)', async () => {
+    const onRejected = sale({
+      fiscalNumber: 'E340000000002',
+      documentType: 'E34',
+      modifiedFiscalNumber: 'E310000000004',
+      netAmount: 2500,
+      taxAmount: 450,
+      total: 2950,
+      settlement: NO_SETTLEMENT,
+      lines: [line({ base: 2500, tax: 450 })],
+      modifiesRejectedDocument: true,
+    });
+    const { file, boxes } = await build([sale(), onRejected]);
+    expect(boxes.get('A4')).toEqual(['0', '0.00']);
+    expect(boxes.get('A11')).toEqual(['', '1000.00']);
+    expect(boxes.get('I11')).toEqual(['1000.00']);
+    expect(boxes.get('I16')).toEqual(['180.00']);
+    expect(file).toContain('- 1 nota(s) modifica(n) un comprobante que la DGII rechazó y no se restan: E340000000002 (modifica E310000000004).');
   });
 
   it('names the boxes as the 2020 form does: e-CF types in the Anexo A, RST instead of PST', async () => {

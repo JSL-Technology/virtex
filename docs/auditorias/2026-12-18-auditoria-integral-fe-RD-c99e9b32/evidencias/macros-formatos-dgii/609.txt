@@ -1,0 +1,1782 @@
+olevba 0.60.2 on Python 3.13.18 - http://decalage.info/python/oletools
+===============================================================================
+FILE: docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato609-NG-7-18_extraido/Formato609-NG-7-18.xlsm
+Type: OpenXML
+WARNING  For now, VBA stomping cannot be detected for files in memory
+-------------------------------------------------------------------------------
+VBA MACRO Formato609.cls 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/Formato609'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Dim iTotalErrores As Integer
+Dim glError As Boolean
+Dim glPrimera As Boolean
+
+Private Sub CmdAyuda_Click()
+FrmAyuda.Show vbModal
+End Sub
+
+Private Sub cmdCancelar_Click()
+Dim iIndex As Integer
+Dim iColumn As Integer
+
+glError = False
+
+'Mensaje de confirmacion
+If MsgBox("Esta seguro que Desea Cancelar ?  La informacion Registrada sera Borrada !", vbYesNo + vbQuestion, "Cancelar Entrada de Datos") = vbNo Then Cancel = True
+If Not Cancel Then
+Formato609.Unprotect "Macp$29"
+ 
+   With Formato609
+     .Cells(4, 3) = ""
+     .Cells(5, 3) = ""
+     .Cells(6, 3) = 0
+     .Cells(7, 5) = 0
+     .Cells(8, 6) = ""
+   End With
+    
+    strRango = "A" & (Formato609.Cells(7, 3) + 11) & ":P5011"
+    Range("A12:P5011").Select
+    With Selection.Interior
+        .ColorIndex = 48
+        .Pattern = xlSolid
+    End With
+    Range("H12:H5011").Validation.Delete
+    
+    Range("L12:L5011").Select
+    Selection.NumberFormat = "#,##0.00"
+    Range("N12:N5011").Select
+    Selection.NumberFormat = "#,##0.00"
+    Range("O12:O5011").Select
+    Selection.NumberFormat = "#,##0.00"
+        Range("B12:P5011").ClearContents
+    Range("A12:P5011").Locked = True
+    iTotalErrores = 0
+    glPrimera = False
+    Range("C4:C4").Select
+Formato609.Protect "Macp$29"
+End If
+End Sub
+Private Sub cmdDataEntry_Click()
+
+Dim iIndex As Integer
+Dim idigit As Integer
+Dim iLen As Integer
+Dim strRNCCedsinD As String
+Dim strRango As String
+Dim sRango(1 To 2) As String
+Dim i As Integer
+
+glError = False
+
+With Formato609
+'VALIDANDO RNC CONTRIBUYENTE
+     'Validando existencia
+     If Not Len(Trim(.Cells(4, 3))) > 1 Then
+       MsgBox "Numero de RNC o Cedula No puede estar en Blanco.", vbExclamation
+       glError = True
+       .Range("C4:C4").Select
+       Exit Sub
+     End If
+     'Validando tipo de dato
+     If IsNumeric(.Cells(4, 3)) = False Then
+       MsgBox "Numero de RNC o Cedula Solo puede tener Numeros.", vbExclamation
+       glError = True
+       .Range("C4:C4").Select
+       Exit Sub
+       Else
+       If .Cells(4, 3) < 0 Then
+       MsgBox "Numero de RNC o Cedula no valido.", vbExclamation
+       glError = True
+       .Range("C4:C4").Select
+       Exit Sub
+       End If
+     End If
+     
+     
+     'Validando longitud
+     If (Len(.Cells(4, 3)) > 11) Or (Len(.Cells(4, 3)) < 9) Or (Len(.Cells(4, 3)) = 10) Then
+        MsgBox "Longitud de RNC incorrecta.", vbExclamation
+        glError = True
+        .Range("C4:C4").Select
+        Exit Sub
+     End If
+     'Validando digito verificador
+     If Len(.Cells(4, 3)) = 9 Then  'Para RNC
+        strRNCCedsinD = Mid(.Cells(4, 3), 1, 8)
+        idigit = CInt(Mid(.Cells(4, 3), 9, 1))
+     Else                           'Para Cedula
+        strRNCCedsinD = Mid(.Cells(4, 3), 1, 10)
+        idigit = CInt(Mid(.Cells(4, 3), 11, 1))
+     End If
+     'Rutina de verificacion
+     If idigit <> GenDV_Para_Republica_Dominicana(strRNCCedsinD) Then
+        MsgBox ("Digito Verificador Incorrecto, RNC o Cedula No es Valido."), vbExclamation
+        glError = True
+        .Range("C4:C4").Select
+        Exit Sub
+     End If
+     
+'VALIDANDO PERIODO REPORTE
+     'Validando existencia
+      
+     If IsNull(.Cells(5, 3)) = True Then
+       MsgBox "Periodo No puede estar en Blanco.", vbExclamation
+       glError = True
+       .Range("C5:C5").Select
+       Exit Sub
+     End If
+     
+      'Validando numerico
+     If IsNumeric(.Cells(5, 3)) = False Then
+       MsgBox "Periodo NO Valido.", vbExclamation
+       glError = True
+       .Range("C6:C6").Select
+       Exit Sub
+     End If
+     
+     
+     'Validando longuitud
+     If .Cells(5, 3) = "" Or Len(.Cells(5, 3)) = 0 Then
+       MsgBox "Periodo No puede estar en Blanco.", vbExclamation
+       glError = True
+       .Range("C5:C5").Select
+       Exit Sub
+     End If
+     'Validando longuitud
+     If Len(.Cells(5, 3)) <> 6 Then
+       MsgBox "Periodo debe tener una longuitud de 6 caracteres (AAAAMM).", vbExclamation
+       glError = True
+       .Range("C5:C5").Select
+       Exit Sub
+     End If
+     'Validando valor año
+     If CInt(Mid(.Cells(5, 3), 1, 4)) < 2007 Then
+       MsgBox "El Año del Periodo No puede ser menor que el 2007.", vbExclamation
+       glError = True
+       .Range("C5:C5").Select
+       Exit Sub
+     End If
+     'Validando valor mes
+     If CInt(Mid(.Cells(5, 3), 5, 2)) > 12 Then
+       MsgBox "El Mes del Periodo No puede ser mayor que 12.", vbExclamation
+       glError = True
+       .Range("C5:C5").Select
+       Exit Sub
+     End If
+     
+     If .Cells(5, 3) < 201805 Then
+       MsgBox "Periodo No puede ser menor al 201805.", vbExclamation
+       glError = True
+       .Range("C5:C5").Select
+       Exit Sub
+     End If
+     
+'VALIDANDO CANTIDAD DE REGISTROS
+     'Validando longuitud
+     If Not CInt(.Cells(6, 3)) >= 1 Then
+       MsgBox "Numero de Transacciones No puede estar en Blanco.", vbExclamation
+       glerrror = True
+       .Range("C6:C6").Select
+       Exit Sub
+     End If
+     'Validando tipo de dato
+     If IsNumeric(.Cells(6, 3)) = False Then
+       MsgBox "Cantidad de Transacciones Debe ser un Valor Numerico.", vbExclamation
+       glError = True
+       .Range("C6:C6").Select
+       Exit Sub
+     End If
+     'Validando valor
+     If CInt(.Cells(6, 3)) > 5000 Or CInt(.Cells(6, 3)) < 1 Then
+       MsgBox "Cantidad de Transacciones Debe ser Menor o igual a 5000", vbExclamation
+       glError = True
+       .Range("C6:C6").Select
+       Exit Sub
+     End If
+     
+    
+'CONTROL DE CELDAS
+ .Unprotect "Macp$29"
+   'Desbloqueando celdas de trabajo basado en la cantidad de registros
+   For iContador = 12 To (.Cells(6, 3) + 11)
+         strRango = "B" & iContador & ":O" & iContador
+         Range(strRango).Locked = False
+   Next iContador
+   
+   'Rango para colores de columnas Linea y Estatus
+   sRango(1) = "A12" & ":A" & .Cells(6, 3) + 11
+   sRango(2) = "P12" & ":P" & .Cells(6, 3) + 11
+      
+   'Bloqueando celdas que no se usaran
+   strRango = "A" & (Formato609.Cells(6, 3) + 11) & ":O5012"
+   Range("A12:O5011").Select
+   With Selection.Interior
+       .ColorIndex = Default
+       .Pattern = xlSolid
+   End With
+   Range(strRango).Locked = False
+    
+   If (.Cells(6, 3) + 11) <> 5000 Then
+     strRango = "A" & (.Cells(6, 3) + 12) & ":P5012"
+     Range(strRango).Select
+      With Selection.Interior
+        .ColorIndex = 48
+        .Pattern = xlSolid
+      End With
+         
+     strRango = "H" & (.Cells(6, 3) + 12) & ":H5012"
+     Range(strRango).Validation.Delete
+     
+         
+     strRango = "A" & (.Cells(6, 3) + 12) & ":O5012"
+     Range(strRango).Locked = True
+     strRango = "B" & (.Cells(6, 3) + 12) & ":P5012"
+     Range(strRango).ClearContents
+     Range("B12:B12").Select
+    End If
+        
+    For i = 1 To 2
+     Range(sRango(i)).Select
+     With Selection.Interior
+        .ColorIndex = 35
+        .Pattern = xlSolid
+     End With
+     Range(sRango(i)).Locked = True
+     Next i
+     Range("B12:B12").Select
+        
+.Protect "Macp$29"
+
+glError = False
+glPrimera = True
+End With
+
+End Sub
+Private Sub ValidarServ(x As Range)
+Dim ws As Worksheet
+Dim range1 As Range
+Dim rng As Range
+Dim strrng As String
+Dim vPosPadre As String
+Dim vCodPadre As String
+Dim vPosDetInicio As String
+Dim vPosDetFin As String
+Dim vDetInicio As Boolean
+Dim vSelect As String
+vSelect = Formato609.Cells(x.Row, x.Column + 1).Value
+If x.Columns.Count <= 1 Then
+Set isect = Application.Intersect(Range(x.Address(True, True)), Range("G12:G5011"))
+    If Not isect Is Nothing Then
+    With x
+       Set c = Sheet1.Range("F2:F9").Find(What:=x.Value, _
+                            After:=Sheet1.Range("F2:F9").Cells(Sheet1.Range("F2:F9").Cells.Count), _
+                            LookIn:=xlValues, _
+                            LookAt:=xlWhole, _
+                            SearchOrder:=xlByRows, _
+                            SearchDirection:=xlNext, _
+                            MatchCase:=False)
+                            End With
+If Not c Is Nothing Then
+
+
+
+'Se encuentra el codigo del Servicio
+vPosCodPadre = c.Row & ":" & c.Column - 1
+
+Set ws = ThisWorkbook.Worksheets("Listas")
+vCodPadre = ws.Cells(c.Row, c.Column - 1)
+
+Dim cont As Integer
+cont = 2
+vDetInicio = False
+Do While ws.Cells(cont, c.Column + 2) <> ""
+If Left(ws.Cells(cont, c.Column + 2), 1) = vCodPadre And vDetInicio = False Then
+vPosDetInicio = cont
+vDetInicio = True
+ElseIf Left(ws.Cells(cont, c.Column + 2), 1) <> vCodPadre And vDetInicio = True Then
+vPosDetFin = cont - 1
+vDetInicio = False
+End If
+
+cont = cont + 1
+If ws.Cells(cont, c.Column + 2) = "" And vDetInicio = True Then
+vPosDetFin = cont - 1
+vDetInicio = False
+End If
+Loop
+
+'Set rng = ws.Range(ws.Cells(vPosDetInicio, c.Column + 2), ws.Cells(vPosDetFin, c.Column + 2))
+
+'strrng = ("=Sheet1!" & ConvertToLetter(rng.Column) & rng.Row & ":" & ConvertToLetter(rng.Column) & rng.Row + 10)
+strrng = (ConvertToLetter(c.Column + 1) & vPosDetInicio & ":" & ConvertToLetter(c.Column + 1) & vPosDetFin)
+Formato609.Unprotect "Macp$29"
+Formato609.Cells(x.Row, x.Column + 1).Value = ""
+With Formato609.Cells(x.Row, x.Column + 1).Validation
+ .Delete
+ .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, _
+  Formula1:="='" & ws.Name & "'!" & strrng
+
+ .InputTitle = "DETALLE DEL SERVICIO ADQUIRIDO"
+ .InputMessage = "Seleccione de la lista desplegable el detalle que corresponda con el tipo de servicio adquirido. En los casos en que la lista desplegable le muestre una sola opción, igual al tipo de servicio adquirido, seleccione dicha opción"
+ .ErrorTitle = "Error en Detalle del Servicio"
+ .ErrorMessage = "Esta celda no puede estar en blanco, no admite números ni caracteres especiales. Se completa seleccionando un detalle de servicio de la lista desplegable."
+ Formato609.Cells(x.Row, x.Column + 1) = vSelect
+End With
+'Formato609.Protect "Macp$29"
+
+End If
+End If
+End If
+End Sub
+
+
+
+Private Sub cmdValidar_Click()
+On Error Resume Next
+
+Dim iIndex As Integer
+Dim iContador As Integer
+Dim iLen As Integer
+
+Dim strMsgNombre As String
+Dim strMsgTipoIdTrib As String
+Dim strMsgIdTrib As String
+Dim strMsgPaisDest As String
+Dim strMsgTipServ As String
+Dim strMsgDetTipServ As String
+Dim strMsgParteRel As String
+Dim strMsgNumeroDoc As String
+Dim strMsgFechaDoc As String
+Dim strMsgMontoFact As String
+Dim strMsgFechaRetISR As String
+Dim strMsgISRRet As String
+Dim strMsgRentPre As String
+
+Dim cTotalMonto As Currency
+Dim cTotalIsr As Currency
+
+Dim iTotalErrores As Long
+
+
+glError = False
+iTotalErrores = 0
+
+
+
+'Rutina de verificacion de datos de inicio
+cmdDataEntry_Click
+
+Application.ScreenUpdating = False 'Ocultando validacion
+
+If glError = True Then
+   Exit Sub
+End If
+
+glError = False
+iTotalErrores = 0
+
+With Formato609
+ .Unprotect "Macp$29"
+
+For iContador = 12 To (.Cells(6, 3) + 11)
+  .Cells(iContador, 16) = ""
+
+'VALIDANDO NOMBRE / RAZON SOCIAL
+ strMsgNombre = ""
+   'Validando existencia
+   If Trim(.Cells(iContador, 2)) = "" Then
+     strMsgNombre = "1. El Nombre/Razón Social está en blanco, "
+     End If
+If strMsgNombre = "" Then
+If Len(Trim(.Cells(iContador, 2))) > 50 Then
+     strMsgNombre = "1. El Nombre/Razón Social debe tener una longitud de 50 caracteres o menos, "
+   End If
+   End If
+   
+   If strMsgNombre = "" Then
+If Not IsAlphaSpace(.Cells(iContador, 2)) Then
+     strMsgNombre = "1. El Nombre/Razón Social no admite caracteres especiales, "
+   End If
+   End If
+   
+   .Cells(iContador, 16) = .Cells(iContador, 16) + strMsgNombre
+
+'VALIDANDO TIPO ID TRIB
+ strMsgTipoIdTrib = ""
+    'Validando existencia
+    If Len(Trim(.Cells(iContador, 4))) = 0 Then
+      strMsgTipoIdTrib = "2. Tipo de ID Tributario en blanco, "
+    End If
+    If strMsgTipoIdTrib = "" Then
+        
+    If Not Range(.Cells(iContador, 4), .Cells(iContador, 4)).Validation.Value Then
+        strMsgTipoIdTrib = "2. Tipo de ID Tributario: Esta celda se completa seleccionando uno de los Tipos de ID Tributaria de la lista desplegable, "
+    End If
+End If
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgTipoIdTrib
+
+
+
+'VALIDANDO ID TRIBUTARIA
+strMsgIdTrib = ""
+'Validando existencia
+If Trim(.Cells(iContador, 5)) = "" Then
+    strMsgIdTrib = "3. ID Tributaria: No puede estar en blanco , "
+End If
+If strMsgIdTrib = "" Then
+    If Len(Trim(.Cells(iContador, 5))) > 50 Then
+        strMsgIdTrib = "3. ID Tributaria: debe tener una longitud de 50 caracteres o menos, "
+    End If
+End If
+If strMsgIdTrib = "" Then
+    If Not IsAlphaSpace(.Cells(iContador, 5)) Then
+     strMsgIdTrib = "3. ID Tributaria: Esta celda no admite caracteres especiales, "
+   End If
+End If
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgIdTrib
+
+
+
+'VALIDANDO PAIS DESTINO
+ strMsgPaisDest = ""
+'Validando existencia
+If Len(Trim(.Cells(iContador, 6))) = 0 Then
+    strMsgPaisDest = "4. Pais de Destino en blanco, "
+End If
+If strMsgPaisDest = "" Then
+    If Not Range(.Cells(iContador, 6), .Cells(iContador, 6)).Validation.Value Then
+        strMsgPaisDest = "4. Pais de Destino: Esta celda se completa seleccionando uno de los países de la lista desplegable, "
+    End If
+End If
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgPaisDest
+
+
+
+'VALIDANDO TIPO SERVICIO ADQUIRIDO
+ strMsgTipServ = ""
+'Validando existencia
+If Len(Trim(.Cells(iContador, 7))) = 0 Then
+    strMsgTipServ = "5. Tipo de Servicio Adquirido en blanco, "
+End If
+If strMsgTipServ = "" Then
+    If Not Range(.Cells(iContador, 7), .Cells(iContador, 7)).Validation.Value Then
+        strMsgTipServ = "5. Tipo de Servicio Adquirido: Esta celda se completa seleccionando de la lista desplegable el codigo correspondiente al Tipo de Servicio Adquirido, "
+    End If
+End If
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgTipServ
+
+
+
+'VALIDANDO DETALLE TIPO SERVICIO ADQUIRIDO
+ strMsgDetTipServ = ""
+'Validando existencia
+If Len(Trim(.Cells(iContador, 8))) = 0 Then
+    strMsgDetTipServ = "6. Detalle del Servicio Adquirido en blanco, "
+End If
+ValidarServ (.Cells(iContador, 7))
+If strMsgDetTipServ = "" Then
+    If Not Range(.Cells(iContador, 8), .Cells(iContador, 8)).Validation.Value Then
+        strMsgDetTipServ = "6. Detalle del Servicio Adquirido: Esta celda se completa seleccionando un detalle de servicio de la lista desplegable. Para completarla debe haber seleccionado un tipo de servicio en la columna anterior, "
+    End If
+End If
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgDetTipServ
+
+
+
+'VALIDANDO PARTE RELACIONADA
+ strMsgParteRel = ""
+'Validando existencia
+If Len(Trim(.Cells(iContador, 9))) = 0 Then
+    strMsgParteRel = "7. Parte Relacionada en blanco, "
+End If
+If strMsgParteRel = "" Then
+    If Not Range(.Cells(iContador, 9), .Cells(iContador, 9)).Validation.Value Then
+        strMsgParteRel = "7. Parte Relacionada: Esta celda se completa seleccionando una de las opciones de parte relacionada de la lista desplegable, "
+    End If
+End If
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgParteRel
+
+
+'VALIDANDO NUMERO FACTURA
+strMsgNumeroDoc = ""
+'Validando existencia
+If Trim(.Cells(iContador, 10)) = "" Then
+    strMsgNumeroDoc = "8. Numero de Documento: No puede estar en blanco , "
+End If
+If strMsgNumeroDoc = "" Then
+    If Len(Trim(.Cells(iContador, 10))) > 30 Then
+        strMsgNumeroDoc = "8. Numero de Documento: debe tener una longitud de 30 caracteres o menos, "
+    End If
+End If
+If strMsgNumeroDoc = "" Then
+If Not IsAlphaSpace(Trim(.Cells(iContador, 10))) Then
+   strMsgNumeroDoc = "8. Numero de Documento: Esta celda no admite caracteres especiales, "
+End If
+End If
+
+
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgNumeroDoc
+
+
+
+'VALIDANDO FECHA FACTURA
+strMsgFechaDoc = ""
+'Validando existencia
+If Trim(.Cells(iContador, 11)) = "" Then
+    strMsgFechaDoc = "9. Fecha de Documento: No puede estar en blanco , "
+End If
+If strMsgFechaDoc = "" Then
+    If IsNumeric(.Cells(iContador, 11)) = False Then
+        strMsgFechaDoc = "9. Fecha de Documento: No puede contener caracteres especiales o letras,"
+    End If
+End If
+If strMsgFechaDoc = "" Then
+    If Len(.Cells(iContador, 11)) <> 8 Then
+        strMsgFechaDoc = "9. Fecha de Documento: Formato de Fecha Incorrecto (AAAAMMDD) ,"
+    End If
+End If
+
+If strMsgFechaDoc = "" Then
+  
+    If IsDate(Left(.Cells(iContador, 11), 4) & "/" & Mid(.Cells(iContador, 11), 5, 2) & "/" & Mid(.Cells(iContador, 11), 7, 2)) = False Then
+        strMsgFechaDoc = "9. Fecha de Documento: Formato de Fecha Incorrecto (AAAAMMDD) ,"
+    End If
+'If strMsgFechaDoc = "" Then
+' If Int((Left(.Cells(iContador, 11), 6))) <> Int(.Cells(5, 3)) Then
+'    strMsgFechaDoc = "9. Fecha de Documento: Formato de Fecha no corresponde al periodo digitado en el encabezado,"
+' End If
+'End If
+
+End If
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgFechaDoc
+
+
+'VALIDANDO MONTO FACTURADO
+strMsgMontoFact = ""
+'Validando existencia
+If Trim(.Cells(iContador, 12)) = "" Then
+    strMsgMontoFact = "10. Monto Facturado: No puede estar en blanco, "
+End If
+If strMsgMontoFact = "" Then
+    If IsNumeric(.Cells(iContador, 12)) = False Then
+        strMsgMontoFact = "10. Monto Facturado: Esta celda no admite caracteres especiales ni letras,"
+    End If
+End If
+
+If strMsgMontoFact = "" Then
+    If .Cells(iContador, 12) <= 0 Then
+        strMsgMontoFact = "10. Monto Facturado: El monto digitado debe ser mayor que cero,"
+    End If
+End If
+
+If strMsgMontoFact = "" Then
+    If Len(Format(.Cells(iContador, 12), "00000000.00")) > 12 Then
+        strMsgMontoFact = "10. Monto Facturado: Longitud del Monto Facturado no puede sobrepasar los 12 caracteres,"
+    End If
+End If
+
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgMontoFact
+
+
+'VALIDANDO Fecha Retencion ISR
+strMsgFechaRetISR = ""
+'Validando existencia
+'If Trim(.Cells(iContador, 2)) = "" Then
+'    strMsgNumeroDoc  = "3. ID Tributaria: No , "
+'End If
+
+If (IsNumeric(.Cells(iContador, 14)) = True) And (.Cells(iContador, 14) > 0) Then
+
+If Trim(.Cells(iContador, 13)) = "" Then
+    strMsgFechaRetISR = "11. Fecha de Retencion ISR: No puede estar en blanco , "
+End If
+
+If strMsgFechaRetISR = "" Then
+    If IsNumeric(.Cells(iContador, 13)) = False Then
+        strMsgFechaRetISR = "11. Fecha de Retencion ISR: Esta celda no admite caracteres especiales ni letras,"
+    End If
+End If
+
+If strMsgFechaRetISR = "" Then
+ If Int((Left(.Cells(iContador, 13), 6))) <> Int(.Cells(5, 3)) Then
+    strMsgFechaDoc = "9. Fecha de Retencion ISR: Formato de Fecha no corresponde al periodo digitado en el encabezado,"
+ End If
+End If
+
+
+
+If strMsgFechaRetISR = "" Then
+    If Len(.Cells(iContador, 13)) <> 8 Then
+        strMsgFechaRetISR = "11. Fecha de Retencion ISR: Formato de Fecha Incorrecto (AAAAMMDD) ,"
+    End If
+End If
+If strMsgFechaRetISR = "" Then
+    If IsDate(Left(.Cells(iContador, 13), 4) & "/" & Mid(.Cells(iContador, 13), 5, 2) & "/" & Mid(.Cells(iContador, 13), 7, 2)) = False Then
+        strMsgFechaRetISR = "11. Fecha de Retencion ISR: Formato de Fecha Incorrecto (AAAAMMDD) ,"
+    End If
+End If
+
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgFechaRetISR
+
+
+Else
+
+If (IsNumeric(.Cells(iContador, 14)) = True) And .Cells(iContador, 14) = 0 Then
+
+If Not Len(.Cells(iContador, 13)) = 0 Then
+
+If strMsgFechaRetISR = "" Then
+    If IsNumeric(.Cells(iContador, 13)) = False Then
+        strMsgFechaRetISR = "11. Fecha de Retencion ISR: Esta celda no admite caracteres especiales ni letras,"
+    End If
+End If
+
+If strMsgFechaRetISR = "" Then
+    If Len(.Cells(iContador, 13)) <> 8 Then
+        strMsgFechaRetISR = "11. Fecha de Retencion ISR: Formato de Fecha Incorrecto (AAAAMMDD) ,"
+    End If
+End If
+If strMsgFechaRetISR = "" Then
+    If IsDate(Left(.Cells(iContador, 13), 4) & "/" & Mid(.Cells(iContador, 13), 5, 2) & "/" & Mid(.Cells(iContador, 13), 7, 2)) = False Then
+        strMsgFechaRetISR = "11. Fecha de Retencion ISR: Formato de Fecha Incorrecto (AAAAMMDD) ,"
+    End If
+End If
+
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgFechaRetISR
+End If
+End If
+End If
+
+
+
+'VALIDANDO RENTA PRESEUNTA
+strMsgRentPre = ""
+'Validando existencia
+'If Trim(.Cells(iContador, 14)) = "" Then
+'    strMsgRentPre = "12. Renta Presunta: Esta celda no puede estar en blanco , "
+'End If
+If strMsgRentPre = "" Then
+    If IsNumeric(.Cells(iContador, 14)) = False Then
+        strMsgRentPre = "12. Renta Presunta: Esta celda no admite caracteres especiales ni letras,"
+    End If
+End If
+
+If strMsgRentPre = "" Then
+    If .Cells(iContador, 14) < 0 Or Len(.Cells(iContador, 14)) = 0 Then
+        strMsgRentPre = "12. Renta Presunta: El monto digitado debe ser mayor o igual que cero,"
+    End If
+End If
+
+If strMsgRentPre = "" Then
+    If Len(Format(.Cells(iContador, 14), "00000000.00")) > 12 Then
+        strMsgRentPre = "12. Renta Presunta: Longitud no puede sobrepasar los 12 caracteres,"
+    End If
+End If
+
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgRentPre
+
+'VALIDANDO ISR RETENIDO
+strMsgISRRet = ""
+'Validando existencia
+If Trim(.Cells(iContador, 15)) = "" Then
+    strMsgISRRet = "13. ISR Retenido: Esta celda no puede estar en blanco , "
+End If
+If strMsgISRRet = "" Then
+    If IsNumeric(.Cells(iContador, 15)) = False Then
+        strMsgISRRet = "13. ISR Retenido: Esta celda no admite caracteres especiales ni letras,"
+    End If
+End If
+
+If strMsgISRRet = "" Then
+    If .Cells(iContador, 15) < 0 Then
+        strMsgISRRet = "13. ISR Retenido: El monto digitado debe ser mayor o igual que cero,"
+    End If
+End If
+
+If strMsgISRRet = "" Then
+    If Len(Format(.Cells(iContador, 15), "00000000.00")) > 12 Then
+        strMsgISRRet = "13. ISR Retenido: Longitud del Monto Facturado no puede sobrepasar los 12 caracteres,"
+    End If
+End If
+
+.Cells(iContador, 16) = .Cells(iContador, 16) + strMsgISRRet
+
+
+    If .Cells(iContador, 16) <> "" Then
+     iTotalErrores = iTotalErrores + 1
+    End If
+
+
+Next iContador
+
+
+
+
+
+.Cells(7, 5) = iTotalErrores
+
+
+If iTotalErrores = 0 Then
+   'validacion_global
+   Else
+   glError = True
+End If
+
+.Protect "Macp$29"
+Application.ScreenUpdating = True
+End With
+End Sub
+Function GenDV_Para_Republica_Dominicana(rif As String) As Integer
+    Dim Numero_Base As String
+    Dim A As Byte
+    Dim Suma As Integer
+    Dim Division As Double
+    Dim Resta As Integer
+    Dim Re
+
+    Suma = 0
+    Division = 0
+    Resta = 0
+    If Len(rif) = 8 Then
+    'If Rs!RRC_TIPO_PERSONA = PersonaJuridica Then
+      'Si entra aqui es porque el tipo de persona
+      'es Juridica, por lo tanto se calcula el digito
+      'para un RNC
+      Numero_Base = "79865432"
+      For A = 1 To 8
+       DoEvents
+        Suma = Suma + (Mid(rif, A, 1) * Mid(Numero_Base, A, 1))
+       DoEvents
+      Next A
+      Division = Suma / 11
+      Resta = Suma - (Int(Division) * 11)
+      If Resta = 0 Then
+          GenDV_Para_Republica_Dominicana = 2
+      ElseIf Resta = 1 Then
+          GenDV_Para_Republica_Dominicana = 1
+      Else
+          GenDV_Para_Republica_Dominicana = 11 - Resta
+      End If
+    ElseIf Len(rif) = 10 Then
+    'ElseIf Rs!RRC_TIPO_PERSONA = PersonaFisica Then
+      'Si entra aqui es porque el tipo de persona
+      'es Juridica, por lo tanto se calcula el digito
+      'para un RNC
+      rif = Format(rif, "0000000000")
+      Numero_Base = "1212121212"
+      For A = 1 To 10
+       DoEvents
+        Resta = Mid(rif, A, 1) * Mid(Numero_Base, A, 1)
+        Suma = Suma + Mid(Resta, 1, 1) + IIf(Resta > 9, Mid(Resta, 2, 1), 0)
+       DoEvents
+      Next A
+      Division = CInt((Suma / 10)) * 10
+      If Division < Suma Then Division = Division + 10
+      GenDV_Para_Republica_Dominicana = Division - Suma
+    Else
+      GenDV_Para_Republica_Dominicana = 0
+    End If
+End Function
+
+Private Sub ImgLogo_Click()
+
+End Sub
+
+Private Sub Label3_Click()
+
+End Sub
+
+'
+'
+'Private Sub validacion_global()
+'
+'Dim iIndex As Integer
+'Dim iContador As Integer
+'Dim iLen As Integer
+'Dim strGlobal As String
+'Dim strRepeticiones As String
+'
+'iTotalErrores = 0
+'
+'With Formato609
+' '.Unprotect "Macp$29"
+'
+'   For iContador = 12 To (.Cells(6, 3) + 11)
+'       strGlobal = "": strRepeticiones = "": .Cells(iContador, 11) = ""
+'         If .Cells(iContador, 2) = .Cells(4, 3) Then  '''Buscando repeticiones de RNC de quien reporta
+'            strRepeticiones = strRepeticiones & (iContador - 11) & ", "
+'         End If
+'
+'
+'        If strRepeticiones <> "" Then
+'          strGlobal = "*** Numero de NCF Repetido, en Linea " & strRepeticiones
+'          iTotalErrores = iTotalErrores + 1
+'          .Cells(iContador, 11) = strGlobal
+'        End If
+'   Next iContador
+'
+'  .Cells(7, 6) = .Cells(7, 6) + iTotalErrores
+'
+'  If iTotalErrores > 0 Then
+'     glError = True
+'  Else
+'     glError = False
+'  End If
+'
+' '.Protect "Macp$29"
+'End With
+'End Sub
+
+Private Sub Worksheet_Change(ByVal Target As Range)
+Dim ws As Worksheet
+Dim range1 As Range
+Dim rng As Range
+Dim strrng As String
+Dim vPosPadre As String
+Dim vCodPadre As String
+Dim vPosDetInicio As String
+Dim vPosDetFin As String
+Dim vDetInicio As Boolean
+
+If Target.Columns.Count <= 1 Then
+Set isect = Application.Intersect(Range(Target.Address(True, True)), Range("G12:G5011"))
+    If Not isect Is Nothing Then
+    With Target
+       Set c = Sheet1.Range("F2:F9").Find(What:=Target.Value, _
+                            After:=Sheet1.Range("F2:F9").Cells(Sheet1.Range("F2:F9").Cells.Count), _
+                            LookIn:=xlValues, _
+                            LookAt:=xlWhole, _
+                            SearchOrder:=xlByRows, _
+                            SearchDirection:=xlNext, _
+                            MatchCase:=False)
+                            End With
+If Not c Is Nothing Then
+
+
+
+'Se encuentra el codigo del Servicio
+vPosCodPadre = c.Row & ":" & c.Column - 1
+
+Set ws = ThisWorkbook.Worksheets("Listas")
+vCodPadre = ws.Cells(c.Row, c.Column - 1)
+
+Dim cont As Integer
+cont = 2
+vDetInicio = False
+Do While ws.Cells(cont, c.Column + 2) <> ""
+If Left(ws.Cells(cont, c.Column + 2), 1) = vCodPadre And vDetInicio = False Then
+vPosDetInicio = cont
+vDetInicio = True
+ElseIf Left(ws.Cells(cont, c.Column + 2), 1) <> vCodPadre And vDetInicio = True Then
+vPosDetFin = cont - 1
+vDetInicio = False
+End If
+
+cont = cont + 1
+If ws.Cells(cont, c.Column + 2) = "" And vDetInicio = True Then
+vPosDetFin = cont - 1
+vDetInicio = False
+End If
+Loop
+
+'Set rng = ws.Range(ws.Cells(vPosDetInicio, c.Column + 2), ws.Cells(vPosDetFin, c.Column + 2))
+
+'strrng = ("=Sheet1!" & ConvertToLetter(rng.Column) & rng.Row & ":" & ConvertToLetter(rng.Column) & rng.Row + 10)
+strrng = (ConvertToLetter(c.Column + 1) & vPosDetInicio & ":" & ConvertToLetter(c.Column + 1) & vPosDetFin)
+Formato609.Unprotect "Macp$29"
+Formato609.Cells(Target.Row, Target.Column + 1).Value = ""
+With Formato609.Cells(Target.Row, Target.Column + 1).Validation
+ .Delete
+ .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, _
+  Formula1:="='" & ws.Name & "'!" & strrng
+
+ .InputTitle = "DETALLE DEL SERVICIO ADQUIRIDO"
+ .InputMessage = "Seleccione de la lista desplegable el detalle que corresponda con el tipo de servicio adquirido. En los casos en que la lista desplegable le muestre una sola opción, igual al tipo de servicio adquirido, seleccione dicha opción"
+ .ErrorTitle = "Error en Detalle del Servicio"
+ .ErrorMessage = "Esta celda no puede estar en blanco, no admite números ni caracteres especiales. Se completa seleccionando un detalle de servicio de la lista desplegable."
+End With
+Formato609.Protect "Macp$29"
+
+End If
+End If
+End If
+
+End Sub
+
+Private Sub cmdGenerarArchivo_Click()
+    'lineas de datos
+    Dim strHeader As String
+    Dim strDetalle As String
+    
+    'Datos reporte
+    Dim strDNombre As String
+    Dim strDTipoIdTrib As String
+    Dim strDIdTrib As String
+    Dim strDPais As String
+    Dim strDTipoServ As String
+    Dim strDDetTipoServ As String
+    Dim strDParteRel As String
+    Dim strDNumDoc As String
+    Dim strDFechaFact As String
+    Dim strDMontoFact As String
+    Dim strDFechaISR As String
+    Dim strDRentPre As String
+    Dim strDISR As String
+    
+    
+    Dim strHCodInf As String
+    Dim strHRnc As String
+    Dim strHPeriodo As String
+    Dim strHCantReg As String
+    Dim strHMontoFact As String
+    
+    
+            
+    'Variables de control
+    Dim iUltimaFila As Integer
+    Dim iContador As Integer
+    Dim strfileName As String
+    
+    glError = True
+    
+    'Rutina de validacion
+    cmdValidar_Click
+    
+    'Verifica estado de error
+    If glError = True Then
+       MsgBox "No puede Generar Archivo, existen Errroes en los Datos" + vbCrLf + _
+       "Verifique la columna de 'Estatus' y corrija el error.", vbExclamation
+       Range("O11:O11").Select
+       Exit Sub
+    End If
+    
+    'Mensaje de error
+    If iTotalErrores > 0 Then
+       MsgBox "No puede Generar Archivo, existen Errroes en los Datos" + vbCrLf + _
+       "Verifique la columna de 'Estatus' y corrija el error.", vbExclamation
+       Range("O11:O11").Select
+       Exit Sub
+    End If
+    
+With Formato609
+       'Construyendo linea cabecera
+       strHCodInf = "609"
+       strHRnc = Trim(.Cells(4, 3))
+       strHPeriodo = Trim(.Cells(5, 3))
+       strHCantReg = .Cells(6, 3)
+              
+       strfileName = ThisWorkbook.Path & "\DGII_F_609_" & Trim(strHRnc) & "_" & .Cells(5, 3) & ".txt"
+       
+       'If Len(Trim(strHRnc)) = 9 Then strHRnc = Format(strHRnc, "  000000000")   'Formato para RNC
+       
+       strHeader = strHCodInf & "|" & strHRnc & "|" & strHPeriodo & "|" & strHCantReg
+       
+       Close #1
+       Open strfileName For Output As #1
+       Print #1, strHeader  'Imprimiendo cabecera
+       iPrimeraFila = 12
+       iUltimaFila = (.Cells(6, 3) + 11)
+       
+       For iContador = 12 To iUltimaFila
+       
+           
+           strDNombre = Trim(.Cells(iContador, 2))
+           strDTipoIdTrib = BuscarTipoIDTributaria(Trim(.Cells(iContador, 4)))
+           strDIdTrib = Trim(.Cells(iContador, 5))
+           strDPais = BuscarCodPais(.Cells(iContador, 6))
+           strDTipoServ = BuscarTipoServ(.Cells(iContador, 7))
+           strDDetTipoServ = BuscarDetTipoServ(.Cells(iContador, 8))
+           strDParteRel = BuscarParteRel(Trim(.Cells(iContador, 9)))
+           strDNumDoc = Trim(.Cells(iContador, 10))
+           strDFechaFact = Trim(.Cells(iContador, 11))
+           strDMontoFact = .Cells(iContador, 12)
+           strDFechaISR = Trim(.Cells(iContador, 13))
+           strDRentPre = .Cells(iContador, 14)
+           strDISR = .Cells(iContador, 15)
+              
+           
+           strDetalle = strDNombre & "|" & _
+                        strDTipoIdTrib & "|" & _
+                        strDIdTrib & "|" & _
+                        strDPais & "|" & _
+                        strDTipoServ & "|" & _
+                        strDDetTipoServ & "|" & _
+                        strDParteRel & "|" & _
+                        strDNumDoc & "|" & _
+                        strDFechaFact & "|" & _
+                        strDMontoFact & "|" & _
+                        strDFechaISR & "|" & _
+                        strDRentPre & "|" & _
+                        strDISR
+         If iContador = iUltimaFila Then
+         Print #1, strDetalle;
+         Else
+         Print #1, strDetalle
+         End If
+         
+    
+      Next iContador
+ 
+      Close #1
+End With
+
+    MsgBox "Archivo Generado Exitosamente en la Ruta donde esta copiada esta Hoja." & Chr(13) & "Nombre de Archivo = " & strfileName, vbInformation, "Archivo Generado"
+    glError = False
+    Exit Sub
+
+End Sub
+
+Function ConvertToLetter(iCol As Integer) As String
+   Dim iAlpha As Integer
+   Dim iRemainder As Integer
+   iAlpha = Int(iCol / 27)
+   iRemainder = iCol - (iAlpha * 26)
+   If iAlpha > 0 Then
+      ConvertToLetter = Chr(iAlpha + 64)
+   End If
+   If iRemainder > 0 Then
+      ConvertToLetter = ConvertToLetter & Chr(iRemainder + 64)
+   End If
+End Function
+
+Function BuscarTipoIDTributaria(vBuscar As String) As String
+               If vBuscar = "Persona Física" Then
+                    BuscarTipoIDTributaria = 1
+                    Else
+                    BuscarTipoIDTributaria = 2
+               End If
+               
+End Function
+Function BuscarCodPais(vBuscar As String) As String
+   Set c = Sheet1.Range("B1:B246").Find(What:=vBuscar, _
+                            After:=Sheet1.Range("B1:B246").Cells(Sheet1.Range("B1:B246").Cells.Count), _
+                            LookIn:=xlValues, _
+                            LookAt:=xlWhole, _
+                            SearchOrder:=xlByRows, _
+                            SearchDirection:=xlNext, _
+                            MatchCase:=False)
+                            
+                        BuscarCodPais = (Sheet1.Cells(c.Row, c.Column - 1))
+End Function
+Function BuscarTipoServ(vBuscar As String) As String
+   Set c = Sheet1.Range("F2:F9").Find(What:=vBuscar, _
+                            After:=Sheet1.Range("F2:F9").Cells(Sheet1.Range("F2:F9").Cells.Count), _
+                            LookIn:=xlValues, _
+                            LookAt:=xlWhole, _
+                            SearchOrder:=xlByRows, _
+                            SearchDirection:=xlNext, _
+                            MatchCase:=False)
+                            
+                        BuscarTipoServ = (Sheet1.Cells(c.Row, c.Column - 1))
+End Function
+
+Function BuscarDetTipoServ(vBuscar As String) As String
+   Set c = Sheet1.Range("G2:G26").Find(What:=vBuscar, _
+                            After:=Sheet1.Range("G2:G26").Cells(Sheet1.Range("G2:G26").Cells.Count), _
+                            LookIn:=xlValues, _
+                            LookAt:=xlWhole, _
+                            SearchOrder:=xlByRows, _
+                            SearchDirection:=xlNext, _
+                            MatchCase:=False)
+                            
+                        BuscarDetTipoServ = (Sheet1.Cells(c.Row, c.Column + 1))
+End Function
+
+Function BuscarParteRel(vBuscar As String) As String
+  If vBuscar = "Si" Then
+                    BuscarParteRel = 1
+                    Else
+                    BuscarParteRel = 0
+               End If
+End Function
+
+Public Function IsAlpha(strValue As String) As Boolean
+    IsAlpha = strValue Like WorksheetFunction.Rept("[a-zA-Z0-9]", Len(strValue))
+End Function
+Public Function IsAlphaSpace(strValue As String) As Boolean
+    IsAlphaSpace = strValue Like WorksheetFunction.Rept("[a-zA-Z0-9 s]", Len(strValue))
+End Function
+
+Public Function IsLetters(strValue As String) As Boolean
+    IsLetters = strValue Like WorksheetFunction.Rept("[a-zA-Z]", Len(strValue))
+End Function
+
+-------------------------------------------------------------------------------
+VBA MACRO ThisWorkbook.cls 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/ThisWorkbook'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+
+Private Sub Workbook_Open()
+ With Formato609
+  .Unprotect "Macp$29"
+  Range("C4:C7").Locked = False
+  Range("C4:C4").Select
+  'Rutina para ver logo al inicio
+  Call SplashDgii
+  .Protect "Macp$29"
+ End With
+ 
+ 'Cambiando configuracion regional
+ #If VBA7 And Win64 Then
+ Call SetLocaleInfo64(GetSystemDefaultLCID(), LOCALE_SDECIMAL, ".")
+ #Else
+ Call SetLocaleInfo32(GetSystemDefaultLCID(), LOCALE_SDECIMAL, ".")
+ #End If
+End Sub
+
+Public Sub SplashDgii()
+With Formato609
+ .PctInicio.Visible = True
+  DoEvents
+ .ImgLogo.Visible = True
+ .Label1.Visible = True
+ .Label2.Visible = True
+ .Label3.Visible = True
+  DoEvents
+ Application.Wait Now + TimeValue("00:00:02")
+  DoEvents
+ .PctInicio.Visible = False
+ .ImgLogo.Visible = False
+ .Label1.Visible = False
+ .Label2.Visible = False
+ .Label3.Visible = False
+  DoEvents
+End With
+End Sub
+
+-------------------------------------------------------------------------------
+VBA MACRO Module1.bas 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/Module1'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Sub Macro1()
+Attribute Macro1.VB_Description = "Macro recorded 30-01-2007 by hnoboa"
+Attribute Macro1.VB_ProcData.VB_Invoke_Func = " \n14"
+'
+' Macro1 Macro
+' Macro recorded 30-01-2007 by hnoboa
+'
+
+'
+    Range("A12:N17").Select
+    With Selection.Interior
+        .ColorIndex = 48
+        .Pattern = xlSolid
+    End With
+End Sub
+-------------------------------------------------------------------------------
+VBA MACRO FrmAyuda.frm 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/FrmAyuda'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+
+
+Private Sub Frame1_Click()
+
+End Sub
+
+Private Sub Frame1_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal Y As Single)
+Label2.ForeColor = vbBlack
+End Sub
+
+Private Sub Image1_Click()
+Unload Me
+End Sub
+
+Private Sub Label2_Click()
+Unload Me
+End Sub
+
+Private Sub Label2_MouseDown(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal Y As Single)
+Image1.SpecialEffect = fmSpecialEffectSunken
+End Sub
+
+Private Sub Label2_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal Y As Single)
+Label2.ForeColor = vbRed
+End Sub
+
+
+
+Private Sub OptBanco_Click()
+ With TxtMensaje
+  .Text = "Este campo representa el Banco o Institucion Financiera reconocida" + _
+          "Por la que se realizó el pago de la comision, ya sea via cheque o " + _
+          "Transferencia Bancaria." + vbCrLf + vbCrLf + _
+          "NOTA: No aplica este campo para pagos en Efectivo.  En caso de pagos" + _
+          "en Efectivo este campo debe dejarse en blanco."
+ End With
+End Sub
+
+Private Sub OptFechaPago_Click()
+ 
+ With TxtMensaje
+  .Text = "Representa la fecha en que se efectuó el pago de la comisión." + vbCrLf + _
+          "Este campo solo se debe introducir valores numericos." + vbCrLf + vbCrLf + _
+          "El formato requerido es: AAAAMMDD (Sin separadores '/')." + vbCrLf + _
+          "Ejemplo : 20071231 ó 20080229 "
+ End With
+
+End Sub
+
+Private Sub OptFormaPago_Click()
+With TxtMensaje
+  .Text = "Este campo representa la forma en que se realizó el pago de la comisión.  Debe seleccionar una opcion valida de la lista desplegable" + vbCrLf + vbCrLf
+End With
+End Sub
+    
+Private Sub OptionButton1_Click()
+Dim Col1 As String
+Dim Col3 As String
+Dim Col4 As String
+Dim Col5 As String
+Dim Col6 As String
+Dim Col7 As String
+Dim Col51 As String
+Dim Col9 As String
+Dim Col10 As String
+
+  Col1 = "1. ERRORES COLUMNA NO. 1 - RNC O CEDULA" + vbCrLf + _
+          "*  Longitud RNC / Cedula Incorrecta. No debe ser 0:" + vbCrLf + _
+          "   La columna 1 (RNC o Cedula) esta en blanco." + vbCrLf + _
+          "   Debe digitar un numero de cedula o RNC del Contribuyente." + vbCrLf + _
+          "*  Valor RNC o CEDULA no numérico:" + vbCrLf + _
+          "   La Cedula o RNC digitado no cumple con un formato numerico." + vbCrLf + _
+          "   Favor Verificar." + vbCrLf + _
+          "*  RNC o CEDULA Longitud Incorrecta:" + vbCrLf + _
+          "   El RNC o Cedula digitado no tiene la longitud correcta." + vbCrLf + _
+          "   Debe tener 11 posiciones para el tipo de Cedula y 9 para el tipo RNC." + vbCrLf + _
+          "   Ejemplo: 00101341722 o 101010000.  Favor verificar." + vbCrLf + _
+          "*  Digito Verificador RNC o CEDULA Incorrecto:" + vbCrLf + _
+          "   El RNC o Cedula digitado no es valido. Favor verificar." + vbCrLf + vbCrLf
+
+  Col3 = "3. ERRORES COLUMNA NO. 3 - FORMA DE PAGO" + vbCrLf + _
+          "*  El campo Forma de Pago no puede estar en blanco:" + vbCrLf + _
+          "   Seleccione una opcion valida de la lista desplegable." + vbCrLf + vbCrLf
+          
+  Col4 = "4. ERRORES COLUMNA NO. 4 - BANCO" + vbCrLf + _
+          "*  El campo Banco no puede estar en blanco:" + vbCrLf + _
+          "   Seleccione una opcion valida de la lista desplegable." + vbCrLf + _
+          "*  El campo Banco no aplica para Forma de Pago '3 Efectivo':" + vbCrLf + _
+          "   Este campo solo puede estar en blanco cuando la forma de pago." + vbCrLf + _
+          "   sea  '3 Efectivo' ." + vbCrLf + vbCrLf
+          
+   Col5 = "5. ERRORES COLUMNA NO. 5 - FECHA DE PAGO" + vbCrLf + _
+          "*  Fecha Pago en Blanco:" + vbCrLf + _
+          "   La fecha digitada en la columna 5 (Fecha Pago) " + vbCrLf + _
+          "   esta en blanco.  Debe tener una longitud de 8 caracteres." + vbCrLf + _
+          "   Favor verificar." + vbCrLf + _
+          "*  Fecha Pago Incorrecta:" + vbCrLf + _
+          "   La fecha digitada esta fuera del rango de fecha permitida " + vbCrLf + _
+          "   para el periodo que esta reportando. Favor verificar." + vbCrLf + _
+          "*  Dia Fecha Pago Incorrecta:" + vbCrLf + _
+          "   El dia digitado no es correcto para el periodo seleccionado." + vbCrLf + _
+          "   Para periodo Enero, Marzo, Mayo, Julio, Agosto, Octubre y " + vbCrLf + _
+          "   Diciembre comprende desde 01 al 31, para Febrero 01 al 28" + vbCrLf + _
+          "   (o 29 en caso bisiesto) y para Abril, Junio, Septiembre y " + vbCrLf + _
+          "   Noviembre comprende desde 01 al 30. Favor verificar." + vbCrLf + _
+          "*  Fecha Comprobante Incorrecto. Fuera del periodo:" + vbCrLf + _
+          "   Este caso se presenta cuando se introduce una fecha " + vbCrLf + _
+          "   anterior al Periodo, la fecha de pago NO corresponde al periodo " + vbCrLf + _
+          "*  Mes Fecha Pago Incorrecto: " + vbCrLf + _
+          "   Este caso se presenta cuando el mes de la Fecha  de Pago está fuera" + vbCrLf + _
+          "   de los rangos permitidos entre 01 y 31. Según el mes." + vbCrLf + _
+          "*  Año Fecha Pago Incorrecto. Menor a 2007:" + vbCrLf + _
+          "   Este caso se presenta cuando se introduce un año anterior al 2007." + vbCrLf + _
+          "*  Fecha Pago Incorrecta (Dia Incorrecto):" + vbCrLf + _
+          "   Este error se presenta cuando el dia que compone la Fecha de Pago" + vbCrLf
+  Col51 = "   es mayor que el ultimo día del mes de la Fecha de Pago." + vbCrLf + _
+          "   Para periodo Enero, Marzo, Mayo, Julio, Agosto, Octubre y " + vbCrLf + _
+          "   Diciembre comprende desde 01 al 31, para Febrero 01 al 28" + vbCrLf + _
+          "   (o 29 en caso bisiesto) y para Abril, Junio, Septiembre y " + vbCrLf + _
+          "   Noviembre comprende desde 01 al 30. Favor verificar." + vbCrLf + _
+          "*  Fecha Pago fuera del periodo" + vbCrLf + _
+          "   Este caso se presenta cuando se introduce una fecha " + vbCrLf + _
+          "   anterior al Periodo, la fecha de pago NO corresponde al periodo " + vbCrLf + vbCrLf
+
+   Col6 = "6. ERRORES COLUMNA NO. 6 - ITBIS FACTURADO" + vbCrLf + _
+           "* Error en ITBIS Facturado. Solo Numeros:" + vbCrLf + _
+           "  El ITBIS Facturado digitado no tiene un formato numerico." + vbCrLf + _
+           "  Este monto debe ser un numero positivo mayor a 0." + vbCrLf + _
+           "  Favor Verificar." + vbCrLf + _
+           "* ITBIS Facturado Incorrecto:" + vbCrLf + _
+           "  La proporcion digitado del ITBIS Facturado es mayor al 16% establecido " + vbCrLf + _
+           "  por la Ley.  Favor verifica." + vbCrLf + vbCrLf
+
+
+ Col7 = "8. ERRORES COLUMNA NO. 8 - MONTO COMISION" + vbCrLf + _
+           "* Monto Comisión en Blanco: " + vbCrLf + _
+           "  La columna 10 (Monto Facturado) esta en blanco." + vbCrLf + _
+           "  Debe digitar un monto positivo mayor a 0." + vbCrLf + _
+           "* Monto Comisión Incorrecto. Solo números :" + vbCrLf + _
+           "  Este caso se presenta cuando se introducen valores." + vbCrLf + _
+           "  NO numericos en esta columna. Favor verificar." + vbCrLf + _
+           "* Error Monto Comisión, No Puede Ser Menor a ITBIS Facturado:" + vbCrLf + _
+           "  El monto digitado es menor al digitado en la columna 8 (ITBIS Facturado)." + vbCrLf + _
+           "  Favor verificar." + vbCrLf + vbCrLf
+
+TxtMensaje.Text = Col1 + Col3 + Col4 + Col5 + Col51 + Col6 + Col7
+
+End Sub
+
+Private Sub OptionButton2_Click()
+ 
+End Sub
+
+Private Sub OptionButton3_Click()
+
+End Sub
+
+Private Sub OptItbis_Click()
+
+ With TxtMensaje
+  .Text = "Representa el valor del ITBIS detallado en la factura." + vbCrLf + _
+             "Debe contener solo valores numéricos."
+ End With
+
+End Sub
+
+Private Sub OptItbisRet_Click()
+ With TxtMensaje
+  .Text = "Representa el valor del ITBIS a retener en caso de que aplique." + vbCrLf + _
+          "Debe contener solo valores numéricos."
+ End With
+
+End Sub
+
+Private Sub OptMonto_Click()
+
+ With TxtMensaje
+
+  .Text = "Representa el valor total del pago de la comision sin incluir el ITBIS. " + vbCrLf + _
+          "Debe contener solo valores numéricos." + vbCrLf + vbCrLf + _
+          "Ejemplo: 354.45 ó 9125.32"
+ End With
+
+End Sub
+
+Private Sub OptMonto_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal Y As Single)
+Label2.ForeColor = vbBlack
+End Sub
+
+
+
+
+
+Private Sub OptPeriodo_Click()
+
+ With TxtMensaje
+
+  .Text = "Representa el año y mes de envio del reporte (Formato:AAAAMM)." + vbCrLf + _
+             "Debe contener un valor numérico de 6 dígitos."
+
+End With
+
+End Sub
+
+Private Sub OptRegistros_Click()
+
+ With TxtMensaje
+
+  .Text = "Representa la cantidad de registros o líneas que se habilitaran para reportar. " + vbCrLf + _
+             "Debe contener solo valores numéricos enteros positivo,." + vbCrLf + _
+             "sin punto, entre 1 y 10000 (Ejemplo: 4, 5, 1000)."
+
+ End With
+
+End Sub
+
+Private Sub OptRnc_Click()
+
+ With TxtMensaje
+
+  .Text = "Debe contener solo valores numéricos y sin espacios ni guiones '-'.  " + _
+          "Las longitudes definidas para este campo son las siguientes :" + vbCrLf + _
+          "* CEDULA = 11 Caracteres" + vbCrLf + _
+          "* RNC =  9  Caracteres"
+ End With
+
+End Sub
+
+
+
+Private Sub OptTipoIdent_Click()
+
+ With TxtMensaje
+
+  .Text = "Debe contener solo valores numéricos." + vbCrLf + _
+             "Los valores validos son: " + vbCrLf + _
+             "* 1 = Para RNC " + vbCrLf + _
+             "* 2 = Para CEDULA " + vbCrLf + vbCrLf + _
+             "NOTA: Este campo puede ser dejado en blanco.  Es llenado automaticamente."
+End With
+
+End Sub
+
+Private Sub OptTmontoFact_Click()
+
+ With TxtMensaje
+
+  .Text = "Este valor representa el total general de los pagos de comisiones " + _
+          "que se esta reportando." + vbCrLf + _
+          "Debe contener solo valores numéricos.  Debe ser un valor mayor a 1.00"
+
+ End With
+
+End Sub
+
+
+-------------------------------------------------------------------------------
+VBA MACRO Module2.bas 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/Module2'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+#If VBA7 And Win64 Then
+Public Declare PtrSafe Function SetLocaleInfo64 Lib "kernel32" Alias "SetLocaleInfoA" (ByVal Locale As LongPtr, ByVal LCType As LongPtr, ByVal lpLCData As String) As LongPtr
+Public Declare PtrSafe Function GetSystemDefaultLCID Lib "kernel32" () As LongLong
+#Else
+Public Declare Function SetLocaleInfo32 Lib "kernel32" Alias "SetLocaleInfoA" (ByVal Locale As Long, ByVal LCType As Long, ByVal lpLCData As String) As Long
+Public Declare Function GetSystemDefaultLCID Lib "kernel32" () As Long
+#End If
+
+Public Const LOCALE_ICENTURY = &H24 ' especificador de formato de siglo
+Public Const LOCALE_ICOUNTRY = &H5 ' código del país
+Public Const LOCALE_ICURRDIGITS = &H19 ' número de dígitos de la moneda local
+Public Const LOCALE_ICURRENCY = &H1B ' modo de moneda positiva
+Public Const LOCALE_IDATE = &H21 ' orden del formato de fecha corta
+Public Const LOCALE_IDAYLZERO = &H26 ' número de ceros iniciales en el campo día
+Public Const LOCALE_IDEFAULTCODEPAGE = &HB ' página de códigos predeterminada
+Public Const LOCALE_IDEFAULTCOUNTRY = &HA ' código predeterminado del país
+Public Const LOCALE_IDEFAULTLANGUAGE = &H9 ' Id. predeterminado del idioma
+Public Const LOCALE_IDIGITS = &H11 ' número de dígitos fraccionarios
+Public Const LOCALE_IINTLCURRDIGITS = &H1A ' nº de dígitos de la moneda internacional
+Public Const LOCALE_ILANGUAGE = &H1 ' Id. de idioma
+Public Const LOCALE_ILDATE = &H22 ' orden del formato de fecha larga
+Public Const LOCALE_ILZERO = &H12 ' número de ceros iniciales de decimales
+Public Const LOCALE_IMEASURE = &HD ' 0 = métrico, 1 = EE.UU.
+Public Const LOCALE_IMONLZERO = &H27 ' número de ceros iniciales en el campo mes
+Public Const LOCALE_INEGCURR = &H1C ' modo de moneda negativa
+Public Const LOCALE_INEGSEPBYSPACE = &H57 ' símbolo de moneda separado por un espacio de cantidad negativa
+Public Const LOCALE_INEGSIGNPOSN = &H53 ' posición del signo negativo
+Public Const LOCALE_INEGSYMPRECEDES = &H56 ' símbolo de moneda precede a cantidad negativa
+Public Const LOCALE_IPOSSEPBYSPACE = &H55 ' símbolo de moneda separado por un espacio de cantidad positiva
+Public Const LOCALE_IPOSSIGNPOSN = &H52 ' posición del signo positivo
+Public Const LOCALE_IPOSSYMPRECEDES = &H54 ' símbolo de moneda precede a cantidad positiva
+Public Const LOCALE_ITIME = &H23 ' especificador de formato de hora
+Public Const LOCALE_ITLZERO = &H25 ' número de ceros iniciales en el campo hora
+Public Const LOCALE_NOUSEROVERRIDE = &H80000000 ' no usa sustituciones del usuario
+Public Const LOCALE_S1159 = &H28 ' designador de AM
+Public Const LOCALE_S2359 = &H29 ' designador de PM
+Public Const LOCALE_SABBREVCTRYNAME = &H7 ' nombre abreviado del país
+Public Const LOCALE_SABBREVDAYNAME1 = &H31 ' nombre abreviado para Lunes
+Public Const LOCALE_SABBREVDAYNAME2 = &H32 ' nombre abreviado para Martes
+Public Const LOCALE_SABBREVDAYNAME3 = &H33 ' nombre abreviado para Miércoles
+Public Const LOCALE_SABBREVDAYNAME4 = &H34 ' nombre abreviado para Jueves
+Public Const LOCALE_SABBREVDAYNAME5 = &H35 ' nombre abreviado para Viernes
+Public Const LOCALE_SABBREVDAYNAME6 = &H36 ' nombre abreviado para Sábado
+Public Const LOCALE_SABBREVDAYNAME7 = &H37 ' nombre abreviado para Domingo
+Public Const LOCALE_SABBREVLANGNAME = &H3 ' nombre del idioma abreviado
+Public Const LOCALE_SABBREVMONTHNAME1 = &H44 ' nombre abreviado para Enero
+Public Const LOCALE_SABBREVMONTHNAME10 = &H4D ' nombre abreviado para Octubre
+Public Const LOCALE_SABBREVMONTHNAME11 = &H4E ' nombre abreviado para Noviembre
+Public Const LOCALE_SABBREVMONTHNAME12 = &H4F ' nombre abreviado para Diciembre
+Public Const LOCALE_SABBREVMONTHNAME13 = &H100F
+Public Const LOCALE_SABBREVMONTHNAME2 = &H45 ' nombre abreviado para Febrero
+Public Const LOCALE_SABBREVMONTHNAME3 = &H46 ' nombre abreviado para Marzo
+Public Const LOCALE_SABBREVMONTHNAME4 = &H47 ' nombre abreviado para Abril
+Public Const LOCALE_SABBREVMONTHNAME5 = &H48 ' nombre abreviado para Mayo
+Public Const LOCALE_SABBREVMONTHNAME6 = &H49 ' nombre abreviado para Junio
+Public Const LOCALE_SABBREVMONTHNAME7 = &H4A ' nombre abreviado para Julio
+Public Const LOCALE_SABBREVMONTHNAME8 = &H4B ' nombre abreviado para Agosto
+Public Const LOCALE_SABBREVMONTHNAME9 = &H4C ' nombre abreviado para Septiembre
+Public Const LOCALE_SCOUNTRY = &H6 ' nombre traducido del país
+Public Const LOCALE_SCURRENCY = &H14 ' símbolo de moneda local
+Public Const LOCALE_SDATE = &H1D ' separador de fecha
+Public Const LOCALE_SDAYNAME1 = &H2A ' nombre largo para Lunes
+Public Const LOCALE_SDAYNAME2 = &H2B ' nombre largo para Martes
+Public Const LOCALE_SDAYNAME3 = &H2C ' nombre largo para Miércoles
+Public Const LOCALE_SDAYNAME4 = &H2D ' nombre largo para Jueves
+Public Const LOCALE_SDAYNAME5 = &H2E ' nombre largo para Viernes
+Public Const LOCALE_SDAYNAME6 = &H2F ' nombre largo para Sábado
+Public Const LOCALE_SDAYNAME7 = &H30 ' nombre largo para Domingo
+Public Const LOCALE_SDECIMAL = &HE ' separador de decimales
+Public Const LOCALE_SENGCOUNTRY = &H1002 ' nombre del país en inglés
+Public Const LOCALE_SENGLANGUAGE = &H1001 ' nombre del idioma en inglés
+Public Const LOCALE_SGROUPING = &H10 ' agrupación de dígitos
+Public Const LOCALE_SINTLSYMBOL = &H15 ' símbolo de moneda internacional
+Public Const LOCALE_SLANGUAGE = &H2 ' nombre traducido del idioma
+Public Const LOCALE_SLIST = &HC ' separador de elementos de lista
+Public Const LOCALE_SLONGDATE = &H20 ' cadena de formato de fecha larga
+Public Const LOCALE_SMONDECIMALSEP = &H16 ' separador de decimales en moneda
+Public Const LOCALE_SMONGROUPING = &H18 ' agrupación de moneda
+Public Const LOCALE_SMONTHNAME1 = &H38 ' nombre largo para Enero
+Public Const LOCALE_SMONTHNAME10 = &H41 ' nombre largo para Octubre
+Public Const LOCALE_SMONTHNAME11 = &H42 ' nombre largo para Noviembre
+Public Const LOCALE_SMONTHNAME12 = &H43 ' nombre largo para Diciembre
+Public Const LOCALE_SMONTHNAME2 = &H39 ' nombre largo para Febrero
+Public Const LOCALE_SMONTHNAME3 = &H3A ' nombre largo para Marzo
+Public Const LOCALE_SMONTHNAME4 = &H3B ' nombre largo para Abril
+Public Const LOCALE_SMONTHNAME5 = &H3C ' nombre largo para Mayo
+Public Const LOCALE_SMONTHNAME6 = &H3D ' nombre largo para Junio
+Public Const LOCALE_SMONTHNAME7 = &H3E ' nombre largo para Julio
+Public Const LOCALE_SMONTHNAME8 = &H3F ' nombre largo para Agosto
+Public Const LOCALE_SMONTHNAME9 = &H40 ' nombre largo para Septiembre
+Public Const LOCALE_SMONTHOUSANDSEP = &H17 ' separador de miles en moneda
+Public Const LOCALE_SNATIVECTRYNAME = &H8 ' nombre nativo del país
+Public Const LOCALE_SNATIVEDIGITS = &H13 ' ASCII 0-9 nativo
+Public Const LOCALE_SNATIVELANGNAME = &H4 ' nombre nativo del idioma
+Public Const LOCALE_SNEGATIVESIGN = &H51 ' signo negativo
+Public Const LOCALE_SPOSITIVESIGN = &H50 ' signo positivo
+Public Const LOCALE_SSHORTDATE = &H1F ' cadena de formato de fecha corta
+Public Const LOCALE_STHOUSAND = &HF ' separador de miles
+Public Const LOCALE_STIME = &H1E ' separador de hora
+Public Const LOCALE_STIMEFORMAT = &H1003 ' cadena de formato de hora
+
+-------------------------------------------------------------------------------
+VBA MACRO Module3.bas 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/Module3'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+(empty macro)
+-------------------------------------------------------------------------------
+VBA MACRO Sheet1.cls 
+in file: xl/vbaProject.bin - OLE stream: 'VBA/Sheet1'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+(empty macro)
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+'�RNC / CEDULA
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+�Seleccione un campo para ver las instrucciones
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+'�PERIODO
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+CANTIDAD DE REGISTROS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+'�TOTAL MONTO COMISION
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+'�TIPO IDENTIFICACION�
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+'�ITBIS FACTURADOa
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+MONTO COMISION
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+'�FECHA DE PAGO
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+ITBIS RETENIDO
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+�Cancelar�
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+'�ESTATUS (TIPOS DE ERROR)
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+04:CFORMA DE PAGOOMI
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+BANCO
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i13/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+H�����
+-------------------------------------------------------------------------------
+VBA FORM STRING IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i13/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'Frame1'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+None
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'Frame3'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+None
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptRnc'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'Label1'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+None
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptPeriodo'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptRegistros'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptTmontoFact'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptTipoIdent'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptItbis'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptMonto'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptFechaPago'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptItbisRet'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'Image1'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+None
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'Label2'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+None
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptionButton1'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptFormaPago'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptBanco'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'TxtMensaje'" IN 'xl/vbaProject.bin' - OLE stream: 'FrmAyuda/i13'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b''
++----------+--------------------+---------------------------------------------+
+|Type      |Keyword             |Description                                  |
++----------+--------------------+---------------------------------------------+
+|AutoExec  |Workbook_Open       |Runs when the Excel Workbook is opened       |
+|AutoExec  |CmdAyuda_Click      |Runs when the file is opened and ActiveX     |
+|          |                    |objects trigger events                       |
+|AutoExec  |Worksheet_Change    |Runs when the file is opened and ActiveX     |
+|          |                    |objects trigger events                       |
+|AutoExec  |Frame1_MouseMove    |Runs when the file is opened and ActiveX     |
+|          |                    |objects trigger events                       |
+|Suspicious|Open                |May open a file                              |
+|Suspicious|Output              |May write to a file (if combined with Open)  |
+|Suspicious|Print #             |May write to a file (if combined with Open)  |
+|Suspicious|Call                |May call a DLL using Excel 4 Macros (XLM/XLF)|
+|Suspicious|Lib                 |May run code from a DLL                      |
+|Suspicious|Chr                 |May attempt to obfuscate specific strings    |
+|          |                    |(use option --deobf to deobfuscate)          |
+|Suspicious|Hex Strings         |Hex-encoded strings were detected, may be    |
+|          |                    |used to obfuscate strings (option --decode to|
+|          |                    |see all)                                     |
+|Suspicious|Base64 Strings      |Base64-encoded strings were detected, may be |
+|          |                    |used to obfuscate strings (option --decode to|
+|          |                    |see all)                                     |
+|Hex String|'\x00\x02\x08 '     |00020820                                     |
+|Hex String|'\x00\x00\x00\x00\x0|000000000046                                 |
+|          |0F'                 |                                             |
+|Hex String|'\x00\x00\x00\x00'  |00000000                                     |
+|Hex String|'yT2'              |79865432                                     |
+|Hex String|'\x00\x00\x00\x00\x0|0000000000                                   |
+|          |0'                  |                                             |
+|Hex String|'\x12\x12\x12\x12\x1|1212121212                                   |
+|          |2'                  |                                             |
+|Hex String|'\x00\x02\x08\x19'  |00020819                                     |
+|Hex String|'\x0f'            |92E6AE0F                                     |
+|Hex String|'t\x04'         |7404ABBFBDB5                                 |
+|Hex String|'khR'              |6B68EF52                                     |
+|Hex String|'\x17T\x0b\x0b\x0b'|9117540B0B0B                                 |
+|Hex String|' \x07\x121'        |20071231                                     |
+|Hex String|' \x08\x02)'        |20080229                                     |
+|Hex String|'\x00\x10\x13Ar'    |0010134172                                   |
+|Hex String|'\x10\x10\x10\x00'  |10101000                                     |
+|Hex String|'\x00\x00\x00'     |80000000                                     |
+|Base64    |'\x16Z'         |FrmAyuda                                     |
+|String    |                    |                                             |
+|Suspicious|VBA Stomping        |VBA Stomping was detected: the VBA source    |
+|          |                    |code and P-code are different, this may have |
+|          |                    |been used to hide malicious code             |
++----------+--------------------+---------------------------------------------+
+VBA Stomping detection is experimental: please report any false positive/negative at https://github.com/decalage2/oletools/issues
+

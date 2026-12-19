@@ -258,9 +258,8 @@ export class HcmController {
    * only through the dedicated, audited route above.
    */
   private redact(employee: Employee, user: AuthenticatedUser): Employee {
-    const maySeeSensitive =
-      user.permissions?.includes('*') ||
-      user.permissions?.includes(PERMISSIONS.HCM_VIEW_SENSITIVE);
+    // The shared matcher, so `'hcm:*'` sees what the dedicated sensitive route would show it.
+    const maySeeSensitive = hasPermission(user.permissions ?? [], [PERMISSIONS.HCM_VIEW_SENSITIVE]);
     const { identityDocumentHash, ...rest } = employee;
     void identityDocumentHash;
     if (maySeeSensitive) return rest as Employee;

@@ -1,0 +1,18 @@
+await p.goto('http://localhost:4200/e/virtex-dev/overview#settings/profile', { waitUntil: 'networkidle' });
+await p.waitForTimeout(1500);
+const d = p.getByRole('dialog');
+const rnc = d.getByLabel('RNC');
+await rnc.fill('131123456');
+await rnc.blur();
+const reqs = [];
+p.on('request', r => { if (r.url().includes(':3000/') && ['PUT','PATCH','POST'].includes(r.method())) reqs.push(`${r.method()} ${r.url().replace('http://localhost:3000','')} ${ (r.postData()||'').slice(0,400)}`); });
+const resps = [];
+p.on('response', async r => { if (r.url().includes(':3000/') && ['PUT','PATCH','POST'].includes(r.request().method())) { let b=''; try{b=(await r.text()).slice(0,500)}catch{}; resps.push(`${r.status()} ${r.url().replace('http://localhost:3000','')} ${b}`);} });
+await d.getByRole('button', { name: 'Guardar cambios' }).click();
+await p.waitForTimeout(2500);
+await shot(p, '08-rnc-invalido-guardar');
+console.log('REQS', JSON.stringify(reqs, null, 1));
+console.log('RESPS', JSON.stringify(resps, null, 1));
+const txt = await p.locator('body').innerText();
+const m = txt.match(/.{0,120}(RNC|inválid|invalido|dígito|error|Error).{0,160}/g);
+console.log('MATCHES', JSON.stringify((m||[]).slice(0,12), null, 1));

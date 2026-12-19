@@ -109,3 +109,15 @@ Consultadas para `docs/auditorias/2026-12-10-auditoria-integral-RD/VIGENCIA.md`.
 - Gestiono, fechas e-CF 2026: https://www.gestiono.app/blog/facturacion-electronica-e-cf-rd-2026
 - Acento, topes TSS: https://acento.com.do/economia/tss-anuncia-nuevos-montos-para-el-salario-minimo-nacional-y-topes-de-cotizacion-9478959.html
 - hacecuentas, aportes TSS: https://hacecuentas.com/do/trabajo/tss-aportes-y-coberturas
+
+## Auditoría y QA de facturación electrónica (18 y 19/12/2026)
+
+Consultadas para `docs/auditorias/2026-12-18-auditoria-integral-fe-RD-c99e9b32/` y
+`docs/auditorias/2026-12-19-qa-fe-RD-c99e9b32/`. El detalle con resultados y hashes está en
+`docs/auditorias/2026-12-18-auditoria-integral-fe-RD-c99e9b32/evidencias/FUENTES-WEB.md`.
+
+- DGII, Consulta técnica 23-2025 (septiembre), declaración IR-18: archivada como CON-06.
+- DGII, ficha de trámite del IR-18 para asalariados: https://dgii.gov.do/servicios/Paginas/det-TRA-DEC-FORM-REC-Presentacion-Declaracion-Jurada-ISR-Asalariados-IR-18.aspx. Copia del 19/12/2026 en `_fuentes/dgii-tramite-IR-18-asalariados_2026-12-19.html`.
+- Presidencia de la República, nuevos plazos de facturación electrónica que se anunciarán en el primer trimestre de 2027: https://www.presidencia.gob.do/noticias/nuevos-plazos-de-facturacion-electronica-para-colmados-pymes-y-otros-sectores-seran. Copia del 19/12/2026 en `_fuentes/presidencia-nuevos-plazos-fe_2026-12-19.html`.
+- Listín Diario, 2-dic-2026, la misma noticia: https://listindiario.com/economia/20261202/nuevos-plazos-facturacion-electronica-seran-anunciados-primer-trimestre-2027_932330.html. Fuente secundaria; no se archiva copia porque es de un editor privado.
+- PwC Interaméricas, modificaciones de la Ley 30-26: https://www.pwc.com/ia/es/publicaciones/Noticias-Tax-Legal/Tax-and-legal-2026/modificaciones-Ley-30-26.pdf. Respondió HTTP 403 a la descarga automatizada y no se usó.

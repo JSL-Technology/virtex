@@ -1,7 +1,7 @@
 import { DataSource } from 'typeorm';
 import { ReturnsService } from './returns/returns.service';
 import { ReturnDatasetFactory } from './returns/return-dataset';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource, purgeFiscalRecords } from '../common/database/testing/integration-db';
 
 /**
  * The DGII sales returns, generated from the migrated schema (audit 2026-11-07, FAC-CMP-02).
@@ -96,9 +96,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     expect(invoiceRow.slice(0, 2)).toEqual([CUSTOMER_RNC, '1']);
     expect(invoiceRow[5]).toBe('20261005');
     expect(invoiceRow[6]).toBe('20261025'); // withheld on the receipt's date
-    expect(invoiceRow.slice(7, 9)).toEqual(['1000.00', '180.00']);
-    expect(invoiceRow[9]).toBe('54.00'); // ITBIS withheld
-    expect(invoiceRow[11]).toBe('100.00'); // income tax withheld
+    expect(invoiceRow.slice(7, 9)).toEqual(['1000', '180']);
+    expect(invoiceRow[9]).toBe('54'); // ITBIS withheld
+    expect(invoiceRow[11]).toBe('100'); // income tax withheld
     expect(byNcf.get('B0400000005')![3]).toBe('B0100000011'); // «NCF modificado»
   });
 
@@ -193,6 +193,115 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     });
   });
 
+  /**
+   * QA-02 (19-dic-2026): a document in dollars was declared in dollars — USD 100 of a payment abroad
+   * went to the 606 and the 609 as «100.00», its USD 15 of ISR to the IR-17 as RD$15 where the books
+   * held RD$952.50. A return reports in the books' currency, at the rate each document was booked at
+   * (CT art. 293; Decreto 139-98, arts. 108-109; DGII, Consulta 23-2023).
+   */
+  describe('a document in another currency is declared in pesos, at its own rate (QA-02)', () => {
+    let inPesos: ReturnsService;
+    const usdBill = {
+      kind: 'bill' as const,
+      reference: 'INV-2026-1202',
+      supplierName: 'Cloud Services Inc',
+      supplierTaxId: '987654321',
+      supplierCountry: 'US',
+      fiscalNumber: 'B1700000001',
+      supplierDocumentNumber: 'INV-2026-1202',
+      modifiedFiscalNumber: null,
+      date: '2026-12-19',
+      paidOn: '2026-12-19',
+      fiscalAttributes: { foreignServiceDetail: '24', foreignRelatedParty: '0', purchaseCategory: '02', isrRetentionType: '02' },
+      paymentFiscalCode: '04',
+      servicesAmount: 100,
+      goodsAmount: 0,
+      taxAmount: 0,
+      taxWithheld: 0,
+      taxProportional: 0,
+      taxToCost: 0,
+      incomeTaxWithheld: 15,
+      exciseAmount: 0,
+      otherTaxes: 0,
+      serviceCharge: 0,
+      total: 100,
+      currencyCode: 'USD',
+      exchangeRate: 63.5,
+    };
+
+    beforeAll(async () => {
+      const org = organizationId;
+      const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
+      const customer = await one(`SELECT id FROM customers WHERE organization_id = $1 LIMIT 1`, [org]);
+      // USD 100 + 18 of ITBIS at 63.50: RD$6,350.00 + RD$1,143.00 = RD$7,493.00 in the books.
+      const invoice = await ds.transaction(async (manager) => {
+        const id = (
+          await manager.query(
+            `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
+                                   total_in_base_currency, exchange_rate, version, customer_id, status, type, customer_tax_id, currency_code)
+             VALUES ('{"tipoIngreso": "01"}', $1, 'FAC-USD-1', 'B0100000031', 'QA Cliente Fiscal', '2026-12-10', '2026-12-10', 100, 18, 118,
+                     7493, 63.5, 1, $2, 'Pending', 'INVOICE', $3, 'USD') RETURNING id`,
+            [org, customer, CUSTOMER_RNC],
+          )
+        )[0].id as string;
+        await manager.query(
+          `INSERT INTO invoice_line_item ("invoiceId", description, quantity, price, "taxRate", "taxAmount", line_subtotal, taxable_base, tax_treatment)
+           VALUES ($1, 'QA USD', 1, 100, 0.18, 18, 100, 100, 'TAXED')`,
+          [id],
+        );
+        return id;
+      });
+      // The customer paid in dollars on the 20th at 64.00 and withheld USD 5.40 of ITBIS: RD$345.60.
+      const [bank] = await ds.query(`SELECT id FROM bank_accounts WHERE organization_id = $1 LIMIT 1`, [org]);
+      const payment = await one(
+        `INSERT INTO customer_payments (organization_id, customer_id, payment_date, bank_account_id, total_amount, currency_code, exchange_rate)
+         VALUES ($1, $2, '2026-12-20', $3, 112.6, 'USD', 64) RETURNING id`,
+        [org, customer, bank.id],
+      );
+      await ds.query(
+        `INSERT INTO customer_payment_lines (payment_id, invoice_id, amount, tax_withheld, income_tax_withheld) VALUES ($1, $2, 112.6, 5.4, 0)`,
+        [payment, invoice],
+      );
+      inPesos = new ReturnsService(
+        ds.getRepository('Organization'),
+        new ReturnDatasetFactory(
+          ds,
+          {} as never,
+          { source: () => ({ fiscalDocuments: async () => [usdBill], foreignPurchases: async () => [usdBill] }) } as never,
+          {} as never,
+        ),
+      );
+    });
+
+    const generate = async (kind: string) => (await inPesos.generate(organizationId, kind, { year: 2026, month: 12 })).body.split('\r\n');
+
+    it('607: the invoice and the withholding on its receipt, in pesos', async () => {
+      const [, ...rows] = await generate('607');
+      const row = rows.map((line) => line.split('|')).find((boxes) => boxes[2] === 'B0100000031')!;
+      expect(row.slice(7, 9)).toEqual(['6350', '1143']);
+      expect(row[9]).toBe('345.6'); // at the receipt's rate, the day the customer withheld it
+    });
+
+    it('IT-1: the taxed sale in pesos', async () => {
+      const draft = await generate('IT-1');
+      expect(draft).toContain('11|Gravadas al 18 %|6350.00');
+    });
+
+    it('606 and 609: the payment abroad in pesos, its ISR at the bill’s rate', async () => {
+      const [, line606] = await generate('606');
+      expect(line606.split('|')).toEqual(expect.arrayContaining(['6350', '952.5']));
+      expect(line606.split('|')).not.toContain('100');
+      const [, line609] = await generate('609');
+      expect(line609.split('|').slice(9)).toEqual(['6350', '20261219', '6350', '952.5']);
+    });
+
+    it('IR-17: the RD$952.50 the books hold, not RD$15', async () => {
+      const draft = (await generate('IR-17')).join('\n');
+      expect(draft).toContain('952.50');
+      expect(draft).not.toMatch(/\|15\.00(\||$)/m);
+    });
+  });
+
   describe('623: what the State withheld, read from the receipts of the fiscal year', () => {
     const STATE_RNC = '401007551';
     beforeAll(async () => {
@@ -233,7 +342,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
 
     it('declares the State’s income-tax withholding of the year, dated by its receipt — not a company’s, not a voided one', async () => {
       const generated = await returns.generate(organizationId, '623', { year: 2026, month: 12 });
-      expect(generated.fileName).toBe('DGII_623_202612.txt');
+      expect(generated.fileName).toMatch(/^DGII_623_\d{9,11}_202612\.txt$/);
       expect(generated.records).toBe(1);
       const [header, line, end] = generated.body.split('\r\n');
       expect(header).toBe('623' + '130000001  ' + '2026' + '3112' + '000000000001' + '0000000000500.00');
@@ -247,6 +356,79 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       await expect(returns.generate(organizationId, '623', { year: 2026, month: 11 })).rejects.toMatchObject({
         messageKey: 'compliance.return_closing_month_invalid',
       });
+    });
+  });
+
+  /**
+   * QA-03 and QA-14 (19-dic-2026), against the schema: the IT-1 subtracted a credit note issued on
+   * the rejected E310000000004, and counted e-CF the DGII never received with those it accepted
+   * without telling them apart. The standing of each comprobante is the submission's, read here
+   * from the rows the outbox writes.
+   */
+  describe('what the DGII holds: accepted, not received, and notes on a rejected e-CF (QA-03, QA-14)', () => {
+    beforeAll(async () => {
+      const org = organizationId;
+      const document = (number: string, ncf: string, type: string, original: string | null, subtotal: number, tax: number, status: string | null) =>
+        ds.transaction(async (manager) => {
+          const id = (
+            await manager.query(
+              `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, fiscal_document_type, "customerName", "issueDate", "dueDate",
+                                     subtotal, tax, total, total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_id, currency_code)
+               VALUES ('{"tipoIngreso": "01"}', $1, $2, $3::text, left($3::text, 3), 'QA Cliente Fiscal', '2027-01-10', '2027-01-10', $4::numeric, $5::numeric,
+                       $4::numeric + $5::numeric, $4::numeric + $5::numeric, 1,
+                       (CASE WHEN $6::text = 'CREDIT_NOTE' THEN 'Credit Note' ELSE 'Pending' END)::invoices_status_enum,
+                       $6::invoices_type_enum, $7, $8, (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1), 'DOP') RETURNING id`,
+              [org, number, ncf, subtotal, tax, type, original, CUSTOMER_RNC],
+            )
+          )[0].id as string;
+          await manager.query(
+            `INSERT INTO invoice_line_item ("invoiceId", description, quantity, price, "taxRate", "taxAmount", line_subtotal, taxable_base, tax_treatment)
+             VALUES ($1, 'QA', 1, $2::numeric, 0.18, $3::numeric, $2::numeric, $2::numeric, 'TAXED')`,
+            [id, subtotal, tax],
+          );
+          if (status) {
+            await manager.query(
+              `INSERT INTO fiscal_submissions (organization_id, invoice_id, country_code, regime, fiscal_number, document_type, status)
+               VALUES ($1, $2, 'DO', 'DGII e-CF', $3::text, left($3::text, 3), $4::fiscal_submissions_status_enum)`,
+              [org, id, ncf, status],
+            );
+          }
+          return id;
+        });
+      await document('FAC-Q1', 'E310000000001', 'INVOICE', null, 10000, 1800, 'ACCEPTED');
+      const rejected = await document('FAC-Q4', 'E310000000004', 'INVOICE', null, 20000, 3600, 'REJECTED');
+      await document('NC-Q2', 'E340000000002', 'CREDIT_NOTE', rejected, 2500, 450, 'ACCEPTED');
+      await document('FAC-Q3', 'E310000000003', 'INVOICE', null, 5000, 900, 'ERROR');
+    });
+
+    afterAll(() =>
+      purgeFiscalRecords(ds, [[`DELETE FROM fiscal_submissions WHERE organization_id = $1`, [organizationId]]]),
+    );
+
+    const draft = async () => (await returns.generate(organizationId, 'IT-1', { year: 2027, month: 1 })).body.split('\r\n');
+
+    it('IT-1: neither the rejected invoice nor the note on it is in the boxes, and the note is named', async () => {
+      const rows = await draft();
+      expect(rows).toContain('4|Notas de crédito (04 y 34)|0|0.00');
+      expect(rows).toContain('11|Total operaciones (1+2+3-4+5+6+7+8+9-10)||15000.00');
+      expect(rows).toContain('16|ITBIS cobrado (18 % de la casilla 11)|2700.00');
+      expect(rows).toContain(
+        '- 1 nota(s) modifica(n) un comprobante que la DGII rechazó y no se restan: E340000000002 (modifica E310000000004). Un e-CF rechazado no es válido y no está en ninguna declaración, así que la nota no tiene qué modificar. Reemite el comprobante corregido; la nota se declara cuando modifique uno válido.',
+      );
+    });
+
+    it('IT-1: what the DGII accepted apart from what it never received, which is named', async () => {
+      const rows = await draft();
+      expect(rows).toContain('—|Aceptados por la DGII|1|10000.00|1800.00');
+      expect(rows).toContain('—|No recibidos por la DGII: por transmitir, en contingencia o con error|1|5000.00|900.00');
+      expect(rows.join('\n')).toContain('- 1 e-CF del período todavía no están aceptados por la DGII (5000.00 sin impuestos, 900.00 de ITBIS): E310000000003 (no recibido).');
+    });
+
+    it('607: the note on the rejected e-CF is no line of it', async () => {
+      const body = (await returns.generate(organizationId, '607', { year: 2027, month: 1 })).body;
+      expect(body).toContain('E310000000001');
+      expect(body).not.toContain('E340000000002');
+      expect(body).not.toContain('E310000000004');
     });
   });
 

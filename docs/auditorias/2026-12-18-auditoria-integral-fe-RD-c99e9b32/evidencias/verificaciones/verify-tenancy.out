@@ -1,0 +1,11 @@
+✓ one user row for the person, not one per tenant — 1 row(s)
+✓ belongs to both tenants — Cliente A 1797635131750, Cliente B 1797635131750
+✓ the active tenant is marked
+✓ membership check is per tenant
+✓ a tenant they do not belong to is refused
+✓ administrator rights apply in the tenant that granted them
+✓ and NOT in the other tenant — in B: [invoices:read]
+✓ the viewer right applies only in its own tenant
+✓ users.organization_id cannot reference a non-existent tenant
+
+CROSS-TENANT MEMBERSHIP WORKS END TO END

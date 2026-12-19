@@ -2,7 +2,7 @@ import { fiscalQrDataUri } from '../fiscal-qr';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../entities/fiscal-submission.entity';
-import { Invoice } from '../../invoices/entities/invoice.entity';
+import { Invoice, InvoiceType } from '../../invoices/entities/invoice.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import {
   AuthorityAssignedNumber,
@@ -34,6 +34,13 @@ const LEASE_MINUTES = 5;
 const NOT_CONFIGURED_RETRY_MINUTES = 60;
 /** The base interval of the contingency retries (see `contingencyRetryMinutes`). */
 const POLL_MINUTES = 10;
+/**
+ * How often a note waiting for the document it modifies looks again (QA-03). A verdict on that
+ * document makes it due at once (`releaseNotesAwaiting`): this is the fallback.
+ */
+const MODIFIED_DOCUMENT_WAIT_MINUTES = 15;
+/** The key a note waiting for the document it modifies carries as its last error. */
+export const NOTE_AWAITS_MODIFIED_DOCUMENT = 'einvoicing.note_awaits_modified_document';
 /**
  * Asking the authority for a verdict it has not given (audit 2026-12-13, F-03).
  *
@@ -123,6 +130,11 @@ const FINAL = [
   FiscalSubmissionStatus.ACCEPTED,
   FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
   FiscalSubmissionStatus.REJECTED,
+];
+/** The verdicts under which a document stands: what a note on it waits for. */
+const ACCEPTED_STATUSES: readonly FiscalSubmissionStatus[] = [
+  FiscalSubmissionStatus.ACCEPTED,
+  FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
 ];
 
 /** How far one claimed run goes. */
@@ -380,6 +392,17 @@ export class FiscalSubmissionService {
       return this.suspended(claimed, environment);
     }
 
+    // A note goes to the authority after the document it modifies, never before (QA-03): it cites
+    // that document by its number, and the authority validates a note against a document it holds.
+    // Sealed all the same, like a suspended one: it is what the buyer was given.
+    const modified = await this.modifiedDocumentStanding(claimed);
+    if (modified?.status === FiscalSubmissionStatus.REJECTED) {
+      return this.needsReview(claimed, 'einvoicing.note_modifies_rejected_document', { document: modified.fiscalNumber ?? '—' });
+    }
+    if (modified && !ACCEPTED_STATUSES.includes(modified.status)) {
+      return this.awaitModified(claimed, modified.fiscalNumber);
+    }
+
     const prior = await this.priorDelivery(claimed);
     const authorized = Boolean(claimed.retransmissionAuthorizedAt);
     const opened = await this.openAttempt(claimed, adapter, FiscalAttemptKind.TRANSMIT, {
@@ -600,6 +623,84 @@ export class FiscalSubmissionService {
       messages: appendOnce(claimed.messages, message),
       nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
     });
+  }
+
+  /**
+   * Where the document this one modifies stands with the authority, when this one is a note — an
+   * invoice's credit or debit note, or a till return's credit note — and that document has an
+   * electronic submission of its own. Null otherwise: a note on a paper comprobante cites a number
+   * the authority already has, and waits for nothing.
+   */
+  private async modifiedDocumentStanding(
+    claimed: FiscalSubmission,
+  ): Promise<{ status: FiscalSubmissionStatus; fiscalNumber: string | null } | null> {
+    if (claimed.replacesFiscalNumber) return null;
+    let rows: Array<{ status: FiscalSubmissionStatus; fiscal_number: string | null }> = [];
+    if (claimed.invoiceId) {
+      rows = await this.dataSource.query(
+        `SELECT fs.status, COALESCE(o.fiscal_number, fs.fiscal_number) AS fiscal_number
+           FROM invoices n
+           JOIN invoices o ON o.id = n.original_invoice_id AND o.organization_id = n.organization_id
+           JOIN fiscal_submissions fs ON fs.invoice_id = o.id AND fs.organization_id = o.organization_id
+          WHERE n.id = $1 AND n.organization_id = $2 AND n.type <> $3`,
+        [claimed.invoiceId, claimed.organizationId, InvoiceType.INVOICE],
+      );
+    } else if (claimed.posSaleReturnId) {
+      rows = await this.dataSource.query(
+        `SELECT fs.status, COALESCE(s.fiscal_number, fs.fiscal_number) AS fiscal_number
+           FROM pos_sale_returns r
+           JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
+           JOIN fiscal_submissions fs ON fs.pos_sale_id = s.id AND fs.organization_id = s.organization_id
+          WHERE r.id = $1 AND r.organization_id = $2`,
+        [claimed.posSaleReturnId, claimed.organizationId],
+      );
+    }
+    const row = rows[0];
+    return row ? { status: row.status, fiscalNumber: row.fiscal_number } : null;
+  }
+
+  /**
+   * Hold a note until the authority accepts the document it modifies, and say so. Looked at again
+   * every `MODIFIED_DOCUMENT_WAIT_MINUTES`, and at once on that document's verdict. A note that has
+   * waited a day is surfaced to a person, as an unknown outcome is: the document it waits for is
+   * stuck, and is theirs to unblock.
+   */
+  private awaitModified(claimed: FiscalSubmission, document: string | null): Promise<FiscalSubmission> {
+    const message = this.i18n.t(NOTE_AWAITS_MODIFIED_DOCUMENT, { document: document ?? '—' });
+    const waitedTooLong = claimed.createdAt && Date.now() - new Date(claimed.createdAt).getTime() >= UNKNOWN_SURFACED_AFTER_MS;
+    return this.finish(claimed, {
+      lastError: NOTE_AWAITS_MODIFIED_DOCUMENT,
+      messages: appendOnce(claimed.messages, message),
+      ...(waitedTooLong
+        ? { reviewRequiredAt: new Date(), nextAttemptAt: null }
+        : { nextAttemptAt: minutesFromNow(MODIFIED_DOCUMENT_WAIT_MINUTES) }),
+    });
+  }
+
+  /**
+   * The authority gave its verdict on a document: the notes waiting for it are due now (QA-03). To
+   * be sent where it accepted it, to be held for a person where it rejected it.
+   */
+  private async releaseNotesAwaiting(submission: FiscalSubmission): Promise<void> {
+    if (submission.invoiceId) {
+      await this.dataSource.query(
+        `UPDATE fiscal_submissions fs
+            SET next_attempt_at = NULL, review_required_at = NULL, updated_at = now()
+           FROM invoices n
+          WHERE fs.organization_id = $1 AND fs.last_error = $3
+            AND fs.invoice_id = n.id AND n.organization_id = $1 AND n.original_invoice_id = $2`,
+        [submission.organizationId, submission.invoiceId, NOTE_AWAITS_MODIFIED_DOCUMENT],
+      );
+    } else if (submission.posSaleId) {
+      await this.dataSource.query(
+        `UPDATE fiscal_submissions fs
+            SET next_attempt_at = NULL, review_required_at = NULL, updated_at = now()
+           FROM pos_sale_returns r
+          WHERE fs.organization_id = $1 AND fs.last_error = $3
+            AND fs.pos_sale_return_id = r.id AND r.organization_id = $1 AND r.pos_sale_id = $2`,
+        [submission.organizationId, submission.posSaleId, NOTE_AWAITS_MODIFIED_DOCUMENT],
+      );
+    }
   }
 
   /** Stop retrying this document automatically, and say why: a person has to look at it. */
@@ -997,7 +1098,9 @@ export class FiscalSubmissionService {
     if (assigned && (result.status === 'ACCEPTED' || result.status === 'ACCEPTED_WITH_OBSERVATIONS')) {
       await this.settleNumber(submission, assigned);
     }
-    return this.recorded(submission, result, documentKey, assigned, extra);
+    const recorded = await this.recorded(submission, result, documentKey, assigned, extra);
+    if (FINAL.includes(recorded.status)) await this.releaseNotesAwaiting(submission);
+    return recorded;
   }
 
   /**

@@ -1,4 +1,5 @@
 
+import { countryToday } from '../../shared/fiscal-clock';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
@@ -519,8 +520,9 @@ export class LocalizationService extends LocalizationProvisioningPort implements
 
     // Each seeded rate is dated from the statutory period it mirrors (audit 2026-11-07, LOC-06), so
     // the tenant's catalogue never validates a document dated before the rate existed. The table
-    // and the scheme agree on the current rates — `statutory-tax-rates.spec.ts` asserts it.
-    const today = new Date().toISOString().slice(0, 10);
+    // and the scheme agree on the current rates — `statutory-tax-rates.spec.ts` asserts it. Today is
+    // the country's: a rate that changes on the 1st is the new one from that country's midnight.
+    const today = countryToday(countryCode);
     const statutory: Array<{ rate: string; effective_from: string; effective_to: string | null }> = await (
       manager ?? this.taxesService.manager
     ).query(

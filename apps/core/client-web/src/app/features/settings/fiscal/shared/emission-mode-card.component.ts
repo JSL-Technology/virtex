@@ -44,6 +44,11 @@ export class EmissionModeCardComponent {
 
   readonly mode = signal<FiscalEmissionMode>('BOTH');
   readonly saving = signal(false);
+  /**
+   * Whether the company takes the dispensations its authority grants from a filing (R-19): the 607
+   * and 608 of a company that issues only e-CF, in the Dominican Republic. Off, every filing is owed.
+   */
+  readonly applyDispensations = signal(true);
 
   readonly choices: EmissionModeChoice[] = [
     { value: 'BOTH', titleKey: 'settings.fiscal.mode.both_title', descriptionKey: 'settings.fiscal.mode.both_description' },
@@ -87,8 +92,28 @@ export class EmissionModeCardComponent {
           this.mode.set(mode);
           this.modeChange.emit(mode);
         }
+        this.applyDispensations.set(view.fields['returnDispensations'] !== 'IGNORE');
       },
       error: () => this.notifications.showError('settings.fiscal.mode.load_failed'),
+    });
+  }
+
+  /** Take or decline the authority's filing dispensations. Saved at once, like the mode. */
+  setDispensations(apply: boolean): void {
+    if (apply === this.applyDispensations() || this.saving()) return;
+    this.applyDispensations.set(apply);
+    this.saving.set(true);
+    this.organizationSettings.update('fiscal', { fields: { returnDispensations: apply ? 'APPLY' : 'IGNORE' } }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.changed.emit();
+        this.notifications.showSuccess('settings.fiscal.dispensations.saved');
+      },
+      error: (err) => {
+        this.applyDispensations.set(!apply);
+        this.saving.set(false);
+        this.notifications.showHttpError(err, 'settings.fiscal.dispensations.save_failed');
+      },
     });
   }
 

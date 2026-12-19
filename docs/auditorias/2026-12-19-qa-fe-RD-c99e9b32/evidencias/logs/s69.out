@@ -1,0 +1,303 @@
+URL http://localhost:4200/e/virtex-dev/reports/fiscal-returns
+Inicio
+Clientes
+Factura de venta #FAC-00000001
+Tipos de cambio
+Tickets de punto de venta
+Facturas de proveedor
+PAY-2026-000001
+Factura de proveedor B0100000123
+Factura de proveedor B0100000045
+Factura de proveedor Sin NCF
+Factura de proveedor Sin NCF
+Declaraciones fiscales
+7
+Declaraciones fiscales
+12
+
+Los formatos que recibe la autoridad tributaria, mes a mes: si se generaron, si se presentaron y si cambiaron después.
+
+Año
+2026
+
+Los archivos se generan tal como la autoridad de tu país los recibe. Se entregan sin firmar: sellarlos y presentarlos es el paso de tu contador.
+
+Período	606 · Compras	607 · Ventas	608 · Anulados	609 · Pagos al exterior	SUIR · Autodeterminación TSS	Vence
+Enero de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Febrero de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Marzo de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Abril de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Mayo de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Junio de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Julio de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Agosto de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Septiembre de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Octubre de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Noviembre de 2026	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	
+No aplica
+	—
+Diciembre de 2026	
+Sin generar
+	
+Sin generar
+	
+Sin generar
+	
+Sin generar
+	
+Sin generar
+	15/01/2027
+607 · Resumen de facturas de consumo
+
+Se prepara mes a mes, pero solo se presenta cuando hay algo que declarar, así que no aparece en el calendario.
+
+Período
+enero de 2026
+febrero de 2026
+marzo de 2026
+abril de 2026
+mayo de 2026
+junio de 2026
+julio de 2026
+agosto de 2026
+septiembre de 2026
+octubre de 2026
+noviembre de 2026
+diciembre de 2026
+Descargar
+IT-1 · Borrador de la declaración del ITBIS y Anexo A
+
+Se prepara mes a mes, pero solo se presenta cuando hay algo que declarar, así que no aparece en el calendario.
+
+Período
+enero de 2026
+febrero de 2026
+marzo de 2026
+abril de 2026
+mayo de 2026
+junio de 2026
+julio de 2026
+agosto de 2026
+septiembre de 2026
+octubre de 2026
+noviembre de 2026
+diciembre de 2026
+Descargar
+IR-17 · Otras retenciones (borrador)
+
+Se prepara mes a mes, pero solo se presenta cuando hay algo que declarar, así que no aparece en el calendario.
+
+Período
+enero de 2026
+febrero de 2026
+marzo de 2026
+abril de 2026
+mayo de 2026
+junio de 2026
+julio de 2026
+agosto de 2026
+septiembre de 2026
+octubre de 2026
+noviembre de 2026
+diciembre de 2026
+Descargar
+IR-3 · Retenciones de asalariados (conciliación)
+
+Se prepara mes a mes, pero solo se presenta cuando hay algo que declarar, así que no aparece en el calendario.
+
+Período
+enero de 2026
+febrero de 2026
+marzo de 2026
+abril de 2026
+mayo de 2026
+junio de 2026
+julio de 2026
+agosto de 2026
+septiembre de 2026
+octubre de 2026
+noviembre de 2026
+diciembre de 2026
+Descargar
+Anticipo del ISR (borrador)
+
+Se prepara mes a mes, pero solo se presenta cuando hay algo que declarar, así que no aparece en el calendario.
+
+Período
+enero de 2026
+febrero de 2026
+marzo de 2026
+abril de 2026
+mayo de 2026
+junio de 2026
+julio de 2026
+agosto de 2026
+septiembre de 2026
+octubre de 2026
+noviembre de 2026
+diciembre de 2026
+Ingresos brutos de la declaración anterior (IR-2)
+Impuesto liquidado en la declaración anterior (IR-2)
+Tamaño de la empresa (clasificación MIPYMES)
+Como la publica la autoridad
+Microempresa
+Pequeña empresa
+Mediana empresa
+Gran empresa
+Mes de cierre fiscal
+Como la publica la autoridad
+Marzo
+Junio
+Septiembre
+Diciembre
+Sector agropecuario
+Como la publica la autoridad
+Sí
+No
+Descargar
+IR-2 · Declaración anual de sociedades (borrador)
+
+Declaración anual: elige el mes en que cierra tu año fiscal; cubre los doce meses que terminan ahí.
+
+Cierre del año fiscal
+marzo de 2026
+junio de 2026
+septiembre de 2026
+diciembre de 2026
+Ajustes positivos (Anexo G, casilla 2.0)
+Exención por ley de incentivos (casilla 3.0)
+Dividendos ganados en otras compañías (casilla 4.0)
+Ajustes negativos (Anexo G, casilla 5.0)
+Pérdidas de años anteriores que compensas (casilla 8.0)
+Deducción por inversión, Ley 392-07 (casilla 10.0)
+Anticipos pagados en el ejercicio (casilla 13.0)
+Otros créditos y compensaciones (casillas 15.0 a 21.0)
+Saldo a favor del ejercicio anterior (casilla 22.0)
+Activos exentos del impuesto a los activos (casilla 7.0)
+Sector agropecuario
+Como la publica la autoridad
+Sí
+No
+Descargar
+IR-1 · Declaración anual de personas físicas (borrador)
+
+Declaración anual: elige el mes en que cierra tu año fiscal; cubre los doce meses que terminan ahí.
+
+Cierre del año fiscal
+diciembre de 2026
+Gastos no admitidos (casilla 2)
+Ingresos exentos, con certificación (casilla 3)
+Ingresos por dividendos (casilla 4)
+Gastos educativos registrados en la Oficina Virtual (casilla 7)
+Ganancia de capital por v
+[{"id":"fr-year","fc":null,"type":"select-one","val":"0: 2026","lab":"Año","opts":["0: 2026=2026"]},{"id":"","fc":null,"type":"select-one","val":"11: 12","lab":"Período\nenero de 2026\nfebrero de 2026\nmarzo de 202","opts":["0: 1=enero de 2026","1: 2=febrero de 2026","2: 3=marzo de 2026","3: 4=abril de 2026","4: 5=mayo de 2026","5: 6=junio de 2026","6: 7=julio de 2026","7: 8=agosto de 2026","8: 9=septiembre de 2026","9: 10=octubre de 2026","10: 11=noviembre de 2026","11: 12=diciembre de 2026"]},{"id":"","fc":null,"type":"select-one","val":"11: 12","lab":"Período\nenero de 2026\nfebrero de 2026\nmarzo de 202","opts":["0: 1=enero de 2026","1: 2=febrero de 2026","2: 3=marzo de 2026","3: 4=abril de 2026","4: 5=mayo de 2026","5: 6=junio de 2026","6: 7=julio de 2026","7: 8=agosto de 2026","8: 9=septiembre de 2026","9: 10=octubre de 2026","10: 11=noviembre de 2026","11: 12=diciembre de 2026"]},{"id":"","fc":null,"type":"select-one","val":"11: 12","lab":"Período\nenero de 2026\nfebrero de 2026\nmarzo de 202","opts":["0: 1=enero de 2026","1: 2=febrero de 2026","2: 3=marzo de 2026","3: 4=abril de 2026","4: 5=mayo de 2026","5: 6=junio de 2026","6: 7=julio de 2026","7: 8=agosto de 2026","8: 9=septiembre de 2026","9: 10=octubre de 2026","10: 11=noviembre de 2026","11: 12=diciembre de 2026"]},{"id":"","fc":null,"type":"select-one","val":"11: 12","lab":"Período\nenero de 2026\nfebrero de 2026\nmarzo de 202","opts":["0: 1=enero de 2026","1: 2=febrero de 2026","2: 3=marzo de 2026","3: 4=abril de 2026","4: 5=mayo de 2026","5: 6=junio de 2026","6: 7=julio de 2026","7: 8=agosto de 2026","8: 9=septiembre de 2026","9: 10=octubre de 2026","10: 11=noviembre de 2026","11: 12=diciembre de 2026"]},{"id":"","fc":null,"type":"select-one","val":"11: 12","lab":"Período\nenero de 2026\nfebrero de 2026\nmarzo de 202","opts":["0: 1=enero de 2026","1: 2=febrero de 2026","2: 3=marzo de 2026","3: 4=abril de 2026","4: 5=mayo de 2026","5: 6=junio de 2026","6: 7=julio de 2026","7: 8=agosto de 2026","8: 9=septiembre de 2026","9: 10=octubre de 2026","10: 11=noviembre de 2026","11: 12=diciembre de 2026"]},{"id":"fr-opt-ANTICIPO-ISR-ingresosBrutosAnterior","fc":null,"type":"text","val":"","lab":"Ingresos brutos de la declaración anterior (IR-2)"},{"id":"fr-opt-ANTICIPO-ISR-impuestoLiquidadoAnterior","fc":null,"type":"text","val":"","lab":"Impuesto liquidado en la declaración anterior (IR-"},{"id":"fr-opt-ANTICIPO-ISR-tamanoEmpresa","fc":null,"type":"select-one","val":"","lab":"Tamaño de la empresa (clasificación MIPYMES)","opts":["=Como la publica la autoridad","MICRO=Microempresa","PEQUENA=Pequeña empresa","MEDIANA=Mediana empresa","GRANDE=Gran empresa"]},{"id":"fr-opt-ANTICIPO-ISR-cierreFiscal","fc":null,"type":"select-one","val":"","lab":"Mes de cierre fiscal","opts":["=Como la publica la autoridad","03=Marzo","06=Junio","09=Septiembre","12=Diciembre"]},{"id":"fr-opt-ANTICIPO-ISR-agropecuario","fc":null,"type":"select-one","val":"","lab":"Sector agropecuario","opts":["=Como la publica la autoridad","SI=Sí","NO=No"]},{"id":"","fc":null,"type":"select-one","val":"3: 12","lab":"Cierre del año fiscal\nmarzo de 2026\njunio de 2026\n","opts":["0: 3=marzo de 2026","1: 6=junio de 2026","2: 9=septiembre de 2026","3: 12=diciembre de 2026"]},{"id":"fr-opt-IR-2-ajustesPositivos","fc":null,"type":"text","val":"","lab":"Ajustes positivos (Anexo G, casilla 2.0)"},{"id":"fr-opt-IR-2-exencionIncentivos","fc":null,"type":"text","val":"","lab":"Exención por ley de incentivos (casilla 3.0)"},{"id":"fr-opt-IR-2-dividendosGanados","fc":null,"type":"text","val":"","lab":"Dividendos ganados en otras compañías (casilla 4.0"},{"id":"fr-opt-IR-2-ajustesNegativos","fc":null,"type":"text","val":"","lab":"Ajustes negativos (Anexo G, casilla 5.0)"},{"id":"fr-opt-IR-2-perdidasCompensables","fc":null,"type":"text","val":"","lab":"Pérdidas de años anteriores que compensas (casilla"},{"id":"fr-opt-IR-2-deduccionLey39207","fc":null,"type":"text","val":"","lab":"Deducción por inversión, Ley 392-07 (casi
+BTNS ["No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","No aplica","Sin generar","Sin generar","Sin generar","Sin generar","Sin generar","Descargar","Descargar","Descargar","Descargar","Descargar","Descargar","Descargar","Descargar","Descargar"]
+console=0 pageerror=0 failed=0 http>=400=0

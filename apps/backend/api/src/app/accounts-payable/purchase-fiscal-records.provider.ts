@@ -120,12 +120,14 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
 function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>): PurchaseFiscalDocument {
   return {
     kind: 'bill',
-    // A bill carries no number of the product's own: the supplier's document names it, or its id.
-    reference: bill.supplierFiscalNumber ?? bill.id,
+    // A bill carries no number of the product's own: the supplier's comprobante names it, else the
+    // supplier's own document (a bill from abroad has no NCF), else its id.
+    reference: bill.supplierFiscalNumber ?? bill.supplierInvoiceNumber ?? bill.id,
     supplierName: bill.vendor?.name ?? null,
     supplierTaxId: bill.vendor?.taxId ?? null,
     supplierCountry: bill.vendor?.country ?? null,
     fiscalNumber: bill.supplierFiscalNumber ?? null,
+    supplierDocumentNumber: bill.supplierInvoiceNumber?.trim() || null,
     modifiedFiscalNumber: bill.modifiedSupplierFiscalNumber ?? null,
     date: toIsoDate(bill.date),
     paidOn: bill.paidAt ? toIsoDate(bill.paidAt) : null,
@@ -142,6 +144,8 @@ function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>): 
     otherTaxes: num(bill.otherTaxes),
     serviceCharge: num(bill.serviceCharge),
     total: num(bill.total),
+    currencyCode: bill.currencyCode,
+    exchangeRate: rateOf(bill.exchangeRate),
   };
 }
 
@@ -160,6 +164,7 @@ function fromCreditNote(note: VendorDebitNote): PurchaseFiscalDocument {
     supplierTaxId: bill?.vendor?.taxId ?? null,
     supplierCountry: bill?.vendor?.country ?? null,
     fiscalNumber: note.supplierFiscalNumber,
+    supplierDocumentNumber: null,
     modifiedFiscalNumber: bill?.supplierFiscalNumber ?? null,
     date: toIsoDate(note.date),
     paidOn: null,
@@ -178,6 +183,9 @@ function fromCreditNote(note: VendorDebitNote): PurchaseFiscalDocument {
     otherTaxes: 0,
     serviceCharge: 0,
     total: num(note.amount),
+    // A supplier's note is in the bill's currency, booked at the bill's rate (`VendorDebitNotesService`).
+    currencyCode: bill?.currencyCode ?? '',
+    exchangeRate: rateOf(bill?.exchangeRate),
   };
 }
 
@@ -201,4 +209,10 @@ export function splitLikeBill(
 
 function num(value: number | string | null | undefined): number {
   return Number(value ?? 0);
+}
+
+/** A booked rate, or 1 where none was stored: a document in the books' own currency. */
+function rateOf(rate: number | string | null | undefined): number {
+  const value = Number(rate);
+  return Number.isFinite(value) && value > 0 ? value : 1;
 }

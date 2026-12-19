@@ -80,6 +80,7 @@ guarda de producción de ningún tipo.
 | Una migración por transacción, con `down`, y con identidad única. | `verify:migration-identities` |
 | Una migración es historia: no se edita. Lo que cambió se corrige en otra. | revisión |
 | Una fecha de calendario cruza una frontera como `IsoDate`, no como `Date`. | `verify:date-columns` |
+| «Hoy» es un día del calendario de la empresa o de su país, nunca el de UTC: `organizationToday()` o `countryToday()` en el servidor, `tenantToday()` en el navegador. `new Date().toISOString().slice(0, 10)` solo vale donde un día UTC es el punto (la clave diaria de un proceso que corre para todas las empresas, un límite global de la plataforma), y se marca con `server-calendar-allow` y el motivo. | `verify:server-calendar` |
 | Una columna `numeric` se declara con su transformador: nunca llega como `string` a una suma. | `verify:numeric-transformers` |
 | Toda tabla con dueño lleva política de aislamiento por empresa, y el aislamiento se comprueba **a través de la aplicación**, no solo en la base. | `verify:rls`, `verify:rls-runtime`, `verify:tenant-scope` |
 | Historia contabilizada no se reescribe: lo que ya está en el mayor se corrige con un asiento, no con un `UPDATE`. | triggers de inmutabilidad + `account-merge.integration.spec.ts` |
@@ -99,6 +100,7 @@ empresas de clientes distintos, y su webhook las actualizaba a todas (PLAT-04): 
 | Regla | Puerta |
 |---|---|
 | Cada handler declara su permiso (`@HasPermission`), o dice explícitamente que es público. | `verify:role-assignment`, `verify:step-up-coverage` |
+| Si alguien tiene un permiso lo decide `hasPermission` (`@virtex/shared/util-auth`), nunca un `.includes()`: así `'*'` y `'módulo:*'` valen lo mismo en el guard, en el servicio y en el navegador. Las comparaciones exactas deliberadas (qué contiene un rol, el nivel de plataforma) se marcan con `permission-matcher-allow` y el motivo. | `verify:permission-matcher` |
 | Todo cuerpo de petición pasa por un DTO con lista blanca. | `verify:body-dto` |
 | Un parámetro de ruta que es un id se valida como tal. | `verify:body-dto` |
 | Una acción sensible exige step-up, y la sesión revocada deja de servir de inmediato. | `verify:step-up-coverage`, `verify:session-revocation`, `verify:auth-contract` |

@@ -29,6 +29,12 @@ export interface PurchaseFiscalDocument {
   /** ISO 3166-1 alpha-2 country where the supplier is established; null when not recorded. */
   readonly supplierCountry: string | null;
   readonly fiscalNumber: string | null;
+  /**
+   * The supplier's own number for the document that supports the purchase — its invoice, contract,
+   * promissory note or receipt — as the bill records it. Not the comprobante (`fiscalNumber`): a
+   * supplier abroad issues no NCF, and the DGII's 609 asks for this document (QA-22).
+   */
+  readonly supplierDocumentNumber: string | null;
   /** The comprobante this one modifies: a credit note's bill, a bill's corrected original. */
   readonly modifiedFiscalNumber: string | null;
   readonly date: string;
@@ -56,6 +62,13 @@ export interface PurchaseFiscalDocument {
   readonly otherTaxes: number;
   readonly serviceCharge: number;
   readonly total: number;
+  /**
+   * The currency every figure above is in: the document's own, as the supplier billed it. A return
+   * reports in the books' currency, so the dataset converts them (QA-02).
+   */
+  readonly currencyCode: string;
+  /** Units of the books' currency per unit of `currencyCode`, as the bill was booked. 1 in the books' own. */
+  readonly exchangeRate: number;
 }
 
 export interface PurchaseFiscalRecordsSource {

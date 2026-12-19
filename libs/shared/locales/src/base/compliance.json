@@ -105,9 +105,9 @@
     "pt": "{{count}} comprovante(s) anulado(s) não têm o tipo de anulação da DGII (01 a 10) e o motivo não indica nenhum: {{documents}}. Escolha o tipo na opção «Tipo de anulação» do 608 e gere-o novamente."
   },
   "compliance.report_609_payment_incomplete": {
-    "es": "{{count}} pago(s) al exterior no tienen los datos que el 609 exige en cada línea (entre paréntesis, los campos del formato que faltan: 1 nombre, 2 tipo de beneficiario, 3 identificación tributaria, 4 país, 6 detalle del servicio, 7 parte relacionada, 8 número de documento, 10 monto): {{bills}}. Complétalos en el proveedor o en la factura y vuelve a generar el formato.",
-    "en": "{{count}} payment(s) abroad lack data the 609 requires on every line (in brackets, the missing fields of the format: 1 name, 2 kind of payee, 3 tax identification, 4 country, 6 service detail, 7 related party, 8 document number, 10 amount): {{bills}}. Complete them on the supplier or the bill and generate the file again.",
-    "pt": "{{count}} pagamento(s) ao exterior não têm os dados que o 609 exige em cada linha (entre parênteses, os campos do formato que faltam: 1 nome, 2 tipo de beneficiário, 3 identificação tributária, 4 país, 6 detalhe do serviço, 7 parte relacionada, 8 número do documento, 10 valor): {{bills}}. Complete-os no fornecedor ou na fatura e gere o arquivo novamente."
+    "es": "{{count}} pago(s) al exterior no tienen los datos que el 609 exige en cada línea (entre paréntesis, los campos del formato que faltan: 1 nombre, 2 tipo de beneficiario, 3 identificación tributaria, 4 país, 6 detalle del servicio, 7 parte relacionada, 8 número de documento: el de la factura, contrato o recibo del proveedor, o el comprobante emitido por el pago, 10 monto): {{bills}}. Complétalos en el proveedor o en la factura y vuelve a generar el formato.",
+    "en": "{{count}} payment(s) abroad lack data the 609 requires on every line (in brackets, the missing fields of the format: 1 name, 2 kind of payee, 3 tax identification, 4 country, 6 service detail, 7 related party, 8 document number: the supplier's invoice, contract or receipt, or the comprobante issued for the payment, 10 amount): {{bills}}. Complete them on the supplier or the bill and generate the file again.",
+    "pt": "{{count}} pagamento(s) ao exterior não têm os dados que o 609 exige em cada linha (entre parênteses, os campos do formato que faltam: 1 nome, 2 tipo de beneficiário, 3 identificação tributária, 4 país, 6 detalhe do serviço, 7 parte relacionada, 8 número do documento: o da fatura, contrato ou recibo do fornecedor, ou o comprovante emitido pelo pagamento, 10 valor): {{bills}}. Complete-os no fornecedor ou na fatura e gere o arquivo novamente."
   },
   "compliance.report_623_nothing_withheld": {
     "es": "Ninguna entidad del Estado te retuvo ISR en este año fiscal: no hay 623 que enviar. Si te retuvieron, revisa que el cliente esté registrado como «Gobierno» y que el cobro lleve la retención.",
@@ -118,6 +118,11 @@
     "es": "{{count}} comprobante(s) del período son de un tipo que el Anexo A del IT-1 no declara como venta: {{documents}}. Revisa su tipo de comprobante antes de preparar el IT-1.",
     "en": "{{count}} document(s) of the period are of a type the IT-1's Annex A does not declare as a sale: {{documents}}. Check their document type before preparing the IT-1.",
     "pt": "{{count}} comprovante(s) do período são de um tipo que o Anexo A do IT-1 não declara como venda: {{documents}}. Verifique o tipo de comprovante antes de preparar o IT-1."
+  },
+  "compliance.report_it1_income_type_missing": {
+    "es": "{{count}} comprobante(s) del período no registran el tipo de ingreso que declararon, y la sección IV del Anexo A reparte las ventas por él: {{documents}}. No se supone un tipo de ingreso que el comprobante no declaró.",
+    "en": "{{count}} document(s) of the period do not record the income type they declared, and section IV of Annex A splits sales by it: {{documents}}. An income type the document did not declare is not assumed.",
+    "pt": "{{count}} comprovante(s) do período não registram o tipo de receita que declararam, e a seção IV do Anexo A reparte as vendas por ele: {{documents}}. Não se presume um tipo de receita que o comprovante não declarou."
   },
   "compliance.report_it1_lines_missing": {
     "es": "{{count}} comprobante(s) del período no conservan sus líneas, y el IT-1 reparte las ventas por tasa y por tratamiento a partir de ellas: {{documents}}. No se infiere ese reparto de los totales.",
@@ -134,6 +139,11 @@
     "en": "The «{{code}}» return is annual and is requested by the month the fiscal year closes: {{months}}.",
     "pt": "A declaração «{{code}}» é anual e é pedida pelo mês de encerramento do ano fiscal: {{months}}."
   },
+  "compliance.return_dispensed_not_buildable": {
+    "es": "{{dispensation}} Para generarlo y revisarlo, primero corrige esto: {{reason}}",
+    "en": "{{dispensation}} To generate it for review, first correct this: {{reason}}",
+    "pt": "{{dispensation}} Para gerá-lo e revisá-lo, primeiro corrija isto: {{reason}}"
+  },
   "compliance.return_needs_permission": {
     "es": "La declaración «{{code}}» lleva datos que tu usuario no tiene permiso de ver ({{permission}}).",
     "en": "The «{{code}}» return carries data your user is not allowed to see ({{permission}}).",
@@ -143,6 +153,11 @@
     "es": "La declaración «{{code}}» no se presenta en {{country}}.",
     "en": "The «{{code}}» return is not filed in {{country}}.",
     "pt": "A declaração «{{code}}» não é apresentada em {{country}}."
+  },
+  "compliance.return_option_amount_expected": {
+    "es": "El dato «{{option}}» debe ser un monto sin signo, con punto decimal y a lo sumo dos decimales (por ejemplo, 1,500.00); se recibió «{{value}}».",
+    "en": "The «{{option}}» value must be an unsigned amount, with a decimal point and at most two decimals (for example, 1,500.00); «{{value}}» was received.",
+    "pt": "O dado «{{option}}» deve ser um valor sem sinal, com ponto decimal e no máximo duas casas decimais (por exemplo, 1,500.00); foi recebido «{{value}}»."
   },
   "compliance.return_option_date_expected": {
     "es": "El dato «{{option}}» debe ser una fecha (AAAA-MM-DD); se recibió «{{value}}».",
@@ -168,10 +183,5 @@
     "es": "El año no es válido.",
     "en": "The year is not valid.",
     "pt": "O ano não é válido."
-  },
-  "compliance.report_it1_income_type_missing": {
-    "es": "{{count}} comprobante(s) del período no registran el tipo de ingreso que declararon, y la sección IV del Anexo A reparte las ventas por él: {{documents}}. No se supone un tipo de ingreso que el comprobante no declaró.",
-    "en": "{{count}} document(s) of the period do not record the income type they declared, and section IV of Annex A splits sales by it: {{documents}}. An income type the document did not declare is not assumed.",
-    "pt": "{{count}} comprovante(s) do período não registram o tipo de receita que declararam, e a seção IV do Anexo A reparte as vendas por ele: {{documents}}. Não se presume um tipo de receita que o comprovante não declarou."
   }
 }

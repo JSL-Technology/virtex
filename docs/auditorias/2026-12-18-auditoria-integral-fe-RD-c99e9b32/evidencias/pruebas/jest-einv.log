@@ -1,0 +1,80 @@
+  event: [32m'dgii_outcome_unknown'[39m,
+  reason: [32m'einvoicing.do.lookup_failed'[39m
+}
+[33m[Nest] 1584  - [39m12/18/2026, 10:48:05 PM [33m   WARN[39m [38;5;3m[DgiiRegimeAdapter] [39m[33me-CF E320000000001: resultado desconocido (einvoicing.do.lookup_failed); no se retransmite a ciegas.[39m
+[31m[Nest] 1878  - [39m12/18/2026, 10:48:34 PM [31m  ERROR[39m [38;5;3m[CertificateVaultService] [39m[31mSIGNING_CERT_ENCRYPTION_KEY: the secret of «local-1» is shorter than 16 characters.[39m
+[33m[Nest] 1909  - [39m12/18/2026, 10:48:35 PM [33m   WARN[39m [38;5;3m[DgiiCounterpartyClient] [39m[33mServicio del receptor 8.8.8.8 inaccesible: ECONNREFUSED[39m
+[31m[Nest] 1909  - [39m12/18/2026, 10:48:35 PM [31m  ERROR[39m [38;5;3m[DgiiDirectoryService] [39m[31mFallo al consultar el directorio de la DGII: ECONNRESET[39m
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [33m   WARN[39m [38;5;3m[DgiiAuthService] [39mObject(1) {
+  event: [32m'dgii_credentials_refused'[39m
+}
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [33m   WARN[39m [38;5;3m[DgiiAuthService] [39m[33mLa DGII rechazó las credenciales al validar la semilla firmada: El RNC 131190316 del certificado no está delegado para realizar transacciones.[39m
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [33m   WARN[39m [38;5;3m[DgiiAuthService] [39mObject(1) {
+  event: [32m'dgii_credentials_refused'[39m
+}
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [33m   WARN[39m [38;5;3m[DgiiAuthService] [39m[33mLa DGII rechazó las credenciales al validar la semilla firmada: El RNC 131190316 del certificado no está delegado para realizar transacciones.[39m
+[31m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [31m  ERROR[39m [38;5;3m[DgiiAuthService] [39m[31mFallo al validar la semilla firmada ante la DGII: HTTP 503 — Service Unavailable[39m
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [33m   WARN[39m [38;5;3m[DgiiAuthService] [39mObject(1) {
+  event: [32m'dgii_token_cache_error'[39m
+}
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [33m   WARN[39m [38;5;3m[DgiiAuthService] [39m[33mNo se pudo leer el token compartido: redis down[39m
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [33m   WARN[39m [38;5;3m[DgiiAuthService] [39mObject(1) {
+  event: [32m'dgii_token_cache_error'[39m
+}
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [33m   WARN[39m [38;5;3m[DgiiAuthService] [39m[33mNo se pudo guardar el token compartido: redis down[39m
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [33m   WARN[39m [38;5;3m[DgiiTransportService] [39mObject(2) {
+  event: [32m'dgii_token_rejected'[39m,
+  organizationId: [32m'org-1'[39m
+}
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:46 PM [33m   WARN[39m [38;5;3m[DgiiTransportService] [39m[33mLa DGII rechazó el token al transmitir el e-CF; se renovará en el próximo intento.[39m
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:47 PM [33m   WARN[39m [38;5;3m[DgiiConfigService] [39m[33mEINVOICE_DO_BASE_URL, EINVOICE_DO_RECEPTION_URL ignored: in this process a tenant's fiscal channel is its own environment and certificate. Set EINVOICE_PROCESS_CREDENTIALS=allow to let this deployment pin these endpoints for every tenant.[39m
+[33m[Nest] 1930  - [39m12/18/2026, 10:48:47 PM [33m   WARN[39m [38;5;3m[DgiiConfigService] [39m[33mEINVOICE_DO_BASE_URL, EINVOICE_DO_RECEPTION_URL ignored: in this process a tenant's fiscal channel is its own environment and certificate. Set EINVOICE_PROCESS_CREDENTIALS=allow to let this deployment pin these endpoints for every tenant.[39m
+[31m[Nest] 1994  - [39m12/18/2026, 10:49:02 PM [31m  ERROR[39m [38;5;3m[DgiiTransportService] [39mObject(4) {
+  event: [32m'dgii_exchange_failed'[39m,
+  organizationId: [32m'org'[39m,
+  delivery: [32m'DELIVERED'[39m,
+  httpStatus: [33m400[39m
+}
+Fallo al transmitir el e-CF ante la DGII: HTTP 400 — 400 Bad Request
+[31m[Nest] 1994  - [39m12/18/2026, 10:49:02 PM [31m  ERROR[39m [38;5;3m[DgiiTransportService] [39mObject(4) {
+  event: [32m'dgii_exchange_failed'[39m,
+  organizationId: [32m'org'[39m,
+  delivery: [32m'DELIVERED'[39m,
+  httpStatus: [33m400[39m
+}
+Fallo al transmitir el e-CF ante la DGII: HTTP 400
+[31m[Nest] 1994  - [39m12/18/2026, 10:49:02 PM [31m  ERROR[39m [38;5;3m[DgiiTransportService] [39mObject(4) {
+  event: [32m'dgii_exchange_failed'[39m,
+  organizationId: [32m'org'[39m,
+  delivery: [32m'UNKNOWN'[39m,
+  httpStatus: [33m500[39m
+}
+Fallo al consultar los trackIds del e-NCF ante la DGII: HTTP 500
+[33m[Nest] 1994  - [39m12/18/2026, 10:49:02 PM [33m   WARN[39m [38;5;3m[DgiiTransportService] [39mObject(2) {
+  event: [32m'dgii_token_rejected'[39m,
+  organizationId: [32m'org'[39m
+}
+[33m[Nest] 1994  - [39m12/18/2026, 10:49:02 PM [33m   WARN[39m [38;5;3m[DgiiTransportService] [39m[33mLa DGII rechazó el token al transmitir el e-CF; se renovará en el próximo intento.[39m
+[33m[Nest] 1994  - [39m12/18/2026, 10:49:02 PM [33m   WARN[39m [38;5;3m[DgiiTransportService] [39mObject(2) {
+  event: [32m'dgii_credentials_refused'[39m,
+  organizationId: [32m'org'[39m
+}
+[33m[Nest] 1994  - [39m12/18/2026, 10:49:02 PM [33m   WARN[39m [38;5;3m[DgiiTransportService] [39m[33mLa DGII rechazó las credenciales al enviar la aprobación comercial: El RNC del certificado no está delegado para realizar transacciones para el RNC: 101672919[39m
+[32m[Nest] 2184  - [39m12/18/2026, 10:49:17 PM [32m    LOG[39m [38;5;3m[FiscalRejectionService] [39m[32mEnvío sub-1: rechazo archivado (—); se reemite como E310000000002.[39m
+[32m[Nest] 2338  - [39m12/18/2026, 10:49:30 PM [32m    LOG[39m [38;5;3m[TransmissionConfigService] [39m[32mFiscal transmission settings updated for organization org-1 (MX).[39m
+[31m[Nest] 2354  - [39m12/18/2026, 10:49:31 PM [31m  ERROR[39m [38;5;3m[SigningTrustStoreCheck] [39m[31mDO: no signing trust store (SIGNING_TRUSTED_CA_BUNDLE_DO).[39m
+[31m[Nest] 2354  - [39m12/18/2026, 10:49:31 PM [31m  ERROR[39m [38;5;3m[SigningTrustStoreCheck] [39m[31mDO: no signing trust store (SIGNING_TRUSTED_CA_BUNDLE_DO).[39m
+[31m[Nest] 2354  - [39m12/18/2026, 10:49:31 PM [31m  ERROR[39m [38;5;3m[SigningTrustStoreCheck] [39m[31mDO: no signing trust store (SIGNING_TRUSTED_CA_BUNDLE_DO).[39m
+[32m[Nest] 2375  - [39m12/18/2026, 10:49:33 PM [32m    LOG[39m [38;5;3m[DgiiReceptorAuthService] [39m[32mToken de receptor emitido para 101010632 a «Empresa de pruebas Virtex» (b1ccc591e9f5af33…).[39m
+[32m[Nest] 2375  - [39m12/18/2026, 10:49:33 PM [32m    LOG[39m [38;5;3m[DgiiReceptorAuthService] [39m[32mToken de receptor emitido para 101010632 a «Empresa de pruebas Virtex» (b1ccc591e9f5af33…).[39m
+[32m[Nest] 2375  - [39m12/18/2026, 10:49:33 PM [32m    LOG[39m [38;5;3m[DgiiReceptorAuthService] [39m[32mToken de receptor emitido para 101010632 a «Empresa de pruebas Virtex» (b1ccc591e9f5af33…).[39m
+[33m[Nest] 2385  - [39m12/18/2026, 10:49:43 PM [33m   WARN[39m [38;5;3m[FiscalSubmissionReconciler] [39m[33mDO: authority unreachable; the rest of this pass waits for the next one[39m
+[33m[Nest] 2396  - [39m12/18/2026, 10:49:46 PM [33m   WARN[39m [38;5;3m[DgiiServiceStatusService] [39m[33mLa DGII informa sus servicios Produccion como no disponibles.[39m
+[33m[Nest] 2396  - [39m12/18/2026, 10:49:46 PM [33m   WARN[39m [38;5;3m[DgiiServiceStatusService] [39m[33mPortal de estatus de la DGII sin respuesta: ETIMEDOUT[39m
+[33m[Nest] 2403  - [39m12/18/2026, 10:49:48 PM [33m   WARN[39m [38;5;3m[DgiiReceptorService] [39m[33mReceptor: límite global de 10 solicitudes por minuto alcanzado.[39m
+
+Test Suites: 8 skipped, 52 passed, 52 of 60 total
+Tests:       118 skipped, 660 passed, 778 total
+Snapshots:   0 total
+Time:        129.558 s
+Ran all test suites matching apps/backend/api/src/app/einvoicing|apps/backend/api/src/app/markets/do.

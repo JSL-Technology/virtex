@@ -1,5 +1,6 @@
 import {
   DEFAULT_FISCAL_TIME_ZONE,
+  countryToday,
   dayFirstDate,
   dayFirstTimestamp,
   fiscalDate,
@@ -69,6 +70,23 @@ describe('fiscal-clock', () => {
     it('does not invent a zone for a country it does not know', () => {
       expect(organizationTimeZone({ country: 'ZZ', timezone: 'UTC' })).toBe(DEFAULT_FISCAL_TIME_ZONE);
       expect(organizationTimeZone(null)).toBe(DEFAULT_FISCAL_TIME_ZONE);
+    });
+  });
+
+  describe('countryToday', () => {
+    // 2026-12-19T01:00:00Z is 21:00 on the 18th in Santo Domingo: the UTC calendar already says the 19th.
+    const lateEvening = new Date('2026-12-19T01:00:00Z');
+
+    it('is the market’s own day, not the server’s', () => {
+      expect(countryToday('DO', lateEvening)).toBe('2026-12-18');
+      expect(countryToday('do', lateEvening)).toBe('2026-12-18');
+      expect(countryToday('DO', new Date('2026-12-19T04:00:00Z'))).toBe('2026-12-19');
+      expect(countryToday('CO', lateEvening)).toBe('2026-12-18');
+    });
+
+    it('falls back to the default zone for a country it does not know, instead of failing', () => {
+      expect(countryToday('ZZ', lateEvening)).toBe(fiscalDate(DEFAULT_FISCAL_TIME_ZONE, lateEvening));
+      expect(countryToday(null, lateEvening)).toBe(fiscalDate(DEFAULT_FISCAL_TIME_ZONE, lateEvening));
     });
   });
 

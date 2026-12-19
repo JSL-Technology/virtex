@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { hasPermission } from '@virtex/shared/util-auth';
 import type { MarketReturnFiling, ReturnDispensation, ReturnDispensationFacts, ReturnPeriod } from '../../markets/contracts';
-import { organizationEmissionMode } from '../../organizations/contracts/fiscal-emission-mode.contract';
-import { returnFilingFor, returnFilingsOf } from '../../markets';
+import { organizationEmissionMode, organizationReturnDispensations } from '../../organizations/contracts/fiscal-emission-mode.contract';
+import { parseReturnAmount, returnFilingFor, returnFilingsOf } from '../../markets';
 import { Organization } from '../../organizations/entities/organization.entity';
 import {
   BadRequestError,
@@ -67,6 +68,7 @@ export class ReturnsService {
   async available(organizationId: string): Promise<ReturnFilingView[]> {
     const organization = await this.require(organizationId);
     const facts: ReturnDispensationFacts = { emissionMode: await organizationEmissionMode(this.organizations.manager, organizationId) };
+    const dispensations = await organizationReturnDispensations(this.organizations.manager, organizationId);
     return returnFilingsOf(organization.country).map((filing) => ({
       code: filing.code,
       labelKey: filing.labelKey,
@@ -76,7 +78,7 @@ export class ReturnsService {
       extension: filing.extension,
       tracked: filing.tracked,
       permission: filing.permission ?? null,
-      dispensation: filing.dispensation?.(facts) ?? null,
+      dispensation: dispensations === 'APPLY' ? (filing.dispensation?.(facts) ?? null) : null,
       options: (filing.options ?? []).map((option) => ({
         name: option.name,
         labelKey: option.labelKey,
@@ -110,8 +112,9 @@ export class ReturnsService {
       });
     }
     // A filing may carry material the right to read returns does not cover: the Dominican
-    // social-security files name every employee and their salary.
-    if (filing.permission && !held.includes(filing.permission)) {
+    // social-security files name every employee and their salary. Held through the one matcher the
+    // guard and the browser use, so `'*'` and `'payroll:*'` count as they do everywhere else.
+    if (filing.permission && !hasPermission([...held], [filing.permission])) {
       throw new ForbiddenError('compliance.return_needs_permission', {
         code: filing.code,
         permission: filing.permission,
@@ -136,16 +139,32 @@ export class ReturnsService {
       months: annual ? 12 : 1,
     });
     const checked = this.checkedOptions(filing, options);
+    // Decided before the file is built (QA-13): a period the authority does not ask for is said to
+    // be so even when its file cannot be produced. The 607 of a company that issued only e-CF was
+    // refused for a document it could not correct, and the dispensation was never shown.
+    const dispensation =
+      filing.dispensation && (await organizationReturnDispensations(this.organizations.manager, organizationId)) === 'APPLY'
+        ? filing.dispensation({
+            emissionMode: await organizationEmissionMode(this.organizations.manager, organizationId),
+            sales: await dataset.sales(),
+          })
+        : null;
     const result = await filing.build(dataset, checked);
     if (result.refusal) {
+      if (dispensation) {
+        // Not owed, and not buildable for review either: both are said, the dispensation first. The
+        // refusal travels as a message of its own, which the reader's screen words in its language.
+        throw new UnprocessableEntityError(
+          'compliance.return_dispensed_not_buildable',
+          {
+            code: filing.code,
+            dispensation: { messageKey: dispensation.messageKey, params: { ...dispensation.params } },
+            reason: { messageKey: result.refusal.messageKey, params: { ...result.refusal.params } },
+          },
+        );
+      }
       throw new UnprocessableEntityError(result.refusal.messageKey, result.refusal.params);
     }
-    const dispensation = filing.dispensation
-      ? filing.dispensation({
-          emissionMode: await organizationEmissionMode(this.organizations.manager, organizationId),
-          sales: await dataset.sales(),
-        })
-      : null;
     // Whoever downloads it is told, beside the file: produced for review, not owed.
     if (dispensation) {
       addNotice({
@@ -206,6 +225,15 @@ export class ReturnsService {
       }
       if (option.kind === 'DATE' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         throw new BadRequestError('compliance.return_option_date_expected', { option: name, value });
+      }
+      if (option.kind === 'AMOUNT') {
+        // A figure the generator adds to the return: refused rather than read loosely, since
+        // `1.500,00` read as 1.5 or `-200` taken as a credit would change what the taxpayer pays.
+        // Handed on in one form (`1500.00`), whatever separators the person typed.
+        const amount = parseReturnAmount(value);
+        if (amount === null) throw new BadRequestError('compliance.return_option_amount_expected', { option: name, value });
+        checked[name] = amount.toFixed(2);
+        continue;
       }
       checked[name] = value;
     }

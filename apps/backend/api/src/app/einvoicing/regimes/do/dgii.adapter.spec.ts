@@ -150,7 +150,7 @@ describe('the DGII regime, as an adapter', () => {
       signer as never,
       builder as never,
       validator as never,
-      { getToken: options.token ?? jest.fn(async () => 'token') } as never,
+      { getToken: options.token ?? jest.fn(async () => 'token'), invalidate: jest.fn(async () => undefined) } as never,
       transport as never,
       { endpointsFor: jest.fn(async () => ({ timbre: 'https://ecf.dgii.gov.do/certecf/consultatimbre', timbreConsumo: 'https://fc.dgii.gov.do/certecf/consultatimbrefc' })) } as never,
       // What the DGII receives ABOUT documents; none of these cases declares one.
@@ -302,8 +302,10 @@ describe('the DGII regime, as an adapter', () => {
     const { adapter, context } = build({
       certificate: { id: 'cert-1', isActive: true, notAfter: new Date('2020-01-01') } as Partial<SigningCertificate>,
     });
+    // Midnight UTC on 1 January is still 31 December in Santo Domingo: the day the company lived (QA-26).
     await expect(adapter.loadCertificate(context)).rejects.toMatchObject({
       messageKey: 'einvoicing.certificate.expired',
+      params: { expiredOn: '2019-12-31' },
     });
   });
 
@@ -338,6 +340,44 @@ describe('the DGII regime, as an adapter', () => {
       const result = await transmit(sendThrowing(new DgiiTransportError('einvoicing.transport.authority_unreachable', FiscalDelivery.NOT_DELIVERED, null, 'ECONNREFUSED')));
       expect(result).toMatchObject({ status: 'CONTINGENCY', delivery: FiscalDelivery.NOT_DELIVERED });
       expect((await transmit(sendThrowing(refused))).status).toBe('CONTINGENCY');
+    });
+
+    describe('a token the DGII refuses (401) is renewed, not taken for an outage (QA-19)', () => {
+      const tokenRefused = () => new DgiiTransportError('einvoicing.transport.authority_token_rejected', FiscalDelivery.NOT_DELIVERED, 401, 'HTTP 401');
+
+      it('renews the token and sends again in the same attempt: the DGII’s verdict, not «En contingencia»', async () => {
+        let issued = 0;
+        const token = jest.fn(async (..._args: unknown[]) => `tok-${++issued}`);
+        const send = jest.fn(async (_org: string, presented: string) => {
+          if (presented === 'tok-1') throw tokenRefused();
+          return { trackId: 'trk-2', estado: 'Aceptado', mensajes: [], raw: {} };
+        });
+        const built = build({ token, send });
+        const result = await transmit(built);
+        expect(result).toMatchObject({ status: 'ACCEPTED', trackingId: 'trk-2', delivery: FiscalDelivery.DELIVERED });
+        expect(send.mock.calls.map((call) => call[1])).toEqual(['tok-1', 'tok-2']);
+        // The second token came from a forced handshake, not from the cache that held the refused one.
+        expect(token.mock.calls[1][2]).toBe(true);
+      });
+
+      it('a token refused again right after its renewal is a configuration to look at, never a contingency', async () => {
+        const result = await transmit(sendThrowing(tokenRefused()));
+        expect(result.status).toBe('NOT_CONFIGURED');
+        expect(result).toMatchObject({ delivery: FiscalDelivery.NOT_DELIVERED, httpStatus: 401 });
+        expect(result.messages).toEqual(['einvoicing.transport.authority_session_refused']);
+        expect(result.credentialsRefused).toBeFalsy();
+      });
+
+      it('renews for the status query too', async () => {
+        let issued = 0;
+        const status = jest.fn(async (_org: string, presented: string) => {
+          if (presented === 'tok-1') throw tokenRefused();
+          return { estado: 'Aceptado', mensajes: [], raw: {} };
+        });
+        const built = build({ token: jest.fn(async () => `tok-${++issued}`), status });
+        await expect(built.adapter.checkStatus('trk-1', built.context)).resolves.toMatchObject({ status: 'ACCEPTED' });
+        expect(status).toHaveBeenCalledTimes(2);
+      });
     });
 
     it('a timeout is not a rejection, nor a contingency: the outcome is UNKNOWN and must be reconciled', async () => {

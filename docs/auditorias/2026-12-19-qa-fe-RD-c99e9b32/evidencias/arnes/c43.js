@@ -1,0 +1,17 @@
+const resps = [];
+p.on('response', async r => { const u = r.url(); if (u.includes(':3000/') && ['POST','PUT','PATCH'].includes(r.request().method()) && !u.includes('/me/workspace')) { let b=''; try{b=(await r.text()).slice(0,400)}catch{}; resps.push(`${r.status()} ${u.replace('http://localhost:3000','')} ${(r.request().postData()||'').slice(0,300)} => ${b}`);} });
+await p.goto('http://localhost:4200/e/virtex-dev/masters/currencies/exchange-rates', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+await p.getByRole('button', { name: 'Registrar tasa' }).click();
+await p.waitForTimeout(1200);
+const scope = (await p.getByRole('dialog').count()) ? p.getByRole('dialog').last() : p.locator('#main-content');
+const ctrls = await scope.locator('input:visible,select:visible').evaluateAll(els => els.map(e => ({id:e.id, fc:e.getAttribute('formcontrolname'), type:e.type, val:e.value, lab:(e.labels&&e.labels[0]?e.labels[0].innerText:'').trim().slice(0,40), opts: e.tagName==='SELECT' ? [...e.options].map(o=>o.value).slice(0,8) : undefined})));
+console.log(JSON.stringify(ctrls));
+await p.locator('#rf-rate').fill('63.5000');
+await p.locator('#rf-source').fill('BCRD (registro manual QA)');
+const save = p.getByRole('button', { name: /^Guardar|^Registrar$/ }).last();
+console.log('save btn', await save.innerText());
+await save.click();
+await p.waitForTimeout(2000);
+console.log('RESPS', JSON.stringify(resps));
+await shot(p, '43-tasa-usd');

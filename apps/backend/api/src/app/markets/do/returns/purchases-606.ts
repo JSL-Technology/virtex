@@ -1,7 +1,7 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPeriod, ReturnPurchaseRecord } from '../../contracts';
 import { isValidDominicanTaxId } from '../identity';
 import { checkReceivedNcf } from '../purchases';
-import { compactDate, digitsOnly, fileName, fileOf, identificationType, money } from './formats';
+import { compactDate, digitsOnly, fileName, fileOf, dgiiAmount, identificationType, optionalAmount } from './formats';
 
 /**
  * 606 — Compras de bienes y servicios.
@@ -85,7 +85,7 @@ export const purchases606: MarketReturnFiling = {
 
     return fileOf('606', dataset.filer.taxId, dataset.period, lines.map(record606));
   },
-  fileName: (period) => fileName('606', period),
+  fileName: (period, context) => fileName('606', period, context?.filer.taxId),
 };
 
 /** A document as the 606 will state it, before it is written. */
@@ -168,23 +168,28 @@ function record606(line: Line606): string {
     document.modifiedFiscalNumber ?? '',
     compactDate(document.date),
     line.paidOn ? compactDate(line.paidOn) : '',
-    money(document.servicesAmount),
-    money(document.goodsAmount),
-    money(document.servicesAmount + document.goodsAmount),
-    money(document.taxAmount),
-    money(line.taxWithheld),
-    money(document.taxProportional),
-    money(document.taxToCost),
+    // Amounts as the DGII's tool writes them (`formats.ts`, R-10): the columns its validation marks
+    // optional are blank without an amount; «monto facturado» and «ITBIS por adelantar», which the
+    // tool computes into the row, and «ITBIS facturado» always carry one.
+    optionalAmount(document.servicesAmount),
+    optionalAmount(document.goodsAmount),
+    dgiiAmount(document.servicesAmount + document.goodsAmount),
+    dgiiAmount(document.taxAmount),
+    optionalAmount(line.taxWithheld),
+    optionalAmount(document.taxProportional),
+    optionalAmount(document.taxToCost),
     // ITBIS por adelantar: ITBIS facturado minus ITBIS llevado al costo, as the DGII's tool computes
     // it. On a credit note, the ITBIS it gives back: the credit the buyer no longer carries.
-    money(Math.max(0, document.taxAmount - document.taxToCost)),
-    money(0),
+    dgiiAmount(Math.max(0, document.taxAmount - document.taxToCost)),
+    // ITBIS percibido: a perception regime the product does not operate.
+    optionalAmount(0),
     line.incomeTaxWithheld > 0 ? (document.fiscalAttributes['isrRetentionType'] ?? '') : '',
-    money(line.incomeTaxWithheld),
-    money(0),
-    money(document.exciseAmount),
-    money(document.otherTaxes),
-    money(document.serviceCharge),
+    optionalAmount(line.incomeTaxWithheld),
+    // ISR percibido: likewise.
+    optionalAmount(0),
+    optionalAmount(document.exciseAmount),
+    optionalAmount(document.otherTaxes),
+    optionalAmount(document.serviceCharge),
     paymentForm(line),
   ].join('|');
 }

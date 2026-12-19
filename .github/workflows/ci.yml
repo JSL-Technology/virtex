@@ -287,6 +287,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:date-columns
 
+      # Proves «today» is read on a company's calendar. The server runs in UTC and the Dominican
+      # Republic in UTC-4, so from 20:00 the UTC date is tomorrow: a certificate that expired at
+      # 21:00 on the 18th was refused as expired «el 19» (QA-26), and the payroll parameters, the
+      # rates in force and the copilot's «today» read the same wrong day.
+      - name: npm run verify:server-calendar
+        if: ${{ !cancelled() }}
+        run: npm run verify:server-calendar
+
       # Proves the migrations and the entities describe the same schema. A missing migration is
       # invisible locally (where the schema was created by an earlier `synchronize`) and only
       # surfaces as a broken deploy; this turns it into a failing build.

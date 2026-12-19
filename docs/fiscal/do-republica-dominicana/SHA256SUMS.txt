@@ -238,3 +238,7 @@ ef0d6a26c51ebb9bbd0c7a718ff41c06c2e4eed8e5f714b13a3ac1b07ca1e9ce  09-normativa-c
 ba18c2e3ea3df9b241e322a09e559e49d791609a637050e3cff32a789e568408  09-normativa-complementaria/Consulta-23-2025-retencion-ISR-5-Estado-E31-E45.pdf
 58f438482457e2870a8b6578eeb58b17234ab9d0c697b6d76421546fae77b2b7  09-normativa-complementaria/Guia-Tecnica-Retenciones-del-Estado-2026.pdf
 685af9916569e4d7850ece7da5724e0063aa75cdab72a7df95726a46b8356adc  09-normativa-complementaria/DGII-CA101-ISC-montos-especificos-2026-T4.txt
+34872643f36ca0900800f568c060b9fd22359fba865626a696589b6b684d2304  12-declaraciones/Consulta-23-2025-septiembre-IR-18-asalariados.pdf
+68403629b40859d71ec30638329a2f9db9dc650af492add48912ed654ace9b55  12-declaraciones/Consulta-23-2025-septiembre-IR-18-asalariados.txt
+04de1f2514032cdecdad674f3eedcbb02632f8c4816a1c80dc519d5a2b424738  _fuentes/dgii-tramite-IR-18-asalariados_2026-12-19.html
+07b12e23d52cbcf5a1f792168c16784d98853aa22d3459ef17ccf483754dfd67  _fuentes/presidencia-nuevos-plazos-fe_2026-12-19.html

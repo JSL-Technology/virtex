@@ -1,0 +1,32 @@
+(node:5180) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✓ el plan aprovisionado vale desde el inicio del ejercicio abierto, no desde hoy — 59 cuentas · 2026-01-01 … 2026-01-01
+✓ una cuenta creada hoy también vale desde el inicio del ejercicio — 2026-01-01
+✓ la guarda admite un asiento del 2 de enero
+✓ y el asiento del 2 de enero se contabiliza — GENERAL-2026-000001
+✓ la regla obligatoria rige de verdad: un gasto sin centro se rechaza — journal_entries.account_code_p2_requires_mandatory_dimension
+✓ la vista previa dice lo que hará: líneas contabilizadas que se quedan y saldo que se reclasifica — 2 líneas se quedan · reclasifica 10000
+✓ el trabajo de fusión termina (cola real, worker real) — job 1
+✓ las líneas contabilizadas siguen en la cuenta de origen: no se reescribe historia — 2 líneas
+✓ la cuenta de origen queda en cero, centro por centro — A 0 · B 0
+✓ y la de destino recibe cada centro con su etiqueta, pese a su regla obligatoria — A 6000 · B 4000
+✓ el traslado es un asiento de reclasificación contabilizado — GENERAL-2026-000003 · Posted
+✓ la cuenta de origen queda inactiva y bloqueada, no borrada
+✓ un período que no ha terminado no se cierra sin decirlo — Diciembre 2026 → accounting.period_has_not_ended_yet
+✓ los doce períodos cierran, los que no han terminado solo con la confirmación explícita — 12 períodos
+✓ el ejercicio cierra con una regla de dimensión obligatoria vigente — cerrado
+✓ el resultado vuelve a cero centro por centro — A 0 · B 0 · ingresos 0
+✓ y queda en ganancias acumuladas, atribuido al centro que lo produjo — A 6000 · B 4000 · total -10000
+✓ una cuenta de ingresos bajo los activos se rechaza, con el motivo
+✓ una subcuenta bajo una cuenta que recibe movimientos se rechaza
+✓ la base de datos lo rechaza también a cualquier otro escritor — CHK_accounts_child_type_matches_parent
+✓ el árbol responde con las subcuentas de una cuenta, no con ella misma — 1000: 1100, 1200
+✓ el plan aprovisionado revalúa el dinero, deja los anticipos de clientes a su tasa y no revalúa resultados ni grupos — 4/4 cuentas de dinero · anticipos HISTORICAL · 0 mal
+✓ la diferencia no realizada tiene su propia cuenta, aparte de la realizada
+✓ su cuenta contable queda en dólares y se revalúa — {"currency":"USD","fxTreatment":"REVALUED"}
+✓ un asiento en pesos sobre esa cuenta se rechaza
+✓ la lista de cierre dice qué revaluará el cierre, de la misma cuenta que hará — accounting.checklist.items.revaluation_ready · {"count":1,"currencies":"USD","missing":""}
+✓ el cierre reexpresa el saldo en dólares a la tasa de cierre — 6000 = 100 USD × 60
+✓ y lleva la diferencia a la cuenta no realizada, no a la realizada — no realizada -200 · realizada 0
+
+UNA EMPRESA NUEVA LLEVA, REORGANIZA Y CIERRA SUS LIBROS

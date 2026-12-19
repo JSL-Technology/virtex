@@ -1,0 +1,29 @@
+URL http://localhost:4200/e/virtex-dev/invoices/bdb3965f-599e-4002-8aa6-700e373b8635
+TOASTS ["Éxito\n\nFactura E310000000006 emitida."]
+Documento electrónico (DGII e-CF)
+e-NCF:
+
+E310000000006
+
+Estado ante DGII
+En contingencia
+
+La autoridad no respondía; el documento es válido y se enviará en cuanto esté disponible.
+
+Clave del documento
+
+m2ZWzj
+
+Mensajes de DGII
+No se pudo contactar a la autoridad fiscal. El documento queda pendiente y se reintenta automáticamente.
+Verificación DGII
+Abrir la consulta del timbre
+Descargar XML firmadoReenviar a DGII
+RESPS [
+ "201 POST /api/v1/price-lists/resolve {\"customerId\":\"d39b8be9-34bd-486c-90d7-feb25338044f\",\"currencyCode\":\"DOP\",\"date\":\"2026-12-19\",\"lines\":[{\"productId\":\"2fe90579-ff8f-41ae-b9ef-9ee0eb56589c\",\"quantity\":1}]} => [{\"productId\":\"2fe90579-ff8f-41ae-b9ef-9ee0eb56589c\",\"quantity\":1,\"unitPrice\":null,\"priceListId\":null,\"priceListName\":null,\"minQuantity\":null,\"source\":\"CATALOGUE\",\"price\":2500}]",
+ "200 POST /api/v1/invoices/preview {\"customerId\":\"d39b8be9-34bd-486c-90d7-feb25338044f\",\"issueDate\":\"2026-12-19\",\"dueDate\":\"2026-12-19\",\"currencyCode\":\"DOP\",\"paymentMethod\":\"CASH\",\"issue\":false,\"lineItems\":[{\"productId\":\"2fe90579-ff8f-41ae-b9ef-9ee0eb56589c\",\"description\":\"Servicio de consultoría (hora)\",\"quantity\":1,\"unitPrice\":2500,\"taxTreatment\":\"TAXED\",\"taxRate\":0.18}]} => {\"lines\":[{\"gross\":25",
+ "201 POST /api/v1/price-lists/resolve {\"customerId\":\"d39b8be9-34bd-486c-90d7-feb25338044f\",\"currencyCode\":\"DOP\",\"date\":\"2026-12-19\",\"lines\":[{\"productId\":\"2fe90579-ff8f-41ae-b9ef-9ee0eb56589c\",\"quantity\":2}]} => [{\"productId\":\"2fe90579-ff8f-41ae-b9ef-9ee0eb56589c\",\"quantity\":2,\"unitPrice\":null,\"priceListId\":null,\"priceListName\":null,\"minQuantity\":null,\"source\":\"CATALOGUE\",\"price\":2500}]",
+ "200 POST /api/v1/invoices/preview {\"customerId\":\"d39b8be9-34bd-486c-90d7-feb25338044f\",\"issueDate\":\"2026-12-19\",\"dueDate\":\"2026-12-19\",\"currencyCode\":\"DOP\",\"paymentMethod\":\"CASH\",\"issue\":false,\"lineItems\":[{\"productId\":\"2fe90579-ff8f-41ae-b9ef-9ee0eb56589c\",\"description\":\"Servicio de consultoría (hora)\",\"quantity\":2,\"unitPrice\":2500,\"taxTreatment\":\"TAXED\",\"taxRate\":0.18}]} => {\"lines\":[{\"gross\":50",
+ "200 POST /api/v1/invoices/preview {\"customerId\":\"d39b8be9-34bd-486c-90d7-feb25338044f\",\"issueDate\":\"2026-12-19\",\"dueDate\":\"2026-12-19\",\"currencyCode\":\"DOP\",\"paymentMethod\":\"CREDIT\",\"issue\":false,\"lineItems\":[{\"productId\":\"2fe90579-ff8f-41ae-b9ef-9ee0eb56589c\",\"description\":\"Servicio de consultoría (hora)\",\"quantity\":2,\"unitPrice\":2500,\"taxTreatment\":\"TAXED\",\"taxRate\":0.18}]} => {\"lines\":[{\"gross\":",
+ "201 POST /api/v1/invoices {\"customerId\":\"d39b8be9-34bd-486c-90d7-feb25338044f\",\"issueDate\":\"2026-12-19\",\"dueDate\":\"2026-12-19\",\"currencyCode\":\"DOP\",\"paymentMethod\":\"CREDIT\",\"issue\":true,\"lineItems\":[{\"productId\":\"2fe90579-ff8f-41ae-b9ef-9ee0eb56589c\
+console=0 pageerror=0 failed=0 http>=400=0

@@ -27,8 +27,7 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
     voidRange: 'https://ecf.dgii.gov.do/testecf/anulacionrangos/api/operaciones/anularrango',
   };
   const config = { httpTimeoutMs: 1_000, transmissionEndpointsFor: async () => endpoints };
-  const auth = { invalidate: jest.fn(async () => undefined) };
-  const transport = new DgiiTransportService(config as never, auth as never);
+  const transport = new DgiiTransportService(config as never);
 
   beforeEach(() => {
     mocked.get.mockReset();
@@ -67,10 +66,12 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
     await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
   });
 
-  it('drops the token and retries on a 401', async () => {
+  it('reports a 401 as the token refused, never as the document rejected: the session renews it', async () => {
     mocked.post.mockRejectedValue(httpError(401, ''));
-    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
-    expect(auth.invalidate).toHaveBeenCalledWith('org');
+    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toMatchObject({
+      messageKey: 'einvoicing.transport.authority_token_rejected',
+      httpStatus: 401,
+    });
   });
 
   it('reads «TrackId no encontrado.» (HTTP 400) as nothing received, not as an outage', async () => {
@@ -83,7 +84,6 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
   it('says «nobody to ask» where the environment publishes no trackId lookup, without calling anything', async () => {
     const certification = new DgiiTransportService(
       { httpTimeoutMs: 1_000, transmissionEndpointsFor: async () => ({ ...endpoints, trackIds: null }) } as never,
-      auth as never,
     );
     await expect(certification.queryTrackIds('org', 'tok', '131190316', 'E310000000001')).resolves.toBeNull();
     expect(mocked.get).not.toHaveBeenCalled();

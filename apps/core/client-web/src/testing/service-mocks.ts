@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
+import { hasPermission } from '@virtex/shared/util-auth';
 import { AuthStatus } from '../app/shared/enums/auth-status.enum';
 import type { User } from '../app/shared/interfaces/user.interface';
 
@@ -38,8 +39,8 @@ export function authServiceMock(options: AuthServiceMockOptions = {}) {
     isAuthenticated$: of(authenticated),
     user$: of(user as User | null),
 
-    hasPermissions: (required: string[]) =>
-      permissions.includes('*') || required.every((p) => permissions.includes(p)),
+    // The real matcher, so a spec sees `'sales:*'` and platform permissions as the screen does.
+    hasPermissions: (required: string[]) => hasPermission(permissions, required),
     getPermissions$: (): Observable<string[]> => of(permissions),
 
     resolveSession: jest.fn(() => of(authenticated)),

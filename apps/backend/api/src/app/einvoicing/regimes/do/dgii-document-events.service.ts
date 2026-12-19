@@ -13,10 +13,12 @@ import { counterpartyVerdictCodeFor, isElectronicDocumentType, knownMarket } fro
 import { certificatePolicyFor } from '../../contracts/certificate-policy';
 import { FiscalRangeService } from '../../services/fiscal-range.service';
 import { CertificateVaultService } from '../../services/certificate-vault.service';
+import { assertCertificateNotExpired } from '../../services/certificate-inspector';
 import { EcfSignerService } from './ecf-signer.service';
 import { DgiiEventXmlBuilder, VoidedSequenceRange } from './dgii-event-xml.builder';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { DgiiAuthService } from './dgii-auth.service';
+import { DgiiSession } from './dgii-session';
 import { DgiiTransportService } from './dgii-transport.service';
 import { dgiiStatus, isTerminalStatus } from './dgii-estado';
 import type { CounterpartyVerdictRequest, FiscalDocumentEventsPort, SequenceVoidRequest } from '../fiscal-document-events.port';
@@ -149,8 +151,10 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
       message.attempts += 1;
       await this.messageRepo.save(message);
 
-      const token = await this.auth.getToken(organizationId, loaded);
-      const result = await this.transport.sendCommercialApproval(organizationId, token, signedXml, taxId.replace(/\D/g, ''), request.documentNumber);
+      const session = new DgiiSession(this.auth, organizationId, loaded);
+      const result = await session.call((token) =>
+        this.transport.sendCommercialApproval(organizationId, token, signedXml, taxId.replace(/\D/g, ''), request.documentNumber),
+      );
 
       return this.recordResult(message, result);
     } catch (error) {
@@ -249,8 +253,8 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
         message.attempts += 1;
         await this.messageRepo.save(message);
 
-        const token = await this.auth.getToken(organizationId, loaded);
-        const result = await this.transport.voidSequenceRange(organizationId, token, signedXml);
+        const session = new DgiiSession(this.auth, organizationId, loaded);
+        const result = await session.call((token) => this.transport.voidSequenceRange(organizationId, token, signedXml));
         recorded = await this.recordResult(message, result);
       } catch (error) {
         // Nothing reached the authority, or it could not be reached: the numbers stay as they were.
@@ -319,11 +323,7 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
     if (!cert) {
       throw new BadRequestError('einvoicing.certificate.none_active', { authority: 'DGII' });
     }
-    if (cert.notAfter && cert.notAfter.getTime() < Date.now()) {
-      throw new BadRequestError('einvoicing.certificate.expired', {
-        expiredOn: cert.notAfter.toISOString().split('T')[0],
-      });
-    }
+    assertCertificateNotExpired(cert.notAfter, { country: org.country ?? this.countryCode, timeZone: org.timezone });
     return { loaded: await this.vault.load(cert), taxId: digitsOf(org.taxId as string) };
   }
 

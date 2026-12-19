@@ -1,3 +1,4 @@
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { createHash } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -105,7 +106,7 @@ export class FiscalReportFilingsService {
               ), 'YYYY-MM-DD') AS since`,
       [organizationId],
     );
-    return row?.since ?? new Date().toISOString().slice(0, 10);
+    return row?.since ?? (await organizationToday(this.filings.manager, organizationId));
   }
 
   async list(organizationId: string, year: number): Promise<FiscalReportFilingView[]> {

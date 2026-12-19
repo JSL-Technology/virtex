@@ -1,0 +1,25 @@
+  limit: [33m5[39m
+}
+[33m[Nest] 8260  - [39m12/18/2026, 11:17:47 PM [33m   WARN[39m [38;5;3m[SmsAbuseGuardService] [39m[33m[SECURITY] Outbound verification SMS refused[39m
+[33m[Nest] 8260  - [39m12/18/2026, 11:17:47 PM [33m   WARN[39m [38;5;3m[SmsAbuseGuardService] [39mObject(3) {
+  event: [32m'sms_send_refused'[39m,
+  reason: [32m'country_not_served'[39m,
+  digits: [32m'447700900123'[39m
+}
+[33m[Nest] 8260  - [39m12/18/2026, 11:17:47 PM [33m   WARN[39m [38;5;3m[SmsAbuseGuardService] [39m[33m[SECURITY] Outbound verification SMS refused[39m
+[33m[Nest] 8260  - [39m12/18/2026, 11:17:47 PM [33m   WARN[39m [38;5;3m[SmsAbuseGuardService] [39mObject(5) {
+  event: [32m'sms_send_refused'[39m,
+  reason: [32m'per_prefix_limit'[39m,
+  prefix: [32m'1202'[39m,
+  count: [33m101[39m,
+  limit: [33m100[39m
+}
+[33m[Nest] 8260  - [39m12/18/2026, 11:17:47 PM [33m   WARN[39m [38;5;3m[SmsAbuseGuardService] [39m[33m[SECURITY] Outbound verification SMS refused[39m
+[32m[Nest] 8348  - [39m12/18/2026, 11:18:27 PM [32m    LOG[39m [38;5;3m[PayrollAccountingService] [39m[32mNómina run contabilizada en asiento je-1.[39m
+[32m[Nest] 8348  - [39m12/18/2026, 11:18:27 PM [32m    LOG[39m [38;5;3m[PayrollAccountingService] [39m[32mNómina run contabilizada en asiento je-1.[39m
+
+Test Suites: 14 skipped, 74 passed, 74 of 88 total
+Tests:       124 skipped, 860 passed, 984 total
+Snapshots:   0 total
+Time:        137.003 s
+Ran all test suites matching apps/backend/api/src/app/audit|apps/backend/api/src/app/financial-reporting|apps/backend/api/src/app/saas|apps/backend/api/src/app/payment|apps/backend/api/src/app/auth|apps/backend/api/src/app/chart-of-accounts|apps/backend/api/src/app/procurement|apps/backend/api/src/app/payroll|apps/backend/api/src/app/reconciliation.

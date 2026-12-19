@@ -96,7 +96,7 @@ export class SigningCertificateService {
     // file (QA V01).
     const assessment = assessCertificate(
       parsed.facts,
-      { country: policy.country, taxId: identity.taxId },
+      { country: policy.country, taxId: identity.taxId, timeZone: identity.timeZone },
       policy,
       { allowTestCertificates: this.vault.testCertificatesAllowed() },
     );
