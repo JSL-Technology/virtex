@@ -1,15 +1,15 @@
-# Lista de cotejo de hallazgos (2026-12-13)
+# Lista de cotejo de hallazgos (2026-12-19)
 
 Todos los hallazgos de los MD de la auditoría, con su estado en [`10-verificacion-de-cierre.md`](10-verificacion-de-cierre.md). ✅ = resuelto y verificado · ❌ = parcial o pendiente (en los parciales se indica lo que falta).
 
-**120 de 387 resueltos; 267 por corregir** (14 parciales). Aparte, 26 identificadores no son hallazgos (informativos o referencias) y se listan al final.
+**121 de 387 resueltos; 266 por corregir** (14 parciales). Aparte, 26 identificadores no son hallazgos (informativos o referencias) y se listan al final.
 
 Generado con `herramientas/lista-cotejo.mjs`; la descripción es un extracto de la ficha citada. La evidencia es la registrada en el informe de cierre (`herramientas/informe-cierre.mjs`, mapa `M`): commit y qué se comprobó. Cada commit citado se comprueba contra el repositorio al generar esta lista.
 
 | Severidad | ✅ | ❌ |
 |---|---|---|
 | Crítica | 13 | 0 |
-| Alta | 54 | 62 |
+| Alta | 55 | 61 |
 | Media | 42 | 130 |
 | Baja | 10 | 60 |
 | — | 1 | 15 |
@@ -59,7 +59,6 @@ Generado con `herramientas/lista-cotejo.mjs`; la descripción es un extracto de 
 | ❌ | IAM-A4 | api:typecheck falla (einvoicing/.../certificate-trust.spec.ts:25 TS2345) y 3 suites api rojas → CI en rojo (bloquea el gate 7 para TODO el backend, auth incluido). Causa en otro módulo pero… | Sin corrección registrada. | `modulos/auth.md:48` |
 | ❌ | IAM-R1 | Barrido estático: 808 handlers en 126 controladores, 0 sin @HasPermission/@Public/@AuthenticatedOnly . Deny-by-default probado: member→403 en GET/POST /roles, POST /users/invite, PATCH /use… | Sin corrección registrada. | `modulos/roles-permisos.md:30` |
 | ❌ | INV-06 | no hay lotes, series ni vencimientos (grep de entidades → 0; stock_levels no tiene columna de lote). | Sin corrección registrada. | `modulos/inventory.md:89` |
-| ❌ | INV-07 | no hay reservas ni comprometido (grep reserv en inventory/supply-chain → solo comentarios). Un pedido de venta no aparta existencia, y el POS muestra el total de la empresa (/pos/catalog →… | Sin corrección registrada. | `modulos/inventory.md:93` |
 | ❌ | INV-14 | no existen conversiones ni unidades alternativas. No se puede comprar por caja y vender por unidad, y el BOM no puede consumir en gramos lo que se compra en kilos. | Sin corrección registrada. | `modulos/units-of-measure.md:74` |
 | ❌ | INV-23 | los endpoints de bin-locations y landed-costs persisten registros que ningún proceso usa. Ni las existencias ni el costo cambian. Un integrador de la API creería que hay gestión por ubicaci… | Sin corrección registrada. | `modulos/wms.md:57` |
 | ❌ | INVT-01 | INVT-01 — Backend sin pantalla ni menú: manufacturing (15 endpoints, 4 tablas), projects (13 endpoints, 3 tablas), supply-chain (13 endpoints, 6 tablas), customer-service (8 endpoints, 3 ta… | Sin corrección registrada. | `01-inventario-de-modulos.md:140` |
@@ -136,6 +135,7 @@ Generado con `herramientas/lista-cotejo.mjs`; la descripción es un extracto de 
 | ✅ | INV-02 | si el tenant DO no tiene una secuencia B02 vigente (o le falta el RNC), la venta se completa sin comprobante fiscal y sin advertencia al cajero ni al servidor. Ejecutado: venta a1272cdb… co… | Commit `a4f703e4`. Política por mercado: `MarketNumbering.tillReceiptRequired` (DO: sí; Decreto 254-06 art. 1, Norma General 06-2018, Ley 32-23 y Decreto 587-24; verificar con contador/abogado local) y `tillReceiptPolicyOf`, con los tipos de consumo (E32, B02) y de crédito fisc… | `modulos/pos.md:98` |
 | ✅ | INV-03 | el descuadre del arqueo no se contabiliza. Cierre con 1150 contados frente a 1172 esperados → closingVariance: -22, pero 0 asientos de faltante. La cuenta de caja 1110 queda 22 por encima d… | Commit `a4f703e4`. El cierre contabiliza la diferencia del arqueo en su misma transacción (`PosPostingService.postCashVariance`): faltante Dr «Faltantes y Sobrantes de Caja» / Cr caja, sobrante al revés, diario GENERAL, clave idempotente `pos-shift:<id>:variance` y `pos_shifts.… | `modulos/pos.md:104` |
 | ✅ | INV-04 | no hay devoluciones ni notas de crédito después del cierre del turno (voidSale → pos.sale_shift_closed), ni descuentos, ni identificación del cliente para B01/E31 (crédito fiscal). | Commit `cec4a59a`. Las tres partes del hallazgo. Devoluciones después del cierre: la devolución se registra en el turno abierto de la caja aunque el de la venta esté cerrado, con su nota de crédito (685560d9, d06e80cc). Crédito fiscal: el RNC del comprador, E31/B01 y su línea d… | `modulos/pos.md:108` |
+| ✅ | INV-07 | no hay reservas ni comprometido (grep reserv en inventory/supply-chain → solo comentarios). Un pedido de venta no aparta existencia, y el POS muestra el total de la empresa (/pos/catalog →… | Commit `7565577d`. Tabla `stock_reservations` (migración 1790160000000): una fila por documento, producto y almacén con lo apartado y su final (abierto, despachado, liberado, pasado al documento siguiente), partes que suman la cantidad por CHECK, una fila abierta por par (índic… | `modulos/inventory.md:93` |
 | ✅ | INV-20 | una orden puede marcarse COMPLETED con cantidad producida sin consumir componentes ni dar entrada al terminado; el inventario y el mayor no se enteran. Ejecutado (orden 619639c8…). | Commit `2e6d8bf4`. Transiciones `POST /manufacturing/orders/:id/release`, `output`, `complete` y `cancel` (Idempotency-Key y `manufacturing:manage`); el cuerpo ya no escribe `status` ni `quantityProduced` (400 `manufacturing.order_status_through_transitions` y `order_output_thr… | `modulos/manufacturing.md:75` |
 | ✅ | INV-OP-1 | Ejecutado: BOM del terminado QA-INV-FG con 2×P1 + 0,5×P4 → 201; centro de trabajo → 201; orden QA-INV-OP-1 por 3 → 201; PATCH {status: COMPLETED, quantityProduced: 3} → 200. Stock de FG: 0;… | Commit `2e6d8bf4`. El PATCH que ejecutó la auditoría ({status: COMPLETED, quantityProduced: 3}) responde 400 con los dos motivos y no cambia nada. `verify:manufacturing` lo ejecuta en CI con los mismos datos (2 × P1 + 0,5 × P4, orden por 3) y comprueba el flujo por transiciones… | `modulos/manufacturing.md:43` |
 | ✅ | JUR-01 | jurisdictions-geo: jurisdictions/payroll · arquitectura/multi-país | Commit `96754204`. `jurisdictions/jurisdiction-strategy.interface.ts`: `contributions: ContributionResult[]` con código libre, `ContributionConcept` (catálogo por país con cubeta PENSION/HEALTH/OTHER y si reduce la base del impuesto) e `incomeTaxConcept`; sin enum de regímenes… | `modulos/jurisdictions-geo.md:59` |
