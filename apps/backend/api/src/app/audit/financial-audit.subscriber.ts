@@ -13,7 +13,8 @@ import { isAudited } from './audited.decorator';
 import { appendTrailEvents, companyOf } from './audit.service';
 
 /**
- * Every change to a financial document leaves a row, in the transaction that made it.
+ * A change to a financial document made through its entity (`save`, `insert`, `remove`) leaves a row
+ * in `audit_logs`, in the transaction that made it.
  *
  * ## What was there
  *
@@ -44,6 +45,15 @@ import { appendTrailEvents, companyOf } from './audit.service';
  * what they posted and why, which is more than a diff of columns can say. And it records nothing
  * for a change made with no request behind it beyond the fact that the system made it, because
  * inventing an author is worse than admitting there is none.
+ *
+ * ## Beside the database's own capture (AUDIT-010, ADR-0042)
+ *
+ * Entity events are all it sees. An update or a delete by criteria, the query builder and SQL
+ * written by hand changed documents and left no row here. Every `@Audited()` table now also has a
+ * trigger that records each row changed, whatever wrote it, in `audit.row_changes`
+ * (`RowChangeAudit1790200300000`). This subscriber stays until that capture has been compared with
+ * it through a CI cycle (`row-change-audit.integration.spec.ts`); then it goes, and the trail the
+ * product shows is read from there.
  */
 @EventSubscriber()
 export class FinancialAuditSubscriber implements EntitySubscriberInterface {

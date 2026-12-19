@@ -306,6 +306,37 @@ async function main() {
     .then(() => 'aceptada', (error: Error) => (/row-level security/.test(error.message) ? 'rechazada' : error.message));
   check('auditoría: un evento sin empresa no entra sin la función acotada', appendedDirectly, 'rechazada');
 
+  // 14. La auditoría por filas (AUDIT-010, ADR-0042): un UPDATE con SQL escrito a mano dentro de la
+  // unidad de trabajo de una empresa, que ningún evento de TypeORM ve, deja su fila en el rastro de
+  // esa empresa; otra empresa no la ve, y la aplicación no puede escribir en ese rastro.
+  const [probe] = (await asTenant(ORG_A, () =>
+    uow.query(`SELECT id FROM customers WHERE organization_id = $1 LIMIT 1`, [ORG_A]),
+  )) as Array<{ id: string }>;
+  await asTenant(ORG_A, () => uow.query(`UPDATE customers SET industry = $2 WHERE id = $1`, [probe.id, marker]));
+  const capturedChange = async () =>
+    (
+      (await uow.query(
+        `SELECT count(*)::int AS n FROM audit.row_changes
+          WHERE table_name = 'customers' AND entity_id = $1 AND operation = 'UPDATE' AND new_values ->> 'industry' = $2`,
+        [probe.id, marker],
+      )) as Array<{ n: number }>
+    )[0].n;
+  check('auditoría por filas: un UPDATE con SQL a mano deja su fila en el rastro de la empresa', await asTenant(ORG_A, capturedChange), 1);
+  check('auditoría por filas: otra empresa no ve esa fila', await asTenant(ORG_B, capturedChange), 0);
+  const forgedChange = await asTenant(ORG_A, () =>
+    uow
+      .query(
+        `INSERT INTO audit.row_changes (origin, database_role, table_name, entity_id, row_key, operation)
+         VALUES ('forjada', 'virtex_app', 'customers', $1, '{}', 'UPDATE')`,
+        [probe.id],
+      )
+      .then(
+        () => 'aceptada',
+        (error: Error & { code?: string }) => (error.code === '42501' ? 'rechazada' : error.message),
+      ),
+  );
+  check('auditoría por filas: la aplicación no escribe en el rastro', forgedChange, 'rechazada');
+
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {
     await asTenant(org, async () => {

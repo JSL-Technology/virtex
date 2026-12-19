@@ -1,7 +1,13 @@
 import 'reflect-metadata';
 
 /**
- * Whether changes to an entity leave a row in `audit_logs` — declared ON the entity (AUDIT-009).
+ * Whether changes to an entity leave a row in the audit trail — declared ON the entity (AUDIT-009).
+ *
+ * Two things follow from it: `FinancialAuditSubscriber` writes `audit_logs` for the entity's own
+ * events, and the table carries the triggers that record every row changed, whatever wrote it, in
+ * `audit.row_changes` (AUDIT-010, ADR-0042). The triggers are installed by a migration: declaring an
+ * entity `@Audited()`, or taking it away, needs one, and `row-change-audit.integration.spec.ts` fails
+ * until it exists.
  *
  * ## Why a declaration and not a list
  *
@@ -25,7 +31,7 @@ export interface AuditDeclaration {
   reason?: string;
 }
 
-/** Changes to this entity are recorded in `audit_logs`, in the transaction that made them. */
+/** Changes to this entity are recorded in the transaction that made them: in `audit_logs`, and by its table's trigger in `audit.row_changes`. */
 export function Audited(): ClassDecorator {
   return (target) => Reflect.defineMetadata(AUDIT_DECLARATION, { audited: true } satisfies AuditDeclaration, target);
 }

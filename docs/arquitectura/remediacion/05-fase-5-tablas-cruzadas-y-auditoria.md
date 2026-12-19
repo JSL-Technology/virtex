@@ -13,7 +13,8 @@ Estados:
 
 Ningún commit de esta fase está verificado todavía en CI.
 
-Decisión: [ADR-0041](../adr/0041-politicas-propias-para-filas-sin-una-empresa.md).
+Decisiones: [ADR-0041](../adr/0041-politicas-propias-para-filas-sin-una-empresa.md) (AUDIT-008) y
+[ADR-0042](../adr/0042-auditoria-de-filas-en-la-base.md) (AUDIT-010).
 
 ## 5a · La conexión lleva a la persona
 
@@ -115,6 +116,58 @@ fallarían por la política y quedarían registrados como fallos de auditoría.
 Las filas antiguas sin empresa de la fusión y del bloqueo de cuentas se quedan como están. Este
 recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id IS NULL AND entity
 = 'accounts'`.
+
+## 5c-2 · La base registra cada cambio de las tablas auditadas (AUDIT-010)
+
+| Cambio | Estado | Evidencia |
+|---|---|---|
+| `audit.row_changes`, en un esquema propio: una fila por fila cambiada, con empresa, persona, suplantador, origen, rol de la sesión y de inicio de sesión, tabla, clave, operación y valores (la fila entera en INSERT y DELETE; solo lo cambiado en UPDATE). | I · PG | `row-change-audit.integration.spec.ts` (13 de 13) |
+| Triggers `audit_row_change` y `audit_row_truncate` en las 70 tablas de las entidades `@Audited()`, en la misma sentencia que el cambio. | I · PG | «captures every table whose entity is @Audited(), and no other» |
+| Criterio de aceptación: un UPDATE con SQL directo sobre `invoices` deja una fila con autor. | PG | «records who changed an invoice with SQL written by hand»; `verify:rls-runtime` «un UPDATE con SQL a mano deja su fila…» |
+| Actualizaciones y borrados por criterio, que el subscriber no veía, dejan una fila por registro. | PG | «records each row of an update by criteria…», «records a delete by criteria…» |
+| Comparación con el subscriber: cada fila suya tiene la suya aquí. | PG | «has a row for every row the subscriber writes…» |
+| Un cambio sin su fila no se confirma. | PG | «refuses a change whose row cannot be written» |
+| `virtex_app` solo lee las filas de su empresa. No escribe, no reescribe, no vacía, no desactiva triggers, no fija `session_replication_role` ni ejecuta las funciones. | PG | «gives the application no way to write, rewrite or stop the capture»; «shows each company its own changes…»; `verify:rls-runtime` |
+| Los secretos se registran como cambiados, sin copiarse. | PG | «records that a secret changed without copying it» |
+| El borrado de una empresa queda como un evento y no copia sus filas a nadie. | PG | «records an erasure once, and copies none of the erased company's rows» |
+| `audit.row_changes` en `SCOPED_TABLES` y el esquema `audit` en `APPLICATION_SCHEMAS`. | I · PG | `verify:rls`: «4 con políticas propias» |
+| Recuperación: `down` probado. Quita triggers, funciones, tabla y esquema; `up` se vuelve a aplicar limpio. | PG | `migration:revert` y `migration:run` |
+| Retirar el subscriber y pasar el lector del rastro a `audit.row_changes`. | Pendiente | Tras un ciclo de CI con la comparación en verde (plan de la auditoría). |
+| Particionado por mes y política de retención de `audit.row_changes`. | Inf | Sin purga automática por ahora. |
+| Alerta cuando un superusuario desactive un trigger `audit_*`. | Inf | El rol de la aplicación no puede; un superusuario sí. |
+
+### Defectos encontrados al probarlo en PostgreSQL
+
+| Defecto | Impacto | Corrección |
+|---|---|---|
+| El primer borrador reconocía una cascada con `pg_trigger_depth() > 1`. En PostgreSQL 16 los triggers de las filas que borra una cascada corren con profundidad 1, porque la cascada encola sus eventos en la sentencia que la causó. | Borrar una empresa fuera de la aplicación habría dejado en el rastro, sin empresa, las filas de las siete tablas que no tienen `organization_id`: datos que el borrado debía eliminar. | La cascada no se reconoce por la profundidad. El borrado de una empresa se registra como un evento (AFTER DELETE en `organizations`), y en esa transacción los cambios a esas tablas no se capturan. |
+| Las cascadas de clave foránea se ejecutan sin RLS, y `virtex_app` puede borrar cualquier fila de `organizations` (la tabla aún no tiene política: tanda E). | Una empresa que borrara otra habría recibido en su propio rastro, y podido leer, las filas en cascada de la empresa borrada en esas siete tablas. | La misma: el evento del borrado. La prueba borra una empresa con otra empresa en la conexión y comprueba que esa otra no recibe nada. |
+| El rol de la sesión salía de `session_user`. Dentro de una función `SECURITY DEFINER` solo se ve el rol que inició sesión, no el que fijó la sesión. | Una sesión que inicia como un rol y actúa como otro (`SET ROLE`, `-c role=`) quedaba registrada con el primero. | Se registran los dos: el de la sesión (el ajuste `role`, que `SECURITY DEFINER` no cambia) y el de inicio de sesión. |
+
+### Comprobaciones que se ajustaron, y por qué no se debilitan
+
+- `verify:invoicing` comprueba que previsualizar una emisión no deje huella: compara las filas de la
+  empresa en cada tabla y el valor de cada secuencia antes y después. La previsualización ejecuta la
+  emisión real en una transacción que siempre se deshace, así que los triggers escriben sus filas y
+  esas filas se deshacen con ella. Lo que no se deshace es el valor que tomó la identidad de
+  `audit.row_changes`: PostgreSQL nunca devuelve un valor a una secuencia. La comprobación ahora:
+  - compara también las filas de la empresa en `audit.row_changes`, que antes no miraba;
+  - deja fuera solo la secuencia de esa clave sustituta, que nadie lee.
+- `row-change-audit.integration.spec.ts` nombra la tabla de clientes por su nombre (`'customers'`) y
+  no importa su entidad: lo que prueba es la captura de una tabla, no el módulo de clientes, y así
+  no añade una dependencia de la plataforma hacia Ventas (`verify:boundaries`).
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos ni depende de la versión de la aplicación. Los claims se
+  estampan desde ADR-0041, y una conexión sin ellos queda registrada con origen
+  `sql:<rol>@<programa>`.
+- **Escritura:** desde que se aplica, cada escritura a una tabla auditada escribe además su fila. Es
+  un INSERT más por fila cambiada, en la misma sentencia.
+- **Recuperación:** `down` borra las filas capturadas. Antes de revertir en producción hay que
+  copiarlas: `COPY audit.row_changes TO …`.
+- **Borrado de una empresa:** su rastro anterior se queda. Si se decide eliminarlo, como rol de
+  migraciones: `DELETE FROM audit.row_changes WHERE organization_id = $1`.
 
 ## Tablas que siguen sin política propia
 

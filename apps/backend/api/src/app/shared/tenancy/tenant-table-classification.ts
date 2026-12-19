@@ -276,6 +276,13 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
       'El rastro de la empresa para la empresa; un evento sin empresa (un inicio de sesión, un cambio de plataforma) solo para la persona que lo hizo, y solo lo anexa `audit_append_without_company`. Nadie lo modifica ni lo borra.',
     migration: '1790200200000-AuditLogsRowSecurity',
   },
+  {
+    table: 'audit.row_changes',
+    policies: ['row_changes_company_reads', 'row_changes_capture', 'row_changes_capture_reads_erasures'],
+    scope:
+      'Cada empresa lee los cambios de sus propias filas. Solo la captura de los triggers (`virtex_audit_capture`) anexa, y solo lee de vuelta los borrados de empresa. Nadie lo modifica ni lo borra.',
+    migration: '1790200300000-RowChangeAudit',
+  },
 ];
 
 /** Vistas materializadas. PostgreSQL no admite RLS sobre ellas; ver `MATERIALIZED_VIEWS`. */
@@ -317,7 +324,7 @@ export const CLASSIFIED_TABLE_NAMES: ReadonlySet<string> = new Set([
  * no esté aquí —ni sea de PostgreSQL— falla igual que una sin clasificar: un esquema nuevo
  * (`finance` cuando un dominio se separe, 02 §9) no puede nacer fuera de la clasificación.
  */
-export const APPLICATION_SCHEMAS: readonly string[] = ['public', 'control_plane'];
+export const APPLICATION_SCHEMAS: readonly string[] = ['public', 'control_plane', 'audit'];
 
 /** Cómo la clasificación nombra una tabla: sin esquema en `public`, `esquema.tabla` en los demás. */
 export function classifiedName(schema: string, table: string): string {

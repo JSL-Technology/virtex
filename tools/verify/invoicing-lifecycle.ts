@@ -367,9 +367,21 @@ async function main(): Promise<void> {
       );
       prints.set(table, print);
     }
+    // The trail of row changes (ADR-0042) is part of the tenant's footprint: the preview's rolled-back
+    // writes must not leave a row of it either.
+    const [{ trail }] = await ds.query(
+      `SELECT count(*)::text AS trail FROM audit.row_changes WHERE organization_id = $1`,
+      [orgId],
+    );
+    prints.set('audit.row_changes', trail);
     for (const { name, value } of await ds.query(
       `SELECT schemaname || '.' || sequencename AS name, coalesce(last_value, 0)::text AS value FROM pg_sequences`,
     )) {
+      // Except the trail's own surrogate key. The preview runs the real issue in a transaction that is
+      // always rolled back, so the audit triggers write their rows and those rows roll back with it;
+      // the identity values they took do not, because PostgreSQL never returns a value to a sequence.
+      // That is a number nobody reads, not a trace: the rows themselves are checked just above.
+      if (name === 'audit.row_changes_id_seq') continue;
       prints.set(`sequence ${name}`, value);
     }
     return prints;
