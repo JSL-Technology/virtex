@@ -79,6 +79,7 @@ describe('DGII periodic returns', () => {
     annulmentCode: null,
     annulmentReason: null,
     origin: 'DOCUMENT',
+    authority: 'ACCEPTED',
     ...overrides,
   });
 
@@ -196,6 +197,21 @@ describe('DGII periodic returns', () => {
     it('reports the legal service charge in box 16', async () => {
       const body = await fileOf(sales607, dataset({ sales: [sale({ serviceCharge: 100 })] }));
       expect(body.split('\r\n')[1].split('|')[15]).toBe('100.00');
+    });
+
+    it('leaves out a note on a comprobante the DGII rejected: that comprobante is in no 607 (QA-03)', async () => {
+      const onRejected = sale({
+        fiscalNumber: 'E340000000002',
+        documentType: 'E34',
+        modifiedFiscalNumber: 'E310000000004',
+        netAmount: 2500,
+        taxAmount: 450,
+        total: 2950,
+        modifiesRejectedDocument: true,
+      });
+      const body = await fileOf(sales607, dataset({ sales: [sale(), onRejected] }));
+      expect(body.split('\r\n')).toHaveLength(2);
+      expect(body).not.toContain('E340000000002');
     });
 
     it('leaves a factura de consumo under RD$250,000 out of the TXT: it goes to the summary (NG 10-18)', async () => {

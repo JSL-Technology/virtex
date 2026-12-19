@@ -899,6 +899,16 @@
     "en": "There is no signed e-CF for this invoice.",
     "pt": "Não há um e-CF assinado para esta fatura."
   },
+  "einvoicing.note_awaits_modified_document": {
+    "es": "La nota espera a que la autoridad fiscal acepte el comprobante que modifica ({{document}}): se envía en cuanto lo acepte. Si ese comprobante quedó con error o sin transmitir, resuélvelo primero.",
+    "en": "The note waits for the tax authority to accept the document it modifies ({{document}}): it is sent as soon as that one is accepted. If that document was left in error or untransmitted, resolve it first.",
+    "pt": "A nota aguarda que a autoridade fiscal aceite o comprovante que ela modifica ({{document}}): é enviada assim que ele for aceito. Se esse comprovante ficou com erro ou sem transmissão, resolva-o primeiro."
+  },
+  "einvoicing.note_modifies_rejected_document": {
+    "es": "La nota no se envía: el comprobante que modifica ({{document}}) fue rechazado por la autoridad fiscal y no es válido. Corrige y reemite ese comprobante, o anúlalo; la nota debe modificar un comprobante válido.",
+    "en": "The note is not sent: the document it modifies ({{document}}) was rejected by the tax authority and is not valid. Correct and reissue that document, or annul it; the note must modify a valid document.",
+    "pt": "A nota não é enviada: o comprovante que ela modifica ({{document}}) foi rejeitado pela autoridade fiscal e não é válido. Corrija e reemita esse comprovante, ou anule-o; a nota deve modificar um comprovante válido."
+  },
   "einvoicing.note_must_name_the_document_it_modifies": {
     "es": "La nota {{document}} no nombra el documento que modifica: la autoridad no puede recibirla así.",
     "en": "Note {{document}} does not name the document it modifies: it cannot be filed this way.",

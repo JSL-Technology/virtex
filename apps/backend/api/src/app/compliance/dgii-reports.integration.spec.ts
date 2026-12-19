@@ -1,7 +1,7 @@
 import { DataSource } from 'typeorm';
 import { ReturnsService } from './returns/returns.service';
 import { ReturnDatasetFactory } from './returns/return-dataset';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource, purgeFiscalRecords } from '../common/database/testing/integration-db';
 
 /**
  * The DGII sales returns, generated from the migrated schema (audit 2026-11-07, FAC-CMP-02).
@@ -356,6 +356,79 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       await expect(returns.generate(organizationId, '623', { year: 2026, month: 11 })).rejects.toMatchObject({
         messageKey: 'compliance.return_closing_month_invalid',
       });
+    });
+  });
+
+  /**
+   * QA-03 and QA-14 (19-dic-2026), against the schema: the IT-1 subtracted a credit note issued on
+   * the rejected E310000000004, and counted e-CF the DGII never received with those it accepted
+   * without telling them apart. The standing of each comprobante is the submission's, read here
+   * from the rows the outbox writes.
+   */
+  describe('what the DGII holds: accepted, not received, and notes on a rejected e-CF (QA-03, QA-14)', () => {
+    beforeAll(async () => {
+      const org = organizationId;
+      const document = (number: string, ncf: string, type: string, original: string | null, subtotal: number, tax: number, status: string | null) =>
+        ds.transaction(async (manager) => {
+          const id = (
+            await manager.query(
+              `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, fiscal_document_type, "customerName", "issueDate", "dueDate",
+                                     subtotal, tax, total, total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_id, currency_code)
+               VALUES ('{"tipoIngreso": "01"}', $1, $2, $3::text, left($3::text, 3), 'QA Cliente Fiscal', '2027-01-10', '2027-01-10', $4::numeric, $5::numeric,
+                       $4::numeric + $5::numeric, $4::numeric + $5::numeric, 1,
+                       (CASE WHEN $6::text = 'CREDIT_NOTE' THEN 'Credit Note' ELSE 'Pending' END)::invoices_status_enum,
+                       $6::invoices_type_enum, $7, $8, (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1), 'DOP') RETURNING id`,
+              [org, number, ncf, subtotal, tax, type, original, CUSTOMER_RNC],
+            )
+          )[0].id as string;
+          await manager.query(
+            `INSERT INTO invoice_line_item ("invoiceId", description, quantity, price, "taxRate", "taxAmount", line_subtotal, taxable_base, tax_treatment)
+             VALUES ($1, 'QA', 1, $2::numeric, 0.18, $3::numeric, $2::numeric, $2::numeric, 'TAXED')`,
+            [id, subtotal, tax],
+          );
+          if (status) {
+            await manager.query(
+              `INSERT INTO fiscal_submissions (organization_id, invoice_id, country_code, regime, fiscal_number, document_type, status)
+               VALUES ($1, $2, 'DO', 'DGII e-CF', $3::text, left($3::text, 3), $4::fiscal_submissions_status_enum)`,
+              [org, id, ncf, status],
+            );
+          }
+          return id;
+        });
+      await document('FAC-Q1', 'E310000000001', 'INVOICE', null, 10000, 1800, 'ACCEPTED');
+      const rejected = await document('FAC-Q4', 'E310000000004', 'INVOICE', null, 20000, 3600, 'REJECTED');
+      await document('NC-Q2', 'E340000000002', 'CREDIT_NOTE', rejected, 2500, 450, 'ACCEPTED');
+      await document('FAC-Q3', 'E310000000003', 'INVOICE', null, 5000, 900, 'ERROR');
+    });
+
+    afterAll(() =>
+      purgeFiscalRecords(ds, [[`DELETE FROM fiscal_submissions WHERE organization_id = $1`, [organizationId]]]),
+    );
+
+    const draft = async () => (await returns.generate(organizationId, 'IT-1', { year: 2027, month: 1 })).body.split('\r\n');
+
+    it('IT-1: neither the rejected invoice nor the note on it is in the boxes, and the note is named', async () => {
+      const rows = await draft();
+      expect(rows).toContain('4|Notas de crédito (04 y 34)|0|0.00');
+      expect(rows).toContain('11|Total operaciones (1+2+3-4+5+6+7+8+9-10)||15000.00');
+      expect(rows).toContain('16|ITBIS cobrado (18 % de la casilla 11)|2700.00');
+      expect(rows).toContain(
+        '- 1 nota(s) modifica(n) un comprobante que la DGII rechazó y no se restan: E340000000002 (modifica E310000000004). Un e-CF rechazado no es válido y no está en ninguna declaración, así que la nota no tiene qué modificar. Reemite el comprobante corregido; la nota se declara cuando modifique uno válido.',
+      );
+    });
+
+    it('IT-1: what the DGII accepted apart from what it never received, which is named', async () => {
+      const rows = await draft();
+      expect(rows).toContain('—|Aceptados por la DGII|1|10000.00|1800.00');
+      expect(rows).toContain('—|No recibidos por la DGII: por transmitir, en contingencia o con error|1|5000.00|900.00');
+      expect(rows.join('\n')).toContain('- 1 e-CF del período todavía no están aceptados por la DGII (5000.00 sin impuestos, 900.00 de ITBIS): E310000000003 (no recibido).');
+    });
+
+    it('607: the note on the rejected e-CF is no line of it', async () => {
+      const body = (await returns.generate(organizationId, '607', { year: 2027, month: 1 })).body;
+      expect(body).toContain('E310000000001');
+      expect(body).not.toContain('E340000000002');
+      expect(body).not.toContain('E310000000004');
     });
   });
 

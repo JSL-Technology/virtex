@@ -1,4 +1,5 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnSalesRecord } from '../../contracts';
+import { declaredSales } from './declared-sales';
 import { electronicIssuerDispensation } from './electronic-issuer-dispensation';
 import { compactDate, digitsOnly, dgiiPeriod, fileName, fileOf, identificationType, LINE_BREAK, money, round2 } from './formats';
 
@@ -72,7 +73,9 @@ export const sales607: MarketReturnFiling = {
     // Each line states the income type its document declared (`TipoIngresos`), frozen on it when it
     // was issued (audit 2026-12-13, F-06): never the company's profile as it stands today, which
     // would contradict documents the DGII already received.
-    const sales = (await dataset.sales()).filter((sale) => !sale.annulled);
+    // Not a note on a comprobante the DGII rejected (QA-03): that comprobante is no line of the 607,
+    // and a line whose «NCF modificado» the DGII holds as void is one its tool refuses.
+    const sales = declaredSales(await dataset.sales()).declared;
     const types = new Map(sales.map((sale) => [sale.fiscalNumber, typeOf(sale.fiscalNumber, sale.documentType)]));
     const lines = sales.filter((sale) => !isSummarised(sale, types));
 
@@ -110,8 +113,8 @@ export const consumerInvoices607: MarketReturnFiling = {
   // Filed with the 607, whose own generation the calendar tracks.
   tracked: false,
   async build(dataset: ReturnDataset) {
-    const consumer = (await dataset.sales()).filter(
-      (sale) => !sale.annulled && CONSUMER_TYPES.has(typeOf(sale.fiscalNumber, sale.documentType)),
+    const consumer = declaredSales(await dataset.sales()).declared.filter((sale) =>
+      CONSUMER_TYPES.has(typeOf(sale.fiscalNumber, sale.documentType)),
     );
     const sum = (pick: (sale: ReturnSalesRecord) => number) => money(round2(consumer.reduce((total, sale) => total + pick(sale), 0)));
     const belowThreshold = consumer.filter((sale) => sale.netAmount < CONSUMER_INVOICE_THRESHOLD).length;

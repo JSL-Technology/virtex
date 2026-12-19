@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Between, DataSource, EntityManager, IsNull, Not } from 'typeorm';
 import type {
   ReturnAccountRecord,
+  ReturnAuthorityStanding,
   ReturnDataset,
   ReturnFiler,
   ReturnJournalRecord,
@@ -124,9 +125,15 @@ export class ReturnDatasetFactory {
     // e-CF*, §4) — whether it waits to be reissued or was annulled for it: it is in no sales report
     // and no tax return (audit 2026-12-12, N-02). Reissued, its submission is live again, and it
     // returns under the number the authority received.
-    const rejected = await this.rejectedInvoiceIds(manager, organizationId, documents);
+    // The authority's standing of every document, and of every document a note of the period
+    // modifies — which may be of an earlier period.
+    const originalIds = documents
+      .filter((document) => document.type !== InvoiceType.INVOICE && document.originalInvoiceId)
+      .map((document) => document.originalInvoiceId as string);
+    const standing = await this.submissionStatuses(manager, organizationId, [...documents.map((document) => document.id), ...originalIds]);
+    const rejected = (id: string | null | undefined) => !!id && standing.get(id) === 'REJECTED';
     const declared = documents.filter(
-      (document) => !rejected.has(document.id) && document.cancellationMode !== CancellationMode.REJECTED,
+      (document) => !rejected(document.id) && document.cancellationMode !== CancellationMode.REJECTED,
     );
 
     const [modified, withholdings] = await Promise.all([
@@ -168,6 +175,9 @@ export class ReturnDatasetFactory {
         annulmentCode: document.cancellationReasonCode ?? null,
         annulmentReason: document.voidReason ?? null,
         origin: 'DOCUMENT',
+        authority: authorityStanding(standing.get(document.id)),
+        // A note on a document the authority rejected (QA-03), or annulled for that rejection.
+        modifiesRejectedDocument: rejected(document.originalInvoiceId) || original?.cancellationMode === CancellationMode.REJECTED,
         fiscalAttributes: document.fiscalAttributes ?? {},
         // `lineItems` is an eager relation: `find` loaded it with the document. A document stored
         // without lines has none to give, which is not the same as having lines that sum to zero.
@@ -182,15 +192,16 @@ export class ReturnDatasetFactory {
     return [...records, ...(await this.tillSales(scope, period)), ...(await this.tillReturns(scope, period))];
   }
 
-  /** Which of these documents stand rejected by the authority. */
-  private async rejectedInvoiceIds(manager: EntityManager, organizationId: string, documents: Invoice[]): Promise<Set<string>> {
-    if (!documents.length) return new Set();
-    const rows: Array<{ invoice_id: string }> = await manager.query(
-      `SELECT invoice_id FROM fiscal_submissions
-        WHERE organization_id = $1 AND status = 'REJECTED' AND invoice_id = ANY($2::uuid[])`,
-      [organizationId, documents.map((document) => document.id)],
+  /** The status of each of these documents' electronic submission; absent where there is none. */
+  private async submissionStatuses(manager: EntityManager, organizationId: string, ids: readonly string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return new Map();
+    const rows: Array<{ invoice_id: string; status: string }> = await manager.query(
+      `SELECT invoice_id, status FROM fiscal_submissions
+        WHERE organization_id = $1 AND invoice_id = ANY($2::uuid[])`,
+      [organizationId, unique],
     );
-    return new Set(rows.map((row) => row.invoice_id));
+    return new Map(rows.map((row) => [row.invoice_id, row.status]));
   }
 
   /**
@@ -215,6 +226,7 @@ export class ReturnDatasetFactory {
       status: string;
       void_reason: string | null;
       fiscal_attributes: Record<string, string> | null;
+      submission_status: string | null;
     }> = await this.dataSource.query(
       // pos_sales mixes naming conventions: "createdAt" and "paymentMethod" are camelCase columns.
       // Written as snake_case they made this query fail, so the Dominican returns answered 500 for
@@ -223,7 +235,9 @@ export class ReturnDatasetFactory {
       `SELECT fiscal_number, fiscal_document_type,
               to_char("createdAt" AT TIME ZONE $2, 'YYYY-MM-DD') AS sale_date, items, tax, total,
               customer_tax_id, "customerName" AS customer_name,
-              change_due, payments, "paymentMethod" AS payment_method, status, void_reason, fiscal_attributes
+              change_due, payments, "paymentMethod" AS payment_method, status, void_reason, fiscal_attributes,
+              (SELECT fs.status FROM fiscal_submissions fs
+                WHERE fs.pos_sale_id = pos_sales.id AND fs.organization_id = pos_sales.organization_id) AS submission_status
          FROM pos_sales
         WHERE organization_id = $1 AND fiscal_number IS NOT NULL
           AND ("createdAt" AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
@@ -270,6 +284,7 @@ export class ReturnDatasetFactory {
         annulmentCode: null,
         annulmentReason: row.void_reason,
         origin: 'TILL',
+        authority: authorityStanding(row.submission_status),
         fiscalAttributes: row.fiscal_attributes ?? {},
         lines: tillLines(items),
         lateCreditNote: false,
@@ -299,11 +314,18 @@ export class ReturnDatasetFactory {
       items: TillItem[];
       late: boolean;
       fiscal_attributes: Record<string, string> | null;
+      submission_status: string | null;
+      modifies_rejected: boolean;
     }> = await this.dataSource.query(
       `SELECT r.fiscal_number, r.fiscal_document_type,
               to_char(r.created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS return_date,
               r.subtotal, r.tax, r.total, r.refund_method, r.reason, r.items, r.late, r.fiscal_attributes,
-              s.fiscal_number AS modified_fiscal_number, s.customer_tax_id, s."customerName" AS customer_name
+              s.fiscal_number AS modified_fiscal_number, s.customer_tax_id, s."customerName" AS customer_name,
+              (SELECT fs.status FROM fiscal_submissions fs
+                WHERE fs.pos_sale_return_id = r.id AND fs.organization_id = r.organization_id) AS submission_status,
+              EXISTS (SELECT 1 FROM fiscal_submissions fs
+                       WHERE fs.pos_sale_id = s.id AND fs.organization_id = s.organization_id
+                         AND fs.status = 'REJECTED') AS modifies_rejected
          FROM pos_sale_returns r
          JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
         WHERE r.organization_id = $1 AND r.fiscal_number IS NOT NULL
@@ -336,6 +358,8 @@ export class ReturnDatasetFactory {
         annulmentCode: null,
         annulmentReason: null,
         origin: 'TILL',
+        authority: authorityStanding(row.submission_status),
+        modifiesRejectedDocument: row.modifies_rejected === true,
         fiscalAttributes: row.fiscal_attributes ?? {},
         // The till decided it when the return was made, and stored it. A late return's lines bear no
         // tax, as an invoice's late credit note is issued exempt.
@@ -357,7 +381,7 @@ export class ReturnDatasetFactory {
     manager: EntityManager,
     organizationId: string,
     documents: readonly Invoice[],
-  ): Promise<Map<string, { fiscalNumber: string | null; issueDate: string }>> {
+  ): Promise<Map<string, { fiscalNumber: string | null; issueDate: string; cancellationMode: CancellationMode | null }>> {
     const ids = [
       ...new Set(
         documents
@@ -365,16 +389,20 @@ export class ReturnDatasetFactory {
           .map((document) => document.originalInvoiceId as string),
       ),
     ];
-    const map = new Map<string, { fiscalNumber: string | null; issueDate: string }>();
+    const map = new Map<string, { fiscalNumber: string | null; issueDate: string; cancellationMode: CancellationMode | null }>();
     if (!ids.length) return map;
 
     const originals = await manager
       .createQueryBuilder(Invoice, 'invoice')
-      .select(['invoice.id', 'invoice.fiscalNumber', 'invoice.issueDate'])
+      .select(['invoice.id', 'invoice.fiscalNumber', 'invoice.issueDate', 'invoice.cancellationMode'])
       .where('invoice.organization_id = :organizationId AND invoice.id IN (:...ids)', { organizationId, ids })
       .getMany();
     for (const original of originals) {
-      map.set(original.id, { fiscalNumber: original.fiscalNumber ?? null, issueDate: isoDate(original.issueDate) });
+      map.set(original.id, {
+        fiscalNumber: original.fiscalNumber ?? null,
+        issueDate: isoDate(original.issueDate),
+        cancellationMode: original.cancellationMode ?? null,
+      });
     }
     return map;
   }
@@ -672,6 +700,26 @@ function purchaseRecord(document: PurchaseFiscalDocument): ReturnPurchaseRecord 
     serviceCharge: books(document.serviceCharge),
     total: books(document.total),
   };
+}
+
+/**
+ * A submission's status, as the standing a return reads (QA-14). Unknown is the authority's to
+ * settle: it may hold the document. No submission at all is a document nobody transmits.
+ */
+function authorityStanding(status: string | null | undefined): ReturnAuthorityStanding {
+  switch (status) {
+    case null:
+    case undefined:
+      return 'NOT_ELECTRONIC';
+    case 'ACCEPTED':
+    case 'ACCEPTED_WITH_OBSERVATIONS':
+      return 'ACCEPTED';
+    case 'SENT':
+    case 'UNKNOWN':
+      return 'AWAITING_VERDICT';
+    default:
+      return 'NOT_RECEIVED';
+  }
 }
 
 /** The rate a document was booked at, books' units per document unit; 1 for one in the books' currency. */

@@ -918,9 +918,17 @@ export class InvoiceDetailPage implements OnInit {
     return (
       invoice.type === 'INVOICE' &&
       !['Draft', 'Void', 'Credit Note'].includes(invoice.status) &&
+      !this.standsRejected() &&
       Number(invoice.creditedTotal ?? 0) < Number(invoice.total ?? 0)
     );
   }
+
+  /**
+   * The authority rejected the document and it has not been reissued (QA-03): it is not valid, and
+   * takes no note — what it needs is the reissue or the annulment the rejection card offers. The
+   * server refuses such a note too; the screen does not offer it.
+   */
+  readonly standsRejected = computed(() => this.rejection()?.rejected === true);
 
   /** The partial credit note being composed: line id → quantity to credit. */
   readonly crediting = signal(false);
@@ -1086,7 +1094,7 @@ export class InvoiceDetailPage implements OnInit {
   canDebit(invoice: Invoice): boolean {
     // Nobody owes a delivery free of charge, so nothing can be added to what they owe (F-07).
     return this.debitNotesSupported() && invoice.type === 'INVOICE' && invoice.consideration !== 'GRATUITOUS'
-      && !['Draft', 'Void', 'Credit Note'].includes(invoice.status);
+      && !['Draft', 'Void', 'Credit Note'].includes(invoice.status) && !this.standsRejected();
   }
 
   /** Each correction under the permission the server checks for it: void for credits, create for debits. */

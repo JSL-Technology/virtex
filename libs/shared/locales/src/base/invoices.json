@@ -2643,5 +2643,10 @@
     "es": "No se pudo registrar la conciliación.",
     "en": "The reconciliation could not be recorded.",
     "pt": "Não foi possível registrar a conciliação."
+  },
+  "invoices.note_on_rejected_document": {
+    "es": "{{authority}} rechazó el comprobante {{document}}: no tiene validez fiscal y no admite notas de crédito ni de débito. Corrígelo y reemítelo, o anúlalo, desde su detalle; después podrás emitirle notas.",
+    "en": "{{authority}} rejected document {{document}}: it has no fiscal validity and takes no credit or debit note. Correct and reissue it, or annul it, from its detail; then you can issue notes on it.",
+    "pt": "{{authority}} rejeitou o comprovante {{document}}: ele não tem validade fiscal e não admite notas de crédito nem de débito. Corrija-o e reemita-o, ou anule-o, a partir do seu detalhe; depois você poderá emitir notas sobre ele."
   }
 }

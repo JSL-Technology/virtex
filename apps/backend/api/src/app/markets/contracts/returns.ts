@@ -119,6 +119,19 @@ export interface ReturnSalesRecord {
   /** Where it was issued: a document screen or a till. */
   origin: 'DOCUMENT' | 'TILL';
   /**
+   * Where it stands with the authority that receives it electronically (QA-14), so a return can
+   * tell what the authority already holds from what it has yet to accept. A document the authority
+   * rejected is not in the dataset at all: it is not valid.
+   */
+  authority: ReturnAuthorityStanding;
+  /**
+   * A note whose modified document the authority rejected (QA-03). That document is in no return,
+   * so the note has nothing there to modify: a return that subtracted it would subtract a sale it
+   * never declared. Kept in the dataset, flagged, so a generator can leave it out AND say so. False
+   * on anything that is not such a note.
+   */
+  modifiesRejectedDocument?: boolean;
+  /**
    * What the document declared to its authority beyond its figures, frozen when it was issued
    * (`FiscalFieldSpec.documentLevel`): the Dominican `tipoIngreso`. A return reads it from here,
    * never from the company's profile as it stands when the return is generated (audit 2026-12-13,
@@ -138,6 +151,18 @@ export interface ReturnSalesRecord {
    */
   lateCreditNote?: boolean;
 }
+
+/**
+ * A sales document's standing with the authority that receives it electronically:
+ *
+ *  - `ACCEPTED`: accepted, with or without observations.
+ *  - `AWAITING_VERDICT`: the authority holds it, or may hold it, and has not answered yet.
+ *  - `NOT_RECEIVED`: issued and never received: waiting to be sent, in contingency, or stopped by an
+ *    error on the issuer's side.
+ *  - `NOT_ELECTRONIC`: transmitted to no one: a pre-printed comprobante, or a market without an
+ *    electronic submission.
+ */
+export type ReturnAuthorityStanding = 'ACCEPTED' | 'AWAITING_VERDICT' | 'NOT_RECEIVED' | 'NOT_ELECTRONIC';
 
 /** One line of an issued document, as the tax engine stored it. */
 export interface ReturnSalesLine {

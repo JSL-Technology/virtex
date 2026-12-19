@@ -65,7 +65,7 @@ import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rat
 import { convertToCurrency, roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
-import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
 import { InvoiceRenderContext, PrintedReference } from './services/invoice-renderer.service';
 import { EmissionKind, FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/fiscal-adapter.interface';
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
@@ -1761,6 +1761,7 @@ export class InvoicesService {
       if (original.type !== InvoiceType.INVOICE) {
         throw new BadRequestError('invoices.only_invoice_can_credited');
       }
+      await this.assertModifiable(original, organizationId, manager);
 
       const selections = this.resolveCreditSelections(original, dto);
       const isFullCredit = this.isFullCredit(original, selections);
@@ -2018,6 +2019,7 @@ export class InvoicesService {
       // A debit note adds a charge the customer owes, and nobody owes a delivery free of charge.
       // A value stated too low is corrected by crediting the delivery and issuing it again.
       if (original.consideration === 'GRATUITOUS') throw new BadRequestError('invoices.gratuitous.no_debit_note');
+      await this.assertModifiable(original, organizationId, manager);
 
       const country = (await manager.getRepository(Organization).findOne({ where: { id: organizationId }, select: ['id', 'country'] }))?.country ?? null;
       const adapter = await this.fiscalAdapterFactory.getAdapter(organizationId, manager);
@@ -2847,6 +2849,29 @@ export class InvoicesService {
    * dated a day into the future, and on the last evening of a month, a document reported in the
    * wrong period.
    */
+  /**
+   * Refuse a note on a document its authority rejected (QA-03).
+   *
+   * A rejected document is not valid — the DGII's «no se considerará válido» (*Informe Técnico
+   * e-CF*, §4), and every authority's equivalent — and is in no return. A note on it modifies
+   * nothing: the authority holds no document under the number it cites, and a return that
+   * subtracted it would subtract a sale it never declared. What the document needs is to be
+   * corrected and reissued, or annulled (`InvoiceRejectionService`); either then takes notes again.
+   * Asked of the submission, the authority's verdict, not of the document's own status: a rejected
+   * document stays issued until a person resolves it.
+   */
+  private async assertModifiable(original: Invoice, organizationId: string, manager: EntityManager): Promise<void> {
+    const submission = await manager.findOne(FiscalSubmission, {
+      where: { invoiceId: original.id, organizationId },
+      select: ['id', 'status', 'countryCode'],
+    });
+    if (submission?.status !== FiscalSubmissionStatus.REJECTED) return;
+    throw new ConflictError('invoices.note_on_rejected_document', {
+      document: original.fiscalNumber ?? original.invoiceNumber,
+      authority: fiscalAuthorityOf(submission.countryCode),
+    });
+  }
+
   private async fiscalToday(organizationId: string, manager?: EntityManager): Promise<string> {
     const repo = manager
       ? manager.getRepository(Organization)
