@@ -32,12 +32,12 @@ export const DOCUMENT_TYPES: readonly MarketFiscalDocumentType[] = [
   { code: 'E34', labelKey: 'fiscal.do.E34', name: 'Nota de Crédito Electrónica', sequenceFormat: 'E34##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'CREDIT_NOTE', requiresBuyerTaxId: false, sortOrder: 140 },
   // Self-issued against a supplier, and therefore Accounts Payable's rather than invoicing's.
   // Offering them on a sales document produces a comprobante the DGII rejects.
-  { code: 'E41', labelKey: 'fiscal.do.E41', name: 'Compras Electrónico', sequenceFormat: 'E41##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 150 },
-  { code: 'E43', labelKey: 'fiscal.do.E43', name: 'Gastos Menores Electrónico', sequenceFormat: 'E43##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 160 },
-  { code: 'E44', labelKey: 'fiscal.do.E44', name: 'Regímenes Especiales Electrónico', sequenceFormat: 'E44##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: false, sortOrder: 170 },
-  { code: 'E45', labelKey: 'fiscal.do.E45', name: 'Gubernamental Electrónico', sequenceFormat: 'E45##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: true, sortOrder: 180 },
-  { code: 'E46', labelKey: 'fiscal.do.E46', name: 'Exportaciones Electrónico', sequenceFormat: 'E46##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: false, sortOrder: 190 },
-  { code: 'E47', labelKey: 'fiscal.do.E47', name: 'Pagos al Exterior Electrónico', sequenceFormat: 'E47##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 200 },
+  { code: 'E41', labelKey: 'fiscal.do.E41', name: 'Comprobante Electrónico de Compras', sequenceFormat: 'E41##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 150 },
+  { code: 'E43', labelKey: 'fiscal.do.E43', name: 'Comprobante Electrónico para Gastos Menores', sequenceFormat: 'E43##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 160 },
+  { code: 'E44', labelKey: 'fiscal.do.E44', name: 'Comprobante Electrónico para Regímenes Especiales', sequenceFormat: 'E44##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: false, sortOrder: 170 },
+  { code: 'E45', labelKey: 'fiscal.do.E45', name: 'Comprobante Electrónico Gubernamental', sequenceFormat: 'E45##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: true, sortOrder: 180 },
+  { code: 'E46', labelKey: 'fiscal.do.E46', name: 'Comprobante Electrónico para Exportaciones', sequenceFormat: 'E46##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: false, sortOrder: 190 },
+  { code: 'E47', labelKey: 'fiscal.do.E47', name: 'Comprobante Electrónico para Pagos al Exterior', sequenceFormat: 'E47##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 200 },
 ];
 
 /**
@@ -154,6 +154,9 @@ export const documents: MarketDocuments = {
     legalBasis: 'Código Tributario (Ley 11-92), arts. 50.k, 336.2 y 340.a; Formato e-CF v1.0, campo TipoPago (3: Gratuito)',
   },
   defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+  // «se debe colocar en palabras la denominación del tipo de e-CF» (Informe Técnico e-CF §18.2.1);
+  // the names above are the DGII's own table of types (ibid., «Los tipos de e-CF son»). QA-21.
+  printedTitle: 'TYPE_NAME',
   numbering: NUMBERING,
   contingency: {
     legalBasis: 'Ley 32-23, art. 21; Decreto 587-24, arts. 40–43; Norma General 01-2020, art. 10',

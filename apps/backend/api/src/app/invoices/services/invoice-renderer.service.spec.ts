@@ -181,7 +181,7 @@ describe('InvoiceRendererService', () => {
   it('presents an e-CF as electronic, with its DGII verification', async () => {
     const renderer = new InvoiceRendererService(new I18nService(), noStorage);
     const html = await renderer.renderHtml({ invoice, organization, language: 'es', locale: 'es-DO' });
-    expect(html).toContain('ELECTRÓNICA');
+    expect(html).toContain('Factura de Crédito Fiscal Electrónica');
     expect(html).toContain('comprobante fiscal electrónico');
     expect(html).toContain('Verificación DGII');
     expect(html).toContain('autoridad fiscal (DGII)');
@@ -258,6 +258,43 @@ describe('InvoiceRendererService', () => {
     });
     expect(html).not.toContain('borrador interno');
     expect(html).not.toContain('ELECTRÓNICA');
+  });
+
+  describe('the printed e-CF names its type in words, as the DGII prescribes (QA-21)', () => {
+    // Informe Técnico e-CF §18.2.1: «se debe colocar en palabras la denominación del tipo de e-CF».
+    const renderer = new InvoiceRendererService(new I18nService(), noStorage);
+    const titleOf = (html: string) => /<div class="doc-title">([^<]*)<\/div>/.exec(html)?.[1].trim();
+
+    it.each([
+      ['E31', 'INVOICE', 'Factura de Crédito Fiscal Electrónica'],
+      ['E32', 'INVOICE', 'Factura de Consumo Electrónica'],
+      ['E33', 'DEBIT_NOTE', 'Nota de Débito Electrónica'],
+      ['E34', 'CREDIT_NOTE', 'Nota de Crédito Electrónica'],
+      ['E44', 'INVOICE', 'Comprobante Electrónico para Regímenes Especiales'],
+      ['E45', 'INVOICE', 'Comprobante Electrónico Gubernamental'],
+      ['E46', 'INVOICE', 'Comprobante Electrónico para Exportaciones'],
+      ['B01', 'INVOICE', 'Factura de Crédito Fiscal'],
+    ])('%s is titled «%s»', async (type, kind, name) => {
+      const document = { ...invoice, type: kind, fiscalDocumentType: type, fiscalNumber: `${type}${type.startsWith('E') ? '0000000001' : '00000001'}` } as unknown as Invoice;
+      const html = await renderer.renderHtml({ invoice: document, organization, language: 'es', locale: 'es-DO' });
+      expect(titleOf(html)).toBe(name);
+    });
+
+    it('keeps the legal name for a reader in another language, as it keeps the RNC', async () => {
+      const html = await renderer.renderHtml({ invoice, organization, language: 'en', locale: 'en-US' });
+      expect(titleOf(html)).toBe('Factura de Crédito Fiscal Electrónica');
+    });
+
+    it('prints the generic name, translated, where the market prescribes no denomination', async () => {
+      const html = await renderer.renderHtml({
+        invoice: { ...invoice, fiscalNumber: null, fiscalDocumentType: null } as unknown as Invoice,
+        organization: { ...organization, country: 'US' } as never,
+        language: 'en',
+        locale: 'en-US',
+      });
+      // No fiscal box on such a document: the title heads the page itself.
+      expect(/<title>([^<]*)<\/title>/.exec(html)?.[1].trim()).toBe('INVOICE FAC-00000001');
+    });
   });
 
   // A traditional NCF is numbered and printed; nothing is signed or sent. It printed as

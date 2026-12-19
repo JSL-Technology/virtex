@@ -381,6 +381,14 @@ export interface MarketDocuments {
   debitNotes: boolean;
   /** The customer a sale names when it names nobody: «Consumidor final», «Público en general». */
   defaultCustomer: { nameKey: string };
+  /**
+   * What heads the printed document. `TYPE_NAME`: the authority prescribes that it state, in
+   * words, the denomination of its document type — the DGII's «Tipo de Comprobante Fiscal
+   * Electrónico […] en palabras» (*Informe Técnico e-CF* §18.2.1) —, printed verbatim from the
+   * type's `name` as the legal name it is, in every reading language, like the RNC. Absent: the
+   * document's generic name (invoice, credit note, debit note) in the reader's language.
+   */
+  printedTitle?: 'TYPE_NAME';
   numbering: MarketNumbering;
   /** What the authority prescribes when its electronic documents cannot be issued or sent; null where none is modelled. */
   contingency?: MarketContingencyPolicy | null;
