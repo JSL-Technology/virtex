@@ -251,9 +251,11 @@ export class DgiiReceptorService {
       where: { organizationId, countryCode: COUNTRY },
       select: { id: true, inboundAuthentication: true },
     });
-    const publicUrl = (this.config.get<string>('API_PUBLIC_URL') ?? '').replace(/\/+$/, '');
-    const prefix = (this.config.get<string>('API_PREFIX') ?? 'api/v1').replace(/^\/+|\/+$/g, '');
-    const base = RNC.test(rnc) && publicUrl ? `${publicUrl}/${prefix}/einvoicing/do/receptor/${rnc}` : null;
+    // `API_PUBLIC_URL` is the API's address as the outside reaches it, prefix included
+    // (DEPLOYMENT.md §3, and every other link the API builds): adding `API_PREFIX` to it again
+    // handed the tenant `/api/v1/api/v1/…` to register with its authority, which answers 404.
+    const publicUrl = (this.config.get<string>('API_PUBLIC_URL') ?? '').trim().replace(/\/+$/, '');
+    const base = RNC.test(rnc) && publicUrl ? `${publicUrl}/einvoicing/do/receptor/${rnc}` : null;
     return {
       ready,
       inboundAuthentication: settings?.inboundAuthentication ?? false,

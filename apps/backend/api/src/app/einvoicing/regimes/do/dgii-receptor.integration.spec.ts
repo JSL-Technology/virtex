@@ -42,7 +42,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
   const supplierKey: LoadedCertificate = vault.parsePkcs12(pfx(SUPPLIER), PASSWORD);
 
   const config = {
-    get: (key: string) => ({ API_PUBLIC_URL: 'https://erp.example.do/', API_PREFIX: 'api/v1' } as Record<string, string>)[key],
+    get: (key: string) => ({ API_PUBLIC_URL: 'https://erp.example.do/api/v1/', API_PREFIX: 'api/v1' } as Record<string, string>)[key],
     getOrThrow: (key: string) => {
       if (key !== 'JWT_SECRET') throw new Error(key);
       return 'secreto-de-prueba-para-tokens-de-receptor-0123456789';
