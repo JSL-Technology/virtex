@@ -96,9 +96,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     expect(invoiceRow.slice(0, 2)).toEqual([CUSTOMER_RNC, '1']);
     expect(invoiceRow[5]).toBe('20261005');
     expect(invoiceRow[6]).toBe('20261025'); // withheld on the receipt's date
-    expect(invoiceRow.slice(7, 9)).toEqual(['1000.00', '180.00']);
-    expect(invoiceRow[9]).toBe('54.00'); // ITBIS withheld
-    expect(invoiceRow[11]).toBe('100.00'); // income tax withheld
+    expect(invoiceRow.slice(7, 9)).toEqual(['1000', '180']);
+    expect(invoiceRow[9]).toBe('54'); // ITBIS withheld
+    expect(invoiceRow[11]).toBe('100'); // income tax withheld
     expect(byNcf.get('B0400000005')![3]).toBe('B0100000011'); // «NCF modificado»
   });
 
@@ -278,8 +278,8 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     it('607: the invoice and the withholding on its receipt, in pesos', async () => {
       const [, ...rows] = await generate('607');
       const row = rows.map((line) => line.split('|')).find((boxes) => boxes[2] === 'B0100000031')!;
-      expect(row.slice(7, 9)).toEqual(['6350.00', '1143.00']);
-      expect(row[9]).toBe('345.60'); // at the receipt's rate, the day the customer withheld it
+      expect(row.slice(7, 9)).toEqual(['6350', '1143']);
+      expect(row[9]).toBe('345.6'); // at the receipt's rate, the day the customer withheld it
     });
 
     it('IT-1: the taxed sale in pesos', async () => {
@@ -289,10 +289,10 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
 
     it('606 and 609: the payment abroad in pesos, its ISR at the bill’s rate', async () => {
       const [, line606] = await generate('606');
-      expect(line606.split('|')).toEqual(expect.arrayContaining(['6350.00', '952.50']));
-      expect(line606.split('|')).not.toContain('100.00');
+      expect(line606.split('|')).toEqual(expect.arrayContaining(['6350', '952.5']));
+      expect(line606.split('|')).not.toContain('100');
       const [, line609] = await generate('609');
-      expect(line609.split('|').slice(9)).toEqual(['6350.00', '20261219', '6350.00', '952.50']);
+      expect(line609.split('|').slice(9)).toEqual(['6350', '20261219', '6350', '952.5']);
     });
 
     it('IR-17: the RD$952.50 the books hold, not RD$15', async () => {
@@ -342,7 +342,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
 
     it('declares the State’s income-tax withholding of the year, dated by its receipt — not a company’s, not a voided one', async () => {
       const generated = await returns.generate(organizationId, '623', { year: 2026, month: 12 });
-      expect(generated.fileName).toBe('DGII_623_202612.txt');
+      expect(generated.fileName).toMatch(/^DGII_623_\d{9,11}_202612\.txt$/);
       expect(generated.records).toBe(1);
       const [header, line, end] = generated.body.split('\r\n');
       expect(header).toBe('623' + '130000001  ' + '2026' + '3112' + '000000000001' + '0000000000500.00');

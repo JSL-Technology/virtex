@@ -164,7 +164,7 @@ describe('ReturnsService — one door for every market', () => {
   it('builds a filing of this market, with the name its authority gives the file', async () => {
     const generated = await service('DO').generate('org-1', '607', { year: 2026, month: 8 });
 
-    expect(generated.fileName).toBe('DGII_607_202608.txt');
+    expect(generated.fileName).toBe('DGII_F_607_131190317_202608.txt');
     expect(generated.mediaType).toContain('text/plain');
     expect(generated.body).toBe('607|131190317|202608|0');
     expect(generated.records).toBe(0);
@@ -257,6 +257,30 @@ describe('ReturnsService — one door for every market', () => {
     it('accepts the ones it declares, and treats an empty value as unsaid', async () => {
       await expect(balanza({ tipoEnvio: 'C', fechaModBal: '2026-07-15' })).resolves.toMatchObject({ code: 'balanza' });
       await expect(balanza({ tipoEnvio: '' })).resolves.toMatchObject({ code: 'balanza' });
+    });
+  });
+
+  describe('an amount the taxpayer states (R-10)', () => {
+    // Added to what the return liquidates: read strictly, and handed to the generator in one form.
+    const it1 = (options: Record<string, string>) => service('DO').generate('org-1', 'IT-1', { year: 2026, month: 8 }, options);
+
+    it('reads thousands commas and a decimal point, as a person types an amount', async () => {
+      const generated = await it1({ saldoAFavorAnterior: '12,500.5' });
+      expect(generated.body).toContain('29|Saldo a favor anterior|12500.50');
+    });
+
+    it.each(['1.500,00', '-200', '12abc', '1,50', '10.505'])('refuses «%s» rather than read it loosely', async (value) => {
+      await expect(it1({ saldoAFavorAnterior: value })).rejects.toMatchObject({
+        status: 400,
+        messageKey: 'compliance.return_option_amount_expected',
+        params: { option: 'saldoAFavorAnterior', value },
+      });
+    });
+
+    it('checks the advance and the income-tax returns\' amounts the same way', async () => {
+      await expect(
+        service('DO').generate('org-1', 'ANTICIPO-ISR', { year: 2026, month: 8 }, { ingresosBrutosAnterior: '1.000,00', impuestoLiquidadoAnterior: '10' }),
+      ).rejects.toMatchObject({ messageKey: 'compliance.return_option_amount_expected' });
     });
   });
 

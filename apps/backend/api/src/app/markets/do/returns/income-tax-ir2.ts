@@ -1,3 +1,4 @@
+import { parseReturnAmount } from '../../kit/returns';
 import type {
   MarketReturnFiling,
   MarketReturnOption,
@@ -65,7 +66,7 @@ export const incomeTaxIr2: MarketReturnFiling = {
       (option): MarketReturnOption => ({
         name: option.name,
         labelKey: option.labelKey,
-        kind: 'TEXT',
+        kind: 'AMOUNT',
       }),
     ),
     {
@@ -348,12 +349,10 @@ export function booksOf(accounts: readonly ReturnAccountRecord[]): Books {
   };
 }
 
-/** An amount typed by a person: digits, thousands commas allowed, a dot for the decimals; empty is 0. */
+/** An `AMOUNT` option (`parseReturnAmount`, which the engine already checked); unstated is 0. */
 function amountOption(raw: string | undefined): number | null {
-  const text = (raw ?? '').replace(/,/g, '').trim();
-  if (text === '') return 0;
-  if (!/^\d{1,15}(\.\d{1,2})?$/.test(text)) return null;
-  return Number(text);
+  if ((raw ?? '').trim() === '') return 0;
+  return parseReturnAmount(raw);
 }
 
 function pct(rate: number): string {

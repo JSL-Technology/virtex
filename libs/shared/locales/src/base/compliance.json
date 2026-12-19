@@ -119,6 +119,11 @@
     "en": "{{count}} document(s) of the period are of a type the IT-1's Annex A does not declare as a sale: {{documents}}. Check their document type before preparing the IT-1.",
     "pt": "{{count}} comprovante(s) do período são de um tipo que o Anexo A do IT-1 não declara como venda: {{documents}}. Verifique o tipo de comprovante antes de preparar o IT-1."
   },
+  "compliance.report_it1_income_type_missing": {
+    "es": "{{count}} comprobante(s) del período no registran el tipo de ingreso que declararon, y la sección IV del Anexo A reparte las ventas por él: {{documents}}. No se supone un tipo de ingreso que el comprobante no declaró.",
+    "en": "{{count}} document(s) of the period do not record the income type they declared, and section IV of Annex A splits sales by it: {{documents}}. An income type the document did not declare is not assumed.",
+    "pt": "{{count}} comprovante(s) do período não registram o tipo de receita que declararam, e a seção IV do Anexo A reparte as vendas por ele: {{documents}}. Não se presume um tipo de receita que o comprovante não declarou."
+  },
   "compliance.report_it1_lines_missing": {
     "es": "{{count}} comprobante(s) del período no conservan sus líneas, y el IT-1 reparte las ventas por tasa y por tratamiento a partir de ellas: {{documents}}. No se infiere ese reparto de los totales.",
     "en": "{{count}} document(s) of the period do not keep their lines, and the IT-1 splits sales by rate and treatment from them: {{documents}}. That split is not inferred from the totals.",
@@ -149,6 +154,11 @@
     "en": "The «{{code}}» return is not filed in {{country}}.",
     "pt": "A declaração «{{code}}» não é apresentada em {{country}}."
   },
+  "compliance.return_option_amount_expected": {
+    "es": "El dato «{{option}}» debe ser un monto sin signo, con punto decimal y a lo sumo dos decimales (por ejemplo, 1,500.00); se recibió «{{value}}».",
+    "en": "The «{{option}}» value must be an unsigned amount, with a decimal point and at most two decimals (for example, 1,500.00); «{{value}}» was received.",
+    "pt": "O dado «{{option}}» deve ser um valor sem sinal, com ponto decimal e no máximo duas casas decimais (por exemplo, 1,500.00); foi recebido «{{value}}»."
+  },
   "compliance.return_option_date_expected": {
     "es": "El dato «{{option}}» debe ser una fecha (AAAA-MM-DD); se recibió «{{value}}».",
     "en": "The «{{option}}» value must be a date (YYYY-MM-DD); «{{value}}» was received.",
@@ -173,10 +183,5 @@
     "es": "El año no es válido.",
     "en": "The year is not valid.",
     "pt": "O ano não é válido."
-  },
-  "compliance.report_it1_income_type_missing": {
-    "es": "{{count}} comprobante(s) del período no registran el tipo de ingreso que declararon, y la sección IV del Anexo A reparte las ventas por él: {{documents}}. No se supone un tipo de ingreso que el comprobante no declaró.",
-    "en": "{{count}} document(s) of the period do not record the income type they declared, and section IV of Annex A splits sales by it: {{documents}}. An income type the document did not declare is not assumed.",
-    "pt": "{{count}} comprovante(s) do período não registram o tipo de receita que declararam, e a seção IV do Anexo A reparte as vendas por ele: {{documents}}. Não se presume um tipo de receita que o comprovante não declarou."
   }
 }

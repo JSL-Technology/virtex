@@ -104,7 +104,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     it('is a 607 line of its own that names the buyer, whatever its amount', async () => {
       const report = (await returns.generate(organizationId, '607', { year: 2026, month: 9 })).body;
       const line = report.split('\r\n').find((record) => record.includes('B0100000001'));
-      expect(line?.split('|').slice(0, 9)).toEqual(['101234563', '1', 'B0100000001', '', '1', '20260910', '', '100.00', '18.00']);
+      expect(line?.split('|').slice(0, 9)).toEqual(['101234563', '1', 'B0100000001', '', '1', '20260910', '', '100', '18']);
     });
 
     it('the table refuses a tax ID with no buyer named', async () => {
@@ -146,7 +146,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     it('is a 607 line that cites the receipt it credits, without a buyer, as a note of a small consumo may', async () => {
       const report = (await returns.generate(organizationId, '607', { year: 2026, month: 11 })).body;
       const line = report.split('\r\n').find((record) => record.includes('B0400000001'));
-      expect(line?.split('|').slice(0, 9)).toEqual(['', '', 'B0400000001', 'B0200000201', '1', '20261105', '', '100.00', '18.00']);
+      expect(line?.split('|').slice(0, 9)).toEqual(['', '', 'B0400000001', 'B0200000201', '1', '20261105', '', '100', '18']);
       // The small receipt itself goes to the consumer summary, not to a line.
       expect(report).not.toContain('|B0200000201|0');
     });

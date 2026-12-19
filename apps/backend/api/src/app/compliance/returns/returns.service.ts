@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import type { MarketReturnFiling, ReturnDispensation, ReturnDispensationFacts, ReturnPeriod } from '../../markets/contracts';
 import { organizationEmissionMode, organizationReturnDispensations } from '../../organizations/contracts/fiscal-emission-mode.contract';
-import { returnFilingFor, returnFilingsOf } from '../../markets';
+import { parseReturnAmount, returnFilingFor, returnFilingsOf } from '../../markets';
 import { Organization } from '../../organizations/entities/organization.entity';
 import {
   BadRequestError,
@@ -225,6 +225,15 @@ export class ReturnsService {
       }
       if (option.kind === 'DATE' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         throw new BadRequestError('compliance.return_option_date_expected', { option: name, value });
+      }
+      if (option.kind === 'AMOUNT') {
+        // A figure the generator adds to the return: refused rather than read loosely, since
+        // `1.500,00` read as 1.5 or `-200` taken as a credit would change what the taxpayer pays.
+        // Handed on in one form (`1500.00`), whatever separators the person typed.
+        const amount = parseReturnAmount(value);
+        if (amount === null) throw new BadRequestError('compliance.return_option_amount_expected', { option: name, value });
+        checked[name] = amount.toFixed(2);
+        continue;
       }
       checked[name] = value;
     }

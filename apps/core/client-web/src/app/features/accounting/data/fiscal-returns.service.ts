@@ -38,7 +38,8 @@ export interface FiscalReturnFiling {
 export interface ReturnFilingOption {
   name: string;
   labelKey: string;
-  kind: 'TEXT' | 'DATE' | 'CHOICE';
+  /** `AMOUNT`: a figure only the taxpayer holds, typed with a dot for the decimals (the server checks it). */
+  kind: 'TEXT' | 'DATE' | 'CHOICE' | 'AMOUNT';
   values?: readonly string[];
   required: boolean;
 }

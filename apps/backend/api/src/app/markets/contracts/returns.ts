@@ -394,8 +394,12 @@ export interface MarketReturnOption {
   /** The authority's own name for it: `tipoEnvio`, `numOrden`. */
   name: string;
   labelKey: string;
-  /** `CHOICE` is checked against `values`; `DATE` must be `YYYY-MM-DD`. */
-  kind: 'TEXT' | 'DATE' | 'CHOICE';
+  /**
+   * `CHOICE` is checked against `values`; `DATE` must be `YYYY-MM-DD`; `AMOUNT` is a non-negative
+   * amount in the books' currency, a dot before at most two decimals and no thousands separator —
+   * a figure only the taxpayer holds, such as the balance in its favour on the last return.
+   */
+  kind: 'TEXT' | 'DATE' | 'CHOICE' | 'AMOUNT';
   values?: readonly string[];
   /** Required for every filing of this kind. A rule that depends on another option is the generator's. */
   required?: boolean;

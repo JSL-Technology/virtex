@@ -50,7 +50,7 @@ export const annulled608: MarketReturnFiling = {
     const rows = coded.map(({ sale, code }) => [sale.fiscalNumber, compactDate(sale.issueDate), code].join('|'));
     return fileOf('608', dataset.filer.taxId, dataset.period, rows);
   },
-  fileName: (period) => fileName('608', period),
+  fileName: (period, context) => fileName('608', period, context?.filer.taxId),
 };
 
 /**

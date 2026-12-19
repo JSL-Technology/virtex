@@ -1,7 +1,7 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnSalesRecord } from '../../contracts';
 import { declaredSales } from './declared-sales';
 import { electronicIssuerDispensation } from './electronic-issuer-dispensation';
-import { compactDate, digitsOnly, dgiiPeriod, fileName, fileOf, identificationType, LINE_BREAK, money, round2 } from './formats';
+import { compactDate, digitsOnly, dgiiPeriod, fileName, fileOf, identificationType, LINE_BREAK, money, optionalAmount, dgiiAmount, round2 } from './formats';
 
 /**
  * 607 — Ventas de bienes y servicios.
@@ -90,7 +90,7 @@ export const sales607: MarketReturnFiling = {
     }
     return fileOf('607', dataset.filer.taxId, dataset.period, lines.map(record607));
   },
-  fileName: (period) => fileName('607', period),
+  fileName: (period, context) => fileName('607', period, context?.filer.taxId),
 };
 
 /**
@@ -187,24 +187,27 @@ function record607(sale: ReturnSalesRecord): string {
     compactDate(sale.issueDate),
     // 7 — only when something was withheld; the DGII requires it then and refuses it otherwise.
     withheld && sale.withheldOn ? compactDate(sale.withheldOn) : '',
-    money(sale.netAmount),
-    money(sale.taxAmount),
-    money(sale.taxWithheld),
-    // ITBIS percibido: a perception regime the product does not operate. Zero, not omitted: the
+    // Amounts as the DGII's tool writes them (`formats.ts`, R-10): «monto facturado» and «ITBIS
+    // facturado» always; every other column its validation lets stay empty, blank without an amount.
+    dgiiAmount(sale.netAmount),
+    dgiiAmount(sale.taxAmount),
+    optionalAmount(sale.taxWithheld),
+    // ITBIS percibido: a perception regime the product does not operate. Blank, not omitted: the
     // record is positional.
-    money(0),
-    money(sale.incomeTaxWithheld),
-    money(0),
-    money(sale.exciseAmount),
-    money(sale.otherTaxes),
-    money(sale.serviceCharge),
-    money(sale.settlement.cash),
-    money(sale.settlement.transfer),
-    money(sale.settlement.card),
-    money(sale.settlement.credit),
-    money(sale.settlement.giftCard),
-    money(sale.settlement.swap),
-    money(sale.settlement.other),
+    optionalAmount(0),
+    optionalAmount(sale.incomeTaxWithheld),
+    // ISR percibido: likewise.
+    optionalAmount(0),
+    optionalAmount(sale.exciseAmount),
+    optionalAmount(sale.otherTaxes),
+    optionalAmount(sale.serviceCharge),
+    optionalAmount(sale.settlement.cash),
+    optionalAmount(sale.settlement.transfer),
+    optionalAmount(sale.settlement.card),
+    optionalAmount(sale.settlement.credit),
+    optionalAmount(sale.settlement.giftCard),
+    optionalAmount(sale.settlement.swap),
+    optionalAmount(sale.settlement.other),
   ];
   if (boxes.length !== FORMAT_607_BOXES.length) {
     throw new Error(`607 record has ${boxes.length} boxes; the format has ${FORMAT_607_BOXES.length}`);

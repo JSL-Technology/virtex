@@ -89,6 +89,19 @@ const FULL_WITHHOLDING_SERVICES = new Set(['SECURITY', 'COMMISSIONS']);
 const STANDARD_RATE = 0.18;
 const REDUCED_RATE = 0.16;
 
+/**
+ * The amounts only the taxpayer holds, by the option the IT-1 declares for each: its own name, the
+ * box it fills and what the draft says when it was not stated.
+ */
+const IT1_TAXPAYER_AMOUNTS = [
+  { name: 'saldoAFavorAnterior', labelKey: 'returns.do.option.it1_prior_credit', unstated: 'IT-1 casilla 29: el «nuevo saldo a favor» (casilla 34) de la declaración anterior, tal como se presentó' },
+  { name: 'saldosCompensables', labelKey: 'returns.do.option.it1_offsettable_balances', unstated: 'IT-1 casilla 28: saldos compensables autorizados (otros impuestos) y reembolsos' },
+  { name: 'otrosPagosComputables', labelKey: 'returns.do.option.it1_other_payments', unstated: 'IT-1 casilla 31: otros pagos computables a cuenta' },
+  { name: 'compensacionesAutorizadas', labelKey: 'returns.do.option.it1_authorized_offsets', unstated: 'IT-1 casilla 32: compensaciones y reembolsos autorizados' },
+  { name: 'retencionesTarjeta', labelKey: 'returns.do.option.it1_card_withholdings', unstated: 'Anexo A casilla 27: retenciones por ventas con tarjeta (consulta «Norma 08-04» en la Oficina Virtual)' },
+  { name: 'itbisImportaciones', labelKey: 'returns.do.option.it1_import_itbis', unstated: 'Anexo A, columna «Importaciones»: el ITBIS pagado en la DGA' },
+] as const;
+
 export const itbisIt1: MarketReturnFiling = {
   code: 'IT-1',
   labelKey: 'returns.do.it1',
@@ -98,7 +111,12 @@ export const itbisIt1: MarketReturnFiling = {
   // Typed into the OFV, not uploaded, and due on day 20 where the market's calendar tracks day 15:
   // the calendar follows the 606 and 607 it is built from.
   tracked: false,
-  async build(dataset: ReturnDataset): Promise<MarketReturnResult> {
+  // What only the taxpayer holds — the last IT-1 as filed, the DGII's own records of what card
+  // processors and customs collected — stated when the draft is generated, so the liquidation is
+  // whole (audit 2026-12-18, R-10). Unstated, each is zero and the draft says it is to be typed.
+  options: IT1_TAXPAYER_AMOUNTS.map(({ name, labelKey }) => ({ name, labelKey, kind: 'AMOUNT' as const })),
+  async build(dataset: ReturnDataset, options: Readonly<Record<string, string>> = {}): Promise<MarketReturnResult> {
+    const stated = statedAmounts(options);
     const [allSales, purchases] = await Promise.all([dataset.sales(), dataset.purchases()]);
     const { declared: sales, onRejected } = declaredSales(allSales);
 
@@ -146,7 +164,11 @@ export const itbisIt1: MarketReturnFiling = {
     const standing = authorityStanding(sales, warnings);
     const annex = annexSales(sales, dataset, warnings);
     const operations = it1Operations(sales, annex.box11, warnings);
-    const paid = itbisPaid(purchases, operations, warnings);
+    const paid = itbisPaid(purchases, operations, warnings, stated.itbisImportaciones);
+    // Anexo A, box 27: what card processors withheld (Norma 08-04), which the OFV's own consultation
+    // states; box 33 then totals every computable payment.
+    const box27 = stated.retencionesTarjeta;
+    const box33 = round2(annex.box33 + box27);
     const withheld = itbisWithheld(purchases, dataset, warnings);
 
     // III. Liquidación.
@@ -167,11 +189,11 @@ export const itbisIt1: MarketReturnFiling = {
     it1[25] = round2(it1[22] + it1[23] + it1[24]);
     it1[26] = Math.max(0, round2(it1[21] - it1[25]));
     it1[27] = Math.max(0, round2(it1[25] - it1[21]));
-    it1[28] = 0;
-    it1[29] = 0;
-    it1[30] = annex.box33;
-    it1[31] = 0;
-    it1[32] = 0;
+    it1[28] = stated.saldosCompensables;
+    it1[29] = stated.saldoAFavorAnterior;
+    it1[30] = box33;
+    it1[31] = stated.otrosPagosComputables;
+    it1[32] = stated.compensacionesAutorizadas;
     const credits = round2(it1[28] + it1[29] + it1[30] + it1[31] + it1[32]);
     it1[33] = Math.max(0, round2(it1[26] - credits));
     it1[34] = it1[26] > 0 ? Math.max(0, round2(credits - it1[26])) : round2(it1[27] + credits);
@@ -201,13 +223,13 @@ export const itbisIt1: MarketReturnFiling = {
       `26|Total por tipo de ingreso|${money(annex.box26)}`,
       '',
       'ANEXO A — V. Pagos computables por retenciones / percepción',
-      `27|Retenciones por ventas con tarjeta (Norma 08-04)|${money(0)}`,
+      `27|Retenciones por ventas con tarjeta (Norma 08-04)|${money(box27)}`,
       `28|Retenciones por pasajes aéreos (Norma 02-05, BSP-IATA)|${money(0)}`,
       `29|Otras retenciones (Norma 02-05)|${money(annex.box29)}`,
       `30|Retenciones por paquetes de alojamiento|${money(0)}`,
       `31|Retenciones de entidades del Estado|${money(annex.box31)}`,
       `32|ITBIS percibido (no habilitada)|${money(0)}`,
-      `33|Total pagos computables (27 a 32)|${money(annex.box33)}`,
+      `33|Total pagos computables (27 a 32)|${money(box33)}`,
       '',
       'ANEXO A — VI y VII. Constructoras y comisionistas (casillas 34 a 42): se completan a mano; el producto no distingue esas operaciones.',
       '',
@@ -258,6 +280,7 @@ export const itbisIt1: MarketReturnFiling = {
       '',
       'AVISOS',
       ...STANDING_NOTES,
+      ...unstatedNotes(stated),
       ...warnings,
     ];
     return { file: lines.join(LINE_BREAK), records: sales.length + purchases.length };
@@ -370,7 +393,7 @@ const STANDING_ROWS: readonly (readonly [ReturnAuthorityStanding, string])[] = [
 
 /** What every draft says, whatever the period: the boxes only the taxpayer can fill. */
 const STANDING_NOTES: readonly string[] = [
-  '- Se digitan a mano, porque el producto no registra esos datos. Anexo A: casillas 10, 27 (consulta «Norma 08-04» en la Oficina Virtual), 28, 30, 34 a 42, 45 y 46, y la columna «Importaciones» (ITBIS pagado en la DGA). IT-1: casillas 8, 15, 28, 29 (el «nuevo saldo a favor» de la declaración anterior), 31, 32 y 61; en la sección A, la 40 (entidades sin fines de lucro) y la 44 y 45 (contribuyentes acogidos al RST).',
+  '- Se digitan a mano, porque el producto no registra esos datos. Anexo A: casillas 10, 28, 30, 34 a 42, 45 y 46. IT-1: casillas 8, 15 y 61; en la sección A, la 40 (entidades sin fines de lucro) y la 44 y 45 (contribuyentes acogidos al RST).',
   '- La casilla 54 es la fórmula del instructivo (2019 y 2020), que la Oficina Virtual valida. El art. 17 del Reglamento 50-13 excluye además del cálculo las ventas de activos de capital y las operaciones inmobiliarias y financieras no habituales: si las hubo, corrige las casillas del IT-1 antes de copiarla.',
 ];
 
@@ -608,6 +631,7 @@ function itbisPaid(
   purchases: readonly ReturnPurchaseRecord[],
   operations: ReturnType<typeof it1Operations>,
   warnings: string[],
+  imported = 0,
 ) {
   const rows: Record<number, Columns> = {};
   const add = (box: number, goods: number, services: number) => {
@@ -643,6 +667,12 @@ function itbisPaid(
   const sold = operations.taxedMix;
   add(50, deductible.goods * sold.goods, deductible.services * sold.goods);
   add(51, deductible.goods * sold.services, deductible.services * sold.services);
+  // The ITBIS paid at customs (the DGA's liquidations, which no 606 line carries): goods brought in
+  // for the company's taxed goods, the instructivo's row 50, unless the taxpayer moves it.
+  if (imported > 0) {
+    (rows[50] ??= { ...NO_COLUMNS }).imports += imported;
+    warnings.push('- El ITBIS pagado en importaciones que indicaste está en la casilla 50 (bienes gravados), columna «Importaciones»: muévelo a la 49 si fue para bienes exportados, o a la 46 o 47 si no es deducible.');
+  }
   if (sold.goods > 0 && sold.services > 0) {
     warnings.push('- El ITBIS deducible se repartió entre las casillas 50 (bienes gravados) y 51 (servicios gravados) en la proporción de las ventas gravadas del período: ajústalo si conoces el destino real de cada compra.');
   }
@@ -771,4 +801,29 @@ function columns(row: Columns | undefined): string {
 
 function refuse(messageKey: string, params: Record<string, string | number>): MarketReturnResult {
   return { refusal: { messageKey, params } };
+}
+
+type TaxpayerAmount = (typeof IT1_TAXPAYER_AMOUNTS)[number]['name'];
+
+/** Each amount the taxpayer stated, zero for one it did not; the engine checked their form. */
+function statedAmounts(options: Readonly<Record<string, string>>): Record<TaxpayerAmount, number> & { given: ReadonlySet<TaxpayerAmount> } {
+  const given = new Set<TaxpayerAmount>();
+  const amounts = {} as Record<TaxpayerAmount, number>;
+  for (const { name } of IT1_TAXPAYER_AMOUNTS) {
+    const value = options[name];
+    if (value !== undefined && value !== '') given.add(name);
+    amounts[name] = given.has(name) ? round2(Number(value)) : 0;
+  }
+  return { ...amounts, given };
+}
+
+/** What the draft still lacks: the amounts the taxpayer did not state, to type at the OFV. */
+function unstatedNotes(stated: ReturnType<typeof statedAmounts>): string[] {
+  const missing = IT1_TAXPAYER_AMOUNTS.filter(({ name }) => !stated.given.has(name));
+  if (missing.length === 0) return [];
+  return [
+    `- No indicaste, al generar el borrador, estas cifras que solo tú tienes; van en cero y la liquidación (casillas 33, 34, 38 y 68) no las incluye: ${missing
+      .map(({ unstated }) => unstated)
+      .join('; ')}. Indícalas en las opciones del IT-1 y vuelve a generarlo, o digítalas en la Oficina Virtual.`,
+  ];
 }

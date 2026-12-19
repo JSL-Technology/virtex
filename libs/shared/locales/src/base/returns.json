@@ -274,6 +274,36 @@
     "en": "Credit balance from the prior year (box 22.0)",
     "pt": "Saldo credor do exercício anterior (casa 22.0)"
   },
+  "returns.do.option.it1_authorized_offsets": {
+    "es": "Compensaciones y reembolsos autorizados (casilla 32)",
+    "en": "Authorized offsets and refunds (box 32)",
+    "pt": "Compensações e reembolsos autorizados (casa 32)"
+  },
+  "returns.do.option.it1_card_withholdings": {
+    "es": "Retenciones por ventas con tarjeta, según la consulta «Norma 08-04» de la Oficina Virtual (Anexo A, casilla 27)",
+    "en": "Withholdings on card sales, from the Oficina Virtual's «Norma 08-04» query (Annex A, box 27)",
+    "pt": "Retenções em vendas com cartão, segundo a consulta «Norma 08-04» da Oficina Virtual (Anexo A, casa 27)"
+  },
+  "returns.do.option.it1_import_itbis": {
+    "es": "ITBIS pagado en importaciones, según las liquidaciones de la DGA (Anexo A, columna «Importaciones»)",
+    "en": "ITBIS paid on imports, from the DGA's assessments (Annex A, «Importaciones» column)",
+    "pt": "ITBIS pago em importações, segundo as liquidações da DGA (Anexo A, coluna «Importaciones»)"
+  },
+  "returns.do.option.it1_offsettable_balances": {
+    "es": "Saldos compensables autorizados (otros impuestos) y reembolsos (casilla 28)",
+    "en": "Authorized offsettable balances (other taxes) and refunds (box 28)",
+    "pt": "Saldos compensáveis autorizados (outros impostos) e reembolsos (casa 28)"
+  },
+  "returns.do.option.it1_other_payments": {
+    "es": "Otros pagos computables a cuenta (casilla 31)",
+    "en": "Other payments on account (box 31)",
+    "pt": "Outros pagamentos computáveis por conta (casa 31)"
+  },
+  "returns.do.option.it1_prior_credit": {
+    "es": "Saldo a favor anterior: casilla 34 del IT-1 anterior, tal como se presentó (casilla 29)",
+    "en": "Prior credit balance: box 34 of the previous IT-1, as filed (box 29)",
+    "pt": "Saldo a favor anterior: casa 34 do IT-1 anterior, como foi apresentado (casa 29)"
+  },
   "returns.do.option.tamano_empresa": {
     "es": "Tamaño de la empresa (clasificación MIPYMES)",
     "en": "Company size (MSME classification)",

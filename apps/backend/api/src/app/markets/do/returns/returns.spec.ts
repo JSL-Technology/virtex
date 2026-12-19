@@ -8,6 +8,7 @@ import type {
   ReturnSalesRecord,
 } from '../../contracts';
 import { FORMAT_607_BOXES, annulled608, annulmentCode, consumerInvoices607, foreign609, novedades, purchases606, sales607, suir } from './index';
+import { dgiiAmount, optionalAmount } from './formats';
 
 /**
  * The DGII's periodic returns, built from the period's facts.
@@ -155,9 +156,12 @@ describe('DGII periodic returns', () => {
 
       // 607 | RNC | período | cantidad de registros
       expect(header).toBe('607|131190316|202608|1');
-      //           1         2 3             4 5  6        7 8       9      10   11   12   13   14   15   16   17      18   19   20   21   22   23
+      //           1         2 3             4 5  6        7 8    9  10-16    17   18-23
       // 5 — tipo de ingreso: one digit, as the DGII's tool writes it (`Mid(campo, 2, 1)` of `01`).
-      expect(row).toBe('101234563|1|E310000000001||1|20260815||1000.00|180.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|1180.00|0.00|0.00|0.00|0.00|0.00|0.00');
+      // Amounts as the tool writes each cell (`Trim(.Cells(...))`, VBA's `CStr`; R-10): no trailing
+      // zeros, and the columns its validation lets stay empty are blank without an amount. The bytes
+      // the official tool produces from the same sale.
+      expect(row).toBe('101234563|1|E310000000001||1|20260815||1000|180||||||||1180||||||');
     });
 
     it('reports what the customer withheld, and when, from the receipts that carried it', async () => {
@@ -176,9 +180,9 @@ describe('DGII periodic returns', () => {
       );
       const boxes = body.split('\r\n')[1].split('|');
       expect(boxes[6]).toBe('20260910'); // 7 — Fecha de Retención
-      expect(boxes[9]).toBe('54.00'); // 10 — ITBIS retenido por terceros
-      expect(boxes[11]).toBe('100.00'); // 12 — Retención renta por terceros
-      expect(boxes[19]).toBe('1180.00'); // 20 — Venta a crédito
+      expect(boxes[9]).toBe('54'); // 10 — ITBIS retenido por terceros
+      expect(boxes[11]).toBe('100'); // 12 — Retención renta por terceros
+      expect(boxes[19]).toBe('1180'); // 20 — Venta a crédito
     });
 
     it('leaves the withholding date empty when nothing was withheld', async () => {
@@ -186,7 +190,7 @@ describe('DGII periodic returns', () => {
       const body = await fileOf(sales607, dataset({ sales: [sale()] }));
       const boxes = body.split('\r\n')[1].split('|');
       expect(boxes[6]).toBe('');
-      expect(boxes[9]).toBe('0.00');
+      expect(boxes[9]).toBe('');
     });
 
     it('classifies an eleven-digit identifier as a cédula', async () => {
@@ -196,7 +200,7 @@ describe('DGII periodic returns', () => {
 
     it('reports the legal service charge in box 16', async () => {
       const body = await fileOf(sales607, dataset({ sales: [sale({ serviceCharge: 100 })] }));
-      expect(body.split('\r\n')[1].split('|')[15]).toBe('100.00');
+      expect(body.split('\r\n')[1].split('|')[15]).toBe('100');
     });
 
     it('leaves out a note on a comprobante the DGII rejected: that comprobante is in no 607 (QA-03)', async () => {
@@ -244,7 +248,7 @@ describe('DGII periodic returns', () => {
       });
       const row = (await fileOf(sales607, dataset({ sales: [large] }))).split('\r\n')[1].split('|');
       expect(row.slice(0, 3)).toEqual(['00112345678', '2', 'E320000000009']);
-      expect(row[7]).toBe('250000.00');
+      expect(row[7]).toBe('250000');
 
       const anonymous = await sales607.build(dataset({ sales: [{ ...large, counterpartyTaxId: null }] }), {});
       expect(anonymous.refusal).toMatchObject({
@@ -437,7 +441,8 @@ describe('DGII periodic returns', () => {
         purchases606,
         dataset({ purchases: [purchase({ goodsAmount: 1000, taxAmount: 0, total: 1000 })] }),
       );
-      expect(body.split('\r\n')[1].split('|')[10]).toBe('0.00');
+      // ITBIS facturado always carries an amount, zero included: the tool's cell is never blank.
+      expect(body.split('\r\n')[1].split('|')[10]).toBe('0');
     });
 
     it('carries the withholding and the deductible remainder, as the DGII tool computes it', async () => {
@@ -458,14 +463,14 @@ describe('DGII periodic returns', () => {
       );
       const columns = body.split('\r\n')[1].split('|');
       expect(columns[6]).toBe('20260820'); // fecha de pago
-      expect(columns[11]).toBe('54.00'); // ITBIS retenido
-      expect(columns[12]).toBe('30.00'); // ITBIS sujeto a proporcionalidad
-      expect(columns[13]).toBe('20.00'); // ITBIS llevado al costo
+      expect(columns[11]).toBe('54'); // ITBIS retenido
+      expect(columns[12]).toBe('30'); // ITBIS sujeto a proporcionalidad
+      expect(columns[13]).toBe('20'); // ITBIS llevado al costo
       // ITBIS por adelantar = facturado − llevado al costo (instructivo 606, campo 15; the tool's
       // `ItbisAdelantar = ItbisFacturado - ItbisAgregado`). Proportionality is not subtracted here.
-      expect(columns[14]).toBe('160.00');
+      expect(columns[14]).toBe('160');
       expect(columns[16]).toBe('02'); // tipo de retención en ISR
-      expect(columns[17]).toBe('100.00');
+      expect(columns[17]).toBe('100');
       expect(columns[22]).toBe('01'); // forma de pago: the method that settled it
     });
 
@@ -485,9 +490,9 @@ describe('DGII periodic returns', () => {
       });
       const august = (await fileOf(purchases606, dataset({ purchases: [paidLater] }))).split('\r\n')[1].split('|');
       expect(august[6]).toBe('');
-      expect(august[11]).toBe('0.00');
+      expect(august[11]).toBe('');
       expect(august[16]).toBe('');
-      expect(august[17]).toBe('0.00');
+      expect(august[17]).toBe('');
       expect(august[22]).toBe('04');
 
       // September's 606 sends it again, on its NCF and original date, with the withholding.
@@ -497,9 +502,9 @@ describe('DGII periodic returns', () => {
       expect(september[3]).toBe('B0100000001');
       expect(september[5]).toBe('20260810');
       expect(september[6]).toBe('20260905');
-      expect(september[11]).toBe('54.00');
+      expect(september[11]).toBe('54');
       expect(september[16]).toBe('02');
-      expect(september[17]).toBe('100.00');
+      expect(september[17]).toBe('100');
     });
 
     it('names the filer on the comprobantes it issues itself for minor expenses and payments abroad', async () => {
@@ -583,9 +588,9 @@ describe('DGII periodic returns', () => {
         expect(columns[4]).toBe('B0100000001'); // NCF modificado: the bill's
         expect(columns[5]).toBe('20260812');
         expect(columns[6]).toBe(''); // no payment date: it was not paid, it reduced a debt
-        expect(columns[9]).toBe('200.00');
-        expect(columns[10]).toBe('36.00');
-        expect(columns[14]).toBe('36.00'); // the ITBIS credit it gives back
+        expect(columns[9]).toBe('200');
+        expect(columns[10]).toBe('36');
+        expect(columns[14]).toBe('36'); // the ITBIS credit it gives back
         expect(columns[22]).toBe('06'); // forma de pago: nota de crédito
       });
 
@@ -680,14 +685,15 @@ describe('DGII periodic returns', () => {
       const [header, row] = body.split('\r\n');
       expect(header).toBe('609|131190316|202608|1');
       // name | 2 company (fees to companies) | NIT | 840 USA | 2 | 21 | not related | number | date | billed | paid | base | ISR
-      expect(row).toBe('Global Services LLC|2|123456789|840|2|21|0|INV20260815|20260820|5000.00|20260825|5000.00|1350.00');
+      expect(row).toBe('Global Services LLC|2|123456789|840|2|21|0|INV20260815|20260820|5000|20260825|5000|1350');
     });
 
     it('leaves the retention date empty and the base at zero when nothing was withheld', async () => {
       const body = await fileOf(foreign609, dataset({ foreign: [foreign({ incomeTaxWithheld: 0 })] }));
       const boxes = body.split('\r\n')[1].split('|');
       expect(boxes).toHaveLength(13);
-      expect(boxes.slice(10)).toEqual(['', '0.00', '0.00']);
+      // Renta presunta and ISR retenido are required by the tool (zero, never blank).
+      expect(boxes.slice(10)).toEqual(['', '0', '0']);
     });
 
     it('dates the retention in the reported month when the payment falls in another', async () => {
@@ -943,13 +949,38 @@ describe('DGII periodic returns', () => {
     });
   });
 
+  describe('amounts as the DGII\'s tool writes them (audit 2026-12-18, R-10)', () => {
+    // The tool prints each cell with `Trim(.Cells(...))`: VBA's `CStr` of the number, with the
+    // decimal separator it forces to «.» (Formato 606, `GenerarArchivo` and `SetLocaleInfo`). The
+    // product wrote `1000.00` where the tool writes `1000`, and `0.00` where it leaves a cell blank.
+    it('writes the cents the amount has, and no more', () => {
+      expect(dgiiAmount(1000)).toBe('1000');
+      expect(dgiiAmount(1180.5)).toBe('1180.5');
+      expect(dgiiAmount(0.07)).toBe('0.07');
+      expect(dgiiAmount(123456789.12)).toBe('123456789.12');
+      // Rounded to the cent first, half away from zero, as the ledger rounds.
+      expect(dgiiAmount(2.675)).toBe('2.68');
+      expect(dgiiAmount(0.004)).toBe('0');
+      expect(dgiiAmount(-0)).toBe('0');
+    });
+
+    it('leaves blank, without an amount, a column the tool lets stay empty', () => {
+      expect(optionalAmount(0)).toBe('');
+      expect(optionalAmount(0.004)).toBe('');
+      expect(optionalAmount(54)).toBe('54');
+    });
+  });
+
   it('declares what each filing is, for the door that offers it', () => {
     expect([purchases606, sales607, annulled608, foreign609].map((filing) => filing.code)).toEqual(['606', '607', '608', '609']);
     for (const filing of [purchases606, sales607, annulled608, foreign609]) {
       expect(filing.periodicity).toBe('MONTHLY');
       expect(filing.tracked).toBe(true);
       expect(filing.mediaType).toContain('text/plain');
-      expect(filing.fileName({ year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' })).toBe(`DGII_${filing.code}_202608.txt`);
+      // The name the DGII's tool gives the file: `DGII_F_<formato>_<RNC>_<AAAAMM>` (R-10).
+      const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
+      const filer = { taxId: '131-19031-6', legalName: 'QA', country: 'DO', fiscalProfile: {} };
+      expect(filing.fileName(period, { filer, options: {} })).toBe(`DGII_F_${filing.code}_131190316_202608.txt`);
     }
   });
 });

@@ -1,5 +1,5 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPurchaseRecord } from '../../contracts';
-import { compactDate, fileName, fileOf, money } from './formats';
+import { compactDate, dgiiAmount, fileName, fileOf } from './formats';
 import { DGII_609_COUNTRY_CODES } from './dgii-609-countries';
 
 /**
@@ -64,7 +64,7 @@ export const foreign609: MarketReturnFiling = {
 
     return fileOf('609', dataset.filer.taxId, dataset.period, documents.map((document) => record609(document, month)));
   },
-  fileName: (period) => fileName('609', period),
+  fileName: (period, context) => fileName('609', period, context?.filer.taxId),
 };
 
 /**
@@ -98,10 +98,12 @@ function record609(document: ReturnPurchaseRecord, month: string): string {
     document.fiscalAttributes['foreignRelatedParty'],
     documentNumberOf(document),
     compactDate(document.date),
-    money(billed),
+    // Amounts as the DGII's tool writes them (`formats.ts`, R-10). The three are required by its
+    // validation (renta presunta and ISR retenido may be zero, never blank).
+    dgiiAmount(billed),
     withheld > 0 ? retentionDate(document, month) : '',
-    money(withheld > 0 ? billed : 0),
-    money(withheld),
+    dgiiAmount(withheld > 0 ? billed : 0),
+    dgiiAmount(withheld),
   ].join('|');
 }
 

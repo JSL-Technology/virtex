@@ -1,3 +1,4 @@
+import { parseReturnAmount } from '../../kit/returns';
 import type { MarketReturnFiling, MarketReturnOption, MarketReturnResult, ReturnDataset } from '../../contracts';
 import { isValidDominicanTaxId } from '../identity';
 import { digitsOnly, LINE_BREAK, money, round2 } from './formats';
@@ -87,7 +88,7 @@ export const incomeTaxIr1: MarketReturnFiling = {
   extension: 'txt',
   tracked: false,
   options: AMOUNT_OPTIONS.map(
-    (option): MarketReturnOption => ({ name: option.name, labelKey: option.labelKey, kind: 'TEXT' }),
+    (option): MarketReturnOption => ({ name: option.name, labelKey: option.labelKey, kind: 'AMOUNT' }),
   ),
   async build(dataset: ReturnDataset, options: Readonly<Record<string, string>>): Promise<MarketReturnResult> {
     const id = digitsOnly(dataset.filer.taxId);
@@ -231,10 +232,8 @@ export const incomeTaxIr1: MarketReturnFiling = {
   fileName: (period) => `IR-1_borrador_${period.year}.txt`,
 };
 
-/** An amount typed by a person: digits, thousands commas allowed, a dot for the decimals; empty is 0. */
+/** An `AMOUNT` option (`parseReturnAmount`, which the engine already checked); unstated is 0. */
 function amountOption(raw: string | undefined): number | null {
-  const text = (raw ?? '').replace(/,/g, '').trim();
-  if (text === '') return 0;
-  if (!/^\d{1,15}(\.\d{1,2})?$/.test(text)) return null;
-  return Number(text);
+  if ((raw ?? '').trim() === '') return 0;
+  return parseReturnAmount(raw);
 }

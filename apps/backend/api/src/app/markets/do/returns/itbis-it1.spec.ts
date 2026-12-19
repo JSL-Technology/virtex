@@ -203,8 +203,12 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     return boxes;
   };
 
-  const build = async (sales: readonly ReturnSalesRecord[], purchases: readonly ReturnPurchaseRecord[] = []) => {
-    const result: MarketReturnResult = await itbisIt1.build(dataset(sales, purchases), {});
+  const build = async (
+    sales: readonly ReturnSalesRecord[],
+    purchases: readonly ReturnPurchaseRecord[] = [],
+    options: Record<string, string> = {},
+  ) => {
+    const result: MarketReturnResult = await itbisIt1.build(dataset(sales, purchases), options);
     if (!result.file) throw new Error(`refused: ${result.refusal?.messageKey}`);
     return { file: result.file, boxes: boxesOf(result.file) };
   };
@@ -308,6 +312,71 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     expect(boxes.get('I33')).toEqual(['0.00']);
     expect(boxes.get('I34')).toEqual(['62.67']);
     expect(boxes.get('I38')).toEqual(['0.00']);
+  });
+
+  describe('the figures only the taxpayer holds (audit 2026-12-18, R-10)', () => {
+    // Box 29 was written as zero whatever the last IT-1 carried, so box 33 overstated what to pay
+    // and box 34 understated the balance carried forward; boxes 28, 31 and 32, the Anexo's box 27
+    // and the ITBIS paid at customs likewise. Stated when the draft is generated, they liquidate.
+    it('declares each as an amount the engine checks', () => {
+      expect(itbisIt1.options?.map((option) => [option.name, option.kind])).toEqual([
+        ['saldoAFavorAnterior', 'AMOUNT'],
+        ['saldosCompensables', 'AMOUNT'],
+        ['otrosPagosComputables', 'AMOUNT'],
+        ['compensacionesAutorizadas', 'AMOUNT'],
+        ['retencionesTarjeta', 'AMOUNT'],
+        ['itbisImportaciones', 'AMOUNT'],
+      ]);
+    });
+
+    it('carries them into the liquidation, box by box', async () => {
+      const { boxes, file } = await build(SALES, PURCHASES, {
+        saldosCompensables: '5.00',
+        saldoAFavorAnterior: '100.00',
+        otrosPagosComputables: '7.00',
+        compensacionesAutorizadas: '3.00',
+        retencionesTarjeta: '20.00',
+      });
+      expect(boxes.get('A27')).toEqual(['20.00']);
+      // 27 + 29 + 31 of the Anexo: 20 + 180.
+      expect(boxes.get('A33')).toEqual(['200.00']);
+      expect(boxes.get('I28')).toEqual(['5.00']);
+      expect(boxes.get('I29')).toEqual(['100.00']);
+      expect(boxes.get('I30')).toEqual(['200.00']);
+      expect(boxes.get('I31')).toEqual(['7.00']);
+      expect(boxes.get('I32')).toEqual(['3.00']);
+      // 26 is 117.33; the credits are 5 + 100 + 200 + 7 + 3 = 315: nothing to pay, 197.67 in favour.
+      expect(boxes.get('I33')).toEqual(['0.00']);
+      expect(boxes.get('I34')).toEqual(['197.67']);
+      expect(boxes.get('I38')).toEqual(['0.00']);
+      // The ITBIS paid at customs was not stated: the draft says so, and that it went in at zero.
+      expect(file).toContain('No indicaste');
+      expect(file).toContain('ITBIS pagado en la DGA');
+      expect(file).not.toContain('casilla 29: el «nuevo saldo a favor»');
+    });
+
+    it('reduces what is owed by the balance carried from the last return', async () => {
+      // Without purchases or withholdings the period owes its ITBIS; the balance in favour pays part.
+      const owed = (await build([sale()])).boxes.get('I33')?.[0];
+      expect(owed).toBe('180.00');
+      const { boxes } = await build([sale()], [], { saldoAFavorAnterior: '50.00' });
+      expect(boxes.get('I33')).toEqual(['130.00']);
+      expect(boxes.get('I34')).toEqual(['0.00']);
+    });
+
+    it('deducts the ITBIS paid at customs, in the column the Anexo keeps for it', async () => {
+      const { boxes, file } = await build(SALES, PURCHASES, { itbisImportaciones: '50.00' });
+      expect(boxes.get('A50')?.[2]).toBe('50.00');
+      expect(boxes.get('A56')?.[2]).toBe('50.00');
+      expect(boxes.get('I24')).toEqual(['50.00']);
+      expect(boxes.get('I25')).toEqual(['306.67']);
+      expect(file).toContain('columna «Importaciones»: muévelo');
+    });
+
+    it('says nothing is missing once every figure is stated', async () => {
+      const every = Object.fromEntries((itbisIt1.options ?? []).map((option) => [option.name, '0.00']));
+      expect((await build(SALES, PURCHASES, every)).file).not.toContain('No indicaste');
+    });
   });
 
   it('declares the withholdings it made as the 606 reports them (IT-1, A to C)', async () => {

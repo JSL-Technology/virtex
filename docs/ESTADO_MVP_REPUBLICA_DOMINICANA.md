@@ -125,7 +125,9 @@ Es la capa más madura del producto. Reside en `apps/backend/api/src/app/einvoic
 
 **Formatos periódicos** (`compliance/reports/dr-reports.ts`): 606 (compras), 607 (ventas), 608
 (anulados) y 609 (pagos al exterior), con cabecera y el conjunto completo de columnas (24/23 campos),
-fechas `AAAAMMDD`, importes con dos decimales. El 606 reporta el impuesto **efectivamente soportado**,
+fechas `AAAAMMDD` e importes escritos como los escribe la herramienta oficial de la DGII (sin ceros
+finales y en blanco las columnas opcionales sin monto; auditoría 2026-12-18, R-10), con el nombre que
+esa herramienta da al archivo (`DGII_F_606_<RNC>_<AAAAMM>.txt`). El 606 reporta el impuesto **efectivamente soportado**,
 no uno deducido por aritmética inversa del total. **11 pruebas en verde.**
 
 **Numeración fiscal** (`invoices/adapters/dominican-republic-fiscal.adapter.ts`): honra un tipo
