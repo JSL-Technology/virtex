@@ -1,3 +1,4 @@
+import { PosCatalogueQueryDto } from './dto/catalogue-query.dto';
 import { BranchScoped } from '../organizations/contracts/branch-scope.interceptor';
 import { PosShift } from './entities/pos-shift.entity';
 import { PosSale } from './entities/pos-sale.entity';
@@ -50,8 +51,9 @@ export class PosController {
    */
   @Get('catalog')
   @HasPermission(PERMISSIONS.POS_VIEW)
-  catalogue(@CurrentUser() user: AuthenticatedUser) {
-    return this.pos.catalogue(user.organizationId);
+  catalogue(@Query() query: PosCatalogueQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    // The stock is the terminal's warehouse's (INV-07): its open shift's branch, else the user's.
+    return this.pos.catalogue(user.organizationId, { terminalId: query.terminalId ?? null, userId: user.id });
   }
 
   /** Currency, standard rate and the company's identity for the ticket header. */

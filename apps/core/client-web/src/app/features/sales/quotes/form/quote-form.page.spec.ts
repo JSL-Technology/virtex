@@ -31,7 +31,7 @@ describe('QuoteFormPage', () => {
     markSent: jest.fn(), reject: jest.fn(), cancel: jest.fn(), duplicate: jest.fn(),
   };
   const dialog = { confirm: jest.fn(), prompt: jest.fn() };
-  const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), showError: jest.fn() };
+  const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), showError: jest.fn(), showWarning: jest.fn() };
 
   function create(id?: string) {
     TestBed.configureTestingModule({
@@ -98,6 +98,30 @@ describe('QuoteFormPage', () => {
     await page.convert();
     expect(api.convertToInvoice).toHaveBeenCalledWith('q-1');
     expect(navigate).toHaveBeenCalledWith('/acme/invoices/inv-9');
+  });
+
+  it('accepting sets the goods aside and says at once what the warehouse could not cover (INV-07)', () => {
+    const page = create('q-1');
+    api.accept.mockReturnValueOnce(
+      of({
+        ...sent,
+        status: 'ACCEPTED',
+        stockShortfalls: [{ productId: 'p-1', productName: 'Silla', warehouseId: 'w-1', requested: 1.5, setAside: 1, onHand: 1, shortfall: 0.5 }],
+      }),
+    );
+    page.accept();
+    expect(notifications.showSuccess).toHaveBeenCalledWith('sales.quotes.accepted', { number: 'COT-2026-000001' });
+    expect(notifications.showWarning).toHaveBeenCalledWith(
+      'sales.quotes.accepted_short_stock',
+      expect.objectContaining({ number: 'COT-2026-000001', count: 1, items: expect.stringContaining('Silla') }),
+      expect.objectContaining({ commands: ['/acme/inventory/reservations'], queryParams: { sourceType: 'quote', sourceId: 'q-1' } }),
+    );
+  });
+
+  it('accepting with every product covered raises no warning', () => {
+    const page = create('q-1');
+    page.accept();
+    expect(notifications.showWarning).not.toHaveBeenCalled();
   });
 
   it('does not offer acceptance once expired', () => {

@@ -25,6 +25,14 @@ export class TillStockService {
     return this.inventory.decreaseStock(productId, quantity, manager, organizationId, movement);
   }
 
+  /**
+   * What the till can sell of each product: what its branch's warehouse holds less what is set
+   * aside there for customers' orders (INV-07). The warehouse is the one its sales leave from.
+   */
+  availableAt(organizationId: string, branchId: string | null) {
+    return this.inventory.availableAt(organizationId, { branchId });
+  }
+
   /** Goods coming back on a void or a return; the unit cost the kardex takes them in at. */
   increaseStock(
     productId: string,

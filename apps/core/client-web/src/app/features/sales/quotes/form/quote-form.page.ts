@@ -8,7 +8,7 @@ import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 
 import { Observable, Subject, debounceTime, merge, switchMap, tap, catchError, of, map } from 'rxjs';
 import { PriceListsService } from '../../../masters/data/price-lists.service';
-import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, FormatService, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
@@ -91,6 +91,7 @@ export class QuoteFormPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
   private readonly locale = inject(LocaleStore);
+  private readonly format = inject(FormatService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly priceListsApi = inject(PriceListsService);
@@ -412,7 +413,23 @@ export class QuoteFormPage implements OnInit {
   }
 
   accept(): void {
-    this.act(this.quotes.accept(this.current()!.id), 'sales.quotes.accepted');
+    this.act(this.quotes.accept(this.current()!.id), 'sales.quotes.accepted', (quote) => this.warnShortfalls(quote));
+  }
+
+  /**
+   * Accepting sets the quoted goods aside in the warehouse it ships from (INV-07). What could not
+   * be set aside in full is said at once, with the way to the reservations: the seller promised
+   * more than is there, and purchasing or a transfer has to cover it before the invoice.
+   */
+  private warnShortfalls(quote: Quote): void {
+    const short = quote.stockShortfalls ?? [];
+    if (!short.length) return;
+    const items = short.map((line) => `${line.productName} (${this.format.number(line.shortfall, '1.0-6')})`).join(', ');
+    this.notifications.showWarning(
+      'sales.quotes.accepted_short_stock',
+      { number: quote.quoteNumber, count: short.length, items },
+      { labelKey: 'sales.quotes.view_reservations', commands: [this.organization.urlFor('/inventory/reservations')], queryParams: { sourceType: 'quote', sourceId: quote.id } },
+    );
   }
 
   async reject(): Promise<void> {
@@ -513,12 +530,13 @@ export class QuoteFormPage implements OnInit {
     this.previewRequests.next(input);
   }
 
-  private act(request: Observable<Quote>, successKey: string): void {
+  private act(request: Observable<Quote>, successKey: string, after?: (quote: Quote) => void): void {
     this.saving.set(true);
     request.pipe(tap(() => this.saving.set(false))).subscribe({
       next: (quote) => {
         this.notifications.showSuccess(successKey, { number: quote.quoteNumber });
         this.load(quote);
+        after?.(quote);
       },
       error: (error: unknown) => this.fail(error, 'sales.quotes.action_failed'),
     });

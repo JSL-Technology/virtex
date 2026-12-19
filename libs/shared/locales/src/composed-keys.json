@@ -842,6 +842,24 @@
       "PRODUCTION_ISSUE",
       "PRODUCTION_RECEIPT"
     ],
+    "inventory.reservations.reason": [
+      "consumed",
+      "issued",
+      "transferred",
+      "discarded",
+      "rejected"
+    ],
+    "inventory.reservations.source": [
+      "quote",
+      "invoice"
+    ],
+    "inventory.reservations.status": [
+      "OPEN",
+      "FULFILLED",
+      "RELEASED",
+      "TRANSFERRED",
+      "ALL"
+    ],
     "invoices.adjustment_reason": [
       "ANNULMENT",
       "GOODS_RETURN",

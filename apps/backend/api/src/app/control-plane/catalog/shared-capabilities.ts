@@ -120,11 +120,20 @@ export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCa
   'party-roles': { code: 'party-roles', owner: 'ventas', status: 'missing', evidence: [] },
   // `products.tracking_method` says LOT or SERIAL_NUMBER, and no balance or movement records either.
   'inventory-traceability': { code: 'inventory-traceability', owner: 'inventario', status: 'missing', evidence: [] },
+  // Warehouses with their own stock, kardex, counts and transfers; goods set aside for accepted
+  // quotes and the invoices they become, which no other sale can take, and the till selling what
+  // its terminal's warehouse has free (audit 2026-11-07, INV-07). Bin locations inside a warehouse
+  // and landed costs spread onto the goods are fields nothing reads yet (INV-23).
   'warehouse-management': {
     code: 'warehouse-management',
     owner: 'inventario',
-    status: 'available',
-    evidence: [`${API}/supply-chain`],
+    status: 'partial',
+    evidence: [
+      `${API}/supply-chain`,
+      `${API}/inventory/stock-ledger.service.ts`,
+      `${API}/inventory/stock-reservations.service.ts`,
+      'tools/verify/stock-reservations.ts',
+    ],
   },
   // Bills of materials and orders that are released, report output, complete or cancel; each
   // report issues the components and receives the finished good at their cost, with its entry

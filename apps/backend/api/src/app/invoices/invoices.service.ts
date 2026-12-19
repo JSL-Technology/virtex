@@ -45,6 +45,7 @@ import {
 } from './gratuitous-transfer';
 import { fiscalReasonsOn, type FiscalReason } from '../localization/contracts/fiscal-reasons.contract';
 import { CustomersService } from '../customers/customers.service';
+import { StockReservationRegistry } from '../contracts/stock-reservations/stock-reservation.contract';
 import { InventoryService } from '../inventory/inventory.service';
 import { Product, ProductKind } from '../inventory/entities/product.entity';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -310,6 +311,8 @@ export class InvoicesService {
     private readonly fiscalSubmissions: FiscalSubmissionService,
     /** Pre-printed documents of an electronic issuer only under a declared contingency (Decreto 587-24, art. 40.2). */
     private readonly contingencies: FiscalContingencyService,
+    /** Goods set aside for the invoice: taken over from its quote, consumed or given back (INV-07). */
+    private readonly reservations: StockReservationRegistry,
   ) {}
 
   /** Invoices whose regime submission was registered in this process, to transmit after commit. */
@@ -323,7 +326,18 @@ export class InvoicesService {
    * The e-CF transmission is triggered AFTER the transaction commits: a slow or unreachable DGII
    * must never roll back a sale that is already recorded.
    */
-  async create(dto: CreateInvoiceDto, organizationId: string, actorUserId: string | null = null): Promise<Invoice> {
+  async create(
+    dto: CreateInvoiceDto,
+    organizationId: string,
+    actorUserId: string | null = null,
+    options: {
+      /**
+       * The document this invoice fulfils, whose goods set aside pass to it in the same
+       * transaction: the accepted quote it is made from (INV-07). Never from the request body.
+       */
+      takesReservationsOf?: { sourceType: string; sourceId: string };
+    } = {},
+  ): Promise<Invoice> {
     const issue = dto.issue !== false;
 
     const created = await this.dataSource.transaction(async (manager) => {
@@ -332,6 +346,14 @@ export class InvoicesService {
       // headquarters; none for a company without branches. See `resolveDocumentBranch`.
       invoice.branchId = await resolveDocumentBranch(manager, organizationId, actorUserId, dto.branchId);
       const saved = await manager.save(invoice);
+      if (options.takesReservationsOf) {
+        // Before issuing: the goods it takes are the ones its quote set aside, not anybody else's.
+        await this.reservations.transfer(manager, organizationId, options.takesReservationsOf, {
+          sourceType: 'invoice',
+          sourceId: saved.id,
+          reference: saved.invoiceNumber,
+        });
+      }
       if (!issue) {
         this.logger.log(`Borrador ${saved.invoiceNumber} creado.`);
         return saved;
@@ -593,6 +615,9 @@ export class InvoicesService {
 
     if (invoice.type === InvoiceType.INVOICE) {
       await this.moveStockForIssue(invoice, manager);
+      // Its goods have left, consuming what it had set aside; what it reserved and did not take
+      // (a line removed or reduced in the draft) is given back now (INV-07).
+      await this.reservations.settle(manager, organizationId, { sourceType: 'invoice', sourceId: invoice.id });
       const gratuitous = gratuitousTermsFor(invoice.consideration, countryCode);
       if (gratuitous) {
         // Against the cost the stock ledger has just relieved, not the one copied into the draft.
@@ -1596,6 +1621,7 @@ export class InvoicesService {
     quantity: number,
     sourceType: string,
     manager: EntityManager,
+    reservations?: 'honour' | 'override',
   ): Promise<{ unitCost: number }> {
     return this.inventoryService.decreaseStock(productId, quantity, manager, document.organizationId, {
       place: { branchId: document.branchId },
@@ -1603,6 +1629,7 @@ export class InvoicesService {
       reference: document.fiscalNumber ?? document.invoiceNumber,
       sourceType,
       sourceId: document.id,
+      reservations,
     });
   }
 
@@ -1704,14 +1731,21 @@ export class InvoicesService {
 
   /** Discard a draft. It consumed no fiscal numbering, so nothing needs to be declared. */
   async discardDraft(invoiceId: string, organizationId: string): Promise<void> {
-    const invoice = await this.invoicesRepository.findOne({
-      where: { id: invoiceId, organizationId },
+    await this.dataSource.transaction(async (manager) => {
+      // Locked, so an issue racing the discard either wins (and the discard is refused) or waits.
+      await manager.query(`SELECT "id" FROM "invoices" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [
+        invoiceId,
+        organizationId,
+      ]);
+      const invoice = await manager.findOne(Invoice, { where: { id: invoiceId, organizationId } });
+      if (!invoice) throw new NotFoundError('invoices.invoice_invoice_id_not_found', { invoiceId });
+      if (invoice.status !== InvoiceStatus.DRAFT) {
+        throw new ConflictError('invoices.issued_document_not_deleted_void_with');
+      }
+      // The goods it held for the customer are free again, in the same step (INV-07).
+      await this.reservations.release(manager, organizationId, { sourceType: 'invoice', sourceId: invoiceId }, 'discarded');
+      await manager.delete(Invoice, { id: invoiceId, organizationId });
     });
-    if (!invoice) throw new NotFoundError('invoices.invoice_invoice_id_not_found', { invoiceId });
-    if (invoice.status !== InvoiceStatus.DRAFT) {
-      throw new ConflictError('invoices.issued_document_not_deleted_void_with');
-    }
-    await this.invoicesRepository.delete({ id: invoiceId, organizationId });
   }
 
   // ── Credit notes ───────────────────────────────────────────────────────────

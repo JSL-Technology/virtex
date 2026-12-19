@@ -1459,6 +1459,131 @@
     "en": "Out of stock",
     "pt": "Esgotado"
   },
+  "inventory.reservations.consumed": {
+    "es": "Despachado",
+    "en": "Dispatched",
+    "pt": "Despachado"
+  },
+  "inventory.reservations.document": {
+    "es": "Documento",
+    "en": "Document",
+    "pt": "Documento"
+  },
+  "inventory.reservations.empty_help": {
+    "es": "Al aceptar una cotización se apartan sus productos en el almacén desde el que se despacha.",
+    "en": "Accepting a quote sets its products aside in the warehouse it ships from.",
+    "pt": "Ao aceitar uma cotação, seus produtos são reservados no depósito de onde sai."
+  },
+  "inventory.reservations.empty_title": {
+    "es": "No hay reservas",
+    "en": "No reservations",
+    "pt": "Não há reservas"
+  },
+  "inventory.reservations.load_failed": {
+    "es": "No se pudieron cargar las reservas",
+    "en": "Could not load the reservations",
+    "pt": "Não foi possível carregar as reservas"
+  },
+  "inventory.reservations.open": {
+    "es": "Pendiente",
+    "en": "Open",
+    "pt": "Pendente"
+  },
+  "inventory.reservations.quantity": {
+    "es": "Reservado",
+    "en": "Reserved",
+    "pt": "Reservado"
+  },
+  "inventory.reservations.reason.consumed": {
+    "es": "despachada",
+    "en": "dispatched",
+    "pt": "despachada"
+  },
+  "inventory.reservations.reason.discarded": {
+    "es": "borrador descartado",
+    "en": "draft discarded",
+    "pt": "rascunho descartado"
+  },
+  "inventory.reservations.reason.issued": {
+    "es": "factura emitida",
+    "en": "invoice issued",
+    "pt": "fatura emitida"
+  },
+  "inventory.reservations.reason.rejected": {
+    "es": "cotización rechazada",
+    "en": "quote rejected",
+    "pt": "cotação rejeitada"
+  },
+  "inventory.reservations.reason.transferred": {
+    "es": "pasó a la factura",
+    "en": "passed to the invoice",
+    "pt": "passou para a fatura"
+  },
+  "inventory.reservations.released": {
+    "es": "Liberado",
+    "en": "Released",
+    "pt": "Liberado"
+  },
+  "inventory.reservations.show_all": {
+    "es": "Ver todas",
+    "en": "Show all",
+    "pt": "Ver todas"
+  },
+  "inventory.reservations.since": {
+    "es": "Desde",
+    "en": "Since",
+    "pt": "Desde"
+  },
+  "inventory.reservations.source.invoice": {
+    "es": "Factura",
+    "en": "Invoice",
+    "pt": "Fatura"
+  },
+  "inventory.reservations.source.quote": {
+    "es": "Cotización",
+    "en": "Quote",
+    "pt": "Cotação"
+  },
+  "inventory.reservations.status.all": {
+    "es": "Todas",
+    "en": "All",
+    "pt": "Todas"
+  },
+  "inventory.reservations.status.fulfilled": {
+    "es": "Cumplida",
+    "en": "Fulfilled",
+    "pt": "Cumprida"
+  },
+  "inventory.reservations.status.open": {
+    "es": "Abierta",
+    "en": "Open",
+    "pt": "Aberta"
+  },
+  "inventory.reservations.status.released": {
+    "es": "Liberada",
+    "en": "Released",
+    "pt": "Liberada"
+  },
+  "inventory.reservations.status.transferred": {
+    "es": "Transferida",
+    "en": "Transferred",
+    "pt": "Transferida"
+  },
+  "inventory.reservations.subtitle": {
+    "es": "Lo apartado en cada almacén para un documento que lo llevará, y qué fue de ello",
+    "en": "What each warehouse has set aside for a document that will take it, and what became of it",
+    "pt": "O que cada depósito reservou para um documento que o levará, e o que aconteceu"
+  },
+  "inventory.reservations.title": {
+    "es": "Reservas de existencias",
+    "en": "Stock reservations",
+    "pt": "Reservas de estoque"
+  },
+  "inventory.reservations.transferred": {
+    "es": "Pasado",
+    "en": "Passed on",
+    "pt": "Transferido"
+  },
   "inventory.service_holds_no_stock": {
     "es": "«{{name}}» es un servicio: no tiene existencias.",
     "en": "«{{name}}» is a service: it holds no stock.",
@@ -1468,6 +1593,11 @@
     "es": "El ISC específico {{code}} necesita el impuesto fijo con el monto vigente (salvo venta a granel).",
     "en": "Specific excise {{code}} needs the fixed tax with the amount in force (unless sold in bulk).",
     "pt": "O imposto específico {{code}} precisa do imposto fixo com o valor vigente (salvo venda a granel)."
+  },
+  "inventory.stock.available": {
+    "es": "Disponible",
+    "en": "Available",
+    "pt": "Disponível"
   },
   "inventory.stock.below_reorder": {
     "es": "Bajo el punto de pedido",
@@ -1499,6 +1629,16 @@
     "en": "On hand",
     "pt": "Em estoque"
   },
+  "inventory.stock.reserved": {
+    "es": "Reservado",
+    "en": "Reserved",
+    "pt": "Reservado"
+  },
+  "inventory.stock.reserved_hint": {
+    "es": "Apartado para cotizaciones aceptadas y facturas por emitir: ver quién lo tiene",
+    "en": "Set aside for accepted quotes and invoices not yet issued: see who holds it",
+    "pt": "Reservado para cotações aceitas e faturas a emitir: ver quem o detém"
+  },
   "inventory.stock.search": {
     "es": "Buscar por nombre o SKU",
     "en": "Search by name or SKU",
@@ -1523,6 +1663,11 @@
     "es": "Las existencias no se editan en el artículo: registra un ajuste de inventario (Inventario › Ajustes).",
     "en": "Stock is not edited on the product: record an inventory adjustment (Inventory › Adjustments).",
     "pt": "O estoque não é editado no produto: registre um ajuste de estoque (Estoque › Ajustes)."
+  },
+  "inventory.stock_reserved_for_other_documents": {
+    "es": "«{{name}}» en {{warehouse}} está apartado para otros documentos: hay {{available}} disponibles ({{reserved}} reservados) y se necesitan {{quantity}}.",
+    "en": "«{{name}}» in {{warehouse}} is set aside for other documents: {{available}} available ({{reserved}} reserved), {{quantity}} needed.",
+    "pt": "«{{name}}» em {{warehouse}} está reservado para outros documentos: há {{available}} disponíveis ({{reserved}} reservados) e são necessários {{quantity}}."
   },
   "inventory.transfer_not_draft": {
     "es": "La transferencia {{number}} ya no es un borrador.",

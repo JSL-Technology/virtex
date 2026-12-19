@@ -46,6 +46,11 @@ export interface StockMovementContext {
   reference: string;
   sourceType: string;
   sourceId: string | null;
+  /**
+   * Whether goods set aside for other documents are off limits (see `StockMove.reservations`).
+   * Omitted, the movement type decides.
+   */
+  reservations?: 'honour' | 'override';
 }
 
 /** At most this many attributes on a product, each key and value bounded. */
@@ -388,8 +393,23 @@ export class InventoryService implements GoodsReceiptPort {
       reference: movement.reference,
       sourceType: movement.sourceType,
       sourceId: movement.sourceId,
+      reservations: movement.reservations,
     });
     return { unitCost: Number(product.cost) };
+  }
+
+  /**
+   * What each product can be sold from the warehouse a document at this place would sell from:
+   * on hand less what is set aside there, never below zero (INV-07). Read-only: a company with no
+   * warehouse yet holds nothing, and the map is empty. `null` warehouse when there is none.
+   *
+   * A read of committed figures on Inventory's own connection: the caller has nothing to write with
+   * it, so no transaction crosses the module boundary for it.
+   */
+  async availableAt(organizationId: string, place: StockPlace): Promise<{ warehouseId: string | null; available: Map<string, number> }> {
+    const manager = this.dataSource.manager;
+    const warehouseId = await this.ledger.findWarehouse(manager, organizationId, place);
+    return { warehouseId, available: warehouseId ? await this.ledger.availableIn(manager, organizationId, warehouseId) : new Map() };
   }
 
   /**

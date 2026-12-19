@@ -99,7 +99,7 @@ guarda y solo lo lee el SII de Chile. Tampoco es una copia del núcleo con otro 
 | Portal del cliente | El cliente ve sus casos y sus facturas | `customer-portal.controller.ts` | — |
 | Terceros con rol | Paciente, huésped, inquilino, conductor: un tercero con su rol y sus datos propios | Clientes, proveedores y empleados por separado | El modelo de tercero con roles |
 | Lotes, series y caducidad | Saldos y movimientos por lote o serie, FEFO, retiro de lotes, trazabilidad hacia atrás y hacia adelante | `products.tracking_method` dice LOT o SERIAL_NUMBER, y ningún saldo ni movimiento los registra | Todo el modelo |
-| Almacenes y ubicaciones | Almacenes, ubicaciones, movimientos y costo de importación | `supply-chain` | — |
+| Almacenes y ubicaciones | Almacenes, ubicaciones, movimientos y costo de importación | Existencias por almacén con su kárdex, conteos y transferencias (`supply-chain`, `stock-ledger.service.ts`); reservas para cotizaciones aceptadas y las facturas en que se convierten, que ninguna otra venta puede tomar, y la caja que vende lo libre del almacén de su terminal (`stock-reservations.service.ts`, INV-07) | Las ubicaciones dentro del almacén y el costo de importación prorrateado a la mercancía (INV-23) |
 | Listas de materiales | Listas de materiales y órdenes de producción | `manufacturing`: listas con sus líneas en orden, centros de trabajo y órdenes que se liberan (copian la lista en la unidad de existencias de cada componente), reportan producción, se completan o se cancelan; cada reporte saca los componentes y entra el producto terminado a su costo, con su asiento (`production-stock.service.ts`, INV-20) | La pantalla; la producción en proceso y la entrega de materiales antes de reportar; el costo de ruta y de mano de obra; las conversiones de unidad (INV-14); el consumo al vender (V15) |
 | Planificación (MRP) | Necesidades de materiales y capacidad | — | Todo |
 | Control de calidad | Inspecciones, muestras, no conformidades y cuarentena | — | Todo |
@@ -133,7 +133,7 @@ estar disponible.
 | Portal del cliente | `ventas` | ✅ |  |  |  |  |  | ● | ● |  | ● | ● |  |  | ● |
 | Terceros con rol | `ventas` | — |  |  |  |  |  | ● | ● |  |  | ● |  |  |  |
 | Lotes, series y caducidad | `inventario` | — | ● | ● | ● | ● |  |  |  |  | ● | ● | ● | ● |  |
-| Almacenes y ubicaciones | `inventario` | ✅ | ● | ● |  | ● | ● |  |  | ● |  |  | ● |  |  |
+| Almacenes y ubicaciones | `inventario` | ◐ | ● | ● |  | ● | ● |  |  | ● |  |  | ● |  |  |
 | Listas de materiales | `inventario` | ◐ |  |  | ● | ● |  |  |  |  |  |  |  |  |  |
 | Planificación (MRP) | `inventario` | — |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | Control de calidad | `inventario` | — |  |  |  | ● |  |  |  |  |  |  |  | ● |  |
@@ -153,17 +153,17 @@ estar disponible.
 
 | Producto | Requiere | ✅ | ◐ | — | Lo que le falta para estar disponible |
 |---|:-:|:-:|:-:|:-:|---|
-| Retail | 9 | 4 | 3 | 2 | Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Promociones, Lotes, series y caducidad |
-| Trade | 6 | 3 | 1 | 2 | Promociones, Lotes, series y caducidad, Movilidad en campo |
+| Retail | 9 | 3 | 4 | 2 | Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Promociones, Lotes, series y caducidad, Almacenes y ubicaciones |
+| Trade | 6 | 2 | 2 | 2 | Promociones, Almacenes y ubicaciones, Lotes, series y caducidad, Movilidad en campo |
 | Food | 8 | 2 | 3 | 3 | Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Listas de materiales, Lotes, series y caducidad, Agenda y reservas |
-| Factory | 6 | 1 | 2 | 3 | Listas de materiales, Planificación (MRP), Control de calidad, Lotes, series y caducidad, Activos operativos |
-| Build | 4 | 2 | 2 | 0 | Costeo por proyecto, Activos operativos |
+| Factory | 6 | 0 | 3 | 3 | Listas de materiales, Planificación (MRP), Control de calidad, Lotes, series y caducidad, Almacenes y ubicaciones, Activos operativos |
+| Build | 4 | 1 | 3 | 0 | Costeo por proyecto, Activos operativos, Almacenes y ubicaciones |
 | Estate | 6 | 2 | 0 | 4 | Facturación recurrente, Órdenes de trabajo, Agenda y reservas, Terceros con rol |
 | Stay | 5 | 3 | 0 | 2 | Agenda y reservas, Terceros con rol |
-| Logistics | 5 | 2 | 1 | 2 | Activos operativos, Agenda y reservas, Movilidad en campo |
+| Logistics | 5 | 1 | 2 | 2 | Almacenes y ubicaciones, Activos operativos, Agenda y reservas, Movilidad en campo |
 | Auto | 5 | 2 | 0 | 3 | Órdenes de trabajo, Agenda y reservas, Lotes, series y caducidad |
 | Health | 6 | 2 | 0 | 4 | Agenda y reservas, Terceros con rol, Lotes, series y caducidad, Protección de datos sensibles |
-| Agro | 5 | 1 | 2 | 2 | Lotes, series y caducidad, Costeo por proyecto, Activos operativos, Movilidad en campo |
+| Agro | 5 | 0 | 3 | 2 | Lotes, series y caducidad, Costeo por proyecto, Activos operativos, Movilidad en campo, Almacenes y ubicaciones |
 | Pharma | 8 | 2 | 2 | 4 | Lotes, series y caducidad, Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Control de calidad, Protección de datos sensibles |
 | Accounting | 9 | 2 | 4 | 3 | Acceso delegado, Gestión documental, Firma electrónica, Revisión y aprobación, Calendario de obligaciones, Facturación recurrente, Costeo por proyecto |
 <!-- matriz-verticales:fin -->

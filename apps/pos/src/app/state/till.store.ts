@@ -274,7 +274,7 @@ export class TillStore {
     this.catalogueLoading.set(true);
     this.catalogueError.set(false);
     this.api
-      .catalogue()
+      .catalogue(this.terminalId())
       .pipe(finalize(() => this.catalogueLoading.set(false)))
       .subscribe({
         next: (items) => {
@@ -294,6 +294,8 @@ export class TillStore {
     if (!this.config.setTerminalId(id)) return false;
     this.parked.set(this.readParked());
     this.loadShift();
+    // Another till may sell from another branch's warehouse: its stock is read again (INV-07).
+    this.loadCatalogue();
     void this.restoreOffline();
     return true;
   }
@@ -349,6 +351,8 @@ export class TillStore {
           this.topUpOfflineNumbers();
           // A new shift re-reads what the till may issue: a range registered since is now in force.
           this.loadContext();
+          // And what it can sell: the shift's branch decides the warehouse its sales leave from (INV-07).
+          this.loadCatalogue();
         }),
         catchError((err) => {
           const key = this.errorKey(err, 'pos.open_shift_error');

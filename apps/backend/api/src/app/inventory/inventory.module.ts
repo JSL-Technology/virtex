@@ -33,6 +33,8 @@ import { ProductImagesService } from './product-images.service';
 import { ProductPicturesPort } from './contracts/product-pictures.contract';
 import { ProductCatalogPort } from './contracts/product-catalog.contract';
 import { ProductsSearchSource } from './products-search.source';
+import { StockReservation } from './entities/stock-reservation.entity';
+import { StockReservationsService } from './stock-reservations.service';
 
 @Module({
   imports: [
@@ -44,6 +46,7 @@ import { ProductsSearchSource } from './products-search.source';
       Location,
       StockLevel,
       StockMovement,
+      StockReservation,
       Warehouse,
       InventoryAdjustment,
       InventoryAdjustmentLine,
@@ -71,6 +74,8 @@ import { ProductsSearchSource } from './products-search.source';
     // Manufacturing turns components into a finished good through the port (INV-20).
     ProductionStockService,
     { provide: ProductionStockPort, useExisting: ProductionStockService },
+    // Sales sets goods aside for an accepted quote and the invoice it becomes (INV-07).
+    StockReservationsService,
     ProductImagesService,
     // Photo-assisted entry asks the catalogue through the port, not through the service.
     { provide: ProductCatalogPort, useExisting: ProductImagesService },

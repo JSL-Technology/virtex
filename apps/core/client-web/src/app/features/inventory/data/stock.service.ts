@@ -47,9 +47,52 @@ export interface StockOnHandRow {
   warehouseId: string;
   warehouseName: string;
   quantityOnHand: number;
+  /** Set aside for documents that will take it: accepted quotes, invoices not yet issued (INV-07). */
+  quantityReserved: number;
+  /** What another sale can still take: on hand less reserved, never below zero. */
+  quantityAvailable: number;
   reorderLevel: number | null;
   unitCost: number;
   value: number;
+}
+
+export type StockReservationStatus = 'OPEN' | 'FULFILLED' | 'RELEASED' | 'TRANSFERRED';
+export const STOCK_RESERVATION_STATUSES: readonly StockReservationStatus[] = ['OPEN', 'FULFILLED', 'RELEASED', 'TRANSFERRED'];
+
+/** Goods set aside in a warehouse for one document, and what became of them. */
+export interface StockReservationRow {
+  id: string;
+  productId: string;
+  sku: string | null;
+  productName: string;
+  warehouseId: string;
+  warehouseName: string;
+  /** The document that holds it: `quote`, `invoice`. */
+  sourceType: string;
+  sourceId: string;
+  reference: string;
+  quantity: number;
+  quantityOpen: number;
+  quantityConsumed: number;
+  quantityReleased: number;
+  /** Passed on to the document this one became: the quote's goods, to its invoice. */
+  quantityTransferred: number;
+  status: StockReservationStatus;
+  /** Why it closed: consumed, issued, transferred, discarded, rejected. */
+  closeReason: string | null;
+  createdAt: string;
+  closedAt: string | null;
+}
+
+export interface StockReservationsQuery {
+  /** OPEN by default; ALL for the history. */
+  status?: StockReservationStatus | 'ALL' | null;
+  productId?: string | null;
+  warehouseId?: string | null;
+  sourceType?: string | null;
+  sourceId?: string | null;
+  page?: number;
+  limit?: number;
 }
 
 export interface StockMovementRow {
@@ -233,6 +276,11 @@ export class StockService {
 
   onHand(query: StockOnHandQuery = {}): Observable<Paged<StockOnHandRow> & { totalValue: number }> {
     return this.http.get<Paged<StockOnHandRow> & { totalValue: number }>(`${this.url}/stock`, { params: toParams(query) });
+  }
+
+  /** Who holds what: the reservations per document, product and warehouse (INV-07). */
+  reservations(query: StockReservationsQuery = {}): Observable<Paged<StockReservationRow>> {
+    return this.http.get<Paged<StockReservationRow>>(`${this.url}/reservations`, { params: toParams(query) });
   }
 
   movements(query: StockMovementsQuery = {}): Observable<Paged<StockMovementRow> & { openingBalance: number | null }> {

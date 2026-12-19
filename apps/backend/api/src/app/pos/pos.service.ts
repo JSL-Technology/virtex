@@ -755,13 +755,27 @@ export class PosService {
     );
   }
 
-  /** The till's catalogue, priced and taxed as the server will charge it. */
-  async catalogue(organizationId: string): Promise<PosCatalogueItem[]> {
+  /**
+   * The till's catalogue, priced and taxed as the server will charge it, with the stock this till
+   * can sell (audit 2026-11-07, INV-07): what the warehouse its sales leave from holds, less what
+   * is set aside there for customers' orders — not the company's total, which let a till in Santo
+   * Domingo offer five units of which two and a half were in Santiago.
+   *
+   * The warehouse is the one a sale of this terminal moves stock in: its open shift's branch's;
+   * without an open shift, the branch a shift opened now by this person would get.
+   */
+  async catalogue(
+    organizationId: string,
+    where: { terminalId?: string | null; userId?: string | null } = {},
+  ): Promise<PosCatalogueItem[]> {
     const manager = this.dataSource.manager;
-    const [items, currencyCode, date] = await Promise.all([
+    const shift = where.terminalId ? await this.getActiveShift(organizationId, where.terminalId) : null;
+    const branchId = shift ? shift.branchId : await resolveDocumentBranch(manager, organizationId, where.userId ?? null, undefined);
+    const [items, currencyCode, date, stock] = await Promise.all([
       listSellableCatalogue(manager, organizationId, this.pictures),
       organizationBaseCurrency(manager, organizationId),
       organizationToday(manager, organizationId),
+      this.inventory.availableAt(organizationId, branchId),
     ]);
     const list = await this.prices.applicableList(organizationId, { currencyCode, date }, manager);
     const breaks = list ? await this.prices.breaks(list.id, items.map((item) => item.id), manager) : new Map();
@@ -769,6 +783,9 @@ export class PosService {
       const own = breaks.get(item.id) ?? [];
       return {
         ...item,
+        // What this till can sell: its warehouse's, less what customers' orders hold (INV-07).
+        // A service holds no stock anywhere, so it is absent from the warehouse and reads 0.
+        stock: stock.available.get(item.id) ?? 0,
         // What one unit costs, as the grid shows it; the ticket recomputes per quantity.
         price: roundAmount(pickBreak(own, 1)?.price ?? item.price),
         cataloguePrice: item.price,

@@ -122,7 +122,7 @@ describe('TillStore', () => {
       status: 'PAID',
       createdAt: '',
     });
-    http.expectOne(`${POS}/catalog`).flush([coffee]);
+    http.expectOne(`${POS}/catalog?terminalId=main`).flush([coffee]);
 
     expect(till.lines()).toEqual([]);
     expect(till.lastSale()?.id).toBe('sale-1');
@@ -287,9 +287,21 @@ describe('TillStore', () => {
         { messageKey: 'pos.prices_changed' },
         { status: 409, statusText: 'Conflict' },
       );
-    http.expectOne(`${POS}/catalog`).flush([{ ...coffee, price: 120 }]);
+    // Asked for this terminal: what its branch's warehouse can still sell (INV-07).
+    http.expectOne(`${POS}/catalog?terminalId=main`).flush([{ ...coffee, price: 120 }]);
     expect(till.lines()[0].price).toBe(120);
     expect(toast['error']).toHaveBeenCalledWith('pos.prices_changed', {});
+  });
+
+  it('another terminal reads its own stock: the catalogue is asked again for that till (INV-07)', () => {
+    expect(till.switchTerminal('caja-2')).toBe(true);
+    // Its shift, if it has one, is that till's.
+    http.match((request) => request.url.startsWith(`${POS}/shifts`)).forEach((request) => request.flush(null));
+    const catalogue = http.expectOne(`${POS}/catalog?terminalId=caja-2`);
+    catalogue.flush([{ ...coffee, stock: 0 }]);
+    expect(till.catalogue()[0].stock).toBe(0);
+    // Whatever the till restores from its offline queue is left as it is.
+    http.match(() => true).forEach((request) => request.flush(null));
   });
 
   describe('where every sale carries a fiscal receipt (audit 2026-11-07, INV-02)', () => {
@@ -402,6 +414,9 @@ describe('TillStore', () => {
         fiscalReceipt: { required: true, types: ['E32', 'B02'], blocker: null },
       });
       expect(till.receiptBlocked()).toBeNull();
+      // The shift's branch decides the warehouse its sales leave from: the stock is read again (INV-07).
+      http.expectOne(`${POS}/catalog?terminalId=main`).flush([{ ...coffee, stock: 2 }]);
+      expect(till.catalogue()[0].stock).toBe(2);
     });
   });
 
@@ -444,7 +459,7 @@ describe('TillStore', () => {
       const sale = http.expectOne(`${POS}/sales`);
       expect(sale.request.body).toMatchObject({ customerName: 'Comprador SRL', customerTaxId: '101-23456-3' });
       sale.flush({ id: 'sale-1', total: 118, items: [], payments: [], changeDue: 0, status: 'PAID', createdAt: '' });
-      http.expectOne(`${POS}/catalog`).flush([coffee]);
+      http.expectOne(`${POS}/catalog?terminalId=main`).flush([coffee]);
       expect(till.customerTaxId()).toBe('');
     });
 
@@ -534,7 +549,7 @@ describe('TillStore', () => {
         total: 244.26,
       });
       sale.flush({ id: 'sale-1', total: 244.26, items: [], payments: [], changeDue: 0, status: 'PAID', createdAt: '' });
-      http.expectOne(`${POS}/catalog`).flush([coffee, tea]);
+      http.expectOne(`${POS}/catalog?terminalId=main`).flush([coffee, tea]);
       // The next customer's ticket starts without this one's discounts.
       expect(till.lines()).toEqual([]);
       expect(till.ticketDiscount()).toBeNull();

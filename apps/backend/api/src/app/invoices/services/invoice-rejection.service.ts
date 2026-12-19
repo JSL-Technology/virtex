@@ -284,6 +284,9 @@ export class InvoiceRejectionService {
         quantity,
         'credit_note_rejection_annulment',
         manager,
+        // A correction of goods that already left once, not a new sale: it does not wait for the
+        // goods other documents have set aside (INV-07).
+        'override',
       );
     }
   }

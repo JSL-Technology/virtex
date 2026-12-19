@@ -708,6 +708,22 @@ jobs:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
 
+      # Stock reservations (INV-07), over the HTTP API of a Dominican QA company: an accepted quote
+      # sets aside only what its warehouse has free and says what it lacks; the stock screen shows
+      # on hand, reserved and available; the till's catalogue offers what its terminal's warehouse
+      # can still sell and a sale that would take reserved goods is refused with nothing kept; the
+      # invoice the quote becomes takes the reservation over and issuing it consumes it; rejecting
+      # the quote or discarding the draft frees it; reserved = Σ open rows — and again as `virtex_app`.
+      - name: npm run verify:stock-reservations
+        if: ${{ !cancelled() }}
+        run: npm run verify:stock-reservations
+      - name: npm run verify:stock-reservations (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:stock-reservations
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
       # Pictures kept as keys and shown through signed links (PLT-STO-01..04), over the HTTP API of a
       # QA company with the local driver in a folder of its own: no static server, a photo, a logo and
       # a product photo each a link that opens without a session and is served inert, a forged link a

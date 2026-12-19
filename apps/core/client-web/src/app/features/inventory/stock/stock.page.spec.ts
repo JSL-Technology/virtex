@@ -12,7 +12,7 @@ import { AuthService } from '../../../core/services/auth';
 describe('StockPage', () => {
   const row = {
     productId: 'p1', sku: 'A-1', name: 'Tornillo', warehouseId: 'w1', warehouseName: 'Principal',
-    quantityOnHand: 4, reorderLevel: 5, unitCost: 2, value: 8,
+    quantityOnHand: 4, quantityReserved: 3, quantityAvailable: 1, reorderLevel: 5, unitCost: 2, value: 8,
   };
   let onHand: jest.Mock;
 
@@ -40,6 +40,21 @@ describe('StockPage', () => {
     expect(page.rows()).toEqual([row]);
     expect(page.totalValue()).toBe(8);
     expect((page as unknown as { belowReorder(r: typeof row): boolean }).belowReorder(row)).toBe(true);
+  });
+
+  it('shows what is set aside and what can still be sold, the reserved figure opening who holds it (INV-07)', () => {
+    onHand = jest.fn().mockReturnValue(of({ items: [row], total: 1, page: 1, limit: 100, pages: 1, totalValue: 8 }));
+    create();
+    // A second instance of the same screen, to read what it renders.
+    const fixture = TestBed.createComponent(StockPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const cells = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody td')).map((td) => td.textContent?.trim());
+    expect(cells).toEqual(expect.arrayContaining(['3', '1']));
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href*="/inventory/reservations"]');
+    expect(link?.getAttribute('href')).toContain('productId=p1');
+    expect(link?.getAttribute('href')).toContain('warehouseId=w1');
+    expect(page.rows()[0].quantityAvailable).toBe(1);
   });
 
   it('a new search goes back to the first page', () => {

@@ -9,6 +9,7 @@ import { CreateQuoteDto, UpdateQuoteDto } from '../dto/create-quote.dto';
 import { CustomersService } from '../../customers/customers.service';
 import { DocumentSequencesService } from '../../shared/document-sequences/document-sequences.service';
 import { DocumentType } from '../../shared/document-sequences/entities/document-sequence.entity';
+import { StockReservationRegistry, StockShortfallView } from '../../contracts/stock-reservations/stock-reservation.contract';
 import { InvoicesService } from '../../invoices/invoices.service';
 import { CreateInvoiceDto } from '../../invoices/dto/create-invoice.dto';
 import { Invoice } from '../../invoices/entities/invoice.entity';
@@ -23,7 +24,14 @@ import { organizationBaseCurrency } from '../../organizations/contracts/base-cur
 import { convertToCurrency } from '../../common/money';
 
 /** A quote as read: the row plus whether its validity has run out. */
-export type QuoteView = Quote & { expired: boolean };
+export type QuoteView = Quote & {
+  expired: boolean;
+  /** On acceptance: the warehouses that now promise more than they hold (INV-07). */
+  stockShortfalls?: StockShortfallView[];
+};
+
+/** The `source_type` an accepted quote's reservations carry. */
+export const QUOTE_DEMAND = 'quote';
 
 const isoDate = (value: Date | string): string => String(value instanceof Date ? value.toISOString() : value).slice(0, 10);
 
@@ -55,6 +63,8 @@ export class QuotesService {
     private readonly customersService: CustomersService,
     private readonly documentSequencesService: DocumentSequencesService,
     private readonly invoicesService: InvoicesService,
+    /** The goods an accepted quote sets aside until it is invoiced or withdrawn (INV-07). */
+    private readonly reservations: StockReservationRegistry,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -184,26 +194,52 @@ export class QuotesService {
    */
   async accept(id: string, organizationId: string): Promise<QuoteView> {
     const today = await this.todayFor(organizationId);
-    const view = await this.transition(id, organizationId, [QuoteStatus.DRAFT, QuoteStatus.SENT], (quote) => {
-      if (isoDate(quote.expiryDate) < today) {
-        throw new ConflictError('sales.quote_expired_cannot_accept', { quoteNumber: quote.quoteNumber });
-      }
-      quote.status = QuoteStatus.ACCEPTED;
-      quote.acceptedAt = new Date();
-    });
+    let stockShortfalls: StockShortfallView[] = [];
+    const view = await this.transition(
+      id,
+      organizationId,
+      [QuoteStatus.DRAFT, QuoteStatus.SENT],
+      (quote) => {
+        if (isoDate(quote.expiryDate) < today) {
+          throw new ConflictError('sales.quote_expired_cannot_accept', { quoteNumber: quote.quoteNumber });
+        }
+        quote.status = QuoteStatus.ACCEPTED;
+        quote.acceptedAt = new Date();
+      },
+      // An accepted quote is the company's sales order: its goods are set aside in the warehouse
+      // of the branch that quoted it, in the same transaction, so the till and every other sale
+      // stop offering them (INV-07). A promise is never refused for want of stock; the
+      // warehouses left short are returned so the person accepting it knows what to buy.
+      async (manager, quote) => {
+        stockShortfalls = await this.reservations.reserve(
+          manager,
+          organizationId,
+          { sourceType: QUOTE_DEMAND, sourceId: quote.id, reference: quote.quoteNumber },
+          (quote.lines ?? []).filter((line) => line.product?.id).map((line) => ({ productId: line.product.id, quantity: Number(line.quantity) })),
+          { branchId: quote.branchId },
+        );
+      },
+    );
     this.announce(BUSINESS_EVENTS.QUOTE_ACCEPTED, view, organizationId);
-    return view;
+    return Object.assign(view, { stockShortfalls });
   }
 
   /** The customer said no. The reason is what sales needs next time. */
   async reject(id: string, reason: string, organizationId: string): Promise<QuoteView> {
     const text = reason?.trim();
     if (!text) throw new BadRequestError('sales.quote_rejection_reason_required');
-    const view = await this.transition(id, organizationId, [QuoteStatus.DRAFT, QuoteStatus.SENT, QuoteStatus.ACCEPTED], (quote) => {
-      quote.status = QuoteStatus.REJECTED;
-      quote.rejectedAt = new Date();
-      quote.rejectionReason = text;
-    });
+    const view = await this.transition(
+      id,
+      organizationId,
+      [QuoteStatus.DRAFT, QuoteStatus.SENT, QuoteStatus.ACCEPTED],
+      (quote) => {
+        quote.status = QuoteStatus.REJECTED;
+        quote.rejectedAt = new Date();
+        quote.rejectionReason = text;
+      },
+      // What an accepted quote had set aside is free again (INV-07); a no-op for one never accepted.
+      (manager, quote) => this.reservations.release(manager, organizationId, { sourceType: QUOTE_DEMAND, sourceId: quote.id }, 'rejected'),
+    );
     this.announce(BUSINESS_EVENTS.QUOTE_REJECTED, view, organizationId, { reason: text });
     return view;
   }
@@ -307,6 +343,10 @@ export class QuotesService {
           })),
         } as CreateInvoiceDto,
         organizationId,
+        null,
+        // The goods the accepted quote set aside pass to the invoice in its own transaction, so
+        // the invoice issues against them and nobody else can take them in between (INV-07).
+        { takesReservationsOf: { sourceType: QUOTE_DEMAND, sourceId: quote.id } },
       );
       await this.quoteRepository.update({ id: quote.id, organizationId }, { invoiceId: invoice.id });
       return invoice;
@@ -412,8 +452,12 @@ export class QuotesService {
     organizationId: string,
     from: QuoteStatus[],
     apply: (quote: Quote) => void,
+    /** What else the transition does, in its transaction, after the header is written. */
+    alongside?: (manager: EntityManager, quote: Quote) => Promise<unknown>,
   ): Promise<QuoteView> {
     return this.dataSource.transaction(async (manager) => {
+      // The quote row is locked first, so two transitions of one quote run one after the other.
+      await manager.query(`SELECT "id" FROM "quotes" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [id, organizationId]);
       const quote = await this.load(id, organizationId, manager, true);
       if (!from.includes(quote.status)) {
         throw new ConflictError('sales.quote_transition_not_allowed', {
@@ -431,6 +475,7 @@ export class QuotesService {
         rejectedAt: header.rejectedAt,
         rejectionReason: header.rejectionReason,
       });
+      if (alongside) await alongside(manager, { ...quote, lines } as Quote);
       return this.view({ ...quote, lines } as Quote);
     });
   }

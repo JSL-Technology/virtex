@@ -82,6 +82,17 @@ export const INVENTARIO_MODULE: ModuleManifest = {
       menu: { group: 'analysis', labelKey: 'page_titles.stock_movements' },
       load: () => import('../../../features/inventory/movements/movements.page').then((m) => m.StockMovementsPage),
     },
+    //  Lo apartado para cotizaciones aceptadas y facturas por emitir, y qué fue de ello (INV-07).
+    {
+      path: 'reservations',
+      kind: WindowKind.LIST,
+      permission: 'inventory:view_stock',
+      titleKey: 'page_titles.stock_reservations',
+      icon: 'PackageCheck',
+      entityKeyFn: () => 'inventario:reservations',
+      menu: { group: 'analysis', labelKey: 'page_titles.stock_reservations' },
+      load: () => import('../../../features/inventory/reservations/reservations.page').then((m) => m.StockReservationsPage),
+    },
     // The name people know it by, as an address of its own: the same window as «movements».
     {
       path: 'kardex',

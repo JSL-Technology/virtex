@@ -664,6 +664,11 @@
     "en": "Stock on hand",
     "pt": "Estoque disponível"
   },
+  "page_titles.stock_reservations": {
+    "es": "Reservas de existencias",
+    "en": "Stock reservations",
+    "pt": "Reservas de estoque"
+  },
   "page_titles.stock_transfer": {
     "es": "Transferencia de inventario",
     "en": "Stock transfer",

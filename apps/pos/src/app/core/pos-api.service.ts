@@ -280,8 +280,12 @@ export class PosApiService {
   private readonly http = inject(HttpClient);
   private readonly api = `${environment.apiUrl}/pos`;
 
-  catalogue(): Observable<CatalogueItem[]> {
-    return this.http.get<CatalogueItem[]>(`${this.api}/catalog`);
+  /**
+   * The catalogue with the stock this terminal can sell: what the warehouse its sales leave from
+   * holds, less what customers' orders have set aside there (INV-07).
+   */
+  catalogue(terminalId: string): Observable<CatalogueItem[]> {
+    return this.http.get<CatalogueItem[]>(`${this.api}/catalog`, { params: { terminalId } });
   }
 
   context(): Observable<PosContext> {
