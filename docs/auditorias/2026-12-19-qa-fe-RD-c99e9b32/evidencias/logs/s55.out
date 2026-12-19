@@ -1,0 +1,76 @@
+OPTS ["PAB · balboa panameño","BOB · boliviano","VES · bolívar venezolano","CRC · colón costarricense","NIO · córdoba nicaragüense","CAD · dólar canadiense","USD · dólar estadounidense","EUR · euro","CHF · franco suizo","PYG · guaraní paraguayo","HNL · lempira hondureño","GBP · libra esterlina","ARS · peso argentino","CLP · peso chileno","COP · peso colombiano","DOP · peso dominicano","MXN · peso mexicano","UYU · peso uruguayo","GTQ · quetzal guatemalteco","BRL · real brasileño","PEN · sol peruano","JPY · yen japonés","CNY · yuan renminbi","01 — Efectivo","02 — Cheque, transferencia o depósito","03 — Tarjeta de crédito o débito","04 — Compra a crédito","05 — Permuta","06 — Nota de crédito","07 — Mixto","Servicio","Bien","Suministros Delta SRL\n101000112"]
+[{"id":"billDocument","fc":null,"type":"file","val":"","lab":"Adjuntar foto o PDF","aria":null},{"id":"vendorId","fc":null,"type":"text","val":"Suministros Delta SRL","lab":"Proveedor *","aria":null},{"id":"supplierFiscalNumber","fc":"supplierFiscalNumber","type":"text","val":"","lab":"NCF","aria":null},{"id":"supplierInvoiceNumber","fc":"supplierInvoiceNumber","type":"text","val":"","lab":"N.º de factura del proveedor","aria":null},{"id":"date","fc":null,"type":"text","val":"19/12/2026","lab":"Fecha de emisión","aria":null},{"id":"dueDate","fc":null,"type":"text","val":"19/12/2026","lab":"Fecha de vencimiento","aria":null},{"id":"currencyCode","fc":"currencyCode","type":"select-one","val":"DOP","lab":"Moneda","aria":null,"opts":["PAB=PAB · balboa panameño","BOB=BOB · boliviano","VES=VES · bolívar venezolano","CRC=CRC · colón costarricense","NIO=NIO · córdoba nicaragüense","CAD=CAD · dólar canadiense","USD=USD · dólar estadounidense","EUR=EUR · euro","CHF=CHF · franco suizo","PYG=PYG · guaraní paraguayo","HNL=HNL · lempira hondureño","GBP=GBP · libra esterlina","ARS=ARS · peso argentino","CLP=CLP · peso chileno","COP=COP · peso colombiano","DOP=DOP · peso dominicano","MXN=MXN · peso mexicano","UYU=UYU · peso uruguayo","GTQ=GTQ · quetzal guatemalteco","BRL=BRL · real brasileño","PEN=PEN · sol peruano","JPY=JPY · yen japonés","CNY=CNY · yuan renminbi"]},{"id":"paymentMethodCode","fc":"paymentMethodCode","type":"select-one","val":"01","lab":"Forma de pago","aria":null,"opts":["01=01 — Efectivo","02=02 — Cheque, transferencia o depósito","03=03 — Tarjeta de crédito o débito","04=04 — Compra a crédito","05=05 — Permuta","06=06 — Nota de crédito","07=07 — Mixto"]},{"id":"","fc":"product","type":"text","val":"","lab":"","aria":"Descripción"},{"id":"","fc":"quantity","type":"text","val":"1","lab":"","aria":"Cant."},{"id":"","fc":"unitPrice","type":"text","val":"0","lab":"","aria":"Precio"},{"id":"","fc":null,"type":"text","val":"","lab":"","aria":"Cuenta de gasto"},{"id":"","fc":"nature","type":"select-one","val":"SERVICES","lab":"","aria":"Bien o servicio","opts":["SERVICES=Servicio","GOODS=Bien"]},{"id":"fiscal-purchaseCategory","fc":null,"type":"select-one","val":"","lab":"Tipo de bienes y servicios comprados","aria":null,"opts":["=Sin indicar","01=01 — Gastos de personal","02=02 — Bienes y servicios para el trabajo","03=03 — Arrendamientos","04=04 — Gastos de activos fijos","05=05 — Gastos de representación","06=06 — Otras deducciones admitidas","07=07 — Gastos financieros","08=08 — Gastos extraordinarios","09=09 — Compras y gastos que formarán parte del costo de venta","10=10 — Adquisiciones de activos","11=11 — Gastos de seguros"]},{"id":"fiscal-isrRetentionType","fc":null,"type":"select-one","val":"","lab":"Tipo de retención en ISR","aria":null,"opts":["=Sin indicar","01=01 — Alquileres","02=02 — Honorarios por servicios","03=03 — Otras rentas","04=04 — Otras rentas (rentas presuntas)","05=05 — Intereses pagados a personas jurídicas residentes","06=06 — Intereses pagados a personas físicas residentes","07=07 — Retención por proveedores del Estado","08=08 — Juegos telefónicos","09=09 — Retenciones subsector de ganadería de carne bovina"]},{"id":"fiscal-withholdingServiceCategory","fc":null,"type":"select-one","val":"","lab":"Servicio sujeto a retención de ITBIS (NG 02-05)","aria":null,"opts":["=Sin indicar","PROFESSIONAL=PROFESSIONAL — Servicios profesionales liberales (NG 02-05, ","MOVABLE_RENTAL=MOVABLE_RENTAL — Alquiler de bienes muebles (NG 02-05, art. ","SECURITY=SECURITY — Servicios de seguridad y vigilancia (NG 07-09)","COMMISSIONS=COMMISSIONS — Comisiones de líneas aéreas, hoteles y asegura"]},{"id":"fiscal-foreignServiceDetail","fc":null,"type":"select-one","val":"","lab":"Detalle del servicio adquirido (609)","aria":null,"opts":["=Sin indicar","11=11 — Sueldos y salarios","12=12 — Otros gastos de personal","21=21 — Honorarios por servicios profesionales (personas morale","22=22 — Honorarios por servicios profesionales (personas física","23=23 — Seguridad, mensajería, transporte y otros servicios (pe","24=24 — Seguridad, mensajería, transporte y otros servicios (pe","31=31 — Arrendamiento de inmuebles (a personas físicas)","32=32 — Arrendamiento de inmuebles (a personas morales)","33=33 — Otros arrendamientos","41=41 — Reparación de activos fijos","42=42 — Mantenimiento de activos fijos","51=51 — Relaciones públicas","52=52 — Publicidad","53=53 — Promociones","54=54 — Otros gastos de representación","61=61 — Préstamos con bancos","62=62 — Préstamos con financieras","63=63 — Préstamos con personas físicas","64=64 — Préstamos con organismos internacionales","65=65 — Otros gastos financieros","71=71 — Gastos de seguros","81=81 — Cesión o uso de marcas","82=82 — Transferencia de know-how","83=83 — Cesión o uso de patentes","84=84 — Otras regalías"]},{"id":"fiscal-foreignWithholdingConcept","fc":null,"type":"select-one","val":"","lab":"Concepto de la retención de ISR al exterior","aria":null,"opts":["=Sin indicar","GENERAL=GENERAL — Remesas y otros pagos sin tasa especial (27 %)","ROYALTIES=ROYALTIES — Regalías o derechos de propiedad intelectual (15","DIGITAL=DIGITAL — Licencias de software, publicidad en línea, uso o ","FREIGHT=FREIGHT — Fletes y transporte (27 % sobre el 10 %)","DIVIDENDS=DIVIDENDS — Dividendos (10 %)","INTEREST=INTEREST — Intereses (10 %)","NOT_SUBJECT=NOT_SUBJECT — No sujeto (renta no de fuente dominicana o con"]},{"id":"fiscal-foreignPayeeKind","fc":null,"type":"select-one","val":"","lab":"Tipo de beneficiario del exterior (609)","aria":null,"opts":["=Sin indicar","1=1 — Persona física","2=2 — Persona jurídica"]},{"id":"fiscal-foreignRelatedParty","fc":null,"type":"select-one","val":"","lab":"Parte relacionada (609)","aria":null,"opts":["=Sin indicar","0=0 — No","1=1 — Sí"]},{"id":"taxAmount","fc":"taxAmount","type":"text","val":"0","lab":"Impuesto facturado","aria":null},{"id":"taxWithheld","fc":"taxWithheld","type":"text","val":"0","lab":"Impuesto retenido","aria":null},{"id":"incomeTaxWithheld","fc":"incomeTaxWithheld","type":"text","val":"0","lab":"Retención de renta","aria":null},{"id":"taxToCost","fc":"taxToCost","type":"text","val":"0","lab":"Impuesto llevado al costo","aria":null},{"id":"taxProportional","fc":"taxProportional","type":"text","val":"0","lab":"Impuesto proporcional","aria":null},{"id":"exciseAmount","fc":"exciseAmount","type":"text","val":"0","lab":"Impuesto selectivo","aria":null},{"id":"otherTaxes","fc":"otherTaxes","type":"text","val":"0","lab":"Otros impuestos","aria":null},{"id":"serviceCharge","fc":"serviceCharge","type":"text","val":"0","lab":"Propina legal","aria":null}]
+Desglose fiscal
+Ocultar
+Tipo de bienes y servicios comprados
+Sin indicar
+01 — Gastos de personal
+02 — Bienes y servicios para el trabajo
+03 — Arrendamientos
+04 — Gastos de activos fijos
+05 — Gastos de representación
+06 — Otras deducciones admitidas
+07 — Gastos financieros
+08 — Gastos extraordinarios
+09 — Compras y gastos que formarán parte del costo de venta
+10 — Adquisiciones de activos
+11 — Gastos de seguros
+
+Clasifica la compra para la declaración de compras. Sin este dato la declaración no se puede generar.
+
+Tipo de retención en ISR
+Sin indicar
+01 — Alquileres
+02 — Honorarios por servicios
+03 — Otras rentas
+04 — Otras rentas (rentas presuntas)
+05 — Intereses pagados a personas jurídicas residentes
+06 — Intereses pagados a personas físicas residentes
+07 — Retención por proveedores del Estado
+08 — Juegos telefónicos
+09 — Retenciones subsector de ganadería de carne bovina
+
+Solo cuando se le retuvo impuesto sobre la renta al proveedor.
+
+Servicio sujeto a retención de ITBIS (NG 02-05)
+Sin indicar
+PROFESSIONAL — Servicios profesionales liberales (NG 02-05, art. 2)
+MOVABLE_RENTAL — Alquiler de bienes muebles (NG 02-05, art. 4)
+SECURITY — Servicios de seguridad y vigilancia (NG 07-09)
+COMMISSIONS — Comisiones de líneas aéreas, hoteles y aseguradoras (NG 13-07)
+
+Solo si es uno de estos servicios y el proveedor es una sociedad: se retiene el 30 % o el 100 % del ITBIS. No se retiene si factura con e-CF (NG 02-2026).
+
+Detalle del servicio adquirido (609)
+Sin indicar
+11 — Sueldos y salarios
+12 — Otros gastos de personal
+21 — Honorarios por servicios profesionales (personas morales)
+22 — Honorarios por servicios profesionales (personas físicas)
+23 — Seguridad, mensajería, transporte y otros servicios (personas físicas)
+24 — Seguridad, mensajería, transporte y otros servicios (personas morales)
+31 — Arrendamiento de inmuebles (a personas físicas)
+32 — Arrendamiento de inmuebles (a personas morales)
+33 — Otros arrendamientos
+41 — Reparación de activos fijos
+42 — Mantenimiento de activos fijos
+51 — Relaciones públicas
+52 — Publicidad
+53 — Promociones
+54 — Otros gastos de representación
+61 — Préstamos con bancos
+62 — Préstamos con financieras
+63 — Préstamos con personas físicas
+64 — Préstamos con organismos internacionales
+65 — Otros gastos financieros
+71 — Gastos de seguros
+81 — Cesión o uso de marcas
+82 — Transferencia de know-how
+83 — Cesión o uso de patentes
+84 — Otras regalías
+
+Solo para proveedores del exterior. Clasifica el pago en el formato 609 de la DGII.
+
+Con
+console=1 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)

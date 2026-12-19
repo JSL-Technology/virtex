@@ -1,0 +1,9 @@
+{
+ "ms": 5489,
+ "console": [
+  "[error] requestStorageAccess: Permission denied."
+ ],
+ "pageerror": [],
+ "failed": [],
+ "http": []
+}

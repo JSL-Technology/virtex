@@ -1,0 +1,67 @@
+{
+  "E31-mixto": {
+    "ok": true,
+    "code": "hGe0I9",
+    "selfVerify": true
+  },
+  "E31-credito-retencion": {
+    "ok": true,
+    "code": "bKDcEe",
+    "selfVerify": true
+  },
+  "E31-propina-usd": {
+    "ok": true,
+    "code": "ZXmvHq",
+    "selfVerify": true
+  },
+  "E32-anonimo": {
+    "ok": true,
+    "code": "XsJtFH",
+    "selfVerify": true
+  },
+  "E32-mayor-250k": {
+    "ok": true,
+    "code": "KMitCx",
+    "selfVerify": true
+  },
+  "E33-debito": {
+    "ok": true,
+    "code": "lDUpKD",
+    "selfVerify": true
+  },
+  "E34-credito-45dias": {
+    "ok": true,
+    "code": "UqDUGK",
+    "selfVerify": true
+  },
+  "E41-compras": {
+    "ok": true,
+    "code": "PGHF0Z",
+    "selfVerify": true
+  },
+  "E43-gastos-menores": {
+    "ok": true,
+    "code": "oBMAtt",
+    "selfVerify": true
+  },
+  "E44-zona-franca": {
+    "ok": true,
+    "code": "iv4qGZ",
+    "selfVerify": true
+  },
+  "E45-gobierno": {
+    "ok": true,
+    "code": "bF0bUj",
+    "selfVerify": true
+  },
+  "E46-exportacion-usd": {
+    "ok": true,
+    "code": "VLLCzU",
+    "selfVerify": true
+  },
+  "E47-exterior": {
+    "ok": true,
+    "code": "TNy0HK",
+    "selfVerify": true
+  }
+}

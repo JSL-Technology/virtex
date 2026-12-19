@@ -1,0 +1,62 @@
+VALS ["vendorId=Pedro Martínez","supplierFiscalNumber=B0100000045","supplierInvoiceNumber=PM-0045","date=19/12/2026","dueDate=19/12/2026","currencyCode=DOP","paymentMethodCode=02","fiscal-purchaseCategory=02","fiscal-isrRetentionType=02","fiscal-withholdingServiceCategory=","fiscal-foreignServiceDetail=","fiscal-foreignWithholdingConcept=","fiscal-foreignPayeeKind=","fiscal-foreignRelatedParty=","taxAmount=9000","taxWithheld=9000","incomeTaxWithheld=7500","taxToCost=0","taxProportional=0","exciseAmount=0","otherTaxes=0","serviceCharge=0"]
+TOT Subtotal | 50,000.00 | Impuestos | 9,000.00 | Total del documento | 59,000.00 | Retenciones | −16,500.00 | Neto a pagar | 42,500.00
+URL http://localhost:4200/e/virtex-dev/accounts-payable/38275b08-ce2d-49fc-8781-d19dba094309
+RESPS [
+ "201 POST http://localhost:3000/api/v1/accounts-payable {\"organizationId\":\"3398d0d5-2252-4b9f-8a19-2adf2013b3e0\",\"branchId\":null,\"vendorId\":\"31d8ad36-bd0f-42b2-a2e8-fbe138c67faf\",\"supplierFiscalNumber\":\"B0100000045\",\"supplierInvoiceNumber\":\"PM-0045\",\"supplierInvoiceKey\":\"PM45\",\"date\":\"2026-12-19\",\"dueDate\":\"2026-12-19\",\"servicesAmount\":50000,\"goodsAmount\":0,\"taxAmount\":9000,\"taxWithheld\":9000,\"incomeTaxWithheld\":7500,\"withholdingRegimeCodes\":[\"DO-ITBIS-100-PF\",\"DO-ISR-15-SERV-PF\"],\"withholdingOverrideReason\":null,\"taxOverrideReason\":null,\"taxToCost\":0,\"taxProportional\":0,\"exciseAmount\":0,\"otherTaxes\":0,\"serviceCharge\":0,\"fiscalAttributes\":{\"isrRetentionType\":\"02\",\"purchaseCategory\":\"02\"},\"paymentMethodCode\":\"02\",\"total\":59000,\"balance\":59000,\"status\":\"DRAFT\",\"currencyCode\":\"DOP\",\"exchangeRate\":1,\"totalInBaseCurrency\":59000,\"lines\":[{\"product\":\"Honorarios por asesoría legal\",\"expenseAccountId\":\"a1cf0999-d1ba-4782-9f36-b4434fb50b61\",\"quantity\":1,\"unitPrice\":50000,\"total\":50000,\"nature\":\"SERVICES\",\"productId\":null,\"purchaseOrderLineId\":null,\"taxRate\":null,\"id\":\"db7714a1-1b4d-4b8d-a6f7-0ea29110979b\",\"receivedCostAbsorbed\":0,\"receivedCostUnits\":0,\"grniQuantity\":0}],\"purchaseOrderId\":null,\"supplierFiscalKey\":null,\"issuerTaxKey\":null,\"receiptWarehouseId\":null,\"modifiedSupplierFiscalNumber\":null,\"paidAt\":null,\"approvalRequestId\":null,\"matchExceptions\":null,\"matchHeldBy\":null,\"matchReleasedBy\":null,\"matchReleasedAt\":null,\"matchReleaseReason\":null,\"journalEntryId\":null,\"reversalJournalEntryId\":null,\"voidReason\":null,\"voidedAt\":null,\"voidedB"
+]
+TOASTS ["Virtex Dev\nPeriodo 2026-12 abierto\nConectado","Éxito\n\nFactura creada con éxito."]
+Información general
+Fecha de emisión
+19/12/2026
+Fecha de vencimiento
+19/12/2026
+Moneda
+DOP
+Total
+59,000.00
+Saldo pendiente
+59,000.00
+Líneas de la factura
+Concepto	Cantidad	Precio unitario	Total
+Honorarios por asesoría legal	1	50,000.00	50,000.00
+Datos que pide la autoridad
+Tipo de bienes y servicios comprados
+02 — Bienes y servicios para el trabajo
+Tipo de retención en ISR
+02 — Honorarios por servicios
+Servicio sujeto a retención de ITBIS (NG 02-05)
+Sin indicar
+Detalle del servicio adquirido (609)
+Sin indicar
+Concepto de la retención de ISR al exterior
+Sin indicar
+Tipo de beneficiario del exterior (609)
+Sin indicar
+Parte relacionada (609)
+Sin indicar
+Desglose fiscal
+Impuesto facturado
+9,000.00
+Impuesto retenido
+9,000.00
+Retención de renta
+7,500.00
+Impuesto llevado al costo
+0.00
+Impuesto proporcional
+0.00
+Impuesto selectivo
+0.00
+Propina legal
+0.00
+Retenciones
+16,500.00
+Pagos aplicados
+
+Todavía no se ha pagado nada contra esta factura.
+
+Notas de débito
+
+Esta factura no tiene notas de débito.
+console=1 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)

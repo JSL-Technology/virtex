@@ -1,0 +1,15 @@
+await p.goto('http://localhost:4200/e/virtex-dev/invoices/new', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+await pickCustomer('Global Trade GmbH');
+await p.locator('#currencyCode').selectOption('USD'); await p.waitForTimeout(1200);
+await addLine(0, 'Laptop QA 14', 2, 750);
+await p.locator('select[formcontrolname=taxTreatment]').first().selectOption('ZERO_RATED');
+await p.getByText('Fiscal y cobro', { exact: true }).first().click(); await p.waitForTimeout(500);
+await p.locator('#fiscalDocumentType').selectOption('E46');
+await p.locator('#paymentMethod').selectOption('BANK_TRANSFER');
+await p.getByRole('button', { name: 'Emitir factura' }).click();
+await p.waitForTimeout(5000);
+console.log('TOASTS', JSON.stringify(await toasts()), p.url());
+const created = resps.filter(x=>x.includes('POST /api/v1/invoices ')).pop();
+console.log('API', created ? (created.match(/=> (.{0,400})/)||[])[1] : 'none');
+await shot(p, '47-e46-extranjero-sin-doc');

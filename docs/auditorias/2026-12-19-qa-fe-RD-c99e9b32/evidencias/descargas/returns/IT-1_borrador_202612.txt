@@ -1,0 +1,149 @@
+BORRADOR IT-1 y Anexo A — RNC 130456781 — período 202612
+No es un archivo de la DGII: las cifras se digitan en la Oficina Virtual (Declaraciones Juradas > IT1 – Declaración del ITBIS/ANEXOS), después del 606 y el 607 del período, a más tardar el día 20 del mes siguiente.
+Casilla|Concepto|Valor
+
+ANEXO A — II. Operaciones reportadas en el 607 por tipo de NCF (cantidad|monto sin impuestos)
+1|Comprobantes válidos para crédito fiscal (01 y 31)|5|119050.00
+2|Comprobantes de consumo (02 y 32)|2|2000.00
+3|Notas de débito (03 y 33)|1|1500.00
+4|Notas de crédito (04 y 34)|2|47500.00
+5|Registro único de ingresos (12)|0|0.00
+6|Regímenes especiales (14 y 44)|2|90000.00
+7|Gubernamentales (15 y 45)|1|25000.00
+8|Exportaciones (16 y 46)|3|6000.00
+9|Otras operaciones (positivas): notas de crédito de más de 30 días|0|0.00
+10|Otras operaciones (negativas)|0|0.00
+11|Total operaciones (1+2+3-4+5+6+7+8+9-10)||196050.00
+
+ANEXO A — III. Por tipo de venta (monto total incluyendo impuestos)
+12|Efectivo|21314.00
+13|Cheque / transferencia|6405.00
+14|Tarjeta débito / crédito|0.00
+15|A crédito|250320.00
+16|Bonos o certificados de regalo|0.00
+17|Permutas|0.00
+18|Otras formas de venta|0.00
+19|Total operaciones por tipo de venta|278039.00
+
+ANEXO A — IV. Por tipo de ingreso (sin impuestos)
+20|Ingresos por operaciones (no financieros)|196050.00
+21|Ingresos financieros|0.00
+22|Ingresos extraordinarios|0.00
+23|Ingresos por arrendamientos|0.00
+24|Ingresos por venta de activos depreciables|0.00
+25|Otros ingresos|0.00
+26|Total por tipo de ingreso|196050.00
+
+ANEXO A — V. Pagos computables por retenciones / percepción
+27|Retenciones por ventas con tarjeta (Norma 08-04)|0.00
+28|Retenciones por pasajes aéreos (Norma 02-05, BSP-IATA)|0.00
+29|Otras retenciones (Norma 02-05)|0.00
+30|Retenciones por paquetes de alojamiento|0.00
+31|Retenciones de entidades del Estado|0.00
+32|ITBIS percibido (no habilitada)|0.00
+33|Total pagos computables (27 a 32)|0.00
+
+ANEXO A — VI y VII. Constructoras y comisionistas (casillas 34 a 42): se completan a mano; el producto no distingue esas operaciones.
+
+ANEXO A — VIII. Datos informativos
+43|Notas de crédito emitidas con más de 30 días desde la facturación (art. 338 CT)|0.00
+44|Compras a contribuyentes de regímenes especiales (del 606)|0.00
+
+ANEXO A — IX. ITBIS pagado (compras locales|servicios|importaciones|total)
+45|No deducible: en operaciones de productores de bienes o servicios exentos|0.00|0.00|0.00|0.00
+46|No deducible: a incluir en activos (categoría I)|0.00|0.00|0.00|0.00
+47|No deducible: otros (ITBIS llevado al costo en el 606)|0.00|0.00|0.00|0.00
+48|Total ITBIS no deducible (45+46+47)|0.00|0.00|0.00|0.00
+49|Deducible: en la producción y/o venta de bienes exportados|0.00|0.00|0.00|0.00
+50|Deducible: en la producción y/o venta de bienes gravados|253.00|5903.41|0.00|6156.41
+51|Deducible: en la prestación de servicios gravados|287.00|6696.59|0.00|6983.59
+52|Total ITBIS deducible no sujeto a proporcionalidad (49+50+51)|540.00|12600.00|0.00|13140.00
+53|ITBIS sujeto a proporcionalidad (art. 349 CT; art. 17, Reglamento 50-13)|0.00|0.00|0.00|0.00
+54|Coeficiente de proporcionalidad ((casillas 2+5+10 del IT-1) / casilla 1 del IT-1 × 100)|98.39
+55|ITBIS admitido por proporcionalidad (53 × 54)|0.00|0.00|0.00|0.00
+56|Total ITBIS deducible (52+55)|540.00|12600.00|0.00|13140.00
+—|Informativo: ITBIS por adelantar del 606 (no puede ser menor que la casilla 56 en compras locales y servicios)|13140.00
+
+IT-1 — II. Ingresos por operaciones
+1|Total de operaciones del período (casilla 11 del Anexo A)|196050.00
+2|Exportaciones de bienes (art. 342 CT)|6000.00
+3|Exportaciones de servicios (art. 344 CT; art. 14 j, Reglamento 293-11)|0.00
+4|Ventas locales exentas (art. 343 CT)|3150.00
+5|Ventas exentas por destino (regímenes especiales)|90000.00
+6|No sujetas por servicios de construcción (casilla 38 del Anexo A)|0.00
+7|No sujetas por comisiones (casilla 42 del Anexo A)|0.00
+8|Ventas locales de bienes exentos (art. 343 párrafos III y IV CT)|0.00
+9|Total operaciones no gravadas (2 a 8)|99150.00
+10|Total operaciones gravadas (1-9)|96900.00
+11|Gravadas al 18 %|96500.00
+12|Gravadas al 16 %|400.00
+13|Gravadas al 9 % (Ley 690-16)|0.00
+14|Gravadas al 8 % (Ley 690-16)|0.00
+15|Ventas de activos depreciables categorías 2 y 3|0.00
+
+IT-1 — III. Liquidación
+16|ITBIS cobrado (18 % de la casilla 11)|17370.00
+17|ITBIS cobrado (16 % de la casilla 12)|64.00
+18|ITBIS cobrado (9 % de la casilla 13)|0.00
+19|ITBIS cobrado (8 % de la casilla 14)|0.00
+20|ITBIS cobrado por activos depreciables (18 % de la casilla 15)|0.00
+21|Total ITBIS cobrado|17434.00
+22|ITBIS pagado en compras locales (casilla 56 del Anexo A)|540.00
+23|ITBIS pagado por servicios deducibles (casilla 56 del Anexo A)|12600.00
+24|ITBIS pagado en importaciones (casilla 56 del Anexo A)|0.00
+25|Total ITBIS deducible|13140.00
+26|Impuesto a pagar|4294.00
+27|Saldo a favor|0.00
+28|Saldos compensables autorizados y/o reembolsos|0.00
+29|Saldo a favor anterior|0.00
+30|Total pagos computables por retenciones (casilla 33 del Anexo A)|0.00
+31|Otros pagos computables a cuenta|0.00
+32|Compensaciones y/o reembolsos autorizados|0.00
+33|Diferencia a pagar|4294.00
+34|Nuevo saldo a favor|0.00
+
+IT-1 — IV. Penalidades: el borrador no las calcula. Desde la Ley 30-26 el recargo es de 3 % por mes o fracción, con tope de 100 %, más el interés indemnizatorio mensual que la DGII fija cada año (1.10 % en 2026; CT art. 27); el 10 % y 4 % solo rige para deudas anteriores a junio de 2026 (instructivo IT-1 2020). Usa la calculadora de la DGII o la Oficina Virtual.
+38|Total a pagar (33+35+36+37)|4294.00
+
+IT-1 — A. ITBIS retenido (montos pagados|ITBIS)
+39|Servicios sujetos a retención, personas físicas|50000.00
+40|Servicios sujetos a retención, entidades no lucrativas (Norma 01-11)|0.00
+41|Total personas físicas y entidades no lucrativas (39+40)|50000.00
+42|Servicios sujetos a retención, sociedades (Norma 07-09)|0.00
+43|Servicios sujetos a retención del 30 %, sociedades (Normas 02-05 y 07-07)|0.00
+44|Bienes o servicios de contribuyentes acogidos al RST al 18 %|0.00
+45|Bienes o servicios de contribuyentes acogidos al RST al 16 %|0.00
+46|Total RST (44+45)|0.00
+47|Bienes con comprobante de compras al 18 % (Norma 05-19)|0.00
+48|Bienes con comprobante de compras al 16 % (Norma 05-19)|0.00
+49|Total comprobantes de compras (47+48)|0.00
+50|ITBIS: personas físicas y entidades no lucrativas (18 % de 41)|9000.00
+51|ITBIS: sociedades (18 % de 42)|0.00
+52|ITBIS: sociedades al 30 % (18 % de 43 × 0.30)|0.00
+53|ITBIS retenido a contribuyentes del RST (18 % de 44)|0.00
+54|ITBIS retenido a contribuyentes del RST (16 % de 45)|0.00
+55|Total ITBIS retenido a contribuyentes del RST (53+54)|0.00
+56|ITBIS: comprobantes de compras (18 % de 47)|0.00
+57|ITBIS: comprobantes de compras (16 % de 48)|0.00
+58|Total comprobantes de compras (56+57)|0.00
+59|ITBIS percibido (no habilitada)|0.00
+60|Impuesto a pagar (50+51+52+55+58+59)|9000.00
+61|Pagos computables a cuenta|0.00
+62|Diferencia a pagar|9000.00
+63|Nuevo saldo a favor|0.00
+—|Informativo: ITBIS retenido en el 606 del período (la casilla 60 no puede ser menor)|9000.00
+
+IT-1 — C. Monto a pagar por retenciones
+67|Total a pagar (62+64+65+66)|9000.00
+68|TOTAL GENERAL (38+67)|13294.00
+
+AVISOS
+- Se digitan a mano, porque el producto no registra esos datos. Anexo A: casillas 10, 27 (consulta «Norma 08-04» en la Oficina Virtual), 28, 30, 34 a 42, 45 y 46, y la columna «Importaciones» (ITBIS pagado en la DGA). IT-1: casillas 8, 15, 28, 29 (el «nuevo saldo a favor» de la declaración anterior), 31, 32 y 61; en la sección A, la 40 (entidades sin fines de lucro) y la 44 y 45 (contribuyentes acogidos al RST).
+- La casilla 54 es la fórmula del instructivo (2019 y 2020), que la Oficina Virtual valida. El art. 17 del Reglamento 50-13 excluye además del cálculo las ventas de activos de capital y las operaciones inmobiliarias y financieras no habituales: si las hubo, corrige las casillas del IT-1 antes de copiarla.
+- Las casillas 29 y 31 cuentan solo las retenciones sobre comprobantes emitidos en este período. Una retención cobrada este mes sobre un comprobante de un mes anterior se suma a mano.
+- Si alguna venta exenta corresponde a los párrafos III y IV del art. 343 CT, muévela de la casilla 4 a la 8.
+- La casilla 5 recoge todo lo facturado con comprobante de regímenes especiales; un bien exento por naturaleza (art. 343) vendido con ese comprobante va en la casilla 4.
+- El ITBIS deducible se repartió entre las casillas 50 (bienes gravados) y 51 (servicios gravados) en la proporción de las ventas gravadas del período: ajústalo si conoces el destino real de cada compra.
+- Hubo exportaciones: el ITBIS pagado en compras destinadas a producir o vender bienes exportados va en la casilla 49; muévelo desde la 50.
+- Casilla 39: la Oficina Virtual comprueba que el IR-17 del período esté presentado.
+- El ITBIS facturado en los comprobantes del período suma 25939.00 y la casilla 21 (tasa × base) da 17434.00. La diferencia viene del redondeo por línea o del ITBIS sobre el Impuesto Selectivo al Consumo; revísala antes de declarar.

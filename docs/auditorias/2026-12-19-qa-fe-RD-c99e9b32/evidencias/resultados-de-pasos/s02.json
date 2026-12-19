@@ -1,0 +1,43 @@
+{
+ "ms": 7052,
+ "console": [
+  "[error] requestStorageAccess: Permission denied.",
+  "[warning] [i18n] Missing translation: \"common.skip_to_content\" (es)",
+  "[warning] [i18n] Missing translation: \"login.title\" (es)",
+  "[warning] [i18n] Missing translation: \"login.access_your_workspace_continue\" (es)",
+  "[warning] [i18n] Missing translation: \"login.email_label\" (es)",
+  "[warning] [i18n] Missing translation: \"login.name_company_com\" (es)",
+  "[warning] [i18n] Missing translation: \"login.password_label\" (es)",
+  "[warning] [i18n] Missing translation: \"login.password_placeholder\" (es)",
+  "[warning] [i18n] Missing translation: \"login.forgot_password\" (es)",
+  "[warning] [i18n] Missing translation: \"login.keep_me_logged\" (es)",
+  "[warning] [i18n] Missing translation: \"login.submit_button\" (es)",
+  "[warning] [i18n] Missing translation: \"login.or\" (es)",
+  "[warning] [i18n] Missing translation: \"login.other_sign_in_methods\" (es)",
+  "[warning] [i18n] Missing translation: \"login.passkey_button_short\" (es)",
+  "[warning] [i18n] Missing translation: \"login.providers.passkey\" (es)",
+  "[warning] [i18n] Missing translation: \"auth.social_auth_buttons.sign_in_with_google\" (es)",
+  "[warning] [i18n] Missing translation: \"login.providers.google\" (es)",
+  "[warning] [i18n] Missing translation: \"auth.social_auth_buttons.sign_in_with_microsoft\" (es)",
+  "[warning] [i18n] Missing translation: \"login.providers.microsoft\" (es)",
+  "[warning] [i18n] Missing translation: \"auth.social_auth_buttons.sign_in_with_sso\" (es)",
+  "[warning] [i18n] Missing translation: \"login.providers.sso\" (es)",
+  "[warning] [i18n] Missing translation: \"login.no_account\" (es)",
+  "[warning] [i18n] Missing translation: \"login.register_link\" (es)",
+  "[warning] [i18n] Missing translation: \"app_title\" (es)",
+  "[warning] [i18n] Missing translation: \"auth.legal_links\" (es)",
+  "[warning] [i18n] Missing translation: \"auth.terms\" (es)",
+  "[warning] [i18n] Missing translation: \"auth.privacy\" (es)",
+  "[warning] [i18n] Missing translation: \"auth.security\" (es)",
+  "[warning] [i18n] Missing translation: \"auth.contact\" (es)",
+  "[warning] [i18n] Missing translation: \"auth.year_app_all_rights_reserved\" (es)",
+  "[warning] [i18n] Missing translation: \"auth.recaptcha_protected\" (es)",
+  "[warning] [i18n] Missing translation: \"settings.language.choose\" (es)"
+ ],
+ "pageerror": [],
+ "failed": [
+  "POST https://csp.withgoogle.com/csp/script-inclusions/38fac9d5b82543fc4729580d18ff2d3d net::ERR_BLOCKED_BY_ORB",
+  "POST https://csp.withgoogle.com/csp/script-inclusions/38fac9d5b82543fc4729580d18ff2d3d net::ERR_BLOCKED_BY_ORB"
+ ],
+ "http": []
+}

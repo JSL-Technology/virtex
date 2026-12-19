@@ -1,0 +1,12 @@
+LB0 ["1140 — Inventarios\n1160 — Gastos Pagados por Anticipado\n1230 — Activos Intangibles\n5300 — Alquileres\n5350 — Obsequios y Muestras Entregados\n5400 — Servicios Públicos\n5500 — Gasto por Depreciación\n5600 — Honorarios Profesionales\n5700 — Gastos Financieros\n5755 — Diferencia Cambiaria No Realizada\n5900 — Otros Gastos"]
+LB1 ["No hay resultados para «Papel»."]
+LB2 ["No hay resultados para «Oficina»."]
+console=34 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)

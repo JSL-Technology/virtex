@@ -1,0 +1,515 @@
+✓ tenant-scope-guard: no unscoped repository reads.
+✓ env-gating: every environment decision goes through the allow-list.
+✓ crypto: 4 sanctioned implementation(s), no others.
+✓ role-assignment: every assignment site passes the delegation check.
+✓ session-revocation: every session-token validator consults the denylist.
+✓ identity-writes: every User write goes through the identity writers.
+✓ subscription-writes: every subscription, enablement and history row is written by SubscriptionsService.
+✓ step-up-coverage: every route behind a sensitive permission re-authenticates.
+✓ body-dto: 332 request bodies, every one a validated DTO class (or a documented exception).
+TAP version 13
+# Subtest: every Electron fuse that turns the app into a scriptable Node runtime is off
+ok 1 - every Electron fuse that turns the app into a scriptable Node runtime is off
+  ---
+  duration_ms: 3.50096
+  type: 'test'
+  ...
+# Subtest: the bundle is the app and nothing else, under asar integrity
+ok 2 - the bundle is the app and nothing else, under asar integrity
+  ---
+  duration_ms: 0.798731
+  type: 'test'
+  ...
+# Subtest: a development build publishes nothing and does not pretend to be signed
+ok 3 - a development build publishes nothing and does not pretend to be signed
+  ---
+  duration_ms: 0.557154
+  type: 'test'
+  ...
+# Subtest: a release build refuses to exist without its built-in configuration
+ok 4 - a release build refuses to exist without its built-in configuration
+  ---
+  duration_ms: 1.911508
+  type: 'test'
+  ...
+# Subtest: a release build refuses to exist without every signing input of its platform
+ok 5 - a release build refuses to exist without every signing input of its platform
+  ---
+  duration_ms: 0.235504
+  type: 'test'
+  ...
+# Subtest: a release build is signed, notarised, timestamped and publishes to an https feed
+ok 6 - a release build is signed, notarised, timestamped and publishes to an https feed
+  ---
+  duration_ms: 3.34369
+  type: 'test'
+  ...
+# Subtest: macOS entitlements stay minimal
+ok 7 - macOS entitlements stay minimal
+  ---
+  duration_ms: 0.404912
+  type: 'test'
+  ...
+# Subtest: Electron is pinned exactly and at or above the security baseline
+ok 8 - Electron is pinned exactly and at or above the security baseline
+  ---
+  duration_ms: 0.877363
+  type: 'test'
+  ...
+# Subtest: the updater and the packager agree on the update manifest format
+ok 9 - the updater and the packager agree on the update manifest format
+  ---
+  duration_ms: 11.405137
+  type: 'test'
+  ...
+# Subtest: the desktop baseline accepts no advisory: acceptances live in the monorepo baseline
+ok 10 - the desktop baseline accepts no advisory: acceptances live in the monorepo baseline
+  ---
+  duration_ms: 0.435945
+  type: 'test'
+  ...
+# Subtest: the key generator never overwrites a key and prints a usable trust entry
+ok 11 - the key generator never overwrites a key and prints a usable trust entry
+  ---
+  duration_ms: 78.764795
+  type: 'test'
+  ...
+# Subtest: every platform manifest gets a statement a client verifies
+not ok 12 - every platform manifest gets a statement a client verifies
+  ---
+  duration_ms: 76.080699
+  type: 'test'
+  location: '/home/user/virtex/apps/desktop/release-tooling.test.js:52:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    node:internal/modules/cjs/loader:1430
+      const err = new Error(message);
+                  ^
+    
+    Error: Cannot find module '/home/user/virtex/apps/desktop/node_modules/js-yaml'
+    Require stack:
+    - /home/user/virtex/tools/desktop/sign-release-statements.mjs
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1430:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1040:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1045:22)
+        at Function._load (node:internal/modules/cjs/loader:1216:25)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+        at Module.require (node:internal/modules/cjs/loader:1527:12)
+        at require (node:internal/modules/helpers:147:16)
+        at file:///home/user/virtex/tools/desktop/sign-release-statements.mjs:34:14
+        at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+        at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26) {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: [ '/home/user/virtex/tools/desktop/sign-release-statements.mjs' ]
+    }
+    
+    Node.js v22.23.5
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1430:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1040:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1045:22)
+    Function._load (node:internal/modules/cjs/loader:1216:25)
+    wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    Module.require (node:internal/modules/cjs/loader:1527:12)
+    require (node:internal/modules/helpers:147:16)
+    file:///home/user/virtex/tools/desktop/sign-release-statements.mjs:34:14
+    ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26) {
+    TestContext.<anonymous> (/home/user/virtex/apps/desktop/release-tooling.test.js:62:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: re-signing preserves a mandatory floor and refuses a tampered published statement
+not ok 13 - re-signing preserves a mandatory floor and refuses a tampered published statement
+  ---
+  duration_ms: 74.301583
+  type: 'test'
+  location: '/home/user/virtex/apps/desktop/release-tooling.test.js:89:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/virtex/apps/desktop/release-tooling.test.js:93:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: a signing key the shipped build does not trust is refused before anything is written
+not ok 14 - a signing key the shipped build does not trust is refused before anything is written
+  ---
+  duration_ms: 116.874822
+  type: 'test'
+  location: '/home/user/virtex/apps/desktop/release-tooling.test.js:112:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /not in DESKTOP_UPDATE_TRUSTED_KEYS/. Input:
+    
+    'node:internal/modules/cjs/loader:1430\n' +
+      '  const err = new Error(message);\n' +
+      '              ^\n' +
+      '\n' +
+      "Error: Cannot find module '/home/user/virtex/apps/desktop/node_modules/js-yaml'\n" +
+      'Require stack:\n' +
+      '- /home/user/virtex/tools/desktop/sign-release-statements.mjs\n' +
+      '    at Function._resolveFilename (node:internal/modules/cjs/loader:1430:15)\n' +
+      '    at defaultResolveImpl (node:internal/modules/cjs/loader:1040:19)\n' +
+      '    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1045:22)\n' +
+      '    at Function._load (node:internal/modules/cjs/loader:1216:25)\n' +
+      '    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)\n' +
+      '    at Module.require (node:internal/modules/cjs/loader:1527:12)\n' +
+      '    at require (node:internal/modules/helpers:147:16)\n' +
+      '    at file:///home/user/virtex/tools/desktop/sign-release-statements.mjs:34:14\n' +
+      '    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)\n' +
+      '    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26) {\n' +
+      "  code: 'MODULE_NOT_FOUND',\n" +
+      "  requireStack: [ '/home/user/virtex/tools/desktop/sign-release-statements.mjs' ]\n" +
+      '}\n' +
+      '\n' +
+      'Node.js v22.23.5\n'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    node:internal/modules/cjs/loader:1430
+      const err = new Error(message);
+                  ^
+    
+    Error: Cannot find module '/home/user/virtex/apps/desktop/node_modules/js-yaml'
+    Require stack:
+    - /home/user/virtex/tools/desktop/sign-release-statements.mjs
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1430:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1040:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1045:22)
+        at Function._load (node:internal/modules/cjs/loader:1216:25)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+        at Module.require (node:internal/modules/cjs/loader:1527:12)
+        at require (node:internal/modules/helpers:147:16)
+        at file:///home/user/virtex/tools/desktop/sign-release-statements.mjs:34:14
+        at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+        at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26) {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: [ '/home/user/virtex/tools/desktop/sign-release-statements.mjs' ]
+    }
+    
+    Node.js v22.23.5
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (/home/user/virtex/apps/desktop/release-tooling.test.js:119:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: the configuration writer validates with the same rules the shell starts with
+ok 15 - the configuration writer validates with the same rules the shell starts with
+  ---
+  duration_ms: 76.9891
+  type: 'test'
+  ...
+# Subtest: a complete release configuration is accepted and normalised
+ok 16 - a complete release configuration is accepted and normalised
+  ---
+  duration_ms: 2.444009
+  type: 'test'
+  ...
+# Subtest: every problem is reported at once
+ok 17 - every problem is reported at once
+  ---
+  duration_ms: 0.545836
+  type: 'test'
+  ...
+# Subtest: updates can be turned off only explicitly, in the build
+ok 18 - updates can be turned off only explicitly, in the build
+  ---
+  duration_ms: 0.3962
+  type: 'test'
+  ...
+# Subtest: certificate pins need a backup and the right shape
+ok 19 - certificate pins need a backup and the right shape
+  ---
+  duration_ms: 0.969297
+  type: 'test'
+  ...
+# Subtest: crash reports go only to an https collector
+ok 20 - crash reports go only to an https collector
+  ---
+  duration_ms: 0.33727
+  type: 'test'
+  ...
+# Subtest: a packaged build reads only its built-in file, never the environment
+ok 21 - a packaged build reads only its built-in file, never the environment
+  ---
+  duration_ms: 0.743013
+  type: 'test'
+  ...
+# Subtest: development uses the local servers and no updates unless a feed is given
+ok 22 - development uses the local servers and no updates unless a feed is given
+  ---
+  duration_ms: 0.297333
+  type: 'test'
+  ...
+# Subtest: query strings and fragments never reach the log
+ok 23 - query strings and fragments never reach the log
+  ---
+  duration_ms: 1.01904
+  type: 'test'
+  ...
+# Subtest: entries are JSON lines and the file rotates by size
+ok 24 - entries are JSON lines and the file rotates by size
+  ---
+  duration_ms: 13.388595
+  type: 'test'
+  ...
+# Subtest: DSSE pre-authentication encoding matches the specification test vector
+ok 25 - DSSE pre-authentication encoding matches the specification test vector
+  ---
+  duration_ms: 0.929121
+  type: 'test'
+  ...
+# Subtest: a statement signed by a trusted key, matching the manifest, verifies
+ok 26 - a statement signed by a trusted key, matching the manifest, verifies
+  ---
+  duration_ms: 2.401206
+  type: 'test'
+  ...
+# Subtest: signatures: an untrusted key, an unknown key id, or a tampered payload is refused
+ok 27 - signatures: an untrusted key, an unknown key id, or a tampered payload is refused
+  ---
+  duration_ms: 1.895999
+  type: 'test'
+  ...
+# Subtest: a key rotation: the new key verifies alongside the old one, an unknown signature is ignored
+ok 28 - a key rotation: the new key verifies alongside the old one, an unknown signature is ignored
+  ---
+  duration_ms: 1.15598
+  type: 'test'
+  ...
+# Subtest: the statement must be for this product, channel, platform and architecture
+ok 29 - the statement must be for this product, channel, platform and architecture
+  ---
+  duration_ms: 1.608552
+  type: 'test'
+  ...
+# Subtest: the manifest may offer only what the statement names, byte for byte
+ok 30 - the manifest may offer only what the statement names, byte for byte
+  ---
+  duration_ms: 2.281854
+  type: 'test'
+  ...
+# Subtest: never a downgrade or a re-install, even with a valid signature
+ok 31 - never a downgrade or a re-install, even with a valid signature
+  ---
+  duration_ms: 0.577285
+  type: 'test'
+  ...
+# Subtest: an expired or undated statement is refused
+ok 32 - an expired or undated statement is refused
+  ---
+  duration_ms: 1.55712
+  type: 'test'
+  ...
+# Subtest: a minimum supported version above the installed one makes the update mandatory
+ok 33 - a minimum supported version above the installed one makes the update mandatory
+  ---
+  duration_ms: 1.474802
+  type: 'test'
+  ...
+# Subtest: semantic version precedence follows SemVer 2.0.0 §11
+ok 34 - semantic version precedence follows SemVer 2.0.0 §11
+  ---
+  duration_ms: 0.592293
+  type: 'test'
+  ...
+# Subtest: only Ed25519 public keys are accepted as trust anchors
+ok 35 - only Ed25519 public keys are accepted as trust anchors
+  ---
+  duration_ms: 35.026905
+  type: 'test'
+  ...
+# Subtest: the statement name follows the manifest electron-updater actually reads
+not ok 36 - the statement name follows the manifest electron-updater actually reads
+  ---
+  duration_ms: 0.345406
+  type: 'test'
+  location: '/home/user/virtex/apps/desktop/src/release-verification.test.js:138:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Cannot find module '/home/user/virtex/apps/desktop/node_modules/electron-updater/out/providers/Provider.js'
+    Require stack:
+    - /home/user/virtex/apps/desktop/src/release-verification.test.js
+  code: 'MODULE_NOT_FOUND'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1430:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1040:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1045:22)
+    Function._load (node:internal/modules/cjs/loader:1216:25)
+    wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    Module.require (node:internal/modules/cjs/loader:1527:12)
+    require (node:internal/modules/helpers:147:16)
+    TestContext.<anonymous> (/home/user/virtex/apps/desktop/src/release-verification.test.js:140:24)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+  ...
+# Subtest: only https and mailto links leave for the operating system
+ok 37 - only https and mailto links leave for the operating system
+  ---
+  duration_ms: 2.819515
+  type: 'test'
+  ...
+# Subtest: a packaged build refuses missing or plain-http targets
+ok 38 - a packaged build refuses missing or plain-http targets
+  ---
+  duration_ms: 1.213595
+  type: 'test'
+  ...
+# Subtest: development falls back to the local servers
+ok 39 - development falls back to the local servers
+  ---
+  duration_ms: 0.407395
+  type: 'test'
+  ...
+# Subtest: trust is by exact origin
+ok 40 - trust is by exact origin
+  ---
+  duration_ms: 0.184936
+  type: 'test'
+  ...
+# Subtest: only a short list of permissions, and only to trusted pages
+ok 41 - only a short list of permissions, and only to trusted pages
+  ---
+  duration_ms: 0.166569
+  type: 'test'
+  ...
+# Subtest: the SPKI hash matches what openssl computes
+ok 42 - the SPKI hash matches what openssl computes
+  ---
+  duration_ms: 2.120278
+  type: 'test'
+  ...
+# Subtest: pinning: no pins accepts, a pinned key in the chain accepts, anything else rejects
+ok 43 - pinning: no pins accepts, a pinned key in the chain accepts, anything else rejects
+  ---
+  duration_ms: 0.53464
+  type: 'test'
+  ...
+# Subtest: pins apply only to the configured hosts
+ok 44 - pins apply only to the configured hosts
+  ---
+  duration_ms: 0.155805
+  type: 'test'
+  ...
+# Subtest: the baseline CSP is added beside the server policy, never replacing it
+ok 45 - the baseline CSP is added beside the server policy, never replacing it
+  ---
+  duration_ms: 0.468022
+  type: 'test'
+  ...
+# Subtest: a verified update is downloaded; nothing is downloaded before verification
+ok 46 - a verified update is downloaded; nothing is downloaded before verification
+  ---
+  duration_ms: 5.93261
+  type: 'test'
+  ...
+# Subtest: a manifest the statement does not vouch for is refused and never downloaded
+ok 47 - a manifest the statement does not vouch for is refused and never downloaded
+  ---
+  duration_ms: 1.056778
+  type: 'test'
+  ...
+# Subtest: a missing statement is a refusal, not a pass
+ok 48 - a missing statement is a refusal, not a pass
+  ---
+  duration_ms: 0.494225
+  type: 'test'
+  ...
+# Subtest: a download that was not verified is never installed
+ok 49 - a download that was not verified is never installed
+  ---
+  duration_ms: 0.548286
+  type: 'test'
+  ...
+# Subtest: the person decides when to restart; "later" installs on quit
+ok 50 - the person decides when to restart; "later" installs on quit
+  ---
+  duration_ms: 5.864131
+  type: 'test'
+  ...
+# Subtest: a mandatory update keeps asking until the person restarts
+ok 51 - a mandatory update keeps asking until the person restarts
+  ---
+  duration_ms: 1.396448
+  type: 'test'
+  ...
+# Subtest: updates are off in development, when the build says so, and by administrator policy
+ok 52 - updates are off in development, when the build says so, and by administrator policy
+  ---
+  duration_ms: 1.93304
+  type: 'test'
+  ...
+# Subtest: on Windows, no publisher name in app-update.yml means no updates (fail closed)
+ok 53 - on Windows, no publisher name in app-update.yml means no updates (fail closed)
+  ---
+  duration_ms: 0.737483
+  type: 'test'
+  ...
+# Subtest: a manual check reports "up to date" and failures; a scheduled one stays quiet
+ok 54 - a manual check reports "up to date" and failures; a scheduled one stays quiet
+  ---
+  duration_ms: 1.0588
+  type: 'test'
+  ...
+# Subtest: Electron with any advisory fails, at any severity: no acceptance applies to it
+ok 55 - Electron with any advisory fails, at any severity: no acceptance applies to it
+  ---
+  duration_ms: 2.028875
+  type: 'test'
+  ...
+# Subtest: only Electron is judged by the Electron rule
+ok 56 - only Electron is judged by the Electron rule
+  ---
+  duration_ms: 0.150162
+  type: 'test'
+  ...
+# Subtest: anything with an advisory in the installer fails, at any severity
+ok 57 - anything with an advisory in the installer fails, at any severity
+  ---
+  duration_ms: 0.152055
+  type: 'test'
+  ...
+1..57
+# tests 57
+# suites 0
+# pass 53
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 495.269282

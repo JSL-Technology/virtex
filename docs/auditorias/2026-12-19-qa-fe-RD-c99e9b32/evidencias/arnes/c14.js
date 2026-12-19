@@ -1,0 +1,11 @@
+const resps = [];
+p.on('response', async r => { const u = r.url(); if (u.includes(':3000/') && ['POST','PUT','PATCH','DELETE'].includes(r.request().method()) && !u.includes('/me/workspace')) { let b=''; try{b=(await r.text()).slice(0,600)}catch{}; resps.push(`${r.status()} ${r.request().method()} ${u.replace('http://localhost:3000','')} ${(r.request().postData()||'').slice(0,300)} => ${b}`);} });
+await p.goto('http://localhost:4200/e/virtex-dev/overview#settings/fiscal', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+const d = p.getByRole('dialog');
+await d.getByLabel('Pre-certificación (TesteCF)').check({ force: true }).catch(async e => { console.log('check err', e.message.split('\n')[0]); await d.getByText('Pre-certificación (TesteCF)').click(); });
+await p.waitForTimeout(2000);
+await shot(p, '14a-ambiente-cambio');
+const dialogs = await p.getByRole('dialog').allInnerTexts();
+console.log('DIALOGS', dialogs.length, JSON.stringify(dialogs.map(t => t.slice(0, 600))).slice(0, 2500));
+console.log('RESPS', JSON.stringify(resps, null, 1));

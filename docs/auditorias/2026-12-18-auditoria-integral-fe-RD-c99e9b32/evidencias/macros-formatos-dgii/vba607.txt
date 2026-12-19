@@ -1,0 +1,1679 @@
+olevba 0.60.2 on Python 3.13.18 - http://decalage.info/python/oletools
+===============================================================================
+FILE: /home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls
+Type: OLE
+-------------------------------------------------------------------------------
+VBA MACRO Formato607.cls 
+in file: /home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls - OLE stream: '_VBA_PROJECT_CUR/VBA/Formato607'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+'***********************************************************************************************
+'
+'                           DIRECCION GENERAL DE IMPUESTOS INTERNOS
+'                FORMATO  607 - ENVIO DE REPORTE DE VENTAS DE BIENES Y SERVICIOS
+'                DEPARTAMENTO DE PROGRAMACION  DE CRUCES Y FISCALIZACION INTERNA
+'                       TODOS LOS DERECHOS RESERVADOS © - DICIEMBRE 2007
+'
+'***********************************************************************************************
+Dim iTotalErrores As Integer
+Dim glError As Boolean
+
+Private Sub CmdAyuda_Click()
+ FrmAyuda.Show vbModal
+End Sub
+
+Private Sub cmdCancelar_Click()
+    Dim iIndex As Integer
+    Dim iColumn As Integer
+    
+    glError = False
+    
+    If MsgBox("Esta seguro que Desea Cancelar ?  La informacion Registrada sera Borrada !!! " _
+              , vbYesNo + vbQuestion, "Cancelar Entrada de Datos") = vbYes Then
+            
+        Formato607.Unprotect "Macp$29"
+        With Formato607
+         .Cells(4, 3) = ""
+         .Cells(5, 3) = ""
+         .Cells(6, 3) = 0
+         '.Cells(7, 3) = 0
+         .Cells(7, 7) = 0
+         .Cells(5, 5) = ""
+         .Cells(7, 5) = 0
+         .Cells(7, 6) = 0
+         .Cells(7, 3).Locked = True
+        End With
+        
+        strRango = "B" & (Formato607.Cells(6, 3) + 11) & ":I65011"
+        DoEvents
+        Range("A12:I65011").Select
+         
+        With Selection.Interior
+          .ColorIndex = 48
+          .Pattern = xlSolid
+        End With
+        
+        Range("B12:I65011").ClearContents
+        Range("B12:I65011").Locked = True
+        
+        iTotalErrores = 0
+        Range("C4:C4").Select
+        Formato607.Protect "Macp$29"
+    Else
+        Exit Sub
+    End If
+End Sub
+Private Sub cmdDataEntry_Click()
+    Dim iIndex As Integer
+    Dim idigit As Integer
+    Dim iLen As Integer
+    Dim strRNCCedsinD As String
+    Dim strRango As String
+    Dim sRango(1 To 2) As String
+    Dim i As Integer
+    
+    glError = False
+    
+    With Formato607
+         'VALIDANDO RNC CONTRIBUYENTE
+         'Validando existencia
+         If Not Len(Trim(.Cells(4, 3))) > 0 Then
+           MsgBox "Numero de RNC o Cedula No puede estar en Blanco.", vbExclamation, "No Valido !"
+           glError = True
+           .Range("C4:C4").Select
+           Exit Sub
+         End If
+         'Validando tipo de datos
+         If IsNumeric(.Cells(4, 3)) = False Then
+           MsgBox "Numero de RNC o Cedula Solo puede tener Numeros.", vbExclamation, "No Valido !"
+           glError = True
+            .Range("C4:C4").Select
+           Exit Sub
+         End If
+         'Validando longitud
+         If Not (Len(Trim(.Cells(4, 3))) = 9 Or Len(Trim(.Cells(4, 3))) = 11) Then
+            MsgBox "Longitud de RNC o Cedula incorrecta debe ser 9 o 11", vbExclamation, "No Valido !"
+            glError = True
+            .Range("C4:C4").Select
+            Exit Sub
+         End If
+         'Comprobando digito verificador
+         If Len(Trim(.Cells(4, 3))) = 9 Then  'Para RNC
+            strRNCCedsinD = Mid(.Cells(4, 3), 1, 8)
+            idigit = CInt(Mid(.Cells(4, 3), 9, 1))
+         ElseIf Len(Trim(.Cells(4, 3))) = 11 Then 'Para Cedula
+            strRNCCedsinD = Mid(.Cells(4, 3), 1, 10)
+            idigit = CInt(Mid(.Cells(4, 3), 11, 1))
+         End If
+         'Verificando resultado de comprobacion
+         If idigit <> GenDV_Para_Republica_Dominicana(strRNCCedsinD) Then
+            MsgBox "Digito Verificador Incorrecto, RNC o Cedula No es Valido", vbExclamation, "No Valido !"
+            glError = True
+            .Range("C4:C4").Select
+            Exit Sub
+         End If
+         
+         'VALIDANDO PERIODO
+         'Validando existencia
+         If IsNull(.Cells(5, 3)) = True Or Len(Trim(.Cells(5, 3))) = 0 Then
+           MsgBox "Periodo No puede estar en Blanco", vbExclamation, "No Valido !"
+           glError = True
+            .Range("C5:C5").Select
+           Exit Sub
+         End If
+         'Validando longitud
+         If Len(Trim(.Cells(5, 3))) <> 4 And Len(Trim(.Cells(5, 3))) <> 6 Then
+           MsgBox "Longitud Periodo debe ser de 6 caracteres, en formato AAAAMM. Para periodos anteriores al 2015, el formato debe ser de 4 caracteres, en formato AAAA.", vbExclamation, "No Valido !"
+           glError = True
+           .Range("C5:C5").Select
+           Exit Sub
+         End If
+         If Len(Trim(.Cells(5, 3))) = 4 And CLng(Left(Trim(.Cells(5, 3)), 4)) >= 2015 Then
+           MsgBox "Longitud Periodo debe ser de 6 caracteres, en formato AAAAMM para periodos del 2015 en adelante.", vbExclamation, "No Valido !"
+           glError = True
+           .Range("C5:C5").Select
+           Exit Sub
+         End If
+          If Len(Trim(.Cells(5, 3))) = 6 And CLng(Left(Trim(.Cells(5, 3)), 4)) < 2015 Then
+           MsgBox "Longitud Periodo debe ser de 4 caracteres, en formato AAAA para periodos anteriores al 2015.", vbExclamation, "No Valido !"
+           glError = True
+           .Range("C5:C5").Select
+           Exit Sub
+         End If
+         
+         'Validando tipo de datos
+         If IsNumeric(.Cells(5, 3)) = False Then
+           MsgBox "El Periodo debe ser solo valores numericos.", vbExclamation, "No Valido !"
+           glError = True
+           .Range("C5:C5").Select
+           Exit Sub
+         End If
+         'Validando valor
+         If CLng(.Cells(5, 3)) < 2007 Then
+           MsgBox "El Periodo debe ser igual o mayor al 2007.", vbExclamation, "No Valido !"
+           glError = True
+           .Range("C5:C5").Select
+           Exit Sub
+         End If
+         'Validando mes
+         If CLng(Left(Trim(.Cells(5, 3)), 4)) >= 2015 Then
+         If Mid(CLng(.Cells(5, 3)), 5, 2) < 1 Or Mid(CLng(.Cells(5, 3)), 5, 2) > 12 Then
+           MsgBox "El Mes del Periodo debe ser un valor numerico entre 01 y 12.", vbExclamation, "No Valido !"
+           glError = True
+           .Range("C5:C5").Select
+           Exit Sub
+         End If
+         End If
+         'VALIDANDO CANTIDAD DE REGISTROS
+         'Validando existencia
+         If Len(Trim(.Cells(6, 3))) = 0 Then
+           MsgBox "Numero de Registros No puede estar en Blanco.", vbExclamation, "No Valido !"
+           glerrror = True
+           .Range("C6:C6").Select
+           Exit Sub
+         End If
+         'Validando tipo de dato
+         If IsNumeric(.Cells(6, 3)) = False Then
+           MsgBox "Cantidad de Registros Debe ser un Valor Numerico.", vbExclamation, "No Valido !"
+           glError = True
+           .Range("C6:C6").Select
+           Exit Sub
+         End If
+         'Validando cantidad de registros
+         If Val(.Cells(6, 3)) < 1 Or Val(.Cells(6, 3)) > 65000 Then
+           MsgBox "Cantidad de Registros Debe ser un Valor Numerico entre 1 y 65,000", vbExclamation, "No Valido !"
+           glError = True
+           .Range("C6:C6").Select
+           Exit Sub
+         End If
+         'VALIDANDO MONTO FACTURADO
+         'Validando existencia
+         If Len(Trim(.Cells(7, 3))) = 0 Then
+           MsgBox "Monto Facturado No puede estar en Blanco.", vbExclamation, "No Valido !"
+           glError = True
+           .Range("C7:C7").Select
+           Exit Sub
+         End If
+         'Validando tipo de dato
+         If IsNumeric(.Cells(7, 3)) = False Then
+           MsgBox "Monto Facturado Debe ser un Valor Numerico.", vbExclamation, "No Valido !"
+           glError = True
+            .Range("C7:C7").Select
+           Exit Sub
+         End If
+         
+         .Unprotect "Macp$29"
+         'Desbloqueando celdas a utilizar
+         For iContador = 12 To (.Cells(6, 3) + 11)
+             strRango = "B" & iContador & ":B" & iContador
+             Range(strRango).Locked = False
+             strRango = "D" & iContador & ":H" & iContador
+             Range(strRango).Locked = False
+             '.Cells(iContador, 9) = ""
+         Next iContador
+         
+         sRango(1) = "A12" & ":A" & .Cells(6, 3) + 11
+         sRango(2) = "I12" & ":I" & .Cells(6, 3) + 11
+         
+         .Cells(5, 5) = ""
+         .Cells(7, 7) = 0
+         
+        'Estableciendo color por default
+        strRango = "B" & (Formato607.Cells(6, 3) + 11) & ":I65011"
+        Range("A12:I65011").Select
+        With Selection.Interior
+            .ColorIndex = Default
+            .Pattern = xlSolid
+        End With
+        
+        'Estableciendo color a celdas que no se usaran
+        If (Val(.Cells(6, 3)) + 11) <> 65000 Then
+           strRango = "A" & (.Cells(6, 3) + 12) & ":I65011"
+           Range(strRango).Select
+         With Selection.Interior
+          .ColorIndex = 48
+          .Pattern = xlSolid
+         End With
+           Range(strRango).Locked = True
+           strRango = "B" & (.Cells(6, 3) + 12) & ":I65011"
+           Range(strRango).ClearContents
+           Range("B12:B12").Select
+        End If
+         
+         For i = 1 To 2
+         Range(sRango(i)).Select
+         With Selection.Interior
+            .ColorIndex = 35
+            .Pattern = xlSolid
+         End With
+         Next i
+         Range("B12:B12").Select
+                
+     .Protect "Macp$29"
+    glError = False
+    End With
+End Sub
+Function GenDV_Para_Republica_Dominicana(rif As String) As Integer
+    Dim Numero_Base As String
+    Dim A As Byte
+    Dim Suma As Integer
+    Dim Division As Double
+    Dim Resta As Integer
+    Dim Re
+
+    Suma = 0
+    Division = 0
+    Resta = 0
+    If Len(rif) = 8 Then
+    'If Rs!RRC_TIPO_PERSONA = PersonaJuridica Then
+      'Si entra aqui es porque el tipo de persona
+      'es Juridica, por lo tanto se calcula el digito
+      'para un RNC
+      Numero_Base = "79865432"
+      For A = 1 To 8
+       DoEvents
+        Suma = Suma + (Mid(rif, A, 1) * Mid(Numero_Base, A, 1))
+       DoEvents
+      Next A
+      Division = Suma / 11
+      Resta = Suma - (Int(Division) * 11)
+      If Resta = 0 Then
+          GenDV_Para_Republica_Dominicana = 2
+      ElseIf Resta = 1 Then
+          GenDV_Para_Republica_Dominicana = 1
+      Else
+          GenDV_Para_Republica_Dominicana = 11 - Resta
+      End If
+    ElseIf Len(rif) = 10 Then
+    'ElseIf Rs!RRC_TIPO_PERSONA = PersonaFisica Then
+      'Si entra aqui es porque el tipo de persona
+      'es Juridica, por lo tanto se calcula el digito
+      'para un RNC
+      rif = Format(rif, "0000000000")
+      Numero_Base = "1212121212"
+      For A = 1 To 10
+       DoEvents
+        Resta = Mid(rif, A, 1) * Mid(Numero_Base, A, 1)
+        Suma = Suma + Mid(Resta, 1, 1) + IIf(Resta > 9, Mid(Resta, 2, 1), 0)
+       DoEvents
+      Next A
+      Division = CInt((Suma / 10)) * 10
+      If Division < Suma Then Division = Division + 10
+      GenDV_Para_Republica_Dominicana = Division - Suma
+    Else
+      GenDV_Para_Republica_Dominicana = 0
+    End If
+End Function
+
+
+Private Sub cmdGenerarArchivo_Click()
+    'Variables de cabecera
+    Dim strRNC As String * 11
+    Dim strREgistros As String * 12
+    Dim strMonto As String * 16
+    Dim strHeader As String
+    
+    'Variables de Detalle
+    Dim iTipoId As Integer
+    Dim strNCF As String * 19
+    Dim strNCFMod As String * 19
+    Dim strFechaNCF As String * 8
+    Dim strITB As String * 12
+    Dim strMontoFact As String * 12
+    Dim strDetalle As String
+
+    'Variables de control
+    Dim iUltimaFila As Integer
+    Dim iContador As Integer
+    Dim strfileName As String
+    
+    glError = True
+    
+    'Permitiendo imprimir la cabecera cuando no se tienen operaciones
+    If (Val(Formato607.Cells(6, 3)) <> 0 And Val(Formato607.Cells(7, 3)) <> 0) Or (Len(Formato607.Cells(4, 3)) = 0 Or Len(Formato607.Cells(5, 3)) = 0) Then
+      'Llamando procedimiento boton validar
+      cmdValidar_Click
+      
+      If glError = True Then Exit Sub
+      
+    End If
+    
+    
+    
+    Application.ScreenUpdating = False
+    
+    'Verifica estatus de error
+    If Val(Formato607.Cells(7, 7)) <> 0 Then
+       MsgBox "EL ARCHIVO CONTIENE  (" & Formato607.Cells(5, 4) & ")  ERRORES.  NO SE PUEDE GENERAR EL ARCHIVO DE TEXTO." + vbCrLf + _
+              "VERIFIQUE LOS ERRORES E INTENTE NUEVAMENTE.", vbExclamation, "ERROR EN ARCHIVO"
+       Exit Sub
+    End If
+        
+    'Notifica la existencia del archivo
+    'If Dir(ThisWorkbook.Path & "\DGII_F_607_" & strRNC & "_" & Formato607.Cells(5, 3) & ".TXT", vbArchive) <> "" Then
+    ' If MsgBox("YA EXISTE UN ARCHIVO GENERADO CON DATOS DE ESTE PERIODO." + vbCrLf + _
+    '        "DESEA ACTUALIZAR EL ARCHIVO EXISTENTE CON ESTA INFORMACION ?", vbQuestion + vbYesNo, "ACTUALIZAR ARCHIVO ?") = vbNo Then
+    '    Exit Sub
+    ' End If
+    'End If
+    
+    With Formato607
+       'Datos encabezado
+       strRNC = .Cells(4, 3)
+       strREgistros = Format(.Cells(6, 3), "000000000000")
+       
+       If .Cells(7, 3) < 0 Then
+              strMonto = Format(.Cells(7, 3), "000000000000.00")
+              Else
+              strMonto = Format(.Cells(7, 3), "0000000000000.00")
+       End If
+       
+       'Formateando RNC
+       If Len(Trim(strRNC)) = 9 Then strRNC = Format(strRNC, "  000000000")
+       'Creando nombre y ruta de archivo
+       strfileName = ThisWorkbook.Path & "\DGII_F_607_" & Trim(strRNC) & "_" & .Cells(5, 3) & ".txt"
+       'Creando linea de encabezado
+       strHeader = "607" & strRNC & .Cells(5, 3) & strREgistros & strMonto
+       
+       Close #1 'Cerrando archivo
+       Open strfileName For Output As #1    'Abriendo archivo
+       Print #1, strHeader  'Escribiendo encabezado
+       
+       iPrimeraFila = 12
+       iUltimaFila = (.Cells(6, 3) + 11)
+       
+       'Definiendo detalle de archivo
+       For iContador = 12 To iUltimaFila
+        DoEvents
+           'Datos detalle
+           strRNC = Trim(.Cells(iContador, 2))
+           iTipoId = Trim(.Cells(iContador, 3))
+           strNCF = .Cells(iContador, 4)
+           strNCFMod = .Cells(iContador, 5)
+           strFechaNCF = .Cells(iContador, 6)
+           strITB = Format(.Cells(iContador, 7), "000000000.00")
+           strMontoFact = Format(.Cells(iContador, 8), "000000000.00")
+           'Formateando RNC
+           If Len(Trim(strRNC)) = 9 Then strRNC = Format(strRNC, "  000000000")
+
+           'Contruyendo detalle
+           strDetalle = strRNC & _
+                        iTipoId & _
+                        strNCF & _
+                        strNCFMod & _
+                        strFechaNCF & _
+                        strITB & _
+                        strMontoFact
+         
+         'Imprimiendo detalle
+         Print #1, strDetalle
+       DoEvents
+      Next iContador
+       Close #1
+    End With
+     MsgBox "Archivo Generado Exitosamente en la Ruta de esta Hoja de Calculo" & Chr(13) & "Nombre de Archivo = " & strfileName, vbInformation, "Archivo Generado !"
+     glError = False
+    
+    Application.ScreenUpdating = True
+'cmdGenerarArchivo.Enabled = True
+    
+ End Sub
+
+Private Sub cmdValidar_Click()
+'Variables de control
+Dim iIndex As Integer
+Dim iContador As Long
+Dim idigit As Integer
+Dim iLen As Integer
+Dim strRNCCedsinD As String
+Dim strTipoNCF As String * 2
+Dim dFechaPago As Long
+Dim dFechaCF As Long
+Dim cTotalMonto As Currency
+Dim cTotalItbis As Currency
+
+'Variables para mensajes de error
+Dim strMsgRNC As String
+Dim strMsgGasto As String
+Dim strMsgNCF As String
+Dim strMsgNCFMOD As String
+Dim strMsgFechaCF As String
+Dim strMsgMonto As String
+Dim strMsgITB As String
+
+'Variables tipo arreglos
+Dim strLetras(1 To 8) As String * 1
+Dim strTIPOC(1 To 7) As String * 2
+Dim iMes(1 To 12) As Integer
+
+'Series de los NCF
+strLetras(1) = "A"  'Mayusculas
+strLetras(2) = "B"
+strLetras(3) = "P"
+strLetras(4) = "Q"
+strLetras(5) = "a"  'Minusculas
+strLetras(6) = "b"
+strLetras(7) = "p"
+strLetras(8) = "q"
+
+'Tipo  Comprobante
+strTIPOC(1) = "01"  'Credito fiscal
+strTIPOC(2) = "03"  'Nota debito
+strTIPOC(3) = "02"  'Consumidor final
+strTIPOC(4) = "04"  'Nota credito
+'strTIPOC(5) = "11"  'Proveedores informales
+'strTIPOC(5) = "13"  'Gastos menores
+strTIPOC(5) = "14"  'Empresas regimenes especiales
+strTIPOC(6) = "12"  'Registro unico de ingreso
+strTIPOC(7) = "15"  'Empresas gubernamentales
+
+'Meses del año
+iMes(1) = 31
+iMes(2) = 29
+iMes(3) = 31
+iMes(4) = 30
+iMes(5) = 31
+iMes(6) = 30
+iMes(7) = 31
+iMes(8) = 31
+iMes(9) = 30
+iMes(10) = 31
+iMes(11) = 30
+iMes(12) = 31
+
+'*********** 33 VALIDACIONES DE DATOS
+
+'cmdValidar.Enabled = False
+
+'Llamando procedimiento boton inicio
+cmdDataEntry_Click
+
+Application.ScreenUpdating = False
+
+If glError = True Then
+   Exit Sub
+End If
+
+glError = False
+iTotalErrores = 0
+
+With Formato607
+ .Unprotect "Macp$29"
+   For iContador = 12 To (.Cells(6, 3) + 11)
+     .Cells(iContador, 9) = ""
+     
+     '    Tipo de IDentificacion (1,2 o 3)
+     Select Case Len(Trim(.Cells(iContador, 2)))
+     Case 9
+         .Cells(iContador, 3) = 1
+     Case 11
+         .Cells(iContador, 3) = 2
+    Case 0
+        .Cells(iContador, 3) = 3
+     End Select
+     
+     
+'    VALIDANDO RNC O CEDULA
+strMsgRNC = ""
+     'Validando existencia (excepto TipoID 3)
+     If Len(Trim(.Cells(iContador, 2))) = 0 And Trim(.Cells(iContador, 3)) <> 3 Then
+        strMsgRNC = "1. Valor RNC o CEDULA en Blanco,"
+        'iTotalErrores = iTotalErrores + 1
+     End If
+     'Validando tipo de dato
+     If strMsgRNC = "" Then
+        If IsNumeric(.Cells(iContador, 2)) = False Then
+           strMsgRNC = "1. Valor RNC o CEDULA no numerico,"
+           'iTotalErrores = iTotalErrores + 1
+        End If
+     End If
+     'Validando valor del RNC no permitiendo "00000000000"
+     If strMsgRNC = "" Then
+        If Val(.Cells(iContador, 2)) = 0 And Val(.Cells(iContador, 3)) <> 3 Then
+           strMsgRNC = "1. Valor RNC o CEDULA incorrecto,"
+           'iTotalErrores = iTotalErrores + 1
+        End If
+     End If
+     'Validando longitud
+     If strMsgRNC = "" Then
+       If (Len(Trim(.Cells(iContador, 2))) <> 0 And Trim(.Cells(iContador, 3)) <> 3) Then
+         If Not (Len(Trim(.Cells(iContador, 2))) = 9 Or Len(Trim(.Cells(iContador, 2))) = 11) Then
+           strMsgRNC = "1. RNC o CEDULA Longitud Incorrecta,"
+           'iTotalErrores = iTotalErrores + 1
+         End If
+       End If
+     End If
+     'Comprobando digito verificador
+     If strMsgRNC = "" Then
+       If Len(Trim(.Cells(iContador, 2))) <> 0 Then  'Si esta en blanco no verifica nada
+        If Len(.Cells(iContador, 2)) = 9 Then
+           strRNCCedsinD = Mid(.Cells(iContador, 2), 1, 8)
+           idigit = CInt(Mid(.Cells(iContador, 2), 9, 1))
+        Else
+           strRNCCedsinD = Mid(.Cells(iContador, 2), 1, 10)
+           idigit = CInt(Mid(.Cells(iContador, 2), 11, 1))
+        End If
+        'Verificando resultado de la comprobacion
+        If idigit <> GenDV_Para_Republica_Dominicana(strRNCCedsinD) Then
+           strMsgRNC = ("1. Digito Verificador RNC o CEDULA Incorrecto,")
+        End If
+       End If
+     End If
+     'Escribiendo estatus error
+     .Cells(iContador, 9) = strMsgRNC
+ DoEvents
+     
+
+          
+'   VALIDANDO NCF (Primera letra, 19 Posiciones, 18 siguientes numeros)
+strMsgNCF = ""
+    .Cells(iContador, 4) = UCase(.Cells(iContador, 4))
+    'Validando longitud
+    If Len(Trim(.Cells(iContador, 4))) <> 19 Then
+       strMsgNCF = "3. Longitud NCF Incorrecta,"
+       'iTotalErrores = iTotalErrores + 1
+    End If
+    'Validando tipo dato parte numerica
+    If strMsgNCF = "" Then
+      If IsNumeric(Mid(.Cells(iContador, 4), 2, 18)) = False Then
+         strMsgNCF = "3. Parte Numerica de NCF Incorrecta, "
+      End If
+    End If
+    'Validando Serie de NCF 0
+    If strMsgNCF = "" Then
+        For iIndex = 1 To 8
+          If Mid(.Cells(iContador, 4), 1, 1) = strLetras(iIndex) Then
+             strMsgNCF = ""
+             Exit For
+          Else
+             strMsgNCF = "3. Serie (Primera letra) del NCF Incorrecta,"
+             'iTotalErrores = iTotalErrores + 1
+          End If
+        Next iIndex
+    End If
+    'Validando tipo de comprobante
+    If strMsgNCF = "" Then
+      strTipoNCF = Mid$(.Cells(iContador, 4), 10, 2)
+        For iIndex = 1 To 7
+          If strTipoNCF = strTIPOC(iIndex) Then
+             strMsgNCF = ""
+             Exit For
+          Else
+             strMsgNCF = "3. Tipo del NCF Incorrecto,"
+             'iTotalErrores = iTotalErrores + 1
+          End If
+        Next iIndex
+    End If
+    'Validando inconsistencia 1 NCF (Gastos MEnores , Solo Puede ser del que reporta)
+    strTipoNCF = Mid$(.Cells(iContador, 4), 10, 2)
+    If strMsgNCF = "" Then
+       If strTipoNCF = "13" Then '''Gastos MEnores , Solo Puede ser del que reporta
+          If .Cells(iContador, 2) <> "" Then
+            If Trim(.Cells(iContador, 2)) <> Trim(.Cells(4, 3)) Then
+               strMsgNCF = "3. Debe ser RNC de Quien Reporta para Tipo NCF Gastos Menores,"
+              ' iTotalErrores = iTotalErrores + 1
+            End If
+          End If
+       Else   'De lo contrario
+        If .Cells(iContador, 2) <> "" Then
+          If .Cells(iContador, 2) = .Cells(4, 3) And (strTipoNCF <> "13") Then
+            If strTipoNCF <> "12" Then
+               strMsgNCF = "3. No Debe ser RNC de Quien Reporta para Tipo NCF, solo para Gastos Menores o de Unico Ingreso,"
+               'iTotalErrores = iTotalErrores + 1
+           End If
+          End If
+        End If
+       End If
+    End If
+    
+    'Validando inconsistencia 2 NCF
+    If strMsgNCF = "" Then
+       If strTipoNCF = "11" Then '''Proveedores Informales
+          If Len(Trim(.Cells(iContador, 2))) <> 11 Then '''Solo cedula para registro de proveedores informales
+             strMsgNCF = "3. Debe ser CEDULA para Tipo del NCF Proveedores Informales,"
+             'iTotalErrores = iTotalErrores + 1
+          End If
+       End If
+    End If
+     
+    'Validando inconsistencia 3 NCF
+    If strMsgNCF = "" Then
+     strTipoNCF = Mid$(.Cells(iContador, 5), 10, 2)
+      'si rnc=0 y tipo id=3 y tipo ncf 03 ó 04 entonces
+      If Len(Trim(.Cells(iContador, 2))) = 0 And Trim(.Cells(iContador, 3)) = 3 And (Mid$(.Cells(iContador, 4), 10, 2) = "03" Or Mid$(.Cells(iContador, 4), 10, 2) = "04") Then
+       'si len(ncf mod)=19 y tipo ncf mod= 04 o 03 entonces
+       If Len(Trim(.Cells(iContador, 5))) = 19 And Mid$(.Cells(iContador, 5), 10, 2) <> "02" Then
+         strMsgNCF = "3. Tipo de NCF Modificado Incorrecto para Tipo NCF 03 o 04, "
+       End If
+      End If
+    End If
+      'Validando inconsistencia 3 NCF
+    'If strMsgNCF = "" Then
+    '   strTipoNCF = Mid$(.Cells(iContador, 5), 10, 2)
+    '   'Si RNC esta en blanco, TIpo ID= 3 y Tipo NCF= 02
+    '   If Len(Trim(.Cells(iContador, 2))) = 0 And Trim(.Cells(iContador, 3)) = 3 And Mid$(.Cells(iContador, 4), 10, 2) = "02" Then
+    '      strMsgNCF = ""
+    '   'Si RNC=0 y tipo ID =3 y Tipo NCF=04 y NCF Mod<> 02
+    '   ElseIf Len(Trim(.Cells(iContador, 2))) = 0 And Trim(.Cells(iContador, 3)) = 3 And strTipoNCF <> "02" Then
+    '      strMsgNCF = "3. Tipo NCF Incorrecto, Para Tipo Identificacion '3',"
+    '      'iTotalErrores = iTotalErrores + 1
+    '   End If
+    '   '
+    'End If
+    'Validando tipo de ncf con respecto al tipo de id
+    If strMsgNCF = "" Then
+     If .Cells(iContador, 3) = 3 Then
+      If Mid$(.Cells(iContador, 4), 10, 2) <> "14" And Mid$(.Cells(iContador, 4), 10, 2) <> "02" And Mid$(.Cells(iContador, 4), 10, 2) <> "03" And Mid$(.Cells(iContador, 4), 10, 2) <> "04" Then
+        strMsgNCF = "3. Tipo de Identificacion Incorrecta para tipo de NCF " + Mid$(.Cells(iContador, 4), 10, 2)
+      End If
+     End If
+    End If
+   
+   'Validando tipo de comprobante 12 (unico ingreso)
+   If strMsgNCF = "" Then
+      If Mid$(.Cells(iContador, 4), 10, 2) = "12" And Trim(.Cells(iContador, 2)) <> Trim(.Cells(4, 3)) Then
+        strMsgNCF = "3. El RNC/CEDULA Debe ser de quien reporta para tipo de NCF 12,"
+      End If
+   End If
+  'Escribiendo estatus error
+  .Cells(iContador, 9) = .Cells(iContador, 9) + strMsgNCF
+  DoEvents
+  
+  
+     
+  
+'   VALIDANDO NCF Modificado (Primera letra, 19 Posiciones, 18 siguientes numeros)
+    strTipoNCF = Mid$(.Cells(iContador, 4), 10, 2)
+    .Cells(iContador, 5) = UCase(.Cells(iContador, 5))
+strMsgNCFMOD = ""
+   'Validando longitud
+   If strMsgNCFMOD = "" Then
+      If (Len(Trim(.Cells(iContador, 5))) <> 19 Or Len(Trim(.Cells(iContador, 5))) = 0) And (Trim(.Cells(iContador, 6)) = "03" Or Trim(.Cells(iContador, 6)) = "04") Then
+         strMsgNCFMOD = "4. Longitud NCF Modificado Incorrecta,"
+         'iTotalErrores = iTotalErrores + 1
+      End If
+   End If
+   'Validando tipo de datos
+   If strMsgNCFMOD = "" Then
+      If IsNumeric(Mid(.Cells(iContador, 4), 2, 18)) = False Then
+         strMsgNCFMOD = "4. Composicion NCF Modificado Incorrecta,"
+         'iTotalErrores = iTotalErrores + 1
+      End If
+   End If
+   'Validando inconsistencias 1 ND / NC
+   'Debe haber un NCF modificado para tipo de comprobantes 03 y 04
+   If strMsgNCFMOD = "" Then
+      If (strTipoNCF = "03" Or strTipoNCF = "04") Then   '''' Solamente para
+         If Len(Trim(.Cells(iContador, 5))) = 0 Then    ''''  Notas de credito y Debito
+            strMsgNCFMOD = "4. Debe Digitar NCF o Documento Modificado,"
+            'iTotalErrores = iTotalErrores + 1
+         End If
+      Else      'Si no es tipo de NCF para ND / NC
+         If Len(Trim(.Cells(iContador, 5))) > 0 Then          ''''No Aplica
+            strMsgNCFMOD = "4. No Hay NCF Modificado para este Tipo de NCF,"
+            'iTotalErrores = iTotalErrores + 1
+         End If
+      End If
+   End If
+   
+   'Validando inconsistencias 2 NC / ND
+   If strMsgNCFMOD = "" Then
+    If (strTipoNCF = "03" Or strTipoNCF = "04") And Len(Trim(.Cells(iContador, 5))) = 19 Then '''' Solamente para nc y nd
+      If Mid$(.Cells(iContador, 5), 10, 2) <> "01" And Mid$(.Cells(iContador, 5), 10, 2) <> "02" And Mid$(.Cells(iContador, 5), 10, 2) <> "14" And Mid$(.Cells(iContador, 5), 10, 2) <> "15" Then  ''''  Si es diferente a algunos de estos tipos de ncf ........
+            strMsgNCFMOD = "4. Tipo NCF Modificado incorrecto para Tipo NCF,"
+            'iTotalErrores = iTotalErrores + 1
+         End If
+      End If
+   End If
+   
+   'Validando tipo de comprobante
+    'If strMsgNCFMOD = "" Then
+    '  strTipoNCF = Mid$(.Cells(iContador, 5), 10, 2)
+    '      If strTipoNCF = "03" Or strTipoNCF = "04" Then
+    '         strMsgNCFMOD = "3. Tipo del NCF Modificado Incorrecto,"
+    '         'iTotalErrores = iTotalErrores + 1
+    '      End If
+    'End If
+   'Escribiendo estatus de error
+   .Cells(iContador, 9) = .Cells(iContador, 9) + strMsgNCFMOD
+  DoEvents
+  
+  
+'********************************************************************************************
+'   VALIDANDO FECHA CCOMPROBANTE (aaaammddd no mayor a mes periodo, no Mayor a ultimo dia del mes del periodo)
+strMsgFechaCF = ""
+    'Validando existencia
+    If Len(Trim(.Cells(iContador, 6))) = 0 Then
+       strMsgFechaCF = "5. Fecha Comprobante en Blanco,"
+       'iTotalErrores = iTotalErrores + 1
+    End If
+    'Validando longitud
+    If strMsgFechaCF = "" Then
+         If Len(Trim(.Cells(iContador, 6))) <> 8 Then
+           strMsgFechaCF = "5. Longitud Fecha Comprobante Incorrecta,"
+           'iTotalErrores = iTotalErrores + 1
+         End If
+     End If
+    'Validando tipo de dato
+    If strMsgFechaCF = "" Then
+         If IsNumeric(.Cells(iContador, 6)) = False Then
+           strMsgFechaCF = "5. Fecha Comprobante Incorrecta,"
+           'iTotalErrores = iTotalErrores + 1
+         End If
+     End If
+     'Validando año fecha ****************
+     If strMsgFechaCF = "" Then
+     If (CLng(Left(Trim(.Cells(5, 3)), 4)) >= 2015) Then
+      If CLng(Mid(.Cells(iContador, 6), 1, 6)) <> CLng(Left(Trim(.Cells(5, 3)), 6)) Then
+          'MsgBox Str(CLng(Trim(.Cells(5, 3))) + 1) + "01" + vbCrLf + Mid(.Cells(iContador, 6), 1, 6)
+          'If Trim(Mid(.Cells(iContador, 6), 1, 6)) <> Trim(Str(CLng(.Cells(5, 3)) + 1) + "01") Then
+             strMsgFechaCF = "5. Año Fecha Comprobante Incorrecta,"
+             'iTotalErrores = iTotalErrores + 1
+          'End If
+        End If
+     Else
+       If CLng(Mid(.Cells(iContador, 6), 1, 4)) <> CLng(Trim(.Cells(5, 3))) Then
+          'MsgBox Str(CLng(Trim(.Cells(5, 3))) + 1) + "01" + vbCrLf + Mid(.Cells(iContador, 6), 1, 6)
+          'If Trim(Mid(.Cells(iContador, 6), 1, 6)) <> Trim(Str(CLng(.Cells(5, 3)) + 1) + "01") Then
+             strMsgFechaCF = "5. Año Fecha Comprobante Incorrecta,"
+             'iTotalErrores = iTotalErrores + 1
+          'End If
+        End If
+     End If
+     
+      
+     End If
+     'Validando mes fecha
+     If strMsgFechaCF = "" Then
+        If CLng(Mid(.Cells(iContador, 6), 5, 2)) > 12 Or CLng(Mid(.Cells(iContador, 6), 5, 2)) < 1 Then
+             strMsgFechaCF = "5. Mes Fecha Comprobante Incorrecta,"
+             'iTotalErrores = iTotalErrores + 1
+        End If
+     End If
+     'Validando mes fecha 2
+     'If strMsgFechaCF = "" Then
+     '   If CLng(Mid(.Cells(iContador, 6), 1, 6)) <> CLng(.Cells(5, 3)) Then
+     '        strMsgFechaCF = "5. Mes Fecha Comprobante Incorrecta,"
+     '        'iTotalErrores = iTotalErrores + 1
+     '   End If
+     'End If
+     'Validando dia Fecha
+     If strMsgFechaCF = "" Then
+        If CLng(Mid(.Cells(iContador, 6), 7, 2)) > 31 Or CLng(Mid(.Cells(iContador, 6), 7, 2)) <= 0 Then
+             strMsgFechaCF = "5. Dia Fecha Comprobante Incorrecta,"
+             'iTotalErrores = iTotalErrores + 1
+        End If
+     End If
+     'Validando dia Fecha 2
+     If strMsgFechaCF = "" Then
+        If CLng(Mid(.Cells(iContador, 6), 7, 2)) > iMes(CLng(Mid(.Cells(iContador, 6), 5, 2))) Then
+             strMsgFechaCF = "5. Dia Fecha Comprobante Incorrecta,"
+             'iTotalErrores = iTotalErrores + 1
+        End If
+     End If
+     'Escribiendo estatus error
+     .Cells(iContador, 9) = .Cells(iContador, 9) + strMsgFechaCF
+   DoEvents
+'********************************************************************************************
+
+'  VALIDANDO ITBIS FACTURADO
+strMsgITB = ""
+   'Validando existencia
+   If Len(Trim(.Cells(iContador, 7))) = 0 Then
+    .Cells(iContador, 7) = 0
+   End If
+   'Validando tipo de dato
+   If IsNumeric(.Cells(iContador, 7)) = False Then
+    strMsgITB = "6. Error en ITBIS Facturado. Solo Numeros,"
+    'iTotalErrores = iTotalErrores + 1
+   End If
+   'Validando valor del ITBIS
+   'If strMsgITB = "" Then
+     'If Val(.Cells(iContador, 7)) <> 0 And Round(.Cells(iContador, 7), 2) > Round((.Cells(iContador, 8) * 0.16), 2) Then
+     '  strMsgITB = "6. ITBIS Facturado Incorrecto,"
+       'iTotalErrores = iTotalErrores + 1
+     'End If
+    'End If
+   'Escribiendo estatus error
+   .Cells(iContador, 9) = .Cells(iContador, 9) + strMsgITB
+  DoEvents
+'  VALIDANDO MONTO FACTURADO
+strMsgMonto = ""
+     'Validando existencia
+     If Len(Trim(.Cells(iContador, 8))) = 0 Then
+       strMsgMonto = "7. Monto Facturado en Blanco,"
+       'iTotalErrores = iTotalErrores + 1
+     End If
+     'Validando tipo de datos
+     If strMsgMonto = "" Then
+        If IsNumeric(.Cells(iContador, 8)) = False Then
+          strMsgMonto = "7. Monto Facturado Incorrecto. Solo numeros,"
+          'iTotalErrores = iTotalErrores + 1
+        End If
+     End If
+     'Validando valor
+     If strMsgMonto = "" Then
+      If Mid$(.Cells(iContador, 4), 10, 2) <> "12" Then 'Solo permite numeros negativos para ncf tipo 12
+        If Val(.Cells(iContador, 8)) <= 0 Then
+          strMsgMonto = "7. Monto Facturado debe ser mayor a 0,"
+          'iTotalErrores = iTotalErrores + 1
+        End If
+      End If
+     End If
+     'Validando con consistencia
+     If strMsgMonto = "" Then
+      If Mid$(.Cells(iContador, 4), 10, 2) <> "12" Then 'Solo permite numeros negativos para ncf tipo 12
+       If .Cells(iContador, 7) > .Cells(iContador, 8) Then
+         strMsgMonto = "7. Error Monto Facturado, No Puede Ser Menor a ITBIS Facturado,"
+         'iTotalErrores = iTotalErrores + 1
+       End If
+      End If
+     End If
+     'Escribiendo estatus error
+     .Cells(iContador, 9) = .Cells(iContador, 9) + strMsgMonto
+     
+     'Calculando monto total
+       strTipoNCF = Mid$(.Cells(iContador, 4), 10, 2)
+      If strMsgMonto = "" Then
+          If strTipoNCF = strTIPOC(4) Then
+           cTotalItbis = cTotalItbis - CCur(.Cells(iContador, 7))
+            cTotalMonto = cTotalMonto - CCur(.Cells(iContador, 8))
+          Else
+           cTotalItbis = cTotalItbis + CCur(.Cells(iContador, 7))
+            cTotalMonto = cTotalMonto + CCur(.Cells(iContador, 8))
+          End If
+      End If
+      'Sumando monto total facturado
+      'If strMsgMonto = "" Then
+      '   cTotalMonto = cTotalMonto + CCur(.Cells(iContador, 8))
+      '   cTotalItbis = cTotalItbis + CCur(.Cells(iContador, 7))
+      'End If
+      'Sumando total de errores
+      If .Cells(iContador, 9) <> "" Then
+         iTotalErrores = iTotalErrores + 1
+      End If
+   DoEvents
+Next iContador
+
+'Evaluando monto total
+.Cells(7, 5) = cTotalMonto
+.Cells(7, 6) = cTotalItbis
+
+If Round(cTotalMonto, 2) <> Round(.Cells(7, 3), 2) Then
+   .Cells(5, 5) = "Valor Calculado Diferente de Monto Facturado"
+   iTotalErrores = iTotalErrores + 1
+   .Range("C7:C7").Select
+Else
+   .Cells(7, 7) = ""
+End If
+
+'Evaluando total de errores
+.Cells(7, 7) = iTotalErrores
+If iTotalErrores = 0 Then
+   'Funcion validacion global
+   Call validacion_global
+Else
+   glError = True
+End If
+ 'cmdValidar.Enabled = True
+.Protect "Macp$29"
+Application.ScreenUpdating = True
+End With
+End Sub
+Private Sub validacion_global()
+Dim iIndex As Integer
+Dim iContador As Integer
+Dim iLen As Integer
+Dim strGlobal As String
+Dim strRepeticiones As String
+
+Dim cValFactura As Currency
+Dim cValMod As Currency
+Dim iBusca As Long
+Dim strTipo As String
+
+iTotalErrores = 0
+
+With Formato607
+.Unprotect "Macp$29"
+   
+  For iContador = 12 To (.Cells(6, 3) + 11)
+       strGlobal = "": strRepeticiones = "":
+       .Cells(iContador, 14) = ""
+       
+     'Buscando repeticiones de ncf o rnc
+     For iIndex = 12 To (.Cells(6, 3) + 11)
+          If iIndex <> iContador Then
+             If .Cells(iContador, 4) = .Cells(iIndex, 4) Then  '''Busca repeticiones NCF
+                If .Cells(iContador, 2) = .Cells(iIndex, 2) Then  '''Busca repeticiones RNC
+                   strRepeticiones = strRepeticiones & (iIndex - 11) & ","
+                End If
+              End If
+          End If
+     Next iIndex
+      
+     'Busca inconsistencia en valores de los NCF afectados por NC/ND
+     strTipo = Mid$(.Cells(iContador, 4), 10, 2)
+     If strTipo = "03" Or strTipo = "04" Then 'Verifica el tipo de NCF
+      For iBusca = 12 To (.Cells(6, 3) + 11)
+        If Trim(.Cells(iContador, 5)) = Trim(.Cells(iBusca, 4)) Then 'Busca la factura modificada
+         If CCur(.Cells(iContador, 8)) > CCur(.Cells(iBusca, 8)) Then 'Verifica valor... q el valor de la nc/nd no sea mayor q el total de la factura
+          '.Cells(iContador, 9) = "*** Valor NCF tipo " + strTipo + " mayor que Monto Facturado."
+         End If
+        End If
+      Next iBusca
+     End If
+     
+     'Creando linea de mensaje
+      If strRepeticiones <> "" Then
+        strGlobal = "***. Numero de NCF Repetido, en Linea(s) " & strRepeticiones
+          iTotalErrores = iTotalErrores + 1
+        .Cells(iContador, 9) = strGlobal
+      End If
+  Next iContador
+  
+  'total de errores
+  .Cells(7, 7) = iTotalErrores
+  If iTotalErrores > 0 Then
+     glError = True
+  Else
+     glError = False
+  End If
+  
+'.Protect "Macp$29"
+End With
+End Sub
+
+
+Private Sub Label1_Click()
+
+End Sub
+
+Private Sub PctInicio_Click()
+
+End Sub
+
+Private Sub Worksheet_SelectionChange(ByVal Target As Range)
+
+End Sub
+
+
+-------------------------------------------------------------------------------
+VBA MACRO ThisWorkbook.cls 
+in file: /home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls - OLE stream: '_VBA_PROJECT_CUR/VBA/ThisWorkbook'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Dim RunTimes As Long
+
+Private Sub Workbook_BeforeClose(Cancel As Boolean)
+'SaveSetting "Formato607", "Counts", "NumTimes", RunTimes + 1
+End Sub
+
+Private Sub Workbook_BeforeSave(ByVal SaveAsUI As Boolean, Cancel As Boolean)
+End Sub
+
+Private Sub Workbook_Open()
+ With Formato607
+   .Unprotect "Macp$29"
+    Range("C4:C6").Locked = False
+    Range("C4:C4").Select
+   .Protect "Macp$29"
+   Call SplashDgii    'Mostrando logo de inicio
+   
+   'Mensaje para primera vez
+   'RunTimes = GetSetting("Formato607", "Counts", "NumTimes", 0)
+   'If RunTimes = 1 Then
+   '  MsgBox "DIRECCION GENERAL DE IMPUESTOS INTERNOS" + vbCrLf + vbCrLf + _
+   '         "** IMPORTANTE ** " + vbCrLf + _
+   '         "Recuerde habilitar los macros de Excel para el funcionamiento" + vbCrLf + _
+   '         "de la hoja de calculo (Instructivo anexo).  Tambien verifique" + vbCrLf + _
+   '         "su configuracion regional, las instrucciones estan en la Ayuda."'
+'
+'     MsgBox "DIRECCION GENERAL DE IMPUESTOS INTERNOS" + vbCrLf + vbCrLf + _
+'            "** IMPORTANTE ** " + vbCrLf + _
+'            "Recuerde habilitar los macros de Excel para el funcionamiento" + vbCrLf + _
+'            "de la hoja de calculo (Instructivo anexo).  Tambien verifique" + vbCrLf + _
+'            "su configuracion regional, las instrucciones estan en la Ayuda."
+'   End If
+   
+ End With
+ 
+  'Cambiando configuracion regional
+ #If VBA7 And Win64 Then
+ Call SetLocaleInfo64(GetSystemDefaultLCID(), LOCALE_SDECIMAL, ".")
+ #Else
+ Call SetLocaleInfo32(GetSystemDefaultLCID(), LOCALE_SDECIMAL, ".")
+ #End If
+
+End Sub
+
+Public Sub SplashDgii()
+    With Formato607
+     .PctInicio.Visible = True
+      DoEvents
+     .ImgLogo.Visible = True
+     .Label1.Visible = True
+     .Label2.Visible = True
+     .Label3.Visible = True
+      DoEvents
+     Application.Wait Now + TimeValue("00:00:01") 'Intervalo de tiempo de muestra
+      DoEvents
+     .PctInicio.Visible = False
+     .ImgLogo.Visible = False
+     .Label1.Visible = False
+     .Label2.Visible = False
+     .Label3.Visible = False
+      DoEvents
+    End With
+End Sub
+
+
+-------------------------------------------------------------------------------
+VBA MACRO Module1.bas 
+in file: /home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls - OLE stream: '_VBA_PROJECT_CUR/VBA/Module1'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Sub Macro1()
+Attribute Macro1.VB_Description = "Macro recorded 30-01-2007 by hnoboa"
+Attribute Macro1.VB_ProcData.VB_Invoke_Func = " \n14"
+'
+' Macro1 Macro
+' Macro recorded 30-01-2007 by hnoboa
+'
+
+'
+    Range("A12:N17").Select
+    With Selection.Interior
+        .ColorIndex = 48
+        .Pattern = xlSolid
+    End With
+End Sub
+-------------------------------------------------------------------------------
+VBA MACRO FrmAyuda.frm 
+in file: /home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls - OLE stream: '_VBA_PROJECT_CUR/VBA/FrmAyuda'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+
+
+Private Sub Frame1_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+Label2.ForeColor = vbBlack
+End Sub
+
+Private Sub Image1_Click()
+Unload Me
+End Sub
+
+Private Sub Label2_Click()
+Unload Me
+End Sub
+
+Private Sub Label2_MouseDown(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+Image1.SpecialEffect = fmSpecialEffectSunken
+End Sub
+
+Private Sub Label2_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+Label2.ForeColor = vbRed
+End Sub
+
+Private Sub OptFechaComp_Click()
+
+ With TxtMensaje
+  .Text = "Representa la fecha en que fue emitido el Número de Comprobante Fiscal" + vbCrLf + _
+             "especificado en la casilla No. 4 (NCF)." + vbCrLf + _
+             "Puede ser una fecha posterior al período que esta  reportando solo en los siguientes casos: " + vbCrLf + _
+             "1. Si en la columna No. 3 (Tipos de Bienes y Servicios Comprados) es tipo" + vbCrLf + _
+             "   11 (Gasto de Seguros)." + vbCrLf + _
+             "2. Si la columna No. 7 (Fecha Pago) esta dentro del período que se esta reportando y si existe una Retención." + vbCrLf + _
+             "   Consta de dos parte: Una donde se selecciona el Año y el Mes y otra para digitar el día del comprobante." + vbCrLf + _
+             "   Este último debe ser del 1 al 31"
+End With
+
+End Sub
+
+
+
+Private Sub OptionButton1_Click()
+Dim Col1 As String
+Dim Col4 As String
+Dim Col5 As String
+Dim Col6 As String
+Dim Col7 As String
+Dim Col8 As String
+
+  Col1 = "1. ERRORES COLUMNA NO. 1 - RNC O CEDULA" + vbCrLf + _
+          "*  Valor en Blanco:" + vbCrLf + _
+          "   La columna 1 (RNC o Cedula) esta en blanco." + vbCrLf + _
+          "   Debe digitar un numero de cedula o RNC del Contribuyente." + vbCrLf + _
+          "*  Valor no numerico:" + vbCrLf + _
+          "   La Cedula o RNC digitado no cumple con un formato numerico." + vbCrLf + _
+          "   Favor Verificar." + vbCrLf + _
+          "*  Longitud Incorrecta:" + vbCrLf + _
+          "   El RNC o Cedula digitado no tiene la longitud correcta." + vbCrLf + _
+          "   Debe tener 11 posiciones para el tipo de Cedula y 9 para el tipo RNC." + vbCrLf + _
+          "   Ejemplo: 00101341722 o 101010000.  Favor verificar." + vbCrLf + _
+          "*  Digito Verificador Incorrecto:" + vbCrLf + _
+          "   El RNC o Cedula digitado no es valido. Favor verificar." + vbCrLf + vbCrLf
+
+  Col4 = "3. ERRORES COLUMNA NO. 3 - NCF" + vbCrLf + _
+          "*  Longitud NCF Incorrecta:" + vbCrLf + _
+          "   El NCF digitado no tiene la longitud correcta." + vbCrLf + _
+          "   Debe tener 19 posiciones. Favor verificar." + vbCrLf + _
+          "*  Serie del NCF Incorrecta:" + vbCrLf + _
+          "   El primer caracter del NCF digitado no es valido." + vbCrLf + _
+          "   Debe estar compredida A-J y P-U.  Favor verificar." + vbCrLf + _
+          "*  Tipo del NCF Incorrecto:" + vbCrLf + _
+          "   Los caracteres 10 y 11 del NCF digitado no son validos." + vbCrLf + _
+          "   Debe estar comprendido entre 01-04 y 11-14.  Favor verificar." + vbCrLf + _
+          "*  Debe ser RNC de Quien Reporta para Tipo del NCF Gastos Menores:" + vbCrLf + _
+          "   Si el tipo de NCF es igual 13 (Registro Gastos Menores), " + vbCrLf + _
+          "   la columna 1 (RNC o Cedula) debe ser igual al RNC o Cedula " + vbCrLf + _
+          "   de quien esta reportando.   Favor verificar." + vbCrLf + _
+          "*  No Debe ser RNC de Quien Reporta para Tipo del NCF:" + vbCrLf + _
+          "   Si el tipo de NCF es diferente de 13 (Registro Gastos Menores), " + vbCrLf + _
+          "   la columna 1 (RNC o Cedula) no debe ser igual al RNC o Cedula " + vbCrLf + _
+          "   de quien esta reportando.  Favor verificar." + vbCrLf + _
+          "*  Debe ser Cedula para Tipo del NCF Proveedores Informales: " + vbCrLf + _
+          "   Si el tipo de NCF es 11 (Registro Proveedores Informales), la columna 1 " + vbCrLf + _
+          "   (RNC o Cedula) y la columna 2 (Tipo Id) deben ser una Cedula. Favor verificar." + vbCrLf + vbCrLf
+
+   Col5 = "4. ERRORES COLUMNA NO. 4 - NCF ó  Documento Modificado" + vbCrLf + _
+          "*  Debe Digitar Documento Modificado (NCF Afectado)" + vbCrLf + _
+          "   Si NCF digitado en la Columna 4 (NFC) es tipo " + vbCrLf + _
+          "   Nota de Debito (03) o Nota de Credito (04) requiere" + vbCrLf + _
+          "   que se digite el NFC del documento que esta afectando." + vbCrLf + _
+          "   Favor verificar." + vbCrLf + _
+          "*  Longitud NCF Modificado Incorrecta:" + vbCrLf + _
+          "   El NCF digitado no tiene la longitud correcta." + vbCrLf + _
+          "   Debe tener 19 posiciones. Favor verificar." + vbCrLf + _
+          "*  No Hay NCF Modificado para este Tipo:" + vbCrLf + _
+          "   El NCF digitado en la Columna 4 (NFC) no es del tipo Nota de Debito (03) " + vbCrLf + _
+          "   o Nota de Credito (04), por lo que no requiere que esta Columna" + vbCrLf + _
+          "   sea utilizada.  Favor verificar." + vbCrLf + _
+          "*  Tipo de NCF Modificado Incorrecto:" + vbCrLf + _
+          "   Los caracteres 10 y 11 del NCF digitado no son validos." + vbCrLf + _
+          "   Debe ser 01 o 02.  Favor verificar." + vbCrLf + vbCrLf
+
+   Col6 = "5. ERRORES COLUMNA NO. 5 - Fecha Comprobante" + vbCrLf + _
+          "*  Fecha Comprobante en Blanco:" + vbCrLf + _
+          "   La Columna 5 (Fecha Comprobante) esta en blanco." + vbCrLf + _
+          "   Debe seleccionar el mes y/o digitar el día." + vbCrLf + _
+          "   Favor verificar." + vbCrLf + _
+          "*  Fecha Comprobante Incorrecta:" + vbCrLf + _
+          "   El dato introducido no es de valor numerico." + vbCrLf + _
+          "   Es posible que intente introducir una fecha fuera del periodo." + vbCrLf + _
+          "*  Longitud Fecha Comprobante Incorrecta: " + vbCrLf + _
+          "   La fecha digitada no cumple con la longitud requerida de ocho (8)" + vbCrLf + _
+          "   caracteres.  Favor verificar longitud." + vbCrLf + _
+          "*  Año Fecha Comprobante Incorrecta:" + vbCrLf + _
+          "   El Año de la Fecha de Comprobante es diferente al Periodo." + vbCrLf + _
+          "   Verifique el Año de la Fecha de Comprobante." + vbCrLf + _
+          "*  Mes Fecha Comprobante :" + vbCrLf + _
+          "   El mes de la Fecha de Comprobante es mayor que 12 o menor " + vbCrLf + _
+          "   que 1.   Verifique el valor de la Fecha de Comprobante." + vbCrLf + _
+          "*  Dia Fecha Comprobante Incorrecta:" + vbCrLf + _
+          "   El dia digitado no es correcto para el periodo seleccionado." + vbCrLf + _
+          "   Para periodo Enero, Marzo, Mayo, Julio, Agosto, Octubre y " + vbCrLf + _
+          "   Diciembre comprende desde 01 al 31, para Febrero 01 al 28" + vbCrLf + _
+          "   (o 29 en caso bisiesto) y para Abril, Junio, Septiembre y " + vbCrLf + _
+          "   Noviembre comprende desde 01 al 30. Favor verificar." + vbCrLf + vbCrLf
+
+   Col7 = "6. ERRORES COLUMNA NO. 6 - Itbis Facturado" + vbCrLf + _
+           "* Error en ITBIS Facturado, debe Digitar Numeros:" + vbCrLf + _
+           "  El ITBIS Facturado digitado no tiene un formato numerico." + vbCrLf + _
+           "  Este monto debe ser un numero positivo mayor a 0." + vbCrLf + _
+           "  Favor Verificar." + vbCrLf + _
+           "* Error en Itbis Facturado, No Puede Ser Mayor al 16% del Monto Facturado:" + vbCrLf + _
+           "  La proporcion digitado del ITBIS Facturado es mayor al 16% establecido " + vbCrLf + _
+           "  por la Ley.  Favor verifica." + vbCrLf + vbCrLf
+
+ Col8 = "7. ERRORES COLUMNA NO. 7 - Monto Facturado" + vbCrLf + _
+           "* Monto en Blanco: " + vbCrLf + _
+           "  La Columna 7 (Monto Facturado) esta en blanco." + vbCrLf + _
+           "  Debe digitar un monto positivo mayor a 0." + vbCrLf + _
+           "* Monto debe ser mayor a 0 :" + vbCrLf + _
+           "  El monto digitado es igual o menor a 0." + vbCrLf + _
+           "  Este monto debe ser un numero positivo mayor a 0." + vbCrLf + _
+           "  Favor verificar." + vbCrLf + _
+           "* Error en Monto, No Puede Ser Menor a ITBIS Facturado:" + vbCrLf + _
+           "  El monto digitado es menor al digitado en la Columna 6 (ITBIS Facturado)." + vbCrLf + _
+           "  Favor verificar." + vbCrLf + vbCrLf
+
+TxtMensaje.Text = Col1 + Col4 + Col5 + Col6 + Col7 + Col8
+
+End Sub
+
+Private Sub OptItbis_Click()
+
+ With TxtMensaje
+  .Text = "Representa el valor del ITBIS detallado en la factura." + vbCrLf + _
+             "Debe contener solo valores numéricos."
+ End With
+
+End Sub
+
+
+Private Sub OptMonto_Click()
+
+ With TxtMensaje
+
+  .Text = "Representa el valor total del Comprobante Fiscal sin incluir el ITBIS. " + vbCrLf + _
+          "Debe contener solo valores numéricos."
+ End With
+
+End Sub
+
+Private Sub OptMonto_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+Label2.ForeColor = vbBlack
+End Sub
+
+Private Sub OptNcf_Click()
+
+ With TxtMensaje
+  .Text = "Representa el número de comprobante fiscal que se desea reportar." + vbCrLf + _
+             "Este puede ser solamente comprobante fiscal:" + vbCrLf + _
+             "   01. Facturas que generan Crédito Fiscal" + vbCrLf + _
+             "   03. Notas de Débito" + vbCrLf + _
+             "   04. Notas de Crédito" + vbCrLf + _
+             "   11. Registro de Proveedores Informales" + vbCrLf + _
+             "   13. Registro de Gastos Menores" + vbCrLf + _
+             "   14. Registro de Operaciones para empresas acogidas a Regimenes Especiales" + vbCrLf + _
+             "El formato definido es : X000000000000000000" + vbCrLf + _
+             "Debe tener una longitud de 19 caracteres." + vbCrLf + _
+             "El primer carácter debe ser una letra."
+
+End With
+
+End Sub
+
+Private Sub OptNcfMod_Click()
+
+ With TxtMensaje
+
+  .Text = "Representa el Número de Comprobante Fiscal de una factura que ha sido afectada " + vbCrLf + _
+             "por un Comprobante Fiscal tipo Nota de Debito o de Crédito, el cual se ha digitado previamente en la columna No. 4 (NCF)." + vbCrLf + vbCrLf + _
+             "Este puede ser solamente comprobante fiscal:" + vbCrLf + _
+             " 01. Facturas que generan Crédito Fiscal" + vbCrLf + _
+             " 14. Registro de Operaciones para empresas acogidas a Regimenes Especiales" + vbCrLf + vbCrLf + _
+             "El formato definido es : X000000000000000000" + vbCrLf + _
+             "Debe tener una longitud de 19 caracteres." + vbCrLf + _
+             "El primer carácter debe ser una letra." + vbCrLf + vbCrLf + _
+             "NOTA: Este campo puede contener cualquier numero de factura siempre que el NCF sea de tipo Nota de Credito o Debito."
+ End With
+
+End Sub
+
+Private Sub OptPeriodo_Click()
+
+ With TxtMensaje
+
+  .Text = "Representa el año y mes de envio del reporte (Formato:AAAAMM)." + vbCrLf + _
+             "Debe contener un valor numérico de 6 dígitos."
+
+End With
+
+End Sub
+
+Private Sub OptRegional_Click()
+With TxtMensaje
+ .Text = " COMO CAMBIAR LA CONFIGURACION REGIONAL (IDIOMA) ?" + vbCrLf + vbCrLf + _
+         "1. Haga clic en Inicio, Panel de control y, por último, en Opciones  regionales y de idioma." + vbCrLf + _
+         "2.  En la ficha Opciones regionales, en la lista Seleccione un elemento en este caso:  Spanish (Dominican Republic) ó Español (Republica Dominicana)" + vbCrLf + _
+         "3.  Haga clic en Apply ó Aplicar y luego OK  ó Aceptar" + vbCrLf + _
+         "Listo su configuracion regional ha sido cambiada." + vbCrLf + vbCrLf + _
+         "NOTA: Para que el cambio tenga efecto debe cerrar la aplicacion y volver a abrirla nuevamente."
+End With
+End Sub
+
+Private Sub OptRegistros_Click()
+
+ With TxtMensaje
+
+  .Text = "Representa la cantidad de registros o líneas que se habilitaran para reportar. " + vbCrLf + _
+             "Debe contener solo valores numéricos enteros positivo,." + vbCrLf + _
+             "sin punto, entre 1 y 10000 (Ejemplo: 4, 5, 1000)."
+
+ End With
+
+End Sub
+
+Private Sub OptRnc_Click()
+
+ With TxtMensaje
+
+  .Text = "Debe contener solo valores numéricos y sin espacios ni guiones '-'.  " + _
+          "Las longitudes definidas para este campo son las siguientes :" + vbCrLf + _
+          "* CEDULA = 11 Caracteres" + vbCrLf + _
+          "* RNC =  9  Caracteres"
+ End With
+
+End Sub
+
+
+
+Private Sub OptTipoIdent_Click()
+
+ With TxtMensaje
+
+  .Text = "Debe contener solo valores numéricos." + vbCrLf + _
+             "Los valores validos son: " + vbCrLf + _
+             "* 1 = Para RNC " + vbCrLf + _
+             "* 2 = Para CEDULA " + vbCrLf + vbCrLf + _
+             "NOTA: Este campo puede ser dejado en blanco.  Es llenado automaticamente."
+End With
+
+End Sub
+
+Private Sub OptTmontoFact_Click()
+
+ With TxtMensaje
+
+  .Text = "Este valor representa el total general de las compras de bienes " + _
+             "o Servicios que se esta reportando." + vbCrLf + _
+             "Debe contener solo valores numéricos." + vbCrLf + _
+             "Debe ser un valor mayor a 1.00"
+
+ End With
+
+End Sub
+
+
+-------------------------------------------------------------------------------
+VBA MACRO Module2.bas 
+in file: /home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls - OLE stream: '_VBA_PROJECT_CUR/VBA/Module2'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+
+#If VBA7 And Win64 Then
+Public Declare PtrSafe Function SetLocaleInfo64 Lib "kernel32" Alias "SetLocaleInfoA" (ByVal Locale As LongPtr, ByVal LCType As LongPtr, ByVal lpLCData As String) As LongPtr
+Public Declare PtrSafe Function GetSystemDefaultLCID Lib "kernel32" () As LongLong
+#Else
+Public Declare Function SetLocaleInfo32 Lib "kernel32" Alias "SetLocaleInfoA" (ByVal Locale As Long, ByVal LCType As Long, ByVal lpLCData As String) As Long
+Public Declare Function GetSystemDefaultLCID Lib "kernel32" () As Long
+#End If
+
+Public Const LOCALE_ICENTURY = &H24 ' especificador de formato de siglo
+Public Const LOCALE_ICOUNTRY = &H5 ' código del país
+Public Const LOCALE_ICURRDIGITS = &H19 ' número de dígitos de la moneda local
+Public Const LOCALE_ICURRENCY = &H1B ' modo de moneda positiva
+Public Const LOCALE_IDATE = &H21 ' orden del formato de fecha corta
+Public Const LOCALE_IDAYLZERO = &H26 ' número de ceros iniciales en el campo día
+Public Const LOCALE_IDEFAULTCODEPAGE = &HB ' página de códigos predeterminada
+Public Const LOCALE_IDEFAULTCOUNTRY = &HA ' código predeterminado del país
+Public Const LOCALE_IDEFAULTLANGUAGE = &H9 ' Id. predeterminado del idioma
+Public Const LOCALE_IDIGITS = &H11 ' número de dígitos fraccionarios
+Public Const LOCALE_IINTLCURRDIGITS = &H1A ' nº de dígitos de la moneda internacional
+Public Const LOCALE_ILANGUAGE = &H1 ' Id. de idioma
+Public Const LOCALE_ILDATE = &H22 ' orden del formato de fecha larga
+Public Const LOCALE_ILZERO = &H12 ' número de ceros iniciales de decimales
+Public Const LOCALE_IMEASURE = &HD ' 0 = métrico, 1 = EE.UU.
+Public Const LOCALE_IMONLZERO = &H27 ' número de ceros iniciales en el campo mes
+Public Const LOCALE_INEGCURR = &H1C ' modo de moneda negativa
+Public Const LOCALE_INEGSEPBYSPACE = &H57 ' símbolo de moneda separado por un espacio de cantidad negativa
+Public Const LOCALE_INEGSIGNPOSN = &H53 ' posición del signo negativo
+Public Const LOCALE_INEGSYMPRECEDES = &H56 ' símbolo de moneda precede a cantidad negativa
+Public Const LOCALE_IPOSSEPBYSPACE = &H55 ' símbolo de moneda separado por un espacio de cantidad positiva
+Public Const LOCALE_IPOSSIGNPOSN = &H52 ' posición del signo positivo
+Public Const LOCALE_IPOSSYMPRECEDES = &H54 ' símbolo de moneda precede a cantidad positiva
+Public Const LOCALE_ITIME = &H23 ' especificador de formato de hora
+Public Const LOCALE_ITLZERO = &H25 ' número de ceros iniciales en el campo hora
+Public Const LOCALE_NOUSEROVERRIDE = &H80000000 ' no usa sustituciones del usuario
+Public Const LOCALE_S1159 = &H28 ' designador de AM
+Public Const LOCALE_S2359 = &H29 ' designador de PM
+Public Const LOCALE_SABBREVCTRYNAME = &H7 ' nombre abreviado del país
+Public Const LOCALE_SABBREVDAYNAME1 = &H31 ' nombre abreviado para Lunes
+Public Const LOCALE_SABBREVDAYNAME2 = &H32 ' nombre abreviado para Martes
+Public Const LOCALE_SABBREVDAYNAME3 = &H33 ' nombre abreviado para Miércoles
+Public Const LOCALE_SABBREVDAYNAME4 = &H34 ' nombre abreviado para Jueves
+Public Const LOCALE_SABBREVDAYNAME5 = &H35 ' nombre abreviado para Viernes
+Public Const LOCALE_SABBREVDAYNAME6 = &H36 ' nombre abreviado para Sábado
+Public Const LOCALE_SABBREVDAYNAME7 = &H37 ' nombre abreviado para Domingo
+Public Const LOCALE_SABBREVLANGNAME = &H3 ' nombre del idioma abreviado
+Public Const LOCALE_SABBREVMONTHNAME1 = &H44 ' nombre abreviado para Enero
+Public Const LOCALE_SABBREVMONTHNAME10 = &H4D ' nombre abreviado para Octubre
+Public Const LOCALE_SABBREVMONTHNAME11 = &H4E ' nombre abreviado para Noviembre
+Public Const LOCALE_SABBREVMONTHNAME12 = &H4F ' nombre abreviado para Diciembre
+Public Const LOCALE_SABBREVMONTHNAME13 = &H100F
+Public Const LOCALE_SABBREVMONTHNAME2 = &H45 ' nombre abreviado para Febrero
+Public Const LOCALE_SABBREVMONTHNAME3 = &H46 ' nombre abreviado para Marzo
+Public Const LOCALE_SABBREVMONTHNAME4 = &H47 ' nombre abreviado para Abril
+Public Const LOCALE_SABBREVMONTHNAME5 = &H48 ' nombre abreviado para Mayo
+Public Const LOCALE_SABBREVMONTHNAME6 = &H49 ' nombre abreviado para Junio
+Public Const LOCALE_SABBREVMONTHNAME7 = &H4A ' nombre abreviado para Julio
+Public Const LOCALE_SABBREVMONTHNAME8 = &H4B ' nombre abreviado para Agosto
+Public Const LOCALE_SABBREVMONTHNAME9 = &H4C ' nombre abreviado para Septiembre
+Public Const LOCALE_SCOUNTRY = &H6 ' nombre traducido del país
+Public Const LOCALE_SCURRENCY = &H14 ' símbolo de moneda local
+Public Const LOCALE_SDATE = &H1D ' separador de fecha
+Public Const LOCALE_SDAYNAME1 = &H2A ' nombre largo para Lunes
+Public Const LOCALE_SDAYNAME2 = &H2B ' nombre largo para Martes
+Public Const LOCALE_SDAYNAME3 = &H2C ' nombre largo para Miércoles
+Public Const LOCALE_SDAYNAME4 = &H2D ' nombre largo para Jueves
+Public Const LOCALE_SDAYNAME5 = &H2E ' nombre largo para Viernes
+Public Const LOCALE_SDAYNAME6 = &H2F ' nombre largo para Sábado
+Public Const LOCALE_SDAYNAME7 = &H30 ' nombre largo para Domingo
+Public Const LOCALE_SDECIMAL = &HE ' separador de decimales
+Public Const LOCALE_SENGCOUNTRY = &H1002 ' nombre del país en inglés
+Public Const LOCALE_SENGLANGUAGE = &H1001 ' nombre del idioma en inglés
+Public Const LOCALE_SGROUPING = &H10 ' agrupación de dígitos
+Public Const LOCALE_SINTLSYMBOL = &H15 ' símbolo de moneda internacional
+Public Const LOCALE_SLANGUAGE = &H2 ' nombre traducido del idioma
+Public Const LOCALE_SLIST = &HC ' separador de elementos de lista
+Public Const LOCALE_SLONGDATE = &H20 ' cadena de formato de fecha larga
+Public Const LOCALE_SMONDECIMALSEP = &H16 ' separador de decimales en moneda
+Public Const LOCALE_SMONGROUPING = &H18 ' agrupación de moneda
+Public Const LOCALE_SMONTHNAME1 = &H38 ' nombre largo para Enero
+Public Const LOCALE_SMONTHNAME10 = &H41 ' nombre largo para Octubre
+Public Const LOCALE_SMONTHNAME11 = &H42 ' nombre largo para Noviembre
+Public Const LOCALE_SMONTHNAME12 = &H43 ' nombre largo para Diciembre
+Public Const LOCALE_SMONTHNAME2 = &H39 ' nombre largo para Febrero
+Public Const LOCALE_SMONTHNAME3 = &H3A ' nombre largo para Marzo
+Public Const LOCALE_SMONTHNAME4 = &H3B ' nombre largo para Abril
+Public Const LOCALE_SMONTHNAME5 = &H3C ' nombre largo para Mayo
+Public Const LOCALE_SMONTHNAME6 = &H3D ' nombre largo para Junio
+Public Const LOCALE_SMONTHNAME7 = &H3E ' nombre largo para Julio
+Public Const LOCALE_SMONTHNAME8 = &H3F ' nombre largo para Agosto
+Public Const LOCALE_SMONTHNAME9 = &H40 ' nombre largo para Septiembre
+Public Const LOCALE_SMONTHOUSANDSEP = &H17 ' separador de miles en moneda
+Public Const LOCALE_SNATIVECTRYNAME = &H8 ' nombre nativo del país
+Public Const LOCALE_SNATIVEDIGITS = &H13 ' ASCII 0-9 nativo
+Public Const LOCALE_SNATIVELANGNAME = &H4 ' nombre nativo del idioma
+Public Const LOCALE_SNEGATIVESIGN = &H51 ' signo negativo
+Public Const LOCALE_SPOSITIVESIGN = &H50 ' signo positivo
+Public Const LOCALE_SSHORTDATE = &H1F ' cadena de formato de fecha corta
+Public Const LOCALE_STHOUSAND = &HF ' separador de miles
+Public Const LOCALE_STIME = &H1E ' separador de hora
+Public Const LOCALE_STIMEFORMAT = &H1003 ' cadena de formato de hora
+
+-------------------------------------------------------------------------------
+VBA MACRO xlm_macro.txt 
+in file: xlm_macro - OLE stream: 'xlm_macro'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+' 0085     31 BOUNDSHEET : Sheet Information - worksheet or dialog sheet, visible -  Herramienta Formato 60
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+RNC / CEDULA
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+�Seleccione un campo para ver las instrucciones;
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+PERIODO
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+CANTIDAD DE REGISTROS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+TOTAL MONTO FACTURADO
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+TIPO IDENTIFICACIONr
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+NUMERO DE COMPROBANTE FISCAL
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+NUMERO DE COMPROBANTE MODIFICADO
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+FECHA DE COMPROBANTE
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+ITBIS FACTURADO
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+MONTO FACTURADO
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+ESTATUS (TIPOS DE ERROR)
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+�Cancelar�
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+0ancCOMO CAMBIAR SU CONFIGURACION REGIONAL (IDIOMA)
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i13/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+H�����
+-------------------------------------------------------------------------------
+VBA FORM STRING IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i13/o'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Trebuchet MS
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'Frame1'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+None
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'Frame3'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+None
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptRnc'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'Label1'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+None
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptPeriodo'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptRegistros'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptTmontoFact'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptTipoIdent'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptNcf'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptNcfMod'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptFechaComp'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptItbis'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptMonto'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'Image1'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+None
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptionButton1'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'Label2'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+None
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'OptRegional'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i06'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b'0'
+-------------------------------------------------------------------------------
+VBA FORM Variable "b'TxtMensaje'" IN '/home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls' - OLE stream: '_VBA_PROJECT_CUR/FrmAyuda/i13'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+b''
+

@@ -1,0 +1,17 @@
+DLG ["La cuenta quedará en negativo\n\nLa cuenta tiene RD$3,966.00 y quedará en -RD$38,534.00. Continúa solo si cuenta con una línea de sobregiro o el depósito ya está en camino.\n\nCancelar\nPagar de todos modos"]
+DB ["","Cancelar","Pagar de todos modos"]
+URL http://localhost:4200/e/virtex-dev/accounts-payable/payments/new?billId=38275b08-ce2d-49fc-8781-d19dba094309
+TOASTS ["Este pago supera lo disponible en la cuenta (RD$3,966.00): la dejará en negativo.","Virtex Dev\nPeriodo 2026-12 abierto\nConectado"]
+RS [
+ "401 POST /api/v1/accounts-payable/payments {\"statusCode\":401,\"code\":\"auth.step_up_authentication_required\",\"messageKey\":\"auth.step_up_authentication_required\",\"params\":{\"scope\":\"move_funds\"},\"timestamp\":\"2026-12-19T06:55:48.422Z\",\"path\":\"/api/v1/accounts-payable/payments\"}"
+]
+console=35 pageerror=0 failed=0 http>=400=1
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)
+   401 POST /api/v1/accounts-payable/payments {"statusCode":401,"code":"auth.step_up_authentication_required","messageKey":"auth.step_up_authentication_required","params":{"scope":"move_funds"},"timestamp":"2026-12-19T06:55:48.422Z","path":"/api/v1/accounts-payable/payments"}

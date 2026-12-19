@@ -1,0 +1,220 @@
+TAP version 13
+# Subtest: an advisory nobody accepted fails; an accepted one passes and says until when, on how many copies, and where they install
+ok 1 - an advisory nobody accepted fails; an accepted one passes and says until when, on how many copies, and where they install
+  ---
+  duration_ms: 3.22786
+  type: 'test'
+  ...
+# Subtest: an advisory is charged to the copy it covers, with that copy's consumers only
+ok 2 - an advisory is charged to the copy it covers, with that copy's consumers only
+  ---
+  duration_ms: 0.757859
+  type: 'test'
+  ...
+# Subtest: a consumer the acceptance does not name fails: its reason was written for the consumers it names
+ok 3 - a consumer the acceptance does not name fails: its reason was written for the consumers it names
+  ---
+  duration_ms: 0.408709
+  type: 'test'
+  ...
+# Subtest: a consumer accepted for development that now installs in production fails
+ok 4 - a consumer accepted for development that now installs in production fails
+  ---
+  duration_ms: 0.431713
+  type: 'test'
+  ...
+# Subtest: a consumer accepted at runtime that now installs for development only is reported, not failed
+ok 5 - a consumer accepted at runtime that now installs for development only is reported, not failed
+  ---
+  duration_ms: 0.275246
+  type: 'test'
+  ...
+# Subtest: a critical fails even when someone listed it as accepted
+ok 6 - a critical fails even when someone listed it as accepted
+  ---
+  duration_ms: 0.229842
+  type: 'test'
+  ...
+# Subtest: an advisory nobody has rated counts as a critical, whether or not it is listed as accepted
+ok 7 - an advisory nobody has rated counts as a critical, whether or not it is listed as accepted
+  ---
+  duration_ms: 0.330873
+  type: 'test'
+  ...
+# Subtest: an acceptance covers the package it names, and no other
+ok 8 - an acceptance covers the package it names, and no other
+  ---
+  duration_ms: 0.154602
+  type: 'test'
+  ...
+# Subtest: an advisory re-scored above what was accepted fails until it is reviewed
+ok 9 - an advisory re-scored above what was accepted fails until it is reviewed
+  ---
+  duration_ms: 0.381161
+  type: 'test'
+  ...
+# Subtest: an expired acceptance fails
+ok 10 - an expired acceptance fails
+  ---
+  duration_ms: 0.400712
+  type: 'test'
+  ...
+# Subtest: a PyPI copy is judged by the same rules: accepted for the consumers it names, until a date
+ok 11 - a PyPI copy is judged by the same rules: accepted for the consumers it names, until a date
+  ---
+  duration_ms: 1.59902
+  type: 'test'
+  ...
+# Subtest: an acceptance covers one ecosystem: npm semver is not PyPI semver, even under the same advisory
+ok 12 - an acceptance covers one ecosystem: npm semver is not PyPI semver, even under the same advisory
+  ---
+  duration_ms: 0.233758
+  type: 'test'
+  ...
+# Subtest: every acceptance says what blocks the fix; a high is accepted for at most 90 days, anything else for 180
+ok 13 - every acceptance says what blocks the fix; a high is accepted for at most 90 days, anything else for 180
+  ---
+  duration_ms: 0.195119
+  type: 'test'
+  ...
+# Subtest: an acceptance names its ecosystem, its package, real advisories, a VEX justification, a reason, its consumers and a real date
+ok 14 - an acceptance names its ecosystem, its package, real advisories, a VEX justification, a reason, its consumers and a real date
+  ---
+  duration_ms: 0.141404
+  type: 'test'
+  ...
+# Subtest: GitHub advisories (GHSA) name packages of every ecosystem; PyPA advisories (PYSEC) only PyPI ones
+ok 15 - GitHub advisories (GHSA) name packages of every ecosystem; PyPA advisories (PYSEC) only PyPI ones
+  ---
+  duration_ms: 0.236686
+  type: 'test'
+  ...
+# Subtest: each consumer says where it installs and how it uses the package
+ok 16 - each consumer says where it installs and how it uses the package
+  ---
+  duration_ms: 0.131929
+  type: 'test'
+  ...
+# Subtest: the same advisory accepted twice for a package fails: one reason, one date
+ok 17 - the same advisory accepted twice for a package fails: one reason, one date
+  ---
+  duration_ms: 0.114139
+  type: 'test'
+  ...
+# Subtest: acceptances, advisories and consumers that no longer match anything are reported, so they can be removed
+ok 18 - acceptances, advisories and consumers that no longer match anything are reported, so they can be removed
+  ---
+  duration_ms: 0.188118
+  type: 'test'
+  ...
+# Subtest: the real baseline: every acceptance says why, what blocks the fix, who loads the package and until when
+ok 19 - the real baseline: every acceptance says why, what blocks the fix, who loads the package and until when
+  ---
+  duration_ms: 0.445493
+  type: 'test'
+  ...
+# Subtest: the real baseline names packages and consumers that a judged lockfile locks, in the name the lockfile gives them
+ok 20 - the real baseline names packages and consumers that a judged lockfile locks, in the name the lockfile gives them
+  ---
+  duration_ms: 15.458446
+  type: 'test'
+  ...
+# Subtest: npm: who loads a copy, and whether npm ci --omit=dev installs it, is read from the lockfile
+ok 21 - npm: who loads a copy, and whether npm ci --omit=dev installs it, is read from the lockfile
+  ---
+  duration_ms: 3.500347
+  type: 'test'
+  ...
+# Subtest: npm: a copy is named by its GHSA identifier, or by npm's own number when the advisory has none
+ok 22 - npm: a copy is named by its GHSA identifier, or by npm's own number when the advisory has none
+  ---
+  duration_ms: 0.668302
+  type: 'test'
+  ...
+# Subtest: PyPI: a lock compiled by uv reads as its pins, each with its marker and what loads it
+ok 23 - PyPI: a lock compiled by uv reads as its pins, each with its marker and what loads it
+  ---
+  duration_ms: 1.216368
+  type: 'test'
+  ...
+# Subtest: PyPI: a lock compiled by pip-compile reads the same, with hashes, one-line annotations and index options
+ok 24 - PyPI: a lock compiled by pip-compile reads the same, with hashes, one-line annotations and index options
+  ---
+  duration_ms: 0.312437
+  type: 'test'
+  ...
+# Subtest: PyPI: a line that pins nothing, a package pinned twice and a pin with no annotation are problems, never skipped
+ok 25 - PyPI: a line that pins nothing, a package pinned twice and a pin with no annotation are problems, never skipped
+  ---
+  duration_ms: 0.285814
+  type: 'test'
+  ...
+# Subtest: PyPI: the AI engine's lock reads whole: every line that pins is a package, and each says what loads it
+ok 26 - PyPI: the AI engine's lock reads whole: every line that pins is a package, and each says what loads it
+  ---
+  duration_ms: 2.239032
+  type: 'test'
+  ...
+# Subtest: PyPI: OSV records of one issue are one advisory, named by GHSA, then PYSEC, rated by GitHub
+ok 27 - PyPI: OSV records of one issue are one advisory, named by GHSA, then PYSEC, rated by GitHub
+  ---
+  duration_ms: 12.766325
+  type: 'test'
+  ...
+# Subtest: PyPI: the vulnerable pins become copies whose consumers are what the lock says loads them
+ok 28 - PyPI: the vulnerable pins become copies whose consumers are what the lock says loads them
+  ---
+  duration_ms: 0.757629
+  type: 'test'
+  ...
+# Subtest: OSV: pins are asked in batches of 1000, and a package with more records is asked again for the next page
+ok 29 - OSV: pins are asked in batches of 1000, and a package with more records is asked again for the next page
+  ---
+  duration_ms: 5.54522
+  type: 'test'
+  ...
+# Subtest: OSV: rate limiting and server errors are retried twice, with backoff
+ok 30 - OSV: rate limiting and server errors are retried twice, with backoff
+  ---
+  duration_ms: 1.03278
+  type: 'test'
+  ...
+# Subtest: OSV: no answer fails the gate rather than passing it
+ok 31 - OSV: no answer fails the gate rather than passing it
+  ---
+  duration_ms: 1.833339
+  type: 'test'
+  ...
+# Subtest: OSV: each record is fetched once, at most eight at a time
+ok 32 - OSV: each record is fetched once, at most eight at a time
+  ---
+  duration_ms: 12.610567
+  type: 'test'
+  ...
+# Subtest: a lockfile of any common package manager is recognised by its name
+ok 33 - a lockfile of any common package manager is recognised by its name
+  ---
+  duration_ms: 0.73046
+  type: 'test'
+  ...
+# Subtest: a tracked lockfile that no gate judges fails, and so does a listed one that is gone
+ok 34 - a tracked lockfile that no gate judges fails, and so does a listed one that is gone
+  ---
+  duration_ms: 0.173559
+  type: 'test'
+  ...
+# Subtest: the repository: every tracked lockfile is listed with a gate that exists, and each PyPI lock says where it installs
+ok 35 - the repository: every tracked lockfile is listed with a gate that exists, and each PyPI lock says where it installs
+  ---
+  duration_ms: 13.717506
+  type: 'test'
+  ...
+1..35
+# tests 35
+# suites 0
+# pass 35
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 145.446813

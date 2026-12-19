@@ -1,0 +1,404 @@
+                                  República Dominicana
+                              MINISTERIO DE HACIENDA
+                      DIRECCIÓN GENERAL DE IMPUESTOS INTERNOS
+                                   RNC: 401-50625-4
+
+
+NORMA GENERAL NÚM. 10-2021
+
+CONSIDERANDO: Que la Constitución de la República Dominicana establece en su artículo 243 los
+principios de legalidad, justicia, igualdad y equidad como bases del régimen tributario, en miras del
+sostenimiento de las cargas públicas.
+
+CONSIDERANDO: Que el artículo 138 de la referida Constitución dispone que la Administración
+Pública está sujeta en su actuación a los principios de eficacia, jerarquía, objetividad, igualdad,
+transparencia, economía, publicidad y coordinación, con sometimiento pleno al ordenamiento jurídico del
+Estado.
+
+CONSIDERANDO: Que en virtud de los artículos 34 y 35 de la Ley núm. 11-92 del 16 de mayo de
+1992, que instaura el Código Tributario Dominicano, la Dirección General de Impuestos Internos (en lo
+adelante “DGII”) se encuentra facultada para dictar, actualizar y derogar las normas generales de
+administración y aplicación de los tributos, así como para interpretar administrativamente las leyes
+tributarias, lo que es cónsono con el espíritu de los citados artículos 138 y 243 de la Constitución de la
+República Dominicana, que trazan el marco de la actuación eficaz, objetiva y transparente de las
+Administraciones Públicas y la sujeción de la DGII a los principios pilares del Régimen Tributario y
+ordenamiento jurídico.
+
+CONSIDERANDO: Que es interés del Estado dominicano mejorar la eficiencia, productividad y
+transparencia de la Administración Pública, a través de la automatización de los procesos.
+
+CONSIDERANDO: Que la Ley núm. 126-02 sobre Comercio Electrónico, Documentos y Firmas
+Digitales, de fecha 04 de septiembre de 2002, establece las características y requerimientos para las
+prestadoras de servicios de confianza, las cuales se encuentran sujetas a la normativa nacional en materia
+de responsabilidad, según dispone el literal d) de su artículo 35.
+
+CONSIDERANDO: Que en virtud del Decreto núm. 254-06 que establece el Reglamento para la
+Regulación de la Impresión, Emisión y Entrega de Comprobantes Fiscales, de fecha 19 de junio de 2006,
+se crea la obligación de expedir los comprobantes fiscales que sustentan créditos fiscales, costos y gastos.
+Además, se establecen los mecanismos de control que utilizará la DGII en la lucha contra la evasión fiscal.
+
+CONSIDERANDO: Que con la entrada en vigor de la Norma General núm. 06-18 sobre Comprobantes
+Fiscales, la DGII inició un proceso de mejora con el propósito de promover la transparencia en los
+aspectos relativos a la facturación, de conformidad con el referido Decreto núm. 254-06.
+
+
+
+
+                                                                                              Página 1 de 9
+CONSIDERANDO: Que con la emisión de la Norma General núm. 05-19 sobre Tipos de Comprobantes
+Fiscales Especiales, de fecha 08 de abril de 2019, se crea el Comprobante Fiscal Electrónico (e-CF) y se
+da inicio al marco normativo que regula la facturación electrónica en la República Dominicana.
+CONSIDERANDO: Que con la entrada en vigor de la Norma General núm. 01-20 que establece el
+modelo de facturación y uso de los Comprobantes Fiscales Electrónicos se incorporan los mecanismos
+que permiten garantizar la integridad de los documentos mediante el uso de los certificados digitales.
+CONSIDERANDO: Que partiendo de las disposiciones establecidas en la citada Norma General
+núm. 01-2020 y atendiendo al proceso tecnológico concerniente a la emisión de comprobantes fiscales
+electrónicos, la cobertura de servicios relacionados con la emisión, el respaldo y almacenamiento de
+dichos comprobantes, así como a la seguridad en los mecanismos de autenticación, los cuales permiten
+explotar las alternativas de implementación de soluciones para favorecer la masificación del uso de e-CF,
+razones por las cuales resulta necesario sentar las bases con miras a la certificación de contribuyentes en
+calidad de proveedores de servicios de facturación electrónica y así incentivar la incorporación masiva de
+los contribuyentes a este mecanismo de facturación.
+CONSIDERANDO: Que los contribuyentes que cumplan con los requisitos establecidos por la DGII
+podrán ser autorizados como proveedores de servicios de facturación electrónica, lo que les permitirá
+captar clientes como emisores electrónicos y posteriormente realizar el proceso de certificación por cuenta
+de los clientes que le han contratado.
+CONSIDERANDO: Que es interés de la DGII desarrollar alternativas de implementación de mecanismos
+que permitan dinamizar y favorecer el uso de Comprobantes Fiscales Electrónicos (e-CF).
+CONSIDERANDO: Que, en consecuencia, se busca detallar los requisitos técnicos y funcionales con el
+objetivo de asegurar la debida implementación de las soluciones tecnológicas que cumplan con el modelo
+de e-CF.
+VISTA: La Constitución de la República Dominicana, proclamada en fecha 13 de junio de 2015.
+VISTA: La Ley núm. 11-92 que instituye el Código Tributario de la República Dominicana, promulgado
+el 16 de mayo del 1992 y sus modificaciones, así como sus Reglamentos de Aplicación.
+VISTA: La Ley núm. 126-02 sobre el Comercio Electrónico, Documentos y Firmas digitales, de fecha
+04 de septiembre de 2002.
+VISTA: La Ley núm. 200-04 General de Libre Acceso a la Información Pública, de fecha 28 de julio de
+2004.
+VISTA: La Ley núm. 227-06 que otorga personalidad jurídica y autonomía funcional, presupuestaria,
+administrativa, técnica y patrimonio propio a la DGII, de fecha 19 de junio de 2006.
+VISTA: La Ley núm. 53-07 sobre Crímenes y Delitos de Alta Tecnología, de fecha 23 de abril de 2007.
+VISTA: La Ley núm. 107-13 sobre los derechos de las personas en sus relaciones con la administración
+y de procedimiento administrativo, de fecha 06 de agosto de 2013.
+VISTA: La Ley núm. 172-13 que tiene por objeto la protección integral de los datos personales asentados
+en archivos, registros públicos, bancos de datos u otros medios técnicos de tratamiento de datos destinados
+a dar informes, sean estos públicos o privados, de fecha 13 de diciembre de 2013.
+VISTO: El Decreto núm. 335-03 que aprueba el Reglamento de Aplicación de la Ley núm. 126-02, de
+fecha 8 de abril de 2003.
+
+
+
+                                                                                             Página 2 de 9
+VISTO: El Decreto núm. 130-05 que aprueba el Reglamento de la Ley General de Libre Acceso a la
+Información Pública, de fecha 25 de febrero de 2005.
+VISTO: El Decreto núm. 254-06 que establece el Reglamento para la Regulación de la Impresión,
+Emisión y Entrega de Comprobantes Fiscales, de fecha 19 de junio de 2006.
+VISTA: La Norma General núm. 05-2014 que sustituye la Norma General núm. 03-2011 sobre uso de
+medios telemáticos de la DGII, de fecha 14 de julio 2014 (modificada por la Norma General núm. 05-
+2021).
+VISTA: La Norma General núm. 06-2018 sobre Comprobantes Fiscales, de fecha 01 de febrero de 2018
+(modificada por la Norma General núm. 06-2021).
+VISTA: La Norma General núm. 07-2018 sobre Remisión de Informaciones, de fecha 09 de marzo de
+2018 (modificada por la Norma General núm. 10-2018).
+VISTA: La Norma General núm. 10-2018 que modifica la Norma General núm. 07-2018 sobre Remisión
+de Informaciones, de fecha 05 de julio de 2018.
+VISTA: La Norma General núm. 05-2019 sobre Tipos de Comprobantes Fiscales Especiales, de fecha 08
+de abril de 2019.
+VISTA: La Norma General núm. 01-2020 que regula la emisión y el uso de los Comprobantes Fiscales
+Electrónicos (e-CF) en el proceso de Facturación Electrónica, de fecha 09 de enero de 2020.
+VISTA: La Norma General núm. 05-2021 que modifica la Norma General núm. 05-2014 sobre Uso de
+Medios Telemáticos de la DGII, de fecha 08 de junio de 2021.
+VISTA: La Norma General núm. 06-2021 que modifica la Norma General núm. 06-2018 sobre
+Comprobantes Fiscales, de fecha 14 de junio de 2021.
+VISTO: El procedimiento ordinario de consulta pública agotado por la Dirección General de Impuestos
+Internos (DGII) desde el martes tres (03) de agosto hasta el martes siete (07) de septiembre de 2021, el
+cual recibió dos (02) comentarios a nivel interno relativos a los siguientes puntos: a) Aspectos y mejoras
+tecnológicas que implementará la Administración Tributaria; b) Precisiones acerca de los requisitos para
+ser autorizados y certificados por la DGII como Proveedores de Servicios de Facturación Electrónica;
+c) Adecuaciones de forma a las disposiciones referentes a los servicios mínimos y a la autorización de la
+certificación; d) Incorporación de aspectos atinentes a la revocación del certificado, d) Actualización de
+la Norma General núm. 01-2020 para especificar que los certificados digitales de personas físicas deben
+ser para procesos tributarios, entre otros.
+En tal sentido, como resultado de la revisión, algunos de estos aportes fueron acogidos de forma total,
+otros de manera parcial y algunos descartados íntegramente por los límites de la potestad normativa de
+esta Administración frente al principio de legalidad tributaria que reviste a las normas sustantivas de la
+obligación tributaria y las imposiciones mismas, como podrá verificarse en la redacción definitiva de la
+presente Norma General, en cumplimiento de los principios que rigen la Administración Pública
+estipulados en la Constitución y en la legislación vigente.
+
+
+LA DIRECCIÓN GENERAL DE IMPUESTOS INTERNOS, en ejercicio de las atribuciones que le
+confieren los artículos 32, 34 y 35 del Código Tributario de la República Dominicana, dicta la siguiente:
+
+
+
+
+                                                                                            Página 3 de 9
+NORMA GENERAL QUE ESTABLECE EL PROCEDIMIENTO PARA LA CERTIFICACIÓN
+    DE PROVEEDORES PARA SERVICIOS DE FACTURACIÓN ELECTRÓNICA
+
+
+                                         CAPÍTULO I
+                                  DISPOSICIONES GENERALES
+
+Artículo 1. Objeto. La presente Norma General tiene por objeto establecer el procedimiento que deberán
+agotar los emisores de Comprobantes Fiscales Electrónicos (e-CF) para ser certificados por la DGII como
+Proveedores de Servicios de Facturación Electrónica (FE) y los requisitos que deberán cumplir para tales
+efectos.
+
+Artículo 2. Alcance. Podrán acogerse a las disposiciones de la presente Norma General, las personas
+físicas o jurídicas domiciliadas en la República Dominicana que estén autorizadas por la DGII para ser
+emisores de Comprobantes Fiscales Electrónicos (e-CF) y que cumplan con los requisitos establecidos en
+la presente Norma General.
+
+Artículo 3. Definiciones. Para fines de aplicación de las disposiciones contenidas en la presente Norma
+General, los términos y expresiones que se indican más adelante se remitirán a las definiciones
+establecidas en el Código Tributario y sus Reglamentos de Aplicación, la Ley núm. 126-02 sobre el
+Comercio Electrónico, Documentos y Firmas Digitales y su Reglamento de Aplicación, el Decreto
+núm. 254-06 para la regulación de la impresión, emisión y entrega de Comprobantes Fiscales, la Norma
+General núm. 05-2019 sobre Tipos de Comprobantes Fiscales Especiales, la Norma General núm. 01-
+2020 que regula la emisión y el uso de los Comprobantes Fiscales Electrónicos (e-CF) en el proceso de
+Facturación Electrónica, así como a cualquier otra legislación o normativa que verse sobre esta materia,
+con excepción de los siguientes términos:
+
+       a) Proveedor de Servicios de Facturación Electrónica (FE): persona física o jurídica certificada
+       por la DGII para prestar servicios de Facturación Electrónica.
+       b) Portal de Certificación de Facturación Electrónica: sitio web provisto por la DGII para la
+       realización de pruebas por parte del contribuyente, donde se certifica su capacidad de emisión y
+       recepción de comprobantes fiscales electrónicos (e-CF) y demás documentos del modelo
+       operativo, previo a su incorporación productiva.
+       c) Ambiente: es un contexto o entorno tecnológico creado con la finalidad de definir el curso y
+       funcionamiento de determinados servicios, el cual combina herramientas de hardware y software
+       para realizar una o varias tareas.
+
+
+                               CAPÍTULO II
+       DE LOS PROVEEDORES DE SERVICIOS DE FACTURACIÓN ELECTRÓNICA
+                                              Sección I
+                                           Requerimientos
+Artículo 4. Requisitos. Las personas físicas y jurídicas que opten por ser autorizados y certificados por
+la DGII como Proveedores de Servicios de Facturación Electrónica deberán cumplir con los siguientes
+requisitos:
+   a) Estar incorporado y activo en el Registro Nacional de Contribuyentes (RNC).
+
+
+                                                                                           Página 4 de 9
+   b) Tener una actividad económica relacionada con la venta y/o desarrollo de aplicaciones
+      informáticas.
+   c) Poseer clave de acceso a la Oficina Virtual (OFV).
+   d) Estar autorizado y certificado por la DGII para ser Emisor de Comprobantes Fiscales Electrónicos
+      (e-CF).
+   e) Tener un Certificado Digital de Personas Físicas para Procesos Tributarios, emitido por una
+      prestadora de servicios de confianza (entidad de certificación) debidamente registrada ante las
+      autoridades competentes para tales fines.
+   f) Estar al día en el cumplimiento de sus obligaciones formales y sustantivas.
+   g) Cumplir con las exigencias técnicas dispuestas por la DGII.
+   h) Presentar la documentación que la DGII considere necesaria para su autorización y certificación.
+Artículo 5. Servicios mínimos. Las personas físicas y jurídicas que opten por ser autorizados y
+certificados como Proveedores de Servicios de Facturación Electrónica ante la DGII, deberán ofrecer al
+menos los servicios que les permita a sus clientes realizar lo siguiente:
+   a) Emisión y recepción de e-CF
+       i.   Emisión y envío de e-CF a la DGII y receptores, de acuerdo con el formato (XML)
+            especificado y los datos contenidos en ellos.
+      ii.   Generación, visualización y envío de las representaciones impresas de los e-CF, conforme al
+            formato exigido por la DGII, atendiendo con el tipo de e-CF remitido.
+     iii.   Recepción de los e-CF generados y enviados por la DGII y receptores.
+   b) Emisión y recepción de Acuse de Recibo
+       i.   Emisión, envío y recepción de los Acuses de Recibo, de acuerdo con lo establecido en el
+            formato utilizado para los fines.
+   c) Emisión y recepción de Aprobación Comercial
+       i.   Emisión, envío y recepción de las Aprobaciones y Rechazos Comerciales, de acuerdo con lo
+            establecido en el formato utilizado para los fines.
+   d) Emisión y recepción de Resumen de Facturas de Consumo Electrónicas
+       i.   Generación y envío a la DGII de los resúmenes de Facturas de Consumo Electrónicas, de
+            acuerdo con las especificaciones establecidas en el formato utilizado para los fines.
+   e) Almacenamiento y resguardo de XML de e-CF
+       i.   Almacenamiento de los e-CF conforme a lo dispuesto en el artículo 16 de la Norma General
+            núm. 01-2020, debiendo conservar los e-CF emitidos y presentarlos o exhibirlos cuando así
+            sea requerido por la DGII, en los términos y condiciones dispuestos por el artículo 50 del
+            Código Tributario.
+Artículo 6. Pruebas de validación. El software de facturación electrónica del Proveedor de Servicios de
+FE deberá ser sometido a un proceso de certificación por la DGII, para lo cual es necesario la realización
+de manera efectiva de las pruebas que validen y certifiquen lo indicado en el artículo 5 de la presente
+Norma General relativo a los servicios mínimos que deberán ofrecer dichos proveedores.
+Artículo 7. De las condiciones del software para Proveedores de Servicios de FE. El software de los
+Proveedores de Servicios de Facturación Electrónica tendrá que cumplir con las siguientes condiciones:
+
+
+
+
+                                                                                            Página 5 de 9
+   a) Deberá ser un software que permita la elaboración, emisión, consulta y uso de Comprobantes
+      Fiscales Electrónicos (e-CF).
+
+   b) Para el intercambio de informaciones o comunicación, deberán:
+           i.   Utilizar el lenguaje extensible de marcas (XML).
+          ii.   Usar REST API para fines de comunicación.
+         iii.   Trabajar sobre SSL (usar HTTPs).
+
+   c) Deberá crear los servicios web a utilizar en cada ambiente y estructurar según el estándar,
+      conforme a lo especificado en los requerimientos generales del documento de Descripción
+      Técnica de Facturación Electrónica, el cual se encuentra publicado en el portal web institucional
+      de la DGII.
+
+
+                                              Sección II
+                                             De la solicitud
+Artículo 8. Solicitud. Las personas físicas y jurídicas que opten por ser autorizados y certificados como
+Proveedores de Servicios de Facturación Electrónica y que cumplan con los requisitos establecidos en el
+artículo 4 de la presente Norma General, deberán presentar su solicitud ante la Dirección General de
+Impuestos Internos (DGII) completando el Formulario de Solicitud habilitado para tales fines, por la vía
+presencial o mediante la Oficina Virtual (OFV).
+Párrafo I. La DGII validará los requisitos para ser Proveedor de Servicios de FE y dará respuesta en un
+plazo de diez (10) días hábiles, haciendo entrega del enlace del portal de certificación de Facturación
+Electrónica, usuario y clave de acceso, para así dar continuidad a la siguiente etapa.
+Párrafo II. En caso de que la solicitud sea rechazada por la DGII, el interesado podrá reintroducir su
+solicitud subsanando los motivos del rechazo.
+Artículo 9. Set de pruebas. El solicitante deberá ir completando las pruebas para que la DGII pueda
+comprobar si su software puede emitir, recibir y almacenar e-CF, Acuse de Recibo y Aprobación
+Comercial, a los fines de determinar si dicho software cumple con las especificaciones técnicas dispuestas
+por la DGII para la prestación de servicios de facturación electrónica.
+Párrafo. Estas pruebas se realizarán a través del portal de Certificación de Facturación Electrónica. Una
+vez sean completadas exitosamente, el solicitante deberá realizar la Declaración Jurada para ser Proveedor
+de Servicios de Facturación Electrónica Certificado.
+Artículo 10. Declaración Jurada. El solicitante hará constar mediante la Declaración Jurada para ser
+Proveedor de Servicios de Facturación Electrónica Certificado, que las pruebas fueron realizadas de
+manera íntegra y que cumple con los requisitos necesarios y detalles técnicos requeridos.
+Artículo 11. Autorización de la Certificación. Una vez el proveedor cumpla con todos los requisitos y
+deberes establecidos en la presente Norma General, será autorizado por la DGII para ser Proveedor de
+Servicios de FE, para lo cual hará entrega de un documento que lo acredita como tal, dicha acreditación
+será remitida vía la Oficina Virtual (OFV).
+Párrafo. En caso de que la DGII niegue la emisión de la autorización que acredite al contribuyente como
+Proveedor de Servicios de FE, esta respuesta será igualmente remitida al solicitante vía la Oficina Virtual
+(OFV).
+
+
+
+                                                                                             Página 6 de 9
+                                             Sección III
+                                Registro, Deberes y Responsabilidades
+Artículo 12. Registro y publicación de los Proveedores de Servicios de Facturación Electrónica. La
+Dirección General de Impuestos Internos (DGII) llevará un registro de los contribuyentes autorizados
+como Proveedores de Servicios de Facturación Electrónica, el cual será publicado en su portal web
+institucional para conocimiento de todos los contribuyentes, conforme a la última versión de certificación
+disponible.
+Párrafo. Es obligación del Proveedor de Servicios de Facturación Electrónica mantener vigente su
+autorización como emisor electrónico, conforme a lo establecido en la Norma General núm. 01-2020 que
+regula la emisión y el uso de los Comprobantes Fiscales Electrónicos (e-CF) en el proceso de Facturación
+Electrónica, de fecha 09 de enero de 2020.
+Artículo 13. Deberes de los Proveedores de Servicios de Facturación Electrónica ante la solicitud de
+su cliente en calidad de emisor electrónico. Al momento de los Proveedores de Servicios de Facturación
+Electrónica prestar dicho servicio a sus clientes deberán cumplir con lo siguiente:
+       a) Verificar que el cliente se encuentre inscrito y activo en el RNC, que posea clave de acceso a
+       la Oficina Virtual (OFV) y que disponga de un Certificado Digital de Personas Físicas para
+       Procesos Tributarios, emitido por una prestadora de servicios de confianza (entidad de
+       certificación), que corresponda a la persona que actuará en representación del contribuyente.
+       b) Concluir el proceso de certificación para ser emisor electrónico, a nombre de su cliente. Una
+       vez culminado el proceso de certificación para ser emisor electrónico, el cliente del Proveedor de
+       Servicios de Facturación Electrónica será autorizado como emisor electrónico.
+Artículo 14. Responsabilidades generales del Proveedor de Servicios de FE. Los contribuyentes que
+hayan sido autorizados como Proveedores de Servicios de FE, deberán cumplir lo siguiente para con sus
+clientes:
+a) Asegurar la confidencialidad del manejo de las informaciones contenidas en los Comprobantes
+   Fiscales Electrónicos (e-CF).
+b) Proporcionar a la DGII todas las informaciones digitales o físicas que le sean requeridas, conforme a
+   lo dispuesto en el Código Tributario.
+c) Conservar los Comprobantes Fiscales Electrónicos (e-CF), conforme a lo dispuesto en el artículo 16
+   de la Norma General núm. 01-2020.
+d) Disponer de mecanismos seguros para el almacenamiento de los datos fiscales, de los comprobantes
+   fiscales y de los certificados digitales.
+e) Garantizar el compromiso de niveles de servicio que avalen la disponibilidad mínima de los mismos.
+f) Disponer de una mesa de ayuda para ofrecer asistencia a los contribuyentes usuarios de su software
+   de facturación y certificados como emisores electrónicos, en caso de ser requerido.
+g) Responder conforme a la ley por el uso indebido de las informaciones a las que tiene acceso.
+h) Proporcionar el acceso para que este firme el Comprobante Fiscal Electrónico (e-CF) con su
+   Certificado Digital de Personas Físicas para Procesos Tributarios, cuando las operaciones de firmado
+   son realizadas en su sistema.
+   i. En su defecto, podrá asignar como representante al proveedor (persona física), el cual debe estar
+       previamente registrado en los datos del Registro Nacional de Contribuyentes (RNC) del cliente,
+       con el consentimiento expreso de las partes. Una vez asignado como representante, el cliente
+       deberá delegar con el rol de firmante al proveedor, para que este pueda realizar las operaciones de
+       firmado de los e-CF, a través de los procesos automatizados en sus plataformas como servicio.
+
+
+
+                                                                                            Página 7 de 9
+                             CAPÍTULO III
+ DE LA AUTORIZACIÓN PARA SER EMISOR ELECTRÓNICO INSCRITO A TRAVÉS DE
+ PROVEEDORES DE SERVICIOS DE FACTURACIÓN ELECTRÓNICA CERTIFICADOS
+Artículo 15. Requisitos para obtener la autorización para ser emisor electrónico inscrito a través de
+Proveedores de Servicios de Facturación Electrónica. Las personas físicas y jurídicas que deseen
+inscribirse a través de un Proveedor de Servicios de Facturación Electrónica que haya sido oficialmente
+certificado por la Dirección General de Impuestos Internos (DGII), deberán cumplir con los siguientes
+requisitos:
+   a) Estar incorporado y activo en el Registro Nacional de Contribuyentes (RNC).
+   b) Poseer clave de acceso a la Oficina Virtual (OFV).
+   c) Completar el Formulario de Solicitud de Autorización para ser Emisor Electrónico.
+   d) Tener un Certificado Digital de Personas Físicas para Procesos Tributarios, emitido por una
+      prestadora de servicios de confianza (entidad de certificación) que corresponda a la persona que
+      actuará en representación del contribuyente.
+   e) Estar al día en el cumplimiento de sus obligaciones tributarias y deberes formales.
+Párrafo I. La DGII validará los requisitos para ser Emisor Electrónico inscrito a través de un Proveedor
+de Servicios de FE Certificado y dará respuesta en un plazo de diez (10) días hábiles, haciendo entrega
+del enlace del portal de certificación de Facturación Electrónica, usuario y clave de acceso, para así dar
+continuidad a la siguiente etapa.
+Párrafo II. En caso de que la solicitud sea rechazada por la DGII, el contribuyente podrá reintroducir su
+solicitud subsanando los motivos del rechazo.
+
+
+                              CAPÍTULO IV
+   DE LA CERTIFICACIÓN Y REVOCACIÓN DE LOS PROVEEDORES DE SERVICIOS DE
+                        FACTURACIÓN ELECTRÓNICA
+Artículo 16. Certificación de Proveedores de Servicios de Facturación Electrónica. Los Proveedores
+de Servicios de Facturación Electrónica deberán certificar y actualizar su software comercializado tantas
+veces la Dirección General de Impuestos Internos (DGII) introduzca una nueva versión del Formato XML
+o lenguaje estándar de comunicación determinado para el intercambio de información entre
+contribuyentes.
+Párrafo. La Dirección de Impuestos Internos (DGII) notificará el cambio de la versión de todos los
+Formatos XML, publicándolos en el portal web e indicará previamente en la forma y el plazo que deberán
+hacer su solicitud los Proveedores de Servicios de FE para la debida revisión, adecuación y renovación
+de dichos formatos
+Artículo 17. Revocación de la Certificación de Proveedores de Facturación Electrónica. La Dirección
+General de Impuestos Internos (DGII) revocará la autorización del Proveedor de Servicios de Facturación
+Electrónica ante el incumplimiento de cualesquiera de las disposiciones establecidas en la presente Norma
+General.
+Párrafo I. La revocación será informada al proveedor mediante una notificación vía la OFV o constancia
+por escrito a su domicilio fiscal físico o virtual, según aplique.
+Párrafo II. Una vez revocada la Certificación de Proveedor de Servicios de Facturación Electrónica, este
+tiene la posibilidad de someter una nueva solicitud, siempre y cuando haya subsanado el motivo que
+
+
+
+                                                                                            Página 8 de 9
+originó dicha revocación por parte DGII. Asimismo, deberá cumplir con todos los requisitos establecidos
+en el artículo 4 y agotar el procedimiento indicado en los artículos 8, 9 y 10 de la presente Norma General.
+
+
+                                          CAPÍTULO V
+                                     DISPOSICIONES FINALES
+Artículo 18. Incumplimiento de los Deberes Formales. Las obligaciones establecidas en la presente
+Norma General constituyen deberes formales que deben ser cumplidos por los Proveedores de Servicios
+y Emisores de FE, por lo que en virtud de los artículos 50 y 253 del Código Tributario, el incumplimiento
+de sus disposiciones será sancionado de acuerdo con lo dispuesto en el artículo 257 del referido Código,
+sin perjuicio de las sanciones dispuestas en la Ley núm. 126-02 sobre el Comercio Electrónico,
+Documentos y Firmas digitales, de fecha 04 de septiembre de 2002.
+Artículo 19. Entrada en vigor. Las disposiciones de la presente Norma General entrarán en vigor a partir
+de su publicación.
+Artículo 20. Derogaciones. La presente Norma General deroga y sustituye cualquier otra disposición de
+igual o menor jerarquía que le sea contraria.
+
+
+Dada en Santo Domingo de Guzmán, Distrito Nacional, Capital de la República Dominicana, a los
+veinticinco (25) días del mes de octubre del año dos mil veintiuno (2021).
+
+
+
+
+                                        LUIS VALDEZ VERAS
+                                          Director General
+
+
+
+
+                                                                                              Página 9 de 9
+

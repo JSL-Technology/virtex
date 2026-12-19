@@ -1,0 +1,12 @@
+await p.goto('http://localhost:4200/e/virtex-dev/inventory/products', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+const main = p.locator('#main-content').first();
+console.log((await main.innerText()).slice(0, 800));
+await p.getByText(/^Nuevo producto$/).first().click().catch(e=>console.log('no nuevo', e.message.split('\n')[0]));
+await p.waitForTimeout(2000);
+await shot(p, '26-nuevo-producto');
+const ctrls = await p.locator('input:visible,select:visible,textarea:visible').evaluateAll(els => els.map(e => ({tag:e.tagName, id:e.id, fc:e.getAttribute('formcontrolname'), type:e.type, val:e.value, lab:(e.labels&&e.labels[0]?e.labels[0].innerText:'').trim().slice(0,50), opts: e.tagName==='SELECT' ? [...e.options].map(o=>o.value+'='+o.text).slice(0,15) : undefined})));
+console.log(JSON.stringify(ctrls, null, 0).slice(0, 6000));
+console.log('URL', p.url());
+const btns = (await p.getByRole('button').allInnerTexts()).map(b=>b.trim()).filter(Boolean);
+console.log('BTNS', JSON.stringify(btns.slice(-12)));

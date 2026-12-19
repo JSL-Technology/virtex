@@ -1,0 +1,40 @@
+✓ el comprobante valida contra el XSD oficial de la DGII (e-CF 31 v1.0)
+✓ IdDoc lleva la fecha de vencimiento de la secuencia — 31-12-2027
+✓ no declara envío diferido sin autorización de la DGII
+✓ una venta al contado declara su forma de pago — 1
+✓ el municipio es el código de seis dígitos del catálogo — 320100
+✓ la provincia es el código de seis dígitos del catálogo — 320000
+✓ el emisor declara su nombre comercial
+✓ el comprador queda identificado
+✓ separa el monto gravado del exento — gravado 2600.00, exento 300.00
+✓ la tasa cero se declara aparte del exento — 200.00
+✓ el indicador de facturación distingue exento (4) de tasa cero (3) — 1,1,4,3
+✓ cada línea declara si es bien o servicio — 1,2,1,1
+✓ la línea de servicio lleva su unidad de medida (19 = Hora)
+✓ el total del XML coincide con el que se firma en el QR — XML 3568.00, QR 3568.00
+✓ un comprobante completo pasa la validación previa
+✓ se rechaza un comprobante sin vencimiento de secuencia
+✓ se rechaza un crédito fiscal sin comprador identificado
+✓ se exige identificar al comprador en consumo sobre el umbral
+✓ se rechaza un desglose de pago que no suma el total
+✓ se exige la referencia al comprobante modificado en una nota
+✓ una factura en divisa declara su moneda y su tasa
+✓ una factura en divisa valida contra el XSD
+✓ el certificado sobrevive el cifrado en reposo
+✓ el comprobante se firma
+✓ la firma verifica criptográficamente
+✓ el comprobante FIRMADO valida contra el XSD oficial
+✓ el código de seguridad son seis caracteres — u0wiTZ
+✓ el RFCE de una E32 firmada valida, firmado, contra RFCE 32 v.1.0.xsd
+✓ el RFCE lleva el código de seguridad de la E32 completa
+✓ la aprobación comercial identifica a ambas partes
+✓ un rechazo comercial lleva su motivo
+✓ la aprobación comercial se firma y verifica
+✓ la aprobación comercial firmada valida contra ACECF v.1.0.xsd
+✓ la anulación cuenta los e-NCF de extremo a extremo
+✓ la anulación de rango se firma y verifica
+✓ la anulación firmada valida contra ANECF v.1.0.xsd
+✓ la marca de tiempo fiscal usa la zona del contribuyente — 31-08-2026 20:30:00
+✓ una venta de la noche del último día del mes no salta de período — 2026-08-31
+
+EL e-CF 31 SE CONSTRUYE, VALIDA CONTRA EL XSD OFICIAL DE LA DGII Y SE FIRMA. ACECF y ANECF también validan firmados. (Los diez tipos: ecf-xsd-conformance.spec.ts. RFCE incluido. Sin cubrir aquí: la transmisión real.)

@@ -1,0 +1,15 @@
+{
+ "ms": 83211,
+ "console": [
+  "[error] Failed to load resource: the server responded with a status of 400 (Bad Request)",
+  "[error] Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+  "[error] Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "pageerror": [],
+ "failed": [],
+ "http": [
+  "400 GET /api/v1/compliance/returns/ANTICIPO-ISR?year=2026&month=12 {\"statusCode\":400,\"code\":\"compliance.return_option_required\",\"messageKey\":\"compliance.return_option_required\",\"params\":{\"option\":\"ingresosBrutosAnterior\",\"code\":\"ANTICIPO-ISR\"},\"timestamp\":\"2026-12-19T07:06:36.839Z\",\"path\":\"/api/v1/compliance/returns/ANTICIPO-ISR?year=2026&month=12\"}",
+  "422 GET /api/v1/compliance/returns/623?year=2026&month=12 {\"statusCode\":422,\"code\":\"compliance.report_623_nothing_withheld\",\"messageKey\":\"compliance.report_623_nothing_withheld\",\"params\":{},\"timestamp\":\"2026-12-19T07:07:04.404Z\",\"path\":\"/api/v1/compliance/returns/623?year=2026&month=12\"}",
+  "403 GET /api/v1/compliance/returns/novedades?year=2026&month=12 {\"statusCode\":403,\"code\":\"compliance.return_needs_permission\",\"messageKey\":\"compliance.return_needs_permission\",\"params\":{\"code\":\"novedades\",\"permission\":\"payroll:view\"},\"timestamp\":\"2026-12-19T07:07:30.229Z\",\"path\":\"/api/v1/compliance/returns/novedades?year=2026&month=12\"}"
+ ]
+}

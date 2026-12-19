@@ -1,0 +1,23 @@
+
+  Datos: 63 clientes en total, repartidos entre dos empresas.
+
+  ✓ sin contexto de empresa no se ve ninguna fila
+  ✓ la empresa A ve solo sus clientes
+  ✓ la empresa B ve solo sus clientes
+  ✓ insertar en otra empresa es rechazado
+  ✓ actualizar filas de otra empresa no alcanza ninguna
+  · sin facturas de ejemplo: la herencia de líneas se comprueba por su política
+  ✓ invoice_line_item tiene política de aislamiento
+  ✓ ninguna tabla con empresa obligatoria queda sin política
+  ✓ ninguna tabla nombra la empresa en camelCase
+  ✓ toda tabla está protegida o clasificada explícitamente
+  ✓ toda tabla vive en un esquema que la aplicación declara
+  ✓ la clasificación no nombra tablas que ya no existen
+  ✓ ninguna tabla declarada sin inquilino lleva política
+  ✓ toda hija declarada tiene su política instalada
+  ✓ ninguna vista materializada queda sin declarar
+  ✓ analytical_report_data conserva su columna de inquilino "organization_id"
+  · 199 tabla(s) con política; 31 heredan de un padre declarado; 36 globales por diseño; 25 de identidad/tenencia; 1 vista(s) materializada(s) declarada(s).
+
+✓ Aislamiento por empresa verificado contra la base de datos.
+
