@@ -458,6 +458,7 @@ export class PosService {
       sale.fiscalDocumentType = fiscal?.documentType ?? null;
       sale.fiscalSequence = fiscal?.sequence ?? null;
       sale.fiscalSeries = fiscal?.series ?? null;
+      sale.fiscalNumberExpiresAt = fiscal?.expiresAt ?? null;
       // What the receipt declares to the authority, frozen as it is rung (audit 2026-12-13, F-06).
       sale.fiscalAttributes = fiscal ? await issuedDocumentFiscalAttributes(manager, organizationId, {}) : {};
       // An electronic receipt that cannot be signed and sent must not be handed out: its number
@@ -786,7 +787,7 @@ export class PosService {
         const today = await organizationToday(manager, organizationId);
         const rejection = await this.rejections.archive(manager, unreceived.submission, unreceived.cause);
         const number = { countryCode: country, documentType: sale.fiscalDocumentType, series: sale.fiscalSeries, sequence: sale.fiscalSequence };
-        const expiry = await this.rejections.expiryOfNumber(manager, organizationId, number);
+        const expiry = sale.fiscalNumberExpiresAt ?? (await this.rejections.expiryOfNumber(manager, organizationId, number));
         const reusable = this.rejections.mayReuseNumber(unreceived.submission, unreceived.cause, expiry, today);
         sale.fiscallyVoidAt = new Date();
         await this.rejections.annul(manager, unreceived, rejection, {

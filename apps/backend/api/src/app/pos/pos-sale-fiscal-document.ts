@@ -87,6 +87,8 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
     fiscalDocumentType: sale.fiscalDocumentType,
     fiscalSequence: sale.fiscalSequence,
     fiscalSeries: sale.fiscalSeries,
+    // The authorisation's expiry the e-CF declares (`FechaVencimientoSecuencia`, QA-06).
+    fiscalNumberExpiresAt: sale.fiscalNumberExpiresAt ?? null,
     fiscalAttributes: sale.fiscalAttributes ?? {},
     customerName: sale.customerName ?? '',
     customerTaxId: sale.customerTaxId ?? null,
@@ -159,6 +161,7 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
     fiscalDocumentType: saleReturn.fiscalDocumentType,
     fiscalSequence: saleReturn.fiscalSequence,
     fiscalSeries: saleReturn.fiscalSeries,
+    fiscalNumberExpiresAt: saleReturn.fiscalNumberExpiresAt ?? null,
     fiscalAttributes: saleReturn.fiscalAttributes ?? {},
     customerName: sale.customerName ?? '',
     customerTaxId: sale.customerTaxId ?? null,

@@ -115,6 +115,51 @@ describe('a till sale as its e-CF', () => {
     expect(xml).toContain('<MontoTotal>798.00</MontoTotal>');
   });
 
+  /**
+   * QA-06 (QA 19-dic-2026): the till's E310000000003, to Comercial Alfa SRL, was refused on every
+   * attempt — «the range has no expiry date» — although its range had one: the sale never stored
+   * the expiry its number was drawn with, so the e-CF went without `FechaVencimientoSecuencia`.
+   */
+  it('builds the E31 a taxpayer asks for at the till, declaring when its number expires', async () => {
+    const organization = {
+      id: 'org-1', legalName: 'Colmado La Esquina SRL', taxId: '131190316', address: 'Calle Duarte 12',
+      timezone: 'America/Santo_Domingo', country: 'DO', fiscalProfile: { tipoIngreso: '01' },
+    };
+    const manager = {
+      findOne: jest.fn(async (entity: unknown) => {
+        const name = typeof entity === 'function' ? entity.name : String(entity);
+        if (name === 'Organization') return organization;
+        if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
+        return null;
+      }),
+      query: jest.fn(async () => [{ rate: '18.00', in_force: true }, { rate: '16.00', in_force: true }, { rate: '0.00', in_force: true }]),
+    } as unknown as EntityManager;
+    const adapter = new DgiiRegimeAdapter(
+      {} as never, {} as never, new EcfXmlBuilderService(), new EcfValidatorService(),
+      {} as never, {} as never, {} as never, {} as never, new DgiiSchemaValidatorService(),
+    );
+    const taxpayerSale = sale({
+      fiscalNumber: 'E310000000003',
+      fiscalDocumentType: 'E31',
+      fiscalSequence: 3,
+      customerName: 'Comercial Alfa SRL',
+      customerTaxId: '101010632',
+      fiscalNumberExpiresAt: '2027-12-31',
+    } as Partial<PosSale>);
+
+    const built = await adapter.build({
+      invoice: posSaleAsInvoice(taxpayerSale, 'America/Santo_Domingo'),
+      settlement: settlementOf(taxpayerSale),
+      organizationId: 'org-1',
+      manager,
+      attempt: 1,
+    });
+
+    expect(built.payload).toContain('<TipoeCF>31</TipoeCF>');
+    expect(built.payload).toContain('<FechaVencimientoSecuencia>31-12-2027</FechaVencimientoSecuencia>');
+    expect(built.payload).toContain('<RNCComprador>101010632</RNCComprador>');
+  });
+
   describe('a till return as its credit note (E34)', () => {
     const organization = {
       id: 'org-1',

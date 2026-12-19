@@ -22,7 +22,7 @@ export interface PosRejectionState {
 }
 
 /** A till document whose number the reissue keeps or replaces. */
-type NumberedTillDocument = Pick<PosSale, 'fiscalNumber' | 'fiscalDocumentType' | 'fiscalSequence' | 'fiscalSeries'>;
+type NumberedTillDocument = Pick<PosSale, 'fiscalNumber' | 'fiscalDocumentType' | 'fiscalSequence' | 'fiscalSeries' | 'fiscalNumberExpiresAt'>;
 
 /**
  * A till sale or return its authority rejected or never received, sent again corrected (audit
@@ -120,7 +120,8 @@ export class PosRejectionService {
       series: document.fiscalSeries,
       sequence: document.fiscalSequence,
     };
-    const expiry = await this.rejections.expiryOfNumber(manager, organizationId, number);
+    // Stamped when it was drawn; a ticket from before that read it from its range (QA-06).
+    const expiry = document.fiscalNumberExpiresAt ?? (await this.rejections.expiryOfNumber(manager, organizationId, number));
     this.rejections.assertBuyerQualifies(submission.countryCode, document.fiscalDocumentType, buyerTaxId);
     if (!this.rejections.mayReuseNumber(submission, cause, expiry, today)) {
       const next = await this.rejections.redraw(
@@ -135,6 +136,7 @@ export class PosRejectionService {
       document.fiscalDocumentType = next.documentType;
       document.fiscalSequence = next.sequence;
       document.fiscalSeries = next.series;
+      document.fiscalNumberExpiresAt = next.expiresAt ?? null;
     }
     await this.rejections.reissue(manager, submission, rejection, {
       fiscalNumber: document.fiscalNumber,

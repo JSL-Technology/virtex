@@ -471,7 +471,8 @@ describe('PosService', () => {
     it('owes an electronic receipt to the DGII: the submission commits with the sale', async () => {
       const { service, submissions, signing } = electronic();
       const sale = await sell(service);
-      expect(sale).toMatchObject({ fiscalNumber: 'E320000000001', fiscalDocumentType: 'E32' });
+      // With the expiry its number was drawn with: the e-CF declares it (QA-06).
+      expect(sale).toMatchObject({ fiscalNumber: 'E320000000001', fiscalDocumentType: 'E32', fiscalNumberExpiresAt: '2027-12-31' });
       expect(signing.assertReadyToSign).toHaveBeenCalledWith('org-1', expect.anything());
       expect(submissions.registerPendingPosSale).toHaveBeenCalledWith(expect.objectContaining({ fiscalNumber: 'E320000000001' }), 'DO', expect.anything());
       // Checked as the outbox will build it, inside the same transaction (QA-05).

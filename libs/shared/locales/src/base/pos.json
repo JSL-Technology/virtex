@@ -254,6 +254,16 @@
     "en": "Never reached the tax authority: correct and resend it, or void the sale",
     "pt": "Não chegou à autoridade fiscal: corrija e reenvie, ou anule a venda"
   },
+  "pos.journal.fiscal.error": {
+    "es": "Con error al enviarlo a la autoridad fiscal: se reintenta solo; si sigue, revísalo en Ajustes › Comprobantes fiscales",
+    "en": "Failed to reach the tax authority: it is retried automatically; if it persists, review it in Settings › Fiscal documents",
+    "pt": "Com erro ao enviar à autoridade fiscal: é reenviado automaticamente; se persistir, revise em Ajustes › Comprovantes fiscais"
+  },
+  "pos.journal.fiscal.pending": {
+    "es": "Por confirmar con la autoridad fiscal",
+    "en": "Awaiting the tax authority",
+    "pt": "Aguardando a autoridade fiscal"
+  },
   "pos.journal.search": {
     "es": "Busca por ticket, cliente o producto",
     "en": "Search by ticket, customer or product",

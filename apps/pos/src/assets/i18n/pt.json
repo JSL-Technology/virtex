@@ -259,6 +259,8 @@
   "pos.journal.empty": "Ainda não há vendas neste turno.",
   "pos.journal.error": "Não foi possível carregar as vendas do turno.",
   "pos.journal.find_other_shift": "Procurar o comprovante {{number}} noutros turnos",
+  "pos.journal.fiscal.error": "Com erro ao enviar à autoridade fiscal: é reenviado automaticamente; se persistir, revise em Ajustes › Comprovantes fiscais",
+  "pos.journal.fiscal.pending": "Aguardando a autoridade fiscal",
   "pos.journal.loading": "A carregar vendas…",
   "pos.journal.method": "Pagamento",
   "pos.journal.never_delivered": "Não chegou à autoridade fiscal: corrija e reenvie, ou anule a venda",

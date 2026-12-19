@@ -1967,6 +1967,10 @@
       "si",
       "no"
     ],
+    "pos.journal.fiscal": [
+      "pending",
+      "error"
+    ],
     "invoices.detail.rejection.cause": [
       "REJECTED",
       "NEVER_DELIVERED"

@@ -187,6 +187,7 @@ export class PosReturnsService {
         saleReturn.fiscalDocumentType = note?.documentType ?? null;
         saleReturn.fiscalSequence = note?.sequence ?? null;
         saleReturn.fiscalSeries = note?.series ?? null;
+        saleReturn.fiscalNumberExpiresAt = note?.expiresAt ?? null;
         // A note declares what the sale it modifies declared (audit 2026-12-13, F-06).
         saleReturn.fiscalAttributes = note ? await issuedDocumentFiscalAttributes(manager, organizationId, { inherited: sale.fiscalAttributes }) : {};
       }

@@ -2,7 +2,6 @@ import { InvoiceRejectionService } from './invoice-rejection.service';
 import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../../einvoicing/entities/fiscal-submission.entity';
 import { UnreceivedCause } from '../../einvoicing/services/fiscal-rejection.service';
-import { Organization } from '../../organizations/entities/organization.entity';
 
 /**
  * QA-05 (QA 2026-12-19): the E440000000001 charged ITBIS, its regime's rules refused to build it
@@ -58,7 +57,8 @@ describe('InvoiceRejectionService — a document the authority never received (Q
       query: jest.fn(async (sql: string) => (sql.includes('customer_payment_lines') ? [{ collections: 0, notes: 0 }] : [])),
       findOne: jest.fn(async (entity: unknown) => {
         if (entity === Invoice) return document;
-        if (entity === Organization) return { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo' };
+        // The company's fiscal day (`organizationToday`), read by entity name: no private import of another module.
+        if ((entity as { name?: string })?.name === 'Organization') return { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo' };
         return null;
       }),
       save: jest.fn(async (value: unknown) => value),

@@ -35,6 +35,8 @@ const rejectedSale = (over: Record<string, unknown> = {}) => ({
   fiscalSequence: 7,
   fiscalSeries: '',
   customerTaxId: null,
+  // A ticket from before the expiry was stamped on it (QA-06).
+  fiscalNumberExpiresAt: null as string | null,
   ...over,
 });
 
@@ -176,8 +178,21 @@ describe('PosRejectionService — reissuing a rejected ticket', () => {
     const { service, rejections } = harness(false);
     const saved = (await service.reissueSale('org-1', 'sale-1', { reason: 'rechazo' }, 'sup-1')) as PosSale;
     expect(rejections.redraw).toHaveBeenCalledWith(expect.anything(), 'org-1', 'DO', 'E32', '', expect.any(String));
-    expect(saved).toMatchObject({ fiscalNumber: 'E320000000042', fiscalSequence: 42 });
+    // The new number's expiry travels with it, for the e-CF to declare (QA-06).
+    expect(saved).toMatchObject({ fiscalNumber: 'E320000000042', fiscalSequence: 42, fiscalNumberExpiresAt: '2099-12-31' });
     expect(rejections.reissue).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), expect.objectContaining({ fiscalNumber: 'E320000000042' }));
+  });
+
+  it('reads the expiry stamped on the ticket, and the range only for a ticket from before it was (QA-06)', async () => {
+    const stamped = harness(true);
+    stamped.sale.fiscalNumberExpiresAt = '2027-06-30';
+    await stamped.service.reissueSale('org-1', 'sale-1', { reason: 'RNC corregido' }, 'sup-1');
+    expect(stamped.rejections.expiryOfNumber).not.toHaveBeenCalled();
+    expect(stamped.rejections.mayReuseNumber).toHaveBeenCalledWith(expect.anything(), UnreceivedCause.REJECTED, '2027-06-30', expect.any(String));
+
+    const legacy = harness(true);
+    await legacy.service.reissueSale('org-1', 'sale-1', { reason: 'RNC corregido' }, 'sup-1');
+    expect(legacy.rejections.expiryOfNumber).toHaveBeenCalled();
   });
 
   it('checks the corrected document against the regime before the reissue commits (QA-05)', async () => {

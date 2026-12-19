@@ -7643,6 +7643,8 @@
   "pos.journal.empty": "No sales on this shift yet.",
   "pos.journal.error": "We could not load the shift’s sales.",
   "pos.journal.find_other_shift": "Find document {{number}} on other shifts",
+  "pos.journal.fiscal.error": "Failed to reach the tax authority: it is retried automatically; if it persists, review it in Settings › Fiscal documents",
+  "pos.journal.fiscal.pending": "Awaiting the tax authority",
   "pos.journal.loading": "Loading sales…",
   "pos.journal.method": "Payment",
   "pos.journal.never_delivered": "Never reached the tax authority: correct and resend it, or void the sale",

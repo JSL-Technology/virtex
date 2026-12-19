@@ -15,6 +15,7 @@ import { ToastService } from '../../../core/toast.service';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
 import { ReturnDialogComponent } from './return-dialog.component';
+import { fiscalStandingOf } from '../../../domain/fiscal-standing';
 
 /** A comprobante as printed on a ticket: B02…, E32…, or another market's prefixed number. */
 const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
@@ -100,6 +101,10 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
                         (sale.fiscalCause === 'REJECTED'
                           ? 'pos.journal.rejected'
                           : 'pos.journal.never_delivered') | translate
+                      }}</span>
+                    } @else if (fiscalStanding(sale); as standing) {
+                      <span class="tag" [class.tag--void]="standing === 'error'">{{
+                        'pos.journal.fiscal.' + standing | translate
                       }}</span>
                     }
                     @if (sale.status === 'CANCELLED') {
@@ -469,6 +474,9 @@ export class JournalDialogComponent {
     this.reason.set('');
     this.voiding.set(sale);
   }
+
+  /** Where an electronic ticket stands with its authority, when it is not settled (QA-06). */
+  protected readonly fiscalStanding = fiscalStandingOf;
 
   protected readonly reissuing = signal<PosSale | null>(null);
 
