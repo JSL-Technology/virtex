@@ -95,6 +95,25 @@ describe('ReturnsService — one door for every market', () => {
     ).rejects.toMatchObject({ messageKey: 'returns.do.tss_requires_approved_run' });
   });
 
+  it.each([
+    ['the tenant administrator', ['*']],
+    ['a holder of every payroll right', ['payroll:*']],
+  ])('lets %s take the payroll filings, as the rest of the API does (QA-12)', async (_who, held) => {
+    // The check compared the exact string, so the administrator — the one person sure to hold every
+    // right — was refused the IR-3, the SUIR and the Novedades with a 403 naming `payroll:view`.
+    for (const code of ['suir', 'novedades', 'IR-3']) {
+      await expect(service('DO').generate('org-1', code, { year: 2026, month: 8 }, {}, held)).rejects.not.toMatchObject({
+        messageKey: 'compliance.return_needs_permission',
+      });
+    }
+  });
+
+  it('still refuses a payroll filing to a wildcard over another module', async () => {
+    await expect(
+      service('DO').generate('org-1', 'suir', { year: 2026, month: 8 }, {}, ['sales:*', 'accounting:*']),
+    ).rejects.toMatchObject({ messageKey: 'compliance.return_needs_permission', status: 403 });
+  });
+
   it('says what each filing needs, so a screen offers only what its reader may take', async () => {
     const filings = await service('DO').available('org-1');
     expect(filings.find((filing) => filing.code === 'suir')?.permission).toBe('payroll:view');

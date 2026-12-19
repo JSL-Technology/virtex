@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { hasPermission } from '@virtex/shared/util-auth';
 import type { MarketReturnFiling, ReturnDispensation, ReturnDispensationFacts, ReturnPeriod } from '../../markets/contracts';
 import { organizationEmissionMode } from '../../organizations/contracts/fiscal-emission-mode.contract';
 import { returnFilingFor, returnFilingsOf } from '../../markets';
@@ -110,8 +111,9 @@ export class ReturnsService {
       });
     }
     // A filing may carry material the right to read returns does not cover: the Dominican
-    // social-security files name every employee and their salary.
-    if (filing.permission && !held.includes(filing.permission)) {
+    // social-security files name every employee and their salary. Held through the one matcher the
+    // guard and the browser use, so `'*'` and `'payroll:*'` count as they do everywhere else.
+    if (filing.permission && !hasPermission([...held], [filing.permission])) {
       throw new ForbiddenError('compliance.return_needs_permission', {
         code: filing.code,
         permission: filing.permission,

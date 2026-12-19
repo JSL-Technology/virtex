@@ -99,6 +99,7 @@ empresas de clientes distintos, y su webhook las actualizaba a todas (PLAT-04): 
 | Regla | Puerta |
 |---|---|
 | Cada handler declara su permiso (`@HasPermission`), o dice explícitamente que es público. | `verify:role-assignment`, `verify:step-up-coverage` |
+| Si alguien tiene un permiso lo decide `hasPermission` (`@virtex/shared/util-auth`), nunca un `.includes()`: así `'*'` y `'módulo:*'` valen lo mismo en el guard, en el servicio y en el navegador. Las comparaciones exactas deliberadas (qué contiene un rol, el nivel de plataforma) se marcan con `permission-matcher-allow` y el motivo. | `verify:permission-matcher` |
 | Todo cuerpo de petición pasa por un DTO con lista blanca. | `verify:body-dto` |
 | Un parámetro de ruta que es un id se valida como tal. | `verify:body-dto` |
 | Una acción sensible exige step-up, y la sesión revocada deja de servir de inmediato. | `verify:step-up-coverage`, `verify:session-revocation`, `verify:auth-contract` |
